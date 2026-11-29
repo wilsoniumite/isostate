@@ -859,7 +859,10 @@ fn standing(game: &Game, begun: &[usize], back: Option<&Back>) -> Standing {
         _ => 0.0,
     };
     let waiting_works = game.waiting.iter().filter_map(works_square);
-    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()) }
+    // and the square of a town ordered by hand, founded at the year's end: its stake says a town will
+    // be settled there (Lexi 25)
+    let town_ordered = s.st.pp_found_next;
+    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()) }
 }
 
 /// The square a works is to stand on by this order: a family's works, or one

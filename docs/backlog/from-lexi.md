@@ -113,8 +113,25 @@ Lexi asked for the rest of her notes "at your discretion". These are the ones in
 - **A town founded is a bigger moment** (Lexi 53). Its toast is larger, stays up fourteen seconds where other news stays seven, and says "Click to go and see it."
 - **Esc with nothing open opens H's card** (Lexi 4, in part). That card already lists every key and holds What's new, the backlog and Start page. It now also has Quit and Close, and says that settings and changing the keys are not in the game yet. Esc closes it again. Esc still closes whatever else is open first: a note, a tool, a panel, a card.
 
+### The fourth round (29 November 2026, night)
+
+Lexi asked for more of her notes: 20, 35, 44 and 54; straighter rivers and water that lines up; 10 as she put it ("Hold it back" when the date is later than where it stands, "Find it in" when earlier); 45 and 52; a blank 46; and 22 and 25 if not too difficult. What was done in the viewer:
+
+- **One chip for a drop on the ideas timeline** (Lexi 10). A drop later than where the idea's mark stands offers "Hold it back until", and one earlier offers "Find it in"; the other chip is left out. Where the one that fits cannot be given there (a hold before the year a hold may begin), both stand as before. The core's chips are unchanged; the viewer picks between them (`ideas_plate.rs`, `one_way`, with a test).
+- **The family's people, easier to post** (Lexi 45). "Waiting for you" now has a chip for each member with nothing to run ("Post Arthur"), which opens their choices. Their row carries a "waiting" tag. Under the suggestions, a member's choices now list the biggest towns, in each trade they could run, so they can be posted without finding a town on the map first. The muddled line "Nowhere stands out just now…" says instead why no town is suggested.
+- **Where each one is** (Lexi 52). On a town's note, under "Post someone to run a trade here", each member's chip says under their name where they are now ("no post yet", "Iron at Velstrand").
+- **A place kept for dealings with another family** (Lexi 46, blank as asked). A rival family's row, opened under The Great Families, ends with "With the Calloways" and "Nothing to do with them yet: dealings with the other families are to come."
+- **A stake where a town is ordered** (Lexi 25, the marker). A town ordered by hand has a stake on its square until it is founded at the year's end, as a works ordered has. Naming it as it is ordered is not done (below).
+
 ## Questions for Stella
 
+- **The fourth round's notes that are the core's** (Lexi asked for them on 29 November; not begun, since CONTRIBUTING.md says the core is asked about first, and some are in flight on Stella's side).
+  - *Lexi 44, settling from the towns*: the Landfall start (start page, Start) already begins with one town at a harbour and the land filling from it. Lexi has been pointed at it, to say whether it is what she meant.
+  - *Lexi 54, towns into cities*: Stella's notes on the first city (23 November) are the same ground; the look's order of work has the first city in it.
+  - *Lexi 20 and 35, where the country's houses stand*: how many houses a square of country has is the simulation's; where they stand inside it is the scenery's (`isostate-gen`). Clustering into hamlets near water and roads, and fewer on hard ground, could be begun in the scenery, but the houses are Stella's reference look. Lexi 35's other half, a square choosing its market by the cost of the way rather than the distance, is the core's ground and ways, where One cost of ground (27 November) is in flight.
+  - *Rivers straighter*: on the new land a river's course is the core's (`land.wander`). The start page's Island settings have it as **Meanders**, ×1 as usual: ×0.75 or ×0.5 gives straighter rivers, and the page keeps the choice. Making a straighter course the usual one is a change to the core's default and its golden test of landfall.
+  - *Water that lines up* (Lexi 47): not looked into on this branch; it wants a picture of where it happens.
+  - *Lexi 22 and 25, names*: a town's and a family's names are the simulation's and are kept in saves, so renaming one, or naming a town as it is ordered, needs an edit in the core (an `Edit` that renames, kept in the save like any order), which is a change to the core and the save.
 - **What the third round left, and why.**
   - *The simulation*: oil and copper as goods (Lexi 13), port towns and fishing (19, 27), where houses and farms settle and spread (20, 35, 44), drinking water, worn soil and crops by ground (28, 29, 30), towns that grow into cities (54), logging in swathes (40).
   - *The look*: straighter rivers and lakes that join (21, 47, the land's generator), cities' styles, parks and plazas (37, 38), national parks (39), boats more evident (32).

@@ -595,7 +595,7 @@ fn scripted(mut plate: ResMut<Plate>, mut list: Query<&mut ScrollPosition, With<
 
 /// A row's mark let go on a year: what may be done there, or why nothing.
 fn drop_on(plate: &mut Plate, row: &IdeaRow, year: i64, end: i64) {
-    match drop_choices(row, year, end) {
+    match drop_choices(row, year, end).map(|o| one_way(o, year, row.handle)) {
         Ok(offers) => {
             println!("ideas: {} dropped on {year}: {}", row.label, offers.iter().map(|o| o.label.as_str()).collect::<Vec<_>>().join(", "));
             plate.dropped = Some(Dropped { line: plate.point, label: row.label.clone(), year, offers });
@@ -608,6 +608,18 @@ fn drop_on(plate: &mut Plate, row: &IdeaRow, year: i64, end: i64) {
         }
     }
     plate.foot += 1;
+}
+
+/// One chip for a drop on a year, by which way the mark was moved (Lexi 10): later than where
+/// its mark stood, "Hold it back until"; earlier, "Find it in". The other of the two is left
+/// out; if the one that fits cannot be given there (a hold before the year a hold may start,
+/// or one already pinned there), the offers stand as the core gave them.
+pub fn one_way(offers: Vec<isostate_core::island_ideas::Offer>, year: i64, handle: i64) -> Vec<isostate_core::island_ideas::Offer> {
+    use isostate_core::edits::Edit;
+    let want = if year > handle { PinWhen::NotBefore } else { PinWhen::In };
+    let kept: Vec<_> = offers.iter().filter(|o| !matches!(&o.edit, Edit::Pin { when, .. } if *when != want)).cloned().collect();
+    let pins = |v: &[isostate_core::island_ideas::Offer]| v.iter().filter(|o| matches!(o.edit, Edit::Pin { .. })).count();
+    if pins(&kept) == 0 && pins(&offers) > 0 { offers } else { kept }
 }
 
 impl Plate {
@@ -1252,5 +1264,19 @@ mod tests {
         let lit = paint(&p, Lit { hover: Some(4), drag: Some((4, 1900)) });
         let ghost = px(&lit, p.x(1900.0) + 5.5, mid(4));
         assert!(ghost[2] > ghost[0] && ghost != before, "{before:?} then {ghost:?}");
+    }
+
+    #[test]
+    fn a_drop_offers_one_chip_by_the_way_the_mark_moved() {
+        use isostate_core::edits::Edit;
+        use isostate_core::island_ideas::Offer;
+        let pin = |when: PinWhen, label: &str| Offer { label: label.into(), edit: Edit::Pin { idea: "x".into(), year: 1800, when }, line: String::new() };
+        let both = vec![pin(PinWhen::NotBefore, "Hold it back until 1800"), pin(PinWhen::In, "Find it in 1800")];
+        // later than its mark: hold it back; earlier: find it in
+        assert_eq!(one_way(both.clone(), 1800, 1790).iter().map(|o| o.label.as_str()).collect::<Vec<_>>(), ["Hold it back until 1800"]);
+        assert_eq!(one_way(both.clone(), 1800, 1820).iter().map(|o| o.label.as_str()).collect::<Vec<_>>(), ["Find it in 1800"]);
+        // the one that fits not offered there: the core's offers stand
+        let only_find = vec![pin(PinWhen::In, "Find it in 1800")];
+        assert_eq!(one_way(only_find.clone(), 1800, 1790), only_find);
     }
 }

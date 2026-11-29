@@ -510,7 +510,7 @@ impl Sandbox {
                 (None, Some(list)) if list.is_empty() => "Every method and technique has been found on the island: there is nothing left to find by hand.".to_string(),
                 _ => "Choose an idea, then click a town, or anywhere in its district: it is found there, and spreads from it as any idea does.".to_string(),
             },
-            Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there.".to_string(),
+            Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there. A stake marks the square until then.".to_string(),
             Tool::Works if c[0] == 1 => "Click a works: it is closed at the year's turn, and its cash goes to its owners. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 2 => "Click the land: a university is founded at the year's turn in the town whose district it is, paid for by the treasury. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 3 => "Click in a town's district: its university is closed at the year's turn. The tool is put down after.".to_string(),

@@ -1167,7 +1167,25 @@ fn town_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: &FamilyView,
                         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|chips| {
                             for m in &free {
                                 let own = if m.trade == Some(g) { "\u{2022} " } else { "" };
-                                family::chip_button(chips, f, &format!("{}{}", own, m.first), false, accent, PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } });
+                                // under the name, where they are now (Lexi 52)
+                                let now = match m.post {
+                                    Post::Unposted => "no post yet".to_string(),
+                                    Post::Manager { group } => format!("{} at {}", short_group(group), m.town_name),
+                                    _ => format!("at {}", m.town_name),
+                                };
+                                chips
+                                    .spawn((
+                                        Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+                                        BackgroundColor(crate::ui::BTN),
+                                        Interaction::default(),
+                                        bevy::ui::FocusPolicy::Block,
+                                        crate::ui::Hoverable,
+                                        PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } },
+                                    ))
+                                    .with_children(|b| {
+                                        b.spawn(text(f, &format!("{}{}", own, m.first), 13.5, INK));
+                                        b.spawn(text(f, &now, 11.0, MUTED));
+                                    });
                             }
                         });
                     }
