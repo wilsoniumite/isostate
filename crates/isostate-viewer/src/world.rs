@@ -882,6 +882,43 @@ pub fn open_shares(r: &Replay, k: usize, c: usize) -> [f32; 4] {
     out
 }
 
+/// How much of a farmed cell's land is fields, from how hard it is worked: the
+/// record's intensity of a farmed cell (`Replay::inten`, the core's farm labour
+/// on it over 45, `record.rs`), as a share of its land under the plough or the
+/// grazier. A cell worked at two fifths or more is all fields (the middle one by
+/// 1900); one worked at 5% (the farthest tenth of the island's farmed cells in
+/// 1751) is almost all wild, under 2% fields; the middle one in 1751, at 16%,
+/// about a sixth.
+pub fn cultivated(worked: f32) -> f32 {
+    (worked / WORKED_FULL).clamp(0.0, 1.0).powi(2)
+}
+/// How hard a farmed cell is worked before all of it is drawn as fields.
+pub const WORKED_FULL: f32 = 0.4;
+/// What the land a farmed cell does not work is drawn as: this share wood, the rest heath.
+pub const UNWORKED_WOOD: f32 = 0.65;
+
+/// A cell's shares of arable, pasture, wood and heath as drawn (Lexi, 29
+/// November 2026: "Signs of human intervention (farms, crops, houses,
+/// pastures) should be incredibly sparse if they exist at all far enough from
+/// towns when the island is first settled. It should be forests and empty
+/// fields"). The record gives a farmed cell's mix as if all of it were farmed;
+/// the land its labour does not reach (`cultivated`) is drawn as woods and
+/// heath instead. In 1751 the island's farmed cells are worked at 16% in the
+/// middle and 5% at the edges; by 1900 at 40% in the middle, so the fields
+/// spread out from the towns as the people do. Farmsteads and hedges stand only
+/// on fields, so they thin out with them. Until 29 November 2026 every farmed
+/// cell was drawn all fields.
+pub fn worked_shares(r: &Replay, k: usize, c: usize, s: [f32; 4]) -> [f32; 4] {
+    let off = k * r.n + c;
+    if !matches!(r.use_.get(off), Some(&FARM) | Some(&PASTURE)) {
+        return s;
+    }
+    let Some(&inten) = r.inten.get(off) else { return s };
+    let keep = cultivated(inten as f32 / 255.0);
+    let wild = (s[0] + s[1]) * (1.0 - keep);
+    [s[0] * keep, s[1] * keep, s[2] + wild * UNWORKED_WOOD, s[3] + wild * (1.0 - UNWORKED_WOOD)]
+}
+
 /// Decide every parcel's class for year k. Towns, works, diggings and derelict
 /// ground lie where the patchwork rule of `pick_class` puts them, cell by cell.
 /// The open land that rule leaves is shared out again: the mix of arable,
@@ -893,7 +930,7 @@ pub fn open_shares(r: &Replay, k: usize, c: usize) -> [f32; 4] {
 pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
     let l = &g.land;
     let n = l.at.len();
-    let shares: Vec<[f32; 4]> = (0..r.n).map(|c| open_shares(r, k, c)).collect();
+    let shares: Vec<[f32; 4]> = (0..r.n).map(|c| worked_shares(r, k, c, open_shares(r, k, c))).collect();
     let mut class = vec![SEA; n];
     let mut under = vec![SEA; n];
     // how far each parcel's ranks stand inside what makes a wood of it, and a
@@ -1877,6 +1914,22 @@ pub fn pick_class(r: &Replay, k: usize, c: usize, u255: f32) -> u8 {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    #[test]
+    fn a_farmed_cell_is_fields_as_far_as_its_labour_reaches() {
+        // the farthest of 1751 almost wild, its middle a sixth fields, and from two fifths all fields
+        assert!(cultivated(0.05) < 0.02);
+        assert!((cultivated(0.16) - 0.16).abs() < 0.01);
+        assert_eq!(cultivated(0.4), 1.0);
+        assert_eq!(cultivated(0.9), 1.0);
+        assert_eq!(cultivated(0.0), 0.0);
+        // and none of a cell is lost: what is not fields is wood and heath
+        let s = [0.5, 0.3, 0.2, 0.0];
+        let keep = cultivated(0.1);
+        let wild = 0.8 * (1.0 - keep);
+        let drawn = [0.5 * keep, 0.3 * keep, 0.2 + wild * UNWORKED_WOOD, wild * (1.0 - UNWORKED_WOOD)];
+        assert!((drawn.iter().sum::<f32>() - s.iter().sum::<f32>()).abs() < 1e-6);
+    }
+
     use super::*;
 
     /// A made-up island of 14 squares by 12: sea round the rim, the land in

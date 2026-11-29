@@ -274,7 +274,31 @@ pub struct Made {
 
 /// The core's lines as the viewer's rivers: from where each first carries
 /// `MIN_FLOW`, at the core's width, its water at the core's level.
-pub fn rivers(l: &NewLand) -> Vec<River> {
+pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
+    let core = core_rivers(l);
+    let mut out = core.clone();
+    // the bends drawn shallower than the core grew them, as many of them and where they were
+    // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
+    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
+    for rv in out.iter_mut() {
+        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
+    }
+    // and where a way between two neighbouring cells would now cross a river a different number of
+    // times than the simulation's line does, the line is the core's there: a road is drawn crossing
+    // water only where the simulation has a crossing (newland::on_islands)
+    let land: Vec<bool> = terrain.iter().map(|&t| t > 0).collect();
+    let middles = isostate_core::crossings::meeting_places(l, terrain, true);
+    let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, &middles);
+    if kept > 0 {
+        println!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
+    }
+    // last, a river that flows into another meets it where that one is drawn
+    join_mouths(&mut out);
+    out
+}
+
+/// The core's lines as the viewer's rivers, as the core drew them.
+fn core_rivers(l: &NewLand) -> Vec<River> {
     let mut out = Vec::new();
     for line in &l.lines {
         let Some(from) = line.flow.iter().position(|&q| q >= MIN_FLOW) else { continue };
@@ -291,14 +315,106 @@ pub fn rivers(l: &NewLand) -> Vec<River> {
         let len: f32 = pts.windows(2).map(|p| p[0].distance(p[1])).sum();
         out.push(River { swing: vec![0.0; pts.len()], pts, half, level, mouth: line.end == super::End::Sea, coast: len });
     }
-    // the bends drawn shallower than the core grew them, as many of them and where they were
-    // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
-    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
-    for rv in out.iter_mut() {
-        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
-    }
-    join_mouths(&mut out);
     out
+}
+
+/// Wherever the straight way between two neighbouring land cells' meeting
+/// places would meet the rivers drawn otherwise than it meets the core's lines
+/// (a river crossed a different number of times), or meets two rivers at once
+/// (where the way's course round a bend depends on how they lie along it), the
+/// drawn lines are put back on the core's about there, with a short fade
+/// either side, and the ways are looked at again. The number of ways it was
+/// done at.
+pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, land: &[bool], middles: &[(f32, f32)]) -> usize {
+    use std::collections::{BTreeMap, BTreeSet};
+    let land_at = |c: usize| land.get(c).copied().unwrap_or(false);
+    // the segments of every river by the cells they touch
+    let buckets = |rivers: &[River]| {
+        let mut b: Vec<Vec<(u32, u32)>> = vec![Vec::new(); w * h];
+        for (r, rv) in rivers.iter().enumerate() {
+            for (i, seg) in rv.pts.windows(2).enumerate() {
+                let (lo, hi) = (seg[0].min(seg[1]), seg[0].max(seg[1]));
+                for y in (lo.y.floor().max(0.0) as usize)..=(hi.y.floor().max(0.0) as usize).min(h - 1) {
+                    for x in (lo.x.floor().max(0.0) as usize)..=(hi.x.floor().max(0.0) as usize).min(w - 1) {
+                        b[y * w + x].push((r as u32, i as u32));
+                    }
+                }
+            }
+        }
+        b
+    };
+    let crosses = |a: Vec2, b: Vec2, p: Vec2, q: Vec2| {
+        let d = |u: Vec2, v: Vec2, t: Vec2| (v - u).perp_dot(t - u);
+        (d(a, b, p) > 0.0) != (d(a, b, q) > 0.0) && (d(p, q, a) > 0.0) != (d(p, q, b) > 0.0)
+    };
+    // how many times each river crosses the way a-b, looking in the cells it runs through
+    let counts = |rivers: &[River], bk: &[Vec<(u32, u32)>], cells: &[usize], a: Vec2, b: Vec2| {
+        let mut seen = BTreeSet::new();
+        let mut n: BTreeMap<u32, usize> = BTreeMap::new();
+        for &c in cells {
+            for &(r, i) in &bk[c] {
+                if seen.insert((r, i)) {
+                    let pts = &rivers[r as usize].pts;
+                    if crosses(a, b, pts[i as usize], pts[i as usize + 1]) {
+                        *n.entry(r).or_default() += 1;
+                    }
+                }
+            }
+        }
+        n
+    };
+    let core_bk = buckets(core);
+    let mut kept = 0;
+    for _round in 0..4 {
+        let drawn_bk = buckets(drawn);
+        let mut at: Vec<Vec<Vec2>> = vec![Vec::new(); drawn.len()];
+        for a in (0..w * h).filter(|&c| land_at(c)) {
+            let (x, y) = ((a % w) as isize, (a / w) as isize);
+            for (dx, dy) in isostate_core::crossings::FORWARD {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h {
+                    continue;
+                }
+                let b = ny as usize * w + nx as usize;
+                if !land_at(b) {
+                    continue;
+                }
+                let cells = [a, b, y as usize * w + nx as usize, ny as usize * w + x as usize];
+                let (pa, pb) = (Vec2::new(middles[a].0, middles[a].1), Vec2::new(middles[b].0, middles[b].1));
+                let (d, c) = (counts(drawn, &drawn_bk, &cells, pa, pb), counts(core, &core_bk, &cells, pa, pb));
+                if d != c || (c.len() >= 2 && d.keys().any(|r| drawn[*r as usize].pts != core[*r as usize].pts)) {
+                    for &r in d.keys().chain(c.keys()) {
+                        at[r as usize].push((pa + pb) * 0.5);
+                    }
+                }
+            }
+        }
+        let mut fixed = false;
+        for (r, mids) in at.into_iter().enumerate() {
+            let (rv, orig) = (&mut drawn[r], &core[r]);
+            if rv.pts.len() != orig.pts.len() {
+                continue;
+            }
+            for mid in mids {
+                let near: Vec<usize> = (0..rv.pts.len()).filter(|&i| orig.pts[i].distance(mid) < 1.5 || rv.pts[i].distance(mid) < 1.5).collect();
+                let (Some(&first), Some(&last)) = (near.first(), near.last()) else { continue };
+                if (first..=last).all(|i| rv.pts[i] == orig.pts[i]) {
+                    continue;
+                }
+                let fade = 8;
+                for i in first.saturating_sub(fade)..(last + fade + 1).min(rv.pts.len()) {
+                    let k = if i < first { (first - i) as f32 / fade as f32 } else if i > last { (i - last) as f32 / fade as f32 } else { 0.0 };
+                    rv.pts[i] = orig.pts[i] + (rv.pts[i] - orig.pts[i]) * k.clamp(0.0, 1.0);
+                }
+                kept += 1;
+                fixed = true;
+            }
+        }
+        if !fixed {
+            break;
+        }
+    }
+    kept
 }
 
 /// How far a river's bends swing out from its smoothed course, as a share of
@@ -511,7 +627,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let t_lay = t0.elapsed();
 
     let t1 = std::time::Instant::now();
-    let rivers = rivers(l);
+    let rivers = rivers(l, terrain);
     let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
     println!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
     bed(&rivers, &mut hgt, gw, gh);
