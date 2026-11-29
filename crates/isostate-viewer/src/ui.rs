@@ -558,7 +558,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         });
                         row.spawn(Node { margin: UiRect::left(Val::Px(4.0)), align_items: AlignItems::Center, ..default() }).with_children(|sp| {
                             sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Slower)).with_children(|bt| {
-                                bt.spawn((text(f, "-", 15.0, INK), TextLayout::default().with_no_wrap()));
+                                bt.spawn((text(f, "\u{2212}", 15.0, INK), TextLayout::default().with_no_wrap()));
                             });
                             sp.spawn(Node { width: Val::Px(SPEED_WORD_WIDTH + 12.0), justify_content: JustifyContent::Center, ..default() }).with_children(|w| {
                                 w.spawn((text(f, "", 14.0, INK), TextLayout::default().with_no_wrap(), SpeedWord));
