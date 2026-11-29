@@ -2018,7 +2018,11 @@ fn camera_input(
     if !buttons.pressed(MouseButton::Left) {
         drag.anchor = None;
     }
-    // the right button turns and tilts the view, with the pointer hidden and held still
+    // the right button turns and tilts the view, with the pointer hidden and held still; with
+    // the brush in hand it takes away instead, and Shift, Ctrl or Alt make it turn again (Lexi 55)
+    if buttons.just_pressed(MouseButton::Right) && painting {
+        drag.on_map[1] = false;
+    }
     if buttons.just_pressed(MouseButton::Right) && drag.on_map[1] {
         if let Some((w, c)) = window.as_mut() {
             drag.turn_from = w.cursor_position();
@@ -2077,8 +2081,33 @@ fn camera_input(
     let (w, h) = (data.r.w as f32, data.r.h as f32);
     o.target.x = o.target.x.clamp(-10.0, w + 10.0);
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
-    let ground = world::height_at(&data.g, o.target.x, o.target.z).max(0.0);
-    o.target.y += (ground - o.target.y) * (1.0 - (-8.0 * dt.max(1.0 / 30.0)).exp());
+    o.target.y += (view_level(&data.g, o.target, o.dist) - o.target.y) * (1.0 - (-3.0 * dt.max(1.0 / 30.0)).exp());
+}
+
+/// Where the view is told to be dragged at no height (Lexi 56: "it jumps up and down depending on
+/// the terrain. It should be smoother when closer to the ground and disregard the height map
+/// entirely once you're far enough away").
+const LEVEL_NEAR: f32 = 20.0;
+const LEVEL_FAR: f32 = 60.0;
+
+/// The height the view's middle eases to: the ground under it, averaged over a ring as wide as a
+/// tenth of the view's distance (a hedge or a knoll no longer lifts it), and from `LEVEL_NEAR`
+/// cells away drawn down to the sea's level, which it reaches at `LEVEL_FAR`, where the ground's
+/// shape is no longer looked at. Until 29 November 2026 it was the ground at the one point under
+/// the view's middle, eased to at once.
+fn view_level(g: &Ground, at: Vec3, dist: f32) -> f32 {
+    let far = ((dist - LEVEL_NEAR) / (LEVEL_FAR - LEVEL_NEAR)).clamp(0.0, 1.0);
+    let far = far * far * (3.0 - 2.0 * far);
+    if far >= 1.0 {
+        return 0.0;
+    }
+    let r = (dist * 0.1).clamp(0.25, 4.0);
+    let mut sum = world::height_at(g, at.x, at.z).max(0.0) * 2.0;
+    for i in 0..8 {
+        let a = i as f32 * std::f32::consts::FRAC_PI_4;
+        sum += world::height_at(g, at.x + r * a.cos(), at.z + r * a.sin()).max(0.0);
+    }
+    (sum / 10.0) * (1.0 - far)
 }
 
 fn apply_camera(

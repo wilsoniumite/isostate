@@ -50,10 +50,10 @@ pub fn hint(kind: usize, size: usize, lay: bool) -> String {
     let g = Ground::ALL[kind.min(Ground::ALL.len() - 1)];
     let wide = ACROSS[size.min(ACROSS.len() - 1)];
     match (g, lay) {
-        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} across, wherever woods may stand. The woods are cut and grow by their own rule."),
+        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} across, wherever woods may stand. The woods are cut and grow by their own rule. The right button takes them away; with Shift held the map moves instead."),
         (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} across, are taken away, and no timber comes of them."),
         (_, true) => format!(
-            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays.",
+            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays. The right button takes it away; with Shift held the map moves instead.",
             g.label()
         ),
         (_, false) => format!(
@@ -105,6 +105,9 @@ struct Stroke {
     kind: usize,
     size: u8,
     lay: bool,
+    /// the button the stroke is painted with: the left lays down or takes away as the tool's
+    /// chips say, the right always takes away (Lexi 55)
+    button: MouseButton,
     /// the squares the brush has passed over, in order
     squares: Vec<usize>,
     /// how rich it lays, once its first square is painted
@@ -132,7 +135,7 @@ pub struct Brush {
 }
 
 impl Brush {
-    /// The brush is in hand: a drag with the left button paints.
+    /// The brush is in hand: a drag with the left button paints, and one with the right takes away.
     pub fn in_hand(&self) -> bool {
         self.held
     }
@@ -215,6 +218,8 @@ fn paint(
     };
     let now = time.elapsed_secs();
     let (mut begin, mut next, mut release) = (false, None, false);
+    // the button a stroke begins with: a script's is the left
+    let mut button = brush.stroke.as_ref().map_or(MouseButton::Left, |s| s.button);
     if brush.scripting {
         match brush.script.pop_front() {
             Some(c) => {
@@ -228,15 +233,24 @@ fn paint(
         let modifier = keys.any_pressed([
             KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::AltLeft, KeyCode::AltRight,
         ]);
-        begin = buttons.just_pressed(MouseButton::Left) && !ui.hover && !modifier;
-        if buttons.pressed(MouseButton::Left) && (begin || brush.stroke.is_some()) {
+        // a press of either button begins a stroke, unless one is under way
+        if brush.stroke.is_none() && !ui.hover && !modifier {
+            if buttons.just_pressed(MouseButton::Left) {
+                (begin, button) = (true, MouseButton::Left);
+            } else if buttons.just_pressed(MouseButton::Right) {
+                (begin, button) = (true, MouseButton::Right);
+            }
+        }
+        if buttons.pressed(button) && (begin || brush.stroke.is_some()) {
             next = square_under_pointer(&windows, &cams, &data);
         }
-        release = buttons.just_released(MouseButton::Left);
+        release = buttons.just_released(button);
     }
     if begin {
+        // the right button takes away, whichever way the chips say
+        let lay = lay && button == MouseButton::Left;
         match crate::sandbox::may_act(&sb, &tl, &data, &live, &game) {
-            Ok(()) => brush.stroke = Some(Stroke { kind, size: SIZES[size.min(SIZES.len() - 1)], lay, squares: Vec::new(), rich: None, before: ov.preview.clone(), cost: (0.0, 0.0) }),
+            Ok(()) => brush.stroke = Some(Stroke { kind, size: SIZES[size.min(SIZES.len() - 1)], lay, button, squares: Vec::new(), rich: None, before: ov.preview.clone(), cost: (0.0, 0.0) }),
             Err(why) => {
                 toasts.say("orders_refused", why, "By hand", now);
                 if brush.scripting {

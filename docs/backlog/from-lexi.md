@@ -63,6 +63,13 @@ From a playtest of the family game and the sandbox's tools, sent as a text file 
 53. Towns popping into existence should be a bigger deal to the player
 54. Towns should be able to grow into cities
 
+### The second batch (29 November 2026, evening)
+
+After playing the branch's first round on Stella's PC. Sent in the chat, filed unchanged.
+
+55. Notes for the game: when placing Ground, right click should remove (and same contextual idea of still panning if you hold down Shift, like it works for left click)
+56. Moving the camera should be a lot smoother, currently it jumps up and down depending on the terrain. It should be smoother when closer to the ground and disregard the height map entirely once you're far enough away
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
@@ -86,6 +93,11 @@ All in the viewer (`crates/isostate-viewer`); nothing in the core. The viewer's 
 Pictures, taken with no window (CONTRIBUTING.md): [the clock and the News panel](../shots/contrib/lexi/clock-and-news.jpg) in a new family game, and [the ideas timeline](../shots/contrib/lexi/ideas-timeline.jpg) in a sandbox in 1850 with Coke blast furnace under the pointer. The camera, Ctrl+Z and the typing want trying at a window.
 
 - **Typing a number on the start page** (Lexi 42). Click the value of Island, Families, Last year, Opens in or any of the island's settings, and type. Enter, Tab or a press elsewhere puts it in, and Escape lets it go. A number out of range goes in at the nearest value the field can take, and the page says so. A unit test holds the rules (`start_page.rs`, `Choices::type_in`).
+
+### The second round (29 November 2026, evening)
+
+- **The right button takes away with the Ground tool** (Lexi 55). With the tool in hand, a right press or drag takes the kind away, whichever way the chips say. The left button does what the chips say, as before. With Shift, Ctrl or Alt held, the right button turns and tilts the view as usual, as the left pans (`ground.rs`, `paint`; `main.rs`, `camera_input`).
+- **The view's height eases smoothly, and not at all from afar** (Lexi 56). The middle of the view used to follow the ground at the one point under it, eased to within about a tenth of a second, so it bobbed with every knoll. It now follows the ground averaged over a ring a tenth of the view's distance across, and eases there in about a third of a second. From 20 cells away it is drawn down to the sea's level, which it reaches at 60 cells, beyond which the ground's shape is not looked at (`main.rs`, `view_level`). How it feels wants trying at a window: the numbers are a first guess.
 
 ## Questions for Stella
 
