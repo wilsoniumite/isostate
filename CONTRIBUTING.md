@@ -58,6 +58,14 @@ Leave alone: `docs/BACKLOG.md`, `docs/DEVLOG.md` and the other backlog pages. Th
 - If anything under `crates/isostate-core` changed: `python crates/isostate-core/run_tests.py --profile work --quick` while working, and the whole set (no `--quick`) once before pushing.
 - If you changed what the screen shows, look at it. At a window that means `cargo run -p isostate-viewer`. With no window, the viewer takes pictures (`--shot PATH`, `--page-shot PATH`, `--shots DIR`; `cargo run -p isostate-viewer -- --help` lists them). A picture of the change goes on your notes page under "Done on the branch", linked from `docs/shots/contrib/<name>/`.
 
+**Pictures from a cloud session** (tried on 29 November 2026). A cloud machine has no screen and no graphics card, but the viewer renders in software under a virtual display. It needs Rust 1.97.1 or newer (`rustup update stable`) and, on Ubuntu, `apt-get install -y libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev mesa-vulkan-drivers xvfb`. The first `cargo build -p isostate-viewer` on a fresh machine takes about 18 minutes. After that, a picture of a new game's opening view takes about two minutes:
+
+```bash
+ISOSTATE_SAVES=/tmp/shot-saves xvfb-run -a -s "-screen 0 1600x1000x24" target/debug/isostate-viewer --new --size 1600x1000 --shot out.png --wait 300
+```
+
+`ISOSTATE_SAVES` keeps test games out of the real saves folder. `--page-shot out.png` takes the start page instead, in a few seconds. Software rendering is slow, so judge the picture, not the frame rate. Anything about how it feels to play (the camera, timing, dragging) needs a real window, on the contributor's own computer.
+
 A push that breaks the build is mended at once, before anything else.
 
 ## Your notes page
