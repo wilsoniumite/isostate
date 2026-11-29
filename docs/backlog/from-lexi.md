@@ -65,11 +65,30 @@ From a playtest of the family game and the sandbox's tools, sent as a text file 
 
 ## Done on the branch
 
-Nothing yet. A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
+A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
+
+### The first round of the interface (29 November 2026)
+
+All in the viewer (`crates/isostate-viewer`); nothing in the core. The viewer's README says each where it describes the thing changed.
+
+- **The map follows the pointer** (Lexi 1). A left drag holds the spot of ground it began on under the pointer, so the map moves exactly as far as the hand. Until now it ran ahead of the pointer at one and a half to two times its pace (`main.rs`, `camera_input`).
+- **The wheel zooms to the pointer** (Lexi 2). The spot under the pointer stays under it as the view comes closer or stands back. Shift and the wheel zoom on the middle of the view, as before. Her note offered Shift as the way in; this makes the pointer the usual way and Shift the old one (see Questions).
+- **The pointer stays put while the view turns** (Lexi 31). On a right drag the pointer is hidden and held, and it comes back where it was when the button comes up.
+- **The map moves while the Ground tool is in hand** (Lexi 7). With Shift, Ctrl or Alt held, a left drag pans instead of painting (`ground.rs`, `paint`).
+- **A smaller Small brush** (Lexi 17). Small is one square across. The three sizes there were (three, five and seven squares) are now Middling, Large and Very large. The core already took a size of 0, so nothing changed there.
+- **The clock as one word** (Lexi 11). Play / Pause, then - and + either side of the speed's name, in place of six buttons. Play is lit in the accent while the clock is stopped, and a step that can go no further is greyed. - and + change the speed without starting or stopping the clock, as Up and Down do. A script's `click:Fast` and the like still work (`ui.rs`, `script.rs`).
+- **News that takes you there** (Lexi 3). A piece of news about a place, in the News panel or as a pop-up, is a button: pressed, it takes the view there and opens the note on the town or the spot, as the Hand tab's rows already did. The simulation already wrote the square into each piece of news; nothing read it until now. News about a family and nowhere in particular is not a button yet.
+- **The news's head stays put** (Lexi 51). "12 items up to 1761" and the filter (Showing major) stand above the list and no longer scroll away with it.
+- **Close buttons** (Lexi 6). The side panel (News, Markets, Family, and the rest) and the note on what was clicked each have a Close at the top right. The ideas timeline, the Making panel and the cards had one already.
+- **The ideas timeline: fold all, and a mark's year** (Lexi 6, Lexi 9). Fold all and Open all at its head fold every group to its name, or open them all. On the row under the pointer, the mark of a find (or of a pin) is drawn half as large again, and its year stands over it (`ideas_plate.rs`).
+- **Ctrl+Z takes back the last edit** (Lexi 23). In a sandbox, Ctrl+Z (Cmd+Z on a Mac) does what Take back the last edit does, under the same guards. It does nothing while a note is being typed. H's card lists it.
+- **The ring goes with the edit** (Lexi 24). When an edit is taken back, the ring of the last click goes too, since it no longer marks anything done (`take_back.rs`).
+- **Typing a number on the start page** (Lexi 42). Click the value of Island, Families, Last year, Opens in or any of the island's settings, and type. Enter, Tab or a press elsewhere puts it in, and Escape lets it go. A number out of range goes in at the nearest value the field can take, and the page says so. A unit test holds the rules (`start_page.rs`, `Choices::type_in`).
 
 ## Questions for Stella
 
-None yet.
+- **Lexi 2, which way round.** Lexi suggested zooming to the pointer while Shift is held. It is built the other way: the wheel zooms to the pointer, and Shift zooms to the middle, because most map games behave like that. One line changes it back.
+- **Lexi 43, deleting and copying saved games: not done.** The saves are built so that a game cannot be lost (`saves.rs`, its head: one autosave an island, earlier years and earlier games kept beside it, a lock). A delete and a copy both need a decision first. Should a delete remove the file, or move it aside where it can be got back? And since the autosave's name is the island and its families, where does a copy go, and under what name, so that it is not mistaken for the island's own game? Found along the way, piece 1, is about the same files.
 
 ## A first sort
 

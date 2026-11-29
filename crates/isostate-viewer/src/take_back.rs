@@ -176,6 +176,8 @@ fn may_take_back(tl: &Timeline, data: &Data, live: &Live, game: &Game, running: 
 #[allow(clippy::too_many_arguments)]
 fn press(
     q: Query<&Interaction, (Changed<Interaction>, With<TakeBackChip>)>,
+    keys: Res<ButtonInput<KeyCode>>,
+    note: Option<Res<crate::note::NoteLine>>,
     mut undo: ResMut<Undo>,
     mut tl: ResMut<Timeline>,
     data: Res<Data>,
@@ -185,7 +187,15 @@ fn press(
     mut toasts: ResMut<Toasts>,
     time: Res<Time>,
 ) {
-    if !q.iter().any(|i| *i == Interaction::Pressed) {
+    // Ctrl+Z (Cmd+Z on a Mac) is the tray's chip pressed (Lexi 23), unless a note is being typed
+    let undo_key = keys.just_pressed(KeyCode::KeyZ)
+        && keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::SuperLeft, KeyCode::SuperRight])
+        && !note.is_some_and(|n| n.open());
+    if !undo_key && !q.iter().any(|i| *i == Interaction::Pressed) {
+        return;
+    }
+    // (a second press while the first is out is let be)
+    if undo.out() {
         return;
     }
     let now = time.elapsed_secs();
@@ -217,7 +227,8 @@ fn send(mut undo: ResMut<Undo>, live: Res<Live>, game: Res<Game>) {
 }
 
 /// The answer: a toast in the hand's ink, or the refusal in red.
-fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+#[allow(clippy::too_many_arguments)]
+fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>, mut picked: ResMut<crate::Picked>) {
     let Some(at) = undo.sent else { return };
     if game.busy || game.answered <= at {
         return;
@@ -228,6 +239,9 @@ fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<
         Some((true, line)) if line.starts_with("Taken back") => {
             let said = taken_back_words(&undo.to, &undo.before);
             toasts.say("hand", &said, &when, time.elapsed_secs());
+            // the ring of the last click, which was very likely where the edit was made, goes with
+            // it: it no longer marks anything done (Lexi 24)
+            (picked.what, picked.at) = (None, None);
             println!("sandbox: {when}: {said}");
         }
         Some((_, why)) => {

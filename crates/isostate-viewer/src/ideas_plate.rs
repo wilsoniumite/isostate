@@ -90,6 +90,11 @@ struct PlateFoot;
 #[derive(Component, Clone)]
 struct FoldChip(String);
 
+/// The year of the mark on the row under the pointer, standing over the mark (Lexi 9: "hovering
+/// over the mark of year of invention should enlarge it and show the year").
+#[derive(Component)]
+struct MarkYear;
+
 /// The words of the head and the axis that follow the year, set in place each
 /// year without drawing the panel again.
 #[derive(Component, Clone, Copy, PartialEq)]
@@ -149,7 +154,7 @@ pub struct Plate {
 pub fn plugin(app: &mut App) {
     app.init_resource::<Plate>().add_systems(Startup, spawn_panel).add_systems(
         Update,
-        (open_close, scripted, ask, draw, folds, pointer, offers, draw_foot, painter).chain().after(game::pump).run_if(resource_exists::<Sandbox>).run_if(resource_exists::<Live>),
+        (open_close, scripted, ask, draw, folds, fold_all, pointer, mark_year, offers, draw_foot, painter).chain().after(game::pump).run_if(resource_exists::<Sandbox>).run_if(resource_exists::<Live>),
     );
 }
 
@@ -383,6 +388,8 @@ pub fn paint(p: &Plan, lit: Lit) -> (usize, usize, Vec<u8>) {
             continue;
         };
         let Some(r) = p.row(i) else { continue };
+        // the row under the pointer is lit, and its marks drawn larger (Lexi 9; `MarkYear` says the year)
+        let big = if lit.hover == Some(i) { 1.5 } else { 1.0 };
         if lit.hover == Some(i) {
             c.rect(0.0, top, p.w, top + LINE_H, LIT_ROW, 1.0);
         }
@@ -414,9 +421,9 @@ pub fn paint(p: &Plan, lit: Lit) -> (usize, usize, Vec<u8>) {
                 }
                 let x = p.x(y as f64);
                 if r.by_hand {
-                    c.diamond(x, mid, 5.0, HAND, 1.0);
+                    c.diamond(x, mid, 5.0 * big, HAND, 1.0);
                 } else {
-                    c.dot(x, mid, 4.0, DARK, 1.0);
+                    c.dot(x, mid, 4.0 * big, DARK, 1.0);
                 }
             }
             None => {
@@ -430,7 +437,7 @@ pub fn paint(p: &Plan, lit: Lit) -> (usize, usize, Vec<u8>) {
                     Some((py, PinWhen::In)) => {
                         let x = p.x(py as f64);
                         c.rect(xn, mid - 0.75, x, mid + 0.75, HAND, 0.9);
-                        c.diamond(x, mid, 5.0, HAND, 1.0);
+                        c.diamond(x, mid, 5.0 * big, HAND, 1.0);
                     }
                     Some((py, PinWhen::NotBefore)) => {
                         let x = p.x(py as f64);
@@ -711,7 +718,16 @@ fn draw(
                             Interaction::default(),
                             RelativeCursorPosition::default(),
                             PlateChart,
-                        ));
+                        )).with_children(|chart| {
+                            chart.spawn((
+                                Node { position_type: PositionType::Absolute, display: Display::None, padding: UiRect::axes(Val::Px(5.0), Val::Px(0.0)), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() },
+                                BackgroundColor(INK),
+                                GlobalZIndex(40),
+                                MarkYear,
+                            )).with_children(|m| {
+                                m.spawn(text(&f, "", 12.0, Color::WHITE));
+                            });
+                        });
                     });
                 },
             );
@@ -810,8 +826,39 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, ideas: Option<&IslandIde
                 col.spawn(text(f, "The clock is looking back: the panel is of the present, and the hand works only there.", 11.5, MUTED));
             }
         });
-        crate::family::chip_button(row, f, "Close", false, INK, ClosePlate);
+        // every group folded to its name at once, or opened again: the whole panel is long (Lexi 6)
+        if ideas.is_some() {
+            row.spawn(Node { column_gap: Val::Px(6.0), flex_shrink: 0.0, ..default() }).with_children(|b| {
+                crate::family::chip_button(b, f, FOLD_ALL, false, INK, FoldAll(true));
+                crate::family::chip_button(b, f, OPEN_ALL, false, INK, FoldAll(false));
+                crate::family::chip_button(b, f, "Close", false, INK, ClosePlate);
+            });
+        } else {
+            crate::family::chip_button(row, f, "Close", false, INK, ClosePlate);
+        }
     });
+}
+
+const FOLD_ALL: &str = "Fold all";
+const OPEN_ALL: &str = "Open all";
+
+/// Fold every group (true) or open every group (false).
+#[derive(Component, Clone, Copy)]
+struct FoldAll(bool);
+
+fn fold_all(q: Query<(&Interaction, &FoldAll), Changed<Interaction>>, mut plate: ResMut<Plate>) {
+    for (i, all) in &q {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        let groups: Vec<String> = plate.plan.as_ref().map(|pl| pl.ideas.groups.iter().map(|g| g.name.clone()).collect()).unwrap_or_default();
+        if all.0 {
+            plate.folded.extend(groups);
+        } else {
+            plate.folded.clear();
+        }
+        plate.folds += 1;
+    }
 }
 
 /// The years across, over the chart.
@@ -944,6 +991,42 @@ fn pointer(
                         println!("ideas: {why}");
                     }
                 }
+            }
+        }
+    }
+}
+
+/// The year of the hovered row's mark: its find, or the year it is pinned to or held
+/// back until, over the mark; nothing on a row with no year to say, or while a mark is dragged
+/// (the foot says that year).
+fn mark_year(plate: Res<Plate>, mut label: Query<(&mut Node, &Children), With<MarkYear>>, mut texts: Query<&mut Text>) {
+    let Ok((mut node, ch)) = label.single_mut() else { return };
+    let said = plate.plan.as_ref().zip(plate.hover).filter(|_| plate.drag.is_none()).and_then(|(pl, line)| {
+        let r = pl.row(line)?;
+        let year = match (r.found, r.pin) {
+            (Some(y), _) if !r.at_start => y,
+            (None, Some((y, _))) => y,
+            _ => return None,
+        };
+        Some((pl.x(year as f64), line as f32 * LINE_H, year))
+    });
+    match said {
+        Some((x, top, year)) => {
+            node.display = Display::Flex;
+            node.left = Val::Px(x - 16.0);
+            node.top = Val::Px((top - 13.0).max(0.0));
+            for c in ch.iter() {
+                if let Ok(mut t) = texts.get_mut(c) {
+                    let y = year.to_string();
+                    if t.0 != y {
+                        t.0 = y;
+                    }
+                }
+            }
+        }
+        None => {
+            if node.display != Display::None {
+                node.display = Display::None;
             }
         }
     }

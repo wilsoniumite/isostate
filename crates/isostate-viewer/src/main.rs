@@ -788,6 +788,8 @@ struct ShotPlan {
 struct Toast {
     kind: String,
     title: String,
+    /// the square the news is about, if it is about one: a click on the toast goes there (Lexi 3)
+    cell: Option<usize>,
     /// what stands over it beside its kind: the month it is dated in
     when: String,
     /// when it went up, in seconds since the app started
@@ -808,7 +810,7 @@ struct Toasts {
 impl Toasts {
     /// Put up a line that is not news of the island: what became of the player's orders.
     fn say(&mut self, kind: &str, title: &str, when: &str, now: f32) {
-        self.shown.push(Toast { kind: kind.to_string(), title: title.to_string(), when: when.to_string(), since: now });
+        self.shown.push(Toast { kind: kind.to_string(), title: title.to_string(), cell: None, when: when.to_string(), since: now });
         self.fresh = true;
     }
 }
@@ -822,7 +824,7 @@ fn news_toasts(events: &[replay::Event], from: f32, to: f32, known: usize, now: 
     events
         .iter()
         .filter(|e| e.major() && e.year <= to && (e.year > from || (e.seq >= known && e.year > to - 1.0)))
-        .map(|e| Toast { kind: e.kind.clone(), title: e.title.clone(), when: clock::news_month(e.year), since: now })
+        .map(|e| Toast { kind: e.kind.clone(), title: e.title.clone(), cell: e.cell.and_then(|c| usize::try_from(c).ok()), when: clock::news_month(e.year), since: now })
         .collect()
 }
 
@@ -1400,7 +1402,7 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, labels, toasts, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
 }
 
 // ------------------------------------------------------------------ world setup
@@ -1923,6 +1925,36 @@ fn advance_time(time: Res<Time>, mut tl: ResMut<Timeline>, data: Res<Data>, game
 
 // ------------------------------------------------------------------ camera
 
+/// What a drag with the mouse is holding on to, from one frame to the next.
+#[derive(Default)]
+struct Drag {
+    /// a drag belongs to the map only if it started on the map: left, right
+    on_map: [bool; 2],
+    /// the spot on the ground the left button took hold of: while it is held, that spot stays
+    /// under the pointer (Lexi 1: the map ran away from the pointer at 1.5 to 2 times its speed)
+    anchor: Option<Vec3>,
+    /// where the pointer stood when the right button went down, to be put back there when it
+    /// comes up: the pointer is hidden while the view turns, rather than wandering off over the
+    /// window (Lexi 31)
+    turn_from: Option<Vec2>,
+}
+
+/// The ray from the eye of an orbit through a point of the window.
+fn orbit_ray(o: &Orbit, cam: &Camera, at: Vec2) -> Option<Ray3d> {
+    cam.viewport_to_world(&GlobalTransform::from(orbit_transform(o)), at).ok()
+}
+
+/// Where a ray meets the level plane at height `y`, if it comes down to it ahead of the eye.
+fn on_level(ray: Ray3d, y: f32) -> Option<Vec3> {
+    let dy = ray.direction.y;
+    if dy > -1e-3 {
+        return None;
+    }
+    let t = (y - ray.origin.y) / dy;
+    (t > 0.0).then(|| ray.origin + *ray.direction * t)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn camera_input(
     keys: Res<ButtonInput<KeyCode>>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -1932,37 +1964,104 @@ fn camera_input(
     mut o: ResMut<Orbit>,
     data: Res<Data>,
     ui: Res<UiState>,
-    mut on_map: Local<[bool; 2]>,
+    mut drag: Local<Drag>,
     brush: Option<Res<ground::Brush>>,
+    mut windows: Query<(&mut Window, &mut bevy::window::CursorOptions), With<bevy::window::PrimaryWindow>>,
+    cams: Query<&Camera, With<MainCam>>,
 ) {
     let dt = time.delta_secs();
-    // (with the brush in hand a drag with the left button paints, ground.rs)
-    let painting = brush.is_some_and(|b| b.in_hand());
+    // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
+    // held makes it a drag of the map again, so the view can move without putting the brush
+    // down: Lexi 7)
+    let modifier = keys.any_pressed([
+        KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::AltLeft, KeyCode::AltRight,
+    ]);
+    let painting = brush.is_some_and(|b| b.in_hand()) && !modifier;
     let fwd = Vec3::new(-o.yaw.sin(), 0.0, -o.yaw.cos());
     let right = Vec3::new(o.yaw.cos(), 0.0, -o.yaw.sin());
     let pan = o.dist * 0.0016;
-    // a drag belongs to the map only if it started on the map
+    let cam = cams.iter().next();
+    let mut window = windows.single_mut().ok();
+    let pointer = window.as_ref().and_then(|(w, _)| w.cursor_position());
     for (i, b) in [MouseButton::Left, MouseButton::Right].into_iter().enumerate() {
         if buttons.just_pressed(b) {
-            on_map[i] = !ui.hover;
+            drag.on_map[i] = !ui.hover;
         }
     }
-    if buttons.pressed(MouseButton::Left) && on_map[0] && !painting {
-        let d = motion.delta;
-        o.target -= right * d.x * pan;
-        o.target += fwd * d.y * pan;
+    // the left button takes hold of the ground under the pointer
+    if buttons.just_pressed(MouseButton::Left) {
+        drag.anchor = match (cam, pointer) {
+            (Some(cam), Some(at)) if drag.on_map[0] => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)),
+            _ => None,
+        };
     }
-    if buttons.pressed(MouseButton::Right) && on_map[1] {
+    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting {
+        let held = match (drag.anchor, cam, pointer) {
+            (Some(anchor), Some(cam), Some(at)) => orbit_ray(&o, cam, at).and_then(|r| on_level(r, anchor.y)).map(|hit| anchor - hit),
+            _ => None,
+        };
+        match held {
+            // a shift as long as the view is far is a pointer near the horizon: let it go
+            Some(shift) if shift.length() < o.dist * 2.0 => {
+                o.target.x += shift.x;
+                o.target.z += shift.z;
+            }
+            Some(_) => {}
+            // no hold on the ground (the pointer was over the sky, or no window): the old drag
+            None => {
+                let d = motion.delta;
+                o.target -= right * d.x * pan;
+                o.target += fwd * d.y * pan;
+            }
+        }
+    }
+    if !buttons.pressed(MouseButton::Left) {
+        drag.anchor = None;
+    }
+    // the right button turns and tilts the view, with the pointer hidden and held still
+    if buttons.just_pressed(MouseButton::Right) && drag.on_map[1] {
+        if let Some((w, c)) = window.as_mut() {
+            drag.turn_from = w.cursor_position();
+            c.visible = false;
+            c.grab_mode = bevy::window::CursorGrabMode::Locked;
+        }
+    }
+    if buttons.pressed(MouseButton::Right) && drag.on_map[1] {
         let d = motion.delta;
         o.yaw -= d.x * 0.005;
         o.pitch = (o.pitch + d.y * 0.004).clamp(0.22, 1.5);
+    }
+    if !buttons.pressed(MouseButton::Right) {
+        if let Some(from) = drag.turn_from.take() {
+            if let Some((w, c)) = window.as_mut() {
+                c.visible = true;
+                c.grab_mode = bevy::window::CursorGrabMode::None;
+                w.set_cursor_position(Some(from));
+            }
+        }
     }
     let lines = match scroll.unit {
         MouseScrollUnit::Line => scroll.delta.y,
         MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
     };
     if lines != 0.0 && !ui.hover {
+        // the wheel draws in on the spot under the pointer, which stays under it (Lexi 2);
+        // with Shift held it draws in on the middle of the view, as it always did
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        let spot = match (cam, pointer) {
+            (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
+            _ => None,
+        };
         o.dist = (o.dist * (-lines * 0.12).exp()).clamp(shots::CLOSE_DIST, shots::FURTHEST_DIST);
+        if let Some((cam, at, p)) = spot {
+            if let Some(now) = orbit_ray(&o, cam, at).and_then(|r| on_level(r, p.y)) {
+                let shift = p - now;
+                if shift.length() < o.dist * 2.0 {
+                    o.target.x += shift.x;
+                    o.target.z += shift.z;
+                }
+            }
+        }
     }
     let kp = o.dist * 0.8 * dt;
     let mut mv = Vec3::ZERO;
@@ -2074,7 +2173,11 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             ))
             .with_children(|p| {
                 let card = p.target_entity();
-                p.spawn((text(f, "", 20.0, INK), InspectTitle));
+                // the title, and Close, which puts the note away as Escape does (Lexi 6)
+                p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
+                    row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }));
+                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
+                });
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
                     p.spawn((text(f, "", 14.0, MUTED), InspectText));
                     // a firm's card, as terms and numbers (firm_card.rs)
@@ -2203,6 +2306,8 @@ fn labels(
     }
 }
 
+// (a toast about a place is a button: Interaction is deprecated in Bevy 0.20, see the note at the top of ui.rs)
+#[allow(deprecated)]
 fn toasts(
     mut commands: Commands,
     mut st: ResMut<Toasts>,
@@ -2268,7 +2373,7 @@ fn toasts(
     let shown = st.shown.clone();
     commands.entity(boxe).with_children(|p| {
         for e in shown.iter().rev() {
-            p.spawn((
+            let mut toast = p.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,
                     padding: UiRect::new(Val::Px(14.0), Val::Px(12.0), Val::Px(8.0), Val::Px(10.0)),
@@ -2279,13 +2384,41 @@ fn toasts(
                 BackgroundColor(PAPER),
                 BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.16), Val::Px(0.0), Val::Px(2.0), Val::Px(0.0), Val::Px(8.0)),
                 BorderColor::all(kind_colour(&e.kind)),
-            ))
-            .with_children(|q| {
+            ));
+            if let Some(c) = e.cell.filter(|&c| c < r.n) {
+                toast.insert((Interaction::default(), bevy::ui::FocusPolicy::Block, ToastPlace(c)));
+            }
+            toast.with_children(|q| {
                 q.spawn(text(f, &format!("{} \u{00b7} {}", kind_label(&e.kind), e.when), 13.0, kind_colour(&e.kind)));
                 q.spawn(text(f, &e.title, 18.0, INK));
             });
         }
     });
+}
+
+/// The note on what was clicked: its Close.
+#[derive(Component)]
+struct CloseNote;
+
+#[allow(deprecated)]
+fn close_note(q: Query<&Interaction, (Changed<Interaction>, With<CloseNote>)>, mut picked: ResMut<Picked>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        (picked.what, picked.at) = (None, None);
+    }
+}
+
+/// A toast about a place: pressed, it takes the view there and opens the note on it (Lexi 3).
+#[derive(Component)]
+struct ToastPlace(usize);
+
+#[allow(deprecated)]
+fn toast_clicks(mut q: Query<(&Interaction, &ToastPlace, &mut BackgroundColor), Changed<Interaction>>, data: Res<Data>, mut o: ResMut<Orbit>, mut picked: ResMut<Picked>) {
+    for (i, t, mut bg) in &mut q {
+        bg.0 = if *i == Interaction::None { PAPER } else { ui::PAPER_2 };
+        if *i == Interaction::Pressed {
+            hand_tab::go_to(&data, &mut o, &mut picked, t.0);
+        }
+    }
 }
 
 // ------------------------------------------------------------------ headless screenshots

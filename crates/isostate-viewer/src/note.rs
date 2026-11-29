@@ -271,6 +271,11 @@ pub struct NoteLine {
 }
 
 impl NoteLine {
+    /// The line is open, or opening: the keyboard is its.
+    pub fn open(&self) -> bool {
+        !matches!(self.stage, Stage::Shut)
+    }
+
     /// For a script's print: whether it is open, and what is typed.
     pub fn said(&self) -> String {
         match self.stage {

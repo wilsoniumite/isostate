@@ -1009,7 +1009,18 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Click(label) => {
                 match find_button(world, &label) {
                     Ok(e) => press(world, sc, e),
-                    Err(why) => println!("script: no click: {why}"),
+                    // the clock had a button for each speed until Lexi 11 put them under one
+                    // word with a step either side: a click on a speed's old button sets that
+                    // speed and plays, and one on Pause stops the clock, as they did
+                    Err(why) => match crate::clock::SPEEDS.iter().find(|s| s.name.eq_ignore_ascii_case(&label)) {
+                        Some(s) => {
+                            let mut tl = world.resource_mut::<Timeline>();
+                            tl.speed = s.rate;
+                            tl.playing = true;
+                        }
+                        None if label.eq_ignore_ascii_case("Pause") => world.resource_mut::<Timeline>().playing = false,
+                        None => println!("script: no click: {why}"),
+                    },
                 }
                 frame = true;
             }

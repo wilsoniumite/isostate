@@ -38,24 +38,26 @@ use crate::{Data, MainCam, Timeline, Toasts};
 /// the Deposits view's first five kinds (`overlay::KINDS`).
 pub const KIND_WORDS: [&str; 5] = ["Coal", "Iron ore", "Clay", "Stone", "Timber"];
 /// The words of the sizes' chips, and how far each reaches from a square the
-/// brush passes over (`edits::stroke`): three, five and seven squares across.
-pub const SIZE_WORDS: [&str; 3] = ["Small", "Middling", "Large"];
-pub const SIZES: [u8; 3] = [1, 2, 3];
-const ACROSS: [&str; 3] = ["three", "five", "seven"];
+/// brush passes over (`edits::stroke`): one, three, five and seven squares
+/// across. Small was three squares until Lexi 17 ("the Small should be
+/// smaller"); the three that were are now Middling, Large and Very large.
+pub const SIZE_WORDS: [&str; 4] = ["Small", "Middling", "Large", "Very large"];
+pub const SIZES: [u8; 4] = [0, 1, 2, 3];
+const ACROSS: [&str; 4] = ["one square", "three squares", "five squares", "seven squares"];
 
 /// The tool's line: what a press or a drag will now do.
 pub fn hint(kind: usize, size: usize, lay: bool) -> String {
     let g = Ground::ALL[kind.min(Ground::ALL.len() - 1)];
     let wide = ACROSS[size.min(ACROSS.len() - 1)];
     match (g, lay) {
-        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} squares across, wherever woods may stand. The woods are cut and grow by their own rule."),
-        (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} squares across, are taken away, and no timber comes of them."),
+        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} across, wherever woods may stand. The woods are cut and grow by their own rule."),
+        (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} across, are taken away, and no timber comes of them."),
         (_, true) => format!(
-            "Press or drag on the map: {} is laid down under the brush, {wide} squares across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays.",
+            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays.",
             g.label()
         ),
         (_, false) => format!(
-            "Press or drag on the map: the {} under the brush, {wide} squares across, is taken away. A working on it raises nothing more there, and the mines' rule gives it up once it has stood idle.",
+            "Press or drag on the map: the {} under the brush, {wide} across, is taken away. A working on it raises nothing more there, and the mines' rule gives it up once it has stood idle.",
             g.label()
         ),
     }
@@ -190,6 +192,7 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
 #[allow(clippy::too_many_arguments)]
 fn paint(
     buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<(&Camera, &GlobalTransform), With<MainCam>>,
     ui: Res<UiState>,
@@ -221,7 +224,11 @@ fn paint(
             None => release = true,
         }
     } else {
-        begin = buttons.just_pressed(MouseButton::Left) && !ui.hover;
+        // Shift, Ctrl or Alt held: the press moves the map instead (camera_input; Lexi 7)
+        let modifier = keys.any_pressed([
+            KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::AltLeft, KeyCode::AltRight,
+        ]);
+        begin = buttons.just_pressed(MouseButton::Left) && !ui.hover && !modifier;
         if buttons.pressed(MouseButton::Left) && (begin || brush.stroke.is_some()) {
             next = square_under_pointer(&windows, &cams, &data);
         }
@@ -334,7 +341,8 @@ mod tests {
             assert!(((a % 10) - (b % 10)).abs() <= 1 && ((a / 10) - (b / 10)).abs() <= 1, "{l:?}");
         }
         assert_eq!(line(7, 7, 10), vec![7]);
-        assert!(hint(0, 1, true).contains("coal is laid down") && hint(0, 1, true).contains("five squares across"));
+        assert!(hint(0, 2, true).contains("coal is laid down") && hint(0, 2, true).contains("five squares across"));
+        assert!(hint(0, 0, true).contains("one square across"));
         assert!(hint(4, 0, false).contains("no timber"));
         let at = |c: usize| format!("{}, {}", c % 10, c / 10);
         let near = |_: usize| Some("Melbourne".to_string());

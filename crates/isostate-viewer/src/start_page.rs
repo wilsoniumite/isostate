@@ -540,6 +540,62 @@ impl Choices {
         }
     }
 
+    /// Whether a number can be typed into the field (`type_in`).
+    pub fn typed(f: Field) -> bool {
+        matches!(f, Field::Seed | Field::Families | Field::To | Field::Advance | Field::Isle(_))
+    }
+
+    /// Put a typed number into a field. Anything but digits and a point is let
+    /// go of ("1,000 m" is 1000). A number outside what the field can be is
+    /// brought to its nearest end, and one between the years a field offers to
+    /// the nearest of them; what was done is said. Err if there is no number.
+    pub fn type_in(&mut self, f: Field, typed: &str) -> Result<Option<String>, String> {
+        let digits: String = typed.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+        let v: f64 = digits.parse().map_err(|_| format!("\"{}\" is not a number", typed.trim()))?;
+        let nearest = |list: &[i64], x: f64| list.iter().copied().min_by(|a, b| (*a as f64 - x).abs().total_cmp(&(*b as f64 - x).abs())).unwrap_or(list[0]);
+        let mut said = None;
+        let mut fit = |got: f64, want: f64, words: String| {
+            if (got - want).abs() > 1e-9 {
+                said = Some(format!("{} is {words}: the nearest it can be.", f.label()));
+            }
+        };
+        match f {
+            Field::Seed => {
+                let n = v.round().clamp(1.0, u32::MAX as f64);
+                fit(n, v, n.to_string());
+                self.seed = n as u64;
+            }
+            Field::Families => {
+                let n = v.round().clamp(1.0, isostate_core::save::MAX_FAMILIES as f64);
+                fit(n, v, n.to_string());
+                self.families = n as usize;
+            }
+            Field::To => {
+                self.to = nearest(&LAST_YEARS, v);
+                fit(self.to as f64, v, self.to.to_string());
+                let can = self.advances();
+                if !can.contains(&self.advance) {
+                    self.advance = can.last().copied().unwrap_or(0);
+                }
+            }
+            Field::Advance => {
+                let years: Vec<i64> = self.advances().iter().map(|&a| 1751 + a as i64).collect();
+                let y = nearest(&years, v);
+                fit(y as f64, v, y.to_string());
+                self.advance = (y - 1751) as usize;
+            }
+            Field::Isle(i) => {
+                let landfall = self.landfall();
+                let (least, most) = range_of(i, landfall);
+                let x = v.clamp(least, most);
+                fit(x, v, setting_words(i, x));
+                *self.island.slot(i) = (x != default_of(i, landfall)).then_some(x);
+            }
+            _ => return Err(format!("{} takes no number", f.label())),
+        }
+        Ok(said)
+    }
+
     /// The line under a field: a term and a number where it can be, a short sentence where not.
     pub fn line(&self, f: Field) -> String {
         match f {
@@ -756,6 +812,10 @@ pub struct Page {
     /// a line from the page itself: what it could not do
     pub said: Option<String>,
     pub mode: Mode,
+    /// a number being typed into a field, in place of its value, until Enter, Tab or a press
+    /// elsewhere puts it in and Escape lets it go (Lexi 42: "click on the number to manually type
+    /// one in instead of only having + and -")
+    pub typing: Option<(Field, String)>,
     /// the arguments to start the program with, once chosen
     go: Option<Vec<String>>,
     /// when the program started, for saying how long the page took
@@ -846,6 +906,8 @@ struct Focusable(Focus);
 #[derive(Component, Clone, Copy)]
 enum Press {
     Step(Field, i32),
+    /// the value of a field that takes a number: pressed, a number is typed in its place
+    Type(Field),
     Pick(Field, usize),
     GoOn(usize),
     Draw,
@@ -966,7 +1028,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let focus = if saves.is_empty() || chose { Focus::Begin } else { Focus::Save(0) };
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let island_open = picture.as_ref().is_some_and(|p| p.island);
-    let page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), go: None, t0 };
+    let page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, go: None, t0 };
 
     let mut app = App::new();
     if let Some(p) = &picture {
@@ -1290,7 +1352,7 @@ fn field_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
 }
 
 /// A field's options as chips, or its value between - and +.
-fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &Choices) {
+fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &Choices, typing: Option<&str>) {
     let chip = |p: &mut ChildSpawnerCommands, label: &str, on: bool, press: Press| {
         p.spawn((
             Node { padding: UiRect::axes(Val::Px(11.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
@@ -1325,9 +1387,24 @@ fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &C
             Field::Isle(i) => (84.0, 15.0, if c.island_said().get(i).is_some() { CHOSEN } else { INK }),
             _ => (64.0, 17.0, INK),
         };
-        p.spawn(Node { min_width: Val::Px(width), justify_content: JustifyContent::Center, ..default() }).with_children(|v| {
-            v.spawn(ui::text(f, &c.value(field), size, ink));
-        });
+        let mut value = p.spawn(Node { min_width: Val::Px(width), justify_content: JustifyContent::Center, border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(7.0)), padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)), ..default() });
+        match typing {
+            // the number as typed so far, with a mark where the next figure goes
+            Some(t) => {
+                value.insert((BorderColor::all(CHOSEN), BackgroundColor(Color::WHITE))).with_children(|v| {
+                    v.spawn(ui::text(f, &format!("{t}|"), size, CHOSEN));
+                });
+            }
+            None => {
+                // a value that takes a number is a button: pressed, a number is typed in its place
+                if Choices::typed(field) {
+                    value.insert((BorderColor::all(Color::NONE), BackgroundColor(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Press::Type(field), tip("Type a number", "Click to type a number in. Enter or Tab puts it in, Escape lets it go.")));
+                }
+                value.with_children(|v| {
+                    v.spawn(ui::text(f, &c.value(field), size, ink));
+                });
+            }
+        }
         step(p, "+", 1);
         if field == Field::Seed {
             p.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(4.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(9.0)), margin: UiRect::left(Val::Px(6.0)), ..default() }, BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Draw), Press::Draw))
@@ -1403,8 +1480,32 @@ fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Inte
     }
 }
 
+/// Put in the number being typed, if any, and say what became of it.
+fn put_in(page: &mut Page) {
+    if let Some((f, typed)) = page.typing.take() {
+        if typed.trim().is_empty() {
+            return;
+        }
+        page.said = match page.choices.type_in(f, &typed) {
+            Ok(said) => said,
+            Err(why) => Some(format!("{why}.")),
+        };
+    }
+}
+
 fn act(page: &mut Page, press: Press) {
+    // a press anywhere puts in what was being typed (a press on the field being typed leaves it be)
+    if !matches!((press, &page.typing), (Press::Type(f), Some((t, _))) if f == *t) {
+        put_in(page);
+    }
     match press {
+        Press::Type(f) => {
+            if page.typing.is_none() {
+                page.typing = Some((f, String::new()));
+                page.said = None;
+            }
+            page.focus = Focus::Field(f);
+        }
         Press::Step(f, by) => {
             page.choices.step(f, by);
             page.focus = Focus::Field(f);
@@ -1465,8 +1566,50 @@ fn act(page: &mut Page, press: Press) {
 /// what has the focus; Enter (or Space) starts what is lit or presses a
 /// button; Escape closes More, or quits. A card open over the page (What's
 /// new, the backlog) has the keys to itself, and Escape closes it.
-fn keys(keys: Res<ButtonInput<KeyCode>>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, backlog: Res<crate::backlog_seen::BacklogCard>, mut buttons: Query<(&Focusable, &mut Interaction)>) {
+fn keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut typed: MessageReader<bevy::input::keyboard::KeyboardInput>,
+    mut page: ResMut<Page>,
+    wn: Res<crate::whats_new::WhatsNew>,
+    backlog: Res<crate::backlog_seen::BacklogCard>,
+    mut buttons: Query<(&Focusable, &mut Interaction)>,
+) {
+    use bevy::input::keyboard::Key;
+    // (read every frame, so that keys pressed before a number was begun are not taken for it)
+    let typed: Vec<_> = typed.read().filter(|k| k.state.is_pressed()).map(|k| k.logical_key.clone()).collect();
     if wn.open || backlog.open || page.go.is_some() {
+        return;
+    }
+    // a number being typed takes the keyboard: figures and a point, Backspace, Enter or Tab to
+    // put it in, Escape to let it go
+    if page.typing.is_some() {
+        for k in typed {
+            match k {
+                Key::Character(c) => {
+                    if let Some((_, t)) = page.typing.as_mut() {
+                        for ch in c.chars().filter(|ch| ch.is_ascii_digit() || *ch == '.') {
+                            if t.len() < 12 {
+                                t.push(ch);
+                            }
+                        }
+                    }
+                }
+                Key::Backspace => {
+                    if let Some((_, t)) = page.typing.as_mut() {
+                        t.pop();
+                    }
+                }
+                Key::Enter | Key::Tab => {
+                    put_in(&mut page);
+                    break;
+                }
+                Key::Escape => {
+                    page.typing = None;
+                    break;
+                }
+                _ => {}
+            }
+        }
         return;
     }
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
@@ -1548,7 +1691,8 @@ fn draw(
     for (e, b) in &boxes {
         commands.entity(e).despawn_children();
         let (field, c) = (b.0, page.choices.clone());
-        commands.entity(e).with_children(|p| lay_field(p, f, field, &c));
+        let typing = page.typing.as_ref().filter(|(t, _)| *t == field).map(|(_, s)| s.clone());
+        commands.entity(e).with_children(|p| lay_field(p, f, field, &c, typing.as_deref()));
     }
     for (mut t, l) in &mut lines {
         t.0 = page.choices.line(l.0);
@@ -2132,7 +2276,7 @@ mod tests {
         let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
         assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
         // the window's choices go with it
-        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, go: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, go: None, t0: std::time::Instant::now() };
         page.choices.step(Field::Size, -1);
         assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
         assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
@@ -2196,7 +2340,7 @@ mod tests {
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
         let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0 };
-        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, go: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, go: None, t0: std::time::Instant::now() };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
             page.more = more;
@@ -2309,5 +2453,32 @@ mod tests {
         }
         assert_eq!(ago(1_000, 1_000 + 7_300), "2 h ago");
         assert_eq!(ago(0, 3 * 86_400 + 5), "3 days ago");
+    }
+
+    #[test]
+    fn a_typed_number_goes_in_at_the_nearest_it_can_be() {
+        let mut c = Choices::default();
+        // an island by its number, any number
+        assert_eq!(c.type_in(Field::Seed, "4321"), Ok(None));
+        assert_eq!(c.seed, 4321);
+        // families: no more than a game can have, and it says so
+        let said = c.type_in(Field::Families, "500").unwrap();
+        assert_eq!(c.families, isostate_core::save::MAX_FAMILIES);
+        assert!(said.is_some());
+        // the last year: the nearest of those offered
+        c.type_in(Field::To, "1940").unwrap();
+        assert_eq!(c.to, 1950);
+        // the people of 1750, typed as the page writes them, and past their top
+        let people = SETTINGS.iter().position(|s| s.name == "people").unwrap();
+        c.type_in(Field::Isle(people), "200,000").unwrap();
+        assert_eq!(c.island_value(people), 200_000.0);
+        assert!(c.type_in(Field::Isle(people), "9999999").unwrap().is_some());
+        assert_eq!(c.island_value(people), range_of(people, false).1);
+        // the usual value is said as no setting at all
+        c.type_in(Field::Isle(people), &default_of(people, false).to_string()).unwrap();
+        assert_eq!(c.island_said().get(people), None);
+        // no number
+        assert!(c.type_in(Field::Seed, "abc").is_err());
+        assert!(Choices::typed(Field::Seed) && !Choices::typed(Field::Size));
     }
 }

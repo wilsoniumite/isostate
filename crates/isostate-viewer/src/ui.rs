@@ -197,11 +197,22 @@ pub enum TopPart {
     /// the tabs' card
     Tabs,
 }
+/// The clock's buttons: one that plays or pauses, saying which it will do, and
+/// a step slower and a step faster either side of the speed's name (Lexi 11:
+/// "a single word that you can speed up or slow down with a button on either
+/// side + a contextual pause/play button"). Until then there was a button for
+/// each speed and one to pause.
 #[derive(Component, Clone, Copy, PartialEq)]
 pub enum SpeedButton {
-    Pause,
-    Speed(f32),
+    PlayPause,
+    Slower,
+    Faster,
 }
+/// The name of the clock's speed, between its two steps.
+#[derive(Component)]
+pub struct SpeedWord;
+/// The widest the speed's name gets ("Fastest"), so the steps do not move.
+const SPEED_WORD_WIDTH: f32 = 62.0;
 #[derive(Component)]
 pub struct DateText;
 /// The small bar under the date: how far through its month the clock stands.
@@ -234,6 +245,20 @@ pub struct UiBlock;
 pub struct Hoverable;
 #[derive(Component)]
 pub struct NewsFilter;
+/// The side panel's Close.
+#[derive(Component)]
+pub struct ClosePanel;
+
+fn close_panel(mut ui: ResMut<UiState>, q: Query<&Interaction, (Changed<Interaction>, With<ClosePanel>)>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        ui.tab = None;
+    }
+}
+
+/// The side panel's lines that stand still above its list while the list
+/// scrolls: the news's count and its filter (Lexi 51). Empty for the other tabs.
+#[derive(Component)]
+pub struct PanelHead;
 /// Lists more of the news.
 #[derive(Component)]
 pub struct NewsMore;
@@ -293,7 +318,7 @@ pub struct ScrollThumb(pub Entity);
 pub fn plugin(app: &mut App) {
     app.init_resource::<UiState>().add_systems(PostStartup, setup_hud).add_systems(
         Update,
-        (button_colours, row_colours, hotkeys, tab_clicks, speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, timeline_knob, timeline_ticks).chain(),
+        (button_colours, row_colours, hotkeys, (tab_clicks, close_panel).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, timeline_knob, timeline_ticks).chain(),
     );
 }
 
@@ -527,11 +552,21 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         col.spawn((text(f, "", 11.5, MUTED), TextLayout::default().with_no_wrap(), StepNote));
                     });
                     mid.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
-                        for (label, b) in std::iter::once(("Pause", SpeedButton::Pause)).chain(clock::SPEEDS.iter().map(|s| (s.name, SpeedButton::Speed(s.rate)))) {
-                            row.spawn((button_node(CLOCK_BUTTON_PAD, 5.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, b)).with_children(|bt| {
-                                bt.spawn((text(f, label, 14.0, INK), TextLayout::default().with_no_wrap()));
+                        // Play or Pause, as wide as the wider of the two so nothing moves when it changes
+                        row.spawn((Node { min_width: Val::Px(58.0), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::PlayPause)).with_children(|bt| {
+                            bt.spawn((text(f, "Pause", 14.0, INK), TextLayout::default().with_no_wrap()));
+                        });
+                        row.spawn(Node { margin: UiRect::left(Val::Px(4.0)), align_items: AlignItems::Center, ..default() }).with_children(|sp| {
+                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Slower)).with_children(|bt| {
+                                bt.spawn((text(f, "-", 15.0, INK), TextLayout::default().with_no_wrap()));
                             });
-                        }
+                            sp.spawn(Node { width: Val::Px(SPEED_WORD_WIDTH + 12.0), justify_content: JustifyContent::Center, ..default() }).with_children(|w| {
+                                w.spawn((text(f, "", 14.0, INK), TextLayout::default().with_no_wrap(), SpeedWord));
+                            });
+                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Faster)).with_children(|bt| {
+                                bt.spawn((text(f, "+", 15.0, INK), TextLayout::default().with_no_wrap()));
+                            });
+                        });
                         if data.live {
                             // a month on, or on to the year's turn, then stop: the two rhythms of a turn
                             row.spawn((Node { margin: UiRect::left(Val::Px(6.0)), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, NextMonthButton)).with_children(|bt| {
@@ -606,7 +641,12 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
         ))
         .with_children(|p| {
             let card = p.target_entity();
-            p.spawn((text(f, "News", 22.0, INK), PanelTitle, Node { margin: UiRect::bottom(Val::Px(8.0)), ..default() }));
+            // the tab's name, and Close, which shuts the panel as its tab or its number key does (Lexi 6)
+            p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, margin: UiRect::bottom(Val::Px(8.0)), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }).with_children(|row| {
+                row.spawn((text(f, "News", 22.0, INK), PanelTitle));
+                small_button(row, f, "Close", ClosePanel);
+            });
+            p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelHead));
             scroll_list(p, card, Node { flex_grow: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(6.0), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelBody, |_| {});
         });
 
@@ -662,7 +702,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 let keys: &[(&str, &str)] = &[
                     ("Drag", "move across the island"),
                     ("Right-drag", "turn and tilt the view"),
-                    ("Scroll", "come closer or stand back"),
+                    ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view, Q and E to turn"),
                     ("Click", "ask about a works, a pit, a town or the country round it"),
                     ("Space", "start or stop the clock"),
@@ -681,7 +721,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("N", "a note in your words, kept with a picture of the screen"),
                     ("Esc", if sandbox { "put the tool down, or close the note about what you clicked" } else { "close the note about what you clicked" }),
                 ];
-                let f3: &[(&str, &str)] = if sandbox { &[("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
+                let f3: &[(&str, &str)] = if sandbox { &[("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
                 for &(key, what) in keys.iter().chain(std::iter::once(&tabs)).chain(more).chain(f3) {
                     c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() }).with_children(|row| {
                         row.spawn(Node { width: Val::Px(120.0), justify_content: JustifyContent::End, ..default() }).with_children(|kc| keycap(kc, f, key));
@@ -888,12 +928,56 @@ fn active_styles(
     for (t, i, ch, e) in &tabs {
         paint(e, ch, ui.tab == Some(t.0), i);
     }
+    // Play is lit while the clock is stopped, so a stopped clock is plain to see
     for (s, i, ch, e) in &speeds {
-        let on = match s {
-            SpeedButton::Pause => !tl.playing,
-            SpeedButton::Speed(v) => tl.playing && (tl.speed - v).abs() < 1e-3,
+        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, i);
+    }
+}
+
+/// The clock's words: Play or Pause, and the speed's name (muted while the clock is stopped).
+fn speed_words(
+    tl: Res<Timeline>,
+    buttons: Query<(&SpeedButton, &Children)>,
+    word: Query<Entity, With<SpeedWord>>,
+    mut texts: Query<&mut Text>,
+    mut cols: Query<&mut TextColor>,
+) {
+    let play = if tl.playing { "Pause" } else { "Play" };
+    // a step that can go no further is muted (after active_styles, which inks them)
+    let (slowest, fastest) = (clock::SPEEDS[0].rate, clock::SPEEDS[clock::SPEEDS.len() - 1].rate);
+    for (b, ch) in &buttons {
+        let end = match b {
+            SpeedButton::Slower => tl.speed <= slowest + 1e-4,
+            SpeedButton::Faster => tl.speed >= fastest - 1e-4,
+            SpeedButton::PlayPause => false,
         };
-        paint(e, ch, on, i);
+        if end {
+            for c in ch.iter() {
+                if let Ok(mut tc) = cols.get_mut(c) {
+                    tc.0 = MUTED;
+                }
+            }
+        }
+        if *b == SpeedButton::PlayPause {
+            for c in ch.iter() {
+                if let Ok(mut t) = texts.get_mut(c) {
+                    if t.0 != play {
+                        t.0 = play.to_string();
+                    }
+                }
+            }
+        }
+    }
+    let name = clock::speed_at(tl.speed).map_or_else(|| format!("{:.2}/s", tl.speed), |s| s.name.to_string());
+    for e in &word {
+        if let Ok(mut t) = texts.get_mut(e) {
+            if t.0 != name {
+                t.0 = name.clone();
+            }
+        }
+        if let Ok(mut c) = cols.get_mut(e) {
+            c.0 = if tl.playing { INK } else { MUTED };
+        }
     }
 }
 
@@ -916,14 +1000,16 @@ fn speed_clicks(mut tl: ResMut<Timeline>, data: Res<Data>, q: Query<(&Interactio
             continue;
         }
         match s {
-            SpeedButton::Pause => tl.playing = false,
-            SpeedButton::Speed(v) => {
+            // as Space does
+            SpeedButton::PlayPause => {
                 if !tl.playing && tl.t >= (data.r.ny - 1) as f32 && !data.live {
                     tl.t = 0.0;
                 }
-                tl.playing = true;
-                tl.speed = *v;
+                tl.playing = !tl.playing;
             }
+            // as Down and Up do: a stopped clock stays stopped at its new speed
+            SpeedButton::Slower => tl.speed = clock::step_speed(tl.speed, false),
+            SpeedButton::Faster => tl.speed = clock::step_speed(tl.speed, true),
         }
     }
 }
@@ -1263,6 +1349,7 @@ fn panel_rebuild(
     mut images: ResMut<Assets<Image>>,
     mut body: Query<(Entity, Option<&Children>, &mut ScrollPosition), With<PanelBody>>,
     mut title: Query<&mut Text, With<PanelTitle>>,
+    head: Query<(Entity, Option<&Children>), With<PanelHead>>,
     mut last_list: Local<Option<(Tab, NewsShow)>>,
     time: Res<Time>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
@@ -1302,6 +1389,12 @@ fn panel_rebuild(
             commands.entity(c).despawn();
         }
     }
+    let he = head.single().ok().map(|(he, ch)| {
+        for c in ch.into_iter().flat_map(|ch| ch.iter()) {
+            commands.entity(c).despawn();
+        }
+        he
+    });
     // another panel, or another choice of news, opens at its top
     if *last_list != Some((tab, ui.news)) {
         *last_list = Some((tab, ui.news));
@@ -1320,6 +1413,9 @@ fn panel_rebuild(
     // come may wait a moment to go into the run, and the goods would have no price to show)
     let by_month = ui.by_month.then(|| replay::month_reached(r, clock::series_month(tl.t).saturating_sub(1)));
     let stands = live.as_ref().map(|l| &l.standing).filter(|_| !past);
+    if let (Tab::News, Some(he)) = (tab, he) {
+        commands.entity(he).with_children(|p| news_head(p, &f, r, news_to, ui.news));
+    }
     commands.entity(be).with_children(|p| match tab {
         // (in a sandbox nobody's family is "Your family")
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
@@ -1399,14 +1495,23 @@ fn news_foot(listed: usize, n: usize) -> Option<String> {
     (n > listed).then(|| format!("The newest {listed} of {n} are listed."))
 }
 
-/// The news up to the end of `year`, newest first.
-fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize, player: Option<usize>) {
-    let wanted = |e: &replay::Event| match show {
+/// Whether a piece of news is among those `show` lists.
+fn news_wanted(e: &replay::Event, show: NewsShow) -> bool {
+    match show {
         NewsShow::Major => e.major(),
         NewsShow::All => true,
         NewsShow::Families => e.family.is_some(),
-    };
-    let n = r.header.events.iter().filter(|e| (e.year.floor() as i32) <= year && wanted(e)).count();
+    }
+}
+
+/// How many pieces of news `show` lists up to the end of `year`.
+fn news_count(r: &Replay, year: i32, show: NewsShow) -> usize {
+    r.header.events.iter().filter(|e| (e.year.floor() as i32) <= year && news_wanted(e, show)).count()
+}
+
+/// The news's count and its filter, above the list and still while it scrolls (Lexi 51).
+fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow) {
+    let n = news_count(r, year, show);
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, margin: UiRect::bottom(Val::Px(4.0)), ..default() }).with_children(|row| {
         row.spawn(text(f, &format!("{n} {} up to {year}", if n == 1 { "item" } else { "items" }), 13.0, MUTED));
         let label = match show {
@@ -1416,6 +1521,14 @@ fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: 
         };
         small_button(row, f, label, NewsFilter);
     });
+}
+
+/// The news up to the end of `year`, newest first. A piece about a place is a
+/// button: pressed, it takes the view there and opens the note on it, as a
+/// row of the Hand tab does (`hand_tab::HandRow`; Lexi 3).
+fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize, player: Option<usize>) {
+    let wanted = |e: &replay::Event| news_wanted(e, show);
+    let n = news_count(r, year, show);
     let mut shown = 0;
     for e in r.header.events.iter().rev() {
         if (e.year.floor() as i32) > year || !wanted(e) {
@@ -1425,9 +1538,16 @@ fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: 
             break;
         }
         shown += 1;
-        p.spawn(Node { column_gap: Val::Px(9.0), padding: UiRect::vertical(Val::Px(4.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() })
-            .insert(BorderColor::all(RULE))
-            .with_children(|row| {
+        let at = e.cell.and_then(|c| usize::try_from(c).ok()).filter(|&c| c < r.n);
+        let mut row = p.spawn((
+            Node { column_gap: Val::Px(9.0), padding: UiRect::new(Val::Px(4.0), Val::Px(4.0), Val::Px(4.0), Val::Px(4.0)), border: UiRect::bottom(Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::NONE),
+        ));
+        if let Some(c) = at {
+            row.insert((Interaction::default(), FocusPolicy::Block, crate::hand_tab::HandRow(c)));
+        }
+        row.with_children(|row| {
                 // family news in the family's colour, the player's own marked as such
                 let (colour, label) = match e.family {
                     Some(fi) if Some(fi) == player => (family::banner(fi), "Your family"),

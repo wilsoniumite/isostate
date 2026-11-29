@@ -160,11 +160,10 @@ pub struct Event {
     pub title: String,
     #[serde(default)]
     pub text: String,
-    /// The square the news is about, where it is about one. Nothing in the
-    /// viewer goes there yet (a click on a piece of news that took the camera
-    /// to its place would); kept because a live game fills it (live.rs).
+    /// The square the news is about, where it is about one: a click on the
+    /// news in the News or Hand tab takes the view there (`hand_tab::HandRow`).
+    /// A live game fills it (live.rs).
     #[serde(default)]
-    #[allow(dead_code)]
     pub cell: Option<i64>,
     /// the family the news is about
     #[serde(default)]
