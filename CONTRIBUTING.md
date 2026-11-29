@@ -34,6 +34,17 @@ When Claude works for a contributor, this is the routine. Tell the session "work
 4. **Push before the session ends**: `git push origin contrib/<name>`. A cloud session's machine is thrown away afterwards, and anything unpushed is lost.
 5. **Write down what you did** on your notes page under "Done on the branch" (below), in the same push.
 
+### Lexi's own PC: `C:\Isostate\Isostate.exe`
+
+Lexi keeps her branch in `C:\Isostate` and plays it from `Isostate.exe` in that folder. A session working in that folder keeps the program in step with the branch: **whenever the branch there changes** (`origin/main` merged in, a pull, a change of your own), before you stop:
+
+1. Ask Lexi to close the game if it is open (Windows will not replace a program that is running).
+2. Build it: `cargo build -p isostate-viewer --release`.
+3. Copy it over the old one: `Copy-Item target\release\isostate-viewer.exe C:\Isostate\Isostate.exe -Force`.
+4. Say which commit it was built from (`git log --oneline -1`).
+
+`Isostate.exe` is in `.gitignore`, so it never goes to GitHub. It runs from that folder as it is: the game carries its data inside it and reads only `docs\` beside it, for the backlog and What's new cards. A cloud session cannot reach the folder unless Lexi's PC is connected to it; if it is not, say so and do not claim the program was updated.
+
 ## What is yours to change, and what is not
 
 Fair game, as long as no piece in flight is working in the same file (look at "In flight" at the top of [docs/BACKLOG.md](docs/BACKLOG.md) and at `git branch -r` first; a clash costs both sides a day):

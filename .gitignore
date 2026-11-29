@@ -13,3 +13,6 @@ target/
 
 # Saved games, where there is no per-user folder to keep them in
 saves/
+
+# a contributor's own copy of the program, kept beside the code (CONTRIBUTING.md, "Lexi's own PC")
+/Isostate.exe
