@@ -62,6 +62,7 @@ mod shots;
 // the page a start with nothing on the command line opens (start_page.rs)
 mod start_page;
 mod take_back;
+mod naming;
 mod terrain;
 mod tips;
 mod town_ideas;
@@ -1238,6 +1239,7 @@ fn main() {
         .add_plugins(ideas_plate::plugin)
         .add_plugins(rulebook::plugin)
         .add_plugins(take_back::plugin)
+        .add_plugins(naming::plugin)
         .add_plugins(ground::plugin)
         .add_plugins(overlay::plugin)
         .add_plugins(traffic::plugin)
@@ -2205,7 +2207,11 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                 // the title, and Close, which puts the note away as Escape does (Lexi 6)
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
                     row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }));
-                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
+                    // Rename, shown while a town is picked (naming.rs; Lexi 22), and Close
+                    row.spawn(Node { flex_shrink: 0.0, column_gap: Val::Px(6.0), ..default() }).with_children(|b| {
+                        b.spawn((Node { display: Display::None, ..default() }, naming::RenameTown, Interaction::default())).with_children(|r| ui::small_button(r, f, "Rename", naming::RenameTownChip));
+                        ui::small_button(b, f, "Close", CloseNote);
+                    });
                 });
                 // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
                 // under its long rows, where it was hard to find (Lexi 16)
@@ -2287,6 +2293,9 @@ fn labels(
     mut q: Query<(&TownLabel, &mut Node, &mut Visibility, &Children)>,
     mut boxes: Query<&Children, Without<TownLabel>>,
     mut fonts: Query<&mut TextFont>,
+    mut inks: Query<&mut TextColor>,
+    mut pills: Query<&mut BackgroundColor, With<LabelPill>>,
+    mut texts: Query<&mut Text>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
     let r = &data.r;
@@ -2321,12 +2330,32 @@ fn labels(
                 node.left = Val::Px(v.x - 110.0);
                 node.top = Val::Px(v.y - 34.0);
                 *vis = Visibility::Visible;
-                let size = 13.0 + 7.0 * (order[rank].1 / biggest).max(0.0).sqrt();
+                // a city's name stands out: larger, and white on the ink (Lexi 54)
+                let city = ui::is_city(order[rank].1);
+                let size = 13.0 + 7.0 * (order[rank].1 / biggest).max(0.0).sqrt() + if city { 3.0 } else { 0.0 };
                 for c in children.iter() {
+                    if let Ok(mut bg) = pills.get_mut(c) {
+                        let want = if city { INK.with_alpha(0.88) } else { Color::srgba(0.99, 0.97, 0.92, 0.82) };
+                        if bg.0 != want {
+                            bg.0 = want;
+                        }
+                    }
                     if let Ok(inner) = boxes.get_mut(c) {
                         for tc in inner.iter() {
+                            // a town renamed by hand (naming.rs)
+                            if let Ok(mut tx) = texts.get_mut(tc) {
+                                if tx.0 != r.header.towns[t].name {
+                                    tx.0 = r.header.towns[t].name.clone();
+                                }
+                            }
                             if let Ok(mut tf) = fonts.get_mut(tc) {
                                 tf.font_size = FontSize::Px(size.round());
+                            }
+                            if let Ok(mut ink) = inks.get_mut(tc) {
+                                let want = if city { Color::WHITE } else { INK };
+                                if ink.0 != want {
+                                    ink.0 = want;
+                                }
                             }
                         }
                     }

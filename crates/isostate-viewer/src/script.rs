@@ -246,7 +246,7 @@ struct Tally {
 }
 
 #[derive(Resource)]
-struct Script {
+pub struct Script {
     steps: Vec<Step>,
     at: usize,
     /// the step in hand has started and is waiting

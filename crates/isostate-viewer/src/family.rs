@@ -397,6 +397,12 @@ pub fn family_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: Option<
     rank.sort_by(|&a, &b| v.families[b].net_worth.total_cmp(&v.families[a].net_worth));
     let my_rank = rank.iter().position(|&i| Some(i) == v.player).unwrap_or(0) + 1;
     p.spawn(text(f, &format!("Worth {}, the {} fortune of the {} great families.", money(me.net_worth), ordinal(my_rank), v.families.len()), 14.0, MUTED));
+    // the family's own name (naming.rs; Lexi 22)
+    if v.live {
+        p.spawn(Node { margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+            chip_button(row, f, "Rename the family", false, accent, crate::naming::RenameFamily(rep.index));
+        });
+    }
     sparkline(p, f, &me.history, accent);
     let change = if me.history.len() >= 2 { me.history[me.history.len() - 1] - me.history[me.history.len() - 2] } else { 0.0 };
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
@@ -727,6 +733,10 @@ fn rival_details(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, fr:
     .with_children(|o| {
         o.spawn(text(f, &format!("With the {}s", rep.surname), 13.0, INK));
         o.spawn(text(f, "Nothing to do with them yet: dealings with the other families are to come.", 12.0, MUTED));
+    });
+    // their name (naming.rs; Lexi 22)
+    p.spawn(Node { margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+        chip_button(row, f, "Rename", false, fr.colour, crate::naming::RenameFamily(rep.index));
     });
 }
 

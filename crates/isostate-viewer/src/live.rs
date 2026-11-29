@@ -232,6 +232,10 @@ pub struct Standing {
     pub back: Option<(i64, usize)>,
     /// the edit that would be taken back, while there is one
     pub last: Option<Last>,
+    /// every town's name and every family's surname as the simulation has them
+    /// now, which an edit by hand may have changed (naming.rs)
+    pub town_names: Vec<String>,
+    pub surnames: Vec<String>,
 }
 
 /// A year's end as the thread sends it.
@@ -862,7 +866,9 @@ fn standing(game: &Game, begun: &[usize], back: Option<&Back>) -> Standing {
     // and the square of a town ordered by hand, founded at the year's end: its stake says a town will
     // be settled there (Lexi 25)
     let town_ordered = s.st.pp_found_next;
-    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()) }
+    let town_names = s.st.town_name.clone();
+    let surnames = s.st.families.iter().map(|f| f.surname.clone()).collect();
+    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()), town_names, surnames }
 }
 
 /// The square a works is to stand on by this order: a family's works, or one
@@ -1024,6 +1030,10 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
         Edit::Discover { tech, town: t } => format!("By hand: {tech} found in {}", town(*t)),
         Edit::Rule { name, value } => format!("By hand: the rule {name} set to {value}"),
         Edit::FoundTown { cell } => format!("By hand: a town ordered on square {cell}"),
+        // NAMES (Lexi 22 and 25)
+        Edit::RenameTown { town: t, name } => format!("By hand: {} renamed {name}", town(*t)),
+        Edit::RenameFamily { name, .. } => format!("By hand: a family renamed {name}"),
+        Edit::NameOrderedTown { name } => format!("By hand: the town ordered to be called {name}"),
         Edit::Pin { idea, year, when } => format!("By hand: {idea} {} {year}", if *when == isostate_core::edits::PinWhen::In { "pinned to" } else { "held back until" }),
         // TOWN-FLOW-HAND (town_flow.rs)
         Edit::Forbid { town: t, method } => format!("By hand: {} turned off in {}", (n.method)(method), town(*t)),

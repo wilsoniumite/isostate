@@ -876,7 +876,7 @@ pub fn esc_card(
     plate: Option<Res<crate::ideas_plate::Plate>>,
     flow: Option<Res<crate::town_flow::Flow>>,
     note: Option<Res<crate::note::NoteLine>>,
-    cards_2: (Option<Res<crate::whats_new::WhatsNew>>, Option<Res<crate::backlog_seen::BacklogCard>>),
+    cards_2: (Option<Res<crate::whats_new::WhatsNew>>, Option<Res<crate::backlog_seen::BacklogCard>>, Option<Res<crate::naming::Naming>>),
     mut help: Query<&mut Visibility, With<HelpCard>>,
 ) {
     if !keys.just_pressed(KeyCode::Escape) {
@@ -897,7 +897,8 @@ pub fn esc_card(
         || flow.as_ref().is_some_and(|f| f.is_open())
         || note.as_ref().is_some_and(|n| n.open())
         || cards_2.0.as_ref().is_some_and(|w| w.open)
-        || cards_2.1.as_ref().is_some_and(|b| b.open);
+        || cards_2.1.as_ref().is_some_and(|b| b.open)
+        || cards_2.2.as_ref().is_some_and(|n| n.typing());
     if !busy {
         for mut v in &mut help {
             *v = Visibility::Inherited;
@@ -1638,6 +1639,17 @@ fn news_foot(listed: usize, n: usize) -> Option<String> {
     (n > listed).then(|| format!("The newest {listed} of {n} are listed."))
 }
 
+/// How many townsfolk make a town a city (Lexi 54: "Towns should be able to grow into cities").
+/// The simulation grows the island's first city after 1900 (docs/BACKLOG.md, "No town was a city":
+/// before it the largest town held about 70,000 in 2050); a town past this many is called one on
+/// the map and in the Towns tab.
+pub const CITY_TOWNSFOLK: f32 = 50_000.0;
+
+/// Whether a town of so many townsfolk is a city.
+pub fn is_city(townsfolk: f32) -> bool {
+    townsfolk >= CITY_TOWNSFOLK
+}
+
 /// A row of the Towns tab: the town.
 #[derive(Component)]
 pub struct TownRow(pub usize);
@@ -1674,6 +1686,9 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
             row.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, flex_shrink: 1.0, ..default() }).with_children(|l| {
                 l.spawn(text(f, &format!("{}", rank + 1), 12.0, MUTED));
                 l.spawn(text(f, &town.name, 15.5, INK));
+                if is_city(r.town_urban.get(k * r.n_towns + t).copied().unwrap_or(0.0)) {
+                    l.spawn(text(f, "city", 12.0, INK));
+                }
                 if town.founded > r.y0 {
                     l.spawn(text(f, &format!("since {}", town.founded), 12.0, MUTED));
                 }

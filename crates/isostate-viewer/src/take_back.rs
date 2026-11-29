@@ -160,6 +160,10 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
         }
         // GROUND-BRUSH (ground.rs)
         Edit::Ground { kind, lay, squares, .. } => crate::ground::before_words(*kind, *lay, squares, &at, &near),
+        // NAMES (naming.rs)
+        Edit::RenameTown { town: t, name } => format!("{} was renamed {name}", town(*t)),
+        Edit::RenameFamily { family, name } => format!("the {}s were renamed the {name}s", s.st.families.get(*family).map_or("family", |f| f.surname.as_str())),
+        Edit::NameOrderedTown { name } => format!("the town ordered was named {name}"),
     }
 }
 

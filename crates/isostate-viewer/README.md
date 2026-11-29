@@ -44,6 +44,7 @@ The first build compiles Bevy and takes a while. On Linux you need `pkg-config`,
 | N | a note in your words, kept with a picture of the screen and where you stand (see A note in your words) |
 | Esc | close the note about what was clicked (its Close does the same), put off a decision, or close the card at the century's end; with nothing open, open H's card, which then has Start page, Quit and Close (Lexi 4) |
 | K | in a sandbox, with a town picked: its making, as the Making chip at the top of its note opens it (Lexi 15, 16) |
+| Rename | at the top of a town's note, on a family's row and on the player's family: a card to type the new name in, Enter to give it and Escape to leave it (`src/naming.rs`; an edit by hand, kept in the save). After the Town tool's order the card opens to name the town to be. A town of 50,000 townsfolk or more is a city: its name larger, white on the ink (Lexi 22, 25, 54) |
 | Ctrl+Z (Cmd+Z) | in a sandbox: take back the last edit by hand, as the tray's chip does |
 | T | tilt-shift (miniature focus) on and off |
 | F3 | the frame strip: the last 240 frames as bars at the bottom left, green under 16.7 ms, amber to 33, red beyond, a dark tick under a frame a year arrived in and a pale one under a frame part of a year's scenery went to the card in; under it the middle frame, the longest and how many were over 33 (H's card does not list it yet) |

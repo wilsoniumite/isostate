@@ -852,7 +852,8 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
 /// The edit's answer goes up as a toast: the line it wrote in the island's
 /// news, with the figure before and after, or why it was refused. An idea's
 /// answer has the ideas asked for again; a town's puts the tool down.
-fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+#[allow(clippy::too_many_arguments)]
+fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>, mut naming: ResMut<crate::naming::Naming>, scripted: Option<Res<crate::script::Script>>) {
     let Some(tool) = sb.sent else { return };
     if game.busy {
         return;
@@ -875,6 +876,10 @@ fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<
             if sb.tool == Tool::Town {
                 sb.tool = Tool::Look;
                 sb.version += 1;
+            }
+            // and the card opens to name it (naming.rs; Lexi 25); not in a script, whose keys are its own
+            if scripted.is_none() {
+                naming.open(crate::naming::Target::Ordered, "");
             }
         }
         // (in the hand's ink and labelled "By hand", from stage 4)

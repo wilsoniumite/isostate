@@ -291,7 +291,97 @@ pub fn rivers(l: &NewLand) -> Vec<River> {
         let len: f32 = pts.windows(2).map(|p| p[0].distance(p[1])).sum();
         out.push(River { swing: vec![0.0; pts.len()], pts, half, level, mouth: line.end == super::End::Sea, coast: len });
     }
+    // the bends drawn shallower than the core grew them, as many of them and where they were
+    // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
+    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
+    for rv in out.iter_mut() {
+        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
+    }
+    join_mouths(&mut out);
     out
+}
+
+/// How far a river's bends swing out from its smoothed course, as a share of
+/// how far the core's meanders took them. 1 is the core's own line.
+pub const BEND_AMPLITUDE: f32 = 0.65;
+
+/// Pull a line part of the way back to its own smoothed course: each point to
+/// `amp` of its distance from a Gaussian mean of the line about it, eight
+/// widths of the water either way. That is longer than a bend (the core's
+/// grow some 15 widths long), so the bends stay where they are and as many,
+/// only shallower, and shorter than the river's long sweeps, which stay.
+/// Within two such reaches of either end the pull fades to nothing, so a
+/// river still meets the sea, a lake or the river it flows into where it did.
+pub fn damp_bends(pts: &mut [Vec2], half: &[f32], amp: f32) {
+    let n = pts.len();
+    if n < 5 || amp >= 1.0 {
+        return;
+    }
+    let mut s = vec![0.0f32; n];
+    for i in 1..n {
+        s[i] = s[i - 1] + pts[i].distance(pts[i - 1]);
+    }
+    let total = s[n - 1];
+    let old = pts.to_vec();
+    let mut lo = 0usize;
+    for i in 0..n {
+        let sigma = (16.0 * half.get(i).copied().unwrap_or(0.02)).max(0.06);
+        let reach = 3.0 * sigma;
+        while lo < i && s[lo] < s[i] - reach {
+            lo += 1;
+        }
+        let (mut sum, mut wsum) = (Vec2::ZERO, 0.0f32);
+        let mut j = lo;
+        while j < n && s[j] <= s[i] + reach {
+            let d = (s[j] - s[i]) / sigma;
+            let w = (-0.5 * d * d).exp();
+            sum += old[j] * w;
+            wsum += w;
+            j += 1;
+        }
+        let base = sum / wsum.max(1e-9);
+        let from_end = s[i].min(total - s[i]);
+        let k = amp + (1.0 - amp) * (1.0 - (from_end / (2.0 * reach)).clamp(0.0, 1.0));
+        pts[i] = base + (old[i] - base) * k;
+    }
+}
+
+/// A river that flows into another ends where that one now runs: its last
+/// point is moved onto the nearest point of the other's line as drawn, and
+/// the few before it eased after it, so no gap or overlap of water is left
+/// where they meet.
+pub fn join_mouths(rivers: &mut [River]) {
+    for i in 0..rivers.len() {
+        if rivers[i].mouth {
+            continue;
+        }
+        let Some(&end) = rivers[i].pts.last() else { continue };
+        let mut best: Option<(f32, Vec2)> = None;
+        for (j, other) in rivers.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            for &q in &other.pts {
+                let d = q.distance_squared(end);
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, q));
+                }
+            }
+        }
+        // (only a river that ends near another's line: one that ends in a lake is left as it is)
+        let Some((d2, onto)) = best.filter(|b| b.0.sqrt() < 0.6) else { continue };
+        let shift = onto - end;
+        if d2 < 1e-10 {
+            continue;
+        }
+        let pts = &mut rivers[i].pts;
+        let n = pts.len();
+        let ease = 6.min(n - 1);
+        for back in 0..=ease {
+            let w = 1.0 - back as f32 / (ease as f32 + 1.0);
+            pts[n - 1 - back] += shift * w;
+        }
+    }
 }
 
 /// A bed for each river: every vertex of the squares of the mesh that the
@@ -422,6 +512,8 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
 
     let t1 = std::time::Instant::now();
     let rivers = rivers(l);
+    let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
+    println!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
     bed(&rivers, &mut hgt, gw, gh);
     let t_bed = t1.elapsed();
 
@@ -515,5 +607,31 @@ mod tests {
             let back = metres(u);
             assert!((back - m).abs() < 0.02 + 2e-4 * m.abs(), "{m} m is drawn at {u} and read back as {back} m");
         }
+    }
+}
+
+#[cfg(test)]
+mod bend_tests {
+    use super::*;
+
+    #[test]
+    fn damped_bends_keep_their_number_and_their_ends_and_swing_less() {
+        // a river 0.04 of a cell wide and 24 cells long, its bends 16 widths long (0.64 of a cell)
+        // and swinging three widths (0.12) either side of its course
+        let pts: Vec<Vec2> = (0..=2400).map(|i| {
+            let x = i as f32 * 0.01;
+            Vec2::new(x, 0.12 * (x * std::f32::consts::TAU / 0.64).sin())
+        }).collect();
+        let half = vec![0.02; pts.len()];
+        let mut d = pts.clone();
+        damp_bends(&mut d, &half, 0.5);
+        // the ends where they were
+        assert!(d[0].distance(pts[0]) < 1e-5 && d[d.len() - 1].distance(pts[pts.len() - 1]) < 1e-5);
+        // as many bends: the line crosses its course as often
+        let crossings = |p: &[Vec2]| p.windows(2).filter(|w| (w[0].y > 0.0) != (w[1].y > 0.0)).count();
+        assert_eq!(crossings(&d), crossings(&pts));
+        // and half as wide in the middle
+        let swing = |p: &[Vec2]| p[600..1800].iter().map(|q| q.y.abs()).fold(0.0f32, f32::max);
+        assert!((swing(&d) - 0.06).abs() < 0.01, "{}", swing(&d));
     }
 }

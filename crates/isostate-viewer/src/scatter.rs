@@ -1452,6 +1452,22 @@ fn hedge_slots(r: &Replay, g: &Ground) -> Vec<(Slot, i32)> {
         .collect()
 }
 
+/// The share of a square's farm sites that have a farmstead on them (Lexi 20: "Areas outside of
+/// the cities are slightly too populated, there should be sparser bits of the map. Houses should
+/// take into account availability of resources and access to towns / congregate into small
+/// communities"). Until 29 November 2026 it was 0.32 everywhere. Now it is less where the way to
+/// market is long (the square's cost of the way, `Replay::dist`, the Reach view's figure), and it
+/// swells and fades over the land on a scale of a few squares, so farms gather into clusters with
+/// open fields between them. Over a whole island it comes to about four fifths of what it was.
+fn farm_share(r: &Replay, k: usize, c: usize, x: f32, z: f32) -> f32 {
+    // the way to market: a cost of 0 to 12 or so (a quarter unit a step of the byte, 255 for none)
+    let cost = r.dist.get(k * r.n + c).map_or(3.0, |&d| if d == 255 { 12.0 } else { d as f32 / 4.0 });
+    let reach = 1.0 - 0.6 * (cost / 10.0).clamp(0.0, 1.0);
+    // clusters: a field over the land a few squares across, from almost none to half again as many
+    let gather = 0.45 + 2.1 * (0.5 + 0.5 * world::vnoise(x * 0.9, z * 0.9, 731)).powf(1.3);
+    0.32 * reach * gather
+}
+
 /// A farmstead stands just inside a hedge of its field, square to it.
 fn farm_spot(g: &Ground, s: Slot) -> Slot {
     let f = world::field_at(g, s.x, s.z);
@@ -1850,7 +1866,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let c = s.wcell as usize;
         // the farm is of the land it stands on
         let (main, _) = land.at(s.place);
-        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > 0.32 || near_plot(s.x, s.z) {
+        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > farm_share(r, k, c, s.x, s.z) || near_plot(s.x, s.z) {
             continue;
         }
         if roads.nearest(s.x, s.z, 0.075).is_some() {
