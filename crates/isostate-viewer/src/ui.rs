@@ -45,6 +45,8 @@ pub enum Tab {
     Hand,
     /// a sandbox's: the island's rules (rulebook.rs)
     Rules,
+    /// every town standing, biggest first: a click picks one, a second takes the view there (Lexi 14)
+    Towns,
 }
 
 impl Tab {
@@ -58,6 +60,7 @@ impl Tab {
             "news" => Some(Tab::News),
             "hand" => Some(Tab::Hand),
             "rules" => Some(Tab::Rules),
+            "towns" => Some(Tab::Towns),
             _ => None,
         }
     }
@@ -73,16 +76,17 @@ impl Tab {
             Tab::News => "News",
             Tab::Hand => "Hand",
             Tab::Rules => "Rules",
+            Tab::Towns => "Towns",
         }
     }
 
-    /// The tabs on the bar, in order, which are also the keys 1 to 5:
+    /// The tabs on the bar, in order, which are also the keys 1 to 6:
     /// a sandbox's (docs/designs/sandbox.md, 4.1) or the family game's.
     pub fn bar(sandbox: bool) -> &'static [Tab] {
         if sandbox {
-            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Family]
+            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Family, Tab::Towns]
         } else {
-            &[Tab::Family, Tab::Holdings, Tab::Markets, Tab::News]
+            &[Tab::Family, Tab::Holdings, Tab::Markets, Tab::News, Tab::Towns]
         }
     }
 }
@@ -278,6 +282,14 @@ pub struct TimelineFill;
 /// going to, shown while it goes.
 #[derive(Component)]
 pub struct RunOnMark;
+/// The timeline's rail, which thickens under the pointer (Lexi 41).
+#[derive(Component)]
+pub struct TimelineRail;
+/// A faint dot where a press on the timeline would put the clock, with the date over it, shown
+/// while the pointer is on the timeline (Lexi 41: "Show a shadow dot with the year and month written
+/// over it to indicate that you can jump to that moment in time").
+#[derive(Component)]
+pub struct TimelineGhost;
 /// Clicking this opens a tab (the family card opens the family).
 #[derive(Component)]
 pub struct OpenTab(pub Tab);
@@ -316,9 +328,10 @@ pub struct WheelList {
 pub struct ScrollThumb(pub Entity);
 
 pub fn plugin(app: &mut App) {
+    app.add_systems(PreUpdate, esc_card.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::note::keys));
     app.init_resource::<UiState>().add_systems(PostStartup, setup_hud).add_systems(
         Update,
-        (button_colours, row_colours, hotkeys, (tab_clicks, close_panel).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, timeline_knob, timeline_ticks).chain(),
+        (button_colours, row_colours, (hotkeys, help_buttons).chain(), (tab_clicks, close_panel, town_rows).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, (timeline_knob, timeline_hover).chain(), timeline_ticks).chain(),
     );
 }
 
@@ -612,6 +625,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                             Tab::News => &icons.news,
                             Tab::Hand => &icons.pen,
                             Tab::Rules => &icons.scales,
+                            Tab::Towns => &icons.cross,
                         };
                         right.spawn((Node { column_gap: Val::Px(6.0), ..button_node(11.0, 7.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, TabButton(t))).with_children(|bt| {
                             bt.spawn(crate::icons::icon(ic, 16.0, INK));
@@ -711,7 +725,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("Left", "back a year (Page Down: ten)"),
                     ("Up, Down", "faster or slower"),
                 ];
-                let tabs: (&str, &str) = if sandbox { ("1 2 3 4 5", "hand, rules, markets, news, families") } else { ("1 2 3 4", "family, holdings, markets, news") };
+                let tabs: (&str, &str) = if sandbox { ("1 to 6", "hand, rules, markets, news, families, towns") } else { ("1 to 5", "family, holdings, markets, news, towns") };
                 let more: &[(&str, &str)] = &[
                     // (task A) two more: when town ground joined its town, and who lives on it
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
@@ -719,9 +733,9 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("T", "miniature focus on or off"),
                     // note.rs: her words, kept where she stands
                     ("N", "a note in your words, kept with a picture of the screen"),
-                    ("Esc", if sandbox { "put the tool down, or close the note about what you clicked" } else { "close the note about what you clicked" }),
+                    ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),
                 ];
-                let f3: &[(&str, &str)] = if sandbox { &[("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
+                let f3: &[(&str, &str)] = if sandbox { &[("K", "the making of the town picked"), ("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
                 for &(key, what) in keys.iter().chain(std::iter::once(&tabs)).chain(more).chain(f3) {
                     c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() }).with_children(|row| {
                         row.spawn(Node { width: Val::Px(120.0), justify_content: JustifyContent::End, ..default() }).with_children(|kc| keycap(kc, f, key));
@@ -735,8 +749,10 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "The backlog and your notes of today", crate::backlog_seen::OpenBacklog);
                     // the way back to the start page (start_page.rs): the game is saved as it closes
                     small_button(row, f, "Start page", crate::start_page::OpenStartPage);
+                    small_button(row, f, "Quit", QuitGame);
+                    small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn((text(f, "Press H again to close this.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), ..default() }));
+                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. Settings and changing the keys are not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
             });
         });
 
@@ -768,7 +784,22 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 track.spawn((
                     Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(17.0), height: Val::Px(3.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() },
                     BackgroundColor(RULE),
+                    TimelineRail,
                 ));
+                // where a press would go, under the pointer: a faint dot, and the date over it
+                track
+                    // (as wide as the longest date, centred on the year: the label over the dot)
+                    .spawn((
+                        Node { position_type: PositionType::Absolute, left: Val::Percent(0.0), top: Val::Px(-26.0), width: Val::Px(220.0), margin: UiRect::left(Val::Px(-110.0)), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, display: Display::None, ..default() },
+                        TimelineGhost,
+                    ))
+                    .with_children(|g| {
+                        g.spawn((Node { height: Val::Px(20.0), padding: UiRect::axes(Val::Px(7.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() }, BackgroundColor(INK)))
+                            .with_children(|l| {
+                                l.spawn((text(f, "", 12.0, Color::WHITE), TextLayout::default().with_no_wrap()));
+                            });
+                        g.spawn((Node { width: Val::Px(12.0), height: Val::Px(12.0), margin: UiRect::top(Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() }, BackgroundColor(INK.with_alpha(0.28))));
+                    });
                 // the years there are so far (all of them in a replay)
                 track.spawn((
                     Node { position_type: PositionType::Absolute, left: Val::Px(0.0), width: Val::Percent(100.0), top: Val::Px(17.0), height: Val::Px(3.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() },
@@ -814,6 +845,67 @@ pub fn ui_hover(mut ui: ResMut<UiState>, q: Query<&Interaction>, tips: Option<Re
     ui.hover = tips.is_some_and(|t| t.open()) || q.iter().any(|i| *i != Interaction::None);
 }
 
+/// The help card's Quit: the game closes, saved as on any close.
+#[derive(Component)]
+pub struct QuitGame;
+/// The help card's Close.
+#[derive(Component)]
+pub struct CloseHelp;
+
+fn help_buttons(quit: Query<&Interaction, (Changed<Interaction>, With<QuitGame>)>, close: Query<&Interaction, (Changed<Interaction>, With<CloseHelp>)>, mut help: Query<&mut Visibility, With<HelpCard>>, mut exit: MessageWriter<AppExit>) {
+    if quit.iter().any(|i| *i == Interaction::Pressed) {
+        exit.write(AppExit::Success);
+    }
+    if close.iter().any(|i| *i == Interaction::Pressed) {
+        for mut v in &mut help {
+            *v = Visibility::Hidden;
+        }
+    }
+}
+
+/// Esc with nothing else open opens the help card, which lists every key and holds What's new,
+/// the backlog, the start page and Quit (Lexi 4: "Esc menu"); Esc with the card open closes it.
+/// It runs before anything else reads the key and takes it when it acts, as the tooltips do, so
+/// nothing else is closed by the same press.
+#[allow(clippy::too_many_arguments)]
+pub fn esc_card(
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    picked: Res<crate::Picked>,
+    cards: Res<crate::game::CardOpen>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    plate: Option<Res<crate::ideas_plate::Plate>>,
+    flow: Option<Res<crate::town_flow::Flow>>,
+    note: Option<Res<crate::note::NoteLine>>,
+    cards_2: (Option<Res<crate::whats_new::WhatsNew>>, Option<Res<crate::backlog_seen::BacklogCard>>),
+    mut help: Query<&mut Visibility, With<HelpCard>>,
+) {
+    if !keys.just_pressed(KeyCode::Escape) {
+        return;
+    }
+    let open = help.iter().any(|v| *v != Visibility::Hidden);
+    if open {
+        for mut v in &mut help {
+            *v = Visibility::Hidden;
+        }
+        keys.clear_just_pressed(KeyCode::Escape);
+        return;
+    }
+    let busy = picked.what.is_some()
+        || cards.0
+        || sandbox.as_ref().is_some_and(|s| s.tool != crate::sandbox::Tool::Look || s.running())
+        || plate.as_ref().is_some_and(|p| p.is_open())
+        || flow.as_ref().is_some_and(|f| f.is_open())
+        || note.as_ref().is_some_and(|n| n.open())
+        || cards_2.0.as_ref().is_some_and(|w| w.open)
+        || cards_2.1.as_ref().is_some_and(|b| b.open);
+    if !busy {
+        for mut v in &mut help {
+            *v = Visibility::Inherited;
+        }
+        keys.clear_just_pressed(KeyCode::Escape);
+    }
+}
+
 fn toggle_tab(ui: &mut UiState, t: Tab) {
     ui.tab = if ui.tab == Some(t) { None } else { Some(t) };
 }
@@ -824,7 +916,7 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Q
         return;
     }
     // the keys 1 to 5 are the tabs on the bar, in its order
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5];
+    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6];
     for (&k, &t) in digits.iter().zip(Tab::bar(sandbox.is_some())) {
         if keys.just_pressed(k) {
             toggle_tab(&mut ui, t);
@@ -1090,6 +1182,56 @@ fn timeline_drag(
             }
             tl.playing = false;
             tl.t = (k as f32).min(data.latest() as f32);
+        }
+    }
+}
+
+/// The pointer on the timeline: the rail thickens, and a faint dot with the date over it stands
+/// where a press would put the clock (`timeline_drag`): the year's turn, as far as the island has
+/// gone, or in a sandbox a run on to a year still to come.
+#[allow(clippy::too_many_arguments)]
+fn timeline_hover(
+    data: Res<Data>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    track: Query<&RelativeCursorPosition, With<TimelineTrack>>,
+    mut rail: Query<&mut Node, (With<TimelineRail>, Without<TimelineGhost>)>,
+    mut ghost: Query<(&mut Node, &Children), (With<TimelineGhost>, Without<TimelineRail>)>,
+    kids: Query<&Children>,
+    mut texts: Query<&mut Text>,
+) {
+    let Ok(rel) = track.single() else { return };
+    let at = rel.normalized.filter(|_| rel.cursor_over());
+    for mut n in &mut rail {
+        let (top, h) = if at.is_some() { (16.0, 5.0) } else { (17.0, 3.0) };
+        if n.height != Val::Px(h) {
+            (n.top, n.height) = (Val::Px(top), Val::Px(h));
+        }
+    }
+    let Ok((mut node, ch)) = ghost.single_mut() else { return };
+    let Some(n) = at else {
+        if node.display != Display::None {
+            node.display = Display::None;
+        }
+        return;
+    };
+    let last = data.r.ny.max(2) - 1;
+    let k = timeline_year(n.x, last);
+    let latest = data.latest();
+    let words = if sandbox.is_some() && k > latest {
+        format!("Run on to {}", clock::month_year(clock::date(data.r.y0, k as f32)))
+    } else {
+        clock::month_year(clock::date(data.r.y0, k.min(latest) as f32))
+    };
+    let shown = k.min(if sandbox.is_some() { last } else { latest });
+    node.display = Display::Flex;
+    node.left = Val::Percent(shown as f32 / last as f32 * 100.0);
+    for c in ch.iter() {
+        for l in kids.get(c).into_iter().flat_map(|k| k.iter()) {
+            if let Ok(mut t) = texts.get_mut(l) {
+                if t.0 != words {
+                    t.0 = words.clone();
+                }
+            }
         }
     }
 }
@@ -1424,6 +1566,7 @@ fn panel_rebuild(
         Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
+        Tab::Towns => towns_panel(p, &f, r, k),
     });
 }
 
@@ -1493,6 +1636,85 @@ pub fn small_button<C: Component>(p: &mut ChildSpawnerCommands, f: &Handle<Font>
 /// What the foot of the news list says when there is more than it lists.
 fn news_foot(listed: usize, n: usize) -> Option<String> {
     (n > listed).then(|| format!("The newest {listed} of {n} are listed."))
+}
+
+/// A row of the Towns tab: the town.
+#[derive(Component)]
+pub struct TownRow(pub usize);
+
+/// The towns standing in year `k`, biggest first, with their people.
+pub fn towns_by_size(r: &Replay, k: usize) -> Vec<(usize, f32)> {
+    let nt = r.n_towns;
+    let mut v: Vec<(usize, f32)> = (0..nt.min(r.header.towns.len()))
+        .filter(|&t| r.town_active.get(k * nt + t).is_some_and(|&a| a != 0))
+        .map(|t| (t, r.town_pop.get(k * nt + t).copied().unwrap_or(0.0)))
+        .collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
+}
+
+/// Every town standing in the year on the clock, biggest first (Lexi 14: "an easily accessible
+/// list of towns, clicking on a town should bring up the info and highlight it, double clicking it
+/// should take you to it on the map").
+fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize) {
+    let towns = towns_by_size(r, k);
+    let year = r.y0 + k as i32;
+    p.spawn(text(f, &format!("{} towns in {year}, the biggest first. Click one to see it and light it on the map; click it again to go there.", towns.len()), 13.0, MUTED));
+    for (rank, (t, people)) in towns.into_iter().enumerate() {
+        let town = &r.header.towns[t];
+        p.spawn((
+            Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, column_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(5.0)), border: UiRect::bottom(Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::NONE),
+            Interaction::default(),
+            FocusPolicy::Block,
+            TownRow(t),
+        ))
+        .with_children(|row| {
+            row.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, flex_shrink: 1.0, ..default() }).with_children(|l| {
+                l.spawn(text(f, &format!("{}", rank + 1), 12.0, MUTED));
+                l.spawn(text(f, &town.name, 15.5, INK));
+                if town.founded > r.y0 {
+                    l.spawn(text(f, &format!("since {}", town.founded), 12.0, MUTED));
+                }
+            });
+            row.spawn(text(f, &format!("{} people", short_count(people)), 13.0, MUTED));
+        });
+    }
+}
+
+/// The Towns tab's rows: the town picked is lit, a click picks a town (its note opens and it is
+/// lit on the map), and a second click on the town already picked takes the view there.
+#[allow(deprecated)]
+fn town_rows(
+    mut rows: Query<(&Interaction, &TownRow, &mut BackgroundColor)>,
+    changed: Query<(&Interaction, &TownRow), Changed<Interaction>>,
+    data: Res<Data>,
+    mut o: ResMut<crate::Orbit>,
+    mut picked: ResMut<crate::Picked>,
+) {
+    for (i, row) in &changed {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        if picked.what == Some(crate::Pick::Town(row.0)) {
+            if let Some(town) = data.r.header.towns.get(row.0) {
+                crate::hand_tab::go_to(&data, &mut o, &mut picked, town.node);
+            }
+        } else {
+            (picked.what, picked.at) = (Some(crate::Pick::Town(row.0)), None);
+        }
+    }
+    for (i, row, mut bg) in &mut rows {
+        let want = match i {
+            _ if picked.what == Some(crate::Pick::Town(row.0)) => BTN_DOWN,
+            Interaction::None => Color::NONE,
+            _ => PAPER_2,
+        };
+        if bg.0 != want {
+            bg.0 = want;
+        }
+    }
 }
 
 /// Whether a piece of news is among those `show` lists.

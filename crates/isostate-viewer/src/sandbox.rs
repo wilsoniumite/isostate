@@ -548,7 +548,25 @@ struct MethodChip(String);
 #[derive(Component)]
 struct BuildHere;
 
+/// The People tool shows the Residents view while it is in hand, so the people a click changes
+/// can be seen as they stand (Lexi 33), and puts the view there was before back when it is put
+/// down. (Money and Harvest have no view of what they change.)
+fn tool_view(sb: Res<Sandbox>, mut ov: ResMut<crate::overlay::MapOverlay>, mut before: Local<Option<Option<crate::overlay::Overlay>>>) {
+    use crate::overlay::Overlay;
+    if sb.tool == Tool::People {
+        if before.is_none() {
+            *before = Some(ov.kind);
+            ov.set(Some(Overlay::Residents));
+        }
+    } else if let Some(kind) = before.take() {
+        if ov.kind == Some(Overlay::Residents) {
+            ov.set(kind);
+        }
+    }
+}
+
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, tool_view.run_if(resource_exists::<Sandbox>));
     app.add_systems(PostStartup, setup.run_if(resource_exists::<Sandbox>)).add_systems(
         Update,
         (

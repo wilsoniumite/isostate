@@ -156,12 +156,13 @@ pub struct Kind {
     stops: [u32; 5],
 }
 
-/// Coal in soot, iron ore in rust, clay in terracotta, stone in slate grey,
-/// timber in pine (a blue-green, not the fields' green), the soil in umber and
-/// the grazing in straw.
+/// Coal in soot, iron ore in haematite (a purple-red: until Lexi 26 it was rust,
+/// and hard to tell from the clay beside it), clay in terracotta, stone in slate
+/// grey, timber in pine (a blue-green, not the fields' green), the soil in umber
+/// and the grazing in straw.
 pub const KINDS: [Kind; 7] = [
     Kind { word: "coal", label: "Coal", field: "coal", stops: [0xf0eee9, 0xcfc9c0, 0x9d958c, 0x64605c, 0x2e2c2c] },
-    Kind { word: "ore", label: "Iron ore", field: "ore", stops: [0xf5e9e0, 0xe7c3a8, 0xcc8f6a, 0xa5603f, 0x6e3a25] },
+    Kind { word: "ore", label: "Iron ore", field: "ore", stops: [0xf3e6ea, 0xdcb2c0, 0xb5758d, 0x864462, 0x522540] },
     Kind { word: "clay", label: "Clay", field: "clay", stops: [0xf6ebe3, 0xecc7b0, 0xd99c7c, 0xb86f50, 0x834633] },
     Kind { word: "stone", label: "Stone", field: "rock", stops: [0xeeeeea, 0xd3d6d6, 0xaeb4b8, 0x828b93, 0x545d68] },
     Kind { word: "timber", label: "Standing timber", field: "cover", stops: [0xebf0ea, 0xc3d7cf, 0x8fb5aa, 0x5a8a80, 0x2f5c56] },

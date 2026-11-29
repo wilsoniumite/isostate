@@ -162,8 +162,9 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The Deposits view of the kind in hand while the tool is up; the view there
-/// was before, when it is put down.
+/// The Deposits view of the kind in hand while the tool is up, held there so
+/// that nothing is painted unseen (Lexi 18: a press of M or G used to change
+/// the view under the brush); the view there was before, when it is put down.
 fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Brush>) {
     match sb.brush() {
         Some((kind, _, _)) => {
@@ -171,7 +172,7 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
             if brush.view.is_none() {
                 brush.view = Some((ov.kind, ov.deposit));
             }
-            if brush.shown != Some(kind) {
+            if brush.shown != Some(kind) || ov.kind != Some(Overlay::Deposits) || ov.deposit != kind {
                 ov.set(Some(Overlay::Deposits));
                 ov.deposit = kind;
                 brush.shown = Some(kind);

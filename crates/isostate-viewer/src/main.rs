@@ -2207,6 +2207,9 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                     row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }));
                     row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
                 });
+                // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
+                // under its long rows, where it was hard to find (Lexi 16)
+                p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }, town_flow::MakingBlock));
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
                     p.spawn((text(f, "", 14.0, MUTED), InspectText));
                     // a firm's card, as terms and numbers (firm_card.rs)
@@ -2214,8 +2217,7 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, InspectActions));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, inspector::InspectorBlock));
-                    // MAKING: a town's chip that opens its making (town_flow.rs)
-                    p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, town_flow::MakingBlock));
+
                     // and a town's ideas, in a section of their own (town_ideas.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, town_ideas::IdeasBlock));
                 });
@@ -2387,7 +2389,7 @@ fn toasts(
         st.shown.remove(0);
     }
     let before = st.shown.len();
-    st.shown.retain(|t| now - t.since < 7.0);
+    st.shown.retain(|t| now - t.since < toast_secs(&t.kind));
     changed |= st.shown.len() != before;
     if !changed {
         return;
@@ -2417,12 +2419,22 @@ fn toasts(
             if let Some(c) = e.cell.filter(|&c| c < r.n) {
                 toast.insert((Interaction::default(), bevy::ui::FocusPolicy::Block, ToastPlace(c)));
             }
+            // a town founded is a bigger moment (Lexi 53): a larger card, up twice as long, that says where a click goes
+            let founded = e.kind == "town";
             toast.with_children(|q| {
                 q.spawn(text(f, &format!("{} \u{00b7} {}", kind_label(&e.kind), e.when), 13.0, kind_colour(&e.kind)));
-                q.spawn(text(f, &e.title, 18.0, INK));
+                q.spawn(text(f, &e.title, if founded { 23.0 } else { 18.0 }, INK));
+                if founded && e.cell.is_some_and(|c| c < r.n) {
+                    q.spawn(text(f, "Click to go and see it.", 12.5, MUTED));
+                }
             });
         }
     });
+}
+
+/// How long a toast stays up, in seconds: a town founded twice as long as other news (Lexi 53).
+fn toast_secs(kind: &str) -> f32 {
+    if kind == "town" { 14.0 } else { 7.0 }
 }
 
 /// The note on what was clicked: its Close.

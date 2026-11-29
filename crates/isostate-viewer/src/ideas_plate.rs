@@ -151,6 +151,13 @@ pub struct Plate {
     foot: u64,
 }
 
+impl Plate {
+    /// The panel is open (the Esc card asks: ui.rs, `esc_card`).
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Plate>().add_systems(Startup, spawn_panel).add_systems(
         Update,

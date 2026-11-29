@@ -99,7 +99,31 @@ Pictures, taken with no window (CONTRIBUTING.md): [the clock and the News panel]
 - **The right button takes away with the Ground tool** (Lexi 55). With the tool in hand, a right press or drag takes the kind away, whichever way the chips say. The left button does what the chips say, as before. With Shift, Ctrl or Alt held, the right button turns and tilts the view as usual, as the left pans (`ground.rs`, `paint`; `main.rs`, `camera_input`).
 - **The view's height eases smoothly, and not at all from afar** (Lexi 56). The middle of the view used to follow the ground at the one point under it, eased to within about a tenth of a second, so it bobbed with every knoll. It now follows the ground averaged over a ring a tenth of the view's distance across, and eases there in about a third of a second. From 20 cells away it is drawn down to the sea's level, which it reaches at 60 cells, beyond which the ground's shape is not looked at (`main.rs`, `view_level`). How it feels wants trying at a window: the numbers are a first guess.
 
+### The third round (29 November 2026, night)
+
+Lexi asked for the rest of her notes "at your discretion". These are the ones in the interface; the ones left are listed under Questions for Stella, and why.
+
+- **A Towns tab** (Lexi 14). The last tab in both games (key 5 in the family game, 6 in a sandbox) lists every town standing in the year on the clock, the biggest first, with its people. A click picks the town: its note opens and it is lit on the map. A second click on it takes the view there (`ui.rs`, `towns_panel`).
+- **The timeline under the pointer** (Lexi 41). The rail thickens, and a faint dot stands where a press would put the clock, with the date over it ("January 1823"; in a sandbox, for a year still to come, "Run on to January 1900").
+- **The Ground tool keeps its view** (Lexi 18). While the tool is in hand, the Deposits view of the kind in hand is held: M or G no longer leaves the brush painting where it cannot be seen.
+- **People shows Residents** (Lexi 33, in part). With the People tool in hand the map shows the Residents view, and the view there was before comes back when the tool is put down. Money and Harvest have no view of what they change, so they show none.
+- **The last edit's line says it is the last edit** (Lexi 36). The muted line under the tray was "The island goes back to January 1791, before: By hand: Melbourne's households' money…", and it stood whatever tool was in hand, so it read as being about the tool. It is now "Your last edit: Melbourne's households' money… Taking it back puts the island back to January 1791."
+- **Iron ore is haematite, not rust** (Lexi 26). In the Deposits view iron ore and clay were two nearly equal ramps of orange-brown. Iron ore is now a purple-red. The start page's small map already told them apart (red and orange) and is unchanged. One line in `overlay.rs` (`KINDS`) if Stella would rather another colour.
+- **Making, easier to reach** (Lexi 15, 16). The Making chip now stands at the top of a town's note, under its name, and not at the foot of its long rows. **K** opens the making of the town picked, and shuts it again.
+- **A town founded is a bigger moment** (Lexi 53). Its toast is larger, stays up fourteen seconds where other news stays seven, and says "Click to go and see it."
+- **Esc with nothing open opens H's card** (Lexi 4, in part). That card already lists every key and holds What's new, the backlog and Start page. It now also has Quit and Close, and says that settings and changing the keys are not in the game yet. Esc closes it again. Esc still closes whatever else is open first: a note, a tool, a panel, a card.
+
 ## Questions for Stella
+
+- **What the third round left, and why.**
+  - *The simulation*: oil and copper as goods (Lexi 13), port towns and fishing (19, 27), where houses and farms settle and spread (20, 35, 44), drinking water, worn soil and crops by ground (28, 29, 30), towns that grow into cities (54), logging in swathes (40).
+  - *The look*: straighter rivers and lakes that join (21, 47, the land's generator), cities' styles, parks and plazas (37, 38), national parks (39), boats more evident (32).
+  - *Words written in the core*, where a change may move the golden hashes: "overtakes as the island's first town" and the news's wording (5, 50), and one chip for "Hold it back until" and "Find it in" (10), which also wants a rule for which of the two a single chip means where.
+  - *On her own pass already*: the Rules panel's real names and tooltips everywhere (12, 49).
+  - *The family game, parked*: 45, 46, 48, 52.
+  - *Wanting her decision*: renaming towns and families, and naming a town as it is ordered (22, 25), since the names are the simulation's and are kept in saves; deleting and copying saves (43, below); changing the keys (4).
+  - Lexi 34 (the families' flags under a town's name) and the marker for a town ordered (25) were not reached.
+- **Lexi 8: a bumper year that lowered the harvest.** Lexi saw "118% to 106%" after choosing a bumper year, and asked for a plainer sign that it worked. The line is the core's (`edits.rs`, `harvest`: the harvest before and after `harvest::by_hand` multiplies the rest of the year's crop by the factor chosen), so a bumper should not lower it. The cause was not looked into on this branch; it wants a look in the core, and the line's wording with it.
 
 - **Two of the viewer's tests fail on `main` too** (29 November, at aecbc28, before any of this branch). `back::tests::a_live_game_stands_its_universities_and_forgetting_gives_them_back` finds the first university at Garside, not Glenwick (`back.rs:430`). `live::tests::the_work_charts_hold_what_the_core_kept` says "the hoist was never found" (`live_tests.rs:1423`). Both are about what the island does, not about the interface, and both fail the same way with this branch's changes. The other 338 pass. A third, `carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`, failed once in the second round's full run and once in three runs alone, at its timing check (`carts.rs:741`, a frame of the open Traffic view under 2 ms), on a cloud machine of four cores: a test of speed on a slow machine, not of the carts, and in code this branch does not touch.
 

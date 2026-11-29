@@ -347,6 +347,7 @@ impl Where<'_, '_> {
                 Tab::News => "News",
                 Tab::Hand => "Hand",
                 Tab::Rules => "Rules",
+                Tab::Towns => "Towns",
             };
             match t {
                 Tab::Markets => format!(

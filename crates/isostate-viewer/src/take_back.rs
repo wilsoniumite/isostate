@@ -7,8 +7,9 @@
 //!
 //! The chips: "Take back the last edit" in the tray's second row, beside Run
 //! on, with a muted line under the tray's tools saying where the island would
-//! go back to and before what ("The island goes back to January 1791,
-//! before: By hand: Melbourne's people, 19,380 to 9,690."); and "Take it
+//! go back to and before what ("Your last edit: Melbourne's people, 19,380 to
+//! 9,690. Taking it back puts the island back to January 1791."; until Lexi 36
+//! it began "The island goes back to", and read as being about the tool in hand); and "Take it
 //! back" on the cards that carry a hand's edit, while that edit is the last:
 //! a town's ideas card after a discovery there (town_ideas.rs) and a rule's
 //! row on the Rules tab after it was set by hand (rulebook.rs). Every one of
@@ -87,7 +88,10 @@ pub fn date_of(back: (i64, usize)) -> String {
 /// The muted line under the tray while there is something to take back.
 pub fn tray_line(s: &Standing) -> Option<String> {
     let (back, last) = (s.back?, s.last.as_ref()?);
-    Some(format!("The island goes back to {}, before: {}.", date_of(back), last.said.trim_end_matches('.')))
+    // (said as the last edit's, so that it is not read as being about the tool in hand: Lexi 36)
+    let said = last.said.trim_end_matches('.');
+    let said = said.strip_prefix("Ordered by hand: ").or_else(|| said.strip_prefix("By hand: ")).unwrap_or(said);
+    Some(format!("Your last edit: {said}. Taking it back puts the island back to {}.", date_of(back)))
 }
 
 /// The edit that would be taken back, while there is one.
@@ -269,12 +273,12 @@ mod tests {
         let edit = Edit::People { town: 3, factor: 0.5 };
         s.back = Some((1790, 0));
         s.last = Some(Last { edit: edit.clone(), said: "By hand: Melbourne's people, 19,380 to 9,690".into(), before: "Melbourne's people were halved".into() });
-        assert_eq!(tray_line(&s).unwrap(), "The island goes back to January 1791, before: By hand: Melbourne's people, 19,380 to 9,690.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: Melbourne's people, 19,380 to 9,690. Taking it back puts the island back to January 1791.");
         assert_eq!(last_edit(&s), Some(&edit));
         // five months into 1791, and an answer that ends in a full stop already
         s.back = Some((1790, 5));
         s.last.as_mut().unwrap().said = "Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.".into();
-        assert_eq!(tray_line(&s).unwrap(), "The island goes back to June 1791, before: Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: a works (brickworks) at 31, 40, at the year's turn, in January 1792. Taking it back puts the island back to June 1791.");
         assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791: the island stands as it did before Melbourne's people were halved, and runs on from there without it.");
         // with no copy the edit is not offered, whatever was last said
         s.back = None;
