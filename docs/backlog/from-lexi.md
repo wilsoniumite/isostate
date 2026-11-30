@@ -82,6 +82,10 @@ Sent in the chat while the core's notes were built, filed unchanged.
 ### The fourth batch (30 November 2026)
 
 59. remember whether the game (start menu excluded) was fullscreen and if so start it in that mode next time the game opens
+60. add a close button to the map view menu
+61. centre the clock
+62. hovering over the timeline at the bottom should enlarge it a little
+63. the semi-opaque circle is great but it should be slightly more opaque and be centred height wise on the actual line, and the text above it should be larger
 
 ## Done on the branch
 
