@@ -625,10 +625,11 @@ colour = [0.72, 0.84, 0.93]
 sun_glow = [1.0, 0.93, 0.8]
 sun_glow_strength = 0.4
 sun_glow_tightness = 24.0
-# where the haze begins and where it is complete, as multiples of the
-# camera's distance from what it looks at
-start = 1.2
-end = 4.0
+# where the haze begins and where it is complete, in cells across the map
+# from the camera, whatever its height (an island is some 110 cells across;
+# the sea is drawn to four times as far past its edge)
+start = 70.0
+end = 260.0
 
 # ---------------------------------------------------------------- the lens
 

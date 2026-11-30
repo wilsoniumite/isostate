@@ -12,9 +12,11 @@
 //! has no window.
 //!
 //! In fullscreen the strip the window's title bar took is the game's (Lexi 77):
-//! the version at its left, and a red × at its right that closes the game, as
-//! the help card's Quit does. Everything that hangs from the top of the screen
-//! (`HudTop`) moves down by the strip's height while it shows.
+//! the build at its left (version, branch and commit, Lexi 78), and a red × at its right that closes the game, as
+//! the help card's Quit does, once asked (Lexi 80: a small card in the middle,
+//! "Quit the game?", with Quit and Stay; Enter quits, Escape stays). Everything
+//! that hangs from the top of the screen (`HudTop`) moves down by the strip's
+//! height while it shows.
 
 use std::path::PathBuf;
 
@@ -84,9 +86,21 @@ pub struct HudTop(Option<f32>);
 #[derive(Component)]
 struct Strip;
 
+/// The strip's ×, which asks first.
+#[derive(Component)]
+struct AskQuit;
+/// The card that asks, and its Stay.
+#[derive(Component)]
+struct QuitCard;
+#[derive(Component)]
+struct StayButton;
+
 /// For a game with somebody at its window.
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, (restore, spawn_strip)).add_systems(Update, (toggle, remember, strip).chain());
+    app.add_systems(PostStartup, (restore, spawn_strip))
+        .add_systems(Update, (toggle, remember, strip, ask_quit).chain())
+        // the card's keys before the Esc card and the note read them
+        .add_systems(PreUpdate, quit_keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys));
 }
 
 fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
@@ -99,7 +113,8 @@ fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
             Strip,
         ))
         .with_children(|s| {
-            s.spawn(crate::ui::text(f, &format!("Isolated State {}", crate::VERSION), 13.0, crate::ui::INK));
+            // the build: version, branch and commit (Lexi 78)
+            s.spawn(crate::ui::text(f, &crate::build_line(), 13.0, crate::ui::INK));
             // the red ×: a click closes the game, saved as on any close (ui::help_buttons)
             #[allow(deprecated)]
             s.spawn((
@@ -107,12 +122,59 @@ fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
                 BackgroundColor(Color::srgb(0.78, 0.18, 0.16)),
                 Interaction::default(),
                 bevy::ui::FocusPolicy::Block,
-                crate::ui::QuitGame,
+                AskQuit,
             ))
             .with_children(|b| {
                 b.spawn(crate::ui::text(f, "\u{00d7}", 17.0, Color::WHITE));
             });
         });
+    // the card that asks, in the middle of the screen
+    #[allow(deprecated)]
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+            Visibility::Hidden,
+            GlobalZIndex(70),
+            QuitCard,
+        ))
+        .with_children(|w| {
+            w.spawn(crate::ui::card(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
+                .insert((Interaction::default(), bevy::ui::FocusPolicy::Block))
+                .with_children(|c| {
+                    c.spawn(crate::ui::text(f, "Quit the game?", 18.0, crate::ui::INK));
+                    c.spawn(crate::ui::text(f, "It is saved as it closes.", 13.5, crate::ui::MUTED));
+                    c.spawn(Node { justify_content: JustifyContent::End, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
+                        crate::ui::small_button(row, f, "Stay", StayButton);
+                        crate::ui::small_button(row, f, "Quit", crate::ui::QuitGame);
+                    });
+                });
+        });
+}
+
+/// The strip's × opens the card that asks; its Stay shuts it (its Quit is the help card's).
+#[allow(deprecated)]
+fn ask_quit(ask: Query<&Interaction, (Changed<Interaction>, With<AskQuit>)>, stay: Query<&Interaction, (Changed<Interaction>, With<StayButton>)>, mut card: Query<&mut Visibility, With<QuitCard>>) {
+    let open = ask.iter().any(|i| *i == Interaction::Pressed);
+    let shut = stay.iter().any(|i| *i == Interaction::Pressed);
+    if open || shut {
+        for mut v in &mut card {
+            v.set_if_neq(if open { Visibility::Inherited } else { Visibility::Hidden });
+        }
+    }
+}
+
+/// While the card asks, Enter quits and Escape stays, and no other key is seen.
+fn quit_keys(mut keys: ResMut<ButtonInput<KeyCode>>, mut card: Query<&mut Visibility, With<QuitCard>>, mut exit: MessageWriter<AppExit>) {
+    let Ok(mut v) = card.single_mut() else { return };
+    if *v == Visibility::Hidden {
+        return;
+    }
+    if keys.just_pressed(KeyCode::Enter) || keys.just_pressed(KeyCode::NumpadEnter) {
+        exit.write(AppExit::Success);
+    } else if keys.just_pressed(KeyCode::Escape) {
+        *v = Visibility::Hidden;
+    }
+    keys.reset_all();
 }
 
 /// In fullscreen the strip shows and everything that hangs from the top moves down by it.

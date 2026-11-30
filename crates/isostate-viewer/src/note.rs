@@ -15,11 +15,16 @@
 //! own beside the sessions (`saves::notes`). The managing session reads them
 //! there and files the words in docs/BACKLOG.md.
 //!
-//! The line is the least that works: letters as the keyboard gives them
-//! (Shift and accents included), Backspace, and a paste with Ctrl+V or
-//! Shift+Insert, which asks the system for its clipboard on a thread of its
-//! own. It has no caret to move, no selection and no undo; a newline pasted
-//! becomes a space, since a note is one line.
+//! The card (Lexi 79): "Gameplay note:" at its top left, **Notes from this
+//! build** at its top right, which lists the notes already kept with this build
+//! and where they are, the line under them, and at its foot on the right
+//! **Include a screenshot**, which is off until ticked (Lexi 72: the picture by
+//! choice), so that a note is its text alone unless asked. The line edits as a
+//! text box does (Lexi 74): a caret, the arrows and Home and End, Ctrl for a
+//! word at a time, Shift to select and Ctrl+A for all, Backspace and Delete, and
+//! a paste with Ctrl+V or Shift+Insert, which asks the system for its clipboard
+//! on a thread of its own. It has no undo; a newline pasted becomes a space,
+//! since a note is one line.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -102,6 +107,8 @@ pub struct Note {
     pub when: String,
     /// whether a picture is kept with it
     pub picture: bool,
+    /// whether one was asked for (the foot's tick, Lexi 72)
+    pub asked: bool,
 }
 
 impl Note {
@@ -124,7 +131,14 @@ impl Note {
         s.push_str(&format!("map view: {}\n", p.map.clone().unwrap_or_else(|| "plain".to_string())));
         s.push_str(&format!("making panel: {}\n", none(&p.making)));
         s.push_str(&format!("build: {COMMIT}\n"));
-        s.push_str(&format!("picture: {}\n", if self.picture { format!("{}.png", self.name) } else { "none (the renderer gave none in time)".to_string() }));
+        s.push_str(&format!(
+            "picture: {}\n",
+            match (self.picture, self.asked) {
+                (true, _) => format!("{}.png", self.name),
+                (false, true) => "none (the renderer gave none in time)".to_string(),
+                (false, false) => "none (not asked for)".to_string(),
+            }
+        ));
         s.push_str(&format!("stand here again: {camera}{overlay}\n"));
         s.push_str(&format!("as a picture: --view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
         s
@@ -260,7 +274,11 @@ pub struct NoteLine {
     was_playing: bool,
     ctrl: bool,
     shift: bool,
-    alt: bool,
+    /// a picture of the screen is kept with the note (Lexi 72, 79): off until ticked, and as it
+    /// was left for the next note
+    pub with_picture: bool,
+    /// the notes already kept with this build, while their list is open (Lexi 79)
+    listed: Option<Vec<String>>,
     /// where the next letter goes, in letters from the start of `words`, and where a selection
     /// began (Shift with the arrows, Ctrl+A), the selection being between the two (Lexi 74)
     caret: usize,
@@ -398,6 +416,21 @@ struct LineDate;
 struct LineFoot;
 #[derive(Component)]
 struct LineCard;
+/// The card's top right: the notes already kept with this build.
+#[derive(Component)]
+struct ListButton;
+/// Their list, under the line while it is open.
+#[derive(Component)]
+struct LineList;
+/// The foot's tick box: a picture of the screen with the note, or its text alone.
+#[derive(Component)]
+struct PictureBox;
+/// The tick in it.
+#[derive(Component)]
+struct PictureTick;
+/// The card's foot row.
+#[derive(Component)]
+struct LineTools;
 /// A piece of the line's words: 0 before the selection, 1 the selection, 2 after it.
 #[derive(Component)]
 struct LinePiece(u8);
@@ -408,8 +441,44 @@ const TOLD_FOR: f32 = 4.0;
 const KEPT_FOR: f32 = 1.5;
 /// What the small card says when a note is kept.
 const KEPT: &str = "Kept!";
-/// What the card says under the line while it is open.
-const FOOT: &str = "Enter keeps it, with a picture of the screen and where you stand. Escape drops it. Ctrl+V pastes; the arrows, Home and End move, with Ctrl a word at a time and Shift to select; Ctrl+A selects all.";
+/// The card's headline (Lexi 79).
+const HEAD: &str = "Gameplay note:";
+/// The most notes of this build its list shows.
+const LISTED: usize = 10;
+
+/// The notes kept with the build in `commit` in `folder`, the newest first: each its name and
+/// its words, read from its text.
+pub fn of_the_build(folder: &Path, commit: &str) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().strip_suffix(".txt")?.to_string();
+            let text = std::fs::read_to_string(e.path()).ok()?;
+            let words = text.lines().find_map(|l| l.strip_prefix("words: "))?.to_string();
+            (text.lines().find_map(|l| l.strip_prefix("build: "))? == commit).then_some((name, words))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found
+}
+
+/// The list's lines: the notes of this build, at most `LISTED`, and where they all are.
+fn list_lines(folder: &Result<PathBuf, String>) -> Vec<String> {
+    let Ok(folder) = folder else {
+        return vec!["No notes are kept from this game.".to_string()];
+    };
+    let notes = of_the_build(folder, COMMIT);
+    let mut out: Vec<String> = notes.iter().take(LISTED).map(|(name, words)| format!("{name}  {words}")).collect();
+    if notes.is_empty() {
+        out.push("None yet from this build.".to_string());
+    } else if notes.len() > LISTED {
+        out.push(format!("and {} older", notes.len() - LISTED));
+    }
+    out.push(format!("All notes are kept in {}", folder.display()));
+    out
+}
 
 /// What a note says of where she stands.
 #[derive(SystemParam)]
@@ -497,9 +566,10 @@ pub fn plugin(app: &mut App) {
         .add_systems(PostStartup, setup_line)
         // after the keyboard has been read (and a script has pressed its keys), before anything else looks at it
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus))
-        .add_systems(Update, draw_line);
+        .add_systems(Update, (line_buttons, draw_line).chain());
 }
 
+#[allow(deprecated)]
 fn setup_line(mut commands: Commands, font: Res<UiFont>) {
     let f = &font.0;
     commands
@@ -511,9 +581,14 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
         ))
         .with_children(|wrap| {
             wrap.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(660.0), padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border: UiRect::left(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
-                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK), LineCard))
+                // (a click on the card is the card's, not the map's)
+                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK), LineCard, Interaction::default(), bevy::ui::FocusPolicy::Block))
                 .with_children(|c| {
-                    c.spawn((ui::text(f, "A note, in your words", 13.5, NOTE_INK), LineDate));
+                    // the headline, and the notes already kept with this build
+                    c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+                        row.spawn((ui::text(f, HEAD, 14.5, NOTE_INK), LineDate));
+                        ui::small_button(row, f, "Notes from this build", ListButton);
+                    });
                     // the words in three pieces: before the selection, the selection (lit), after it
                     let tf = TextFont { font: f.clone().into(), font_size: FontSize::Px(19.0), ..default() };
                     c.spawn((Text::new(""), tf.clone(), TextColor(INK), LineWords)).with_children(|t| {
@@ -521,7 +596,30 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
                         t.spawn((TextSpan::new(""), tf.clone(), TextColor(Color::WHITE), TextBackgroundColor(NOTE_INK), LinePiece(1)));
                         t.spawn((TextSpan::new(""), tf.clone(), TextColor(INK), LinePiece(2)));
                     });
-                    c.spawn((ui::text(f, FOOT, 12.5, MUTED), LineFoot));
+                    // what became of a note that was not kept, after Enter
+                    c.spawn((ui::text(f, "", 12.5, MUTED), LineFoot));
+                    // the notes of this build, while their list is open
+                    c.spawn((ui::text(f, "", 12.5, INK), LineList, Node { display: Display::None, ..default() }));
+                    // and at the foot on the right: a picture of the screen, or the text alone
+                    c.spawn((Node { justify_content: JustifyContent::End, ..default() }, LineTools)).with_children(|row| {
+                        row.spawn((
+                            Node { align_items: AlignItems::Center, column_gap: Val::Px(7.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                            Interaction::default(),
+                            bevy::ui::FocusPolicy::Block,
+                            ui::Hoverable,
+                            PictureBox,
+                        ))
+                        .with_children(|b| {
+                            b.spawn((
+                                Node { width: Val::Px(15.0), height: Val::Px(15.0), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(3.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                                BorderColor::all(NOTE_INK),
+                            ))
+                            .with_children(|t| {
+                                t.spawn((Node { width: Val::Px(8.0), height: Val::Px(8.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(NOTE_INK), Visibility::Hidden, PictureTick));
+                            });
+                            b.spawn(ui::text(f, "Include a screenshot (Tab)", 13.0, INK));
+                        });
+                    });
                 });
         });
 }
@@ -539,8 +637,9 @@ fn draw_line(
     line: Res<NoteLine>,
     time: Res<Time>,
     mut root: Query<&mut Visibility, With<LineRoot>>,
-    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineFoot>>, Query<(&mut TextSpan, &LinePiece)>)>,
-    mut nodes: ParamSet<(Query<&mut Node, With<LineCard>>, Query<&mut Node, With<LineWords>>, Query<&mut Node, With<LineFoot>>)>,
+    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineFoot>>, Query<(&mut TextSpan, &LinePiece)>, Query<&mut Text, With<LineList>>)>,
+    mut nodes: ParamSet<(Query<&mut Node, With<LineCard>>, Query<&mut Node, With<LineWords>>, Query<&mut Node, With<LineFoot>>, Query<&mut Node, With<LineList>>, Query<&mut Node, With<LineTools>>, Query<&mut Node, With<ListButton>>)>,
+    mut tick: Query<&mut Visibility, (With<PictureTick>, Without<LineRoot>)>,
     mut drawn: Local<Option<(u64, bool)>>,
 ) {
     let now = time.elapsed_secs();
@@ -556,12 +655,18 @@ fn draw_line(
         v.set_if_neq(want);
     }
     let kept = !open && told.is_some_and(|(said, _, _)| said == KEPT);
-    let date = line.place.as_ref().map_or(String::new(), |p| format!(" \u{00b7} {}", p.date));
     let (head, pieces, foot) = match (open, told) {
         (false, Some((said, _, _))) if said == KEPT => (KEPT.to_string(), (String::new(), String::new(), String::new()), String::new()),
-        (false, Some((said, _, words))) => (format!("Your note{date}"), (words.clone(), String::new(), String::new()), said.clone()),
-        _ => (format!("A note, in your words{date}"), line.drawn(), FOOT.to_string()),
+        (false, Some((said, _, words))) => (HEAD.to_string(), (words.clone(), String::new(), String::new()), said.clone()),
+        _ => (HEAD.to_string(), line.drawn(), String::new()),
     };
+    let listed = line.listed.as_ref().filter(|_| open);
+    for mut t in &mut texts.p3() {
+        t.0 = listed.map_or(String::new(), |l| l.join("\n"));
+    }
+    for mut v in &mut tick {
+        v.set_if_neq(if line.with_picture { Visibility::Inherited } else { Visibility::Hidden });
+    }
     for mut t in &mut texts.p0() {
         t.0 = head.clone();
     }
@@ -583,7 +688,37 @@ fn draw_line(
         n.display = if kept { Display::None } else { Display::Flex };
     }
     for mut n in &mut nodes.p2() {
-        n.display = if kept { Display::None } else { Display::Flex };
+        n.display = if kept || foot.is_empty() { Display::None } else { Display::Flex };
+    }
+    for mut n in &mut nodes.p3() {
+        n.display = if listed.is_some() { Display::Flex } else { Display::None };
+    }
+    // the tools are the open line's
+    for mut n in &mut nodes.p4() {
+        n.display = if open { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut nodes.p5() {
+        n.display = if open { Display::Flex } else { Display::None };
+    }
+}
+
+/// The card's two buttons: the notes of this build listed (and put away), and the picture
+/// ticked or not.
+#[allow(deprecated)]
+fn line_buttons(mut line: ResMut<NoteLine>, list: Query<&Interaction, (Changed<Interaction>, With<ListButton>)>, tick: Query<&Interaction, (Changed<Interaction>, With<PictureBox>)>, about: Option<Res<About>>) {
+    if line.stage != Stage::Open {
+        return;
+    }
+    if list.iter().any(|i| *i == Interaction::Pressed) {
+        line.listed = match line.listed {
+            Some(_) => None,
+            None => Some(list_lines(&about.as_ref().map_or(Err(String::new()), |a| a.folder.clone()))),
+        };
+        line.version += 1;
+    }
+    if tick.iter().any(|i| *i == Interaction::Pressed) {
+        line.with_picture = !line.with_picture;
+        line.version += 1;
     }
 }
 
@@ -633,7 +768,7 @@ pub fn keys(
         line.version += 1;
         line.ctrl = false;
         line.shift = false;
-        line.alt = false;
+        line.listed = None;
         keys.reset_all();
         return;
     }
@@ -656,18 +791,27 @@ pub fn keys(
             // on a Mac, Command does what Control does elsewhere: Command-V pastes
             KeyCode::SuperLeft | KeyCode::SuperRight if cfg!(target_os = "macos") => line.ctrl = down,
             KeyCode::ShiftLeft | KeyCode::ShiftRight => line.shift = down,
-            KeyCode::AltLeft | KeyCode::AltRight => line.alt = down,
             _ => {}
         }
         if !down {
             continue;
         }
-        // a word at a time with Ctrl, or Alt as on a Mac (Lexi 74)
-        let by_word = line.ctrl || line.alt;
+        // a word at a time with Ctrl (Lexi 74; Lexi 79 took Alt's away again)
+        let by_word = line.ctrl;
         let (len, caret, shift) = (line.letters(), line.caret, line.shift);
         match &ev.logical_key {
             Key::Enter => (enter, enter_msg) = (true, true),
+            // Escape puts the list of notes away first, and then drops the note
+            Key::Escape if line.listed.is_some() => {
+                (line.listed, escape_msg) = (None, true);
+                line.version += 1;
+            }
             Key::Escape => (escape, escape_msg) = (true, true),
+            // Tab ticks the picture, or takes the tick off
+            Key::Tab => {
+                line.with_picture = !line.with_picture;
+                line.version += 1;
+            }
             Key::Backspace => {
                 back_msg = true;
                 if !line.cut_selection() {
@@ -758,12 +902,14 @@ pub fn keys(
     let when = line.place.as_ref().map_or(String::new(), |p| p.date.clone());
     if enter && !line.words.trim().is_empty() {
         let about = about.map(|a| a.clone()).unwrap_or_default();
-        let picture = line.shot.lock().ok().and_then(|mut s| s.take());
+        // the picture taken as N was pressed is kept only if it was asked for
+        let picture = line.shot.lock().ok().and_then(|mut s| s.take()).filter(|_| line.with_picture);
+        let asked = line.with_picture;
         match about.folder.clone() {
             Ok(folder) => {
                 let (day, time_of_day) = day_and_time(crate::saves::now());
                 let (name, number) = next_name(&folder, &day);
-                let note = Note { words: line.words.clone(), place: line.place.clone().unwrap_or_else(|| at.place(&tl)), about, name: name.clone(), number, when: format!("{day} {time_of_day} UTC"), picture: picture.is_some() };
+                let note = Note { words: line.words.clone(), place: line.place.clone().unwrap_or_else(|| at.place(&tl)), about, name: name.clone(), number, when: format!("{day} {time_of_day} UTC"), picture: picture.is_some(), asked };
                 match write(&folder, &note) {
                     Ok(path) => {
                         if let Some(img) = picture {
@@ -799,6 +945,7 @@ pub fn keys(
     line.words.clear();
     (line.caret, line.anchor) = (0, None);
     line.paste = None;
+    line.listed = None;
     line.version += 1;
     tl.playing = line.was_playing;
 }
@@ -921,7 +1068,7 @@ mod tests {
 
     fn a_note(words: &str) -> Note {
         let about = About { island: "Island 7 with 6 families, under the game's rules, on the new land".into(), kept_in: "kept in sandbox/island-7-families-6.json".into(), folder: Ok(PathBuf::from("notes")) };
-        Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true }
+        Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true, asked: true }
     }
 
     #[test]
@@ -950,6 +1097,28 @@ mod tests {
         let p = &note.place;
         assert!((at.0 - p.at.0).abs() < 1e-3 && (at.1 - p.at.1).abs() < 1e-3);
         assert!((yaw - p.yaw).abs() < 1e-2 && (pitch - p.pitch).abs() < 1e-2 && (dist - p.dist).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_notes_of_this_build_are_listed_newest_first_and_a_picture_only_when_asked() {
+        let dir = crate::saves::test_dir("notes-of-the-build");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, words) in [("2026-11-30-01", "first"), ("2026-11-30-02", "second")] {
+            let mut note = a_note(words);
+            (note.name, note.picture, note.asked) = (name.into(), false, false);
+            write(&dir, &note).unwrap();
+        }
+        // a note of another build is not listed
+        std::fs::write(dir.join("2026-11-29-01.txt"), "words: older\nbuild: 0123456789ab\n").unwrap();
+        assert_eq!(of_the_build(&dir, COMMIT), vec![("2026-11-30-02".to_string(), "second".to_string()), ("2026-11-30-01".to_string(), "first".to_string())]);
+        let lines = list_lines(&Ok(dir.clone()));
+        assert_eq!(lines[0], "2026-11-30-02  second");
+        assert!(lines.last().unwrap().starts_with("All notes are kept in "));
+        // the text says no picture was asked for
+        let text = std::fs::read_to_string(dir.join("2026-11-30-01.txt")).unwrap();
+        assert!(text.contains("picture: none (not asked for)"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

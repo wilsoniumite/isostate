@@ -737,7 +737,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("Right-drag", "turn and tilt the view"),
                     ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view, Q and E to turn"),
-                    ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's name: click it to rename)"),
+                    ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's or a family's name: click it to rename)"),
                     ("Space", "start or stop the clock"),
                     ("Right", "one month on, then stop"),
                     ("Page Up", "on to the year's turn, in January"),
@@ -750,9 +750,9 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
                     ("G", "the next good, or kind of ground, when one is mapped"),
                     ("T", "miniature focus on or off"),
-                    ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the version and a red \u{00d7} to quit"),
+                    ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the build and a red \u{00d7} to quit"),
                     // note.rs: her words, kept where she stands
-                    ("N", "a note in your words, kept with a picture of the screen"),
+                    ("N", "a note in your words, with a picture of the screen if you tick it"),
                     ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),
                 ];
                 let f3: &[(&str, &str)] = if sandbox { &[("K", "the making of the town picked"), ("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
@@ -1215,6 +1215,13 @@ fn timeline_drag(
 /// The pointer on the timeline: the rail thickens, and a faint dot with the date over it stands
 /// where a press would put the clock (`timeline_drag`): the year's turn, as far as the island has
 /// gone, or in a sandbox a run on to a year still to come.
+///
+/// The dot is the pointer while it is on the rail (Lexi 81: "the semi-opaque circle ... lags
+/// behind the cursor"). The system draws its pointer straight away and the game's picture comes a
+/// frame or two after, so anything drawn under the pointer trails it; and the dot stood at the
+/// year's turn, not at the pointer. So the system's pointer is hidden over the rail and the dot
+/// stands exactly where it was: nothing is left for it to trail. Where the dot cannot follow (in
+/// the family game, past the present, where a press goes no further) the pointer shows again.
 #[allow(clippy::too_many_arguments)]
 fn timeline_hover(
     data: Res<Data>,
@@ -1225,9 +1232,20 @@ fn timeline_hover(
     mut knob: Query<&mut Node, (With<TimelineKnob>, Without<TimelineRail>, Without<TimelineGhost>)>,
     kids: Query<&Children>,
     mut texts: Query<&mut Text>,
+    mut cursor: Query<&mut bevy::window::CursorOptions, With<bevy::window::PrimaryWindow>>,
+    mut hid: Local<bool>,
 ) {
     let Ok(rel) = track.single() else { return };
     let at = rel.normalized.filter(|_| rel.cursor_over());
+    // the system's pointer hidden while the dot stands in its place, and shown again after
+    let mut hide = |on: bool| {
+        if on != *hid {
+            for mut c in &mut cursor {
+                c.visible = !on;
+            }
+            *hid = on;
+        }
+    };
     // the rail thickens and the knob grows a little, about the same middle line (Lexi 62)
     let h = if at.is_some() { 6.0 } else { 3.0 };
     for mut n in &mut rail {
@@ -1248,6 +1266,7 @@ fn timeline_hover(
         if node.display != Display::None {
             node.display = Display::None;
         }
+        hide(false);
         return;
     };
     let last = data.r.ny.max(2) - 1;
@@ -1260,7 +1279,10 @@ fn timeline_hover(
     };
     let shown = k.min(if sandbox.is_some() { last } else { latest });
     node.display = Display::Flex;
-    node.left = Val::Percent(shown as f32 / last as f32 * 100.0);
+    // at the pointer where a press goes there, and else at the furthest a press goes
+    let follows = shown == k;
+    node.left = Val::Percent(if follows { ((n.x + 0.5) * 100.0).clamp(0.0, 100.0) } else { shown as f32 / last as f32 * 100.0 });
+    hide(follows);
     for c in ch.iter() {
         for l in kids.get(c).into_iter().flat_map(|k| k.iter()) {
             if let Ok(mut t) = texts.get_mut(l) {

@@ -1384,6 +1384,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Everything that needs screen-space derivatives comes first, while the
     // control flow is still uniform.
     let foot = max(length(dpdx(p)), length(dpdy(p)));
+    // and the pixel's narrow side: seen from low, a pixel's footprint is long down the view and
+    // narrow across it (the river threads, Lexi 83)
+    let thin = min(length(dpdx(p)), length(dpdy(p)));
     let hf = max(fwidth(h), 1e-5);
 
     // the parcel here (fields::parcel)
@@ -1577,10 +1580,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     col *= 1.0 + 0.2 * far * facing * dry;
     // A river keeps its line to the sea as a thread that is never thinner
     // than a pixel or two, wider for a great river than for a stream; up
-    // close the river's own water is all there is.
+    // close the river's own water is all there is. The pixel is taken between
+    // its long side and its narrow one: held to its long side, as until 30
+    // November 2026, every stream seen from low and far was a band many pixels
+    // wide, and the land between them went blue (Lexi 83); held to its narrow
+    // side they all but went.
     let rv = textureSampleLevel(river_far, river_far_sampler, p / vec2<f32>(ground.width, ground.height), 0.0);
-    let thread_w = foot * (0.25 + 0.9 * rv.g);
-    let thread = (1.0 - smoothstep(thread_w, thread_w + foot, rv.r * 0.25)) * smoothstep(0.02, 0.045, foot);
+    let px = sqrt(foot * thin);
+    let thread_w = px * (0.25 + 0.9 * rv.g);
+    let thread = (1.0 - smoothstep(thread_w, thread_w + px, rv.r * 0.25)) * smoothstep(0.02, 0.045, px);
     col = mix(col, paint.river_thread.rgb, 0.85 * thread * dry);
     // And the shore is ruled with a pale line of sand that holds its width.
     let shore = (1.0 - smoothstep(0.7, 1.7, abs(h - 0.014) / hf)) * far;

@@ -396,13 +396,10 @@ pub fn family_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: Option<
     let mut rank: Vec<usize> = (0..v.families.len()).collect();
     rank.sort_by(|&a, &b| v.families[b].net_worth.total_cmp(&v.families[a].net_worth));
     let my_rank = rank.iter().position(|&i| Some(i) == v.player).unwrap_or(0) + 1;
+    // the family's own name: in a game played, a click on it types a new one in its place, as a
+    // town's is (naming.rs; Lexi 22, 84)
+    family_title(p, f, v, rep);
     p.spawn(text(f, &format!("Worth {}, the {} fortune of the {} great families.", money(me.net_worth), ordinal(my_rank), v.families.len()), 14.0, MUTED));
-    // the family's own name (naming.rs; Lexi 22)
-    if v.live {
-        p.spawn(Node { margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
-            chip_button(row, f, "Rename the family", false, accent, crate::naming::RenameFamily(rep.index));
-        });
-    }
     sparkline(p, f, &me.history, accent);
     let change = if me.history.len() >= 2 { me.history[me.history.len() - 1] - me.history[me.history.len() - 2] } else { 0.0 };
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
@@ -520,7 +517,7 @@ pub fn family_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: Option<
                     row.spawn((text(f, &money(fr.net_worth), 14.0, INK), Node { width: Val::Px(64.0), justify_content: JustifyContent::End, ..default() }));
                 });
             if open {
-                rival_details(block, f, r, fr);
+                rival_details(block, f, v, r, fr);
             }
         });
     }
@@ -639,71 +636,113 @@ fn member_card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &FamilyView, r
             });
             pips(row, m.skill, accent);
         });
-        if open {
-            block.spawn(text(f, "Put in charge of", 12.0, MUTED));
-            let sugg = suggestions(v, r, rep, m, 6);
-            if sugg.is_empty() {
-                block.spawn(text(f, "No town stands out just now: none has the family's works without a manager, and no trade there would pay well. Any town below will do.", 12.0, MUTED));
-            }
-            let suggested: Vec<Posting> = sugg.iter().map(|s| s.0).collect();
-            for (posting, label, why) in sugg {
-                block
-                    .spawn((
-                        Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
-                        BackgroundColor(BTN),
-                        Interaction::default(),
-                        FocusPolicy::Block,
-                        crate::ui::Hoverable,
-                        PostButton { member: m.index, posting },
-                    ))
-                    .with_children(|b| {
-                        b.spawn(text(f, &label, 14.0, INK));
-                        b.spawn(text(f, &why, 11.5, MUTED));
-                    });
-            }
-            // every town, so nobody has to be found on the map first (Lexi 45): the biggest, in each trade
-            // the member could run, but the seat (the head runs every trade there) and where somebody
-            // else of the family runs it already
-            let groups: Vec<Group> = match m.trade.filter(|g| rep.known.contains(g)) {
-                Some(g) => vec![g],
-                None => rep.known.clone(),
-            };
-            let k = r.filled.saturating_sub(1).min(r.ny.saturating_sub(1));
-            let towns = crate::ui::towns_by_size(r, k);
-            for g in groups {
-                let chips: Vec<(usize, String)> = towns
-                    .iter()
-                    .map(|&(t, _)| t)
-                    .filter(|&t| t != rep.seat)
-                    .filter(|&t| !branch_of(rep, g, t).is_some_and(|b| b.runner.is_some() && b.runner != Some(m.index)))
-                    .filter(|&t| !matches!(m.post, Post::Manager { group } if group == g && m.town == t))
-                    .filter(|&t| !suggested.contains(&Posting::Manager { group: g, town: t }))
-                    .take(12)
-                    .filter_map(|t| r.header.towns.get(t).map(|x| (t, x.name.clone())))
-                    .collect();
-                if chips.is_empty() {
-                    continue;
-                }
-                block.spawn(text(f, &format!("Or to run {} in any of the biggest towns:", trade(g)), 12.0, MUTED));
-                block.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|row| {
-                    for (t, name) in chips {
-                        chip_button(row, f, &name, false, accent, PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } });
-                    }
-                });
-            }
-            block.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-                if m.post != Post::Unposted {
-                    chip_button(row, f, "Take off the post", false, accent, PostButton { member: m.index, posting: Posting::Unposted });
-                }
-                row.spawn(text(f, "or click a town on the map and post them from its note", 11.5, MUTED));
-            });
-        }
     });
 }
 
+/// The centred card a member is posted from (Lexi 82: "make a window in the middle of the
+/// screen with a list of towns instead of giving me the options further down in the same
+/// window"): Post and their name, Close, the towns that stand out for them, and every town of
+/// any size as a list, the biggest first, for each trade they could run.
+#[derive(Component)]
+pub struct PostCard;
+/// Its Close.
+#[derive(Component)]
+pub struct ClosePostCard;
+/// The list in it that scrolls.
+#[derive(Component)]
+pub struct PostList;
+
+/// How many towns the card lists for each trade.
+pub const POST_TOWNS: usize = 24;
+
+/// What the card holds for member `m` of the player's family `me`.
+pub fn post_choices(block: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &FamilyView, r: &Replay, me: &FamilyRow, m: &MemberReport) {
+    let rep = &me.rep;
+    let accent = me.colour;
+    block.spawn(text(f, "Put in charge of", 12.0, MUTED));
+    let sugg = suggestions(v, r, rep, m, 6);
+    if sugg.is_empty() {
+        block.spawn(text(f, "No town stands out just now: none has the family's works without a manager, and no trade there would pay well. Any town below will do.", 12.0, MUTED));
+    }
+    let suggested: Vec<Posting> = sugg.iter().map(|s| s.0).collect();
+    for (posting, label, why) in sugg {
+        block
+            .spawn((
+                Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
+                BackgroundColor(BTN),
+                Interaction::default(),
+                FocusPolicy::Block,
+                crate::ui::Hoverable,
+                PostButton { member: m.index, posting },
+            ))
+            .with_children(|b| {
+                b.spawn(text(f, &label, 14.0, INK));
+                b.spawn(text(f, &why, 11.5, MUTED));
+            });
+    }
+    // every town, so nobody has to be found on the map first (Lexi 45): the biggest, in each trade
+    // the member could run, but the seat (the head runs every trade there) and where somebody
+    // else of the family runs it already
+    let groups: Vec<Group> = match m.trade.filter(|g| rep.known.contains(g)) {
+        Some(g) => vec![g],
+        None => rep.known.clone(),
+    };
+    let k = r.filled.saturating_sub(1).min(r.ny.saturating_sub(1));
+    let towns = crate::ui::towns_by_size(r, k);
+    for g in groups {
+        let rows: Vec<(usize, String, f32)> = towns
+            .iter()
+            .filter(|&&(t, _)| t != rep.seat)
+            .filter(|&&(t, _)| !branch_of(rep, g, t).is_some_and(|b| b.runner.is_some() && b.runner != Some(m.index)))
+            .filter(|&&(t, _)| !matches!(m.post, Post::Manager { group } if group == g && m.town == t))
+            .filter(|&&(t, _)| !suggested.contains(&Posting::Manager { group: g, town: t }))
+            .take(POST_TOWNS)
+            .filter_map(|&(t, people)| r.header.towns.get(t).map(|x| (t, x.name.clone(), people)))
+            .collect();
+        if rows.is_empty() {
+            continue;
+        }
+        block.spawn(text(f, &format!("Or to run {} in any town, the biggest first:", trade(g)), 12.0, MUTED));
+        // two to a line: the town and its people
+        block.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(6.0), row_gap: Val::Px(4.0), ..default() }).with_children(|list| {
+            for (t, name, people) in rows {
+                list.spawn((
+                    Node { width: Val::Px(236.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, padding: UiRect::axes(Val::Px(9.0), Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                    BackgroundColor(BTN),
+                    Interaction::default(),
+                    FocusPolicy::Block,
+                    crate::ui::Hoverable,
+                    PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } },
+                ))
+                .with_children(|b| {
+                    b.spawn(text(f, &name, 13.5, INK));
+                    b.spawn(text(f, &crate::ui::thousands(people), 12.0, MUTED));
+                });
+            }
+        });
+    }
+    block.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
+        if m.post != Post::Unposted {
+            chip_button(row, f, "Take off the post", false, accent, PostButton { member: m.index, posting: Posting::Unposted });
+        }
+        row.spawn(text(f, "or click a town on the map and post them from its note", 11.5, MUTED));
+    });
+}
+
+/// A family's name as a title, "The Fairfax family": in a game played, a click on it types a
+/// new surname in its place (`naming::FamilyTitle`, drawn as typed by `naming::family_titles`).
+fn family_title(p: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &FamilyView, rep: &FamilyReport) {
+    let mut t = p.spawn((text(f, &format!("The {} family", rep.surname), 17.0, INK), crate::naming::FamilyTitle(rep.index)));
+    if v.live {
+        t.insert(Interaction::default());
+    }
+}
+
 /// No fog: what a rival family is and does, for anyone to see.
-fn rival_details(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, fr: &FamilyRow) {
+fn rival_details(p: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &FamilyView, r: &Replay, fr: &FamilyRow) {
     let rep = &fr.rep;
+    // their name, given anew by a click on it as the player's own family's is (Lexi 84)
+    family_title(p, f, v, rep);
     let head = rep.head.and_then(|h| rep.members.get(h));
     let living = rep.members.iter().filter(|m| m.alive).count();
     let mut lines = Vec::new();
@@ -733,10 +772,6 @@ fn rival_details(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, fr:
     .with_children(|o| {
         o.spawn(text(f, &format!("With the {}s", rep.surname), 13.0, INK));
         o.spawn(text(f, "Nothing to do with them yet: dealings with the other families are to come.", 12.0, MUTED));
-    });
-    // their name (naming.rs; Lexi 22)
-    p.spawn(Node { margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
-        chip_button(row, f, "Rename", false, fr.colour, crate::naming::RenameFamily(rep.index));
     });
 }
 

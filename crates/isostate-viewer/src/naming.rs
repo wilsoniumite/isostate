@@ -11,7 +11,9 @@
 //! The way in: a click on a town's name at the top of its note, which is then
 //! typed in its place, as a number on the start page is (Lexi 68; until 30
 //! November 2026 a Rename button beside Close opened the card below);
-//! **Rename** on a family's row under The Great Families and on the player's own family;
+//! a click on a family's name at the head of the Family panel or of a great
+//! family's opened row, typed in its place in the same way (Lexi 84; until 30
+//! November 2026 a Rename button opened the card);
 //! and, after the Town tool's order is taken, the card opens by itself to name
 //! the town to be (Escape lets the island name it). The card stands under the
 //! clock with the name as typed; Enter puts it in, Escape lets it go. While it
@@ -66,9 +68,10 @@ impl Naming {
         self.version += 1;
     }
 
-    /// Open a town's name for typing in the note's title, in place.
-    pub fn open_inline(&mut self, town: usize, from: &str) {
-        self.open(Target::Town(town), from);
+    /// Open a name for typing in place: a town's in its note's title, a family's in its title in
+    /// the Family panel.
+    pub fn open_inline(&mut self, target: Target, from: &str) {
+        self.open(target, from);
         self.inline = true;
     }
 
@@ -92,15 +95,16 @@ struct NamingFoot;
 #[derive(Component)]
 pub struct RenameTitle;
 
-/// Rename on a family's row (family.rs).
+/// A family's name as a title in the Family panel (family.rs): a click types a new one in its
+/// place, as a town's is (Lexi 84).
 #[derive(Component)]
-pub struct RenameFamily(pub usize);
+pub struct FamilyTitle(pub usize);
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Naming>().init_resource::<Outgoing>()
         .add_systems(PostStartup, spawn_card)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
-        .add_systems(Update, (open_from_buttons, draw, title_in_place, answered, take_names).chain().after(crate::game::pump));
+        .add_systems(Update, (open_from_buttons, draw, title_in_place, family_titles, answered, take_names).chain().after(crate::game::pump));
 }
 
 fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
@@ -175,35 +179,43 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
 #[derive(Resource, Default)]
 pub struct Outgoing(Option<Edit>);
 
-/// The Rename buttons.
+/// A click on a town's or a family's name opens it for typing in its place.
+#[allow(clippy::too_many_arguments)]
 fn open_from_buttons(
     town: Query<&Interaction, (Changed<Interaction>, With<RenameTitle>)>,
-    family: Query<(&Interaction, &RenameFamily), Changed<Interaction>>,
+    family: Query<(&Interaction, &FamilyTitle), Changed<Interaction>>,
     picked: Res<crate::Picked>,
+    ui: Res<UiState>,
     data: Res<Data>,
-    fam: Option<Res<FamilyView>>,
     live: Option<Res<Live>>,
     tl: Res<Timeline>,
     mut naming: ResMut<Naming>,
 ) {
+    let present = live.is_some() && (tl.t.floor() as usize) >= data.latest();
     // a click on a town's name in its note, in a game at the present
-    if town.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && (tl.t.floor() as usize) >= data.latest() && naming.target.is_none() {
+    if town.iter().any(|i| *i == Interaction::Pressed) && present && naming.target.is_none() {
+        // (begun empty, as a number typed on the start page is: Enter with nothing typed leaves the name)
         if let Some(crate::Pick::Town(t)) = picked.what {
-            let name = data.r.header.towns.get(t).map_or(String::new(), |x| x.name.clone());
-            naming.open_inline(t, &name);
+            naming.open_inline(Target::Town(t), "");
         }
     }
-    // another thing picked while a town's name is typed in place lets it go
-    if naming.inline && naming.target.is_some_and(|tg| picked.what != Some(crate::Pick::Town(match tg { Target::Town(t) => t, _ => usize::MAX }))) {
+    // and on a family's name in the Family panel
+    for (i, f) in &family {
+        if *i == Interaction::Pressed && present && naming.target.is_none() {
+            naming.open_inline(Target::Family(f.0), "");
+        }
+    }
+    // a name typed in place is let go when what it stands in goes: another thing picked for a
+    // town's, another panel for a family's
+    let gone = match naming.target.filter(|_| naming.inline) {
+        Some(Target::Town(t)) => picked.what != Some(crate::Pick::Town(t)),
+        Some(Target::Family(_)) => ui.tab != Some(crate::ui::Tab::Family),
+        _ => false,
+    };
+    if gone {
         naming.target = None;
         naming.inline = false;
         naming.version += 1;
-    }
-    for (i, f) in &family {
-        if *i == Interaction::Pressed {
-            let name = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f.0)).map_or(String::new(), |r| r.rep.surname.clone());
-            naming.open(Target::Family(f.0), &name);
-        }
     }
 }
 
@@ -268,6 +280,23 @@ fn title_in_place(
     let colour = if typing || (live.is_some() && *hover != Interaction::None) { crate::sandbox::HAND_INK } else { INK };
     if ink.0 != colour {
         ink.0 = colour;
+    }
+}
+
+/// Each family's name in the Family panel: as typed, with a mark where the next letter goes,
+/// while it is typed there, and else as it now stands; in the hand's ink under the pointer.
+fn family_titles(naming: Res<Naming>, fam: Option<Res<FamilyView>>, live: Option<Res<Live>>, mut titles: Query<(&mut Text, &mut TextColor, Option<&Interaction>, &FamilyTitle)>) {
+    for (mut text, mut ink, hover, f) in &mut titles {
+        let typing = naming.inline && naming.target == Some(Target::Family(f.0));
+        let surname = if typing { format!("{}|", naming.typed) } else { fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f.0)).map_or(String::new(), |r| r.rep.surname.clone()) };
+        let want = format!("The {surname} family");
+        if text.0 != want {
+            text.0 = want;
+        }
+        let colour = if typing || (live.is_some() && hover.is_some_and(|h| *h != Interaction::None)) { crate::sandbox::HAND_INK } else { INK };
+        if ink.0 != colour {
+            ink.0 = colour;
+        }
     }
 }
 

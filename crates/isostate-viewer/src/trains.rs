@@ -114,7 +114,8 @@ pub fn pinned(paths: &[TrainPath]) -> Option<Vec<(usize, f32)>> {
     Some(out)
 }
 
-/// The trains' lines of a year's railway (`rails::train_paths`).
+/// The trains' lines of a year's railway (`rails::train_paths`), for the tests.
+#[cfg(test)]
 pub fn rail_paths_of(ry: &crate::rails::RailYear) -> Vec<TrainPath> {
     crate::rails::train_paths(ry)
 }

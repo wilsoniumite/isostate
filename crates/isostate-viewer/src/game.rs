@@ -193,6 +193,8 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Game>()
         .init_resource::<CardOpen>()
         .add_systems(First, note_cards)
+        // Escape shuts the card a member is posted from before the Esc card sees it
+        .add_systems(PreUpdate, post_card_escape.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
         .add_systems(Startup, setup_marks.run_if(resource_exists::<Live>))
         .add_systems(PostStartup, welcome.run_if(resource_exists::<Live>))
         .add_systems(Update, (press_unattended, new_game_clicks, close_welcome).chain())
@@ -208,6 +210,7 @@ pub fn plugin(app: &mut App) {
                 action_clicks,
                 decide_clicks,
                 post_clicks,
+                (post_card_close, post_card).chain(),
                 stance_clicks,
                 cancel_clicks,
                 panel_clicks,
@@ -812,6 +815,83 @@ fn post_clicks(q: Query<(&Interaction, &PostButton), Changed<Interaction>>, live
             game.version += 1;
             ui.expanded = None;
         }
+    }
+}
+
+/// The member being posted, while their card can show: the Family tab open in a game played.
+fn posting_now(ui: &UiState, fam: &FamilyView) -> Option<usize> {
+    let me = fam.player()?;
+    ui.expanded.filter(|_| fam.live && ui.tab == Some(crate::ui::Tab::Family)).filter(|&m| me.rep.members.get(m).is_some_and(|x| x.alive && family::postable(x)))
+}
+
+/// The card a member is posted from, in the middle of the screen (Lexi 82): drawn again when the
+/// member, the panel, the year or the orders change, and hidden with no member to post.
+#[allow(clippy::too_many_arguments)]
+fn post_card(
+    mut commands: Commands,
+    font: Res<UiFont>,
+    ui: Res<UiState>,
+    fam: Res<FamilyView>,
+    data: Res<Data>,
+    game: Res<Game>,
+    root: Query<Entity, With<family::PostCard>>,
+    mut drawn: Local<Option<(Option<usize>, u64, i32, u64)>>,
+) {
+    let who = posting_now(&ui, &fam);
+    let key = (who, ui.dirty, fam.year, game.version);
+    if *drawn == Some(key) {
+        return;
+    }
+    *drawn = Some(key);
+    for e in &root {
+        commands.entity(e).despawn();
+    }
+    let (Some(m), Some(me)) = (who, fam.player()) else { return };
+    let Some(member) = me.rep.members.get(m) else { return };
+    let f = &font.0;
+    let accent = me.colour;
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+            GlobalZIndex(55),
+            family::PostCard,
+        ))
+        .with_children(|w| {
+            let mut card = w.spawn(crate::ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(540.0), max_height: Val::Percent(78.0), padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)), row_gap: Val::Px(8.0), border: UiRect::left(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }));
+            card.insert((BorderColor::all(accent), Interaction::default(), FocusPolicy::Block, bevy::ui::RelativeCursorPosition::default()));
+            let card_id = card.id();
+            card.with_children(|c| {
+                c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+                    row.spawn(text(f, &format!("Post {} {}, {}", member.first, me.rep.surname, member.age), 18.0, INK));
+                    crate::ui::small_button(row, f, "Close", family::ClosePostCard);
+                });
+                c.spawn((
+                    Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), min_height: Val::Px(0.0), flex_shrink: 1.0, overflow: Overflow::scroll_y(), ..default() },
+                    ScrollPosition::default(),
+                    crate::ui::WheelList { card: card_id },
+                    family::PostList,
+                ))
+                .with_children(|list| family::post_choices(list, f, &fam, &data.r, me, member));
+            });
+        });
+}
+
+/// Close on the card a member is posted from.
+#[allow(deprecated)]
+fn post_card_close(q: Query<&Interaction, (Changed<Interaction>, With<family::ClosePostCard>)>, mut ui: ResMut<UiState>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        ui.expanded = None;
+        ui.dirty += 1;
+    }
+}
+
+/// Escape shuts the card, and nothing else sees the press.
+fn post_card_escape(mut keys: ResMut<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, fam: Option<Res<FamilyView>>, cards: Res<CardOpen>) {
+    let Some(fam) = fam else { return };
+    if !cards.0 && keys.just_pressed(KeyCode::Escape) && posting_now(&ui, &fam).is_some() {
+        ui.expanded = None;
+        ui.dirty += 1;
+        keys.clear_just_pressed(KeyCode::Escape);
     }
 }
 

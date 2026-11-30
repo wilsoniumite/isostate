@@ -332,6 +332,32 @@ fn version_line() -> String {
     format!("Isolated State {VERSION} (commit {})", note::COMMIT)
 }
 
+/// The branch the program was built from (build.rs), "HEAD" when none was checked out.
+pub const BRANCH: &str = env!("ISOSTATE_BRANCH");
+
+/// The build as the window's title and the fullscreen strip name it (Lexi 78): the version, the
+/// branch unless it is the main one (a contributor's `contrib/lexi` is "Lexi"), and the commit's
+/// first eight figures, a dot between each: "Isolated State 0.2.0 · Lexi · 4fc18fa1".
+pub fn build_line() -> String {
+    build_line_of(VERSION, BRANCH, note::COMMIT)
+}
+
+fn build_line_of(version: &str, branch: &str, commit: &str) -> String {
+    let mut parts = vec![format!("Isolated State {version}")];
+    let branch = branch.trim();
+    if !["", "main", "master", "HEAD", "unknown"].contains(&branch) {
+        parts.push(match branch.strip_prefix("contrib/") {
+            Some(who) => who.split(['-', '_']).map(|w| w.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(w.chars().skip(1)).collect())).collect::<Vec<_>>().join(" "),
+            None => branch.to_string(),
+        });
+    }
+    let hash: String = commit.chars().take_while(|c| c.is_ascii_hexdigit()).take(8).collect();
+    if hash.len() == 8 {
+        parts.push(hash);
+    }
+    parts.join(" \u{00b7} ")
+}
+
 /// The command line after the program's name. A Mac's Finder adds an argument
 /// of its own to some starts of an app, the first start of one just downloaded
 /// among them: `-psn_` and the process's number. It is not the player's, and
@@ -1204,7 +1230,7 @@ fn main() {
     } else {
         app.add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: format!("Isolated State {VERSION}"),
+                title: build_line(),
                 resolution: WindowResolution::new(args.size.0, args.size.1),
                 // the narrowest window the panels are laid out for: under 1280 the bar across the top has
                 // no room for its tabs, and under 720 the side panel and a decision's options grow short
@@ -1604,7 +1630,7 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
             color: lk.haze.colour.color(),
             directional_light_color: lk.haze.sun_glow.color().with_alpha(lk.haze.sun_glow_strength),
             directional_light_exponent: lk.haze.sun_glow_tightness,
-            falloff: haze_falloff(lk, orbit.dist),
+            falloff: haze_falloff(lk, orbit_transform(orbit).translation.y),
         },
         orbit_transform(orbit),
     ));
@@ -1658,10 +1684,18 @@ fn tonemapping(t: look::Tonemap) -> Tonemapping {
     }
 }
 
-/// The haze begins and ends at multiples of the camera's distance, so it
-/// frames what is looked at from any height.
-fn haze_falloff(lk: &Look, dist: f32) -> FogFalloff {
-    FogFalloff::Linear { start: dist * lk.haze.start, end: dist * lk.haze.end }
+/// The haze, by how far a thing is across the map from the camera, whatever the camera's
+/// height (Lexi 83: from low and far off the land "looks blueish when it should be forests /
+/// grass", and the haze should not "kick in only near the ground"; until 30 November 2026 it
+/// began at 1.2 and was complete at 4 times the camera's distance from what it looked at, so a
+/// camera low and near hazed land a few cells off). The haze begins `haze.start` cells across
+/// the map and is complete at `haze.end`, as if it were measured round a cylinder about the
+/// camera: the renderer measures it from the camera straight, so each is put as far from the
+/// camera as a spot on the sea's level that many cells across lies (`height` the camera's over
+/// the sea). Everything on the map stands near that level, so for it this is the same.
+fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
+    let at = |across: f32| across.hypot(height.max(0.0));
+    FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
 }
 
 fn orbit_transform(o: &Orbit) -> Transform {
@@ -2133,7 +2167,7 @@ fn apply_camera(
 ) {
     for (e, mut t, mut fog, dof) in &mut cams {
         *t = orbit_transform(&o);
-        fog.falloff = haze_falloff(&look, o.dist);
+        fog.falloff = haze_falloff(&look, t.translation.y);
         match (tilt.0, dof) {
             (true, Some(mut d)) => {
                 d.focal_distance = o.dist;
@@ -3441,6 +3475,15 @@ mod tests {
         assert!(line.starts_with(&format!("Isolated State {} (commit ", env!("CARGO_PKG_VERSION"))), "{line}");
         assert!(!note::COMMIT.is_empty() && line.contains(note::COMMIT), "{line}");
         assert_eq!(VERSION.split('.').count(), 3, "a version is three numbers: {VERSION}");
+    }
+
+    #[test]
+    fn the_build_is_named_with_its_branch_unless_main_and_its_commit() {
+        assert_eq!(build_line_of("0.2.0", "contrib/lexi", "4fc18fa123dd"), "Isolated State 0.2.0 \u{00b7} Lexi \u{00b7} 4fc18fa1");
+        assert_eq!(build_line_of("0.2.0", "main", "4fc18fa123dd, with changes not committed"), "Isolated State 0.2.0 \u{00b7} 4fc18fa1");
+        assert_eq!(build_line_of("0.2.0", "HEAD", "unknown"), "Isolated State 0.2.0");
+        assert_eq!(build_line_of("0.2.0", "contrib/sam-jones", "abcdef0123"), "Isolated State 0.2.0 \u{00b7} Sam Jones \u{00b7} abcdef01");
+        assert_eq!(build_line_of("0.2.0", "feature/roads", "abcdef0123"), "Isolated State 0.2.0 \u{00b7} feature/roads \u{00b7} abcdef01");
     }
 
     #[test]
