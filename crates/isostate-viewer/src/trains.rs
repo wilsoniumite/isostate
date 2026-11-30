@@ -1,4 +1,10 @@
-//! Little trains running up and down the railway lines.
+//! Little trains running on the railway lines. A line runs from one junction
+//! or end of the track to the next; a train that comes to a junction goes on
+//! along one of the other lines that meet there, chosen at random, and turns
+//! back only at the end of the track, a terminus, where it waits a little first
+//! (Lexi's note 76, on her branch `contrib/lexi`: "give them nodes … and
+//! randomly go between them rather than just bouncing back and forth between
+//! the same two intersections").
 
 use bevy::math::Vec3;
 
@@ -30,6 +36,53 @@ impl TrainPath {
     }
 }
 
+/// Where the lines meet: for each line's start (`[0]`) and end (`[1]`), the
+/// other lines' ends at the same place, as (line, which end).
+pub type Joins = Vec<[Vec<(usize, usize)>; 2]>;
+
+/// How near two lines' ends are to be taken for the same junction, in cells.
+const MEET: f32 = 0.05;
+
+/// The junctions of a year's lines (`Joins`).
+pub fn joins(paths: &[TrainPath]) -> Joins {
+    let end = |p: &TrainPath, e: usize| {
+        let v = if e == 0 { p.pts[0] } else { p.pts[p.pts.len() - 1] };
+        bevy::math::Vec2::new(v.x, v.z)
+    };
+    (0..paths.len())
+        .map(|a| {
+            [0, 1].map(|ea| {
+                let here = end(&paths[a], ea);
+                (0..paths.len()).flat_map(|b| [0, 1].map(move |eb| (b, eb))).filter(|&(b, eb)| (b, eb) != (a, ea) && end(&paths[b], eb).distance(here) < MEET).collect()
+            })
+        })
+        .collect()
+}
+
+/// Where a train goes on to at the `end` of line `path`: one of the other
+/// lines that meet there, the `pick`th of them round, as (line, the end it
+/// comes in at). Not one that would send it back the way it came, turning by
+/// more than a right angle and a little, unless there is no other. None at the
+/// end of the track, where it turns back.
+pub fn onward(paths: &[TrainPath], joins: &Joins, path: usize, end: usize, pick: u32) -> Option<(usize, usize)> {
+    let ways = joins.get(path)?.get(end)?;
+    if ways.is_empty() {
+        return None;
+    }
+    // the way the train heads, coming in at an end and going out from one, over the last or first stretch of a line
+    let flat = |v: Vec3| bevy::math::Vec2::new(v.x, v.z).normalize_or_zero();
+    let reach = |p: &TrainPath| p.len.min(0.15);
+    let p = paths.get(path)?;
+    let coming = if end == 1 { flat(p.at(p.len).0 - p.at(p.len - reach(p)).0) } else { flat(p.at(0.0).0 - p.at(reach(p)).0) };
+    let going = |&(q, e): &(usize, usize)| {
+        let q = &paths[q];
+        if e == 0 { flat(q.at(reach(q)).0 - q.at(0.0).0) } else { flat(q.at(q.len - reach(q)).0 - q.at(q.len).0) }
+    };
+    let ahead: Vec<(usize, usize)> = ways.iter().copied().filter(|w| going(w).dot(coming) > -0.2).collect();
+    let ways = if ahead.is_empty() { ways.clone() } else { ahead };
+    Some(ways[pick as usize % ways.len()])
+}
+
 /// `ISOSTATE_TRAINS_AT=X,Z;X,Z`: for pictures of trains on the line. Each
 /// spot of the map named is answered with the line that passes nearest it
 /// and how far along that line the spot is, so that a train can be put
@@ -59,6 +112,11 @@ pub fn pinned(paths: &[TrainPath]) -> Option<Vec<(usize, f32)>> {
         out.extend(best.map(|b| (b.1, b.2)));
     }
     Some(out)
+}
+
+/// The trains' lines of a year's railway (`rails::train_paths`).
+pub fn rail_paths_of(ry: &crate::rails::RailYear) -> Vec<TrainPath> {
+    crate::rails::train_paths(ry)
 }
 
 /// Railway lines for year k, along the graded track of rails.rs, so the trains
@@ -278,4 +336,35 @@ pub fn cart_mesh(lk: &Look) -> Builder {
         b.beam(Vec3::new(dx, 0.0, dz), Vec3::new(dx, 0.009, dz), 0.002, dark);
     }
     b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(pts: &[(f32, f32)]) -> TrainPath {
+        TrainPath::new(pts.iter().map(|&(x, z)| Vec3::new(x, 0.0, z)).collect()).unwrap()
+    }
+
+    #[test]
+    fn a_train_goes_on_at_a_junction_and_turns_back_only_at_the_end_of_the_track() {
+        // three lines meeting at (5,5): from the west, to the north and to the east, the last on to a terminus
+        let paths = [line(&[(0.0, 5.0), (5.0, 5.0)]), line(&[(5.0, 5.0), (5.0, 0.0)]), line(&[(9.0, 5.0), (5.02, 5.0)])];
+        let j = joins(&paths);
+        // the west line's far end meets the other two, never itself
+        assert_eq!(j[0][1], vec![(1, 0), (2, 1)]);
+        assert_eq!(j[1][0], vec![(0, 1), (2, 1)]);
+        // and every pick goes on along one of them
+        let picked: std::collections::HashSet<_> = (0..6).map(|n| onward(&paths, &j, 0, 1, n).unwrap()).collect();
+        assert_eq!(picked.len(), 2);
+        // the ends of the track: a train turns back there
+        assert_eq!(onward(&paths, &j, 0, 0, 3), None);
+        assert_eq!(onward(&paths, &j, 2, 0, 3), None);
+        // a fourth line leaving the junction back to the south-west, sharply: one coming in from
+        // the west does not double back along it, though one coming down from the north may
+        let paths = [line(&[(0.0, 5.0), (5.0, 5.0)]), line(&[(5.0, 5.0), (5.0, 0.0)]), line(&[(9.0, 5.0), (5.02, 5.0)]), line(&[(5.0, 5.0), (0.0, 6.0)])];
+        let j = joins(&paths);
+        assert!((0..12).all(|n| onward(&paths, &j, 0, 1, n) != Some((3, 0))));
+        assert!((0..12).any(|n| onward(&paths, &j, 1, 0, n) == Some((3, 0))));
+    }
 }

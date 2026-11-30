@@ -8,8 +8,10 @@
 //! in the save with the game's orders, listed on the Hand tab and taken back
 //! as any edit is. News written before it keeps the name the town had then.
 //!
-//! The way in: **Rename** at the top of a town's note, beside Close; **Rename**
-//! on a family's row under The Great Families and on the player's own family;
+//! The way in: a click on a town's name at the top of its note, which is then
+//! typed in its place, as a number on the start page is (Lexi 68; until 30
+//! November 2026 a Rename button beside Close opened the card below);
+//! **Rename** on a family's row under The Great Families and on the player's own family;
 //! and, after the Town tool's order is taken, the card opens by itself to name
 //! the town to be (Escape lets the island name it). The card stands under the
 //! clock with the name as typed; Enter puts it in, Escape lets it go. While it
@@ -51,6 +53,8 @@ pub struct Naming {
     version: u64,
     /// an edit sent and not yet answered
     sent: bool,
+    /// the name is typed in the note's title, not on the card
+    inline: bool,
 }
 
 impl Naming {
@@ -58,7 +62,14 @@ impl Naming {
     pub fn open(&mut self, target: Target, from: &str) {
         self.target = Some(target);
         self.typed = from.to_string();
+        self.inline = false;
         self.version += 1;
+    }
+
+    /// Open a town's name for typing in the note's title, in place.
+    pub fn open_inline(&mut self, town: usize, from: &str) {
+        self.open(Target::Town(town), from);
+        self.inline = true;
     }
 
     /// The card is open: the keyboard is its.
@@ -77,12 +88,9 @@ struct NamingField;
 #[derive(Component)]
 struct NamingFoot;
 
-/// Rename at the top of a town's note (main.rs puts it beside Close): its holder, shown while a
-/// town is picked, and its chip.
+/// The title of the note on what was clicked (main.rs): a town's name there is typed in place.
 #[derive(Component)]
-pub struct RenameTown;
-#[derive(Component)]
-pub struct RenameTownChip;
+pub struct RenameTitle;
 
 /// Rename on a family's row (family.rs).
 #[derive(Component)]
@@ -92,13 +100,13 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Naming>().init_resource::<Outgoing>()
         .add_systems(PostStartup, spawn_card)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
-        .add_systems(Update, (open_from_buttons, rename_shown, draw, answered, take_names).chain().after(crate::game::pump));
+        .add_systems(Update, (open_from_buttons, draw, title_in_place, answered, take_names).chain().after(crate::game::pump));
 }
 
 fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
     let f = &font.0;
     commands
-        .spawn((Node { position_type: PositionType::Absolute, top: Val::Px(150.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Visibility::Hidden, NamingCard, GlobalZIndex(40)))
+        .spawn((crate::window_memory::HudTop::default(), Node { position_type: PositionType::Absolute, top: Val::Px(150.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Visibility::Hidden, NamingCard, GlobalZIndex(40)))
         .with_children(|row| {
             row.spawn(card(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)), min_width: Val::Px(380.0), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
                 .with_children(|c| {
@@ -169,34 +177,32 @@ pub struct Outgoing(Option<Edit>);
 
 /// The Rename buttons.
 fn open_from_buttons(
-    town: Query<&Interaction, (Changed<Interaction>, With<RenameTownChip>)>,
+    town: Query<&Interaction, (Changed<Interaction>, With<RenameTitle>)>,
     family: Query<(&Interaction, &RenameFamily), Changed<Interaction>>,
     picked: Res<crate::Picked>,
     data: Res<Data>,
     fam: Option<Res<FamilyView>>,
+    live: Option<Res<Live>>,
+    tl: Res<Timeline>,
     mut naming: ResMut<Naming>,
 ) {
-    if town.iter().any(|i| *i == Interaction::Pressed) {
+    // a click on a town's name in its note, in a game at the present
+    if town.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && (tl.t.floor() as usize) >= data.latest() && naming.target.is_none() {
         if let Some(crate::Pick::Town(t)) = picked.what {
             let name = data.r.header.towns.get(t).map_or(String::new(), |x| x.name.clone());
-            naming.open(Target::Town(t), &name);
+            naming.open_inline(t, &name);
         }
+    }
+    // another thing picked while a town's name is typed in place lets it go
+    if naming.inline && naming.target.is_some_and(|tg| picked.what != Some(crate::Pick::Town(match tg { Target::Town(t) => t, _ => usize::MAX }))) {
+        naming.target = None;
+        naming.inline = false;
+        naming.version += 1;
     }
     for (i, f) in &family {
         if *i == Interaction::Pressed {
             let name = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f.0)).map_or(String::new(), |r| r.rep.surname.clone());
             naming.open(Target::Family(f.0), &name);
-        }
-    }
-}
-
-/// Rename at the top of a town's note: shown while a town is picked in a live game at the present.
-fn rename_shown(picked: Res<crate::Picked>, live: Option<Res<Live>>, tl: Res<Timeline>, data: Res<Data>, mut q: Query<&mut Node, With<RenameTown>>) {
-    let show = live.is_some() && matches!(picked.what, Some(crate::Pick::Town(_))) && (tl.t.floor() as usize) >= data.latest();
-    for mut n in &mut q {
-        let want = if show { Display::Flex } else { Display::None };
-        if n.display != want {
-            n.display = want;
         }
     }
 }
@@ -218,7 +224,7 @@ fn draw(
     }
     *drawn = naming.version;
     for mut v in &mut root {
-        *v = if naming.target.is_some() { Visibility::Inherited } else { Visibility::Hidden };
+        *v = if naming.target.is_some() && !naming.inline { Visibility::Inherited } else { Visibility::Hidden };
     }
     let Some(target) = naming.target else { return };
     let (head, said) = match target {
@@ -237,6 +243,31 @@ fn draw(
     }
     for mut t in &mut foot {
         t.0 = said.to_string();
+    }
+}
+
+/// A town's name in the title of its note: as typed, with a mark where the next letter goes,
+/// while it is typed there; and the town's name as it now stands otherwise, so that a name given
+/// shows there as soon as the simulation has it. Under the pointer it is in the accent, to say a
+/// click does something.
+#[allow(clippy::type_complexity)]
+fn title_in_place(
+    naming: Res<Naming>,
+    picked: Res<crate::Picked>,
+    data: Res<Data>,
+    live: Option<Res<Live>>,
+    mut title: Query<(&mut Text, &mut TextColor, &Interaction), With<RenameTitle>>,
+) {
+    let Some(crate::Pick::Town(t)) = picked.what else { return };
+    let Ok((mut text, mut ink, hover)) = title.single_mut() else { return };
+    let typing = naming.inline && naming.target == Some(Target::Town(t));
+    let want = if typing { format!("{}|", naming.typed) } else { data.r.header.towns.get(t).map_or(String::new(), |x| x.name.clone()) };
+    if text.0 != want {
+        text.0 = want;
+    }
+    let colour = if typing || (live.is_some() && *hover != Interaction::None) { crate::sandbox::HAND_INK } else { INK };
+    if ink.0 != colour {
+        ink.0 = colour;
     }
 }
 

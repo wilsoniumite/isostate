@@ -260,6 +260,11 @@ pub struct NoteLine {
     was_playing: bool,
     ctrl: bool,
     shift: bool,
+    alt: bool,
+    /// where the next letter goes, in letters from the start of `words`, and where a selection
+    /// began (Shift with the arrows, Ctrl+A), the selection being between the two (Lexi 74)
+    caret: usize,
+    anchor: Option<usize>,
     /// a paste asked of the system's clipboard, and what it gave once it has come
     paste: Option<Arc<Mutex<Option<String>>>>,
     /// raised whenever what the line shows changes
@@ -270,7 +275,104 @@ pub struct NoteLine {
     told: Option<(String, f32, String)>,
 }
 
+/// The byte where letter `i` of `s` begins (its length past the last).
+fn at_letter(s: &str, i: usize) -> usize {
+    s.char_indices().nth(i).map_or(s.len(), |(b, _)| b)
+}
+
+/// The letter a word jump lands on from `i`, back (`left`) or on: the start of the word before,
+/// or the end of the word after, as in a text box.
+pub fn word_jump(s: &str, i: usize, left: bool) -> usize {
+    let c: Vec<char> = s.chars().collect();
+    let mut j = i.min(c.len());
+    if left {
+        while j > 0 && c[j - 1].is_whitespace() {
+            j -= 1;
+        }
+        while j > 0 && !c[j - 1].is_whitespace() {
+            j -= 1;
+        }
+    } else {
+        while j < c.len() && c[j].is_whitespace() {
+            j += 1;
+        }
+        while j < c.len() && !c[j].is_whitespace() {
+            j += 1;
+        }
+    }
+    j
+}
+
 impl NoteLine {
+    fn letters(&self) -> usize {
+        self.words.chars().count()
+    }
+
+    /// The selection, as letters from and to, if any is made.
+    fn selection(&self) -> Option<(usize, usize)> {
+        self.anchor.filter(|&a| a != self.caret).map(|a| (a.min(self.caret), a.max(self.caret)))
+    }
+
+    /// Take the selection out, leaving the caret where it began; true if there was one.
+    fn cut_selection(&mut self) -> bool {
+        let Some((a, b)) = self.selection() else {
+            self.anchor = None;
+            return false;
+        };
+        let (ba, bb) = (at_letter(&self.words, a), at_letter(&self.words, b));
+        self.words.replace_range(ba..bb, "");
+        self.caret = a;
+        self.anchor = None;
+        true
+    }
+
+    /// Put text in at the caret, in place of the selection.
+    fn insert(&mut self, t: &str) {
+        self.cut_selection();
+        let at = at_letter(&self.words, self.caret);
+        self.words.insert_str(at, t);
+        self.caret += t.chars().count();
+    }
+
+    /// Move the caret, the selection growing from where it stood while Shift is held.
+    fn move_to(&mut self, to: usize, shift: bool) {
+        if shift {
+            self.anchor.get_or_insert(self.caret);
+        } else {
+            self.anchor = None;
+        }
+        self.caret = to.min(self.letters());
+    }
+
+    /// Take out the letters from `a` to `b` (a word or one letter).
+    fn delete(&mut self, a: usize, b: usize) {
+        let (a, b) = (a.min(b), a.max(b).min(self.letters()));
+        let (ba, bb) = (at_letter(&self.words, a), at_letter(&self.words, b));
+        self.words.replace_range(ba..bb, "");
+        self.caret = a;
+    }
+
+    /// The line split for drawing: before the selection, the selection, after it, with the
+    /// caret's mark where it stands.
+    fn drawn(&self) -> (String, String, String) {
+        let w = &self.words;
+        match self.selection() {
+            Some((a, b)) => {
+                let (ba, bb) = (at_letter(w, a), at_letter(w, b));
+                let (pre, sel, post) = (&w[..ba], &w[ba..bb], &w[bb..]);
+                if self.caret == a {
+                    (format!("{pre}|"), sel.to_string(), post.to_string())
+                } else {
+                    (pre.to_string(), sel.to_string(), format!("|{post}"))
+                }
+            }
+            None => {
+                let b = at_letter(w, self.caret);
+                (format!("{}|", &w[..b]), String::new(), w[b..].to_string())
+            }
+        }
+    }
+
     /// The line is open, or opening: the keyboard is its.
     pub fn open(&self) -> bool {
         !matches!(self.stage, Stage::Shut)
@@ -294,11 +396,20 @@ struct LineWords;
 struct LineDate;
 #[derive(Component)]
 struct LineFoot;
+#[derive(Component)]
+struct LineCard;
+/// A piece of the line's words: 0 before the selection, 1 the selection, 2 after it.
+#[derive(Component)]
+struct LinePiece(u8);
 
 /// How long the card stays up after Enter, saying the note is kept, in seconds.
 const TOLD_FOR: f32 = 4.0;
+/// How long the small card saying a note is kept stays, in seconds (Lexi 75).
+const KEPT_FOR: f32 = 1.5;
+/// What the small card says when a note is kept.
+const KEPT: &str = "Kept!";
 /// What the card says under the line while it is open.
-const FOOT: &str = "Enter keeps it, with a picture of the screen and where you stand. Escape drops it. Ctrl+V pastes.";
+const FOOT: &str = "Enter keeps it, with a picture of the screen and where you stand. Escape drops it. Ctrl+V pastes; the arrows, Home and End move, with Ctrl a word at a time and Shift to select; Ctrl+A selects all.";
 
 /// What a note says of where she stands.
 #[derive(SystemParam)]
@@ -400,10 +511,16 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
         ))
         .with_children(|wrap| {
             wrap.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(660.0), padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border: UiRect::left(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
-                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK)))
+                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK), LineCard))
                 .with_children(|c| {
                     c.spawn((ui::text(f, "A note, in your words", 13.5, NOTE_INK), LineDate));
-                    c.spawn((ui::text(f, "|", 19.0, INK), LineWords));
+                    // the words in three pieces: before the selection, the selection (lit), after it
+                    let tf = TextFont { font: f.clone().into(), font_size: FontSize::Px(19.0), ..default() };
+                    c.spawn((Text::new(""), tf.clone(), TextColor(INK), LineWords)).with_children(|t| {
+                        t.spawn((TextSpan::new("|"), tf.clone(), TextColor(INK), LinePiece(0)));
+                        t.spawn((TextSpan::new(""), tf.clone(), TextColor(Color::WHITE), TextBackgroundColor(NOTE_INK), LinePiece(1)));
+                        t.spawn((TextSpan::new(""), tf.clone(), TextColor(INK), LinePiece(2)));
+                    });
                     c.spawn((ui::text(f, FOOT, 12.5, MUTED), LineFoot));
                 });
         });
@@ -412,18 +529,22 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
 /// The ink of a note: a deep green, apart from the hand's blue-black and the news's colours.
 pub const NOTE_INK: Color = Color::srgb(0.20, 0.42, 0.36);
 
-/// The line while it is open; and for a few seconds after Enter, the same
-/// card saying the note is kept, since a toast can stand under a panel or the
-/// tray, or be hidden by the News panel.
+/// The line while it is open, with its caret and its selection lit; and for a
+/// moment after Enter a small card where it stood saying the note is kept
+/// (Lexi 75: "better with a small pop-up just saying 'Sent!' or similar where
+/// the window was"), or for longer why it was not, since a toast can stand under
+/// a panel or the tray, or be hidden by the News panel.
 #[allow(clippy::type_complexity)]
 fn draw_line(
     line: Res<NoteLine>,
     time: Res<Time>,
     mut root: Query<&mut Visibility, With<LineRoot>>,
-    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineWords>>, Query<&mut Text, With<LineFoot>>)>,
+    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineFoot>>, Query<(&mut TextSpan, &LinePiece)>)>,
+    mut nodes: ParamSet<(Query<&mut Node, With<LineCard>>, Query<&mut Node, With<LineWords>>, Query<&mut Node, With<LineFoot>>)>,
     mut drawn: Local<Option<(u64, bool)>>,
 ) {
-    let told = line.told.as_ref().filter(|(_, at, _)| time.elapsed_secs() - at < TOLD_FOR);
+    let now = time.elapsed_secs();
+    let told = line.told.as_ref().filter(|(said, at, _)| now - at < if said == KEPT { KEPT_FOR } else { TOLD_FOR });
     let state = (line.version, told.is_some());
     if *drawn == Some(state) {
         return;
@@ -434,19 +555,35 @@ fn draw_line(
     for mut v in &mut root {
         v.set_if_neq(want);
     }
+    let kept = !open && told.is_some_and(|(said, _, _)| said == KEPT);
     let date = line.place.as_ref().map_or(String::new(), |p| format!(" \u{00b7} {}", p.date));
-    let (head, words, foot) = match (open, told) {
-        (false, Some((said, _, words))) => (format!("Your note{date}"), words.clone(), said.clone()),
-        _ => (format!("A note, in your words{date}"), format!("{}|", line.words), FOOT.to_string()),
+    let (head, pieces, foot) = match (open, told) {
+        (false, Some((said, _, _))) if said == KEPT => (KEPT.to_string(), (String::new(), String::new(), String::new()), String::new()),
+        (false, Some((said, _, words))) => (format!("Your note{date}"), (words.clone(), String::new(), String::new()), said.clone()),
+        _ => (format!("A note, in your words{date}"), line.drawn(), FOOT.to_string()),
     };
     for mut t in &mut texts.p0() {
         t.0 = head.clone();
     }
     for mut t in &mut texts.p1() {
-        t.0 = words.clone();
-    }
-    for mut t in &mut texts.p2() {
         t.0 = foot.clone();
+    }
+    for (mut t, piece) in &mut texts.p2() {
+        t.0 = match piece.0 {
+            0 => pieces.0.clone(),
+            1 => pieces.1.clone(),
+            _ => pieces.2.clone(),
+        };
+    }
+    // kept: only its word, on a card as small as it
+    for mut n in &mut nodes.p0() {
+        n.width = if kept { Val::Auto } else { Val::Px(660.0) };
+    }
+    for mut n in &mut nodes.p1() {
+        n.display = if kept { Display::None } else { Display::Flex };
+    }
+    for mut n in &mut nodes.p2() {
+        n.display = if kept { Display::None } else { Display::Flex };
     }
 }
 
@@ -476,6 +613,7 @@ pub fn keys(
         }
         line.place = Some(at.place(&tl));
         line.words.clear();
+        (line.caret, line.anchor) = (0, None);
         line.told = None;
         line.was_playing = tl.playing;
         tl.playing = false;
@@ -495,6 +633,7 @@ pub fn keys(
         line.version += 1;
         line.ctrl = false;
         line.shift = false;
+        line.alt = false;
         keys.reset_all();
         return;
     }
@@ -517,25 +656,74 @@ pub fn keys(
             // on a Mac, Command does what Control does elsewhere: Command-V pastes
             KeyCode::SuperLeft | KeyCode::SuperRight if cfg!(target_os = "macos") => line.ctrl = down,
             KeyCode::ShiftLeft | KeyCode::ShiftRight => line.shift = down,
+            KeyCode::AltLeft | KeyCode::AltRight => line.alt = down,
             _ => {}
         }
         if !down {
             continue;
         }
+        // a word at a time with Ctrl, or Alt as on a Mac (Lexi 74)
+        let by_word = line.ctrl || line.alt;
+        let (len, caret, shift) = (line.letters(), line.caret, line.shift);
         match &ev.logical_key {
             Key::Enter => (enter, enter_msg) = (true, true),
             Key::Escape => (escape, escape_msg) = (true, true),
             Key::Backspace => {
-                back += 1;
                 back_msg = true;
+                if !line.cut_selection() {
+                    let from = if by_word { word_jump(&line.words, caret, true) } else { caret.saturating_sub(1) };
+                    line.delete(from, caret);
+                }
+                line.version += 1;
+            }
+            Key::Delete => {
+                if !line.cut_selection() {
+                    let to = if by_word { word_jump(&line.words, caret, false) } else { (caret + 1).min(len) };
+                    line.delete(caret, to);
+                }
+                line.version += 1;
+            }
+            Key::ArrowLeft => {
+                // with a selection and no Shift, Left goes to its start
+                let to = match (line.selection(), shift) {
+                    (Some((a, _)), false) if !by_word => a,
+                    _ if by_word => word_jump(&line.words, caret, true),
+                    _ => caret.saturating_sub(1),
+                };
+                line.move_to(to, shift);
+                line.version += 1;
+            }
+            Key::ArrowRight => {
+                let to = match (line.selection(), shift) {
+                    (Some((_, b)), false) if !by_word => b,
+                    _ if by_word => word_jump(&line.words, caret, false),
+                    _ => (caret + 1).min(len),
+                };
+                line.move_to(to, shift);
+                line.version += 1;
+            }
+            Key::Home => {
+                line.move_to(0, shift);
+                line.version += 1;
+            }
+            Key::End => {
+                line.move_to(len, shift);
+                line.version += 1;
             }
             Key::Insert if line.shift => paste = true,
             Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("v") => paste = true,
+            Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("a") => {
+                (line.anchor, line.caret) = (Some(0), len);
+                line.version += 1;
+            }
             _ if line.ctrl => {}
             _ => {
                 if let Some(t) = &ev.text {
-                    line.words.extend(t.chars().filter(|c| !c.is_control()));
-                    line.version += 1;
+                    let t: String = t.chars().filter(|c| !c.is_control()).collect();
+                    if !t.is_empty() {
+                        line.insert(&t);
+                        line.version += 1;
+                    }
                 }
             }
         }
@@ -547,7 +735,10 @@ pub fn keys(
         back += 1;
     }
     for _ in 0..back {
-        line.words.pop();
+        if !line.cut_selection() {
+            let c = line.caret;
+            line.delete(c.saturating_sub(1), c);
+        }
         line.version += 1;
     }
     if paste {
@@ -555,7 +746,7 @@ pub fn keys(
     }
     let pasted = line.paste.as_ref().and_then(|slot| slot.lock().ok().and_then(|mut s| s.take()));
     if let Some(text) = pasted {
-        line.words.push_str(&one_line(&text));
+        line.insert(&one_line(&text));
         line.version += 1;
         line.paste = None;
     }
@@ -580,9 +771,9 @@ pub fn keys(
                         }
                         println!("note: kept {} ({} words)", path.display(), note.words.split_whitespace().count());
                         line.last = Some(path);
-                        let said = format!("Kept, the {} note today{}.", ordinal(number), if note.picture { ", with a picture of the screen" } else { "" });
-                        toasts.say("note", &said, &when, now);
-                        line.told = Some((said, now, line.words.clone()));
+                        // a small "Kept!" where the line stood, and no toast as well (Lexi 75)
+                        println!("note: the {} note today{}", ordinal(number), if note.picture { ", with a picture of the screen" } else { "" });
+                        line.told = Some((KEPT.to_string(), now, line.words.clone()));
                     }
                     Err(why) => {
                         eprintln!("note: not kept: {why}");
@@ -600,12 +791,13 @@ pub fn keys(
             }
         }
     } else if enter {
-        toasts.say("note", "Nothing was typed, so nothing was kept.", &when, now);
+        line.told = Some(("Nothing was typed, so nothing was kept.".to_string(), now, String::new()));
     } else {
         println!("note: dropped");
     }
     line.stage = Stage::Shut;
     line.words.clear();
+    (line.caret, line.anchor) = (0, None);
     line.paste = None;
     line.version += 1;
     tl.playing = line.was_playing;
@@ -678,6 +870,37 @@ pub fn type_text(world: &mut World, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_line_edits_at_its_caret_with_words_and_a_selection() {
+        let mut l = NoteLine::default();
+        l.insert("the mill by the river");
+        assert_eq!((l.words.as_str(), l.caret), ("the mill by the river", 21));
+        // a word back, and a letter typed there
+        l.move_to(word_jump(&l.words, l.caret, true), false);
+        assert_eq!(l.caret, 16);
+        l.insert("old ");
+        assert_eq!(l.words, "the mill by the old river");
+        // Shift with a word jump selects; typing takes the selection's place
+        l.move_to(0, false);
+        l.move_to(word_jump(&l.words, 0, false), true);
+        assert_eq!(l.selection(), Some((0, 3)));
+        assert_eq!(l.drawn(), (String::new(), "the".to_string(), "| mill by the old river".to_string()));
+        l.insert("a");
+        assert_eq!(l.words, "a mill by the old river");
+        // a word deleted back from the end, and the caret shown where it stands
+        l.move_to(l.letters(), false);
+        let c = l.caret;
+        l.delete(word_jump(&l.words, c, true), c);
+        assert_eq!(l.words, "a mill by the old ");
+        assert_eq!(l.drawn().0, "a mill by the old |");
+        // letters of more than one byte
+        let mut l = NoteLine::default();
+        l.insert("Ærø ö");
+        l.move_to(1, false);
+        l.insert("x");
+        assert_eq!(l.words, "Æxrø ö");
+    }
+
     use super::*;
 
     fn a_place() -> Place {

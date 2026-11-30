@@ -480,7 +480,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
 
     // three cards across the top: the family, the date and the clock, the tabs
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             Node { position_type: PositionType::Absolute, left: Val::Px(14.0), right: Val::Px(14.0), top: Val::Px(12.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(TOP_GAP), ..default() },
             GlobalZIndex(10),
             TopPart::Bar,
@@ -657,7 +657,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
 
     // the side panel
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             card(Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(14.0),
@@ -737,7 +737,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("Right-drag", "turn and tilt the view"),
                     ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view, Q and E to turn"),
-                    ("Click", "ask about a works, a pit, a town or the country round it"),
+                    ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's name: click it to rename)"),
                     ("Space", "start or stop the clock"),
                     ("Right", "one month on, then stop"),
                     ("Page Up", "on to the year's turn, in January"),
@@ -750,7 +750,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
                     ("G", "the next good, or kind of ground, when one is mapped"),
                     ("T", "miniature focus on or off"),
-                    ("F11", "fullscreen on or off, kept for the next game"),
+                    ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the version and a red \u{00d7} to quit"),
                     // note.rs: her words, kept where she stands
                     ("N", "a note in your words, kept with a picture of the screen"),
                     ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),

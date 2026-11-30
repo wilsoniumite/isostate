@@ -588,7 +588,7 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             left: Val::Px(PANEL_LEFT),

@@ -797,6 +797,7 @@ pub fn rebuild_year(
                 for e in &old_trains {
                     commands.entity(e).despawn();
                 }
+                rails.1 = trains::joins(&sc.rails);
                 rails.0 = sc.rails;
                 // (ISOSTATE_TRAINS_AT, for pictures: a train at each spot named, and every train held still)
                 let pins = trains::pinned(&rails.0);
@@ -811,7 +812,7 @@ pub fn rebuild_year(
                             Mesh3d(ta.mesh.clone()),
                             MeshMaterial3d(ta.mat.clone()),
                             Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw + if dir < 0.0 { std::f32::consts::PI } else { 0.0 })),
-                            Train { path: pi, s, dir, speed: if pins.is_some() { 0.0 } else { 0.5 + 0.3 * world::hash2(pi as i32, i as i32, 3) } },
+                            Train { path: pi, s, dir, speed: if pins.is_some() { 0.0 } else { 0.5 + 0.3 * world::hash2(pi as i32, i as i32, 3) }, seed: (pi * 3 + i) as u32, legs: 0, wait: 0.0 },
                         ));
                     }
                 }

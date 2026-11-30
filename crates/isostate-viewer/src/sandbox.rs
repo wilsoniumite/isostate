@@ -590,7 +590,7 @@ pub fn plugin(app: &mut App) {
 fn setup(mut commands: Commands) {
     // a strip across the screen, 80 px from the top, that centres the tray and
     // takes no pointer itself: only the cards in it keep the pointer off the map
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(80.0),

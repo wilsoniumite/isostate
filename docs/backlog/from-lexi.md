@@ -192,6 +192,22 @@ Not built, and why:
 - **Lexi 65** is the core's founding rule at Landfall, part of the question below.
 - **Lexi 68, 69 and 70** came in later and are filed.
 
+### The seventh round (30 November 2026): the notes typed in the game, and 68 and 69
+
+Lexi asked for the five notes her PC's Claude filed from the game (73 to 77) and for 68, 69 and 70 "if able". 70 was built in the sixth round (the rides faint). Built:
+
+- **A right click closes the note** (Lexi 73). A right click that does not drag (five pixels at most) takes the red ring off the ground and closes the note on the right, as Close does; a right drag still turns the view. Not with the Ground tool in hand, whose right drag takes ground away, nor over a panel or a card (`main.rs`, `pick`). Not tried at a real window here: a script cannot right-click.
+- **The note line edits as a text box does** (Lexi 74). Left and Right move a caret, with Ctrl or Alt a word at a time; Home and End; Shift selects, drawn white on the note's green, and Ctrl+A selects all; Backspace and Delete take a letter, or with Ctrl or Alt a word, or the selection; what is typed or pasted takes the selection's place. (The note's "holding 'a'" is taken to mean Alt, which jumps words in most editors, as Ctrl does.) The keys are listed at the card's foot (`note.rs`, with a test).
+- **Kept! where the line was, and no toast** (Lexi 75). After Enter the card shrinks to a small one in the same place that says **Kept!** for a second and a half and goes; the toast at the top of the screen is gone.
+- **Trains go on at junctions** (Lexi 76). It costs next to nothing: the year's lines already run junction to junction, so where their ends meet is found once a year, and a train coming to a junction goes on along one of the other lines there, chosen at random, but not one that would send it back the way it came while there is another. It turns back only at the end of the track, after two seconds' wait at the terminus (`trains::joins`, `onward`, with a test of the choice and one on a T-junction laid as the game lays track). Not watched running here: a picture holds the trains still.
+- **Fullscreen's strip** (Lexi 77). In fullscreen (F11) a strip 30 pixels deep runs across the top where a window's title bar would be: "Isolated State" and the version at its left, a red × at its right that closes the game as Quit does (saved as on any close). The top bar, the panels, the note, the toasts, the tray and the cards all move down under it while it shows (`window_memory.rs`, `HudTop`). Not tried at a real window here: pictures have no window to put in fullscreen.
+- **A town renamed by clicking its name** (Lexi 68). The name at the top of a town's note is the way in: a click and it is typed in its place, in the hand's ink with a bar after it, as a number on the start page is; Enter gives it and Escape leaves it; picking something else lets it go. The Rename button beside Close is gone. A family is still renamed from Rename on its row, which opens the card as before (`naming.rs`).
+- **Narrow ways of the sea open** (Lexi 69). The land bridges were all of one kind: on the three test islands every way of the sea that the ground shut went corner to corner between two of the core's nodes, with land on the other two corners, and the mesh drew that corner as land. Where the inlet beyond had no other way to the sea it was then drawn as a dry hollow. Each such way the ground shuts is now cut to a shallow channel a metre under the tide, a few hundred metres wide (a vertex of the mesh, 250 m, to either side of its line at most): 136 to 182 on each of the three test islands (182 on island 7, Landfall's), leaving 2 to 6 on each shut where a land cell's meeting place stands in the very square, which is kept dry so its roads meet on land (`newland::ground::open_straits`) ([before and after, an inlet on Landfall's west coast](../shots/contrib/lexi/narrow-sea-1751.jpg)).
+
+H's card says the new keys: a right click, a click on a town's name, and the strip in fullscreen.
+
+Not built: **Lexi 71 and 72** (finding the notes, a picture by choice) were filed only, and **65** waits on Stella with the question below.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

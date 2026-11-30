@@ -429,7 +429,7 @@ fn begin(mut commands: Commands, about: Option<Res<crate::note::About>>, mut wn:
 fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
     let f = &font.0;
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(90.0), bottom: Val::Px(70.0), justify_content: JustifyContent::Center, ..default() },
             GlobalZIndex(31),
             Visibility::Hidden,
@@ -450,7 +450,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
         });
     // the chip on the screen a game starts from, at the top right under the tabs, hidden until there is something new
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             ui::card(Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(14.0),

@@ -895,8 +895,9 @@ struct TrainAssets {
     mat: Handle<StandardMaterial>,
 }
 
+/// The year's railway lines, and where they meet (`trains::joins`).
 #[derive(Resource, Default)]
-struct Rails(Vec<trains::TrainPath>);
+struct Rails(Vec<trains::TrainPath>, trains::Joins);
 
 #[derive(Component)]
 struct Train {
@@ -904,7 +905,15 @@ struct Train {
     s: f32,
     dir: f32,
     speed: f32,
+    /// its own number, for the junctions it chooses at, and how many it has come to
+    seed: u32,
+    legs: u32,
+    /// how long it still waits at a terminus, in seconds
+    wait: f32,
 }
+
+/// How long a train waits at a terminus before it turns back, in seconds.
+const TERMINUS_WAIT: f32 = 2.0;
 #[derive(Component)]
 struct InspectText;
 #[derive(Component)]
@@ -2156,7 +2165,7 @@ const INSPECT_W: f32 = 380.0;
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
     // news as it happens, top right under the tabs
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             right: Val::Px(TOAST_RIGHT),
@@ -2174,7 +2183,7 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     // room is the column between the two, and past that its lines scroll under its title
     // (a square at the seat can list every works the family could build there)
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(TOAST_RIGHT),
@@ -2209,12 +2218,10 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                 let card = p.target_entity();
                 // the title, and Close, which puts the note away as Escape does (Lexi 6)
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
-                    row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }));
-                    // Rename, shown while a town is picked (naming.rs; Lexi 22), and Close
-                    row.spawn(Node { flex_shrink: 0.0, column_gap: Val::Px(6.0), ..default() }).with_children(|b| {
-                        b.spawn((Node { display: Display::None, ..default() }, naming::RenameTown, Interaction::default())).with_children(|r| ui::small_button(r, f, "Rename", naming::RenameTownChip));
-                        ui::small_button(b, f, "Close", CloseNote);
-                    });
+                    // the title; a town's is its name, which a click opens for typing a new one in its
+                    // place (naming.rs; Lexi 22 and 68)
+                    row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }, Interaction::default(), naming::RenameTitle));
+                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
                 });
                 // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
                 // under its long rows, where it was hard to find (Lexi 16)
@@ -2709,10 +2716,27 @@ fn pick(
     mut picked: ResMut<Picked>,
     cards: Res<game::CardOpen>,
     pits: Res<pick::Pits>,
+    brush: Option<Res<ground::Brush>>,
+    mut right: Local<Option<f32>>,
 ) {
     // Esc on an open card puts that off and leaves the note alone
     if keys.just_pressed(KeyCode::Escape) && !cards.0 {
         picked.what = None;
+    }
+    // a right click that does not drag (which turns the view) puts the note and its ring away, as
+    // Esc does (Lexi 73); not with the Ground tool in hand, whose right button takes away
+    if buttons.just_pressed(MouseButton::Right) {
+        *right = (!ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand())).then_some(0.0);
+    }
+    if buttons.pressed(MouseButton::Right) {
+        if let Some(m) = right.as_mut() {
+            *m += motion.delta.length();
+        }
+    }
+    if buttons.just_released(MouseButton::Right) {
+        if right.take().is_some_and(|m| m <= 5.0) && !cards.0 {
+            (picked.what, picked.at) = (None, None);
+        }
     }
     let Ok(window) = windows.single() else { return };
     let Some(cursor) = window.cursor_position() else { return };
@@ -2897,15 +2921,29 @@ fn move_trains(time: Res<Time>, rails: Res<Rails>, mut q: Query<(&mut Train, &mu
     let _frames = frames::span(frames::Sys::Traffic);
     let dt = time.delta_secs().min(0.1);
     for (mut t, mut tf) in &mut q {
+        if t.wait > 0.0 {
+            t.wait -= dt;
+            continue;
+        }
         let Some(p) = rails.0.get(t.path) else { continue };
         t.s += t.dir * t.speed * dt;
-        if t.s > p.len {
-            t.s = p.len;
-            t.dir = -1.0;
-        } else if t.s < 0.0 {
-            t.s = 0.0;
-            t.dir = 1.0;
+        // at the end of its line: on along another that meets it there, or at a terminus back after a wait
+        let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
+        if let Some((end, over)) = end {
+            t.legs = t.legs.wrapping_add(1);
+            let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
+            match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n.len))) {
+                Some((q, e, len)) => {
+                    t.path = q;
+                    (t.s, t.dir) = if e == 0 { (over.min(len), 1.0) } else { ((len - over).max(0.0), -1.0) };
+                }
+                None => {
+                    (t.s, t.dir) = if end == 1 { (p.len, -1.0) } else { (0.0, 1.0) };
+                    t.wait = TERMINUS_WAIT;
+                }
+            }
         }
+        let Some(p) = rails.0.get(t.path) else { continue };
         let (pos, yaw) = p.at(t.s);
         tf.translation = pos;
         tf.rotation = Quat::from_rotation_y(yaw + if t.dir < 0.0 { std::f32::consts::PI } else { 0.0 });

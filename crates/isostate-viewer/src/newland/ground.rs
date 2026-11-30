@@ -500,6 +500,87 @@ pub fn join_mouths(rivers: &mut [River]) {
     }
 }
 
+/// Whether node `n` is the sea's (under the sea and under no lake).
+fn sea_node(l: &NewLand, n: usize) -> bool {
+    l.height[n] < 0.0 && l.lake[n] == 0
+}
+
+/// The narrow ways of the sea kept open as they are drawn (Lexi's note 69, on
+/// her branch `contrib/lexi`: "the rendering of the edges between inlets and
+/// land currently favours land too much for narrow water pathways, showing
+/// land bridges where the game clearly still expects boats to pass through").
+/// Where the sea goes on from one node to the next only corner to corner, with
+/// land on the other two corners, the kernel draws the corner where they meet
+/// as land, and the sea's way is shut by a bridge of it. Every such way that the
+/// ground as drawn shuts is cut to a shallow channel, the vertices within three
+/// quarters of a vertex of the line between the two nodes' middles lowered to
+/// a metre under the tide. The ground round a land cell's middle is left as it
+/// was, so where its roads meet stays dry. The number of ways so opened.
+pub fn open_straits(l: &NewLand, hgt: &mut [f32], gw: usize, gh: usize, terrain: &[u8]) -> usize {
+    let (fw, fh) = (l.fw as isize, l.fh as isize);
+    let res = VRES as f32;
+    let per_node = res / l.fine as f32;
+    let floor = units(-1.0);
+    let mut kept = vec![false; gw * gh];
+    for (c, &(mx, my)) in l.middles(terrain).iter().enumerate() {
+        if terrain[c] == 0 {
+            continue;
+        }
+        let (vx, vy) = ((mx * res) as isize, (my * res) as isize);
+        for y in vy.max(0)..=(vy + 1).min(gh as isize - 1) {
+            for x in vx.max(0)..=(vx + 1).min(gw as isize - 1) {
+                kept[y as usize * gw + x as usize] = true;
+            }
+        }
+    }
+    let sea = |i: isize, j: isize| i >= 0 && j >= 0 && i < fw && j < fh && sea_node(l, (j * fw + i) as usize);
+    // the ground as drawn between vertices, in vertices
+    let drawn = |hgt: &[f32], x: f32, y: f32| {
+        let (x, y) = (x.clamp(0.0, (gw - 1) as f32), y.clamp(0.0, (gh - 1) as f32));
+        let (i, j) = ((x as usize).min(gw - 2), (y as usize).min(gh - 2));
+        let (tx, ty) = (x - i as f32, y - j as f32);
+        let h = |a: usize, b: usize| hgt[b * gw + a];
+        (h(i, j) * (1.0 - tx) + h(i + 1, j) * tx) * (1.0 - ty) + (h(i, j + 1) * (1.0 - tx) + h(i + 1, j + 1) * tx) * ty
+    };
+    let mut opened = 0;
+    for j in 0..fh {
+        for i in 0..fw {
+            if !sea(i, j) {
+                continue;
+            }
+            for dy in [-1, 1] {
+                // the sea goes on corner to corner only: the two nodes beside the corner are land
+                if !sea(i + 1, j + dy) || sea(i + 1, j) || sea(i, j + dy) {
+                    continue;
+                }
+                let a = Vec2::new((i as f32 + 0.5) * per_node, (j as f32 + 0.5) * per_node);
+                let b = Vec2::new((i as f32 + 1.5) * per_node, (j as f32 + dy as f32 + 0.5) * per_node);
+                if (0..=16).all(|q| {
+                    let p = a.lerp(b, q as f32 / 16.0);
+                    drawn(hgt, p.x, p.y) < 0.0
+                }) {
+                    continue;
+                }
+                opened += 1;
+                let (x0, x1) = ((a.x.min(b.x) - 1.0).floor().max(0.0) as usize, ((a.x.max(b.x) + 1.0).ceil() as usize).min(gw - 1));
+                let (y0, y1) = ((a.y.min(b.y) - 1.0).floor().max(0.0) as usize, ((a.y.max(b.y) + 1.0).ceil() as usize).min(gh - 1));
+                let ab = b - a;
+                for vy in y0..=y1 {
+                    for vx in x0..=x1 {
+                        let p = Vec2::new(vx as f32, vy as f32);
+                        let t = ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+                        let k = vy * gw + vx;
+                        if p.distance(a + ab * t) <= 0.75 && !kept[k] {
+                            hgt[k] = hgt[k].min(floor);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    opened
+}
+
 /// A bed for each river: every vertex of the squares of the mesh that the
 /// water at a point lies in is brought down to just under the water there.
 /// The core cut the ground to the water at the node a line passes through
@@ -631,6 +712,10 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
     println!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
     bed(&rivers, &mut hgt, gw, gh);
+    let straits = open_straits(l, &mut hgt, gw, gh, terrain);
+    if straits > 0 {
+        println!("water: {straits} narrow ways of the sea, corner to corner, kept open");
+    }
     let t_bed = t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water

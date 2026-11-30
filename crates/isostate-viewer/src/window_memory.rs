@@ -10,6 +10,11 @@
 //! games, and the next game opens in it. The start page keeps its own window
 //! and is not touched; nor is a game nobody is at (pictures, a script), which
 //! has no window.
+//!
+//! In fullscreen the strip the window's title bar took is the game's (Lexi 77):
+//! the version at its left, and a red × at its right that closes the game, as
+//! the help card's Quit does. Everything that hangs from the top of the screen
+//! (`HudTop`) moves down by the strip's height while it shows.
 
 use std::path::PathBuf;
 
@@ -68,9 +73,65 @@ pub fn fills(window: UVec2, monitor: UVec2) -> bool {
     monitor.x > 0 && monitor.y > 0 && window.x as f32 >= 0.95 * monitor.x as f32 && window.y as f32 >= 0.82 * monitor.y as f32
 }
 
+/// The strip across the top in fullscreen, in logical pixels: about a window's title bar.
+pub const STRIP: f32 = 30.0;
+
+/// A part of the screen that hangs from its top: moved down by the strip in fullscreen. The
+/// top it was given is kept the first time it is seen.
+#[derive(Component, Default)]
+pub struct HudTop(Option<f32>);
+
+#[derive(Component)]
+struct Strip;
+
 /// For a game with somebody at its window.
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, restore).add_systems(Update, (toggle, remember).chain());
+    app.add_systems(PostStartup, (restore, spawn_strip)).add_systems(Update, (toggle, remember, strip).chain());
+}
+
+fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
+    let f = &font.0;
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), height: Val::Px(STRIP), padding: UiRect::axes(Val::Px(14.0), Val::Px(0.0)), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, ..default() },
+            Visibility::Hidden,
+            GlobalZIndex(60),
+            Strip,
+        ))
+        .with_children(|s| {
+            s.spawn(crate::ui::text(f, &format!("Isolated State {}", crate::VERSION), 13.0, crate::ui::INK));
+            // the red ×: a click closes the game, saved as on any close (ui::help_buttons)
+            #[allow(deprecated)]
+            s.spawn((
+                Node { width: Val::Px(30.0), height: Val::Px(22.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                BackgroundColor(Color::srgb(0.78, 0.18, 0.16)),
+                Interaction::default(),
+                bevy::ui::FocusPolicy::Block,
+                crate::ui::QuitGame,
+            ))
+            .with_children(|b| {
+                b.spawn(crate::ui::text(f, "\u{00d7}", 17.0, Color::WHITE));
+            });
+        });
+}
+
+/// In fullscreen the strip shows and everything that hangs from the top moves down by it.
+fn strip(windows: Query<&Window, With<PrimaryWindow>>, mut bar: Query<&mut Visibility, With<Strip>>, mut parts: Query<(&mut Node, &mut HudTop), Without<Strip>>) {
+    let Ok(w) = windows.single() else { return };
+    let full = w.mode != WindowMode::Windowed;
+    for mut v in &mut bar {
+        v.set_if_neq(if full { Visibility::Inherited } else { Visibility::Hidden });
+    }
+    let inset = if full { STRIP } else { 0.0 };
+    for (mut n, mut base) in &mut parts {
+        let b = *base.0.get_or_insert(match n.top {
+            Val::Px(t) => t,
+            _ => 0.0,
+        });
+        if n.top != Val::Px(b + inset) {
+            n.top = Val::Px(b + inset);
+        }
+    }
 }
 
 /// The window opens as it was last left.
