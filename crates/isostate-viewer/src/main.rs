@@ -63,6 +63,7 @@ mod shots;
 mod start_page;
 mod take_back;
 mod naming;
+mod window_memory;
 mod terrain;
 mod tips;
 mod town_ideas;
@@ -1203,6 +1204,8 @@ fn main() {
             }),
             ..default()
         }));
+        // F11, and the window opened as it was last left (window_memory.rs; Lexi 59)
+        app.add_plugins(window_memory::plugin);
     }
     terrain::register(&mut app);
     built::register(&mut app);

@@ -285,6 +285,18 @@ pub struct RunOnMark;
 /// The timeline's rail, which thickens under the pointer (Lexi 41).
 #[derive(Component)]
 pub struct TimelineRail;
+/// The middle line of the timeline's rail, below the top of its track: the rail is 3 high at 17,
+/// and 6 high at 15.5 with the pointer on it.
+const RAIL_MID: f32 = 18.5;
+/// The hover's dot and its date (Lexi 63): where the date's top stands over the track, its
+/// height, and the dot's width.
+const GHOST_TOP: f32 = -28.0;
+const GHOST_LABEL_H: f32 = 24.0;
+const GHOST_DOT: f32 = 14.0;
+/// The knob on the timeline, and as it grows with the pointer on the timeline (Lexi 62).
+const KNOB: f32 = 14.0;
+const KNOB_HOVER: f32 = 18.0;
+
 /// A faint dot where a press on the timeline would put the clock, with the date over it, shown
 /// while the pointer is on the timeline (Lexi 41: "Show a shadow dot with the year and month written
 /// over it to indicate that you can jump to that moment in time").
@@ -475,6 +487,10 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
         ))
         .with_children(|top| {
             // the side cards take what their contents need, the clock the rest, so a narrower window still fits
+            // the two side cards each stand in an equal share of the bar, so that the clock between
+            // them stands in the middle of the window (Lexi 61); their own widths are still what the
+            // tabs' fit measures (`tabs_fit`)
+            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::Start, ..default() }).with_children(|top| {
             top.spawn((Node { flex_shrink: 0.0, ..default() }, TopPart::Family)).with_children(|wrap| {
                 wrap.spawn((
                     card(Node {
@@ -541,7 +557,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     });
                 });
             });
-            top.spawn(Node { flex_grow: 1.0, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), ..default() }).with_children(|wrap| {
+            });
+            top.spawn(Node { flex_shrink: 0.0, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), ..default() }).with_children(|wrap| {
                 wrap.spawn((
                     card(Node {
                         height: Val::Px(62.0),
@@ -607,6 +624,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     });
                 }
             });
+            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::End, ..default() }).with_children(|top| {
             top.spawn((Node { flex_shrink: 0.0, justify_content: JustifyContent::End, ..default() }, TopPart::Tabs)).with_children(|wrap| {
                 wrap.spawn(card(Node {
                     height: Val::Px(62.0),
@@ -633,6 +651,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         });
                     }
                 });
+            });
             });
         });
 
@@ -731,6 +750,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
                     ("G", "the next good, or kind of ground, when one is mapped"),
                     ("T", "miniature focus on or off"),
+                    ("F11", "fullscreen on or off, kept for the next game"),
                     // note.rs: her words, kept where she stands
                     ("N", "a note in your words, kept with a picture of the screen"),
                     ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),
@@ -790,15 +810,20 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 track
                     // (as wide as the longest date, centred on the year: the label over the dot)
                     .spawn((
-                        Node { position_type: PositionType::Absolute, left: Val::Percent(0.0), top: Val::Px(-26.0), width: Val::Px(220.0), margin: UiRect::left(Val::Px(-110.0)), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, display: Display::None, ..default() },
+                        Node { position_type: PositionType::Absolute, left: Val::Percent(0.0), top: Val::Px(GHOST_TOP), width: Val::Px(220.0), margin: UiRect::left(Val::Px(-110.0)), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, display: Display::None, ..default() },
                         TimelineGhost,
                     ))
                     .with_children(|g| {
-                        g.spawn((Node { height: Val::Px(20.0), padding: UiRect::axes(Val::Px(7.0), Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() }, BackgroundColor(INK)))
+                        // (the date larger, and the dot more solid and centred on the rail's middle line,
+                        // 18.5 below the track's top: Lexi 63)
+                        g.spawn((Node { height: Val::Px(GHOST_LABEL_H), padding: UiRect::axes(Val::Px(8.0), Val::Px(1.0)), align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(7.0)), ..default() }, BackgroundColor(INK)))
                             .with_children(|l| {
-                                l.spawn((text(f, "", 12.0, Color::WHITE), TextLayout::default().with_no_wrap()));
+                                l.spawn((text(f, "", 14.5, Color::WHITE), TextLayout::default().with_no_wrap()));
                             });
-                        g.spawn((Node { width: Val::Px(12.0), height: Val::Px(12.0), margin: UiRect::top(Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() }, BackgroundColor(INK.with_alpha(0.28))));
+                        g.spawn((
+                            Node { width: Val::Px(GHOST_DOT), height: Val::Px(GHOST_DOT), margin: UiRect::top(Val::Px(RAIL_MID - GHOST_TOP - GHOST_LABEL_H - 0.5 * GHOST_DOT)), border_radius: BorderRadius::all(Val::Px(0.5 * GHOST_DOT)), ..default() },
+                            BackgroundColor(INK.with_alpha(0.45)),
+                        ));
                     });
                 // the years there are so far (all of them in a replay)
                 track.spawn((
@@ -826,7 +851,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 }
                 // the knob with the year above it
                 track.spawn((
-                    Node { position_type: PositionType::Absolute, left: Val::Percent(100.0), top: Val::Px(11.0), width: Val::Px(14.0), height: Val::Px(14.0), margin: UiRect::left(Val::Px(-7.0)), border_radius: BorderRadius::all(Val::Px(7.0)), border: UiRect::all(Val::Px(2.0)), ..default() },
+                    Node { position_type: PositionType::Absolute, left: Val::Percent(100.0), top: Val::Px(RAIL_MID - 0.5 * KNOB), width: Val::Px(KNOB), height: Val::Px(KNOB), margin: UiRect::left(Val::Px(-0.5 * KNOB)), border_radius: BorderRadius::all(Val::Px(0.5 * KNOB)), border: UiRect::all(Val::Px(2.0)), ..default() },
                     BackgroundColor(crest_col),
                     BorderColor::all(Color::WHITE),
                     BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.25), Val::Px(0.0), Val::Px(1.0), Val::Px(0.0), Val::Px(3.0)),
@@ -1195,17 +1220,27 @@ fn timeline_hover(
     data: Res<Data>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     track: Query<&RelativeCursorPosition, With<TimelineTrack>>,
-    mut rail: Query<&mut Node, (With<TimelineRail>, Without<TimelineGhost>)>,
-    mut ghost: Query<(&mut Node, &Children), (With<TimelineGhost>, Without<TimelineRail>)>,
+    mut rail: Query<&mut Node, (With<TimelineRail>, Without<TimelineGhost>, Without<TimelineKnob>)>,
+    mut ghost: Query<(&mut Node, &Children), (With<TimelineGhost>, Without<TimelineRail>, Without<TimelineKnob>)>,
+    mut knob: Query<&mut Node, (With<TimelineKnob>, Without<TimelineRail>, Without<TimelineGhost>)>,
     kids: Query<&Children>,
     mut texts: Query<&mut Text>,
 ) {
     let Ok(rel) = track.single() else { return };
     let at = rel.normalized.filter(|_| rel.cursor_over());
+    // the rail thickens and the knob grows a little, about the same middle line (Lexi 62)
+    let h = if at.is_some() { 6.0 } else { 3.0 };
     for mut n in &mut rail {
-        let (top, h) = if at.is_some() { (16.0, 5.0) } else { (17.0, 3.0) };
         if n.height != Val::Px(h) {
-            (n.top, n.height) = (Val::Px(top), Val::Px(h));
+            (n.top, n.height) = (Val::Px(RAIL_MID - 0.5 * h), Val::Px(h));
+        }
+    }
+    let size = if at.is_some() { KNOB_HOVER } else { KNOB };
+    for mut n in &mut knob {
+        if n.width != Val::Px(size) {
+            (n.width, n.height, n.top) = (Val::Px(size), Val::Px(size), Val::Px(RAIL_MID - 0.5 * size));
+            n.margin = UiRect::left(Val::Px(-0.5 * size));
+            n.border_radius = BorderRadius::all(Val::Px(0.5 * size));
         }
     }
     let Ok((mut node, ch)) = ghost.single_mut() else { return };

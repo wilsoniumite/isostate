@@ -2093,7 +2093,10 @@ fn legend_card(
         };
         p.spawn(Node { width: Val::Px(CARD_W), align_items: AlignItems::Center, column_gap: Val::Px(7.0), ..default() }).with_children(|row| {
             row.spawn(crate::icons::icon(&icons.map, 17.0, INK));
-            row.spawn(text(&f, &l.title, 17.0, INK));
+            row.spawn((text(&f, &l.title, 17.0, INK), Node { flex_shrink: 1.0, ..default() }));
+            // Close puts the plain map back, as Plain map at the foot does (Lexi 60)
+            row.spawn(Node { flex_grow: 1.0, ..default() });
+            ui::small_button(row, &f, "Close", OverlayChip(None));
         });
         p.spawn((text(&f, &l.note, 12.5, MUTED), Node { width: Val::Px(CARD_W), ..default() }));
         if !l.ramp.is_empty() {

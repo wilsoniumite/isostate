@@ -163,6 +163,21 @@ Asked whether to wait for Stella on the notes that are the core's, Lexi chose to
 
 **The tests, after this round.** The viewer's: see the commit. The core's quick set: 306 passed; two programs failed, neither touched by this branch: `highways` ("island 7 has a trunk road by 1935", which orders no town and gives no edit) and `rulebook`'s timing check (3.5 s on a busy machine). **The port's golden test fails on this cloud machine, on unchanged `main` too**, with the same hash on both (`0x5d6663db822e6f44, 0xa14333fa5aade1c5` against the expected `0x5a6d28c86afe7219, 0xa9fdb756ceaa30e5`), so the renaming does not move it; the likeliest cause is the machine's Rust (1.100) against the one the hashes were taken with. No golden hash was changed.
 
+### The sixth round (30 November 2026)
+
+Lexi asked for her filed notes to be built, "unless something seems off". Built:
+
+- **The game's window remembered** (Lexi 59). The game had no fullscreen of its own, so both are kept: **F11** puts it in fullscreen and takes it out (listed on H's card), and a window that fills its monitor counts as maximised. Whichever it is left in is written to `window.txt` beside the saved games as it changes, and the next game opens in it; the start page keeps its own window (`window_memory.rs`, with a test). Not tried at a real window here.
+- **Close on the Map views card** (Lexi 60), at its top right; it puts the plain map back, as Plain map at its foot does.
+- **The clock in the middle** (Lexi 61). The family's card and the tabs each stand in an equal share of the bar, so the clock is centred on the window as far as the room allows: at 1600 wide the tabs need more than their share, and it stands some 15 px left of the middle.
+- **The timeline under the pointer** (Lexi 62, 63). The rail thickens to 6 and the knob grows from 14 to 18, both about the rail's middle line; the hover's dot is 14 across, more solid (0.45 where it was 0.28) and centred on that line; its date is 14.5 where it was 12.
+
+Not built, and why:
+
+- **Lexi 66 and 64, the fields, houses and paths after the simulation's people.** Measured on 30 November, the simulation's farm labour at Landfall does not follow its people (see the first question below): in 1759 it comes to about 101,800 hands against 9,253 people, laid almost evenly over the island. The drawing already follows that labour, so following it more closely would not empty the far land. What to draw from instead is put to Lexi.
+- **Lexi 65** is the core's founding rule at Landfall, part of the question below.
+- **Lexi 68, 69 and 70** came in later and are filed.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.
