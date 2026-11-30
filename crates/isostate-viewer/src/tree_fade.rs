@@ -1,0 +1,145 @@
+//! The trees far off fade into the woods' canopy (Lexi's note 86, on her
+//! branch `contrib/lexi`: "some kind of LOD would be useful in general,
+//! fading individual trees in a forest into just a forest cover for example,
+//! keep it soft though with nice fading"; and after: "looking closely at the
+//! forests and seeing pixely bits of brown of the barren trees just doesn't
+//! look pretty").
+//!
+//! A tree a long way off is a pixel or two, and a wood of them a speckle that
+//! crawls as the view moves. The ground already paints a wood far off by its
+//! canopy, its colour going with the seasons (terrain.wesl, `wood`), so the
+//! trees can go: as a tree comes down to some three pixels across it begins to
+//! go, and by about one it is gone. They go a wood's patch at a time, by a
+//! slow noise over the map with a little of the pixel's own in it, so that a
+//! wood thins as it goes away rather than ending at a line.
+//!
+//! The trees' three materials (the evergreens, the broadleaves' leaves, their
+//! bare limbs) are Bevy's StandardMaterial with this added (`TreeMaterial`).
+//! A tree gone is gone from every pass the camera draws with, the depth and
+//! normals the shading reads and the shadows too, or the ground behind it would
+//! be hidden by what is not drawn: so the fade is reckoned from the main
+//! camera, whose place and scale go to the material every frame
+//! (`follow_camera`), and not from the view a pass draws.
+
+use bevy::asset::embedded_asset;
+use bevy::pbr::{ExtendedMaterial, MaterialExtension};
+use bevy::prelude::*;
+use bevy::render::render_resource::{AsBindGroup, ShaderType};
+use bevy::shader::ShaderRef;
+
+pub type TreeMaterial = ExtendedMaterial<StandardMaterial, Fade>;
+
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone, Default)]
+pub struct Fade {
+    #[uniform(100)]
+    pub params: FadeParams,
+}
+
+#[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
+pub struct FadeParams {
+    /// the main camera: xyz where it stands, w how wide a pixel is on the map for each cell of
+    /// distance from it (0 while there is no camera, and nothing fades)
+    pub camera: Vec4,
+    /// x and y: how wide a pixel is on the map, in cells, where the trees begin to go and where
+    /// they are gone; z: the noise's cells in a cell of the map
+    pub band: Vec4,
+}
+
+/// How wide a pixel is on the map, in cells, where the trees begin to go (a tree, some 0.05 of
+/// a cell across, is then nearly three pixels) and where they are gone (one pixel and a bit).
+pub const FADE_FROM: f32 = 0.018;
+pub const FADE_TO: f32 = 0.04;
+/// The noise the woods go by, in its cells to a cell of the map: patches of half a cell.
+pub const PATCHES: f32 = 2.0;
+
+impl MaterialExtension for Fade {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://isostate_viewer/tree_fade.wesl".into()
+    }
+
+    fn prepass_fragment_shader() -> ShaderRef {
+        "embedded://isostate_viewer/tree_fade_prepass.wesl".into()
+    }
+}
+
+pub fn register(app: &mut App) {
+    embedded_asset!(app, "tree_fade.wesl");
+    embedded_asset!(app, "tree_fade_prepass.wesl");
+    app.add_plugins(MaterialPlugin::<TreeMaterial>::default());
+}
+
+/// A tree material: `base` as it was, which may discard (so that the shadows' pass runs the
+/// fade too), with the fade.
+pub fn material(mut base: StandardMaterial) -> TreeMaterial {
+    // (a tree's colours are solid, so the mask cuts nothing of its own: it is there so that every
+    // pass runs the fragment's fade)
+    base.alpha_mode = AlphaMode::Mask(0.5);
+    TreeMaterial { base, extension: Fade { params: FadeParams { camera: Vec4::ZERO, band: Vec4::new(FADE_FROM, FADE_TO, PATCHES, 0.0) } } }
+}
+
+/// How wide a pixel is on the map, for each cell of distance from a camera of this vertical field
+/// of view (radians) on a picture this many pixels high.
+pub fn pixel_per_cell(fov: f32, height: f32) -> f32 {
+    2.0 * (0.5 * fov).tan() / height.max(1.0)
+}
+
+/// The trees' materials, so the camera's place can be given to them.
+#[derive(Resource, Clone)]
+pub struct TreeMats(pub Vec<Handle<TreeMaterial>>);
+
+/// The main camera's place and scale go to the trees' materials every frame it has moved.
+pub fn follow_camera(cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, handles: Option<Res<TreeMats>>, mut mats: ResMut<Assets<TreeMaterial>>, mut last: Local<Vec4>) {
+    let Some(handles) = handles else { return };
+    let Some((tf, proj, cam)) = cams.iter().next() else { return };
+    let Projection::Perspective(p) = proj else { return };
+    let height = cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32);
+    let at = tf.translation();
+    let now = at.extend(pixel_per_cell(p.fov, height));
+    if *last == now {
+        return;
+    }
+    *last = now;
+    for h in &handles.0 {
+        if let Some(mut m) = mats.get_mut(h) {
+            m.extension.params.camera = now;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shaders_declare_the_uniform_as_the_material_has_it_and_fade_alike() {
+        for src in [include_str!("tree_fade.wesl"), include_str!("tree_fade_prepass.wesl")] {
+            let body = src.split("struct FadeParams {").nth(1).expect("the shader declares FadeParams").split('}').next().unwrap();
+            let fields: Vec<&str> = body.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("//")).map(|l| l.split(':').next().unwrap()).collect();
+            assert_eq!(fields, ["camera", "band"]);
+        }
+        // the two passes go by one rule: the same function, word for word
+        let rule = |src: &str| src.split("fn faded(").nth(1).expect("the shader has faded").split("\n}\n").next().unwrap().to_string();
+        assert_eq!(rule(include_str!("tree_fade.wesl")), rule(include_str!("tree_fade_prepass.wesl")));
+    }
+
+    #[test]
+    fn the_trees_go_between_three_pixels_and_one_seen_from_the_usual_distance() {
+        // the game's camera (30 degrees) on a picture 1000 high: a pixel is 0.00054 of a cell a cell off
+        let k = pixel_per_cell(30f32.to_radians(), 1000.0);
+        assert!((k - 0.000536).abs() < 1e-5, "{k}");
+        let (from, to) = (FADE_FROM / k, FADE_TO / k);
+        // the trees near the usual view (14 cells back) are all there; they go between 34 and 75 cells off
+        assert!(from > 30.0 && from < 40.0 && to > 70.0 && to < 80.0, "{from} {to}");
+        // a tree 0.05 across: three pixels where it begins to go, a pixel and a bit where it is gone
+        assert!(0.05 / FADE_FROM > 2.5 && 0.05 / FADE_TO < 1.5);
+    }
+
+    #[test]
+    fn the_ground_paints_the_canopy_whole_where_the_trees_have_gone() {
+        // terrain.wesl holds the two numbers as the trees go by them
+        let src = include_str!("terrain.wesl");
+        let num = |name: &str| src.split(&format!("const {name}: f32 = ")).nth(1).and_then(|r| r.split(';').next()).and_then(|v| v.parse::<f32>().ok());
+        assert_eq!((num("TREES_GO_FROM"), num("TREES_GONE")), (Some(FADE_FROM), Some(FADE_TO)));
+        assert!(src.contains("mix(c, canopy, max(sp.far, sp.gone))") && src.contains("canopy *= 1.0 - WOOD_SHADE * sp.gone;"));
+    }
+}

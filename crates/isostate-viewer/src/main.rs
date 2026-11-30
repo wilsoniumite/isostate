@@ -15,6 +15,7 @@ mod back;
 mod backlog_seen;
 mod purse_chart;
 mod boats;
+mod tree_fade;
 mod built;
 mod carts;
 mod chart;
@@ -882,7 +883,7 @@ struct Evergreen;
 #[derive(Resource)]
 struct SeasonMats {
     terrain: Handle<terrain::GroundMaterial>,
-    trees: Handle<StandardMaterial>,
+    trees: Handle<tree_fade::TreeMaterial>,
     rivers: Handle<StandardMaterial>,
     /// what houses and works are drawn in, and the yards and ponds that lie flat round
     /// them: winter lies on both (`built.rs`)
@@ -1248,6 +1249,7 @@ fn main() {
     }
     terrain::register(&mut app);
     built::register(&mut app);
+    tree_fade::register(&mut app);
     let mut start_overlay = overlay::MapOverlay::new(None, 0);
     if let Some(c) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
         start_overlay.choose(&c);
@@ -1446,7 +1448,7 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
 }
 
 // ------------------------------------------------------------------ world setup
@@ -1485,6 +1487,7 @@ fn setup_world(
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut fonts: ResMut<Assets<Font>>,
+    mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
 ) {
     let (r, g) = (&data.r, &data.g);
     let lk: &Look = &look;
@@ -1532,9 +1535,12 @@ fn setup_world(
     // trees: what is green all year as it is; the leaves of the broadleaves under a material
     // that turns with the seasons; their bare limbs, flat blades seen from both sides. The
     // leaves and the limbs of a group are shown turn about (`seasons`), so winter costs no rebuild.
-    let evergreen_mat = vertex_coloured(&mut materials, lk, lk.surfaces.foliage);
-    let tree_mat = vertex_coloured(&mut materials, lk, lk.surfaces.foliage);
-    let bare_mat = materials.add(bare_limb_material(lk));
+    // (each fades far off into the woods' canopy the ground paints there: tree_fade.rs, Lexi 86)
+    let foliage = || StandardMaterial { base_color: Color::WHITE, perceptual_roughness: lk.surfaces.foliage, reflectance: lk.surfaces.painted_reflectance, ..default() };
+    let evergreen_mat = tree_mats.add(tree_fade::material(foliage()));
+    let tree_mat = tree_mats.add(tree_fade::material(foliage()));
+    let bare_mat = tree_mats.add(tree_fade::material(bare_limb_material(lk)));
+    commands.insert_resource(tree_fade::TreeMats(vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()]));
     // houses and works (churches, farm buildings and bridges among them) are drawn in a
     // material that winter lies on; the trains keep the plain one, an engine being warm
     let phase = season_phase(&SeasonClock::default(), forced.0);
@@ -1800,6 +1806,7 @@ fn seasons(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
+    mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
     mut sun: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut last: Local<Option<i32>>,
 ) {
@@ -1839,8 +1846,8 @@ fn seasons(
     // winter (`show_trees`). They go by the seasons' clock, as the ground and the sun do, so
     // a wood is gold, bare and green again once a round at any speed of the years, and holds
     // while paused
-    if let Some(mut m) = materials.get_mut(&sm.trees) {
-        m.base_color = leaf_tint(&look, ph);
+    if let Some(mut m) = tree_mats.get_mut(&sm.trees) {
+        m.base.base_color = leaf_tint(&look, ph);
     }
     // the rivers go to steel in the depth of winter
     if let Some(mut m) = materials.get_mut(&sm.rivers) {

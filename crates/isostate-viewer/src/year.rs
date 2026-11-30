@@ -237,9 +237,9 @@ pub struct Materials {
     pub built: Handle<BuiltMaterial>,
     pub flat: Handle<BuiltMaterial>,
     pub smoke: Handle<StandardMaterial>,
-    pub evergreen: Handle<StandardMaterial>,
-    pub leaves: Handle<StandardMaterial>,
-    pub bare: Handle<StandardMaterial>,
+    pub evergreen: Handle<crate::tree_fade::TreeMaterial>,
+    pub leaves: Handle<crate::tree_fade::TreeMaterial>,
+    pub bare: Handle<crate::tree_fade::TreeMaterial>,
 }
 
 /// At the start: a handle for each of a year's meshes, holding a stand-in
@@ -1030,37 +1030,39 @@ mod tests {
         use bevy::ecs::world::CommandQueue;
         let mut world = World::new();
         let (mut meshes, mut plain, mut built) = (Assets::<Mesh>::default(), Assets::<StandardMaterial>::default(), Assets::<BuiltMaterial>::default());
+        let mut trees = Assets::<crate::tree_fade::TreeMaterial>::default();
         let lk = Look::standard();
         let mats = Materials {
             built: built.add(crate::built::material(&lk, 0.5, 0.4)),
             flat: built.add(crate::built::material(&lk, 0.5, 0.9)),
             smoke: plain.add(StandardMaterial::default()),
-            evergreen: plain.add(StandardMaterial::default()),
-            leaves: plain.add(StandardMaterial::default()),
-            bare: plain.add(StandardMaterial::default()),
+            evergreen: trees.add(crate::tree_fade::material(StandardMaterial::default())),
+            leaves: trees.add(crate::tree_fade::material(StandardMaterial::default())),
+            bare: trees.add(crate::tree_fade::material(StandardMaterial::default())),
         };
         let mut queue = CommandQueue::default();
         let handles = super::handles(&mut meshes, table);
         spawn(&mut Commands::new(&mut queue, &world), &handles, table, &mats, .., &mut handover::Drawers::default());
         queue.apply(&mut world);
         let parts = list(table);
-        let mut q = world.query::<(Entity, &Mesh3d, Option<&MeshMaterial3d<StandardMaterial>>, Option<&MeshMaterial3d<BuiltMaterial>>, Has<bevy::light::NotShadowCaster>, Has<Evergreen>, Option<&Leaves>, Option<&BareLimbs>, Option<&Visibility>)>();
+        let mut q = world.query::<(Entity, &Mesh3d, Option<&MeshMaterial3d<StandardMaterial>>, Option<&MeshMaterial3d<BuiltMaterial>>, Option<&MeshMaterial3d<crate::tree_fade::TreeMaterial>>, Has<bevy::light::NotShadowCaster>, Has<Evergreen>, Option<&Leaves>, Option<&BareLimbs>, Option<&Visibility>)>();
         let mut rows: Vec<_> = q.iter(&world).collect();
         rows.sort_by_key(|r| r.0.index());
         let mut said = Vec::new();
         let mut ids = Vec::new();
-        for (_, mesh, plain, built, no_shadow, evergreen, leaves, bare, vis) in rows {
+        for (_, mesh, plain, built, tree, no_shadow, evergreen, leaves, bare, vis) in rows {
             let at = handles.iter().position(|h| h.id() == mesh.0.id()).unwrap();
             ids.push(mesh.0.id());
             let id = |h: &Handle<StandardMaterial>| plain.is_some_and(|m| m.0.id() == h.id());
+            let tree_id = |h: &Handle<crate::tree_fade::TreeMaterial>| tree.is_some_and(|m| m.0.id() == h.id());
             let mat = match built.map(|m| m.0.id()) {
                 Some(b) if b == mats.built.id() => "built",
                 Some(b) if b == mats.flat.id() => "flat",
                 Some(_) => "?",
                 None if id(&mats.smoke) => "smoke",
-                None if id(&mats.evergreen) => "evergreen",
-                None if id(&mats.leaves) => "leaves",
-                None if id(&mats.bare) => "bare",
+                None if tree_id(&mats.evergreen) => "evergreen",
+                None if tree_id(&mats.leaves) => "leaves",
+                None if tree_id(&mats.bare) => "bare",
                 None => "?",
             };
             let mut s = format!("{} in {mat}", name(table, parts[at]));

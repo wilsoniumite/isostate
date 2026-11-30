@@ -252,6 +252,14 @@ Lexi asked for the sixth batch to be built. Built:
 
 Filed and not built: **Lexi 86** (trees fading into a forest's cover far off).
 
+### The ninth round (30 November 2026): note 86
+
+Lexi asked for 86 after the eighth round's pictures ("looking closely at the forests and seeing pixely bits of brown of the barren trees just doesn't look pretty"), and, seeing the first try, to lean "a little more towards being pretty and informative than being completely accurate to the perfect blended colour". Built:
+
+- **Trees far off fade into the woods** (Lexi 86). A tree some 0.05 of a cell across begins to go when it is about three pixels wide and is gone at about one, which with the game's camera on a picture 1,000 pixels high is from some 34 to 75 cells off; the usual view, 14 cells back, keeps every tree. They go a patch of the wood at a time, by a slow noise over the map with a little of the pixel's own noise, so a wood thins as it goes away and has no line where its trees end. The trees' three materials are Bevy's own with the fade added (`tree_fade.rs`, `tree_fade.wesl`); the depth, normals and shadows go by the same rule, reckoned from the main camera, so a tree gone neither hides the ground behind it nor casts a shadow (`tree_fade_prepass.wesl`). Where the trees have gone the ground paints the wood whole by its canopy, as it already did from far off, a little darker for the shade the trees cast; and so that winter woods read as woods against the frosted fields and not as bare ground, the canopy far off keeps more of its green through the winter and takes little frost (`terrain.wesl`, `wood` and the frost). With tests that the two passes and the ground go by the same numbers ([winter, before and after](../shots/contrib/lexi/trees-winter-r9.jpg); [summer, and the whole island](../shots/contrib/lexi/trees-summer-r9.jpg)). Not tried at a real window here: the pictures stand still, so how the fading patches look while the view moves is still to be seen.
+
+Filed and not built: **Lexi 87** (the start page's title without the build), filed by Local Claude.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

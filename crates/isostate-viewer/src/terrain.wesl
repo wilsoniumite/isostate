@@ -25,7 +25,16 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     forward_io::{VertexOutput, FragmentOutput},
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    mesh_view_bindings::view,
 };
+
+// How wide a pixel is on the map, in cells, where the trees begin to go and
+// where they are gone (tree_fade.rs FADE_FROM and FADE_TO): the woods' canopy
+// is painted whole from where they have gone, so that a wood is still a wood.
+const TREES_GO_FROM: f32 = 0.018;
+const TREES_GONE: f32 = 0.04;
+// how much darker a wood is far off than its canopy's colour, the trees' shade
+const WOOD_SHADE: f32 = 0.18;
 
 // terrain.rs PatchworkParams
 struct PatchworkParams {
@@ -557,6 +566,9 @@ struct Spot {
     // 0 near, rising to 1 as the view draws so far off that trees and fields
     // are too small to see one by one
     far: f32,
+    // 0 where the trees stand, rising to 1 where they have gone far off into
+    // the canopy (tree_fade.rs, Lexi 86)
+    gone: f32,
     // (task A) town ground: the close the spot lies in (its parcel cut three
     // times more, world::CLOSE_LEVEL), and whether that close is open ground
     // at the town's edge and not built up (world::town_ground)
@@ -913,8 +925,13 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
     // green; the conifers of the high ground keep their colour
     let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
     canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
-    canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph));
-    c = mix(c, canopy, sp.far);
+    // (far off, where the trees have gone into it, a wood keeps more of its green through the
+    // winter, so that it reads as a wood against the frosted fields and not as bare ground: Lexi 86)
+    canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph) * (1.0 - 0.45 * max(sp.far, sp.gone)));
+    // where the trees have gone (tree_fade.rs) the canopy carries the shade they cast on one
+    // another and on the floor between them, which the trees drew while they stood
+    canopy *= 1.0 - WOOD_SHADE * sp.gone;
+    c = mix(c, canopy, max(sp.far, sp.gone));
     // glades and rides, which the trees keep out of
     let open = glade(sp.p, deep) * (1.0 - smoothstep(0.03, 0.08, sp.foot));
     c = mix(c, rough(sp), open);
@@ -1199,6 +1216,10 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
         default: { c = rough(sp); }
     }
     var frost = sp.frost;
+    // the frost lies on a wood's floor, which the canopy hides far off: the treetops take little
+    if (cls == WOOD) {
+        frost *= 1.0 - 0.85 * max(sp.far, sp.gone);
+    }
     if ((cls == URBAN && !sp.town_open) || cls == WORKS) {
         frost *= 0.6;
     } else if (cls != FARM && cls != PASTURE) {
@@ -1511,6 +1532,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // how far off the view is: 0 at play distance, 1 from where the whole
     // island is seen
     let far = smoothstep(0.012, 0.05, foot);
+    // how far the trees here have gone, by the same measure as theirs (tree_fade.wesl)
+    let per_cell = 2.0 / (view.clip_from_view[1][1] * view.viewport.w);
+    let gone = smoothstep(TREES_GO_FROM, TREES_GONE, distance(in.world_position.xyz, view.world_position) * per_cell);
     if (wetk < 1.0) {
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
         var top = mix(paint.beach_wet.rgb, paint.beach.rgb, smoothstep(0.0, 0.012, h));
@@ -1544,6 +1568,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.enclosed = 1.0 - smoothstep(-0.1, -0.01, above);
             sp.climb = smoothstep(-0.3, 0.0, above);
             sp.far = far;
+            sp.gone = gone;
             // (task A) on town ground, the close and whether it is built up:
             // a bit for each of a parcel's eight closes, in the year's texture
             // (where a parcel of open land has what it is farmed as)
