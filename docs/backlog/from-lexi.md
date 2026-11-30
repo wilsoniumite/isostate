@@ -86,6 +86,8 @@ Sent in the chat while the core's notes were built, filed unchanged.
 61. centre the clock
 62. hovering over the timeline at the bottom should enlarge it a little
 63. the semi-opaque circle is great but it should be slightly more opaque and be centred height wise on the actual line, and the text above it should be larger
+64. paths are far too common even in places where there are barely, if any, humans (or am I misreading the weird lines on the ground?)
+65. Currently Landfall effectively starts with two towns instead of one
 
 ## Done on the branch
 
