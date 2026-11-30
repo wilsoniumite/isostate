@@ -93,6 +93,8 @@ Sent in the chat while the core's notes were built, filed unchanged.
 68. when you have the town info menu open on the right renaming it should be a matter of clicking the name itself and just typing it into that field, akin to writing in a number in the start menu. Remove the dedicated "Rename" button
 69. the rendering of the edges between inlets and land currently favours land too much for narrow water pathways, showing land bridges where the game clearly still expects boats to pass through
 70. [the pale meandering lines through the woods, which are the rides the ground paints in every wood] is there a reason they're in the game or could we add a note to either remove them or blend them in better with the ground so they're less distracting?
+71. In-game notes are difficult to find even for local Claude with access to the Isostate folder
+72. In-game notes should have the screenshot be optional instead of automatic (checkbox next to the textbox?)
 
 ## Done on the branch
 
