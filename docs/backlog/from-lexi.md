@@ -219,6 +219,14 @@ H's card says the new keys: a right click, a click on a town's name, and the str
 
 Not built: **Lexi 71 and 72** (finding the notes, a picture by choice) were filed only, and **65** waits on Stella with the question below.
 
+### The game's icon (30 November 2026, from Lexi's PC)
+
+Asked in the chat with her PC's Claude, so it has no note number. Lexi chose the picture, a farmstead from the game, and had the brick house's walls made falu red and its roof darkened to keep the two apart as they were.
+
+- **The game has an icon.** `crates/isostate-viewer/assets/icon.ico`, in nine sizes from 16 to 256 pixels ([the picture](../shots/contrib/lexi/icon.png)). On Windows `build.rs` writes it into the program as its icon, so Explorer, a shortcut and a button pinned to the taskbar show it; `window_icon.rs` gives it to the game's window and the start page's, for the title bar and Alt+Tab, since winit leaves a window's own icon empty. The build script writes the resource file itself and hands it to the MSVC linker: no dependency is added and the Windows SDK is not needed. On Linux, a Mac or the GNU toolchain nothing changes. The viewer's README says it under Running.
+
+**The tests, with this change** (on Lexi's PC: Windows, Rust 1.100.1, MSVC). The viewer's: 346 passed, 11 ignored, one failed: `newland::on_islands::a_drawn_road_crosses_a_drawn_river_only_where_the_simulation_has_a_crossing` ("island 2: the way from cell 5783 to cell 5902 is drawn crossing water 2 times, and the simulation has 1"). It fails the same way at `603e838f`, before this change, which touches no drawing of the land. Not looked into here; the seventh round's open straits (Lexi 69) is the last change to that drawing. Checked by hand: the program's file carries the icon, and the game's window has it at 16 and 32 pixels; winit's helper window and the keyboard's are left as they were.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

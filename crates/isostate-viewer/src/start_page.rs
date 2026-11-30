@@ -1046,6 +1046,8 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
             primary_window: Some(Window { title: format!("Isolated State {}", crate::VERSION), resolution: WindowResolution::new(size.0, size.1), ..default() }),
             ..default()
         }));
+        // the game's icon on the page's window too, on Windows (window_icon.rs)
+        app.add_plugins(crate::window_icon::plugin);
     }
     app.insert_resource(ClearColor(GROUND))
         .insert_resource(page)
