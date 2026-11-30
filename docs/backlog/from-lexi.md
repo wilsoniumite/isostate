@@ -4,6 +4,8 @@ Part of the [backlog](../BACKLOG.md). Lexi playtests the game and works on it on
 
 ## The notes, as written
 
+Lexi's word of 30 November: a note she sends is added here and nothing else is done with it until she asks for it to be built.
+
 ### The first batch (29 November 2026)
 
 From a playtest of the family game and the sandbox's tools, sent as a text file and filed here unchanged, typos and all.
@@ -76,6 +78,10 @@ Sent in the chat while the core's notes were built, filed unchanged.
 
 57. Rivers shouldn't have less frequency of turns, just less amplitude. Also, if the height difference is enough: make waterfalls
 58. Signs of human intervention (farms, crops, houses, pastures) should be incredibly sparse if they exist at all far enough from towns when the island is first settled. It should be forests and empty fields
+
+### The fourth batch (30 November 2026)
+
+59. remember whether the game (start menu excluded) was fullscreen and if so start it in that mode next time the game opens
 
 ## Done on the branch
 
