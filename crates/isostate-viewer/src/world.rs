@@ -882,39 +882,78 @@ pub fn open_shares(r: &Replay, k: usize, c: usize) -> [f32; 4] {
     out
 }
 
-/// How much of a farmed cell's land is fields, from how hard it is worked: the
-/// record's intensity of a farmed cell (`Replay::inten`, the core's farm labour
-/// on it over 45, `record.rs`), as a share of its land under the plough or the
-/// grazier. A cell worked at two fifths or more is all fields (the middle one by
-/// 1900); one worked at 5% (the farthest tenth of the island's farmed cells in
-/// 1751) is almost all wild, under 2% fields; the middle one in 1751, at 16%,
-/// about a sixth.
-pub fn cultivated(worked: f32) -> f32 {
-    (worked / WORKED_FULL).clamp(0.0, 1.0).powi(2)
+/// The farm hands a town has, as a share of its people: on the settled island
+/// in 1750 the record's farm labour comes to about a fifth of the people, and
+/// at Landfall that is what the colony's people are taken to work.
+pub const HANDS_A_HEAD: f32 = 0.2;
+/// The hands a cell's land fit to farm takes before it is all fields: ten a
+/// cell (4 km2) where all of it is fit, the frontier rule's `full`, "about
+/// what the settled island has on its land in 1750" (the core's
+/// docs/rules/frontier.md).
+pub const HANDS_FULL: f32 = 10.0;
+
+/// Fill places in their order, each up to its room, with `hands` until they
+/// are spent: the share of each place's room that is filled.
+pub fn fill(order: &[usize], room: &[f32], hands: f32, out: &mut [f32]) {
+    let mut left = hands;
+    for &c in order {
+        if left <= 0.0 {
+            break;
+        }
+        let r = room[c];
+        if r <= 0.0 {
+            continue;
+        }
+        let take = left.min(r);
+        out[c] = (take / r).clamp(0.0, 1.0);
+        left -= take;
+    }
 }
-/// How hard a farmed cell is worked before all of it is drawn as fields.
-pub const WORKED_FULL: f32 = 0.4;
-/// What the land a farmed cell does not work is drawn as: this share wood, the rest heath.
+
+/// How much of each cell's land fit to farm is drawn as fields in year `k`,
+/// 0 to 1: from the towns' people, not the record's farm labour (Lexi's notes
+/// 58 and 66). Each town's hands (`HANDS_A_HEAD` of its people) work the cells
+/// of its own market area nearest it by the way to market (the record's way
+/// cost, the Reach view's figure), each up to `HANDS_FULL` times its share fit
+/// to farm, until they are spent; the cells beyond are wild. So a colony of a
+/// few thousand is a clearing round its town, and a settled island of 135,000
+/// is fields wherever it can be farmed.
+///
+/// Why not the record's labour: on island 7 from Landfall in 1759 it comes to
+/// about 101,800 hands against 9,253 people, laid almost evenly over the island
+/// (docs/backlog/from-lexi.md, the first question for Stella), so it does not
+/// say where the colony's people are. On the settled island the two agree.
+pub fn settled(r: &Replay, k: usize, shares: &[[f32; 4]]) -> Vec<f32> {
+    let n = r.n;
+    let mut out = vec![0.0f32; n];
+    let (Some(catch), Some(dist)) = (r.catch.get(k * n..(k + 1) * n), r.dist.get(k * n..(k + 1) * n)) else {
+        return vec![1.0; n];
+    };
+    if r.n_towns == 0 || r.town_pop.is_empty() {
+        return vec![1.0; n];
+    }
+    let room: Vec<f32> = shares.iter().map(|s| HANDS_FULL * (s[0] + s[1])).collect();
+    for t in 0..r.n_towns {
+        let people = r.town_pop.get(k * r.n_towns + t).copied().unwrap_or(0.0);
+        if people <= 0.0 {
+            continue;
+        }
+        let mut order: Vec<usize> = (0..n).filter(|&c| catch[c] as usize == t + 1).collect();
+        order.sort_by_key(|&c| (dist[c], c));
+        fill(&order, &room, HANDS_A_HEAD * people, &mut out);
+    }
+    out
+}
+
+/// What the land a cell's hands do not reach is drawn as: this share wood, the rest heath.
 pub const UNWORKED_WOOD: f32 = 0.65;
 
-/// A cell's shares of arable, pasture, wood and heath as drawn (Lexi, 29
-/// November 2026: "Signs of human intervention (farms, crops, houses,
-/// pastures) should be incredibly sparse if they exist at all far enough from
-/// towns when the island is first settled. It should be forests and empty
-/// fields"). The record gives a farmed cell's mix as if all of it were farmed;
-/// the land its labour does not reach (`cultivated`) is drawn as woods and
-/// heath instead. In 1751 the island's farmed cells are worked at 16% in the
-/// middle and 5% at the edges; by 1900 at 40% in the middle, so the fields
-/// spread out from the towns as the people do. Farmsteads and hedges stand only
-/// on fields, so they thin out with them. Until 29 November 2026 every farmed
-/// cell was drawn all fields.
-pub fn worked_shares(r: &Replay, k: usize, c: usize, s: [f32; 4]) -> [f32; 4] {
-    let off = k * r.n + c;
-    if !matches!(r.use_.get(off), Some(&FARM) | Some(&PASTURE)) {
-        return s;
-    }
-    let Some(&inten) = r.inten.get(off) else { return s };
-    let keep = cultivated(inten as f32 / 255.0);
+/// A cell's shares of arable, pasture, wood and heath as drawn: its arable and
+/// pasture as far as the towns' people reach it (`settled`), the rest of them
+/// woods and heath. Until 29 November 2026 every farmed cell was drawn all
+/// fields; on 29 November its fields followed the record's farm labour.
+pub fn worked_shares(s: [f32; 4], keep: f32) -> [f32; 4] {
+    let keep = keep.clamp(0.0, 1.0);
     let wild = (s[0] + s[1]) * (1.0 - keep);
     [s[0] * keep, s[1] * keep, s[2] + wild * UNWORKED_WOOD, s[3] + wild * (1.0 - UNWORKED_WOOD)]
 }
@@ -930,7 +969,9 @@ pub fn worked_shares(r: &Replay, k: usize, c: usize, s: [f32; 4]) -> [f32; 4] {
 pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
     let l = &g.land;
     let n = l.at.len();
-    let shares: Vec<[f32; 4]> = (0..r.n).map(|c| worked_shares(r, k, c, open_shares(r, k, c))).collect();
+    let raw: Vec<[f32; 4]> = (0..r.n).map(|c| open_shares(r, k, c)).collect();
+    let keep = settled(r, k, &raw);
+    let shares: Vec<[f32; 4]> = raw.iter().zip(&keep).map(|(s, &kp)| worked_shares(*s, kp)).collect();
     let mut class = vec![SEA; n];
     let mut under = vec![SEA; n];
     // how far each parcel's ranks stand inside what makes a wood of it, and a
@@ -983,6 +1024,12 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
         } else {
             under[i]
         };
+        // in a cell the towns' people do not wholly reach, a wild parcel's open spots (between its
+        // woods and its heath) are open ground and not a farmed field with its strips and hedges:
+        // nobody has fenced them (Lexi 66)
+        if (class[i] == WOOD || class[i] == HEATH) && keep.get(c).is_some_and(|&kp| kp < 1.0) {
+            under[i] = HEATH;
+        }
     }
     let field = timed("year's wood and heath", || land_field(l, &class, &lean));
     // the small closes round the towns founded since the record began
@@ -1799,8 +1846,14 @@ pub fn glade(x: f32, z: f32, deep: f32) -> f32 {
     let n = 0.5 + 0.5 * (0.7 * vnoise(qx * 3.7, qz * 3.7, 435) + 0.3 * vnoise(qx * 9.1, qz * 9.1, 437));
     let open = fields::smoothstep(0.0, 0.07, n - (0.66 + (0.8 - 0.66) * deep));
     let ride = 1.0 - fields::smoothstep(0.012, 0.03, vnoise(qx * 1.3 + 5.5, qz * 1.3 + 2.5, 439).abs());
-    open.max(ride * deep)
+    open.max(RIDE * ride * deep)
 }
+
+/// How open a ride through a wood is, painted and kept clear of trees (`glade`):
+/// faint, so that it is a lighter trace in the floor and the trees half fill it,
+/// not a pale track (Lexi 64 and 70). The same number is in terrain.wesl.
+/// Until 30 November 2026 it was 1.
+pub const RIDE: f32 = 0.3;
 
 /// How far above the tree line a spot of height `h` is, 0 to 1. Over the last
 /// climb to the snow that lies on the mountain all summer the woods thin out
@@ -1915,19 +1968,22 @@ pub fn pick_class(r: &Replay, k: usize, c: usize, u255: f32) -> u8 {
 #[cfg(test)]
 pub(crate) mod tests {
     #[test]
-    fn a_farmed_cell_is_fields_as_far_as_its_labour_reaches() {
-        // the farthest of 1751 almost wild, its middle a sixth fields, and from two fifths all fields
-        assert!(cultivated(0.05) < 0.02);
-        assert!((cultivated(0.16) - 0.16).abs() < 0.01);
-        assert_eq!(cultivated(0.4), 1.0);
-        assert_eq!(cultivated(0.9), 1.0);
-        assert_eq!(cultivated(0.0), 0.0);
-        // and none of a cell is lost: what is not fields is wood and heath
+    fn the_towns_hands_fill_the_nearest_cells_first_and_no_land_is_lost() {
+        // three cells by the way to market, with room for 10, 5 and 10 hands; 12 hands fill the
+        // first, two fifths of the second, and none of the third
+        let mut out = vec![0.0; 3];
+        fill(&[0, 1, 2], &[10.0, 5.0, 10.0], 12.0, &mut out);
+        assert_eq!(out, vec![1.0, 0.4, 0.0]);
+        // a cell of no land to farm takes no hands and is passed over
+        let mut out = vec![0.0; 3];
+        fill(&[0, 1, 2], &[0.0, 5.0, 10.0], 7.0, &mut out);
+        assert_eq!(out, vec![0.0, 1.0, 0.2]);
+        // what is not fields is wood and heath, and nothing of a cell is lost
         let s = [0.5, 0.3, 0.2, 0.0];
-        let keep = cultivated(0.1);
-        let wild = 0.8 * (1.0 - keep);
-        let drawn = [0.5 * keep, 0.3 * keep, 0.2 + wild * UNWORKED_WOOD, wild * (1.0 - UNWORKED_WOOD)];
+        let drawn = worked_shares(s, 0.25);
         assert!((drawn.iter().sum::<f32>() - s.iter().sum::<f32>()).abs() < 1e-6);
+        assert!((drawn[0] - 0.125).abs() < 1e-6 && (drawn[1] - 0.075).abs() < 1e-6);
+        assert_eq!(worked_shares(s, 1.0), s);
     }
 
     use super::*;

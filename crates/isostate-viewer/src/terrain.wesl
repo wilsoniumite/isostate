@@ -870,7 +870,8 @@ fn glade(p: vec2<f32>, deep: f32) -> f32 {
     let n = 0.5 + 0.5 * (0.7 * vnoise(q.x * 3.7, q.y * 3.7, 435) + 0.3 * vnoise(q.x * 9.1, q.y * 9.1, 437));
     let open = smoothstep(0.0, 0.07, n - mix(0.66, 0.8, deep));
     let ride = 1.0 - smoothstep(0.012, 0.03, abs(vnoise(q.x * 1.3 + 5.5, q.y * 1.3 + 2.5, 439)));
-    return max(open, ride * deep);
+    // a ride faint, a lighter trace the trees half fill (world::RIDE, Lexi 64 and 70)
+    return max(open, 0.3 * ride * deep);
 }
 
 // Rough grass and scrub: a glade, a ride, the margin of a wood or a heath.
