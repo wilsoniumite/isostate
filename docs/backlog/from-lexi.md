@@ -106,6 +106,17 @@ Typed in the game with N (`note.rs`), in a sandbox on island 37 in May 1770, in 
 76. For trains, give them nodes (each city and end station?) and randomly go between them rather than just bouncing back and forth between the same two intersections. Or would that be too computationally expensive? ([picture](../shots/contrib/lexi/notes/2026-11-30-04.jpg))
 77. When the game is proper fullscreen (F11) use the extra space that would normally be taken up by the window bar at the top to write out the version in the top left and give a red x in the top right ([picture](../shots/contrib/lexi/notes/2026-11-30-05.jpg))
 
+### The sixth batch (30 November 2026, after the seventh round)
+
+78. The build in the top left should not just say "Isolated State 0.2.0" but also include the branch (unless it's Main. So my version would say "Lexi" while Stella's wouldn't say anything) and the specific build, e.g. the current one being "4fc18fa1" with some separation between each of the three
+79. The note window should just have the headline "Gameplay note:" in the top left, a button in the top right to take you to a list of the already existing notes (just the one from this build?), and below the title there's the text field and in the bottom right corner the option to include a screenshot, otherwise it only saves the text. The current explanation below is superfluous and can be removed. And as an aside, when I write how 'a' should work in the text field I meant Ctrl + A, I just wrote it wrong, you can remove the Alt function I erroneously made you include
+80. The top right x to quit button should give an are you sure prompt
+81. The semi-opaque circle to jump to a point in time in the timeline at the bottom lags behind the cursor
+82. In Family mode, if I click e.g. "Post Robert" make a window in the middle of the screen with a list of towns instead of giving me the options further down in the same window
+83. When looking at the world from a low angle and zoomed out the land looks blueish when it should be forests / grass
+84. Make renaming the family function the same way as renaming a town (in general they should function the same unless there's a reason not to)
+85. [Filed at Lexi's asking, in Claude's words, after she asked whether a new world with the same island number as a saved game overwrites it: it takes the saved game's place. A game is kept by its island and its number of families, so a new game on both puts the old one aside as a backup (`island-7-families-6.previous.json`, the last nine kept), which only `--load` opens and the start page no longer lists; one in which no order was given, or a sandbox with nothing done by hand, is written over and not kept.] When a new world is made with the same island number (and families) as a game already saved, a prompt should say that island already exists before it takes its place.
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
