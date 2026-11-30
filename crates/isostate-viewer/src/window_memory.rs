@@ -14,7 +14,8 @@
 //! In fullscreen the strip the window's title bar took is the game's (Lexi 77):
 //! the build at its left (version, branch and commit, Lexi 78), and a red × at its right that closes the game, as
 //! the help card's Quit does, once asked (Lexi 80: a small card in the middle,
-//! "Quit the game?", with Quit and Stay; Enter quits, Escape stays). Everything
+//! "Quit the game?", with Stay, Start page (Lexi 99) and Quit; Enter quits,
+//! Escape stays). Everything
 //! that hangs from the top of the screen (`HudTop`) moves down by the strip's
 //! height while it shows.
 
@@ -145,6 +146,8 @@ fn spawn_strip(mut commands: Commands, font: Res<crate::UiFont>) {
                     c.spawn(crate::ui::text(f, "It is saved as it closes.", 13.5, crate::ui::MUTED));
                     c.spawn(Node { justify_content: JustifyContent::End, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
                         crate::ui::small_button(row, f, "Stay", StayButton);
+                        // or back to the start page, the game saved as it closes (Lexi 99)
+                        crate::ui::small_button(row, f, "Start page", crate::start_page::OpenStartPage);
                         crate::ui::small_button(row, f, "Quit", crate::ui::QuitGame);
                     });
                 });

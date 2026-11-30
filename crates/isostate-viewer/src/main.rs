@@ -1769,7 +1769,21 @@ impl SeasonClock {
     }
 }
 
-fn season_clock(time: Res<Time>, tl: Res<Timeline>, data: Res<Data>, live: Option<Res<live::Live>>, stills: Option<Res<ShotPlanArgs>>, mut clock: ResMut<SeasonClock>) {
+#[allow(clippy::too_many_arguments)]
+fn season_clock(time: Res<Time>, tl: Res<Timeline>, data: Res<Data>, live: Option<Res<live::Live>>, stills: Option<Res<ShotPlanArgs>>, game: Option<Res<game::Game>>, mut clock: ResMut<SeasonClock>, mut held: Local<Option<f32>>) {
+    // a card that waits for the player stops the clock, which would ease the season onto the
+    // date (at a year's turn, midwinter): it holds the season where it stands instead, until the
+    // clock is played or moved (Lexi 88: "the pop-ups of choices resets the visual seasons")
+    let card = game.as_ref().is_some_and(|g| g.open.is_some());
+    if card && held.is_none() {
+        *held = Some(tl.t);
+    }
+    if let Some(at) = *held {
+        if card || (!tl.playing && (tl.t - at).abs() < 1e-4) {
+            return;
+        }
+        *held = None;
+    }
     let dated = shown_date(&tl, &data, live.as_deref(), stills.is_some()).is_some();
     clock.advance(tl.playing, tl.speed, tl.t, time.delta_secs(), dated);
 }
@@ -1807,6 +1821,7 @@ fn seasons(
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
+    (lakes, mut seas): (Option<Res<terrain::LakeWater>>, ResMut<Assets<terrain::SeaMaterial>>),
     mut sun: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut last: Local<Option<i32>>,
 ) {
@@ -1853,6 +1868,11 @@ fn seasons(
     if let Some(mut m) = materials.get_mut(&sm.rivers) {
         let t = look.water.river_tint(ph);
         m.base_color = Color::srgb(t[0], t[1], t[2]);
+    }
+    // and the lakes with them, drawn in the sea's water
+    if let Some(mut m) = lakes.and_then(|l| seas.get_mut(&l.0)) {
+        let t = look.water.river_tint(ph);
+        m.extension.params.tint = Vec4::new(t[0], t[1], t[2], 1.0);
     }
     let (strength, colour, stands) = sun_at(&look, ph);
     for (mut light, mut tf) in &mut sun {

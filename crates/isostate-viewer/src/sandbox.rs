@@ -1155,7 +1155,7 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
                 }
             }
             if let Some(line) = sb.offer_line() {
-                c.spawn(text(f, &line, 12.5, INK));
+                crate::ui::money_line(c, f, &line, 12.5, INK);
                 chip_row(c, |row| chip_button(row, f, "Build it here", false, HAND_INK, BuildHere));
             }
         }

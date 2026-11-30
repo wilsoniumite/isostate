@@ -226,7 +226,22 @@ pub struct SeaParams {
     pub grid_h: f32,
     pub res: f32,
     pub season: f32,
+    /// how many times deeper the water reads than the ground says: 1 for the sea; for a lake,
+    /// whose depth the ground draws far shallower than the sea's (newland::units), more
+    pub depth_scale: f32,
+    /// what the water's colour is multiplied by (rgb), and how much (w): a lake goes to steel
+    /// with the rivers in the depth of winter (main.rs, `seasons`); the sea, nothing
+    pub tint: Vec4,
 }
+
+/// How much deeper a lake's water reads than the ground draws it: four metres of lake are drawn
+/// some twenty times shallower than four metres of sea, so that its shallows, its froth and its
+/// deep go by the same depths as the sea's.
+pub const LAKE_DEPTH_SCALE: f32 = 20.0;
+
+/// The lakes' water (on the new land), drawn as the sea is: its handle, for the seasons.
+#[derive(Resource)]
+pub struct LakeWater(pub Handle<SeaMaterial>);
 
 impl MaterialExtension for Sea {
     fn fragment_shader() -> ShaderRef {
@@ -251,9 +266,24 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             reflectance: look.surfaces.sea_reflectance,
             ..default()
         },
-        extension: Sea { params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5 }, heights, paint: look.sea.uniform() },
+        extension: Sea { params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0) }, heights: heights.clone(), paint: look.sea.uniform() },
     });
-    commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat), bevy::light::NotShadowCaster));
+    commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat.clone()), bevy::light::NotShadowCaster));
+    // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
+    // the shore and their deep as the sea's (Lexi 95: "in big enough bits of water (like lakes and
+    // around the coastline) add stylised white froth")
+    if let Some(laid) = &g.laid {
+        let mut b = crate::meshkit::Builder::default();
+        laid.sheets(&mut b, *look.water.river);
+        if !b.is_empty() {
+            let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
+            lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
+            lake.extension.params.tint = Vec4::new(1.0, 1.0, 1.0, 1.0);
+            let lake = seas.add(lake);
+            commands.spawn((Mesh3d(meshes.add(crate::meshkit::into_mesh(b))), MeshMaterial3d(lake.clone()), bevy::light::NotShadowCaster));
+            commands.insert_resource(LakeWater(lake));
+        }
+    }
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {

@@ -1335,7 +1335,7 @@ fn cell_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, me: &FamilyRow, r
         row.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 1.0, ..default() }).with_children(|col| {
             col.spawn(text(f, &held, 14.0, if site.owner == Some(PLAYER) { accent } else { INK }));
             if site.owner != Some(PLAYER) {
-                col.spawn(text(f, &format!("{} for the freehold, 25 years' rent.", money(site.land_price as f32)), 12.5, MUTED));
+                crate::ui::money_line(col, f, &format!("{} for the freehold, 25 years' rent.", money(site.land_price as f32)), 12.5, MUTED);
                 if let Err(why) = &site.land_allowed {
                     col.spawn(text(f, &format!("{}.", family::capitalised(why)), 12.0, MUTED));
                 }
@@ -1389,11 +1389,11 @@ fn cell_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, me: &FamilyRow, r
                         });
                         if !pays {
                             // a works that would lose money is offered in a line: it can still be built
-                            col.spawn(text(f, &format!("{} to build, would lose money at today's prices", money(s.capital_cost as f32)), 12.5, MUTED));
+                            crate::ui::money_line(col, f, &format!("{} to build, would lose money at today's prices", money(s.capital_cost as f32)), 12.5, MUTED);
                             return;
                         }
                         let bonus = if s.bonus > 0.0 { format!(", {:.0}% cheaper run by the family", 100.0 * s.bonus) } else { String::new() };
-                        col.spawn(text(f, &format!("{} to build, about {:.0}% a year at today's prices{}", money(s.capital_cost as f32), 100.0 * s.expected_return, bonus), 12.5, MUTED));
+                        crate::ui::money_line(col, f, &format!("{} to build, about {:.0}% a year at today's prices{}", money(s.capital_cost as f32), 100.0 * s.expected_return, bonus), 12.5, MUTED);
                         let town = r.header.towns.get(s.town).map(|t| t.name.as_str()).unwrap_or("its town");
                         let share = if s.market_share >= 0.995 { format!("more than {town} buys") } else { format!("{:.0}% of what {town} buys", 100.0 * s.market_share.max(0.0)) };
                         let price = if s.price_ratio > 1.5 { format!(", selling at {:.1} times the usual price", s.price_ratio) } else { String::new() };

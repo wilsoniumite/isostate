@@ -403,6 +403,79 @@ pub fn text(font: &Handle<Font>, s: &str, size: f32, color: Color) -> (Text, Tex
     (Text::new(s), TextFont { font: font.clone().into(), font_size: FontSize::Px(size), ..default() }, TextColor(color))
 }
 
+/// Subtle inks for money in a line (Lexi 92: "the money numbers should be a different colour so
+/// they're easy to scan for without demanding attention, maybe the cost should be some red hue and
+/// the pay some blue hue? Both subtle"): what a thing costs, and what it pays or earns.
+pub const COST_INK: Color = Color::srgb(0.68, 0.30, 0.25);
+pub const PAY_INK: Color = Color::srgb(0.22, 0.42, 0.66);
+
+/// A line cut into pieces about its sums: each piece, and whether it is a cost (`Some(true)`), a
+/// pay (`Some(false)`) or neither. A sum is a word that begins with £ or a figure; it is a cost
+/// where the words before it say so ("cost about £39", "it costs 622", "paid", "spent") or the
+/// words after ("£351 to build", "£900 for the freehold"), and a pay where they say it earns or
+/// returns ("earn about £19", "bringing in £3k", "should return 42%", "about 9% a year").
+pub fn money_pieces(s: &str) -> Vec<(String, Option<bool>)> {
+    // the words, each with where it begins and ends
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    let mut start = None;
+    for (i, c) in s.char_indices() {
+        match (c.is_whitespace(), start) {
+            (false, None) => start = Some(i),
+            (true, Some(b)) => {
+                words.push((b, i));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(b) = start {
+        words.push((b, s.len()));
+    }
+    let plain = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '%' && c != '\u{00a3}').to_lowercase();
+    let mut out: Vec<(String, Option<bool>)> = Vec::new();
+    let mut at = 0;
+    for (n, &(b, e)) in words.iter().enumerate() {
+        let w = &s[b..e];
+        let first = w.chars().next().unwrap_or(' ');
+        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
+            continue;
+        }
+        let before = words[n.saturating_sub(3)..n].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
+        let after = words[(n + 1).min(words.len())..(n + 3).min(words.len())].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
+        let cost = ["cost about", "cost", "costs", "paid", "spent", "price"].iter().any(|k| before.ends_with(k)) || after.starts_with("to build") || after.starts_with("for the") || after.starts_with("into");
+        let pay = !cost && (["earn", "earns", "earned", "bringing in", "return", "returns", "earn about"].iter().any(|k| before.ends_with(k)) || (before.ends_with("about") && after.starts_with("a year")));
+        if !(cost || pay) {
+            continue;
+        }
+        // the sum without a comma or full stop after it
+        let end = b + w.trim_end_matches([',', '.', ';', ':']).len();
+        if at < b {
+            out.push((s[at..b].to_string(), None));
+        }
+        out.push((s[b..end].to_string(), Some(cost)));
+        at = end;
+    }
+    if at < s.len() {
+        out.push((s[at..].to_string(), None));
+    }
+    out
+}
+
+/// A line of text whose sums are in the inks of cost and of pay (`money_pieces`).
+pub fn money_line(p: &mut ChildSpawnerCommands, f: &Handle<Font>, s: &str, size: f32, colour: Color) {
+    let tf = TextFont { font: f.clone().into(), font_size: FontSize::Px(size), ..default() };
+    p.spawn((Text::new(""), tf.clone(), TextColor(colour))).with_children(|t| {
+        for (piece, kind) in money_pieces(s) {
+            let ink = match kind {
+                Some(true) => COST_INK,
+                Some(false) => PAY_INK,
+                None => colour,
+            };
+            t.spawn((TextSpan::new(piece), tf.clone(), TextColor(ink)));
+        }
+    });
+}
+
 fn card_shadow() -> BoxShadow {
     BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.18), Val::Px(0.0), Val::Px(3.0), Val::Px(0.0), Val::Px(10.0))
 }
@@ -2257,6 +2330,21 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lines_costs_and_pays_are_found_and_nothing_else() {
+        let kinds = |s: &str| money_pieces(s).into_iter().filter_map(|(p, k)| k.map(|k| (p, k))).collect::<Vec<_>>();
+        // the posting card's line: a cost and a pay
+        assert_eq!(kinds("a works at Oakpit would cost about \u{00a3}39 and earn about \u{00a3}19 a year; Henry was apprenticed in it"), vec![("\u{00a3}39".to_string(), true), ("\u{00a3}19".to_string(), false)]);
+        // a price before its words, and a return as a share
+        assert_eq!(kinds("\u{00a3}351 to build, about 9% a year at today's prices"), vec![("\u{00a3}351".to_string(), true), ("9%".to_string(), false)]);
+        assert_eq!(kinds("Brickworks here: it costs 622, paid by hand, and should return 42% a year."), vec![("622".to_string(), true), ("42%".to_string(), false)]);
+        assert_eq!(kinds("\u{00a3}900 for the freehold, 25 years' rent."), vec![("\u{00a3}900".to_string(), true)]);
+        // a figure that is neither, and the line put back together as it was
+        assert!(kinds("Linbank 7,100 people in 1791").is_empty());
+        let s = "would cost about \u{00a3}39 and earn about \u{00a3}19 a year";
+        assert_eq!(money_pieces(s).into_iter().map(|(p, _)| p).collect::<String>(), s);
+    }
 
     #[test]
     fn a_sailing_is_news_of_its_own_kind() {

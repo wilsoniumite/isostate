@@ -1,9 +1,14 @@
-// The sea's surface. It knows how deep the water is under every pixel, from
-// the ground's own heightfield, so the colour runs from clear turquoise over
-// the shallows to dark blue far out, and surf runs in to the shore: a line of
-// foam at the water's edge and bands of it that roll in and fade. Small
-// ripples move over it. Light, shadows and haze are Bevy's, as for any
-// StandardMaterial.
+// The sea's surface, and the lakes' (terrain.rs, `spawn_sea`). It knows how
+// deep the water is under every pixel, from the ground's own heightfield and
+// the water's own level, so the colour runs from clear turquoise over the
+// shallows to dark blue far out, and surf runs in to the shore: a line of foam
+// at the water's edge and bands of it that roll in and fade. Along every shore,
+// a band of stylised white froth, and out on the open water a few whitecaps,
+// both stepping through three states, a flip-book of the water's movement, and
+// sized to the pixel so they are seen from far off (Lexi 95: "Water often
+// looks like it's just not even there ... add stylised white froth with a
+// simple two or three state animation"). Small ripples move over it. Light,
+// shadows and haze are Bevy's, as for any StandardMaterial.
 
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
@@ -20,6 +25,10 @@ struct SeaParams {
     res: f32,
     // phase of the year
     season: f32,
+    // how many times deeper the water reads than the ground says (1 for the sea, more for a lake)
+    depth_scale: f32,
+    // the water's colour multiplied by tint.rgb, as much as tint.w (a lake in winter)
+    tint: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sea: SeaParams;
@@ -87,7 +96,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let p = in.world_position.xz;
     let foot = max(length(dpdx(p)), length(dpdy(p)));
     let t = globals.time;
-    let depth = max(-ground_at(p), 0.0);
+    // (from the water's own level: nought for the sea, a lake's for a lake)
+    let depth = max(in.world_position.y - ground_at(p), 0.0) * sea.depth_scale;
 
     // clear over the sand, green-blue over the shelf, dark blue far out
     let k1 = smoothstep(0.0, 0.07, depth);
@@ -96,7 +106,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var col = mix(paint.shallows.rgb, paint.shelf.rgb, k1);
     col = mix(col, paint.deep.rgb, k2);
     col = mix(col, paint.open.rgb, k3);
-    var alpha = mix(0.28, 0.9, smoothstep(0.0, 0.3, depth));
+    // (the shallows less clear than they were, so the water reads as water over them)
+    var alpha = mix(0.5, 0.92, smoothstep(0.0, 0.3, depth));
 
     // surf: a line of foam at the edge, and bands rolling in over the
     // shallows, broken up so they never make a perfect ring; gone before they
@@ -109,6 +120,25 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let foam = clamp(edge * (0.55 + 0.45 * breakup) + 0.7 * bands * fine, 0.0, 1.0);
     col = mix(col, paint.foam.rgb, foam);
     alpha = max(alpha, foam * 0.95);
+
+    // stylised froth along the shore, and a few whitecaps on the open water: blobs of a noise in
+    // one of three states, stepping on a little more than once a second, their size kept to some
+    // pixels across however far off the water is seen
+    let state = floor(fract(t * 0.4) * 3.0);
+    let px = max(foot, 0.0005);
+    let grain = min(26.0, 0.16 / px);
+    let shore_w = 0.04 + 1.2 * px;
+    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
+    let froth = smoothstep(0.06, 0.2, blob) * (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * step(0.0005, depth);
+    // (the whitecaps only near enough to be seen as such: far off they would be a speckle)
+    let cap = vnoise(p.x * grain * 0.55 + state * 31.7, p.y * grain * 1.6 - state * 5.3, 29);
+    let caps = smoothstep(0.8, 0.86, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.006, 0.014, px));
+    let white = clamp(max(froth * 0.9, caps), 0.0, 1.0);
+    col = mix(col, paint.foam.rgb, white);
+    alpha = max(alpha, white * 0.95);
+
+    // a lake goes to steel with the rivers in the depth of winter
+    col = col * mix(vec3<f32>(1.0), sea.tint.rgb, sea.tint.w);
 
     // ripples: the surface's normal wobbles a little, so the sun glints
     let rx = vnoise(p.x * 22.0 + t * 0.35, p.y * 22.0 - t * 0.2, 11) + 0.5 * vnoise(p.x * 47.0 - t * 0.5, p.y * 47.0 + t * 0.3, 13);

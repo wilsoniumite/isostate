@@ -2036,7 +2036,7 @@ fn copy(line: &str) {
 }
 
 /// Open a folder in the system's own window for files.
-fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
     let cmd = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     std::process::Command::new(cmd).arg(dir).spawn().map(|_| ())
 }

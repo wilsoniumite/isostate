@@ -677,7 +677,8 @@ pub fn post_choices(block: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &Fami
             ))
             .with_children(|b| {
                 b.spawn(text(f, &label, 14.0, INK));
-                b.spawn(text(f, &why, 11.5, MUTED));
+                // (its sums in the inks of cost and pay: Lexi 92)
+                crate::ui::money_line(b, f, &why, 11.5, MUTED);
             });
     }
     // every town, so nobody has to be found on the map first (Lexi 45): the biggest, in each trade

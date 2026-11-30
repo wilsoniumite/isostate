@@ -237,15 +237,22 @@ fn the_shore_runs_between_a_dry_node_and_a_wet_one_and_nowhere_else() {
             }
         }
         assert!(dry > 300_000 && wet > 200_000 && between > 3_000, "island {}: {dry} dry, {wet} wet, {between} between", isl.seed);
-        // and a vertex at a node's middle stands at the node's own height, where no river's bed has lowered it
-        let mut same = 0;
+        // and a vertex at a node's middle stands at the node's own height, where no river's bed has
+        // lowered it; but the sea's floor, more than two metres under the tide, which is smoothed
+        // (`smooth_sea_floor`, Lexi 93), and stays at least that deep
+        let (mut same, mut nodes) = (0, 0);
         for n in 0..l.fw * l.fh {
             let k = ((n / l.fw) * per + per / 2) * g.gw + (n % l.fw) * per + per / 2;
+            assert_eq!(g.laid.as_ref().unwrap().metres[k], l.height[n]);
+            if l.height[n] < super::ground::SMOOTH_BELOW {
+                assert!(g.hgt[k] <= units(super::ground::SMOOTH_BELOW) + 1e-6, "island {}: the sea's floor at node {n} is drawn at {}", isl.seed, g.hgt[k]);
+                continue;
+            }
+            nodes += 1;
             assert!(g.hgt[k] <= units(l.height[n]) + 1e-6);
             same += ((g.hgt[k] - units(l.height[n])).abs() < 1e-6) as usize;
-            assert_eq!(g.laid.as_ref().unwrap().metres[k], l.height[n]);
         }
-        assert!(same * 100 > l.fw * l.fh * 97, "island {}: only {same} of {} nodes are drawn at their height", isl.seed, l.fw * l.fh);
+        assert!(same * 100 > nodes * 97, "island {}: only {same} of {nodes} nodes are drawn at their height", isl.seed);
     }
 }
 

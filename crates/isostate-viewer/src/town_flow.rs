@@ -1342,7 +1342,7 @@ fn draw_menu(
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
                     row.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
-                    row.spawn(text(&f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED }));
+                    crate::ui::money_line(row, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED });
                 });
             }
             card.spawn((Node { margin: UiRect::top(Val::Px(6.0)), ..default() }, text(&f, &menu.head, 11.0, MUTED)));
