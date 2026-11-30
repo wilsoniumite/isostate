@@ -112,14 +112,17 @@ mod tests {
 
     #[test]
     fn the_shaders_declare_the_uniform_as_the_material_has_it_and_fade_alike() {
-        for src in [include_str!("tree_fade.wesl"), include_str!("tree_fade_prepass.wesl")] {
+        // (as git checks them out on Windows, with CRLF, or elsewhere, with LF)
+        let plain = |src: &str| src.replace("\r\n", "\n");
+        let (main, pre) = (plain(include_str!("tree_fade.wesl")), plain(include_str!("tree_fade_prepass.wesl")));
+        for src in [main.as_str(), pre.as_str()] {
             let body = src.split("struct FadeParams {").nth(1).expect("the shader declares FadeParams").split('}').next().unwrap();
             let fields: Vec<&str> = body.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("//")).map(|l| l.split(':').next().unwrap()).collect();
             assert_eq!(fields, ["camera", "band"]);
         }
         // the two passes go by one rule: the same function, word for word
         let rule = |src: &str| src.split("fn faded(").nth(1).expect("the shader has faded").split("\n}\n").next().unwrap().to_string();
-        assert_eq!(rule(include_str!("tree_fade.wesl")), rule(include_str!("tree_fade_prepass.wesl")));
+        assert_eq!(rule(&main), rule(&pre));
     }
 
     #[test]
@@ -137,7 +140,7 @@ mod tests {
     #[test]
     fn the_ground_paints_the_canopy_whole_where_the_trees_have_gone() {
         // terrain.wesl holds the two numbers as the trees go by them
-        let src = include_str!("terrain.wesl");
+        let src = include_str!("terrain.wesl").replace("\r\n", "\n");
         let num = |name: &str| src.split(&format!("const {name}: f32 = ")).nth(1).and_then(|r| r.split(';').next()).and_then(|v| v.parse::<f32>().ok());
         assert_eq!((num("TREES_GO_FROM"), num("TREES_GONE")), (Some(FADE_FROM), Some(FADE_TO)));
         assert!(src.contains("mix(c, canopy, max(sp.far, sp.gone))") && src.contains("canopy *= 1.0 - WOOD_SHADE * sp.gone;"));
