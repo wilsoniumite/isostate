@@ -121,6 +121,12 @@ Typed in the game with N (`note.rs`), in a sandbox on island 37 in May 1770, in 
 
 86. As another note to the ground being bluish when viewed from far away or steep angles, some kind of LOD would be useful in general, fading individual trees in a forest into just a forest cover for example, keep it soft though with nice fading? Or would it be worse overall
 
+### The eighth batch (30 November 2026, after the eighth round)
+
+From Lexi's PC. Lexi calls the cloud session that builds her notes Cloud, and the Claude on her PC Local; Local goes by Hestia.
+
+87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in Hestia's words, after Hestia checked the eighth round on her PC at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
