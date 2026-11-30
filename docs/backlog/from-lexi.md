@@ -2,6 +2,12 @@
 
 Part of the [backlog](../BACKLOG.md). Lexi playtests the game and works on it on her own branch, `contrib/lexi` ([CONTRIBUTING.md](../../CONTRIBUTING.md)). This page is hers: her notes word for word, what she has done on the branch, and her questions for Stella. These are not Stella's notes. They are cited as "Lexi 12", never as "note 12", and are ranked by the same rule as Stella's (the top of [BACKLOG.md](../BACKLOG.md)). Where the two disagree, Stella decides. Nothing here is started just because it is listed.
 
+## How it looks
+
+![The family game in April 1792 on Lexi's branch: the Family panel open beside the island, the woods near the camera standing as trees and further off going into the canopy, the fields round Sunsea](../shots/contrib/lexi/look-april-1792.jpg)
+
+The family game in April 1792, on Lexi's own PC at `dfe82052`, in fullscreen with the build named in the strip at the top (Lexi 77, 78). Near the camera the woods stand as trees, and further off they go into the canopy the ground paints (Lexi 86); the land keeps its colour from low and far (Lexi 83); fields lie round the towns' people (Lexi 66); and the family's name heads its panel (Lexi 84). Taken by Lexi.
+
 ## The notes, as written
 
 Lexi's word of 30 November: a note she sends is added here and nothing else is done with it until she asks for it to be built.
