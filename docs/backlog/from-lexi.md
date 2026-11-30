@@ -133,6 +133,23 @@ From Lexi's PC, filed by Local Claude (the Claude Code session on her PC; the on
 
 87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in Local Claude's words, after Local Claude checked the eighth round on her PC at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
 
+### The ninth batch (30 November 2026, typed in the game)
+
+Typed in the game with N, in the family game on island 38 with 6 families, under the game's rules, on the new land: 88 in January 1791 in the build of `4fc18fa1`, before the eighth round, and 89 to 99 from January 1791 to April 1792 in the build of `dfe82052`. Local Claude took them from the notes folder on Lexi's PC and passed them on; they are filed here unchanged. Five were kept with a picture of the screen, made smaller as JPEGs, with the family's surname blurred out; the other seven were kept without one, as she chose.
+
+88. Playing in family view the pop-ups of choices resets the visual seasons ([picture](../shots/contrib/lexi/notes/2026-11-30-06.jpg))
+89. If you've clicked on Notes from this build pressing escape should still close the whole window, not just back out of displaying old notes
+90. Instead of Kept! the Gameplay note should say "Noted!" and be a little under twice as large
+91. Under Notes from this build make the Windows path a link to open that file path
+92. When posting people, and other relevant and similar windows, the money numbers should be a different colour so they're easy to scan for without demanding attention, maybe the cost should be some red hue and the pay some blue hue? Both subtle ([picture](../shots/contrib/lexi/notes/2026-11-30-10.jpg))
+93. The smoothing of the ground from the island to the absolute ground of the ocean is a bit comical, smooth it out simply (no need to make up fancy yet anyway)
+94. Make the notes a proper textbox, currently the | moves the characters weirdly and it's not possible to click Up or Down to easily navigate
+95. Water often looks like it's just not even there, just a smooth blue basin, make more evident water and in big enough bits of water (like lakes and around the coastline) add stylised white froth with a simple two or three state animation
+96. Note for Stella for bigger overhaul changes not meant to be tackled by [Cloud Claude], smooth out the meeting between rivers and the water tiles ([picture](../shots/contrib/lexi/notes/2026-11-30-14.jpg)) (Lexi typed the cloud session's name; it is given as GitHub calls it.)
+97. Water tiles no longer closing up is fixed but instead thin bits of water is very angular along the edges ([picture](../shots/contrib/lexi/notes/2026-11-30-15.jpg))
+98. Note for Stella: should it be possible to sculpt the island yourself. Raising or lowering the ground a la Sims? Drawing rivers? ([picture](../shots/contrib/lexi/notes/2026-11-30-16.jpg))
+99. Add main menu as an option when quitting with the red x
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
