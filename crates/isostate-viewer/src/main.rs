@@ -64,6 +64,8 @@ mod start_page;
 mod take_back;
 mod naming;
 mod window_memory;
+// the program's icon on its windows, on Windows (window_icon.rs; build.rs puts it in the program)
+mod window_icon;
 mod terrain;
 mod tips;
 mod town_ideas;
@@ -1241,6 +1243,8 @@ fn main() {
         }));
         // F11, and the window opened as it was last left (window_memory.rs; Lexi 59)
         app.add_plugins(window_memory::plugin);
+        // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
+        app.add_plugins(window_icon::plugin);
     }
     terrain::register(&mut app);
     built::register(&mut app);
