@@ -123,9 +123,9 @@ Typed in the game with N (`note.rs`), in a sandbox on island 37 in May 1770, in 
 
 ### The eighth batch (30 November 2026, after the eighth round)
 
-From Lexi's PC, filed by the Claude there.
+From Lexi's PC, filed by Local Claude (the Claude Code session on her PC; the one that builds her notes in the cloud is Cloud Claude).
 
-87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in the words of the Claude on her PC, after it checked the eighth round there at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
+87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in Local Claude's words, after Local Claude checked the eighth round on her PC at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
 
 ## Done on the branch
 
@@ -215,7 +215,7 @@ Not built, and why:
 
 ### The seventh round (30 November 2026): the notes typed in the game, and 68 and 69
 
-Lexi asked for the five notes her PC's Claude filed from the game (73 to 77) and for 68, 69 and 70 "if able". 70 was built in the sixth round (the rides faint). Built:
+Lexi asked for the five notes Local Claude filed from the game (73 to 77) and for 68, 69 and 70 "if able". 70 was built in the sixth round (the rides faint). Built:
 
 - **A right click closes the note** (Lexi 73). A right click that does not drag (five pixels at most) takes the red ring off the ground and closes the note on the right, as Close does; a right drag still turns the view. Not with the Ground tool in hand, whose right drag takes ground away, nor over a panel or a card (`main.rs`, `pick`). Not tried at a real window here: a script cannot right-click.
 - **The note line edits as a text box does** (Lexi 74). Left and Right move a caret, with Ctrl or Alt a word at a time; Home and End; Shift selects, drawn white on the note's green, and Ctrl+A selects all; Backspace and Delete take a letter, or with Ctrl or Alt a word, or the selection; what is typed or pasted takes the selection's place. (The note's "holding 'a'" is taken to mean Alt, which jumps words in most editors, as Ctrl does.) The keys are listed at the card's foot (`note.rs`, with a test).
@@ -231,7 +231,7 @@ Not built: **Lexi 71 and 72** (finding the notes, a picture by choice) were file
 
 ### The game's icon (30 November 2026, from Lexi's PC)
 
-Asked in the chat with her PC's Claude, so it has no note number. Lexi chose the picture, a farmstead from the game, and had the brick house's walls made falu red and its roof darkened to keep the two apart as they were.
+Asked in the chat with Local Claude, so it has no note number. Lexi chose the picture, a farmstead from the game, and had the brick house's walls made falu red and its roof darkened to keep the two apart as they were.
 
 - **The game has an icon.** `crates/isostate-viewer/assets/icon.ico`, in nine sizes from 16 to 256 pixels ([the picture](../shots/contrib/lexi/icon.png)). On Windows `build.rs` writes it into the program as its icon, so Explorer, a shortcut and a button pinned to the taskbar show it; `window_icon.rs` gives it to the game's window and the start page's, for the title bar and Alt+Tab, since winit leaves a window's own icon empty. The build script writes the resource file itself and hands it to the MSVC linker: no dependency is added and the Windows SDK is not needed. On Linux, a Mac or the GNU toolchain nothing changes. The viewer's README says it under Running.
 
