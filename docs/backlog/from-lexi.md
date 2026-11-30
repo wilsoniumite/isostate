@@ -123,9 +123,9 @@ Typed in the game with N (`note.rs`), in a sandbox on island 37 in May 1770, in 
 
 ### The eighth batch (30 November 2026, after the eighth round)
 
-From Lexi's PC. Lexi calls the cloud session that builds her notes Cloud, and the Claude on her PC Local; Local goes by Hestia.
+From Lexi's PC, filed by the Claude there.
 
-87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in Hestia's words, after Hestia checked the eighth round on her PC at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
+87. [Filed at Lexi's asking ("Add it as a note for Cloud to deal with"), in the words of the Claude on her PC, after it checked the eighth round there at `2d999bea`.] The start page's window title should name the build as the game's window now does (Lexi 78): the game's says "Isolated State 0.2.0 · Lexi · 2d999bea" (`main.rs`, `title: build_line()`), but the start page's, which is the first window the game opens, still says only "Isolated State 0.2.0" (`start_page.rs`, `title: format!("Isolated State {}", crate::VERSION)`).
 
 ## Done on the branch
 
