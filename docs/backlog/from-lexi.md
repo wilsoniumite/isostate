@@ -96,6 +96,16 @@ Sent in the chat while the core's notes were built, filed unchanged.
 71. In-game notes are difficult to find even for local Claude with access to the Isostate folder
 72. In-game notes should have the screenshot be optional instead of automatic (checkbox next to the textbox?)
 
+### The fifth batch (30 November 2026)
+
+Typed in the game with N (`note.rs`), in a sandbox on island 37 in May 1770, in the build of `b1615234`. They were kept in the saves folder's `notes` (on Windows `%APPDATA%\Isolated State\saves\notes`), which is where Lexi 71 found them hard to find, and are filed here from there unchanged. After each is the picture of the screen the game kept with it, made smaller as a JPEG ([`docs/shots/contrib/lexi/notes/`](../shots/contrib/lexi/notes/)).
+
+73. Left clicking shows a red circle on the ground and brings up a little info window on the right. Right clicking should remove the circle and close the window ([picture](../shots/contrib/lexi/notes/2026-11-30-01.jpg))
+74. Writing notes in game doesn't have keyboard shortcuts like being able to go left and right, highlight, holding 'a' to jump words at a time, etc ([picture](../shots/contrib/lexi/notes/2026-11-30-02.jpg))
+75. It's good that in-game notes exist but it lingers after you write one (better with a small pop-up just saying "Sent!" or similar where the window was) and the extra version of the note popping up near the top of the screen should be removed entirely ([picture](../shots/contrib/lexi/notes/2026-11-30-03.jpg))
+76. For trains, give them nodes (each city and end station?) and randomly go between them rather than just bouncing back and forth between the same two intersections. Or would that be too computationally expensive? ([picture](../shots/contrib/lexi/notes/2026-11-30-04.jpg))
+77. When the game is proper fullscreen (F11) use the extra space that would normally be taken up by the window bar at the top to write out the version in the top left and give a red x in the top right ([picture](../shots/contrib/lexi/notes/2026-11-30-05.jpg))
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
