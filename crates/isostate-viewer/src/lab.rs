@@ -226,6 +226,11 @@ pub fn run(args: LabArgs, look: Arc<Look>) -> i32 {
     }
 }
 
+/// How wide and how tall a label is at the size the lab sets it, in pixels (`layout::label_size`).
+pub(crate) fn layout_label_size(s: &str) -> (f32, f32) {
+    layout::label_size(s)
+}
+
 /// A sheet's cells, each thing turned `turn` degrees about its own middle.
 pub(crate) fn cells_of(sheet: &Sheet, palette: &isostate_gen::Palette, turn: f32, detail: isostate_gen::houses::Detail) -> Vec<Vec<Cell>> {
     let mut cells = (sheet.build)(palette, detail);
@@ -324,7 +329,7 @@ fn setup(
 
 /// The colour of the lab's ground under a sheet: what the island's ground
 /// shader paints under such things, plain, and its winter colour in winter.
-fn ground_colour(lk: &Look, land: Land, season: f32) -> Colour {
+pub(crate) fn ground_colour(lk: &Look, land: Land, season: f32) -> Colour {
     let winter = (season * std::f32::consts::TAU).cos() > 0.5;
     match (land, winter) {
         (Land::Pasture, false) => lk.land.pasture,

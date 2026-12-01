@@ -480,7 +480,7 @@ fn card_shadow() -> BoxShadow {
     BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.18), Val::Px(0.0), Val::Px(3.0), Val::Px(0.0), Val::Px(10.0))
 }
 
-fn button_node(px: f32, py: f32) -> Node {
+pub(crate) fn button_node(px: f32, py: f32) -> Node {
     Node {
         padding: UiRect::axes(Val::Px(px), Val::Px(py)),
         border_radius: BorderRadius::all(Val::Px(10.0)),
@@ -557,6 +557,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             Node { position_type: PositionType::Absolute, left: Val::Px(14.0), right: Val::Px(14.0), top: Val::Px(12.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(TOP_GAP), ..default() },
             GlobalZIndex(10),
             TopPart::Bar,
+            crate::showcase::NotInShowcase,
         ))
         .with_children(|top| {
             // the side cards take what their contents need, the clock the rest, so a narrower window still fits
@@ -744,6 +745,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             }),
             RelativeCursorPosition::default(),
             SidePanel,
+            crate::showcase::NotInShowcase,
         ))
         .with_children(|p| {
             let card = p.target_entity();
@@ -758,7 +760,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
 
     // a reminder of the keys, under the panel
     commands
-        .spawn(card(Node {
+        .spawn((crate::showcase::NotInShowcase, card(Node {
             position_type: PositionType::Absolute,
             left: Val::Px(14.0),
             bottom: Val::Px(12.0),
@@ -769,7 +771,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             column_gap: Val::Px(14.0),
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
-        }))
+        })))
         .with_children(|h| {
             for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around")] {
                 h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
@@ -852,7 +854,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
     // the timeline
     let r = &data.r;
     commands
-        .spawn(card(Node {
+        .spawn((crate::showcase::NotInShowcase, card(Node {
             position_type: PositionType::Absolute,
             left: Val::Px(408.0),
             right: Val::Px(14.0),
@@ -863,7 +865,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             column_gap: Val::Px(12.0),
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
-        }))
+        })))
         .with_children(|tlb| {
             tlb.spawn(text(f, &format!("{}", r.y0), 13.0, MUTED));
             tlb.spawn((

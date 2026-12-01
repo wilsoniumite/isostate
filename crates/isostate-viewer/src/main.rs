@@ -60,6 +60,7 @@ mod saves;
 mod scatter;
 mod script;
 mod shots;
+mod showcase;
 // the page a start with nothing on the command line opens (start_page.rs)
 mod start_page;
 mod take_back;
@@ -161,6 +162,8 @@ struct Args {
     /// a sandbox: nobody plays a family, and the island is changed by hand (sandbox.rs). Asked
     /// for with `--sandbox`; at the end of `parse` it is what opens (`sandbox_wanted`)
     sandbox: bool,
+    /// the showcase island (showcase.rs): everything the game draws, with no game
+    showcase: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
     /// otherwise a sandbox
     family: bool,
@@ -258,6 +261,8 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --keep               keep the game in the island's autosave (a sandbox in its session) though
                        the start is not plain play (--advance, --demo, --script); with nobody
                        at the game it needs ISOSTATE_SAVES to name the folder
+  --showcase           the showcase island: everything the game can draw set out on a
+                       hand-drawn island (showcase.txt), with no game and only the seasons
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
                        of tools under the clock changes the island by hand (money, people,
@@ -467,6 +472,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         save: None,
         keep: false,
         sandbox: false,
+        showcase: false,
         family: false,
         to: None,
         pick: None,
@@ -528,6 +534,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--save" => { a.save = Some(named(opt, next(i)?, "the name of a file to keep the game in")?); i += 1; }
             "--keep" => a.keep = true,
             "--sandbox" => a.sandbox = true,
+            "--showcase" => a.showcase = true,
             "--family" => a.family = true,
             "--families" => {
                 a.families = number(opt, &next(i)?)?;
@@ -1015,7 +1022,9 @@ fn main() {
         std::process::exit(if same { 0 } else { 1 });
     }
     // the look first, so a slip in a look file is told at once
-    let look = match &args.look_file {
+    // (the showcase reads a look.toml beside the game, if there is one, so a colour can be tried)
+    let look_file = args.look_file.clone().or_else(|| if args.showcase { showcase::look_file() } else { None });
+    let look = match &look_file {
         Some(path) => match Look::with_file(path) {
             Ok(l) => l,
             Err(e) => {
@@ -1042,7 +1051,23 @@ fn main() {
         refuse_map_views(&args, |w| overlay::complaint_among(w, &goods));
     }
     let t0 = std::time::Instant::now();
-    let (r, live, families) = if args.new {
+    let mut showing = None;
+    let (r, live, families) = if args.showcase {
+        let (map, from) = showcase::map();
+        let fair = showcase::fair::plan(&map, &look.palette);
+        eprintln!("the showcase island, from {from}: {} sheets in {} districts", fair.blocks.len(), fair.districts.len());
+        if fair.overflow() > 0.0 {
+            eprintln!("showcase: the fair reaches {:.1} cells past the map's D ground", fair.overflow());
+        }
+        let r = showcase::replay(&map, &fair);
+        let names = map.names.iter().map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
+        let mut show = showcase::stage::Showcase::new(Arc::new(fair), names, from);
+        if let Some(season) = args.season {
+            show.season = season.rem_euclid(1.0);
+        }
+        showing = Some(show);
+        (r, None, None)
+    } else if args.new {
         let opening = opening(&args);
         // a check may write an autosave, but never among the player's own saved games
         if let Some(why) = opening.keep_refused(std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty())) {
@@ -1073,7 +1098,11 @@ fn main() {
         }
     };
     let g = world::build_ground(&r);
-    let slots = scatter::make_slots(&r, &g);
+    let mut slots = scatter::make_slots(&r, &g);
+    if let Some(show) = &showing {
+        // nothing of the island's own grows on the fair's plinths
+        showcase::fair::clear(&show.fair, &mut slots, r.w);
+    }
     let cen = network::centres(&r);
     // a measuring tool asked for by an environment variable (newland.rs, plan.rs, rails.rs) does its work, and that is all
     if newland::maybe_report(&r, &g, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
@@ -1139,8 +1168,10 @@ fn main() {
     // a game opens over the family's home town; a replay over the whole island
     let home = families.as_ref().and_then(|f| f.player()).and_then(|p| r.header.towns.get(p.seat)).map(|t| cen[t.node]);
     let island = (((x0 + x1) * 0.5, (z0 + z1) * 0.5 + 4.0), (x1 - x0).max((z1 - z0) * 1.5) * 1.05);
-    let look_at = args.at.or(home.map(|(x, z)| (x, z + 1.0))).unwrap_or(island.0);
-    let dist = args.dist.unwrap_or(if home.is_some() { shots::PLAY_DIST } else { island.1 });
+    // the showcase opens over the fair's first districts
+    let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
+    let look_at = args.at.or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
+    let dist = args.dist.unwrap_or(if home.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
     let orbit = Orbit {
         target: Vec3::new(look_at.0, world::height_at(&g, look_at.0, look_at.1).max(0.0), look_at.1),
         yaw: args.yaw.to_radians(),
@@ -1314,6 +1345,10 @@ fn main() {
     }
     if let Some(f) = families {
         app.insert_resource(f);
+    }
+    if let Some(show) = showing {
+        app.insert_resource(show);
+        app.add_plugins(showcase::stage::plugin);
     }
     if args.ground_debug {
         app.add_systems(Update, hide_all_but_ground.after(rebuild_year));
@@ -1565,6 +1600,7 @@ fn setup_world(
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 1..3, &mut drawers);
     commands.insert_resource(TrainAssets { mesh: meshes.add(meshkit::into_mesh(trains::train_mesh(lk))), mat: vc.clone() });
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
+    commands.insert_resource(mats);
     commands.insert_resource(Handles { year_cells, year_field, meshes: meshes_of_year, drawers });
 
     // a warm low sun from the south-west, and soft sky light; the seasons

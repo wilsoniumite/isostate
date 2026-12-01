@@ -2007,3 +2007,66 @@ mod tests {
         }
     }
 }
+
+/// A run of one year with no economy in it, on a map of `w` by `h` cells
+/// (for the tests' islands, and the showcase island's: showcase.rs)
+/// whose classes are `terrain` (0 for water), with first towns at `towns`
+/// and the land given (none for the old kind of island): every cell bare,
+/// no roads and no track. `elev`, `river` and `down` are the record's bytes
+/// of each cell, which the old kind of island is drawn from.
+#[allow(clippy::too_many_arguments)]
+pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, river: Vec<u8>, down: Vec<i32>, towns: &[usize], land: Option<crate::newland::NewLand>) -> Replay {
+    let n = w * h;
+    let towns: Vec<String> = towns.iter().enumerate().map(|(t, c)| format!(r#"{{"name":"Town {t}","node":{c},"founded":1700}}"#)).collect();
+    let header: crate::replay::Header = serde_json::from_str(&format!(
+        r#"{{"meta":{{"W":{w},"H":{h},"start_year":1750,"n_years":1,"seed":{seed}}},"goods":[],"methods":[],"towns":[{}],"firms":[],"events":[],"uses":[],"arrays":[]}}"#,
+        towns.join(",")
+    ))
+    .unwrap();
+    let nt = towns.len();
+    Replay {
+        header,
+        w,
+        h,
+        n,
+        ny: 1,
+        y0: 1750,
+        n_towns: nt,
+        elev,
+        terrain,
+        river,
+        down,
+        use_: vec![0; n],
+        inten: vec![0; n],
+        trans: vec![0; n],
+        catch: vec![0; n],
+        rent: Vec::new(),
+        dist: Vec::new(),
+        mix_a: vec![crate::world::SEA; n],
+        mix_b: vec![crate::world::SEA; n],
+        mix_s: vec![255; n],
+        town_active: vec![1; nt],
+        town_pop: vec![2000.0; nt],
+        town_urban: vec![800.0; nt],
+        town_wage: Vec::new(),
+        town_price: Vec::new(),
+        firm_first: Vec::new(),
+        firm_len: Vec::new(),
+        firm_off: Vec::new(),
+        firm_k: Vec::new(),
+        series_names: Vec::new(),
+        series: Vec::new(),
+        series_len: 0,
+        filled: 1,
+        owner: Vec::new(),
+        built: Vec::new(),
+        res: Vec::new(),
+        works: Vec::new(),
+        workings: Vec::new(),
+        rent_scale: Vec::new(),
+        builds: Default::default(),
+        land: land.map(std::sync::Arc::new),
+        holds: Default::default(),
+        traffic: Default::default(),
+    }
+}

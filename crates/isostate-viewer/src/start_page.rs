@@ -796,6 +796,8 @@ pub enum Focus {
     Copy,
     WhatsNew,
     Backlog,
+    /// the showcase island (showcase.rs)
+    Showcase,
     Notes,
     Quit,
 }
@@ -839,7 +841,7 @@ impl Page {
         if self.more {
             v.extend(Field::MORE.iter().map(|&f| Focus::Field(f)));
         }
-        v.extend([Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Notes, Focus::Quit]);
+        v.extend([Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes, Focus::Quit]);
         v
     }
 
@@ -877,6 +879,7 @@ impl Page {
     pub fn args(&self) -> Vec<String> {
         match self.focus {
             Focus::Save(i) => self.saves.get(i).map(|s| [s.args(), self.choices.window_args()].concat()).unwrap_or_default(),
+            Focus::Showcase => showcase_args(&self.choices),
             _ => self.choices.args(),
         }
     }
@@ -947,6 +950,7 @@ enum Press {
     Reset,
     More,
     Copy,
+    Showcase,
     Notes,
     Quit,
 }
@@ -1508,6 +1512,8 @@ fn foot(root: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             row.spawn((ui_button(), BackgroundColor(BTN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Focusable(Focus::Backlog), crate::backlog_seen::OpenBacklog)).with_children(|b| {
                 b.spawn(ui::text(f, "Backlog", 14.0, INK));
             });
+            // everything the game draws, with no game (showcase.rs; Lexi, 1 December 2026)
+            foot_button(row, f, "Showcase island", Focus::Showcase, Press::Showcase);
             foot_button(row, f, "Notes folder", Focus::Notes, Press::Notes);
             foot_button(row, f, "Quit", Focus::Quit, Press::Quit);
         });
@@ -1633,8 +1639,18 @@ fn act(page: &mut Page, press: Press) {
                 page.said = Some(format!("The folder could not be opened: {}", saves::plainly(&e)));
             }
         }
+        Press::Showcase => page.go = Some(showcase_args(&page.choices)),
         Press::Quit => page.go = Some(Vec::new()),
     }
+}
+
+/// The showcase island's command line: the window as the page has it.
+fn showcase_args(choices: &Choices) -> Vec<String> {
+    let mut v = vec!["--showcase".to_string()];
+    if choices.size != SIZE {
+        v.extend(["--size".to_string(), format!("{}x{}", choices.size.0, choices.size.1)]);
+    }
+    v
 }
 
 /// The keys: Up, Down and Tab move through the page; Left and Right change
@@ -1723,6 +1739,7 @@ fn keys(
             Focus::Reset => act(&mut page, Press::Reset),
             Focus::More => act(&mut page, Press::More),
             Focus::Copy => act(&mut page, Press::Copy),
+            Focus::Showcase => act(&mut page, Press::Showcase),
             Focus::Notes => act(&mut page, Press::Notes),
             Focus::Quit => act(&mut page, Press::Quit),
             // the game's own cards open as their buttons are pressed
@@ -2454,7 +2471,7 @@ mod tests {
             assert_eq!(page.focus, order[0], "round again");
             page.move_focus(-1);
             assert_eq!(page.focus, *order.last().unwrap());
-            for want in [Focus::Save(1), Focus::Draw, Focus::Begin, Focus::Island, Focus::More, Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Notes, Focus::Quit] {
+            for want in [Focus::Save(1), Focus::Draw, Focus::Begin, Focus::Island, Focus::More, Focus::Copy, Focus::WhatsNew, Focus::Backlog, Focus::Showcase, Focus::Notes, Focus::Quit] {
                 assert!(order.contains(&want), "{want:?}");
             }
             let settings = if island { Field::island() } else { Vec::new() };

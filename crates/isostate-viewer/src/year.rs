@@ -232,7 +232,9 @@ pub fn hand_over(table: &[YearMesh], phase: f32, whole: bool) -> Vec<usize> {
     order
 }
 
-/// The materials a year's meshes are drawn in (`Drawn`), made once at the start.
+/// The materials a year's meshes are drawn in (`Drawn`), made once at the start (and kept as a
+/// resource, for the showcase's scenery to be drawn in the same: showcase.rs).
+#[derive(bevy::prelude::Resource, Clone)]
 pub struct Materials {
     pub built: Handle<BuiltMaterial>,
     pub flat: Handle<BuiltMaterial>,

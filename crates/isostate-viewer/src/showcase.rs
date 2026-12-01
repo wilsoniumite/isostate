@@ -1,0 +1,580 @@
+//! The showcase island (Lexi, 1 December 2026: "Could you create an island
+//! purely for showing of arts assets and / or trying different water patterns
+//! or other testing? One where there could be one of every building, no sense
+//! of time just the choice of the seasons, would make it easy to add and check
+//! out new things (like city parks) without needing to add them to the
+//! simulation writ large").
+//!
+//! The island is drawn from a plain text map, one character to a node of the
+//! simulation's grid (500 m, four to a cell), as Lexi draws her diagrams: `x`
+//! land, `o` sea and the rest below (`LEGEND`). The game has one built in
+//! (`assets/showcase.txt`); a `showcase.txt` beside the program, or in the
+//! folder it is started from, is read in its place, so a water pattern can be
+//! drawn and seen without building the game again. The map is made into the
+//! new land's nodes (`land`) and a run of one year with no economy
+//! (`replay`), which the viewer draws as it draws any recorded run: the
+//! ground, the water, the woods, the towns, their roads and railway, and the
+//! carts, trains and boats on them. The fair is laid out on the map's `D`
+//! ground (fair.rs).
+
+use bevy::math::Vec2;
+
+use crate::newland::{End, Lake, Line, NewLand};
+use crate::replay::Replay;
+use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
+
+pub mod fair;
+pub mod stage;
+
+/// A part of the game's own interface that the showcase has no use for (the
+/// clock, the tabs, the side panel, the timeline, the map views, What's new):
+/// kept hidden while the showcase is open.
+#[derive(bevy::prelude::Component)]
+pub struct NotInShowcase;
+
+/// The map the game has built in.
+pub const STANDARD_MAP: &str = include_str!("../assets/showcase.txt");
+
+/// What each character of a map stands for.
+pub const LEGEND: &[(char, &str)] = &[
+    ('o', "sea"),
+    ('x', "lowland, farmed and grazed"),
+    ('w', "lowland wood"),
+    ('b', "a low, flat shore: beach and dunes"),
+    ('c', "high ground at the sea's edge: a cliff"),
+    ('h', "hills"),
+    ('m', "mountains"),
+    ('~', "a lake"),
+    ('r', "a river, from its far end to the sea"),
+    ('T', "a town's ground"),
+    ('D', "the fair's ground, level, where everything is set out"),
+];
+
+/// The year the island is seen in: late enough for the railway.
+pub const YEAR: i32 = 1880;
+/// How high the fair's ground and the towns' stand, metres.
+pub const LEVEL: f32 = 4.0;
+
+/// A map read from its text.
+#[derive(Clone, Debug)]
+pub struct Map {
+    /// the nodes across and down (whole cells of four)
+    pub fw: usize,
+    pub fh: usize,
+    /// per node, row-major: its character
+    pub at: Vec<char>,
+    /// the places named on the map: a digit standing on the map, and what it names
+    pub names: Vec<(usize, String)>,
+}
+
+impl Map {
+    pub fn w(&self) -> usize {
+        self.fw / 4
+    }
+
+    pub fn h(&self) -> usize {
+        self.fh / 4
+    }
+
+    fn get(&self, i: isize, j: isize) -> char {
+        if i < 0 || j < 0 || i >= self.fw as isize || j >= self.fh as isize { 'o' } else { self.at[j as usize * self.fw + i as usize] }
+    }
+}
+
+/// Read a map. Lines starting `#` are notes; a line `1 = The L-bend` names
+/// the place where the digit 1 stands on the map (the digit is ground of the
+/// kind to its left). The map's other lines are its rows, top row first;
+/// rows shorter than the longest, and the edges up to a whole cell, are sea.
+pub fn parse(text: &str) -> Result<Map, String> {
+    let mut rows: Vec<Vec<char>> = Vec::new();
+    let mut named: Vec<(char, String)> = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim_end();
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        let t = line.trim();
+        if let Some((d, words)) = t.split_once('=') {
+            let d = d.trim();
+            let mut cs = d.chars();
+            match (cs.next(), cs.next()) {
+                (Some(c), None) if c.is_ascii_digit() => {
+                    named.push((c, words.trim().to_string()));
+                    continue;
+                }
+                _ => return Err(format!("line {}: a name goes after a single digit, as \"1 = The L-bend\"", n + 1)),
+            }
+        }
+        if t.is_empty() && rows.is_empty() {
+            continue;
+        }
+        rows.push(line.chars().collect());
+    }
+    while rows.last().is_some_and(|r| r.iter().all(|c| c.is_whitespace())) {
+        rows.pop();
+    }
+    if rows.is_empty() {
+        return Err("the map has no rows".into());
+    }
+    let wide = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let (fw, fh) = (wide.div_ceil(4).max(1) * 4, rows.len().div_ceil(4) * 4);
+    let mut at = vec!['o'; fw * fh];
+    let mut marks: Vec<(char, usize)> = Vec::new();
+    for (j, row) in rows.iter().enumerate() {
+        for (i, &c) in row.iter().enumerate() {
+            let c = if c == ' ' { 'o' } else { c };
+            let k = j * fw + i;
+            if c.is_ascii_digit() {
+                marks.push((c, k));
+                at[k] = if i > 0 { at[k - 1] } else { 'o' };
+            } else if LEGEND.iter().any(|&(l, _)| l == c) {
+                at[k] = c;
+            } else {
+                return Err(format!("row {}, column {}: \"{c}\" is not on the map's legend", j + 1, i + 1));
+            }
+        }
+    }
+    let names = marks.iter().map(|&(c, k)| (k, named.iter().find(|(d, _)| *d == c).map_or_else(|| format!("Place {c}"), |(_, w)| w.clone()))).collect();
+    Ok(Map { fw, fh, at, names })
+}
+
+/// The map to use, and where it was read from: `showcase.txt` beside the
+/// program or in the folder it was started from, if there is one, else the
+/// one built in. A map that cannot be read is said, and the built-in one used.
+pub fn map() -> (Map, String) {
+    let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("showcase.txt")));
+    for path in beside.into_iter().chain([std::path::PathBuf::from("showcase.txt")]) {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            match parse(&text) {
+                Ok(m) => return (m, path.display().to_string()),
+                Err(e) => eprintln!("showcase: {} could not be read ({e}); the built-in map is used", path.display()),
+            }
+        }
+    }
+    (parse(STANDARD_MAP).expect("the built-in showcase map reads"), "the built-in map".into())
+}
+
+/// A look file to open the showcase in, if there is one: `look.toml` beside the program or in
+/// the folder it was started from. A colour changed there shows after F5.
+pub fn look_file() -> Option<String> {
+    let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("look.toml")));
+    beside.into_iter().chain([std::path::PathBuf::from("look.toml")]).find(|p| p.is_file()).map(|p| p.display().to_string())
+}
+
+/// Whether a character is the sea's or a lake's.
+fn wet(c: char) -> bool {
+    c == 'o' || c == '~'
+}
+
+/// The map's nodes made the new land: heights by the legend, a little rough
+/// on the hills; the sea deepening away from the shore; a lake's bed under
+/// its water; each river a line from its far end to the sea.
+pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
+    let (fw, fh) = (m.fw, m.fh);
+    let n = fw * fh;
+    let xy = |k: usize| ((k % fw) as f32 + 0.5, (k / fw) as f32 + 0.5);
+    let rough = |k: usize| {
+        let (x, y) = xy(k);
+        0.5 + 0.5 * (0.65 * world::vnoise(x * 0.18, y * 0.18, 701) + 0.35 * world::vnoise(x * 0.5, y * 0.5, 703))
+    };
+    // the land's own height
+    let mut height: Vec<f32> = (0..n)
+        .map(|k| match m.at[k] {
+            'x' | 'w' => LEVEL + 1.5 * rough(k),
+            'b' => 1.2,
+            'c' => 28.0 + 10.0 * rough(k),
+            'h' => 45.0 + 90.0 * rough(k),
+            'm' => 220.0 + 260.0 * rough(k),
+            'T' | 'D' => LEVEL,
+            'r' => LEVEL,
+            _ => 0.0,
+        })
+        .collect();
+    // hills and mountains eased into what is round them, twice, so they are no blocks
+    for _ in 0..2 {
+        let was = height.clone();
+        for k in (0..n).filter(|&k| matches!(m.at[k], 'h' | 'm')) {
+            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+            let mut sum = 0.0;
+            let mut count = 0.0;
+            for (a, b) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let c = m.get(i + a, j + b);
+                if !wet(c) {
+                    sum += was[((j + b) * fw as isize + i + a) as usize];
+                    count += 1.0;
+                }
+            }
+            height[k] = sum / count;
+        }
+    }
+    // the sea, deeper the further from land: a few metres by the shore, to eighty
+    let mut dist = vec![u32::MAX; n];
+    let mut queue = std::collections::VecDeque::new();
+    for k in (0..n).filter(|&k| m.at[k] != 'o') {
+        dist[k] = 0;
+        queue.push_back(k);
+    }
+    while let Some(k) = queue.pop_front() {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (x, y) = (i + a, j + b);
+            if x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
+                let q = y as usize * fw + x as usize;
+                if dist[q] == u32::MAX {
+                    dist[q] = dist[k] + 1;
+                    queue.push_back(q);
+                }
+            }
+        }
+    }
+    for k in (0..n).filter(|&k| m.at[k] == 'o') {
+        height[k] = -(2.5 + 3.5 * dist[k] as f32).min(80.0);
+    }
+    // the lakes: each patch of `~` one lake, its water a little under the lowest land round it
+    let mut lake = vec![0u8; n];
+    let mut lakes: Vec<Lake> = Vec::new();
+    for start in 0..n {
+        if m.at[start] != '~' || lake[start] != 0 || lakes.len() >= 254 {
+            continue;
+        }
+        let id = lakes.len() as u8 + 1;
+        let mut patch = vec![start];
+        lake[start] = id;
+        let mut i = 0;
+        let mut shore = f32::MAX;
+        while i < patch.len() {
+            let k = patch[i];
+            i += 1;
+            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+            for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let c = m.get(x + a, y + b);
+                if c == '~' {
+                    let q = ((y + b) * fw as isize + x + a) as usize;
+                    if lake[q] == 0 {
+                        lake[q] = id;
+                        patch.push(q);
+                    }
+                } else if c != 'o' {
+                    shore = shore.min(height[((y + b) * fw as isize + x + a) as usize]);
+                }
+            }
+        }
+        let level = if shore == f32::MAX { LEVEL } else { (shore - 0.8).max(1.0) };
+        for &k in &patch {
+            height[k] = level - 4.0;
+        }
+        let (sx, sy) = patch.iter().fold((0.0, 0.0), |a, &k| (a.0 + xy(k).0, a.1 + xy(k).1));
+        let (cx, cy) = (sx / patch.len() as f32 / 4.0, sy / patch.len() as f32 / 4.0);
+        lakes.push(Lake { level, area_km2: patch.len() as f32 * 0.25, depth: 4.0, x: cx, y: cy, outlet: (cx, cy), outflow: 0.0 });
+    }
+    // the rivers: each line of `r` from the end furthest from the sea to the sea
+    let mut flow = vec![0.0f32; n];
+    let mut lines = Vec::new();
+    let mut seen = vec![false; n];
+    for start in 0..n {
+        if m.at[start] != 'r' || seen[start] {
+            continue;
+        }
+        let mut patch = vec![start];
+        seen[start] = true;
+        let mut i = 0;
+        while i < patch.len() {
+            let k = patch[i];
+            i += 1;
+            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+            for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                if m.get(x + a, y + b) == 'r' {
+                    let q = ((y + b) * fw as isize + x + a) as usize;
+                    if !seen[q] {
+                        seen[q] = true;
+                        patch.push(q);
+                    }
+                }
+            }
+        }
+        let by_sea = |k: usize| {
+            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+            [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(a, b)| m.get(x + a, y + b) == 'o')
+        };
+        let Some(&mouth) = patch.iter().find(|&&k| by_sea(k)) else { continue };
+        // the way back from the mouth to the furthest end
+        let mut back: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+        let mut order = vec![mouth];
+        back.insert(mouth, mouth);
+        let mut i = 0;
+        while i < order.len() {
+            let k = order[i];
+            i += 1;
+            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+            for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                if m.get(x + a, y + b) == 'r' {
+                    let q = ((y + b) * fw as isize + x + a) as usize;
+                    if let std::collections::hash_map::Entry::Vacant(e) = back.entry(q) {
+                        e.insert(k);
+                        order.push(q);
+                    }
+                }
+            }
+        }
+        let mut path = vec![*order.last().unwrap()];
+        while *path.last().unwrap() != mouth {
+            path.push(back[path.last().unwrap()]);
+        }
+        let len = path.len().max(2) as f32;
+        let top = path.iter().map(|&k| height[k]).fold(LEVEL, f32::max);
+        let mut pts: Vec<Vec2> = path.iter().map(|&k| Vec2::new(xy(k).0 / 4.0, xy(k).1 / 4.0)).collect();
+        // on into the sea a node, where its water meets the tide
+        let sea = {
+            let (x, y) = ((mouth % fw) as isize, (mouth / fw) as isize);
+            [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().find(|&&(a, b)| m.get(x + a, y + b) == 'o').map(|&(a, b)| Vec2::new((x + a) as f32 + 0.5, (y + b) as f32 + 0.5) / 4.0)
+        };
+        if let Some(s) = sea {
+            pts.push(s);
+        }
+        let count = pts.len();
+        let t = |i: usize| i as f32 / (count - 1).max(1) as f32;
+        for (i, &k) in path.iter().enumerate() {
+            flow[k] = 1.0 + 14.0 * (i as f32 / len);
+            height[k] = height[k].min(top * (1.0 - t(i)) + 0.3).max(0.3);
+        }
+        lines.push(Line {
+            width: (0..count).map(|i| 6.0 + 22.0 * t(i)).collect(),
+            level: (0..count).map(|i| (top - 1.0) * (1.0 - t(i))).collect(),
+            flow: (0..count).map(|i| 1.0 + 14.0 * t(i)).collect(),
+            pts,
+            end: End::Sea,
+        });
+    }
+    let (w, h) = (m.w(), m.h());
+    // the swatch of marsh: its nodes wet
+    let mut wet = vec![0u8; n];
+    for s in fair.swatches.iter().filter(|s| s.marsh) {
+        for q in 0..16 {
+            wet[((s.cell / w) * 4 + q / 4) * fw + (s.cell % w) * 4 + q % 4] = crate::newland::WET_MARSH;
+        }
+    }
+    let lake_cell = (0..w * h).map(|c| (0..16).filter(|&q| lake[((c / w) * 4 + q / 4) * fw + (c % w) * 4 + q % 4] != 0).count() >= 8).collect();
+    NewLand {
+        w,
+        h,
+        fine: 4,
+        fw,
+        fh,
+        height,
+        rock: vec![0; n],
+        lake,
+        wet,
+        flow,
+        lines,
+        oxbows: Vec::new(),
+        lakes,
+        drowned: 0.0,
+        lake_cell,
+        shore: vec![false; w * h],
+        estuary: vec![false; w * h],
+        middles: Default::default(),
+    }
+}
+
+/// The towns' names, in the order their ground comes on the map, top row first.
+pub const TOWN_NAMES: &[&str] = &["Showhaven", "Fairfield", "Sampleby", "Gallery Bay"];
+
+/// What the cell `c` mostly is on the map, of its sixteen nodes.
+fn mostly(m: &Map, c: usize) -> char {
+    let (w, fw) = (m.w(), m.fw);
+    let mut counts: Vec<(char, usize)> = Vec::new();
+    for q in 0..16 {
+        let ch = m.at[((c / w) * 4 + q / 4) * fw + (c % w) * 4 + q % 4];
+        match counts.iter_mut().find(|(c, _)| *c == ch) {
+            Some(e) => e.1 += 1,
+            None => counts.push((ch, 1)),
+        }
+    }
+    counts.sort_by(|a, b| b.1.cmp(&a.1));
+    counts[0].0
+}
+
+/// The map made a run of one year, `YEAR`, with no economy: the land as
+/// `land` makes it; each cell's ground by what the map mostly has there
+/// (farmed and grazed lowland with some wood, as the test islands have it;
+/// woods; rough grazing and heath on the hills; heath on the mountains;
+/// built ground for a town); a town on each patch of `T`; and a main road and
+/// a railway from each town to the next.
+pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
+    let land = land(m, fair);
+    let (w, h) = (m.w(), m.h());
+    let n = w * h;
+    let wet_cell: Vec<bool> = (0..n).map(|c| (0..16).filter(|&q| wet(m.at[((c / w) * 4 + q / 4) * m.fw + (c % w) * 4 + q % 4])).count() > 8).collect();
+    let peak = |c: usize| (0..16).map(|q| land.height[((c / w) * 4 + q / 4) * m.fw + (c % w) * 4 + q % 4]).fold(f32::MIN, f32::max);
+    let terrain: Vec<u8> = (0..n).map(|c| if wet_cell[c] { 0 } else if peak(c) >= 200.0 { 3 } else if peak(c) >= 40.0 { 2 } else { 1 }).collect();
+    // the towns: each patch of `T` cells, at its middle cell
+    let kind: Vec<char> = (0..n).map(|c| mostly(m, c)).collect();
+    let mut town_cells: Vec<usize> = Vec::new();
+    let mut done = vec![false; n];
+    for c in 0..n {
+        if kind[c] != 'T' || done[c] {
+            continue;
+        }
+        let mut patch = vec![c];
+        done[c] = true;
+        let mut i = 0;
+        while i < patch.len() {
+            let k = patch[i];
+            i += 1;
+            for q in [k.wrapping_sub(1), k + 1, k.wrapping_sub(w), k + w] {
+                if q < n && kind[q] == 'T' && !done[q] && (q % w).abs_diff(k % w) <= 1 {
+                    done[q] = true;
+                    patch.push(q);
+                }
+            }
+        }
+        let (sx, sy) = patch.iter().fold((0usize, 0usize), |a, &k| (a.0 + k % w, a.1 + k / w));
+        let mid = (sy / patch.len()) * w + sx / patch.len();
+        town_cells.push(if patch.contains(&mid) { mid } else { patch[0] });
+    }
+    let mut r = crate::replay::made_up(1, w, h, terrain, vec![0; n], vec![0; n], vec![-1; n], &town_cells, Some(land));
+    r.y0 = YEAR;
+    for (t, town) in r.header.towns.iter_mut().enumerate() {
+        town.name = TOWN_NAMES.get(t).map_or_else(|| format!("Town {}", t + 1), |s| s.to_string());
+        town.founded = YEAR - 120;
+    }
+    // (towns of some size: a harbour puts out a boat for each 6,000 or so of its town's people)
+    for t in 0..r.n_towns {
+        r.town_pop[t] = 30000.0;
+        r.town_urban[t] = 24000.0;
+    }
+    // each cell's ground
+    for c in 0..n {
+        if r.terrain[c] == 0 {
+            continue;
+        }
+        let odd = (c % w + c / w) % 2 == 1;
+        let (a, b, s) = match kind[c] {
+            'w' => (WOOD, WOOD, 255),
+            'T' => (URBAN, URBAN, 255),
+            'D' => (PASTURE, PASTURE, 255),
+            'h' => if odd { (PASTURE, HEATH, 153) } else { (PASTURE, WOOD, 128) },
+            'm' => if odd { (HEATH, WOOD, 179) } else { (HEATH, HEATH, 255) },
+            _ => match (r.terrain[c], odd) {
+                (1, false) => (FARM, PASTURE, 153),
+                (1, true) => (FARM, WOOD, 179),
+                (2, false) => (PASTURE, WOOD, 128),
+                (2, true) => (PASTURE, HEATH, 153),
+                (_, false) => (WOOD, HEATH, 102),
+                (_, true) => (PASTURE, HEATH, 77),
+            },
+        };
+        (r.mix_a[c], r.mix_b[c], r.mix_s[c]) = (a, b, s);
+        if kind[c] == 'T' {
+            r.use_[c] = 10;
+            r.inten[c] = 200;
+        }
+    }
+    // the fair's swatches of ground, each a cell of one kind
+    for s in &fair.swatches {
+        (r.mix_a[s.cell], r.mix_b[s.cell], r.mix_s[s.cell]) = (s.class, s.class, 255);
+    }
+    // a main road and a railway from each town to the next, straight across the cells between;
+    // and a main road round the fair, a cell out from its ground, joined to each town (carts set
+    // out on a round from about one road's square in thirty: trains::road_routes)
+    let mut lay = |a: (usize, usize), b: (usize, usize), bits: u8| {
+        let ((x0, y0), (x1, y1)) = ((a.0 as f32, a.1 as f32), (b.0 as f32, b.1 as f32));
+        let steps = ((x1 - x0).abs().max((y1 - y0).abs()) as usize).max(1);
+        for s in 0..=steps {
+            let t = s as f32 / steps as f32;
+            let (x, y) = ((x0 + (x1 - x0) * t).round() as usize, (y0 + (y1 - y0) * t).round() as usize);
+            let c = y.min(h - 1) * w + x.min(w - 1);
+            if r.terrain[c] > 0 {
+                r.trans[c] = (r.trans[c] & !3) | 3 | bits;
+            }
+        }
+    };
+    let at = |c: usize| (c % w, c / w);
+    for pair in town_cells.windows(2) {
+        lay(at(pair[0]), at(pair[1]), 4);
+    }
+    let (lo, hi) = fair.ground;
+    if lo.x < hi.x {
+        let (x0, y0) = ((lo.x.floor() as usize).saturating_sub(1), (lo.y.floor() as usize).saturating_sub(1));
+        let (x1, y1) = ((hi.x.ceil() as usize).min(w - 1), (hi.y.ceil() as usize).min(h - 1));
+        for (a, b) in [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))] {
+            lay(a, b, 0);
+        }
+        for &t in &town_cells {
+            let (tx, ty) = at(t);
+            lay((x1, ty.clamp(y0, y1)), (tx, ty), 0);
+        }
+    }
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_built_in_map_reads_and_makes_an_island() {
+        let m = parse(STANDARD_MAP).unwrap();
+        assert!(m.fw % 4 == 0 && m.fh % 4 == 0 && m.w() >= 20 && m.h() >= 16, "{} by {}", m.fw, m.fh);
+        let r = replay(&m, &fair::Fair::default());
+        let land = r.terrain.iter().filter(|&&t| t > 0).count();
+        assert!(land > r.n / 4, "{land} land cells of {}", r.n);
+        assert!(r.n_towns >= 2, "{} towns", r.n_towns);
+        // every place named on the map has a name
+        assert!(!m.names.is_empty() && m.names.iter().all(|(_, s)| !s.is_empty() && !s.starts_with("Place ")), "{:?}", m.names);
+        // and the ground is made of it without a fault
+        let g = world::build_ground(&r);
+        assert!(g.laid.is_some());
+    }
+
+    #[test]
+    fn a_map_is_read_as_drawn() {
+        let m = parse("# a note\n1 = A creek\nxxxx\nxo1o\nx~~x\n").unwrap();
+        assert_eq!((m.fw, m.fh), (4, 4));
+        assert_eq!(m.at[4..8], ['x', 'o', 'o', 'o']);
+        assert_eq!(m.names, vec![(6, "A creek".to_string())]);
+        assert!(parse("xxQx\n").unwrap_err().contains("\"Q\""));
+        assert!(parse("12 = no\nxxxx\n").is_err());
+    }
+
+    #[test]
+    #[ignore]
+    fn measure_every_sheet() {
+        use isostate_gen::houses::Detail;
+        use isostate_gen::sheets::SHEETS;
+        let look = crate::look::Look::standard();
+        let (mut cells_all, mut area_all) = (0usize, 0.0f32);
+        let mut tri = [0usize; 3];
+        for sheet in SHEETS {
+            let mut w_sum = 0.0f32;
+            let mut depth = 0.0f32;
+            let mut n = 0;
+            for (li, d) in [Detail::Far, Detail::Play, Detail::Near].into_iter().enumerate() {
+                let cells = crate::lab::cells_of(sheet, &look.palette, 30.0, d);
+                for c in cells.iter().flatten() {
+                    let m = &c.model;
+                    tri[li] += [&m.solid, &m.smoke, &m.flat, &m.green.evergreen, &m.green.leaves, &m.green.bare].iter().map(|x| x.triangles()).sum::<usize>();
+                }
+                if d == Detail::Near {
+                    let mut rows_w = 0.0f32;
+                    for row in &cells {
+                        let (mut rw, mut rd) = (0.0f32, 0.0f32);
+                        for c in row {
+                            n += 1;
+                            let (lo, hi) = c.model.bounds().unwrap_or_default();
+                            rw += (hi.x - lo.x).max(0.03) + 0.02;
+                            rd = rd.max(hi.z - lo.z);
+                        }
+                        rows_w = rows_w.max(rw);
+                        depth += rd + 0.04;
+                    }
+                    w_sum = rows_w;
+                }
+            }
+            cells_all += n;
+            area_all += w_sum * depth;
+            eprintln!("{:<24} {:>3} cells  {:>6.2} x {:>6.2} cells", sheet.name, n, w_sum, depth);
+        }
+        eprintln!("all: {cells_all} cells, {area_all:.1} cells of ground; triangles far {} play {} near {}", tri[0], tri[1], tri[2]);
+    }
+}

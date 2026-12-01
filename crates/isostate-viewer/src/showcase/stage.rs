@@ -1,0 +1,599 @@
+//! The showcase in the game: the fair's things built and drawn, each block at
+//! the level of detail the game would draw it at from where the camera is; the
+//! labels over everything; and the card where the family's would be, with the
+//! seasons, the places to go, the labels and the tour. The game's clock, tabs,
+//! side panel, timeline and map views are hidden (`NotInShowcase`).
+//!
+//! F5 reads the map and the look again: the showcase is opened afresh where
+//! the camera stands, reading `showcase.txt` and `look.toml` beside the game,
+//! if they are there (`reload`).
+
+#![allow(deprecated)]
+
+use std::sync::Arc;
+
+use bevy::prelude::*;
+use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
+use isostate_gen::houses::Detail;
+use isostate_gen::sheets::SHEETS;
+use isostate_gen::Model;
+
+use super::fair::{Fair, SWATCHES};
+use super::NotInShowcase;
+use crate::look::{TheLook, ToColor};
+use crate::meshkit::{self, Builder};
+use crate::ui::{self, card, text, BTN, INK, MUTED};
+use crate::{Data, Orbit, UiFont};
+
+/// The showcase's state.
+#[derive(Resource)]
+pub struct Showcase {
+    pub fair: Arc<Fair>,
+    /// the places the map names, in cells, and their names
+    pub names: Vec<(Vec2, String)>,
+    /// where the map was read from
+    pub from: String,
+    /// labels over everything (L)
+    pub labels: bool,
+    /// what was clicked last, at the fair: the block and its slot
+    pub selected: Option<(usize, usize)>,
+    /// the phase of the year shown: 0 midwinter, 0.5 midsummer
+    pub season: f32,
+    /// the tour: the stop it is at, and how long it has stood there
+    pub tour: Option<(usize, f32)>,
+    /// a flight of the camera: from, to, and how far along
+    fly: Option<(Orbit, Orbit, f32)>,
+}
+
+impl Showcase {
+    pub fn new(fair: Arc<Fair>, names: Vec<(Vec2, String)>, from: String) -> Showcase {
+        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None }
+    }
+}
+
+impl Clone for Orbit {
+    fn clone(&self) -> Orbit {
+        Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist }
+    }
+}
+
+/// The places the card and the tour go to: a name, where (in cells), and from how far.
+fn stops(show: &Showcase, data: &Data) -> Vec<(String, Vec2, f32)> {
+    let f = &show.fair;
+    let mut out: Vec<(String, Vec2, f32)> = Vec::new();
+    for d in &f.districts {
+        let size = d.hi - d.lo;
+        out.push((d.name.clone(), (d.lo + d.hi) * 0.5, (size.x.max(size.y * 1.4) * 1.3).clamp(4.0, 30.0)));
+    }
+    if let (Some(first), Some(last)) = (f.swatches.first(), f.swatches.last()) {
+        let w = data.r.w;
+        let (a, b) = (Vec2::new((first.cell % w) as f32, (first.cell / w) as f32), Vec2::new((last.cell % w) as f32 + 1.0, (last.cell / w) as f32 + 1.0));
+        out.push(("The ground of each kind".into(), (a + b) * 0.5, (b.x - a.x) * 1.1));
+    }
+    out.push(("The vehicles at rest".into(), (f.depot.0 + f.depot.1) * 0.5, 1.6));
+    if !show.names.is_empty() {
+        let (lo, hi) = show.names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
+        out.push(("The water bay".into(), (lo + hi) * 0.5, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0)));
+    }
+    for t in 0..data.r.n_towns.min(data.r.header.towns.len()) {
+        let (x, z) = data.cen[data.r.header.towns[t].node];
+        out.push((format!("{}, and what moves", data.r.header.towns[t].name), Vec2::new(x, z), 6.0));
+    }
+    out
+}
+
+/// A block of the fair drawn at a level of detail: the meshes of its sheet's things.
+#[derive(Component)]
+struct BlockPart(usize);
+
+/// A plinth under a block, or the depot's: the ground its sheet asks for, coloured by the season.
+#[derive(Component)]
+struct Plinth(isostate_gen::sheets::Land);
+
+/// What each block is drawn at, and what is being made for it.
+#[derive(Resource, Default)]
+struct Levels {
+    shown: Vec<Option<Detail>>,
+    making: Vec<Option<(Detail, Task<Model>)>>,
+    /// when the levels were last looked at, seconds
+    looked: f32,
+}
+
+/// A label over the map: where it stands, and what it is.
+#[derive(Component)]
+struct FairLabel {
+    at: Vec3,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    District,
+    Title,
+    /// a thing of a block, shown while its block is drawn close up
+    Thing(usize),
+    /// a swatch, a vehicle, a place of the water bay
+    Place,
+}
+
+/// How many blocks are made at once.
+const MAKING_AT_ONCE: usize = 6;
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Levels>()
+        .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
+        .add_systems(Update, (levels, finish, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(PostUpdate, hide_game_parts);
+}
+
+/// The height of the ground at a spot of the map, as drawn.
+fn ground_y(data: &Data, p: Vec2) -> f32 {
+    crate::world::height_at(&data.g, p.x, p.y).max(0.0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_stage(
+    mut commands: Commands,
+    show: Res<Showcase>,
+    data: Res<Data>,
+    look: Res<TheLook>,
+    font: Res<UiFont>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut levels: ResMut<Levels>,
+    mut forced: ResMut<crate::SeasonMats>,
+) {
+    let lk = &look.0;
+    let f = &font.0;
+    let fair = &show.fair;
+    forced.forced = Some(show.season);
+    levels.shown = vec![None; fair.blocks.len()];
+    levels.making = (0..fair.blocks.len()).map(|_| None).collect();
+    // the plinths, a little proud of the ground
+    let mut plinth = |commands: &mut Commands, lo: Vec2, hi: Vec2, land: isostate_gen::sheets::Land| {
+        let y = ground_y(&data, (lo + hi) * 0.5) + 0.0015;
+        let pad = 0.02;
+        let mat = materials.add(StandardMaterial { base_color: crate::lab::ground_colour(lk, land, show.season).color(), perceptual_roughness: 1.0, ..default() });
+        commands.spawn((Mesh3d(meshes.add(crate::terrain::plane(lo.x - pad, lo.y - pad, hi.x + pad, hi.y + pad, y))), MeshMaterial3d(mat), Plinth(land), bevy::light::NotShadowCaster));
+    };
+    for b in &fair.blocks {
+        plinth(&mut commands, b.lo, b.hi, b.land());
+    }
+    plinth(&mut commands, fair.depot.0, fair.depot.1, isostate_gen::sheets::Land::Yard);
+    // the vehicles at rest on the depot's ground
+    let vc = crate::vertex_coloured(&mut materials, lk, lk.surfaces.buildings);
+    let row: [(&str, Builder, f32); 3] = [("A covered cart", crate::trains::cart_mesh(lk), 0.1), ("A sailing boat", crate::boats::boat_mesh(lk), 0.26), ("A train", crate::trains::train_mesh(lk), 0.46)];
+    for (name, mesh, along) in row {
+        let p = Vec2::new(fair.depot.0.x + along, (fair.depot.0.y + fair.depot.1.y) * 0.5);
+        let y = ground_y(&data, p) + 0.002;
+        commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(mesh))), MeshMaterial3d(vc.clone()), Transform::from_xyz(p.x, y, p.y).with_rotation(Quat::from_rotation_y(0.5))));
+        label(&mut commands, f, name, Vec3::new(p.x, y, p.y + 0.05), Kind::Place, 12.5);
+    }
+    // the labels: the districts, the sheets, the swatches, the places of the water bay
+    for d in &fair.districts {
+        let at = Vec2::new((d.lo.x + d.hi.x) * 0.5, d.lo.y - 0.32);
+        label(&mut commands, f, &d.name, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::District, 18.0);
+    }
+    for b in &fair.blocks {
+        let at = Vec2::new((b.lo.x + b.hi.x) * 0.5, b.lo.y + 0.02);
+        label(&mut commands, f, SHEETS[b.sheet].name, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0);
+    }
+    let w = data.r.w;
+    for s in &fair.swatches {
+        let at = Vec2::new((s.cell % w) as f32 + 0.5, (s.cell / w) as f32 + 0.5);
+        label(&mut commands, f, s.name, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Place, 13.0);
+    }
+    for (p, name) in &show.names {
+        label(&mut commands, f, name, Vec3::new(p.x, ground_y(&data, *p), p.y), Kind::Place, 13.0);
+    }
+}
+
+/// A label over the map, placed every frame (`place_labels`).
+fn label(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32) {
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Px(LABEL_W), justify_content: JustifyContent::Center, ..default() },
+            Visibility::Hidden,
+            GlobalZIndex(2),
+            FairLabel { at, kind },
+            bevy::ui::FocusPolicy::Pass,
+        ))
+        .with_children(|slot| {
+            let strong = kind == Kind::District;
+            slot.spawn((
+                Node { padding: UiRect::axes(Val::Px(if strong { 10.0 } else { 7.0 }), Val::Px(if strong { 3.0 } else { 1.0 }) ), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
+                BackgroundColor(Color::srgba(0.99, 0.97, 0.92, if strong { 0.92 } else { 0.85 })),
+                bevy::ui::FocusPolicy::Pass,
+            ))
+            .with_children(|pill| {
+                pill.spawn((text(f, words, size, INK), TextLayout { justify: Justify::Center, ..default() }));
+            });
+        });
+}
+
+const LABEL_W: f32 = 320.0;
+
+/// Which level each block should be drawn at, from where the camera stands, and the making of
+/// those that are not.
+fn levels(time: Res<Time>, show: Res<Showcase>, orbit: Res<Orbit>, look: Res<TheLook>, data: Res<Data>, mut levels: ResMut<Levels>) {
+    let now = time.elapsed_secs();
+    if now - levels.looked < 0.25 && levels.shown.iter().all(Option::is_some) {
+        return;
+    }
+    levels.looked = now;
+    let lod = crate::scatter::Lod::of_camera((orbit.target.x, orbit.target.z), orbit.dist);
+    let focus = Vec2::new(orbit.target.x, orbit.target.z);
+    // the nearest blocks first
+    let mut order: Vec<usize> = (0..show.fair.blocks.len()).collect();
+    order.sort_by(|&a, &b| show.fair.blocks[a].middle().distance(focus).total_cmp(&show.fair.blocks[b].middle().distance(focus)));
+    let mut busy = levels.making.iter().filter(|m| m.is_some()).count();
+    for b in order {
+        let block = &show.fair.blocks[b];
+        let want = lod.at(block.middle().x, block.middle().y);
+        if levels.shown[b] == Some(want) || levels.making[b].as_ref().is_some_and(|(d, _)| *d == want) || busy >= MAKING_AT_ONCE {
+            continue;
+        }
+        let (sheet, slots) = (block.sheet, block.slots.clone());
+        let y = ground_y(&data, block.middle());
+        let lk = look.0.clone();
+        let task = AsyncComputeTaskPool::get().spawn(async move {
+            let cells = crate::lab::cells_of(&SHEETS[sheet], &lk.palette, crate::lab::TURN, want);
+            let mut all = Model::default();
+            for s in &slots {
+                all.merge_at(&cells[s.row][s.col].model, Vec3::new(s.origin.x, y, s.origin.y));
+            }
+            all
+        });
+        levels.making[b] = Some((want, task));
+        busy += 1;
+    }
+}
+
+/// A block made: its old meshes go and the new ones are drawn in the game's own materials, the
+/// trees turning with the seasons as the island's do; close up, its things' labels with it.
+#[allow(clippy::too_many_arguments)]
+fn finish(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, mats: Option<Res<crate::year::Materials>>, mut meshes: ResMut<Assets<Mesh>>, mut levels: ResMut<Levels>, parts: Query<(Entity, &BlockPart)>, things: Query<(Entity, &FairLabel)>) {
+    let Some(mats) = mats else { return };
+    for b in 0..levels.making.len() {
+        let Some((detail, task)) = levels.making[b].as_mut() else { continue };
+        let Some(model) = block_on(poll_once(task)) else { continue };
+        let detail = *detail;
+        levels.making[b] = None;
+        levels.shown[b] = Some(detail);
+        for (e, p) in &parts {
+            if p.0 == b {
+                commands.entity(e).despawn();
+            }
+        }
+        for (e, l) in &things {
+            if l.kind == Kind::Thing(b) {
+                commands.entity(e).despawn();
+            }
+        }
+        let Model { solid, smoke, green, flat } = model;
+        if !solid.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(solid))), MeshMaterial3d(mats.built.clone()), BlockPart(b)));
+        }
+        if !flat.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(flat))), MeshMaterial3d(mats.flat.clone()), BlockPart(b), bevy::light::NotShadowCaster));
+        }
+        if !smoke.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(smoke))), MeshMaterial3d(mats.smoke.clone()), BlockPart(b), bevy::light::NotShadowCaster));
+        }
+        if !green.evergreen.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), BlockPart(b), crate::Evergreen));
+        }
+        if !green.leaves.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(mats.leaves.clone()), BlockPart(b), crate::Leaves(0)));
+        }
+        if !green.bare.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), BlockPart(b), crate::BareLimbs(0)));
+        }
+        if detail == Detail::Near {
+            for s in &show.fair.blocks[b].slots {
+                label(&mut commands, &font.0, &s.label, Vec3::new(s.label_at.x, ground_y(&data, s.label_at), s.label_at.y), Kind::Thing(b), 11.5);
+            }
+        }
+    }
+}
+
+/// Every label over the map put where its spot is on the screen, or hidden: by what it is and
+/// how far off the camera stands, and all of them with L.
+fn place_labels(show: Res<Showcase>, orbit: Res<Orbit>, levels: Res<Levels>, cams: Query<(&Camera, &GlobalTransform), With<crate::MainCam>>, mut q: Query<(&FairLabel, &mut Node, &mut Visibility)>) {
+    let Ok((cam, cam_t)) = cams.single() else { return };
+    let focus = Vec2::new(orbit.target.x, orbit.target.z);
+    let d = orbit.dist;
+    for (l, mut node, mut vis) in &mut q {
+        let near = Vec2::new(l.at.x, l.at.z).distance(focus);
+        let wanted = show.labels
+            && match l.kind {
+                Kind::District => d >= 4.0,
+                Kind::Title => d < 14.0 && near < d * 1.8 + 1.0,
+                Kind::Thing(b) => levels.shown.get(b).copied().flatten() == Some(Detail::Near) && d < 4.0 && near < d * 2.0,
+                Kind::Place => d < 40.0,
+            };
+        let shown = wanted
+            && match cam.world_to_viewport(cam_t, l.at) {
+                Ok(v) => {
+                    node.left = Val::Px(v.x - LABEL_W * 0.5);
+                    node.top = Val::Px(v.y + 2.0);
+                    true
+                }
+                Err(_) => false,
+            };
+        vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// The game's own clock, tabs, side panel, timeline and map views kept out of sight.
+fn hide_game_parts(mut q: Query<&mut Visibility, With<NotInShowcase>>) {
+    for mut v in &mut q {
+        v.set_if_neq(Visibility::Hidden);
+    }
+}
+
+// ------------------------------------------------------------------ the card
+
+#[derive(Component)]
+struct SeasonButton(f32);
+#[derive(Component)]
+struct SeasonBar;
+#[derive(Component)]
+struct SeasonKnob;
+#[derive(Component)]
+struct GoTo(usize);
+#[derive(Component)]
+struct LabelsButton;
+#[derive(Component)]
+struct TourButton;
+#[derive(Component)]
+struct ReloadButton;
+#[derive(Component)]
+struct ButtonWords;
+#[derive(Component)]
+struct Said;
+
+fn spawn_card(mut commands: Commands, show: Res<Showcase>, data: Res<Data>, font: Res<UiFont>) {
+    let f = &font.0;
+    let stops = stops(&show, &data);
+    commands
+        .spawn(card(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(14.0),
+            top: Val::Px(12.0),
+            width: Val::Px(340.0),
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(7.0),
+            padding: UiRect::new(Val::Px(16.0), Val::Px(16.0), Val::Px(12.0), Val::Px(14.0)),
+            border_radius: BorderRadius::all(Val::Px(16.0)),
+            ..default()
+        }))
+        .with_children(|c| {
+            c.spawn(text(f, "Showcase island", 22.0, INK));
+            c.spawn(text(f, &format!("Everything the game draws, and no game. The map is {}.", show.from), 12.5, MUTED));
+            c.spawn((text(f, "Season", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
+            c.spawn(Node { column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+                for (name, phase) in [("Winter", 0.0), ("Spring", 0.27), ("Summer", 0.55), ("Autumn", 0.8)] {
+                    ui::small_button(row, f, name, SeasonButton(phase));
+                }
+            });
+            // the year as a bar, midwinter at each end: a press or a drag sets the season
+            c.spawn((
+                Node { height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() },
+                BackgroundColor(BTN),
+                Interaction::default(),
+                bevy::ui::RelativeCursorPosition::default(),
+                SeasonBar,
+            ))
+            .with_children(|bar| {
+                bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(55.0), top: Val::Px(-2.0), width: Val::Px(8.0), height: Val::Px(18.0), margin: UiRect::left(Val::Px(-4.0)), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() }, BackgroundColor(INK), SeasonKnob));
+            });
+            c.spawn((text(f, "Go to", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
+            c.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(5.0), row_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+                for (i, (name, _, _)) in stops.iter().enumerate() {
+                    ui::small_button(row, f, name, GoTo(i));
+                }
+            });
+            c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(4.0)), ..default() }).with_children(|row| {
+                row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, LabelsButton)).with_children(|b| {
+                    b.spawn((text(f, "Labels: on", 13.0, INK), ButtonWords));
+                });
+                row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, TourButton)).with_children(|b| {
+                    b.spawn((text(f, "Tour", 13.0, INK), ButtonWords));
+                });
+                ui::small_button(row, f, "Read again (F5)", ReloadButton);
+            });
+            c.spawn((text(f, "Click a thing at the fair to see what it is. L shows and hides the labels.", 12.5, MUTED), Said));
+        });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn card_clicks(
+    mut show: ResMut<Showcase>,
+    data: Res<Data>,
+    orbit: Res<Orbit>,
+    seasons: Query<(&Interaction, &SeasonButton), Changed<Interaction>>,
+    gotos: Query<(&Interaction, &GoTo), Changed<Interaction>>,
+    labels: Query<&Interaction, (Changed<Interaction>, With<LabelsButton>)>,
+    tours: Query<&Interaction, (Changed<Interaction>, With<TourButton>)>,
+    reloads: Query<&Interaction, (Changed<Interaction>, With<ReloadButton>)>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    for (i, s) in &seasons {
+        if *i == Interaction::Pressed {
+            show.season = s.0;
+        }
+    }
+    for (i, g) in &gotos {
+        if *i == Interaction::Pressed {
+            show.tour = None;
+            go(&mut show, &data, &orbit, g.0);
+        }
+    }
+    if labels.iter().any(|i| *i == Interaction::Pressed) {
+        show.labels = !show.labels;
+    }
+    if tours.iter().any(|i| *i == Interaction::Pressed) {
+        if show.tour.is_some() {
+            show.tour = None;
+        } else {
+            show.tour = Some((0, 0.0));
+            go(&mut show, &data, &orbit, 0);
+        }
+    }
+    if reloads.iter().any(|i| *i == Interaction::Pressed) {
+        reload(&show, &orbit, &mut exit);
+    }
+}
+
+/// Fly the camera to a stop.
+fn go(show: &mut Showcase, data: &Data, orbit: &Orbit, stop: usize) {
+    let stops = stops(show, data);
+    let Some((_, at, dist)) = stops.get(stop) else { return };
+    let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist };
+    show.fly = Some((orbit.clone(), to, 0.0));
+}
+
+fn fly(time: Res<Time>, mut show: ResMut<Showcase>, mut orbit: ResMut<Orbit>, buttons: Res<ButtonInput<MouseButton>>) {
+    // a press on the map takes the camera back
+    if buttons.get_just_pressed().next().is_some() && show.fly.as_ref().is_some_and(|f| f.2 > 0.05) {
+        show.fly = None;
+    }
+    let Some((from, to, t)) = show.fly.as_mut() else { return };
+    *t = (*t + time.delta_secs() / 1.2).min(1.0);
+    let k = *t * *t * (3.0 - 2.0 * *t);
+    // out and back in: the distance through a rise between, so that a long flight is seen from above
+    let span = Vec2::new(from.target.x - to.target.x, from.target.z - to.target.z).length();
+    let lift = (span * 0.6 - from.dist.min(to.dist)).max(0.0) * 4.0 * k * (1.0 - k);
+    orbit.target = from.target.lerp(to.target, k);
+    orbit.dist = from.dist + (to.dist - from.dist) * k + lift;
+    orbit.pitch = from.pitch + (to.pitch - from.pitch) * k;
+    orbit.yaw = from.yaw + (to.yaw - from.yaw) * k;
+    if *t >= 1.0 {
+        show.fly = None;
+    }
+}
+
+/// The tour: the camera goes from stop to stop, standing at each a while, until anything is
+/// pressed or the button is pressed again.
+fn tour(time: Res<Time>, mut show: ResMut<Showcase>, data: Res<Data>, orbit: Res<Orbit>, keys: Res<ButtonInput<KeyCode>>, buttons: Res<ButtonInput<MouseButton>>, ui_state: Res<crate::ui::UiState>) {
+    let Some((stop, stood)) = show.tour else { return };
+    if keys.get_just_pressed().next().is_some() || (buttons.get_just_pressed().next().is_some() && !ui_state.hover) {
+        show.tour = None;
+        return;
+    }
+    let stood = stood + time.delta_secs();
+    if stood > 7.0 {
+        let next = (stop + 1) % stops(&show, &data).len();
+        show.tour = Some((next, 0.0));
+        go(&mut show, &data, &orbit, next);
+    } else {
+        show.tour = Some((stop, stood));
+    }
+}
+
+fn season_bar(mut show: ResMut<Showcase>, bar: Query<(&Interaction, &bevy::ui::RelativeCursorPosition), With<SeasonBar>>) {
+    for (i, at) in &bar {
+        if *i == Interaction::Pressed {
+            if let Some(p) = at.normalized {
+                show.season = (p.x + 0.5).clamp(0.0, 0.999);
+            }
+        }
+    }
+}
+
+fn keys(keys: Res<ButtonInput<KeyCode>>, mut show: ResMut<Showcase>, orbit: Res<Orbit>, mut exit: MessageWriter<AppExit>) {
+    // (a note being typed takes the keys before this sees them: note.rs)
+    if keys.just_pressed(KeyCode::KeyL) {
+        show.labels = !show.labels;
+    }
+    if keys.just_pressed(KeyCode::F5) {
+        reload(&show, &orbit, &mut exit);
+    }
+}
+
+/// The showcase opened again where the camera stands, reading the map and the look afresh.
+fn reload(show: &Showcase, orbit: &Orbit, exit: &mut MessageWriter<AppExit>) {
+    let mut args: Vec<String> = vec!["--showcase".into(), "--season".into(), format!("{:.3}", show.season)];
+    args.extend(["--at".into(), format!("{:.3},{:.3}", orbit.target.x, orbit.target.z)]);
+    args.extend(["--dist".into(), format!("{:.3}", orbit.dist)]);
+    args.extend(["--yaw".into(), format!("{:.2}", orbit.yaw.to_degrees())]);
+    args.extend(["--pitch".into(), format!("{:.2}", orbit.pitch.to_degrees())]);
+    if let Some(look) = super::look_file() {
+        args.extend(["--look".into(), look]);
+    }
+    if crate::command_line().iter().any(|a| a == "--script") {
+        println!("script: F5 would open the showcase again with: {}", args.join(" "));
+        return;
+    }
+    match crate::start_page::launch(&args, true) {
+        Ok(_) => {
+            eprintln!("opening the showcase again");
+            exit.write(AppExit::Success);
+        }
+        Err(e) => eprintln!("the showcase could not be opened again: {e}"),
+    }
+}
+
+/// The season shown: the island's materials and trees follow it (`SeasonMats::forced`), and the
+/// plinths take the ground's colour for it.
+fn season(show: Res<Showcase>, look: Res<TheLook>, mut sm: ResMut<crate::SeasonMats>, plinths: Query<(&Plinth, &MeshMaterial3d<StandardMaterial>)>, mut materials: ResMut<Assets<StandardMaterial>>, mut knob: Query<&mut Node, With<SeasonKnob>>, mut last: Local<Option<f32>>) {
+    if *last == Some(show.season) {
+        return;
+    }
+    *last = Some(show.season);
+    sm.forced = Some(show.season);
+    for (p, m) in &plinths {
+        if let Some(mut mat) = materials.get_mut(&m.0) {
+            mat.base_color = crate::lab::ground_colour(&look.0, p.0, show.season).color();
+        }
+    }
+    for mut n in &mut knob {
+        n.left = Val::Percent(show.season * 100.0);
+    }
+}
+
+/// A click at the fair says what was clicked (and puts the game's own note away); elsewhere the
+/// game's note says what it would.
+fn picks(mut show: ResMut<Showcase>, mut picked: ResMut<crate::Picked>, mut last: Local<u32>) {
+    if picked.stamp == *last {
+        return;
+    }
+    *last = picked.stamp;
+    let Some((x, z)) = picked.at else { return };
+    show.selected = show.fair.slot_at(x, z);
+    if show.selected.is_some() {
+        picked.what = None;
+    }
+}
+
+fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, mut last: Local<Option<(Option<(usize, usize)>, bool, bool)>>) {
+    let now = (show.selected, show.labels, show.tour.is_some());
+    if *last == Some(now) {
+        return;
+    }
+    *last = Some(now);
+    for mut t in &mut said {
+        t.0 = match show.selected {
+            Some((b, s)) => {
+                let block = &show.fair.blocks[b];
+                let sheet = &SHEETS[block.sheet];
+                format!("{}\n{}: {}", block.slots[s].label.replace('\n', ", "), sheet.name, sheet.about)
+            }
+            None => "Click a thing at the fair to see what it is. L shows and hides the labels.".into(),
+        };
+    }
+    for (mut t, parent) in &mut words {
+        if labels.get(parent.parent()).is_ok() {
+            t.0 = if show.labels { "Labels: on".into() } else { "Labels: off".into() };
+        } else if tours.get(parent.parent()).is_ok() {
+            t.0 = if show.tour.is_some() { "Stop the tour".into() } else { "Tour".into() };
+        }
+    }
+}
+
+/// The swatches' names, for the tests.
+#[allow(dead_code)]
+pub fn swatch_names() -> Vec<&'static str> {
+    SWATCHES.iter().map(|s| s.2).collect()
+}

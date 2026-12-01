@@ -1762,6 +1762,7 @@ fn setup(mut commands: Commands) {
             ..default()
         }),
         LegendCard,
+        crate::showcase::NotInShowcase,
     ));
 }
 

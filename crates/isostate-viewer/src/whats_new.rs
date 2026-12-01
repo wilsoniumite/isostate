@@ -464,6 +464,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
             OpenWhatsNew,
             StartChip,
             Visibility::Hidden,
+            crate::showcase::NotInShowcase,
         ))
         .with_children(|chip| {
             chip.spawn(ui::text(f, "What's new", 14.0, INK));

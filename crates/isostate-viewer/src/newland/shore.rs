@@ -352,7 +352,8 @@ pub struct Narrow {
     /// corner to corner where the corner's other two nodes are land
     pub links: Vec<Vec<usize>>,
     /// per node: for a node of narrow water, how many nodes it is from the nearest creek's head
-    /// (none where it is no creek's: a strip between two waters)
+    /// (none where it is no creek's: a strip between two waters; read by the tests)
+    #[allow(dead_code)]
     pub from_head: Vec<Option<u32>>,
     /// per node: where the narrow water's middle line passes it, in nodes (`taut`); the node's
     /// middle for any other
