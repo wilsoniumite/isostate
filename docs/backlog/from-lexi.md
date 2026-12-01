@@ -150,6 +150,10 @@ Typed in the game with N, in the family game on island 38 with 6 families, under
 98. Note for Stella: should it be possible to sculpt the island yourself. Raising or lowering the ground a la Sims? Drawing rivers? ([picture](../shots/contrib/lexi/notes/2026-11-30-16.jpg))
 99. Add main menu as an option when quitting with the red x
 
+### The tenth batch (1 December 2026)
+
+100. Give water its own LOD, when zoomed out it has similar weird flickering and pixelation like the forests did
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
@@ -296,6 +300,12 @@ Lexi asked for the ninth batch to be built. 96 and 98 are for Stella (96 says it
 - **Start page on the quit card** (Lexi 99). The strip's red × asks "Quit the game?" with Stay, Start page and Quit; Start page saves the game as it closes and opens the page, as the help card's does. Not tried at a real window: it is in the fullscreen strip.
 
 Not built: **Lexi 96 and 98**, for Stella.
+
+### The eleventh round (1 December 2026): note 100
+
+Lexi asked for 100 at once. Built:
+
+- **The water far off** (Lexi 100). From afar the froth's blobs were streaks over the shallow bays, and every step of its three states drew them anew, so the shallows shimmered; and the water's colour was read at one spot a pixel, so the shelf's edge crawled as the view moved. Now, as a pixel comes to cover more of the map than the blobs can be drawn in, they give way to a still, pale band along the shore, as white on the whole as they were; the band is no wider than the shallows next the shore however far off, so a wide shallow bay is not all froth; and the water's depth is the average of five spots across the pixel. Close up the froth is as it was. Between two pictures of the same far view a moment apart, 21,000 pixels of the water changed before and 2 after (`sea.wesl`) ([before and after](../shots/contrib/lexi/water-far-r11.jpg)).
 
 ## Questions for Stella
 

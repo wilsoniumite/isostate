@@ -97,7 +97,23 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let foot = max(length(dpdx(p)), length(dpdy(p)));
     let t = globals.time;
     // (from the water's own level: nought for the sea, a lake's for a lake)
-    let depth = max(in.world_position.y - ground_at(p), 0.0) * sea.depth_scale;
+    // The water far off (Lexi 100: "Give water its own LOD, when zoomed out it has similar weird
+    // flickering and pixelation like the forests did"): `far` rises as a pixel comes to cover more
+    // of the map than the froth's blobs and the shelf's steps can be drawn in. The depth is then
+    // the average of five spots across the pixel, not one, so the colours do not crawl.
+    let far = smoothstep(0.009, 0.025, foot);
+    let here = max(in.world_position.y - ground_at(p), 0.0);
+    var depth = here;
+    if (far > 0.0) {
+        let o = 0.35 * foot;
+        let around = 0.2 * (here
+            + max(in.world_position.y - ground_at(p + vec2<f32>(o, 0.0)), 0.0)
+            + max(in.world_position.y - ground_at(p - vec2<f32>(o, 0.0)), 0.0)
+            + max(in.world_position.y - ground_at(p + vec2<f32>(0.0, o)), 0.0)
+            + max(in.world_position.y - ground_at(p - vec2<f32>(0.0, o)), 0.0));
+        depth = mix(here, around, far);
+    }
+    depth *= sea.depth_scale;
 
     // clear over the sand, green-blue over the shelf, dark blue far out
     let k1 = smoothstep(0.0, 0.07, depth);
@@ -127,9 +143,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let state = floor(fract(t * 0.4) * 3.0);
     let px = max(foot, 0.0005);
     let grain = min(26.0, 0.16 / px);
-    let shore_w = 0.04 + 1.2 * px;
+    // (the band no wider than the shallows next the shore however far off, so a wide shallow bay
+    // is not all froth)
+    let shore_w = min(0.04 + 1.2 * px, 0.06);
+    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * step(0.0005, depth);
     let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
-    let froth = smoothstep(0.06, 0.2, blob) * (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * step(0.0005, depth);
+    // far off, the blobs and their three states give way to a still, pale band as white on the
+    // whole as the blobs were (some four tenths of the band)
+    let froth = mix(smoothstep(0.06, 0.2, blob), 0.42, far) * in_band;
     // (the whitecaps only near enough to be seen as such: far off they would be a speckle)
     let cap = vnoise(p.x * grain * 0.55 + state * 31.7, p.y * grain * 1.6 - state * 5.3, 29);
     let caps = smoothstep(0.8, 0.86, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.006, 0.014, px));
