@@ -349,7 +349,7 @@ o x o           o x x o
 
 The viewer's tests, here: 359 passed and 12 ignored; the same three as in the thirteenth round failed in the full run and fail on main as well, the carts' passing when run alone.
 
-### The fifteenth round (1 December 2026): the inside of a bend shallower
+### The fifteenth round (1 December 2026): the inside of a bend shallower, undone
 
 Lexi, on the fourteenth round:
 
@@ -372,6 +372,8 @@ x o o
 - **The inside of a bend shallower** (Lexi, after the fourteenth round). A bend is a node of narrow water between two others of narrow water, one beside it and one above or below, neither an end, where the water's way turns by more than 60 degrees from two nodes before to two after. A step of a slanting creek turns back within that and is not a bend. At a bend the middle line is drawn toward a spot outward of the node's middle by its half width, so the water swings to the outside of the corner and the land holds the inside. On the three test islands the bends' water now reaches some 65% of the way into the corner, the filled creek ends 110%. Where the land inside a corner has water on three sides or four (a point or an islet), it is narrowed from the far side too, and is left out of that count (`Narrow::bend`, `Narrow::taut`) ([the simulation, the last round and now, seen flat](../shots/contrib/lexi/bends-r15.jpg)).
 
 The viewer's tests, here: 361 passed and 12 ignored; the two failed that fail on main as well (`back::…universities…`, `live::…work_charts…`).
+
+**Undone** the same day, at Lexi's word, on seeing it: "I prefer the previous one over the bends keeping to the outside." The narrow water's bends are drawn as in the fourteenth round again (the code as it was at `8590a2c`); the picture above stays, to show what was tried.
 
 ## Questions for Stella
 
