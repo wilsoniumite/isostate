@@ -12,6 +12,11 @@
 //!
 //! 1. Each node is +1 if it is not sea and -1 if it is, and the field between
 //!    them is read straight across from node to node, as marching squares do.
+//!    Narrow water, a strip a node wide, is drawn by itself (`narrow_water`):
+//!    along a smooth curve through its nodes, as wide as the core has it where
+//!    it goes on, narrowing over its last nodes to a creek's head, a little
+//!    narrower where it steps corner to corner, and never shut; and it is
+//!    joined to the wide water with a little round.
 //! 2. Where the sea's nodes meet only at a corner (two on one diagonal of a
 //!    square, the land on the other), the square's middle is made sea, so
 //!    that the water goes through: the core counts the sea there as one.
@@ -45,6 +50,10 @@ pub struct Shore {
     /// per spot, row-major: its distance from the shore in cells, more than nought on land and
     /// less in the sea, within `SPAN` either way
     pub sd: Vec<f32>,
+    /// per spot: 1 by narrow water (within some 400 m of a node of it), falling to 0 by 750 m.
+    /// The mesh drew narrow water wider than it is drawn now, and the ground it drew under the
+    /// tide there is painted land, not beach, a beach's width back from the shore.
+    pub by_narrow: Vec<f32>,
 }
 
 impl Shore {
@@ -73,6 +82,12 @@ impl Shore {
     /// the sea, 255 for as far in on land, the shore at 127.5.
     pub fn bytes(&self) -> Vec<u8> {
         self.sd.iter().map(|&d| (((d / SPAN).clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0).round() as u8).collect()
+    }
+
+    /// The texture the shaders read it from: two bytes a spot, the distance as `bytes` packs it,
+    /// and how near narrow water the spot is (`by_narrow`, 255 by it).
+    pub fn texels(&self) -> Vec<u8> {
+        self.bytes().into_iter().zip(&self.by_narrow).flat_map(|(d, &n)| [d, (n.clamp(0.0, 1.0) * 255.0).round() as u8]).collect()
     }
 }
 
@@ -109,9 +124,12 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
     let (w, h) = (l.w * PER_CELL, l.h * PER_CELL);
     let fine = l.fine as f32;
     let per_node = PER_CELL as f32 / fine;
+    // the water a node wide is drawn by itself (`narrow_water`); the rest is read here
+    let narrow = narrow_water(l);
     let v = |i: isize, j: isize| -> f32 {
         let (i, j) = (i.clamp(0, l.fw as isize - 1) as usize, j.clamp(0, l.fh as isize - 1) as usize);
-        if sea(l, j * l.fw + i) { -1.0 } else { 1.0 }
+        let k = j * l.fw + i;
+        if sea(l, k) && narrow.radius[k].is_none() { -1.0 } else { 1.0 }
     };
     // 1. read straight across between the nodes' middles
     let mut f = vec![0.0f32; w * h];
@@ -126,9 +144,14 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
             f[tz * w + tx] = top * (1.0 - b) + bottom * b;
         }
     }
-    // 2. the sea through the corners where it goes on corner to corner
+    // 2. the sea through the corners where it goes on corner to corner (where the water is wide on
+    // both sides of the corner: the narrow water's own ways are drawn with it)
     let ways = corner_ways(l);
-    for &(i, j) in &ways {
+    let wide_way = |i: usize, j: usize| {
+        let (a, b) = if sea(l, j * l.fw + i) { (j * l.fw + i, (j + 1) * l.fw + i + 1) } else { (j * l.fw + i + 1, (j + 1) * l.fw + i) };
+        narrow.radius[a].is_none() && narrow.radius[b].is_none()
+    };
+    for &(i, j) in ways.iter().filter(|&&(i, j)| wide_way(i, j)) {
         bump(&mut f, w, h, (i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, 0.75 * per_node, -0.7);
     }
     // 3. smoothed, twice along each axis, some 250 m in all; and the shore a little toward the
@@ -141,38 +164,49 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
     for v in &mut f {
         *v -= TOWARD_LAND;
     }
+    // and the narrow water joined to it, with a little round where it meets the wide
+    let thin = narrow.field(l, w, h, per_node);
+    for (v, &n) in f.iter_mut().zip(&thin) {
+        *v = smooth_min(*v, n, JOIN);
+    }
     // every node held on its own side of the shore, and so is the way from each to the next of
     // its kind beside it, and the sea's way through each corner: where the smoothing took one
     // too near the shore or over it, it is put back by a round swell of the field, small enough
     // to reach no spot of the other kind
-    let mut holds: Vec<(f32, f32, f32)> = Vec::new(); // where, in spots, and which way (+1 land, -1 sea)
+    // (in narrow water no further than its own width: it is drawn as narrow as it is meant to be)
+    let within = |k: usize| narrow.radius[k].map_or(HOLD, |r| (HOLD_NARROW * r).min(HOLD));
+    let mut holds: Vec<(f32, f32, f32, f32)> = Vec::new(); // where, in spots; which way (+1 land, -1 sea); how far
     for j in 0..l.fh {
         for i in 0..l.fw {
-            let kind = if sea(l, j * l.fw + i) { -1.0 } else { 1.0 };
+            let k = j * l.fw + i;
+            let kind = if sea(l, k) { -1.0 } else { 1.0 };
             let (x, z) = ((i as f32 + 0.5) * per_node, (j as f32 + 0.5) * per_node);
-            holds.push((x, z, kind));
-            if i + 1 < l.fw && sea(l, j * l.fw + i + 1) == (kind < 0.0) {
-                holds.push((x + 0.5 * per_node, z, kind));
+            let own = if kind < 0.0 { within(k) } else { HOLD };
+            holds.push((x, z, kind, own));
+            if i + 1 < l.fw && sea(l, k + 1) == (kind < 0.0) {
+                holds.push((x + 0.5 * per_node, z, kind, if kind < 0.0 { own.min(within(k + 1)) } else { HOLD }));
             }
-            if j + 1 < l.fh && sea(l, (j + 1) * l.fw + i) == (kind < 0.0) {
-                holds.push((x, z + 0.5 * per_node, kind));
+            if j + 1 < l.fh && sea(l, k + l.fw) == (kind < 0.0) {
+                holds.push((x, z + 0.5 * per_node, kind, if kind < 0.0 { own.min(within(k + l.fw)) } else { HOLD }));
             }
         }
     }
     for &(i, j) in &ways {
-        holds.push(((i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, -1.0));
+        let (a, b) = if sea(l, j * l.fw + i) { (j * l.fw + i, (j + 1) * l.fw + i + 1) } else { (j * l.fw + i + 1, (j + 1) * l.fw + i) };
+        holds.push(((i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, -1.0, within(a).min(within(b)) * (1.0 - PINCH)));
     }
     // (the meeting places on dry ground first, so that where one lies hard by a node of the sea,
     // the sea's hold is put last and keeps it)
-    let middles: Vec<(f32, f32, f32)> = l.middles(terrain).iter().filter(|&&(x, z)| !sea(l, l.node_at(x, z))).map(|&(x, z)| (x * PER_CELL as f32, z * PER_CELL as f32, 1.0)).collect();
+    let middles: Vec<(f32, f32, f32, f32)> = l.middles(terrain).iter().filter(|&&(x, z)| !sea(l, l.node_at(x, z))).map(|&(x, z)| (x * PER_CELL as f32, z * PER_CELL as f32, 1.0, HOLD)).collect();
     holds.splice(0..0, middles);
-    let reach = 0.75 * per_node;
     for _ in 0..3 {
         let mut short = 0;
-        for &(x, z, kind) in &holds {
+        for &(x, z, kind, far) in &holds {
             let now = sample(&f, w, h, x, z) * kind;
-            if now < HOLD {
-                bump(&mut f, w, h, x, z, reach, (HOLD - now) * kind * 1.1);
+            if now < far {
+                // (a swell no wider than the water it holds)
+                let reach = if far < HOLD { 0.5 * per_node } else { 0.75 * per_node };
+                bump(&mut f, w, h, x, z, reach, (far - now) * kind * 1.1);
                 short += 1;
             }
         }
@@ -181,7 +215,7 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
         }
     }
     // and where the swells were not enough (none was, on the islands tried), the spots round it put over
-    for &(x, z, kind) in &holds {
+    for &(x, z, kind, _) in &holds {
         let (cx, cz) = ((x - 0.5).floor().max(0.0) as usize, (z - 0.5).floor().max(0.0) as usize);
         for zz in cz..=(cz + 1).min(h - 1) {
             for xx in cx..=(cx + 1).min(w - 1) {
@@ -254,7 +288,22 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
         }
     }
     let sd = d.iter().zip(&f).map(|(&dist, &v)| (dist / PER_CELL as f32).min(SPAN) * if v > 0.0 { 1.0 } else { -1.0 }).collect();
-    Shore { w, h, sd }
+    // and where narrow water is near
+    let mut by_narrow = vec![0.0f32; w * h];
+    for k in (0..narrow.radius.len()).filter(|&k| narrow.radius[k].is_some()) {
+        let (cx, cz) = (((k % l.fw) as f32 + 0.5) * per_node, ((k / l.fw) as f32 + 0.5) * per_node);
+        let r = (1.5 * per_node).ceil() as isize;
+        for zz in (cz as isize - r).max(0)..(cz as isize + r).min(h as isize) {
+            for xx in (cx as isize - r).max(0)..(cx as isize + r).min(w as isize) {
+                let d = ((xx as f32 + 0.5 - cx).powi(2) + (zz as f32 + 0.5 - cz).powi(2)).sqrt() / per_node;
+                let t = ((d - 0.75) / 0.75).clamp(0.0, 1.0);
+                let v = 1.0 - t * t * (3.0 - 2.0 * t);
+                let k = zz as usize * w + xx as usize;
+                by_narrow[k] = by_narrow[k].max(v);
+            }
+        }
+    }
+    Shore { w, h, sd, by_narrow }
 }
 
 /// How far the field is moved toward the land after it is smoothed: the shore then lies a little
@@ -263,6 +312,182 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
 const TOWARD_LAND: f32 = 0.15;
 /// How far into its own side the field is held at a node, and between two of a kind.
 const HOLD: f32 = 0.35;
+/// In narrow water, how far into it a node and the way between two are held, for each node of
+/// its half width there (the field runs two to a node across a shore): a little short of it, so
+/// that the water keeps the width it is drawn with.
+const HOLD_NARROW: f32 = 1.2;
+
+/// Narrow water (Lexi, after the twelfth round: "I like one-wide strips of water still thinning out
+/// like it did in the previous version, it should just keep the edges smoother as it does so"):
+/// its half width, in nodes, where it goes on as wide as the core has it (a strip a node wide
+/// between two waters, and a creek where it leaves the open water) ...
+const NARROW_FULL: f32 = 0.5;
+/// ... at a creek's head, so that it is some 180 m across at its narrowest and never shut (and no
+/// narrower than the fine grid, 125 m, can hold) ...
+const NARROW_HEAD: f32 = 0.18;
+/// ... widening from its head over so many nodes (some 1.5 km) ...
+const NARROW_OVER: f32 = 3.0;
+/// ... and where it steps from one node to the next corner to corner, so much narrower at the
+/// corner, as the mesh drew it, but open.
+const PINCH: f32 = 0.25;
+/// How round the narrow water's joins with the wide are, in the field's units (two to a node: some
+/// 75 m).
+const JOIN: f32 = 0.3;
+
+/// The narrow water: the sea's nodes that lie in no square of four of the sea's, a strip a node
+/// wide, and how wide each is drawn.
+pub struct Narrow {
+    /// per node: for a node of narrow water, its half width in nodes
+    pub radius: Vec<Option<f32>>,
+    /// per node: for a node of narrow water, the others of the sea it goes on to, side by side or
+    /// corner to corner where the corner's other two nodes are land
+    pub links: Vec<Vec<usize>>,
+    /// per node: for a node of narrow water, how many nodes it is from the nearest creek's head
+    /// (none where it is no creek's: a strip between two waters)
+    pub from_head: Vec<Option<u32>>,
+}
+
+/// The narrow water of `l`, and how wide each node of it is drawn: as wide as the core has it,
+/// but narrowing over the last nodes to a creek's head.
+pub fn narrow_water(l: &NewLand) -> Narrow {
+    let (fw, fh) = (l.fw as isize, l.fh as isize);
+    // (beyond the map, the sea)
+    let at = |i: isize, j: isize| i < 0 || j < 0 || i >= fw || j >= fh || sea(l, (j * fw + i) as usize);
+    let n = l.fw * l.fh;
+    let mut radius = vec![None; n];
+    let mut links = vec![Vec::new(); n];
+    let mut is_narrow = vec![false; n];
+    for j in 0..fh {
+        for i in 0..fw {
+            let k = (j * fw + i) as usize;
+            if !sea(l, k) {
+                continue;
+            }
+            let wide = [(-1, -1), (0, -1), (-1, 0), (0, 0)].iter().any(|&(a, b)| at(i + a, j + b) && at(i + a + 1, j + b) && at(i + a, j + b + 1) && at(i + a + 1, j + b + 1));
+            if wide {
+                continue;
+            }
+            is_narrow[k] = true;
+            for (a, b) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let (x, y) = (i + a, j + b);
+                if x < 0 || y < 0 || x >= fw || y >= fh || !at(x, y) {
+                    continue;
+                }
+                // corner to corner only where the corner's other two are land
+                if a != 0 && b != 0 && (at(i + a, j) || at(i, j + b)) {
+                    continue;
+                }
+                links[k].push((y * fw + x) as usize);
+            }
+        }
+    }
+    // how far each is from a creek's head, through the narrow water
+    let mut from_head: Vec<Option<u32>> = vec![None; n];
+    let mut queue = std::collections::VecDeque::new();
+    for k in (0..n).filter(|&k| is_narrow[k] && links[k].len() <= 1) {
+        from_head[k] = Some(0);
+        queue.push_back(k);
+    }
+    while let Some(k) = queue.pop_front() {
+        let d = from_head[k].unwrap() + 1;
+        for &m in &links[k] {
+            if is_narrow[m] && from_head[m].is_none() {
+                from_head[m] = Some(d);
+                queue.push_back(m);
+            }
+        }
+    }
+    for k in (0..n).filter(|&k| is_narrow[k]) {
+        let t = from_head[k].map_or(1.0, |d| (d as f32 / NARROW_OVER).min(1.0));
+        radius[k] = Some(NARROW_HEAD + (NARROW_FULL - NARROW_HEAD) * t * t * (3.0 - 2.0 * t));
+    }
+    Narrow { radius, links, from_head }
+}
+
+impl Narrow {
+    /// The narrow water as a field on the fine grid in the field's units (two to a node, less than
+    /// nought in the water). Its middle runs through its nodes as a smooth curve: through a node
+    /// that goes on to two others, a curve from the middle of the way to the one to the middle of
+    /// the way to the other, bent toward the node (as a quadratic spline is), so a strip bends and
+    /// does not turn a corner; from a creek's head, or a node where three or more ways meet,
+    /// straight out to the middle of each way; on into wide water, straight from the middle of the
+    /// way to the wide node; a node that goes on to none, a round pool. The width goes along the
+    /// curve from node to node, narrower in the middle of a way corner to corner (`PINCH`). The
+    /// field is how far a spot is from the nearest of these, less the width there.
+    fn field(&self, l: &NewLand, w: usize, h: usize, per_node: f32) -> Vec<f32> {
+        const FAR: f32 = 1.5;
+        // the pieces of the middle line: from a point at one width to a point at another
+        let mut pieces: Vec<((f32, f32), f32, (f32, f32), f32)> = Vec::new();
+        let centre = |k: usize| ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5);
+        let mid = |a: (f32, f32), b: (f32, f32)| ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
+        for k in (0..self.radius.len()).filter(|&k| self.radius[k].is_some()) {
+            let (c, r) = (centre(k), self.radius[k].unwrap());
+            // the middle of the way to each node it goes on to, and the width there
+            let halfway: Vec<((f32, f32), f32)> = self.links[k]
+                .iter()
+                .map(|&m| {
+                    let diagonal = m % l.fw != k % l.fw && m / l.fw != k / l.fw;
+                    let rm = self.radius[m].unwrap_or(NARROW_FULL);
+                    (mid(c, centre(m)), 0.5 * (r + rm) * if diagonal { 1.0 - PINCH } else { 1.0 })
+                })
+                .collect();
+            // on into the wide water
+            for (&m, &(p, rp)) in self.links[k].iter().zip(&halfway) {
+                if self.radius[m].is_none() {
+                    pieces.push((p, rp, centre(m), NARROW_FULL));
+                }
+            }
+            match halfway.len() {
+                0 => pieces.push((c, r, c, r)),
+                2 => {
+                    let ((p, rp), (q, rq)) = (halfway[0], halfway[1]);
+                    const STEPS: usize = 6;
+                    let at = |t: f32| {
+                        let (u, v, x) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
+                        ((u * p.0 + v * c.0 + x * q.0, u * p.1 + v * c.1 + x * q.1), u * rp + v * r + x * rq)
+                    };
+                    for i in 0..STEPS {
+                        let (a, ra) = at(i as f32 / STEPS as f32);
+                        let (b, rb) = at((i + 1) as f32 / STEPS as f32);
+                        pieces.push((a, ra, b, rb));
+                    }
+                }
+                _ => {
+                    for &(p, rp) in &halfway {
+                        pieces.push((c, r, p, rp));
+                    }
+                }
+            }
+        }
+        let mut f = vec![FAR; w * h];
+        for (a, ra, b, rb) in pieces {
+            let reach = ra.max(rb) + 0.75;
+            let (x0, x1) = (a.0.min(b.0) - reach, a.0.max(b.0) + reach);
+            let (z0, z1) = (a.1.min(b.1) - reach, a.1.max(b.1) + reach);
+            let (sx0, sx1) = (((x0 * per_node).floor().max(0.0)) as usize, ((x1 * per_node).ceil().max(0.0) as usize).min(w));
+            let (sz0, sz1) = (((z0 * per_node).floor().max(0.0)) as usize, ((z1 * per_node).ceil().max(0.0) as usize).min(h));
+            let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+            let len2 = dx * dx + dz * dz;
+            for sz in sz0..sz1 {
+                for sx in sx0..sx1 {
+                    let (px, pz) = ((sx as f32 + 0.5) / per_node, (sz as f32 + 0.5) / per_node);
+                    let t = if len2 > 0.0 { (((px - a.0) * dx + (pz - a.1) * dz) / len2).clamp(0.0, 1.0) } else { 0.0 };
+                    let (qx, qz) = (a.0 + dx * t, a.1 + dz * t);
+                    let d = 2.0 * (((px - qx).powi(2) + (pz - qz).powi(2)).sqrt() - (ra + (rb - ra) * t));
+                    let k = sz * w + sx;
+                    f[k] = f[k].min(d);
+                }
+            }
+        }
+        f
+    }
+}
+
+/// The smaller of two values, rounded off where they are within `k` of each other.
+fn smooth_min(a: f32, b: f32, k: f32) -> f32 {
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.min(b) - h * h * k * 0.25
+}
 
 /// The field at a spot between the grid's spots (x and z in spots, a spot's middle at its index
 /// and a half).
@@ -288,24 +513,28 @@ fn bump(f: &mut [f32], w: usize, h: usize, x: f32, z: f32, reach: f32, by: f32) 
 
 /// A box blur of radius two spots along one axis, from `from` into `to`.
 fn blur(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool) {
-    const R: usize = 2;
+    blur_by(from, to, w, h, along_x, 2);
+}
+
+/// A box blur of radius `r` spots along one axis, from `from` into `to`.
+fn blur_by(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool, r: usize) {
     let (n, m) = if along_x { (h, w) } else { (w, h) };
     for line in 0..n {
         let at = |i: usize| if along_x { line * w + i } else { i * w + line };
         let mut sum = 0.0;
         let mut count = 0usize;
-        for i in 0..=R.min(m - 1) {
+        for i in 0..=r.min(m - 1) {
             sum += from[at(i)];
             count += 1;
         }
         for i in 0..m {
             to[at(i)] = sum / count as f32;
-            if i + R + 1 < m {
-                sum += from[at(i + R + 1)];
+            if i + r + 1 < m {
+                sum += from[at(i + r + 1)];
                 count += 1;
             }
-            if i >= R {
-                sum -= from[at(i - R)];
+            if i >= r {
+                sum -= from[at(i - r)];
                 count -= 1;
             }
         }
@@ -337,6 +566,34 @@ mod tests {
                         assert!(d > 0.0, "island {seed}: node ({i}, {j}) is {d} from the shore, in the sea");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_creek_narrows_toward_its_head_and_is_never_shut() {
+        for (seed, l, s) in each_island() {
+            let n = narrow_water(l);
+            let fine = l.fine as f32;
+            let depth = |k: usize| -s.at(((k % l.fw) as f32 + 0.5) / fine, ((k / l.fw) as f32 + 0.5) / fine);
+            let (mut heads, mut full) = (Vec::new(), Vec::new());
+            for k in (0..n.radius.len()).filter(|&k| n.radius[k].is_some()) {
+                match n.from_head[k] {
+                    Some(0) => heads.push(depth(k)),
+                    Some(d) if d as f32 >= NARROW_OVER => full.push(depth(k)),
+                    None => full.push(depth(k)),
+                    _ => {}
+                }
+            }
+            let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
+            assert!(heads.len() > 20 && full.len() > 20, "island {seed}: {} heads, {} nodes of full width", heads.len(), full.len());
+            // a creek's head is half as far from its banks as narrow water of the full width, or less
+            assert!(mean(&heads) < 0.6 * mean(&full), "island {seed}: heads {:.3} cells from the shore, the full width {:.3}", mean(&heads), mean(&full));
+            // and every node of the sea is water some way in from its banks: at a head's middle
+            // some 40 m or more, the water some 100 m across where it ends (its round end is as
+            // fine as the grid of 125 m holds it)
+            for k in (0..l.fw * l.fh).filter(|&k| sea(l, k)) {
+                assert!(depth(k) > 0.02, "island {seed}: the sea's node ({}, {}) is only {:.3} cells in from the shore", k % l.fw, k / l.fw, depth(k));
             }
         }
     }
@@ -418,8 +675,9 @@ mod tests {
 
     #[test]
     fn the_texture_holds_the_shore_at_its_middle() {
-        let s = Shore { w: 3, h: 1, sd: vec![-SPAN, 0.0, SPAN] };
+        let s = Shore { w: 3, h: 1, sd: vec![-SPAN, 0.0, SPAN], by_narrow: vec![0.0, 0.5, 1.0] };
         assert_eq!(s.bytes(), [0, 128, 255]);
+        assert_eq!(s.texels(), [0, 0, 128, 128, 255, 255]);
     }
 }
 

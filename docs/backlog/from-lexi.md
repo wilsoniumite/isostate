@@ -316,6 +316,14 @@ Lexi asked with note 100: "what'd be a good way to tackle the small inlets of wa
 
 The viewer's tests, here: 358 passed and 12 ignored. Two failed, and they fail on main as well: `back::tests::a_live_game_stands_its_universities_and_forgetting_gives_them_back` and `live::tests::the_work_charts_hold_what_the_core_kept`.
 
+### The thirteenth round (1 December 2026): narrow water thins out
+
+Lexi, on the twelfth round: "I like one-wide strips of water still thinning out like it did in the previous version, it should just keep the edges smoother as it does so, what do you think?" Cloud Claude agreed (the even strips looked dug, and the mesh's thinning, though it came of the coarse grid, looked right) and proposed: creeks narrowing to their heads, a little narrower at diagonal steps, never shut, wide water unchanged; strips that join two waters thinning only at their diagonal steps. She agreed. Built:
+
+- **Narrow water thins out** (Lexi, after the twelfth round). Water a node wide (the sea's nodes in no square of four of the sea's) is drawn by itself: its middle runs through its nodes as a smooth curve (through a node between two others, a curve from the middle of the way to the one to the middle of the way to the other), so a creek bends and does not turn corners. It is as wide as the core has it where it goes on (some 500 m), and narrows over its last three nodes to a creek's head, some 180 m across, ending in a soft point. Where it steps corner to corner it is a quarter narrower, and a strip that joins two waters thins there only. It is joined to the wide water with a little round. Its banks, where the mesh drew it wider and under the tide, are painted as land a beach's width back from the water (some 30 to 80 m), not as broad sand (`newland::shore::narrow_water`, `terrain.wesl`) ([before, the last round and now](../shots/contrib/lexi/narrow-r13.jpg)).
+
+The viewer's tests, here: 358 passed and 12 ignored. Three failed in the full run, and all three fail on main as well: the two of the twelfth round, and `carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`, which times itself and passed when run alone.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

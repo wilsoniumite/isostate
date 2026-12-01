@@ -292,6 +292,12 @@ fn shore_at(p: vec2<f32>) -> f32 {
     return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
 }
 
+// How near narrow water a spot is: 1 by it, 0 some 750 m from it (newland/shore.rs `by_narrow`).
+fn by_narrow(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    return textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).y;
+}
+
 // The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.
 fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
     let breakup = 0.5 + 0.5 * vnoise(p.x * 9.0 + t * 0.05, p.y * 9.0, 7);
@@ -1466,6 +1472,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let s = shore_at(p);
     let sw = max(fwidth(s), 1e-5);
     let sea_side = clamp(-s / sw + 0.5, 0.0, 1.0) * ground.sea_shore;
+    // by narrow water, the land a beach's width back from its shore is land however low the mesh
+    // lies there (the mesh drew narrow water wider than it is drawn)
+    let banks = smoothstep(0.015, 0.04, s) * by_narrow(p) * ground.sea_shore;
 
     // the parcel here (fields::parcel)
     let bl = locate(to_block(p));
@@ -1578,7 +1587,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // floor is land however low it lies
     // (on the new land, the sea's smooth shore decides which side is the sea's: the mesh's height
     // the rest, the beach and the land behind it)
-    let landk = max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)) * (1.0 - sea_side);
+    let landk = max(max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)), banks) * (1.0 - sea_side);
     let wetk = mix(clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0), sea_side, ground.sea_shore);
     let depth_w = clamp(-h, 0.0, 1.0);
     var col = select(

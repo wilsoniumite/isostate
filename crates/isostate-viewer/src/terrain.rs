@@ -322,16 +322,17 @@ pub fn smooth_shore(g: &Ground) -> f32 {
     g.laid.as_ref().is_some_and(|l| l.sea_shore.w > 0) as u8 as f32
 }
 
-/// The sea's shore drawn smooth (`newland::shore`), as the shaders read it, between texels: a
-/// byte a spot, sixteen spots to a cell, the shore at a half, the land above it and the sea below.
-/// (On the old kind of island, which has none, one texel of land, which nothing reads.)
+/// The sea's shore drawn smooth (`newland::shore`), as the shaders read it, between texels,
+/// sixteen to a cell: the distance from the shore, the shore at a half, the land above it and the
+/// sea below; and how near narrow water the spot is (`Shore::texels`). (On the old kind of island,
+/// which has none, one texel of land, which nothing reads.)
 pub fn shore_image(g: &Ground) -> Image {
     let (w, h, data) = match &g.laid {
-        Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.bytes()),
-        _ => (1, 1, vec![255]),
+        Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.texels()),
+        _ => (1, 1, vec![255, 0]),
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
-    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::R8Unorm, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }
