@@ -324,6 +324,31 @@ Lexi, on the twelfth round: "I like one-wide strips of water still thinning out 
 
 The viewer's tests, here: 358 passed and 12 ignored. Three failed in the full run, and all three fail on main as well: the two of the twelfth round, and `carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`, which times itself and passed when run alone.
 
+### The fourteenth round (1 December 2026): narrow water taut, and filled at a bend
+
+Lexi, on the thirteenth round, drew two cases (x land, o water). The first:
+
+```
+x x x
+x o x
+x o o
+```
+
+"Shouldn't the middle o (water) connect to both lower ones instead of just the bottom middle?" The second:
+
+```
+x x x           x x x x
+x o x           x o o x
+o x o           o x x o
+```
+
+"Should we maybe move the whole river down (in the middle) to run slightly lower?" Cloud Claude agreed with both and proposed filling the triangle of three water squares, and drawing the middle line pulled taut so long as every water square stays in the water and every land square dry; she agreed. Built:
+
+- **Narrow water pulled taut** (Lexi, the second case). The middle line of narrow water passes each node that goes on to two others where it is pulled, again and again, half way toward the middle of where it passes those two, as a rope pulled straight would be: no further from the node's middle than keeps it 60 m inside the water, and so long as the water keeps 90 m off the middle of every node of land about it. A strip that steps a node is drawn as a slant; one that goes up a node and down again runs lower between; bends of more than a node stay. A creek near its head, being narrow, has little room to move, so the short creeks about Melness hardly change; the longer ones of the test islands straighten (`Narrow::taut`).
+- **A creek's end filled at a bend** (Lexi, the first case). Where a square of four nodes has three of the sea's, and one of the two that meet only at its corner is the end of narrow water, sticking out from a bend, the triangle between the three is water, a little rounded, so the end joins both its neighbours. Elsewhere the taut line crosses such a corner by itself, and filling every such triangle widened every slanting creek and undid its narrowing, so it is not done there (`Narrow::threes`) ([the simulation, the last round and now, seen flat on three test islands](../shots/contrib/lexi/taut-r14.jpg)).
+
+The viewer's tests, here: 359 passed and 12 ignored; the same three as in the thirteenth round failed in the full run and fail on main as well, the carts' passing when run alone.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.
