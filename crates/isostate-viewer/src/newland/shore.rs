@@ -13,7 +13,8 @@
 //! 1. Each node is +1 if it is not sea and -1 if it is, and the field between
 //!    them is read straight across from node to node, as marching squares do.
 //!    Narrow water, a strip a node wide, is drawn by itself (`narrow_water`):
-//!    along a smooth curve through its nodes, pulled taut within them, as
+//!    along a smooth curve through its nodes, pulled taut within them but
+//!    kept to the outside of a bend, as
 //!    wide as the core has it where it goes on, narrowing over its last nodes
 //!    to a creek's head, a little narrower where it steps corner to corner,
 //!    never shut, a creek's end that sticks out from a bend joined across the
@@ -342,6 +343,14 @@ const COVER: f32 = 0.12;
 const CLEAR: f32 = 0.18;
 /// How far the triangle of a square of three of the sea's nodes is swollen, to round it, in nodes.
 const TRIANGLE: f32 = 0.08;
+/// How far the water's way must turn, in degrees, from two nodes before a corner to two after,
+/// for the corner to be a bend and not a step of a slanting strip ...
+const BEND_TURN: f32 = 60.0;
+/// ... and at a bend, how far outward its middle line is drawn from the node's middle, for each
+/// node of the water's half width: the inside of the bend then fills some three quarters of the
+/// way to the line between the nodes either side of it, where a creek's end joined across a
+/// corner fills all of it (`threes`).
+const BEND_OUT: f32 = 1.0;
 
 /// The narrow water: the sea's nodes that lie in no square of four of the sea's, a strip a node
 /// wide, and how wide each is drawn.
@@ -357,6 +366,11 @@ pub struct Narrow {
     /// per node: where the narrow water's middle line passes it, in nodes (`taut`); the node's
     /// middle for any other
     pub at: Vec<(f32, f32)>,
+    /// per node: a node of narrow water where it turns at a bend: it goes on to two others of
+    /// narrow water, one beside it and one above or below, neither the water's end, and its way turns by
+    /// more than `BEND_TURN` from two nodes before it to two after (a step of a slanting strip
+    /// turns back again within that, and is no bend)
+    pub bend: Vec<bool>,
     /// the squares of nodes (i, j of the first) with three of the sea's nodes where one of the two
     /// that meet only at a corner is the end of narrow water, sticking out from a bend: the
     /// triangle between the three is water (Lexi, after the thirteenth round: "Shouldn't the middle
@@ -433,8 +447,33 @@ pub fn narrow_water(l: &NewLand) -> Narrow {
             [a, c].iter().any(|&k| is_narrow[k] && links[k].len() <= 1)
         })
         .collect();
-    let centres = (0..n).map(|k| ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5)).collect();
-    let mut narrow = Narrow { radius, links, from_head, at: centres, threes };
+    let centre = |k: usize| ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5);
+    let chain = |k: usize| is_narrow[k] && links[k].len() == 2;
+    let end = |k: usize| is_narrow[k] && links[k].len() <= 1;
+    // the node two along: past `m`, coming from `k`, where the water goes on; else `m`
+    let beyond = |k: usize, m: usize| if chain(m) { links[m].iter().copied().find(|&x| x != k).unwrap_or(m) } else { m };
+    let bend: Vec<bool> = (0..n)
+        .map(|k| {
+            if !chain(k) {
+                return false;
+            }
+            let (a, c) = (links[k][0], links[k][1]);
+            let (pa, pk, pc) = (centre(a), centre(k), centre(c));
+            // one way beside it and one above or below: a corner
+            let corner = (pa.0 - pk.0).abs() + (pa.1 - pk.1).abs() == 1.0 && (pc.0 - pk.0).abs() + (pc.1 - pk.1).abs() == 1.0 && (pa.0 - pc.0).abs() == 1.0;
+            if !corner || end(a) || end(c) || !is_narrow[a] || !is_narrow[c] {
+                return false;
+            }
+            let (pa2, pc2) = (centre(beyond(k, a)), centre(beyond(k, c)));
+            let (before, after) = ((pk.0 - pa2.0, pk.1 - pa2.1), (pc2.0 - pk.0, pc2.1 - pk.1));
+            let cos = (before.0 * after.0 + before.1 * after.1) / ((before.0.powi(2) + before.1.powi(2)).sqrt() * (after.0.powi(2) + after.1.powi(2)).sqrt());
+            cos < BEND_TURN.to_radians().cos()
+        })
+        .collect();
+    // (for pictures of the change: `SHORE_NO_BENDS` draws every bend as a step, as before)
+    let bend = if cfg!(test) && std::env::var_os("SHORE_NO_BENDS").is_some() { vec![false; n] } else { bend };
+    let centres = (0..n).map(centre).collect();
+    let mut narrow = Narrow { radius, links, from_head, at: centres, bend, threes };
     narrow.taut(l);
     narrow
 }
@@ -517,16 +556,39 @@ impl Narrow {
     /// pulled straight would be, so long as the node's own middle stays in its water and the water
     /// keeps off every node of land (`fits`). A step of a node is drawn as a slant, a strip that
     /// goes up a node and down again runs lower between; bends of more than a node stay.
+    ///
+    /// But at a bend (`bends`) the water keeps to the outside of it, as a river's channel does,
+    /// the land building out on the inside (Lexi, after the fourteenth round, asking whether the
+    /// inside of a bend should be shallower than a creek's end joined across a corner): the line
+    /// there is pulled toward a spot `BEND_OUT` of its width outward from the node's middle.
     fn taut(&mut self, l: &NewLand) {
         const ROUNDS: usize = 10;
         let chain: Vec<usize> = (0..self.radius.len()).filter(|&k| self.radius[k].is_some() && self.links[k].len() == 2).collect();
+        let centre = |k: usize| ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5);
+        let outward: Vec<Option<(f32, f32)>> = (0..self.radius.len())
+            .map(|k| {
+                if !self.bend[k] {
+                    return None;
+                }
+                let (b, a, c) = (centre(k), centre(self.links[k][0]), centre(self.links[k][1]));
+                // from the node's middle toward the inside corner, and as far the other way
+                let (ux, uz) = ((a.0 + c.0) * 0.5 - b.0, (a.1 + c.1) * 0.5 - b.1);
+                let len = (ux * ux + uz * uz).sqrt();
+                let out = BEND_OUT * self.radius[k].unwrap() / len;
+                Some((b.0 - ux * out, b.1 - uz * out))
+            })
+            .collect();
         for _ in 0..ROUNDS {
             for &k in &chain {
-                let c = ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5);
+                let c = centre(k);
                 let (a, b) = (self.at[self.links[k][0]], self.at[self.links[k][1]]);
                 let old = self.at[k];
-                let mut want = (old.0 + 0.5 * ((a.0 + b.0) * 0.5 - old.0), old.1 + 0.5 * ((a.1 + b.1) * 0.5 - old.1));
-                let room = (self.radius[k].unwrap() - COVER).max(0.0);
+                let to = outward[k].unwrap_or(((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5));
+                let mut want = (old.0 + 0.5 * (to.0 - old.0), old.1 + 0.5 * (to.1 - old.1));
+                // (at a bend the line's curve passes much nearer the node's middle than the spot it
+                // is drawn toward, and `fits` holds the node in the water: the spot may go as far
+                // as the water's half width)
+                let room = if self.bend[k] { self.radius[k].unwrap() } else { (self.radius[k].unwrap() - COVER).max(0.0) };
                 let off = ((want.0 - c.0).powi(2) + (want.1 - c.1).powi(2)).sqrt();
                 if off > room {
                     want = (c.0 + (want.0 - c.0) * room / off, c.1 + (want.1 - c.1) * room / off);
@@ -724,8 +786,10 @@ mod tests {
                 chain += 1;
                 let c = ((k % l.fw) as f32 + 0.5, (k / l.fw) as f32 + 0.5);
                 let off = ((n.at[k].0 - c.0).powi(2) + (n.at[k].1 - c.1).powi(2)).sqrt();
-                // never further from the node's middle than keeps it in the water
-                assert!(off <= n.radius[k].unwrap() - COVER + 1e-4, "island {seed}: the line moved {off} from node ({}, {})", k % l.fw, k / l.fw);
+                // never further from the node's middle than keeps it in the water (at a bend, whose
+                // curve passes much nearer the middle than the spot it is drawn toward, its half width)
+                let room = if n.bend[k] { n.radius[k].unwrap() } else { n.radius[k].unwrap() - COVER };
+                assert!(off <= room + 1e-4, "island {seed}: the line moved {off} from node ({}, {})", k % l.fw, k / l.fw);
                 moved += (off > 0.05) as usize;
             }
             // a good share of the narrow water's nodes are where it steps or bends, and is drawn straighter
@@ -735,6 +799,55 @@ mod tests {
                 assert!(s.at((i as f32 + 1.0) / fine, (j as f32 + 1.0) / fine) < 0.0, "island {seed}: the square at ({i}, {j}) has three of the sea's nodes and land in its middle");
             }
         }
+    }
+
+    #[test]
+    fn the_inside_of_a_bend_is_shallower_than_a_creek_s_end_joined_across_a_corner() {
+        let (mut bends, mut ends) = (Vec::new(), Vec::new());
+        for (_, l, s) in each_island() {
+            let n = narrow_water(l);
+            let fine = l.fine as f32;
+            for j in 0..l.fh - 1 {
+                for i in 0..l.fw - 1 {
+                    let ks = [j * l.fw + i, j * l.fw + i + 1, (j + 1) * l.fw + i, (j + 1) * l.fw + i + 1];
+                    if ks.iter().filter(|&&k| sea(l, k)).count() != 3 {
+                        continue;
+                    }
+                    let land = ks.iter().position(|&k| !sea(l, k)).unwrap();
+                    let (b, d) = (ks[3 - land], ks[land]);
+                    if n.radius[b].is_none() {
+                        continue;
+                    }
+                    // (land with the water on three sides or four, a point or an islet, is narrowed
+                    // from the far side too: left out)
+                    let (di, dj) = ((d % l.fw) as isize, (d / l.fw) as isize);
+                    let wet = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter(|&&(a, c)| sea(l, ((dj + c) * l.fw as isize + di + a) as usize)).count();
+                    if wet >= 3 {
+                        continue;
+                    }
+                    // how far the water reaches from the corner's node toward the land inside it,
+                    // against the way to the line between the nodes either side (1: that line)
+                    let (bx, bz, dx, dz) = ((b % l.fw) as f32 + 0.5, (b / l.fw) as f32 + 0.5, di as f32 + 0.5, dj as f32 + 0.5);
+                    let mut far = 0.0;
+                    for k in 0..=100 {
+                        let t = k as f32 / 100.0;
+                        if s.at((bx + (dx - bx) * t) / fine, (bz + (dz - bz) * t) / fine) > 0.0 {
+                            break;
+                        }
+                        far = t / 0.5;
+                    }
+                    if n.threes.contains(&(i, j)) {
+                        ends.push(far);
+                    } else if n.bend[b] {
+                        bends.push(far);
+                    }
+                }
+            }
+        }
+        let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
+        eprintln!("{} bends reach {:.2} of the way into their corners, {} ends joined across a corner {:.2}", bends.len(), mean(&bends), ends.len(), mean(&ends));
+        assert!(bends.len() >= 8 && ends.len() >= 60, "{} bends, {} ends", bends.len(), ends.len());
+        assert!(mean(&bends) < 0.8 && mean(&bends) < mean(&ends) - 0.25, "bends {:.2}, ends {:.2}", mean(&bends), mean(&ends));
     }
 
     #[test]
@@ -861,7 +974,15 @@ mod picture {
                     }
                 }
             }
-            let (cx, cz, _) = best;
+            let (mut cx, mut cz, _) = best;
+            // (or the stretch asked for: SHORE_AT=seed:x:z, in cells)
+            if let Some(v) = std::env::var("SHORE_AT").ok().map(|a| a.split(':').filter_map(|x| x.parse::<usize>().ok()).collect::<Vec<_>>()) {
+                if v.len() == 3 && v[0] as u64 == isle.seed {
+                    (cx, cz) = (v[1], v[2]);
+                } else if v.len() == 3 {
+                    continue;
+                }
+            }
             let (pw, ph) = (ww * px, wh * px);
             let gap = 12;
             let (iw, ih) = (3 * pw + 2 * gap, ph);

@@ -349,6 +349,30 @@ o x o           o x x o
 
 The viewer's tests, here: 359 passed and 12 ignored; the same three as in the thirteenth round failed in the full run and fail on main as well, the carts' passing when run alone.
 
+### The fifteenth round (1 December 2026): the inside of a bend shallower
+
+Lexi, on the fourteenth round:
+
+```
+x o x
+x o x
+x o o
+```
+
+"Should the triangle be shallower in [that] than
+
+```
+x x x
+x o x
+x o o
+```
+
+?" Cloud Claude measured it on the three test islands: it was the other way round. Water a node wide going on round a bend at its full width reached some 120% of the way into the corner (100% being the line between the two water squares either side), against 110% for a creek's end joined across the corner. Its width, a node, fills a right-angled corner by itself, and the line pulled taut cut the corner further. Cloud Claude proposed keeping the water to the outside of a real bend, as a river's channel does, and leaving the steps of a slanting creek to be pulled straight and the creek ends filled. She agreed. Built:
+
+- **The inside of a bend shallower** (Lexi, after the fourteenth round). A bend is a node of narrow water between two others of narrow water, one beside it and one above or below, neither an end, where the water's way turns by more than 60 degrees from two nodes before to two after. A step of a slanting creek turns back within that and is not a bend. At a bend the middle line is drawn toward a spot outward of the node's middle by its half width, so the water swings to the outside of the corner and the land holds the inside. On the three test islands the bends' water now reaches some 65% of the way into the corner, the filled creek ends 110%. Where the land inside a corner has water on three sides or four (a point or an islet), it is narrowed from the far side too, and is left out of that count (`Narrow::bend`, `Narrow::taut`) ([the simulation, the last round and now, seen flat](../shots/contrib/lexi/bends-r15.jpg)).
+
+The viewer's tests, here: 361 passed and 12 ignored; the two failed that fail on main as well (`back::…universities…`, `live::…work_charts…`).
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.
