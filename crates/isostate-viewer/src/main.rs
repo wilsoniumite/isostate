@@ -74,6 +74,7 @@ mod town_ideas;
 // MAKING: a town's making as a panel (town_flow.rs)
 mod town_flow;
 mod traffic;
+mod stock;
 mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
@@ -937,16 +938,52 @@ struct InspectPanel;
 #[derive(Component)]
 pub struct InspectBody;
 
+/// The rolling stock's meshes (stock.rs), each van colour's its own, the couplings', and the
+/// material they share.
 #[derive(Resource)]
 struct TrainAssets {
-    mesh: Handle<Mesh>,
+    engine: Handle<Mesh>,
+    tender: Handle<Mesh>,
+    coal: Handle<Mesh>,
+    vans: Vec<Handle<Mesh>>,
+    carriage: Handle<Mesh>,
+    coupling: Handle<Mesh>,
     mat: Handle<StandardMaterial>,
+}
+
+impl TrainAssets {
+    fn new(lk: &look::Look, meshes: &mut Assets<Mesh>, mat: Handle<StandardMaterial>) -> TrainAssets {
+        let mut add = |k: stock::Kind| meshes.add(meshkit::into_mesh(stock::mesh(k, lk)));
+        let vans = (0..lk.vehicles.wagons.len().max(1)).map(|c| add(stock::Kind::Van(c as u8))).collect();
+        TrainAssets {
+            engine: add(stock::Kind::Engine),
+            tender: add(stock::Kind::Tender),
+            coal: add(stock::Kind::Coal),
+            vans,
+            carriage: add(stock::Kind::Carriage),
+            coupling: meshes.add(meshkit::into_mesh(stock::coupling_mesh(lk))),
+            mat,
+        }
+    }
+
+    fn mesh_of(&self, k: stock::Kind) -> Handle<Mesh> {
+        match k {
+            stock::Kind::Engine => self.engine.clone(),
+            stock::Kind::Tender => self.tender.clone(),
+            stock::Kind::Coal => self.coal.clone(),
+            stock::Kind::Van(c) => self.vans[c as usize % self.vans.len()].clone(),
+            stock::Kind::Carriage => self.carriage.clone(),
+        }
+    }
 }
 
 /// The year's railway lines, and where they meet (`trains::joins`).
 #[derive(Resource, Default)]
 struct Rails(Vec<trains::TrainPath>, trains::Joins);
 
+/// A train: where its engine's nose is, on which line and how far along it, going which way and
+/// how fast; its vehicles, the engine first (stock.rs), and the entities that draw them and the
+/// couplings between them; and the track behind its nose they stand on (`trains::Trail`).
 #[derive(Component)]
 struct Train {
     path: usize,
@@ -956,9 +993,18 @@ struct Train {
     /// its own number, for the junctions it chooses at, and how many it has come to
     seed: u32,
     legs: u32,
-    /// how long it still waits at a terminus, in seconds
+    /// how long it still waits at a terminus, in seconds, and whether it turns about when it has
+    turn: bool,
     wait: f32,
+    consist: Vec<stock::Kind>,
+    bodies: Vec<Entity>,
+    couplings: Vec<Entity>,
+    trail: trains::Trail,
 }
+
+/// A vehicle of a train, or a coupling, drawn: it goes with its train (`Train`).
+#[derive(Component)]
+struct TrainPart;
 
 /// How long a train waits at a terminus before it turns back, in seconds.
 const TERMINUS_WAIT: f32 = 2.0;
@@ -1635,7 +1681,7 @@ fn setup_world(
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, ..1, &mut drawers);
     commands.insert_resource(SeasonMats { terrain: terrain_mat, trees: tree_mat, rivers: river_mat, built: [built_mat.clone(), yards_mat.clone()], smoke: smoke_mat.clone(), forced: forced.0 });
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 1..3, &mut drawers);
-    commands.insert_resource(TrainAssets { mesh: meshes.add(meshkit::into_mesh(trains::train_mesh(lk))), mat: vc.clone() });
+    commands.insert_resource(TrainAssets::new(lk, &mut meshes, vc.clone()));
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
     commands.insert_resource(mats);
     commands.insert_resource(Handles { year_cells, year_field, meshes: meshes_of_year, drawers });
@@ -3057,36 +3103,68 @@ fn inspect_panel(
     }
 }
 
-fn move_trains(time: Res<Time>, rails: Res<Rails>, mut q: Query<(&mut Train, &mut Transform)>) {
+fn move_trains(time: Res<Time>, rails: Res<Rails>, mut q: Query<&mut Train>, mut parts: Query<&mut Transform, With<TrainPart>>) {
     let _frames = frames::span(frames::Sys::Traffic);
     let dt = time.delta_secs().min(0.1);
-    for (mut t, mut tf) in &mut q {
+    for mut t in &mut q {
+        let t = &mut *t;
+        let (_, length) = stock::spans(&t.consist);
         if t.wait > 0.0 {
             t.wait -= dt;
-            continue;
+            if t.wait > 0.0 || !t.turn {
+                continue;
+            }
+            // the engine runs round its train at the terminus: it leads from the far end now, the
+            // vehicles behind it the other way about, and the tender still behind it
+            let tail = t.trail.mark_back(length);
+            t.trail = t.trail.turned(length);
+            (t.path, t.s, t.dir) = (tail.path, tail.s, -tail.dir);
+            t.consist[2..].reverse();
+            t.bodies[2..].reverse();
+            t.turn = false;
+        } else {
+            if t.speed == 0.0 {
+                continue;
+            }
+            let Some(p) = rails.0.get(t.path) else { continue };
+            let (from, s0) = (t.path, t.s);
+            t.s += t.dir * t.speed * dt;
+            // at the end of its line: on along another that meets it there, or at a terminus a wait
+            let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
+            if let Some((end, over)) = end {
+                let edge = if end == 1 { p.len } else { 0.0 };
+                t.trail.lay(p, from, s0, edge, t.dir);
+                t.legs = t.legs.wrapping_add(1);
+                let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
+                match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n))) {
+                    Some((q, e, next)) => {
+                        let entry = if e == 0 { 0.0 } else { next.len };
+                        (t.path, t.s, t.dir) = if e == 0 { (q, over.min(next.len), 1.0) } else { (q, (next.len - over).max(0.0), -1.0) };
+                        t.trail.lay(next, q, entry, t.s, t.dir);
+                    }
+                    None => {
+                        t.s = edge;
+                        t.wait = TERMINUS_WAIT;
+                        t.turn = true;
+                    }
+                }
+            } else {
+                t.trail.lay(p, from, s0, t.s, t.dir);
+            }
+            t.trail.trim(length + 0.05);
         }
-        let Some(p) = rails.0.get(t.path) else { continue };
-        t.s += t.dir * t.speed * dt;
-        // at the end of its line: on along another that meets it there, or at a terminus back after a wait
-        let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
-        if let Some((end, over)) = end {
-            t.legs = t.legs.wrapping_add(1);
-            let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
-            match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n.len))) {
-                Some((q, e, len)) => {
-                    t.path = q;
-                    (t.s, t.dir) = if e == 0 { (over.min(len), 1.0) } else { ((len - over).max(0.0), -1.0) };
-                }
-                None => {
-                    (t.s, t.dir) = if end == 1 { (p.len, -1.0) } else { (0.0, 1.0) };
-                    t.wait = TERMINUS_WAIT;
-                }
+        let (bodies, couplings) = stock::place(&t.consist, |d| t.trail.back(d));
+        for (e, (at, rot)) in t.bodies.iter().zip(bodies) {
+            if let Ok(mut tf) = parts.get_mut(*e) {
+                tf.translation = at;
+                tf.rotation = rot;
             }
         }
-        let Some(p) = rails.0.get(t.path) else { continue };
-        let (pos, yaw) = p.at(t.s);
-        tf.translation = pos;
-        tf.rotation = Quat::from_rotation_y(yaw + if t.dir < 0.0 { std::f32::consts::PI } else { 0.0 });
+        for (e, (at, rot, len)) in t.couplings.iter().zip(couplings) {
+            if let Ok(mut tf) = parts.get_mut(*e) {
+                *tf = Transform { translation: at, rotation: rot, scale: Vec3::new(len, 1.0, 1.0) };
+            }
+        }
     }
 }
 

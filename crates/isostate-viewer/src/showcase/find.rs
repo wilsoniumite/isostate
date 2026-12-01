@@ -197,7 +197,8 @@ mod tests {
         assert_eq!(all[big].what, What::Thing);
         assert_eq!(all[big].within, Some(coke));
         assert!(find(&all, "the L-bend").is_some_and(|i| all[i].what == What::Place));
-        assert!(find(&all, "a train").is_some_and(|i| all[i].what == What::Vehicle));
+        assert!(find(&all, "american engine").is_some_and(|i| all[i].what == What::Vehicle));
+        assert!(find(&all, "passenger carriage").is_some_and(|i| all[i].what == What::Vehicle));
         assert!(find(&all, "no such thing at all").is_none());
         // each thing lies in what it is in
         for f in &all {

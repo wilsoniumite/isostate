@@ -5,6 +5,13 @@
 //! (Lexi's note 76, on her branch `contrib/lexi`: "give them nodes … and
 //! randomly go between them rather than just bouncing back and forth between
 //! the same two intersections").
+//!
+//! A train is an engine, its tender and a few vehicles behind them, each its
+//! own (stock.rs; Lexi 104). Its vehicles stand on the track behind its nose,
+//! which it lays as it goes, across junctions (`Trail`); at a terminus the
+//! engine runs round its train and leads it back the other way.
+
+use std::collections::VecDeque;
 
 use bevy::math::Vec3;
 
@@ -300,21 +307,181 @@ impl TrainPath {
     }
 }
 
-/// A locomotive and three wagons, pointing along +x, centred on the engine.
-pub fn train_mesh(lk: &Look) -> Builder {
-    let mut b = Builder::default();
-    let green = *lk.vehicles.engine;
-    let black = *lk.vehicles.engine_black;
-    b.block(Vec3::new(0.008, 0.0, 0.0), 0.05, 0.02, 0.02, 0.0, green, Some(green), 0.0);
-    b.block(Vec3::new(-0.014, 0.0, 0.0), 0.016, 0.022, 0.034, 0.0, green, Some(black), 0.0);
-    b.frustum(Vec3::new(0.026, 0.02, 0.0), 0.0045, 0.0055, 0.016, 6, black, Some(black));
-    b.ball(Vec3::new(0.036, 0.048, 0.0), 0.009, 0.007, 6, 3, *lk.smoke.steam, 0.3);
-    b.ball(Vec3::new(0.05, 0.056, 0.004), 0.007, 0.006, 6, 3, *lk.smoke.puff, 1.1);
-    for (i, c) in lk.vehicles.wagons.iter().enumerate() {
-        let x = -0.05 - 0.036 * i as f32;
-        b.block(Vec3::new(x, 0.0, 0.0), 0.03, 0.019, 0.018, 0.0, **c, Some(**c), 0.0);
+/// A point of the track a train has gone over: where it is, on which line and how far along it,
+/// and which way along that line the train went.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub at: Vec3,
+    pub path: usize,
+    pub s: f32,
+    pub dir: f32,
+}
+
+/// The track behind a train's nose, the nose first: what its vehicles stand on (Lexi 104: "make it
+/// so a train puts these together with bendable connections ... and that the trains handle curves
+/// of the track well"). It is laid as the nose goes, the line's own corners and the nose's place,
+/// on across a junction to the next line, and kept a little longer than the train.
+#[derive(Clone, Debug, Default)]
+pub struct Trail {
+    pub marks: VecDeque<Mark>,
+}
+
+impl Trail {
+    fn push(&mut self, m: Mark) {
+        match self.marks.front_mut() {
+            Some(f) if f.at.distance(m.at) < 1e-6 => *f = m,
+            _ => self.marks.push_front(m),
+        }
     }
-    b
+
+    /// Lay the track the nose has gone over on line `path` (`p`), from `s0` to `s1`, going along
+    /// the line by `dir`: the line's corners passed, in the order passed, and the nose's place.
+    pub fn lay(&mut self, p: &TrainPath, path: usize, s0: f32, s1: f32, dir: f32) {
+        let mark = |s: f32, at: Vec3| Mark { at, path, s, dir };
+        if s1 >= s0 {
+            for i in 0..p.pts.len() {
+                if p.cum[i] > s0 && p.cum[i] < s1 {
+                    self.push(mark(p.cum[i], p.pts[i]));
+                }
+            }
+        } else {
+            for i in (0..p.pts.len()).rev() {
+                if p.cum[i] < s0 && p.cum[i] > s1 {
+                    self.push(mark(p.cum[i], p.pts[i]));
+                }
+            }
+        }
+        self.push(mark(s1, p.at(s1).0));
+    }
+
+    /// Keep the trail `keep` long behind the nose, and no longer.
+    pub fn trim(&mut self, keep: f32) {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            along += self.marks[i - 1].at.distance(self.marks[i].at);
+            if along >= keep {
+                self.marks.truncate(i + 1);
+                return;
+            }
+        }
+    }
+
+    /// The mark `d` behind the nose, its place along its line found between the two marks about it
+    /// when they are on one line (else the nearer of them); past the trail's end, its last.
+    pub fn mark_back(&self, d: f32) -> Mark {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            let (a, b) = (self.marks[i - 1], self.marks[i]);
+            let seg = a.at.distance(b.at);
+            if along + seg >= d && seg > 0.0 {
+                let t = ((d - along) / seg).clamp(0.0, 1.0);
+                if a.path == b.path {
+                    return Mark { at: a.at.lerp(b.at, t), path: b.path, s: a.s + (b.s - a.s) * t, dir: b.dir };
+                }
+                return if t < 0.5 { a } else { b };
+            }
+            along += seg;
+        }
+        self.marks.back().copied().unwrap_or(Mark { at: Vec3::ZERO, path: 0, s: 0.0, dir: 1.0 })
+    }
+
+    /// The point of the track `d` behind the nose; past the trail's end, straight on along its
+    /// last stretch.
+    pub fn back(&self, d: f32) -> Vec3 {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            let (a, b) = (self.marks[i - 1].at, self.marks[i].at);
+            let seg = a.distance(b);
+            if along + seg >= d && seg > 0.0 {
+                return a.lerp(b, ((d - along) / seg).clamp(0.0, 1.0));
+            }
+            along += seg;
+        }
+        match (self.marks.len(), self.marks.back()) {
+            (n, Some(last)) if n >= 2 => {
+                let before = self.marks[n - 2].at;
+                last.at + (last.at - before).normalize_or_zero() * (d - along).max(0.0)
+            }
+            (_, Some(last)) => last.at,
+            _ => Vec3::ZERO,
+        }
+    }
+
+    /// The trail turned about `d` behind the nose, as a train turns at a terminus with its engine
+    /// at the other end: the track from there to the nose, the other way, gone over the other way.
+    pub fn turned(&self, d: f32) -> Trail {
+        let tail = self.mark_back(d);
+        let mut kept = vec![];
+        let mut along = 0.0;
+        for i in 0..self.marks.len() {
+            if i > 0 {
+                along += self.marks[i - 1].at.distance(self.marks[i].at);
+            }
+            if along >= d {
+                break;
+            }
+            kept.push(self.marks[i]);
+        }
+        kept.push(tail);
+        Trail { marks: kept.into_iter().rev().map(|m| Mark { dir: -m.dir, ..m }).collect() }
+    }
+
+    /// A trail laid back from a train's nose at `s` along line `path`, going along it by `dir`,
+    /// `length` long: back along the line, and at a junction on along the line that goes on
+    /// straightest from it, as the train would have come.
+    pub fn behind(paths: &[TrainPath], joins: &Joins, path: usize, s: f32, dir: f32, length: f32) -> Trail {
+        let mut out = Trail::default();
+        let (mut p, mut s, mut dir) = (path, s, dir);
+        let mut along = 0.0;
+        let mut last: Option<Vec3> = None;
+        for _ in 0..32 {
+            let Some(line) = paths.get(p) else { break };
+            // back along the line, toward its start if the train goes up it
+            let end = if dir > 0.0 { 0.0 } else { line.len };
+            let mut pts: Vec<(f32, Vec3)> = vec![(s, line.at(s).0)];
+            if dir > 0.0 {
+                pts.extend((0..line.pts.len()).rev().filter(|&i| line.cum[i] < s).map(|i| (line.cum[i], line.pts[i])));
+            } else {
+                pts.extend((0..line.pts.len()).filter(|&i| line.cum[i] > s).map(|i| (line.cum[i], line.pts[i])));
+            }
+            for (ps, at) in pts {
+                if let Some(l) = last {
+                    along += l.distance(at);
+                }
+                if last.is_none_or(|l| l.distance(at) > 1e-6) {
+                    out.marks.push_back(Mark { at, path: p, s: ps, dir });
+                }
+                last = Some(at);
+                if along >= length {
+                    return out;
+                }
+            }
+            // on at the junction behind, along the line that goes on straightest
+            let e = if end == 0.0 { 0 } else { 1 };
+            let n = line.pts.len();
+            if n < 2 {
+                break;
+            }
+            let into = if e == 0 { line.pts[0] - line.pts[1] } else { line.pts[n - 1] - line.pts[n - 2] }.normalize_or_zero();
+            let next = joins.get(p).map(|j| &j[e]).and_then(|cands| {
+                cands.iter().copied().max_by(|&(a, ae), &(b, be)| {
+                    let out_of = |q: usize, qe: usize| {
+                        let l = &paths[q];
+                        let m = l.pts.len();
+                        if m < 2 {
+                            return -2.0;
+                        }
+                        if qe == 0 { l.pts[1] - l.pts[0] } else { l.pts[m - 2] - l.pts[m - 1] }.normalize_or_zero().dot(into)
+                    };
+                    out_of(a, ae).total_cmp(&out_of(b, be))
+                })
+            });
+            let Some((q, qe)) = next else { break };
+            // (the train came along that line toward the junction)
+            (p, s, dir) = if qe == 0 { (q, 0.0, -1.0) } else { (q, paths[q].len, 1.0) };
+        }
+        out
+    }
 }
 
 /// A covered cart and its horse, pointing along +x.
@@ -345,6 +512,31 @@ mod tests {
 
     fn line(pts: &[(f32, f32)]) -> TrainPath {
         TrainPath::new(pts.iter().map(|&(x, z)| Vec3::new(x, 0.0, z)).collect()).unwrap()
+    }
+
+    #[test]
+    fn a_train_s_trail_follows_it_round_a_junction_and_turns_about_at_a_terminus() {
+        // two lines meeting at a right angle at (1, 0): along x, then along z
+        let paths = [line(&[(0.0, 0.0), (0.5, 0.0), (1.0, 0.0)]), line(&[(1.0, 0.0), (1.0, 0.5), (1.0, 1.0)])];
+        let mut t = Trail::default();
+        t.lay(&paths[0], 0, 0.2, 1.0, 1.0);
+        t.lay(&paths[1], 1, 0.0, 0.3, 1.0);
+        // the nose at (1, 0.3): 0.3 back is the corner, 0.5 back is (0.8, 0) on the first line
+        let near = |a: Vec3, x: f32, z: f32| a.distance(Vec3::new(x, 0.0, z)) < 1e-4;
+        assert!(near(t.back(0.0), 1.0, 0.3) && near(t.back(0.3), 1.0, 0.0) && near(t.back(0.5), 0.8, 0.0));
+        let m = t.mark_back(0.5);
+        assert!(m.path == 0 && (m.s - 0.8).abs() < 1e-4, "{m:?}");
+        // turned about 0.5 back, as at a terminus: the nose is there now, going back down the first
+        // line, and the trail runs on to where the nose was
+        let u = t.turned(0.5);
+        assert!(near(u.back(0.0), 0.8, 0.0) && near(u.back(0.5), 1.0, 0.3));
+        assert_eq!(u.marks[0].dir, -1.0);
+        // laid back from a nose: across the junction behind it, as the train came
+        let b = Trail::behind(&paths, &joins(&paths), 1, 0.3, 1.0, 0.5);
+        assert!(near(b.back(0.5), 0.8, 0.0), "{:?}", b.back(0.5));
+        // and kept no longer than it is asked to be
+        t.trim(0.2);
+        assert_eq!(t.marks.len(), 2);
     }
 
     #[test]

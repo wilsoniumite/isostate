@@ -295,9 +295,26 @@ pub struct Bridges {
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Vehicles {
+    /// the engine's cab and its tender
     pub engine: Colour,
     pub engine_black: Colour,
+    /// the iron jacket of the engine's boiler, its brass, and its red (the wheels, the cowcatcher)
+    pub engine_jacket: Colour,
+    pub engine_brass: Colour,
+    pub engine_red: Colour,
+    /// the goods vans, each in one of these
     pub wagons: Vec<Colour>,
+    pub van_roof: Colour,
+    /// the coal wagons' wood, and coal
+    pub coal_wagon: Colour,
+    pub coal: Colour,
+    /// the passenger carriages: their paint, their gold lining, their roofs
+    pub carriage: Colour,
+    pub carriage_lining: Colour,
+    pub carriage_roof: Colour,
+    /// windows, and the headlamp's lens
+    pub window: Colour,
+    pub window_lit: Colour,
     pub cart_wood: Colour,
     pub cart_canvas: Colour,
     pub cart_wheels: Colour,

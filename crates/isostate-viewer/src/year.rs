@@ -34,7 +34,7 @@ use crate::meshkit::{self, Builder};
 use crate::replay::Replay;
 use crate::world::{Ground, YearLand};
 use crate::{frames, handover, network, scatter, terrain, trains, world};
-use crate::{non_empty, season_phase, timing, BareLimbs, Data, Evergreen, ForcedSeason, Handles, Leaves, Orbit, Rails, SeasonClock, Timeline, Train, TrainAssets};
+use crate::{non_empty, season_phase, timing, BareLimbs, Data, Evergreen, ForcedSeason, Handles, Leaves, Orbit, Rails, SeasonClock, Timeline, Train, TrainAssets, TrainPart};
 
 /// One kind of mesh a year's scenery hands to the card.
 #[derive(Clone, Copy)]
@@ -715,7 +715,7 @@ pub fn rebuild_year(
     mut hand: ResMut<handover::HandOver>,
     season: Res<SeasonClock>,
     forced: Res<ForcedSeason>,
-    old_trains: Query<Entity, With<Train>>,
+    old_trains: Query<Entity, Or<(With<Train>, With<TrainPart>)>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     let _frames = frames::span(frames::Sys::Scenery);
@@ -808,14 +808,24 @@ pub fn rebuild_year(
                     for i in 0..count {
                         let pin = pins.as_ref().and_then(|v| v.iter().find(|q| q.0 == pi)).filter(|_| i == 0);
                         let s = pin.map_or(p.len * (i as f32 + 0.5) / count as f32, |q| q.1);
-                        let (pos, yaw) = p.at(s);
                         let dir = if (pi + i) % 2 == 0 { 1.0 } else { -1.0 };
-                        commands.spawn((
-                            Mesh3d(ta.mesh.clone()),
-                            MeshMaterial3d(ta.mat.clone()),
-                            Transform::from_translation(pos).with_rotation(Quat::from_rotation_y(yaw + if dir < 0.0 { std::f32::consts::PI } else { 0.0 })),
-                            Train { path: pi, s, dir, speed: if pins.is_some() { 0.0 } else { 0.5 + 0.3 * world::hash2(pi as i32, i as i32, 3) }, seed: (pi * 3 + i) as u32, legs: 0, wait: 0.0 },
-                        ));
+                        // the train made up (stock.rs), standing on the track behind its nose
+                        let seed = (pi * 3 + i) as u32;
+                        let consist = crate::stock::consist(seed, ta.vans.len());
+                        let (_, length) = crate::stock::spans(&consist);
+                        let trail = trains::Trail::behind(&rails.0, &rails.1, pi, s, dir, length + 0.05);
+                        let (bodies, couplings) = crate::stock::place(&consist, |d| trail.back(d));
+                        let bodies: Vec<Entity> = consist
+                            .iter()
+                            .zip(bodies)
+                            .map(|(&k, (at, rot))| commands.spawn((Mesh3d(ta.mesh_of(k)), MeshMaterial3d(ta.mat.clone()), Transform::from_translation(at).with_rotation(rot), TrainPart)).id())
+                            .collect();
+                        let couplings: Vec<Entity> = couplings
+                            .into_iter()
+                            .map(|(at, rot, len)| commands.spawn((Mesh3d(ta.coupling.clone()), MeshMaterial3d(ta.mat.clone()), Transform { translation: at, rotation: rot, scale: Vec3::new(len, 1.0, 1.0) }, TrainPart)).id())
+                            .collect();
+                        let speed = if pins.is_some() { 0.0 } else { 0.5 + 0.3 * world::hash2(pi as i32, i as i32, 3) };
+                        commands.spawn(Train { path: pi, s, dir, speed, seed, legs: 0, turn: false, wait: 0.0, consist, bodies, couplings, trail });
                     }
                 }
             }

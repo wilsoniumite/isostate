@@ -144,7 +144,8 @@ fn spawn_stage(
     plinth(&mut commands, fair.depot.0, fair.depot.1, isostate_gen::sheets::Land::Yard);
     // the vehicles at rest on the depot's ground
     let vc = crate::vertex_coloured(&mut materials, lk, lk.surfaces.buildings);
-    let meshes_of: [Builder; 3] = [crate::trains::cart_mesh(lk), crate::boats::boat_mesh(lk), crate::trains::train_mesh(lk)];
+    let mut meshes_of: Vec<Builder> = vec![crate::trains::cart_mesh(lk), crate::boats::boat_mesh(lk)];
+    meshes_of.extend(super::fair::STOCK_AT_REST.iter().map(|&k| crate::stock::mesh(k, lk)));
     for (&(name, along), mesh) in VEHICLES.iter().zip(meshes_of) {
         let p = Vec2::new(fair.depot.0.x + along, (fair.depot.0.y + fair.depot.1.y) * 0.5);
         let y = ground_y(&data, p) + 0.002;

@@ -429,6 +429,23 @@ Lexi typed three notes in the game; Local Claude sent their words and pictures, 
 
 The viewer's tests: 366 passed and 13 ignored; the two that fail on main failed here too. The options and saved-games tests pass.
 
+### The eighteenth round (1 December 2026, night): note 104, the trains
+
+Lexi asked with 104 for trains of an engine and a few vehicles, joined so they bend, never too long, an engine like CP No. 60 (Jupiter) and UP No. 119 with "the big round long nose", and a burgundy passenger carriage; and for the new models on the test island. She left the kinds of vehicle and how trains are made up to Cloud Claude. Built:
+
+- **The rolling stock** (Lexi 104). Five models (`stock.rs`):
+  - **The engine**, an American type (a 4-4-0) of the 1860s after the two engines of Promontory: a long round boiler in a blue-grey iron jacket with brass bands, a black smokebox at the front, a balloon stack flaring wide as a wood-burner's did, a box headlamp, brass steam and sand domes and a bell, four small wheels in a bogie under the front and four great red driving wheels with their rods, a red cowcatcher, and a green cab.
+  - **Its tender**, green, heaped with coal, always behind it.
+  - **A coal wagon**, open, its weathered wood heaped with coal.
+  - **A goods van**, in oxide red, brown or grey, with a darker sliding door each side.
+  - **A passenger carriage**, burgundy lined in gold, with nine windows a side, a raised clerestory along the roof with its lights, and an open platform with rails at each end.
+- **Trains made up as they were** (`stock::consist`). Every train is an engine and its tender, and one to four more behind them, so never more than five behind the engine. Of every hundred trains about 45 are passenger trains of one to four carriages, a third of them with a van for luggage behind the tender. About 35 are goods trains of two to four wagons, the coal together at the front. About 20 are mixed trains, as branch lines ran them, of a wagon or two with one to three carriages at the back. Lexi's three all come up: engine, coal, goods, goods; engine, passenger; and engine, coal, passenger, passenger, passenger.
+- **Trains that bend.** Each vehicle is drawn on its own and stands on the track by its two axles or bogies (the engine by its front bogie and its rear driving wheels), lying along the chord between them as a real one does. A coupling runs from each to the next and bends as the two turn. The track behind a train's nose is kept as it goes, across junctions, and the vehicles stand on that, so the last carriage follows the engine's way exactly (`trains::Trail`, `stock::place`). At a terminus the engine runs round its train and leads it back, the vehicles behind it the other way about. The railway's curves go as tight as a twentieth of a cell's radius, and a train of five at the models' own size would be nearly a third of a cell long, so the stock is drawn at 0.8: a train of five is under a quarter of a cell, most are near the old train's length ([pictures](../shots/contrib/lexi/trains-r18.jpg): a passenger train with a van for luggage on an S-bend in a town, and the stock at rest on the showcase island).
+- **On the test island.** The showcase's vehicles at rest are the cart, the boat and each piece of rolling stock, named, so `--go "passenger carriage"` finds one; and the trains between Showhaven and Fairfield are made up as everywhere else.
+- **The look file** has the stock's colours under `[vehicles]`: the engine's green, black, iron jacket, brass and red, the vans' three colours and roofs, the coal wagons' wood and the coal, the carriages' burgundy, gold and roofs, the windows and the headlamp's lens.
+
+The viewer's tests: 371 passed and 13 ignored; the two that fail on main failed here too. The options and saved-games tests pass. The generators' tests (`isostate-gen`, whose look file's colours this round adds to) pass but for the six of `tests/houses_as_told.rs`, which compare fingerprints of the houses: they fail on `main` (aecbc28) on this machine as well, so they are not this branch's doing. The fingerprints may have been taken on another machine.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

@@ -82,10 +82,13 @@ const TITLE: f32 = 0.07;
 const BLOCK_GAP: f32 = 0.18;
 const DISTRICT_GAP: f32 = 0.5;
 /// The depot's size, in cells.
-pub const DEPOT: Vec2 = Vec2::new(0.62, 0.22);
+pub const DEPOT: Vec2 = Vec2::new(0.74, 0.22);
 /// The vehicles at rest on the depot's ground: each one's name, and how far along the depot it
-/// stands, in cells (stage.rs builds each).
-pub const VEHICLES: &[(&str, f32)] = &[("A covered cart", 0.1), ("A sailing boat", 0.26), ("A train", 0.46)];
+/// stands, in cells (stage.rs builds each, in this order: the cart, the boat, and the railway's
+/// rolling stock as `STOCK_AT_REST` lists it).
+pub const VEHICLES: &[(&str, f32)] = &[("A covered cart", 0.07), ("A sailing boat", 0.2), ("An American-type engine (a 4-4-0)", 0.34), ("Its tender", 0.43), ("A coal wagon", 0.49), ("A goods van", 0.55), ("A passenger carriage", 0.635)];
+/// The rolling stock among the vehicles at rest, after the cart and the boat (stock.rs).
+pub const STOCK_AT_REST: [crate::stock::Kind; 5] = [crate::stock::Kind::Engine, crate::stock::Kind::Tender, crate::stock::Kind::Coal, crate::stock::Kind::Van(0), crate::stock::Kind::Carriage];
 
 /// One cell of a sheet where it stands at the fair.
 #[derive(Clone, Debug)]
@@ -526,6 +529,14 @@ mod tests {
             eprintln!("  {}: {:.1} by {:.1} at {:.1},{:.1}", d.name, d.hi.x - d.lo.x, d.hi.y - d.lo.y, d.lo.x, d.lo.y);
         }
         assert!(fair.overflow() < 0.01, "the fair reaches {:.2} cells past its ground", fair.overflow());
+    }
+
+    #[test]
+    fn the_rolling_stock_at_rest_is_named_as_the_stock_names_it() {
+        let names: Vec<&str> = VEHICLES[2..].iter().map(|v| v.0).collect();
+        assert_eq!(names, STOCK_AT_REST.map(|k| k.name()).to_vec());
+        // and in order along the depot, each within it
+        assert!(VEHICLES.windows(2).all(|w| w[0].1 < w[1].1) && VEHICLES.iter().all(|v| v.1 > 0.0 && v.1 < DEPOT.x));
     }
 
     #[test]

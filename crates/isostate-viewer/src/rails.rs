@@ -121,7 +121,7 @@ const SUBS: usize = 3;
 /// The first year a steep length is worked by a banking engine and not a rope.
 const BANKING_FROM: i32 = 1850;
 /// A curve of less than this radius is tighter than a train can take: the
-/// trains are 0.16 long.
+/// trains are some 0.15 to 0.24 long (stock.rs).
 const TIGHT: f32 = 0.05;
 /// The length of line a curve's radius is measured over.
 const CURVE_OVER: f32 = 0.08;
