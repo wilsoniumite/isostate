@@ -24,6 +24,7 @@ mod on_islands;
 pub mod passing;
 #[cfg(test)]
 mod passing_tests;
+pub mod shore;
 
 pub use ground::{ground, metres, rise, Laid, CELL_M, RELIEF};
 

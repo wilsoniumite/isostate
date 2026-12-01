@@ -18,6 +18,13 @@
 // their canopy, the relief shaded, the rivers as threads that keep a pixel or
 // two of width, the shore ruled with sand.
 //
+// On the new land the sea's shore is drawn smooth, finer than the mesh
+// (newland/shore.rs, sea.wesl): on its land side the ground is land, beach
+// first, however low the mesh lies, and on its sea side it is water however
+// high: where the mesh is above the tide there the sea's own sheet is under
+// the ground, so the ground paints the water itself, in the sea's colours,
+// with its foam and froth by the sea's own functions.
+//
 // Colours are mixed in sRGB, as the old CPU painter did, and turned linear at
 // the end.
 
@@ -25,7 +32,7 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     forward_io::{VertexOutput, FragmentOutput},
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
-    mesh_view_bindings::view,
+    mesh_view_bindings::{view, globals},
 };
 
 // How wide a pixel is on the map, in cells, where the trees begin to go and
@@ -70,6 +77,9 @@ struct PatchworkParams {
     // 1 when the map view has cells whose tint lies on built ground only
     // (overlay.rs `Lie`): the lower half of the overlay's texture is then read
     overlay_built: f32,
+    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
+    // (0 leaves the shore where the mesh crosses the tide)
+    sea_shore: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
@@ -190,6 +200,20 @@ struct LandPaint {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> paint: LandPaint;
 
+// The sea's colours (look.rs Sea, sea.wesl SeaPaint), for the water the ground paints.
+struct SeaPaint {
+    shallows: vec4<f32>,
+    shelf: vec4<f32>,
+    deep: vec4<f32>,
+    open: vec4<f32>,
+    foam: vec4<f32>,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var<uniform> sea_paint: SeaPaint;
+// the sea's shore drawn smooth, sixteen texels to a cell (terrain.rs shore_image)
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var shore_tex: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(111) var shore_sampler: sampler;
+
 // display classes, as in world.rs
 const SEA: u32 = 0u;
 const FARM: u32 = 1u;
@@ -257,6 +281,34 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
     let c = hash2(ix, iy + 1, s);
     let d = hash2(ix + 1, iy + 1, s);
     return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2.0 - 1.0;
+}
+
+// --- the sea's smooth shore (sea.wesl has these three word for word)
+
+// How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
+// the sea, as far as half a cell either way (newland/shore.rs SPAN).
+fn shore_at(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
+}
+
+// The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.
+fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
+    let breakup = 0.5 + 0.5 * vnoise(p.x * 9.0 + t * 0.05, p.y * 9.0, 7);
+    let edge = 1.0 - smoothstep(0.0, 0.01 + 0.6 * foot, out);
+    return edge * (0.55 + 0.45 * breakup);
+}
+
+// The stylised froth: blobs of a noise in one of three states, stepping on a little more than once
+// a second, their size kept to some pixels across however far off the water is seen; far off, a
+// still, pale wash as white on the whole as the blobs were (some four tenths).
+fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
+    let state = floor(fract(t * 0.4) * 3.0);
+    let px = max(foot, 0.0005);
+    let grain = min(26.0, 0.16 / px);
+    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
+    let far = smoothstep(0.009, 0.025, foot);
+    return mix(smoothstep(0.06, 0.2, blob), 0.42, far);
 }
 
 // --- the field system (fields.rs)
@@ -1409,6 +1461,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // narrow across it (the river threads, Lexi 83)
     let thin = min(length(dpdx(p)), length(dpdy(p)));
     let hf = max(fwidth(h), 1e-5);
+    // the sea's smooth shore (on the new land): 1 on its sea side, 0 on its land side, the edge
+    // a pixel soft; and on the old kind of island nothing
+    let s = shore_at(p);
+    let sw = max(fwidth(s), 1e-5);
+    let sea_side = clamp(-s / sw + 0.5, 0.0, 1.0) * ground.sea_shore;
 
     // the parcel here (fields::parcel)
     let bl = locate(to_block(p));
@@ -1519,8 +1576,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     // sea floor below -0.004, beach up to 0.022, land above; a river's valley
     // floor is land however low it lies
-    let landk = max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x));
-    let wetk = clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0);
+    // (on the new land, the sea's smooth shore decides which side is the sea's: the mesh's height
+    // the rest, the beach and the land behind it)
+    let landk = max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)) * (1.0 - sea_side);
+    let wetk = mix(clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0), sea_side, ground.sea_shore);
     let depth_w = clamp(-h, 0.0, 1.0);
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
@@ -1615,9 +1674,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let thread_w = px * (0.25 + 0.9 * rv.g);
     let thread = (1.0 - smoothstep(thread_w, thread_w + px, rv.r * 0.25)) * smoothstep(0.02, 0.045, px);
     col = mix(col, paint.river_thread.rgb, 0.85 * thread * dry);
-    // And the shore is ruled with a pale line of sand that holds its width.
-    let shore = (1.0 - smoothstep(0.7, 1.7, abs(h - 0.014) / hf)) * far;
+    // And the shore is ruled with a pale line of sand that holds its width (on the new land, just
+    // inside its smooth shore).
+    let off_shore = select(abs(h - 0.014) / hf, abs(s - 1.2 * sw) / sw, ground.sea_shore > 0.0);
+    let shore = (1.0 - smoothstep(0.7, 1.7, off_shore)) * far;
     col = mix(col, paint.shore_far.rgb, 0.6 * shore);
+    // Where the sea's smooth shore lies over ground the mesh has above the tide, the sea's sheet is
+    // under the ground there, and the ground paints the water: the shallows over sand as the sea
+    // draws them, with the sea's foam at the edge and its froth (sea.wesl).
+    let painted = sea_side * clamp(h / hf + 0.5, 0.0, 1.0);
+    if (painted > 0.0) {
+        let t = globals.time;
+        var water = mix(paint.seabed_sand.rgb, sea_paint.shallows.rgb, 0.5);
+        let white = max(edge_foam(p, max(-s, 0.0), foot, t), froth_at(p, foot, t) * 0.9);
+        water = mix(water, sea_paint.foam.rgb, clamp(white, 0.0, 1.0));
+        col = mix(col, water, painted);
+    }
     // a map overlay, when one is chosen; without one nothing here runs
     if (ground.overlay > 0.0) {
         let on_built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);

@@ -9,6 +9,15 @@
 // looks like it's just not even there ... add stylised white froth with a
 // simple two or three state animation"). Small ripples move over it. Light,
 // shadows and haze are Bevy's, as for any StandardMaterial.
+//
+// On the new land the sea's shore is not where the ground's mesh crosses the
+// tide but a smooth line worked out finer than the mesh (newland/shore.rs,
+// Lexi's question after her note 100, on the inlets "still off and angular in
+// places, and the land bridges where the generation says there should be a
+// waterway"): none of the sea is drawn on its land side, and the foam runs
+// along it. Where it lies over ground the mesh has above the tide, the ground
+// paints the water (terrain.wesl), and the foam and the froth there by the same
+// functions as here, `edge_foam` and `froth_at`, word for word.
 
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
@@ -29,6 +38,8 @@ struct SeaParams {
     depth_scale: f32,
     // the water's colour multiplied by tint.rgb, as much as tint.w (a lake in winter)
     tint: vec4<f32>,
+    // 1 for the sea of the new land, its shore drawn smooth from `shore`; 0 for a lake
+    shore: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sea: SeaParams;
@@ -45,6 +56,9 @@ struct SeaPaint {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<uniform> paint: SeaPaint;
+// the sea's shore drawn smooth, sixteen texels to a cell (terrain.rs shore_image)
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var shore_tex: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(104) var shore_sampler: sampler;
 
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     let lo = c / 12.92;
@@ -90,12 +104,41 @@ fn ground_at(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
+// the sea, as far as half a cell either way (newland/shore.rs SPAN).
+fn shore_at(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
+}
+
+// The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.
+fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
+    let breakup = 0.5 + 0.5 * vnoise(p.x * 9.0 + t * 0.05, p.y * 9.0, 7);
+    let edge = 1.0 - smoothstep(0.0, 0.01 + 0.6 * foot, out);
+    return edge * (0.55 + 0.45 * breakup);
+}
+
+// The stylised froth: blobs of a noise in one of three states, stepping on a little more than once
+// a second, their size kept to some pixels across however far off the water is seen; far off, a
+// still, pale wash as white on the whole as the blobs were (some four tenths).
+fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
+    let state = floor(fract(t * 0.4) * 3.0);
+    let px = max(foot, 0.0005);
+    let grain = min(26.0, 0.16 / px);
+    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
+    let far = smoothstep(0.009, 0.025, foot);
+    return mix(smoothstep(0.06, 0.2, blob), 0.42, far);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
     let foot = max(length(dpdx(p)), length(dpdy(p)));
     let t = globals.time;
+    // the sea's smooth shore, and how far it moves across a pixel (for its edge, not jagged)
+    let s = shore_at(p);
+    let sw = max(fwidth(s), 1e-5);
     // (from the water's own level: nought for the sea, a lake's for a lake)
     // The water far off (Lexi 100: "Give water its own LOD, when zoomed out it has similar weird
     // flickering and pixelation like the forests did"): `far` rises as a pixel comes to cover more
@@ -129,28 +172,29 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // shallows, broken up so they never make a perfect ring; gone before they
     // are smaller than a pixel
     let breakup = 0.5 + 0.5 * vnoise(p.x * 9.0 + t * 0.05, p.y * 9.0, 7);
-    let edge = 1.0 - smoothstep(0.0, 0.006 + 0.6 * foot, depth);
+    var edge = (1.0 - smoothstep(0.0, 0.006 + 0.6 * foot, depth)) * (0.55 + 0.45 * breakup);
+    if (sea.shore > 0.0) {
+        // (on the new land the edge is the smooth shore's, not the mesh's)
+        edge = edge_foam(p, max(-s, 0.0), foot, t);
+    }
     let roll = fract(depth * 34.0 - t * 0.12 + 0.35 * vnoise(p.x * 2.0, p.y * 2.0, 5));
     let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup);
     let fine = 1.0 - smoothstep(0.004, 0.02, foot);
-    let foam = clamp(edge * (0.55 + 0.45 * breakup) + 0.7 * bands * fine, 0.0, 1.0);
+    let foam = clamp(edge + 0.7 * bands * fine, 0.0, 1.0);
     col = mix(col, paint.foam.rgb, foam);
     alpha = max(alpha, foam * 0.95);
 
-    // stylised froth along the shore, and a few whitecaps on the open water: blobs of a noise in
-    // one of three states, stepping on a little more than once a second, their size kept to some
-    // pixels across however far off the water is seen
+    // stylised froth along the shore (`froth_at`), and a few whitecaps on the open water, in the
+    // same three states and of the same size to the pixel
     let state = floor(fract(t * 0.4) * 3.0);
     let px = max(foot, 0.0005);
     let grain = min(26.0, 0.16 / px);
     // (the band no wider than the shallows next the shore however far off, so a wide shallow bay
-    // is not all froth)
+    // is not all froth; on the new land it runs right up to the smooth shore, and on over the
+    // water the ground paints, where the mesh is above the tide)
     let shore_w = min(0.04 + 1.2 * px, 0.06);
-    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * step(0.0005, depth);
-    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
-    // far off, the blobs and their three states give way to a still, pale band as white on the
-    // whole as the blobs were (some four tenths of the band)
-    let froth = mix(smoothstep(0.06, 0.2, blob), 0.42, far) * in_band;
+    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore);
+    let froth = froth_at(p, foot, t) * in_band;
     // (the whitecaps only near enough to be seen as such: far off they would be a speckle)
     let cap = vnoise(p.x * grain * 0.55 + state * 31.7, p.y * grain * 1.6 - state * 5.3, 29);
     let caps = smoothstep(0.8, 0.86, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.006, 0.014, px));
@@ -166,6 +210,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let rz = vnoise(p.x * 22.0 - t * 0.25, p.y * 22.0 + t * 0.3, 17) + 0.5 * vnoise(p.x * 47.0 + t * 0.4, p.y * 47.0 - t * 0.45, 19);
     let calm = 1.0 - smoothstep(0.003, 0.012, foot);
     pbr_input.N = normalize(pbr_input.N + vec3<f32>(rx, 0.0, rz) * 0.06 * calm);
+
+    // none of the sea on the land's side of its smooth shore
+    alpha *= mix(1.0, clamp(-s / sw + 0.5, 0.0, 1.0), sea.shore);
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(col), alpha);
     var out: FragmentOutput;

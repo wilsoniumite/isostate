@@ -1510,6 +1510,8 @@ fn setup_world(
             overlay: images.add(overlay::blank(r)),
             rivers: images.add(world::timed("far rivers", || terrain::river_far(g))),
             field: year_field.clone(),
+            sea_paint: lk.sea.uniform(),
+            shore: images.add(terrain::shore_image(g)),
         },
     });
     for chunk in terrain::terrain_chunks(g) {

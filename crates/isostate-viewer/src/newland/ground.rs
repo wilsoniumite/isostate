@@ -194,6 +194,9 @@ pub struct Laid {
     /// Per cell: the record calls it water (the sea or a lake), and it holds
     /// dry ground all the same: a lake's shore, the land behind a tideway.
     pub shore_cell: Vec<bool>,
+    /// the sea's shore drawn smooth, finer than the mesh (`shore`): the ground's and the sea's
+    /// shaders draw the water's edge from it (none with `ISOSTATE_OLD_SHORE`: `shore_unless_old`)
+    pub sea_shore: super::shore::Shore,
 }
 
 impl Laid {
@@ -220,12 +223,20 @@ impl Laid {
     /// surface, as a height under nought: a lake is water as the sea is, so
     /// every rule that keeps a tree, a field, a house or a works off ground
     /// that is not "dry enough" keeps it out of a lake without being told
-    /// that there are lakes.
+    /// that there are lakes. And on the sea's side of its smooth shore
+    /// (`sea_shore`), which is drawn as water however high the mesh is there,
+    /// it is under the tide, a little deeper the further out: no tree or house
+    /// stands in the water of an inlet the shore has widened.
     pub fn asked(&self, h: f32, x: f32, z: f32) -> f32 {
-        match self.lake_over(h, x, z) {
+        let h = match self.lake_over(h, x, z) {
             Some(surface) => h - surface - LAKE_UNDER,
             None => h,
+        };
+        if self.sea_shore.w == 0 {
+            return h;
         }
+        let s = self.sea_shore.at(x, z);
+        if s < 0.0 { h.min(0.1 * s) } else { h }
     }
 
     /// How far a spot is from the water of the nearest lake, in cells: under
@@ -943,7 +954,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
             shore_cell.iter().filter(|&&s| s).count()
         );
     }
-    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell } }
+    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell, sea_shore: super::shore::shore_unless_old(l, terrain) } }
 }
 
 #[cfg(test)]

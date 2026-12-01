@@ -1,0 +1,502 @@
+//! The sea's shore, drawn smooth (Lexi's notes 69 and 97, and her question
+//! after 100: "what'd be a good way to tackle the small inlets of water?
+//! They're still off and angular in places, and the land bridges where the
+//! generation says there should be a waterway").
+//!
+//! The core says of each node of its grid, 500 m apart, whether it is sea or
+//! not, and the ground is drawn through the nodes' heights at a mesh 250 m
+//! apart: so the shore follows the nodes' squares, a saw edge along any narrow
+//! water, and where the sea goes on from one node to the next only corner to
+//! corner the mesh draws the corner as land. Here the shore is worked out
+//! again, on a grid four times finer than the nodes and only for drawing:
+//!
+//! 1. Each node is +1 if it is not sea and -1 if it is, and the field between
+//!    them is read straight across from node to node, as marching squares do.
+//! 2. Where the sea's nodes meet only at a corner (two on one diagonal of a
+//!    square, the land on the other), the square's middle is made sea, so
+//!    that the water goes through: the core counts the sea there as one.
+//! 3. The field is smoothed over some 250 m, which rounds the squares'
+//!    corners, and every node is held on its own side of the shore, as is the
+//!    way from each node to the next of its kind beside it, and each cell's
+//!    meeting place (`NewLand::middles`) on dry ground, where roads meet and a
+//!    town has its market.
+//! 4. Each spot of the fine grid is given its distance from the shore, in
+//!    cells: more than nought on land, less in the sea (`Shore::sd`).
+//!
+//! The ground's and the water's shaders draw the water's edge from it
+//! (terrain.wesl, sea.wesl), so the edge is smooth and finer than the mesh.
+//! The mesh is as it was; whoever asks how high the ground is (`Laid::asked`)
+//! is told the sea's side of this shore is under the tide, so that nothing is
+//! put in the water as it is drawn. It is the sea's shore alone: a lake's is
+//! its sheet's.
+
+use super::NewLand;
+
+/// Spots of the fine grid to a cell: 16, some 125 m apart, four to a node.
+pub const PER_CELL: usize = 16;
+/// How far from the shore the distance is kept, in cells, either side: past it, as far as that.
+pub const SPAN: f32 = 0.5;
+
+/// The shore as a signed distance on the fine grid.
+#[derive(Clone, Debug, Default)]
+pub struct Shore {
+    pub w: usize,
+    pub h: usize,
+    /// per spot, row-major: its distance from the shore in cells, more than nought on land and
+    /// less in the sea, within `SPAN` either way
+    pub sd: Vec<f32>,
+}
+
+impl Shore {
+    /// The distance at a spot of the map in cells, between the fine grid's spots; the sea
+    /// beyond the map.
+    pub fn at(&self, x: f32, z: f32) -> f32 {
+        if self.w == 0 {
+            return -SPAN;
+        }
+        let (fx, fz) = (x * PER_CELL as f32 - 0.5, z * PER_CELL as f32 - 0.5);
+        if fx < -1.0 || fz < -1.0 || fx > self.w as f32 || fz > self.h as f32 {
+            return -SPAN;
+        }
+        let (i, j) = (fx.floor(), fz.floor());
+        let (tx, tz) = (fx - i, fz - j);
+        let get = |a: f32, b: f32| {
+            let (a, b) = (a.clamp(0.0, (self.w - 1) as f32) as usize, b.clamp(0.0, (self.h - 1) as f32) as usize);
+            self.sd[b * self.w + a]
+        };
+        let top = get(i, j) * (1.0 - tx) + get(i + 1.0, j) * tx;
+        let bottom = get(i, j + 1.0) * (1.0 - tx) + get(i + 1.0, j + 1.0) * tx;
+        top * (1.0 - tz) + bottom * tz
+    }
+
+    /// The texture the shaders read it from: one byte a spot, nought for `SPAN` or more out in
+    /// the sea, 255 for as far in on land, the shore at 127.5.
+    pub fn bytes(&self) -> Vec<u8> {
+        self.sd.iter().map(|&d| (((d / SPAN).clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0).round() as u8).collect()
+    }
+}
+
+/// Whether node `n` is the sea's: under the tide and no lake's.
+fn sea(l: &NewLand, n: usize) -> bool {
+    l.height[n] < 0.0 && l.lake[n] == 0
+}
+
+/// The squares of nodes where the sea goes on only corner to corner: (i, j) of each square's
+/// first node, the sea on one of its diagonals and the land on the other.
+pub fn corner_ways(l: &NewLand) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for j in 0..l.fh.saturating_sub(1) {
+        for i in 0..l.fw.saturating_sub(1) {
+            let s = |a: usize, b: usize| sea(l, (j + b) * l.fw + i + a);
+            let (a, b, c, d) = (s(0, 0), s(1, 0), s(0, 1), s(1, 1));
+            if a == d && b == c && a != b {
+                out.push((i, j));
+            }
+        }
+    }
+    out
+}
+
+/// The shore of the sea round `l`; or, with `ISOSTATE_OLD_SHORE` set, none, and the shore is where
+/// the mesh crosses the tide, as it was drawn before (to see the change).
+pub fn shore_unless_old(l: &NewLand, terrain: &[u8]) -> Shore {
+    if std::env::var_os("ISOSTATE_OLD_SHORE").is_some() { Shore::default() } else { shore(l, terrain) }
+}
+
+/// The shore of the sea round `l`, worked out as the module's head says; `terrain` is the record's
+/// class of each cell (0 for water), which the cells' meeting places are placed by.
+pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
+    let (w, h) = (l.w * PER_CELL, l.h * PER_CELL);
+    let fine = l.fine as f32;
+    let per_node = PER_CELL as f32 / fine;
+    let v = |i: isize, j: isize| -> f32 {
+        let (i, j) = (i.clamp(0, l.fw as isize - 1) as usize, j.clamp(0, l.fh as isize - 1) as usize);
+        if sea(l, j * l.fw + i) { -1.0 } else { 1.0 }
+    };
+    // 1. read straight across between the nodes' middles
+    let mut f = vec![0.0f32; w * h];
+    for tz in 0..h {
+        let u = (tz as f32 + 0.5) / per_node - 0.5;
+        let (j, b) = (u.floor() as isize, u - u.floor());
+        for tx in 0..w {
+            let s = (tx as f32 + 0.5) / per_node - 0.5;
+            let (i, a) = (s.floor() as isize, s - s.floor());
+            let top = v(i, j) * (1.0 - a) + v(i + 1, j) * a;
+            let bottom = v(i, j + 1) * (1.0 - a) + v(i + 1, j + 1) * a;
+            f[tz * w + tx] = top * (1.0 - b) + bottom * b;
+        }
+    }
+    // 2. the sea through the corners where it goes on corner to corner
+    let ways = corner_ways(l);
+    for &(i, j) in &ways {
+        bump(&mut f, w, h, (i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, 0.75 * per_node, -0.7);
+    }
+    // 3. smoothed, twice along each axis, some 250 m in all; and the shore a little toward the
+    // land, so that narrow water is not drawn narrower than the core has it
+    let mut g = vec![0.0f32; w * h];
+    for _ in 0..2 {
+        blur(&f, &mut g, w, h, true);
+        blur(&g, &mut f, w, h, false);
+    }
+    for v in &mut f {
+        *v -= TOWARD_LAND;
+    }
+    // every node held on its own side of the shore, and so is the way from each to the next of
+    // its kind beside it, and the sea's way through each corner: where the smoothing took one
+    // too near the shore or over it, it is put back by a round swell of the field, small enough
+    // to reach no spot of the other kind
+    let mut holds: Vec<(f32, f32, f32)> = Vec::new(); // where, in spots, and which way (+1 land, -1 sea)
+    for j in 0..l.fh {
+        for i in 0..l.fw {
+            let kind = if sea(l, j * l.fw + i) { -1.0 } else { 1.0 };
+            let (x, z) = ((i as f32 + 0.5) * per_node, (j as f32 + 0.5) * per_node);
+            holds.push((x, z, kind));
+            if i + 1 < l.fw && sea(l, j * l.fw + i + 1) == (kind < 0.0) {
+                holds.push((x + 0.5 * per_node, z, kind));
+            }
+            if j + 1 < l.fh && sea(l, (j + 1) * l.fw + i) == (kind < 0.0) {
+                holds.push((x, z + 0.5 * per_node, kind));
+            }
+        }
+    }
+    for &(i, j) in &ways {
+        holds.push(((i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, -1.0));
+    }
+    // (the meeting places on dry ground first, so that where one lies hard by a node of the sea,
+    // the sea's hold is put last and keeps it)
+    let middles: Vec<(f32, f32, f32)> = l.middles(terrain).iter().filter(|&&(x, z)| !sea(l, l.node_at(x, z))).map(|&(x, z)| (x * PER_CELL as f32, z * PER_CELL as f32, 1.0)).collect();
+    holds.splice(0..0, middles);
+    let reach = 0.75 * per_node;
+    for _ in 0..3 {
+        let mut short = 0;
+        for &(x, z, kind) in &holds {
+            let now = sample(&f, w, h, x, z) * kind;
+            if now < HOLD {
+                bump(&mut f, w, h, x, z, reach, (HOLD - now) * kind * 1.1);
+                short += 1;
+            }
+        }
+        if short == 0 {
+            break;
+        }
+    }
+    // and where the swells were not enough (none was, on the islands tried), the spots round it put over
+    for &(x, z, kind) in &holds {
+        let (cx, cz) = ((x - 0.5).floor().max(0.0) as usize, (z - 0.5).floor().max(0.0) as usize);
+        for zz in cz..=(cz + 1).min(h - 1) {
+            for xx in cx..=(cx + 1).min(w - 1) {
+                let k = zz * w + xx;
+                f[k] = if kind > 0.0 { f[k].max(0.1) } else { f[k].min(-0.1) };
+            }
+        }
+    }
+    // 4. each spot's distance from the shore: where the field crosses nought between two
+    // spots, as far as that crossing; and from there out, step by step
+    let big = f32::MAX / 4.0;
+    let mut d = vec![big; w * h];
+    for z in 0..h {
+        for x in 0..w {
+            let k = z * w + x;
+            let a = f[k];
+            for (dx, dz) in [(1isize, 0isize), (0, 1), (-1, 0), (0, -1)] {
+                let (nx, nz) = (x as isize + dx, z as isize + dz);
+                if nx < 0 || nz < 0 || nx >= w as isize || nz >= h as isize {
+                    continue;
+                }
+                let b = f[nz as usize * w + nx as usize];
+                if (a > 0.0) != (b > 0.0) {
+                    // the crossing lies a / (a - b) of the way to the neighbour
+                    let t = (a / (a - b)).clamp(0.0, 1.0);
+                    d[k] = d[k].min(t);
+                }
+            }
+        }
+    }
+    let diag = std::f32::consts::SQRT_2;
+    for _ in 0..2 {
+        for z in 0..h {
+            for x in 0..w {
+                let k = z * w + x;
+                let mut best = d[k];
+                if x > 0 {
+                    best = best.min(d[k - 1] + 1.0);
+                }
+                if z > 0 {
+                    best = best.min(d[k - w] + 1.0);
+                    if x > 0 {
+                        best = best.min(d[k - w - 1] + diag);
+                    }
+                    if x + 1 < w {
+                        best = best.min(d[k - w + 1] + diag);
+                    }
+                }
+                d[k] = best;
+            }
+        }
+        for z in (0..h).rev() {
+            for x in (0..w).rev() {
+                let k = z * w + x;
+                let mut best = d[k];
+                if x + 1 < w {
+                    best = best.min(d[k + 1] + 1.0);
+                }
+                if z + 1 < h {
+                    best = best.min(d[k + w] + 1.0);
+                    if x + 1 < w {
+                        best = best.min(d[k + w + 1] + diag);
+                    }
+                    if x > 0 {
+                        best = best.min(d[k + w - 1] + diag);
+                    }
+                }
+                d[k] = best;
+            }
+        }
+    }
+    let sd = d.iter().zip(&f).map(|(&dist, &v)| (dist / PER_CELL as f32).min(SPAN) * if v > 0.0 { 1.0 } else { -1.0 }).collect();
+    Shore { w, h, sd }
+}
+
+/// How far the field is moved toward the land after it is smoothed: the shore then lies a little
+/// past the middle between a sea node and a land one, some 40 m, and a strait a node wide is drawn
+/// about that wide.
+const TOWARD_LAND: f32 = 0.15;
+/// How far into its own side the field is held at a node, and between two of a kind.
+const HOLD: f32 = 0.35;
+
+/// The field at a spot between the grid's spots (x and z in spots, a spot's middle at its index
+/// and a half).
+fn sample(f: &[f32], w: usize, h: usize, x: f32, z: f32) -> f32 {
+    let (fx, fz) = ((x - 0.5).clamp(0.0, (w - 1) as f32), (z - 0.5).clamp(0.0, (h - 1) as f32));
+    let (i, j) = ((fx as usize).min(w.saturating_sub(2)), (fz as usize).min(h.saturating_sub(2)));
+    let (a, b) = (fx - i as f32, fz - j as f32);
+    let k = j * w + i;
+    (f[k] * (1.0 - a) + f[k + 1] * a) * (1.0 - b) + (f[k + w] * (1.0 - a) + f[k + w + 1] * a) * b
+}
+
+/// A round swell of the field, `by` at the middle (x, z, in spots) and nothing `reach` from it.
+fn bump(f: &mut [f32], w: usize, h: usize, x: f32, z: f32, reach: f32, by: f32) {
+    let r = reach.ceil() as isize + 1;
+    for zz in (z as isize - r).max(0)..=(z as isize + r).min(h as isize - 1) {
+        for xx in (x as isize - r).max(0)..=(x as isize + r).min(w as isize - 1) {
+            let d = ((xx as f32 + 0.5 - x).powi(2) + (zz as f32 + 0.5 - z).powi(2)).sqrt();
+            let k = (1.0 - d / reach).max(0.0);
+            f[zz as usize * w + xx as usize] += by * k * k * (3.0 - 2.0 * k);
+        }
+    }
+}
+
+/// A box blur of radius two spots along one axis, from `from` into `to`.
+fn blur(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool) {
+    const R: usize = 2;
+    let (n, m) = if along_x { (h, w) } else { (w, h) };
+    for line in 0..n {
+        let at = |i: usize| if along_x { line * w + i } else { i * w + line };
+        let mut sum = 0.0;
+        let mut count = 0usize;
+        for i in 0..=R.min(m - 1) {
+            sum += from[at(i)];
+            count += 1;
+        }
+        for i in 0..m {
+            to[at(i)] = sum / count as f32;
+            if i + R + 1 < m {
+                sum += from[at(i + R + 1)];
+                count += 1;
+            }
+            if i >= R {
+                sum -= from[at(i - R)];
+                count -= 1;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::on_islands::islands;
+    use super::*;
+
+    fn each_island() -> impl Iterator<Item = (u64, &'static NewLand, Shore)> {
+        islands().iter().map(|i| {
+            let l = i.r.land.as_deref().unwrap();
+            (i.seed, l, shore(l, &i.r.terrain))
+        })
+    }
+
+    #[test]
+    fn every_node_s_middle_lies_on_its_own_side_of_the_shore() {
+        for (seed, l, s) in each_island() {
+            let fine = l.fine as f32;
+            for j in 0..l.fh {
+                for i in 0..l.fw {
+                    let d = s.at((i as f32 + 0.5) / fine, (j as f32 + 0.5) / fine);
+                    if sea(l, j * l.fw + i) {
+                        assert!(d < 0.0, "island {seed}: sea node ({i}, {j}) is {d} from the shore, on land");
+                    } else {
+                        assert!(d > 0.0, "island {seed}: node ({i}, {j}) is {d} from the shore, in the sea");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_meeting_place_on_dry_ground_is_on_the_land_s_side() {
+        for isl in islands() {
+            let l = isl.r.land.as_deref().unwrap();
+            let s = &isl.g.laid.as_ref().unwrap().sea_shore;
+            for (c, &(x, z)) in l.middles(&isl.r.terrain).iter().enumerate() {
+                if !sea(l, l.node_at(x, z)) {
+                    assert!(s.at(x, z) > 0.0, "island {}: cell {c}'s meeting place at {x:.2},{z:.2} is {} out in the sea", isl.seed, -s.at(x, z));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_sea_goes_through_where_its_nodes_meet_only_at_a_corner() {
+        let mut ways = 0;
+        for (seed, l, s) in each_island() {
+            let fine = l.fine as f32;
+            for (i, j) in corner_ways(l) {
+                ways += 1;
+                // the square's middle and the way along the sea's diagonal, from node to node
+                let (a, b) = if sea(l, j * l.fw + i) { ((0.0, 0.0), (1.0, 1.0)) } else { ((1.0, 0.0), (0.0, 1.0)) };
+                for k in 0..=8 {
+                    let t = k as f32 / 8.0;
+                    let (x, z) = ((i as f32 + 0.5 + a.0 + (b.0 - a.0) * t) / fine, (j as f32 + 0.5 + a.1 + (b.1 - a.1) * t) / fine);
+                    let d = s.at(x, z);
+                    assert!(d < 0.0, "island {seed}: the way from ({i}, {j}) is shut {t} along it ({d})");
+                }
+            }
+        }
+        assert!(ways > 0, "the islands have ways of the sea corner to corner to try");
+    }
+
+    #[test]
+    fn the_distance_is_a_distance() {
+        // between two spots side by side it changes by no more than the space between them
+        for (seed, _, s) in each_island() {
+            let step = 1.0 / PER_CELL as f32 + 1e-4;
+            let mut shore_spots = 0;
+            for z in 0..s.h {
+                for x in 0..s.w {
+                    let k = z * s.w + x;
+                    if x + 1 < s.w {
+                        assert!((s.sd[k + 1] - s.sd[k]).abs() <= step, "island {seed}: ({x}, {z}) jumps {} to {}", s.sd[k], s.sd[k + 1]);
+                    }
+                    if z + 1 < s.h {
+                        assert!((s.sd[k + s.w] - s.sd[k]).abs() <= step, "island {seed}: ({x}, {z}) jumps {} to {} below", s.sd[k], s.sd[k + s.w]);
+                    }
+                    shore_spots += (s.sd[k].abs() < 0.5 / PER_CELL as f32) as usize;
+                }
+            }
+            assert!(shore_spots > 1000, "island {seed}: {shore_spots} spots by the shore");
+        }
+    }
+
+    #[test]
+    fn the_sea_and_the_ground_draw_the_water_s_edge_by_the_same_functions() {
+        // (as git checks them out on Windows, with CRLF, or elsewhere, with LF)
+        let sea = include_str!("../sea.wesl").replace("\r\n", "\n");
+        let ground = include_str!("../terrain.wesl").replace("\r\n", "\n");
+        let body = |src: &str, name: &str| src.split(&format!("fn {name}(")).nth(1).unwrap_or_else(|| panic!("no fn {name}")).split("\n}\n").next().unwrap().to_string();
+        for f in ["shore_at", "edge_foam", "froth_at", "vnoise", "hash2"] {
+            assert_eq!(body(&sea, f), body(&ground, f), "{f} differs between sea.wesl and terrain.wesl");
+        }
+        // they read the texture as `Shore::bytes` packs it
+        assert!(body(&sea, "shore_at").contains(&format!("p * {PER_CELL}.0 / size, 0.0).x * 2.0 - 1.0) * {SPAN};")));
+        // and the switch is the last field of each one's parameters, as terrain.rs has it
+        let last = |src: &str, name: &str| {
+            let s = src.split(&format!("struct {name} {{")).nth(1).unwrap().split('}').next().unwrap();
+            s.lines().filter_map(|l| l.trim().split_once(':')).map(|(n, _)| n.trim().to_string()).next_back().unwrap()
+        };
+        assert_eq!(last(&sea, "SeaParams"), "shore");
+        assert_eq!(last(&ground, "PatchworkParams"), "sea_shore");
+    }
+
+    #[test]
+    fn the_texture_holds_the_shore_at_its_middle() {
+        let s = Shore { w: 3, h: 1, sd: vec![-SPAN, 0.0, SPAN] };
+        assert_eq!(s.bytes(), [0, 128, 255]);
+    }
+}
+
+/// A picture of a stretch of shore on each of the test islands, as the core has it, as the ground
+/// draws it and as this draws it, for showing the change (`SHORE_PICTURE=dir cargo test … --ignored`).
+#[cfg(test)]
+mod picture {
+    use super::super::on_islands::islands;
+    use super::*;
+    use crate::world;
+
+    #[test]
+    #[ignore]
+    fn draw_the_shore_three_ways() {
+        let Ok(dir) = std::env::var("SHORE_PICTURE") else { return };
+        let (ww, wh, px) = std::env::var("SHORE_WINDOW").ok().and_then(|s| { let v: Vec<usize> = s.split('x').filter_map(|p| p.parse().ok()).collect(); (v.len() == 3).then(|| (v[0], v[1], v[2])) }).unwrap_or((12, 8, 48));
+        for isle in islands() {
+            let l = isle.r.land.as_deref().unwrap();
+            let s = shore(l, &isle.r.terrain);
+            let g = &isle.g;
+            // (a lake's bed may lie under the tide, under its sheet: it is not the sea's)
+            let fine = l.fine as f32;
+            let lake = |x: f32, z: f32| l.lake[((z * fine) as usize).min(l.fh - 1) * l.fw + ((x * fine) as usize).min(l.fw - 1)] != 0;
+            let drawn = |x: f32, z: f32| world::grid_at(&g.hgt, g.gw, g.gh, x, z) > 0.0 || lake(x, z);
+            let new = |x: f32, z: f32| s.at(x, z) > 0.0;
+            let ways = corner_ways(l);
+            // the stretch where the two shores differ most, and the sea goes corner to corner
+            let mut best = (0usize, 0usize, 0usize);
+            for cz in (0..l.h.saturating_sub(wh)).step_by(2) {
+                for cx in (0..l.w.saturating_sub(ww)).step_by(2) {
+                    let mut score = 0;
+                    for z in 0..wh * 8 {
+                        for x in 0..ww * 8 {
+                            let (fx, fz) = (cx as f32 + (x as f32 + 0.5) / 8.0, cz as f32 + (z as f32 + 0.5) / 8.0);
+                            score += (drawn(fx, fz) != new(fx, fz)) as usize;
+                        }
+                    }
+                    let f = l.fine;
+                    score += 20 * ways.iter().filter(|&&(i, j)| i >= cx * f && i < (cx + ww) * f && j >= cz * f && j < (cz + wh) * f).count();
+                    if score > best.2 {
+                        best = (cx, cz, score);
+                    }
+                }
+            }
+            let (cx, cz, _) = best;
+            let (pw, ph) = (ww * px, wh * px);
+            let gap = 12;
+            let (iw, ih) = (3 * pw + 2 * gap, ph);
+            let mut img = vec![255u8; iw * ih * 3];
+            for panel in 0..3 {
+                for y in 0..ph {
+                    for x in 0..pw {
+                        let (fx, fz) = (cx as f32 + (x as f32 + 0.5) / px as f32, cz as f32 + (y as f32 + 0.5) / px as f32);
+                        let land = match panel {
+                            0 => {
+                                let (i, j) = (((fx * fine) as usize).min(l.fw - 1), ((fz * fine) as usize).min(l.fh - 1));
+                                !sea(l, j * l.fw + i)
+                            }
+                            1 => drawn(fx, fz),
+                            _ => new(fx, fz),
+                        };
+                        let mut c = if lake(fx, fz) { [96u8, 140, 170] } else if land { [118u8, 150, 92] } else { [52u8, 104, 150] };
+                        // each node's middle, a dot of what the core says it is
+                        let (nx, nz) = (fx * fine - 0.5, fz * fine - 0.5);
+                        let (dx, dz) = ((nx - nx.round()) * px as f32 / fine, (nz - nz.round()) * px as f32 / fine);
+                        if dx * dx + dz * dz < 4.0 {
+                            let (i, j) = ((nx.round().max(0.0) as usize).min(l.fw - 1), (nz.round().max(0.0) as usize).min(l.fh - 1));
+                            c = if sea(l, j * l.fw + i) { [200, 230, 255] } else { [40, 60, 30] };
+                        }
+                        let k = (y * iw + panel * (pw + gap) + x) * 3;
+                        img[k..k + 3].copy_from_slice(&c);
+                    }
+                }
+            }
+            let mut out = format!("P6\n{iw} {ih}\n255\n").into_bytes();
+            out.extend_from_slice(&img);
+            std::fs::write(format!("{dir}/shore-{}-{cx}-{cz}.ppm", isle.seed), out).unwrap();
+        }
+    }
+}

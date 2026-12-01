@@ -606,6 +606,8 @@ mod tests {
     fn the_shaders_declare_the_same_colours_in_the_same_order() {
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "LandPaint"), Land::NAMES);
         assert_eq!(shader_fields(include_str!("sea.wesl"), "SeaPaint"), Sea::NAMES);
+        // (the ground paints the sea's water where the sea's smooth shore lies over it)
+        assert_eq!(shader_fields(include_str!("terrain.wesl"), "SeaPaint"), Sea::NAMES);
     }
 
     #[test]

@@ -136,6 +136,14 @@ pub struct Patchwork {
     #[texture(107)]
     #[sampler(108)]
     pub field: Handle<Image>,
+    /// the sea's colours, for the water the ground paints where the sea's smooth shore lies over
+    /// ground the mesh has above the tide
+    #[uniform(109)]
+    pub sea_paint: crate::look::SeaUniform,
+    /// the sea's shore drawn smooth (`shore_image`)
+    #[texture(110)]
+    #[sampler(111)]
+    pub shore: Handle<Image>,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -168,6 +176,9 @@ pub struct PatchworkParams {
     /// 1 when the map view has cells whose tint lies on built ground only
     /// (`overlay::Lie`): the shader then reads the lower half of the overlay's texture
     pub overlay_built: f32,
+    /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
+    /// leaves the shore where the mesh crosses the tide, as it was drawn before
+    pub sea_shore: f32,
 }
 
 impl MaterialExtension for Patchwork {
@@ -218,6 +229,10 @@ pub struct Sea {
     /// the water's colours, from the look
     #[uniform(102)]
     pub paint: crate::look::SeaUniform,
+    /// the sea's shore drawn smooth (`shore_image`)
+    #[texture(103)]
+    #[sampler(104)]
+    pub shore: Handle<Image>,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -232,6 +247,9 @@ pub struct SeaParams {
     /// what the water's colour is multiplied by (rgb), and how much (w): a lake goes to steel
     /// with the rivers in the depth of winter (main.rs, `seasons`); the sea, nothing
     pub tint: Vec4,
+    /// 1 for the sea of the new land, whose shore is drawn smooth from `shore`: none of it on the
+    /// land's side, and the foam along it; 0 for a lake, and for the sea of the old kind of island
+    pub shore: f32,
 }
 
 /// How much deeper a lake's water reads than the ground draws it: four metres of lake are drawn
@@ -257,6 +275,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
     let mut img = Image::new(size, TextureDimension::D2, bytes, TextureFormat::R32Float, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::nearest();
     let heights = images.add(img);
+    let shore = images.add(shore_image(g));
     let (w, h) = (g.w as f32, g.h as f32);
     let mat = seas.add(SeaMaterial {
         base: StandardMaterial {
@@ -266,7 +285,12 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             reflectance: look.surfaces.sea_reflectance,
             ..default()
         },
-        extension: Sea { params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0) }, heights: heights.clone(), paint: look.sea.uniform() },
+        extension: Sea {
+            params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0), shore: smooth_shore(g) },
+            heights: heights.clone(),
+            paint: look.sea.uniform(),
+            shore,
+        },
     });
     commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat.clone()), bevy::light::NotShadowCaster));
     // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
@@ -279,6 +303,8 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
             lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
             lake.extension.params.tint = Vec4::new(1.0, 1.0, 1.0, 1.0);
+            // (a lake's shore is its sheet's edge)
+            lake.extension.params.shore = 0.0;
             let lake = seas.add(lake);
             commands.spawn((Mesh3d(meshes.add(crate::meshkit::into_mesh(b))), MeshMaterial3d(lake.clone()), bevy::light::NotShadowCaster));
             commands.insert_resource(LakeWater(lake));
@@ -287,7 +313,27 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0 }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g) }
+}
+
+/// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless
+/// `ISOSTATE_OLD_SHORE` is set (`newland::shore::shore_unless_old`).
+pub fn smooth_shore(g: &Ground) -> f32 {
+    g.laid.as_ref().is_some_and(|l| l.sea_shore.w > 0) as u8 as f32
+}
+
+/// The sea's shore drawn smooth (`newland::shore`), as the shaders read it, between texels: a
+/// byte a spot, sixteen spots to a cell, the shore at a half, the land above it and the sea below.
+/// (On the old kind of island, which has none, one texel of land, which nothing reads.)
+pub fn shore_image(g: &Ground) -> Image {
+    let (w, h, data) = match &g.laid {
+        Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.bytes()),
+        _ => (1, 1, vec![255]),
+    };
+    let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::R8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::linear();
+    img
 }
 
 /// The bit of a parcel's depth byte that says it lies in a filled square
