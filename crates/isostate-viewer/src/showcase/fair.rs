@@ -10,6 +10,14 @@
 //! added to the generators, as city parks would be, comes to the fair by
 //! itself, in the district its name puts it in (or in "Other things").
 //!
+//! The works are not shown as the lab has them: a sheet of each kind at six
+//! sizes and two foundings, another of it on its plot, and sheets of every kind
+//! at one size (forty-four sheets in all). A works grows by adding parts at
+//! nearly every step of its size, mostly one more of what it has; the fair shows
+//! each kind at each size where it takes a new look, built of at least twice as
+//! much as at the last (`looks`), founded early and founded late; and keeps the
+//! sheets that show every kind side by side, its states, its history and plots.
+//!
 //! Each block stands on a plinth of the ground its sheet asks for, as in the
 //! lab's pictures, and nothing the island would scatter (trees, hedges,
 //! farms) grows on it (`clear`). The layout is worked out from the cells as
@@ -18,8 +26,9 @@
 
 use bevy::math::Vec2;
 use isostate_gen::houses::Detail;
-use isostate_gen::sheets::{Land, SHEETS};
-use isostate_gen::Palette;
+use isostate_gen::sheets::{Cell, Land, SHEETS};
+use isostate_gen::works::{rung, rung_size, works, Kind as WorksKind, Works};
+use isostate_gen::{Palette, Seed, Site};
 
 use super::Map;
 use crate::scatter::Slots;
@@ -39,8 +48,15 @@ pub const DISTRICTS: &[(&str, &[&str])] = &[
 /// Where a sheet no district names goes.
 pub const OTHER: &str = "Other things";
 /// Sheets left out: the lab's comparison of every generator at each level, which the fair shows
-/// by itself as the camera comes near and goes away.
-pub const LEFT_OUT: &[&str] = &["scale"];
+/// by itself as the camera comes near and goes away; and the works at sizes and on plots kind by
+/// kind, and every kind at one size more, which the fair's own blocks of the works' looks
+/// (`Source::Works`) and the sheets of every kind side by side show in fewer.
+pub const LEFT_OUT: &[&str] = &["scale", "works-small", "works-standard", "works-great", "sites-small"];
+/// The starts of sheets' names left out, one sheet to each kind of works.
+pub const LEFT_OUT_KINDS: &[&str] = &["works-", "site-"];
+/// The sheets of those names kept all the same: every kind side by side, its states, its history
+/// and its ways, and the district of works.
+pub const KEPT: &[&str] = &["works-kinds", "works-states", "works-states-great", "works-district", "site-history", "site-history-iron", "site-ways", "site-unknown", "site-slope", "site-plots"];
 
 /// The swatches of ground: a cell of each kind, and what it is called.
 pub const SWATCHES: &[(u8, bool, &str)] = &[
@@ -83,11 +99,120 @@ pub struct Slot {
     pub label: String,
 }
 
-/// A sheet set out.
+/// What a block shows: a sheet of the lab's, or a kind of works at each of its looks.
+#[derive(Clone, Debug)]
+pub enum Source {
+    /// by its place in `SHEETS`
+    Sheet(usize),
+    Works { kind: WorksKind, looks: Vec<Look> },
+}
+
+/// One look of a kind of works: built in `founded`, by water or not, drawn at `size`, which it
+/// keeps until `until` (none at the largest).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub founded: i32,
+    pub water: bool,
+    pub size: f32,
+    pub until: Option<f32>,
+}
+
+impl Source {
+    pub fn name(&self) -> String {
+        match self {
+            Source::Sheet(i) => SHEETS[*i].name.to_string(),
+            Source::Works { kind, .. } => format!("{}, at each new look", kind.label()),
+        }
+    }
+
+    pub fn about(&self) -> String {
+        match self {
+            Source::Sheet(i) => SHEETS[*i].about.to_string(),
+            Source::Works { kind, .. } => {
+                let label = kind.label();
+                let mut first = label.chars();
+                let named = first.next().map_or(String::new(), |c| c.to_uppercase().chain(first).collect());
+                format!(
+                    "{named} at each size where it takes a new look, built of at least twice as much as at the last; between those sizes it mostly adds one more of what it has. The top row is founded in 1760, by water; the bottom in 1870, by rail."
+                )
+            }
+        }
+    }
+
+    pub fn land(&self) -> Land {
+        match self {
+            Source::Sheet(i) => SHEETS[*i].land,
+            Source::Works { .. } => Land::Pasture,
+        }
+    }
+
+    /// The things shown, in rows, at a level of detail, each turned as the lab turns it.
+    pub fn cells(&self, palette: &Palette, detail: Detail) -> Vec<Vec<Cell>> {
+        match self {
+            Source::Sheet(i) => crate::lab::cells_of(&SHEETS[*i], palette, crate::lab::TURN, detail),
+            Source::Works { kind, looks } => {
+                let mut rows: Vec<Vec<Cell>> = Vec::new();
+                for founded in [1760, 1870] {
+                    let row: Vec<Cell> = looks
+                        .iter()
+                        .filter(|l| l.founded == founded)
+                        .map(|l| {
+                            let words = match l.until {
+                                Some(u) => format!("founded {founded}\nsize {} to {}", sized(l.size), sized(u)),
+                                None => format!("founded {founded}\nsize {} and up", sized(l.size)),
+                            };
+                            let w = Works { founded, water: l.water, rail: !l.water, detail, seed: Seed::of(*kind as u32 * 16), ..Works::new(*kind, l.size) };
+                            let mut c = Cell::new(words, |m, site| works(&mut m.solid, &mut m.smoke, &mut m.flat, site, &w, palette));
+                            c.model.turn(crate::lab::TURN.to_radians());
+                            c
+                        })
+                        .collect();
+                    rows.push(row);
+                }
+                rows
+            }
+        }
+    }
+}
+
+/// A size as a label has it: a tenth below ten, whole above.
+fn sized(s: f32) -> String {
+    if s < 10.0 { format!("{s:.1}") } else { format!("{s:.0}") }
+}
+
+/// The looks of a kind of works: each size of the works' ladder (`works::rung_size`) at which it
+/// has at least twice the triangles it had at the last look, built early (by water) and late.
+pub fn looks(kind: WorksKind, palette: &Palette) -> Vec<Look> {
+    let mut out = Vec::new();
+    for (founded, water) in [(1760, true), (1870, false)] {
+        let rungs: Vec<(f32, usize)> = (rung(0.4, 0.0)..=rung(120.0, 0.0))
+            .map(|r| {
+                let size = rung_size(r, 0.0);
+                let w = Works { founded, water, rail: !water, seed: Seed::of(kind as u32 * 16), ..Works::new(kind, size) };
+                let (mut a, mut b, mut c) = (isostate_gen::MeshBuf::default(), isostate_gen::MeshBuf::default(), isostate_gen::MeshBuf::default());
+                works(&mut a, &mut b, &mut c, &Site::level(bevy::math::Vec3::ZERO, 0.0), &w, palette);
+                (size, a.triangles())
+            })
+            .collect();
+        let mut kept: Vec<(f32, usize)> = Vec::new();
+        for &(size, t) in &rungs {
+            if kept.last().is_none_or(|&(_, last)| t >= last * 2) {
+                kept.push((size, t));
+            }
+        }
+        for (i, &(size, _)) in kept.iter().enumerate() {
+            // (it keeps its look up to the rung before the next)
+            let until = kept.get(i + 1).and_then(|next| rungs.iter().take_while(|r| r.0 < next.0).last().map(|r| r.0));
+            out.push(Look { founded, water, size, until });
+        }
+    }
+    out
+}
+
+/// A block of the fair.
 #[derive(Clone, Debug)]
 pub struct Block {
-    /// the sheet, by its place in `SHEETS`
-    pub sheet: usize,
+    pub source: Source,
     /// the district it is in, by its place in `Fair::districts`
     #[allow(dead_code)]
     pub district: usize,
@@ -102,7 +227,7 @@ impl Block {
     }
 
     pub fn land(&self) -> Land {
-        SHEETS[self.sheet].land
+        self.source.land()
     }
 }
 
@@ -136,7 +261,22 @@ pub struct Fair {
 
 /// The sheets shown, by their places in `SHEETS`.
 pub fn sheets() -> Vec<usize> {
-    (0..SHEETS.len()).filter(|&i| !LEFT_OUT.contains(&SHEETS[i].name)).collect()
+    (0..SHEETS.len())
+        .filter(|&i| {
+            let name = SHEETS[i].name;
+            !LEFT_OUT.contains(&name) && (KEPT.contains(&name) || !LEFT_OUT_KINDS.iter().any(|p| name.starts_with(p)))
+        })
+        .collect()
+}
+
+/// What the fair shows: the sheets, and after them each kind of works at its looks.
+pub fn sources(palette: &Palette) -> Vec<(Source, usize)> {
+    let mut out: Vec<(Source, usize)> = sheets().into_iter().map(|i| (Source::Sheet(i), district_of(SHEETS[i].name))).collect();
+    let works = district_of("works-");
+    for kind in WorksKind::ALL {
+        out.push((Source::Works { kind, looks: looks(kind, palette) }, works));
+    }
+    out
 }
 
 /// The district a sheet goes in, by its place in `DISTRICTS` (`DISTRICTS.len()` for `OTHER`).
@@ -150,7 +290,7 @@ fn px_per_cell_close() -> f32 {
 }
 
 /// A sheet's cells laid out as a block with its top left at the origin: its slots and its size.
-pub fn lay_block(cells: &[Vec<isostate_gen::sheets::Cell>]) -> (Vec<Slot>, Vec2) {
+pub fn lay_block(cells: &[Vec<Cell>]) -> (Vec<Slot>, Vec2) {
     let ppu = px_per_cell_close();
     let mut slots = Vec::new();
     let mut z = TITLE;
@@ -195,15 +335,17 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
     // the sheets' blocks, each district's in rows as wide as suits it, the districts in rows
     let top = cy0 as f32 + 1.0 + DISTRICT_GAP;
     let fair_w = hi.x - lo.x - 0.4;
-    let mut by_district: Vec<Vec<(usize, Vec<Slot>, Vec2)>> = vec![Vec::new(); DISTRICTS.len() + 1];
-    for i in sheets() {
-        let cells = crate::lab::cells_of(&SHEETS[i], palette, crate::lab::TURN, Detail::Far);
+    let mut by_district: Vec<Vec<(Source, Vec<Slot>, Vec2)>> = vec![Vec::new(); DISTRICTS.len() + 1];
+    for (source, district) in sources(palette) {
+        let cells = source.cells(palette, Detail::Far);
         let (slots, size) = lay_block(&cells);
-        by_district[district_of(SHEETS[i].name)].push((i, slots, size));
+        by_district[district].push((source, slots, size));
     }
     let mut blocks = Vec::new();
     let mut districts = Vec::new();
-    let (mut dx, mut dy, mut shelf) = (lo.x + 0.2, top, 0.0f32);
+    // the line the districts set out so far reach down to, in spans across the fair
+    let (left, right) = (lo.x + 0.2, hi.x - 0.2);
+    let mut reach: Vec<(f32, f32, f32)> = vec![(left, right, top)];
     for (d, members) in by_district.into_iter().enumerate() {
         if members.is_empty() {
             continue;
@@ -212,7 +354,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
         let widest = members.iter().map(|(_, _, s)| s.x).fold(0.0f32, f32::max);
         let width = (area.sqrt() * 1.25).max(widest).min(fair_w.max(widest));
         // the district's blocks in rows of its width
-        let mut placed: Vec<(usize, Vec<Slot>, Vec2)> = Vec::new();
+        let mut placed: Vec<(Source, Vec<Slot>, Vec2)> = Vec::new();
         let (mut x, mut y, mut row_deep, mut used_w) = (0.0f32, TITLE * 2.5, 0.0f32, 0.0f32);
         for (sheet, slots, size) in members {
             if x > 0.0 && x + size.x > width {
@@ -226,25 +368,50 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
             row_deep = row_deep.max(size.y);
         }
         let size = Vec2::new(used_w, y + row_deep);
-        // the district in the fair's rows
-        if dx > lo.x + 0.2 && dx + size.x > hi.x - 0.2 {
-            dx = lo.x + 0.2;
-            dy += shelf + DISTRICT_GAP;
-            shelf = 0.0;
-        }
-        let at = Vec2::new(dx, dy);
+        // the district as near the top as it goes, at the start of a span, the leftmost of the nearest
+        let at = place(&mut reach, size, right);
         let name = DISTRICTS.get(d).map_or(OTHER, |(n, _)| n).to_string();
         districts.push(District { name, lo: at, hi: at + size });
         for (sheet, slots, offset) in placed {
             let o = at + offset;
             let slots: Vec<Slot> = slots.into_iter().map(|s| Slot { origin: s.origin + o, lo: s.lo + o, hi: s.hi + o, label_at: s.label_at + o, ..s }).collect();
             let (blo, bhi) = slots.iter().fold((o, o), |(a, b), s| (a.min(s.lo), b.max(s.hi)));
-            blocks.push(Block { sheet, district: districts.len() - 1, lo: blo, hi: bhi, slots });
+            blocks.push(Block { source: sheet, district: districts.len() - 1, lo: blo, hi: bhi, slots });
         }
-        dx += size.x + DISTRICT_GAP;
-        shelf = shelf.max(size.y);
     }
     Fair { districts, blocks, swatches, depot, ground: (lo, hi) }
+}
+
+/// Set a thing of `size` where it comes nearest the top under the line `reach` (spans across, each
+/// with how far down it is taken), at the start of a span and not past `right` unless it is wider
+/// than everything; and take the line down below it, with `DISTRICT_GAP` round it.
+fn place(reach: &mut Vec<(f32, f32, f32)>, size: Vec2, right: f32) -> Vec2 {
+    let down_at = |x: f32| reach.iter().filter(|s| s.1 > x + 1e-4 && s.0 < x + size.x - 1e-4).map(|s| s.2).fold(f32::MIN, f32::max);
+    let first = reach[0].0;
+    let at = reach
+        .iter()
+        .map(|s| s.0)
+        .filter(|&x| x == first || x + size.x <= right + 1e-4)
+        .map(|x| Vec2::new(x, down_at(x)))
+        .fold(None::<Vec2>, |best, p| match best {
+            Some(b) if b.y <= p.y + 1e-4 => Some(b),
+            _ => Some(p),
+        })
+        .expect("the line has a span");
+    let (x0, x1, y) = (at.x, at.x + size.x + DISTRICT_GAP, at.y + size.y + DISTRICT_GAP);
+    let mut next = vec![(x0, x1, y)];
+    for &(a, b, d) in reach.iter() {
+        if a < x0 {
+            next.push((a, b.min(x0), d));
+        }
+        if b > x1 {
+            next.push((a.max(x1), b, d));
+        }
+    }
+    next.retain(|s| s.1 > s.0 + 1e-4);
+    next.sort_by(|p, q| p.0.total_cmp(&q.0));
+    *reach = next;
+    at
 }
 
 /// How far round a block, and the depot, the island's own scenery is kept off, in cells.
@@ -327,22 +494,52 @@ mod tests {
         let look = crate::look::Look::standard();
         let (m, _) = (super::super::parse(super::super::STANDARD_MAP).unwrap(), ());
         let fair = plan(&m, &look.palette);
-        assert_eq!(fair.blocks.len(), sheets().len());
+        assert_eq!(fair.blocks.len(), sheets().len() + WorksKind::ALL.len());
         assert_eq!(fair.swatches.len(), SWATCHES.len());
         // every sheet the lab has, but the one left out, is at the fair
         for i in sheets() {
-            assert!(fair.blocks.iter().any(|b| b.sheet == i), "{} is not at the fair", SHEETS[i].name);
+            assert!(fair.blocks.iter().any(|b| matches!(b.source, Source::Sheet(s) if s == i)), "{} is not at the fair", SHEETS[i].name);
         }
         // nothing overlaps
         for (i, a) in fair.blocks.iter().enumerate() {
             for b in &fair.blocks[i + 1..] {
-                assert!(a.hi.x <= b.lo.x || b.hi.x <= a.lo.x || a.hi.y <= b.lo.y || b.hi.y <= a.lo.y, "{} and {} overlap", SHEETS[a.sheet].name, SHEETS[b.sheet].name);
+                assert!(a.hi.x <= b.lo.x || b.hi.x <= a.lo.x || a.hi.y <= b.lo.y || b.hi.y <= a.lo.y, "{} and {} overlap", a.source.name(), b.source.name());
             }
         }
-        eprintln!("the fair: {} districts, {} blocks; it reaches {:.2} cells past its ground", fair.districts.len(), fair.blocks.len(), fair.overflow());
+        let far = fair.blocks.iter().fold(fair.ground.0, |a, b| a.max(b.hi));
+        eprintln!(
+            "the fair: {} districts, {} blocks; it reaches {:.2} cells past its ground, which runs {:.1} to {:.1} across and {:.1} to {:.1} down; the blocks to {:.1}, {:.1}",
+            fair.districts.len(),
+            fair.blocks.len(),
+            fair.overflow(),
+            fair.ground.0.x,
+            fair.ground.1.x,
+            fair.ground.0.y,
+            fair.ground.1.y,
+            far.x,
+            far.y
+        );
         for d in &fair.districts {
             eprintln!("  {}: {:.1} by {:.1} at {:.1},{:.1}", d.name, d.hi.x - d.lo.x, d.hi.y - d.lo.y, d.lo.x, d.lo.y);
         }
         assert!(fair.overflow() < 0.01, "the fair reaches {:.2} cells past its ground", fair.overflow());
+    }
+
+    #[test]
+    fn each_kind_of_works_has_a_few_looks_at_least_twice_apart() {
+        let look = crate::look::Look::standard();
+        let mut said = Vec::new();
+        for kind in WorksKind::ALL {
+            let looks = looks(kind, &look.palette);
+            for founded in [1760, 1870] {
+                let mine: Vec<&Look> = looks.iter().filter(|l| l.founded == founded).collect();
+                // the smallest first, and the last holds to the largest
+                assert!(!mine.is_empty() && (mine[0].size - rung_size(rung(0.4, 0.0), 0.0)).abs() < 1e-4, "{kind:?}");
+                assert!(mine.last().unwrap().until.is_none() && mine[..mine.len() - 1].iter().all(|l| l.until.is_some_and(|u| u >= l.size)), "{kind:?}");
+                assert!(mine.len() <= 8, "{kind:?} {founded}: {} looks", mine.len());
+            }
+            said.push(format!("{} {}", kind.label(), looks.len()));
+        }
+        eprintln!("looks of each kind (both foundings): {}", said.join(", "));
     }
 }

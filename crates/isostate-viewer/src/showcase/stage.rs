@@ -15,7 +15,6 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use isostate_gen::houses::Detail;
-use isostate_gen::sheets::SHEETS;
 use isostate_gen::Model;
 
 use super::fair::{Fair, SWATCHES};
@@ -176,7 +175,7 @@ fn spawn_stage(
     }
     for b in &fair.blocks {
         let at = Vec2::new((b.lo.x + b.hi.x) * 0.5, b.lo.y + 0.02);
-        label(&mut commands, f, SHEETS[b.sheet].name, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0);
+        label(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0);
     }
     let w = data.r.w;
     for s in &fair.swatches {
@@ -233,11 +232,11 @@ fn levels(time: Res<Time>, show: Res<Showcase>, orbit: Res<Orbit>, look: Res<The
         if levels.shown[b] == Some(want) || levels.making[b].as_ref().is_some_and(|(d, _)| *d == want) || busy >= MAKING_AT_ONCE {
             continue;
         }
-        let (sheet, slots) = (block.sheet, block.slots.clone());
+        let (source, slots) = (block.source.clone(), block.slots.clone());
         let y = ground_y(&data, block.middle());
         let lk = look.0.clone();
         let task = AsyncComputeTaskPool::get().spawn(async move {
-            let cells = crate::lab::cells_of(&SHEETS[sheet], &lk.palette, crate::lab::TURN, want);
+            let cells = source.cells(&lk.palette, want);
             let mut all = Model::default();
             for s in &slots {
                 all.merge_at(&cells[s.row][s.col].model, Vec3::new(s.origin.x, y, s.origin.y));
@@ -577,8 +576,7 @@ fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut wo
         t.0 = match show.selected {
             Some((b, s)) => {
                 let block = &show.fair.blocks[b];
-                let sheet = &SHEETS[block.sheet];
-                format!("{}\n{}: {}", block.slots[s].label.replace('\n', ", "), sheet.name, sheet.about)
+                format!("{}\n{}: {}", block.slots[s].label.replace('\n', ", "), block.source.name(), block.source.about())
             }
             None => "Click a thing at the fair to see what it is. L shows and hides the labels.".into(),
         };
