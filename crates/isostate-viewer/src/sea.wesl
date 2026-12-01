@@ -89,19 +89,24 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
     return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2.0 - 1.0;
 }
 
-// The ground under the water, as the terrain mesh has it (deep sea off the map).
+// The ground under the water, as the terrain mesh has it. Off the map the floor goes on from the
+// map's edge and falls to the deep sea over some eight cells, so the water's colour has no step
+// along the edge when it is seen from far off.
 fn ground_at(p: vec2<f32>) -> f32 {
-    let g = p * sea.res;
-    if (g.x < 0.0 || g.y < 0.0 || g.x > sea.grid_w - 1.001 || g.y > sea.grid_h - 1.001) {
-        return -1.2;
-    }
+    let raw = p * sea.res;
+    let g = clamp(raw, vec2<f32>(0.0), vec2<f32>(sea.grid_w - 1.001, sea.grid_h - 1.001));
+    let off = length(raw - g) / sea.res;
     let i = vec2<i32>(floor(g));
     let f = g - floor(g);
     let a = textureLoad(heights, i, 0).x;
     let b = textureLoad(heights, i + vec2<i32>(1, 0), 0).x;
     let c = textureLoad(heights, i + vec2<i32>(0, 1), 0).x;
     let d = textureLoad(heights, i + vec2<i32>(1, 1), 0).x;
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    let here = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    if (off <= 0.0) {
+        return here;
+    }
+    return mix(min(here, 0.0), -1.2, smoothstep(0.0, 8.0, off));
 }
 
 // How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
@@ -119,15 +124,22 @@ fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
 }
 
 // The stylised froth: blobs of a noise in one of three states, stepping on a little more than once
-// a second, their size kept to some pixels across however far off the water is seen; far off, a
-// still, pale wash as white on the whole as the blobs were (some four tenths).
+// a second. They are of one size on the water, some 60 m across, wherever and however steeply it is
+// seen, and their edges are about a pixel soft (Lexi 103: "The animated water is too pixelated,
+// and the shimmer from far away view doesn't blend nicely with it (it also distractingly depends on
+// viewing angle)"); a second layer, finer and turned, keeps them from being square. As a pixel comes
+// to cover more of the water than a layer can be drawn in, the layer fades to what it is on the
+// whole: the fine one first, then the blobs into a still wash as white as they are on the whole
+// (0.41), so the froth near and the froth far meet with no seam.
 fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
     let state = floor(fract(t * 0.4) * 3.0);
-    let px = max(foot, 0.0005);
-    let grain = min(26.0, 0.16 / px);
-    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
-    let far = smoothstep(0.009, 0.025, foot);
-    return mix(smoothstep(0.06, 0.2, blob), 0.42, far);
+    let grain = 30.0;
+    let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * (grain * 2.3);
+    let fine = 1.0 - smoothstep(0.25, 0.6, foot * grain * 2.3);
+    let blob = 0.7 * vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23) + 0.3 * fine * vnoise(turned.x - state * 5.1, turned.y + state * 3.7, 31);
+    let soft = 0.01 + 0.7 * grain * foot;
+    let far = smoothstep(0.25, 0.6, foot * grain);
+    return mix(smoothstep(0.08 - soft, 0.08 + soft, blob), 0.41, far);
 }
 
 @fragment
@@ -185,19 +197,24 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     alpha = max(alpha, foam * 0.95);
 
     // stylised froth along the shore (`froth_at`), and a few whitecaps on the open water, in the
-    // same three states and of the same size to the pixel
+    // same three states
     let state = floor(fract(t * 0.4) * 3.0);
     let px = max(foot, 0.0005);
-    let grain = min(26.0, 0.16 / px);
     // (the band no wider than the shallows next the shore however far off, so a wide shallow bay
     // is not all froth; on the new land it runs right up to the smooth shore, and on over the
     // water the ground paints, where the mesh is above the tide)
     let shore_w = min(0.04 + 1.2 * px, 0.06);
     let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore);
     let froth = froth_at(p, foot, t) * in_band;
-    // (the whitecaps only near enough to be seen as such: far off they would be a speckle)
-    let cap = vnoise(p.x * grain * 0.55 + state * 31.7, p.y * grain * 1.6 - state * 5.3, 29);
-    let caps = smoothstep(0.8, 0.86, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.006, 0.014, px));
+    // (the whitecaps are flecks of the froth's kind, not dashes: a noise of two layers, as the
+    // froth's, of one size on the water, its peaks some 40 m across and a pixel soft, on a fiftieth
+    // of the open water; as they come to be too small to be drawn they fade to what they are on the
+    // whole, two hundredths, which is next to nothing: far off they would be a speckle)
+    let cap_turned = vec2<f32>(p.x * 0.6 + p.y * 0.8, p.y * 0.6 - p.x * 0.8) * 52.0;
+    let cap_fine = 1.0 - smoothstep(0.25, 0.6, foot * 52.0);
+    let cap = 0.75 * vnoise(p.x * 20.0 + state * 31.7, p.y * 26.0 - state * 5.3, 29) + 0.25 * cap_fine * vnoise(cap_turned.x + state * 2.9, cap_turned.y - state * 7.1, 37);
+    let cap_soft = 0.01 + 13.0 * foot;
+    let caps = smoothstep(0.64 - cap_soft, 0.64 + cap_soft, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.25, 0.6, foot * 40.0));
     let white = clamp(max(froth * 0.9, caps), 0.0, 1.0);
     col = mix(col, paint.foam.rgb, white);
     alpha = max(alpha, white * 0.95);

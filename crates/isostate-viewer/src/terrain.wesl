@@ -306,15 +306,22 @@ fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
 }
 
 // The stylised froth: blobs of a noise in one of three states, stepping on a little more than once
-// a second, their size kept to some pixels across however far off the water is seen; far off, a
-// still, pale wash as white on the whole as the blobs were (some four tenths).
+// a second. They are of one size on the water, some 60 m across, wherever and however steeply it is
+// seen, and their edges are about a pixel soft (Lexi 103: "The animated water is too pixelated,
+// and the shimmer from far away view doesn't blend nicely with it (it also distractingly depends on
+// viewing angle)"); a second layer, finer and turned, keeps them from being square. As a pixel comes
+// to cover more of the water than a layer can be drawn in, the layer fades to what it is on the
+// whole: the fine one first, then the blobs into a still wash as white as they are on the whole
+// (0.41), so the froth near and the froth far meet with no seam.
 fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
     let state = floor(fract(t * 0.4) * 3.0);
-    let px = max(foot, 0.0005);
-    let grain = min(26.0, 0.16 / px);
-    let blob = vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23);
-    let far = smoothstep(0.009, 0.025, foot);
-    return mix(smoothstep(0.06, 0.2, blob), 0.42, far);
+    let grain = 30.0;
+    let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * (grain * 2.3);
+    let fine = 1.0 - smoothstep(0.25, 0.6, foot * grain * 2.3);
+    let blob = 0.7 * vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23) + 0.3 * fine * vnoise(turned.x - state * 5.1, turned.y + state * 3.7, 31);
+    let soft = 0.01 + 0.7 * grain * foot;
+    let far = smoothstep(0.25, 0.6, foot * grain);
+    return mix(smoothstep(0.08 - soft, 0.08 + soft, blob), 0.41, far);
 }
 
 // --- the field system (fields.rs)

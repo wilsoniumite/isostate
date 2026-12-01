@@ -610,6 +610,23 @@ mod tests {
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "SeaPaint"), Sea::NAMES);
     }
 
+    /// A function of a shader, from its line `fn name(` to the closing brace at the line's start.
+    fn shader_fn<'a>(source: &'a str, name: &str) -> &'a str {
+        let start = source.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("no fn {name}"));
+        let body = &source[start..];
+        &body[..body.find("\n}").unwrap() + 2]
+    }
+
+    #[test]
+    fn the_ground_paints_the_sea_s_foam_and_froth_as_the_sea_draws_them() {
+        // (where the sea's smooth shore lies over ground above the tide, the ground paints the water,
+        // with the sea's own functions, word for word: sea.wesl's head)
+        let (sea, ground) = (include_str!("sea.wesl").replace("\r\n", "\n"), include_str!("terrain.wesl").replace("\r\n", "\n"));
+        for name in ["hash2", "vnoise", "edge_foam", "froth_at"] {
+            assert_eq!(shader_fn(&sea, name), shader_fn(&ground, name), "{name} differs between sea.wesl and terrain.wesl");
+        }
+    }
+
     #[test]
     fn colours_may_be_numbers() {
         let c: Colour = toml::from_str::<toml::Table>("c = [1.0, 0.5, 0.0]").unwrap()["c"].clone().try_into().unwrap();

@@ -154,6 +154,19 @@ Typed in the game with N, in the family game on island 38 with 6 families, under
 
 100. Give water its own LOD, when zoomed out it has similar weird flickering and pixelation like the forests did
 
+### The eleventh batch (1 December 2026, typed in the game)
+
+All three typed in a sandbox on island 39 (6 families, the game's rules, the new land), the clock at January 1751, the News panel open.
+
+101. The water animation needs some LOD of its own (typed at 06:00 on the tenth round's build, before the eleventh round built 100, which is the same request)
+102. The shape of the water is great but the heightmap is wrong ([picture](../shots/contrib/lexi/notes/2026-12-01-02.jpg); camera `--at 99.694,59.818 --yaw -7.45 --pitch 15.81 --dist 2.609`)
+103. The animated water is too pixelated, and the shimmer from far away view doesn't blend nicely with it (it also distractingly depends on viewing angle) ([picture](../shots/contrib/lexi/notes/2026-12-01-03.jpg); camera `--at 115.032,42.434 --yaw 34.09 --pitch 36.21 --dist 7.683`)
+
+### The twelfth batch (1 December 2026)
+
+104. The train should consist of one engine connected to a small number of carts, model the engine and a few carts (maybe a coal one, a passenger, goods?), then make it so a train puts these together with bendable connections, one train might be engine - coal - goods - goods, another might be engine - passenger, a third might be train - coal - passenger - passenger - passenger. I'll leave it up to your discretion of what makes the most sense in terms of what carts to model and how trains can be composed, just make sure they're never too long (five?) and that the trains handle curves of the track well, and remember to always add new models to the test island as well. You can check historical trains for inspiration for how to compose them. I'd like one engine modelled similar to 1868 - CP No. 60 and UP No. 119 - American Type (the big round long nose is a must) and give the passenger one some nice vintage colour and look, like burgundy.
+105. Keeping or beginning a new save buttons (when overwriting a save) don't work, only Enter and Esc does
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
@@ -403,6 +416,18 @@ The viewer's tests: 364 passed and 13 ignored; the two that fail on main failed 
 - **Where each part is**, at the head of `showcase.rs` and in the viewer's README: the map, the land made of it, what is at the fair (districts, sheets left out, ground, vehicles, the works' looks, the layout), the finder, and the drawing and the card. A new thing to show, such as city parks, is a sheet in the generators: it comes to the fair by itself and is found by its name.
 
 Found on the way: the viewer's options test (`a_measuring_tool_does_its_work_and_the_program_stops_where_the_options_are_read`) had failed on this branch since the tenth round, because four reports on the water and the rivers were printed to the standard output, which that test expects empty. They now go to the standard error with the viewer's other reports (`newland/ground.rs`). The viewer's tests: 365 passed and 13 ignored, the two that fail on main failing here too; the options and saved-games tests all pass.
+
+### The seventeenth round (1 December 2026): notes 101 to 103
+
+Lexi typed three notes in the game; Local Claude sent their words and pictures, and she asked for them to be built. 101 is 100 again, typed before the eleventh round built it, and is answered there. Built:
+
+- **The narrow water level** (Lexi 102). The water was drawn the right shape but ran up and down along its course. Where narrow water goes from node to node corner-wise, the mesh's vertex at the corner, between two dry nodes and two wet, stood about a metre over the tide under the drawn water; the ground painted the water there on the rise. Now every vertex under the sea as drawn is set at least 0.4 m under the tide, so the sea's level sheet lies over it, and the land's vertex beside one is kept low enough that, where the drawn shore crosses the mesh, the ground stands within 5 cm of the tide. A shore over deep water may still rise steeply, and where a cell's roads meet stays dry: the vertices round it under the drawn water go down only as far as leaves the meeting place at the building line. On island 39 that moved 3,845 vertices (`newland::ground::level_under_drawn_sea`).
+- **The froth and the whitecaps of one size on the water** (Lexi 103). Both were sized to the pixel: some six pixels across with a hard edge wherever they were seen, so they looked like big pixels; their size on the water changed with distance and with how steeply the water was seen; and the whitecaps were dashes, unlike the froth beside them. Now the froth is of one size on the water (some 60 m), of two layers, the second finer and turned, so it is not square, with edges about a pixel soft. The whitecaps are flecks of the same kind (some 40 m) on a fiftieth of the open water. As a pixel comes to cover more than a layer can be drawn in, it fades to what it is on the whole: the fine layer first, then the froth into a still pale band as white as it was (0.41 of its area, measured), and the flecks into next to nothing, so near and far meet with no seam. The ground paints the froth with the same function; a test now holds the two shaders' copies word for word (`sea.wesl`, `terrain.wesl`).
+- **No step at the map's edge.** Seen from far off, the sea's colour jumped along a straight line where the map ends, since the floor past it was the deep sea at once. It now falls from the map's edge to the deep over some eight cells (`sea.wesl`, `ground_at`).
+
+([before and after](../shots/contrib/lexi/water-r17.jpg): the views of Lexi's two pictures on island 39, in summer and with the settled island's people, since the pictures here are taken of a new game.)
+
+The viewer's tests: 366 passed and 13 ignored; the two that fail on main failed here too. The options and saved-games tests pass.
 
 ## Questions for Stella
 

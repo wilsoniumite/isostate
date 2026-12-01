@@ -594,6 +594,104 @@ pub fn open_straits(l: &NewLand, hgt: &mut [f32], gw: usize, gh: usize, terrain:
     opened
 }
 
+/// How far under the tide the ground under the sea as drawn stands at least, in metres
+/// (`level_under_drawn_sea`).
+pub const UNDER_DRAWN_SEA: f32 = -0.4;
+/// How high over the tide the ground may stand where the drawn shore crosses the mesh, in metres.
+pub const AT_DRAWN_SHORE: f32 = 0.05;
+
+/// The ground under the sea as it is drawn (Lexi 102: "The shape of the water is great but the
+/// heightmap is wrong"). The shore is drawn from a field finer than the mesh (shore.rs). Where
+/// narrow water goes from node to node corner-wise, the mesh's vertex at the corner, between two
+/// dry nodes and two wet, stood a metre over the tide under the drawn water; the ground painted the
+/// water there on the rise, and the water ran up and down along its course. Now every vertex under
+/// the drawn sea is set at least `UNDER_DRAWN_SEA` under the tide, so the sea's level sheet lies
+/// over it; and a vertex of the land beside one is kept low enough that, where the drawn shore
+/// crosses the mesh between the two, the ground stands no more than `AT_DRAWN_SHORE` over the tide,
+/// so the water the ground paints at the edge is level with the sea's. A shore over deep water may
+/// rise steeply all the same: the deeper the water's vertex, the higher the land's may stand. Where
+/// a land cell's roads meet stays dry: of the square of vertices it stands in, those under the drawn
+/// sea go down only as far as leaves the meeting place at the building line (or as high as it was,
+/// if lower), and the others are left as they were. With the shore drawn as before
+/// (`ISOSTATE_OLD_SHORE`) nothing is changed. The number of vertices lowered.
+pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: &[u8], hgt: &mut [f32], gw: usize, gh: usize) -> usize {
+    use rayon::prelude::*;
+    if shore.w == 0 {
+        return 0;
+    }
+    let res = VRES as f32;
+    let sd: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| shore.at((k % gw) as f32 / res, (k / gw) as f32 / res)).collect();
+    let (under, line) = (units(UNDER_DRAWN_SEA), units(AT_DRAWN_SHORE));
+    // where land cells' roads meet: the square of vertices each stands in, and how much of the
+    // meeting place's height each vertex makes
+    let mut keep = vec![false; gw * gh];
+    let mut squares = Vec::new();
+    for (c, &(mx, my)) in l.middles(terrain).iter().enumerate() {
+        if terrain[c] == 0 {
+            continue;
+        }
+        let (gx, gy) = (mx * res, my * res);
+        let (vx, vy) = ((gx as usize).min(gw - 2), (gy as usize).min(gh - 2));
+        let (fx, fy) = (gx - vx as f32, gy - vy as f32);
+        let square = [(vy * gw + vx, (1.0 - fx) * (1.0 - fy)), (vy * gw + vx + 1, fx * (1.0 - fy)), ((vy + 1) * gw + vx, (1.0 - fx) * fy), ((vy + 1) * gw + vx + 1, fx * fy)];
+        for &(k, _) in &square {
+            keep[k] = true;
+        }
+        squares.push(square);
+    }
+    let mut lowered = 0;
+    for k in 0..gw * gh {
+        if sd[k] < 0.0 && hgt[k] > under && !keep[k] {
+            hgt[k] = under;
+            lowered += 1;
+        }
+    }
+    // (a meeting place stays at the building line, or as high as it was if it was lower)
+    for square in &squares {
+        let wet: f32 = square.iter().filter(|&&(k, _)| sd[k] < 0.0).map(|&(_, w)| w).sum();
+        if wet <= 1e-4 {
+            continue;
+        }
+        let stood: f32 = square.iter().map(|&(k, w)| w * hgt[k]).sum();
+        let dry: f32 = square.iter().filter(|&&(k, _)| sd[k] >= 0.0).map(|&(k, w)| w * hgt[k]).sum();
+        let to = ((stood.min(0.05) - dry) / wet).max(under);
+        for &(k, _) in square {
+            if sd[k] < 0.0 && hgt[k] > to {
+                hgt[k] = to;
+                lowered += 1;
+            }
+        }
+    }
+    // the land beside the drawn sea: the shore lies at `f` of the way from a water vertex `m` to
+    // this one, where the mesh stands at hgt[m] + f (hgt[k] - hgt[m]); that is kept to `line`
+    let was = hgt.to_vec();
+    for k in 0..gw * gh {
+        if sd[k] < 0.0 || keep[k] {
+            continue;
+        }
+        let (i, j) = ((k % gw) as isize, (k / gw) as isize);
+        let mut cap = f32::MAX;
+        for (di, dj) in [(-1isize, -1isize), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+            let (x, y) = (i + di, j + dj);
+            if x < 0 || y < 0 || x >= gw as isize || y >= gh as isize {
+                continue;
+            }
+            let m = y as usize * gw + x as usize;
+            // (a water vertex held up for a meeting place asks nothing of its neighbours)
+            if sd[m] >= 0.0 || was[m] >= line {
+                continue;
+            }
+            let f = (-sd[m] / (sd[k] - sd[m])).max(1e-3);
+            cap = cap.min(was[m] + (line - was[m]) / f);
+        }
+        if hgt[k] > cap {
+            hgt[k] = cap;
+            lowered += 1;
+        }
+    }
+    lowered
+}
+
 /// How far under the tide the sea's floor is smoothed, in metres: nothing shallower is touched,
 /// so no shore moves.
 pub const SMOOTH_BELOW: f32 = -2.0;
@@ -894,6 +992,12 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     if straits > 0 {
         eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
     }
+    // the ground under the sea as it is drawn, level with it
+    let sea_shore = super::shore::shore_unless_old(l, terrain);
+    let levelled = level_under_drawn_sea(&sea_shore, l, terrain, &mut hgt, gw, gh);
+    if levelled > 0 {
+        eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");
+    }
     let t_bed = t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water
@@ -954,7 +1058,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
             shore_cell.iter().filter(|&&s| s).count()
         );
     }
-    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell, sea_shore: super::shore::shore_unless_old(l, terrain) } }
+    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell, sea_shore } }
 }
 
 #[cfg(test)]
