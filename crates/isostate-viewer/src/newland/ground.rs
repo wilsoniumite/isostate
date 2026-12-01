@@ -301,7 +301,7 @@ pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
     let middles = isostate_core::crossings::meeting_places(l, terrain, true);
     let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, &middles);
     if kept > 0 {
-        println!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
+        eprintln!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
     }
     // last, a river that flows into another meets it where that one is drawn
     join_mouths(&mut out);
@@ -881,18 +881,18 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     smooth_sea_floor(&metres, &mut hgt, gw, gh);
     let narrow = smooth_narrow_shores(l, &metres, &mut hgt, gw, gh, terrain);
     if narrow > 0 {
-        println!("water: the shores of narrow water smoothed at {narrow} vertices");
+        eprintln!("water: the shores of narrow water smoothed at {narrow} vertices");
     }
     let t_lay = t0.elapsed();
 
     let t1 = std::time::Instant::now();
     let rivers = rivers(l, terrain);
     let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
-    println!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
+    eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
     bed(&rivers, &mut hgt, gw, gh);
     let straits = open_straits(l, &mut hgt, gw, gh, terrain);
     if straits > 0 {
-        println!("water: {straits} narrow ways of the sea, corner to corner, kept open");
+        eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
     }
     let t_bed = t1.elapsed();
 

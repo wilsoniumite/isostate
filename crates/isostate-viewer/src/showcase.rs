@@ -16,6 +16,28 @@
 //! ground, the water, the woods, the towns, their roads and railway, and the
 //! carts, trains and boats on them. The fair is laid out on the map's `D`
 //! ground (fair.rs).
+//!
+//! Where each part is, to change it or find it:
+//!
+//! - the built-in map: `assets/showcase.txt`, made by `assets/showcase_map.py`,
+//!   where each part of the island (the fair's ground, the coast, the creeks of
+//!   the water bay, the hills, the towns) is set by its numbers; `--check`
+//!   there says whether the map is still what the script makes;
+//! - reading a map, and the land and the run made of it: here (`parse`,
+//!   `land`, `replay`);
+//! - what is at the fair, and where: fair.rs (the districts by the sheets'
+//!   names, `DISTRICTS`; the sheets left out, `LEFT_OUT`; the ground,
+//!   `SWATCHES`; the vehicles, `VEHICLES`; the works' looks, `looks`; the
+//!   layout, `plan`);
+//! - everything with a name and where it is: find.rs, which the card's Go to
+//!   and the tour use, `--showcase --list` prints, and `--showcase --go NAME`
+//!   puts the camera on (`--go "coke furnace 1760 38" --shot coke.png`);
+//! - drawing it all, the labels and the card: stage.rs.
+//!
+//! A new thing to show (city parks, say) is a sheet in `isostate-gen`'s
+//! `sheets::SHEETS`: it comes to the fair by itself, in the district its name
+//! puts it in, and is found by its name. The fair's test says if the fair no
+//! longer fits its ground, and by how much: the ground is `FAIR` in the script.
 
 use bevy::math::Vec2;
 
@@ -24,6 +46,7 @@ use crate::replay::Replay;
 use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
 
 pub mod fair;
+pub mod find;
 pub mod stage;
 
 /// A part of the game's own interface that the showcase has no use for (the

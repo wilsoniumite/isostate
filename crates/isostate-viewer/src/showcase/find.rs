@@ -1,0 +1,215 @@
+//! Everything at the showcase that has a name, and where it is (in cells: x across, z down the
+//! map). It is what the card's Go to and the tour go to, what `--showcase --list` prints, and what
+//! `--showcase --go NAME` puts the camera on, so that a picture of any one thing needs no numbers:
+//!
+//! ```text
+//! isostate-viewer --showcase --go "coke furnace 1760 38" --shot coke.png
+//! ```
+//!
+//! A thing is found by its name with what it is in before it ("Works: coke furnace, at each new
+//! look: founded 1760, size 38 and up"): the first whose name is the words given, in any case, or
+//! else the first that has every one of them. The stops are looked through first, then the
+//! blocks, the swatches, the vehicles and the places of the water bay, and the things in the
+//! blocks last, so a short word finds the larger thing ("coke" the coke furnace's block).
+
+use bevy::math::Vec2;
+
+use super::fair::{Fair, DEPOT, VEHICLES};
+
+/// What a found thing is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    /// a district of the fair
+    District,
+    /// the swatches of ground, all together
+    Ground,
+    /// the vehicles at rest, all together
+    Vehicles,
+    /// the water bay: the places the map names
+    Bay,
+    /// a town, and what moves round it
+    Town,
+    /// a block of the fair: a sheet, or a kind of works at its looks
+    Block,
+    /// one thing in a block, by its label
+    Thing,
+    /// one swatch of ground
+    Swatch,
+    /// one vehicle at rest
+    Vehicle,
+    /// a place the map names
+    Place,
+}
+
+impl What {
+    pub fn word(self) -> &'static str {
+        match self {
+            What::District => "district",
+            What::Ground => "ground",
+            What::Vehicles => "vehicles",
+            What::Bay => "bay",
+            What::Town => "town",
+            What::Block => "block",
+            What::Thing => "thing",
+            What::Swatch => "swatch",
+            What::Vehicle => "vehicle",
+            What::Place => "place",
+        }
+    }
+}
+
+/// A thing at the showcase: what it is, its name, the box it takes (a point for a town or a
+/// place), how far off the camera stands to see it whole, and what it is in, by its place in the
+/// list.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub what: What,
+    pub name: String,
+    pub lo: Vec2,
+    pub hi: Vec2,
+    pub dist: f32,
+    pub within: Option<usize>,
+}
+
+impl Found {
+    pub fn middle(&self) -> Vec2 {
+        (self.lo + self.hi) * 0.5
+    }
+
+    /// Whether the card's Go to and the tour go to it.
+    pub fn is_stop(&self) -> bool {
+        matches!(self.what, What::District | What::Ground | What::Vehicles | What::Bay | What::Town)
+    }
+}
+
+/// How far off to stand to see a box whole, between `least` and `most`.
+fn whole(lo: Vec2, hi: Vec2, least: f32, most: f32) -> f32 {
+    let s = hi - lo;
+    (s.x.max(s.y * 1.4) * 1.3).clamp(least, most)
+}
+
+/// Everything at the showcase: the fair, the places the map names (in cells), the towns (their
+/// names and middles, in cells), on a map `w` cells across.
+pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)], w: usize) -> Vec<Found> {
+    let mut out: Vec<Found> = Vec::new();
+    let add = |out: &mut Vec<Found>, what: What, name: String, lo: Vec2, hi: Vec2, dist: f32, within: Option<usize>| {
+        out.push(Found { what, name, lo, hi, dist, within });
+        out.len() - 1
+    };
+    // the stops, in the card's order
+    let districts: Vec<usize> = fair.districts.iter().map(|d| add(&mut out, What::District, d.name.clone(), d.lo, d.hi, whole(d.lo, d.hi, 4.0, 30.0), None)).collect();
+    let cell = |c: usize| Vec2::new((c % w) as f32, (c / w) as f32);
+    let ground = match (fair.swatches.first(), fair.swatches.last()) {
+        (Some(a), Some(b)) => {
+            let (lo, hi) = (cell(a.cell), cell(b.cell) + Vec2::ONE);
+            Some(add(&mut out, What::Ground, "The ground of each kind".into(), lo, hi, (hi.x - lo.x) * 1.1, None))
+        }
+        _ => None,
+    };
+    let vehicles = add(&mut out, What::Vehicles, "The vehicles at rest".into(), fair.depot.0, fair.depot.1, 1.6, None);
+    let bay = (!names.is_empty()).then(|| {
+        let (lo, hi) = names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
+        add(&mut out, What::Bay, "The water bay".into(), lo, hi, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0), None)
+    });
+    for (name, at) in towns {
+        add(&mut out, What::Town, format!("{name}, and what moves"), *at, *at, 6.0, None);
+    }
+    // what is in them
+    for b in &fair.blocks {
+        let block = add(&mut out, What::Block, b.source.name(), b.lo, b.hi, whole(b.lo, b.hi, 1.5, 30.0), districts.get(b.district).copied());
+        for s in &b.slots {
+            add(&mut out, What::Thing, s.label.replace('\n', ", "), s.lo, s.hi, whole(s.lo, s.hi, 0.6, 4.0) * 1.4, Some(block));
+        }
+    }
+    for s in &fair.swatches {
+        add(&mut out, What::Swatch, s.name.to_string(), cell(s.cell), cell(s.cell) + Vec2::ONE, 1.6, ground);
+    }
+    for (name, along) in VEHICLES {
+        let p = Vec2::new(fair.depot.0.x + along, (fair.depot.0.y + fair.depot.1.y) * 0.5);
+        add(&mut out, What::Vehicle, name.to_string(), p - DEPOT * 0.15, p + DEPOT * 0.15, 0.8, Some(vehicles));
+    }
+    for (at, name) in names {
+        add(&mut out, What::Place, name.clone(), *at, *at, 3.0, bay);
+    }
+    out
+}
+
+/// A thing's name with what it is in before it: "Works: coke furnace, at each new look".
+pub fn full_name(all: &[Found], i: usize) -> String {
+    match all[i].within {
+        Some(p) => format!("{}: {}", full_name(all, p), all[i].name),
+        None => all[i].name.clone(),
+    }
+}
+
+/// The thing the words name: the first whose name, or full name, is the words (in any case), else
+/// the first whose full name has every one of them; the things in blocks looked through last.
+pub fn find(all: &[Found], words: &str) -> Option<usize> {
+    let asked = words.trim().to_lowercase();
+    let names: Vec<String> = (0..all.len()).map(|i| full_name(all, i).to_lowercase()).collect();
+    let order: Vec<usize> = (0..all.len()).filter(|&i| all[i].what != What::Thing).chain((0..all.len()).filter(|&i| all[i].what == What::Thing)).collect();
+    let words: Vec<&str> = asked.split_whitespace().collect();
+    order.iter().copied().find(|&i| all[i].name.to_lowercase() == asked || names[i] == asked).or_else(|| order.iter().copied().find(|&i| !words.is_empty() && words.iter().all(|w| names[i].contains(w))))
+}
+
+/// Everything, as `--showcase --list` prints it: each thing under what it is in, with where it is.
+pub fn list(all: &[Found]) -> String {
+    let mut out = String::new();
+    fn under(all: &[Found], parent: Option<usize>, depth: usize, out: &mut String) {
+        for (i, f) in all.iter().enumerate().filter(|(_, f)| f.within == parent) {
+            let m = f.middle();
+            let size = f.hi - f.lo;
+            let at = if size.max_element() > 0.0 { format!("at {:.1},{:.1}, {:.1} by {:.1}", m.x, m.y, size.x, size.y) } else { format!("at {:.1},{:.1}", m.x, m.y) };
+            out.push_str(&format!("{}{:<9}{}  ({at})\n", "  ".repeat(depth), f.what.word(), f.name));
+            under(all, Some(i), depth + 1, out);
+        }
+    }
+    under(all, None, 0, &mut out);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn island() -> Vec<Found> {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let names: Vec<(Vec2, String)> = m.names.iter().map(|(k, n)| (Vec2::new((k % m.fw) as f32 / 4.0, (k / m.fw) as f32 / 4.0), n.clone())).collect();
+        everything(&fair, &names, &[("Showhaven".into(), Vec2::new(48.0, 15.0))], m.w())
+    }
+
+    #[test]
+    fn everything_is_found_by_its_name_and_a_few_words_find_a_thing() {
+        let all = island();
+        for (i, f) in all.iter().enumerate() {
+            // (a sheet and a swatch may share a name, as "woods" and "Woods" do: the first is found)
+            if f.what != What::Thing {
+                assert_eq!(find(&all, &f.name).map(|j| all[j].name.to_lowercase()), Some(f.name.to_lowercase()), "{}", full_name(&all, i));
+            }
+            assert!(find(&all, &full_name(&all, i)).is_some_and(|j| full_name(&all, j) == full_name(&all, i)), "{}", full_name(&all, i));
+        }
+        // a word finds the larger thing first, more words the thing
+        let coke = find(&all, "coke").unwrap();
+        assert_eq!((all[coke].what, all[coke].name.as_str()), (What::Block, "coke furnace, at each new look"));
+        let big = find(&all, "COKE furnace 1760 and up").unwrap();
+        assert_eq!(all[big].what, What::Thing);
+        assert_eq!(all[big].within, Some(coke));
+        assert!(find(&all, "the L-bend").is_some_and(|i| all[i].what == What::Place));
+        assert!(find(&all, "a train").is_some_and(|i| all[i].what == What::Vehicle));
+        assert!(find(&all, "no such thing at all").is_none());
+        // each thing lies in what it is in
+        for f in &all {
+            if let Some(p) = f.within {
+                let p = &all[p];
+                if matches!(p.what, What::District | What::Block) {
+                    assert!(f.lo.cmpge(p.lo - 0.01).all() && f.hi.cmple(p.hi + 0.01).all(), "{} is outside {}", f.name, p.name);
+                }
+            }
+        }
+        // and the list has every one, once
+        let listed = list(&all);
+        assert_eq!(listed.lines().count(), all.len());
+    }
+}

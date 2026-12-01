@@ -396,6 +396,14 @@ To change the map on Lexi's PC: copy `crates\isostate-viewer\assets\showcase.txt
 
 The viewer's tests: 364 passed and 13 ignored; the two that fail on main failed here too.
 
+**The showcase easy to change and to find things in** (1 December). Lexi: "Make sure to build the island in a way where it's easy for you to update and easy for you to find things as well". Built:
+
+- **The map's maker in the repository.** The built-in map was drawn by a script kept outside the repository; it is now `crates/isostate-viewer/assets/showcase_map.py`, beside the map. Each part of the island is set there by its numbers: the fair's ground, the island's body, the water bay's coast and its creeks, the hills, the towns, the lake and the river. Running it writes the map again; `--check` says whether the map is still what it makes, so a map drawn on by hand is not written over unawares.
+- **Everything found by its name** (`showcase/find.rs`). `--showcase --list` prints every district, block, thing, swatch, vehicle, place and town, each under what it is in, with where it stands (1,267 of them, in about a second, with no window). `--go NAME` opens the showcase with the camera on it: `--go "coke furnace 1760 38" --shot coke.png` pictures the largest 1760 coke furnace with no numbers. The card's Go to and the tour use the same list.
+- **Where each part is**, at the head of `showcase.rs` and in the viewer's README: the map, the land made of it, what is at the fair (districts, sheets left out, ground, vehicles, the works' looks, the layout), the finder, and the drawing and the card. A new thing to show, such as city parks, is a sheet in the generators: it comes to the fair by itself and is found by its name.
+
+Found on the way: the viewer's options test (`a_measuring_tool_does_its_work_and_the_program_stops_where_the_options_are_read`) had failed on this branch since the tenth round, because four reports on the water and the rivers were printed to the standard output, which that test expects empty. They now go to the standard error with the viewer's other reports (`newland/ground.rs`). The viewer's tests: 365 passed and 13 ignored, the two that fail on main failing here too; the options and saved-games tests all pass.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

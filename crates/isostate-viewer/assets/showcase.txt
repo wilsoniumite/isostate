@@ -4,6 +4,8 @@
 # A copy named showcase.txt beside the game (or in the folder it is started
 # from) is read in this one's place, so a pattern can be drawn and seen
 # without building the game again: F5 in the showcase reads it again.
+# This one is made by showcase_map.py beside it, where each part is set;
+# `isostate-viewer --showcase --list` says where everything stands.
 #
 #   o sea              x lowland           w wood
 #   b low flat shore   c cliff             h hills

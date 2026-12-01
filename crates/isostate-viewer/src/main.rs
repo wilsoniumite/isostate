@@ -164,6 +164,10 @@ struct Args {
     sandbox: bool,
     /// the showcase island (showcase.rs): everything the game draws, with no game
     showcase: bool,
+    /// the camera on a thing at the showcase, found by its name (showcase/find.rs)
+    go: Option<String>,
+    /// print everything at the showcase and where it is, and stop
+    list: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
     /// otherwise a sandbox
     family: bool,
@@ -263,6 +267,10 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        at the game it needs ISOSTATE_SAVES to name the folder
   --showcase           the showcase island: everything the game can draw set out on a
                        hand-drawn island (showcase.txt), with no game and only the seasons
+  --list               print everything at the showcase and where it is, and stop
+  --go NAME            open the showcase with the camera on the thing NAME names: the first
+                       whose name is NAME, or else the first whose name has every word of it
+                       (\"coke furnace 1760 38\"; --list shows the names)
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
                        of tools under the clock changes the island by hand (money, people,
@@ -473,6 +481,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
         keep: false,
         sandbox: false,
         showcase: false,
+        go: None,
+        list: false,
         family: false,
         to: None,
         pick: None,
@@ -535,6 +545,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--keep" => a.keep = true,
             "--sandbox" => a.sandbox = true,
             "--showcase" => a.showcase = true,
+            "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
+            "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
             "--families" => {
                 a.families = number(opt, &next(i)?)?;
@@ -1104,6 +1116,16 @@ fn main() {
         showcase::fair::clear(&show.fair, &mut slots, r.w);
     }
     let cen = network::centres(&r);
+    // everything at the showcase with a name, and where it is, now that the towns are placed
+    if let Some(show) = showing.as_mut() {
+        let towns: Vec<(String, Vec2)> = r.header.towns.iter().take(r.n_towns).map(|t| (t.name.clone(), Vec2::new(cen[t.node].0, cen[t.node].1))).collect();
+        show.found = showcase::find::everything(&show.fair, &show.names, &towns, r.w);
+        if args.list {
+            println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
+            print!("{}", showcase::find::list(&show.found));
+            std::process::exit(0);
+        }
+    }
     // a measuring tool asked for by an environment variable (newland.rs, plan.rs, rails.rs) does its work, and that is all
     if newland::maybe_report(&r, &g, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
         std::process::exit(0);
@@ -1170,8 +1192,23 @@ fn main() {
     let island = (((x0 + x1) * 0.5, (z0 + z1) * 0.5 + 4.0), (x1 - x0).max((z1 - z0) * 1.5) * 1.05);
     // the showcase opens over the fair's first districts
     let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
-    let look_at = args.at.or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
-    let dist = args.dist.unwrap_or(if home.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
+    // --go: the camera on a thing at the showcase, found by its name
+    let went = match (&args.go, &showing) {
+        (Some(words), Some(show)) => match showcase::find::find(&show.found, words) {
+            Some(i) => {
+                let f = &show.found[i];
+                eprintln!("--go: {}", showcase::find::full_name(&show.found, i));
+                Some(((f.middle().x, f.middle().y + f.dist * 0.08), f.dist))
+            }
+            None => {
+                eprintln!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there");
+                std::process::exit(1);
+            }
+        },
+        _ => None,
+    };
+    let look_at = args.at.or(went.map(|w| w.0)).or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
+    let dist = args.dist.or(went.map(|w| w.1)).unwrap_or(if home.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
     let orbit = Orbit {
         target: Vec3::new(look_at.0, world::height_at(&g, look_at.0, look_at.1).max(0.0), look_at.1),
         yaw: args.yaw.to_radians(),

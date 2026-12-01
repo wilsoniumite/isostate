@@ -17,7 +17,8 @@ use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use isostate_gen::houses::Detail;
 use isostate_gen::Model;
 
-use super::fair::{Fair, SWATCHES};
+use super::fair::{Fair, SWATCHES, VEHICLES};
+use super::find::Found;
 use super::NotInShowcase;
 use crate::look::{TheLook, ToColor};
 use crate::meshkit::{self, Builder};
@@ -42,11 +43,13 @@ pub struct Showcase {
     pub tour: Option<(usize, f32)>,
     /// a flight of the camera: from, to, and how far along
     fly: Option<(Orbit, Orbit, f32)>,
+    /// everything with a name, and where it is (find.rs): set once the towns are placed
+    pub found: Vec<Found>,
 }
 
 impl Showcase {
     pub fn new(fair: Arc<Fair>, names: Vec<(Vec2, String)>, from: String) -> Showcase {
-        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None }
+        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None, found: Vec::new() }
     }
 }
 
@@ -57,28 +60,8 @@ impl Clone for Orbit {
 }
 
 /// The places the card and the tour go to: a name, where (in cells), and from how far.
-fn stops(show: &Showcase, data: &Data) -> Vec<(String, Vec2, f32)> {
-    let f = &show.fair;
-    let mut out: Vec<(String, Vec2, f32)> = Vec::new();
-    for d in &f.districts {
-        let size = d.hi - d.lo;
-        out.push((d.name.clone(), (d.lo + d.hi) * 0.5, (size.x.max(size.y * 1.4) * 1.3).clamp(4.0, 30.0)));
-    }
-    if let (Some(first), Some(last)) = (f.swatches.first(), f.swatches.last()) {
-        let w = data.r.w;
-        let (a, b) = (Vec2::new((first.cell % w) as f32, (first.cell / w) as f32), Vec2::new((last.cell % w) as f32 + 1.0, (last.cell / w) as f32 + 1.0));
-        out.push(("The ground of each kind".into(), (a + b) * 0.5, (b.x - a.x) * 1.1));
-    }
-    out.push(("The vehicles at rest".into(), (f.depot.0 + f.depot.1) * 0.5, 1.6));
-    if !show.names.is_empty() {
-        let (lo, hi) = show.names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
-        out.push(("The water bay".into(), (lo + hi) * 0.5, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0)));
-    }
-    for t in 0..data.r.n_towns.min(data.r.header.towns.len()) {
-        let (x, z) = data.cen[data.r.header.towns[t].node];
-        out.push((format!("{}, and what moves", data.r.header.towns[t].name), Vec2::new(x, z), 6.0));
-    }
-    out
+fn stops(show: &Showcase) -> Vec<(String, Vec2, f32)> {
+    show.found.iter().filter(|f| f.is_stop()).map(|f| (f.name.clone(), f.middle(), f.dist)).collect()
 }
 
 /// A block of the fair drawn at a level of detail: the meshes of its sheet's things.
@@ -161,8 +144,8 @@ fn spawn_stage(
     plinth(&mut commands, fair.depot.0, fair.depot.1, isostate_gen::sheets::Land::Yard);
     // the vehicles at rest on the depot's ground
     let vc = crate::vertex_coloured(&mut materials, lk, lk.surfaces.buildings);
-    let row: [(&str, Builder, f32); 3] = [("A covered cart", crate::trains::cart_mesh(lk), 0.1), ("A sailing boat", crate::boats::boat_mesh(lk), 0.26), ("A train", crate::trains::train_mesh(lk), 0.46)];
-    for (name, mesh, along) in row {
+    let meshes_of: [Builder; 3] = [crate::trains::cart_mesh(lk), crate::boats::boat_mesh(lk), crate::trains::train_mesh(lk)];
+    for (&(name, along), mesh) in VEHICLES.iter().zip(meshes_of) {
         let p = Vec2::new(fair.depot.0.x + along, (fair.depot.0.y + fair.depot.1.y) * 0.5);
         let y = ground_y(&data, p) + 0.002;
         commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(mesh))), MeshMaterial3d(vc.clone()), Transform::from_xyz(p.x, y, p.y).with_rotation(Quat::from_rotation_y(0.5))));
@@ -352,9 +335,9 @@ struct ButtonWords;
 #[derive(Component)]
 struct Said;
 
-fn spawn_card(mut commands: Commands, show: Res<Showcase>, data: Res<Data>, font: Res<UiFont>) {
+fn spawn_card(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>) {
     let f = &font.0;
-    let stops = stops(&show, &data);
+    let stops = stops(&show);
     commands
         .spawn(card(Node {
             position_type: PositionType::Absolute,
@@ -447,7 +430,7 @@ fn card_clicks(
 
 /// Fly the camera to a stop.
 fn go(show: &mut Showcase, data: &Data, orbit: &Orbit, stop: usize) {
-    let stops = stops(show, data);
+    let stops = stops(show);
     let Some((_, at, dist)) = stops.get(stop) else { return };
     let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist };
     show.fly = Some((orbit.clone(), to, 0.0));
@@ -483,7 +466,7 @@ fn tour(time: Res<Time>, mut show: ResMut<Showcase>, data: Res<Data>, orbit: Res
     }
     let stood = stood + time.delta_secs();
     if stood > 7.0 {
-        let next = (stop + 1) % stops(&show, &data).len();
+        let next = (stop + 1) % stops(&show).len().max(1);
         show.tour = Some((next, 0.0));
         go(&mut show, &data, &orbit, next);
     } else {

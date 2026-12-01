@@ -83,6 +83,9 @@ const BLOCK_GAP: f32 = 0.18;
 const DISTRICT_GAP: f32 = 0.5;
 /// The depot's size, in cells.
 pub const DEPOT: Vec2 = Vec2::new(0.62, 0.22);
+/// The vehicles at rest on the depot's ground: each one's name, and how far along the depot it
+/// stands, in cells (stage.rs builds each).
+pub const VEHICLES: &[(&str, f32)] = &[("A covered cart", 0.1), ("A sailing boat", 0.26), ("A train", 0.46)];
 
 /// One cell of a sheet where it stands at the fair.
 #[derive(Clone, Debug)]
