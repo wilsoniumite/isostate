@@ -63,6 +63,8 @@ pub struct Naming {
     /// the card asks a new family game for its family's name (Lexi 107: "a pop-up to name your
     /// family when first starting a new family save")
     first: bool,
+    /// the name is typed in place on the card at the top left
+    on_card: bool,
 }
 
 impl Naming {
@@ -72,6 +74,7 @@ impl Naming {
         self.typed = from.to_string();
         self.inline = false;
         self.first = false;
+        self.on_card = false;
         self.version += 1;
     }
 
@@ -81,9 +84,10 @@ impl Naming {
         self.first = true;
     }
 
-    /// The saved game's name as typed in place on the card at the top left, while it is.
-    pub fn save_typed(&self) -> Option<&str> {
-        (self.target == Some(Target::Save)).then_some(self.typed.as_str())
+    /// The name as typed in place on the card at the top left, while it is: the saved game's in a
+    /// sandbox, the family's in a family game.
+    pub fn card_typed(&self) -> Option<&str> {
+        (self.on_card && self.target.is_some()).then_some(self.typed.as_str())
     }
 
     /// Open a name for typing in place: a town's in its note's title, a family's in its title in
@@ -233,7 +237,9 @@ pub struct SaveName {
 /// the saved game's name on the card at the top left.
 #[allow(clippy::too_many_arguments)]
 fn open_from_buttons(
-    save: Query<&Interaction, (Changed<Interaction>, With<crate::ui::FamilyNameText>)>,
+    card: Query<&Interaction, (Changed<Interaction>, With<crate::ui::FamilyNameText>)>,
+    fam: Option<Res<FamilyView>>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
     town: Query<&Interaction, (Changed<Interaction>, With<RenameTitle>)>,
     family: Query<(&Interaction, &FamilyTitle), Changed<Interaction>>,
     picked: Res<crate::Picked>,
@@ -244,9 +250,16 @@ fn open_from_buttons(
     mut naming: ResMut<Naming>,
 ) {
     let present = live.is_some() && (tl.t.floor() as usize) >= data.latest();
-    // a click on the saved game's name, in a game (whatever year the clock is on: the name is not the island's)
-    if save.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && naming.target.is_none() {
-        naming.open_inline(Target::Save, "");
+    // a click on the name on the card at the top left: in a family game the family's (the card is
+    // the family's, whatever the game is called, at the present as in the Family panel); in a
+    // sandbox the saved game's, whatever year the clock is on (the name is not the island's)
+    if card.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && naming.target.is_none() {
+        match fam.as_ref().and_then(|v| v.player()).filter(|_| sandbox.is_none()) {
+            Some(me) if present => naming.open_inline(Target::Family(me.rep.index), ""),
+            Some(_) => {}
+            None => naming.open_inline(Target::Save, ""),
+        }
+        naming.on_card = naming.target.is_some();
     }
     // a click on a town's name in its note, in a game at the present
     if town.iter().any(|i| *i == Interaction::Pressed) && present && naming.target.is_none() {
@@ -265,7 +278,7 @@ fn open_from_buttons(
     // town's, another panel for a family's
     let gone = match naming.target.filter(|_| naming.inline) {
         Some(Target::Town(t)) => picked.what != Some(crate::Pick::Town(t)),
-        Some(Target::Family(_)) => ui.tab != Some(crate::ui::Tab::Family),
+        Some(Target::Family(_)) => !naming.on_card && ui.tab != Some(crate::ui::Tab::Family),
         Some(Target::Save) => false,
         _ => false,
     };

@@ -1476,9 +1476,10 @@ fn topbar_text(
     live: Option<Res<crate::live::Live>>,
     stills: Option<Res<crate::ShotPlanArgs>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
-    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
-    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>)>,
-    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>, Without<CrestLetter>)>,
+    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>, Without<CrestLetter>)>,
+    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>, Without<CrestLetter>)>,
+    mut crest: Query<&mut Text, (With<CrestLetter>, Without<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
     naming: Option<Res<crate::naming::Naming>>,
     save_name: Option<Res<crate::naming::SaveName>>,
 ) {
@@ -1500,11 +1501,12 @@ fn topbar_text(
             t.0 = s.clone();
         }
     }
-    // the card's name is the saved game's (Lexi 106: "it should display someplace in game what save
-    // you're playing. If you're playing as a family it should say '[family] Family' and if you're in
-    // the free play it should say 'Simulation [name of save]'"): the name given it, or its own, the
-    // family's or the island's (`saves::save_name`); as typed while it is renamed in place
-    let typed = naming.as_ref().and_then(|n| n.save_typed()).map(|t| format!("{t}|"));
+    // the card's name (Lexi 106: "If you're playing as a family it should say '[family] Family' and
+    // if you're in the free play it should say 'Simulation [name of save]'"): in a family game the
+    // family's, whatever the saved game is called (the card is the family's); in a sandbox the
+    // saved game's, the name given it or the island's (`saves::save_name`); as typed while it is
+    // renamed in place
+    let typed = naming.as_ref().and_then(|n| n.card_typed()).map(|t| format!("{t}|"));
     let given = save_name.as_ref().and_then(|s| s.given.clone());
     let mut title = |want: String| {
         for (mut t, mut ink, hover) in &mut name {
@@ -1528,7 +1530,14 @@ fn topbar_text(
             // its card says which year its figures are of (in the name, the
             // shorter line, so the cards beside it stay where they are)
             let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
-            let own = crate::saves::save_name(given.as_deref(), &p.name, r.header.meta.seed);
+            let own = format!("{} Family", p.name);
+            // (and the initial on its shield, which follows the family's name)
+            let letter = p.name.chars().next().map_or(String::new(), |c| c.to_uppercase().collect());
+            for mut t in &mut crest {
+                if t.0 != letter {
+                    t.0 = letter.clone();
+                }
+            }
             title(match typed.clone() {
                 Some(t) => t,
                 None if past => format!("{own} in {}", r.y0 + data.latest() as i32),
