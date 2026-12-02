@@ -230,11 +230,13 @@ What is kept, in a small text file a note:
 - her words, exactly as typed, on the first line (`words: ...`);
 - when it was kept, in Greenwich time, and which note of the day it is;
 - the island and its rules (`Island 7 with 6 families, under the game's rules, on the new land`), the kind of game and where it is kept (the session, the autosave, a file named with `--save`, or the recorded run's file);
+- how the island was made (`settings: from landfall, no settlers, rain=600,lakes=0, played to 1950`), read from the saved game it goes on with or from the new game's command line (Lexi, 2 December 2026);
 - the date on the clock as the bar shows it, and the year the map is of;
 - where the camera stood: the point it looks at in map cells, its turn and tilt in degrees and how far back it stands;
 - the town, works or square chosen, the side panel open (the Markets panel with its half and the good open), the map view (`price:coal`, `deposits:clay`), and the town whose Making panel is open;
 - the build's commit (`build.rs` asks git for it; "with changes not committed" if the viewer was built from a changed checkout);
-- the picture's name, and two lines to stand there again: the options for the start (`--at 89.400,60.200 --yaw 20.00 --pitch 44.00 --dist 8.000 --overlay rent`) and a `--view` for a picture of it without a window.
+- the picture's name, and two lines to stand there again: the options for the start (`--at 89.400,60.200 --yaw 20.00 --pitch 44.00 --dist 8.000 --overlay rent`) and a `--view` for a picture of it without a window;
+- in a game, a third: the command that makes the same island anew and opens it at the note's year with the camera where it stood (`--new --sandbox --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at ...`), so a note about the land, the water or the towns is seen on its island without the saved game. What was chosen or done by hand in the game is not in it: only the saved game holds that.
 
 And, if it was ticked, a picture of the screen as it stood before the line opened: it is asked of the renderer in the frame N is pressed, and the line is not drawn until it has come back (letters typed in those few frames are kept). It is written as a PNG off the main thread, so the view does not wait for it.
 

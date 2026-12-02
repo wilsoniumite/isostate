@@ -1115,7 +1115,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         .insert_resource(page)
         .insert_resource(PageSize(size))
         // What's new and the backlog are the game's own cards, opened from the page's foot
-        .insert_resource(crate::note::About { island: "the start page".into(), kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) })
+        .insert_resource(crate::note::About { island: "the start page".into(), settings: "none: no island is open".into(), anew: None, kept_in: "nothing is kept from the page".into(), folder: Ok(saves::notes()) })
         .add_systems(Startup, setup)
         .add_plugins(crate::whats_new::plugin)
         .add_plugins(crate::backlog_seen::plugin)

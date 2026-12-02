@@ -1599,7 +1599,89 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     };
     let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
     let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
-    note::About { island, kept_in, folder }
+    let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
+    let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
+    let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));
+    note::About { island, settings, anew, kept_in, folder }
+}
+
+/// What a game was begun from, enough to begin it again: the island, its families, its land and
+/// start, the switches and settings it was made with, and its last year. Read from the saved game
+/// it goes on with, or from the command line of a new one (Lexi, 2 December 2026: a note says
+/// these, so that the island it is about can be made again without the saved game).
+#[derive(Clone, Debug, PartialEq)]
+struct Begun {
+    seed: u64,
+    families: usize,
+    new_land: bool,
+    landfall: bool,
+    switches: isostate_core::save::Switches,
+    island: isostate_core::island::Island,
+    to: Option<i64>,
+}
+
+/// The game's beginning, from its command line or the saved game it goes on with; None where that
+/// cannot be read.
+fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
+    if args.new {
+        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island, to: args.to });
+    }
+    let path = match opening(args).keeping() {
+        live::Keeping::Named(p) => p,
+        live::Keeping::Autosave => saves::autosave(seed, families),
+        live::Keeping::Trial(_) => saves::trial(seed, families),
+        live::Keeping::Session => saves::session(seed, families),
+        live::Keeping::Nowhere => return None,
+    };
+    let s = isostate_core::save::Save::from_text(&std::fs::read_to_string(path).ok()?).ok()?;
+    Some(Begun::from_save(&s))
+}
+
+impl Begun {
+    fn from_save(s: &isostate_core::save::Save) -> Begun {
+        // (a save that does not say its last year is a game to 1900)
+        let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
+        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island, to: Some(s.to.unwrap_or(1900)) }
+    }
+
+    /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
+    fn words(&self) -> String {
+        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "the settled island".to_string() }];
+        if !self.new_land {
+            w.push("the old island".into());
+        }
+        w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
+        w.push(if self.island.plain() { "the island as it comes".into() } else { self.island.words() });
+        if let Some(to) = self.to {
+            w.push(format!("played to {to}"));
+        }
+        w.join(", ")
+    }
+
+    /// The command line that begins the same game anew, a family game or a sandbox.
+    fn command(&self, family: bool) -> String {
+        let on = |b: bool| if b { "on" } else { "off" };
+        let mut c = format!("--new {} --seed {} --families {}", if family { "--family" } else { "--sandbox" }, self.seed, self.families);
+        if !self.new_land {
+            c.push_str(" --old-land");
+        }
+        if self.landfall {
+            c.push_str(" --landfall");
+        }
+        if let Some(b) = self.switches.settlers {
+            c.push_str(&format!(" --settlers {}", on(b)));
+        }
+        if let Some(b) = self.switches.ideas_by_sea {
+            c.push_str(&format!(" --ideas-by-sea {}", on(b)));
+        }
+        if !self.island.plain() {
+            c.push_str(&format!(" --island {}", self.island.words()));
+        }
+        if let Some(to) = self.to {
+            c.push_str(&format!(" --to {to}"));
+        }
+        c
+    }
 }
 
 /// `ISOSTATE_TIMING` is set: say on standard error what the heavy steps cost.
@@ -3919,6 +4001,24 @@ mod tests {
         assert_eq!(Crop::At(700, 500, 400, 400).within(800, 600), (700, 500, 100, 100));
         assert_eq!(Crop::Middle(400, 200).within(800, 600), (200, 200, 400, 200));
         assert_eq!(Crop::Middle(2000, 2000).within(800, 600), (0, 0, 800, 600));
+    }
+
+    /// A note says how its island was made, and the command that makes it again: from a new game's
+    /// command line as given, and read back from it the same.
+    #[test]
+    fn a_game_begun_says_how_and_begins_again_the_same() {
+        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950").unwrap();
+        let b = begun(&a, 39, 4).unwrap();
+        assert_eq!(b.words(), "from landfall, no settlers, lakes=0,rain=600, played to 1950".replace("lakes=0,rain=600", &b.island.words()));
+        let again = b.command(true);
+        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --settlers off --island "), "{again}");
+        // the command read as a command line begins the same game
+        let a2 = args(&again).unwrap();
+        assert_eq!(begun(&a2, 39, 4), Some(b));
+        // an island as it comes says so, and a sandbox is begun as one
+        let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
+        assert_eq!(plain.words(), "the settled island, the island as it comes");
+        assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
     }
 
     /// Two pictures compared as numbers: how many pixels changed, how much, and where.

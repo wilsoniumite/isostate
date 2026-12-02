@@ -55,6 +55,12 @@ const PICTURE_PATIENCE: u32 = 90;
 pub struct About {
     /// "Island 7 with 6 families, under the game's rules, on the new land"
     pub island: String,
+    /// how the island was made, in words: "from landfall, no settlers, rain=600, played to 1950"
+    pub settings: String,
+    /// the command line that makes the same island anew, and the year it began: a note is then
+    /// seen on its island without the saved game, all but what was chosen or done by hand in it
+    /// (Lexi, 2 December 2026). None for a recorded run.
+    pub anew: Option<(String, i32)>,
     /// where the game is kept, in words: "kept in" the session, the autosave
     /// or a file, "read from" a recorded run's file, or "not kept"
     pub kept_in: String,
@@ -64,7 +70,7 @@ pub struct About {
 
 impl Default for About {
     fn default() -> Self {
-        About { island: "an island".into(), kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
+        About { island: "an island".into(), settings: "not said".into(), anew: None, kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
     }
 }
 
@@ -126,6 +132,7 @@ impl Note {
         s.push_str(&format!("words: {}\n", self.words));
         s.push_str(&format!("kept: {}, the {} note of the day\n", self.when, ordinal(self.number)));
         s.push_str(&format!("island: {}\n", self.about.island));
+        s.push_str(&format!("settings: {}\n", self.about.settings));
         s.push_str(&format!("game: {}, {}\n", p.game, self.about.kept_in));
         s.push_str(&format!("clock: {} (the map is of {})\n", p.date, p.map_year));
         s.push_str(&format!("camera: looking at {:.3}, {:.3} in map cells, turned {:.2} degrees, tilted {:.2} above the horizon, {:.3} cells back\n", p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
@@ -144,6 +151,12 @@ impl Note {
         ));
         s.push_str(&format!("stand here again: {camera}{overlay}\n"));
         s.push_str(&format!("as a picture: --view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
+        if let Some((anew, y0)) = &self.about.anew {
+            // (a year more played than the map is of, and --year to open on it, whichever way
+            // the years are counted)
+            let years = (p.map_year - y0 + 1).max(0);
+            s.push_str(&format!("the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} {camera}{overlay}\n", p.map_year));
+        }
         s
     }
 }
@@ -1059,7 +1072,13 @@ mod tests {
     }
 
     fn a_note(words: &str) -> Note {
-        let about = About { island: "Island 7 with 6 families, under the game's rules, on the new land".into(), kept_in: "kept in sandbox/island-7-families-6.json".into(), folder: Ok(PathBuf::from("notes")) };
+        let about = About {
+            island: "Island 7 with 6 families, under the game's rules, on the new land".into(),
+            settings: "from landfall, no settlers, rain=600,lakes=0, played to 1950".into(),
+            anew: Some(("--new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
+            kept_in: "kept in sandbox/island-7-families-6.json".into(),
+            folder: Ok(PathBuf::from("notes")),
+        };
         Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true, asked: true }
     }
 
@@ -1069,7 +1088,7 @@ mod tests {
         let words = "Dunheath's towers look like toys: café-height, NOT 12 storeys!  (two spaces)";
         let text = a_note(words).text();
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
-        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Island 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the island", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal"] {
+        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Island 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the island", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal", "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950", "the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal"] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }
         // and nothing chosen reads as none, the plain map as plain
