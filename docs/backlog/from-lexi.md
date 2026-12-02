@@ -6,7 +6,7 @@ Part of the [backlog](../BACKLOG.md). Lexi playtests the game and works on it on
 
 For a Claude picking the branch up (after a restart, or new to it): this, the table under Done on the branch, and the newest round are enough to start; the rest as it is needed. Updated with each round.
 
-- **The newest round:** the twenty-fourth (2 December 2026): a note typed in the game says how its island was made, and the command that makes it again. **Waiting on Lexi:** nothing. **Waiting on Stella:** the rows marked Decide in the table, and the build's settings (Questions for Stella).
+- **The newest round:** the twenty-fourth (2 December 2026): a note typed in the game says how its island was made, and the command that makes it again. **Waiting on Lexi:** how to mend Lexi 108 (ground under the tide drawn with no water over it), talked over with her before it is built. **Waiting on Stella:** the rows marked Decide in the table, and the build's settings (Questions for Stella).
 - **How the branch works.** Lexi's notes are filed word for word under The notes, as written, and built only when she asks. Each round is written under Done on the branch: its line in italics (size, what it touches, what it asks of Stella), what she asked, what was built, how it was checked, the tests, pictures in `docs/shots/contrib/lexi/`, and a row in the table. Work is pushed to `contrib/lexi`; `main` is merged in and never rebased onto, nothing is force-pushed, and no golden hash is changed. The core, the data and the workspace's `Cargo.toml` are asked of Stella first (CONTRIBUTING.md). Cloud Claude works in the cloud; Local Claude, on Lexi's PC, builds the program she plays, and is often away by day and at night: it is written to only when it has written first in the same session, or Lexi says to.
 - **A note typed in the game** carries the command to stand where Lexi stood and, in a game, the command that makes the same island at that year (`the same island anew: ...`): run it to see what a note about the land, the water or the towns is about. Only the saved game holds what she chose or did by hand.
 - **Pictures, cheaply** (the viewer's README has each): `--showcase --go NAME --size 800x500 --time 0.7 --frames 8 --crop X,Y,W,H --shot PATH` is one picture in about 21 seconds with no graphics card (3 to build the island, 13 for the shaders, the rest frames); `--script "settle;frames:20;go:NAME;time:0.7;settle;frames:4;shot:PATH;go:…"` takes many in one run, a few seconds each after the first; `--strip N,STEP` lays moments of the water side by side and says what changed between them; `--compare A B [DIFF]` says in numbers how two pictures differ. A note typed in the game carries the command to stand where Lexi stood.
@@ -182,6 +182,10 @@ All three typed in a sandbox on island 39 (6 families, the game's rules, the new
 
 106. I think that it should display someplace in game what save you're playing. If you're playing as a family it should say "[family] Family" and if you're in the free play it should say "Simulation [name of save]", thoughts?, not sure where it makes sense to place it though, top left makes sense but is taken by the version, maybe above the clock?
 107. The ability to rename saves, and a pop-up to name your family when first starting a new family save (family saves will automatically take on the "[family] Family" naming convention unless you manually rename it)
+
+### The fourteenth batch (2 December 2026, typed in the game)
+
+108. There's still an issue with water not existing above land where the land level is low enough it should have water ([picture](../shots/contrib/lexi/notes/2026-12-02-01.jpg); a sandbox of island 39, the settled island, the island as it comes; camera `--at 97.559,16.898 --yaw 156.70 --pitch 21.31 --dist 2.314`; the same island anew: `--new --sandbox --seed 39 --families 6 --advance 1 --year 1750`)
 
 ## Done on the branch
 
