@@ -182,6 +182,71 @@ shader_paint! {
     }
 }
 
+/// A table of numbers for a shader: the table as the look file has it, and the same numbers laid
+/// out as the shader's uniform, field for field, with what the viewer sets after them. The shader
+/// declares a struct with the same fields in the same order (a test checks it).
+macro_rules! shader_numbers {
+    ($(#[$doc:meta])* $table:ident as $uniform:ident { $($name:ident),* $(,)? } then { $($(#[$xdoc:meta])* $extra:ident),* $(,)? }) => {
+        $(#[$doc])*
+        #[derive(Deserialize, Clone, Copy, Debug)]
+        #[serde(deny_unknown_fields)]
+        pub struct $table {
+            $(pub $name: f32,)*
+        }
+
+        #[derive(Clone, Copy, Debug, bevy::reflect::Reflect, bevy::render::render_resource::ShaderType)]
+        pub struct $uniform {
+            $(pub $name: f32,)*
+            $($(#[$xdoc])* pub $extra: f32,)*
+        }
+
+        impl $table {
+            /// The fields, in the order the shader must declare them.
+            #[allow(dead_code)]
+            pub const NAMES: &'static [&'static str] = &[$(stringify!($name),)* $(stringify!($extra)),*];
+
+            pub fn uniform(&self, $($extra: f32),*) -> $uniform {
+                $uniform { $($name: self.$name,)* $($extra,)* }
+            }
+        }
+    };
+}
+
+shader_numbers! {
+    /// How the water moves and froths and how clear it is, as sea.wesl draws it (and terrain.wesl,
+    /// where the ground paints the water by the sea's own functions). These were numbers written
+    /// into the shaders; in the look they are tuned with no build (Lexi, 2 December 2026, on making
+    /// the water cheaper to tweak). Each is said in the look file.
+    WaterSurface as WaterSurfaceUniform {
+        steps_per_second,
+        froth_grain,
+        froth_threshold,
+        froth_far,
+        froth_white,
+        froth_band,
+        froth_band_most,
+        caps_grain,
+        caps_threshold,
+        caps_white,
+        surf_speed,
+        surf_spacing,
+        surf_white,
+        ripple_grain,
+        ripple_speed,
+        ripple_strength,
+        opacity_shallows,
+        opacity_deep,
+    } then {
+        /// the clock the water moves by, in seconds: below nought it is the game's own
+        /// (`globals.time`); at nought or more the water stands still at that moment (`--time`,
+        /// main.rs `WaterClock`)
+        clock,
+    }
+}
+
+/// The water's clock as it follows the game's: any number below nought.
+pub const FOLLOW_THE_GAME: f32 = -1.0;
+
 // ------------------------------------------------------------------ the light and the lens
 
 #[derive(Deserialize, Clone, Debug)]
@@ -340,6 +405,7 @@ pub struct Look {
     pub palette: Palette,
     pub land: Land,
     pub sea: Sea,
+    pub water_surface: WaterSurface,
     pub winter: Winter,
     pub sun: Sun,
     pub shadows: Shadows,
@@ -365,6 +431,7 @@ impl std::ops::Deref for Look {
 struct ViewerHalf {
     land: Land,
     sea: Sea,
+    water_surface: WaterSurface,
     winter: Winter,
     sun: Sun,
     shadows: Shadows,
@@ -414,6 +481,7 @@ impl Look {
             palette,
             land: v.land,
             sea: v.sea,
+            water_surface: v.water_surface,
             winter: v.winter,
             sun: v.sun,
             shadows: v.shadows,
@@ -460,6 +528,22 @@ impl Look {
         // a plume is 0.85 solid where it leaves the flue, and more than solid is not a colour
         if !(0.0..=0.17).contains(&w.smoke_fuller) {
             return Err("`winter.smoke_fuller` runs from 0 to 0.17".into());
+        }
+        let ws = &self.water_surface;
+        // a grain of nought draws one blob over the whole sea, and less than nought the same turned
+        if ws.froth_grain <= 0.0 || ws.caps_grain <= 0.0 || ws.ripple_grain <= 0.0 || ws.surf_spacing <= 0.0 {
+            return Err("`water_surface.froth_grain`, `caps_grain`, `ripple_grain` and `surf_spacing` must each be more than 0".into());
+        }
+        if ws.steps_per_second < 0.0 || ws.surf_speed < 0.0 || ws.ripple_speed < 0.0 {
+            return Err("`water_surface.steps_per_second`, `surf_speed` and `ripple_speed` may not be less than 0 (0 holds it still)".into());
+        }
+        for (name, v) in [("froth_far", ws.froth_far), ("froth_white", ws.froth_white), ("caps_white", ws.caps_white), ("surf_white", ws.surf_white), ("opacity_shallows", ws.opacity_shallows), ("opacity_deep", ws.opacity_deep)] {
+            if !(0.0..=1.0).contains(&v) {
+                return Err(format!("`water_surface.{name}` runs from 0 to 1"));
+            }
+        }
+        if ws.froth_band < 0.0 || ws.froth_band_most < ws.froth_band {
+            return Err("`water_surface.froth_band` may not be less than 0, and `froth_band_most` no less than it".into());
         }
         Ok(())
     }
@@ -608,6 +692,32 @@ mod tests {
         assert_eq!(shader_fields(include_str!("sea.wesl"), "SeaPaint"), Sea::NAMES);
         // (the ground paints the sea's water where the sea's smooth shore lies over it)
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "SeaPaint"), Sea::NAMES);
+        // and the water's numbers, in each
+        assert_eq!(shader_fields(include_str!("sea.wesl"), "WaterSurface"), WaterSurface::NAMES);
+        assert_eq!(shader_fields(include_str!("terrain.wesl"), "WaterSurface"), WaterSurface::NAMES);
+    }
+
+    /// The water's numbers came out of the shaders into the look: the standard look holds the ones
+    /// the shaders had, so the water is drawn as it was, and a file may change any one of them.
+    #[test]
+    fn the_water_s_numbers_are_the_look_s_and_the_standard_ones_are_those_the_shaders_had() {
+        let w = Look::standard().water_surface;
+        let had = [
+            (w.steps_per_second, 1.2), (w.froth_grain, 30.0), (w.froth_threshold, 0.08), (w.froth_far, 0.41), (w.froth_white, 0.9), (w.froth_band, 0.04), (w.froth_band_most, 0.06),
+            (w.caps_grain, 20.0), (w.caps_threshold, 0.64), (w.caps_white, 0.65), (w.surf_speed, 0.12), (w.surf_spacing, 34.0), (w.surf_white, 0.7),
+            (w.ripple_grain, 22.0), (w.ripple_speed, 1.0), (w.ripple_strength, 0.06), (w.opacity_shallows, 0.5), (w.opacity_deep, 0.92),
+        ];
+        for (i, (now, then)) in had.iter().enumerate() {
+            assert_eq!(now, then, "{}", WaterSurface::NAMES[i]);
+        }
+        let read = |over: &str| Look::from_layers(&[("standard", STANDARD), ("mine", over)]);
+        let mine = read("[water_surface]\nsteps_per_second = 3.0\nopacity_deep = 0.8\n").unwrap().water_surface;
+        assert_eq!((mine.steps_per_second, mine.opacity_deep, mine.froth_grain), (3.0, 0.8, 30.0));
+        assert_eq!(mine.uniform(FOLLOW_THE_GAME).clock, -1.0);
+        assert!(read("[water_surface]\nfroth_grain = 0.0\n").unwrap_err().contains("froth_grain"));
+        assert!(read("[water_surface]\nopacity_deep = 1.5\n").unwrap_err().contains("opacity_deep"));
+        assert!(read("[water_surface]\nfroth_band = 0.1\n").unwrap_err().contains("froth_band_most"));
+        assert!(read("[water_surface]\nwaves = 2.0\n").is_err());
     }
 
     /// A function of a shader, from its line `fn name(` to the closing brace at the line's start.

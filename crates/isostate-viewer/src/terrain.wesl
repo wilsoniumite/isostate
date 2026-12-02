@@ -214,6 +214,32 @@ struct SeaPaint {
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var shore_tex: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var shore_sampler: sampler;
 
+// How the water moves and froths and how clear it is, from the look file (look.rs WaterSurface, in
+// the same order), and the clock it moves by: the game's below nought, or a moment it stands at.
+struct WaterSurface {
+    steps_per_second: f32,
+    froth_grain: f32,
+    froth_threshold: f32,
+    froth_far: f32,
+    froth_white: f32,
+    froth_band: f32,
+    froth_band_most: f32,
+    caps_grain: f32,
+    caps_threshold: f32,
+    caps_white: f32,
+    surf_speed: f32,
+    surf_spacing: f32,
+    surf_white: f32,
+    ripple_grain: f32,
+    ripple_speed: f32,
+    ripple_strength: f32,
+    opacity_shallows: f32,
+    opacity_deep: f32,
+    clock: f32,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(112) var<uniform> surface: WaterSurface;
+
 // display classes, as in world.rs
 const SEA: u32 = 0u;
 const FARM: u32 = 1u;
@@ -312,16 +338,18 @@ fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
 // viewing angle)"); a second layer, finer and turned, keeps them from being square. As a pixel comes
 // to cover more of the water than a layer can be drawn in, the layer fades to what it is on the
 // whole: the fine one first, then the blobs into a still wash as white as they are on the whole
-// (0.41), so the froth near and the froth far meet with no seam.
+// (`froth_far`), so the froth near and the froth far meet with no seam. The numbers are the look's
+// (`surface`).
 fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
-    let state = floor(fract(t * 0.4) * 3.0);
-    let grain = 30.0;
+    let state = floor(fract(t * surface.steps_per_second / 3.0) * 3.0);
+    let grain = surface.froth_grain;
     let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * (grain * 2.3);
     let fine = 1.0 - smoothstep(0.25, 0.6, foot * grain * 2.3);
     let blob = 0.7 * vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23) + 0.3 * fine * vnoise(turned.x - state * 5.1, turned.y + state * 3.7, 31);
     let soft = 0.01 + 0.7 * grain * foot;
     let far = smoothstep(0.25, 0.6, foot * grain);
-    return mix(smoothstep(0.08 - soft, 0.08 + soft, blob), 0.41, far);
+    let edge = surface.froth_threshold;
+    return mix(smoothstep(edge - soft, edge + soft, blob), surface.froth_far, far);
 }
 
 // --- the field system (fields.rs)
@@ -1700,9 +1728,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // draws them, with the sea's foam at the edge and its froth (sea.wesl).
     let painted = sea_side * clamp(h / hf + 0.5, 0.0, 1.0);
     if (painted > 0.0) {
-        let t = globals.time;
+        // (the game's clock, or the moment the water is held at: `--time`)
+    let t = select(globals.time, surface.clock, surface.clock >= 0.0);
         var water = mix(paint.seabed_sand.rgb, sea_paint.shallows.rgb, 0.5);
-        let white = max(edge_foam(p, max(-s, 0.0), foot, t), froth_at(p, foot, t) * 0.9);
+        let white = max(edge_foam(p, max(-s, 0.0), foot, t), froth_at(p, foot, t) * surface.froth_white);
         water = mix(water, sea_paint.foam.rgb, clamp(white, 0.0, 1.0));
         col = mix(col, water, painted);
     }

@@ -144,6 +144,10 @@ pub struct Patchwork {
     #[texture(110)]
     #[sampler(111)]
     pub shore: Handle<Image>,
+    /// how the water moves and froths, for the water the ground paints as the sea does, and the
+    /// clock it moves by (`WaterClock`)
+    #[uniform(112)]
+    pub surface: crate::look::WaterSurfaceUniform,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -193,8 +197,29 @@ pub fn register(app: &mut App) {
     embedded_asset!(app, "sea.wesl");
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default())
         .add_plugins(MaterialPlugin::<SeaMaterial>::default())
+        .init_resource::<WaterClock>()
         .add_systems(Startup, spawn_sea)
-        .add_systems(Update, show_year);
+        .add_systems(Update, (show_year, hold_the_water));
+}
+
+/// The clock the water moves by: the game's, or a moment it is held at, in seconds (`--time`, and
+/// each moment of a strip of pictures: main.rs `take_shot`). Held, a picture of the water is the
+/// same picture every time it is taken.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
+pub struct WaterClock(pub Option<f32>);
+
+/// The water's clock handed to the sea, the lakes and the ground whenever it changes.
+fn hold_the_water(clock: Res<WaterClock>, mut seas: ResMut<Assets<SeaMaterial>>, mut grounds: ResMut<Assets<GroundMaterial>>) {
+    if !clock.is_changed() {
+        return;
+    }
+    let at = clock.0.map_or(crate::look::FOLLOW_THE_GAME, |t| t.max(0.0));
+    for (_, m) in seas.iter_mut() {
+        m.extension.surface.clock = at;
+    }
+    for (_, m) in grounds.iter_mut() {
+        m.extension.surface.clock = at;
+    }
 }
 
 /// Tell the ground shader which year is shown, for the open fields round the
@@ -233,6 +258,10 @@ pub struct Sea {
     #[texture(103)]
     #[sampler(104)]
     pub shore: Handle<Image>,
+    /// how the water moves and froths and how clear it is, from the look, and the clock it moves
+    /// by (`WaterClock`)
+    #[uniform(105)]
+    pub surface: crate::look::WaterSurfaceUniform,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -290,6 +319,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             heights: heights.clone(),
             paint: look.sea.uniform(),
             shore,
+            surface: look.water_surface.uniform(crate::look::FOLLOW_THE_GAME),
         },
     });
     commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat.clone()), bevy::light::NotShadowCaster));

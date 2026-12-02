@@ -181,6 +181,55 @@ open = "#2c5f86"
 # the foam at the water's edge and on the surf
 foam = "#f4f6f2"
 
+[water_surface]
+# How the sea and the lakes move and froth, and how clear they are
+# (src/sea.wesl; the ground paints the water by the same numbers where the
+# shore lies over it, src/terrain.wesl). A look file beside the game may
+# change any of these, and the showcase reads it again on F5. Sizes are
+# "grains": how many across one cell of the map (2 km), so more is finer.
+
+# The froth along the shore and the whitecaps step through three states, a
+# flip-book of the water's movement: how many steps a second
+steps_per_second = 1.2
+
+# The froth along the shore: blobs of a noise, how fine they are; how much
+# of the band they cover (a threshold on a noise from -1 to 1: lower covers
+# more); how white it is seen from far off, where the blobs are too small to
+# draw (keep it to what the blobs cover near: 0.41 at a threshold of 0.08,
+# or a seam shows between near and far); and how white the blobs are
+froth_grain = 30.0
+froth_threshold = 0.08
+froth_far = 0.41
+froth_white = 0.9
+# how far out from the shore its band reaches, in the water's depth, and
+# the most it reaches however far off it is seen (so a wide shallow bay is
+# not all froth)
+froth_band = 0.04
+froth_band_most = 0.06
+
+# The whitecaps on the open water: how fine, how few (a threshold as the
+# froth's: higher, fewer) and how white
+caps_grain = 20.0
+caps_threshold = 0.64
+caps_white = 0.65
+
+# The surf: bands of foam rolling in over the shallows. How fast they roll
+# in, how close together they lie (bands to a unit of depth), how white
+surf_speed = 0.12
+surf_spacing = 34.0
+surf_white = 0.7
+
+# The ripples that make the sun glint: how fine, how fast (1 as drawn), how
+# much they tilt the surface
+ripple_grain = 22.0
+ripple_speed = 1.0
+ripple_strength = 0.06
+
+# How much the water hides what is under it, over the shallows and out where
+# it is deep: 0 clear, 1 solid
+opacity_shallows = 0.5
+opacity_deep = 0.92
+
 [winter]
 # Winter on what is built: houses, works, churches, farm buildings, bridges
 # (src/built.wesl). The land's own snow and frost are in [land] above.

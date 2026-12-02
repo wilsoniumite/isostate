@@ -100,6 +100,8 @@ pub struct Asked {
     pub mode: Mode,
     /// `--size` beside the page's options: the page's own window or picture
     pub size: Option<(u32, u32)>,
+    /// `--crop` beside `--page-shot`: the part of the picture kept (main.rs `Crop`)
+    pub crop: Option<crate::Crop>,
 }
 
 /// Whether this start opens the page. `argv` is the command line after the
@@ -110,12 +112,12 @@ pub struct Asked {
 pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> {
     if argv.is_empty() {
         let tool = set.iter().any(|v| v.starts_with("ISOSTATE_") && v != "ISOSTATE_SAVES");
-        return Ok((!tool).then_some(Asked { mode: Mode::Window { from_game: false }, size: None }));
+        return Ok((!tool).then_some(Asked { mode: Mode::Window { from_game: false }, size: None, crop: None }));
     }
     if !argv.iter().any(|a| a == "--start-page" || a == "--page-shot") {
         return Ok(None);
     }
-    let mut asked = Asked { mode: Mode::Window { from_game: true }, size: None };
+    let mut asked = Asked { mode: Mode::Window { from_game: true }, size: None, crop: None };
     let mut i = 0;
     while i < argv.len() {
         match argv[i].as_str() {
@@ -153,9 +155,17 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                 asked.size = Some(crate::pair("--size", s, 'x')?);
                 i += 1;
             }
+            "--crop" => {
+                let s = argv.get(i + 1).ok_or("--crop needs a value after it")?;
+                asked.crop = Some(crate::Crop::parse("--crop", s)?);
+                i += 1;
+            }
             a => return Err(format!("--start-page and --page-shot open the start page, and {a} is an option of a game: the page makes its own (give the game's options without --start-page to skip the page)")),
         }
         i += 1;
+    }
+    if asked.crop.is_some() && !matches!(asked.mode, Mode::Picture(_)) {
+        return Err("--crop shapes a picture: give --page-shot with it".into());
     }
     Ok(Some(asked))
 }
@@ -1116,7 +1126,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         .init_resource::<MapState>()
         .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, draw, save_titles, draw_island, map_ask, map_take, fit, news_count, up_after, go).chain());
     if let Some(p) = picture {
-        app.insert_resource(Shooting { ask: p, frames: 0, image: None, asked_at: None, held: None, timing: None });
+        app.insert_resource(Shooting { ask: p, crop: asked.crop, frames: 0, image: None, asked_at: None, held: None, timing: None });
         app.add_systems(Update, shoot.after(go));
     }
     // (a picture that was not written, or a game that did not take its own, ends the program with 1)
@@ -2177,6 +2187,7 @@ pub(crate) fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
 #[derive(Resource)]
 struct Shooting {
     ask: PictureAsk,
+    crop: Option<crate::Crop>,
     frames: u32,
     image: Option<Handle<Image>>,
     asked_at: Option<u32>,
@@ -2261,7 +2272,15 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
                 let _ = std::fs::create_dir_all(parent);
             }
             let _ = std::fs::remove_file(&s.ask.path);
-            commands.spawn(Screenshot::image(image)).observe(save_to_disk(s.ask.path.clone()));
+            match s.crop {
+                None => {
+                    commands.spawn(Screenshot::image(image)).observe(save_to_disk(s.ask.path.clone()));
+                }
+                Some(crop) => {
+                    let path = s.ask.path.clone();
+                    commands.spawn(Screenshot::image(image)).observe(move |c: On<bevy::render::view::screenshot::ScreenshotCaptured>| crate::write_pictures(&path, std::slice::from_ref(&c.image), Some(crop)));
+                }
+            }
             s.asked_at = Some(s.frames);
         }
         Some(at) => {
@@ -2352,7 +2371,7 @@ mod tests {
     #[test]
     fn only_an_empty_line_or_the_pages_own_options_open_the_page() {
         let none: Vec<String> = Vec::new();
-        let window = Some(Asked { mode: Mode::Window { from_game: false }, size: None });
+        let window = Some(Asked { mode: Mode::Window { from_game: false }, size: None, crop: None });
         assert_eq!(wanted(&none, &none), Ok(window.clone()));
         // the saves' folder named is still a player's start; any other variable of the house is a tool's
         assert_eq!(wanted(&none, &["ISOSTATE_SAVES".into(), "PATH".into()]), Ok(window));
@@ -2382,12 +2401,15 @@ mod tests {
             assert_eq!(wanted(&line(start), &[]), Ok(None), "{start}");
         }
         // asked for by name
-        assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None })));
+        assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false }), size: Some((1280, 720)) }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false }), size: Some((1280, 720)), crop: None }))
         );
         // the island's settings in a picture: open, each chosen, and timed
+        // a part of the picture kept, and none without a picture
+        assert_eq!(wanted(&line("--page-shot p.png --crop 400x300"), &[]).map(|a| a.map(|a| a.crop)), Ok(Some(Some(crate::Crop::Middle(400, 300)))));
+        assert!(wanted(&line("--start-page --crop 400x300"), &[]).unwrap_err().contains("--page-shot"));
         let Ok(Some(Asked { mode: Mode::Picture(p), .. })) = wanted(&line("--page-shot p.png,island:rain=450,island:lakes=0,seed:11,time"), &[]) else { panic!("a picture") };
         assert!(p.island && p.time && p.seed == Some(11) && p.sets == Island::parse("rain=450,lakes=0").unwrap());
         assert!(wanted(&line("--page-shot p.png,island:rian=450"), &[]).unwrap_err().contains("rian"));

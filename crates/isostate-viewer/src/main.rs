@@ -94,7 +94,7 @@ use bevy::post_process::bloom::Bloom;
 use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
-use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use std::sync::Arc;
 use bevy::window::{ExitCondition, WindowResolution};
 use bevy::winit::WinitPlugin;
@@ -126,6 +126,13 @@ struct Args {
     frames: u32,
     /// the longest a picture waits for the renderer's shaders, in seconds (`--wait`)
     wait: Option<f32>,
+    /// the moment the water is held at, in seconds of its clock (`--time`; terrain.rs `WaterClock`)
+    time: Option<f32>,
+    /// each picture as moments of the water side by side: how many, and how many seconds apart
+    /// (`--strip`)
+    strip: Option<(usize, f32)>,
+    /// the part of each picture that is kept (`--crop`)
+    crop: Option<Crop>,
     tilt: bool,
     views: Vec<ShotSpec>,
     season: Option<f32>,
@@ -313,6 +320,13 @@ Pictures and checks with no window:
   --shot PATH          a picture of the opening view
   --wait S             the longest a picture waits for the renderer's shaders (45; 120 with --shots)
   --frames N           frames to let a picture settle (40)
+  --time S             hold the water still at S seconds of its clock (froth, whitecaps, surf,
+                       ripples), so that a picture of it is the same every time it is taken
+  --strip N,STEP       each picture is N moments of the water, STEP seconds apart, from --time
+                       (or 0), side by side in one picture, four to a row: its movement at a look
+  --crop X,Y,W,H       keep only that part of each picture (--shot, --view, --shots, and
+                       --page-shot), in its pixels from the top left; --crop WxH keeps that
+                       much about its middle
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
@@ -462,6 +476,9 @@ fn parse(v: &[String]) -> Result<Args, String> {
         dist: None,
         frames: 40,
         wait: None,
+        time: None,
+        strip: None,
+        crop: None,
         tilt: true,
         views: Vec::new(),
         season: None,
@@ -531,6 +548,25 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--dist" => { a.dist = Some(number(opt, &next(i)?)?); i += 1; }
             "--frames" => { a.frames = number(opt, &next(i)?)?; i += 1; }
             "--wait" => { a.wait = Some(number(opt, &next(i)?)?); i += 1; }
+            "--time" => {
+                let t: f32 = number(opt, &next(i)?)?;
+                if t < 0.0 {
+                    return Err(format!("{opt}: the water's clock is held at nought seconds or more, not {t}"));
+                }
+                a.time = Some(t);
+                i += 1;
+            }
+            "--strip" => {
+                let s = next(i)?;
+                let (n, step) = s.split_once(',').ok_or_else(|| format!("{opt}: {s} should be how many moments and how many seconds apart, with a comma between them"))?;
+                let (n, step): (usize, f32) = (number(opt, n)?, number(opt, step)?);
+                if !(2..=STRIP_MOST).contains(&n) || step <= 0.0 {
+                    return Err(format!("{opt}: a strip is 2 to {STRIP_MOST} moments, more than nought seconds apart (--strip 6,0.4)"));
+                }
+                a.strip = Some((n, step));
+                i += 1;
+            }
+            "--crop" => { a.crop = Some(Crop::parse(opt, &next(i)?)?); i += 1; }
             "--no-tilt" => a.tilt = false,
             "--new" => { a.new = true; a.fresh = true; }
             "--seed" => { a.seed = number(opt, &next(i)?)?; a.fresh = true; i += 1; }
@@ -691,6 +727,14 @@ fn parse(v: &[String]) -> Result<Args, String> {
         eprintln!("--script takes pictures with its shot:PATH step: --view, --shot and --shots are passed over beside it");
         a.shots = None;
     }
+    if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() {
+        return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them".into());
+    }
+    if let Some(Crop::At(x, y, ..)) = a.crop {
+        if x >= a.size.0 || y >= a.size.1 {
+            return Err(format!("--crop: {x},{y} lies outside a picture of {} by {} (--size)", a.size.0, a.size.1));
+        }
+    }
     if a.shots.is_none() && (a.shots_compare.is_some() || !a.shots_note.is_empty()) {
         eprintln!("--shots-compare and --shots-note go with --shots and do nothing without it (two sets already shot are compared with --compare-shots A B)");
     }
@@ -830,6 +874,13 @@ struct ShotPlan {
     default_dist: f32,
     default_look: (f32, f32),
     default_season: Option<f32>,
+    /// each picture as moments of the water: how many, how many seconds apart, from what moment
+    strip: Option<(usize, f32, f32)>,
+    /// the part of each picture kept
+    crop: Option<Crop>,
+    /// the moment of the strip to be taken next, and those taken, as they come back
+    moment: usize,
+    taken: std::sync::Arc<std::sync::Mutex<Vec<Option<Image>>>>,
 }
 
 /// A piece of news shown as it happens. It carries its own words: the list
@@ -1363,6 +1414,8 @@ fn main() {
         app.add_plugins(window_icon::plugin);
     }
     terrain::register(&mut app);
+    // the water held still (--time), and for a strip from its first moment
+    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.map(|_| 0.0))));
     built::register(&mut app);
     tree_fade::register(&mut app);
     let mut start_overlay = overlay::MapOverlay::new(None, 0);
@@ -1454,7 +1507,7 @@ fn main() {
         // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
         // machine taking the standard shots has been given more of (`--wait` says how long)
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
-        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at });
+        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
         let waiting = PipelinesWaiting::default();
         app.insert_resource(waiting.clone());
@@ -1555,6 +1608,9 @@ struct ShotPlanArgs {
     wait: f32,
     default_dist: f32,
     default_look: (f32, f32),
+    /// how many moments, how many seconds apart, from what moment (`--strip`, `--time`)
+    strip: Option<(usize, f32, f32)>,
+    crop: Option<Crop>,
 }
 
 /// The game's own systems in `Update`, in the order they run. A year comes
@@ -1632,6 +1688,7 @@ fn setup_world(
             field: year_field.clone(),
             sea_paint: lk.sea.uniform(),
             shore: images.add(terrain::shore_image(g)),
+            surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
         },
     });
     for chunk in terrain::terrain_chunks(g) {
@@ -1711,6 +1768,10 @@ fn setup_world(
             default_dist: shot.default_dist,
             default_look: shot.default_look,
             default_season: forced.0,
+            strip: shot.strip,
+            crop: shot.crop,
+            moment: 0,
+            taken: Default::default(),
         });
     }
 }
@@ -2703,6 +2764,7 @@ fn take_shot(
     data: Res<Data>,
     sheet: Option<Res<shots::Sheet>>,
     waiting: Res<PipelinesWaiting>,
+    mut water: ResMut<terrain::WaterClock>,
     mut patience: Local<u32>,
     mut held: Local<Option<std::time::Instant>>,
     mut gave_up: Local<Option<usize>>,
@@ -2787,8 +2849,134 @@ fn take_shot(
         plan.countdown -= 1;
         return;
     }
-    commands.spawn(Screenshot::image(plan.image.clone())).observe(save_to_disk(v.path.clone()));
-    plan.capturing = 6;
+    let Some((n, step, from)) = plan.strip else {
+        match plan.crop {
+            None => {
+                commands.spawn(Screenshot::image(plan.image.clone())).observe(save_to_disk(v.path.clone()));
+            }
+            Some(crop) => {
+                let path = v.path.clone();
+                commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| write_pictures(&path, std::slice::from_ref(&c.image), Some(crop)));
+            }
+        }
+        plan.capturing = 6;
+        return;
+    };
+    // a strip: each moment in turn, the water held there and drawn so for a few frames, then taken
+    if plan.moment < n {
+        let at = from + plan.moment as f32 * step;
+        if water.0 != Some(at) {
+            water.0 = Some(at);
+            plan.countdown = 3;
+            return;
+        }
+        let (m, taken) = (plan.moment, plan.taken.clone());
+        if m == 0 {
+            *taken.lock().unwrap() = vec![None; n];
+        }
+        commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| {
+            if let Some(slot) = taken.lock().unwrap().get_mut(m) {
+                *slot = Some(c.image.clone());
+            }
+        });
+        plan.moment += 1;
+        plan.countdown = 1;
+        return;
+    }
+    // then, once every moment has come back, laid side by side
+    let pictures: Option<Vec<Image>> = plan.taken.lock().unwrap().iter().cloned().collect();
+    let Some(pictures) = pictures else { return };
+    write_pictures(&v.path, &pictures, plan.crop);
+    eprintln!("{}: the water at {} seconds", v.path, (0..n).map(|m| format!("{:.2}", from + m as f32 * step)).collect::<Vec<_>>().join(", "));
+    plan.moment = 0;
+    plan.taken.lock().unwrap().clear();
+    plan.index += 1;
+    plan.countdown = (plan.frames / 3).max(8);
+}
+
+/// The most moments a strip of pictures may hold (`--strip`).
+const STRIP_MOST: usize = 16;
+
+/// The part of a picture that is kept (`--crop`): a box at X,Y, W by H, in the picture's pixels
+/// from its top left; or W by H about its middle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Crop {
+    At(u32, u32, u32, u32),
+    Middle(u32, u32),
+}
+
+impl Crop {
+    fn parse(opt: &str, s: &str) -> Result<Crop, String> {
+        let crop = if s.contains(',') {
+            let n: Vec<u32> = s.split(',').map(|v| number(opt, v)).collect::<Result<_, _>>()?;
+            match n[..] {
+                [x, y, w, h] => Crop::At(x, y, w, h),
+                _ => return Err(format!("{opt}: {s} should be X,Y,W,H, four numbers, or WxH")),
+            }
+        } else {
+            let (w, h) = pair(opt, s, 'x')?;
+            Crop::Middle(w, h)
+        };
+        match crop {
+            Crop::At(_, _, 0, _) | Crop::At(_, _, _, 0) | Crop::Middle(0, _) | Crop::Middle(_, 0) => Err(format!("{opt}: a part of a picture needs a width and a height")),
+            c => Ok(c),
+        }
+    }
+
+    /// The box within a picture `w` by `h`, kept inside it: x, y, width, height.
+    fn within(self, w: u32, h: u32) -> (u32, u32, u32, u32) {
+        let (x, y, cw, ch) = match self {
+            Crop::At(x, y, cw, ch) => (x, y, cw, ch),
+            Crop::Middle(cw, ch) => (w.saturating_sub(cw) / 2, h.saturating_sub(ch) / 2, cw, ch),
+        };
+        let (x, y) = (x.min(w.saturating_sub(1)), y.min(h.saturating_sub(1)));
+        (x, y, cw.min(w - x).max(1), ch.min(h - y).max(1))
+    }
+}
+
+/// How wide the white gap between the moments of a strip is, in pixels.
+const STRIP_GAP: usize = 4;
+
+/// Write pictures to `path`, each cut to `crop`: one alone, or several side by side, four to a
+/// row, with a white gap between them (a strip, `--strip`).
+fn write_pictures(path: &str, pictures: &[Image], crop: Option<Crop>) {
+    let cut: Vec<(usize, usize, Vec<u8>)> = pictures
+        .iter()
+        .filter_map(|img| {
+            let rgba = img.clone().try_into_dynamic().ok()?.to_rgba8();
+            let (w, h) = (rgba.width(), rgba.height());
+            let (x, y, cw, ch) = crop.map_or((0, 0, w, h), |c| c.within(w, h));
+            let px = rgba.into_raw();
+            let mut out = Vec::with_capacity((cw * ch * 4) as usize);
+            for row in y..y + ch {
+                let start = ((row * w + x) * 4) as usize;
+                out.extend_from_slice(&px[start..start + (cw * 4) as usize]);
+            }
+            Some((cw as usize, ch as usize, out))
+        })
+        .collect();
+    if cut.len() != pictures.len() || cut.is_empty() {
+        eprintln!("{path}: a picture could not be read back, and nothing was written");
+        return;
+    }
+    let (w, h) = (cut[0].0, cut[0].1);
+    let across = cut.len().min(4);
+    let down = cut.len().div_ceil(4);
+    let (sw, sh) = (across * w + (across - 1) * STRIP_GAP, down * h + (down - 1) * STRIP_GAP);
+    let mut sheet = vec![255u8; sw * sh * 4];
+    for (i, (_, _, px)) in cut.iter().enumerate() {
+        let (x0, y0) = ((i % 4) * (w + STRIP_GAP), (i / 4) * (h + STRIP_GAP));
+        for row in 0..h {
+            let at = ((y0 + row) * sw + x0) * 4;
+            sheet[at..at + w * 4].copy_from_slice(&px[row * w * 4..(row + 1) * w * 4]);
+        }
+    }
+    let size = bevy::render::render_resource::Extent3d { width: sw as u32, height: sh as u32, depth_or_array_layers: 1 };
+    let image = Image::new(size, bevy::render::render_resource::TextureDimension::D2, sheet, TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::all());
+    match image.try_into_dynamic().map_err(|e| e.to_string()).and_then(|d| d.save(path).map_err(|e| e.to_string())) {
+        Ok(()) => {}
+        Err(e) => eprintln!("{path} could not be written: {e}"),
+    }
 }
 
 // ------------------------------------------------------------------ checking the ground shader
@@ -3648,9 +3836,59 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// Lexi, 2 December 2026, on making the water cheaper to tweak: the water held at a moment, a
+    /// strip of moments in one picture, and only a part of a picture kept.
+    #[test]
+    fn the_water_may_be_held_still_and_pictures_taken_as_strips_and_cut() {
+        let a = args("--shot w.png --time 2.5 --strip 6,0.4 --crop 100,50,400,300").unwrap();
+        assert_eq!((a.time, a.strip, a.crop), (Some(2.5), Some((6, 0.4)), Some(Crop::At(100, 50, 400, 300))));
+        assert_eq!(args("--shot w.png --crop 300x200").unwrap().crop, Some(Crop::Middle(300, 200)));
+        // the water held still needs no picture: a game may be watched with it so
+        assert_eq!(args("--time 0").unwrap().time, Some(0.0));
+        assert!(args("--time -1").err().unwrap().contains("nought seconds or more"));
+        for bad in ["1,0.5", "17,0.5", "4,0", "4", "four,0.5"] {
+            assert!(args(&format!("--shot w.png --strip {bad}")).is_err(), "--strip {bad}");
+        }
+        for bad in ["0x200", "10,10,0,5", "1,2,3", "big"] {
+            assert!(args(&format!("--shot w.png --crop {bad}")).is_err(), "--crop {bad}");
+        }
+        // a part of a picture with no picture, or outside it, is refused
+        assert!(args("--strip 4,0.5").err().unwrap().contains("--shot, --view or --shots"));
+        assert!(args("--crop 200x100").err().unwrap().contains("--shot, --view or --shots"));
+        assert!(args("--shot w.png --size 800x600 --crop 900,10,50,50").err().unwrap().contains("outside"));
+        // a box is kept inside the picture, and the middle is the middle
+        assert_eq!(Crop::At(700, 500, 400, 400).within(800, 600), (700, 500, 100, 100));
+        assert_eq!(Crop::Middle(400, 200).within(800, 600), (200, 200, 400, 200));
+        assert_eq!(Crop::Middle(2000, 2000).within(800, 600), (0, 0, 800, 600));
+    }
+
+    /// Pictures written as a strip: each cut, four to a row, a white gap between them.
+    #[test]
+    fn a_strip_is_its_pictures_cut_and_laid_four_to_a_row() {
+        let picture = |shade: u8| {
+            let size = bevy::render::render_resource::Extent3d { width: 10, height: 8, depth_or_array_layers: 1 };
+            Image::new(size, bevy::render::render_resource::TextureDimension::D2, [shade, shade, shade, 255].repeat(80), TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::all())
+        };
+        let dir = std::env::temp_dir().join(format!("isostate-strip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("strip.png").to_string_lossy().into_owned();
+        let shades = [10u8, 60, 110, 160, 210];
+        write_pictures(&path, &shades.map(picture), Some(Crop::At(2, 1, 6, 5)));
+        let (w, h, px) = shots::load_rgba(std::path::Path::new(&path)).unwrap();
+        let at = |x: usize, y: usize| &px[(y * w as usize + x) * 4..(y * w as usize + x) * 4 + 4];
+        // five pictures 6 by 5: four across and one below, with gaps between
+        assert_eq!((w as usize, h as usize), (4 * 6 + 3 * STRIP_GAP, 2 * 5 + STRIP_GAP));
+        for (i, shade) in shades.iter().enumerate() {
+            let (x, y) = ((i % 4) * (6 + STRIP_GAP), (i / 4) * (5 + STRIP_GAP));
+            assert_eq!(at(x + 5, y + 4), [*shade, *shade, *shade, 255], "picture {i}");
+        }
+        assert_eq!(at(6, 0), [255, 255, 255, 255], "the gap");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

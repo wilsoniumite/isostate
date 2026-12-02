@@ -60,6 +60,32 @@ struct SeaPaint {
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var shore_tex: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var shore_sampler: sampler;
 
+// How the water moves and froths and how clear it is, from the look file (look.rs WaterSurface, in
+// the same order), and the clock it moves by: the game's below nought, or a moment it stands at.
+struct WaterSurface {
+    steps_per_second: f32,
+    froth_grain: f32,
+    froth_threshold: f32,
+    froth_far: f32,
+    froth_white: f32,
+    froth_band: f32,
+    froth_band_most: f32,
+    caps_grain: f32,
+    caps_threshold: f32,
+    caps_white: f32,
+    surf_speed: f32,
+    surf_spacing: f32,
+    surf_white: f32,
+    ripple_grain: f32,
+    ripple_speed: f32,
+    ripple_strength: f32,
+    opacity_shallows: f32,
+    opacity_deep: f32,
+    clock: f32,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<uniform> surface: WaterSurface;
+
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     let lo = c / 12.92;
     let hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
@@ -130,16 +156,18 @@ fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
 // viewing angle)"); a second layer, finer and turned, keeps them from being square. As a pixel comes
 // to cover more of the water than a layer can be drawn in, the layer fades to what it is on the
 // whole: the fine one first, then the blobs into a still wash as white as they are on the whole
-// (0.41), so the froth near and the froth far meet with no seam.
+// (`froth_far`), so the froth near and the froth far meet with no seam. The numbers are the look's
+// (`surface`).
 fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
-    let state = floor(fract(t * 0.4) * 3.0);
-    let grain = 30.0;
+    let state = floor(fract(t * surface.steps_per_second / 3.0) * 3.0);
+    let grain = surface.froth_grain;
     let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * (grain * 2.3);
     let fine = 1.0 - smoothstep(0.25, 0.6, foot * grain * 2.3);
     let blob = 0.7 * vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23) + 0.3 * fine * vnoise(turned.x - state * 5.1, turned.y + state * 3.7, 31);
     let soft = 0.01 + 0.7 * grain * foot;
     let far = smoothstep(0.25, 0.6, foot * grain);
-    return mix(smoothstep(0.08 - soft, 0.08 + soft, blob), 0.41, far);
+    let edge = surface.froth_threshold;
+    return mix(smoothstep(edge - soft, edge + soft, blob), surface.froth_far, far);
 }
 
 @fragment
@@ -147,7 +175,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
     let foot = max(length(dpdx(p)), length(dpdy(p)));
-    let t = globals.time;
+    // (the game's clock, or the moment the water is held at: `--time`)
+    let t = select(globals.time, surface.clock, surface.clock >= 0.0);
     // the sea's smooth shore, and how far it moves across a pixel (for its edge, not jagged)
     let s = shore_at(p);
     let sw = max(fwidth(s), 1e-5);
@@ -178,7 +207,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     col = mix(col, paint.deep.rgb, k2);
     col = mix(col, paint.open.rgb, k3);
     // (the shallows less clear than they were, so the water reads as water over them)
-    var alpha = mix(0.5, 0.92, smoothstep(0.0, 0.3, depth));
+    var alpha = mix(surface.opacity_shallows, surface.opacity_deep, smoothstep(0.0, 0.3, depth));
 
     // surf: a line of foam at the edge, and bands rolling in over the
     // shallows, broken up so they never make a perfect ring; gone before they
@@ -189,33 +218,36 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // (on the new land the edge is the smooth shore's, not the mesh's)
         edge = edge_foam(p, max(-s, 0.0), foot, t);
     }
-    let roll = fract(depth * 34.0 - t * 0.12 + 0.35 * vnoise(p.x * 2.0, p.y * 2.0, 5));
+    let roll = fract(depth * surface.surf_spacing - t * surface.surf_speed + 0.35 * vnoise(p.x * 2.0, p.y * 2.0, 5));
     let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup);
     let fine = 1.0 - smoothstep(0.004, 0.02, foot);
-    let foam = clamp(edge + 0.7 * bands * fine, 0.0, 1.0);
+    let foam = clamp(edge + surface.surf_white * bands * fine, 0.0, 1.0);
     col = mix(col, paint.foam.rgb, foam);
     alpha = max(alpha, foam * 0.95);
 
     // stylised froth along the shore (`froth_at`), and a few whitecaps on the open water, in the
     // same three states
-    let state = floor(fract(t * 0.4) * 3.0);
+    let state = floor(fract(t * surface.steps_per_second / 3.0) * 3.0);
     let px = max(foot, 0.0005);
     // (the band no wider than the shallows next the shore however far off, so a wide shallow bay
     // is not all froth; on the new land it runs right up to the smooth shore, and on over the
     // water the ground paints, where the mesh is above the tide)
-    let shore_w = min(0.04 + 1.2 * px, 0.06);
+    let shore_w = min(surface.froth_band + 1.2 * px, surface.froth_band_most);
     let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore);
     let froth = froth_at(p, foot, t) * in_band;
     // (the whitecaps are flecks of the froth's kind, not dashes: a noise of two layers, as the
     // froth's, of one size on the water, its peaks some 40 m across and a pixel soft, on a fiftieth
     // of the open water; as they come to be too small to be drawn they fade to what they are on the
     // whole, two hundredths, which is next to nothing: far off they would be a speckle)
-    let cap_turned = vec2<f32>(p.x * 0.6 + p.y * 0.8, p.y * 0.6 - p.x * 0.8) * 52.0;
-    let cap_fine = 1.0 - smoothstep(0.25, 0.6, foot * 52.0);
-    let cap = 0.75 * vnoise(p.x * 20.0 + state * 31.7, p.y * 26.0 - state * 5.3, 29) + 0.25 * cap_fine * vnoise(cap_turned.x + state * 2.9, cap_turned.y - state * 7.1, 37);
-    let cap_soft = 0.01 + 13.0 * foot;
-    let caps = smoothstep(0.64 - cap_soft, 0.64 + cap_soft, cap) * smoothstep(0.12, 0.35, depth) * 0.65 * (1.0 - smoothstep(0.25, 0.6, foot * 40.0));
-    let white = clamp(max(froth * 0.9, caps), 0.0, 1.0);
+    // (the look's `caps_grain` across, and a third more along; the finer layer 2.6 times as fine)
+    let cg = surface.caps_grain;
+    let cap_turned = vec2<f32>(p.x * 0.6 + p.y * 0.8, p.y * 0.6 - p.x * 0.8) * (cg * 2.6);
+    let cap_fine = 1.0 - smoothstep(0.25, 0.6, foot * cg * 2.6);
+    let cap = 0.75 * vnoise(p.x * cg + state * 31.7, p.y * cg * 1.3 - state * 5.3, 29) + 0.25 * cap_fine * vnoise(cap_turned.x + state * 2.9, cap_turned.y - state * 7.1, 37);
+    let cap_soft = 0.01 + 0.65 * cg * foot;
+    let ct = surface.caps_threshold;
+    let caps = smoothstep(ct - cap_soft, ct + cap_soft, cap) * smoothstep(0.12, 0.35, depth) * surface.caps_white * (1.0 - smoothstep(0.25, 0.6, foot * cg * 2.0));
+    let white = clamp(max(froth * surface.froth_white, caps), 0.0, 1.0);
     col = mix(col, paint.foam.rgb, white);
     alpha = max(alpha, white * 0.95);
 
@@ -223,10 +255,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     col = col * mix(vec3<f32>(1.0), sea.tint.rgb, sea.tint.w);
 
     // ripples: the surface's normal wobbles a little, so the sun glints
-    let rx = vnoise(p.x * 22.0 + t * 0.35, p.y * 22.0 - t * 0.2, 11) + 0.5 * vnoise(p.x * 47.0 - t * 0.5, p.y * 47.0 + t * 0.3, 13);
-    let rz = vnoise(p.x * 22.0 - t * 0.25, p.y * 22.0 + t * 0.3, 17) + 0.5 * vnoise(p.x * 47.0 + t * 0.4, p.y * 47.0 - t * 0.45, 19);
+    // (two layers, the second 47/22 as fine, each drifting at a pace of its own times the look's speed)
+    let rg = surface.ripple_grain;
+    let rg2 = rg * (47.0 / 22.0);
+    let tr = t * surface.ripple_speed;
+    let rx = vnoise(p.x * rg + tr * 0.35, p.y * rg - tr * 0.2, 11) + 0.5 * vnoise(p.x * rg2 - tr * 0.5, p.y * rg2 + tr * 0.3, 13);
+    let rz = vnoise(p.x * rg - tr * 0.25, p.y * rg + tr * 0.3, 17) + 0.5 * vnoise(p.x * rg2 + tr * 0.4, p.y * rg2 - tr * 0.45, 19);
     let calm = 1.0 - smoothstep(0.003, 0.012, foot);
-    pbr_input.N = normalize(pbr_input.N + vec3<f32>(rx, 0.0, rz) * 0.06 * calm);
+    pbr_input.N = normalize(pbr_input.N + vec3<f32>(rx, 0.0, rz) * surface.ripple_strength * calm);
 
     // none of the sea on the land's side of its smooth shore
     alpha *= mix(1.0, clamp(-s / sw + 0.5, 0.0, 1.0), sea.shore);
