@@ -468,6 +468,16 @@ Then, at Lexi's word, the work charts' test is held back on this branch (`#[igno
 
 After the family's card was given back to the family: 374 passed and 14 ignored; the carts' speed check (`carts::…main_thread`, a frame under 2 ms on this machine) missed once in the full run and passed twice alone.
 
+### The twentieth round (2 December 2026): a crest for the family
+
+Lexi asked: "Instead of the letter I think you should get to pick a crest, maybe some half dozen different simple icons to pick from for now. Like a lion, three crowns, a snowflake. Look at some real life historical crests for inspiration". Built:
+
+- **Six crests** (`icons.rs`, `CRESTS`), drawn as the interface's other icons are, from shapes, after historical arms: the lion rampant (England, Scotland, Bohemia), three crowns (Sweden's Tre Kronor), a snowflake, a tower (Castile), the fleur-de-lis (France) and a ship, a cog (the Hanseatic towns).
+- **On the family's shield**, at the top left, in place of the initial. A family bears the crest its name gives it until one is chosen, so every family has one from the first.
+- **Chosen when the family is named**: the "Name your family" card of a new family game offers the six under the name, the family's own ringed in its colour; a click takes one at once. **And chosen again** with a click on the shield, which opens "Choose your family's crest": a click on one bears it and closes the card, Escape leaves it. The choice is kept beside the saves in `crests.txt`, by when the game began, as a game's name is (`saves::crest_given`, `set_crest`, `crest_of`). Tried in a window: the three crowns chosen at the start and the snowflake later, the shield following each ([pictures](../shots/contrib/lexi/crests-r20.jpg)).
+
+The viewer's tests: 374 passed and 14 ignored; the carts' speed check missed in the full run and passed alone, as before.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

@@ -40,6 +40,132 @@ pub struct Icons {
     pub rail: Handle<Image>,
     /// a link that leaves the game, to Wikipedia (tips.rs): an arrow up and to the right
     pub out: Handle<Image>,
+    /// the crests a family may bear on its shield, in the order of `CRESTS`
+    pub crests: Vec<Handle<Image>>,
+}
+
+/// The crests a family may bear on its shield (Lexi: "Instead of the letter I think you should get
+/// to pick a crest, maybe some half dozen different simple icons to pick from for now. Like a
+/// lion, three crowns, a snowflake. Look at some real life historical crests for inspiration"):
+/// the lion rampant of England, Scotland and Bohemia; the three crowns of Sweden; a snowflake; the
+/// tower of Castile; the fleur-de-lis of France; the ship of the Hanseatic towns. The words are
+/// what a game's choice is kept as (`saves::crest_given`).
+pub const CRESTS: [&str; 6] = ["lion", "crowns", "snowflake", "tower", "lily", "ship"];
+
+/// Each crest's name, for the card that offers them.
+pub const CREST_NAMES: [&str; 6] = ["A lion rampant", "Three crowns", "A snowflake", "A tower", "A fleur-de-lis", "A ship"];
+
+/// The crests, drawn.
+pub fn crests() -> Vec<Image> {
+    vec![lion(), crowns(), snowflake(), tower(), lily(), ship()]
+}
+
+/// The lion rampant: upright on a hind leg, the forepaws raised, the tail curled up behind.
+fn lion() -> Image {
+    let mut c = Canvas::new();
+    // the body, the mane and the head looking out to the left, its muzzle
+    c.fill(&segment(0.52, 0.42, 0.59, 0.66, 0.105), WHITE);
+    c.fill(&circle(0.46, 0.31, 0.125), WHITE);
+    c.fill(&circle(0.38, 0.27, 0.085), WHITE);
+    c.fill(&segment(0.33, 0.29, 0.25, 0.31, 0.045), WHITE);
+    // the forepaws raised, one high and one lower, their claws out
+    c.fill(&segment(0.46, 0.43, 0.29, 0.47, 0.04), WHITE);
+    c.fill(&segment(0.29, 0.47, 0.25, 0.40, 0.032), WHITE);
+    c.fill(&segment(0.5, 0.53, 0.32, 0.60, 0.04), WHITE);
+    c.fill(&segment(0.32, 0.60, 0.27, 0.55, 0.032), WHITE);
+    // the hind legs, one striding and one standing
+    c.fill(&segment(0.57, 0.66, 0.45, 0.79, 0.05), WHITE);
+    c.fill(&segment(0.45, 0.79, 0.35, 0.83, 0.035), WHITE);
+    c.fill(&segment(0.61, 0.68, 0.63, 0.85, 0.05), WHITE);
+    c.fill(&segment(0.63, 0.85, 0.54, 0.88, 0.035), WHITE);
+    // the tail, curled up behind, with its tuft
+    c.fill(&segment(0.64, 0.66, 0.76, 0.60, 0.027), WHITE);
+    c.fill(&segment(0.76, 0.60, 0.79, 0.46, 0.027), WHITE);
+    c.fill(&segment(0.79, 0.46, 0.73, 0.37, 0.027), WHITE);
+    c.fill(&circle(0.72, 0.34, 0.045), WHITE);
+    c.image()
+}
+
+/// Three open crowns, two above and one below.
+fn crowns() -> Image {
+    let mut c = Canvas::new();
+    for (x, y) in [(0.31, 0.33), (0.69, 0.33), (0.5, 0.7)] {
+        // the band, its three points and a ball on each
+        c.fill(&rbox(x, y + 0.045, 0.15, 0.055, 0.014), WHITE);
+        for (dx, h) in [(-0.11, 0.11), (0.0, 0.15), (0.11, 0.11)] {
+            c.fill(&poly(vec![(x + dx - 0.055, y + 0.0), (x + dx + 0.055, y + 0.0), (x + dx, y - h)]), WHITE);
+            c.fill(&circle(x + dx, y - h - 0.012, 0.027), WHITE);
+        }
+        // a row of jewels let into the band
+        for dx in [-0.075, 0.0, 0.075] {
+            c.erase(&circle(x + dx, y + 0.045, 0.017));
+        }
+    }
+    c.image()
+}
+
+/// A snowflake: six arms, each with a pair of branches.
+fn snowflake() -> Image {
+    let mut c = Canvas::new();
+    for k in 0..6 {
+        let a = k as f32 * std::f32::consts::FRAC_PI_3 + std::f32::consts::FRAC_PI_2;
+        let (dx, dy) = (a.cos(), a.sin());
+        c.fill(&segment(0.5, 0.5, 0.5 + dx * 0.38, 0.5 + dy * 0.38, 0.032), WHITE);
+        for side in [-1.0f32, 1.0] {
+            let b = a + side * 0.75;
+            let (bx, by) = (0.5 + dx * 0.22, 0.5 + dy * 0.22);
+            c.fill(&segment(bx, by, bx + b.cos() * 0.12, by + b.sin() * 0.12, 0.026), WHITE);
+        }
+    }
+    c.fill(&circle(0.5, 0.5, 0.07), WHITE);
+    c.erase(&circle(0.5, 0.5, 0.03));
+    c.image()
+}
+
+/// A tower: its battlements, a window and the arch of its door.
+fn tower() -> Image {
+    let mut c = Canvas::new();
+    c.fill(&rbox(0.5, 0.6, 0.19, 0.28, 0.01), WHITE);
+    c.fill(&rbox(0.5, 0.29, 0.25, 0.07, 0.01), WHITE);
+    // the gaps between the battlements
+    for x in [0.39, 0.61] {
+        c.erase(&rbox(x, 0.24, 0.045, 0.045, 0.0));
+    }
+    // a window, and the door with its round head
+    c.erase(&rbox(0.5, 0.47, 0.03, 0.06, 0.01));
+    c.erase(&rbox(0.5, 0.8, 0.075, 0.09, 0.0));
+    c.erase(&circle(0.5, 0.71, 0.075));
+    c.image()
+}
+
+/// The fleur-de-lis: its tall middle petal, the two that bow out from it with their tips turned
+/// down, the band that binds them and the short foot below.
+fn lily() -> Image {
+    let mut c = Canvas::new();
+    c.fill(&poly(vec![(0.5, 0.1), (0.61, 0.34), (0.5, 0.58), (0.39, 0.34)]), WHITE);
+    for side in [-1.0f32, 1.0] {
+        let x = |d: f32| 0.5 + side * d;
+        c.fill(&segment(x(0.05), 0.57, x(0.19), 0.48, 0.055), WHITE);
+        c.fill(&segment(x(0.19), 0.48, x(0.26), 0.35, 0.045), WHITE);
+        c.fill(&segment(x(0.26), 0.35, x(0.33), 0.38, 0.03), WHITE);
+        // the foot's curl
+        c.fill(&segment(x(0.06), 0.72, x(0.15), 0.79, 0.03), WHITE);
+    }
+    c.fill(&rbox(0.5, 0.62, 0.21, 0.035, 0.015), WHITE);
+    c.fill(&poly(vec![(0.4, 0.64), (0.6, 0.64), (0.55, 0.76), (0.45, 0.76)]), WHITE);
+    c.fill(&segment(0.5, 0.7, 0.5, 0.86, 0.035), WHITE);
+    c.image()
+}
+
+/// A ship, a cog of the Hanseatic towns: its hull, its square sail on the mast, and a pennant.
+fn ship() -> Image {
+    let mut c = Canvas::new();
+    c.fill(&poly(vec![(0.14, 0.6), (0.86, 0.6), (0.74, 0.8), (0.26, 0.8)]), WHITE);
+    c.fill(&segment(0.5, 0.18, 0.5, 0.6, 0.024), WHITE);
+    c.fill(&rbox(0.5, 0.39, 0.19, 0.15, 0.03), WHITE);
+    c.erase(&segment(0.3, 0.39, 0.7, 0.39, 0.008));
+    c.fill(&poly(vec![(0.5, 0.11), (0.69, 0.15), (0.5, 0.19)]), WHITE);
+    c.image()
 }
 
 const N: usize = 64;
@@ -405,6 +531,7 @@ pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
         road: add(road()),
         rail: add(rail()),
         out: add(out()),
+        crests: crests().into_iter().map(&mut add).collect(),
     };
     commands.insert_resource(icons);
 }
@@ -424,6 +551,9 @@ mod tests {
             ("coin", coin()), ("works", works()), ("land", land()), ("people", people()), ("family", family()), ("holdings", holdings()), ("markets", markets()), ("news", news()), ("map", map()),
             ("pen", pen()), ("scales", scales()), ("eye", eye()), ("sheaf", sheaf()), ("lamp", lamp()), ("cross", market_cross()), ("road", road()), ("rail", rail()), ("out", out()),
         ]
+        .into_iter()
+        .chain(CRESTS.into_iter().zip(crests()))
+        .collect()
     }
 
     /// The alpha of each pixel, 0 to 1.

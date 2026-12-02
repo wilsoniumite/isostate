@@ -674,8 +674,51 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
 /// and a game set aside keeps its own. What is in a save is the core's, and stays as it was. A
 /// game with no line has its own name (`save_name`).
 pub fn names_in(folder: &Path) -> Vec<(u64, String)> {
-    let Ok(text) = std::fs::read_to_string(folder.join(NAMES)) else { return Vec::new() };
-    text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).filter_map(|(at, name)| Some((at.trim().parse().ok()?, name.trim().to_string()))).filter(|(_, n)| !n.is_empty()).collect()
+    lines_in(folder, NAMES)
+}
+
+/// The lines of one of the files kept beside the saves by when each game began (`names_in`,
+/// `crests_in`): when, a tab, and what.
+fn lines_in(folder: &Path, file: &str) -> Vec<(u64, String)> {
+    let Ok(text) = std::fs::read_to_string(folder.join(file)) else { return Vec::new() };
+    text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).filter_map(|(at, v)| Some((at.trim().parse().ok()?, v.trim().to_string()))).filter(|(_, v)| !v.is_empty()).collect()
+}
+
+/// Put a game's line in one of those files, or with nothing let it go; written whole under
+/// another name and renamed into place, as a save is.
+fn set_line(folder: &Path, file: &str, head: &str, started: u64, value: &str) -> std::io::Result<()> {
+    let mut lines: Vec<(u64, String)> = lines_in(folder, file).into_iter().filter(|(at, _)| *at != started).collect();
+    if !value.is_empty() {
+        lines.push((started, value.to_string()));
+    }
+    std::fs::create_dir_all(folder)?;
+    let mut text = format!("# {head}\n");
+    for (at, v) in &lines {
+        text.push_str(&format!("{at}\t{v}\n"));
+    }
+    let tmp = folder.join(format!("{file}.tmp"));
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, folder.join(file))
+}
+
+/// The file the family games' crests are kept in, beside the saves, as their names are.
+pub const CRESTS: &str = "crests.txt";
+
+/// The crest chosen for the family of the game that began at `started`, by its place in
+/// `icons::CRESTS`, if one was.
+pub fn crest_given(folder: &Path, started: u64) -> Option<usize> {
+    lines_in(folder, CRESTS).into_iter().find(|(at, _)| *at == started).and_then(|(_, w)| crate::icons::CRESTS.iter().position(|c| *c == w))
+}
+
+/// Choose the crest of the family of the game that began at `started`.
+pub fn set_crest(folder: &Path, started: u64, crest: usize) -> std::io::Result<()> {
+    set_line(folder, CRESTS, "The crests chosen for families: when each game began, a tab, and the crest.", started, crate::icons::CRESTS.get(crest).copied().unwrap_or(""))
+}
+
+/// A family's crest: the one chosen, or one its name gives it until one is, so that every family
+/// bears one from the first.
+pub fn crest_of(given: Option<usize>, family: &str) -> usize {
+    given.unwrap_or_else(|| family.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) as usize) % crate::icons::CRESTS.len()
 }
 
 /// The file the names are kept in, in the saves' folder.
@@ -693,18 +736,7 @@ pub fn name_given(folder: &Path, started: u64) -> Option<String> {
 /// The file is written whole under another name and renamed into place, as a save is.
 pub fn set_name(folder: &Path, started: u64, name: &str) -> std::io::Result<()> {
     let name: String = name.chars().filter(|c| !c.is_control()).take(NAME_LONGEST).collect::<String>().trim().to_string();
-    let mut names: Vec<(u64, String)> = names_in(folder).into_iter().filter(|(at, _)| *at != started).collect();
-    if !name.is_empty() {
-        names.push((started, name));
-    }
-    std::fs::create_dir_all(folder)?;
-    let mut text = String::from("# The names given to saved games: when each game began, a tab, and its name.\n");
-    for (at, n) in &names {
-        text.push_str(&format!("{at}\t{n}\n"));
-    }
-    let tmp = folder.join(format!("{NAMES}.tmp"));
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, folder.join(NAMES))
+    set_line(folder, NAMES, "The names given to saved games: when each game began, a tab, and its name.", started, &name)
 }
 
 /// A saved game's name: the one given, or its own: a family's game is the family's, "Fairfax
@@ -1551,6 +1583,16 @@ mod tests {
         // no longer than it may be
         set_name(&dir, 300, &"x".repeat(90)).unwrap();
         assert_eq!(name_given(&dir, 300).map(|n| n.len()), Some(NAME_LONGEST));
+        // a family's crest: one its name gives it until one is chosen, kept beside the names
+        let own = crest_of(None, "Fairfax");
+        assert!(own < crate::icons::CRESTS.len() && crest_of(None, "Fairfax") == own);
+        assert!(crest_given(&dir, 100).is_none());
+        set_crest(&dir, 100, 2).unwrap();
+        set_crest(&dir, 200, 5).unwrap();
+        assert_eq!((crest_given(&dir, 100), crest_given(&dir, 200)), (Some(2), Some(5)));
+        assert_eq!(crest_of(crest_given(&dir, 100), "Fairfax"), 2);
+        // and the names stand as they were
+        assert_eq!(name_given(&dir, 200).as_deref(), Some("Trying rivers"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

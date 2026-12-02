@@ -47,6 +47,9 @@ pub enum Target {
     /// the saved game itself, by its name on the card at the top left (Lexi 106, 107): kept beside
     /// the saves (`saves::names_in`), not an edit of the island's
     Save,
+    /// the player's family's crest, chosen with a click (no name is typed): kept beside the saves
+    /// (`saves::crest_given`), as a game's name is
+    Crest,
 }
 
 /// The card: what is being named and the name as typed.
@@ -84,6 +87,11 @@ impl Naming {
         self.first = true;
     }
 
+    /// Open the card to choose the family's crest.
+    pub fn open_crest(&mut self) {
+        self.open(Target::Crest, "");
+    }
+
     /// The name as typed in place on the card at the top left, while it is: the saved game's in a
     /// sandbox, the family's in a family game.
     pub fn card_typed(&self) -> Option<&str> {
@@ -112,6 +120,15 @@ struct NamingTitle;
 struct NamingField;
 #[derive(Component)]
 struct NamingFoot;
+/// The card's field, hidden while a crest is chosen.
+#[derive(Component)]
+struct NamingBox;
+/// The row of crests on the card, shown when a new family game is named and when the crest is chosen.
+#[derive(Component)]
+struct CrestRow;
+/// One crest offered, by its place in `icons::CRESTS`.
+#[derive(Component)]
+struct CrestChoice(usize);
 
 /// The title of the note on what was clicked (main.rs): a town's name there is typed in place.
 #[derive(Component)]
@@ -124,13 +141,13 @@ pub struct FamilyTitle(pub usize);
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Naming>().init_resource::<Outgoing>().init_resource::<SaveName>()
-        .add_systems(Update, keep_save_name)
+        .add_systems(Update, (keep_save_name, crest_clicks))
         .add_systems(PostStartup, spawn_card)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
         .add_systems(Update, (open_from_buttons, draw, title_in_place, family_titles, answered, take_names).chain().after(crate::game::pump));
 }
 
-fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
+fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate::icons::Icons>>) {
     let f = &font.0;
     commands
         .spawn((crate::window_memory::HudTop::default(), Node { position_type: PositionType::Absolute, top: Val::Px(150.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Visibility::Hidden, NamingCard, GlobalZIndex(40)))
@@ -138,10 +155,28 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
             row.spawn(card(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)), min_width: Val::Px(380.0), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
                 .with_children(|c| {
                     c.spawn((text(f, "", 17.0, INK), NamingTitle));
-                    c.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BorderColor::all(INK), BackgroundColor(Color::WHITE)))
+                    c.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BorderColor::all(INK), BackgroundColor(Color::WHITE), NamingBox))
                         .with_children(|b| {
                             b.spawn((text(f, "", 20.0, INK), NamingField));
                         });
+                    // the crests, each on a little shield, the family's own ringed
+                    if let Some(icons) = &icons {
+                        c.spawn((Node { column_gap: Val::Px(8.0), margin: UiRect::vertical(Val::Px(2.0)), display: Display::None, ..default() }, CrestRow)).with_children(|row| {
+                            for (i, img) in icons.crests.iter().enumerate() {
+                                row.spawn((
+                                    Node { width: Val::Px(44.0), height: Val::Px(50.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, border: UiRect::all(Val::Px(3.0)), border_radius: BorderRadius::new(Val::Px(7.0), Val::Px(7.0), Val::Px(22.0), Val::Px(22.0)), ..default() },
+                                    BackgroundColor(MUTED),
+                                    BorderColor::all(Color::NONE),
+                                    Interaction::default(),
+                                    bevy::ui::FocusPolicy::Block,
+                                    CrestChoice(i),
+                                ))
+                                .with_children(|b| {
+                                    b.spawn(crate::icons::icon(img, 30.0, Color::WHITE));
+                                });
+                            }
+                        });
+                    }
                     c.spawn((text(f, "", 12.0, MUTED), NamingFoot));
                 });
         });
@@ -156,6 +191,10 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
         return;
     }
     for k in pressed {
+        // (a crest is chosen with a click: the keys only close the card)
+        if naming.target == Some(Target::Crest) && !matches!(k, Key::Enter | Key::Escape) {
+            continue;
+        }
         match k {
             Key::Character(c) => {
                 // (a saved game's name may have figures and a few marks in it too: "Island 7, rivers")
@@ -185,6 +224,7 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
                             Target::Family(family) => out.0 = Some(Edit::RenameFamily { family, name }),
                             Target::Ordered => out.0 = Some(Edit::NameOrderedTown { name }),
                             Target::Save => out.1 = Some(name),
+                            Target::Crest => {}
                         }
                     }
                 }
@@ -230,6 +270,8 @@ impl FormerNames {
 #[derive(Resource, Default)]
 pub struct SaveName {
     pub given: Option<String>,
+    /// the family's crest, if one was chosen (`saves::crest_given`); else its name gives it one
+    pub crest: Option<usize>,
     read: bool,
 }
 
@@ -238,6 +280,7 @@ pub struct SaveName {
 #[allow(clippy::too_many_arguments)]
 fn open_from_buttons(
     card: Query<&Interaction, (Changed<Interaction>, With<crate::ui::FamilyNameText>)>,
+    shield: Query<&Interaction, (Changed<Interaction>, With<crate::ui::Crest>)>,
     fam: Option<Res<FamilyView>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     town: Query<&Interaction, (Changed<Interaction>, With<RenameTitle>)>,
@@ -260,6 +303,11 @@ fn open_from_buttons(
             None => naming.open_inline(Target::Save, ""),
         }
         naming.on_card = naming.target.is_some();
+    }
+    // a click on the family's shield offers the crests (in a family game: a sandbox's shield
+    // bears the island's number)
+    if shield.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && naming.target.is_none() && sandbox.is_none() && fam.as_ref().is_some_and(|v| v.player().is_some()) {
+        naming.open_crest();
     }
     // a click on a town's name in its note, in a game at the present
     if town.iter().any(|i| *i == Interaction::Pressed) && present && naming.target.is_none() {
@@ -291,10 +339,15 @@ fn open_from_buttons(
 
 /// The card drawn as the name is typed.
 #[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn draw(
     naming: Res<Naming>,
     data: Res<Data>,
     fam: Option<Res<FamilyView>>,
+    save_name: Res<SaveName>,
+    mut boxes: Query<&mut Node, (With<NamingBox>, Without<CrestRow>)>,
+    mut rows: Query<&mut Node, (With<CrestRow>, Without<NamingBox>)>,
+    mut choices: Query<(&CrestChoice, &mut BorderColor, &mut BackgroundColor)>,
     mut root: Query<&mut Visibility, With<NamingCard>>,
     mut title: Query<&mut Text, (With<NamingTitle>, Without<NamingField>, Without<NamingFoot>)>,
     mut field: Query<&mut Text, (With<NamingField>, Without<NamingTitle>, Without<NamingFoot>)>,
@@ -309,6 +362,23 @@ fn draw(
         *v = if naming.target.is_some() && !naming.inline { Visibility::Inherited } else { Visibility::Hidden };
     }
     let Some(target) = naming.target else { return };
+    // the crests offered when a new family game is named and when the crest is chosen, the
+    // family's own ringed in its colour; no field to type in while only the crest is chosen
+    let crests = naming.first || target == Target::Crest;
+    for mut n in &mut rows {
+        n.display = if crests { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut boxes {
+        n.display = if target == Target::Crest { Display::None } else { Display::Flex };
+    }
+    let me = fam.as_ref().and_then(|v| v.player());
+    let own = crate::saves::crest_of(save_name.crest, me.map_or("", |p| p.name.as_str()));
+    let accent = me.map_or(INK, |p| p.colour);
+    for (c, mut ring, mut bg) in &mut choices {
+        let chosen = c.0 == own;
+        *ring = BorderColor::all(if chosen { INK } else { Color::NONE });
+        *bg = BackgroundColor(if chosen { accent } else { MUTED });
+    }
     let (head, said) = match target {
         Target::Town(t) => (format!("Rename {}", data.r.header.towns.get(t).map_or("the town", |x| x.name.as_str())), "Enter gives it the name; Escape leaves it as it is."),
         Target::Family(f) => (
@@ -317,13 +387,16 @@ fn draw(
         ),
         Target::Ordered => ("Name the new town".to_string(), "Enter gives it the name; Escape lets the island name it."),
         Target::Save => ("Rename the game".to_string(), "Enter gives it the name; Escape leaves it as it is."),
+        Target::Crest => ("Choose your family's crest".to_string(), ""),
     };
+    let bear = crate::icons::CREST_NAMES[own].to_lowercase();
     // a new family game asks for its family's name, the island's standing until another is typed
     let (head, said) = match (naming.first, target) {
         (true, Target::Family(f)) => {
             let surname = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or(String::new(), |r| r.rep.surname.clone());
-            ("Name your family".to_string(), format!("The island calls them the {surname} family. Type the name you want and press Enter, or Escape to keep {surname}."))
+            ("Name your family".to_string(), format!("The island calls them the {surname} family. Type a name and press Enter, or Escape to keep it. They bear {bear}: click a crest for another."))
         }
+        (_, Target::Crest) => (head, format!("They bear {bear}. Click another for them to bear; Escape leaves it as it is.")),
         _ => (head, said.to_string()),
     };
     for mut t in &mut title {
@@ -379,6 +452,25 @@ fn family_titles(naming: Res<Naming>, fam: Option<Res<FamilyView>>, live: Option
     }
 }
 
+/// A click on a crest: the family bears it from now, kept beside the saves at once. The card that
+/// only offers crests closes; the one that names a new family stays for the name.
+fn crest_clicks(q: Query<(&Interaction, &CrestChoice), Changed<Interaction>>, mut naming: ResMut<Naming>, mut name: ResMut<SaveName>, live: Option<Res<Live>>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+    let Some(live) = live else { return };
+    for (i, c) in &q {
+        if *i != Interaction::Pressed || naming.target.is_none() {
+            continue;
+        }
+        match crate::saves::set_crest(&crate::saves::folder(), live.started, c.0) {
+            Ok(()) => name.crest = Some(c.0),
+            Err(e) => toasts.say("orders_refused", &format!("The crest could not be kept: {}", crate::saves::plainly(&e)), "The game", time.elapsed_secs()),
+        }
+        if naming.target == Some(Target::Crest) {
+            naming.target = None;
+        }
+        naming.version += 1;
+    }
+}
+
 /// The saved game's name: read from beside the saves once the game is there, and a name put in
 /// kept there at once (it is the player's, not the island's: nothing is sent to the game's thread,
 /// and taking an edit back leaves it). Its own name typed again lets it follow its own again.
@@ -390,6 +482,7 @@ fn keep_save_name(mut out: ResMut<Outgoing>, mut name: ResMut<SaveName>, live: O
     let folder = crate::saves::folder();
     if !name.read {
         name.given = crate::saves::name_given(&folder, live.started);
+        name.crest = crate::saves::crest_given(&folder, live.started);
         name.read = true;
     }
     if let Some(typed) = out.1.take() {

@@ -235,6 +235,9 @@ pub struct FamilyNameText;
 pub struct Crest;
 #[derive(Component)]
 pub struct CrestLetter;
+/// The crest on the family's shield (icons.rs `CRESTS`; naming.rs, where it is chosen).
+#[derive(Component)]
+pub struct CrestIcon;
 #[derive(Component)]
 pub struct SidePanel;
 #[derive(Component)]
@@ -592,14 +595,19 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         BackgroundColor(crest_col),
                         BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.75)),
                         Crest,
+                        Interaction::default(),
+                        FocusPolicy::Block,
                     ))
                     .with_children(|c| {
                         if sandbox {
                             let number = seed.to_string();
                             c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
                         } else {
-                            let letter = family_name.trim_start_matches("The ").chars().next().unwrap_or('A').to_string();
-                            c.spawn((text(f, &letter, 19.0, Color::WHITE), CrestLetter));
+                            // the family's crest, as its name gives it until one is chosen (a click on
+                            // the shield offers them: naming.rs)
+                            let surname = fam.as_ref().and_then(|v| v.player()).map_or("", |p| p.name.as_str());
+                            let crest = crate::saves::crest_of(None, surname);
+                            c.spawn((crate::icons::icon(&icons.crests[crest], 24.0, Color::WHITE), CrestIcon));
                         }
                     });
                     left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
@@ -1476,10 +1484,11 @@ fn topbar_text(
     live: Option<Res<crate::live::Live>>,
     stills: Option<Res<crate::ShotPlanArgs>>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
-    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>, Without<CrestLetter>)>,
-    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>, Without<CrestLetter>)>,
-    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>, Without<CrestLetter>)>,
-    mut crest: Query<&mut Text, (With<CrestLetter>, Without<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
+    mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
+    mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>)>,
+    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    mut crest: Query<&mut ImageNode, With<CrestIcon>>,
+    icons: Option<Res<crate::icons::Icons>>,
     naming: Option<Res<crate::naming::Naming>>,
     save_name: Option<Res<crate::naming::SaveName>>,
 ) {
@@ -1531,11 +1540,13 @@ fn topbar_text(
             // shorter line, so the cards beside it stay where they are)
             let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
             let own = format!("{} Family", p.name);
-            // (and the initial on its shield, which follows the family's name)
-            let letter = p.name.chars().next().map_or(String::new(), |c| c.to_uppercase().collect());
-            for mut t in &mut crest {
-                if t.0 != letter {
-                    t.0 = letter.clone();
+            // (and the crest on its shield: the one chosen, or the one its name gives it)
+            if let Some(icons) = &icons {
+                let want = &icons.crests[crate::saves::crest_of(save_name.as_ref().and_then(|s| s.crest), &p.name)];
+                for mut img in &mut crest {
+                    if img.image != *want {
+                        img.image = want.clone();
+                    }
                 }
             }
             title(match typed.clone() {
