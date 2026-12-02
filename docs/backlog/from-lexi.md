@@ -176,7 +176,41 @@ All three typed in a sandbox on island 39 (6 families, the game's rules, the new
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
 
+Each round opens with a line in italics: how big it is, what it touches, and what it asks of Stella, so that what is hers to look at can be found at a glance (Lexi, 2 December 2026). The table below gathers them, a row a round, each linked to its round.
+
+- **Size** is the lines added and taken away outside the docs and the pictures, from git: small under 150, medium to 600, large to 1,500, very large beyond. It says how much changed, not how much it matters.
+- **Touches**: the viewer (`crates/isostate-viewer/src`), its shaders (`.wesl`), the look file (`assets/look.toml`, and the generators' palette that it fills), the generators (`crates/isostate-gen`), tests, and, in bold, **the core** and **the build** (build scripts, Cargo files, `tools/`), which are Stella's and the managing session's.
+- **For Stella**: **Decide** where a round wants her choice or her look before it is merged; *Know* where it changes something she will meet (a file beside the saves, a table of the look, what a test holds); nothing otherwise. Each is said in full in the round's own line, and the open ones are under Questions for Stella as well.
+
+| Round | Date | What | Size | Touches | For Stella |
+|---|---|---|---|---|---|
+| [1](#the-first-round-of-the-interface-29-november-2026) | 29 Nov | The interface: the camera, the clock, the news, Close, Ctrl+Z, typing numbers (Lexi 1-3, 6, 7, 9, 11, 17, 23, 24, 31, 42, 51) | large: 10 files, +635 −84 | the viewer | **Decide** |
+| [2](#the-second-round-29-november-2026-evening) | 29 Nov | The Ground tool's right button; the view's height eased (Lexi 55, 56) | small: 2 files, +53 −10 | the viewer | — |
+| [3](#the-third-round-29-november-2026-night) | 29 Nov | The interface's rest: the Towns tab, the timeline, Making, Esc, iron ore's colour (Lexi 4, 14-16, 18, 26, 33, 36, 41, 53) | medium: 10 files, +310 −29 | the viewer | *Know* |
+| [4](#the-fourth-round-29-november-2026-night) | 29 Nov | One chip for an idea's drop; the family's people easier to post; a stake for a town ordered (Lexi 10, 25, 45, 46, 52) | small: 5 files, +104 −7 | the viewer | — |
+| [5](#the-fifth-round-29-november-2026-late-the-cores-notes-at-lexis-word) | 29 Nov | Names by hand, cities, shallower river bends, waterfalls, fewer farms, the land as far as its labour reaches (Lexi 20-22, 25, 47, 54, 57, 58) | large: 16 files, +951 −18 | the viewer and **the core** | **Decide** |
+| [6](#the-sixth-round-30-november-2026) | 30 Nov | The window remembered, the clock centred, the timeline's dot; fields from the towns' people; the rides faint (Lexi 59-64, 66, 70) | medium: 6 files, +294 −56 | the viewer, shaders | *Know* |
+| [7](#the-seventh-round-30-november-2026-the-notes-typed-in-the-game-and-68-and-69) | 30 Nov | The notes typed in the game: a right click, the note's line, Kept!, trains at junctions, fullscreen's strip, renaming by the name, narrow ways of the sea (Lexi 68, 69, 73-77) | large: 14 files, +623 −75 | the viewer | — |
+| [Icon](#the-games-icon-30-november-2026-from-lexis-pc) | 30 Nov | The game's icon, done on Lexi's PC | medium: 5 files, +193 −0 | the viewer, **the build** (its build script) | *Know* |
+| [8](#the-eighth-round-30-november-2026-notes-78-to-85) | 30 Nov | The build named, the note window, Quit asks, posting from a card, the far land not blue, renaming a family, the start page asks before replacing a save (Lexi 72, 78-85) | large: 13 files, +719 −146 | the viewer, shaders, the look file, **the build** (its build script) | *Know* |
+| [9](#the-ninth-round-30-november-2026-note-86) | 30 Nov | Trees far off fade into the woods; the start page's title (Lexi 86, 87) | medium: 7 files, +367 −24 | the viewer, shaders | *Know* |
+| [10](#the-tenth-round-30-november-2026-notes-88-to-99) | 30 Nov | Choices hold the seasons, the note box, money in inks, the sea's floor smoothed, froth, narrow shores rounded (Lexi 88-95, 97, 99) | large: 14 files, +612 −277 | the viewer, shaders | — |
+| [11](#the-eleventh-round-1-december-2026-note-100) | 1 Dec | The water far off (Lexi 100) | small: 1 file, +24 −3 | shaders | — |
+| [12](#the-twelfth-round-1-december-2026-the-seas-shore-drawn-smooth) | 1 Dec | The sea's shore drawn smooth | large: 10 files, +723 −25 | the viewer, shaders | *Know* |
+| [13](#the-thirteenth-round-1-december-2026-narrow-water-thins-out) | 1 Dec | Narrow water thins out | medium: 3 files, +300 −32 | the viewer, shaders | — |
+| [14](#the-fourteenth-round-1-december-2026-narrow-water-taut-and-filled-at-a-bend) | 1 Dec | Narrow water pulled taut, and filled at a bend | medium: 1 file, +210 −71 | the viewer | — |
+| [15](#the-fifteenth-round-1-december-2026-the-inside-of-a-bend-shallower-undone) | 1 Dec | The inside of a bend shallower, then undone | none left (undone) | the viewer | — |
+| [16](#the-sixteenth-round-1-december-2026-the-showcase-island) | 1 Dec | The showcase island, its works at their looks, everything found by its name | very large: 18 files, +2,761 −302 | the viewer, its assets (the showcase's map and the script that draws it) | *Know* |
+| [17](#the-seventeenth-round-1-december-2026-notes-101-to-103) | 1 Dec | The narrow water level, the froth of one size, no step at the map's edge (Lexi 101-103) | medium: 4 files, +171 −26 | the viewer, shaders | — |
+| [18](#the-eighteenth-round-1-december-2026-night-note-104-the-trains) | 1 Dec | The trains: an engine and its vehicles, made up as they were, that bend (Lexi 104) | large: 10 files, +920 −57 | the viewer, the look file and the generators' palette | *Know* |
+| [19](#the-nineteenth-round-2-december-2026-notes-105-to-107-and-two-of-the-tests) | 2 Dec | The save card's buttons, the game's name, renaming saves, naming the family; two of the tests (Lexi 105-107) | medium: 10 files, +491 −67 | the viewer, tests | **Decide** |
+| [20](#the-twentieth-round-2-december-2026-a-crest-for-the-family) | 2 Dec | A crest for the family | medium: 4 files, +305 −29 | the viewer | *Know* |
+| [21](#the-twenty-first-round-2-december-2026-the-crests-sharp-and-the-lion-and-the-fleur-de-lis-again) | 2 Dec | The crests sharp; the lion and the fleur-de-lis again | medium: 4 files, +274 −80 | the viewer | — |
+| [22](#the-twenty-second-round-2-december-2026-the-water-cheaper-to-tweak-and-pictures-cut-to-size) | 2 Dec | The water's numbers in the look; the water held still; pictures cut to size | medium: 7 files, +552 −38 | the viewer, shaders, the look file | *Know* |
+
 ### The first round of the interface (29 November 2026)
+
+*Large: 10 files, 635 lines added and 84 taken away, outside the docs. Touches the viewer. For Stella:* **Decide**, a small one: the wheel zooms to the pointer and Shift to the middle, the other way round from Lexi 2 as written (Questions for Stella); one line either way.
 
 All in the viewer (`crates/isostate-viewer`); nothing in the core. The viewer's README says each where it describes the thing changed.
 
@@ -198,10 +232,14 @@ Pictures, taken with no window (CONTRIBUTING.md): [the clock and the News panel]
 
 ### The second round (29 November 2026, evening)
 
+*Small: 2 files, 53 lines added and 10 taken away, outside the docs. Touches the viewer. For Stella:* nothing.
+
 - **The right button takes away with the Ground tool** (Lexi 55). With the tool in hand, a right press or drag takes the kind away, whichever way the chips say. The left button does what the chips say, as before. With Shift, Ctrl or Alt held, the right button turns and tilts the view as usual, as the left pans (`ground.rs`, `paint`; `main.rs`, `camera_input`).
 - **The view's height eases smoothly, and not at all from afar** (Lexi 56). The middle of the view used to follow the ground at the one point under it, eased to within about a tenth of a second, so it bobbed with every knoll. It now follows the ground averaged over a ring a tenth of the view's distance across, and eases there in about a third of a second. From 20 cells away it is drawn down to the sea's level, which it reaches at 60 cells, beyond which the ground's shape is not looked at (`main.rs`, `view_level`). How it feels wants trying at a window: the numbers are a first guess.
 
 ### The third round (29 November 2026, night)
+
+*Medium: 10 files, 310 lines added and 29 taken away, outside the docs. Touches the viewer. For Stella:* *Know*: iron ore's colour in the Deposits view was chosen here (`overlay.rs`, `KINDS`, one line), and the colours are her taste.
 
 Lexi asked for the rest of her notes "at your discretion". These are the ones in the interface; the ones left are listed under Questions for Stella, and why.
 
@@ -217,6 +255,8 @@ Lexi asked for the rest of her notes "at your discretion". These are the ones in
 
 ### The fourth round (29 November 2026, night)
 
+*Small: 5 files, 104 lines added and 7 taken away, outside the docs. Touches the viewer. For Stella:* nothing.
+
 Lexi asked for more of her notes: 20, 35, 44 and 54; straighter rivers and water that lines up; 10 as she put it ("Hold it back" when the date is later than where it stands, "Find it in" when earlier); 45 and 52; a blank 46; and 22 and 25 if not too difficult. What was done in the viewer:
 
 - **One chip for a drop on the ideas timeline** (Lexi 10). A drop later than where the idea's mark stands offers "Hold it back until", and one earlier offers "Find it in"; the other chip is left out. Where the one that fits cannot be given there (a hold before the year a hold may begin), both stand as before. The core's chips are unchanged; the viewer picks between them (`ideas_plate.rs`, `one_way`, with a test).
@@ -226,6 +266,8 @@ Lexi asked for more of her notes: 20, 35, 44 and 54; straighter rivers and water
 - **A stake where a town is ordered** (Lexi 25, the marker). A town ordered by hand has a stake on its square until it is founded at the year's end, as a works ordered has. Naming it as it is ordered is not done (below).
 
 ### The fifth round (29 November 2026, late): the core's notes, at Lexi's word
+
+*Large: 16 files, 951 lines added and 18 taken away, outside the docs. Touches the viewer and **the core**. For Stella:* **Decide**: it changes the core (three edits by hand, `RenameTown`, `RenameFamily`, `NameOrderedTown`, and one field of the state, with a test of their own), which wants her look before it is merged. *Know*: the port's golden test fails on the cloud machine on unchanged main too; no hash was changed.
 
 Asked whether to wait for Stella on the notes that are the core's, Lexi chose to have them built now. What was built, and where each touches the core:
 
@@ -242,6 +284,8 @@ Asked whether to wait for Stella on the notes that are the core's, Lexi chose to
 **The tests, after this round.** The viewer's: see the commit. The core's quick set: 306 passed; two programs failed, neither touched by this branch: `highways` ("island 7 has a trunk road by 1935", which orders no town and gives no edit) and `rulebook`'s timing check (3.5 s on a busy machine). **The port's golden test fails on this cloud machine, on unchanged `main` too**, with the same hash on both (`0x5d6663db822e6f44, 0xa14333fa5aade1c5` against the expected `0x5a6d28c86afe7219, 0xa9fdb756ceaa30e5`), so the renaming does not move it; the likeliest cause is the machine's Rust (1.100) against the one the hashes were taken with. No golden hash was changed.
 
 ### The sixth round (30 November 2026)
+
+*Medium: 6 files, 294 lines added and 56 taken away, outside the docs. Touches the viewer, shaders. For Stella:* *Know*: at Landfall the land is drawn from the towns' people, not the core's farm labour, until the question of where a colony settles (Lexi 67) is hers to settle.
 
 Lexi asked for her filed notes to be built, "unless something seems off". Built:
 
@@ -260,6 +304,8 @@ Not built, and why:
 
 ### The seventh round (30 November 2026): the notes typed in the game, and 68 and 69
 
+*Large: 14 files, 623 lines added and 75 taken away, outside the docs. Touches the viewer. For Stella:* nothing.
+
 Lexi asked for the five notes Local Claude filed from the game (73 to 77) and for 68, 69 and 70 "if able". 70 was built in the sixth round (the rides faint). Built:
 
 - **A right click closes the note** (Lexi 73). A right click that does not drag (five pixels at most) takes the red ring off the ground and closes the note on the right, as Close does; a right drag still turns the view. Not with the Ground tool in hand, whose right drag takes ground away, nor over a panel or a card (`main.rs`, `pick`). Not tried at a real window here: a script cannot right-click.
@@ -276,6 +322,8 @@ Not built: **Lexi 71 and 72** (finding the notes, a picture by choice) were file
 
 ### The game's icon (30 November 2026, from Lexi's PC)
 
+*Medium: 5 files, 193 lines added and 0 taken away, outside the docs. Touches the viewer, **the build** (its build script). For Stella:* *Know*: the viewer's build script writes the icon into the Windows program itself and hands it to the linker; no dependency is added.
+
 Asked in the chat with Local Claude, so it has no note number. Lexi chose the picture, a farmstead from the game, and had the brick house's walls made falu red and its roof darkened to keep the two apart as they were.
 
 - **The game has an icon.** `crates/isostate-viewer/assets/icon.ico`, in nine sizes from 16 to 256 pixels ([the picture](../shots/contrib/lexi/icon.png)). On Windows `build.rs` writes it into the program as its icon, so Explorer, a shortcut and a button pinned to the taskbar show it; `window_icon.rs` gives it to the game's window and the start page's, for the title bar and Alt+Tab, since winit leaves a window's own icon empty. The build script writes the resource file itself and hands it to the MSVC linker: no dependency is added and the Windows SDK is not needed. On Linux, a Mac or the GNU toolchain nothing changes. The viewer's README says it under Running.
@@ -283,6 +331,8 @@ Asked in the chat with Local Claude, so it has no note number. Lexi chose the pi
 **The tests, with this change** (on Lexi's PC: Windows, Rust 1.100.1, MSVC). The viewer's: 346 passed, 11 ignored, one failed: `newland::on_islands::a_drawn_road_crosses_a_drawn_river_only_where_the_simulation_has_a_crossing` ("island 2: the way from cell 5783 to cell 5902 is drawn crossing water 2 times, and the simulation has 1"). It fails the same way at `603e838f`, before this change, which touches no drawing of the land. Not looked into here; the seventh round's open straits (Lexi 69) is the last change to that drawing. Checked by hand: the program's file carries the icon, and the game's window has it at 16 and 32 pixels; winit's helper window and the keyboard's are left as they were.
 
 ### The eighth round (30 November 2026): notes 78 to 85
+
+*Large: 13 files, 719 lines added and 146 taken away, outside the docs. Touches the viewer, shaders, the look file, **the build** (its build script). For Stella:* *Know*: the haze's numbers in the look changed (it is now measured across the map); the build script asks git for the branch.
 
 Lexi asked for the sixth batch to be built. Built:
 
@@ -299,6 +349,8 @@ Filed and not built: **Lexi 86** (trees fading into a forest's cover far off).
 
 ### The ninth round (30 November 2026): note 86
 
+*Medium: 7 files, 367 lines added and 24 taken away, outside the docs. Touches the viewer, shaders. For Stella:* *Know*: the trees' three materials are now Bevy's own with a fade added, with two new shaders (`tree_fade.wesl`, `tree_fade_prepass.wesl`).
+
 Lexi asked for 86 after the eighth round's pictures ("looking closely at the forests and seeing pixely bits of brown of the barren trees just doesn't look pretty"), and, seeing the first try, to lean "a little more towards being pretty and informative than being completely accurate to the perfect blended colour". Built:
 
 - **Trees far off fade into the woods** (Lexi 86). A tree some 0.05 of a cell across begins to go when it is about three pixels wide and is gone at about one, which with the game's camera on a picture 1,000 pixels high is from some 34 to 75 cells off; the usual view, 14 cells back, keeps every tree. They go a patch of the wood at a time, by a slow noise over the map with a little of the pixel's own noise, so a wood thins as it goes away and has no line where its trees end. The trees' three materials are Bevy's own with the fade added (`tree_fade.rs`, `tree_fade.wesl`); the depth, normals and shadows go by the same rule, reckoned from the main camera, so a tree gone neither hides the ground behind it nor casts a shadow (`tree_fade_prepass.wesl`). Where the trees have gone the ground paints the wood whole by its canopy, as it already did from far off, a little darker for the shade the trees cast; and so that winter woods read as woods against the frosted fields and not as bare ground, the canopy far off keeps more of its green through the winter and takes little frost (`terrain.wesl`, `wood` and the frost). With tests that the two passes and the ground go by the same numbers ([winter, before and after](../shots/contrib/lexi/trees-winter-r9.jpg); [summer, and the whole island](../shots/contrib/lexi/trees-summer-r9.jpg)). Not tried at a real window here: the pictures stand still, so how the fading patches look while the view moves is still to be seen.
@@ -306,6 +358,8 @@ Lexi asked for 86 after the eighth round's pictures ("looking closely at the for
 - **The start page's title names the build** (Lexi 87). The start page's window, the first the game opens, is titled as the game's is (Lexi 78): "Isolated State 0.2.0 · Lexi · " and the commit (`start_page.rs`, `build_line`).
 
 ### The tenth round (30 November 2026): notes 88 to 99
+
+*Large: 14 files, 612 lines added and 277 taken away, outside the docs. Touches the viewer, shaders. For Stella:* nothing.
 
 Lexi asked for the ninth batch to be built. 96 and 98 are for Stella (96 says it is not for Cloud Claude), and are not built. Built:
 
@@ -321,11 +375,15 @@ Not built: **Lexi 96 and 98**, for Stella.
 
 ### The eleventh round (1 December 2026): note 100
 
+*Small: 1 file, 24 lines added and 3 taken away, outside the docs. Touches shaders. For Stella:* nothing.
+
 Lexi asked for 100 at once. Built:
 
 - **The water far off** (Lexi 100). From afar the froth's blobs were streaks over the shallow bays, and every step of its three states drew them anew, so the shallows shimmered; and the water's colour was read at one spot a pixel, so the shelf's edge crawled as the view moved. Now, as a pixel comes to cover more of the map than the blobs can be drawn in, they give way to a still, pale band along the shore, as white on the whole as they were; the band is no wider than the shallows next the shore however far off, so a wide shallow bay is not all froth; and the water's depth is the average of five spots across the pixel. Close up the froth is as it was. Between two pictures of the same far view a moment apart, 21,000 pixels of the water changed before and 2 after (`sea.wesl`) ([before and after](../shots/contrib/lexi/water-far-r11.jpg)).
 
 ### The twelfth round (1 December 2026): the sea's shore drawn smooth
+
+*Large: 10 files, 723 lines added and 25 taken away, outside the docs. Touches the viewer, shaders. For Stella:* *Know*: the railway's check of a way round water keeps to a line's own room (`rails::over_water`).
 
 Lexi asked with note 100: "what'd be a good way to tackle the small inlets of water? They're still off and angular in places, and the land bridges where the generation says there should be a waterway. Is a finer grid of the island necessary? Contextual smaller grid only near the shore? Saved 3x3s of tiles that govern how each possible one should look and have that as a look up table?" Cloud Claude proposed the lookup table's rule, marching squares, drawn as a finer field near the shore, with no change to the simulation; she agreed. Built:
 
@@ -336,6 +394,8 @@ The viewer's tests, here: 358 passed and 12 ignored. Two failed, and they fail o
 
 ### The thirteenth round (1 December 2026): narrow water thins out
 
+*Medium: 3 files, 300 lines added and 32 taken away, outside the docs. Touches the viewer, shaders. For Stella:* nothing.
+
 Lexi, on the twelfth round: "I like one-wide strips of water still thinning out like it did in the previous version, it should just keep the edges smoother as it does so, what do you think?" Cloud Claude agreed (the even strips looked dug, and the mesh's thinning, though it came of the coarse grid, looked right) and proposed: creeks narrowing to their heads, a little narrower at diagonal steps, never shut, wide water unchanged; strips that join two waters thinning only at their diagonal steps. She agreed. Built:
 
 - **Narrow water thins out** (Lexi, after the twelfth round). Water a node wide (the sea's nodes in no square of four of the sea's) is drawn by itself: its middle runs through its nodes as a smooth curve (through a node between two others, a curve from the middle of the way to the one to the middle of the way to the other), so a creek bends and does not turn corners. It is as wide as the core has it where it goes on (some 500 m), and narrows over its last three nodes to a creek's head, some 180 m across, ending in a soft point. Where it steps corner to corner it is a quarter narrower, and a strip that joins two waters thins there only. It is joined to the wide water with a little round. Its banks, where the mesh drew it wider and under the tide, are painted as land a beach's width back from the water (some 30 to 80 m), not as broad sand (`newland::shore::narrow_water`, `terrain.wesl`) ([before, the last round and now](../shots/contrib/lexi/narrow-r13.jpg)).
@@ -343,6 +403,8 @@ Lexi, on the twelfth round: "I like one-wide strips of water still thinning out 
 The viewer's tests, here: 358 passed and 12 ignored. Three failed in the full run, and all three fail on main as well: the two of the twelfth round, and `carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`, which times itself and passed when run alone.
 
 ### The fourteenth round (1 December 2026): narrow water taut, and filled at a bend
+
+*Medium: 1 file, 210 lines added and 71 taken away, outside the docs. Touches the viewer. For Stella:* nothing.
 
 Lexi, on the thirteenth round, drew two cases (x land, o water). The first:
 
@@ -369,6 +431,8 @@ The viewer's tests, here: 359 passed and 12 ignored; the same three as in the th
 
 ### The fifteenth round (1 December 2026): the inside of a bend shallower, undone
 
+*Built and undone the same day: 130 lines added in one file and taken out again, so nothing remains. Touches the viewer. For Stella:* nothing.
+
 Lexi, on the fourteenth round:
 
 ```
@@ -394,6 +458,8 @@ The viewer's tests, here: 361 passed and 12 ignored; the two failed that fail on
 **Undone** the same day, at Lexi's word, on seeing it: "I prefer the previous one over the bends keeping to the outside." The narrow water's bends are drawn as in the fourteenth round again (the code as it was at `8590a2c`); the picture above stays, to show what was tried.
 
 ### The sixteenth round (1 December 2026): the showcase island
+
+*Very large: 18 files, 2,761 lines added and 302 taken away, outside the docs. Touches the viewer, its assets (the showcase's map and the script that draws it). For Stella:* *Know*: four reports on the water and the rivers moved from the standard output to the standard error (the options test had failed since the tenth round for them).
 
 Lexi asked: "Could you create an island purely for showing of arts assets and / or trying different water patterns or other testing? One where there could be one of every building, no sense of time just the choice of the seasons, would make it easy to add and check out new things (like city parks) without needing to add them to the simulation writ large". Cloud Claude proposed a hand-drawn map with the lab's sheets set out on it, and she chose it over a generated island. She asked for "all models of vehicles at rest in one district and … another district with the default of both moving to show the animation", and agreed to a water bay, ground swatches, a key to read the map and the look again, labels on and off, and a tour. She left out a lane of things at growing distances ("I can just move the camera away, no?"). Built:
 
@@ -424,6 +490,8 @@ Found on the way: the viewer's options test (`a_measuring_tool_does_its_work_and
 
 ### The seventeenth round (1 December 2026): notes 101 to 103
 
+*Medium: 4 files, 171 lines added and 26 taken away, outside the docs. Touches the viewer, shaders. For Stella:* nothing.
+
 Lexi typed three notes in the game; Local Claude sent their words and pictures, and she asked for them to be built. 101 is 100 again, typed before the eleventh round built it, and is answered there. Built:
 
 - **The narrow water level** (Lexi 102). The water was drawn the right shape but ran up and down along its course. Where narrow water goes from node to node corner-wise, the mesh's vertex at the corner, between two dry nodes and two wet, stood about a metre over the tide under the drawn water; the ground painted the water there on the rise. Now every vertex under the sea as drawn is set at least 0.4 m under the tide, so the sea's level sheet lies over it, and the land's vertex beside one is kept low enough that, where the drawn shore crosses the mesh, the ground stands within 5 cm of the tide. A shore over deep water may still rise steeply, and where a cell's roads meet stays dry: the vertices round it under the drawn water go down only as far as leaves the meeting place at the building line. On island 39 that moved 3,845 vertices (`newland::ground::level_under_drawn_sea`).
@@ -435,6 +503,8 @@ Lexi typed three notes in the game; Local Claude sent their words and pictures, 
 The viewer's tests: 366 passed and 13 ignored; the two that fail on main failed here too. The options and saved-games tests pass.
 
 ### The eighteenth round (1 December 2026, night): note 104, the trains
+
+*Large: 10 files, 920 lines added and 57 taken away, outside the docs. Touches the viewer, the look file and the generators' palette. For Stella:* *Know*: new colours for the rolling stock in the generators' palette and the look file (`[vehicles]`).
 
 Lexi asked with 104 for trains of an engine and a few vehicles, joined so they bend, never too long, an engine like CP No. 60 (Jupiter) and UP No. 119 with "the big round long nose", and a burgundy passenger carriage; and for the new models on the test island. She left the kinds of vehicle and how trains are made up to Cloud Claude. Built:
 
@@ -453,6 +523,8 @@ The viewer's tests: 371 passed and 13 ignored; the two that fail on main failed 
 
 ### The nineteenth round (2 December 2026): notes 105 to 107, and two of the tests
 
+*Medium: 10 files, 491 lines added and 67 taken away, outside the docs. Touches the viewer, tests. For Stella:* **Decide**: a test is held back with `#[ignore]` (`the_work_charts_hold_what_the_core_kept`: the hoist is found in 1901 and not taken up until 1912), to come back when she prices the hoist again; and the universities test no longer names the town. *Know*: game names are kept in `names.txt` beside the saves.
+
 Lexi agreed the saved game's name belongs in place of "Island [number]" on the card at the top left, asked for the first of the two failing tests to be removed, asked why the hoist is never invented, and said to work on the notes. Built:
 
 - **The buttons of the card that asks before a save is replaced** (Lexi 105). Keep it and Begin a new one did nothing; only Enter and Escape worked. The card lays a shade over the page that takes every click under it, and every card is lifted to a layer of its own (10), which put this one under its shade (30): the shade took the clicks meant for the buttons. The card now stands over it (31). Clicked with a real mouse on the page, Keep it lights under the pointer and closes the card. A test lays the page out and holds the card over its shade (`start_page.rs`).
@@ -470,6 +542,8 @@ After the family's card was given back to the family: 374 passed and 14 ignored;
 
 ### The twentieth round (2 December 2026): a crest for the family
 
+*Medium: 4 files, 305 lines added and 29 taken away, outside the docs. Touches the viewer. For Stella:* *Know*: the crest chosen is kept in `crests.txt` beside the saves.
+
 Lexi asked: "Instead of the letter I think you should get to pick a crest, maybe some half dozen different simple icons to pick from for now. Like a lion, three crowns, a snowflake. Look at some real life historical crests for inspiration". Built:
 
 - **Six crests** (`icons.rs`, `CRESTS`), drawn as the interface's other icons are, from shapes, after historical arms: the lion rampant (England, Scotland, Bohemia), three crowns (Sweden's Tre Kronor), a snowflake, a tower (Castile), the fleur-de-lis (France) and a ship, a cog (the Hanseatic towns).
@@ -479,6 +553,8 @@ Lexi asked: "Instead of the letter I think you should get to pick a crest, maybe
 The viewer's tests: 374 passed and 14 ignored; the carts' speed check missed in the full run and passed alone, as before.
 
 ### The twenty-first round (2 December 2026): the crests sharp, and the lion and the fleur-de-lis again
+
+*Medium: 4 files, 274 lines added and 80 taken away, outside the docs. Touches the viewer. For Stella:* nothing.
 
 Lexi asked: "Make another pass on lion and the fleur-de-lis. Is there a reason why the crest's resolution is so low in game?" Found and built:
 
@@ -495,6 +571,8 @@ Lexi asked: "Make another pass on lion and the fleur-de-lis. Is there a reason w
 The viewer's tests: 377 passed and 14 ignored, none failed (the carts' speed check passed this time). New: each icon carries its copies down to a pixel with as much ink in each, and the white ones stay white throughout; a crest drawn at the size it is shown (28, and 42 for a scale of 1.5) is that size, with as much of it inked as at full size.
 
 ### The twenty-second round (2 December 2026): the water cheaper to tweak, and pictures cut to size
+
+*Medium: 7 files, 552 lines added and 38 taken away, outside the docs. Touches the viewer, shaders, the look file. For Stella:* *Know*: the look file has a new table, `[water_surface]`: the water's numbers left the shaders for it, at the values they had.
 
 Lexi asked whether the showcase island made the water easier to tweak, and what would make it cheaper still. Cloud Claude named the costs: every number of the water was written into its shader, so each change meant building the game again (about two minutes) and starting it; the water's clock ran from the start, so two pictures of one place never showed the same moment; one picture cannot show movement; and every picture looked at is costly to a Claude. Lexi asked for the first two remedies, and for the third to be pictures cut to size in general. Built:
 
