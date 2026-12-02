@@ -123,6 +123,11 @@ struct NamingFoot;
 /// The card's field, hidden while a crest is chosen.
 #[derive(Component)]
 struct NamingBox;
+
+/// The card itself: as wide as it must be, or, while it offers the crests, a set width, so that a
+/// crest clicked (which changes the words under them) does not move the row under the pointer.
+#[derive(Component)]
+struct NamingFace;
 /// The row of crests on the card, shown when a new family game is named and when the crest is chosen.
 #[derive(Component)]
 struct CrestRow;
@@ -152,7 +157,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate
     commands
         .spawn((crate::window_memory::HudTop::default(), Node { position_type: PositionType::Absolute, top: Val::Px(150.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Visibility::Hidden, NamingCard, GlobalZIndex(40)))
         .with_children(|row| {
-            row.spawn(card(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)), min_width: Val::Px(380.0), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
+            row.spawn((card(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)), min_width: Val::Px(380.0), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }), NamingFace))
                 .with_children(|c| {
                     c.spawn((text(f, "", 17.0, INK), NamingTitle));
                     c.spawn((Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BorderColor::all(INK), BackgroundColor(Color::WHITE), NamingBox))
@@ -172,7 +177,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>, icons: Option<Res<crate
                                     CrestChoice(i),
                                 ))
                                 .with_children(|b| {
-                                    b.spawn(crate::icons::icon(img, 30.0, Color::WHITE));
+                                    b.spawn(crate::icons::icon(img, crate::icons::CREST_SIZE, Color::WHITE));
                                 });
                             }
                         });
@@ -337,6 +342,9 @@ fn open_from_buttons(
     }
 }
 
+/// How wide the card is while it offers the crests: the words under them wrap within it.
+const CREST_CARD_WIDTH: f32 = 560.0;
+
 /// The card drawn as the name is typed.
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
@@ -347,6 +355,7 @@ fn draw(
     save_name: Res<SaveName>,
     mut boxes: Query<&mut Node, (With<NamingBox>, Without<CrestRow>)>,
     mut rows: Query<&mut Node, (With<CrestRow>, Without<NamingBox>)>,
+    mut faces: Query<&mut Node, (With<NamingFace>, Without<NamingBox>, Without<CrestRow>)>,
     mut choices: Query<(&CrestChoice, &mut BorderColor, &mut BackgroundColor)>,
     mut root: Query<&mut Visibility, With<NamingCard>>,
     mut title: Query<&mut Text, (With<NamingTitle>, Without<NamingField>, Without<NamingFoot>)>,
@@ -367,6 +376,9 @@ fn draw(
     let crests = naming.first || target == Target::Crest;
     for mut n in &mut rows {
         n.display = if crests { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut faces {
+        n.width = if crests { Val::Px(CREST_CARD_WIDTH) } else { Val::Auto };
     }
     for mut n in &mut boxes {
         n.display = if target == Target::Crest { Display::None } else { Display::Flex };

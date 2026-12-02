@@ -478,6 +478,22 @@ Lexi asked: "Instead of the letter I think you should get to pick a crest, maybe
 
 The viewer's tests: 374 passed and 14 ignored; the carts' speed check missed in the full run and passed alone, as before.
 
+### The twenty-first round (2 December 2026): the crests sharp, and the lion and the fleur-de-lis again
+
+Lexi asked: "Make another pass on lion and the fleur-de-lis. Is there a reason why the crest's resolution is so low in game?" Found and built:
+
+- **Why the crests looked coarse.** Every icon was drawn once, 64 pixels across, and the shield showed its crest at 24. Shrinking a picture to about a third, the screen read a few of its pixels for each one it showed and skipped the rest, so edges came out stepped and thin strokes broke up. Where nothing was painted the picture also held black, which left a faint grey rim round each white icon as it was scaled. And the old lion and fleur-de-lis, a few strokes drawn small within their squares, had little detail to keep.
+- **The crests are now drawn at the size they are shown**, pixel for pixel. The shield shows them at 28 pixels, as wide as it is inside its border (it was 24), and the card that offers them at 28 too (it was 30). That is times the window's scale, so on a screen set to 150% they are drawn at 42, and drawn again if the window is taken to a screen of another scale (`icons::fit_crests`). Tried in a window at scale 1 and at 1.5.
+- **Every other icon** is now drawn at 128 pixels and carries copies of itself at each half size (mipmaps), so one shown at 15 pixels is read from a copy near that size. Where nothing is painted it holds its own colour. This was tried for the crests first: sharper than before, but softer than drawing at the size shown, because the screen blends the two copies either side of 28.
+- **The lion**, drawn again: rampant and facing left, with a deep chest narrowing to the waist, a square muzzle with the jaws open, an eye, and the mane scalloped about the head and nape. The forelegs are raised, one high and one low, and a hind leg is raised to strike, with three claws at each paw. The tail curls up behind to its tuft.
+- **The fleur-de-lis**, drawn again: a tall pointed middle petal, and the two side petals rising beside it and arching over with their tips hanging outward. A band binds the three, and below it is a point between two short curls. A thin gap parts the middle petal and the band from the petals behind them, as the lines on a painted one do.
+- New shapes to draw them with: a tapering stroke, a stroke along a curve, and an upright pointed petal (`icons::taper`, `curve`, `lens`). Both were tried out at the sizes they are shown before being written in.
+- **The card that offers the crests no longer moves under the pointer.** The words under the row change with the crest chosen ("They bear a lion rampant"), and the card, as wide as its words, slid the row sideways, so a second click could take the crest next to the one meant. While it offers the crests the card now keeps one width (560) and the words wrap.
+
+[Pictures](../shots/contrib/lexi/crests-r21.jpg): the lion and the fleur-de-lis before and now, and the shield and the row of crests in the game before and now, each pixel of the screen shown four times over.
+
+The viewer's tests: 377 passed and 14 ignored, none failed (the carts' speed check passed this time). New: each icon carries its copies down to a pixel with as much ink in each, and the white ones stay white throughout; a crest drawn at the size it is shown (28, and 42 for a scale of 1.5) is that size, with as much of it inked as at full size.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

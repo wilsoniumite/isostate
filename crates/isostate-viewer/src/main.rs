@@ -1411,7 +1411,8 @@ fn main() {
         .add_plugins(whats_new::plugin)
         .add_plugins(start_page::game_plugin)
         .insert_resource(about)
-        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
+        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain())
+        .add_systems(Update, icons::fit_crests);
     year_systems(&mut app);
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));

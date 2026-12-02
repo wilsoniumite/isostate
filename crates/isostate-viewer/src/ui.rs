@@ -607,7 +607,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                             // the shield offers them: naming.rs)
                             let surname = fam.as_ref().and_then(|v| v.player()).map_or("", |p| p.name.as_str());
                             let crest = crate::saves::crest_of(None, surname);
-                            c.spawn((crate::icons::icon(&icons.crests[crest], 24.0, Color::WHITE), CrestIcon));
+                            // (as wide as the shield is within its border)
+                            c.spawn((crate::icons::icon(&icons.crests[crest], crate::icons::CREST_SIZE, Color::WHITE), CrestIcon));
                         }
                     });
                     left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
