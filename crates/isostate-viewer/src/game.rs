@@ -71,6 +71,9 @@ pub struct Game {
     pub open: Option<u64>,
     /// the welcome card is up: decisions wait behind it
     welcoming: bool,
+    /// a new family game asks for its family's name once the welcome card is closed (naming.rs):
+    /// decisions and the clock wait for it as for the welcome
+    naming_first: bool,
     card_drawn: Option<(Option<u64>, u64, bool)>,
     /// an edit taken back, as the thread answered it, for `back::taken_back` to
     /// do what it asks (`pump` keeps it here and does nothing else with it)
@@ -197,7 +200,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreUpdate, post_card_escape.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
         .add_systems(Startup, setup_marks.run_if(resource_exists::<Live>))
         .add_systems(PostStartup, welcome.run_if(resource_exists::<Live>))
-        .add_systems(Update, (press_unattended, new_game_clicks, close_welcome).chain())
+        .add_systems(Update, (press_unattended, new_game_clicks, close_welcome, family_named).chain())
         .add_systems(
             Update,
             (
@@ -1587,7 +1590,8 @@ fn decision_card(mut commands: Commands, mut game: ResMut<Game>, fam: Res<Family
             .with_children(|c| {
                 let card = c.target_entity();
                 c.spawn(text(&f, &format!("{}  \u{00b7}  for the {} family", d.due - 1, rep.surname), 13.0, MUTED));
-                c.spawn(text(&f, &d.prompt, 23.0, INK));
+                // (with the family's name as it is now: naming.rs)
+                c.spawn(text(&f, &fam.former.now(&d.prompt), 23.0, INK));
                 // who and what it is about
                 match (first, member) {
                     (Some(Choice::Trade { .. }), _) => {
@@ -1922,7 +1926,10 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
             game.welcoming = true;
             let over = data.r.filled >= data.r.ny;
             let edits = back.orders + back.refused > 0 || !live.standing.waiting.is_empty();
-            session_card(&mut commands, &font.0, data.r.header.meta.seed, back, over, &begin_again_hint(data.r.header.meta.seed, data.r.y0, edits));
+            // (its name: the one given it, or the island's)
+            let seed = data.r.header.meta.seed;
+            let name = crate::saves::save_name(crate::saves::name_given(&crate::saves::folder(), live.started).as_deref(), "", seed);
+            session_card(&mut commands, &font.0, seed, &name, back, over, &begin_again_hint(seed, data.r.y0, edits));
         }
         return;
     }
@@ -2165,7 +2172,8 @@ pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool) -> String {
 /// island and where it was left, with Go on and Begin again. The buttons are
 /// the family card's own (`ContinueButton`, `NewGameButton`), so that what
 /// they do, `ISOSTATE_WELCOME` and `close_welcome` are as they are there.
-fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, back: &live::Resumed, over: bool, hint: &str) {
+#[allow(clippy::too_many_arguments)]
+fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, name: &str, back: &live::Resumed, over: bool, hint: &str) {
     let ink = crate::sandbox::HAND_INK;
     commands
         .spawn((
@@ -2183,7 +2191,10 @@ fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, back: &liv
                 BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.28), Val::Px(0.0), Val::Px(6.0), Val::Px(0.0), Val::Px(22.0)),
             ))
             .with_children(|c| {
-                c.spawn(text(f, &format!("Island {seed}"), 24.0, ink));
+                c.spawn(text(f, name, 24.0, ink));
+                if name != crate::ui::island_name(seed) {
+                    c.spawn(text(f, &crate::ui::island_name(seed), 14.0, MUTED));
+                }
                 c.spawn(text(f, &session_left_words(back, over), 15.0, INK));
                 if let Some(line) = begun_line(back) {
                     c.spawn(text(f, &line, 13.5, MUTED));
@@ -2295,6 +2306,12 @@ fn new_game_clicks(
     }
 }
 
+/// Somebody is at the window: not a script, not pictures. Only then does a new family game ask
+/// for its family's name (`close_welcome`).
+#[derive(Resource)]
+pub struct Attended(pub bool);
+
+#[allow(clippy::too_many_arguments)]
 fn close_welcome(
     mut commands: Commands,
     q: Query<(Entity, &Interaction), With<Welcome>>,
@@ -2302,6 +2319,11 @@ fn close_welcome(
     new_game: Query<&Interaction, With<NewGameButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     game: Option<ResMut<Game>>,
+    mut naming: Option<ResMut<crate::naming::Naming>>,
+    live: Option<Res<Live>>,
+    fam: Option<Res<FamilyView>>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    attended: Option<Res<Attended>>,
 ) {
     // New game leaves the card up until the program starts again
     if new_game.iter().any(|i| *i == Interaction::Pressed) {
@@ -2312,12 +2334,32 @@ fn close_welcome(
         if *i == Interaction::Pressed || go_on || keys.get_just_pressed().any(|k| !goes_with_others(k)) {
             commands.entity(e).despawn();
             if let Some(mut game) = game {
+                // a new family game, with somebody at it, is asked for its family's name first (Lexi
+                // 107: "a pop-up to name your family when first starting a new family save")
+                let new_family = live.as_ref().is_some_and(|l| l.resumed.is_none()) && sandbox.is_none() && attended.as_ref().is_some_and(|a| a.0);
+                if let (true, Some(me), Some(naming)) = (new_family, fam.as_ref().and_then(|f| f.player()), naming.as_mut()) {
+                    naming.open_first(me.rep.index);
+                    game.naming_first = true;
+                    return;
+                }
                 game.welcoming = false;
                 if game.open.is_none() {
                     game.open = game.queue.pop_front();
                 }
                 return;
             }
+        }
+    }
+}
+
+/// The family's name given or let be (naming.rs): the game goes on, and the decisions waiting open.
+fn family_named(naming: Option<Res<crate::naming::Naming>>, game: Option<ResMut<Game>>) {
+    let (Some(naming), Some(mut game)) = (naming, game) else { return };
+    if game.naming_first && !naming.typing() {
+        game.naming_first = false;
+        game.welcoming = false;
+        if game.open.is_none() {
+            game.open = game.queue.pop_front();
         }
     }
 }

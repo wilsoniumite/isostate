@@ -818,6 +818,9 @@ pub struct Page {
     /// elsewhere puts it in and Escape lets it go (Lexi 42: "click on the number to manually type
     /// one in instead of only having + and -")
     pub typing: Option<(Field, String)>,
+    /// a saved game's name being typed, in place of its name, by its place in `saves`, until Enter
+    /// puts it in and Escape or a press elsewhere lets it go (Lexi 107: "The ability to rename saves")
+    pub naming: Option<(usize, String)>,
     /// the arguments to start the program with, once chosen
     go: Option<Vec<String>>,
     /// Begin was pressed with a game of the same island and families saved where the new one
@@ -940,6 +943,8 @@ enum Press {
     Type(Field),
     Pick(Field, usize),
     GoOn(usize),
+    /// a saved game's name clicked: typed again in its place
+    Rename(usize),
     Draw,
     Begin,
     /// the page asked, and the new island is begun all the same
@@ -954,9 +959,16 @@ enum Press {
     Notes,
     Quit,
 }
+/// A saved game's name on its row, by its place in `saves`: a click types another in its place.
+#[derive(Component)]
+struct SaveTitle(usize);
+
 /// The card that asks before a new island takes a saved game's place, and its words.
 #[derive(Component)]
 struct ConfirmCard;
+/// The card itself, over the shade `ConfirmCard` lays across the page.
+#[derive(Component)]
+struct ConfirmFace;
 #[derive(Component)]
 struct ConfirmText;
 /// The saved games and More, hidden while the island's settings are open.
@@ -1068,7 +1080,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     let focus = if saves.is_empty() || chose { Focus::Begin } else { Focus::Save(0) };
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let island_open = picture.as_ref().is_some_and(|p| p.island);
-    let page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, go: None, confirm: None, t0 };
+    let page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0 };
 
     let mut app = App::new();
     if let Some(p) = &picture {
@@ -1102,7 +1114,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, draw, draw_island, map_ask, map_take, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, draw, save_titles, draw_island, map_ask, map_take, fit, news_count, up_after, go).chain());
     if let Some(p) = picture {
         app.insert_resource(Shooting { ask: p, frames: 0, image: None, asked_at: None, held: None, timing: None });
         app.add_systems(Update, shoot.after(go));
@@ -1186,8 +1198,11 @@ fn spawn_page(commands: &mut Commands, f: &Handle<Font>, page: &Page, map: Handl
             ConfirmCard,
         ))
         .with_children(|w| {
+            // (over the shade that dims the page: a card stands at 10 of its own, under the shade,
+            // which then took every click; Lexi 105: "Keeping or beginning a new save buttons ...
+            // don't work, only Enter and Esc does")
             w.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(470.0), row_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(16.0)), border_radius: BorderRadius::all(Val::Px(16.0)), ..default() }))
-                .insert((Interaction::default(), FocusPolicy::Block))
+                .insert((Interaction::default(), FocusPolicy::Block, GlobalZIndex(31), ConfirmFace))
                 .with_children(|c| {
                     c.spawn(ui::text(f, "This island is already saved", 19.0, INK));
                     c.spawn((ui::text(f, "", 14.0, MUTED), ConfirmText));
@@ -1233,16 +1248,20 @@ fn go_on_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Page, now
                 save_row(list, f, i, s, now);
             }
         });
+        c.spawn((ui::text(f, "Click a game's name to give it another.", 12.5, MUTED), Node { margin: UiRect::top(Val::Px(6.0)), ..default() }));
     });
 }
 
 fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed, now: u64) {
     let what = match s.place {
         Place::Sandbox => "Sandbox".to_string(),
-        Place::Family => format!("The {} family", s.family),
-        Place::Trial => format!("The {} family, a trial", s.family),
+        Place::Family => "Family game".to_string(),
+        Place::Trial => "Family game, a trial".to_string(),
     };
-    let mut details = vec![save_date(s), format!("{} families", s.families), format!("to {}", s.to)];
+    // (its island, where its name is not the island's own)
+    let island = ui::island_name(s.seed);
+    let mut details = if s.name == island { vec![] } else { vec![island] };
+    details.extend([save_date(s), format!("{} families", s.families), format!("to {}", s.to)]);
     if s.landfall {
         details.push("landfall".into());
     }
@@ -1265,7 +1284,8 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     .with_children(|row| {
         row.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), ..default() }).with_children(|l| {
             l.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, ..default() }).with_children(|t| {
-                t.spawn(ui::text(f, &format!("Island {}", s.seed), 17.0, INK));
+                // its name: a click there types another in its place, a click elsewhere on the row goes on
+                t.spawn((ui::text(f, &s.name, 17.0, INK), Interaction::default(), FocusPolicy::Block, Press::Rename(i), SaveTitle(i)));
                 t.spawn(ui::text(f, &what, 15.0, if s.place == Place::Sandbox { CHOSEN } else { INK }));
             });
             l.spawn(ui::text(f, &details.join(" \u{00b7} "), 13.5, MUTED));
@@ -1551,6 +1571,48 @@ fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Inte
     }
 }
 
+/// Put in the saved game's name being typed, if any: kept by when its game began (`saves::names_in`),
+/// and the list read again. Nothing typed leaves the name as it was; its own name typed again (the
+/// family's, or the island's) lets it follow its own again.
+fn name_in(page: &mut Page) {
+    let Some((i, typed)) = page.naming.take() else { return };
+    let typed = typed.trim().to_string();
+    let Some(s) = page.saves.get(i) else { return };
+    if typed.is_empty() {
+        return;
+    }
+    let own = saves::save_name(None, if s.place == Place::Sandbox { "" } else { &s.family }, s.seed);
+    let folder = saves::folder();
+    match saves::set_name(&folder, s.started, if typed == own { "" } else { &typed }) {
+        Ok(()) => {
+            let at = s.path.clone();
+            page.saves = saves::listed_in(&folder);
+            // (the list keeps its order: naming a game does not write it)
+            if let Some(j) = page.saves.iter().position(|x| x.path == at) {
+                page.focus = Focus::Save(j);
+            }
+        }
+        Err(e) => page.said = Some(format!("The name could not be kept: {}", saves::plainly(&e))),
+    }
+}
+
+/// Each saved game's name on its row: as typed, with a mark where the next letter goes, while it
+/// is typed there, and else as it stands; in the page's blue under the pointer, to say a click
+/// does something there.
+fn save_titles(page: Res<Page>, mut titles: Query<(&mut Text, &mut TextColor, &Interaction, &SaveTitle)>) {
+    for (mut t, mut ink, hover, title) in &mut titles {
+        let typing = page.naming.as_ref().filter(|(i, _)| *i == title.0).map(|(_, typed)| format!("{typed}|"));
+        let want = typing.clone().unwrap_or_else(|| page.saves.get(title.0).map_or(String::new(), |s| s.name.clone()));
+        if t.0 != want {
+            t.0 = want;
+        }
+        let colour = if typing.is_some() || *hover != Interaction::None { CHOSEN } else { INK };
+        if ink.0 != colour {
+            ink.0 = colour;
+        }
+    }
+}
+
 /// Put in the number being typed, if any, and say what became of it.
 fn put_in(page: &mut Page) {
     if let Some((f, typed)) = page.typing.take() {
@@ -1569,6 +1631,15 @@ fn act(page: &mut Page, press: Press) {
     if !matches!((press, &page.typing), (Press::Type(f), Some((t, _))) if f == *t) {
         put_in(page);
     }
+    // and lets a saved game's name being typed go (a press on that name leaves it be); a press on
+    // a saved game's row then only does that, and does not go on with it
+    let was_naming = page.naming.is_some();
+    if !matches!((press, &page.naming), (Press::Rename(i), Some((n, _))) if i == *n) {
+        page.naming = None;
+        if was_naming && matches!(press, Press::GoOn(_)) {
+            return;
+        }
+    }
     match press {
         Press::Type(f) => {
             if page.typing.is_none() {
@@ -1584,6 +1655,12 @@ fn act(page: &mut Page, press: Press) {
         Press::Pick(f, i) => {
             page.choices.set(f, i);
             page.focus = Focus::Field(f);
+        }
+        Press::Rename(i) => {
+            // (begun empty, as a number typed on the page is: Enter with nothing typed leaves the name)
+            page.naming = Some((i, String::new()));
+            page.focus = Focus::Save(i);
+            return;
         }
         Press::GoOn(i) => {
             page.focus = Focus::Save(i);
@@ -1677,6 +1754,43 @@ fn keys(
             act(&mut page, Press::BeginAnyway);
         } else if keys.just_pressed(KeyCode::Escape) {
             act(&mut page, Press::KeepIt);
+        }
+        return;
+    }
+    // a saved game's name being typed takes the keyboard: letters, figures, spaces and a few marks,
+    // Backspace, Enter to put it in, Escape to let it go
+    if page.naming.is_some() {
+        for k in typed {
+            match k {
+                Key::Character(c) => {
+                    if let Some((_, t)) = page.naming.as_mut() {
+                        for ch in c.chars().filter(|ch| ch.is_alphanumeric() || " -'.,&!?()".contains(*ch)) {
+                            if t.chars().count() < saves::NAME_LONGEST {
+                                t.push(ch);
+                            }
+                        }
+                    }
+                }
+                Key::Space => {
+                    if let Some((_, t)) = page.naming.as_mut() {
+                        t.push(' ');
+                    }
+                }
+                Key::Backspace => {
+                    if let Some((_, t)) = page.naming.as_mut() {
+                        t.pop();
+                    }
+                }
+                Key::Enter => {
+                    name_in(&mut page);
+                    break;
+                }
+                Key::Escape => {
+                    page.naming = None;
+                    break;
+                }
+                _ => {}
+            }
         }
         return;
     }
@@ -2377,7 +2491,7 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |place: Place, path: &str| Listed { path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0 };
+        let listed = |place: Place, path: &str| Listed { path: PathBuf::from(path), place, seed: 11, families: 4, year: 1800, month: 3, to: 2050, family: "Fairfax".into(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
         let fam = crate::parse(&listed(Place::Family, "s/island-11-families-4.json").args()).unwrap();
         assert!(!fam.sandbox && fam.family && fam.load.as_deref() == Some("s/island-11-families-4.json"));
         assert_eq!(crate::opening(&fam).keeping(), crate::live::Keeping::Autosave);
@@ -2387,7 +2501,7 @@ mod tests {
         let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
         assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
         // the window's choices go with it
-        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
         page.choices.step(Field::Size, -1);
         assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
         assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
@@ -2450,8 +2564,8 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0 };
-        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
             page.more = more;
@@ -2595,8 +2709,8 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0 };
-        let mut page = Page { choices: Choices { seed: 7, families: 6, ..Choices::default() }, saves: vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), old_land: false, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
+        let mut page = Page { choices: Choices { seed: 7, families: 6, ..Choices::default() }, saves: vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
         // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
         assert_eq!(page.clash(), Some(1));
         act(&mut page, Press::Begin);
@@ -2619,4 +2733,18 @@ mod tests {
         page.choices.families = 5;
         assert_eq!(page.clash(), None);
     }
+    #[test]
+    fn the_card_that_asks_stands_over_the_shade_it_lays_on_the_page() {
+        // (the shade takes every click under it: a card under it could be pressed by keys alone)
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>().init_asset::<Image>();
+        let page = Page { choices: Choices::default(), saves: vec![], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        app.insert_resource(page).insert_resource(PageSize((1600, 900))).init_resource::<MapState>().add_systems(Startup, setup);
+        app.update();
+        let world = app.world_mut();
+        let shade = world.query_filtered::<&GlobalZIndex, With<ConfirmCard>>().single(world).unwrap().0;
+        let card = world.query_filtered::<&GlobalZIndex, With<ConfirmFace>>().single(world).unwrap().0;
+        assert!(card > shade, "the card stands at {card}, under its shade at {shade}");
+    }
+
 }

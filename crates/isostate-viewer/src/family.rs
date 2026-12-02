@@ -60,6 +60,8 @@ pub struct FamilyView {
     pub method_group: Vec<Option<Group>>,
     /// the goods each trade yields, by `Group::index` (`live::trade_goods`)
     pub trade_goods: Vec<Vec<usize>>,
+    /// the families' names given in this game (naming.rs), for a decision's words written before
+    pub former: crate::naming::FormerNames,
 }
 
 impl FamilyView {
@@ -439,7 +441,7 @@ pub fn family_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: Option<
     if v.live && (!rep.pending.is_empty() || !idle.is_empty()) {
         heading(p, f, "Waiting for you");
         for d in &rep.pending {
-            decision_line(p, f, d, accent);
+            decision_line(p, f, d, &fam.map_or(d.prompt.clone(), |v| v.former.now(&d.prompt)), accent);
         }
         if !idle.is_empty() {
             let names: Vec<String> = idle.iter().map(|m| m.first.clone()).collect();
@@ -552,7 +554,7 @@ fn tree(p: &mut ChildSpawnerCommands, f: &Handle<Font>, v: &FamilyView, r: &Repl
     });
 }
 
-fn decision_line(p: &mut ChildSpawnerCommands, f: &Handle<Font>, d: &Decision, accent: Color) {
+fn decision_line(p: &mut ChildSpawnerCommands, f: &Handle<Font>, d: &Decision, prompt: &str, accent: Color) {
     p.spawn((
         Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(10.0)), border: UiRect::left(Val::Px(3.0)), ..default() },
         BackgroundColor(PAPER_2),
@@ -560,7 +562,7 @@ fn decision_line(p: &mut ChildSpawnerCommands, f: &Handle<Font>, d: &Decision, a
     ))
     .with_children(|row| {
         row.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 1.0, ..default() }).with_children(|col| {
-            col.spawn(text(f, &d.prompt, 14.0, INK));
+            col.spawn(text(f, prompt, 14.0, INK));
             let def = d.options.get(d.default).map(|o| o.label.as_str()).unwrap_or("");
             col.spawn(text(f, &format!("Otherwise, at the end of {}: {}", d.due, def), 12.0, MUTED));
         });

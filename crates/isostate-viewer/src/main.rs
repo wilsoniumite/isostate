@@ -1331,6 +1331,7 @@ fn main() {
         });
     }
     let headless = !views.is_empty() || args.script.is_some();
+    app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
     let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless);
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where

@@ -350,6 +350,9 @@ pub struct Live {
     /// far), until `game::pump` puts them in `Months`, where the months that
     /// come are added after them
     pub months_kept: Option<Months>,
+    /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
+    /// same island does not share, and by which the player's name for it is kept (`saves::names`)
+    pub started: u64,
 }
 
 /// How going on with a saved game went.
@@ -1324,6 +1327,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
     let (tx_msg, rx_msg) = mpsc::channel::<Msg>();
+    let started = game.started;
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || run_thread(game, cursor, learnt, saver, saved, begun, rx_cmd, tx_msg))
@@ -1349,6 +1353,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
         kept,
         unread,
         months_kept: Some(months_kept),
+        started,
     };
     Ok((r, live, view))
 }

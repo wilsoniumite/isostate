@@ -549,7 +549,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
     let family_name = fam.as_ref().and_then(|v| v.player()).map(|p| format!("The {} family", p.name)).unwrap_or_else(|| "A recorded history".into());
     // a sandbox's card is the island's: its number on the crest, its name beside it
     let seed = data.r.header.meta.seed;
-    let card_name = if sandbox { island_name(seed) } else { family_name.clone() };
+    let card_name = if sandbox { format!("Simulation \u{00b7} {}", island_name(seed)) } else { family_name.clone() };
 
     // three cards across the top: the family, the date and the clock, the tabs
     commands
@@ -603,7 +603,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         }
                     });
                     left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
-                        col.spawn((text(f, &card_name, 19.0, INK), FamilyNameText));
+                        // (a click on it, in a game, gives the saved game another name: naming.rs)
+                        col.spawn((text(f, &card_name, 19.0, INK), FamilyNameText, Interaction::default(), FocusPolicy::Block));
                         col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
                             let slot = |row: &mut ChildSpawnerCommands, i: usize, gap: bool| {
                                 row.spawn((text(f, "", 13.5, MUTED), FortuneSlot(i), Node { margin: UiRect::right(Val::Px(if gap { 8.0 } else { 0.0 })), ..default() }));
@@ -1477,7 +1478,9 @@ fn topbar_text(
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
     mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>)>,
-    mut name: Query<&mut Text, (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    naming: Option<Res<crate::naming::Naming>>,
+    save_name: Option<Res<crate::naming::SaveName>>,
 ) {
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
@@ -1497,20 +1500,40 @@ fn topbar_text(
             t.0 = s.clone();
         }
     }
+    // the card's name is the saved game's (Lexi 106: "it should display someplace in game what save
+    // you're playing. If you're playing as a family it should say '[family] Family' and if you're in
+    // the free play it should say 'Simulation [name of save]'"): the name given it, or its own, the
+    // family's or the island's (`saves::save_name`); as typed while it is renamed in place
+    let typed = naming.as_ref().and_then(|n| n.save_typed()).map(|t| format!("{t}|"));
+    let given = save_name.as_ref().and_then(|s| s.given.clone());
+    let mut title = |want: String| {
+        for (mut t, mut ink, hover) in &mut name {
+            if t.0 != want {
+                t.0 = want.clone();
+            }
+            let colour = if live.is_some() && (typed.is_some() || hover.is_some_and(|h| *h != Interaction::None)) { crate::sandbox::HAND_INK } else { INK };
+            if ink.0 != colour {
+                ink.0 = colour;
+            }
+        }
+    };
     let vals: Vec<String> = match fam.as_ref().and_then(|v| v.player()) {
-        // the island's card: its name stays, its figures are those of the year on the clock
-        _ if sandbox.is_some() => island_figures(r, k).to_vec(),
+        // the island's card: its figures are those of the year on the clock
+        _ if sandbox.is_some() => {
+            title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), "", r.header.meta.seed))));
+            island_figures(r, k).to_vec()
+        }
         Some(p) => {
             // the family is known as it stands today: beside an earlier date
             // its card says which year its figures are of (in the name, the
             // shorter line, so the cards beside it stay where they are)
             let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
-            let who = if past { format!("The {} family in {}", p.name, r.y0 + data.latest() as i32) } else { format!("The {} family", p.name) };
-            for mut t in &mut name {
-                if t.0 != who {
-                    t.0 = who.clone();
-                }
-            }
+            let own = crate::saves::save_name(given.as_deref(), &p.name, r.header.meta.seed);
+            title(match typed.clone() {
+                Some(t) => t,
+                None if past => format!("{own} in {}", r.y0 + data.latest() as i32),
+                None => own,
+            });
             vec![format!("Worth {}", money(p.net_worth)), money(p.cash), format!("{}", p.works), format!("{}", p.land)]
         }
         None => {

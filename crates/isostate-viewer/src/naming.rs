@@ -44,6 +44,9 @@ pub enum Target {
     Family(usize),
     /// the town ordered by hand this year, to be founded at the year's end
     Ordered,
+    /// the saved game itself, by its name on the card at the top left (Lexi 106, 107): kept beside
+    /// the saves (`saves::names_in`), not an edit of the island's
+    Save,
 }
 
 /// The card: what is being named and the name as typed.
@@ -57,6 +60,9 @@ pub struct Naming {
     sent: bool,
     /// the name is typed in the note's title, not on the card
     inline: bool,
+    /// the card asks a new family game for its family's name (Lexi 107: "a pop-up to name your
+    /// family when first starting a new family save")
+    first: bool,
 }
 
 impl Naming {
@@ -65,7 +71,19 @@ impl Naming {
         self.target = Some(target);
         self.typed = from.to_string();
         self.inline = false;
+        self.first = false;
         self.version += 1;
+    }
+
+    /// Open the card to ask a new family game for its family's name.
+    pub fn open_first(&mut self, family: usize) {
+        self.open(Target::Family(family), "");
+        self.first = true;
+    }
+
+    /// The saved game's name as typed in place on the card at the top left, while it is.
+    pub fn save_typed(&self) -> Option<&str> {
+        (self.target == Some(Target::Save)).then_some(self.typed.as_str())
     }
 
     /// Open a name for typing in place: a town's in its note's title, a family's in its title in
@@ -101,7 +119,8 @@ pub struct RenameTitle;
 pub struct FamilyTitle(pub usize);
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Naming>().init_resource::<Outgoing>()
+    app.init_resource::<Naming>().init_resource::<Outgoing>().init_resource::<SaveName>()
+        .add_systems(Update, keep_save_name)
         .add_systems(PostStartup, spawn_card)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
         .add_systems(Update, (open_from_buttons, draw, title_in_place, family_titles, answered, take_names).chain().after(crate::game::pump));
@@ -135,8 +154,11 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
     for k in pressed {
         match k {
             Key::Character(c) => {
-                for ch in c.chars().filter(|ch| ch.is_alphabetic() || matches!(ch, ' ' | '-' | '\'' | '.')) {
-                    if naming.typed.chars().count() < isostate_core::edits::NAME_LONGEST {
+                // (a saved game's name may have figures and a few marks in it too: "Island 7, rivers")
+                let save = naming.target == Some(Target::Save);
+                let longest = if save { crate::saves::NAME_LONGEST } else { isostate_core::edits::NAME_LONGEST };
+                for ch in c.chars().filter(|ch| ch.is_alphabetic() || matches!(ch, ' ' | '-' | '\'' | '.') || (save && (ch.is_alphanumeric() || ",&!?()".contains(*ch)))) {
+                    if naming.typed.chars().count() < longest {
                         naming.typed.push(ch);
                     }
                 }
@@ -154,11 +176,12 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
                 let name = naming.typed.trim().to_string();
                 if let Some(target) = naming.target.take() {
                     if !name.is_empty() {
-                        out.0 = Some(match target {
-                            Target::Town(town) => Edit::RenameTown { town, name },
-                            Target::Family(family) => Edit::RenameFamily { family, name },
-                            Target::Ordered => Edit::NameOrderedTown { name },
-                        });
+                        match target {
+                            Target::Town(town) => out.0 = Some(Edit::RenameTown { town, name }),
+                            Target::Family(family) => out.0 = Some(Edit::RenameFamily { family, name }),
+                            Target::Ordered => out.0 = Some(Edit::NameOrderedTown { name }),
+                            Target::Save => out.1 = Some(name),
+                        }
                     }
                 }
                 naming.version += 1;
@@ -175,13 +198,42 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
     keys.reset_all();
 }
 
-/// A name put in, to be sent to the game's thread.
+/// A name put in: an edit to be sent to the game's thread, or the saved game's name to be kept.
 #[derive(Resource, Default)]
-pub struct Outgoing(Option<Edit>);
+pub struct Outgoing(Option<Edit>, Option<String>);
 
-/// A click on a town's or a family's name opens it for typing in its place.
+/// The families' names given in this game, as (what it was, what it is), in the order given. A
+/// decision's words are written by the simulation when the decision is made, with the family's name
+/// then; the first comes with the game, before a new family game asks for its name (Lexi 107). Its
+/// words are shown with the name as it is now (`FormerNames::now`).
+#[derive(Clone, Debug, Default)]
+pub struct FormerNames(pub Vec<(String, String)>);
+
+impl FormerNames {
+    /// Words with every family's name as it now stands: "the Fairfax family" written before the
+    /// family took the name Ashworth is "the Ashworth family".
+    pub fn now(&self, words: &str) -> String {
+        let mut out = words.to_string();
+        for (was, is) in &self.0 {
+            out = out.replace(&format!("the {was} family"), &format!("the {is} family")).replace(&format!("The {was} family"), &format!("The {is} family"));
+        }
+        out
+    }
+}
+
+/// The saved game's name as the player gave it, if they did (`saves::name_given`), read once the
+/// game is there; None for its own name ("Fairfax Family", "Island 7": `saves::save_name`).
+#[derive(Resource, Default)]
+pub struct SaveName {
+    pub given: Option<String>,
+    read: bool,
+}
+
+/// A click on a town's or a family's name opens it for typing in its place, and so does a click on
+/// the saved game's name on the card at the top left.
 #[allow(clippy::too_many_arguments)]
 fn open_from_buttons(
+    save: Query<&Interaction, (Changed<Interaction>, With<crate::ui::FamilyNameText>)>,
     town: Query<&Interaction, (Changed<Interaction>, With<RenameTitle>)>,
     family: Query<(&Interaction, &FamilyTitle), Changed<Interaction>>,
     picked: Res<crate::Picked>,
@@ -192,6 +244,10 @@ fn open_from_buttons(
     mut naming: ResMut<Naming>,
 ) {
     let present = live.is_some() && (tl.t.floor() as usize) >= data.latest();
+    // a click on the saved game's name, in a game (whatever year the clock is on: the name is not the island's)
+    if save.iter().any(|i| *i == Interaction::Pressed) && live.is_some() && naming.target.is_none() {
+        naming.open_inline(Target::Save, "");
+    }
     // a click on a town's name in its note, in a game at the present
     if town.iter().any(|i| *i == Interaction::Pressed) && present && naming.target.is_none() {
         // (begun empty, as a number typed on the start page is: Enter with nothing typed leaves the name)
@@ -210,6 +266,7 @@ fn open_from_buttons(
     let gone = match naming.target.filter(|_| naming.inline) {
         Some(Target::Town(t)) => picked.what != Some(crate::Pick::Town(t)),
         Some(Target::Family(_)) => ui.tab != Some(crate::ui::Tab::Family),
+        Some(Target::Save) => false,
         _ => false,
     };
     if gone {
@@ -246,6 +303,15 @@ fn draw(
             "Enter gives them the name; Escape leaves it as it is.",
         ),
         Target::Ordered => ("Name the new town".to_string(), "Enter gives it the name; Escape lets the island name it."),
+        Target::Save => ("Rename the game".to_string(), "Enter gives it the name; Escape leaves it as it is."),
+    };
+    // a new family game asks for its family's name, the island's standing until another is typed
+    let (head, said) = match (naming.first, target) {
+        (true, Target::Family(f)) => {
+            let surname = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or(String::new(), |r| r.rep.surname.clone());
+            ("Name your family".to_string(), format!("The island calls them the {surname} family. Type the name you want and press Enter, or Escape to keep {surname}."))
+        }
+        _ => (head, said.to_string()),
     };
     for mut t in &mut title {
         t.0 = head.clone();
@@ -254,7 +320,7 @@ fn draw(
         t.0 = format!("{}|", naming.typed);
     }
     for mut t in &mut foot {
-        t.0 = said.to_string();
+        t.0 = said.clone();
     }
 }
 
@@ -300,10 +366,35 @@ fn family_titles(naming: Res<Naming>, fam: Option<Res<FamilyView>>, live: Option
     }
 }
 
+/// The saved game's name: read from beside the saves once the game is there, and a name put in
+/// kept there at once (it is the player's, not the island's: nothing is sent to the game's thread,
+/// and taking an edit back leaves it). Its own name typed again lets it follow its own again.
+fn keep_save_name(mut out: ResMut<Outgoing>, mut name: ResMut<SaveName>, live: Option<Res<Live>>, fam: Option<Res<FamilyView>>, data: Res<Data>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+    let Some(live) = live else {
+        out.1 = None;
+        return;
+    };
+    let folder = crate::saves::folder();
+    if !name.read {
+        name.given = crate::saves::name_given(&folder, live.started);
+        name.read = true;
+    }
+    if let Some(typed) = out.1.take() {
+        let family = fam.as_ref().and_then(|v| v.player()).map_or(String::new(), |p| p.name.clone());
+        let own = crate::saves::save_name(None, &family, data.r.header.meta.seed);
+        let given = (typed != own).then_some(typed);
+        match crate::saves::set_name(&folder, live.started, given.as_deref().unwrap_or("")) {
+            Ok(()) => name.given = given,
+            Err(e) => toasts.say("orders_refused", &format!("The name could not be kept: {}", crate::saves::plainly(&e)), "The game", time.elapsed_secs()),
+        }
+    }
+}
+
 /// A name put in goes to the game's thread, under the hand's guards (the
 /// present, nothing else out); its answer goes up as a toast.
 #[allow(clippy::too_many_arguments)]
-fn answered(mut out: ResMut<Outgoing>, mut naming: ResMut<Naming>, live: Option<Res<Live>>, mut game: Option<ResMut<Game>>, tl: Res<Timeline>, data: Res<Data>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+#[allow(clippy::too_many_arguments)]
+fn answered(mut out: ResMut<Outgoing>, mut naming: ResMut<Naming>, live: Option<Res<Live>>, mut game: Option<ResMut<Game>>, tl: Res<Timeline>, data: Res<Data>, mut toasts: ResMut<Toasts>, time: Res<Time>, fam: Option<ResMut<FamilyView>>) {
     let now = time.elapsed_secs();
     let (Some(live), Some(game)) = (live, game.as_mut()) else {
         out.0 = None;
@@ -315,6 +406,13 @@ fn answered(mut out: ResMut<Outgoing>, mut naming: ResMut<Naming>, live: Option<
         } else if game.busy || live.turning() {
             toasts.say("orders_refused", crate::sandbox::BUSY, "By hand", now);
         } else {
+            // (a family's name as it was, for a decision's words written before: `FormerNames`)
+            if let (Edit::RenameFamily { family, name }, Some(mut fam)) = (&edit, fam) {
+                let was = fam.families.iter().find(|r| r.rep.index == *family).map(|r| r.rep.surname.clone());
+                if let Some(was) = was.filter(|w| w != name) {
+                    fam.former.0.push((was, name.clone()));
+                }
+            }
             live.send(Cmd::ByHand(edit));
             game.busy = true;
             game.note = None;
@@ -361,5 +459,19 @@ fn take_names(live: Option<Res<Live>>, mut data: ResMut<Data>, fam: Option<ResMu
         if changed {
             ui.dirty += 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_decision_written_before_the_family_was_named_says_its_name_as_it_is_now() {
+        let former = FormerNames(vec![("Fairfax".into(), "Ashworth".into()), ("Ashworth".into(), "Hale".into())]);
+        assert_eq!(former.now("Which trade does the Fairfax family start in, at Sandmere?"), "Which trade does the Hale family start in, at Sandmere?");
+        assert_eq!(former.now("The Ashworth family's seat"), "The Hale family's seat");
+        // (a name that only begins the same is left)
+        assert_eq!(former.now("the Fairfaxes"), "the Fairfaxes");
     }
 }
