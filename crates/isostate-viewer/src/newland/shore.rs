@@ -130,8 +130,10 @@ pub fn shore_unless_old(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shor
 /// width and height, so that the sea's shore can be drawn over all of it the tide covers.
 pub type Laid<'a> = (&'a [f32], usize, usize);
 
-/// The shore of the sea round `l`, worked out as the module's head says; `terrain` is the record's
-/// class of each cell (0 for water), which the cells' meeting places are placed by.
+/// The shore of the sea round `l`, worked out as the module's head says but without the heights as
+/// laid (step 4); `terrain` is the record's class of each cell (0 for water), which the cells'
+/// meeting places are placed by. Only the tests use it now: the game goes through `shore_laid`.
+#[cfg(test)]
 pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
     shore_laid(l, terrain, None)
 }

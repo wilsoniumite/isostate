@@ -646,6 +646,8 @@ The viewer's quick set: 362 passed and 13 ignored; the carts' speed check missed
 
 Not done, and worth knowing: marsh is not drawn as marsh. The simulation knows where its marshes are (`NewLand::wet`), and the ground has them (`Laid::marsh`), but nothing paints them yet, so low wet land beside the water reads as plain ground.
 
+Afterwards, from Local Claude's build on Windows: the fix holds there, and `--probe` gives the same counts as here to the spot (11.4% of the shore; 45 at the note's own spot, 97.559,16.898, where the 44 above was at 97.56,16.9), so the drawn shore is the same on both machines. The release build's one new warning, that `shore` was used only by the tests now, is gone (`#[cfg(test)]`), and so is a test's warning from the ninth round (a variable named `P`). Bevy's warning that a mesh "contains no vertices" was there before this round as well, and does no harm.
+
 ## Questions for Stella
 
 - **Important: where a colony's people settle (Lexi 67).** Lexi's objection, put to Claude on 30 November: on a fresh Landfall the island looks worked from end to end, and nothing makes it sensible for households to farm land 100 km from the only market. She asked Claude to justify it, and it could not.

@@ -736,13 +736,13 @@ pub fn trade_goods(c: &iso::content::Content) -> Vec<Vec<usize>> {
 pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
     let mut game = Game::under_to(rules, seed, families, 0, iso::save::content_last_year(rules))?;
-    let mut P = game.sim.params.clone();
-    P.tree.stage = stage;
-    P.towns.mean_hands = true;
+    let mut params = game.sim.params.clone();
+    params.tree.stage = stage;
+    params.towns.mean_hands = true;
     if old_land {
-        P.land = Default::default();
+        params.land = Default::default();
     }
-    game.sim = iso::sim::start(&P, game.rules.content());
+    game.sim = iso::sim::start(&params, game.rules.content());
     let mut board = Board::new(&game.sim);
     for _ in 0..advance + 1 {
         if game.over() {
