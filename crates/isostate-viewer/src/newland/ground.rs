@@ -640,9 +640,17 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
         squares.push(square);
     }
     let mut lowered = 0;
+    // (the ground as it came here, after the rivers' beds were cut: nothing below is raised over it)
+    let entry = hgt.to_vec();
+    // (Lexi 108) the vertices so lowered come up toward the tide the nearer the drawn shore they
+    // lie, from `under` a vertex's width out to the tide at the shore: lowered all alike, the mesh
+    // between one and the land vertex beside it fell under the tide well before the drawn shore,
+    // and the ground there was drawn under the tide with no water over it, dry, some 18% of the
+    // spots by the shore. A vertex under the drawn sea that was deeper is left as deep.
+    let width = 1.0 / res;
     for k in 0..gw * gh {
         if sd[k] < 0.0 && hgt[k] > under && !keep[k] {
-            hgt[k] = under;
+            hgt[k] = hgt[k].min(under * (-sd[k] / width).min(1.0));
             lowered += 1;
         }
     }
@@ -663,7 +671,11 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
         }
     }
     // the land beside the drawn sea: the shore lies at `f` of the way from a water vertex `m` to
-    // this one, where the mesh stands at hgt[m] + f (hgt[k] - hgt[m]); that is kept to `line`
+    // this one, where the mesh stands at hgt[m] + f (hgt[k] - hgt[m]); that is kept to `line`, and
+    // (Lexi 108) no lower than the tide where the land vertex stood high enough for it as it came
+    // here: so the ground does not dip under the tide on the land's side of the drawn shore, dry,
+    // where this levelling itself would have put it there. Nothing is raised over the height it
+    // came with: not over the simulation's, nor out of a river's bed.
     let was = hgt.to_vec();
     for k in 0..gw * gh {
         if sd[k] < 0.0 || keep[k] {
@@ -671,6 +683,7 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
         }
         let (i, j) = ((k % gw) as isize, (k / gw) as isize);
         let mut cap = f32::MAX;
+        let mut floor = f32::MIN;
         for (di, dj) in [(-1isize, -1isize), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
             let (x, y) = (i + di, j + dj);
             if x < 0 || y < 0 || x >= gw as isize || y >= gh as isize {
@@ -683,10 +696,14 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
             }
             let f = (-sd[m] / (sd[k] - sd[m])).max(1e-3);
             cap = cap.min(was[m] + (line - was[m]) / f);
+            floor = floor.max(was[m] - was[m] / f);
         }
         if hgt[k] > cap {
             hgt[k] = cap;
             lowered += 1;
+        }
+        if hgt[k] < floor {
+            hgt[k] = floor.min(cap.max(floor)).min(entry[k]);
         }
     }
     lowered
@@ -993,7 +1010,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
         eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
     }
     // the ground under the sea as it is drawn, level with it
-    let sea_shore = super::shore::shore_unless_old(l, terrain);
+    let sea_shore = super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh)));
     let levelled = level_under_drawn_sea(&sea_shore, l, terrain, &mut hgt, gw, gh);
     if levelled > 0 {
         eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");

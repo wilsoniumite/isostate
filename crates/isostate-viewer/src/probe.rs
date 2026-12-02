@@ -1,0 +1,247 @@
+//! What is drawn where, as text, with no window (Lexi, 2 December 2026, on making the work
+//! cheaper: a question about the water answered in seconds, without a picture or a build).
+//!
+//!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9      a map round a spot
+//!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9,1.5  ... 1.5 cells either way
+//!     isostate-viewer --new --sandbox --seed 39 --probe shore           the whole island's shore
+//!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9,1.2,top.png
+//!                                                   ... and a picture of it from straight above
+//!
+//! The picture (Lexi, the same day: "looking perfectly down ... with the water drawn in blue and the
+//! land drawn in red and green depending on whether it's above or below sea-level") is 600 pixels
+//! across, each spot as the map has it: blue where water is drawn over ground under the tide (the
+//! sea, a river, a lake), pale blue where the sea is drawn over ground above it, red where the
+//! ground is under the tide and no water is drawn, green where it is dry land.
+//!
+//! The map is 48 spots across. Each spot is what the water's two shaders and the ground's mesh
+//! make of it: the sea drawn over ground under the tide (`~`) or over ground above it, which the
+//! ground paints as water (`^`); a river (`r`) or a lake (`l`); ground under the tide with no
+//! water drawn over it (`#`, what Lexi 108 found); dry land (`.`). Beside it, the ground's drawn
+//! height every eighth spot. Under it, the spot asked about: its drawn height, its distance from
+//! the sea's smooth shore, and the simulation's nearest node, its metres and whether it is wet.
+//!
+//! `shore` counts, over the whole island, the spots within a tenth of a cell of the sea's shore
+//! that are ground under the tide with no water drawn, and those where the sea is drawn over
+//! ground above the tide, and names the cells with the most of the first.
+
+use crate::replay::Replay;
+use crate::world::{self, Ground};
+
+/// What `--probe` asks.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Probe {
+    /// a map round a spot, in cells, so far either way, and where its picture goes, if anywhere
+    Around(f32, f32, f32, Option<String>),
+    /// the whole island's shore, counted
+    Shore,
+}
+
+/// How far either way a map reaches unless it is said.
+const REACH: f32 = 3.0;
+/// Spots across a map.
+const ACROSS: usize = 48;
+
+impl Probe {
+    pub fn parse(opt: &str, s: &str) -> Result<Probe, String> {
+        if s.trim().eq_ignore_ascii_case("shore") {
+            return Ok(Probe::Shore);
+        }
+        // a last part that names a picture
+        let (s, picture) = match s.rsplit_once(',') {
+            Some((head, p)) if p.trim().to_lowercase().ends_with(".png") => (head, Some(p.trim().to_string())),
+            _ => (s, None),
+        };
+        let n: Vec<f32> = s.split(',').map(|v| crate::number(opt, v)).collect::<Result<_, _>>()?;
+        match n[..] {
+            [x, z] => Ok(Probe::Around(x, z, REACH, picture)),
+            [x, z, r] if r > 0.0 => Ok(Probe::Around(x, z, r, picture)),
+            _ => Err(format!("{opt}: {s} should be X,Z or X,Z,REACH in cells (REACH more than nought), with a picture's name after it if one is wanted (X,Z,REACH,top.png), or shore")),
+        }
+    }
+}
+
+/// What is drawn at a spot, as one character (the module's head says each).
+fn spot(r: &Replay, g: &Ground, x: f32, z: f32) -> char {
+    spot_with(g, x, z, &|x, z| r.land.as_ref().is_some_and(|l| in_river(l, x, z)))
+}
+
+/// The same, with the rivers asked of `river` (a picture asks them of the few nearby).
+fn spot_with(g: &Ground, x: f32, z: f32, river: &dyn Fn(f32, f32) -> bool) -> char {
+    let h = world::height_at(g, x, z);
+    let Some(laid) = g.laid.as_ref() else {
+        // the old kind of island: the sea wherever the ground is under the tide
+        return if h < 0.0 { '~' } else { '.' };
+    };
+    if laid.lake_over(h, x, z).is_some() {
+        return 'l';
+    }
+    if river(x, z) {
+        return 'r';
+    }
+    let sea = laid.sea_shore.w > 0 && laid.sea_shore.at(x, z) < 0.0 || laid.sea_shore.w == 0 && h < 0.0;
+    match (sea, h < 0.0) {
+        (true, true) => '~',
+        (true, false) => '^',
+        (false, true) => '#',
+        (false, false) => '.',
+    }
+}
+
+/// Whether a spot lies on a river's water (its width, in metres, of a cell's 2 km).
+fn in_river(l: &crate::newland::NewLand, x: f32, z: f32) -> bool {
+    l.lines.iter().any(|ln| ln.pts.iter().zip(&ln.width).any(|(p, w)| (p.x - x).hypot(p.y - z) < w / 2000.0 * 0.5 + 0.01))
+}
+
+/// The probe's answer, as text.
+pub fn run(p: Probe, r: &Replay, g: &Ground) -> String {
+    match p {
+        Probe::Around(x, z, reach, picture) => {
+            let mut out = around(r, g, x, z, reach);
+            if let Some(path) = picture {
+                out.push_str(&match from_above(r, g, x, z, reach, &path) {
+                    Ok(()) => format!("from straight above: {path}\n"),
+                    Err(e) => format!("the picture could not be written: {e}\n"),
+                });
+            }
+            out
+        }
+        Probe::Shore => shore(r, g),
+    }
+}
+
+/// Pixels across the picture from straight above.
+const PICTURE: usize = 600;
+
+/// The map as a picture from straight above, `PICTURE` pixels across (the module's head).
+fn from_above(r: &Replay, g: &Ground, cx: f32, cz: f32, reach: f32, path: &str) -> Result<(), String> {
+    // (only the rivers' points near enough to matter are asked, once)
+    let near: Vec<(f32, f32, f32)> = r.land.as_ref().map_or(Vec::new(), |l| {
+        l.lines.iter().flat_map(|ln| ln.pts.iter().zip(&ln.width)).filter(|(p, _)| (p.x - cx).abs() < reach + 0.2 && (p.y - cz).abs() < reach + 0.2).map(|(p, w)| (p.x, p.y, w / 2000.0 * 0.5 + 0.01)).collect()
+    });
+    let river = |x: f32, z: f32| near.iter().any(|&(px, pz, rr)| (px - x).hypot(pz - z) < rr);
+    let step = 2.0 * reach / PICTURE as f32;
+    let mut rgb = Vec::with_capacity(PICTURE * PICTURE * 3);
+    for j in 0..PICTURE {
+        for i in 0..PICTURE {
+            let (x, z) = (cx - reach + (i as f32 + 0.5) * step, cz - reach + (j as f32 + 0.5) * step);
+            rgb.extend_from_slice(match spot_with(g, x, z, &river) {
+                '~' | 'r' | 'l' => &[40, 100, 215],
+                '^' => &[140, 185, 240],
+                '#' => &[215, 45, 40],
+                _ => &[70, 160, 70],
+            });
+        }
+    }
+    // a small cross where the probe was asked
+    let mid = PICTURE / 2;
+    for d in 0..9usize {
+        for (i, j) in [(mid + d - 4, mid), (mid, mid + d - 4)] {
+            rgb[(j * PICTURE + i) * 3..(j * PICTURE + i) * 3 + 3].copy_from_slice(&[255, 255, 255]);
+        }
+    }
+    crate::plan::write_picture(path, PICTURE, PICTURE, &rgb)
+}
+
+fn around(r: &Replay, g: &Ground, cx: f32, cz: f32, reach: f32) -> String {
+    let step = 2.0 * reach / ACROSS as f32;
+    let (x0, z0) = (cx - reach + step * 0.5, cz - reach + step * 0.5);
+    let mut out = format!(
+        "round {cx},{cz}, {reach} cells either way, a spot every {step:.3} cells (x across from {x0:.2}, z down): ~ the sea over ground under the tide, ^ the sea over ground above it (painted as water), r a river, l a lake, # ground under the tide with no water drawn, . dry land; beside it the drawn height every eighth spot\n"
+    );
+    let mut count = [0usize; 6];
+    for j in 0..ACROSS {
+        let z = z0 + j as f32 * step;
+        let mut row = String::new();
+        let mut heights = String::new();
+        for i in 0..ACROSS {
+            let x = x0 + i as f32 * step;
+            let c = spot(r, g, x, z);
+            count["~^rl#.".find(c).unwrap_or(5)] += 1;
+            row.push(c);
+            if i % 8 == 0 {
+                heights.push_str(&format!("{:>6.2}", world::height_at(g, x, z)));
+            }
+        }
+        out.push_str(&format!("{z:7.2} {row}  {heights}\n"));
+    }
+    let names = ["sea over ground under the tide", "sea over ground above it", "river", "lake", "ground under the tide with no water", "dry land"];
+    out.push_str(&names.iter().zip(count).map(|(n, c)| format!("{c} {n}")).collect::<Vec<_>>().join(", "));
+    out.push('\n');
+    // the spot asked about
+    let h = world::height_at(g, cx, cz);
+    let mut at = format!("at {cx},{cz}: '{}', drawn {h:.3} high", spot(r, g, cx, cz));
+    if let Some(laid) = g.laid.as_ref() {
+        // (the nearest vertex: its metres as laid through the core's nodes, before the rivers' beds,
+        // the straits and the shore's levelling, drawn)
+        let res = crate::world::VRES as f32;
+        let (vi, vj) = (((cx * res).round() as usize).min(g.gw - 1), ((cz * res).round() as usize).min(g.gh - 1));
+        let m = laid.metres[vj * g.gw + vi];
+        at.push_str(&format!(" (laid at {m:.2} m, before the rivers' beds, the straits and the shore's levelling)"));
+        if laid.sea_shore.w > 0 {
+            at.push_str(&format!(", {:.3} cells from the sea's shore ({})", laid.sea_shore.at(cx, cz).abs(), if laid.sea_shore.at(cx, cz) < 0.0 { "on its sea's side" } else { "on its land's side" }));
+        }
+    }
+    if let Some(l) = r.land.as_ref() {
+        let f = l.fine as f32;
+        let (i, j) = (((cx * f) as usize).min(l.fw - 1), ((cz * f) as usize).min(l.fh - 1));
+        let k = j * l.fw + i;
+        let wet = ["dry", "flood plain", "marsh"].get(l.wet[k] as usize).copied().unwrap_or("wet");
+        at.push_str(&format!("; the simulation's nearest node {:.1} m above the sea, {wet}", l.height[k]));
+    }
+    out.push_str(&at);
+    out.push('\n');
+    out
+}
+
+fn shore(r: &Replay, g: &Ground) -> String {
+    let Some(laid) = g.laid.as_ref().filter(|l| l.sea_shore.w > 0) else {
+        return "this island's sea has no smooth shore (the old kind of island, or ISOSTATE_OLD_SHORE): nothing to count".to_string();
+    };
+    let st = 0.0625f32;
+    let (mut near, mut dry_under, mut painted) = (0usize, 0usize, 0usize);
+    let mut cells = std::collections::BTreeMap::<(i32, i32), usize>::new();
+    for zi in 0..((r.h as f32 / st) as usize) {
+        for xi in 0..((r.w as f32 / st) as usize) {
+            let (x, z) = (xi as f32 * st, zi as f32 * st);
+            if laid.sea_shore.at(x, z).abs() > 0.1 {
+                continue;
+            }
+            near += 1;
+            match spot(r, g, x, z) {
+                '#' => {
+                    dry_under += 1;
+                    *cells.entry((x as i32, z as i32)).or_default() += 1;
+                }
+                '^' => painted += 1,
+                _ => {}
+            }
+        }
+    }
+    let mut worst: Vec<_> = cells.iter().collect();
+    worst.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    let most = worst.iter().take(6).map(|((x, z), n)| format!("{n} at {}.5,{}.5", x, z)).collect::<Vec<_>>().join("; ");
+    let share = |n: usize| 100.0 * n as f64 / near.max(1) as f64;
+    format!(
+        "the sea's shore: {near} spots within a tenth of a cell of it; {dry_under} ({:.1}%) are ground under the tide with no water drawn, in {} cells (the most: {most}); {painted} ({:.1}%) are the sea over ground above the tide, painted as water by the ground",
+        share(dry_under),
+        cells.len(),
+        share(painted)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_probe_is_a_spot_with_its_reach_or_the_shore() {
+        assert_eq!(Probe::parse("--probe", "97.6,16.9"), Ok(Probe::Around(97.6, 16.9, REACH, None)));
+        assert_eq!(Probe::parse("--probe", "97.6,16.9,1.5"), Ok(Probe::Around(97.6, 16.9, 1.5, None)));
+        assert_eq!(Probe::parse("--probe", "97.6,16.9,1.5,out/top.png"), Ok(Probe::Around(97.6, 16.9, 1.5, Some("out/top.png".into()))));
+        assert_eq!(Probe::parse("--probe", "97.6,16.9,top.PNG"), Ok(Probe::Around(97.6, 16.9, REACH, Some("top.PNG".into()))));
+        assert_eq!(Probe::parse("--probe", "Shore"), Ok(Probe::Shore));
+        for bad in ["97.6", "1,2,0", "1,2,3,4", "here"] {
+            assert!(Probe::parse("--probe", bad).is_err(), "{bad}");
+        }
+    }
+}

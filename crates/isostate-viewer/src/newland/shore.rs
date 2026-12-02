@@ -26,7 +26,14 @@
 //!    way from each node to the next of its kind beside it, and each cell's
 //!    meeting place (`NewLand::middles`) on dry ground, where roads meet and a
 //!    town has its market.
-//! 4. Each spot of the fine grid is given its distance from the shore, in
+//! 4. The sea is also drawn wherever the ground as laid through the nodes stands under the tide
+//!    (`shore_laid`, its field of heights smoothed as the rest): the halfway line of step 1 and
+//!    the land held round each node left it dry between a node of the sea and one of the land, and
+//!    so did narrow water, drawn narrower than its nodes, beside it (Lexi 108: "There's still an
+//!    issue with water not existing above land where the land level is low enough it should have
+//!    water"; asked how: "There should be water there"). A node of the land, and where a cell's
+//!    roads meet, stay dry: they are held on their side (step 3's holds) after it.
+//! 5. Each spot of the fine grid is given its distance from the shore, in
 //!    cells: more than nought on land, less in the sea (`Shore::sd`).
 //!
 //! The ground's and the water's shaders draw the water's edge from it
@@ -115,13 +122,23 @@ pub fn corner_ways(l: &NewLand) -> Vec<(usize, usize)> {
 
 /// The shore of the sea round `l`; or, with `ISOSTATE_OLD_SHORE` set, none, and the shore is where
 /// the mesh crosses the tide, as it was drawn before (to see the change).
-pub fn shore_unless_old(l: &NewLand, terrain: &[u8]) -> Shore {
-    if std::env::var_os("ISOSTATE_OLD_SHORE").is_some() { Shore::default() } else { shore(l, terrain) }
+pub fn shore_unless_old(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
+    if std::env::var_os("ISOSTATE_OLD_SHORE").is_some() { Shore::default() } else { shore_laid(l, terrain, laid) }
 }
+
+/// The ground as laid through the nodes, by vertex (`ground::Laid::metres`), and the vertex grid's
+/// width and height, so that the sea's shore can be drawn over all of it the tide covers.
+pub type Laid<'a> = (&'a [f32], usize, usize);
 
 /// The shore of the sea round `l`, worked out as the module's head says; `terrain` is the record's
 /// class of each cell (0 for water), which the cells' meeting places are placed by.
 pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
+    shore_laid(l, terrain, None)
+}
+
+/// The shore, and with `laid` the sea drawn over all the ground as laid that the tide covers too
+/// (the module's head, step 4).
+pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
     let (w, h) = (l.w * PER_CELL, l.h * PER_CELL);
     let fine = l.fine as f32;
     let per_node = PER_CELL as f32 / fine;
@@ -200,6 +217,35 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
     // the sea's hold is put last and keeps it)
     let middles: Vec<(f32, f32, f32, f32)> = l.middles(terrain).iter().filter(|&&(x, z)| !sea(l, l.node_at(x, z))).map(|&(x, z)| (x * PER_CELL as f32, z * PER_CELL as f32, 1.0, HOLD)).collect();
     holds.splice(0..0, middles);
+    // the sea over all the ground as laid that the tide covers (step 4), its heights held to
+    // `HEIGHT_HELD` either way and smoothed as the rest, so its edge is as smooth; a lake's water is
+    // its own sheet's
+    if let Some((metres, gw, gh)) = laid {
+        let res = crate::world::VRES as f32;
+        let at = |x: f32, z: f32| -> f32 {
+            let (gx, gz) = ((x * res).clamp(0.0, (gw - 1) as f32), (z * res).clamp(0.0, (gh - 1) as f32));
+            let (i, j) = ((gx as usize).min(gw - 2), (gz as usize).min(gh - 2));
+            let (a, b) = (gx - i as f32, gz - j as f32);
+            let m = |ii: usize, jj: usize| metres[jj * gw + ii];
+            (m(i, j) * (1.0 - a) + m(i + 1, j) * a) * (1.0 - b) + (m(i, j + 1) * (1.0 - a) + m(i + 1, j + 1) * a) * b
+        };
+        let fine = l.fine as f32;
+        let mut lf: Vec<f32> = (0..w * h)
+            .map(|k| {
+                let (x, z) = (((k % w) as f32 + 0.5) / PER_CELL as f32, ((k / w) as f32 + 0.5) / PER_CELL as f32);
+                let node = ((z * fine) as usize).min(l.fh - 1) * l.fw + ((x * fine) as usize).min(l.fw - 1);
+                if l.lake[node] != 0 { 1.0 } else { (at(x, z) / HEIGHT_HELD).clamp(-1.0, 1.0) }
+            })
+            .collect();
+        let mut g = vec![0.0f32; w * h];
+        for _ in 0..2 {
+            blur(&lf, &mut g, w, h, true);
+            blur(&g, &mut lf, w, h, false);
+        }
+        for (v, &m) in f.iter_mut().zip(&lf) {
+            *v = v.min(m);
+        }
+    }
     for _ in 0..3 {
         let mut short = 0;
         for &(x, z, kind, far) in &holds {
@@ -311,6 +357,9 @@ pub fn shore(l: &NewLand, terrain: &[u8]) -> Shore {
 /// past the middle between a sea node and a land one, some 40 m, and a strait a node wide is drawn
 /// about that wide.
 const TOWARD_LAND: f32 = 0.15;
+/// The height, in metres, at which the ground as laid counts in full in the field of step 4: held
+/// there, so that the deep sea beside low land does not pull the smoothed shore far over it.
+const HEIGHT_HELD: f32 = 2.0;
 /// How far into its own side the field is held at a node, and between two of a kind.
 const HOLD: f32 = 0.35;
 /// In narrow water, how far into it a node and the way between two are held, for each node of

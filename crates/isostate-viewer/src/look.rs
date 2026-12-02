@@ -25,6 +25,11 @@ use serde::Deserialize;
 /// The standard look, as the file in the source tree has it.
 pub const STANDARD: &str = include_str!("../assets/look.toml");
 
+/// The water x-ray (`--xray`; Lexi, 2 December 2026): every water the sea's shader draws, the sea
+/// and the lakes, solid red, and the rivers solid blue, so that a picture says at a glance what is
+/// water and what is ground painted like it. Laid over the look, and over a look file.
+pub const XRAY: &str = "[sea]\nshallows = \"#ff0000\"\nshelf = \"#ff0000\"\ndeep = \"#ff0000\"\nopen = \"#ff0000\"\n\n[water_surface]\nopacity_shallows = 1.0\nopacity_deep = 1.0\n\n[water]\nriver = \"#0000ff\"\n";
+
 /// The look in use, where systems can reach it.
 #[derive(Resource, Clone, Deref)]
 pub struct TheLook(pub Arc<Look>);
@@ -450,11 +455,22 @@ impl Look {
         Look::from_layers(&[("the built-in look", STANDARD)]).unwrap_or_else(|e| panic!("{e}"))
     }
 
-    /// The standard look with a file laid over it. The file may name only what
-    /// it changes; a name the standard look does not have is an error.
-    pub fn with_file(path: &str) -> Result<Look, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the look file {path}: {e}"))?;
-        Look::from_layers(&[("the built-in look", STANDARD), (path, &text)])
+    /// The standard look, with a file laid over it if one is named, and over that the water x-ray
+    /// if it is asked for (`--xray`). The file may name only what it changes; a name the standard
+    /// look does not have is an error.
+    pub fn with(path: Option<&str>, xray: bool) -> Result<Look, String> {
+        let text = match path {
+            Some(p) => Some(std::fs::read_to_string(p).map_err(|e| format!("cannot read the look file {p}: {e}"))?),
+            None => None,
+        };
+        let mut layers = vec![("the built-in look", STANDARD)];
+        if let (Some(p), Some(t)) = (path, text.as_deref()) {
+            layers.push((p, t));
+        }
+        if xray {
+            layers.push(("--xray", XRAY));
+        }
+        Look::from_layers(&layers)
     }
 
     /// Lay each text over the ones before it, then read the result. The first
@@ -735,6 +751,16 @@ mod tests {
         for name in ["hash2", "vnoise", "edge_foam", "froth_at"] {
             assert_eq!(shader_fn(&sea, name), shader_fn(&ground, name), "{name} differs between sea.wesl and terrain.wesl");
         }
+    }
+
+    #[test]
+    fn the_xray_makes_the_water_solid_red_and_the_rivers_blue() {
+        let x = Look::with(None, true).unwrap();
+        assert_eq!(x.sea.open.color(), Color::srgb(1.0, 0.0, 0.0));
+        assert_eq!((x.water_surface.opacity_shallows, x.water_surface.opacity_deep), (1.0, 1.0));
+        assert_eq!(x.water.river.color(), Color::srgb(0.0, 0.0, 1.0));
+        // and the rest of the look as it was
+        assert_eq!(x.water_surface.froth_grain, Look::standard().water_surface.froth_grain);
     }
 
     #[test]

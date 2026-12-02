@@ -11,6 +11,7 @@
 
 mod ages_chart;
 mod back;
+mod probe;
 // the backlog seen from the help card, with her notes of the day
 mod backlog_seen;
 mod purse_chart;
@@ -137,6 +138,10 @@ struct Args {
     views: Vec<ShotSpec>,
     season: Option<f32>,
     describe: Option<(f32, f32)>,
+    /// what is drawn where, as text (`--probe`, probe.rs)
+    probe: Option<probe::Probe>,
+    /// the water painted solid: the sea red, the rivers blue (`--xray`)
+    xray: bool,
     /// a new live game instead of a recorded run (the default when no run is named)
     new: bool,
     named_run: bool,
@@ -314,6 +319,12 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --overlay NAME       start with a map view: rent, areas, reach, price, price:GOOD, wages, growth, residents
                        or plain
   --describe X,Z       print what a click there would show, and stop
+  --probe X,Z[,REACH]  print a map of what is drawn round there, REACH cells either way (3):
+                       the sea over ground under or above the tide, rivers, lakes, ground under
+                       the tide with no water drawn, dry land, and the heights; and stop.
+                       --probe shore counts the whole shore's ground under the tide with no water
+  --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
+                       picture shows what is water and what is ground painted like it
 
 Pictures and checks with no window:
 
@@ -493,6 +504,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
         views: Vec::new(),
         season: None,
         describe: None,
+        probe: None,
+        xray: false,
         new: false,
         named_run: false,
         seed: 7,
@@ -595,6 +608,8 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--sandbox" => a.sandbox = true,
             "--showcase" => a.showcase = true,
             "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
+            "--probe" => { a.probe = Some(probe::Probe::parse(opt, &next(i)?)?); i += 1; }
+            "--xray" => a.xray = true,
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
@@ -798,7 +813,7 @@ fn sandbox_wanted(a: &Args) -> bool {
     if a.sandbox || a.family {
         return a.sandbox;
     }
-    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.class_map || a.script.is_some();
+    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.probe.is_some() || a.class_map || a.script.is_some();
     !nobody_at_it && !a.demo
 }
 
@@ -1188,14 +1203,14 @@ fn main() {
     // (the showcase reads a look.toml beside the game, if there is one, so a colour can be tried)
     let look_file = args.look_file.clone().or_else(|| if args.showcase { showcase::look_file() } else { None });
     let look = match &look_file {
-        Some(path) => match Look::with_file(path) {
+        _ if args.xray || look_file.is_some() => match Look::with(look_file.as_deref(), args.xray) {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
         },
-        None => Look::standard(),
+        _ => Look::standard(),
     };
     let look = Arc::new(look);
     if let Some(sheet) = args.lab.clone() {
@@ -1325,6 +1340,11 @@ fn main() {
             }
             None => println!("nothing there"),
         }
+        return;
+    }
+    if let Some(p) = args.probe {
+        // what is drawn where, as text, then stop
+        println!("{}", probe::run(p, &r, &g));
         return;
     }
     // the island's land, for the opening view
@@ -4006,7 +4026,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
