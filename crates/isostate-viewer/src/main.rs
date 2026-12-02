@@ -195,6 +195,8 @@ struct Args {
     shots_note: String,
     /// compare two sets of standard shots already made, then stop
     compare_shots: Option<(String, String)>,
+    /// two pictures compared as numbers, and where to draw the difference (`--compare`)
+    compare: Option<(String, String, Option<String>)>,
     /// write a contact sheet of generators (or "all", or "list" to name them), then stop (lab.rs)
     lab: Option<String>,
     /// the directory the lab's pictures go in
@@ -345,6 +347,9 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --shots-compare DIR  with --shots: set each beside the shot of the same name in DIR
   --shots-note TEXT    with --shots: a line for the sheet, such as the commit
   --compare-shots A B  compare two sets of standard shots already taken, and stop
+  --compare A B [DIFF] compare two pictures and say in numbers how many pixels changed, by
+                       how much and where (a box, and a grid of four by four); with DIFF,
+                       draw the difference there; and stop (exit 0 if they are the same)
   --lab SHEET          contact sheets of the scenery's generators (a sheet, all, or list), and stop
   --out DIR            with --lab: where its pictures go
   --tilt               with --lab: through the miniature focus
@@ -511,6 +516,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         shots_compare: None,
         shots_note: String::new(),
         compare_shots: None,
+        compare: None,
         lab: None,
         out: None,
         lab_tilt: false,
@@ -638,6 +644,18 @@ fn parse(v: &[String]) -> Result<Args, String> {
                 }
                 i += 2;
             }
+            "--compare" => {
+                match (v.get(i + 1), v.get(i + 2)) {
+                    (Some(x), Some(y)) => {
+                        let (x, y) = (named(opt, x.clone(), "two pictures")?, named(opt, y.clone(), "two pictures")?);
+                        // a third name, not an option, is where the difference is drawn
+                        let diff = v.get(i + 3).filter(|d| !d.starts_with("--")).cloned();
+                        i += 2 + diff.is_some() as usize;
+                        a.compare = Some((x, y, diff));
+                    }
+                    _ => return Err(format!("{opt} needs two pictures after it")),
+                }
+            }
             "--lab" => { a.lab = Some(named(opt, next(i)?, "a sheet (or all, or list)")?); i += 1; }
             "--out" => { a.out = Some(named(opt, next(i)?, "a directory")?); i += 1; }
             "--tilt" => a.lab_tilt = true,
@@ -727,8 +745,11 @@ fn parse(v: &[String]) -> Result<Args, String> {
         eprintln!("--script takes pictures with its shot:PATH step: --view, --shot and --shots are passed over beside it");
         a.shots = None;
     }
-    if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() {
-        return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them".into());
+    if a.strip.is_some() && a.script.is_some() {
+        return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
+    }
+    if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() && a.script.is_none() {
+        return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them (or --crop with --script)".into());
     }
     if let Some(Crop::At(x, y, ..)) = a.crop {
         if x >= a.size.0 || y >= a.size.1 {
@@ -1108,6 +1129,32 @@ fn main() {
         }
     }
     let args = parse_args();
+    if let Some((a, b, diff)) = &args.compare {
+        // no island and no window: two pictures, compared as numbers
+        let read = |p: &str| shots::load_rgba(std::path::Path::new(p));
+        match (read(a), read(b)) {
+            (Ok((wa, ha, pa)), Ok((wb, hb, pb))) if (wa, ha) == (wb, hb) => {
+                let c = shots::changes(wa, ha, &pa, &pb);
+                println!("{a} against {b}, {wa} by {ha}: {}", c.said());
+                if let Some(d) = diff {
+                    match shots::compare(std::path::Path::new(a), std::path::Path::new(b), std::path::Path::new(d)) {
+                        Ok(_) if c.any > 0 => println!("the difference, sixteen times over: {d}"),
+                        Ok(_) => println!("no difference to draw: {d} is not written"),
+                        Err(e) => eprintln!("{e}"),
+                    }
+                }
+                std::process::exit(if c.any == 0 { 0 } else { 1 });
+            }
+            (Ok((wa, ha, _)), Ok((wb, hb, _))) => {
+                eprintln!("--compare: the sizes differ, {wa} by {ha} and {wb} by {hb}");
+                std::process::exit(2);
+            }
+            (Err(e), _) | (_, Err(e)) => {
+                eprintln!("--compare: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     if let Some((a, b)) = &args.compare_shots {
         // no island and no window: two sets of pictures, compared
         let same = shots::compare_sets(a, b);
@@ -1293,9 +1340,8 @@ fn main() {
     let went = match (&args.go, &showing) {
         (Some(words), Some(show)) => match showcase::find::find(&show.found, words) {
             Some(i) => {
-                let f = &show.found[i];
                 eprintln!("--go: {}", showcase::find::full_name(&show.found, i));
-                Some(((f.middle().x, f.middle().y + f.dist * 0.08), f.dist))
+                Some(showcase::find::camera_on(&show.found[i]))
             }
             None => {
                 eprintln!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there");
@@ -1496,7 +1542,7 @@ fn main() {
     let stills = args.script.is_none() && headless;
     app.insert_resource(handover::HandOver::new(if stills { handover::Pace::Whole } else { handover::Pace::from_env() }));
     if let Some(s) = &args.script {
-        if let Err(e) = script::add(&mut app, s, args.size) {
+        if let Err(e) = script::add(&mut app, s, args.size, args.crop) {
             eprintln!("--script: {e}");
             std::process::exit(2);
         }
@@ -2960,6 +3006,14 @@ fn write_pictures(path: &str, pictures: &[Image], crop: Option<Crop>) {
         return;
     }
     let (w, h) = (cut[0].0, cut[0].1);
+    // a strip says what changed from each moment to the next, so it can be read without a look
+    if cut.len() > 1 && cut.iter().all(|c| (c.0, c.1) == (w, h)) {
+        for i in 1..cut.len() {
+            let c = shots::changes(w as u32, h as u32, &cut[i - 1].2, &cut[i].2);
+            let at = c.bounds.map_or(String::new(), |(x0, y0, x1, y1)| format!(", within x {x0} to {x1}, y {y0} to {y1}"));
+            eprintln!("{path}: from moment {i} to {}: {} pixels changed enough to be seen ({:.2}%){at}", i + 1, c.seen, 100.0 * c.seen as f64 / c.pixels.max(1) as f64);
+        }
+    }
     let across = cut.len().min(4);
     let down = cut.len().div_ceil(4);
     let (sw, sh) = (across * w + (across - 1) * STRIP_GAP, down * h + (down - 1) * STRIP_GAP);
@@ -3836,7 +3890,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -3865,6 +3919,28 @@ mod tests {
         assert_eq!(Crop::At(700, 500, 400, 400).within(800, 600), (700, 500, 100, 100));
         assert_eq!(Crop::Middle(400, 200).within(800, 600), (200, 200, 400, 200));
         assert_eq!(Crop::Middle(2000, 2000).within(800, 600), (0, 0, 800, 600));
+    }
+
+    /// Two pictures compared as numbers: how many pixels changed, how much, and where.
+    #[test]
+    fn two_pictures_are_compared_as_numbers_and_say_where_they_changed() {
+        let (w, h) = (8u32, 4u32);
+        let a = [50u8, 60, 70, 255].repeat((w * h) as usize);
+        let mut b = a.clone();
+        // two pixels changed in the top right quarter, one by too little to be seen
+        for (x, y, by) in [(6usize, 0usize, 40u8), (7, 1, 30), (0, 3, 4)] {
+            b[(y * w as usize + x) * 4] += by;
+        }
+        let c = shots::changes(w, h, &a, &b);
+        assert_eq!((c.pixels, c.any, c.seen, c.most, c.bounds), (32, 3, 2, 40, Some((6, 0, 7, 1))));
+        // the grid is four by four parts of two pixels by one: the top right part is all changed
+        assert_eq!((c.grid[0][3], c.grid[1][3], c.grid[3][0]), (0.5, 0.5, 0.0));
+        assert!(c.said().starts_with("2 of 32 pixels changed enough to be seen"), "{}", c.said());
+        assert!(shots::changes(w, h, &a, &a).said().ends_with("nothing to be seen changed"));
+        // the option reads two pictures and, if a third name follows, where to draw the difference
+        assert_eq!(args("--compare a.png b.png").unwrap().compare, Some(("a.png".into(), "b.png".into(), None)));
+        assert_eq!(args("--compare a.png b.png d.png --size 800x600").unwrap().compare, Some(("a.png".into(), "b.png".into(), Some("d.png".into()))));
+        assert!(args("--compare a.png").is_err());
     }
 
     /// Pictures written as a strip: each cut, four to a row, a white gap between them.

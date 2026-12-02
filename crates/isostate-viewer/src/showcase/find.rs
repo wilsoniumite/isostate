@@ -134,6 +134,13 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
     out
 }
 
+/// Where the camera stands to see a thing whole: the point it looks at (a little behind the
+/// thing's middle, so the thing is in the middle of the picture) and how far off. `--go` and a
+/// script's `go:` stand there.
+pub fn camera_on(f: &Found) -> ((f32, f32), f32) {
+    ((f.middle().x, f.middle().y + f.dist * 0.08), f.dist)
+}
+
 /// A thing's name with what it is in before it: "Works: coke furnace, at each new look".
 pub fn full_name(all: &[Found], i: usize) -> String {
     match all[i].within {
