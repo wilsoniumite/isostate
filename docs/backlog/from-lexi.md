@@ -167,6 +167,11 @@ All three typed in a sandbox on island 39 (6 families, the game's rules, the new
 104. The train should consist of one engine connected to a small number of carts, model the engine and a few carts (maybe a coal one, a passenger, goods?), then make it so a train puts these together with bendable connections, one train might be engine - coal - goods - goods, another might be engine - passenger, a third might be train - coal - passenger - passenger - passenger. I'll leave it up to your discretion of what makes the most sense in terms of what carts to model and how trains can be composed, just make sure they're never too long (five?) and that the trains handle curves of the track well, and remember to always add new models to the test island as well. You can check historical trains for inspiration for how to compose them. I'd like one engine modelled similar to 1868 - CP No. 60 and UP No. 119 - American Type (the big round long nose is a must) and give the passenger one some nice vintage colour and look, like burgundy.
 105. Keeping or beginning a new save buttons (when overwriting a save) don't work, only Enter and Esc does
 
+### The thirteenth batch (2 December 2026)
+
+106. I think that it should display someplace in game what save you're playing. If you're playing as a family it should say "[family] Family" and if you're in the free play it should say "Simulation [name of save]", thoughts?, not sure where it makes sense to place it though, top left makes sense but is taken by the version, maybe above the clock?
+107. The ability to rename saves, and a pop-up to name your family when first starting a new family save (family saves will automatically take on the "[family] Family" naming convention unless you manually rename it)
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
