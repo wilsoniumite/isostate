@@ -174,6 +174,8 @@ struct Args {
     showcase: bool,
     /// the camera on a thing at the showcase, found by its name (showcase/find.rs)
     go: Option<String>,
+    /// the camera on a town of the game by its name (`--town`)
+    town: Option<String>,
     /// print everything at the showcase and where it is, and stop
     list: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
@@ -281,6 +283,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
+  --town NAME          open with the camera on the town NAME names, as the island named it: the
+                       first whose name is NAME, or begins with it, or has it in it, in any
+                       case (\"--town sand\" finds Sandmere); --at, --dist and the rest still move it
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
                        of tools under the clock changes the island by hand (money, people,
@@ -505,6 +510,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         sandbox: false,
         showcase: false,
         go: None,
+        town: None,
         list: false,
         family: false,
         to: None,
@@ -589,6 +595,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--sandbox" => a.sandbox = true,
             "--showcase" => a.showcase = true,
             "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
+            "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
             "--families" => {
@@ -1336,6 +1343,21 @@ fn main() {
     let island = (((x0 + x1) * 0.5, (z0 + z1) * 0.5 + 4.0), (x1 - x0).max((z1 - z0) * 1.5) * 1.05);
     // the showcase opens over the fair's first districts
     let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
+    // --town: the camera on a town of the game, found by its name, as the island named it
+    let town_at = args.town.as_ref().map(|words| match town_named(&r.header.towns, words) {
+        Some(i) => {
+            let t = &r.header.towns[i];
+            let (x, z) = cen[t.node];
+            let when = if t.founded > r.y0 { format!(", founded in {}", t.founded) } else { String::new() };
+            eprintln!("--town: {}{when}, at {x:.1},{z:.1}", t.name);
+            (x, z + 1.0)
+        }
+        None => {
+            let some: Vec<&str> = r.header.towns.iter().take(12).map(|t| t.name.as_str()).collect();
+            eprintln!("--town: no town of this game is called {words:?}; its towns include {}", some.join(", "));
+            std::process::exit(1);
+        }
+    });
     // --go: the camera on a thing at the showcase, found by its name
     let went = match (&args.go, &showing) {
         (Some(words), Some(show)) => match showcase::find::find(&show.found, words) {
@@ -1350,8 +1372,8 @@ fn main() {
         },
         _ => None,
     };
-    let look_at = args.at.or(went.map(|w| w.0)).or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
-    let dist = args.dist.or(went.map(|w| w.1)).unwrap_or(if home.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
+    let look_at = args.at.or(town_at).or(went.map(|w| w.0)).or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
+    let dist = args.dist.or(went.map(|w| w.1)).unwrap_or(if home.is_some() || town_at.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
     let orbit = Orbit {
         target: Vec3::new(look_at.0, world::height_at(&g, look_at.0, look_at.1).max(0.0), look_at.1),
         yaw: args.yaw.to_radians(),
@@ -1603,6 +1625,18 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
     let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));
     note::About { island, settings, anew, kept_in, folder }
+}
+
+/// The town the words name (`--town`), by the name the island gave it: the first whose name is the
+/// words, in any case, else the first whose name begins with them, else the first that has them in
+/// it (Lexi, 2 December 2026: a town found by command, as the showcase finds its things).
+fn town_named(towns: &[replay::Town], words: &str) -> Option<usize> {
+    let w = words.trim().to_lowercase();
+    if w.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = towns.iter().map(|t| t.name.to_lowercase()).collect();
+    names.iter().position(|n| *n == w).or_else(|| names.iter().position(|n| n.starts_with(&w))).or_else(|| names.iter().position(|n| n.contains(&w)))
 }
 
 /// What a game was begun from, enough to begin it again: the island, its families, its land and
@@ -3972,7 +4006,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4019,6 +4053,21 @@ mod tests {
         let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
         assert_eq!(plain.words(), "the settled island, the island as it comes");
         assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
+    }
+
+    /// A town found by its name: whole first, then its start, then a part of it, in any case.
+    #[test]
+    fn a_town_is_found_by_its_name_or_the_start_of_it() {
+        let towns: Vec<replay::Town> = ["Sandmere", "Sandford", "Kelside", "Upper Kelside"].iter().enumerate().map(|(i, n)| serde_json::from_value(serde_json::json!({"name": n, "node": i, "founded": 1700})).unwrap()).collect();
+        assert_eq!(town_named(&towns, "sandford"), Some(1));
+        assert_eq!(town_named(&towns, "Sand"), Some(0));
+        assert_eq!(town_named(&towns, " KELSIDE "), Some(2));
+        assert_eq!(town_named(&towns, "upper"), Some(3));
+        assert_eq!(town_named(&towns, "side"), Some(2));
+        assert_eq!(town_named(&towns, "Glenwick"), None);
+        assert_eq!(town_named(&towns, ""), None);
+        assert_eq!(args("--new --town Sandmere").unwrap().town.as_deref(), Some("Sandmere"));
+        assert!(args("--town").is_err() && args("--town --new").is_err());
     }
 
     /// Two pictures compared as numbers: how many pixels changed, how much, and where.
