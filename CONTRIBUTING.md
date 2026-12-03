@@ -7,8 +7,11 @@ Contributors so far:
 | Who | Branch | Notes page | Since |
 |---|---|---|---|
 | Lexi (playtesting, and the game's surface: interface, words, look) | `contrib/lexi` | [docs/backlog/from-lexi.md](docs/backlog/from-lexi.md) | 29 November 2026 |
+| Lexi's experiments (what wants Stella's word first) | `contrib/lexperimental` | [docs/backlog/from-lexperimental.md](docs/backlog/from-lexperimental.md) | 3 December 2026 |
 
 Adding someone means a row here, a branch `contrib/<name>` made from `main`, and a page `docs/backlog/from-<name>.md` like Lexi's.
+
+**Lexi's two branches** (Stella's suggestion, 3 December 2026). `contrib/lexi` holds what Stella can always take: the things under "Fair game" below. `contrib/lexperimental` holds what wants her word first: anything under "Ask Stella first", and tries that are bold or not yet proven. On it, those things may be changed without asking first; they wait there until Stella takes them in or not. Golden hashes are never updated on either branch. The experimental branch was made from `contrib/lexi` and takes it in after every change there, never the other way, so it always holds all of `contrib/lexi` and Lexi plays it. A session on it merges `origin/contrib/lexi` in after `origin/main` at the start. Lexi's notes are filed on `contrib/lexi`, whichever branch builds them. `python tools/contrib.py --base origin/contrib/lexi` lists only what the experimental branch adds.
 
 ## The two directions
 
@@ -36,7 +39,7 @@ When Claude works for a contributor, this is the routine. Tell the session "work
 
 ### Lexi's own PC: `C:\Isostate\Isostate.exe`
 
-Lexi keeps her branch in `C:\Isostate` and plays it from `Isostate.exe` in that folder. A session working in that folder keeps the program in step with the branch: **whenever the branch there changes** (`origin/main` merged in, a pull, a change of your own), before you stop:
+Lexi keeps her branch in `C:\Isostate` and plays it from `Isostate.exe` in that folder. Since 3 December the folder is on `contrib/lexperimental`, which holds all of `contrib/lexi` (a clone still on `contrib/lexi` changes over once with `git fetch origin` and `git checkout -b contrib/lexperimental origin/contrib/lexperimental`). A session working in that folder keeps the program in step with the branch: **whenever the branch there changes** (`origin/main` or `origin/contrib/lexi` merged in, a pull, a change of your own), before you stop:
 
 1. Ask Lexi to close the game if it is open (Windows will not replace a program that is running).
 2. Build it: `cargo build -p isostate-viewer --release`.
