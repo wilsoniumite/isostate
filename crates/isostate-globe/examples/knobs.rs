@@ -281,10 +281,13 @@ fn main() {
             if let Some(p) = &r.planet {
                 img.blit(&frame(p, fw, fh, &format!("{} SEED {}", k + 1, seed)), x, y);
             }
-            // the knobs under the frame, in lines of about 60 letters
+            // the knobs under the frame as they were set (clamped), in lines of
+            // about 60 letters
             let mut line = String::new();
             let mut ly = y + 2 * fh + 22;
-            for part in spec.split(',') {
+            let named: Vec<&str> = spec.split(',').filter_map(|kv| kv.split_once('=').map(|(k, _)| k)).collect();
+            let shown: Vec<String> = KNOBS.iter().filter(|k| named.contains(&k.key)).map(|k| format!("{}={}", k.key, value_text(k.get(&s)))).collect();
+            for part in shown.iter() {
                 if line.len() + part.len() > 64 {
                     img.text(x + 2, ly, &line, 2, [40, 40, 40]);
                     ly += 13;

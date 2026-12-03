@@ -134,7 +134,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 15] = [
+pub const KNOBS: [Knob; 12] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -144,7 +144,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 350.0,
         high: 1500.0,
         whole: false,
-        ends: "small: an area crosses 90 degrees, pole to equator, and the continents are sky-small; large: an area holds one climate, Earth-like belts",
+        ends: "150 km: half the ball is land (the least it may keep), an area spans 90 degrees, ice on a fifth of the land; 1500 km: many small continents, an area crosses 9 degrees",
         read: |s| s.radius_km,
         write: |s, v| {
             s.radius_km = v;
@@ -163,7 +163,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 0.30,
         high: 0.90,
         whole: false,
-        ends: "low: peaks and ridges as islands in a world ocean; high: a world of land with seas in its basins",
+        ends: "0.1: scattered continents in a world ocean, wetter and more tropical; 0.9: the sea sinks to the old ocean floor, land stands up to 10 km and half of it is under ice",
         read: |s| s.land_share,
         write: |s, v| s.land_share = v.max(least_land(s.radius_km)),
     },
@@ -176,7 +176,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 0.36,
         high: 0.85,
         whole: false,
-        ends: "low: one small craton, the rest of the land raised ocean floor; high: the ocean is a few narrow seaways",
+        ends: "0.05: the old continents stand as high icy plateaus among raised ocean floor; 0.85: low, flat continents and narrow seas",
         read: |s| s.continental_share,
         write: |s, v| s.continental_share = v,
     },
@@ -189,7 +189,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 7.0,
         high: 30.0,
         whole: true,
-        ends: "few: broad, slow-built continents; many: a shattered crust of small blocks and many belts",
+        ends: "2: one long continent, dry at heart; 30: many small high blocks, three fifths of the land polar",
         read: |s| s.plates as f64,
         write: |s, v| s.plates = v as usize,
     },
@@ -202,7 +202,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "slow: the supercontinent barely breaks; fast: continents cross the globe and pile into high belts",
+        ends: "0.2: the first continents barely part; 3: they cross the ball and pile into high, icy belts",
         read: |s| s.speed_max_km / SPEED_MAX_KM,
         write: |s, v| {
             s.speed_min_km = SPEED_MIN_KM * v;
@@ -216,11 +216,12 @@ pub const KNOBS: [Knob; 15] = [
         unit: "eras",
         low: 1.0,
         default: 10.0,
-        // each era costs a tenth of the default's time: 20 eras took 1.9 to
-        // 2.2 times as long alone, and more beside other costly knobs
-        high: 15.0,
+        // each era costs about a tenth of the default's time: 20 eras took 1.9
+        // to 2.2 times as long alone, and 15 beside no squeeze and the other
+        // costly knobs 3.1 times (processor time); 12 there 2.6 times
+        high: 12.0,
         whole: true,
-        ends: "young: the first supercontinent just broken; old: many cycles of gathering and breaking",
+        ends: "1: the first supercontinent just broken into rafts; 12: gathered and broken again",
         read: |s| s.eras as f64,
         write: |s, v| s.eras = v as usize,
     },
@@ -233,7 +234,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 4.0,
         high: 40.0,
         whole: true,
-        ends: "none: no chains of volcanoes; many: the ocean floor dotted with swells and seamounts",
+        ends: "0 or 40: a subtle knob; more hotspots thicken the crust they pass and shift the coasts a little",
         read: |s| s.hotspots as f64,
         write: |s, v| s.hotspots = v as usize,
     },
@@ -246,22 +247,9 @@ pub const KNOBS: [Knob; 15] = [
         default: 0.0,
         high: 2.0,
         whole: true,
-        ends: "one: a single land breaking up; two: two far apart, which may meet again",
+        ends: "1: one land breaking up, drier; 2: two far apart (0 lets the seed choose)",
         read: |s| s.supercontinents as f64,
         write: |s, v| s.supercontinents = v as usize,
-    },
-    Knob {
-        name: "Mountains",
-        key: "mountains",
-        moves: "belt_keep (the share of crust pushed into a collision that piles up)",
-        unit: "share",
-        low: 0.1,
-        default: 0.5,
-        high: 1.0,
-        whole: false,
-        ends: "low: worn hills where continents met; high: walls of high mountains",
-        read: |s| s.belt_keep,
-        write: |s, v| s.belt_keep = v,
     },
     Knob {
         name: "Axial tilt",
@@ -272,7 +260,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 23.4,
         high: 90.0,
         whole: false,
-        ends: "none: no seasons, fixed belts; on its side: wild seasons, the rain belt sweeping far from the equator",
+        ends: "0: no seasons, polar caps of ice and tundra; 90: wild seasons, much of the land continental (D) and almost no ice",
         read: |s| s.climate.tilt_deg,
         write: |s, v| s.climate.tilt_deg = v,
     },
@@ -285,7 +273,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 0.0,
         high: 20.0,
         whole: false,
-        ends: "cold: an ice age, glaciers to the tropics; warm: a hothouse, jungle to high latitudes and no ice",
+        ends: "-20: a snowball, all polar and four fifths under ice; +20: a hothouse desert, no ice, the best area near 60 degrees",
         read: |s| s.climate.warmth_c,
         write: |s, v| s.climate.warmth_c = v,
     },
@@ -298,7 +286,7 @@ pub const KNOBS: [Knob; 15] = [
         default: 1.0,
         high: 4.0,
         whole: false,
-        ends: "dry: a desert world with green only on the windward slopes; wet: forest nearly everywhere",
+        ends: "0.1: four fifths desert, the rest polar; 4: deserts gone, forest and wet tropics",
         read: |s| s.climate.rain,
         write: |s, v| s.climate.rain = v,
     },
@@ -311,34 +299,8 @@ pub const KNOBS: [Knob; 15] = [
         default: 1.0,
         high: 1.5,
         whole: false,
-        ends: "none: Earth's sky on a small ball, every coast maritime and no dry hearts; strong: even small lands have deserts in their hearts",
+        ends: "0: Earth's distances on the small ball, every coast maritime, almost no D, more tundra; 1.5: even small lands dry at heart",
         read: |s| s.climate.squeeze,
         write: |s, v| s.climate.squeeze = v,
-    },
-    Knob {
-        name: "Monsoons",
-        key: "monsoons",
-        moves: "climate.monsoon",
-        unit: "",
-        low: 0.0,
-        default: 1.5,
-        high: 5.0,
-        whole: false,
-        ends: "none: the belts' winds alone; strong: summer air drawn deep onto the land, wet summers and dry winters",
-        read: |s| s.climate.monsoon,
-        write: |s, v| s.climate.monsoon = v,
-    },
-    Knob {
-        name: "Ice ages",
-        key: "ice_ages",
-        moves: "climate.glacial_c (how much colder the glacial maximum was; its ice lingers today where summers stay cold)",
-        unit: "C",
-        low: 0.0,
-        default: 6.0,
-        high: 15.0,
-        whole: false,
-        ends: "none: no ice sheets left from the past; deep: ice sheets from the last cold still lie over the high latitudes",
-        read: |s| s.climate.glacial_c,
-        write: |s, v| s.climate.glacial_c = v,
     },
 ];
