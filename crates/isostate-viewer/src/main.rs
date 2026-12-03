@@ -1278,8 +1278,9 @@ fn main() {
     };
     let mut g = world::build_ground(&r);
     if let Some(show) = &showing {
-        // each swatch of ground its own through and through, with bent edges
+        // each swatch of ground its own through and through, square to its straight edges
         showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
+        g.squares = show.fair.squares();
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {

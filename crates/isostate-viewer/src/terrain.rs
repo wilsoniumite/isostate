@@ -182,6 +182,10 @@ pub struct PatchworkParams {
     /// 1 when the map view has cells whose tint lies on built ground only
     /// (`overlay::Lie`): the shader then reads the lower half of the overlay's texture
     pub overlay_built: f32,
+    /// the showcase's row of squares of ground (`world::Squares`): its first corner and its far
+    /// one, in cells; and each square's side, 0 for none
+    pub squares: Vec4,
+    pub square_side: f32,
     /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
     /// leaves the shore where the mesh crosses the tide, as it was drawn before
     pub sea_shore: f32,
@@ -345,7 +349,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g) }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless

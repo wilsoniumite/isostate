@@ -411,7 +411,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         height[k] = if by_sea { 0.3 } else if river < f32::MAX { river + 0.25 } else { LEVEL - 0.5 };
     }
     let (w, h) = (m.w(), m.h());
-    // the swatch of marsh: its nodes wet, as far as its bent edges reach (fair::bend)
+    // the swatch of marsh: its nodes wet, to its square's edges
     let mut wet: Vec<u8> = m.at.iter().map(|&c| if c == 'f' { crate::newland::WET_MARSH } else { 0 }).collect();
     // a river through a fen runs through marsh, not through a strip of dry ground of its own
     for k in 0..fw * fh {

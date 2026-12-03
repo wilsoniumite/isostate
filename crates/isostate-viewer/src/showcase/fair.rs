@@ -2,11 +2,12 @@
 //! `D` ground.
 //!
 //! Along its top a row of swatches, two cells a side of each kind of ground
-//! (`SWATCHES`), their edges bent so that they meet as the country's own ground
-//! does and not along a grid (`bend`, Lexi, 3 December 2026: "make the test
-//! island ground types twice as large, with the distortion to avoid looking too
-//! grid like"), and the depot, where the carts, the boats and the trains stand
-//! still. Below,
+//! (`SWATCHES`), each square and of its kind to its straight edges, which the
+//! game's ground is nowhere else (`squares`; Lexi, 3 December 2026: "make the
+//! test island ground types twice as large", and of the twisting that keeps the
+//! game's ground from a grid, "the biome *didn't* look like a grid when it would
+//! be better that it did (in this one case)"), and the depot, where the carts,
+//! the boats and the trains stand still. Below,
 //! every contact sheet of the lab (`isostate_gen::sheets::SHEETS`) laid out as
 //! a block of its cells, rows and columns as the sheet has them, each cell as
 //! wide as what it holds or as its label at the closest the camera comes, and
@@ -463,26 +464,22 @@ impl Fair {
     }
 }
 
-/// A spot moved a little this way and that by a slow noise and a quicker one, up to some 0.4 of a
-/// cell: the swatches are squares of the spots so moved, so their edges wind as the country's do.
-pub fn bend(p: Vec2) -> Vec2 {
-    let n = crate::world::vnoise;
-    p + Vec2::new(
-        0.3 * n(p.x * 1.3, p.y * 1.3, 811) + 0.1 * n(p.x * 4.1, p.y * 4.1, 813),
-        0.3 * n(p.x * 1.3 + 5.2, p.y * 1.3 + 1.7, 817) + 0.1 * n(p.x * 4.1 + 2.3, p.y * 4.1 + 9.1, 819),
-    )
-}
-
 impl Fair {
-    /// The swatch a spot of the map is on, by its place in `swatches`: the one whose square holds
-    /// the spot bent (`bend`).
+    /// The swatch a spot of the map is on, by its place in `swatches`: the one whose square holds it.
     pub fn swatch_at(&self, x: f32, z: f32) -> Option<usize> {
-        let b = bend(Vec2::new(x, z));
         let side = SWATCH as f32;
-        self.swatches.iter().position(|s| b.x >= s.lo.x && b.x < s.lo.x + side && b.y >= s.lo.y && b.y < s.lo.y + side)
+        self.swatches.iter().position(|s| x >= s.lo.x && x < s.lo.x + side && z >= s.lo.y && z < s.lo.y + side)
     }
 
-    /// The box the swatches' bent edges stay within, in cells.
+    /// The swatches as the ground draws them: a row of squares, each read at its middle.
+    pub fn squares(&self) -> crate::world::Squares {
+        match (self.swatches.first(), self.swatches.last()) {
+            (Some(a), Some(b)) => crate::world::Squares { lo: a.lo, hi: b.lo + Vec2::splat(SWATCH as f32), side: SWATCH as f32 },
+            _ => crate::world::Squares::default(),
+        }
+    }
+
+    /// The box round the swatches whose parcels are given their ground, in cells.
     fn swatches_box(&self) -> Option<(Vec2, Vec2)> {
         let (a, b) = (self.swatches.first()?, self.swatches.last()?);
         Some((a.lo - Vec2::splat(0.6), b.lo + Vec2::splat(SWATCH as f32 + 0.6)))
@@ -497,20 +494,39 @@ impl Fair {
     }
 }
 
-/// Give each parcel of the field system near the swatches the ground of the swatch its point lies
-/// in once bent (`Fair::swatch_at`), or of the fair's ground round them, and that alone: a parcel
-/// takes its open land from the four cells round it, blended (`world::Land::blend`), which would
-/// smear each swatch into its neighbours over a cell. So each swatch is its ground through and
-/// through, and meets the next along a winding line of fields.
+/// Give each parcel of the field system near the swatches the ground of the cell its own point lies
+/// in, or of the fair's ground round them, and that alone: a parcel takes its open land from the
+/// four cells round it, blended (`world::Land::blend`), which would smear each swatch into its
+/// neighbours over a cell. The ground then reads each swatch at its middle (`Fair::squares`), so
+/// it is its ground to its straight edges; a parcel that lies across the row's edge is the
+/// ground's outside it.
 pub fn shape_swatches(fair: &Fair, land: &mut crate::world::Land, r: &crate::replay::Replay) {
     let Some((lo, hi)) = fair.swatches_box() else { return };
     let (w, h) = (r.w, r.h);
+    let sq = fair.squares();
+    // how near the row's edge a parcel's point must lie to reach out of it, in cells
+    const EDGE: f32 = 0.6;
     for i in 0..land.at.len() {
         let at = land.at[i];
         if at.x < lo.x || at.y < lo.y || at.x > hi.x || at.y > hi.y || land.area[i] <= 0.0 {
             continue;
         }
-        let b = bend(at);
+        // a parcel whose point lies in a swatch near the row's edge reaches out of it: it is the
+        // ground's round the row, so that the row's edge is the squares' own straight one (inside
+        // the row the ground is read at each square's middle, which only parcels well in decide)
+        let mut b = at;
+        if sq.middle(at.x, at.y).is_some() {
+            if at.y - sq.lo.y < EDGE {
+                b.y = sq.lo.y - 0.5;
+            } else if sq.hi.y - at.y < EDGE {
+                b.y = sq.hi.y + 0.5;
+            }
+            if at.x - sq.lo.x < EDGE {
+                b.x = sq.lo.x - 0.5;
+            } else if sq.hi.x - at.x < EDGE {
+                b.x = sq.hi.x + 0.5;
+            }
+        }
         let cell = (b.y.floor().clamp(0.0, h as f32 - 1.0) as usize) * w + b.x.floor().clamp(0.0, w as f32 - 1.0) as usize;
         if r.terrain[cell] == 0 {
             continue;
@@ -563,15 +579,20 @@ mod tests {
         let fair = plan(&m, &look.palette);
         assert_eq!(fair.blocks.len(), sheets().len() + WorksKind::ALL.len());
         assert_eq!(fair.swatches.len(), SWATCHES.len());
-        // each swatch is found by a spot in its middle, and the swatches' edges are bent: along a
-        // line between two of them, some spots fall in each
+        // each swatch is found by a spot in its middle; the ground reads every spot of a swatch at
+        // its middle, and the swatches meet along straight lines
+        let squares = fair.squares();
         for (k, s) in fair.swatches.iter().enumerate() {
             let mid = s.lo + Vec2::splat(SWATCH as f32 * 0.5);
             assert_eq!(fair.swatch_at(mid.x, mid.y), Some(k), "{}", s.name);
+            for (a, b) in [(0.01, 0.01), (1.99, 0.5), (0.3, 1.99)] {
+                assert_eq!(squares.middle(s.lo.x + a, s.lo.y + b), Some((mid.x, mid.y)), "{}", s.name);
+            }
         }
         let x = fair.swatches[1].lo.x;
-        let sides: Vec<Option<usize>> = (0..40).map(|j| fair.swatch_at(x, fair.swatches[1].lo.y + 0.2 + 1.6 * j as f32 / 40.0)).collect();
-        assert!(sides.contains(&Some(0)) && sides.contains(&Some(1)), "{sides:?}");
+        assert!((0..40).all(|j| fair.swatch_at(x - 0.001, fair.swatches[1].lo.y + 0.05 * j as f32) == Some(0)));
+        assert!((0..40).all(|j| fair.swatch_at(x, fair.swatches[1].lo.y + 0.05 * j as f32) == Some(1)));
+        assert_eq!(squares.middle(x, fair.swatches[1].lo.y - 0.01), None);
         // every sheet the lab has, but the one left out, is at the fair
         for i in sheets() {
             assert!(fair.blocks.iter().any(|b| matches!(b.source, Source::Sheet(s) if s == i)), "{} is not at the fair", SHEETS[i].name);

@@ -77,6 +77,10 @@ struct PatchworkParams {
     // 1 when the map view has cells whose tint lies on built ground only
     // (overlay.rs `Lie`): the lower half of the overlay's texture is then read
     overlay_built: f32,
+    // the showcase's row of squares of ground (world::Squares): its first
+    // corner and its far one, in cells; and each square's side, 0 for none
+    squares: vec4<f32>,
+    square_side: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
@@ -1589,7 +1593,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // its class this year and what does not change about it, from the parcel
     // textures (world::Land::index): the CPU decides the class of every
     // parcel (world::year_land) and the shader only looks it up
-    let pt = parcel_texel(bl.i, bl.j, pc.id);
+    // in one of the showcase's squares, what the ground is is read at the
+    // square's middle, so that it is one kind to its straight edges
+    // (world::Squares, world::place_at)
+    var cp = p;
+    var pt = parcel_texel(bl.i, bl.j, pc.id);
+    if (ground.square_side > 0.0 && p.x >= ground.squares.x && p.y >= ground.squares.y && p.x < ground.squares.z && p.y < ground.squares.w) {
+        cp = ground.squares.xy + (floor((p - ground.squares.xy) / ground.square_side) + 0.5) * ground.square_side;
+        let cbl = locate(to_block(cp));
+        let cpc = cut(cbl, whole, 0u, PARCEL_LEVEL);
+        pt = parcel_texel(cbl.i, cbl.j, cpc.id);
+    }
     let yp = textureLoad(year_parcels, pt, 0);
     let fp = textureLoad(fixed_parcels, pt, 0);
     let own_cls = u32(round(yp.x * 255.0));
@@ -1626,7 +1640,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // the line, as the grass below it has gone rough toward it
             heathy = 0.5 + 0.5 * smoothstep(0.0, 0.12, above);
         } else {
-            let f = textureSampleLevel(land_field, land_field_sampler, edge_warp(p) / vec2<f32>(ground.width, ground.height), 0.0).rg + vec2<f32>(edge_fray(p));
+            let f = textureSampleLevel(land_field, land_field_sampler, edge_warp(cp) / vec2<f32>(ground.width, ground.height), 0.0).rg + vec2<f32>(edge_fray(cp));
             wooded = wood_depth(f.x);
             heathy = clamp(f.y, 0.0, 1.0);
             let under = u32(round(yp.w * 255.0));

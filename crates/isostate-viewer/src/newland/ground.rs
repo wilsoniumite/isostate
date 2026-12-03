@@ -17,7 +17,7 @@
 
 use bevy::math::{Vec2, Vec3};
 
-use super::{NewLand, WET_MARSH};
+use super::NewLand;
 use crate::meshkit::Builder;
 use crate::rivers::River;
 use crate::world::VRES;
@@ -157,6 +157,15 @@ impl NewLand {
         (at(i, j) * (1.0 - tx) + at(i + 1, j) * tx) * (1.0 - ty) + (at(i, j + 1) * (1.0 - tx) + at(i + 1, j + 1) * tx) * ty
     }
 
+    /// A spot's value of `v`, read between the nodes.
+    fn mean_at(&self, x: f32, y: f32, v: &[f32]) -> f32 {
+        let (fx, fy) = ((x * self.fine as f32 - 0.5).clamp(0.0, self.fw as f32 - 1.001), (y * self.fine as f32 - 0.5).clamp(0.0, self.fh as f32 - 1.001));
+        let (i, j) = (fx.floor() as usize, fy.floor() as usize);
+        let (tx, ty) = (fx - i as f32, fy - j as f32);
+        let at = |i: usize, j: usize| v[j * self.fw + i];
+        (at(i, j) * (1.0 - tx) + at(i + 1, j) * tx) * (1.0 - ty) + (at(i, j + 1) * (1.0 - tx) + at(i + 1, j + 1) * tx) * ty
+    }
+
     /// The level of lake `id` (its number plus 1, as the nodes have it), in metres.
     fn lake_level(&self, id: u8) -> f32 {
         self.lakes.get(id as usize - 1).map_or(0.0, |l| l.level)
@@ -181,7 +190,9 @@ pub struct Laid {
     /// the rivers' beds were cut. Nothing reads it yet but the tests: it is
     /// what the thresholds will be written in when they are put into metres.
     pub metres: Vec<f32>,
-    /// Per vertex: 1 on marsh, falling to 0 off it. The ground's mesh carries
+    /// Per vertex: 1 on marsh as it is drawn, falling to 0 off it: the
+    /// simulation's marsh, less what lies low by an open sea, where the
+    /// waves would make it a beach (`marsh.rs`). The ground's mesh carries
     /// it to the shader, which paints the marsh (terrain.rs); the land's
     /// classes do not read it yet (the design's stage 3).
     pub marsh: Vec<f32>,
@@ -992,7 +1003,9 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let t0 = std::time::Instant::now();
     let metres: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.metres_at(at(k).0, at(k).1)).collect();
     let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
-    let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] == WET_MARSH)).collect();
+    // the marsh as drawn: all of it inland, and by the sea only where the sea is sheltered (marsh.rs)
+    let drawn = super::marsh::marsh(l).drawn;
+    let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.mean_at(at(k).0, at(k).1, &drawn)).collect();
     let mut hgt: Vec<f32> = metres.iter().map(|&m| units(m)).collect();
     smooth_sea_floor(&metres, &mut hgt, gw, gh);
     let narrow = smooth_narrow_shores(l, &metres, &mut hgt, gw, gh, terrain);

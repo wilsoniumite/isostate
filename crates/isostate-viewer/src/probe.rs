@@ -116,7 +116,7 @@ pub fn run(p: Probe, r: &Replay, g: &Ground) -> String {
             out
         }
         Probe::Shore => shore(r, g),
-        Probe::Marsh => marsh(g),
+        Probe::Marsh => marsh(r, g),
     }
 }
 
@@ -246,7 +246,7 @@ const ON_MARSH: f32 = 0.5;
 /// is all salt to 0.1 and none past 0.4).
 const SALT_REACH: f32 = 0.25;
 
-fn marsh(g: &Ground) -> String {
+fn marsh(r: &Replay, g: &Ground) -> String {
     let Some(laid) = g.laid.as_ref() else {
         return "this is the old kind of island, which has no marsh".to_string();
     };
@@ -290,7 +290,64 @@ fn marsh(g: &Ground) -> String {
     let all: usize = found.iter().map(|f| f.0).sum();
     // a vertex stands for a square of the mesh, an eighth of a cell (250 m) a side
     let km2 = |n: usize| n as f32 * (2.0 / res) * (2.0 / res);
-    let mut out = format!("{} marshes, {:.1} square km in all, {:.1}% of the land's vertices", found.len(), km2(all), 100.0 * all as f32 / land as f32);
+    let mut out = String::new();
+    if let Some(l) = r.land.as_deref() {
+        // the simulation's marsh, and how much of what lies low by the sea is drawn (newland::marsh)
+        let m = crate::newland::marsh::marsh(l);
+        let node_km2 = 0.25;
+        let all = l.wet.iter().filter(|&&w| w == crate::newland::WET_MARSH).count();
+        let by_sea = m.by_sea.iter().filter(|&&b| b).count();
+        let kept = (0..m.drawn.len()).filter(|&n| m.by_sea[n] && m.drawn[n] >= 0.5).count();
+        let mut bins = [0usize; 6];
+        for n in (0..m.drawn.len()).filter(|&n| m.by_sea[n]) {
+            bins[((m.exposure[n] / 0.1) as usize).min(5)] += 1;
+        }
+        out.push_str(&format!(
+            "the simulation's marsh: {all} nodes, {:.1} square km; {by_sea} of them low by the sea, of which {kept} are drawn, where the sea beside them is sheltered (its exposure under {:.2}: 0 closed in, a half an open coast)\n  the sea's exposure beside them, by tenths: {}\n",
+            all as f32 * node_km2,
+            0.5 * (crate::newland::marsh::EXPOSED_FROM + crate::newland::marsh::EXPOSED),
+            bins.iter().enumerate().map(|(i, b)| format!("{}{}: {b}", i as f32 / 10.0, if i == 5 { "+" } else { "" })).collect::<Vec<_>>().join(", ")
+        ));
+        // the longest stretches of what is left out, each a run of nodes touching
+        let out_of = |n: usize| m.by_sea[n] && m.drawn[n] < 0.5;
+        let mut seen = vec![false; m.drawn.len()];
+        let mut runs: Vec<(usize, f32, f32, f32)> = Vec::new();
+        for start in (0..m.drawn.len()).filter(|&n| out_of(n)) {
+            if seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            let mut stack = vec![start];
+            let (mut k, mut sx, mut sy, mut se) = (0usize, 0.0f32, 0.0f32, 0.0f32);
+            while let Some(n) = stack.pop() {
+                let p = l.node_xy(n);
+                k += 1;
+                sx += p.x;
+                sy += p.y;
+                se += m.exposure[n];
+                let (i, j) = ((n % l.fw) as isize, (n / l.fw) as isize);
+                for (a, b) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                    let (u, v) = (i + a, j + b);
+                    if u >= 0 && v >= 0 && (u as usize) < l.fw && (v as usize) < l.fh {
+                        let q = v as usize * l.fw + u as usize;
+                        if out_of(q) && !seen[q] {
+                            seen[q] = true;
+                            stack.push(q);
+                        }
+                    }
+                }
+            }
+            runs.push((k, sx / k as f32, sy / k as f32, se / k as f32));
+        }
+        runs.sort_by(|a, b| b.0.cmp(&a.0));
+        if !runs.is_empty() {
+            out.push_str("  left out, by an open sea, the longest stretches (--at X,Z):\n");
+        }
+        for &(k, x, y, e) in runs.iter().take(5) {
+            out.push_str(&format!("    {k} nodes at {x:.2},{y:.2}, the sea's exposure {e:.2}\n"));
+        }
+    }
+    out.push_str(&format!("drawn: {} marshes, {:.1} square km in all, {:.1}% of the land's vertices", found.len(), km2(all), 100.0 * all as f32 / land as f32));
     out.push_str(if found.is_empty() { "\n" } else { "; the largest, each with where to put the camera (--at X,Z):\n" });
     for &(n, x, z, salt) in found.iter().take(12) {
         let by_sea = salt * 3 >= n;

@@ -113,6 +113,33 @@ pub struct Ground {
     pub worn: crate::network::Worn,
     /// The roads' courses, fixed the year each is first drawn (`road_course`).
     pub courses: crate::road_course::Courses,
+    /// A row of squares each of one kind of ground to its straight edges (the showcase's
+    /// swatches); none in a game.
+    pub squares: Squares,
+}
+
+/// A row of squares of ground, each of one kind to its straight edges: what a spot in one is
+/// drawn as is read at the square's middle, so neither its parcels' own lines nor the wood's
+/// and the heath's lobes cross its edge (the showcase's swatches; Lexi, 3 December 2026: the
+/// ground types should look like a grid "in this one case"). `side` 0 is none.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Squares {
+    /// the row's first corner and its far corner, in cells
+    pub lo: Vec2,
+    pub hi: Vec2,
+    /// each square's side, in cells
+    pub side: f32,
+}
+
+impl Squares {
+    /// The middle of the square a spot lies in, if it lies in one.
+    pub fn middle(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        if self.side <= 0.0 || x < self.lo.x || z < self.lo.y || x >= self.hi.x || z >= self.hi.y {
+            return None;
+        }
+        let snap = |v: f32, lo: f32| lo + ((v - lo) / self.side).floor() * self.side + 0.5 * self.side;
+        Some((snap(x, self.lo.x), snap(z, self.lo.y)))
+    }
 }
 
 /// Land height in world units (one unit = one 2 km cell) from the stored elevation byte.
@@ -360,7 +387,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default() }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default() }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.
@@ -1774,6 +1801,9 @@ pub struct Place {
 }
 
 pub fn place_at(g: &Ground, fx: f32, fy: f32) -> Place {
+    // (in one of the showcase's squares, everything but the snow is read at its middle)
+    let snow = height_at(g, fx, fy) > summer_snow_line(fx, fy);
+    let (fx, fy) = g.squares.middle(fx, fy).unwrap_or((fx, fy));
     let (bl, pc, _) = fields::parcel(Vec2::new(fx, fy));
     let l = &g.land;
     let (qx, qz) = edge_warp(fx, fy);
@@ -1785,7 +1815,7 @@ pub fn place_at(g: &Ground, fx: f32, fy: f32) -> Place {
         tx: (u - i).clamp(0.0, 1.0),
         ty: (v - j).clamp(0.0, 1.0),
         fray: edge_fray(fx, fy),
-        snow: height_at(g, fx, fy) > summer_snow_line(fx, fy),
+        snow,
     }
 }
 

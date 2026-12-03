@@ -18,6 +18,7 @@
 //! meeting place on dry and level ground (`middles`).
 
 mod ground;
+pub mod marsh;
 mod middles;
 #[cfg(test)]
 mod on_islands;
