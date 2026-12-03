@@ -12,22 +12,24 @@ use isostate_core::mat::Mat;
 use isostate_core::*;
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert!(!default_params().people.shelves_go);
-    assert!(game_params().people.shelves_go);
-    // a port run's params.json does not mention it
-    let j = serde_json::to_string(&default_params()).unwrap();
-    assert!(!j.contains("shelves_go"), "the port's parameters name the switch");
+fn on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().people.shelves_go);
+    // with the people's rule off, params.json does not mention it
+    let mut off = default_params();
+    off.people = Default::default();
+    let j = serde_json::to_string(&off).unwrap();
+    assert!(!j.contains("shelves_go"), "the parameters name the switch");
 }
 
 /// An island of the game's in 1760 on island 3, its market areas as they stand
 /// in both `prev_catch` and `catch`, so that a test can redraw them by hand.
 fn island() -> (State, Content, Params) {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
-    let r = sim::run_with(&P, game_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
     let mut st = r.state;
     st.prev_catch = st.catch.clone();
     assert!(st.town_new.iter().all(|&v| !v), "no town is new");
@@ -317,14 +319,21 @@ fn a_district_that_goes_and_comes_back() {
 /// owners off, docs/rules/owners.md, under which none does either. Penfell is
 /// the old island's, and since the game's rules took the new land,
 /// docs/rules/land.md, "The switch", island 4 is another island, so both runs
-/// are played with the land off.)
+/// are played with the land off.) Since 3 December 2026, when every sum came to
+/// be added in one plain order (docs/rules/README.md), island 4's winter of
+/// 1770 no longer comes under these switches; the case is island 16's
+/// Etherbank, which takes a district at the end of 1753 and gets 0.57 of its
+/// food in the first months of 1754 without the rule (found by playing islands
+/// 1 to 24 to 1790 both ways: 16 and 13, in 1789, are the two that go short).
 #[test]
 fn no_hungry_january_after_a_town_takes_a_district() {
     let run = |shelves: bool| {
-        let mut P = game_params();
-        P.seed = 4;
+        // the people's rule with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+        let mut P = isostate_core::params::every_rule_off(&default_params());
+        P.people = isostate_core::peopling::PeopleParams::game();
+        P.seed = 16;
         P.n_families = 6;
-        P.end_year = Some(1771);
+        P.end_year = Some(1755);
         P.money.true_total = false;
         P.works.spread_first = false;
         P.works.keep_order = false;
@@ -336,7 +345,7 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         // switched off after this case was written (docs/rules/towns.md, 20 November 2026)
         P.towns.mean_hands = true;
         P.people.shelves_go = shelves;
-        let mut s = sim::start(&P, game_content());
+        let mut s = sim::start(&P, default_content());
         let T = s.st.T_max;
         // (year, town, the worst of January to March) for every town that went short after taking a district
         let mut short = Vec::new();
@@ -371,7 +380,7 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         let h = sc.spawn(|| run(false));
         (run(true), h.join().unwrap())
     });
-    assert!(!without.is_empty(), "the case is gone: no town went short after taking a district on island 14 without the rule");
+    assert!(!without.is_empty(), "the case is gone: no town went short after taking a district on island 16 without the rule");
     println!("without the rule: {without:?}");
     assert!(with.is_empty(), "short after taking a district, with the rule: {with:?}");
 }

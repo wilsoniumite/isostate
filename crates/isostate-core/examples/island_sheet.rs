@@ -80,12 +80,12 @@ struct Panel {
 }
 
 fn play(seed: u64, rain: f64) -> Panel {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(1800);
     island::Island { rain: Some(rain), ..Default::default() }.set(&mut P).unwrap();
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     while sim.year <= sim.end_year {
         for m in 0..12 {
             sim::run_month(&mut sim, m).unwrap();

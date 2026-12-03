@@ -10,7 +10,7 @@
 
 use isostate_core::island::Island;
 use isostate_core::landcells::{generate_land, land_alone, sketch_land};
-use isostate_core::params::{Rules, game_params};
+use isostate_core::params::{Rules, default_params};
 use isostate_core::save::{self, Game, Order, Save, Switches};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -97,9 +97,9 @@ fn a_game_refuses_a_setting_that_does_not_apply() {
 #[test]
 fn each_setting_does_to_the_land_what_it_says() {
     let seed = 2;
-    let P = game_params();
+    let P = default_params();
     let with = |words: &str| {
-        let mut Q = game_params();
+        let mut Q = default_params();
         Island::parse(words).unwrap().set(&mut Q).unwrap();
         Q.land
     };
@@ -126,7 +126,7 @@ fn each_setting_does_to_the_land_what_it_says() {
     let wet = land_alone(seed, P.W, P.H, &with("rain=1400"));
     assert!(rivers(&wet) > rivers(&plain), "{} river cells against {}", rivers(&wet), rivers(&plain));
     // more towns stand closer, and are all found
-    let mut many = game_params();
+    let mut many = default_params();
     Island::parse("towns=12").unwrap().set(&mut many).unwrap();
     assert_eq!(generate_land(seed, P.W, P.H, many.n_towns, &many.land).town_sites.len(), 12);
     // the sketch is the same island near enough to choose by

@@ -273,7 +273,7 @@ fn main() {
         i += 1;
     }
     let end = *years.iter().max().expect("a year");
-    let mut base = game_params();
+    let mut base = default_params();
     base.n_families = 6;
     base.end_year = Some(end);
     for (k, v) in &sets {
@@ -287,7 +287,7 @@ fn main() {
             let years = years.clone();
             std::thread::spawn(move || {
                 let t0 = std::time::Instant::now();
-                let mut s = sim::start(&P, game_content());
+                let mut s = sim::start(&P, default_content());
                 let mut rows = Vec::new();
                 while s.year <= end {
                     let year = s.year;

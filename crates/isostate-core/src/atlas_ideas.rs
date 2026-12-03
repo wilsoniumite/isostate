@@ -3,7 +3,7 @@
 //! page, with the first plate's.
 //!
 //! ```text
-//! isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+//! isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
 //!                           [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
 //!                           [--against DIR0] [--jobs N] [--quiet]
 //! isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]
@@ -46,7 +46,7 @@ use crate::params::{Params, Rules};
 use crate::sim::Sim;
 use crate::sweep;
 
-pub const USAGE: &str = "usage: isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
                                  [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
                                  [--against DIR0] [--jobs N] [--quiet]
        isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]   (draw the page again from DIR/ideas.json)";

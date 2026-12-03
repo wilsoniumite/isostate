@@ -4,7 +4,7 @@
 //! measure `prices` (docs/rules/prices.md); it works on any rules.
 //!
 //!     cargo run --release -p isostate-core --example prices_probe -- --out FILE.json
-//!         [--seeds 1-8] [--rules port|game] [--families N] [--set key=value]...
+//!         [--seeds 1-8] [--rules game] [--families N] [--set key=value]...
 //!         [--shock] [--jobs N] [--compare OTHER.json]
 //!
 //! One setting a call (each `--set` takes one value, by the sweep's names). Every
@@ -89,7 +89,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         out: PathBuf::new(),
         seeds: (1..=8).collect(),
-        rules: Rules::Port,
+        rules: Rules::Game,
         families: None,
         sets: Vec::new(),
         shock: false,

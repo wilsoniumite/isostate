@@ -19,7 +19,7 @@ use std::io::Write;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = a[0].parse().unwrap();
     P.n_families = 6;
     P.end_year = Some(2050);
@@ -49,7 +49,7 @@ fn main() {
         P = sweep::set_field(&P, k, &sweep::parse_value(v)).unwrap();
     }
     let mut f = std::fs::File::create(&out).unwrap();
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let (W, N, T) = (sim.st.world.W, sim.st.N, sim.st.T_max);
     let c0 = sim.st.town_node[0];
     let dist = |c: usize| ((c / W) as f64 - (c0 / W) as f64).hypot((c % W) as f64 - (c0 % W) as f64);

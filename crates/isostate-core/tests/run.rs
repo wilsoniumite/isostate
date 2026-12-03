@@ -85,7 +85,11 @@ fn invariants_hold_every_year() {
                 assert!(iv >= 0.0 && iv.is_finite(), "{y}: inv[{t},{g}] = {iv}");
                 assert!(p.is_finite() && p > 0.0, "{y}: price[{t},{g}] = {p}");
                 if st.town_active[t] {
-                    assert!(p >= P.price_floor * C.base_price[g] * (1.0 - 1e-12) && p <= P.price_ceiling * C.base_price[g] * (1.0 + 1e-12));
+                    // the bounds the long run keeps (`longrun::floor`, `longrun::ceiling`)
+                    // (or the fixed ones a good nobody has opens at: `tree::opening_price`)
+                    let (lo, hi) = (isostate_core::longrun::floor(st, &P, &C, g), isostate_core::longrun::ceiling(st, &P, &C, g));
+                    let (lo, hi) = (lo.min(P.price_floor * C.base_price[g]), hi.max(P.price_ceiling * C.base_price[g]));
+                    assert!(p >= lo * (1.0 - 1e-12) && p <= hi * (1.0 + 1e-12), "{y}: price[{t},{g}] = {p} outside {lo} to {hi}");
                 }
             }
             for v in [st.hh_cash[t], st.lord_cash[t], st.merch_cash[t], st.wage[t]] {
@@ -108,10 +112,13 @@ fn invariants_hold_every_year() {
             assert!(tot <= 1.0 + 1e-9, "{y}: cell {c} shares sum to {tot}");
             assert!(st.cover[c] >= 0.0 && st.cover[c] <= st.world.forest_pot[c] + 1e-12, "{y}: cover[{c}]");
         }
-        // the recorded series are finite except shares of an empty total (NaN in Python too)
+        // the recorded series are finite except shares of an empty total, and a
+        // series its rule keeps only from a later year (pay by class, from 1900),
+        // which has had no number yet
         for (k, name) in st.series.names.iter().enumerate() {
             let v = st.series.data[k][s.t - 1];
-            assert!(v.is_finite() || (name.starts_with("share_") && v.is_nan()), "{y}: series {name} = {v}");
+            let not_begun = st.series.data[k][..s.t].iter().all(|x| x.is_nan());
+            assert!(v.is_finite() || (name.starts_with("share_") && v.is_nan()) || not_begun, "{y}: series {name} = {v}");
         }
     }
 }
@@ -222,7 +229,7 @@ fn params_round_trip_and_overrides() {
     assert_eq!(r.seed, 11);
     assert_eq!(r.decay.len(), 16);
     // the same on top of the game's rules, from TOML
-    let g = isostate_core::game_params();
+    let g = isostate_core::default_params();
     let t = g.with_toml_overrides("seed = 5\nhurdle = 0.2\n").unwrap();
     assert_eq!((t.seed, t.hurdle, t.land_theta), (5, 0.2, g.land_theta));
     assert!(g.with_toml_overrides("hurdel = 0.2").is_err());
@@ -233,8 +240,9 @@ fn params_round_trip_and_overrides() {
     let t = f.with_toml_overrides("hurdle = 0.2\n").unwrap();
     f.hurdle = 0.2;
     assert_eq!(t, f);
-    assert_eq!(isostate_core::Rules::parse("port").map(|r| r.params()), Some(P));
+    // one set of rules, the game's (the port's went on 3 December 2026)
     assert_eq!(isostate_core::Rules::parse("game").map(|r| r.params()), Some(g));
+    assert_eq!(isostate_core::Rules::parse("port"), None);
     assert_eq!(isostate_core::Rules::parse("python"), None);
 }
 
@@ -246,7 +254,9 @@ fn the_run_command_refuses_what_cannot_run() {
     let e = run(&["run", "--out", dir, "--end-year", "1740"]).unwrap_err();
     assert!(e.contains("1740") && e.contains("before the start year, 1750"), "{e}");
     let e = run(&["run", "--out", dir, "--rules", "python"]).unwrap_err();
-    assert!(e.contains("not port or game"), "{e}");
+    assert!(e.contains("not game, the only rules"), "{e}");
+    let e = run(&["run", "--out", dir, "--rules", "port"]).unwrap_err();
+    assert!(e.contains("the port's rules are gone"), "{e}");
     // a params file with a misspelt field is named in the refusal
     let file = std::env::temp_dir().join(format!("isostate-run-test-{}-params.toml", std::process::id()));
     std::fs::write(&file, "hurdel = 0.2\n").unwrap();

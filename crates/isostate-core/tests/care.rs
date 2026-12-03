@@ -22,7 +22,7 @@ use isostate_core::*;
 const TO: i64 = 1935;
 
 fn params(care_on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
@@ -37,7 +37,7 @@ fn params(care_on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 fn run(P: &Params) -> sim::RunResult {
@@ -45,19 +45,20 @@ fn run(P: &Params) -> sim::RunResult {
     sim::run_with(P, Rules::Game.content(), false, true).expect("money is conserved every month")
 }
 
-/// Off under the port's rules and left out of its file, on under the game's. The
-/// port's content has no care. The game's has a ninth need, care, with no share
+/// On under the game's rules, and left out of the file when off (until 3
+/// December 2026 the port's rules had it off). The file of content alone has
+/// no care: it comes with the tree. The game's has a ninth need, care, with no share
 /// in any set the content gives (so nothing moves before the rule gives it one),
 /// one good that serves it, not carried and not kept, beginning with its method;
 /// and the method, every hour of it presence, the class no machine may enter,
 /// learning nothing by doing, found from 1908.
 #[test]
 fn care_stands_behind_its_switch() {
-    let port = default_params();
-    assert_eq!(port.care, CareParams::default());
+    let mut port = default_params();
+    port.care = CareParams::default();
     assert!(!port.care.enabled);
-    assert!(game_params().care.enabled, "care is on under the game's rules");
-    assert!(!serde_json::to_string(&port).unwrap().contains("care"), "the port's file says nothing of care");
+    assert!(default_params().care.enabled, "care is on under the game's rules");
+    assert!(!serde_json::to_string(&port).unwrap().contains("\"care\""), "with it off the file says nothing of care");
     assert!(!care::present(&default_content()), "the port's content has no care");
 
     let P = params(true);
@@ -72,7 +73,7 @@ fn care_stands_behind_its_switch() {
         assert_eq!(C.props[(k, s)] > 0.0, k == g, "only care serves the need of care");
     }
     assert_eq!(C.props[(g, s)], 1.0);
-    assert!(g >= C.G_base && m >= C.M_base, "care and its method come after the goods and methods of the start");
+    assert!(g == C.G - 1 && m == C.M - 1, "care and its method are the last good and the last method");
     assert!(!C.traded[g] && C.stock_months[g] == Some(0.0) && C.opens_dear[g]);
     let t = content::tech_index(&C, care::METHOD);
     assert_eq!(C.good_begins[g], Begins::Idea(t), "care begins with its method");

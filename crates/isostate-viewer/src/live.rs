@@ -1088,8 +1088,8 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 /// `advance` more, to start later), then the simulation moves to its own
 /// thread. With a save to go on from (one named, or the island's autosave or a
 /// sandbox's session when nothing else was asked for) its years are played again first, with the
-/// orders in it. A new game is played under the game's rules (`game_params`,
-/// `game_content`), not the port's; a saved one under the rules it names.
+/// orders in it. A new game is played under the game's rules (`default_params`,
+/// `default_content`), not the port's; a saved one under the rules it names.
 pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let t0 = std::time::Instant::now();
     // said before any year is played, not after

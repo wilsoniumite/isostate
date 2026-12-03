@@ -26,7 +26,7 @@ const USES: [(&str, &str, f64, Option<&str>); 4] = [
 ];
 
 fn params(tending: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
@@ -37,7 +37,7 @@ fn params(tending: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 fn use_of(C: &Content, name: &str) -> usize {
@@ -57,8 +57,8 @@ fn idea_of(C: &Content, name: &str) -> usize {
 /// with the switch off no use may be found and no idea is sought.
 #[test]
 fn tending_stands_behind_its_switch() {
-    let (port, off) = (default_params(), game_params());
-    assert!(!port.tasks.tending && !off.tasks.tending, "the machines that tend stand off under both sets of rules");
+    let off = default_params();
+    assert!(!off.tasks.tending, "the machines that tend stand off under the game's rules");
     let mut game = off.clone();
     game.tasks.tending = true;
     let json = serde_json::to_string(&off).unwrap();
@@ -192,8 +192,10 @@ fn island_7_to_1935() {
 /// 7's history, which the test says if a later rule changes it.
 #[test]
 fn own_run_feeds_no_shortage_of_its_own_good() {
-    let (port, game) = (default_params(), game_params());
-    assert!(!port.tasks.own_run && game.tasks.own_run, "off under the port's rules, on under the game's");
+    let game = default_params();
+    let mut port = game.clone();
+    port.tasks.own_run = false;
+    assert!(game.tasks.own_run, "on under the game's rules (until 3 December 2026 the port's had it off)");
     assert!(!serde_json::to_string(&port).unwrap().contains("own_run"), "a run with the switch off writes the file it wrote before the switch");
     let played = |own: bool| {
         std::thread::spawn(move || {
@@ -243,8 +245,8 @@ fn own_run_feeds_no_shortage_of_its_own_good() {
 /// show it would take a run to 1980 at the least.)
 #[test]
 fn tending_wide_stands_behind_both_switches() {
-    let (port, off) = (default_params(), game_params());
-    assert!(!port.tasks.tending_wide && !off.tasks.tending_wide, "the wider reach stands off under both sets of rules");
+    let off = default_params();
+    assert!(!off.tasks.tending_wide, "the wider reach stands off under the game's rules");
     assert!(!serde_json::to_string(&off).unwrap().contains("tending_wide"), "a run with the switch off writes the file it wrote before the switch");
     let mut wide_only = off.clone();
     wide_only.tasks.tending_wide = true;

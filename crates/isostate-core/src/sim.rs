@@ -29,11 +29,7 @@ use crate::world::{World, generate_world, site_context};
 
 /// The initial state: world, towns, the first land allocation and the first firms.
 pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
-    init_state_with(P, C, make_rngs(P.seed))
-}
-
-/// `init_state` with the random streams given.
-pub fn init_state_with(P: &Params, C: &Content, mut rng: Rngs) -> (State, Rngs) {
+    let mut rng = make_rngs(P.seed);
     // land: an island made by water, from its own stream, in place of the port's
     let mut world = if P.land.enabled {
         crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land)

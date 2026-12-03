@@ -19,7 +19,7 @@ use std::io::Write;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = a[0].parse().unwrap();
     P.n_families = 6;
     P.end_year = Some(1760);
@@ -41,7 +41,7 @@ fn main() {
     for (k, v) in &sets {
         P = sweep::set_field(&P, k, &sweep::parse_value(v)).unwrap();
     }
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     sim.st.watch_markets = true;
     let C = sim.content.clone();
     let (G, T) = (C.G, sim.st.T_max);

@@ -733,7 +733,8 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.push(("state_seat_year".into(), Kind::Year, if u.seat.is_some() { u.seat_year as f64 } else { f64::NAN }));
     if let Some(seat) = u.seat {
         let T = rec.T;
-        for y in [1900, 1950, 2000, y1].into_iter().filter(|&y| y >= u.seat_year && y <= y1) {
+        // (the last year once, where it is also one of the three)
+        for y in [1900, 1950, 2000].into_iter().chain([y1].into_iter().filter(|y| ![1900, 1950, 2000].contains(y))).filter(|&y| y >= u.seat_year && y <= y1) {
             let k = (y - y0) as usize;
             let towns: Vec<(usize, f64)> = (0..T).filter(|&t| rec.town_active[k * T + t] != 0).map(|t| (t, rec.town_urban[k * T + t] as f64)).collect();
             let all: f64 = towns.iter().map(|x| x.1).sum();

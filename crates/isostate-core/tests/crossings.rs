@@ -3,7 +3,7 @@
 //! and keep them, a bridge works is never listed as a railway building, and
 //! the run is the same twice. On the old island the rule does nothing.
 //!
-//! Played under `game_params()` with the land switched on by name
+//! Played under `default_params()` with the land switched on by name
 //! (`land.enabled`, off in the game's rules for now) and the crossings by
 //! name, on island 3 to 1779.
 #![allow(non_snake_case)]
@@ -11,7 +11,7 @@
 use isostate_core::*;
 
 fn params(land: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.end_year = Some(1779);
     P.land.enabled = land;
@@ -21,7 +21,7 @@ fn params(land: bool) -> Params {
 
 fn run(land: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(land), game_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(land), default_content(), false, true).expect("money is conserved every month")
 }
 
 #[test]
@@ -56,5 +56,5 @@ fn on_the_old_island_nothing_is_kept() {
     assert!(st.xs == crossings::CrossingState::default());
     assert!(st.projects.iter().all(|pr| pr.way != ways::ROAD));
     assert!(!off.events.iter().any(|e| e.kind == "bridge"));
-    assert!(!default_params().crossings.enabled && game_params().crossings.enabled, "off under the port's rules, on under the game's");
+    assert!(default_params().crossings.enabled, "on under the game's rules");
 }

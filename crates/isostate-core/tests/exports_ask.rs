@@ -14,13 +14,13 @@ use isostate_core::*;
 #[test]
 fn off_by_default_and_in_the_game_and_not_written_while_off() {
     assert!(!default_params().prices.exports_ask);
-    assert!(!game_params().prices.exports_ask);
-    for P in [default_params(), game_params()] {
+    assert!(!default_params().prices.exports_ask);
+    for P in [default_params(), default_params()] {
         let j = serde_json::to_string(&P).unwrap();
         assert!(!j.contains("exports_ask"), "the parameters name the switch while it is off");
     }
     // on, it is written, and read back as on
-    let mut P = game_params();
+    let mut P = default_params();
     P.prices.exports_ask = true;
     let j = serde_json::to_string(&P).unwrap();
     assert!(j.contains("\"exports_ask\":true"));
@@ -42,12 +42,12 @@ fn what_is_asked_is_the_own_buyers_and_on_what_was_carried_out() {
 /// next month, and those only where merchants carried goods out, upwards.
 #[test]
 fn on_a_month_moves_only_the_prices_of_what_was_carried_out_and_those_up() {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1755);
     P.prices.exports_ask = false;
-    let r = sim::run_with(&P, game_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
     let (st0, C) = (r.state, r.content);
     let mut off = st0.clone();
     off.watch_merchants = true;

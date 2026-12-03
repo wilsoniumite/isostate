@@ -2547,7 +2547,7 @@ mod tests {
     #[test]
     fn each_trade_names_the_goods_its_works_and_its_land_make_in_the_game_as_laid() {
         // the content a new game is played on: the port's with the tree laid to the game's stage
-        let c = isostate_core::tree::game_content_at(isostate_core::game_params().tree.stage);
+        let c = isostate_core::tree::game_content_at(isostate_core::default_params().tree.stage);
         let goods = crate::live::trade_goods(&c);
         let names = |g: Group| goods[g.index()].iter().map(|&i| c.good_name[i].as_str()).collect::<Vec<_>>();
         // the trades whose names no longer say all they make: gas and soap are with coal, beer with the estates

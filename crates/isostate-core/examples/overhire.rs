@@ -47,7 +47,7 @@ struct Watch {
 }
 
 fn watch(P: &Params, port: bool) -> Watch {
-    let mut sim = sim::start(P, if port { default_content() } else { game_content() });
+    let mut sim = sim::start(P, if port { default_content() } else { default_content() });
     sim.check_money = true;
     let C = sim.content.clone();
     let T = sim.st.T_max;
@@ -115,7 +115,7 @@ fn main() {
     let first: u64 = plain.get(1).map(|s| s.parse().expect("the first seed")).unwrap_or(1);
     let last: u64 = plain.get(2).map(|s| s.parse().expect("the last seed")).unwrap_or(16);
     let port = has("port");
-    let mut base = if port { default_params() } else { game_params() };
+    let mut base = default_params();
     base.n_families = families;
     base.rent_regime = if has("commons") { RentRegime::Commons } else { RentRegime::Landlords };
     for kv in &sets {

@@ -125,7 +125,7 @@ struct Out {
 
 #[allow(clippy::too_many_arguments)]
 fn run(seed: u64, to: i64, families: usize, check: bool, time: bool, pictures: bool, set: Option<&str>, years: &[i64]) -> Out {
-    let mut P = game_params();
+    let mut P = default_params();
     if let Some(s) = set {
         P = P.with_json_overrides(s).expect("--set takes JSON, as {\"works\":{\"by_method\":false}}");
     }
@@ -137,7 +137,7 @@ fn run(seed: u64, to: i64, families: usize, check: bool, time: bool, pictures: b
         P.squares = squares::SquaresParams::default();
     }
     let t0 = Instant::now();
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut out = Out {
         seed,
         census: Vec::new(),

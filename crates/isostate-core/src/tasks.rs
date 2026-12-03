@@ -608,7 +608,7 @@ pub fn idea_sought(C: &Content, P: &Params, t: usize) -> bool {
     P.tasks.enabled && C.tasks.uses.iter().any(|u| u.idea == Some(t) && u.allowed(P))
 }
 
-/// The game's table, from the file built in, laid on `C` (`content::game_content`,
+/// The game's table, from the file built in, laid on `C` (`content::default_content`,
 /// and again on the content the tree's overlay makes from it).
 pub fn fill(C: &mut Content) {
     C.tasks = table_from(C, TASKS_TOML).expect("embedded data/tasks.toml is valid");

@@ -25,7 +25,7 @@ use isostate_core::*;
 const TO: i64 = 1935;
 
 fn params(lorry: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
@@ -37,7 +37,7 @@ fn params(lorry: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 /// The switches are off under the port's rules and left out of its file. The
@@ -49,11 +49,13 @@ fn content(P: &Params) -> Content {
 /// before 1901 or a track at any time.
 #[test]
 fn the_lorry_stands_behind_its_switches() {
-    let port = default_params();
-    assert!(!port.tasks.lorry && port.lorry == LorryParams::default());
+    // (until 3 December 2026 the port's rules had them off)
+    let mut port = default_params();
+    port.tasks.lorry = false;
+    port.lorry = LorryParams::default();
     assert!(!port.lorry.roads && !port.lorry.keep && !port.lorry.till);
-    assert!(game_params().lorry.till, "the hauliers' till is on under the game's rules");
-    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "the port's file says nothing of the lorry");
+    assert!(default_params().lorry.till, "the hauliers' till is on under the game's rules");
+    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "with them off the file says nothing of the lorry");
     let (on, off) = (params(true), params(false));
     assert!(serde_json::to_string(&on).unwrap().contains("\"lorry\":true"));
     assert!(tasks::USE_SWITCHES.contains(&"lorry"));

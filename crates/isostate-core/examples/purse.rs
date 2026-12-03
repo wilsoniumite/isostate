@@ -18,7 +18,7 @@ fn main() {
     let seed: u64 = arg("--seed").map_or(7, |v| v.parse().unwrap());
     let end: i64 = arg("--end-year").map_or(2050, |v| v.parse().unwrap());
     let every: i64 = arg("--every").map_or(1, |v| v.parse().unwrap());
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);

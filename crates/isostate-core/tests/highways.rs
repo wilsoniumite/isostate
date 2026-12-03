@@ -46,9 +46,11 @@ fn island(on: bool, end: i64) -> Sim {
 /// is never below nothing.
 #[test]
 fn island_7_stands_to_1909_and_the_state_builds_after() {
-    let port = default_params();
-    assert!(port.highways == HighwayParams::default() && !port.highways.trunk && !port.highways.bypass);
-    assert!(!serde_json::to_string(&port).unwrap().contains("highways"), "the port's file says nothing of the state's ways");
+    // (until 3 December 2026 the port's rules had it off)
+    let mut port = default_params();
+    port.highways = HighwayParams::default();
+    assert!(!port.highways.trunk && !port.highways.bypass);
+    assert!(!serde_json::to_string(&port).unwrap().contains("highways"), "off, the file says nothing of the state's ways");
     assert_eq!(Rules::Game.params().highways, HighwayParams::game());
     assert_eq!(highways::TRUNK_FROM, 1909);
     let (mut on, off) = std::thread::scope(|s| {

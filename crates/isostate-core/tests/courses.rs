@@ -20,7 +20,7 @@ use isostate_core::squares::{self, Tenant};
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -31,11 +31,11 @@ fn params(seed: u64, end_year: i64) -> Params {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().courses, CourseParams::default());
-    assert!(!default_params().courses.enabled, "the port keeps no courses");
-    assert!(game_params().courses.enabled, "the game does");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().courses.enabled, "the game keeps courses");
     let mut P = default_params();
+    P.courses = CourseParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
@@ -52,7 +52,7 @@ fn nothing_in_the_economy_moves_with_the_switch() {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
                     P.courses.enabled = on;
-                    sim::run_with(&P, game_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -171,7 +171,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
     // a reader of either holds the book's places, courses, drawn links, and each
     // works' and working's squares in the order it took them
     let P = params(3, 1800);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut cursor = LiveCursor::new(&s.content);
     let (mut ways, mut stacks, mut held) = (Ways::default(), Stacks::new(), BTreeMap::new());
     let (mut found, mut taken) = (0usize, 0usize);
@@ -212,7 +212,7 @@ fn a_replay_and_a_live_game_hold_the_ways_and_the_order_of_the_squares() {
 #[test]
 fn a_cursor_that_missed_a_year_is_sent_every_way_and_holding() {
     let P = params(2, 1753);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut early = LiveCursor::new(&s.content);
     sim::run_year(&mut s).unwrap();
     let first = live_year(&mut early, &s.st, &s.content, &s.params, &s.events);
@@ -239,7 +239,7 @@ fn a_place_never_moves_and_a_kept_course_keeps_its_points() {
     // it was found with, in every later year; each course runs from the place of its
     // own cell to its neighbour's, and every link drawn has a course
     let P = params(7, 1820);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let (W, H) = (s.st.world.W, s.st.world.H);
     let mut places: BTreeMap<usize, [u16; 2]> = BTreeMap::new();
     let mut found: BTreeMap<u32, courses::Course> = BTreeMap::new();

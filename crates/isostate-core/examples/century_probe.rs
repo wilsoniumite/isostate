@@ -52,7 +52,7 @@ use std::io::Write;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = a[0].parse().expect("SEED");
     P.n_families = 6;
     P.end_year = Some(2050);
@@ -90,7 +90,7 @@ fn main() {
         P = sweep::set_field(&P, k, &sweep::parse_value(v)).unwrap();
     }
     let mut fy = std::fs::File::create(&out).unwrap();
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     sim.st.watch_merchants = true;
     for (g, v) in &months {
         let gi = sim.content.gi(g);

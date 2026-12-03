@@ -57,7 +57,7 @@ impl Default for PaceParams {
 }
 
 impl PaceParams {
-    /// The rule switched on with its numbers, as `game_params` has it.
+    /// The rule switched on with its numbers, as `default_params` has it.
     pub fn on() -> PaceParams {
         PaceParams { enabled: true, ..PaceParams::default() }
     }

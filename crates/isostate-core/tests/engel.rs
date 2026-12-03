@@ -12,7 +12,7 @@ use isostate_core::engel::{self, EngelParams, RICH_SHARES};
 use isostate_core::mat::Mat;
 use isostate_core::observer::annual;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Content, Params, default_content, default_params, game_params};
+use isostate_core::{Content, Params, default_content, default_params};
 
 const STRENGTHS: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 8.0, 60.0];
 
@@ -273,7 +273,7 @@ fn content_can_say_the_richer_set() {
     assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
     // the game's (laid by the production tree, as a run lays it): 0.06 of a further shilling
     // from shelter and 0.14 from clothing, to comfort, and every other need as it was
-    let G = isostate_core::tree::content(&game_params(), isostate_core::game_content()).unwrap();
+    let G = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
     let need = |name: &str| G.service_name.iter().position(|n| n == name).unwrap();
     assert!((G.shares_rich[need("shelter")] - G.shares_lean[need("shelter")] - 0.06).abs() < 1e-12);
     assert!((G.shares_rich[need("clothing")] - G.shares_lean[need("clothing")] - 0.14).abs() < 1e-12);
@@ -285,7 +285,7 @@ fn content_can_say_the_richer_set() {
 
 #[test]
 fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
-    let C = isostate_core::tree::content(&game_params(), isostate_core::game_content()).unwrap();
+    let C = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
     assert_ne!(C.shares_lean, C.shares_rich);
     let on = EngelParams { lean: true, ..EngelParams::game() };
     // nothing up to and including 1900, nor ever with the switch off
@@ -324,6 +324,13 @@ fn run_to(P: &Params, end_year: i64) -> RunResult {
     sim::run_with(&P, default_content(), false, true).expect("money is conserved every month")
 }
 
+/// The game's rules with the curve off (until 3 December 2026, the port's rules).
+fn off_params() -> Params {
+    let mut P = default_params();
+    P.engel = EngelParams::default();
+    P
+}
+
 fn engel_params(seed: u64, strength: f64) -> Params {
     let mut P = default_params();
     P.seed = seed;
@@ -332,40 +339,46 @@ fn engel_params(seed: u64, strength: f64) -> Params {
 }
 
 #[test]
-fn only_the_games_rules_have_the_curve() {
-    assert!(!default_params().engel.enabled);
-    assert!(game_params().engel.enabled);
-    let port = serde_json::to_value(default_params()).unwrap();
-    assert!(port.get("engel").is_none(), "a port run's params.json says nothing of the curve");
-    assert_eq!(serde_json::to_value(game_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
+fn the_games_rules_have_the_curve() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().engel.enabled);
+    let port = serde_json::to_value(off_params()).unwrap();
+    assert!(port.get("engel").is_none(), "with it off params.json says nothing of the curve");
+    assert_eq!(serde_json::to_value(default_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
     // switching it on by name, as the sweep does, gives the game's curve
-    let set = default_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
+    let set = off_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
     assert_eq!(set.engel, EngelParams::game());
-    // and the game's rules lean after 1900 as well (game_params sets it, a stage of the run to 2050)
-    assert!(!default_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(game_params().engel, EngelParams { lean: true, ..EngelParams::game() });
+    // and the game's rules lean after 1900 as well (default_params sets it, a stage of the run to 2050)
+    assert!(!off_params().engel.lean && !EngelParams::game().lean);
+    assert_eq!(default_params().engel, EngelParams { lean: true, ..EngelParams::game() });
 }
 
 #[test]
 fn the_sweep_switches_it_on_by_name_and_gives_its_facts() {
     let dir = std::env::temp_dir().join(format!("isostate-engel-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let args = ["sweep", "--seeds", "2", "--end-year", "1756", "--set", "engel.enabled=true", "--out", dir.to_str().unwrap(), "--quiet"];
+    // from a parameters file that turns the curve off, as the port's rules had it until 3 December 2026
+    std::fs::create_dir_all(&dir).unwrap();
+    let off = dir.join("off.json");
+    std::fs::write(&off, r#"{"engel": {"enabled": false}}"#).unwrap();
+    let out = dir.join("out");
+    let args = ["sweep", "--seeds", "2", "--end-year", "1756", "--params", off.to_str().unwrap(), "--set", "engel.enabled=true", "--out", out.to_str().unwrap(), "--quiet"];
     isostate_core::cli::main_with_args(&args.map(String::from)).expect("the sweep runs");
-    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("facts.json")).unwrap()).unwrap();
+    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("out").join("facts.json")).unwrap()).unwrap();
     let run = &doc["runs"][0];
     assert_eq!(run["ok"], serde_json::Value::Bool(true), "run failed: {}", run["error"]);
     let fact = |name: &str| run["facts"][name].as_f64().unwrap_or_else(|| panic!("{name} is missing or has no value"));
     // the chained real wage starts where the fixed basket's does, and the shares are one budget
     assert!((fact("real_wage_chained_1756_vs_1750") / fact("real_wage_1756_vs_1750") - 1.0).abs() < 0.1);
     assert!(fact("real_income_1750") > 1.0 && fact("real_income_1750") < 3.0);
-    let needs = ["food", "warmth", "shelter", "clothing", "implements", "comfort"];
+    // the needs of the content the run is played on, the tree's laid
+    let needs = isostate_core::tree::content(&default_params(), default_content()).unwrap().service_name;
     assert!((needs.iter().map(|n| fact(&format!("budget_{n}_1756"))).sum::<f64>() - 1.0).abs() < 1e-9);
     // land, mines and works are all of the work there is
     assert!((fact("farm_share_1756") + fact("mine_share_1756") + fact("industry_share_1756") - 1.0).abs() < 1e-9);
     assert!(fact("grain_output_1756_vs_1750") > 0.5);
-    let annual = std::fs::read_to_string(dir.join("annual.csv")).unwrap();
-    assert!(annual.lines().next().unwrap().ends_with("cpi_chained,real_wage_chained,real_income,budget_food,budget_warmth,budget_shelter,budget_clothing,budget_implements,budget_comfort"));
+    let annual = std::fs::read_to_string(dir.join("out").join("annual.csv")).unwrap();
+    assert!(annual.lines().next().unwrap().contains("cpi_chained,real_wage_chained,real_income,budget_food,budget_warmth,budget_shelter,budget_clothing,budget_implements,budget_comfort"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -385,13 +398,13 @@ fn the_curve_conserves_money_and_runs_are_deterministic() {
     // the curve's series are there, found by name wherever they stand (another
     // mechanism switched on beside it may add its own before or after them),
     // the port's are all still there, and every month has a number
-    let port = sim::start(&{ let mut P = default_params(); P.end_year = Some(1750); P }, default_content());
+    let port = sim::start(&{ let mut P = off_params(); P.end_year = Some(1750); P }, default_content());
     let names = &a.state.series.names;
     for name in &port.st.series.names {
         assert!(names.contains(name), "the port's series {name} is gone");
     }
-    let budgets: Vec<String> = default_content().service_name.iter().map(|s| format!("budget_{s}")).collect();
-    assert_eq!(budgets, ["budget_food", "budget_warmth", "budget_shelter", "budget_clothing", "budget_implements", "budget_comfort"]);
+    let budgets: Vec<String> = a.content.service_name.iter().map(|s| format!("budget_{s}")).collect();
+    assert_eq!(budgets[..6], ["budget_food", "budget_warmth", "budget_shelter", "budget_clothing", "budget_implements", "budget_comfort"]);
     let indices = ["cpi_chained", "real_wage_chained", "real_income"].map(String::from);
     for name in indices.iter().chain(&budgets) {
         assert!(names.contains(name), "the curve's series {name} is missing");
@@ -419,7 +432,7 @@ fn six_families_and_the_curve_conserve_money() {
 #[test]
 fn a_curve_of_no_strength_is_the_port_with_more_series() {
     let flat = run_to(&engel_params(5, 0.0), 1757);
-    let port = run_to(&{ let mut P = default_params(); P.seed = 5; P }, 1757);
+    let port = run_to(&{ let mut P = off_params(); P.seed = 5; P }, 1757);
     // each of the port's series, found by name, is the port's to the bit
     for (k, name) in port.state.series.names.iter().enumerate() {
         assert_eq!(bits(flat.state.series.get(name)), bits(&port.state.series.data[k]), "series {name} differs from the port's");

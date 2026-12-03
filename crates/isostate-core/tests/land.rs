@@ -20,13 +20,15 @@ fn form(w: &World) -> &Landform {
 }
 
 #[test]
-fn off_by_default_and_the_port_s_island_has_no_landform() {
-    let P = default_params();
-    assert!(!P.land.enabled);
-    assert!(!serde_json::to_string(&P).unwrap().contains("\"land\""), "a port run's params.json does not mention the land");
+fn on_in_the_game_and_the_old_island_has_no_landform() {
+    // (until 3 December 2026 the port's rules were played on the old island)
+    assert!(default_params().land.enabled);
+    let mut P = default_params();
+    P.land = LandParams::default();
+    assert!(serde_json::to_value(&P).unwrap().get("land").is_none(), "with the land off params.json does not mention it");
     let (st, _) = init_state(&P, &default_content());
     assert!(st.world.landform.is_none());
-    // and under the port's rules with the switch on, the island is the mechanism's
+    // and with the switch on, the island is the mechanism's
     let mut P = default_params();
     P.land = LandParams::game();
     let (st, _) = init_state(&P, &default_content());
@@ -324,12 +326,12 @@ fn a_lake_is_not_the_sea_and_a_tideway_s_mouth_is_a_harbour() {
 #[test]
 fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     // thirty years under the game's rules, with six families, on an island made by water
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1779);
     P.land = LandParams::game();
-    let run = |P: &Params| sim::run_with(P, game_content(), false, true).expect("money is conserved every month");
+    let run = |P: &Params| sim::run_with(P, default_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(&P), run(&P));
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
@@ -350,8 +352,9 @@ fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
         assert!(names.contains(&want), "run.bin has no {want}");
     }
     assert!(header["land"]["fine"].as_u64().unwrap() >= 2);
-    // a port run's file has none of it
+    // a run on the old island has none of it
     let mut P = default_params();
+    P.land = LandParams::default();
     P.seed = 3;
     P.end_year = Some(1751);
     let r = sim::run_with(&P, default_content(), false, true).unwrap();

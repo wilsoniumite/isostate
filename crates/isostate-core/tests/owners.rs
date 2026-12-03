@@ -14,7 +14,7 @@ use isostate_core::owners::{self, OwnersParams};
 use isostate_core::*;
 
 fn params(seed: u64, on: bool, end: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);
@@ -24,12 +24,13 @@ fn params(seed: u64, on: bool, end: i64) -> Params {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), game_params());
-    assert_eq!(port.owners, OwnersParams::default());
-    assert!(!port.owners.enabled && game.owners.enabled);
-    // a port run's params.json does not mention it
-    assert!(!serde_json::to_string(&port).unwrap().contains("\"owners\""));
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut off = default_params();
+    off.owners = OwnersParams::default();
+    assert!(!off.owners.enabled && game.owners.enabled);
+    assert!(!serde_json::to_string(&off).unwrap().contains("\"owners\""));
 }
 
 /// Island 7 to 1850: at every year's end each works no family holds has
@@ -38,7 +39,7 @@ fn the_switch_is_off_under_the_port_and_on_in_the_game() {
 #[test]
 fn island_7_to_1850_holds_its_works_by_shares_that_add_up() {
     let P = params(7, true, 1850);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut held = 0;
     while s.year <= s.end_year {
         let year = s.year;
@@ -82,7 +83,7 @@ fn island_7_to_1850_holds_its_works_by_shares_that_add_up() {
 #[test]
 fn off_is_the_game_without_it() {
     let play = |P: &Params| {
-        let mut sim = sim::start(P, game_content());
+        let mut sim = sim::start(P, default_content());
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("money is conserved every month");
         }
