@@ -202,6 +202,7 @@ Lexi asked how much dearer her branch is to run than `main`, and for ideas to ma
 114. Seasons slider during simulation (maybe enabled/disabled in the escape menu?)
 115. The settings flicker in the start screen, the option to type in a number should only pop up while between the two arrows
 116. Mountains get spots of green and purple during some season?
+117. Bridges in water don't seem to grab an actual bridge model (does one exist? if not, make one when you resolve this note)
 
 ## Done on the branch
 
