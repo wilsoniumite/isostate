@@ -80,11 +80,92 @@ the trunk roads begin, from the year the island finds the motor vehicle (an idea
 1905, sought only with the lorry), and `lorry.keep_from` and `highways.trunk_from` are not read. The lorry's
 saving on a made road needs no such switch: it is nothing until the lorry has carted.
 
-MOTOR_NUMBERS
+**Against the island with neither rule ever begun** (`lorry.keep_from` and `highways.trunk_from` set to 3000):
+on islands 1 to 8 to 2050, on both starts, no year before the find differs, on any of the sixteen runs; the
+runs part in the year of the find or the next. So the switch reads nothing before the find. `tests/years.rs`
+holds island 7 the same to the bit, month by month, to the end of the year of its find (1908).
+
+**Against the game as it is, the months before the find cannot all agree,** and do not: the game keeps made
+roads from 1901 and the motor vehicle is not found before 1905 (1908 to 1945 on the settled islands, 1915 at
+landfall, where abroad brings it), so from 1901 to the find a road the game keeps falls back with the switch
+on. The sixteen runs part in 1901 to 1903. What that does is large on the ways and small on the rest:
+
+| | the game | `from_motor` on |
+|---|---|---|
+| turnpikes, km, 1910, settled / landfall | 3,561 / 3,205 | 1,564 / 1,604 |
+| turnpikes, km, 1950 | 4,602 / 4,454 | 2,730 / 3,071 |
+| trunk roads, km, 1950 | 172 / 133 | 193 / 122 |
+| facts standing apart (every island of one above every island of the other), of 5,153 | | 16 / 18 |
+| the written check, settled / landfall; the colony's | 18 of 29 / 12 of 25; 14 of 24 | the same |
+| runs failed | 0 | 0 |
+
+Half the turnpikes fall back within ten years of 1901 and they never come back. The cause is the wear: from
+1901 (`haulage.wear_from`) a road is worn by its own traffic and not by the trains beside it, so a turnpike
+along a railway goes quiet, and keeping the made roads was what held it. A road kept from the find wants its
+wear begun with the find too, or the keep's year left where the wear's is. That is for whoever turns it on.
+
+Commands: the control above, and
+
+```bash
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 --set lorry.from_motor=true --standing --out MOTOR
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 --set lorry.keep_from=3000 --set highways.trunk_from=3000 --out NEVER
+```
 
 ## Each gate set back to 1750: the table
 
-TABLE4
+Each gate set back to 1750 alone, every other rule as the game has it, on islands 1 to 8 to 2050 on both
+starts (16 runs an arm), set against the control (the game as it is) and read with the standing check
+(`--standing`). Nothing is turned on by it. No run of any arm failed.
+
+- *parts in*: the first year any annual series differs from the control's, on the sixteen runs.
+- *apart*: of the 5,153 facts, those that stand apart (every island of one arm above, or below, every island
+  of the other), settled / landfall. With eight islands a side about one fact in 6,435 does so by chance, so
+  about one of the 5,153 is chance alone.
+- *twelve*: of the old twelve facts of the played century, those whose mean leaves the control's spread across
+  the islands, settled / landfall.
+- *written*: the written check met, settled (of 29) / landfall (of 25); the control meets 18 / 12.
+- *colony*: the colony's check met, of 24; the control meets 14.
+
+| gate, at 1750 | parts in | apart | twelve | written | colony | what moves most (arm against control, means) | reading |
+|---|---|---|---|---|---|---|---|
+| `trunk_from` | 3 runs of 16 (1793 to 1849) | 0 / 0 | 0 / 0 | 18 / 12 | 14 | nothing: the treasury has no budget for works before its first act | cheap: nearly idle |
+| `lorry.keep_from` | 1750 to 1757 | 5 / 5 | 0 / 0 | 19 / 13 | 14 | made roads in 1900 2,580 against 2,886 (settled) | cheap |
+| `pace.from` | 1750 | 3 / 2 | 1 / 1 | 19 / 13 | 13 | towns in 1900 18.6 against 21.6; linked wage 1900 to 1970 1.58 against 1.41 per cent a year (settled) | cheap |
+| `who_works.from` | 1751 | 3 / 21 | 0 / 1 | 17 / 12 | 16 | towns in 1900 19.1 against 21.6 (settled); the colony's check up two | cheap |
+| `haulage.handling_from` | with the first railway, 1815 to 1850 | 26 / 20 | 1 / 0 | 18 / 13 | 15 | towns in 1900 24.6 against 21.6; years of hunger after 1900 1.0 against 0.4 (settled) | cheap enough; its hunger to be read |
+| `haulage.wear_from` | 1751 to 1755 | 34 / 39 | 0 / 2 | 19 / 13 | 15 | landfall: the first railway and its km in 1900 leave the spread; years of hunger to 1900 0.8 against 0.1 | cheap enough; its hunger to be read |
+| `state.book_from` | 1751 | 75 / 86 | 2 / 2 | 18 / 14 | 17 | people 2050 over 1900 2.09 against 1.82 (settled); the colony's best arm | middling; it is the politics to come, and stays a book |
+| `machines.ramp_from` | 1875 to 1898 | 34 / 31 | 2 / 1 | 18 / 11 | 13 | wage in grain in 1900 57 against 38 (settled), 52 against 44 (landfall); the linked wage after 1900 1.21 against 1.41 per cent a year | needs a cause: a stand-in, for machines that learn |
+| `city.from` | 1751 | 44 / 130 | 1 / 2 | 19 / 13 | 11 | wage in grain in 1900 33 against 38 (settled), 36 against 44 (landfall); landfall's people 2050 over 1900 3.68 against 2.91 | needs a cause (move B) |
+| `engel.lean_from` | 1751 to 1760 | 177 / 154 | 3 / 4 | 19 / 13 | 12 | the linked wage over 1750 in 1900 6.49 against 5.93 (settled); people 2050 over 1900 1.57 against 1.82 | needs a cause: the lean by income |
+| `ground.from` | 1750 | 337 / 301 | 1 / 2 | 20 / 12 | 15 | people 2050 over 1900 2.28 against 1.82 (settled); the land's share of income in 1900 leaves the spread on both | needs a cause (move B, after the dear room's reference) |
+| `longrun.freight_from` | 1751 (settled; landfall's is 1750 already, and its runs are the control's) | 398 / 0 | 2 / 0 | 20 / 12 | 13 | towns in 1900 13.6 against 21.6; people 2050 over 1900 1.51 against 1.82 (settled) | needs a cause: carriage in hands |
+
+**Cheap** (no run fails, none or one of the twelve leaves the spread, a few tens of facts apart at most): the
+trunk roads' year, made roads kept, the pace of building, who works by age, and the railway's handling and a
+road's own wear, the last two with a little more hunger on some islands to read first. These are the gates of
+move A that can go back to 1750 as they stand. **Middling**: the state's book, which lifts the colony's check
+most of any arm (17 of 24) and stays a book by the study's word. **Need a cause**: the ramp (a stand-in), the
+city, the lean, the ground and the freight, each moving a hundred facts or more on one start, or the wage in
+grain by a fifth or more. These are what the study said: move B for the ground and the city, the lean by
+income, carriage in hands for the freight, machines that learn for the ramp.
+
+**The six cheap ones together** (`pace.from`, `haulage.handling_from`, `haulage.wear_from`, `who_works.from`,
+`lorry.keep_from`, `highways.trunk_from`, all at 1750; one more arm, beyond the brief, since move A would turn
+them together): no run failed; 49 facts apart on the settled island and 64 at landfall; three of the twelve
+leave the spread on the settled island (people in 1850, the chained wage of 1850, the land's share of 1900) and
+one at landfall; the written check 17 of 29 and 13 of 25, the colony's 17 of 24 (the control 18, 12 and 14).
+The linked wage over 1750 in 1900 is 4.78 against 5.93 on the settled island and the linked wage grows 1.71 per
+cent a year from 1900 to 1970 against 1.41; years of hunger after 1900 0.6 against 0.4. So together they still
+go back without a fault, and the settled island's early riches fall by a fifth.
+
+The command for an arm (one each, `NAME` each gate's setting):
+
+```bash
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 --set NAME=1750 --standing --out ARM
+```
+
+and each arm's `facts.csv` and `annual.csv` set against the control's, island by island.
 
 ## The ideas that wait on a year
 
