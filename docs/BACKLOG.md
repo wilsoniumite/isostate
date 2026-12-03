@@ -94,11 +94,11 @@ Her question of 3 December (at the foot) was how to order the work so as to come
 
 - **What stable means.** The core is stable when the next piece of history is a line of data and not a module. The core went from about 29,000 lines of source in mid-November to about 65,000 on 3 December; the ways and carriage alone are about 8,000 (canals, highways, roads, railways, crossings, courses, carting), much of it code for one technology. Rules are cheap to change. Dear are the few things every rule reads: who the people are, what the ground is, when things are decided, and what capital costs. Those are settled first, and nothing is tuned meanwhile, since a number fitted on a thing about to change is fitted twice.
 - **A gauge of elegance:** the switches and the numbers chosen by hand on `main`, counted and printed with the core's table ([core.md](core.md)). Every step below should lower it; a piece that raises it says why. Not built yet.
-- **What stays still while the core moves:** the boundary between the core and the viewer, the record and the edits. Lexi's branch and the small squares' drawing lean on it. Lexi's branch lands before step 1, which touches most of the core's files.
+- **What stays still while the core moves:** the boundary between the core and the viewer, the record and the edits. Lexi's branch and the small squares' drawing lean on it. Lexi's branch landed first, on the evening of 3 December (785f88b), since step 1 touches most of the core's files.
 
 ### 1. One set of rules
 
-The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. After Lexi's branch has landed.
+The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. Built from 3 December by three builders in turn (a, then c, then b), and landed by hand now that Lexi's branch is in.
 
 ### 2. People kept by town and age
 
@@ -604,8 +604,8 @@ A release on Steam is the far goal (her note of 26 November, at the foot). Nothi
 - **Saves that outlive an update,** settings (the size of the interface, the keys), text a Steam Deck can read, and the game's words kept out of the code so that they can be translated.
 - **The Mac and Linux builds** (her question of 27 November) are made for every marked version on GitHub's machines (`docs/RELEASING.md`), and started there with a picture, but not yet played at a real Mac or Linux desktop. The Mac's app is signed by nobody, so macOS asks once before it opens; signing and notarising it take Apple's developer account, $99 a year.
 - **For version 0.3.0, from a laptop's first run of 0.1.0** (her note of 27 November, at the foot). On a laptop with an NVIDIA card, through Vulkan, the game lost its graphics device after eleven minutes of a sandbox and quit. The cause is not known. The game has no limit on its frame rate: frames follow the screen's refresh and are drawn always, paused or not. Wanted:
-  - a frame cap (30, 60, the screen's own) as an argument and as a setting;
-  - fewer frames drawn while the game is paused or its window is not in front;
+  - a frame cap (30, 60, the screen's own) as an argument and as a setting; *done by Lexi's round 28, landed 3 December (785f88b): chosen on the help card, kept in frames.txt beside the saves, `--fps` for one run;*
+  - fewer frames drawn while the game is paused or its window is not in front; *done by the same round: 30 while the clock is stopped and nothing is touched, 10 behind other windows;*
   - when the graphics device is lost, the session kept and the loss said plainly (the renderer made again, if the engine allows it);
   - the ground's shader through DirectX 12: tried on the home machine, it was still compiling after 45 seconds and the land was blank, so DirectX 12 is not yet a way round;
   - seen in the same log: the start page begins the game as a second process, so the console's prompt comes back while the game runs and the two logs run together.
