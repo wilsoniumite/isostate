@@ -423,7 +423,7 @@ In full, with where to look for each, on [backlog/waiting-on-stella.md](backlog/
 - **Five questions from the study of people (3 December):** the study's verdict is under step 2 of the order toward a stable core. Claude recommends all five answers below and waits for her word.
   - *A band or an edge:* a band now, with clearing woods to cost hands as the cost of changing a square's use under One cost of ground.
   - *Why births fall:* births rise with income through marriage, then fall with the schooling income buys.
-  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750.
+  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750. *Measured the same evening at her asking (her notes at the foot; piece people-1b, nothing landed):* on sixteen islands the wage over a room's rent halves from 1920 to 1970, partly the dear room's reference to each town's rent of 1900 (move B's piece 6), then stalls from 1970 to 2025 (−0.13 per cent a year settled, against her paper's US figure of about −0.4) and barely falls after 2025 on the settled islands (rises at landfall). Her shape after 1970 shows in the wage over farmland's rent (−0.65 per cent a year) and in the real wage (stalling from 1970, a year's wage in baskets falling 15 per cent from the 1980s), not in town room: from about 1970 the towns stop growing and room follows the wage, since nothing makes a large town's middle dear (location rent, owners who refuse, limits on building: the small squares and One cost of ground). At a sourced response (0.2, renters), the room's cost takes 0.14 to 0.23 children a woman off by the 1970s and only 0.02 more after. So the cost of a child's room enters births with the ground from 1750 and the small squares, when room can carry it; and who in a household works and how many children it raises become one choice with hours as a choice (her second note: women's work pushed by the wage against rent, from 1973 on; pulled by new work, the pill and schooling before).
   - *Telling Lexi her Landfall figures were misread:* now; done on her page (Lexi 67, under Questions for Stella).
   - *The pause on a town's one pool of hands:* kept until pay by class splits it.
 
@@ -1220,3 +1220,15 @@ Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was start
 > I like all of lexis changes, there's still a lot of work to be done on top of course but we can definitely merge it all I think
 
 Landed the same day (785f88b), with two small mends; her page's questions are answered under "Lexi's notes".
+
+**3 December 2026, on births and the wage against rent** (after piece people-1).
+
+> my hope is that as the W/R ratio stalls 1970+, and begins to decline 2025+, that will lead to a drop in fertility like we see irl
+
+> (then again, is that request reasonable do you think?)
+
+After the answer (reasonable as a cause and not as a target; a falling wage makes a child's room dearer but the parents' time cheaper; the fall of births around 1970 came mostly from women's earnings, the pill and pensions):
+
+> i mean, womens rising earning was because they were entering the workforce, and I'm wondering if they were forced into the workforce by a changing w/r
+
+Answered: partly, from 1973 on (the added worker, the two-income trap), and not the start in the 1950s and 1960s, which was pulled. Measured the same evening (people-1b) and filed under Waiting on Stella, the study of people's question on a home's cost.
