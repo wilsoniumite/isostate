@@ -122,7 +122,7 @@ impl Default for Settings {
             arc_km: 110.0,
             arc_width_km: 30.0,
             arc_yield_km: 4.0,
-            rift_km: 80.0,
+            rift_km: 40.0,
             weld_km2: 60_000.0,
             weld_step_km2: 400.0,
             relax_myr: 250.0,

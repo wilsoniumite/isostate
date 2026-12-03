@@ -349,6 +349,9 @@ struct World<'a> {
     plates: Vec<Plate>,
     hotspots: Vec<V3>,
     reach: Reach,
+    /// Which plate rides over the other, by the pair (smaller id first),
+    /// settled the first step they meet by the side that stayed up in most cells.
+    over: BTreeMap<(u16, u16), u16>,
     /// Continent met in collision between two plates so far, km², by the pair
     /// (smaller id first).
     together: BTreeMap<(u16, u16), f64>,
@@ -405,12 +408,20 @@ impl<'a> World<'a> {
         if floats && norm(m) == 0.0 { self.centroid(k, false) } else { unit(m) }
     }
 
-    /// Who stays on top where two crusts meet: floating crust, the thicker
-    /// first; else the younger ocean floor; else the lower plate.
+    /// Who stays on top where two crusts meet: floating crust over ocean
+    /// floor; else the plate that rode over the other when the two first met
+    /// (`over`), so that one boundary keeps one side up along its length;
+    /// else, at a first meeting, the thicker floating crust or the younger
+    /// ocean floor; else the lower plate.
     fn above(&self, a: (u16, u32), b: (u16, u32)) -> bool {
         let (ka, kb) = (self.crust.kind[a.1 as usize], self.crust.kind[b.1 as usize]);
         if ka.floats() != kb.floats() {
             return ka.floats();
+        }
+        if a.0 != b.0 {
+            if let Some(&w) = self.over.get(&(a.0.min(b.0), a.0.max(b.0))) {
+                return w == a.0;
+            }
         }
         let (va, vb) = if ka.floats() {
             (self.crust.thick[a.1 as usize], self.crust.thick[b.1 as usize])
@@ -483,10 +494,18 @@ impl<'a> World<'a> {
         let mut trench_plate: Vec<u16> = Vec::new();
         let mut trench_area: Vec<f64> = Vec::new();
         let mut met: BTreeMap<(u16, u16), f64> = BTreeMap::new();
+        let mut first: BTreeMap<(u16, u16), (usize, usize)> = BTreeMap::new();
         for c in 0..n {
             let f = found[c];
             if f.src == NONE || f.lose_src == NONE {
                 continue;
+            }
+            if f.plate != f.lose_plate {
+                let pair = (f.plate.min(f.lose_plate), f.plate.max(f.lose_plate));
+                if !self.over.contains_key(&pair) {
+                    let e = first.entry(pair).or_insert((0, 0));
+                    if f.plate == pair.0 { e.0 += 1 } else { e.1 += 1 }
+                }
             }
             let a = self.grid.area_km2(c);
             let lose_kind = old.kind[f.lose_src as usize];
@@ -505,6 +524,9 @@ impl<'a> World<'a> {
                 new.what[c] = new.what[c].over(What::Trench);
                 log.subducted_km2 += a;
             }
+        }
+        for (pair, (lo, hi)) in first {
+            self.over.insert(pair, if lo >= hi { pair.0 } else { pair.1 });
         }
         // 4. where plates part: fill the gaps from their edges inward
         let mut gaps: Vec<u32> = (0..n as u32).filter(|&c| found[c as usize].src == NONE).collect();
@@ -583,6 +605,33 @@ impl<'a> World<'a> {
                 }
             }
             gaps = rest;
+        }
+        // a lone cell of one plate inside another (a speck left where two
+        // plates were sampled side by side) joins the plate round it
+        let specks: Vec<(usize, u16)> = {
+            let pl = &new.plate;
+            (0..n)
+                .into_par_iter()
+                .filter_map(|c| {
+                    let nb = self.grid.neighbours(c);
+                    let sides = nb.sides();
+                    if sides.iter().any(|&d| pl[d as usize] == pl[c]) {
+                        return None;
+                    }
+                    let mut best = (u16::MAX, 0usize);
+                    for &d in sides {
+                        let k = pl[d as usize];
+                        let count = sides.iter().filter(|&&x| pl[x as usize] == k).count();
+                        if count > best.1 || (count == best.1 && k < best.0) {
+                            best = (k, count);
+                        }
+                    }
+                    if best.1 >= 3 { Some((c, best.0)) } else { None }
+                })
+                .collect()
+        };
+        for (c, k) in specks {
+            new.plate[c] = k;
         }
         self.crust = new;
         // 5. collision belts: the thickening spread over a bell on both sides of the suture
@@ -701,6 +750,7 @@ impl<'a> World<'a> {
             }
         }
         self.plates[gone as usize].alive = false;
+        self.over.retain(|&(a, b), _| a != gone && b != gone);
         let old: Vec<((u16, u16), f64)> = std::mem::take(&mut self.together).into_iter().collect();
         for ((a, b), t) in old {
             let a = if a == gone { keep } else { a };
@@ -1000,6 +1050,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         hotspots,
         reach: Reach::new(n),
         together: BTreeMap::new(),
+        over: BTreeMap::new(),
         trench_cells: Vec::new(),
         trench_plate: Vec::new(),
         arc_now: vec![0.0; n],

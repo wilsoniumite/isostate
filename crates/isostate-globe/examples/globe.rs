@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use isostate_globe::picture::{Image, age_map, ball, plates_map, relief_map};
-use isostate_globe::{Planet, Settings, What, make};
+use isostate_globe::{Kind, Planet, Settings, What, make};
 
 fn parse_seeds(s: &str) -> Vec<u64> {
     let mut out = Vec::new();
@@ -50,8 +50,9 @@ fn line(p: &Planet, secs: f64) -> String {
     let splits: usize = p.log.iter().map(|l| l.splits).sum();
     let hmax = p.height_m.iter().cloned().fold(f32::MIN, f32::max);
     let hmin = p.height_m.iter().cloned().fold(f32::MAX, f32::min);
+    let share = |k: Kind| (0..p.grid.cells()).filter(|&c| p.kind[c] == k).map(|c| p.grid.area_km2(c)).sum::<f64>() / p.grid.total_area_km2();
     format!(
-        "seed {:>2} | land {:.3} | masses>10k {} | largest (1000 km2) {} | collision {:.0}k km2 arc {:.0}k km2 | land once within 15 deg {:.2} | plates {} splits {} welds {} | heights {:.0} to {:.0} m | unset {} | {:.1} s",
+        "seed {:>2} | land {:.3} | masses>10k {} | largest (1000 km2) {} | collision {:.0}k km2 arc {:.0}k km2 | land once within 15 deg {:.2} | continent {:.2} arc crust {:.2} | plates {} splits {} welds {} | heights {:.0} to {:.0} m | unset {} | {:.1} s",
         p.seed,
         p.land_share(),
         big,
@@ -59,6 +60,8 @@ fn line(p: &Planet, secs: f64) -> String {
         p.area_with(What::Collision) / 1000.0,
         p.area_with(What::Arc) / 1000.0,
         p.land_once_within(15),
+        share(Kind::Continent),
+        share(Kind::Arc),
         plates,
         splits,
         welds,
