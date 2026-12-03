@@ -1029,20 +1029,24 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
     // from far off the trees are too small to tell apart and the wood reads
     // by its canopy: darker in its depths, with a slow swell of taller and
     // lower stands (the stands scatter.rs grows the trees in)
-    let stand = 0.5 + 0.5 * vnoise(sp.p.x * 2.9 + 3.1, sp.p.y * 2.9 + 8.7, 457);
-    var canopy = mix(paint.wood_canopy.rgb, paint.wood_shade.rgb, 0.1 + 0.4 * deep * stand);
-    // in October the broadleaf woods of the low ground are gold, as their
-    // trees are, so that the far view is one tone and not gold specks on
-    // green; the conifers of the high ground keep their colour
-    let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
-    canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
-    // (far off, where the trees have gone into it, a wood keeps more of its green through the
-    // winter, so that it reads as a wood against the frosted fields and not as bare ground: Lexi 86)
-    canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph) * (1.0 - 0.45 * max(sp.far, sp.gone)));
-    // where the trees have gone (tree_fade.rs) the canopy carries the shade they cast on one
-    // another and on the floor between them, which the trees drew while they stood
-    canopy *= 1.0 - WOOD_SHADE * sp.gone;
-    c = mix(c, canopy, max(sp.far, sp.gone));
+    // (not worked out where it does not show: near, where the trees stand, Lexi 111)
+    let by_canopy = max(sp.far, sp.gone);
+    if (by_canopy > 0.0) {
+        let stand = 0.5 + 0.5 * vnoise(sp.p.x * 2.9 + 3.1, sp.p.y * 2.9 + 8.7, 457);
+        var canopy = mix(paint.wood_canopy.rgb, paint.wood_shade.rgb, 0.1 + 0.4 * deep * stand);
+        // in October the broadleaf woods of the low ground are gold, as their
+        // trees are, so that the far view is one tone and not gold specks on
+        // green; the conifers of the high ground keep their colour
+        let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
+        canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
+        // (far off, where the trees have gone into it, a wood keeps more of its green through the
+        // winter, so that it reads as a wood against the frosted fields and not as bare ground: Lexi 86)
+        canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph) * (1.0 - 0.45 * by_canopy));
+        // where the trees have gone (tree_fade.rs) the canopy carries the shade they cast on one
+        // another and on the floor between them, which the trees drew while they stood
+        canopy *= 1.0 - WOOD_SHADE * sp.gone;
+        c = mix(c, canopy, by_canopy);
+    }
     // glades and rides, which the trees keep out of
     let open = glade(sp.p, deep) * (1.0 - smoothstep(0.03, 0.08, sp.foot));
     c = mix(c, rough(sp), open);
@@ -1584,7 +1588,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let sea_side = clamp(-s / sw + 0.5, 0.0, 1.0) * ground.sea_shore;
     // by narrow water, the land a beach's width back from its shore is land however low the mesh
     // lies there (the mesh drew narrow water wider than it is drawn)
-    let banks = smoothstep(0.015, 0.04, s) * by_narrow(p) * ground.sea_shore;
+    // (read once: the salt of a marsh by the shore wants it too)
+    let narrow = by_narrow(p);
+    let banks = smoothstep(0.015, 0.04, s) * narrow * ground.sea_shore;
 
     // the parcel here (fields::parcel)
     let bl = locate(to_block(p));
@@ -1727,8 +1733,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
         var top = mix(paint.beach_wet.rgb, paint.beach.rgb, smoothstep(0.0, 0.012, h));
         top = mix(top, paint.shingle.rgb, smoothstep(0.5, 1.2, slope) * (1.0 - ground.soft_shore));
-        // a marsh's shore is mud, not sand
-        top = mix(top, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175)), smoothstep(0.3, 0.75, in.uv.y));
+        // a marsh's shore is mud, not sand (and where there is no marsh, which is most of the
+        // island, its noise is not worked out: Lexi 111)
+        if (in.uv.y > 0.3) {
+            top = mix(top, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175)), smoothstep(0.3, 0.75, in.uv.y));
+        }
         if (landk > 0.0) {
             let winter_k = winter(ph);
             var sp: Spot;
@@ -1743,8 +1752,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.frost = winter_k * clamp(0.36 + 0.2 * swell + 0.12 * h, 0.0, 0.62);
             sp.flood = in.uv.x;
             sp.marsh = in.uv.y;
-            // (by the sea's shore, or by narrow water, which is the sea's too)
-            sp.salt = max(1.0 - smoothstep(0.1, 0.4, s), 0.8 * by_narrow(p)) * ground.sea_shore;
+            // (by the sea's shore, or by narrow water, which is the sea's too; only a marsh asks)
+            sp.salt = 0.0;
+            if (sp.marsh > 0.0) {
+                sp.salt = max(1.0 - smoothstep(0.1, 0.4, s), 0.8 * narrow) * ground.sea_shore;
+            }
             sp.key = field_key(bl, leaf);
             sp.bl = bl;
             sp.leaf = leaf;

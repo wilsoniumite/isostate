@@ -310,8 +310,10 @@ pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
     // times than the simulation's line does, the line is the core's there: a road is drawn crossing
     // water only where the simulation has a crossing (newland::on_islands)
     let land: Vec<bool> = terrain.iter().map(|&t| t > 0).collect();
-    let middles = isostate_core::crossings::meeting_places(l, terrain, true);
-    let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, &middles);
+    // (the land's own list of them, by the core's rule (`crossings::meeting_places`) and kept:
+    // worked out anew here as well, it was more than half a second of the start, Lexi 112)
+    let middles = l.middles(terrain);
+    let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, middles);
     if kept > 0 {
         eprintln!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
     }
@@ -1001,35 +1003,46 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let res = VRES as f32;
     let at = |k: usize| ((k % gw) as f32 / res, (k / gw) as f32 / res);
     let t0 = std::time::Instant::now();
+    // the cells' meeting places, which the narrow shores, the rivers and the sea's shore all read,
+    // before any of them (`NewLand::middles` keeps them, and two at once would wait on each other)
+    l.middles(terrain);
     let metres: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.metres_at(at(k).0, at(k).1)).collect();
-    let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
-    // the marsh as drawn: all of it inland, and by the sea only where the sea is sheltered (marsh.rs)
-    let drawn = super::marsh::marsh(l).drawn;
-    let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.mean_at(at(k).0, at(k).1, &drawn)).collect();
-    let mut hgt: Vec<f32> = metres.iter().map(|&m| units(m)).collect();
-    smooth_sea_floor(&metres, &mut hgt, gw, gh);
-    let narrow = smooth_narrow_shores(l, &metres, &mut hgt, gw, gh, terrain);
-    if narrow > 0 {
-        eprintln!("water: the shores of narrow water smoothed at {narrow} vertices");
-    }
-    let t_lay = t0.elapsed();
+    // the sea's shore wants only the ground as laid, so it is worked out beside all that comes
+    // before the levelling under it, on a core of its own where there is one (Lexi 112)
+    let (sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
+        || super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh))),
+        || {
+            let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
+            // the marsh as drawn: all of it inland, and by the sea only where the sea is sheltered (marsh.rs)
+            let drawn = super::marsh::marsh(l).drawn;
+            let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.mean_at(at(k).0, at(k).1, &drawn)).collect();
+            let mut hgt: Vec<f32> = metres.iter().map(|&m| units(m)).collect();
+            smooth_sea_floor(&metres, &mut hgt, gw, gh);
+            let narrow = smooth_narrow_shores(l, &metres, &mut hgt, gw, gh, terrain);
+            if narrow > 0 {
+                eprintln!("water: the shores of narrow water smoothed at {narrow} vertices");
+            }
+            let t_lay = t0.elapsed();
 
-    let t1 = std::time::Instant::now();
-    let rivers = rivers(l, terrain);
-    let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
-    eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
-    bed(&rivers, &mut hgt, gw, gh);
-    let straits = open_straits(l, &mut hgt, gw, gh, terrain);
-    if straits > 0 {
-        eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
-    }
+            let t1 = std::time::Instant::now();
+            let rivers = rivers(l, terrain);
+            let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
+            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
+            bed(&rivers, &mut hgt, gw, gh);
+            let straits = open_straits(l, &mut hgt, gw, gh, terrain);
+            if straits > 0 {
+                eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
+            }
+            (floodplain, marsh, hgt, rivers, t_lay, t1.elapsed())
+        },
+    );
     // the ground under the sea as it is drawn, level with it
-    let sea_shore = super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh)));
+    let t1 = std::time::Instant::now();
     let levelled = level_under_drawn_sea(&sea_shore, l, terrain, &mut hgt, gw, gh);
     if levelled > 0 {
         eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");
     }
-    let t_bed = t1.elapsed();
+    let t_bed = t_bed + t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water
     let t2 = std::time::Instant::now();

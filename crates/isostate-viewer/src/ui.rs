@@ -847,6 +847,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         row.spawn(text(f, what, 15.0, INK));
                     });
                 }
+                // the most frames a second (pace.rs; Lexi 109)
+                crate::pace::row(c, f);
                 // her question of 19 November: the backlog, read from docs/BACKLOG.md, and her notes of the day
                 // and hers of 26 November: what the game has that is new, read from docs/DEVLOG.md (whats_new.rs)
                 c.spawn(Node { margin: UiRect::top(Val::Px(8.0)), column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
@@ -857,7 +859,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "Quit", QuitGame);
                     small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. Settings and changing the keys are not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
+                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. The frames a second are the one setting so far; changing the keys is not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
             });
         });
 

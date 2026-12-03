@@ -44,6 +44,7 @@ mod look;
 mod meshkit;
 mod network;
 mod newland;
+mod pace;
 // a note in her words, kept where she stands (N)
 mod note;
 mod overlay;
@@ -129,6 +130,8 @@ struct Args {
     wait: Option<f32>,
     /// the moment the water is held at, in seconds of its clock (`--time`; terrain.rs `WaterClock`)
     time: Option<f32>,
+    /// the most frames a second for this run, not kept (`--fps`; pace.rs)
+    fps: Option<pace::Cap>,
     /// each picture as moments of the water side by side: how many, and how many seconds apart
     /// (`--strip`)
     strip: Option<(usize, f32)>,
@@ -308,6 +311,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --demo               the family builds a works and buys land in its first year (a trial too)
   --year Y             open on this year
   --size WxH           the size of the window or the pictures (1600x1000)
+  --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
+                       60 unless chosen); 30 while the clock is stopped and nothing is touched,
+                       10 while the window is behind others
   --at X,Z             where the camera looks, in map cells
   --look FILE          a look file laid over the standard look (two numbers are taken as --at)
   --yaw D              the camera's turn, in degrees
@@ -499,6 +505,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         frames: 40,
         wait: None,
         time: None,
+        fps: None,
         strip: None,
         crop: None,
         tilt: true,
@@ -574,6 +581,11 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--dist" => { a.dist = Some(number(opt, &next(i)?)?); i += 1; }
             "--frames" => { a.frames = number(opt, &next(i)?)?; i += 1; }
             "--wait" => { a.wait = Some(number(opt, &next(i)?)?); i += 1; }
+            "--fps" => {
+                let w = next(i)?;
+                a.fps = Some(pace::Cap::parse(&w).ok_or_else(|| format!("{opt}: {w} is not a cap: 30, 60 or screen"))?);
+                i += 1;
+            }
             "--time" => {
                 let t: f32 = number(opt, &next(i)?)?;
                 if t < 0.0 {
@@ -1507,6 +1519,9 @@ fn main() {
         // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
         app.add_plugins(window_icon::plugin);
     }
+    // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
+    pace::plugin(&mut app, args.fps, !headless);
+    app.add_systems(Update, tell_pace.after(advance_time));
     terrain::register(&mut app);
     // the water held still (--time), and for a strip from its first moment
     app.insert_resource(terrain::WaterClock(args.time.or(args.strip.map(|_| 0.0))));
@@ -2353,6 +2368,17 @@ fn time_input(keys: Res<ButtonInput<KeyCode>>, mut tl: ResMut<Timeline>, data: R
     }
     if keys.just_pressed(KeyCode::KeyT) {
         tilt.0 = !tilt.0;
+    }
+}
+
+/// The pace is told whether the game goes on by itself: the clock running, or a sandbox's run on
+/// under way (pace.rs draws fewer frames while it does not and nothing is touched).
+fn tell_pace(tl: Res<Timeline>, sandbox: Option<Res<sandbox::Sandbox>>, pace: Option<ResMut<pace::Pace>>) {
+    if let Some(mut pace) = pace {
+        let lively = tl.playing || sandbox.is_some_and(|s| s.running());
+        if pace.lively != lively {
+            pace.lively = lively;
+        }
     }
 }
 
@@ -4032,9 +4058,18 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// Lexi 109: the most frames a second, for one run.
+    #[test]
+    fn the_frames_a_second_may_be_capped_for_a_run() {
+        assert_eq!(args("--fps 30").unwrap().fps, Some(pace::Cap::Thirty));
+        assert_eq!(args("--fps screen").unwrap().fps, Some(pace::Cap::Screen));
+        assert_eq!(args("--new").unwrap().fps, None);
+        assert!(args("--fps 144").err().unwrap().contains("30, 60 or screen"));
     }
 
     /// Lexi, 2 December 2026, on making the water cheaper to tweak: the water held at a moment, a

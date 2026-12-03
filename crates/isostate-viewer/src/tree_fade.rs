@@ -143,6 +143,7 @@ mod tests {
         let src = include_str!("terrain.wesl").replace("\r\n", "\n");
         let num = |name: &str| src.split(&format!("const {name}: f32 = ")).nth(1).and_then(|r| r.split(';').next()).and_then(|v| v.parse::<f32>().ok());
         assert_eq!((num("TREES_GO_FROM"), num("TREES_GONE")), (Some(FADE_FROM), Some(FADE_TO)));
-        assert!(src.contains("mix(c, canopy, max(sp.far, sp.gone))") && src.contains("canopy *= 1.0 - WOOD_SHADE * sp.gone;"));
+        // (the canopy is worked out only where it shows, far off or where the trees have gone: Lexi 111)
+        assert!(src.contains("let by_canopy = max(sp.far, sp.gone);") && src.contains("mix(c, canopy, by_canopy)") && src.contains("canopy *= 1.0 - WOOD_SHADE * sp.gone;"));
     }
 }

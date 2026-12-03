@@ -1110,6 +1110,8 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         }));
         // the game's icon on the page's window too, on Windows (window_icon.rs)
         app.add_plugins(crate::window_icon::plugin);
+        // the page drawn at the game's pace: its cap, fewer while untouched and while behind (pace.rs)
+        crate::pace::plugin(&mut app, None, true);
     }
     app.insert_resource(ClearColor(GROUND))
         .insert_resource(page)
