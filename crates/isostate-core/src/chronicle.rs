@@ -1734,7 +1734,7 @@ mod tests {
 
     #[test]
     fn a_return_of_a_hundred_per_cent_or_more_is_left_out_of_the_game_news() {
-        let (port, game) = (crate::params::default_params(), crate::params::game_params());
+        let (port, game) = (crate::params::default_params(), crate::params::default_params());
         // the port tells every return, as it did
         assert!(return_told(&port, 0.13) && return_told(&port, 12.88));
         // the game tells 13 and 99 per cent, and not what would print as 100 or 1288
@@ -1744,7 +1744,7 @@ mod tests {
 
     #[test]
     fn grain_that_moved_with_the_weather_says_so() {
-        let game = crate::params::game_params();
+        let game = crate::params::default_params();
         assert!(game.harvest.enabled && game.chronicle.enabled);
         let st = |past: &[f64]| State { harvest_past: past.to_vec(), ..State::default() };
         // island 4, 1818: a fall in output the year after a bumper harvest of 10 per cent
@@ -1769,7 +1769,7 @@ mod tests {
     #[test]
     fn a_works_named_after_another_town_says_why_and_charcoal_is_not_coal() {
         let C = crate::content::default_content();
-        let (game, port) = (crate::params::game_params(), crate::params::default_params());
+        let (game, port) = (crate::params::default_params(), crate::params::default_params());
         let method = |name: &str| C.method_name.iter().position(|m| m == name).expect("a method of that name");
         let (bricks, charcoal) = (method("brickworks"), method("charcoal_burning"));
         let towns = ["Mallowwick", "Sandmere", "Garside", "Penmere"];
@@ -1806,7 +1806,7 @@ mod tests {
 
     #[test]
     fn a_decade_keeps_two_turning_points_and_a_fall_beside_an_earlier_slump_dated() {
-        let game = crate::params::game_params();
+        let game = crate::params::default_params();
         let item = |year: f64, kind: &str, weight: f64, title: &str| Event::new(year, kind, weight, title.to_string(), String::new());
         // island 4's 1840s and 1890s, as they were told
         let mut verdict = item(1891.95, "verdict", 0.75, "The depression of 1884–1890");

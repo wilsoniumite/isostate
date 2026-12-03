@@ -45,7 +45,7 @@ struct Opts {
 }
 
 fn parse(args: &[String]) -> Opts {
-    let mut o = Opts { seeds: (1..=8).collect(), years: vec![1850, 1900, 1950, 2000, 2050], P: game_params(), cell: None, top: 5 };
+    let mut o = Opts { seeds: (1..=8).collect(), years: vec![1850, 1900, 1950, 2000, 2050], P: default_params(), cell: None, top: 5 };
     let (mut families, mut sets) = (6usize, Vec::new());
     let mut i = 0;
     while i < args.len() {
@@ -327,7 +327,7 @@ fn cpu_now() -> f64 {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let o = parse(&args);
-    let C0 = game_content();
+    let C0 = default_content();
     // the content as a run lays it (the game's overlay over the port's)
     let C = isostate_core::tree::content(&o.P, C0.clone()).expect("the game's content");
     println!(

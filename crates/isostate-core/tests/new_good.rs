@@ -38,7 +38,7 @@ use isostate_core::mat::Mat;
 use isostate_core::sim::{self, Sim};
 use isostate_core::sweep::{self, Sweep};
 use isostate_core::util::{pairwise_sum_by, pairwise_sum_from};
-use isostate_core::{game_content, game_params, tree};
+use isostate_core::{default_content, default_params, tree};
 
 /// The test goods, in the form of a line of `goods`; `begins` is said by the caller.
 fn good_lines(n: usize, begins: &str) -> String {
@@ -92,7 +92,7 @@ fn game_with(lines: &str, method: bool) -> Content {
     if method {
         over.push_str(TEST_METHOD);
     }
-    tree::lay(&game_content(), &over, game_params().tree.stage).expect("the overlay with test goods is valid")
+    tree::lay(&default_content(), &over, default_params().tree.stage).expect("the overlay with test goods is valid")
 }
 
 /// The port's content with the test goods.
@@ -276,7 +276,7 @@ fn a_good_that_begins_with_an_idea_begins_when_it_is_found() {
     assert!(!c.good_begun(g, 1952, &found) && c.good_begun(g, 1953, &found));
     // an idea the content does not have is refused
     let over = with_goods(tree::GAME_OVERLAY_TOML, &good_lines(1, "\"no_such_idea\""));
-    let e = tree::lay(&game_content(), &over, game_params().tree.stage).unwrap_err();
+    let e = tree::lay(&default_content(), &over, default_params().tree.stage).unwrap_err();
     assert!(e.contains("no_such_idea"), "{e}");
 }
 
@@ -386,7 +386,7 @@ fn probe() {
     let (mut P, ca, cb) = if rules == "port" {
         (isostate_core::default_params(), port_with(""), port_with(&lines))
     } else {
-        (game_params(), game_with("", false), game_with(&lines, begins.contains("test_works")))
+        (default_params(), game_with("", false), game_with(&lines, begins.contains("test_works")))
     };
     P.seed = seed;
     P.n_families = 6;

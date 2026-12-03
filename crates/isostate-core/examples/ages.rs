@@ -20,7 +20,7 @@ fn main() {
     let end: i64 = arg("--end-year").map_or(2050, |v| v.parse().unwrap());
     let every: i64 = arg("--every").map_or(25, |v| v.parse().unwrap());
     let years: Vec<i64> = arg("--years").map_or(vec![1900, 1950, end], |v| v.split(',').map(|y| y.parse().unwrap()).collect());
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);

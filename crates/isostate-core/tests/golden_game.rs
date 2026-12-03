@@ -1,5 +1,5 @@
-//! The game's golden runs: seed 7 under the game's rules (`game_params()` and
-//! `game_content()`) with six families, to 1900 and on to 2050, from each of the
+//! The game's golden runs: seed 7 under the game's rules (`default_params()` and
+//! `default_content()`) with six families, to 1900 and on to 2050, from each of the
 //! two starts, which must come out byte for byte as they did when the hashes were
 //! taken: the settled island's in `golden_game.txt`, landfall's (`--start
 //! landfall`, one town in a corner with the rules that come with it,
@@ -86,7 +86,7 @@
 use isostate_core::cli::{events_json, label_for, python_json_pretty, series_csv};
 use isostate_core::record;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{accounts, game_content, game_params, landfall};
+use isostate_core::{accounts, default_content, default_params, landfall};
 
 /// A heap for each thread: the three runs go side by side (`heaps.rs`).
 #[global_allocator]
@@ -113,7 +113,7 @@ const SETTLED: Start = Start {
     word: "settled",
     file: "golden_game.txt",
     stored: include_str!("golden_game.txt"),
-    what: "seed 7 under game_params() with six families",
+    what: "seed 7 under default_params() with six families",
     dump: "game6",
 };
 
@@ -123,7 +123,7 @@ const LANDFALL: Start = Start {
     word: "landfall",
     file: "golden_landfall.txt",
     stored: include_str!("golden_landfall.txt"),
-    what: "seed 7 at landfall (--start landfall) under game_params() with six families",
+    what: "seed 7 at landfall (--start landfall) under default_params() with six families",
     dump: "landfall6",
 };
 
@@ -339,14 +339,14 @@ fn run_bin(r: &RunResult) -> Vec<u8> {
 /// to 2050.
 #[allow(non_snake_case)]
 fn run(start: &Start, to_2050: bool) -> RunResult {
-    let mut P = game_params();
+    let mut P = default_params();
     landfall::set_start(&mut P, start.word).expect("the start is one of the two");
     P.seed = 7;
     P.n_families = 6;
     if to_2050 {
         P.end_year = Some(END);
     }
-    sim::run_with(&P, game_content(), false, true).expect("money is conserved")
+    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
 }
 
 fn dump(dir: &std::path::Path, csv: &str, news: &str, bin: &[u8]) {
@@ -556,11 +556,11 @@ fn check(start: &Start) {
     if first != want {
         let only_late = first[..FIRST] == want[..FIRST];
         panic!(
-            "\n\nThe game moved: {what}, with game_content(), no longer gives the run it gave. What moved: {}.{}\n\
+            "\n\nThe game moved: {what}, with default_content(), no longer gives the run it gave. What moved: {}.{}\n\
              got\n{}expected (crates/isostate-core/tests/{file})\n{}\n\
              The runs agree with each other, so the run is repeatable and the rules or the code changed.\n\
              If that was meant (a stage of the rules pass or of the run to 2050, a rule mended or retuned, a new rule \
-             switched on in game_params()), take the new hashes on the merged tree with\n\n    \
+             switched on in default_params()), take the new hashes on the merged tree with\n\n    \
              ISOSTATE_GOLDEN_WRITE=\"what moved them and why\" cargo test -p isostate-core --test golden_game -- --nocapture\n\n\
              and say in the commit message which moved and why.\n\
              If nothing was meant to move, the change is at fault, not the file. Look for a hook moved across a \

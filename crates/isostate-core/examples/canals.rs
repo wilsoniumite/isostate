@@ -18,7 +18,7 @@ use isostate_core::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let (mut seed, mut families, mut end_year, mut quiet, mut coal) = (7u64, 0usize, None, false, false);
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut i = 0;

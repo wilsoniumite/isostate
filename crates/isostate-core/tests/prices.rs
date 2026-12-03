@@ -314,7 +314,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
 /// the game's.
 #[test]
 fn the_brake_moves_with_the_two_numbers_it_leans_on() {
-    let game = isostate_core::game_params();
+    let game = isostate_core::default_params();
     // the game's brake is full on well above both
     assert!((prices::brake_floor(&game) - 1.0 / 0.3).abs() < 1e-12, "the floor is 1 / trade_cap at the game's numbers");
     assert!(game.prices.glut_stop_months > prices::brake_floor(&game));

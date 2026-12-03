@@ -1,27 +1,29 @@
 //! Default parameters. Everything tunable lives here as one plain struct.
 //!
-//! The field order is the order `params.json` is written in, which `tests/golden.rs`
-//! holds. Overrides are partial TOML or JSON documents: any field left out keeps its
-//! default, and an unknown field is an error, so a misspelt key is never stored.
+//! The field order is the order `params.json` is written in, which
+//! `tests/golden_game.rs` holds. Overrides are partial TOML or JSON documents:
+//! any field left out keeps its default, and an unknown field is an error, so a
+//! misspelt key is never stored.
 //!
-//! # Two sets of rules
+//! # One set of rules
 //!
-//! [`default_params`] is the port's rules: a run under them must stay byte for
-//! byte what it was (`tests/golden.rs` holds it to that). [`game_params`] is what
-//! a live game is played under: the port's numbers with every rule of the game
-//! switched on. `docs/rules/README.md` is the longer account.
+//! [`default_params`] is the game's rules, the only rules since 3 December 2026
+//! (before then the defaults were the Python model's, which the game was laid
+//! over). Every rule keeps its switch: the core's table, the Rules tab and the
+//! sandbox turn them. `docs/rules/README.md` is the longer account.
 //!
 //! # Adding a mechanism
 //!
-//! A mechanism of the game's rules keeps its numbers in its own small struct
-//! in its own module. The struct derives `Clone, Debug, PartialEq, Serialize,
-//! Deserialize` and carries `#[serde(default, deny_unknown_fields)]`; its `Default`
-//! is the mechanism switched off, and a `game()` constructor gives the tuned values
-//! a game is played with. `Params` gets one field for it, marked
-//! `#[serde(default, skip_serializing_if = "is_default")]`, so the `params.json` of
-//! a port run does not change. `default_params` leaves the field at its default and
-//! `game_params` sets it to `game()`. Switched off, the mechanism must do nothing
-//! at all: no change to the state, no draw from a random stream the port uses.
+//! A mechanism keeps its numbers in its own small struct in its own module.
+//! The struct derives `Clone, Debug, PartialEq, Serialize, Deserialize` and
+//! carries `#[serde(default, deny_unknown_fields)]`; its `Default` is the
+//! mechanism switched off, and a `game()` constructor gives the values the game
+//! is played with. `Params` gets one field for it, marked
+//! `#[serde(default, skip_serializing_if = "is_default")]`, so a mechanism that
+//! is off is not written to `params.json` (and is read back off), and
+//! `default_params` sets it to `game()` when it is on. Switched off, the
+//! mechanism must do nothing at all: no change to the state, no draw from a
+//! random stream another rule uses.
 //!
 //! A worked example, for canals:
 //!
@@ -37,7 +39,7 @@
 //! }
 //!
 //! impl Default for CanalParams {
-//!     /// Off: what the port runs with.
+//!     /// Off.
 //!     fn default() -> CanalParams {
 //!         CanalParams { enabled: false, cost: 0.3 }
 //!     }
@@ -55,11 +57,10 @@
 //!     #[serde(default, skip_serializing_if = "is_default")]
 //!     pub canals: CanalParams,
 //!
-//! // in default_params():   canals: CanalParams::default(),
-//! // in game_params():      P.canals = CanalParams::game();
+//! // in default_params():   canals: CanalParams::game(),
 //! ```
 //!
-//! The sweep can then set `--set canals.enabled=true` or `--set canals.cost=0.2,0.3,0.4`
+//! The sweep can then set `--set canals.enabled=false` or `--set canals.cost=0.2,0.3,0.4`
 //! with no further wiring. The family fields below predate this convention and stay
 //! as they are.
 
@@ -199,7 +200,7 @@ pub struct Params {
     pub crossing_lo: f64,
     pub crossing_hi: f64,
     // families. Each is written to params.json only when it
-    // differs from its default, so a run without families writes the port's file.
+    // differs from its default.
     /// Number of families, the player's (index 0) included; 0 turns families off.
     #[serde(skip_serializing_if = "is_zero")]
     pub n_families: usize,
@@ -473,7 +474,7 @@ const ABSENTEE_CUT: f64 = 0.2;
 const UNIVERSITY_GAIN: f64 = 0.25;
 
 /// For `skip_serializing_if` on a mechanism's field: true while it is switched
-/// off, so the `params.json` of a port run never mentions it.
+/// off, so `params.json` does not mention a rule that is off.
 pub(crate) fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
@@ -524,6 +525,12 @@ fn is_default_university_gain(v: &f64) -> bool {
     *v == UNIVERSITY_GAIN
 }
 
+/// The rules the game is played under: every rule of the game with its
+/// numbers. Families are not set here: how many there are is the caller's
+/// choice (`n_families`, 0 by default). The rules that are off (`roads`,
+/// `commons`, `carriage`, and the start's own, `frontier`, `immigration` and
+/// `abroad`, which landfall turns on: docs/rules/landfall.md) keep their
+/// struct's `Default`.
 pub fn default_params() -> Params {
     Params {
         seed: 7,
@@ -532,7 +539,10 @@ pub fn default_params() -> Params {
         n_towns: 6,
         pop0: 135_000,
         T_max: 48,
-        F_max: 20_000,
+        // longrun (docs/rules/longrun.md, "The works' table"): room for three
+        // centuries of works. A place is never given to a second works, so the
+        // table only fills; the months run over the places taken, not the room.
+        F_max: 60_000,
         warmup_years: 10,
         // people
         participation: 0.5,
@@ -645,51 +655,53 @@ pub fn default_params() -> Params {
         absentee_cut: ABSENTEE_CUT,
         university_gain: UNIVERSITY_GAIN,
         end_year: None,
-        prices: crate::prices::PriceParams::default(),
-        engel: crate::engel::EngelParams::default(),
-        machines: crate::machines::MachineParams::default(),
-        harvest: crate::harvest::HarvestParams::default(),
-        chronicle: crate::chronicle::ChronicleParams::default(),
-        works: WorksParams::default(),
-        railways: crate::railways::RailwayParams::default(),
-        carting: crate::carting::CartingParams::default(),
-        people: crate::peopling::PeopleParams::default(),
-        towns: TownsParams::default(),
-        mines: crate::mines::MineParams::default(),
-        canals: crate::canals::CanalParams::default(),
-        land: crate::landform::LandParams::default(),
-        tree: crate::tree::TreeParams::default(),
-        accounts: crate::accounts::AccountsParams::default(),
-        gauges: crate::gauges::GaugesParams::default(),
+        prices: crate::prices::PriceParams::game(),
+        // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
+        // further shilling leans from shelter and clothing to comfort, complete in 1970
+        engel: crate::engel::EngelParams { lean: true, ..crate::engel::EngelParams::game() },
+        machines: crate::machines::MachineParams::game(),
+        harvest: crate::harvest::HarvestParams::game(),
+        chronicle: crate::chronicle::ChronicleParams::game(),
+        works: WorksParams::game(),
+        railways: crate::railways::RailwayParams::game(),
+        carting: crate::carting::CartingParams::game(),
+        people: crate::peopling::PeopleParams::game(),
+        towns: TownsParams::game(),
+        mines: crate::mines::MineParams::game(),
+        canals: crate::canals::CanalParams::game(),
+        land: crate::landform::LandParams::game(),
+        tree: crate::tree::TreeParams::game(),
+        accounts: crate::accounts::AccountsParams::game(),
+        gauges: crate::gauges::GaugesParams::game(),
         roads: crate::roads::RoadParams::default(),
         commons: crate::commons::CommonsParams::default(),
-        hands: crate::hands::HandsParams::default(),
-        money: crate::money::MoneyParams::default(),
-        longrun: crate::longrun::LongrunParams::default(),
-        transition: crate::transition::TransitionParams::default(),
-        owners: crate::owners::OwnersParams::default(),
-        tasks: crate::tasks::TasksParams::default(),
-        woods: crate::woods::WoodsParams::default(),
-        crossings: crate::crossings::CrossingParams::default(),
-        ground: crate::ground::GroundParams::default(),
-        linked: crate::linked::LinkedParams::default(),
-        pay: crate::pay::PayParams::default(),
-        city: crate::city::CityParams::default(),
-        ages: crate::ages::AgesParams::default(),
-        state: crate::purse::StateParams::default(),
+        hands: crate::hands::HandsParams::game(),
+        money: crate::money::MoneyParams::game(),
+        longrun: crate::longrun::LongrunParams::game(),
+        transition: crate::transition::TransitionParams::game(),
+        owners: crate::owners::OwnersParams::game(),
+        tasks: crate::tasks::TasksParams::game(),
+        woods: crate::woods::WoodsParams::game(),
+        crossings: crate::crossings::CrossingParams::game(),
+        ground: crate::ground::GroundParams::game(),
+        linked: crate::linked::LinkedParams::game(),
+        pay: crate::pay::PayParams::game(),
+        city: crate::city::CityParams::game(),
+        ages: crate::ages::AgesParams::game(),
+        state: crate::purse::StateParams::game(),
         // traffic (docs/rules/traffic.md): off
-        traffic: crate::traffic::TrafficParams::default(),
-        who_works: crate::who_works::WhoWorksParams::default(),
-        lorry: crate::lorry::LorryParams::default(),
-        pace: crate::pace::PaceParams::default(),
-        haulage: crate::haulage::HaulageParams::default(),
-        highways: crate::highways::HighwayParams::default(),
+        traffic: crate::traffic::TrafficParams::game(),
+        who_works: crate::who_works::WhoWorksParams::game(),
+        lorry: crate::lorry::LorryParams::game(),
+        pace: crate::pace::PaceParams::on(),
+        haulage: crate::haulage::HaulageParams::game(),
+        highways: crate::highways::HighwayParams::game(),
         start: crate::landfall::StartParams::default(),
         frontier: crate::frontier::FrontierParams::default(),
         immigration: crate::immigration::ImmigrationParams::default(),
-        care: crate::care::CareParams::default(),
-        squares: crate::squares::SquaresParams::default(),
-        courses: crate::courses::CourseParams::default(),
+        care: crate::care::CareParams::game(),
+        squares: crate::squares::SquaresParams::game(),
+        courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
     }
@@ -701,138 +713,37 @@ impl Default for Params {
     }
 }
 
-/// The rules a live game is played under: the port's numbers, plus every mechanism
-/// of the game's rules switched on with its tuned values. Each new mechanism
-/// adds its switch here (`P.canals = CanalParams::game();`) and nowhere in
-/// `default_params`, which stays the port. Families are not switched on here: how
-/// many there are is the caller's choice (`n_families`), as it is under the port.
-pub fn game_params() -> Params {
-    let mut P = default_params();
-    P.prices = crate::prices::PriceParams::game();
-    P.engel = crate::engel::EngelParams::game();
-    P.machines = crate::machines::MachineParams::game();
-    P.harvest = crate::harvest::HarvestParams::game();
-    P.chronicle = crate::chronicle::ChronicleParams::game();
-    P.works = WorksParams::game();
-    P.railways = crate::railways::RailwayParams::game();
-    P.carting = crate::carting::CartingParams::game();
-    P.people = crate::peopling::PeopleParams::game();
-    P.towns = TownsParams::game();
-    P.mines = crate::mines::MineParams::game();
-    P.canals = crate::canals::CanalParams::game();
-    // land (docs/rules/land.md, "The switch"): the island made by uplift,
-    // erosion and water, the game's own since 19 November 2026. The port's
-    // island is reached with `--set land.enabled=false` (a sweep, the
-    // laboratory) or `save::Game::on_old_land` (the viewer's `--old-land`).
-    P.land = crate::landform::LandParams::game();
-    P.tree = crate::tree::TreeParams::game();
-    P.accounts = crate::accounts::AccountsParams::game();
-    P.gauges = crate::gauges::GaugesParams::game();
-    // commons (docs/rules/commons.md): the fund that carries its debt is off
-    // under the game's rules since 20 November 2026, and kept in the code
-    // (`CommonsParams::carrying`): `hands` below spares the fund its debts
-    P.hands = crate::hands::HandsParams::game();
-    P.money = crate::money::MoneyParams::game();
-    P.longrun = crate::longrun::LongrunParams::game();
-    // longrun (docs/rules/longrun.md, "The works' table"): room for three
-    // centuries of works. A place is never given to a second works, so the
-    // table only fills; the months run over the places taken, not the room.
-    P.F_max = 60_000;
-    P.transition = crate::transition::TransitionParams::game();
-    P.owners = crate::owners::OwnersParams::game();
-    P.tasks = crate::tasks::TasksParams::game();
-    P.woods = crate::woods::WoodsParams::game();
-    // crossings (docs/rules/crossings.md): acts on the new land only, and does
-    // nothing on the old island, whose rivers the core does not draw
-    P.crossings = crate::crossings::CrossingParams::game();
-    // ground (docs/rules/ground.md): acts only from 1901, with no belt
-    P.ground = crate::ground::GroundParams::game();
-    // linked (docs/rules/measures.md): watches only, and the news's slump clock reads it
-    P.linked = crate::linked::LinkedParams::game();
-    // pay (docs/rules/pay.md): watches only, reckoning each class's pay from 1900
-    P.pay = crate::pay::PayParams::game();
-    // city (docs/rules/city.md): after 1900 people follow jobs, work gathers where
-    // work is, and room is wanted less than in proportion as it dears; all three on
-    P.city = crate::city::CityParams::game();
-    // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
-    // further shilling leans from shelter and clothing to comfort, complete in 1970
-    P.engel.lean = true;
-    // ages (docs/rules/ages.md): watches only, the people's ages beneath the played totals
-    P.ages = crate::ages::AgesParams::game();
-    // state (docs/rules/state.md): the treasury, a rate on pay, schools and
-    // pensions, on the default book, which enacts nothing before 1900
-    P.state = crate::purse::StateParams::game();
-    // traffic (docs/rules/traffic.md): watches only, what each way carries a year
-    P.traffic = crate::traffic::TrafficParams::game();
-    // who works (docs/rules/who-works.md): from 1901 the hands are counted by age,
-    // so that school, the university and the pension take hands out of work
-    P.who_works = crate::who_works::WhoWorksParams::game();
-    // the lorry (docs/rules/lorry.md): from the motor vehicle's find, lorries take the
-    // carters' hauling (`tasks.lorry`, in the tasks' rule), their saving is had by
-    // the road under them, and from 1901 no made road falls back for want of traffic
-    P.lorry = crate::lorry::LorryParams::game();
-    // pace (docs/rules/pace.md): from 1901 a works asks each month for a twelfth of
-    // the plant still to come, not a quarter, so that it comes in over a year on the
-    // mean; the cure of the timber-and-brick cycle (docs/probes/tr-timber.md), on
-    // since its check
-    P.pace = crate::pace::PaceParams::on();
-    // haulage (docs/rules/haulage.md): from 1901 a load pays a station's handling at
-    // each end of a railway haul, and a road is worn by its own traffic alone
-    P.haulage = crate::haulage::HaulageParams::game();
-    // highways (docs/rules/highways.md): from 1909 the treasury betters the ways between
-    // the large towns into trunk roads, and from 1920 bypasses a town or widens its high
-    // street, where what they save pays
-    P.highways = crate::highways::HighwayParams::game();
-    // care (docs/rules/care.md): from the island's find of it, a need for work of
-    // presence in the towns, which richer and older households buy more of and no
-    // machine takes
-    P.care = crate::care::CareParams::game();
-    // squares (docs/rules/squares.md): the place of everything built, kept in
-    // squares of 125 m from 1750; a shadow that no rule reads
-    P.squares = crate::squares::SquaresParams::game();
-    // courses (docs/rules/courses.md): the ways the carts wore, each cell's place
-    // and each way's course, kept from 1750; the squares face them
-    P.courses = crate::courses::CourseParams::game();
-    P
-}
-
-/// Which rules a run is played under (`--rules port|game` on the command line).
+/// Which rules a run is played under: the game's, the only set since 3
+/// December 2026, when the Python model's rules that the game was laid over
+/// went. It is kept as the name a save, a sweep and an atlas write ("game"),
+/// and `--rules game` is still taken; `--rules port` is refused in a sentence
+/// (`cli::parse_rules`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rules {
-    /// The port's rules: `default_params` and `default_content`.
-    Port,
-    /// The game's rules: `game_params` and `game_content`.
+    /// The game's rules: `default_params` and `default_content`.
     Game,
 }
 
 impl Rules {
     pub fn as_str(self) -> &'static str {
         match self {
-            Rules::Port => "port",
             Rules::Game => "game",
         }
     }
 
     pub fn parse(s: &str) -> Option<Rules> {
         match s {
-            "port" => Some(Rules::Port),
             "game" => Some(Rules::Game),
             _ => None,
         }
     }
 
     pub fn params(self) -> Params {
-        match self {
-            Rules::Port => default_params(),
-            Rules::Game => game_params(),
-        }
+        default_params()
     }
 
     pub fn content(self) -> crate::content::Content {
-        match self {
-            Rules::Port => crate::content::default_content(),
-            Rules::Game => crate::content::game_content(),
-        }
+        crate::content::default_content()
     }
 }
 
@@ -898,24 +809,20 @@ pub fn retired(doc: &serde_json::Value) -> Option<String> {
     })
 }
 
-/// A reader's refusal, put in the words of [`retired`] when what was refused
-/// names a retired setting (serde would call it a field it does not know).
-fn or_retired(e: String, doc: impl FnOnce() -> Option<serde_json::Value>) -> String {
-    match doc().as_ref().and_then(retired) {
-        Some(why) => format!("params: {why}"),
-        None => e,
-    }
-}
-
 impl Params {
     /// Defaults overridden by a partial TOML document, e.g. `seed = 3` and `land_theta = 2.5`.
+    ///
+    /// Read over `default_params` field by field, as `with_toml_overrides`
+    /// reads, so that a mechanism's numbers left out keep the game's and not
+    /// the struct's `Default` (the mechanism off).
     pub fn from_toml_str(text: &str) -> Result<Params, String> {
-        toml::from_str(text).map_err(|e| or_retired(format!("params: {e}"), || toml::from_str(text).ok())).and_then(Params::checked)
+        default_params().with_toml_overrides(text)
     }
 
     /// Defaults overridden by a partial JSON object, e.g. `{"seed": 3, "rent_regime": "commons"}`.
+    /// Read over `default_params`, as `from_toml_str` is.
     pub fn from_json_str(text: &str) -> Result<Params, String> {
-        serde_json::from_str(text).map_err(|e| or_retired(format!("params: {e}"), || serde_json::from_str(text).ok())).and_then(Params::checked)
+        default_params().with_json_overrides(text)
     }
 
     /// Settings that cannot be run together, refused in one sentence that names

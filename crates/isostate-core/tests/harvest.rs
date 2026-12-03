@@ -8,7 +8,7 @@ use isostate_core::harvest::HarvestParams;
 use isostate_core::mat::Mat;
 use isostate_core::prices::PriceParams;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Params, default_content, default_params, econ, families, game_params, live, record};
+use isostate_core::{Params, default_content, default_params, econ, families, live, record};
 
 #[allow(non_snake_case)]
 fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
@@ -43,16 +43,16 @@ fn harvest_news(r: &RunResult) -> Vec<&isostate_core::Event> {
 fn off_under_the_port_and_on_in_the_game() {
     assert_eq!(default_params().harvest, HarvestParams::default());
     assert!(!default_params().harvest.enabled);
-    assert!(game_params().harvest.enabled);
+    assert!(default_params().harvest.enabled);
     // the port's params.json never mentions it; the game's does
     let port = serde_json::to_value(default_params()).unwrap();
     assert!(port.get("harvest").is_none());
-    assert_eq!(serde_json::to_value(game_params()).unwrap()["harvest"]["enabled"], true);
+    assert_eq!(serde_json::to_value(default_params()).unwrap()["harvest"]["enabled"], true);
     // switching it on alone gives the game's numbers; the price of land on the
     // rent paid is a switch of its own, off under the port and on in the game
     let on = default_params().with_json_overrides(r#"{"harvest": {"enabled": true}}"#).unwrap();
     assert_eq!(on.harvest, HarvestParams { rent_as_paid: false, ..HarvestParams::game() });
-    assert!(!default_params().harvest.rent_as_paid && game_params().harvest.rent_as_paid);
+    assert!(!default_params().harvest.rent_as_paid && default_params().harvest.rent_as_paid);
 
     // off: nothing is drawn, kept, told or written
     let r = run(&params(3, 1752, None));

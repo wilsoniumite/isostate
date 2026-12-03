@@ -36,7 +36,7 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
     let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
-    for (port, P) in [(true, default_params()), (false, game_params())] {
+    for (port, P) in [(true, default_params()), (false, default_params())] {
         let got = years(&P);
         let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
         assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");
@@ -51,7 +51,7 @@ fn every_year_is_a_setting_at_its_old_value() {
         (1901, 1901, 1901, 1901, 1909, 1900, 1950)
     );
     // the switch of when is off under both sets of rules
-    assert!(!default_params().lorry.from_motor && !game_params().lorry.from_motor);
+    assert!(!default_params().lorry.from_motor && !default_params().lorry.from_motor);
 }
 
 /// Begun with the motor vehicle (`lorry.from_motor`): before the island finds
@@ -63,7 +63,7 @@ fn every_year_is_a_setting_at_its_old_value() {
 /// (1908 on 3 December 2026). Against `main` itself the months before the
 /// find cannot all agree: `main` keeps made roads from 1901, and the motor
 /// vehicle is not found before 1905 (docs/rules/years.md, "Begun with the
-/// motor vehicle"). Played under every rule `game_params` has on; its case
+/// motor vehicle"). Played under every rule `default_params` has on; its case
 /// needs `lorry.keep`, `highways.trunk`, `tasks.lorry` (the idea is sought
 /// only with the lorry) and `state.enabled` (the treasury pays for the
 /// trunk roads), all set by name.

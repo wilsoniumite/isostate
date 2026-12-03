@@ -35,7 +35,7 @@ fn apart(st: &State, a: usize, b: usize) -> f64 {
 #[test]
 fn off_by_default_and_on_in_the_game() {
     assert!(!default_params().people.enabled);
-    assert!(game_params().people.enabled);
+    assert!(default_params().people.enabled);
     assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, ..PeopleParams::default() });
 }
 
@@ -299,11 +299,11 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
 /// district brings (`prices::anchor_follows`), neither happens.
 #[test]
 fn in_company_no_wage_runs_away_or_flips() {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 4;
     P.n_families = 6;
     P.end_year = Some(1800);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let (mut flips, mut months) = (0usize, 0usize);

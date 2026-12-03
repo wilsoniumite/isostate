@@ -89,7 +89,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         out: PathBuf::new(),
         seeds: (1..=8).collect(),
-        rules: Rules::Port,
+        rules: Rules::Game,
         families: None,
         sets: Vec::new(),
         shock: false,

@@ -54,7 +54,7 @@ fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
 fn off_is_the_port_and_on_is_the_game() {
     assert_eq!(default_params().towns, TownsParams::default());
     assert!(!default_params().towns.enabled, "the port's towns keep nothing");
-    assert!(game_params().towns.enabled, "the game's do");
+    assert!(default_params().towns.enabled, "the game's do");
     // the numbers are the same either way, so --set towns.enabled=true measures the game's
     assert_eq!(TownsParams { enabled: false, ..TownsParams::game() }, TownsParams::default());
     // a port run never fills the state's tables, and its files have no new layer

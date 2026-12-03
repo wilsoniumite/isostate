@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use isostate_core::params::{default_params, game_params};
+use isostate_core::params::default_params;
 use isostate_core::{ablate, facts, sweep};
 use serde_json::Value;
 
@@ -84,7 +84,7 @@ fn an_arm_is_the_sweep_with_the_same_set() {
         assert!(md.contains(part), "the page has no {part}");
     }
     // every name left out is named on the page, whichever the rules leave out today
-    let (_, left_out) = ablate::asked(&game_params(), &default_params());
+    let (_, left_out) = ablate::asked(&default_params(), &default_params());
     for l in &left_out {
         assert!(md.contains(&format!("`{}`", l.name)), "the page does not name {}, which is left out", l.name);
     }
@@ -111,7 +111,7 @@ fn what_is_wrong_is_refused_before_anything_runs() {
         ablate::command(&args, false).err().unwrap_or_default()
     };
     // a name left out is refused with why, whichever the rules leave out today
-    let (_, left_out) = ablate::asked(&game_params(), &default_params());
+    let (_, left_out) = ablate::asked(&default_params(), &default_params());
     if let Some(l) = left_out.first() {
         let e = try_(&["--only", &l.name]);
         assert!(e.contains("left out") && e.contains(&l.why), "{e}");

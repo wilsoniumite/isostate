@@ -324,12 +324,12 @@ fn a_lake_is_not_the_sea_and_a_tideway_s_mouth_is_a_harbour() {
 #[test]
 fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     // thirty years under the game's rules, with six families, on an island made by water
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1779);
     P.land = LandParams::game();
-    let run = |P: &Params| sim::run_with(P, game_content(), false, true).expect("money is conserved every month");
+    let run = |P: &Params| sim::run_with(P, default_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(&P), run(&P));
     let st = &a.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);

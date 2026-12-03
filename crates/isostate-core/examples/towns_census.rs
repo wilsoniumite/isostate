@@ -209,7 +209,7 @@ fn census(P: &Params, C: Content, town: Option<&str>) -> Census {
 }
 
 fn main() {
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut families = 0usize;
     let mut set: Option<String> = None;
     let mut town: Option<String> = None;

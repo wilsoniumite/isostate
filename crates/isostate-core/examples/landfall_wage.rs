@@ -8,7 +8,7 @@ use isostate_core::*;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = a[0].parse().unwrap();
     P.n_families = 6;
     let (from, to): (i64, i64) = (a[1].parse().unwrap(), a[2].parse().unwrap());
@@ -30,7 +30,7 @@ fn main() {
         }
         i += 2;
     }
-    let C0 = game_content();
+    let C0 = default_content();
     let mut sim = sim::start(&P, C0);
     let grain = sim.content.gi("grain");
     let food: Vec<usize> = (0..sim.content.G).collect();

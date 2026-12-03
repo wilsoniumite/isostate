@@ -24,7 +24,7 @@ use isostate_core::*;
 const END: i64 = 1925;
 
 fn params(on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(END);
@@ -37,12 +37,12 @@ fn params(on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 #[test]
 fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), game_params());
+    let (port, game) = (default_params(), default_params());
     assert_eq!(port.tasks, TasksParams::default());
     assert!(!port.tasks.enabled && game.tasks.enabled);
     assert!(!serde_json::to_string(&port).unwrap().contains("\"tasks\""));
@@ -98,7 +98,7 @@ fn the_switch_is_off_under_the_port_and_on_in_the_game() {
 #[test]
 fn the_drive_is_laid_only_with_its_goods() {
     let at = |stage: u32| {
-        let mut P = game_params();
+        let mut P = default_params();
         P.tree.stage = stage;
         content(&P)
     };
@@ -141,7 +141,7 @@ fn the_drive_is_laid_only_with_its_goods() {
 /// `replaces`, and a use whose goods are missing, read from a file of their own.
 #[test]
 fn a_use_replaces_another_where_it_is_laid() {
-    let C = content(&game_params());
+    let C = content(&default_params());
     let head = "[tasks]\nclasses = [\"haul\", \"tend\", \"clerk\", \"judge\", \"presence\"]\nclosed = [\"presence\"]\n[tasks.spread]\nhaul = [[0.0, 0.3], [1.0, 100.0]]\n";
     let one = |name: &str, on: &str, good: &str, replaces: &str| {
         format!(
@@ -537,7 +537,7 @@ fn starved_of_plant_nothing_is_held() {
 /// made of; and a use naming a switch the rule does not have is refused.
 #[test]
 fn computing_stands_behind_its_switch() {
-    let (port, game) = (default_params(), game_params());
+    let (port, game) = (default_params(), default_params());
     assert!(!port.tasks.computing && game.tasks.computing);
     let mut off = game.clone();
     off.tasks.computing = false;
@@ -711,7 +711,7 @@ fn computing_off_is_off_and_on_stays_in_reach() {
 /// 1900. Office computing goes on above them in the same class.
 #[test]
 fn office_machines_stand_behind_their_switch() {
-    let (port, game) = (default_params(), game_params());
+    let (port, game) = (default_params(), default_params());
     assert!(!port.tasks.office_machines && game.tasks.office_machines);
     let mut off = game.clone();
     off.tasks.office_machines = false;
@@ -842,7 +842,7 @@ fn office_machines_hold_no_more_than_a_quarter() {
 /// laid only with the content after 1900.
 #[test]
 fn models_stand_behind_their_switch() {
-    let (port, game) = (default_params(), game_params());
+    let (port, game) = (default_params(), default_params());
     assert!(!port.tasks.models && game.tasks.models);
     let mut off = game.clone();
     off.tasks.models = false;

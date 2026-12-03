@@ -14,13 +14,13 @@ use isostate_core::*;
 
 #[test]
 fn off_by_default_and_in_the_game_and_not_written_while_off() {
-    for P in [default_params(), game_params()] {
+    for P in [default_params(), default_params()] {
         assert!(!P.carriage.in_hands && !P.prices.spoils_unkept);
         let j = serde_json::to_string(&P).unwrap();
         assert!(!j.contains("carriage") && !j.contains("spoils_unkept"), "the parameters name a switch while it is off");
     }
     // on, both are written and read back, and the wage is said in a word
-    let mut P = game_params();
+    let mut P = default_params();
     P.carriage.in_hands = true;
     P.carriage.wage = carriage::Wage::Island;
     P.prices.spoils_unkept = true;
@@ -30,20 +30,20 @@ fn off_by_default_and_in_the_game_and_not_written_while_off() {
     assert_eq!(back.carriage, P.carriage);
     assert!(back.prices.spoils_unkept);
     // the sweep's --set takes the word
-    let Q = sweep::set_field(&game_params(), "carriage.wage", &sweep::parse_value("island")).unwrap();
+    let Q = sweep::set_field(&default_params(), "carriage.wage", &sweep::parse_value("island")).unwrap();
     assert_eq!(Q.carriage.wage, carriage::Wage::Island);
-    assert!(sweep::set_field(&game_params(), "carriage.wage", &sweep::parse_value("county")).is_err());
+    assert!(sweep::set_field(&default_params(), "carriage.wage", &sweep::parse_value("county")).is_err());
 }
 
 #[test]
 fn the_hands_a_load_takes_are_the_ports_freight_at_the_settled_wage_of_1750() {
     assert!((carriage::HANDS * 4.49 - 0.015).abs() < 1e-15);
-    assert_eq!(game_params().carriage.hands, carriage::HANDS);
+    assert_eq!(default_params().carriage.hands, carriage::HANDS);
 }
 
 #[test]
 fn the_station_charge_needs_no_year_in_hands() {
-    let mut P = game_params();
+    let mut P = default_params();
     let mut st = state::State::default();
     haulage::year(&mut st, 1800);
     assert!(!haulage::on(&st, &P), "off, the charge waits for 1901");
@@ -55,7 +55,7 @@ fn the_station_charge_needs_no_year_in_hands() {
 
 #[test]
 fn a_good_that_spoils_is_not_stocked_under_its_switch() {
-    let (C, mut P) = (game_content(), game_params());
+    let (C, mut P) = (default_content(), default_params());
     let (services, grain) = (C.gi("services"), C.gi("grain"));
     let off = tree::month_loss(&C, &P);
     assert!(off[services] > prices::SPOILS && off[services] < 1.0);
@@ -72,14 +72,14 @@ fn a_good_that_spoils_is_not_stocked_under_its_switch() {
     assert_eq!(tree::price_gap(&C, &P, services, 1.0, 1.0, 9.0, 1.0), 8.0 / 9.0);
     assert_eq!(tree::price_gap(&C, &P, services, 50.0, 1.0, 3.0, 3.0), 0.0);
     // grain still reads its stock
-    assert_eq!(tree::price_gap(&C, &P, grain, 1.0, 1.0, 9.0, 1.0), tree::price_gap(&C, &game_params(), grain, 1.0, 1.0, 9.0, 1.0));
+    assert_eq!(tree::price_gap(&C, &P, grain, 1.0, 1.0, 9.0, 1.0), tree::price_gap(&C, &default_params(), grain, 1.0, 1.0, 9.0, 1.0));
 }
 
 /// Island 7 run to 1754 from a start with the three switches on: it runs, the
 /// island's freight is its hands at the island's wage, and a town's is its
 /// hands at its own wage of the month.
 fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
-    let mut P = game_params();
+    let mut P = default_params();
     landfall::set_start(&mut P, start).unwrap();
     P.seed = 7;
     P.n_families = 6;
@@ -88,7 +88,7 @@ fn run_on(start: &str, wage: carriage::Wage) -> sim::RunResult {
     P.carriage.wage = wage;
     P.prices.exports_ask = true;
     P.prices.spoils_unkept = true;
-    sim::run_with(&P, game_content(), false, true).expect("the run finishes")
+    sim::run_with(&P, default_content(), false, true).expect("the run finishes")
 }
 
 #[test]

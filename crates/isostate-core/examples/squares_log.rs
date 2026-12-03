@@ -66,12 +66,12 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 fn run(seed: u64, to: i64, families: usize, write: Option<&str>) -> String {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(to);
     let t0 = Instant::now();
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut cursor = LiveCursor::new(&s.content);
     let mut live = Held::new();
     let mut prints: Vec<u64> = Vec::new();

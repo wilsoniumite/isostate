@@ -14,7 +14,7 @@ use isostate_core::purse::Book;
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64, on: bool, book: Book) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);

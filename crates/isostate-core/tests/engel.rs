@@ -12,7 +12,7 @@ use isostate_core::engel::{self, EngelParams, RICH_SHARES};
 use isostate_core::mat::Mat;
 use isostate_core::observer::annual;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::{Content, Params, default_content, default_params, game_params};
+use isostate_core::{Content, Params, default_content, default_params};
 
 const STRENGTHS: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 8.0, 60.0];
 
@@ -273,7 +273,7 @@ fn content_can_say_the_richer_set() {
     assert!(with("shares_lean = [0.1, 0.1, 0.2, 0.2, -0.1, 0.5]").is_err());
     // the game's (laid by the production tree, as a run lays it): 0.06 of a further shilling
     // from shelter and 0.14 from clothing, to comfort, and every other need as it was
-    let G = isostate_core::tree::content(&game_params(), isostate_core::game_content()).unwrap();
+    let G = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
     let need = |name: &str| G.service_name.iter().position(|n| n == name).unwrap();
     assert!((G.shares_rich[need("shelter")] - G.shares_lean[need("shelter")] - 0.06).abs() < 1e-12);
     assert!((G.shares_rich[need("clothing")] - G.shares_lean[need("clothing")] - 0.14).abs() < 1e-12);
@@ -285,7 +285,7 @@ fn content_can_say_the_richer_set() {
 
 #[test]
 fn the_lean_moves_the_richer_set_a_step_a_year_from_1901_to_1970() {
-    let C = isostate_core::tree::content(&game_params(), isostate_core::game_content()).unwrap();
+    let C = isostate_core::tree::content(&default_params(), isostate_core::default_content()).unwrap();
     assert_ne!(C.shares_lean, C.shares_rich);
     let on = EngelParams { lean: true, ..EngelParams::game() };
     // nothing up to and including 1900, nor ever with the switch off
@@ -334,16 +334,16 @@ fn engel_params(seed: u64, strength: f64) -> Params {
 #[test]
 fn only_the_games_rules_have_the_curve() {
     assert!(!default_params().engel.enabled);
-    assert!(game_params().engel.enabled);
+    assert!(default_params().engel.enabled);
     let port = serde_json::to_value(default_params()).unwrap();
     assert!(port.get("engel").is_none(), "a port run's params.json says nothing of the curve");
-    assert_eq!(serde_json::to_value(game_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
+    assert_eq!(serde_json::to_value(default_params()).unwrap()["engel"]["enabled"], serde_json::Value::Bool(true));
     // switching it on by name, as the sweep does, gives the game's curve
     let set = default_params().with_json_overrides(r#"{"engel": {"enabled": true}}"#).unwrap();
     assert_eq!(set.engel, EngelParams::game());
-    // and the game's rules lean after 1900 as well (game_params sets it, a stage of the run to 2050)
+    // and the game's rules lean after 1900 as well (default_params sets it, a stage of the run to 2050)
     assert!(!default_params().engel.lean && !EngelParams::game().lean);
-    assert_eq!(game_params().engel, EngelParams { lean: true, ..EngelParams::game() });
+    assert_eq!(default_params().engel, EngelParams { lean: true, ..EngelParams::game() });
 }
 
 #[test]

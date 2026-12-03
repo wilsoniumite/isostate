@@ -252,7 +252,7 @@ fn row(out: &mut String, label: &str, vals: &[f64], dp: usize) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut seeds: Vec<u64> = (1..=8).collect();
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut content: Option<Rules> = None;
     let (mut families, mut end_year, mut jobs, mut out_dir) = (None, None, 8usize, None);
     let mut sets: Vec<(String, String)> = Vec::new();

@@ -355,10 +355,17 @@
 # Taken: 1901-2050 run.bin on both starts again: a works wants its way within
 # three squares (courses.rs, squares::YARD_REACH), which moves where works
 # stand; the economy, the books and the news hold
-1750-1900 economy  0x0d20ccc26eb3ba58
-1750-1900 books    0xffb33bf59c64679f
-1750-1900 news     0x5d3a55a39961b3e2
-1901-2050 economy  0x1bae9ccaa3229ca5
-1901-2050 books    0x5e2e57fd02254c4c
-1901-2050 news     0xb5d341d96ce3e8a5
-1901-2050 run.bin  0xa534cbb9a591a32e
+# Taken: One set of rules (night/g-one-rules-b, 3 December 2026): the port's
+# rules went and the game's are the defaults; every sum over the goods and the
+# methods is taken in their order one term at a time in place of numpy's
+# pairwise order with the goods of the start first, the families' typical good
+# is the median of the goods that have begun, and the ledger adds what each
+# market sold in the order it was asked, line by line. The order of adding
+# moves the last digits from 1750, and with them every island.
+1750-1900 economy  0x9751e1e7127346fb
+1750-1900 books    0x050012b2a29c3553
+1750-1900 news     0xe5e928628cfad043
+1901-2050 economy  0xdf1cd172f054ddf6
+1901-2050 books    0xa68479e23a5795b4
+1901-2050 news     0x1c8f1e22d3534a79
+1901-2050 run.bin  0xb00b8103e7a97e51

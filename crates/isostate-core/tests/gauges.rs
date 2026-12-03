@@ -34,19 +34,22 @@ fn header(blob: &[u8]) -> serde_json::Value {
     serde_json::from_slice(&blob[4..4 + n]).unwrap()
 }
 
+/// On under the game's rules; switched off, nothing is kept or said (until
+/// 3 December 2026, the port's run).
 #[test]
-fn off_under_the_port_and_on_in_the_game() {
-    assert!(!default_params().gauges.enabled && game_params().gauges.enabled);
-    let r = run(Rules::Port, &{
+fn switched_off_nothing_is_kept() {
+    assert!(default_params().gauges.enabled);
+    let r = run(Rules::Game, &{
         let mut P = default_params();
         P.end_year = Some(1752);
+        P.gauges.enabled = false;
         P
     });
     assert!(!r.state.gauges.on && r.state.gauges.years.is_empty());
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("gauge_")));
     let h = header(&record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "x", false));
     assert!(h.get("gauges").is_none());
-    assert!(!serde_json::to_string(&r.params).unwrap().contains("gauges"), "params.json of a port run does not mention the gauges");
+    assert!(!serde_json::to_string(&r.params).unwrap().contains("\"gauges\""), "params.json does not mention the gauges while they are off");
 }
 
 #[test]
@@ -63,11 +66,10 @@ fn without_the_books_the_gauges_do_nothing() {
 /// is the same run as one with them off.
 #[test]
 fn runs_identical_with_the_gauges_on_and_off() {
-    // two islands under the game's rules, with and without families, and one
-    // under the port's with the books and gauges thrown on: every series, every
-    // piece of news and the state the run ends in are bit for bit what they are
-    // with the gauges off
-    for (rules, seed, families, end) in [(Rules::Game, 7, 6, 1772), (Rules::Game, 5, 0, 1762), (Rules::Port, 3, 6, 1760)] {
+    // three islands, with and without families (island 3 was the port's run
+    // until 3 December 2026): every series, every piece of news and the state
+    // the run ends in are bit for bit what they are with the gauges off
+    for (rules, seed, families, end) in [(Rules::Game, 7, 6, 1772), (Rules::Game, 5, 0, 1762), (Rules::Game, 3, 6, 1760)] {
         let off = run(rules, &params(rules, seed, families, end, false));
         let on = run(rules, &params(rules, seed, families, end, true));
         let (a, b) = (&off.state, &on.state);

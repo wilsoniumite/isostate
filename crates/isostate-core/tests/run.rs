@@ -222,7 +222,7 @@ fn params_round_trip_and_overrides() {
     assert_eq!(r.seed, 11);
     assert_eq!(r.decay.len(), 16);
     // the same on top of the game's rules, from TOML
-    let g = isostate_core::game_params();
+    let g = isostate_core::default_params();
     let t = g.with_toml_overrides("seed = 5\nhurdle = 0.2\n").unwrap();
     assert_eq!((t.seed, t.hurdle, t.land_theta), (5, 0.2, g.land_theta));
     assert!(g.with_toml_overrides("hurdel = 0.2").is_err());

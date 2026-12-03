@@ -9,10 +9,10 @@ use isostate_core::content::method_index;
 use isostate_core::families::Group;
 use isostate_core::sim;
 use isostate_core::tree::{self, GAME_OVERLAY_TOML};
-use isostate_core::{Content, Params, game_content, game_params, save};
+use isostate_core::{Content, Params, default_content, default_params, save};
 
 fn game(seed: u64, families: usize, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(end_year);
@@ -22,7 +22,7 @@ fn game(seed: u64, families: usize, end_year: i64) -> Params {
 #[test]
 fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     assert_eq!(tree::GAME_STAGE, 6);
-    assert_eq!(game_params().tree.stage, 6);
+    assert_eq!(default_params().tree.stage, 6);
     let one = tree::game_content_at(1);
     let six = tree::game_content_at(6);
     // five goods (electricity, electrical goods, oil, fertiliser and care: docs/rules/care.md), one
@@ -137,7 +137,7 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;
     P.lorry = Default::default();
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     while s.year <= 1900 {
         sim::run_year(&mut s).unwrap();
     }
@@ -238,7 +238,7 @@ fn electricity_does_not_keep_and_a_town_without_a_station_has_none() {
 #[test]
 fn the_gap_of_a_good_that_does_not_keep_is_asking_against_making() {
     let C = tree::game_content_at(6);
-    let P = game_params();
+    let P = default_params();
     let (e, coal) = (C.gi("electricity"), C.gi("coal"));
     // asked and made alike: no gap; asked and none made: all the way up; made and none asked: all the way down
     assert_eq!(tree::price_gap(&C, &P, e, 50.0, 10.0, 7.0, 7.0), 0.0);

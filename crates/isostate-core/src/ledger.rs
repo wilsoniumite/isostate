@@ -18,16 +18,14 @@
 //! own rule writes back.
 //!
 //! The order in which sums are added is part of the result, so it is written
-//! down here and nowhere else. What was asked is added in [`ASK_ORDER`]; what
-//! was sold in [`SALE_ORDER`], another order, the port's own: the port adds
-//! the works' orders for capacity to its sales before the land's machinery,
-//! and to its asks after it. A buyer with two lines (the land's machines for
-//! tasks, the carters' lorries) has their gots added into one before they are
-//! sold, paid for or booked, as they always were. How a line goes into its
-//! town's total matters to the bit too: summed by town first and the town's
-//! sum added ([`Fold::ByTown`], numpy's `bincount`), or row by row
-//! ([`Fold::EachRow`]). All of this was kept to the bit when the ledger came
-//! in, and the port's and the game's golden tests held.
+//! down here and nowhere else: what was asked and what was sold are both added
+//! line by line in [`ORDER`]. (Until 3 December 2026 what was sold was added in
+//! another order, the port's, with a buyer's two lines added into one first.)
+//! A buyer with two lines (the land's machines for tasks, the carters' lorries)
+//! has their gots added into one before they are paid for or booked. How a
+//! line goes into its town's total matters to the bit too: summed by town first
+//! and the town's sum added ([`Fold::ByTown`]), or row by row
+//! ([`Fold::EachRow`]).
 //!
 //! Of the four orders for plant, only the works' orders for capacity are
 //! paced (`pace::share`, docs/rules/pace.md); the machines for tasks' three
@@ -92,9 +90,9 @@ pub enum Fold {
 pub type Kind = (Buyer, Trade);
 
 /// The lines in the order their asks are added into what each market was
-/// asked. The day's trade comes first, since "plant waits" serves it first
-/// and reads what it alone asked.
-pub const ASK_ORDER: [Kind; 13] = [
+/// asked, and what they got into what it sold. The day's trade comes first,
+/// since "plant waits" serves it first and reads what it alone asked.
+pub const ORDER: [Kind; 13] = [
     (Buyer::Households, Trade::Day),
     (Buyer::Landlords, Trade::Day),
     (Buyer::Works, Trade::Day),
@@ -110,25 +108,8 @@ pub const ASK_ORDER: [Kind; 13] = [
     (Buyer::University, Trade::Plant),
 ];
 
-/// The order in which what each line got is added into what each market sold.
-/// The lines of one group have the same rows, and their gots are added into
-/// one before it goes into the total.
-pub const SALE_ORDER: [&[Kind]; 11] = [
-    &[(Buyer::Households, Trade::Day)],
-    &[(Buyer::Landlords, Trade::Day)],
-    &[(Buyer::Works, Trade::Day)],
-    &[(Buyer::WorksOrders, Trade::Plant)],
-    &[(Buyer::WorksTasks, Trade::Plant)],
-    &[(Buyer::LandMachinery, Trade::Day)],
-    &[(Buyer::LandChemicals, Trade::Day)],
-    &[(Buyer::LandTasks, Trade::Day), (Buyer::LandTasks, Trade::Plant)],
-    &[(Buyer::Lorries, Trade::Day), (Buyer::Lorries, Trade::Plant)],
-    &[(Buyer::Ways, Trade::Plant)],
-    &[(Buyer::University, Trade::Plant)],
-];
-
 fn place(kind: Kind) -> usize {
-    ASK_ORDER.iter().position(|&k| k == kind).expect("ledger: a kind of line not in ASK_ORDER")
+    ORDER.iter().position(|&k| k == kind).expect("ledger: a kind of line not in ORDER")
 }
 
 /// One buyer's asks for one trade: a row for each who pays.
@@ -237,7 +218,7 @@ pub struct Ledger {
 impl Ledger {
     pub fn new(T: usize, G: usize) -> Ledger {
         Ledger {
-            lines: (0..ASK_ORDER.len()).map(|_| None).collect(),
+            lines: (0..ORDER.len()).map(|_| None).collect(),
             asked: Mat::zeros(T, G),
             fill: Mat::default(),
             fill_plant: Mat::default(),
@@ -262,11 +243,11 @@ impl Ledger {
         self.line(kind).map(|l| &l.got)
     }
 
-    /// Every line's asks into `asked`, in `ASK_ORDER`. With `day_apart`, also
+    /// Every line's asks into `asked`, in `ORDER`. With `day_apart`, also
     /// what the day's trade alone asked, for "plant waits".
     pub fn add_asks(&mut self, day_apart: bool) -> Option<Mat> {
         let mut day = None;
-        for (k, kind) in ASK_ORDER.iter().enumerate() {
+        for (k, kind) in ORDER.iter().enumerate() {
             if day_apart && day.is_none() && kind.1 == Trade::Plant {
                 day = Some(self.asked.clone());
             }
@@ -283,7 +264,7 @@ impl Ledger {
     /// The fill of each market for the day's trade and for plant, and each
     /// line's got at its trade's fill (but for the lines its own rule fills).
     pub fn fill(&mut self, fill: Mat, fill_plant: Mat) {
-        for (k, kind) in ASK_ORDER.iter().enumerate() {
+        for (k, kind) in ORDER.iter().enumerate() {
             let Some(l) = &mut self.lines[k] else { continue };
             if l.by_rule {
                 continue;
@@ -318,13 +299,11 @@ impl Ledger {
         l.got = got;
     }
 
-    /// What every line got into `sold`, in `SALE_ORDER`.
+    /// What every line got into `sold`, in `ORDER`, the order it was asked in.
     pub fn sell(&mut self) {
         let mut sold = std::mem::take(&mut self.sold);
-        for group in SALE_ORDER {
-            if let Some((l, got)) = self.together(group) {
-                fold_into(&mut sold, l, &got);
-            }
+        for l in self.lines.iter().flatten() {
+            fold_into(&mut sold, l, &l.got);
         }
         self.sold = sold;
     }
@@ -364,15 +343,14 @@ mod tests {
 
     #[test]
     fn the_day_s_trade_is_asked_first() {
-        let first_plant = ASK_ORDER.iter().position(|k| k.1 == Trade::Plant).unwrap();
-        assert!(ASK_ORDER[first_plant..].iter().all(|k| k.1 == Trade::Plant));
+        let first_plant = ORDER.iter().position(|k| k.1 == Trade::Plant).unwrap();
+        assert!(ORDER[first_plant..].iter().all(|k| k.1 == Trade::Plant));
     }
 
     #[test]
-    fn every_line_is_sold_once() {
-        for kind in ASK_ORDER {
-            let n: usize = SALE_ORDER.iter().map(|g| g.iter().filter(|&&k| k == kind).count()).sum();
-            assert_eq!(n, 1, "{kind:?}");
+    fn every_kind_of_line_has_one_place() {
+        for (k, kind) in ORDER.iter().enumerate() {
+            assert_eq!(place(*kind), k, "{kind:?}");
         }
     }
 }

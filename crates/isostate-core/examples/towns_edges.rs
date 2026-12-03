@@ -27,7 +27,7 @@ use isostate_core::params::Rules;
 use isostate_core::*;
 
 fn main() {
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut families = 0usize;
     let mut set: Option<String> = None;
     let mut seeds: Vec<u64> = Vec::new();
@@ -44,7 +44,7 @@ fn main() {
         seeds = vec![3, 7];
     }
     let mut P = rules.params();
-    if rules == Rules::Port {
+    if rules == Rules::Game {
         P.works = works::WorksParams::game();
         P.towns = towns::TownsParams::game();
     }

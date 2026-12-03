@@ -14,7 +14,7 @@ use isostate_core::*;
 #[test]
 fn off_by_default_and_on_in_the_game() {
     assert!(!default_params().people.shelves_go);
-    assert!(game_params().people.shelves_go);
+    assert!(default_params().people.shelves_go);
     // a port run's params.json does not mention it
     let j = serde_json::to_string(&default_params()).unwrap();
     assert!(!j.contains("shelves_go"), "the port's parameters name the switch");
@@ -23,11 +23,11 @@ fn off_by_default_and_on_in_the_game() {
 /// An island of the game's in 1760 on island 3, its market areas as they stand
 /// in both `prev_catch` and `catch`, so that a test can redraw them by hand.
 fn island() -> (State, Content, Params) {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1760);
-    let r = sim::run_with(&P, game_content(), false, true).expect("the run finishes");
+    let r = sim::run_with(&P, default_content(), false, true).expect("the run finishes");
     let mut st = r.state;
     st.prev_catch = st.catch.clone();
     assert!(st.town_new.iter().all(|&v| !v), "no town is new");
@@ -321,7 +321,7 @@ fn a_district_that_goes_and_comes_back() {
 #[test]
 fn no_hungry_january_after_a_town_takes_a_district() {
     let run = |shelves: bool| {
-        let mut P = game_params();
+        let mut P = default_params();
         P.seed = 4;
         P.n_families = 6;
         P.end_year = Some(1771);
@@ -336,7 +336,7 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         // switched off after this case was written (docs/rules/towns.md, 20 November 2026)
         P.towns.mean_hands = true;
         P.people.shelves_go = shelves;
-        let mut s = sim::start(&P, game_content());
+        let mut s = sim::start(&P, default_content());
         let T = s.st.T_max;
         // (year, town, the worst of January to March) for every town that went short after taking a district
         let mut short = Vec::new();

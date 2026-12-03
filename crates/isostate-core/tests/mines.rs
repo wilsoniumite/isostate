@@ -45,7 +45,7 @@ fn mine_area(st: &State, C: &Content) -> f64 {
 fn off_is_the_port_and_on_is_the_game() {
     assert_eq!(default_params().mines, MineParams::default());
     assert!(!default_params().mines.enabled, "the port's mines are land uses");
-    assert!(game_params().mines.enabled, "the game's are workings");
+    assert!(default_params().mines.enabled, "the game's are workings");
     // the numbers are the same either way, so --set mines.enabled=true measures the game's
     assert_eq!(MineParams { enabled: false, ..MineParams::game() }, MineParams::default());
     // and a port run never fills the state's tables or the record
@@ -75,7 +75,7 @@ fn money_is_conserved_and_a_run_is_deterministic() {
 /// turned it off on 20 November 2026 (docs/rules/commons.md), and these cases
 /// are the rule's own.
 fn commons(seed: u64, n_families: usize, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = n_families;
     P.end_year = Some(end_year);
@@ -119,7 +119,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         P.works.keep_order = false;
         P.tree = Default::default();
         P.land = Default::default();
-        let mut s = sim::start(&P, game_content());
+        let mut s = sim::start(&P, default_content());
         let money = s.st.money_start;
         let (mut months, mut deepest) = (0, 0.0f64);
         // the least any town's households held, and when
@@ -167,7 +167,7 @@ fn the_fund_has_a_switch_of_its_own() {
     // off under the port, and under the game's rules since 20 November 2026
     // (docs/rules/commons.md); on by name; and the mines' switch does not move it
     assert_eq!(default_params().commons, CommonsParams::default());
-    assert!(!default_params().commons.carry_debt && !game_params().commons.carry_debt);
+    assert!(!default_params().commons.carry_debt && !default_params().commons.carry_debt);
     assert!(CommonsParams::carrying().carry_debt);
     let mut P = default_params();
     P.mines = MineParams::game();
@@ -190,7 +190,7 @@ fn a_fund_in_debt_is_repaid_by_its_rents_alone() {
 }
 
 fn repaid_by_rents_alone(P: &Params) {
-    let mut s = sim::start(P, game_content());
+    let mut s = sim::start(P, default_content());
     for month in 0..12 {
         sim::run_month(&mut s, month).unwrap();
     }
@@ -519,8 +519,8 @@ fn the_viewer_is_given_the_workings() {
 /// colliery and one farm, each able to make so much a month at full time.
 #[test]
 fn a_working_is_taken_at_the_size_of_its_market() {
-    let C = game_content();
-    let mut P = game_params();
+    let C = default_content();
+    let mut P = default_params();
     assert!(!P.mines.glut, "off on the settled start");
     let s_coal = C.sector_name.iter().position(|n| n == "coalmine").unwrap();
     let s_farm = C.sector_name.iter().position(|n| n == "farm").unwrap();

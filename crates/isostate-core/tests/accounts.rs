@@ -1,7 +1,8 @@
 //! The books (docs/rules/accounts.md): they change nothing
 //! in the run they watch, they balance, they agree with what the observer and
 //! the families keep for themselves, and they are the same books every time.
-//! With the switch off the golden test (tests/golden.rs) covers the port.
+//! Played under the game's rules (the port's runs here moved onto the game on
+//! 3 December 2026).
 #![allow(non_snake_case)]
 
 use isostate_core::accounts::{self, GOODS_FIELDS, KG, KL, KM, KT, KW, METHOD_FIELDS, TOWN_FIELDS, WORKS_FIELDS};
@@ -48,12 +49,15 @@ fn header(blob: &[u8]) -> serde_json::Value {
     serde_json::from_slice(&blob[4..4 + n]).unwrap()
 }
 
+/// On under the game's rules; switched off, a run keeps no books and says
+/// nothing of them anywhere (until 3 December 2026, the port's run).
 #[test]
-fn off_under_the_port_and_on_in_the_game() {
-    assert!(!default_params().accounts.enabled && game_params().accounts.enabled);
-    // a port run keeps no books and says nothing of them anywhere
-    let P = params(Rules::Port, 7, 0, 1752, false);
-    let r = run(Rules::Port, &P);
+fn switched_off_no_books_are_kept() {
+    assert!(default_params().accounts.enabled);
+    let mut P = params(Rules::Game, 7, 0, 1752, false);
+    // the gauges read the books, and are off without them
+    P.gauges.enabled = false;
+    let r = run(Rules::Game, &P);
     let b = &r.state.acct;
     assert!(!b.on && b.years.is_empty() && b.hist.n == 0 && b.hist.goods.capacity() == 0 && b.last_months.is_empty() && b.seconds == 0.0);
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("acct_")));
@@ -62,15 +66,15 @@ fn off_under_the_port_and_on_in_the_game() {
     let h = header(&record::pack(&r.state, &r.content, &r.params, &r.events, &r.rec, "x", false));
     assert!(h.get("accounts").is_none());
     assert!(h["arrays"].as_array().unwrap().iter().all(|a| !a["name"].as_str().unwrap().starts_with("acct_")));
-    assert!(!serde_json::to_string(&r.params).unwrap().contains("accounts"), "params.json of a port run does not mention the books");
+    assert!(!serde_json::to_string(&r.params).unwrap().contains("\"accounts\""), "params.json does not mention the books while they are off");
 }
 
 #[test]
 fn the_books_change_nothing() {
-    // three islands, with and without families, under the port's rules and the
-    // game's: every series, every piece of news and the state the run ends in
-    // are bit for bit what they are with the books off
-    for (rules, seed, families, end) in [(Rules::Port, 3, 6, 1775), (Rules::Port, 11, 0, 1765), (Rules::Game, 7, 6, 1772), (Rules::Game, 5, 0, 1762)] {
+    // four islands, with and without families: every series, every piece of
+    // news and the state the run ends in are bit for bit what they are with
+    // the books off (islands 3 and 11 were the port's runs until 3 December 2026)
+    for (rules, seed, families, end) in [(Rules::Game, 3, 6, 1765), (Rules::Game, 11, 0, 1758), (Rules::Game, 7, 6, 1772), (Rules::Game, 5, 0, 1762)] {
         let off = run(rules, &params(rules, seed, families, end, false));
         let on = run(rules, &params(rules, seed, families, end, true));
         let (a, b) = (&off.state, &on.state);
@@ -199,11 +203,6 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
 }
 
 #[test]
-fn the_books_balance_under_the_port() {
-    balances(Rules::Port, 3, 6, 1789);
-}
-
-#[test]
 fn the_books_balance_under_the_game() {
     balances(Rules::Game, 7, 6, 1784);
 }
@@ -292,9 +291,9 @@ fn the_books_are_ready_for_the_island_made_by_water() {
 #[test]
 fn the_books_balance_under_the_commons() {
     // rents go to the common fund and out again as a dividend to every household
-    let mut P = params(Rules::Port, 2, 0, 1760, true);
+    let mut P = params(Rules::Game, 2, 0, 1760, true);
     P.rent_regime = RentRegime::Commons;
-    let r = run(Rules::Port, &P);
+    let r = run(Rules::Game, &P);
     for y in &r.state.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}", y.year);
         assert!(y.to_landlords == 0.0 && y.to_fund > 0.0 && y.fund_div > 0.0);
@@ -916,7 +915,7 @@ fn a_run_of_one_year_and_towns_not_yet_founded() {
 
 #[test]
 fn the_books_agree_with_the_observer_and_the_families() {
-    let r = run(Rules::Port, &params(Rules::Port, 3, 6, 1779, true));
+    let r = run(Rules::Game, &params(Rules::Game, 3, 6, 1779, true));
     let (st, C) = (&r.state, &r.content);
     let y0 = C.start_year;
     let (T, G, M) = (st.T_max, C.G, C.M);
@@ -959,7 +958,7 @@ fn the_books_agree_with_the_observer_and_the_families() {
 
 #[test]
 fn a_town_and_a_works_can_be_asked_for() {
-    let r = run(Rules::Port, &params(Rules::Port, 7, 6, 1764, true));
+    let r = run(Rules::Game, &params(Rules::Game, 7, 6, 1764, true));
     let (st, C) = (&r.state, &r.content);
     let iron = C.gi("iron");
     // a town's books for a past year and for the last
@@ -1017,9 +1016,9 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(!wb.inputs.is_empty() && wb.inputs.iter().all(|i| i.cost > 0.0));
     assert!(accounts::works_books(st, C, st.F_count).is_none());
     // with the works' part switched off the towns' books are kept and no works'
-    let mut P = params(Rules::Port, 7, 0, 1752, true);
+    let mut P = params(Rules::Game, 7, 0, 1752, true);
     P.accounts.works = false;
-    let r = run(Rules::Port, &P);
+    let r = run(Rules::Game, &P);
     assert!(r.state.acct.hist.works_id.is_empty() && r.state.acct.hist.n == 3 && !r.state.acct.year(2).unwrap().goods.is_empty());
     assert!(accounts::works_books(&r.state, &r.content, 0).is_some_and(|w| w.years.is_empty()));
 }

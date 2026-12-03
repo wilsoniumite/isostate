@@ -5,7 +5,7 @@
 //!
 //!     cargo run -p isostate-core --release --example bots [--rules port|game] [SEED ...]
 //!
-//! The bots play under the game's rules (`game_params`, `game_content`), as a
+//! The bots play under the game's rules (`default_params`, `default_content`), as a
 //! player does; `--rules port` plays them under the port's rules instead.
 //! The argument parsing is that small: `--rules X` anywhere, every other
 //! argument a seed.

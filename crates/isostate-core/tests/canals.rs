@@ -292,12 +292,12 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 /// The game as it is played: every mechanism on and six families, to 1800.
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1800);
     assert!(P.canals.enabled && P.railways.enabled && P.carting.enabled);
-    let r = sim::run_with(&P, game_content(), false, true).expect("money is conserved every month");
+    let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     let st = &r.state;
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
@@ -328,7 +328,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
 #[test]
 fn canals_alone_or_in_company_are_the_same_mechanism() {
     // the switch is one field of the parameters, and the game has it on
-    assert!(!default_params().canals.enabled && game_params().canals.enabled);
+    assert!(!default_params().canals.enabled && default_params().canals.enabled);
     let on = default_params().with_json_overrides(r#"{"canals": {"enabled": true}}"#).unwrap();
     assert_eq!(on.canals, canals::CanalParams::game());
     // off, the parameters' file does not mention them

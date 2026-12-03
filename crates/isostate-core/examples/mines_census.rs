@@ -213,7 +213,7 @@ fn census(P: &Params, C: Content, map_sector: Option<usize>) -> BTreeMap<i64, Ma
 }
 
 fn main() {
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut families = 0usize;
     let mut set: Option<String> = None;
     let mut map: Option<String> = None;

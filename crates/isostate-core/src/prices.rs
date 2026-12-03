@@ -437,7 +437,7 @@ mod tests {
     #[test]
     fn an_anchor_follows_a_price_set_from_outside() {
         let C = crate::default_content();
-        let P = crate::game_params();
+        let P = crate::default_params();
         let base = C.base_price[0];
         let mut st = State { price: crate::mat::Mat::filled(2, C.G, base), price_anchor: crate::mat::Mat::filled(2, C.G, 1.25 * base), ..State::default() };
         // town 1's price of good 0 is set a fifth lower by a district that came over
@@ -461,7 +461,7 @@ mod tests {
     /// naming it; sense, the edges included, is read as written.
     #[test]
     fn nonsense_settings_are_refused_where_they_are_read() {
-        let read = |text: &str| crate::game_params().with_toml_overrides(text);
+        let read = |text: &str| crate::default_params().with_toml_overrides(text);
         for (text, name) in [
             ("prices = { markup = -0.5 }", "prices.markup is -0.5"),
             ("prices = { glut_months = -1.0 }", "prices.glut_months is -1"),
@@ -481,7 +481,7 @@ mod tests {
         let err = crate::Params::from_toml_str("[prices]\nglut_stop_months = inf\n").expect_err("a brake that never stops");
         assert!(err.contains("prices.glut_stop_months is inf, and it has to be an ordinary number"), "{err}");
         // the sweep's own reader meets the same refusal
-        let err = crate::sweep::set_field(&crate::game_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
+        let err = crate::sweep::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
         assert!(err.contains("prices.markup is -1"), "{err}");
         // the edges are sense: no markup, a brake that is off, a cliff at the start
         for text in ["prices = { markup = 0.0 }", "prices = { glut_months = 0.0, glut_stop_months = 0.0 }", "prices = { glut_stop_months = 4.0 }"] {
@@ -491,7 +491,7 @@ mod tests {
         let p = read("prices = { markup = 0.8 }").unwrap().prices;
         assert_eq!(p, PriceParams { markup: 0.8, ..PriceParams::game() });
         // the port's and the game's numbers go out and come back unchanged
-        for P in [crate::default_params(), crate::game_params()] {
+        for P in [crate::default_params(), crate::default_params()] {
             let back: crate::Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
             assert_eq!(back.prices, P.prices);
         }
@@ -519,6 +519,6 @@ mod tests {
         assert!(!PriceParams::default().enabled);
         assert!(PriceParams::game().enabled);
         assert!(!crate::default_params().prices.enabled);
-        assert!(crate::game_params().prices.enabled);
+        assert!(crate::default_params().prices.enabled);
     }
 }

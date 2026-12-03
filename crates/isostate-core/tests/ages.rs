@@ -81,17 +81,18 @@ fn a_run_is_the_same_with_the_ages_watched_or_not() {
     assert_eq!(bits(&a.price.data), bits(&b.price.data));
 }
 
+/// On under the game's rules; switched off, nothing is kept and nothing said.
+/// (Until 3 December 2026 this was the port's run, under which the ages were off.)
 #[test]
-fn off_under_the_port_and_on_in_the_game() {
-    assert!(!default_params().ages.watch && game_params().ages.watch);
-    let r = sim::run_with(&params(Rules::Port, 3, 1755, false), Rules::Port.content(), false, true).unwrap();
+fn switched_off_nothing_is_kept() {
+    assert!(default_params().ages.watch);
+    let r = sim::run_with(&params(Rules::Game, 3, 1755, false), Rules::Game.content(), false, true).unwrap();
     assert!(r.state.ages.rows.is_empty() && r.state.ages.years.is_empty());
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("ages_")));
     assert!(ages::facts(&r).is_empty());
-    assert!(!serde_json::to_string(&r.params).unwrap().contains("ages"), "params.json of a port run does not mention the ages");
-    // thrown on under the port, it reckons beneath the port's people too (a new town there
-    // takes its people some way the watcher does not follow, and is given the island's shape)
-    let r = sim::run_with(&params(Rules::Port, 3, 1760, true), Rules::Port.content(), false, true).unwrap();
+    assert!(!serde_json::to_string(&r.params).unwrap().contains("\"ages\""), "params.json does not mention the ages while they are off");
+    // on, eleven years' rows of seventeen groups
+    let r = sim::run_with(&params(Rules::Game, 3, 1760, true), Rules::Game.content(), false, true).unwrap();
     let st = &r.state;
     for t in 0..st.T_max {
         let n = if st.town_active[t] { st.pop[t] } else { 0.0 };

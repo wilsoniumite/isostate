@@ -9,11 +9,10 @@
 //! The public shape a binding can wrap:
 //!
 //! - [`load_content`] / [`default_content`]: the goods, needs, sectors, methods and techs.
-//! - [`default_params`]: every tunable number; [`Params`] loads overrides from TOML or JSON.
-//! - [`game_params`] / [`game_content`]: the rules a live game is played under. The
-//!   defaults above are the port's rules and stay exactly that; every rule of the
-//!   game is off under them and on under the game's rules ([`Rules`] names the two;
-//!   `docs/rules/README.md` has the convention).
+//! - [`default_params`]: every tunable number, the game's rules (the only rules
+//!   since 3 December 2026; every rule keeps its switch, and
+//!   `docs/rules/README.md` has the convention); [`Params`] loads overrides from
+//!   TOML or JSON.
 //! - [`init_state`]: the island and its 1750 economy, settled or at landfall.
 //! - [`step_month`] and [`step_year`]: one month of the economy, one yearly update.
 //! - [`run`]: the whole history, to the end year the parameters give (2050 for the
@@ -22,7 +21,7 @@
 //! - [`families`]: the player's and rival families (off unless `n_families` > 0), and
 //!   [`live`]: a running simulation's data, year by year, for the viewer (see FAMILIES.md).
 //! - [`chronicle`]: news that reads like a history: why each item is news, the few a decade
-//!   would keep, and stories of towns and districts (off under the port's rules; `docs/rules/chronicle.md`).
+//!   would keep, and stories of towns and districts (`docs/rules/chronicle.md`).
 //! - [`sweep`]: many seeds against many settings at once, and [`facts`]: the short list of
 //!   stylised facts each run is reduced to (`isostate-core sweep`).
 #![allow(non_snake_case)]
@@ -120,13 +119,13 @@ pub mod works;
 pub mod world;
 
 pub use accounts::{IslandYear, TownBooks, WorksBooks, island_year, town_books, works_books};
-pub use content::{Content, default_content, game_content, load_content};
+pub use content::{Content, default_content, load_content};
 pub use families::{
     BranchReport, Choice, Decision, DecisionOption, FamilyReport, Group, MemberReport, Path, Post, Posting, Prospect, SiteOption, SiteSums, Stance, buy_land,
     decide, family_report, found_works, may_buy_land, move_seat, pending, post_member, set_stance, site_options,
 };
 pub use live::{LiveCursor, LiveMonth, LiveStatic, LiveYear, live_month, live_static, live_year};
 pub use econ::step_month;
-pub use params::{Params, RentRegime, Rules, default_params, game_params};
+pub use params::{Params, RentRegime, Rules, default_params};
 pub use sim::{RunResult, Sim, init_state, run, yearly as step_year};
 pub use state::{Event, State};

@@ -231,6 +231,7 @@ fn raw_of(C: &Content) -> RawContent {
         meta: RawMeta {
             start_year: C.start_year,
             end_year: C.end_year,
+            stage: (C.stage > 0).then_some(C.stage),
             goods: (0..C.G)
                 .map(|g| RawGood {
                     name: C.good_name[g].clone(),
@@ -543,10 +544,10 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     }
 }
 
-/// The game's content at a stage of the tree: `game_content()` with the overlay
+/// The game's content at a stage of the tree: `default_content()` with the overlay
 /// built in laid over it.
 pub fn game_content_at(stage: u32) -> Content {
-    lay(&crate::content::game_content(), GAME_OVERLAY_TOML, stage).expect("embedded data/game.toml is valid")
+    lay(&crate::content::default_content(), GAME_OVERLAY_TOML, stage).expect("embedded data/game.toml is valid")
 }
 
 // ---------------------------------------------------------------- what the engine reads
@@ -878,11 +879,11 @@ pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::{default_content, game_content};
+    use crate::content::default_content;
 
     #[test]
     fn written_out_and_read_back_the_content_is_itself() {
-        for mut C in [default_content(), game_content()] {
+        for mut C in [default_content(), default_content()] {
             let mut back = content_from_raw(&raw_of(&C)).unwrap();
             // the classes of task come from a file of their own, laid again by name
             if !C.tasks.is_empty() {
@@ -925,7 +926,7 @@ mod tests {
 
     #[test]
     fn stage_nothing_lays_nothing() {
-        let mut C = game_content();
+        let mut C = default_content();
         let mut same = lay(&C, GAME_OVERLAY_TOML, 0).unwrap();
         C.good_index.clear();
         same.good_index.clear();

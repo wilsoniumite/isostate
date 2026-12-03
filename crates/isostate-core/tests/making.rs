@@ -130,8 +130,13 @@ fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
 
 #[test]
 fn without_the_books_the_making_is_refused_in_a_sentence() {
-    // the port's rules keep no books
-    let mut g = Game::under(Rules::Port, 7, 6, 0);
+    // a game begun with the books switched off (until 3 December 2026, the
+    // port's rules, which kept none)
+    let mut g = Game::under(Rules::Game, 7, 6, 0);
+    let mut P = g.sim.params.clone();
+    P.accounts.enabled = false;
+    P.gauges.enabled = false;
+    g.sim = isostate_core::sim::start(&P, Rules::Game.content());
     while g.sim.year < 1752 {
         if g.month().expect("a month is played") {
             g.turn();

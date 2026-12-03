@@ -15,7 +15,7 @@ fn the_rule_is_off_under_the_port_and_on_in_the_game() {
     assert_eq!(default_params().woods, WoodsParams::default());
     let off = WoodsParams::default();
     assert!(!off.enabled && !off.record && off.regrow == 3.0);
-    let on = game_params().woods;
+    let on = default_params().woods;
     assert!(on.enabled && on.record && on.regrow == 3.0);
     // a port run's params.json does not name it
     let written = serde_json::to_value(default_params()).unwrap();
@@ -57,7 +57,7 @@ fn played(P: &Params, C: Content) -> Sim {
 }
 
 fn game(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -125,7 +125,7 @@ fn with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it(
     let start = overlay[..start].rfind("[[tech]]").unwrap();
     let end = overlay[start..].find("\n\n").map_or(overlay.len(), |k| start + k);
     let without = format!("{}{}", &overlay[..start], &overlay[end..]);
-    let C = tree::lay(&game_content(), &without, 6).unwrap();
+    let C = tree::lay(&default_content(), &without, 6).unwrap();
     assert!(!C.tech_name.iter().any(|n| n == MANAGED));
     let none = played(&P, C);
     assert_eq!(save::check(&off), save::check(&none));

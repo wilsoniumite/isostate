@@ -6,7 +6,7 @@
 //! their year while it holds them, and nothing in the economy, the books, the
 //! news or the record moves with the switch.
 //!
-//! The cases are played under the whole of the game's rules (`game_params()`,
+//! The cases are played under the whole of the game's rules (`default_params()`,
 //! six families), whatever they are as this is read: the squares read the
 //! books of every rule and are read by none, so no rule's switch is set here.
 #![allow(non_snake_case)]
@@ -18,7 +18,7 @@ use isostate_core::squares::{self, PER_CELL, SquaresParams, Tenant};
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -29,7 +29,7 @@ fn params(seed: u64, end_year: i64) -> Params {
 fn off_is_the_port_and_on_is_the_game() {
     assert_eq!(default_params().squares, SquaresParams::default());
     assert!(!default_params().squares.enabled, "the port keeps no squares");
-    assert!(game_params().squares.enabled, "the game does");
+    assert!(default_params().squares.enabled, "the game does");
     let mut P = default_params();
     P.seed = 3;
     P.end_year = Some(1752);
@@ -43,7 +43,7 @@ fn off_is_the_port_and_on_is_the_game() {
 /// of the last year.
 fn holds(seed: u64, to: i64) -> squares::Census {
     let P = params(seed, to);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut last: BTreeMap<usize, (Vec<u32>, Vec<i16>)> = BTreeMap::new();
     while s.year <= s.end_year {
         let year = s.year;
@@ -98,7 +98,7 @@ fn a_works_keeps_its_first_square_while_it_stands() {
     // island 7 to 1800: every works that held squares in 1780 and still stands
     // holds the square it first stood on
     let P = params(7, 1800);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut first: BTreeMap<usize, (usize, u8)> = BTreeMap::new();
     while s.year <= s.end_year {
         let year = s.year;
@@ -131,7 +131,7 @@ fn nothing_moves_with_the_switch() {
                     if !on {
                         P.squares = SquaresParams::default();
                     }
-                    sim::run_with(&P, game_content(), false, true).expect("money is conserved")
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
@@ -219,7 +219,7 @@ fn a_replay_and_a_live_game_hold_the_squares_of_the_book() {
     // switched on by name; the case leans on no history, only on something being built.
     let mut P = params(3, 1800);
     P.squares.enabled = true;
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut cursor = LiveCursor::new(&s.content);
     let mut live = Held::new();
     let mut each_year: Vec<Held> = Vec::new();
@@ -259,7 +259,7 @@ fn a_replay_and_a_live_game_hold_the_squares_of_the_book() {
 #[test]
 fn a_cursor_that_missed_a_year_is_sent_the_whole_book() {
     let P = params(2, 1752);
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut early = LiveCursor::new(&s.content);
     sim::run_year(&mut s).unwrap();
     let first = live_year(&mut early, &s.st, &s.content, &s.params, &s.events).squares.unwrap();

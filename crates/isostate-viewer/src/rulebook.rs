@@ -513,12 +513,12 @@ pub fn said(world: &World) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use isostate_core::params::game_params;
+    use isostate_core::params::default_params;
     use isostate_core::rulebook::rulebook;
 
     #[test]
     fn the_rules_are_grouped_by_name_with_their_switches_and_written_plainly() {
-        let book = rulebook(&game_params());
+        let book = rulebook(&default_params());
         let rules = by_rule(&book);
         assert_eq!(rules.first().map(|r| r.0), Some("general"));
         let money = rules.iter().find(|r| r.0 == "money").unwrap();

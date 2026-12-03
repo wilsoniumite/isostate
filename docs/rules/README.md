@@ -1,41 +1,46 @@
-# The port and the game's rules
+# The game's rules
 
-The simulation can be run under two sets of rules, and everything added to it
-from here on has to say which of the two it belongs to.
+The simulation has one set of rules, the game's, and everything added to it
+from here on is a rule of them with its own switch.
 
-**The port** is `default_params()` and `default_content()`: the model as it
-first stood, held byte for byte by the golden test, and it must stay exactly
-that. Nothing new is ever switched on here. (It began as a line-by-line port of
-a Python model, whose files have left the tree; git's history keeps them.)
+**The game's rules** are `default_params()` and `default_content()`: every
+rule of the game (canals, harvests, a life cycle for works, the people, the
+land made by water, and the rest listed at the end of this page), each
+switched on with the numbers it was tuned to, or off where the list says so.
+This is what a live game, `isostate-core run` and the sweep are played under.
 
-**The game's rules** are `game_params()` and `game_content()`: the port, plus
-every rule of the game (foreign trade, canals, harvests, a life cycle for
-works, whatever comes), each switched on with the numbers it was tuned to. This is what a live game is played under. The list at the end of
-this page says which mechanisms are in, and grows as they arrive.
+Until 3 December 2026 there were two sets. Under the game sat the port, the
+model as it first stood (a line-by-line port of a Python model, whose files
+have left the tree; git's history keeps them), held byte for byte by a golden
+test of its own, with every rule of the game off and laid over it by a
+switch. The clean-out of 26 November (docs/BACKLOG.md, "The clean-out", piece
+b) made the game's rules the only rules: the port's parameters, its golden
+test and `--rules port` went, its content and the game's overlay became one
+file (`data/content.toml`), and the sums the port added in numpy's order were
+put in one plain order. Every switch stayed: the core's table, the Rules tab
+and the sandbox turn them.
 
-Families are the one thing older than this convention. They are off under
-both sets of rules until `n_families` says how many there are, which is the
-caller's choice: the viewer asks for six, `--families 6` does it on the
-command line (`crates/isostate-core/FAMILIES.md`).
+Families are the one thing older than this convention. They are off until
+`n_families` says how many there are, which is the caller's choice: the viewer
+asks for six, `--families 6` does it on the command line
+(`crates/isostate-core/FAMILIES.md`).
 
 ## Which rules run where
 
-| | rules | to get the other |
-|---|---|---|
-| `isostate-core run` | port | `--rules game` |
-| `isostate-core sweep` | port | `--rules game` |
-| the viewer, a new game | game | (a replay shows whatever was recorded) |
-| `examples/bots.rs`, `examples/live.rs` | game | `--rules port` |
-| `tests/golden.rs`, `tests/run.rs`, `tests/families.rs` | port | |
-| `tests/golden_game.rs` | game, with six families, from both starts | |
+| | rules |
+|---|---|
+| `isostate-core run` and `sweep` | the game's (`--rules game` is still taken, and changes nothing; `--rules port` is refused) |
+| the viewer, a new game | the game's (a replay shows whatever was recorded) |
+| `tests/golden_game.rs` | the game's, with six families, from both starts |
 
-In code, `Rules::Port` and `Rules::Game` name the two; `rules.params()` and
-`rules.content()` give what a run needs. A `--params FILE` (TOML or JSON) is
-laid over the chosen rules field by field, so a file that says only
-`canals = { cost = 0.2 }` keeps the rest of the game's canals.
+In code, `Rules::Game` names them (a save, a sweep and an atlas write its name,
+"game"); `rules.params()` and `rules.content()` give what a run needs, and are
+`default_params()` and `default_content()`. A `--params FILE` (TOML or JSON) is
+laid over the rules field by field, so a file that says only
+`canals = { cost = 0.2 }` keeps the rest of the game's canals, and one that
+says `canals = { enabled = false }` turns the canals off.
 
-**Which island.** Under the port's rules a run is on the port's island.
-Under the game's rules it has been on the new land since 19 November 2026
+**Which island.** A run has been on the new land since 19 November 2026
 ([land.md](land.md), "The switch"). The old island is reached by setting the
 land's switch off: `--set land.enabled=false` for `sweep` and `lab`, a
 parameters file that says `land = { enabled = false }` for `run`
@@ -45,8 +50,7 @@ says which land it is on.
 
 ## Adding a mechanism
 
-The pattern is the one the families set: off by default, on under the game's
-rules, invisible in a port run's files.
+Every rule has a switch, so that it can be turned off to see what it does.
 
 1. **Its own module and its own small struct of numbers.** The struct derives
    `Clone, Debug, PartialEq, Serialize, Deserialize` and carries
@@ -55,18 +59,18 @@ rules, invisible in a port run's files.
    with.
 2. **One field in `Params`**, at the end, marked
    `#[serde(default, skip_serializing_if = "is_default")]`. `default_params()`
-   leaves it at its default; `game_params()` sets it to `game()`. Because the
-   field is left out while it is at its default, the `params.json` of a port
-   run does not change.
+   sets it to `game()` once it is on; while it is built and measured it can
+   stay at its default, off. A field at its default (off) is left out of
+   `params.json` and read back off.
 3. **Off means nothing happens.** Every hook returns at once; the state is
-   not touched; no random number is drawn from a stream the port uses. A
+   not touched; no random number is drawn from a stream another rule uses. A
    mechanism that needs draws gets its own stream in `rng.rs` (`stream(7)`
    and up: each stream is made from the seed and its own number, so a new one
    disturbs none of the others), not `misc`, which the families draw from.
-4. **New state is empty while off**, as the family tables are; new goods or
-   methods are added in `game_content()`, never in `data/content.toml`, which
-   is the port's file. A new good says when it begins (`begins`, a year or
-   an idea), or it moves the run from 1750 ([goods.md](goods.md)).
+4. **New state is empty while off**, as the family tables are. New goods or
+   methods go into `data/content.toml`. A new good says when it begins
+   (`begins`, a year or an idea), or it moves the run from 1750
+   ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
    the monthly conservation check goes on holding.
@@ -74,12 +78,13 @@ rules, invisible in a port run's files.
    it: what it does and why, its numbers, what a sweep showed before and
    after, and what worries you. Add a line to the list at the end of this
    page.
-7. **Check it.** The core's tests must pass with the port's golden constants
-   untouched (`python crates/isostate-core/run_tests.py` runs them all at
-   once; "Running the tests", below). Then run a sweep under the game's rules
-   against the port's baseline (below) and read what moved. Switching the
-   mechanism on in `game_params()` moves the game's golden hashes, which are
-   anchored again when it lands ("The game's golden test", below).
+7. **Check it.** The core's tests must pass (`python
+   crates/isostate-core/run_tests.py` runs them all at once; "Running the
+   tests", below). While the switch is off the game's golden hashes must not
+   move. Then run a sweep with it on against `main` (below) and read what
+   moved. Switching it on in `default_params()` moves the game's golden
+   hashes, which are anchored again when it lands ("The game's golden test",
+   below).
 
 In code, for canals:
 
@@ -95,7 +100,7 @@ pub struct CanalParams {
 }
 
 impl Default for CanalParams {
-    /// Off: what the port runs with.
+    /// Off.
     fn default() -> CanalParams {
         CanalParams { enabled: false, cost: 0.3 }
     }
@@ -113,55 +118,18 @@ impl CanalParams {
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 
-// in default_params():   canals: CanalParams::default(),
-// in game_params():      P.canals = CanalParams::game();
+// in default_params():   canals: CanalParams::game(),
 ```
 
-Nothing else needs wiring: `--set canals.enabled=true` and
+Nothing else needs wiring: `--set canals.enabled=false` and
 `--set canals.cost=0.2,0.3,0.4` work in the sweep as soon as the field exists.
-
-## The golden test
-
-`tests/golden.rs` runs seed 7 to 1900 under `default_params()`, once without
-families and once with six, and hashes the text of `series_monthly.csv` and of
-`events.json` exactly as `isostate-core run` writes them (64-bit FNV-1a). The
-four hashes are constants in the test file, taken at commit a5ea2ea, where the
-hashed strings were compared byte for byte with that commit's output files. A
-third check, instant, holds `params.json` to the port's file. The two runs
-are separate tests, so they run side by side: about 15 seconds together on a
-quiet machine.
-
-When it fails, one of two things has happened. Some new mechanism is leaking
-into the default rules: it does something, or draws a random number, while it
-is supposed to be off. Or the port itself was changed on purpose. For the
-second case only:
-
-```bash
-ISOSTATE_GOLDEN_PRINT=1 cargo test -p isostate-core --release --test golden
-```
-
-checks nothing: each of the three tests stops with the line to paste over its
-constant (as a failure, so that it shows and so that such a run is never taken
-for a pass). Say in the commit message why the port moved. To see what
-changed, not only that something did,
-
-```bash
-ISOSTATE_GOLDEN_DUMP=some/dir cargo test -p isostate-core --release --test golden
-```
-
-writes the files of both runs under that directory; do it before and after and
-diff the two.
-
-The golden test watches one seed for any change at all. Whether a change is
-for the better is the sweep's question.
 
 ## The game's golden test
 
-The port's golden test cannot see the game: under `default_params()` nearly
-every hook of the game's rules returns on its first line. `tests/golden_game.rs`
-holds the game in the same way. It runs seed 7 under `game_params()` and
-`game_content()` with six families, as the viewer plays it, and hashes four
-things apart (64-bit FNV-1a), so that a failure says which moved:
+`tests/golden_game.rs` holds the game byte for byte. It runs seed 7 under
+`default_params()` and `default_content()` with six families, as the viewer
+plays it, and hashes four things apart (64-bit FNV-1a), so that a failure says
+which moved:
 
 | name | what is hashed |
 |---|---|
@@ -218,7 +186,7 @@ a failure is one of three things, and the message says which:
 - **The game moved.** The runs agree with each other and not with the file.
   The message names which of the seven moved.
 
-Unlike the port's, these hashes are meant to move. The game's rules are
+These hashes are meant to move. The game's rules are
 changed on purpose often (every stage of the rules pass and of the run to
 2050, a rule mended or retuned, a new rule switched on), and the economy, the
 news and `run.bin` move with them. That is what the test is for: a change
@@ -228,8 +196,8 @@ alone moves `books`, `run.bin` (which carries the books' tables) or both, and
 never `economy` or `news`: the economy moving when only the books were touched
 means the books touched the economy. (Moving the books' note of the works'
 dividends below the families' take of theirs moves `run.bin` alone, since
-those tables are not among the monthly `acct_` columns.) Like the port's,
-these hashes are this machine's (see "What worries me").
+those tables are not among the monthly `acct_` columns.) These hashes are
+this machine's (see "What worries me").
 
 **Anchoring them again.** On the tree that will land: the branch with the
 newest main merged into it as its last step, or the merge into main itself.
@@ -260,7 +228,7 @@ purpose, or what `run.bin` records for the viewer (the works' site planner
 moved `run.bin` alone by writing each good's price into its header), as
 above, and only after the sweep under the game's rules has been read and
 what moved is what was meant. A stage behind its own switch can show that
-nothing else moved: with the switch turned off in `game_params()` for one run
+nothing else moved: with the switch turned off in `default_params()` for one run
 (and not committed so), the test must pass on the old seven. Who may not: a
 change that claims to move nothing. If the test fails on such a change, the
 change is wrong, not the file. The commit that anchors them says, in its
@@ -310,7 +278,7 @@ costs about one run to 2050's time on a machine with cores to spare: 83 to 86
 seconds in the dev profile on 19 November 2026, with another helper's tests
 running beside it (a run to 1900 alone took 52 to 76 seconds before the second
 era was added), and 70 to 76 seconds on 20 November with a heap for each of
-its threads (`src/heaps.rs`). It is in the default run, like the port's, and not behind
+its threads (`src/heaps.rs`). It is in the default run, and not behind
 `#[ignore]`: a guard that is skipped by default guards nothing. The dev
 profile and the release one give the same seven hashes, since the core is
 optimised in the dev profile too (`Cargo.toml`).

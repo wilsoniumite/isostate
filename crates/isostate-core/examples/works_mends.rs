@@ -34,7 +34,7 @@ struct Opts {
 }
 
 fn parse(args: &[String]) -> Opts {
-    let mut o = Opts { seeds: (1..=16).collect(), P: game_params(), rules: Rules::Game, list: 0, spot: None };
+    let mut o = Opts { seeds: (1..=16).collect(), P: default_params(), rules: Rules::Game, list: 0, spot: None };
     let (mut families, mut end_year, mut sets) = (6usize, None, Vec::new());
     let mut i = 0;
     while i < args.len() {

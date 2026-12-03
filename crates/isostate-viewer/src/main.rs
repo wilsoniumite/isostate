@@ -1652,7 +1652,6 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
         let rules = args.load.as_ref().and_then(|p| isostate_core::save::Save::from_text(&std::fs::read_to_string(p).ok()?).ok()).map_or(isostate_core::params::Rules::Game, |s| s.played_under());
         let rules = match rules {
             isostate_core::params::Rules::Game => "the game's rules",
-            isostate_core::params::Rules::Port => "the port's rules",
         };
         let n = families.map_or(args.families, |f| f.families.len());
         let kept = match opening(args).keeping() {

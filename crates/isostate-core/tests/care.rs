@@ -22,7 +22,7 @@ use isostate_core::*;
 const TO: i64 = 1935;
 
 fn params(care_on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
@@ -37,7 +37,7 @@ fn params(care_on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 fn run(P: &Params) -> sim::RunResult {
@@ -56,7 +56,7 @@ fn care_stands_behind_its_switch() {
     let port = default_params();
     assert_eq!(port.care, CareParams::default());
     assert!(!port.care.enabled);
-    assert!(game_params().care.enabled, "care is on under the game's rules");
+    assert!(default_params().care.enabled, "care is on under the game's rules");
     assert!(!serde_json::to_string(&port).unwrap().contains("care"), "the port's file says nothing of care");
     assert!(!care::present(&default_content()), "the port's content has no care");
 

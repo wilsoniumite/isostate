@@ -11,7 +11,7 @@ use isostate_core::money::{self, MoneyParams};
 use isostate_core::*;
 
 fn params(seed: u64, true_total: bool, families: usize) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = families;
     P.money.true_total = true_total;
@@ -22,7 +22,7 @@ fn params(seed: u64, true_total: bool, families: usize) -> Params {
 /// end of the last, for `years` years; `scale` multiplies every purse the
 /// island begins with, before the warm-up.
 fn money_by_month(P: &Params, years: i64, scale: f64) -> (f64, Vec<f64>) {
-    let C = game_content();
+    let C = default_content();
     let (mut st, rngs) = init_state(P, &C);
     if scale != 1.0 {
         for v in [&mut st.hh_cash, &mut st.lord_cash, &mut st.merch_cash, &mut st.f_cash] {
@@ -48,7 +48,7 @@ fn rel(a: f64, b: f64) -> f64 {
 
 #[test]
 fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), game_params());
+    let (port, game) = (default_params(), default_params());
     assert_eq!(port.money, MoneyParams::default());
     assert!(!port.money.true_total && game.money.true_total);
     assert_eq!(game.money.growth, 0.0175);
@@ -172,7 +172,7 @@ fn the_issue_is_never_below_nothing() {
     let P = extreme(true);
     let (_, money) = money_by_month(&P, 1846 - 1750 + 1, 1.0);
     assert!(money.windows(2).all(|w| w[1] > w[0]), "the money grows every month");
-    let port = sim::run_with(&extreme(false), game_content(), false, true);
+    let port = sim::run_with(&extreme(false), default_content(), false, true);
     assert!(port.is_err(), "the port's count takes island 7's money below nothing in 1845");
 }
 
@@ -183,7 +183,7 @@ fn what_the_player_does_moves_money_between_purses_and_makes_none() {
     // purses, so the money of every month is still the money the island began
     // with grown at the rule's rate
     let P = params(2, true, 6);
-    let C = game_content();
+    let C = default_content();
     let (st, rngs) = init_state(&P, &C);
     let m_init = econ::money_total(&st);
     let mut sim = sim::start_from(&P, C, st, rngs);
