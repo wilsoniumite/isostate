@@ -1199,8 +1199,24 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             climate_today = Some(clim);
         }
     }
-    let climate = climate_today.expect("a planet has at least one era");
+    let mut climate = climate_today.expect("a planet has at least one era");
     let glacial = climate::glacial(&climate.grid, &climate.height_m, &s.climate);
+    climate::linger(&mut climate, &glacial, &s.climate);
+    // today's record keeps the ice that lingers
+    {
+        let e1 = e - 1;
+        let clim = &climate;
+        let h = &h_today;
+        w.crust.past.par_chunks_mut(e).enumerate().for_each(|(c, past)| {
+            let k = to_today[c] as usize;
+            if clim.ice[k] && h[c] - sea_today > 0.0 {
+                past[e1].climate = Past::new(clim.koppen[k], true, false);
+            }
+        });
+    }
+    if let Some(last) = era_climates.last_mut() {
+        last.ice = climate.ice.clone();
+    }
 
     // today
     let height_m: Vec<f32> = h_today.iter().map(|&v| v - sea_today).collect();

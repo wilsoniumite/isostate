@@ -108,6 +108,10 @@ pub struct Sky {
     pub glacial_sea_m: f64,
     pub ice_spread_c: f64,
     pub ice_spread_km: f64,
+    /// The glacial maximum's ice lingers today where the warmest month stays
+    /// below this, °C: an ice sheet's own height and whiteness keep it, as
+    /// Greenland's and Antarctica's do.
+    pub ice_keep_c: f64,
     /// The eras' warmth against today's at the equator (twice it at the poles):
     /// drawn up to `hothouse_c` warmer, and one era or two of the past
     /// `icehouse_c` colder.
@@ -145,6 +149,7 @@ impl Default for Sky {
             glacial_sea_m: 120.0,
             ice_spread_c: 6.0,
             ice_spread_km: 250.0,
+            ice_keep_c: 3.0,
             hothouse_c: 8.0,
             icehouse_c: 4.0,
         }
@@ -706,13 +711,19 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                     let phi = lat[c];
                     let s2 = phi.sin().powi(2);
                     let k = inland[c] as f64;
-                    let amp_land = 32.0 * tiltf * phi.sin().abs().powf(1.5);
+                    // the year's swing grows to 60 degrees and falls back a third
+                    // by the pole, where snow and the long night hold it (Yakutsk's
+                    // half-range is 29 °C at 62 N, Eureka's about 22 at 80 N)
+                    let deg = phi.to_degrees().abs();
+                    let amp_land = 32.0 * tiltf * phi.sin().abs().powf(1.5) * (1.0 - 0.35 * smooth(deg, 60.0, 90.0));
                     let amp = amp_land * (0.25 + 0.75 * k);
                     let lag = 0.62 - 0.08 * k;
                     let hemi = if phi >= 0.0 { 1.0 } else { -1.0 };
                     // the sea's air milder than the zonal mean away from the
                     // tropics, a continent's heart colder
-                    let mut v = zonal_c(phi) + warmth_c * (1.0 + s2) + sky.maritime_c * s2 * (1.0 - 2.0 * k) + hemi * amp * (std::f64::consts::TAU * (t - lag)).cos();
+                    // (fading past 60 degrees, where the sea freezes)
+                    let sea_mild = sky.maritime_c * s2 * (1.0 - 2.0 * k) * (1.0 - smooth(deg, 60.0, 85.0));
+                    let mut v = zonal_c(phi) + warmth_c * (1.0 + s2) + sea_mild + hemi * amp * (std::f64::consts::TAU * (t - lag)).cos();
                     v -= lapse * ground[c] as f64 / 1000.0;
                     v += anomaly_near[c] as f64;
                     v as f32
@@ -993,6 +1004,20 @@ pub fn glacial(grid: &Grid, height_m: &[f32], sky: &Sky) -> Glacial {
         front = next;
     }
     Glacial { climate, land, ice }
+}
+
+/// Today's ice with the glacial maximum's that lingers: where the glacial
+/// ice lay and today's warmest month stays below `Sky::ice_keep_c`.
+pub fn linger(today: &mut Climate, glacial: &Glacial, sky: &Sky) {
+    for c in 0..today.grid.cells() {
+        if today.land[c] && glacial.ice[c] && !today.ice[c] {
+            let warmest = (0..12).map(|m| today.temp_c[m][c]).fold(f32::MIN, f32::max) as f64;
+            if warmest < sky.ice_keep_c {
+                today.ice[c] = true;
+                today.biome[c] = Biome::Ice;
+            }
+        }
+    }
 }
 
 impl Glacial {

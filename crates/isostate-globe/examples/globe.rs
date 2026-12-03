@@ -376,7 +376,7 @@ fn draw_climate(p: &Planet, out: &Path) {
         let rain12: Vec<f32> = c.rain_mm[mm].iter().map(|v| v * 12.0).collect();
         let mut r = field_map(&c.grid, &rain12, &c.land, &RAIN_STOPS, &p.grid, &p.height_m, w, h);
         wind_arrows(&mut r, c, mm, 36);
-        label(&mut r, &format!("SEED {} {} WIND, AND THE MONTH'S RAIN AS MM A YEAR", p.seed, name.to_uppercase()));
+        label(&mut r, &format!("SEED {} {} WIND, AND RAIN OF THE MONTH AS MM A YEAR", p.seed, name.to_uppercase()));
         r.save(&out.join(format!("map-wind-{}.png", name))).unwrap();
     }
     let mut r = field_map(&c.grid, &c.rain_ann, &c.land, &RAIN_STOPS, &p.grid, &p.height_m, w, h);
