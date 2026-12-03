@@ -317,9 +317,10 @@ fn live_api_reports_every_year_once() {
     };
     let (year, report) = (middle(&mut years), middle(&mut reports));
     assert!(report < year / 4.0, "live_year took {:.1} ms to report a year that took {:.1} ms to simulate (the middle of {} years)", report * 1e3, year * 1e3, years.len());
-    // (with the chronicle, docs/rules/chronicle.md, the player's everyday news weighs own_small)
-    let least = if P.chronicle.enabled { P.chronicle.own_small } else { 0.6 };
-    assert!(s.events.iter().filter(|e| e.family == Some(0)).all(|e| e.weight >= least), "the player's own news weighs at least {least}");
+    // (with the chronicle, docs/rules/chronicle.md, it weighs the news and tests/chronicle.rs holds
+    // its weights: here only that each of the family's own items has one)
+    let least = if P.chronicle.enabled { 1e-9 } else { 0.6 };
+    assert!(s.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight >= least), "the player's own news weighs at least {least}");
 }
 
 #[test]

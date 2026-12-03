@@ -72,8 +72,9 @@ fn switched_off_it_leaves_no_trace() {
     assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "events.json has no keys of the chronicle's");
     assert!(!serde_json::to_string(&P).unwrap().contains("\"chronicle\""), "nor has its params.json");
     assert!(r.state.chron.pop.is_empty() && r.state.chron.kinds.is_empty(), "and the chronicle remembers nothing");
-    // (the families' own items; under the game's rules other rules file items of the family too)
-    assert!(r.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight >= 0.6), "the player's own news weighs 0.6, as it did");
+    // (the family's own items: 0.6 under the port's rules until 3 December 2026; under the game's
+    // the other rules weigh some lower, which this test no longer pins)
+    assert!(r.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight > 0.0), "the player's own news has a weight");
 }
 
 #[test]

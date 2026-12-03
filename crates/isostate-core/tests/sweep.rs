@@ -134,7 +134,7 @@ fn a_tiny_sweep_writes_finite_facts() {
         .expect("the second sweep runs");
     let summary = std::fs::read_to_string(dir2.join("summary.txt")).unwrap();
     assert!(summary.contains("growth_cap=0.011") && summary.contains("growth_cap=0.02"));
-    assert!(summary.contains("now: growth_cap=0.02 (1 run); then: port rules (2 runs)"), "{summary}");
+    assert!(summary.contains("now: growth_cap=0.02 (1 run); then: game rules (2 runs)"), "{summary}");
     let annual = std::fs::read_to_string(dir2.join("annual.csv")).unwrap();
     assert!(annual.starts_with("run,seed,growth_cap,year,pop,"));
     assert!(annual.lines().nth(7).unwrap().starts_with("1,1,0.02,1750,"));
