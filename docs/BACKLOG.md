@@ -31,18 +31,12 @@ Until the evening of 11 November her notes were taken up as they arrived, usuall
 
 ## In flight
 
-What is out at about half past five in the morning of 26 November 2026 (Greenwich time), from `git log main`, the `night/g-*` branches and the managing session's note to this piece.
+What is out on the afternoon of 3 December 2026. Every piece of the table of 26 November reached `main` by 27 November, and `main` has not moved since (aecbc28).
 
 | Piece | Order of work | Branch | State |
 |---|---|---|---|
-| The lorry: a machine that hauls, a lorry's cost by the road under it, and nothing unmade by quiet from 1901 (`tasks.lorry`, `lorry.roads`, `lorry.keep`, all on; machines that tend stay off, since the towns still empty with both on) | 1, the ways, stage 3 | `night/g-batch-motor-a` (`night/g-lorry`) | in the gate; on `main` within the hour |
-| The island's ideas as a timeline, with a drag that pins an idea to a year or holds it back | 2, the atlas | `night/g-ideas-plate` | building |
-| The brush on the ground: a deposit laid down or taken away | 2, the atlas | `night/g-ground-brush` | building |
-| Streets with a surface of their own, and tall buildings gathered on main streets | 3, the look | `night/g-streets-surface` | building |
-| The note key, the backlog seen from the help card, and this file brought to date | 5, mending (the loop) | `night/g-backlog-notes` | built; this file is written on its branch |
-| Where the hands go when machines tend, traced as the timber cycle was, with tending turned on if a cure holds | beside the lines, on the core: the run to 2050 | `night/g-tending-trace` | starting within the hour |
-| The railway paying for its handling at each end of a haul, and a road worn by its own traffic | 1, the ways, stage 2 | `night/g-rail-handling` | starting within the hour |
-| The state's ways: the treasury buying road-making, trunk roads, bypasses | 1, the ways, stage 4 | `night/g-state-ways` | after the railway's handling, on its line |
+| Lexi's branch, 29 rounds of her notes: the interface, the water and the marsh, trains of an engine and its vehicles, the family's crest and names, the showcase island, a frame cap and a third off the game's side of a frame ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch) | beside the order: a contributor's branch | `contrib/lexi` | Stella is trying it; it lands whole through the gate when she has |
+| The design study for people kept by town and age: three designs written apart, then a judge | toward a stable core, 2 | none: a study, its report kept out of the repository | begun |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -93,7 +87,41 @@ What was decided, and where it stands:
 - **The look waits on the city,** which now exists (The order of work, 3).
 - **Mending as days have room,** with what the step back found slow or unsure (The order of work, 5).
 
+## The order of work toward a stable core (3 December)
+
+Her question of 3 December (at the foot) was how to order the work so as to come closer to a stable core, given the core's work, the plans, and the parts that may change a lot, toward the game's end: an elegant, complete, truthful simulation of 300 years of economic history. Claude's answer, which she agreed ("This is really good yeah. You can start working on it"), in short:
+
+- **What stable means.** The core is stable when the next piece of history is a line of data and not a module. The core went from about 29,000 lines of source in mid-November to about 65,000 on 3 December; the ways and carriage alone are about 8,000 (canals, highways, roads, railways, crossings, courses, carting), much of it code for one technology. Rules are cheap to change. Dear are the few things every rule reads: who the people are, what the ground is, when things are decided, and what capital costs. Those are settled first, and nothing is tuned meanwhile, since a number fitted on a thing about to change is fitted twice.
+- **A gauge of elegance:** the switches and the numbers chosen by hand on `main`, counted and printed with the core's table ([core.md](core.md)). Every step below should lower it; a piece that raises it says why. Not built yet.
+- **What stays still while the core moves:** the boundary between the core and the viewer, the record and the edits. Lexi's branch and the small squares' drawing lean on it. Lexi's branch lands before step 1, which touches most of the core's files.
+
+### 1. One set of rules
+
+The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. After Lexi's branch has landed.
+
+### 2. People kept by town and age
+
+The keystone. *What is so:* a town's people are one number moved by a yearly rate (`peopling::growth`); its seventeen age groups are fitted under that number; its townsfolk are a formula on the hands in its works; its hands are half its people to 1900 and counted by age after; people move toward income a head to 1900 and follow jobs after. Nobody lives anywhere. *Why it matters:* where the hands go when machines take tasks, who can clerk, hours as a choice, pensions and who owns what are all questions about people, and today they are answered on a town's total. *To be built:* each town's people held by age group (and by schooling, later), born, dying and moving; a town's people their sum; its hands those of working age who work. It takes in "Agreed in the same talk", 3 (the ages played, then pay by class), and Lexi 67 ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch, Questions for Stella): where people choose to live weighs the distance from people and markets as a cost, so the worked land grows out of the first town as a band by a cost and not by a radius, and beyond it only a group founds, at a site a colony would choose. She agreed the cost in place of the radius "on principle at least". First a design study, three designs written apart and then a judge, begun on 3 December. It moves every island from 1750.
+
+### 3. Ways as data
+
+One cost of ground (below) and carriage in hands (built asleep on 27 November, [rules/carriage.md](rules/carriage.md)), aimed so that a canal, a railway, a trunk road and a motorway are each a card of data. With the small squares for built ground. It does not wait on 2 and goes on beside it.
+
+### 4. Knowledge and the clock
+
+Machines that learn by generations ("Agreed in the same talk", 4), in place of the fixed yearly gains, the land machines' ramp and the ideas that cannot be found before a year; and each works reviewed in its own month ("Agreed in the same talk", 5). Dates become causes.
+
+### 5. Capital as a market
+
+*What is so:* works, railways, canals and bridges each go ahead when their return passes a fixed hurdle of their own (`hurdle` 0.12 for works, `rail_hurdle` 0.06 for railways); households and landlords invest a fixed share of their cash (`invest_frac_hh`, `invest_frac_lord`); new money is issued at a set rate. Over 300 years the price of capital is one of the largest stories (the rate falling, machines deepening, the price of ownership in years of wages), and here it is a constant. *To be built, after 2:* saving by age, and a rate that clears saving against investment, or, as a setting of the island, a rate set abroad.
+
+**Then** the numbers are chosen once by hand on the new ground, and the run to 2050's labour (the tasks machines take, ownership, the instruments) is built on 2 and 5.
+
+**Paused until 2 has landed:** the founding number and the rest of the first century's lay-out beyond the gates as switches (moves A and B); tuning where the hands go when machines tend; anything new built on a town's one pool of hands.
+
 ## The order of work
+
+*Since 3 December the order toward a stable core (above) comes first. The lines below go on beside it where they do not meet it in the same files, and what it pauses waits.*
 
 Set by the managing session on 26 November, after the ways' page, machines that tend and the lorry had been measured. Five lines come first, in this order; what is ranked under "Ready next" comes behind them, unless it is something mended at once (How we work), and is taken up as they leave room. Its reasons, in short:
 
@@ -1057,6 +1085,22 @@ Filed above as "Her caution of 27 November: a ruler, not a gate".
 > hey so, if we are doing aground value study, maybe we should pause 4: look of the roads?
 
 Done the same day: the piece was stopped and its work kept. It is taken up after the second stage of "One cost of ground", which changes the courses it would dress.
+
+**3 December 2026, on Lexi's branch.**
+
+> I want to run it and take a look but probably we'll want all of it in yeah
+
+**3 December 2026, on the order of work toward a stable core.**
+
+> I agree on your fix for 67 on principle at least. Hmm sounds like really good stuff! If we look at the core work, future plans, and parts that might change a lot in future, how do you think we should prioritise work to get closer towards a stable core? I feel like there might be core systems we will want to rebuild at some point to push towards the ultimate goal of the game: being an elegant, complete, truthful simulation of 300 years of economic history.
+
+And after the answer:
+
+> This is really good yeah. You can start working on it
+
+> although if you really want to wait for lexis stuff to be in, we can wait for that too
+
+Filed above as "The order of work toward a stable core (3 December)". The design study for its step 2 was begun the same day; step 1 waits for Lexi's branch to land.
 
 **27 November 2026, after version 0.1.0 quit on a laptop.**
 
