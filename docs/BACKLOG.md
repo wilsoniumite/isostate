@@ -37,7 +37,8 @@ What is out on the evening of 3 December 2026. Every piece of the table of 26 No
 |---|---|---|---|
 | One set of rules, a: the Python's files and words leave the tree; then c (every year's gate a switch) and b (the game's rules the only rules), one builder after another | toward a stable core, 1 | `night/g-one-rules-a` (then `-c`, `-b`) | building; lands by hand after Lexi's branch (now landed) |
 | People kept by town and age, piece 1: the births' cause measured on eight islands before anything is built | toward a stable core, 2 | `night/g-people-1` | measuring; nothing of it lands |
-| A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | building; lands with a later stage |
+| A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | built 3 Dec (3f9b322, passed); lands with stage 2 |
+| A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | building; lands with stage 1 as one batch |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -423,7 +424,7 @@ In full, with where to look for each, on [backlog/waiting-on-stella.md](backlog/
 - **Five questions from the study of people (3 December):** the study's verdict is under step 2 of the order toward a stable core. Claude recommends all five answers below and waits for her word.
   - *A band or an edge:* a band now, with clearing woods to cost hands as the cost of changing a square's use under One cost of ground.
   - *Why births fall:* births rise with income through marriage, then fall with the schooling income buys.
-  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750.
+  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750. *Measured the same evening at her asking (her notes at the foot; piece people-1b, nothing landed):* on sixteen islands the wage over a room's rent halves from 1920 to 1970, partly the dear room's reference to each town's rent of 1900 (move B's piece 6), then stalls from 1970 to 2025 (−0.13 per cent a year settled, against her paper's US figure of about −0.4) and barely falls after 2025 on the settled islands (rises at landfall). Her shape after 1970 shows in the wage over farmland's rent (−0.65 per cent a year) and in the real wage (stalling from 1970, a year's wage in baskets falling 15 per cent from the 1980s), not in town room: from about 1970 the towns stop growing and room follows the wage, since nothing makes a large town's middle dear (location rent, owners who refuse, limits on building: the small squares and One cost of ground). At a sourced response (0.2, renters), the room's cost takes 0.14 to 0.23 children a woman off by the 1970s and only 0.02 more after. So the cost of a child's room enters births with the ground from 1750 and the small squares, when room can carry it; and who in a household works and how many children it raises become one choice with hours as a choice (her second note: women's work pushed by the wage against rent, from 1973 on; pulled by new work, the pill and schooling before).
   - *Telling Lexi her Landfall figures were misread:* now; done on her page (Lexi 67, under Questions for Stella).
   - *The pause on a town's one pool of hands:* kept until pay by class splits it.
 
@@ -591,6 +592,15 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
 - **What it moves:** the economy must read climate before the globe's land becomes the default, or a desert town farms like an English one: crops as data (what grows where, in which months, on how much water), heating, irrigation. That is core work and comes after people kept by town and age. The globe is built beside the order of work toward a stable core, in a crate of its own, and touches no core file until an area is played.
 - **The stages,** each ending in pictures: 1, the planet and its plates through the eras; 2, climate; 3, rock by era; 4, erosion, rivers, lakes and ice over the whole planet at 500 m, with its time measured; 5, an area picked, laid flat, and the economy run on it, built switched off; 6, the start page's globe, with the planet's past played as a short film while it is made; 7, the economy reads climate.
 - **For the managing session:** stage 1 was started from a discussion session on 3 December with `go.js` and `noLand`, on `night/g-globe-1` (brief `.claude/night/briefs/globe-1.md`). It moves no hash. Its landing is yours, best together with stage 2 or 3 as one batch.
+- **Stage 1 built** the same day (3f9b322 on `night/g-globe-1`, every check passed): the crate `crates/isostate-globe` with a cube-sphere grid, seven plates through ten eras, and three bytes of past per cell per era. Sixteen of sixteen seeds have three or more landmasses over 10,000 km², mostly three to six continents of 400 to 550 km. The default grid is 256 a side, made in 11 s. Its page is `docs/designs/globe.md`, and the landing adds a line for it to `docs/designs/README.md`. Stage 2, climate, was started at once on `night/g-globe-2` from stage 1's branch (brief `.claude/night/briefs/globe-2.md`). Land `night/g-globe-2`, which holds both stages.
+- **Knobs for players** (her note of 3 December, at the foot). She wants interesting settings that players can play with, and weird globes from extreme values or combinations are fine. What I take it to mean:
+  - every stage names its players' knobs in `docs/designs/globe.md`, each with what it does, its default, its range, and what its ends look like;
+  - a knob may make a strange planet at the ends of its range, but never a crash or a hang;
+  - the start page's globe (stage 6) shows the knobs, which is also her 27 November wish for a start page of island settings.
+  - Candidates: the planet's radius (which squeezes the climates), the land's share, the continental crust, the number of plates, how lively the plates are, the number of eras, the hotspots, one supercontinent or two, the axis's tilt, the world's temperature (hothouse or ice age), the rain, and the squeeze of the sky.
+  - Stage 2's brief was given a note on knobs while it built.
+  - After stage 2, a short piece on the same branch (`night/g-globe-knobs`, brief `.claude/night/briefs/globe-knobs.md`) goes through every knob of stages 1 and 2 at the ends of its range, makes each one safe, and draws one sheet with each knob at low, default and high.
+- **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
 
 ## Towards a release (26 November)
 
@@ -1215,8 +1225,26 @@ And after the answer:
 
 Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was started the same day.
 
+After stage 1's pictures, with stage 2 building:
+
+> Also, make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes
+
+Filed above under "Knobs for players".
+
 **3 December 2026, after trying Lexi's branch.**
 
 > I like all of lexis changes, there's still a lot of work to be done on top of course but we can definitely merge it all I think
 
 Landed the same day (785f88b), with two small mends; her page's questions are answered under "Lexi's notes".
+
+**3 December 2026, on births and the wage against rent** (after piece people-1).
+
+> my hope is that as the W/R ratio stalls 1970+, and begins to decline 2025+, that will lead to a drop in fertility like we see irl
+
+> (then again, is that request reasonable do you think?)
+
+After the answer (reasonable as a cause and not as a target; a falling wage makes a child's room dearer but the parents' time cheaper; the fall of births around 1970 came mostly from women's earnings, the pill and pensions):
+
+> i mean, womens rising earning was because they were entering the workforce, and I'm wondering if they were forced into the workforce by a changing w/r
+
+Answered: partly, from 1973 on (the added worker, the two-income trap), and not the start in the 1950s and 1960s, which was pulled. Measured the same evening (people-1b) and filed under Waiting on Stella, the study of people's question on a home's cost.
