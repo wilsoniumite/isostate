@@ -191,3 +191,49 @@ Where ours differs, mostly the land is to blame, not the sky. Our tropical land 
 - **A square patch of tundra** sits at 15 to 18 N in seed 3's played area, with straight edges, on high ground; not chased.
 - **Most of today's land has been dry in some era** (0.79 to 0.95), as plates drift through the subtropics: stage 3 should lay salt only where a dry era met a basin or a rift, not wherever the mark is.
 - **The monsoon's reach is set by the share of land,** not by the land's heating; a large, flat, low continent and a small, high one pull the same.
+
+## Knobs for players
+
+Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twelve, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
+
+Two settings are new, for knobs the sky did not have: `Sky::warmth_c`, today's world against Earth's at the equator (twice it at the poles), which every era's warmth and the glacial maximum's are read against; and `Sky::rain`, which multiplies every month's rain. At their defaults, 0 and 1, they change nothing.
+
+Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--sheet`); the shares of land in Köppen's groups and the ice are from the same runs. A knob's ends are where the planet is strangest and still whole.
+
+| knob | settings it moves | default | range | what its ends make (seed 1) |
+|---|---|---|---|---|
+| Planet size, km | `radius_km`; below 350 km also `n`, the plates' grid, in proportion (256 at 350 km), and the land's share up to its least | 350 | 150 to 1,500 | 150: half the ball is land (the least it keeps, below), an area spans 90 degrees, a fifth of the land under ice. 1,500: many small continents, and an area crosses only 9 degrees, so one climate to a game |
+| Land, share | `land_share` (the sea's level), at least 150,000 km² | 0.30 | 0.10 to 0.90 | 0.1: scattered continents in a world ocean, more of it tropical (A 26 per cent). 0.9: the sea sinks to the old ocean floor, the land stands up to 10 km, and half of it is under ice |
+| Continents, share | `continental_share` | 0.36 | 0.05 to 0.85 | 0.05: the old continents stand as high icy plateaus among raised ocean floor. 0.85: low, flat continents and narrow seas |
+| Plates | `plates` | 7 | 2 to 30 | 2: one long continent, dry at heart (B 47). 30: many small high blocks, three fifths of the land polar |
+| Plate speed, times | `speed_min_km` and `speed_max_km` together (50 and 140 km an era at 1) | 1 | 0.2 to 3 | 0.2: the first continents barely part. 3: they cross the ball and pile into high belts, two thirds of the land polar |
+| Age, eras of 50 Myr | `eras` | 10 | 1 to 12 | 1: the first supercontinent just broken into rafts. 12: gathered and broken again |
+| Hotspots | `hotspots` | 4 | 0 to 40 | a subtle knob: more hotspots thicken the crust they pass and shift the coasts a little |
+| Supercontinents | `supercontinents` (0 lets the seed choose) | 0 | 0 to 2 | 1: one land breaking up, drier (B 53). 2: two lands far apart |
+| Axial tilt, degrees | `climate.tilt_deg` | 23.4 | 0 to 90 | 0: no seasons, caps of ice and tundra (E 41). 90: wild seasons, much of the land continental (D 38) and almost no ice |
+| Warmth, °C | `climate.warmth_c` (new), and with it every era's and the glacial maximum's | 0 | -20 to +20 | -20: a snowball, every scrap of land polar and four fifths under ice. +20: a hothouse desert (B 75), no ice, and the best area near 60 degrees |
+| Rain, times | `climate.rain` (new) | 1 | 0.1 to 4 | 0.1: four fifths desert, the rest polar. 4: the deserts gone (B 4), forest and wet tropics |
+| Sky squeeze | `climate.squeeze` | 1 | 0 to 1.5 | 0: Earth's distances on the small ball, every coast maritime, almost no D and more tundra. 1.5: even small lands dry at heart |
+
+Three more were tried and dropped, since a player could not see them move the planet: how much of a collision piles up (`belt_keep`; the belts are held to 65 km of crust, so the highest peak moved from 3.8 to 4.3 km), the monsoons' strength (`climate.monsoon`, 0 to 5: the groups moved by a point) and the ice ages' depth (`climate.glacial_c`, 0 to 15: the ice today moved from 7.5 to 7.7 per cent, since the glacial ice lingers only where today's summers stay below 3 °C).
+
+The settings for tuning (every bell's width and threshold, the steps, the eras' length, the arcs, rifts and welds, the swells, the hotspots' strength, every one of Earth's distances in the sky, the ITCZ's swings, lift and lee, the currents, the ice's thresholds, the draw of the eras' warmth) stay settings and are not knobs. So do the grids' sizes, which set the cost and not the planet.
+
+### Safe at the ends
+
+The example `knobs` (its head lists its modes) makes each knob alone at its two ends on seeds 1 to 4 at the default grid, a dozen planets with every knob drawn at random (each at its low end, its high end or anywhere between, a third of the time each), and the sheets. A run fails if it panics, if any field is not a finite number or the past has a record unset (`knobs::faults`), if it holds no area of 240 by 168 km that is half land (a later stage could not place a game), or if it takes more than three times the default. `tests/knobs.rs` turns every knob to both ends on a small grid and checks the same fields.
+
+None panicked or made a field that was not a number. What failed, and the mends:
+
+- **No area to play** with land at 0.03 (no seed of four) and 0.06 (one of four), and on a planet of 150 km with a tenth of land. The land knob starts at 0.10 (an area on 12 seeds of 12), and a planet keeps at least 150,000 km² of land, about four areas (`knobs::least_land`): 0.53 of a planet of 150 km, 0.30 of one of 200 km.
+- **A small planet was slow,** 1.9 to 2.6 times the default: the plates' rules are in km, and on cells of 0.86 km a belt spans more than twice as many cells. Below 350 km the plates' grid shrinks with the planet, so its cells stay about 2 km (`knobs::plates_n`); a planet of 150 km is now made in 7 to 9 s.
+- **No squeeze was slow:** with Earth's distances the climate's tracers ran their cap of 400 steps a month. They now go at most once round the planet in January and half round in later months; at the default they need 159 and 76 steps of 256 and 128, so the default planet is the same to the bit.
+- **Many eras beside no squeeze** were 3.1 times the default in processor time (15 eras with every costly knob at its end). The eras end at 12: the costliest corner is then 2.6 times.
+
+The shared machine stalls now and then for minutes, so a run read as slow by the clock was timed again on its own, and the costliest corners were measured by processor time. Every knob at its default leaves the settings as they were, and the default planet's fingerprint on seeds 1 to 4 is the same as before the knobs, to the bit.
+
+### Strange planets
+
+`strange.png` holds four of the twelve random planets. The strangest is the fourth (seed 10): a planet of 1,500 km, nine tenths land, 8 °C warmer than Earth and with a wet sky, whose land is four fifths polar and two thirds under ice. Turning the land up lowers the sea to the old ocean floor, so the continents stand 5 to 10 km above it and their tops are cold whatever the warmth; only the valleys between them are tropical or desert. The others: a hot desert of raised ocean floor with the old continents as ice-capped tables (seed 1); a small planet lying on its side at -20 °C, whose ice is on its uplands while the tilted sun keeps lowland summers above freezing (seed 5); and a hothouse on its side, one young continent round a single inland sea, banded with cold-wintered continental climates (seed 8).
+
+What surprised me: more land, more plates and faster plates all make the planet colder, through the height of the land; the tilt at 90 degrees takes the ice away almost everywhere (each pole has a summer under a high sun); and a large planet is quicker to make than the default, as its cells are coarser.
