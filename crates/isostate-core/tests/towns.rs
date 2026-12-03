@@ -1,4 +1,4 @@
-//! Town ground that is kept (`docs/rules/towns.md`, not in the Python): switched
+//! Town ground that is kept (`docs/rules/towns.md`): switched
 //! off it is the port (tests/golden.rs holds that to the byte); switched on,
 //! money is conserved, a run is deterministic, a town keeps the ground it takes
 //! and grows from it, the works on its ground stay, a new town is reckoned at

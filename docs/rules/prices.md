@@ -7,7 +7,7 @@ zigzags every three years. Neither is the economy answering anything: both are
 one fault in the rule that sets prices (`docs/probes/dx-cycles.md` traced
 it). With `prices.enabled` the merchants set prices the way a
 shopkeeper does, by looking at the shelves, and stop buying what they cannot
-sell. None of it is in the Python.
+sell.
 
 Everything is off by default. With `prices.enabled = false` the old branch of
 the price rule runs untouched, the merchants take all a works makes, the
@@ -805,7 +805,7 @@ before, and with the switch off services are marked too.
   shock, so a single year's figure is rough; the shape is what to read.
 - **Not looked at**: the commons rent regime, years after 1900, the viewer's
   Markets panel (it draws prices, and would have room for the anchor beside
-  them), the Python.
+  them).
 
 ## Measuring it again
 

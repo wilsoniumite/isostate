@@ -1,4 +1,4 @@
-//! Haulage (not in the Python; docs/rules/haulage.md): from 1901 the railway a
+//! Haulage (docs/rules/haulage.md): from 1901 the railway a
 //! layer of its own in the cost graph, a load paying the wharf's charge to be
 //! put on a train and again to be taken off (`haulage.handling`); and a road
 //! worn by its own traffic, not the railway's (`haulage.wear`).

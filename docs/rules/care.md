@@ -1,6 +1,6 @@
 # Care: work of presence in the towns
 
-Added on 26 November 2026. Not in the Python. One switch, `care.enabled`, off under the port's rules and on
+Added on 26 November 2026. One switch, `care.enabled`, off under the port's rules and on
 under the game's. `src/care.rs`, the need, the good and the method in `data/game.toml`, their kind in
 `data/tasks.toml`, and `tests/care.rs`.
 

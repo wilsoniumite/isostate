@@ -1,6 +1,6 @@
 //! The state's ways: the treasury buys road-making, trunk roads between the
-//! large towns, and a bypass where the through traffic pays for one. Not in the
-//! Python (`docs/rules/highways.md`).
+//! large towns, and a bypass where the through traffic pays for one
+//! (`docs/rules/highways.md`).
 //!
 //! After 1900 the builder of main roads is the state (docs/designs/ways.md, part
 //! 4), and the state counts everybody's time. Two rules, each behind a switch

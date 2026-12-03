@@ -1,11 +1,9 @@
-//! Record a run as yearly snapshots and pack it for the viewer. Python: `record.py`.
+//! Record a run as yearly snapshots and pack it for the viewer.
 //!
 //! The export is one binary container: a JSON header (names, events, firm
 //! histories, array layout) followed by raw typed arrays. Map layers are stored
 //! layer-major so consecutive years of the same layer sit next to each other and
-//! compress well. The Python package also embeds runs into the HTML viewer
-//! (`build_html`); that stays in Python (`python3 -m isostate html DIR`), which
-//! reads the run.bin written here.
+//! compress well.
 
 use serde_json::{Value, json};
 
@@ -844,7 +842,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let methods: Vec<Value> = (0..C.M)
         .map(|m| {
             let inputs: Vec<Value> = (0..C.G).filter(|&g| C.m_in[(m, g)] != 0.0).map(|g| json!([g, C.m_in[(m, g)]])).collect();
-            // (not in the Python's header: each good's starting price above and, here, what
+            // (each good's starting price above and, here, what
             // a unit of monthly capacity costs to build at those prices. With the inputs, the
             // heat and the labour they are the method's process, from which the viewer lays
             // a works out, so that a trade its art has never heard of gets a plan of its own)

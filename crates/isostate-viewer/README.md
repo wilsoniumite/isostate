@@ -1,6 +1,6 @@
 # isostate-viewer
 
-The game, and a 3D viewer for Isolated State runs, in Bevy 0.20. It draws the island as a small diorama and plays it from 1750 to 1900 on a clock that tells the month; the map itself is redrawn once a year. It either runs the simulation live, with you playing one of the island's great families, or plays back a `run.bin` written by the Python package or by the Rust core.
+The game, and a 3D viewer for Isolated State runs, in Bevy 0.20. It draws the island as a small diorama and plays it from 1750 to 2050 on a clock that tells the month; the map itself is redrawn once a year. It either runs the simulation live, with you playing one of the island's great families, or plays back a `run.bin` written by the core.
 
 ![Melbourne, the home town of a game on island 7, in the summer of 1860](../../docs/shots/melbourne-1860.jpg)
 
@@ -14,7 +14,7 @@ cargo run -p isostate-viewer --release -- --family --new                  # a ne
 cargo run -p isostate-viewer --release -- --seed 11 --families 4          # another island, fewer families
 cargo run -p isostate-viewer --release -- --new --to 1900                 # a new game that ends in 1900, as every game did before
 cargo run -p isostate-viewer --release -- --old-land                      # a new game on the old island, as every game was before 19 November 2026 (see The new land)
-cargo run -p isostate-core --release -- run --seed 7 --out runs/rust7     # record a run (or use the Python package)
+cargo run -p isostate-core --release -- run --seed 7 --out runs/rust7     # record a run
 cargo run -p isostate-viewer --release -- runs/rust7/run.bin              # and watch it
 ```
 

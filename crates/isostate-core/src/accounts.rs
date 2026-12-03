@@ -1,4 +1,4 @@
-//! Books that say who makes, moves, buys and earns what. Not in the Python
+//! Books that say who makes, moves, buys and earns what
 //! (`docs/rules/accounts.md`).
 //!
 //! `econ::step_month` works out, every month, what each farm and works made,

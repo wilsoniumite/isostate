@@ -1,5 +1,5 @@
-//! Squares of 125 m kept where something is built (`docs/rules/squares.md`, not
-//! in the Python): switched off they are the port (tests/golden.rs holds that
+//! Squares of 125 m kept where something is built (`docs/rules/squares.md`):
+//! switched off they are the port (tests/golden.rs holds that
 //! to the byte) and the book stays empty; switched on, every year on islands 1
 //! to 8 each cell's squares come to its shares within a square, no square has
 //! two tenants, a works' squares are in one piece, a tenant's squares keep

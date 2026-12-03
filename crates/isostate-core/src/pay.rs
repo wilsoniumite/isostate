@@ -1,4 +1,4 @@
-//! Pay by class of task, reckoned and not played. Not in the Python; it only
+//! Pay by class of task, reckoned and not played. It only
 //! watches. `docs/rules/pay.md` is the longer account.
 //!
 //! The island has one wage a town, so it cannot say who loses when machines

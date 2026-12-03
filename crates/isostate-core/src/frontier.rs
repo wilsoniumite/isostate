@@ -1,5 +1,5 @@
 //! Births that answer to free land, and towns founded at a hamlet's size where
-//! the land is free (not in the Python; `docs/rules/frontier.md`).
+//! the land is free (`docs/rules/frontier.md`).
 //!
 //! In history a colony with land to spare grew by its own births at 2.5 to 3
 //! per cent a year, where an old country with the same incomes grew at well

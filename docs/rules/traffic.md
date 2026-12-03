@@ -2,7 +2,7 @@
 
 What each way between two squares carried each year, by cart, boat, rail
 and sea, kept in the record and seen on the map; and which towns trade most
-with which. Not in the Python. It only watches: nothing the simulation does
+with which. It only watches: nothing the simulation does
 reads it, and with it on every month and every year is played as with it
 off. The switch is `traffic.enabled`, on under the game's rules and off
 under the port's; the code is `traffic.rs` in the core, and `traffic.rs`,

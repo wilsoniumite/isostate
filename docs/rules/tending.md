@@ -1,6 +1,6 @@
 # Machines that tend: the line, the automatic machine and the robot
 
-Not in the Python. Four `[[use]]` of `data/tasks.toml` and four ideas of the
+Four `[[use]]` of `data/tasks.toml` and four ideas of the
 tree in `data/game.toml`, behind one switch, `tasks.tending`. It is **off under
 the port's rules and off under the game's rules too**: it was built to be
 switched on if it lifted the wage of 2050 over 1970's to 1.20 on islands 1 to 8,

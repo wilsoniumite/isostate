@@ -1,4 +1,4 @@
-//! Railways under the game's rules (not in the Python; docs/rules/railways.md):
+//! Railways under the game's rules (docs/rules/railways.md):
 //! the promoters of `ways.rs` build branches where the port's stop, no cell of
 //! line is paid for twice, the news stays readable, money is conserved and a
 //! run is deterministic. With the switch off the golden test (tests/golden.rs)

@@ -1,5 +1,5 @@
 //! GROUND: house rent that clears the room there is, and how far a town may
-//! reach, from the end of 1900 (not in the Python; see `docs/rules/ground.md`).
+//! reach, from the end of 1900 (see `docs/rules/ground.md`).
 //!
 //! Under the towns' rule (`towns.rs`) a town's house rent is a fixed share of
 //! the wage a head (`urban_rent_rate`), and a town takes its best free

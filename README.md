@@ -1,6 +1,6 @@
 # Isolated State
 
-An agent-based spatial economy on a procedural island, 1750 to 1900, and a game played on it: you are one family among six.
+An agent-based spatial economy on a procedural island, one run from 1750 to 2050, and a game played on it: you are one family among six.
 
 Nothing on the map is placed by hand. Households, landlords, investors and railway promoters act on the prices they can see, and the geography comes out of those choices: farm belts around market towns, ironworks moving onto the coalfields, roads where the carts go, railways where the roads are busiest. A separate observer watches the numbers and writes the news.
 
@@ -8,7 +8,7 @@ The name is von Thünen's: *Der isolierte Staat* (1826) is where the rings of la
 
 ![Melbourne, the player's home town on island 7, in the summer of 1860: a mill and furnaces by the river, the parish church, streets of houses, a stone bridge, and a train on the railway through the town](docs/shots/melbourne-1860.jpg)
 
-The simulation and the game are written in Rust, in three crates. The model began as a Python package, which is kept here as the reference the Rust was ported from. This is early work. The island runs, and a game can be played from 1750 to 1900 and saved, but the part where you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
+The simulation and the game are written in Rust, in three crates. This is early work. The island runs, and a game can be played from 1750 to 2050 and saved, but the part where you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
 
 ## Who made it
 
@@ -44,11 +44,11 @@ That command builds in Cargo's dev profile, in which this workspace still optimi
 
 Everything below writes under `runs/`, which git ignores.
 
-**The simulation from the command line**, under either set of rules (the next section says what they are). A run to 1900 takes 15 to 20 seconds.
+**The simulation from the command line**, under either set of rules (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run to 1900 under the port's rules takes 15 to 20 seconds.
 
 ```bash
-cargo run -p isostate-core --release -- run --seed 7 --out runs/port7                             # the port of the Python model
-cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --out runs/game7  # what a game is played under
+cargo run -p isostate-core --release -- run --seed 7 --out runs/port7                             # the port's rules
+cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --end-year 2050 --out runs/game7  # what a game is played under, the whole run
 cargo run -p isostate-core --release -- run --seed 11 --regime commons --lite --out runs/seed11c # the commons scenario, without the map layers
 ```
 
@@ -131,9 +131,9 @@ Building release instead pays only when more than an hour and a half of simulati
 
 The simulation runs under one of two sets of rules, and [docs/rules/README.md](docs/rules/README.md) is the page that explains them.
 
-**The port** is a line-by-line port of the Python package. Every step was checked against the Python: deterministic steps agree to about 1e-14, and given Python's random numbers the stochastic steps make the same draws and reach the same decisions ([crates/isostate-core/PORTING.md](crates/isostate-core/PORTING.md)). It must stay exactly that, so nothing new is ever switched on under it. `crates/isostate-core/tests/golden.rs` runs seed 7 to 1900, once without families and once with six, and holds the monthly series and the news to stored hashes, byte for byte. It is what `isostate-core run` and `sweep` use unless told otherwise.
+**The port** is the model as it first stood. It began as a line-by-line port of a Python model, whose files have since left the repository (git's history keeps them). It must stay exactly as it is, so nothing new is ever switched on under it. `crates/isostate-core/tests/golden.rs` runs seed 7 to 1900, once without families and once with six, and holds the monthly series and the news to stored hashes, byte for byte. It is what `isostate-core run` and `sweep` use unless told otherwise.
 
-**The game's rules** are the port plus every mechanism the Python never had, each with a switch of its own, a page under `docs/rules/` and a sweep before and after. They are what a live game is played under, and `--rules game` picks them on the command line. Fifteen mechanisms are in; the last three, from the pass over all the rules (`docs/designs/rules-pass.md`), are named with their switches:
+**The game's rules** are the port plus every rule of the game, each with a switch of its own, a page under `docs/rules/` and a sweep before and after. They are what a live game is played under, and `--rules game` picks them on the command line. Fifteen mechanisms are in; the last three, from the pass over all the rules (`docs/designs/rules-pass.md`), are named with their switches:
 
 | Mechanism | What it does | Page |
 |---|---|---|
@@ -188,15 +188,15 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 **The observer.** It reads series and writes events: crossings (a new method passes half of output), doublings and orders of magnitude, cities passing round numbers, railway milestones, and steepness. Steepness is a year whose growth is far outside its trailing trend (a z-score on log growth), labelled by the quadrant of price and quantity: boom, glut, shortage or slump. Downturns run on two clocks: a live alarm when output falls, and a dated verdict in hindsight once the recovery is complete. The simulation never reads what the observer writes. (In the game the chronicle marks the few items of each decade that a history would keep, and tells the stories of towns and districts.)
 
-**Families.** With families switched on, six families own works and land and grow through their people: children trained at fourteen, grown members posted to run a trade in a town, branches that build on their own. They act through the same prices and bids as everyone else, and every flow of money is a transfer the monthly check counts. One of the six is the player's; the others play by the same rules. None of this is in the Python.
+**Families.** With families switched on, six families own works and land and grow through their people: children trained at fourteen, grown members posted to run a trade in a town, branches that build on their own. They act through the same prices and bids as everyone else, and every flow of money is a transfer the monthly check counts. One of the six is the player's; the others play by the same rules.
 
 ![Island 7 in the summer of 1900, seen whole: woods as dark masses, the snow on the mountain, rivers running to the coast, and the names of the larger towns](docs/shots/island-1900-far-view.jpg)
 
-The island is 120 by 84 cells of 2 km. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. The game's rules add to it in code (`game_content`), never in that file, which is the Python's.
+The island is 120 by 84 cells of 2 km. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. The game's rules add to it in code (`game_content`) and in `data/game.toml`, the production tree laid over it, never in that file, which is the port's.
 
 ## The export format
 
-`record.pack` in the Python and `record::pack` in the Rust write the same binary container, one per run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The web viewer reads it with `DecompressionStream` and typed-array views, with no parsing of the bulk data; the 3D viewer reads the same file in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap).
+`record::pack` writes one binary container a run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The viewer reads it in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap).
 
 A saved game is something else: the seed, the rules and a log of the player's orders, played again from 1750 when it is loaded (`crates/isostate-core/src/save.rs`).
 
@@ -205,7 +205,7 @@ A saved game is something else: the seed, the rules and a log of the player's or
 `rent_regime="landlords"` (default): land rent goes to landlords, who spend more of it on shelter, services and comfort, mostly in town.
 `rent_regime="commons"`: the same rent is paid out to every household as an equal dividend.
 
-On the command line it is `--regime commons`, in the Python and the Rust alike. A sweep runs both on many islands at once:
+On the command line it is `--regime commons`. A sweep runs both on many islands at once:
 
 ```bash
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --set rent_regime=landlords,commons --out runs/sweep-regimes
@@ -213,23 +213,23 @@ cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --familie
 
 As run on 12 November 2026, all sixteen runs finish. The commons islands end the century with more people (833 thousand against 732 thousand), a lower wage (2.46 times 1750's against 2.60, though a commons household also has its dividend, which the wage does not count), half the railway (1,148 km against 2,248) and two thirds of the canal (600 km against 892). Famine years are the same, 0.4 a run. Nobody has yet traced why, so take these as what the model does and not as findings.
 
-One rule of the commons differs under the game's rules. When the common fund is in debt (a mine's bad year can put it there) it pays no dividend until its rents have repaid the debt. In the Python and the port it charges the debt to every household by head, and on island 3 that emptied every purse and stopped the run in 1762 (`docs/rules/mines.md`, "Under the commons").
+One rule of the commons differs under the game's rules. When the common fund is in debt (a mine's bad year can put it there) it pays no dividend until its rents have repaid the debt. Under the port's rules it charges the debt to every household by head, and on island 3 that emptied every purse and stopped the run in 1762 (`docs/rules/mines.md`, "Under the commons").
 
 ## Layout
 
 ```
 Cargo.toml              the Rust workspace: the three crates under crates/
 crates/isostate-core/   the simulation, in Rust: a library and the isostate-core command
-  src/                  one module per Python module (world, transport, econ, land, firms, tech, people,
-                        rail, observer, record, sim, cli), then what the Python never had: families and
-                        the live API (families.rs, live.rs), saved games (save.rs), the sweep and its
-                        facts (sweep.rs, facts.rs), and a module for each mechanism of the game's rules
-  tests/                the golden test, the step-by-step parity tests, and tests for each mechanism
+  src/                  the economy's modules (world, transport, econ, land, firms, tech, people, rail,
+                        observer, record, sim, cli), families and the live API (families.rs, live.rs),
+                        saved games (save.rs), the sweep and its facts (sweep.rs, facts.rs), and a
+                        module for each rule of the game
+  tests/                the golden tests, the port's and the game's, and tests for each rule
   examples/             scripted players (bots.rs), censuses of works, towns and mines, timing, probes
-  parity/               Python scripts that dump the Python's state for the parity tests
+  tools/                two scripts in plain Python: tree_fit.py fits the production tree's thresholds,
+                        check_facts.py works a sweep's facts out a second way
   README.md             what the crate is, how to run it, and where each part is explained
   FAMILIES.md           how families work, the live API, and what the scripted players found
-  PORTING.md            the port: the mapping, every deviation, the parity tables, oddities in the Python
 crates/isostate-gen/    the generators: plain functions that turn what the simulation knows into
                         houses, works, churches, bridges and trees (no Bevy; its README says how)
 crates/isostate-viewer/ the game and the 3D viewer, in Bevy 0.20 (its README has the keys, the options
@@ -237,53 +237,16 @@ crates/isostate-viewer/ the game and the 3D viewer, in Bevy 0.20 (its README has
   src/                  the ground and sea shaders, rivers, fields, railways, the towns' layout,
                         the interface, map views, charts, saved games, the standard shots and the lab
   assets/look.toml      every colour of the scenery, the light and the lens, in one file
-data/content.toml       goods, needs, sectors, production methods, inventions, discovery thresholds, all text
+data/                   the content: goods, needs, sectors, methods, inventions and all text
+                        (content.toml), the production tree laid over it (game.toml), tasks and machines
+                        (tasks.toml), ideas known abroad (abroad.toml), the glossary (words.toml), and
+                        the standing check's reference of version 0.1.0 (standing-0.1.0.csv)
 docs/                   the devlog, the backlog, the art plan, and the rules, designs and probes (below)
 docs/shots/             the pictures the documents show
 PLAN.md                 the plan, in three stages
-
-isostate/               the original Python model, kept as the reference
-  params.py             every tunable number, one plain dict
-  content.py, names.py  reading data/content.toml; names for towns, works and people
-  world.py              island generation: elevation, rivers, soils, ore, coal, town sites
-  transport.py          cost graph (terrain, roads, rivers, sea, rail), Dijkstra fields, traffic
-  econ.py               the monthly step: demand, wages, production, prices, trade, money
-  land.py               yearly land allocation by bid rent, urban growth
-  firms.py              site evaluation, entry, expansion, closure, the "why here" records
-  tech.py               discovery from cumulative use, diffusion along trade routes
-  people.py             growth, migration, new towns
-  rail.py               railway promotion and construction
-  observer.py           series registry and the news detectors (never read by the sim)
-  record.py             yearly snapshots and the binary export
-  sim.py                init_state, yearly, run
-  cli.py                the Python's commands
-viewer/index.html       the single-file web viewer; record.build_html embeds runs into it
-dist/                   where the Python writes the web viewer's pages (git ignores them)
-tests/test_sim.py       the Python's tests: money conservation, determinism, rent gradient, no hard walls,
-                        export round trip
-notebooks/explore.py    notebook-style cells for analysis
-requirements.txt, pyproject.toml   the Python package's dependencies
+tools/release.py        builds, packs and tries a marked version (docs/RELEASING.md)
+dist/                   where a marked version's archive is written (git ignores it)
 ```
-
-## The Python original
-
-The model was first written in Python, and the Rust core is a port of it. The Python stays in the repository, unchanged, as the reference: the port's rules are held to it, and the parity tests compare the two step by step. It is also still the only thing that builds the web viewer, a single self-contained page with the runs embedded in it.
-
-```bash
-pip install -r requirements.txt          # numpy, scipy, numba, tqdm, and pytest and pandas for the tests and the notebook
-python -m isostate build                 # runs both scenarios and writes dist/isolated_state.html
-python -m pytest -q
-```
-
-Open `dist/isolated_state.html` in any recent browser, phone included. Other commands:
-
-```bash
-python -m isostate run --seed 11 --regime landlords --out runs/seed11      # one run, saved as run.bin + CSV + JSON
-python -m isostate run --seed 11 --regime commons --out runs/seed11c --lite # charts-only comparison run
-python -m isostate html runs/seed11 runs/seed11c --out dist/seed11.html    # first full run is the map, the rest are compared in charts
-```
-
-`python -m isostate html` reads a `run.bin` written by the Rust as well. For poking at things interactively, `notebooks/explore.py` is a set of `# %%` cells. A Python run takes 80 to 120 seconds, by the machine, where the Rust takes about 20 (PORTING.md, "Timing"), and a seed gives a different island in Python than in Rust, because the random streams differ; across 16 seeds the two agree within chance.
 
 ## The documents
 
@@ -297,11 +260,12 @@ python -m isostate html runs/seed11 runs/seed11c --out dist/seed11.html    # fir
 - [crates/isostate-viewer/README.md](crates/isostate-viewer/README.md): playing, the keys, every option, saved games, and how the picture is made.
 - [crates/isostate-gen/README.md](crates/isostate-gen/README.md): what a generator is, the kits the houses and works are built from, and how to add one.
 - [crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md): families, the live API, and what scripted players found.
-- [crates/isostate-core/PORTING.md](crates/isostate-core/PORTING.md): how the Rust was ported from the Python and checked against it.
 
 ## Where it stands
 
-The game's numbers below are means over islands 1 to 8 with six families, from the sweep of `main` at 38425b2 on 13 November 2026, with the first four stages of the pass over the rules in, unless a page is named; the port's are from 12 November, and the same when run again on 13 November.
+The island is one run from 1750 to 2050, from either of two starts: the settled island, six towns and 135,000 people, or landfall, one town of 5,000 at a harbour in a corner ([docs/rules/landfall.md](docs/rules/landfall.md)). A new game is played to 2050, and the years after 1900 bring offices and computing, the lorry and the state's ways, the state's purse with schools, pensions and a university, care, and the city's dear ground, each a rule with its page under `docs/rules/`. A sweep checks both starts against written bands from history (`sweep --standing`, [docs/rules/standing.md](docs/rules/standing.md)). The newest account of what exists is the latest entry of [docs/DEVLOG.md](docs/DEVLOG.md), and the order of work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+
+What follows is the account as it stood on 13 November 2026, of the settled island to 1900, before the years after 1900 were built; it is kept until it is written again. The game's numbers below are means over islands 1 to 8 with six families, from the sweep of `main` at 38425b2 on 13 November 2026, with the first four stages of the pass over the rules in, unless a page is named; the port's are from 12 November, and the same when run again on 13 November.
 
 **What exists.** The simulation in Rust under both sets of rules, with a sweep to measure a change on many islands and a scorecard of twenty aims to read it against. A game that can be played through the century and saved: decisions, a seat, branches, works built and land bought, four panels, seven map views, charts, the news. A picture drawn entirely by code, with no model or image files, from the whole island down to a street. On 12 November came canals, books of account, a clock that tells the month, towns drawn from the ground they keep, works built from the houses' kit at one scale of detail, winter on what is built, saved games that a test start cannot lose, and a second island generator with real rivers and lakes. On the night of 12 to 13 November came:
 
@@ -339,7 +303,7 @@ The work in hand is listed in the backlog: the pass's fifth stage and two mends 
 - No foreign trade and no government. Money grows at a fixed rate. Since the pass's fourth stage each month's issue is reckoned on all the money there is as the month begins (`money.true_total`, `docs/rules/money.md`), at 0.0175 a year, so money grows 1.764 per cent a year on every island, the rate the islands had when the port's count, taken while the month's incomes were between purses, gave 1.74 to 1.78 for a setting of 2; prices moved no further than chance. A run whose money goes below nothing stops and says so. Under the game's rules the merchants owed about half the island's money by 1900 on the build of 12 November. It is traced: the price rule marks up services, which spoil, and a town that brings its services in gets months of them at once and loses what rots; with no markup on services the debt is 1.4 per cent of the money and not 45 (`docs/probes/tr-loose-a.md`). That mend is being built.
 - Run past 1900, the island goes Malthusian, because there is no demographic transition and no technology after steel. On island 7 under the game's rules with six families and `--end-year 2050`, as run on 12 November, the people grow from 740 thousand in 1900 to 4.3 million, and what a wage buys falls from 2.65 times 1750's to two thirds of what it bought in 1750.
 
-**The port's rules.** These are the Python model's own weaknesses. The port keeps them on purpose, and the game's rules are the answer to most. On eight islands without families (`docs/rules/README.md`, "What the port's baseline says"):
+**The port's rules.** These are the weaknesses of the model as it first stood. The port keeps them on purpose, and the game's rules are the answer to most. On eight islands without families (`docs/rules/README.md`, "What the port's baseline says"):
 
 - Towns do not pull people in: the share living in towns is 0.26 in 1750 and 0.24 in 1900.
 - What a wage buys rises by a third before 1800 and then stops.
@@ -349,7 +313,7 @@ The work in hand is listed in the backlog: the pass's fifth stage and two mends 
 - The converter is found and hardly ever built, so cheap steel never arrives. No town is founded after about 1800.
 - People multiply at the growth cap in nearly every year, whatever their standard of living.
 - Quarries, pits and mines take a fifth of the land: 1,190 cells' worth by 1900, nearly as much as the farms.
-- PORTING.md lists ten things in the Python that look like bugs. The port does what the Python does in nine of them; in the other, ties in a sort, it breaks them by index where the Python's order depends on the machine. Under the game's rules one of the ten, the money issued on a total taken while the month's income is between purses, was the slow growth of money described above, and the game's rules now issue on the true total; of the other nine none matters there (`docs/probes/tr-money.md`).
+- The first model had ten things that look like bugs. The port keeps nine of them as they were; in the other, ties in a sort, it breaks them by index. Under the game's rules one of the ten, the money issued on a total taken while the month's income is between purses, was the slow growth of money described above, and the game's rules now issue on the true total; of the other nine none matters there (`docs/probes/tr-money.md`).
 
 **The picture and the interface.**
 
@@ -367,7 +331,6 @@ The work in hand is listed in the backlog: the pass's fifth stage and two mends 
 - The golden hashes, the port's and the game's, were taken on Windows with the MSVC toolchain. Another system's maths library may round a last digit the other way, and the tests have not been tried on one.
 - The port's golden test watches the economy and not the map. Since 13 November the game's golden test (`tests/golden_game.rs`) runs seed 7 to 1900 under the game's rules with six families, twice side by side, and holds four hashes: the economy's series, the books' series, the news, and `run.bin` with its date blanked, so a change to what the record carries for the viewer under the game's rules now fails it, and says which of the four moved. A stage meant to move the game takes the hashes again on the merged tree and says so (`docs/rules/README.md`, "The game's golden test"). A test of the record's layout itself, with a row for each works, is the first stage of the next layout designed in `docs/probes/dx-record.md`, and is not built.
 - A test whose case is one island's history under the game's rules breaks whenever a later rule changes that history, as happened four times on 13 November. Those tests now play their case with the newer rule off and say so in their comments.
-- The parity tests need fixtures dumped from the Python, about 3 GB, which are not in the repository. Without them they pass and check nothing, and the golden test stands alone.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) has the order of work, and [docs/backlog/found-along-the-way.md](docs/backlog/found-along-the-way.md) the long list these were drawn from. [PLAN.md](PLAN.md) says where it is all meant to go.
 

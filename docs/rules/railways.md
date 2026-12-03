@@ -1,7 +1,7 @@
 # Railways
 
-Branch lines priced on what they save, at a believable cost. Not in the
-Python. The switch is `railways.enabled`; the code is `ways.rs` (the promoters,
+Branch lines priced on what they save, at a believable cost.
+The switch is `railways.enabled`; the code is `ways.rs` (the promoters,
 who know nothing about railways in particular) and `railways.rs` (the numbers,
 the railway as one kind of way, and the facts for the sweep). The diagnosis
 this answers is `docs/probes/dx-rail.md`.

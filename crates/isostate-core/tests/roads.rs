@@ -1,4 +1,4 @@
-//! Roads that somebody pays for (a probe, not in the Python; docs/probes/dx-roads.md):
+//! Roads that somebody pays for (a probe; docs/probes/dx-roads.md):
 //! with the switch on, money is conserved, a run is deterministic, the parishes
 //! make roads, the trusts take tolls and pay their lenders, and a road works is
 //! never listed as a railway building. With the switch off nothing is kept, and

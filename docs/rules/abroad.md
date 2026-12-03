@@ -1,7 +1,7 @@
 # Ideas by sea
 
 Every port has one more neighbour in the spreading of ideas: abroad, across a
-sea. Not in the Python. The code is `abroad.rs`, with a few lines in
+sea. The code is `abroad.rs`, with a few lines in
 `tech::diffusion_with` and the tasks rule's year's turn (`tasks.rs`); the
 table of years is `data/abroad.toml`. The switch is `abroad.ideas`: off under
 both sets of rules, on with the landfall start ([landfall.md](landfall.md)).

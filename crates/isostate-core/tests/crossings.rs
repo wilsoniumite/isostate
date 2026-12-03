@@ -1,4 +1,4 @@
-//! Crossings (not in the Python; docs/rules/crossings.md): on the new land,
+//! Crossings (docs/rules/crossings.md): on the new land,
 //! money is conserved with bridges being paid for, the parishes build bridges
 //! and keep them, a bridge works is never listed as a railway building, and
 //! the run is the same twice. On the old island the rule does nothing.

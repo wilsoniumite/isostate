@@ -1,5 +1,5 @@
 //! Fewer children as a town's townsfolk live better, and less crowding once
-//! drains come with income (not in the Python; docs/rules/transition.md). With
+//! drains come with income (docs/rules/transition.md). With
 //! the switch off the golden test (tests/golden.rs) covers that the port did
 //! not move.
 //!

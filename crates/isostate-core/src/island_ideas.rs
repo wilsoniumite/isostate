@@ -1,6 +1,6 @@
 //! IDEAS-PLATE: the island's ideas as a timeline, for the game's panel (the
 //! atlas's third plate in the game, `docs/designs/sandbox.md`, "Built: the
-//! island's ideas as a timeline"). Not in the Python; it only reads.
+//! island's ideas as a timeline"). It only reads.
 //!
 //! The designer asked on 19 November 2026: "Can I see a tech timeline? Move
 //! things around in it?" The atlas's page answers the first half for eight or

@@ -1,6 +1,6 @@
 # An island that can last three centuries
 
-Not in the Python. `crates/isostate-core/src/longrun.rs`, switched by
+`crates/isostate-core/src/longrun.rs`, switched by
 `longrun.enabled`: off under the port's rules, on under the game's. It is the
 first stage of the run to 2050, and it promises one thing only: that the
 island can be run on to 2050 with no price or wage standing at a bound that

@@ -1,5 +1,5 @@
-//! An island that can last three centuries (not in the Python;
-//! `docs/rules/longrun.md`).
+//! An island that can last three centuries
+//! (`docs/rules/longrun.md`).
 //!
 //! A handful of the port's constants are sums of money fixed in 1750's prices:
 //! the price ceiling and floor of every good (40 and 0.05 times its base

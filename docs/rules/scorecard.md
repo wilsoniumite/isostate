@@ -1,7 +1,7 @@
 # The scorecard
 
 A way to read one sweep against the aims of the pass over the rules, and the
-facts it reads. Not in the Python, and not a mechanism: nothing here changes a
+facts it reads. Not a mechanism: nothing here changes a
 run. The code is `scorecard.rs`, some additions to `facts.rs` and `sweep.rs`,
 one word in `peopling.rs`, and the `scorecard` command in `cli.rs`. It began as
 the first step of "Ready next 10" in the backlog (piece 11 of
@@ -154,8 +154,8 @@ names and gives no number, and the pass reads with every stage without an aim:
   prices page measured them with its own probe.
 - Iron and rails no longer cycling with a period of a few years (PLAN.md 1.2).
   No number is given; read `price_swing_iron` and `price_swing_rails`.
-- 150 years in under 15 seconds (PLAN.md 1.1). Set for the port of the
-  Python, and a run under the game's rules does more. `cpu_seconds` and
+- 150 years in under 15 seconds (PLAN.md 1.1). Set for the port's rules,
+  and a run under the game's rules does more. `cpu_seconds` and
   `seconds` are read without an aim: a search over the economy's numbers
   should not be steered by the machine.
 - Two to four items a decade in the major feed (PLAN.md 1.4). The chronicle's
@@ -611,7 +611,7 @@ the mean of islands 1 to 8, the settled island's 1.74.
   took 48.5 seconds of processor a run where they had taken 31.9, and the
   card before the pass, with a dozen other helpers building, 39.8.
 - **Only some of the facts are worked out a second way in Python.**
-  `parity/check_facts.py` (plain Python, no packages) works out the tools
+  `crates/isostate-core/tools/check_facts.py` (plain Python, no packages) works out the tools
   facts, the twenty-year means of the towns' share, the wage, output per head
   and the farm and industry shares, a few names by place, and the median
   town's worst year, from the files `isostate-core run` writes. On island 7

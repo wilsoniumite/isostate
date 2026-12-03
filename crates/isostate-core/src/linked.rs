@@ -1,5 +1,5 @@
 //! A measure with long links: a cost of living, the real wage on it and what is
-//! made, each linked every `link` years. Not in the Python; it only watches.
+//! made, each linked every `link` years. It only watches.
 //! `docs/rules/measures.md` is the longer account, with the test it was chosen by.
 //!
 //! The island has two older measures of what money buys, and after 1900 both

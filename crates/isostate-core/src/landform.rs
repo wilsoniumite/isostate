@@ -1,4 +1,4 @@
-//! Land (not in the Python; see docs/rules/land.md): an island made by water.
+//! Land (see docs/rules/land.md): an island made by water.
 //!
 //! The port's island is a sum of smooth noise. This one is built the way land is:
 //! rock of different hardness is lifted at different rates in different places (a

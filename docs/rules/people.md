@@ -3,7 +3,7 @@
 A population that answers to how people live, towns founded all century, and
 households that go with their cells when a market's area changes. The code is
 `crates/isostate-core/src/peopling.rs`; the switch is `people.enabled`, off in
-the port and on in the game. None of it is in the Python.
+the port and on in the game.
 
 ## Why
 

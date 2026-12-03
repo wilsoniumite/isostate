@@ -1,4 +1,4 @@
-//! Families: the player's and its rivals'. Not in the Python.
+//! Families: the player's and its rivals'.
 //!
 //! A family owns works and land, draws their dividends and rents, spends part of
 //! its income and grows through its people. Members are posted: children, then
@@ -12,7 +12,7 @@
 //!
 //! Everything here is off by default (`n_families = 0`): the state then has no
 //! families and no owner tables, every hook returns at once, and the simulation
-//! is exactly the port of the Python. See FAMILIES.md for the design.
+//! is exactly the port's. See FAMILIES.md for the design.
 
 use std::collections::{BTreeMap, BTreeSet};
 

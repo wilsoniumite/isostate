@@ -1,5 +1,5 @@
-//! A town cannot hire hands it does not have (`docs/rules/hands.md`, not in the
-//! Python): switched off it is the port (tests/golden.rs holds that to the
+//! A town cannot hire hands it does not have (`docs/rules/hands.md`):
+//! switched off it is the port (tests/golden.rs holds that to the
 //! byte); switched on, a town short of hands at the month's highest wage is
 //! held at that wage and every employer in it is cut by the same share to the
 //! hands it has, a town with nothing left hires nobody, money is conserved, and

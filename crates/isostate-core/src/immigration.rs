@@ -1,4 +1,4 @@
-//! Settlers from abroad (not in the Python; `docs/rules/immigration.md`).
+//! Settlers from abroad (`docs/rules/immigration.md`).
 //!
 //! The island trades with nobody, and until this rule nobody came to it: its
 //! people grew by their own births alone, and left it only by ship in a hungry

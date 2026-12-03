@@ -1,6 +1,6 @@
 # Carriage in hands: a load takes hands, and they are paid a wage
 
-Not in the Python. Added on 27 November 2026, the fourth piece of the first century laid out anew
+Added on 27 November 2026, the fourth piece of the first century laid out anew
 (docs/BACKLOG.md, "The first century laid out anew"; the study relay's verdict, section 6, row 4). Two rules,
 each behind a switch of its own, both **off under both sets of rules**, and neither written into a
 parameters file while off:

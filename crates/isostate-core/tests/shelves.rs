@@ -1,5 +1,5 @@
 //! The shelves go with the district (docs/rules/shelves.md; stage 3 of the pass
-//! over the rules, docs/designs/rules-pass.md 4.2; not in the Python). When a
+//! over the rules, docs/designs/rules-pass.md 4.2). When a
 //! district changes market, its merchants' stock, their cash above nothing and
 //! their measure of sales go with it to whichever town takes it, as its people
 //! do. These tests hold the rule, hold that nothing is made or lost by it, to the

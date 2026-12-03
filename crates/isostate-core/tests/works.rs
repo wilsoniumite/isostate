@@ -1,4 +1,4 @@
-//! The life cycle for works (`docs/rules/works.md`, not in the Python): switched
+//! The life cycle for works (`docs/rules/works.md`): switched
 //! off it is the port (tests/golden.rs holds that to the byte); switched on,
 //! money is conserved, a run is deterministic, works grow where they stand
 //! instead of multiplying, no cell holds more works than it has ground for, a
@@ -663,7 +663,7 @@ fn a_works_is_numbered_among_the_works_of_its_own_name() {
     let f1 = (0..s.st.F_count).rev().find(|&f| s.st.f_name[f] == first).unwrap();
     s.st.f_alive[f1] = false;
     assert_eq!(found(&mut s, cells[2]), format!("{first} No. 2"));
-    // and the port's count, which is the Python's, takes the other in
+    // and the port's count takes the other in
     let both = [format!("{first}s"), first.clone()];
     assert_eq!((names::works_of_name(&both, &first), both.iter().filter(|n| n.starts_with(&first)).count()), (1, 2));
 }

@@ -1,5 +1,5 @@
-//! New money issued on the island's true total (not in the Python;
-//! docs/rules/money.md). Under the rule the money as it stands is the money
+//! New money issued on the island's true total
+//! (docs/rules/money.md). Under the rule the money as it stands is the money
 //! the island began with grown at `money.growth`, a twelfth of it a month,
 //! from the first month of the warm-up: its level as well as its rate, on
 //! every island alike and whatever it began with. Each test fails with the

@@ -1,4 +1,4 @@
-//! Procedural map: terrain, coast, rivers, resources and the first towns. Python: `world.py`.
+//! Procedural map: terrain, coast, rivers, resources and the first towns.
 //!
 //! All fields are row-major (H, W) grids flattened to length N = H * W; cell index
 //! c = y * W + x.
@@ -42,7 +42,7 @@ pub struct World {
     pub jitter: Vec<f64>,
     pub town_sites: Vec<usize>,
     pub forest0: Vec<f64>,
-    /// Land (not in the Python; see docs/rules/land.md): the fine grid and the
+    /// Land (see docs/rules/land.md): the fine grid and the
     /// water of an island made by `landcells::generate_land`. None on the port's island.
     pub landform: Option<Box<crate::landcells::Landform>>,
 }

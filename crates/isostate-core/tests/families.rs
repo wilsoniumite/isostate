@@ -1,7 +1,7 @@
-//! Families (not in the Python): money is conserved and runs are deterministic
-//! with families on, the player's choices work through the API, AI families play
-//! by the same rules, and the live API reports every year once. With families
-//! off the parity tests (tests/parity.rs) cover that nothing changed.
+//! Families: money is conserved and runs are deterministic with families on,
+//! the player's choices work through the API, AI families play by the same
+//! rules, and the live API reports every year once. With families off the
+//! golden test (tests/golden.rs) holds that nothing changed.
 #![allow(non_snake_case)]
 
 use std::collections::BTreeSet;

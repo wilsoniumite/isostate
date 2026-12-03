@@ -1,4 +1,4 @@
-//! Care (not in the Python; docs/rules/care.md): a need for work of presence in
+//! Care (docs/rules/care.md): a need for work of presence in
 //! the towns, served by one good made by one method, which no machine of the
 //! tasks' rule takes, which is never kept, and which the island finds about
 //! 1911.

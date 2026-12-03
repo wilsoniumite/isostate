@@ -1,6 +1,6 @@
 # The lorry: a machine that hauls, and roads that matter again
 
-Not in the Python. The third stage of the ways' design page ([../designs/ways.md](../designs/ways.md),
+The third stage of the ways' design page ([../designs/ways.md](../designs/ways.md),
 part 6 and part 8, stage 3), in three rules and a mend of their accounts, each behind a switch of its own:
 
 | switch | what it does | code |

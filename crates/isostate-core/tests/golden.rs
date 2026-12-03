@@ -2,13 +2,13 @@
 //! with six, must come out byte for byte as they did when these hashes were
 //! taken (PLAN.md 1.5).
 //!
-//! `default_params()` and `default_content()` are the port of the Python. Every
+//! `default_params()` and `default_content()` are the port's rules. Every
 //! mechanism added since is switched off under them and on under the game's
 //! rules (`game_params()`), so nothing added to the game may move a single
 //! digit here. What is hashed is exactly what `isostate-core run` writes: the
 //! text of `series_monthly.csv` and of `events.json`. The hash is 64-bit FNV-1a,
 //! small enough to write out here and good enough to notice any change. A
-//! third, instant check holds `params.json` to the Python's file.
+//! third, instant check holds `params.json` to the port's file.
 //!
 //! The constants are those of commit a5ea2ea: when they were taken, the two
 //! strings of each run were written out and compared byte for byte (`cmp`)
@@ -107,7 +107,7 @@ fn check(name: &str, const_name: &str, n_families: usize, want: (u64, u64)) {
     );
 }
 
-/// `params.json` of a port run: the Python's file, with no word of any mechanism
+/// `params.json` of a port run: the port's own file, with no word of any mechanism
 /// added since.
 const PARAMS_JSON: u64 = 0x9bf2e7c672cc5afd;
 

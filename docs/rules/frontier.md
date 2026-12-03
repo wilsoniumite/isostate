@@ -1,6 +1,6 @@
 # Births that answer to free land, and hamlets
 
-Not in the Python. Three switches, all off under the port's rules and under
+Three switches, all off under the port's rules and under
 the game's, and all on with the landfall start ([landfall.md](landfall.md)):
 `frontier.enabled`, births that answer to free land, `frontier.hamlets`,
 towns founded at a hamlet's size where the land is free, and

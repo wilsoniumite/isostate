@@ -5,7 +5,7 @@
 //!     cargo run -p isostate-core --release --example live [--rules port|game] [N_FAMILIES] [END_YEAR]
 //!
 //! The run is under the game's rules (`game_params`, `game_content`), as the
-//! viewer's is; `--rules port` runs the port of the Python instead. The
+//! viewer's is; `--rules port` runs the port's rules instead. The
 //! argument parsing is that small: `--rules X` anywhere, the other arguments
 //! in order.
 #![allow(non_snake_case)]

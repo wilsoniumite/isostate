@@ -1,6 +1,6 @@
 # Hands and machines in the works and at the pits
 
-Not in the Python. `crates/isostate-core/src/tasks.rs` and
+`crates/isostate-core/src/tasks.rs` and
 `data/tasks.toml`, switched by `tasks.enabled`, and on the land by
 `tasks.land`: both off under the port's rules, on under the game's. It is
 the fifth stage of the run to 2050, in two halves: the works first, then the

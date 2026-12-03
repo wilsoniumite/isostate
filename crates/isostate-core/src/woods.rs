@@ -1,5 +1,5 @@
-//! WOODS: managed woodland, and the woods' cover recorded (not in the Python;
-//! see `docs/rules/woods.md`).
+//! WOODS: managed woodland, and the woods' cover recorded
+//! (`docs/rules/woods.md`).
 //!
 //! Under the port the woods grow back on their own, at `forest_regrow` a year
 //! on what stands (`land::update_land_use`), and are cut by the woodmen and by

@@ -1,4 +1,4 @@
-//! Many runs at once: every seed against every setting (PLAN.md 1.1 and 1.3). Not in the Python.
+//! Many runs at once: every seed against every setting (PLAN.md 1.1 and 1.3).
 //!
 //! ```text
 //! isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules port|game] [--families N] [--end-year Y]
@@ -781,7 +781,7 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
     let _ = writeln!(s, "A sweep of Isolated State (isostate-core sweep), {} (UTC).\n", crate::record::today());
     let _ = writeln!(s, "command:  {}", o.command);
     let _ = writeln!(s, "rules:    {} ({})", sw.rules.as_str(), match sw.rules {
-        Rules::Port => "default_params and default_content: the port of the Python",
+        Rules::Port => "default_params and default_content: the port's rules",
         Rules::Game => "game_params and game_content: what a live game is played under",
     });
     let _ = writeln!(s, "code:     {}", code.map_or("unknown (git describe gave nothing)".to_string(), |c| format!("{c} (git describe where it was run)")));

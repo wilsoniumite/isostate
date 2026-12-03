@@ -1,4 +1,4 @@
-//! Tasks: hands and machines in the works. Not in the Python
+//! Tasks: hands and machines in the works
 //! (`docs/rules/tasks.md`).
 //!
 //! Every hour of a method's work is of one of five classes (hauling, tending,
