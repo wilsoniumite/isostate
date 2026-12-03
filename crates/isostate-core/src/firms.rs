@@ -610,7 +610,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pare
     let nm = &st.f_name[parent];
     let base = nm.split(" No.").next().unwrap_or(nm).to_string();
     // works (docs/rules/works.md): only the works of this very name are counted;
-    // the port counts every name that starts with it, as the Python does
+    // the port counts every name that starts with it
     let count = if P.works.enabled { names::works_of_name(&st.f_name, &base) } else { st.f_name.iter().filter(|n| n.starts_with(&base)).count() };
     let name = format!("{base} No. {}", count + 1);
     let fid = create_firm(st, C, P, rng, i, m, cand[j], K, rent_bid_one, reason, year, fund, Some(name), Some(parent));

@@ -93,7 +93,7 @@ fn abroad_knows_an_idea_as_a_town_that_found_it_alone() {
 #[test]
 fn a_sea_of_no_weight_spreads_ideas_as_the_island_alone() {
     // with abroad weighing nothing at every town and knowing nothing, the spreading
-    // is the Python's, to the bit (seed 7 under the game's rules, played to 1760)
+    // is the island's own, to the bit (seed 7 under the game's rules, played to 1760)
     let mut P = game_params();
     P.seed = 7;
     P.end_year = Some(1760);

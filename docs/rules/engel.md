@@ -98,7 +98,7 @@ shares_rich = [0.05, 0.06, 0.24, 0.22, 0.07, 0.36]   # marginal shares far above
 
 It must have one share for each need, none negative, adding up to what `shares`
 adds up to; anything else is refused when the file is read. `data/content.toml`
-is the Python's file and has no such line, so for it, and for any file that has
+is the port's file and has no such line, so for it, and for any file that has
 none, the mechanism supplies its own set by the needs' names
 (`engel::RICH_SHARES`, the line above). A need the table does not know keeps the
 content's share, and the named ones are scaled to make room for it, so a new

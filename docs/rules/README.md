@@ -3,15 +3,14 @@
 The simulation can be run under two sets of rules, and everything added to it
 from here on has to say which of the two it belongs to.
 
-**The port** is `default_params()` and `default_content()`: a line-by-line
-port of the Python package, which stays the reference. Under it a run is the
-Python's run, checked step by step (`PORTING.md`), and it must stay exactly
-that. Nothing new is ever switched on here.
+**The port** is `default_params()` and `default_content()`: the model as it
+first stood, held byte for byte by the golden test, and it must stay exactly
+that. Nothing new is ever switched on here. (It began as a line-by-line port of
+a Python model, whose files have left the tree; git's history keeps them.)
 
 **The game's rules** are `game_params()` and `game_content()`: the port, plus
-every mechanism the Python never had (foreign trade, canals, harvests, a life
-cycle for works, whatever comes), each switched on with the numbers it was
-tuned to. This is what a live game is played under. The list at the end of
+every rule of the game (foreign trade, canals, harvests, a life cycle for
+works, whatever comes), each switched on with the numbers it was tuned to. This is what a live game is played under. The list at the end of
 this page says which mechanisms are in, and grows as they arrive.
 
 Families are the one thing older than this convention. They are off under
@@ -66,7 +65,7 @@ rules, invisible in a port run's files.
    disturbs none of the others), not `misc`, which the families draw from.
 4. **New state is empty while off**, as the family tables are; new goods or
    methods are added in `game_content()`, never in `data/content.toml`, which
-   is the Python's file. A new good says when it begins (`begins`, a year or
+   is the port's file. A new good says when it begins (`begins`, a year or
    an idea), or it moves the run from 1750 ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
@@ -128,7 +127,7 @@ families and once with six, and hashes the text of `series_monthly.csv` and of
 `events.json` exactly as `isostate-core run` writes them (64-bit FNV-1a). The
 four hashes are constants in the test file, taken at commit a5ea2ea, where the
 hashed strings were compared byte for byte with that commit's output files. A
-third check, instant, holds `params.json` to the Python's file. The two runs
+third check, instant, holds `params.json` to the port's file. The two runs
 are separate tests, so they run side by side: about 15 seconds together on a
 quiet machine.
 

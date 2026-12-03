@@ -37,7 +37,7 @@ how few they are.
 
 ### The overlay
 
-`data/content.toml` is the Python's file and stays as it is. The game's tree
+`data/content.toml` is the port's file and stays as it is. The game's tree
 is a second file laid over it by name:
 
 - an entry (a good, a method, a sector, an invention, a row of the needs'

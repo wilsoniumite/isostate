@@ -46,7 +46,7 @@ pub fn plan(st: &mut State, C: &Content, P: &Params, _rng: &mut Rng, year: i64, 
     let k: Vec<f64> = (0..st.T_max).map(|t| st.know[(t, tr_idx)]).collect();
     let kmax = act.iter().map(|&t| k[t]).fold(f64::NEG_INFINITY, f64::max);
     // canals (docs/rules/canals.md): a canal being dug is no railway project. With no
-    // canals every project is the port's and this is `st.projects.len()`, as in the Python.
+    // canals every project is the port's and this is `st.projects.len()`.
     let building = |st: &State| st.projects.iter().filter(|pr| pr.way == crate::ways::PORT).count();
     if act.len() < 2 || kmax < P.rail_know || building(st) >= P.rail_max_projects {
         return;
@@ -194,8 +194,10 @@ pub fn plan_spurs(st: &mut State, C: &Content, P: &Params, _rng: &mut Rng, year:
             continue;
         }
         let i = i as usize;
-        // Python's nearness test, reproduced as written: `abs(c - d) % W <= 3` is not
-        // the column distance (see PORTING.md)
+        // the port's nearness test, kept as it was: `abs(c - d) % W <= 3` is not the
+        // column distance (`abs(c % W - d % W)` would be); it holds for cells whose
+        // flat indices differ by a multiple of W plus or minus up to 3. It never runs
+        // under the game's rules, which build no spurs
         let (ci, wi) = (c as i64, W as i64);
         if st.spur_done.iter().any(|&d| {
             let d = d as i64;

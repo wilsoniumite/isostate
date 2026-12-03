@@ -50,7 +50,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         };
         // a pin by hand (edits::Pin): held back, or found in
         // its year with no draw of its own. A run with no edits has no pins,
-        // and then this is the Python's loop, draw for draw
+        // and then this is the port's loop, draw for draw
         let pinned = if st.by_hand.pins.is_empty() { Pinned::Free } else { crate::edits::pin_says(st, crate::edits::Idea::Tech(t), year) };
         // nothing is sought before the year the content says (the overlay's
         // `found_after`; never in the port's content), and managed woodland only

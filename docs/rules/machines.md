@@ -6,7 +6,7 @@ collieries lay at a loss in their first wagonways are what teach the island
 to roll rails at all ("Decisions", below).
 
 Machines that are bought where they pay, that keep getting better, and steel
-that matters. None of it is in the Python. Off under the port
+that matters. Off under the port
 (`machines.enabled = false`), on under the game's rules; the code is
 `crates/isostate-core/src/machines.rs`, the content changes are
 `machines_content` in `content.rs`, and the numbers below come from
