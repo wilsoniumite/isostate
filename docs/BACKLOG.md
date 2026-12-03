@@ -31,12 +31,12 @@ Until the evening of 11 November her notes were taken up as they arrived, usuall
 
 ## In flight
 
-What is out on the afternoon of 3 December 2026. Every piece of the table of 26 November reached `main` by 27 November, and `main` has not moved since (aecbc28).
+What is out on the evening of 3 December 2026. Every piece of the table of 26 November reached `main` by 27 November; since then `main` has taken only the backlog's pages and Lexi's branch, landed at 19:49 (785f88b; Lexi's notes, below). The design study for people kept by town and age is done: its verdict is under step 2 of the order toward a stable core.
 
 | Piece | Order of work | Branch | State |
 |---|---|---|---|
-| Lexi's branch, 29 rounds of her notes: the interface, the water and the marsh, trains of an engine and its vehicles, the family's crest and names, the showcase island, a frame cap and a third off the game's side of a frame ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch) | beside the order: a contributor's branch | `contrib/lexi` | Stella is trying it; it lands whole through the gate when she has |
-| The design study for people kept by town and age: three designs written apart, then a judge | toward a stable core, 2 | none: a study, its report kept out of the repository | begun |
+| One set of rules, a: the Python's files and words leave the tree; then c (every year's gate a switch) and b (the game's rules the only rules), one builder after another | toward a stable core, 1 | `night/g-one-rules-a` (then `-c`, `-b`) | building; lands by hand after Lexi's branch (now landed) |
+| People kept by town and age, piece 1: the births' cause measured on eight islands before anything is built | toward a stable core, 2 | `night/g-people-1` | measuring; nothing of it lands |
 | A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | building; lands with a later stage |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
@@ -103,6 +103,8 @@ The clean-out's pieces (a) and (b) (below: the Python's files and words gone, th
 ### 2. People kept by town and age
 
 The keystone. *What is so:* a town's people are one number moved by a yearly rate (`peopling::growth`); its seventeen age groups are fitted under that number; its townsfolk are a formula on the hands in its works; its hands are half its people to 1900 and counted by age after; people move toward income a head to 1900 and follow jobs after. Nobody lives anywhere. *Why it matters:* where the hands go when machines take tasks, who can clerk, hours as a choice, pensions and who owns what are all questions about people, and today they are answered on a town's total. *To be built:* each town's people held by age group (and by schooling, later), born, dying and moving; a town's people their sum; its hands those of working age who work. It takes in "Agreed in the same talk", 3 (the ages played, then pay by class), and Lexi 67 ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch, Questions for Stella): where people choose to live weighs the distance from people and markets as a cost, so the worked land grows out of the first town as a band by a cost and not by a radius, and beyond it only a group founds, at a site a colony would choose. She agreed the cost in place of the radius "on principle at least". First a design study, three designs written apart and then a judge, begun on 3 December. It moves every island from 1750.
+
+*The study's verdict (3 December):* three designs written apart, a judge and four critics. The verdict is design A, the smallest true change, mended in six places: one row a district, by single years of age, each year carrying its cohort's years of school; births from the women of 15 to 44 at the rate that replaces a people at a bare living, raised by income through marriage and by free land, and cut as each cohort's schooling rises, the families' schooling rising with income; hands by age from 1750; medicine as three ideas; the cost of living far as the household's time spent fetching what its own square does not yield; and the record gains a layer of hands on every land square. The gauge of elegance falls by 11. Eleven pieces of about 47 hours, then one planned move; the first, a measurement, began the same day (In flight). The verdict and the designs are kept out of the repository, since they read work of hers that is not published. Its five questions are under Waiting on Stella.
 
 ### 3. Ways as data
 
@@ -418,6 +420,12 @@ In full, with where to look for each, on [backlog/waiting-on-stella.md](backlog/
 - **Her call, if she wants it:** whether a faint idea on a town's card is discovered at once by one click, as it is since 26 November, or chosen first; its builder chose one click, since a discovery can now be taken back.
 - **The look's three questions,** asked by the board of the look of 1900 to 2050 (The order of work, 3): answered on 20 November, that the look follows technology, year and land value and the forms are assets the simulation chooses among; built the same night. What is left for her eye is the pictures of it.
 - **Twenty-eight matters of taste, to show her,** each with its picture: the managing session decides each and shows her. Among them the October and autumn colours, winter's woods and snow, the hill towns' slates and limewash, shop fronts and garden trees, how a town of 1900 reads from play distance, the churches' size and place, tall viaducts, and whether a lower sun should be the standard light. Any that would change how a house is drawn waits on her word, since the houses are the reference.
+- **Five questions from the study of people (3 December):** the study's verdict is under step 2 of the order toward a stable core. Claude recommends all five answers below and waits for her word.
+  - *A band or an edge:* a band now, with clearing woods to cost hands as the cost of changing a square's use under One cost of ground.
+  - *Why births fall:* births rise with income through marriage, then fall with the schooling income buys.
+  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750.
+  - *Telling Lexi her Landfall figures were misread:* now; done on her page (Lexi 67, under Questions for Stella).
+  - *The pause on a town's one pool of hands:* kept until pay by class splits it.
 
 ## Released on 19 November
 
@@ -662,6 +670,66 @@ What the pages decide, in a line each: what was decided, where, and the stage of
 - *Who pays for roads and bridges:* the prototype stays off in this pass, and if it is ever switched on, at its own toll of 0.05 a cell. When the roads' turn comes, railway and canal companies paid their fares come first, and shares that somebody owns are the edge of the core loop. Section 4.14. No stage.
 - *How much of a harvest is foreseen* (C60), *how hard a bad year should bite* (C61) and *a hungry July:* nothing is tuned under the harvest month, which will set `harvest.foreseen` and the shock's size again (section 6). The harvest month is to be built after the pass, with a price rule written for stores, bringing no more famine years than today's island has (`docs/probes/dx-harvest-month.md`).
 - *Drawing the new island,* by the land-view critic's verdict (`docs/probes/dx-land-view.md`, "Verdict: build it changed"): the relief is held at three times until heights are in metres (its stages 2 and 7); a preview switch lets her see the new land once the railways run on real relief (its stage 3); and the core settles its river widths and the evenness of its meanders before the water stage, since the water is tuned on them (its stage 5). The preview is built (`--new-land`, 13 November), with the relief at three times, and the railways run on real relief.
+
+## Lexi's notes (contrib/lexi)
+
+Not Stella's notes: Lexi's, cited as "Lexi N". Her words, what was built for each and her questions are on her page, [backlog/from-lexi.md](backlog/from-lexi.md). They are ranked here by the same rule as Stella's (How it is kept, "The ranking"); where the two disagree, Stella decides.
+
+Her 29 rounds landed on 3 December through the gate (785f88b), with two small mends: the core's state probe names the new field (1028f37), and the drawn rivers keep to the simulation's crossings with their mouths joined (4eac61c). They hold:
+
+- the interface: the camera, the clock and its timeline, Ctrl+Z, close buttons, a Towns tab, the window remembered, notes typed in the game, towns, families and saved games named and renamed, the family's crest, the game's icon;
+- the picture: the sea's shore drawn smooth, narrow water and marsh, froth and the water far off, trees far off fading into the woods, fields drawn as far as the towns' people reach, trains of an engine and its vehicles, and the showcase island with tools for pictures;
+- the frame: at most 60 frames a second, fewer while still or behind other windows, and a third off the game's side of a frame, which answers the first two wants for 0.3.0 under Towards a release.
+
+### Her open notes, ranked
+
+What the rounds did not answer, or answered in part, by where each belongs, highest first within each.
+
+*The core* (Stella's and the managing session's):
+
+- Lexi 65, 67, 44 and 58: Landfall looks worked from end to end, and starts with two towns. Step 2 of the order toward a stable core takes it in, with the cost of living far (above; Lexi 67 is answered on her page). Until then the picture fills the land from the towns' people (her sixth round).
+- Lexi 8: a bumper year chosen by hand showed the harvest falling. In the faults' round since the landing, with the line's words.
+- Lexi 20 and 35: country houses placed by their access to towns and gathered into small communities, and a square's market chosen by how hard the journey is. The scenery's half was built in her fifth round; the rest is step 2's cost of living far and One cost of ground.
+- Lexi 19 and 27: port towns, fishing and trade between towns by sea.
+- Lexi 54: towns that grow into cities. Named so on the map since her fifth round, and the simulation's first city stands since 20 November; how a town grows into one follows step 2.
+- Lexi 30, 28 and 29: crops by ground and climate (the globe's stage 7, crops as data), drinking water, worn soil.
+- Lexi 13: oil and copper in the ground from the start, before they are used (the globe's stage 3, rock by era).
+- Lexi 40: logging in swathes, cut at once and regrowing together (the woods are managed from about 1900 since 19 November).
+- Lexi 98: the island sculpted by hand, the ground raised and lowered and rivers drawn: terraforming under One cost of ground, and the globe.
+
+*The look* (Stella's taste):
+
+- Lexi 96 and 47: rivers that meet the sea and the lakes smoothly, and other places where water does not line up. Water that lines up is what she has raised most (47, 69, 96, 97, 102, 108), and her branch built much of it; 96 she marked for Stella. The globe hopes to end the rivers' quibbles.
+- Lexi 32: traffic by boat made evident (Ready next 14, what the simulation knows and the picture does not show).
+- Lexi 37 and 38: towns' styles that differ; parks, parking garages, malls, walkways and plazas (The order of work, 3).
+- Lexi 39: national parks of big untouched forests.
+- Not numbered, on her branch and waiting on her: marsh's second piece, what the land on it is used for (fields and farmsteads still stand on it).
+
+*The interface:*
+
+- Lexi 5 and 50: the news's words ("overtakes as the island's first town", "extends a works", a headline that misleads). Written in the core (`chronicle.rs`), so they go with the language and interface pass's news and may move the golden hashes.
+- Lexi 49 and 12: more told by hovering, and the Rules panel with real names and tooltips: the language and interface pass's own point.
+- Lexi 4, the rest: settings and changing the keys (Towards a release lists both).
+- Lexi 33, the rest: Money and Harvest have no map view to show while they are nudged.
+- Lexi 34: the families' flags under a town's name, too small to read.
+- Lexi 43: deleting and copying saved games; waits (below).
+- Lexi 71, notes hard to find, is answered in effect by the note window's list and its folder's link (Lexi 79, 91).
+
+*The family game, parked* (taken up with it, unless Stella says otherwise):
+
+- Lexi 48: what Grow, Hold and Wind Down do (a tooltip, with the language pass).
+- Lexi 46, the rest: a family's own menu, and dealings with the other families (its place is kept, blank, since her fourth round).
+- Lexi 3, the rest: news of a family as a link to it.
+
+### Her questions, answered 3 December
+
+Decided by the managing session when the branch landed:
+
+- **The fifth round's edits to the core** (`RenameTown`, `RenameFamily`, `NameOrderedTown` and the field `State::pp_found_name`) and **the nineteenth round's test held back** with `#[ignore]` (`the_work_charts_hold_what_the_core_kept`, until the hoist is priced again) were taken in with the branch.
+- **The build's settings for quicker viewer builds** (the twenty-third round): `[profile.dev.package.isostate-viewer] debug = "line-tables-only"` in the workspace's `Cargo.toml` is agreed, and goes in with the next batch through the gate.
+- **The trees far off left out of the drawing** (Lexi 110, stage 3 of [probes/dx-smooth.md](probes/dx-smooth.md)): hers to build on her branch, now that it has landed.
+- **Lexi 67's figures were misread:** what was read from the record as farm labour on the far land was the woods' cover. The answer is on her page under Questions for Stella; what still stands of her objection goes to step 2.
+- **These wait:** deleting and copying saved games (Lexi 43), the bumper year (Lexi 8), and the `libc` crate, to time the carts' test by the thread's own time.
 
 ## Found along the way
 
@@ -1146,3 +1214,9 @@ And after the answer:
 > OK, I like it, go ahead
 
 Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was started the same day.
+
+**3 December 2026, after trying Lexi's branch.**
+
+> I like all of lexis changes, there's still a lot of work to be done on top of course but we can definitely merge it all I think
+
+Landed the same day (785f88b), with two small mends; her page's questions are answered under "Lexi's notes".
