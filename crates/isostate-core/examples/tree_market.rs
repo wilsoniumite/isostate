@@ -1,7 +1,7 @@
 //! The market of every good and method, for reading what the production tree
 //! does in a run (`docs/rules/tree.md`).
 //!
-//!     cargo run -p isostate-core --release --example tree_market -- [--rules port|game]
+//!     cargo run -p isostate-core --release --example tree_market -- [--rules game]
 //!         [--families N] [--set JSON] [--end-year Y] [--time] [SEED ...]
 //!
 //! `--set` takes a JSON object of parameter overrides laid over the chosen
@@ -242,7 +242,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             "--end-year" => end_year = Some(args.next().and_then(|v| v.parse().ok()).expect("--end-year Y")),

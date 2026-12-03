@@ -1,14 +1,13 @@
 //! The news as a reader meets it: the major feed of a game, decade by decade,
 //! and the counts behind it.
 //!
-//!     cargo run -p isostate-core --release --example chronicle [--rules port|game] [--seed N | --seeds A-B]
+//!     cargo run -p isostate-core --release --example chronicle [--rules game] [--seed N | --seeds A-B]
 //!         [--families N] [--end-year Y] [--set NAME=VALUE]... [--why] [--all] [--counts]
 //!
 //! With one seed (7 unless `--seed` says otherwise) it prints the major feed:
 //! every item the viewer's "major" filter would show, under its decade, with
 //! its text. Under the game's rules those are the items the chronicle keeps
-//! (`Event::kept`); under `--rules port` they are the items of weight 0.6 or
-//! more, which is the feed as it was. `--why` adds each item's provenance,
+//! (`Event::kept`). `--why` adds each item's provenance,
 //! `--all` lists every item with its weight, kept or not.
 //!
 //! `--counts`, or more than one seed (`--seeds 1-8`, run side by side), prints
@@ -63,7 +62,7 @@ fn main() {
     while let Some(a) = args.next() {
         let mut value = |name: &str| args.next().unwrap_or_else(|| panic!("{name} needs a value"));
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&value("--rules")).expect("--rules port or --rules game"),
+            "--rules" => rules = Rules::parse(&value("--rules")).expect("--rules game"),
             "--seed" => seeds = vec![value("--seed").parse().expect("a seed")],
             "--seeds" => {
                 let v = value("--seeds");

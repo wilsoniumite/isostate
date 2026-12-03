@@ -12,7 +12,7 @@
 //!   cells that touch no other cell of their town, the towns on one cell, and
 //!   the town cells a quarter and nine tenths under works.
 //!
-//!     cargo run -p isostate-core --release --example towns_edges -- [--rules port|game]
+//!     cargo run -p isostate-core --release --example towns_edges -- [--rules game]
 //!         [--families N] [--set JSON] [SEED ...]
 //!
 //! The rules are the port's with the life cycle for works and kept town ground
@@ -34,7 +34,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             _ => seeds.push(a.parse().unwrap_or_else(|_| panic!("{a} is not a seed"))),

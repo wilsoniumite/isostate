@@ -15,10 +15,13 @@ have left the tree; git's history keeps them), held byte for byte by a golden
 test of its own, with every rule of the game off and laid over it by a
 switch. The clean-out of 26 November (docs/BACKLOG.md, "The clean-out", piece
 b) made the game's rules the only rules: the port's parameters, its golden
-test and `--rules port` went, its content and the game's overlay became one
-file (`data/content.toml`), and the sums the port added in numpy's order were
-put in one plain order. Every switch stayed: the core's table, the Rules tab
-and the sandbox turn them.
+test and `--rules port` went, and the sums the port added in numpy's order
+were put in one plain order. Every switch stayed: the core's table, the Rules
+tab and the sandbox turn them. The content is still two files,
+`data/content.toml` and the game's overlay `data/game.toml`, laid over it at
+the start of a run (`tree::content`): the overlay's stages are a switch
+(`tree.stage`; 0 is the content without the overlay), so one file must keep
+that dial, and that waits for a piece of its own.
 
 Families are the one thing older than this convention. They are off until
 `n_families` says how many there are, which is the caller's choice: the viewer
@@ -343,7 +346,7 @@ that took longest, which is how the list was made.
 ## The sweep
 
 ```bash
-cargo run --release -p isostate-core -- sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules port|game]
+cargo run --release -p isostate-core -- sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game]
     [--families N] [--end-year Y] [--start settled|landfall|settled,landfall]
     [--set key=v1[,v2...]]... [--params FILE] [--content FILE] [--jobs N] [--compare OTHER_DIR]
     [--standing [--growth] [--colony] [--beside SETTLED_DIR]] [--quiet]
@@ -756,18 +759,10 @@ some 280 facts and a sweep under the game's rules some 450. In brief:
 
 ### The baselines
 
-Two sweeps of the port on seeds 1 to 8 are what a change is measured against:
+Until 3 December 2026 two sweeps of the port on seeds 1 to 8 were the
+baselines; the port is gone, and the game's are the only ones.
 
-```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --out .claude/night/reports/sweep-port-baseline
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --families 6 --out .claude/night/reports/sweep-port-families6
-```
-
-They are not in the repository (sweep output never is); the two commands make
-them again in a minute, and since the port is held in place by the golden test
-they come out the same, the seconds aside.
-
-The game's own references are main's sweeps, which the gate makes again each
+The references are main's sweeps, which the gate makes again each
 time a piece lands: the settled island's in
 `.claude/night/reports/merged-game-f6-m`, and, since 26 November 2026, the
 landfall start's beside it in `.claude/night/reports/merged-landfall-f6-m`,

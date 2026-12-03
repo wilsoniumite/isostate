@@ -1,7 +1,7 @@
 //! A census of the works, for reading what the life cycle for works does
 //! (`docs/rules/works.md`): who stands where, how large, and how they came and went.
 //!
-//!     cargo run -p isostate-core --release --example works_census -- [--rules port|game]
+//!     cargo run -p isostate-core --release --example works_census -- [--rules game]
 //!         [--families N] [--set JSON] [--decades] [SEED ...]
 //!
 //! `--set` takes a JSON object of parameter overrides, laid over the chosen
@@ -163,7 +163,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             "--decades" => decades = true,

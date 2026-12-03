@@ -2,7 +2,7 @@
 //! with what it runs to, what it cost and what was expected of it, then the
 //! network and what it carried decade by decade, beside the railway.
 //!
-//!     cargo run --release -p isostate-core --example canals -- [SEED] [--rules port|game]
+//!     cargo run --release -p isostate-core --example canals -- [SEED] [--rules game]
 //!         [--families N] [--end-year Y] [--set NAME=VALUE]... [--quiet] [--coal]
 //!
 //! The rules default to the port with only the canals switched on, which is how
@@ -25,7 +25,7 @@ fn main() {
     while i < args.len() {
         match args[i].as_str() {
             "--rules" => {
-                rules = Rules::parse(&args[i + 1]).expect("--rules port|game");
+                rules = Rules::parse(&args[i + 1]).expect("--rules game");
                 i += 1;
             }
             "--families" => {

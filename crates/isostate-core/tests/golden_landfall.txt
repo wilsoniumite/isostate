@@ -1,5 +1,6 @@
 # The game's golden hashes at landfall (tests/golden_game.rs): seed 7 under
-# game_params() and game_content(), six families, from the landfall start
+# default_params() and default_content() (game_params() and game_content()
+# until 3 December 2026), six families, from the landfall start
 # (--start landfall: one town of 5,000 at a harbour in a corner, with births
 # that answer to free land, hamlets, settlers by ship and the other rules that
 # come with the start; docs/rules/landfall.md), in two eras, hashed exactly as the

@@ -3,7 +3,7 @@
 //! cuts and fires them, and what each sees when it acts.
 //!
 //!     cargo run --release -p isostate-core --example timber_trace -- --seed 7 --out DIR
-//!         [--rules port|game] [--families 6] [--end-year 2050] [--from 1850]
+//!         [--rules game] [--families 6] [--end-year 2050] [--from 1850]
 //!         [--set key=value]... [--set-from YEAR]
 //!
 //! `--set` lays a setting over the rules by the sweep's names; with

@@ -2,7 +2,7 @@
 //! income shares at the fifty-year marks, the books' own checks, what they cost
 //! in time, and one town's books for one good as a worked example.
 //!
-//!     cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules port|game]
+//!     cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules game]
 //!         [--families N] [--end-year Y] [--good iron] [--year 1850] [--town NAME_OR_INDEX]
 //!         [--works] [--island] [--years] [--no-works-books]
 //!

@@ -1,5 +1,6 @@
-# The game's golden hashes (tests/golden_game.rs): seed 7 under game_params()
-# and game_content(), six families, in two eras. 64-bit FNV-1a of
+# The game's golden hashes (tests/golden_game.rs): seed 7 under default_params()
+# and default_content() (game_params() and game_content() until 3 December
+# 2026), six families, in two eras. 64-bit FNV-1a of
 #   economy  series_monthly.csv less the books' own columns
 #   books    the books' own columns (acct_), with the year and month
 #   news     events.json

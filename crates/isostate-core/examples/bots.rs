@@ -3,10 +3,10 @@
 //! `post_member`, `set_stance`, `move_seat`, `site_options`, `found_works`,
 //! `buy_land`, `family_report`, and the `families::prospects` hint).
 //!
-//!     cargo run -p isostate-core --release --example bots [--rules port|game] [SEED ...]
+//!     cargo run -p isostate-core --release --example bots [--rules game] [SEED ...]
 //!
 //! The bots play under the game's rules (`default_params`, `default_content`), as a
-//! player does; `--rules port` plays them under the port's rules instead.
+//! player does.
 //! The argument parsing is that small: `--rules X` anywhere, every other
 //! argument a seed.
 //!
@@ -270,7 +270,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--rules" {
-            rules = args.next().as_deref().and_then(Rules::parse).expect("--rules port or --rules game");
+            rules = args.next().as_deref().and_then(Rules::parse).expect("--rules game");
         } else {
             seeds.push(a.parse().expect("seed"));
         }

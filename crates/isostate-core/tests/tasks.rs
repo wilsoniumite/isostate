@@ -260,36 +260,25 @@ fn island_7_to_1925() {
         assert!(last.held[tasks::HAUL] > 0.0 && last.book > 0.0, "{last:?}");
         save::check(&s)
     });
-    // the economy's series to the bit, but the books', the gauges' and pay's (pay by
-    // class reads the tasks' classes, and is NaN without them): since the one order
-    // of adding (3 December 2026) the books' value of the works differs in its last
-    // digits from 1912 with the rule on and no use, the economy being the same to the
-    // bit; not traced, and listed as a fault (until then this compared `save::check`)
-    let check_of = |P: Params, C: Content| {
-        std::thread::spawn(move || {
-            let mut s = sim::start(&P, C);
-            while s.year <= s.end_year {
-                sim::run_year(&mut s).expect("money is conserved every month");
-            }
-            let watched = |n: &str| n.starts_with("acct_") || n.starts_with("gauge_") || n.starts_with("pay_");
-            let economy: Vec<u64> = s.st.series.names.iter().zip(&s.st.series.data).filter(|(n, _)| !watched(n)).flat_map(|(_, v)| v.iter().map(|x| x.to_bits())).collect();
-            (save::check(&s), economy, s.events.len())
-        })
-    };
     let P = params(true);
     let mut empty = content(&P);
-    empty.tasks.uses.clear();
-    empty.tasks.plant_goods.clear();
-    // the motor vehicle, which only the lorry waits on, is then an idea like any other
-    // and would be sought: it is held back past the run, as it is with the lorry off
-    if let Some(t) = empty.tech_name.iter().position(|n| n == "motor_vehicle") {
+    // every idea that only a use waits on (the lorry's motor vehicle, the tending
+    // machines' moving line and the rest) is then an idea like any other and would
+    // be sought, with draws from the tree's own stream: each is held back past the
+    // run, as it is with its rule off. (Until 3 December 2026 holding back the motor
+    // vehicle alone was enough; since the one order of adding, the draws of the
+    // others move the steel frame's find on this island, from 1912)
+    let of_uses: Vec<usize> = (0..empty.NT).filter(|&t| isostate_core::tasks::idea_of_use(&empty, t)).collect();
+    for t in of_uses {
         empty.tech_after[t] = 9999;
     }
+    empty.tasks.uses.clear();
+    empty.tasks.plant_goods.clear();
     let none = check_of(P, empty);
     let off = check_of(params(false), content(&params(false)));
     let (on, none, off) = (on.join().unwrap(), none.join().unwrap(), off.join().unwrap());
-    assert!(none.1 == off.1 && none.2 == off.2, "with no use the rule moved the run");
-    assert_ne!(on, off.0, "the machines moved nothing");
+    assert_eq!(none, off, "with no use the rule moved the run");
+    assert_ne!(on, off, "the machines moved nothing");
 }
 
 /// Runs `P` on content `C` to its end, and gives `save::check` of it.

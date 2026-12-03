@@ -42,7 +42,7 @@ runs, about what two sweeps cost. Grids of many settings, or many edits from
 ```text
 isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json]
                   [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-                  [--seeds 1-8] [--rules port|game] [--families N] [--end-year Y]
+                  [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
                   [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]
 ```
 
