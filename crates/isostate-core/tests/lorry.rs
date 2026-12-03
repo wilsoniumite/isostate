@@ -31,7 +31,7 @@ fn params(lorry: bool) -> Params {
     P.end_year = Some(TO);
     P.carting.enabled = true;
     P.tasks = TasksParams { enabled: true, land: true, tending: false, lorry, ..TasksParams::game() };
-    P.lorry = LorryParams { roads: true, keep: true, till: true };
+    P.lorry = LorryParams { roads: true, keep: true, till: true, ..LorryParams::default() };
     P
 }
 
@@ -73,8 +73,13 @@ fn the_lorry_stands_behind_its_switches() {
     // the cost graph and the roads, before anything is carted by lorry
     let s = sim::start(&on, C.clone());
     assert_eq!(lorry::road_mult(&s.st, &on), ROAD_MULT, "no lorry has carted anything: the port's multipliers");
-    assert!(!lorry::kept(&on, 1900, 3) && lorry::kept(&on, 1901, 2) && lorry::kept(&on, 1901, 3) && !lorry::kept(&on, 1950, 1));
-    assert!(!lorry::kept(&port, 1950, 3));
+    assert!(!lorry::keeping(&s.st, &C, &on, 1900) && lorry::keeping(&s.st, &C, &on, 1901) && lorry::keeping(&s.st, &C, &on, 1950));
+    assert!(lorry::kept(true, 2) && lorry::kept(true, 3) && !lorry::kept(true, 1) && !lorry::kept(false, 3));
+    assert!(!lorry::keeping(&s.st, &C, &port, 1950));
+    // begun with the motor vehicle (`lorry.from_motor`): not kept before the find, whatever the year
+    let motor = LorryParams { from_motor: true, ..on.lorry.clone() };
+    let by_find = Params { lorry: motor, ..on.clone() };
+    assert!(!lorry::motor_found(&s.st, &C, 1950) && !lorry::keeping(&s.st, &C, &by_find, 1950));
     // without the content after 1900 neither the lorry nor its idea is laid
     let mut one = on.clone();
     one.tree.stage = 1;

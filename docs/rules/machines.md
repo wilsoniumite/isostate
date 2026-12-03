@@ -672,7 +672,8 @@ island has poured, up to `quality_cap`, 4. From 1901 that ceiling is
 `quality_cap + ramp * (year - 1900)`, up to `ramp_top`: 4.1 in 1901, 5 in
 1910, 7 in 1930, 9 from 1950 (`machines::close_year`, at each year's turn from
 `sim::end_year`, into `State::machine_cap_lift`). Before 1901 it does nothing,
-so the played century stands as it was. It lifts the farm machinery, the
+so the played century stands as it was. The year is `machines.ramp_from` (1901,
+`machines::RAMP_FROM`), a setting since 3 December 2026 ([years.md](years.md)). It lifts the farm machinery, the
 pumps, the wagonways and the quarries' engines together.
 
 **Why the ceiling, and why a ramp.** From 1900 to 1970 the chained wage grew

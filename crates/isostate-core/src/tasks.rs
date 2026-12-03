@@ -162,6 +162,10 @@ pub struct TasksParams {
     /// Left out of the params' file while off, as `computing` is.
     #[serde(skip_serializing_if = "is_false")]
     pub own_run: bool,
+    /// The year from which the ceiling on yield is in force, and before which
+    /// the best years it reads are kept (`CEILING_FROM`, 1950). Read only while
+    /// `yield_cap` is set.
+    pub ceiling_from: i64,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -171,7 +175,7 @@ fn is_false(b: &bool) -> bool {
 impl Default for TasksParams {
     /// Off: what the port runs with.
     fn default() -> TasksParams {
-        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false }
+        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM }
     }
 }
 
@@ -203,7 +207,7 @@ impl TasksParams {
 pub const USE_SWITCHES: [&str; 5] = ["computing", "models", "office_machines", "tending", "lorry"];
 
 /// The year from which the ceiling on yield is in force, and before which the
-/// best years it reads are kept.
+/// best years it reads are kept, unless `ceiling_from` says otherwise.
 pub const CEILING_FROM: i64 = 1950;
 
 // ---------------------------------------------------------------- the content
@@ -1431,7 +1435,7 @@ pub fn land_cost(st: &State, C: &Content, P: &Params, t: usize, s: usize, w: f64
 
 /// The ceiling on yield is in force this year.
 fn ceiling_live(st: &State, P: &Params) -> bool {
-    P.tasks.yield_cap.is_some() && st.tasks.year_now >= CEILING_FROM && !st.tasks.best.is_empty()
+    P.tasks.yield_cap.is_some() && st.tasks.year_now >= P.tasks.ceiling_from && !st.tasks.best.is_empty()
 }
 
 /// The land's month (`econ::step_month`, before the hands are hired). None
@@ -1633,7 +1637,7 @@ pub fn land_note(st: &mut State, C: &Content, work: Option<&[f64]>, at: Option<(
 /// Each unit's output this month, for the ceiling's record of the best years
 /// before 1950 (nothing unless `yield_cap` is set, and nothing from 1950).
 pub fn note_yields(st: &mut State, C: &Content, P: &Params, ex: &[usize], sec: &[usize], Y: &[f64], lam: &[f64]) {
-    if P.tasks.yield_cap.is_none() || st.tasks.year_now >= CEILING_FROM {
+    if P.tasks.yield_cap.is_none() || st.tasks.year_now >= P.tasks.ceiling_from {
         return;
     }
     let N = st.N;
@@ -2305,7 +2309,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // the ceiling on yield: the year's output for each share of each cell,
     // kept where it is the best before 1950
     if P.tasks.yield_cap.is_some() {
-        if year < CEILING_FROM {
+        if year < P.tasks.ceiling_from {
             for (b, a) in st.tasks.best.iter_mut().zip(st.tasks.yield_acc.iter_mut()) {
                 if a[1] > 0.0 {
                     *b = b.max(a[0] / a[1]);

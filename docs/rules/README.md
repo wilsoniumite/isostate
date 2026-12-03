@@ -1239,3 +1239,9 @@ where `--start landfall` asks for it ([landfall.md](landfall.md), `start.landfal
   the same number on both starts, and they are paid the carting town's wage or the island's; beside it
   a good that spoils is not stocked. [carriage.md](carriage.md), `carriage.in_hands`, `carriage.wage`,
   `prices.spoils_unkept`.
+
+**The years in the rules.** Every rule above that acts only from a year of the calendar has that year as a
+setting at the year it was (`ground.from`, `who_works.from`, `haulage.wear_from` and the rest), with the two
+that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
+find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
+[years.md](years.md).

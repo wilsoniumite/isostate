@@ -100,7 +100,7 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
     P.n_families = 6;
     P.end_year = Some(end);
     P.traffic.enabled = true;
-    P.haulage = HaulageParams { handling, wear };
+    P.haulage = HaulageParams { handling, wear, ..HaulageParams::default() };
     let mut sim = sim::start(&P, rules.content());
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).expect("money is conserved every month");

@@ -95,6 +95,8 @@ pub struct StateParams {
     pub university_hands: f64,
     /// Rooms a student: units of building work standing.
     pub university_rooms: f64,
+    /// The default book meets no act before this year (`book::FROM`, 1900).
+    pub book_from: i64,
 }
 
 impl Default for StateParams {
@@ -115,6 +117,7 @@ impl Default for StateParams {
             university_years: 3.0,
             university_hands: 0.15,
             university_rooms: 60.0,
+            book_from: book::FROM,
         }
     }
 }
@@ -128,7 +131,7 @@ impl StateParams {
 
 /// The book's acts, as the design dates and conditions them.
 pub mod book {
-    /// No act is met before this year.
+    /// No act is met before this year, unless `state.book_from` says otherwise.
     pub const FROM: i64 = 1900;
     /// Schools: the towns hold this share of the people.
     pub const SCHOOLS_TOWNS: f64 = 0.30;
@@ -649,7 +652,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // ---- the book: the acts met this year
     let (towns, old, baskets) = island_now(st);
     let p = &mut st.purse;
-    if sp.book == Book::Default && year >= book::FROM {
+    if sp.book == Book::Default && year >= sp.book_from {
         let mut said: Vec<(String, String)> = Vec::new();
         if p.schools_step == 0 && towns > book::SCHOOLS_TOWNS
             || (1..3).contains(&p.schools_step) && year >= p.schools_year + book::GENERATION

@@ -1110,7 +1110,10 @@ wanted fits; which units stand at the ceiling is taken from last month
 (whether the work a unit wanted at last month's wage would have taken it
 there), so in the wage search a town's sum is still two numbers a sector.
 Before 1950 nothing acts and the run is the run without it (a test holds
-island 7 to 1949 to the digit).
+island 7 to 1949 to the digit). The year is `tasks.ceiling_from` (1950,
+`tasks::CEILING_FROM`), a setting since 3 December 2026 ([years.md](years.md)).
+It is not a gate on a cause but the ceiling's own measure (the best years
+before it), so it stays a year where the idle gates' years were taken out.
 
 ```bash
 isostate-core sweep --seeds 1-8 --rules game --families 6 --end-year 2050 --set tasks.yield_cap=null,2 --out DIR

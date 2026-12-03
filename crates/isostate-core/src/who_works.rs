@@ -22,7 +22,7 @@
 //! once so that the island's share in work in 1900, counted this way, is the
 //! half it played: on islands 1 to 8 under the game's rules.
 //!
-//! The rule acts from `FROM` and comes in over `BLEND_YEARS`: in each of those
+//! The rule acts from `from` (1901, `FROM`, unless set otherwise) and comes in over `BLEND_YEARS`: in each of those
 //! years a town's share in work moves a further tenth of the way from the half
 //! to its count by age, so that no town's hands jump in a year. To 1900 every
 //! town's hands are exactly half its people.
@@ -37,7 +37,7 @@
 //!
 //! The reckoning runs from the first year the ages are kept, so that the facts
 //! can say what the rule would count before it acts; nothing is played from it
-//! before `FROM`, and its series are nothing until then. It needs `ages.watch`:
+//! before `from`, and its series are nothing until then. It needs `ages.watch`:
 //! without the ages the half stands.
 
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,8 @@ use crate::params::Params;
 use crate::sim::RunResult;
 use crate::state::State;
 
-/// The first year the rule acts; to the year before, hands are half the people.
+/// The first year the rule acts unless `from` says otherwise; to the year
+/// before, hands are half the people.
 pub const FROM: i64 = 1901;
 /// The years over which it comes in, a tenth of the way a year.
 pub const BLEND_YEARS: f64 = 10.0;
@@ -74,12 +75,15 @@ pub struct WhoWorksParams {
     pub old: f64,
     /// Of those a pension reaches, the share who work on.
     pub pensioned: f64,
+    /// The first year the rule acts: to the year before, hands are half the
+    /// people (docs/rules/who-works.md, "The years").
+    pub from: i64,
 }
 
 impl Default for WhoWorksParams {
     /// Off: what the port runs with.
     fn default() -> WhoWorksParams {
-        WhoWorksParams { enabled: false, child: 0.25, working: 0.705, old: 0.55, pensioned: 0.08 }
+        WhoWorksParams { enabled: false, child: 0.25, working: 0.705, old: 0.55, pensioned: 0.08, from: FROM }
     }
 }
 
@@ -145,10 +149,10 @@ pub fn acting(st: &State, P: &Params) -> bool {
     on(P) && !st.who_works.share.is_empty()
 }
 
-/// How far the rule has come in, in `year`: nothing before `FROM`, a tenth more
+/// How far the rule has come in, in `year`: nothing before `from`, a tenth more
 /// each year after.
-pub fn blend(year: i64) -> f64 {
-    if year < FROM { 0.0 } else { ((year - FROM + 1) as f64 / BLEND_YEARS).min(1.0) }
+pub fn blend(from: i64, year: i64) -> f64 {
+    if year < from { 0.0 } else { ((year - from + 1) as f64 / BLEND_YEARS).min(1.0) }
 }
 
 /// Town `t`'s share of its people in work this year (the island's for a town
@@ -283,7 +287,7 @@ pub const BANDS: [std::ops::Range<usize>; 4] = [0..3, 3..5, 5..13, 13..17];
 
 /// At a year's end (`sim::end_year`, after the purse has set next year's laws
 /// and the university its students): each town counted for the year to come,
-/// and from `FROM` its share in work set, blended in. Nothing while the rule
+/// and from `from` its share in work set, blended in. Nothing while the rule
 /// or the ages are off.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
     if !on(P) || st.ages.rows.len() != st.T_max {
@@ -325,7 +329,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
         row_y.pensioned += c.pensioned;
         row_y.working_free += c.working_free;
     }
-    let b = blend(next);
+    let b = blend(wp.from, next);
     let half = P.participation;
     let island_count = if row_y.people > 0.0 { row_y.hands / row_y.people } else { half };
     row_y.blend = b;
@@ -471,9 +475,11 @@ mod tests {
 
     #[test]
     fn the_rule_comes_in_a_tenth_a_year_from_1901() {
-        assert_eq!(blend(1900), 0.0);
-        assert!((blend(1901) - 0.1).abs() < 1e-12);
-        assert_eq!(blend(1910), 1.0);
-        assert_eq!(blend(2050), 1.0);
+        assert_eq!(WhoWorksParams::default().from, 1901);
+        assert_eq!(blend(FROM, 1900), 0.0);
+        assert!((blend(FROM, 1901) - 0.1).abs() < 1e-12);
+        assert_eq!(blend(FROM, 1910), 1.0);
+        assert_eq!(blend(FROM, 2050), 1.0);
+        assert!((blend(1750, 1750) - 0.1).abs() < 1e-12 && blend(1750, 1749) == 0.0);
     }
 }
