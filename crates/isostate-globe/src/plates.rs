@@ -37,6 +37,7 @@ use std::collections::{BTreeMap, BinaryHeap};
 use rayon::prelude::*;
 
 use crate::Settings;
+use crate::climate::{self, Climate, Glacial, Past};
 use crate::grid::{Grid, V3, add, angle, cross, dot, norm, scale, unit};
 use crate::noise::{Stream, fbm, stream, warp};
 
@@ -116,7 +117,7 @@ impl What {
     }
 }
 
-/// One era of a cell's past: three bytes.
+/// One era of a cell's past: four bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(C)]
 pub struct Era {
@@ -126,6 +127,10 @@ pub struct Era {
     pub what: What,
     /// Height against that era's sea at its end, hundreds of metres.
     pub height_hm: i8,
+    /// The climate the crust sat in at the era's end (`climate::Past`): its
+    /// Köppen group, a dry mark, ice, and whether it lay under the sea. Crust
+    /// not made yet has the open sea's at the latitude it was made at.
+    pub climate: Past,
 }
 
 pub const UNSET: i8 = i8::MIN;
@@ -220,6 +225,14 @@ pub struct Planet {
     pub frame_grid: Grid,
     pub frames: Vec<Frame>,
     pub log: Vec<EraLog>,
+    /// Each era's warmth against today's at the equator, °C (the last is today, 0).
+    pub era_warmth_c: Vec<f32>,
+    /// Each era's climate at its end, on that era's geography (the last is today's).
+    pub era_climates: Vec<EraClimate>,
+    /// Today's climate, on a grid of its own (`Sky::n`).
+    pub climate: Climate,
+    /// The glacial maximum's climate and ice, on the same grid.
+    pub glacial: Glacial,
 }
 
 /// A rotation as a matrix: by angle `t * |w|` about `w`.
@@ -363,6 +376,9 @@ struct World<'a> {
     noise_seed: u64,
     split_seed: u64,
     log: Vec<EraLog>,
+    /// For each era finished so far, the open sea's climate by whole degree of
+    /// latitude from -90: what crust made later is given for that era.
+    sea_climate: Vec<[Past; 181]>,
 }
 
 impl<'a> World<'a> {
@@ -480,7 +496,7 @@ impl<'a> World<'a> {
             thick: (0..n).into_par_iter().map(|c| old.thick[pick(c)]).collect(),
             what: (0..n).into_par_iter().map(|c| old.what[pick(c)]).collect(),
             origin: (0..n).into_par_iter().map(|c| old.origin[pick(c)]).collect(),
-            past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0 }; n * e],
+            past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }; n * e],
         };
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
@@ -598,7 +614,11 @@ impl<'a> World<'a> {
                         new.what[gu] = What::Ridge;
                         new.origin[gu] = f3(p);
                         for k in 0..e {
-                            new.past[gu * e + k] = if k < era { Era { lat, what: What::Unmade, height_hm: -40 } } else { Era { lat: UNSET, what: What::Nothing, height_hm: 0 } };
+                            new.past[gu * e + k] = if k < era {
+                                Era { lat, what: What::Unmade, height_hm: -40, climate: self.sea_climate[k][(lat as i32 + 90).clamp(0, 180) as usize] }
+                            } else {
+                                Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }
+                            };
                         }
                         log.new_ocean_km2 += a;
                     }
@@ -1031,7 +1051,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             .collect(),
         what: vec![What::Nothing; n],
         origin: (0..n).map(|c| f3(grid.centre(c))).collect(),
-        past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0 }; n * e],
+        past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }; n * e],
     };
 
     // the motions: mostly away from the supercontinent the plate is nearest
@@ -1057,6 +1077,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         noise_seed,
         split_seed,
         log: vec![EraLog::default(); e],
+        sea_climate: Vec::new(),
     };
     w.plates = (0..s.plates).map(|_| Plate { spin: [0.0; 3], alive: true }).collect();
     for k in 0..s.plates {
@@ -1081,6 +1102,15 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let mut rs = stream(seed, 6);
     let mut h_today = Vec::new();
     let mut sea_today = 0.0;
+    // the climate: today's on a grid of its own, each past era's on a coarser
+    // one, each era as warm as the seed draws it
+    let warmth = era_warmth(seed, s);
+    let today_grid = Grid::new(s.climate.n.min(s.n), rk);
+    let era_grid = Grid::new(s.climate.era_n.min(s.n), rk);
+    let to_today: Vec<u32> = (0..n).into_par_iter().map(|c| today_grid.cell_of(grid.centre(c)) as u32).collect();
+    let to_era: Vec<u32> = (0..n).into_par_iter().map(|c| era_grid.cell_of(grid.centre(c)) as u32).collect();
+    let mut era_climates: Vec<EraClimate> = Vec::new();
+    let mut climate_today = None;
     for era in 0..e {
         // the start of an era: motions drift, a plate may split, tiny ones go
         if era > 0 {
@@ -1137,11 +1167,17 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         let h = w.heights(t_end);
         let sea = sea_level(&w.grid, &h, s.land_share);
         w.log[era].sea_m = sea as f64;
+        let last = era + 1 == e;
+        let (cg, map) = if last { (&today_grid, &to_today) } else { (&era_grid, &to_era) };
+        let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
+        let clim = climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era]);
+        w.sea_climate.push(sea_by_latitude(&clim));
         {
             let grid = &w.grid;
             let crust = &mut w.crust;
             let whats = &crust.what;
             let kinds = &crust.kind;
+            let clim = &clim;
             crust.past.par_chunks_mut(e).enumerate().for_each(|(c, past)| {
                 let rel = h[c] - sea;
                 let mut what = whats[c];
@@ -1149,16 +1185,22 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                     what = What::Shelf;
                 }
                 let p = grid.centre(c);
-                past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8 };
+                let k = map[c] as usize;
+                let climate = Past::new(clim.koppen[k], clim.ice[k] && rel > 0.0, rel <= 0.0);
+                past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate };
             });
             crust.what.iter_mut().for_each(|v| *v = What::Nothing);
         }
         frames.push(w.frame(&fg, &h, sea));
-        if era + 1 == e {
+        era_climates.push(EraClimate::of(&clim));
+        if last {
             h_today = h;
             sea_today = sea;
+            climate_today = Some(clim);
         }
     }
+    let climate = climate_today.expect("a planet has at least one era");
+    let glacial = climate::glacial(&climate.grid, &climate.height_m, &s.climate);
 
     // today
     let height_m: Vec<f32> = h_today.iter().map(|&v| v - sea_today).collect();
@@ -1180,6 +1222,81 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         frame_grid: fg,
         frames,
         log: w.log.clone(),
+        era_warmth_c: warmth.iter().map(|&v| v as f32).collect(),
+        era_climates,
+        climate,
+        glacial,
+    }
+}
+
+/// Each era's warmth against today's at the equator, °C: drawn between a
+/// little cooler than today and `hothouse_c` warmer, then one era of the past
+/// (two, half the time) made an icehouse, `icehouse_c` colder or a little less.
+/// The last era is today.
+pub fn era_warmth(seed: u64, s: &Settings) -> Vec<f64> {
+    let e = s.eras;
+    let sky = &s.climate;
+    let mut r = stream(seed, 7);
+    let mut out: Vec<f64> = (0..e).map(|_| r.uniform(-0.25 * sky.hothouse_c, sky.hothouse_c)).collect();
+    let ices = if r.random() < 0.5 { 1 } else { 2 };
+    if e > 1 {
+        for _ in 0..ices {
+            let k = r.below(e - 1);
+            out[k] = -r.uniform(0.5 * sky.icehouse_c, sky.icehouse_c);
+        }
+    }
+    out[e - 1] = 0.0;
+    out
+}
+
+/// The open sea's climate by whole degree of latitude from -90: the commonest
+/// over the sea cells of each degree, a degree with none taking its nearest.
+fn sea_by_latitude(clim: &Climate) -> [Past; 181] {
+    let g = &clim.grid;
+    let mut count = vec![[0u32; 64]; 181];
+    for c in 0..g.cells() {
+        if clim.land[c] {
+            continue;
+        }
+        let lat = g.centre(c)[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i32;
+        count[(lat + 90) as usize][clim.past(c).0 as usize & 63] += 1;
+    }
+    let mut out = [Past::UNSET; 181];
+    for k in 0..181 {
+        if let Some((b, _)) = count[k].iter().enumerate().filter(|x| *x.1 > 0).max_by_key(|x| (*x.1, std::cmp::Reverse(x.0))) {
+            out[k] = Past(b as u8);
+        }
+    }
+    for k in 0..181 {
+        if out[k] == Past::UNSET {
+            let near = (1..181).find_map(|d| {
+                let a = k.checked_sub(d).map(|i| out[i]).filter(|v| *v != Past::UNSET);
+                let b = out.get(k + d).cloned().filter(|v| *v != Past::UNSET);
+                a.or(b)
+            });
+            // a planet with no sea at all: the sea's mark alone, the group of the
+            // zonal temperature
+            out[k] = near.unwrap_or(Past(32 | if (k as f64 - 90.0).abs() < 25.0 { 1 } else { 3 }));
+        }
+    }
+    out
+}
+
+/// An era's climate, kept small for the pictures and the numbers.
+#[derive(Clone, Debug)]
+pub struct EraClimate {
+    pub grid: Grid,
+    pub warmth_c: f32,
+    pub land: Vec<bool>,
+    pub koppen: Vec<climate::Koppen>,
+    pub t_ann: Vec<f32>,
+    pub rain_ann: Vec<f32>,
+    pub ice: Vec<bool>,
+}
+
+impl EraClimate {
+    fn of(c: &Climate) -> EraClimate {
+        EraClimate { grid: c.grid.clone(), warmth_c: c.warmth_c, land: c.land.clone(), koppen: c.koppen.clone(), t_ann: c.t_ann.clone(), rain_ann: c.rain_ann.clone(), ice: c.ice.clone() }
     }
 }
 
@@ -1318,6 +1435,28 @@ impl Planet {
         self.past.iter().filter(|r| r.lat == UNSET).count()
     }
 
+    /// Records of the past with no climate: none on a finished planet.
+    pub fn unset_climates(&self) -> usize {
+        self.past.iter().filter(|r| r.climate.group().is_none()).count()
+    }
+
+    /// Share of today's land whose past holds, in some era, a climate for which
+    /// `test` is true.
+    pub fn land_once(&self, test: impl Fn(Past) -> bool) -> f64 {
+        let (mut yes, mut all) = (0.0, 0.0);
+        for c in 0..self.grid.cells() {
+            if !self.is_land(c) {
+                continue;
+            }
+            let a = self.grid.area_km2(c);
+            all += a;
+            if self.past_of(c).iter().any(|r| test(r.climate)) {
+                yes += a;
+            }
+        }
+        if all > 0.0 { yes / all } else { 0.0 }
+    }
+
     /// The height today at any point of the sphere, metres against the sea.
     pub fn height_at(&self, p: V3) -> f32 {
         self.grid.sample(&self.height_m, p)
@@ -1340,7 +1479,22 @@ impl Planet {
             eat(&self.height_m[c].to_bits().to_le_bytes());
         }
         for r in &self.past {
-            eat(&[r.lat as u8, r.what as u8, r.height_hm as u8]);
+            eat(&[r.lat as u8, r.what as u8, r.height_hm as u8, r.climate.0]);
+        }
+        self.climate.eat(&mut eat);
+        self.glacial.climate.eat(&mut eat);
+        for &v in &self.glacial.ice {
+            eat(&[v as u8]);
+        }
+        for &v in &self.era_warmth_c {
+            eat(&v.to_bits().to_le_bytes());
+        }
+        for ec in &self.era_climates {
+            for c in 0..ec.grid.cells() {
+                eat(&[ec.koppen[c] as u8, ec.land[c] as u8, ec.ice[c] as u8]);
+                eat(&ec.t_ann[c].to_bits().to_le_bytes());
+                eat(&ec.rain_ann[c].to_bits().to_le_bytes());
+            }
         }
         for f in &self.frames {
             for &v in &f.height_m {

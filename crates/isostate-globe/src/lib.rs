@@ -2,8 +2,10 @@
 //! as Dwarf Fortress makes its world, by plates moved through the eras, so that
 //! every place has a past and the rock can be laid down from it.
 //!
-//! This is stage 1: the ball and its grid (`grid`), the plates through the eras
-//! (`plates`), and pictures of both (`picture`). It depends on no crate of ours,
+//! Stage 1 made the ball and its grid (`grid`), the plates through the eras
+//! (`plates`), and pictures of both (`picture`); stage 2 the climate, today's,
+//! the glacial maximum's and each era's (`climate`), and the search for a
+//! played area that crosses the most climates (`area`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -15,6 +17,8 @@
 //! number of threads: every parallel loop works out each cell's answer from
 //! the state before it, and every sum is taken in one order.
 
+pub mod area;
+pub mod climate;
 pub mod grid;
 pub mod noise;
 pub mod picture;
@@ -23,7 +27,8 @@ pub mod plates;
 use serde::{Deserialize, Serialize};
 
 pub use grid::Grid;
-pub use plates::{Boundary, Era, Kind, Planet, What, make};
+pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
+pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
 
 /// The planet's settings. Lengths are in kilometres, times in millions of
 /// years (Myr), speeds in kilometres an era.
@@ -98,6 +103,8 @@ pub struct Settings {
     /// Crust a hotspot adds at its middle, km an era, and its half-width.
     pub hotspot_km_per_era: f64,
     pub hotspot_width_km: f64,
+    /// The climate's settings (`climate::Sky`).
+    pub climate: Sky,
 }
 
 impl Default for Settings {
@@ -129,6 +136,7 @@ impl Default for Settings {
             swell_m: 500.0,
             hotspot_km_per_era: 30.0,
             hotspot_width_km: 20.0,
+            climate: Sky::default(),
         }
     }
 }

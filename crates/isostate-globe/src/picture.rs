@@ -141,6 +141,7 @@ fn glyph(c: char) -> [u8; 5] {
         ':' => [0, 2, 0, 2, 0],
         '/' => [1, 1, 2, 4, 4],
         '%' => [5, 1, 2, 4, 5],
+        '+' => [0, 2, 7, 2, 0],
         _ => [0, 0, 0, 0, 0],
     }
 }
@@ -413,3 +414,142 @@ pub fn ball(grid: &Grid, height: &[f32], from: V3, size: usize) -> Image {
     }
     img
 }
+
+impl Image {
+    /// A filled rectangle, clipped to the image.
+    pub fn rect(&mut self, x: isize, y: isize, w: usize, h: usize, c: [u8; 3]) {
+        for yy in 0..h as isize {
+            for xx in 0..w as isize {
+                if x + xx >= 0 && y + yy >= 0 {
+                    self.set((x + xx) as usize, (y + yy) as usize, c);
+                }
+            }
+        }
+    }
+
+    /// A straight line `width` pixels thick.
+    pub fn line(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, width: usize, c: [u8; 3]) {
+        let steps = ((x1 - x0).abs().max((y1 - y0).abs()).ceil() as usize).max(1);
+        let r = width as isize / 2;
+        for k in 0..=steps {
+            let t = k as f64 / steps as f64;
+            let (x, y) = ((x0 + (x1 - x0) * t).round() as isize, (y0 + (y1 - y0) * t).round() as isize);
+            for dy in -r..=(width as isize - 1 - r) {
+                for dx in -r..=(width as isize - 1 - r) {
+                    if x + dx >= 0 && y + dy >= 0 {
+                        self.set((x + dx) as usize, (y + dy) as usize, c);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Text on a pale box, for labels on a map.
+    pub fn label(&mut self, x: usize, y: usize, s: &str, size: usize) {
+        let w = s.len() * 4 * size + 2 * size;
+        self.rect(x as isize, y as isize, w, 7 * size, [250, 248, 240]);
+        self.text(x + size, y + size, s, size, [30, 30, 30]);
+    }
+}
+
+/// The shading of relief at each pixel of a map, about 1 on the flat, from a
+/// height field (the sea flat), light from the north-west.
+pub fn shading(grid: &Grid, height: &[f32], w: usize, h: usize, exag: f64) -> Vec<f32> {
+    let hs: Vec<f32> = (0..w * h).into_par_iter().map(|i| grid.sample(height, map_point(i % w, i / w, w, h)).max(0.0)).collect();
+    let km_y = std::f64::consts::PI * grid.radius_km / h as f64 * 1000.0;
+    (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let lat = std::f64::consts::FRAC_PI_2 - (y as f64 + 0.5) / h as f64 * std::f64::consts::PI;
+            let km_x = (km_y * lat.cos()).max(km_y * 0.05);
+            let at = |xx: isize, yy: isize| -> f64 {
+                let xx = xx.rem_euclid(w as isize) as usize;
+                let yy = yy.clamp(0, h as isize - 1) as usize;
+                hs[yy * w + xx] as f64
+            };
+            let (xi, yi) = (x as isize, y as isize);
+            let dzdx = (at(xi + 1, yi) - at(xi - 1, yi)) / (2.0 * km_x) * exag;
+            let dzdy = (at(xi, yi + 1) - at(xi, yi - 1)) / (2.0 * km_y) * exag;
+            let nrm = unit([-dzdx, dzdy, 1.0]);
+            let light = unit([-1.0, 1.0, 1.4]);
+            (dot(nrm, light) / dot([0.0, 0.0, 1.0], light)).clamp(0.3, 1.5) as f32
+        })
+        .collect()
+}
+
+/// A map of the whole planet coloured cell by cell by `colour` on `grid`
+/// (None draws the sea, pale blue by depth from `height`), shaded by the
+/// relief of `height` on `hgrid`.
+pub fn cell_map(grid: &Grid, colour: &(dyn Fn(usize) -> Option<[u8; 3]> + Sync), hgrid: &Grid, height: &[f32], w: usize, h: usize) -> Image {
+    let shade = shading(hgrid, height, w, h, 3.0);
+    let rgb: Vec<[u8; 3]> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let p = map_point(i % w, i / w, w, h);
+            match colour(grid.cell_of(p)) {
+                Some(c) => {
+                    let k = shade[i] as f64;
+                    to_u8([c[0] as f64 * k, c[1] as f64 * k, c[2] as f64 * k])
+                }
+                None => {
+                    let d = hgrid.sample(height, p) as f64;
+                    to_u8(ramp(&[(-6000.0, [150.0, 170.0, 196.0]), (-200.0, [196.0, 214.0, 228.0]), (0.0, [214.0, 228.0, 236.0])], d))
+                }
+            }
+        })
+        .collect();
+    let mut img = Image::new(w, h, [0, 0, 0]);
+    for (i, c) in rgb.iter().enumerate() {
+        img.set(i % w, i / w, *c);
+    }
+    img
+}
+
+/// A field read smoothly onto a map, coloured by `stops` (value, colour), the
+/// land shaded by its relief and the sea paler.
+pub fn field_map(grid: &Grid, field: &[f32], land: &[bool], stops: &[(f64, [f64; 3])], hgrid: &Grid, height: &[f32], w: usize, h: usize) -> Image {
+    let shade = shading(hgrid, height, w, h, 3.0);
+    let rgb: Vec<[u8; 3]> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let p = map_point(i % w, i / w, w, h);
+            let c = ramp(stops, grid.sample(field, p) as f64);
+            if land[grid.cell_of(p)] {
+                let k = shade[i] as f64;
+                to_u8([c[0] * k, c[1] * k, c[2] * k])
+            } else {
+                to_u8([c[0] * 0.55 + 255.0 * 0.45, c[1] * 0.55 + 255.0 * 0.45, c[2] * 0.55 + 255.0 * 0.45])
+            }
+        })
+        .collect();
+    let mut img = Image::new(w, h, [0, 0, 0]);
+    for (i, c) in rgb.iter().enumerate() {
+        img.set(i % w, i / w, *c);
+    }
+    img
+}
+
+/// A colour ramp's stops, for temperatures in °C.
+pub const TEMP_STOPS: [(f64, [f64; 3]); 9] = [
+    (-40.0, [90.0, 30.0, 120.0]),
+    (-25.0, [60.0, 70.0, 180.0]),
+    (-10.0, [80.0, 150.0, 220.0]),
+    (0.0, [200.0, 230.0, 240.0]),
+    (8.0, [150.0, 210.0, 140.0]),
+    (16.0, [240.0, 230.0, 110.0]),
+    (24.0, [245.0, 160.0, 60.0]),
+    (32.0, [210.0, 50.0, 40.0]),
+    (40.0, [120.0, 10.0, 30.0]),
+];
+
+/// For rain in mm a year.
+pub const RAIN_STOPS: [(f64, [f64; 3]); 7] = [
+    (0.0, [180.0, 120.0, 60.0]),
+    (150.0, [225.0, 190.0, 120.0]),
+    (400.0, [240.0, 235.0, 170.0]),
+    (800.0, [150.0, 210.0, 130.0]),
+    (1500.0, [60.0, 160.0, 120.0]),
+    (2500.0, [40.0, 110.0, 170.0]),
+    (4000.0, [40.0, 40.0, 130.0]),
+];

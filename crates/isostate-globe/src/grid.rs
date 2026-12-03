@@ -295,6 +295,45 @@ impl Grid {
         if wsum > 0.0 { (sum / wsum) as f32 } else { field[self.cell_of(p)] }
     }
 
+    /// The cells and weights `sample` reads at a point, so that a field can be
+    /// read there many times over without working them out again: up to four
+    /// cells, the weights summing to one (a cell of weight 0 is a filler).
+    pub fn stencil(&self, p: V3) -> ([u32; 4], [f32; 4]) {
+        let (f, a, b) = Grid::face_angles(p);
+        let n = self.n as f64;
+        let fi = (a + FRAC_PI_4) / FRAC_PI_2 * n - 0.5;
+        let fj = (b + FRAC_PI_4) / FRAC_PI_2 * n - 0.5;
+        let (i0, j0) = (fi.floor(), fj.floor());
+        let (t, s) = (fi - i0, fj - j0);
+        let (i0, j0) = (i0 as i64, j0 as i64);
+        let nn = self.n as i64;
+        let ci = i0.clamp(0, nn - 1);
+        let cj = j0.clamp(0, nn - 1);
+        let base = self.cell(f, ci as usize, cj as usize);
+        let mut cells = [base as u32; 4];
+        let mut wts = [0.0f32; 4];
+        let mut wsum = 0.0f64;
+        for (k, (di, dj, w)) in [(0, 0, (1.0 - t) * (1.0 - s)), (1, 0, t * (1.0 - s)), (0, 1, (1.0 - t) * s), (1, 1, t * s)].into_iter().enumerate() {
+            if w <= 0.0 {
+                continue;
+            }
+            if let Some(c) = self.step(base, i0 + di - ci, j0 + dj - cj) {
+                cells[k] = c as u32;
+                wts[k] = w as f32;
+                wsum += w;
+            }
+        }
+        if wsum > 0.0 {
+            for w in &mut wts {
+                *w = (*w as f64 / wsum) as f32;
+            }
+        } else {
+            cells[0] = self.cell_of(p) as u32;
+            wts[0] = 1.0;
+        }
+        (cells, wts)
+    }
+
     /// A field of this grid read onto another grid's cells.
     pub fn resample(&self, field: &[f32], to: &Grid) -> Vec<f32> {
         use rayon::prelude::*;
