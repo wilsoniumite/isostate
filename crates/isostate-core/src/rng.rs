@@ -5,38 +5,20 @@
 //! from (seed, stream index) by SplitMix64; the sampling algorithms below follow
 //! numpy's.
 
-use std::collections::VecDeque;
-
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 
-/// One random stream: a PCG64 generator, or a recorded sequence of draws
-/// replayed in order, so that a function can be checked against a list of draws
-/// given to it. No test replays draws today; the generator is what every run uses.
+/// One random stream: a PCG64 generator. (Until 3 December 2026 it could also
+/// replay a recorded list of draws, for the tests that held the port's draws;
+/// they went with the port.)
 #[derive(Clone, Debug)]
 pub struct Rng {
     pcg: Pcg64,
-    replay: Option<VecDeque<f64>>,
 }
 
 impl Rng {
     pub fn from_seed(seed: [u8; 32]) -> Rng {
-        Rng { pcg: Pcg64::from_seed(seed), replay: None }
-    }
-
-    /// A stream that returns the recorded draws: each `random` the next value,
-    /// each `integers` the next value as an integer.
-    pub fn replaying(draws: Vec<f64>) -> Rng {
-        Rng { pcg: Pcg64::from_seed([0; 32]), replay: Some(draws.into()) }
-    }
-
-    /// Recorded draws not used yet (None for a generator).
-    pub fn replay_left(&self) -> Option<usize> {
-        self.replay.as_ref().map(|q| q.len())
-    }
-
-    fn next_replayed(&mut self) -> Option<f64> {
-        self.replay.as_mut().map(|q| q.pop_front().expect("replayed draws exhausted"))
+        Rng { pcg: Pcg64::from_seed(seed) }
     }
 }
 
@@ -139,10 +121,7 @@ pub fn idea_stream(seed: u64, idea: &str, year: i64) -> Rng {
 
 /// `rng.random()`: uniform on [0, 1) with 53 random bits, as numpy.
 pub fn random(rng: &mut Rng) -> f64 {
-    match rng.next_replayed() {
-        Some(v) => v,
-        None => rng.pcg.random::<f64>(),
-    }
+    rng.pcg.random::<f64>()
 }
 
 /// `rng.random(n)`.
@@ -158,13 +137,7 @@ pub fn uniform(rng: &mut Rng, lo: f64, hi: f64) -> f64 {
 /// `rng.integers(0, n)`: uniform on 0..n.
 pub fn integers(rng: &mut Rng, n: usize) -> usize {
     assert!(n > 0, "integers(0, 0)");
-    match rng.next_replayed() {
-        Some(v) => {
-            assert!(v >= 0.0 && (v as usize) < n, "replayed integer {v} not in 0..{n}");
-            v as usize
-        }
-        None => rng.pcg.random_range(0..n),
-    }
+    rng.pcg.random_range(0..n)
 }
 
 /// `rng.choice(seq)` for a sequence of length n: numpy draws `integers(0, n)`.
