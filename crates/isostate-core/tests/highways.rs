@@ -50,7 +50,7 @@ fn island_7_stands_to_1909_and_the_state_builds_after() {
     assert!(port.highways == HighwayParams::default() && !port.highways.trunk && !port.highways.bypass);
     assert!(!serde_json::to_string(&port).unwrap().contains("highways"), "the port's file says nothing of the state's ways");
     assert_eq!(Rules::Game.params().highways, HighwayParams::game());
-    assert_eq!((highways::TRUNK_FROM, highways::BYPASS_FROM), (1909, 1920));
+    assert_eq!(highways::TRUNK_FROM, 1909);
     let (mut on, off) = std::thread::scope(|s| {
         let a = s.spawn(|| {
             let mut sim = island(true, 1935);

@@ -113,8 +113,7 @@ burden is flat"). Reach without room hardly binds at all. The two are
 measured together and apart below.
 
 **The tramway** is found on the island as a whole, as office computing is
-([computing.md](computing.md)): not before 1901 (`tram_after`), and then in the
-first year the island has made 0.02 electrical goods a head since 1750
+([computing.md](computing.md)): in the first year the island has made 0.02 electrical goods a head since 1750
 (`tram_floor`, the office machines' floor: the electric drive's threshold of
 15,000 made over island 7's people in 1893). Every town knows it from then.
 It is not an invention of the tree: an invention added to the content would
@@ -153,7 +152,7 @@ raw; a record to 1900 and the port's carry neither.
 | `reach_walk`, `reach_tram` | 5, 8 | cells from the centre |
 | `tram_people` | 30,000 | townsfolk for trams |
 | `belt` | unset | cells a town may add in a year |
-| `tram_after`, `tram_floor` | 1901, 0.02 | the tramway's year and electrical goods made a head |
+| `tram_floor` | 0.02 | electrical goods made a head before the tramway is found (its year, 1901, was taken out on 3 December 2026: it never bound, [years.md](years.md)) |
 
 All but the last two are the design's, untuned.
 

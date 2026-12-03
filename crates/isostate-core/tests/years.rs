@@ -6,6 +6,7 @@
 //! island it gave before they were settings.
 #![allow(non_snake_case)]
 
+use isostate_core::sim;
 use isostate_core::sweep::{parse_value, set_field};
 use isostate_core::*;
 
@@ -51,4 +52,58 @@ fn every_year_is_a_setting_at_its_old_value() {
     );
     // the switch of when is off under both sets of rules
     assert!(!default_params().lorry.from_motor && !game_params().lorry.from_motor);
+}
+
+/// Begun with the motor vehicle (`lorry.from_motor`): before the island finds
+/// it, the switch reads nothing, so the island is the island on which made
+/// roads are never kept and no trunk road is ever begun (`lorry.keep_from`
+/// and `highways.trunk_from` set past the run), every month to the bit; at
+/// the find both begin. Island 7, settled, under the game's rules with six
+/// families, played until a year after the find, read from the run itself
+/// (1908 on 3 December 2026). Against `main` itself the months before the
+/// find cannot all agree: `main` keeps made roads from 1901, and the motor
+/// vehicle is not found before 1905 (docs/rules/years.md, "Begun with the
+/// motor vehicle"). Played under every rule `game_params` has on; its case
+/// needs `lorry.keep`, `highways.trunk`, `tasks.lorry` (the idea is sought
+/// only with the lorry) and `state.enabled` (the treasury pays for the
+/// trunk roads), all set by name.
+#[test]
+fn the_motor_switch_reads_nothing_before_the_find() {
+    let play = |motor: bool| {
+        let mut P = save::params(Rules::Game, 7, 6);
+        P.end_year = Some(1940);
+        (P.lorry.keep, P.highways.trunk, P.tasks.lorry, P.state.enabled) = (true, true, true, true);
+        if motor {
+            P.lorry.from_motor = true;
+        } else {
+            (P.lorry.keep_from, P.highways.trunk_from) = (3000, 3000);
+        }
+        let mut s = sim::start(&P, Rules::Game.content());
+        let mut found = None;
+        let mut keeping = Vec::new();
+        while s.year <= 1940 && found.is_none_or(|y| s.year <= y + 1) {
+            let year = s.year;
+            sim::run_year(&mut s).expect("money is conserved every month");
+            keeping.push((year, lorry::keeping(&s.st, &s.content, &s.params, year)));
+            if found.is_none() && lorry::motor_found(&s.st, &s.content, year) {
+                found = Some(year);
+            }
+        }
+        (s, found, keeping)
+    };
+    let ((on, found, keeping), (off, found_off, _)) = std::thread::scope(|sc| {
+        let a = sc.spawn(|| play(true));
+        let b = sc.spawn(|| play(false));
+        (a.join().unwrap(), b.join().unwrap())
+    });
+    let found = found.expect("the motor vehicle is found on island 7 by 1940");
+    assert_eq!(Some(found), found_off, "the find is the same island's");
+    // made roads are kept from the find, and not before it
+    assert!(keeping.iter().all(|&(y, k)| k == (y >= found)), "{keeping:?}");
+    // every month to the end of the year of the find is the same, to the bit
+    let months = ((found - on.content.start_year + 1) * 12) as usize;
+    for (k, (a, b)) in on.st.series.data.iter().zip(&off.st.series.data).enumerate() {
+        let (a, b) = (&a[..months.min(a.len())], &b[..months.min(b.len())]);
+        assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "series {} differs before the find of {found}", on.st.series.names[k]);
+    }
 }

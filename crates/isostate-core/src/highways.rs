@@ -22,7 +22,7 @@
 //!   that save `HURDLE` a year on their cost, best first, as far as the year's
 //!   budget for works goes. A trunk road is bettered in place, on the old
 //!   road's squares, and no trunk road fords a river.
-//! - **Bypasses** (`highways.bypass`, from `BYPASS_FROM`). For each town a
+//! - **Bypasses** (`highways.bypass`). For each town a
 //!   finished trunk road passes through, the state prices two cures for the
 //!   town's stretch of it, the high street the trunk road was not bettered
 //!   through: a way round over the cheapest squares outside every town's
@@ -68,20 +68,18 @@ pub struct HighwayParams {
     /// From `trunk_from` the treasury betters the ways between the large towns
     /// into trunk roads, where the traffic pays for them.
     pub trunk: bool,
-    /// From `bypass_from` the treasury bypasses a town a trunk road passes
-    /// through, or widens its high street, where what it saves pays.
+    /// The treasury bypasses a town a trunk road passes through, or widens
+    /// its high street, where what it saves pays.
     pub bypass: bool,
     /// The first year at whose end a trunk road may be put in hand (not read
     /// under `lorry.from_motor`, when it is the motor vehicle's find).
     pub trunk_from: i64,
-    /// The first year at whose end a bypass may be put in hand.
-    pub bypass_from: i64,
 }
 
 impl Default for HighwayParams {
     /// Off: what the port runs with.
     fn default() -> HighwayParams {
-        HighwayParams { trunk: false, bypass: false, trunk_from: TRUNK_FROM, bypass_from: BYPASS_FROM }
+        HighwayParams { trunk: false, bypass: false, trunk_from: TRUNK_FROM }
     }
 }
 
@@ -95,8 +93,6 @@ impl HighwayParams {
 /// The first year at whose end the state puts a trunk road in hand, unless
 /// `trunk_from` says otherwise: the year of Britain's Road Board.
 pub const TRUNK_FROM: i64 = 1909;
-/// The first year at whose end a bypass may be put in hand.
-pub const BYPASS_FROM: i64 = 1920;
 /// What a square of trunk road costs to pass, against 0.3 for a turnpike: a
 /// wider, graded, surfaced road with its fords bridged.
 pub const TRUNK_MULT: f64 = 0.2;
@@ -563,7 +559,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     if P.highways.trunk && trunk_due {
         plan_trunk(st, C, P, year, budget, &mut room, &mut started);
     }
-    if P.highways.bypass && year >= P.highways.bypass_from {
+    // bypasses: no year of their own (it never bound: docs/rules/years.md); a
+    // bypass is only for a town a trunk road passes through
+    if P.highways.bypass {
         plan_bypass(st, C, P, year, budget, &mut room, &mut started);
     }
     fund(st, C);
