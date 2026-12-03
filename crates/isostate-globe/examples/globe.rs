@@ -576,6 +576,8 @@ fn main() {
             s.n = n;
             let (p, secs) = timed(seed, &s);
             println!("n {:>5} ({:.2} km cells, {} cells) | {}", n, p.grid.cell_km(), p.grid.cells(), line(&p, secs));
+            let (ct, cg, ce) = climate_secs(&p);
+            println!("  climate alone: today {:.2} s, glacial maximum {:.2} s, {} past eras {:.2} s, together {:.2} s", ct, cg, p.eras() - 1, ce, ct + cg + ce);
         }
         return;
     }

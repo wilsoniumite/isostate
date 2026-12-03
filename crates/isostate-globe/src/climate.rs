@@ -11,7 +11,7 @@
 //! For each cell and each month:
 //!
 //! - **Temperature** at sea level from latitude, fitted to Earth's zonal means
-//!   (27 °C at the equator, about 0 °C at 60°, -15 °C at the poles), a year's
+//!   (27 °C at the equator, about 0 °C at 60°, -17 °C at the poles), a year's
 //!   swing that grows with latitude and with distance from the sea upwind (the
 //!   sea's year swings a quarter as much as the heart of a continent's), the
 //!   southern hemisphere's seasons the other way, then 6.5 °C colder for each
@@ -380,10 +380,13 @@ pub struct Climate {
     pub ice: Vec<bool>,
 }
 
-/// Zonal mean temperature at sea level, °C (Earth's, land and sea together).
+/// Zonal mean temperature at sea level, °C, fitted to Earth's (land and sea
+/// together, the year's mean): 27 at the equator, 24 at 20 degrees, 20 at 30,
+/// 14.6 at 40, 7.6 at 50, 0 at 60, -8.5 at 70, -15 at 80, -17 at the pole.
 pub fn zonal_c(lat: f64) -> f64 {
     let s2 = lat.sin().powi(2);
-    27.0 - 30.0 * s2 - 12.0 * s2 * s2
+    let s4 = s2 * s2;
+    27.0 - 24.0 * s2 - 12.0 * s4 - 8.0 * s4 * s4
 }
 
 /// The belts' own wetness at a latitude against the shifted equator, degrees:
