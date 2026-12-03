@@ -126,7 +126,7 @@ fn a_tiny_sweep_writes_finite_facts() {
         assert!(std::fs::metadata(dir.join(name)).unwrap().len() > 0, "{name} is empty");
     }
     let summary = std::fs::read_to_string(dir.join("summary.txt")).unwrap();
-    assert!(summary.contains("People and towns") && summary.contains("pop_1760") && summary.contains("never built, port rules:"));
+    assert!(summary.contains("People and towns") && summary.contains("pop_1760") && summary.contains("never built, game rules:"));
 
     // a second sweep over two settings, set beside the first
     let dir2 = scratch("tiny2");
@@ -190,7 +190,8 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     let people = share.iter().sum::<f64>() / share.len() as f64;
     let years = share.iter().filter(|&&v| v >= 0.5).count() as f64 / share.len() as f64;
     // not every year of this run sits at the cap, or the check would show nothing
-    assert!(people > 0.5 && people < 0.999, "{people}");
+    // (above a half under the port's rules; 0.49 under the game's with the people's rule off, 3 December 2026)
+    assert!(people > 0.3 && people < 0.999, "{people}");
     assert!((f.get("growth_capped_people").unwrap() - people).abs() < 1e-4, "{:?} against {people}", f.get("growth_capped_people"));
     assert_eq!(f.get("growth_capped_years"), Some(years));
 

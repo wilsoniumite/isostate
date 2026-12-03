@@ -593,8 +593,13 @@ fn a_family_extends_the_works_it_has() {
         let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0).collect();
         (own.len(), own.iter().map(|&f| st.f_K[f]).sum::<f64>())
     };
-    let old = sim::run_with(&port(7, 6, 1799), default_content(), false, true).expect("money is conserved");
-    let new = sim::run_with(&params(7, 6, 1799), default_content(), false, true).expect("money is conserved");
+    // played with the chronicle off, which puts the extensions in the year's summary
+    let quiet = |mut P: Params| {
+        P.chronicle = Default::default();
+        P
+    };
+    let old = sim::run_with(&quiet(port(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
+    let new = sim::run_with(&quiet(params(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
     let ((n_old, _), (n_new, K_new)) = (count(&old.state), count(&new.state));
     assert!(n_new > 0 && K_new > 0.0, "families have works");
     assert!(3 * n_new < n_old, "and far fewer of them: {n_new} against the port's {n_old}");

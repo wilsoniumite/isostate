@@ -140,14 +140,13 @@ fn people_conserve_money_and_runs_are_deterministic() {
 
 #[test]
 fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
-    // the same seed to 1765, three ways
-    let mut off = default_params();
-    off.people = PeopleParams::default();
+    // the same seed to 1765, three ways, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut off = isostate_core::params::every_rule_off(&default_params());
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
     off_other_numbers.people.growth_top = 0.03;
     off_other_numbers.people.found_saving = 0.001;
-    let on = params(1765);
+    let on = Params { people: params(1765).people, ..off.clone() };
     let run = |P: &Params| sim::run_with(P, default_content(), false, true).unwrap();
     let (a, b, c) = std::thread::scope(|s| {
         let (hb, hc) = (s.spawn(|| run(&off_other_numbers)), s.spawn(|| run(&on)));
@@ -178,10 +177,9 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
 /// wage for the year averaging 15.6 times the middle town's.
 #[test]
 fn a_district_that_changes_market_does_not_set_off_the_wage() {
-    // on the old island, where Kelrigg is (the port's rules were played on it
-    // until 3 December 2026; the game's rules have the new land)
-    let mut P = params(1756);
-    P.land = isostate_core::landform::LandParams::default();
+    // on the old island, where Kelrigg is, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut P = isostate_core::params::every_rule_off(&params(1756));
+    P.people = params(1756).people;
     P.seed = 7;
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
@@ -229,7 +227,8 @@ fn a_district_that_changes_market_does_not_set_off_the_wage() {
 #[test]
 fn a_town_with_a_tiny_market_area_does_not_run_away() {
     const PLANTED: [i64; 6] = [1770, 1775, 1780, 1785, 1790, 1795];
-    let P = params(1840);
+    // played with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let P = Params { people: params(1840).people, ..isostate_core::params::every_rule_off(&params(1840)) };
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     // (town, year planted, cells and people a year ago)

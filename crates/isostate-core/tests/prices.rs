@@ -150,7 +150,8 @@ fn a_good_that_spoils_carries_no_markup() {
 
 #[test]
 fn a_new_town_takes_its_mother_towns_anchors() {
-    let P = params(3, 1752, PriceParams::game());
+    // the merchants' prices with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1752, PriceParams::game())); P.prices = PriceParams::game(); P };
     let s = run_to(&P, 1750);
     let (C, mut st) = (s.content.clone(), s.st);
     let n = (0..st.T_max).find(|&t| !st.town_active[t]).expect("room for a town");

@@ -323,7 +323,9 @@ fn a_district_that_goes_and_comes_back() {
 #[test]
 fn no_hungry_january_after_a_town_takes_a_district() {
     let run = |shelves: bool| {
-        let mut P = default_params();
+        // the people's rule with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+        let mut P = isostate_core::params::every_rule_off(&default_params());
+        P.people = isostate_core::peopling::PeopleParams::game();
         P.seed = 4;
         P.n_families = 6;
         P.end_year = Some(1771);

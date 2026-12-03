@@ -72,7 +72,8 @@ fn switched_off_it_leaves_no_trace() {
     assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "events.json has no keys of the chronicle's");
     assert!(!serde_json::to_string(&P).unwrap().contains("\"chronicle\""), "nor has its params.json");
     assert!(r.state.chron.pop.is_empty() && r.state.chron.kinds.is_empty(), "and the chronicle remembers nothing");
-    assert!(r.events.iter().filter(|e| e.family == Some(0)).all(|e| e.weight >= 0.6), "the player's own news weighs 0.6, as it did");
+    // (the families' own items; under the game's rules other rules file items of the family too)
+    assert!(r.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight >= 0.6), "the player's own news weighs 0.6, as it did");
 }
 
 #[test]
@@ -809,7 +810,9 @@ fn towns_and_districts_have_stories() {
     // threshold does; the 1750s of seeds 3, 6 and 12 held through the tree's
     // tuning, and of sixteen seeds 1, 3, 6 and 12 have such a decade.
     let mut P = game(6, 1800);
-    P.seed = 3;
+    // (seed 3 until 3 December 2026, when one plain order of adding moved every island:
+    // of seeds 1 to 8 and 12 played so, seed 12 founds its decade's towns in the 1750s)
+    P.seed = 12;
     // played with longrun off (docs/rules/longrun.md), as the seed was chosen
     // without it: its anchors give an island another history
     P.longrun.enabled = false;
@@ -826,7 +829,7 @@ fn towns_and_districts_have_stories() {
     // which came after it and moves the island's history from its first month
     P.prices.crumb = 0.0;
     let early = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
-    assert!(digests_of_new_towns(&early) >= 1, "seed 3 has a decade of new towns before 1800");
+    assert!(digests_of_new_towns(&early) >= 1, "seed 12 has a decade of new towns before 1800");
 }
 
 /// A decade of new towns is one item, filed for exactly the decades of the

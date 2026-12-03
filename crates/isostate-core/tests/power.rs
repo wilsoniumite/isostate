@@ -102,7 +102,9 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// 1900 under the game's rules with `tree.stage = 1`, as the build this stage
 /// was cut from (night/g-to2050-5c-plant at 7e42fa6, where the game's rules
 /// were stage 1) plays it. Taken there with the code of this test.
-const STAGE_ONE_1900: &str = "87f7b4e58257d704";
+/// Taken again on 3 December 2026 when every sum over the goods was put in one
+/// plain order (night/g-one-rules-b), which moves every island in its last digits.
+const STAGE_ONE_1900: &str = "de741becdd17d4ad";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {

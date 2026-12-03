@@ -222,7 +222,9 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     // working is being sunk in 1796 either. And on the old island: since the
     // game's rules took the new land (docs/rules/land.md, "The switch") seed 7
     // is another island, so the case is played with the land off.
-    const END: i64 = 1797;
+    // (1797 until 3 December 2026, when one plain order of adding moved the island:
+    // a working is being sunk in 1797 again, not in 1796)
+    const END: i64 = 1798;
     let mut P = params(Rules::Game, 7, 6, END, true);
     P.owners.enabled = false;
     P.tree.stage = 1;
@@ -291,7 +293,9 @@ fn the_books_are_ready_for_the_island_made_by_water() {
 #[test]
 fn the_books_balance_under_the_commons() {
     // rents go to the common fund and out again as a dividend to every household
-    let mut P = params(Rules::Game, 2, 0, 1760, true);
+    // the books with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut P = isostate_core::params::every_rule_off(&params(Rules::Game, 2, 0, 1760, true));
+    P.accounts = isostate_core::accounts::AccountsParams::game();
     P.rent_regime = RentRegime::Commons;
     let r = run(Rules::Game, &P);
     for y in &r.state.acct.years {
@@ -970,7 +974,8 @@ fn a_town_and_a_works_can_be_asked_for() {
     assert!(accounts::town_books(st, C, 0, Some(1765)).is_none() && accounts::town_books(st, C, 0, Some(1749)).is_none());
     assert!(accounts::town_books(st, C, st.T_max, None).is_none());
     let g = &last.goods[iron];
-    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_none());
+    // (an anchor where the merchants' prices keep one: none under the port's rules until 3 December 2026)
+    assert!(g.made > 0.0 && g.bought > 0.0 && g.unmet >= 0.0 && g.anchor.is_some() == r.params.prices.enabled);
     assert!(g.unplaced.abs() < 1e-4 * (g.stock_open + g.made + g.received));
     // the last year's months add up to the year
     let months = last.months.as_ref().unwrap();
