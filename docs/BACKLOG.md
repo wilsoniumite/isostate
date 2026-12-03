@@ -37,6 +37,7 @@ What is out on the afternoon of 3 December 2026. Every piece of the table of 26 
 |---|---|---|---|
 | Lexi's branch, 29 rounds of her notes: the interface, the water and the marsh, trains of an engine and its vehicles, the family's crest and names, the showcase island, a frame cap and a third off the game's side of a frame ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch) | beside the order: a contributor's branch | `contrib/lexi` | Stella is trying it; it lands whole through the gate when she has |
 | The design study for people kept by town and age: three designs written apart, then a judge | toward a stable core, 2 | none: a study, its report kept out of the repository | begun |
+| A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | building; lands with a later stage |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -566,6 +567,22 @@ Her notes are at the foot. The design study is done (its answer is at the end of
   - Not known: the price of earth, to within ten times (the figures to hand: a hand-month for 110 or for 250 cubic metres).
   - Waiting: plots that pay for their levelling (the small squares first), what stands in a way's path being bought, owners who refuse (the political mode). Rivers and the core's heights are left as they are.
 - **The stages:** 1, the true line (heights read on the line itself; it adds no number). 2, the carter's way (worn ways found by hauling alone, the heaviest link first so that lanes join; it deletes 19 numbers and adds 4). 3, the builder's way (a built way's grade paid in earth). 4, the trunk road's bill (the first small planned move). Then a stop, to look at the island. After it: railways and canals measured on the same finder and then charged, the drawn ground cut and filled, and digging as a navvies' method. The look of the roads (a road runs on through a place, a village is laid out from its crossroads) was begun on 27 November and paused the same day at her asking, since stages 1 and 2 change the courses it would dress; it is taken up after stage 2.
+
+## A globe of our own (her notes of 3 December)
+
+Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
+
+- **What she asked:** a system that makes the world as Dwarf Fortress does, mainly for the geography: plate tectonics, glaciers, temperatures by latitude, "a bit of a toy model to fit with the scale of the game", ending in a globe with several islands and continents, geographies and climates. What she hopes it brings: "very varied, complex, interesting geography", and an end to the rivers' old quibbles.
+- **What is so:** an island is made by `landform.rs`, `landwater.rs` and `landcells.rs`. Seven rocks of different hardness are lifted in a plan drawn from the seed (`Design`: a mountain belt, a tableland or two, a lowland, a basin, a coastal plain) and cut down by rivers; a westerly wind with a rain shadow brings about 900 mm a year. There is no latitude, no temperature, no seasons from the climate and no ice, and the rocks have no past: the coal measures are where the plan puts them. Every island comes from one menu, so islands look alike, and every river winds by one rule (its flow, its fall and the width of its valley floor).
+- **Agreed:**
+  - *One and the same.* The globe is the land, with no second generator. A player picks an area on the globe and the economy runs there; for now the area's edge is the end of the world. Later, things outside it may be run crudely. `Design` goes.
+  - *A small planet at full detail everywhere,* chosen by her over Claude's Earth-sized world with detail only where an area is played, so that one area crosses several climates: "a temperate town, and then a desert town, and then a jungle town, rather than ten temperate towns before your first desert town". Earth's climate bands are kept by latitude and the small planet squeezes them: about 350 km in radius, so that 240 km covers some 40 degrees, jungle at one edge and temperate at the other, with the area's long side running north and south. Only the sky is squeezed: mountains, rivers and erosion keep their true size. The radius and the share of land are settings.
+  - *The plates are there for the rock.* Each era lays down rock by where a place then was: coal in swamps near the equator, limestone and chalk in warm shallow seas, salt in dry rifts, granite and copper over subduction, iron in old shields. Collisions fold it and erosion bares different layers in different places. That is what the economy mines.
+  - *Ice and the sea's level* carve the land: U-shaped valleys, lakes in scoured hollows, till and loess, fjords, and drowned river mouths that make harbours.
+  - *Rivers* gain from the rock under their banks (her note on meanders and substrate, under "One cost of ground"), from the ice and the sea's past, and from gorges cut by rivers older than their ridges. How rivers are drawn (two and a half times their true width) is separate.
+- **What it moves:** the economy must read climate before the globe's land becomes the default, or a desert town farms like an English one: crops as data (what grows where, in which months, on how much water), heating, irrigation. That is core work and comes after people kept by town and age. The globe is built beside the order of work toward a stable core, in a crate of its own, and touches no core file until an area is played.
+- **The stages,** each ending in pictures: 1, the planet and its plates through the eras; 2, climate; 3, rock by era; 4, erosion, rivers, lakes and ice over the whole planet at 500 m, with its time measured; 5, an area picked, laid flat, and the economy run on it, built switched off; 6, the start page's globe, with the planet's past played as a short film while it is made; 7, the economy reads climate.
+- **For the managing session:** stage 1 was started from a discussion session on 3 December with `go.js` and `noLand`, on `night/g-globe-1` (brief `.claude/night/briefs/globe-1.md`). It moves no hash. Its landing is yours, best together with stage 2 or 3 as one batch.
 
 ## Towards a release (26 November)
 
@@ -1107,3 +1124,25 @@ Filed above as "The order of work toward a stable core (3 December)". The design
 > this was on my laptop. Not critical to fix this or anything, btw do we have a framerate limit setting
 
 With it came the game's log: version 0.1.0 on a laptop with an NVIDIA card, through Vulkan, lost its graphics device after eleven minutes of a sandbox and quit. The answer given: there is no limit on the frame rate yet. What is wanted for it is under "Towards a release".
+
+**3 December 2026, on a globe made as Dwarf Fortress makes its world.**
+
+> Hey, I want to consider a new branch where we can do like dwarf fortress and have a fairly complex worldgen system, but mainly to do the geography. Meaning plate tectonics, glacial movement, temperatures at different latitudes, that sort of thing. It will have to be a bit of a toy model to fit with the scale of the game, but by the end we could have a globe with multiple islands (continents), geographies, climates etc. Do you think that's possible?
+
+And while it was being answered:
+
+> My hope is that this can give us very varied, complex, interesting geography, and I'm really hoping it can fix our river quibbles that we've had for a while
+
+After the answer, which had the globe hand its plan to today's island generator:
+
+> OK, I like it, but i don't want the globe to lead into the island generator, I want them to be one and the same, and you just pick an area on the globe to run the economy on. Later we maybe will want to put some stuff being crudely simmed outside the picked area, but for now, that becomes where the game is played when you choose it.
+
+After Claude argued for an Earth-sized world held coarse everywhere and fine where an area is played:
+
+> I prefer a small planet at full detail everywhere. The played area crossing multiple climates is actually kinda what I want, in that you have a temperate town, and then a desert town, and then a jungle town, rather than ten temperate towns before your first desert town. Something like that? Compress the real climate regions of the world?
+
+And after the answer:
+
+> OK, I like it, go ahead
+
+Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was started the same day.
