@@ -71,6 +71,9 @@ pub struct Game {
     pub open: Option<u64>,
     /// the welcome card is up: decisions wait behind it
     welcoming: bool,
+    /// a new family game asks for its family's name once the welcome card is closed (naming.rs):
+    /// decisions and the clock wait for it as for the welcome
+    naming_first: bool,
     card_drawn: Option<(Option<u64>, u64, bool)>,
     /// an edit taken back, as the thread answered it, for `back::taken_back` to
     /// do what it asks (`pump` keeps it here and does nothing else with it)
@@ -193,9 +196,11 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Game>()
         .init_resource::<CardOpen>()
         .add_systems(First, note_cards)
+        // Escape shuts the card a member is posted from before the Esc card sees it
+        .add_systems(PreUpdate, post_card_escape.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::ui::esc_card).before(crate::note::keys))
         .add_systems(Startup, setup_marks.run_if(resource_exists::<Live>))
         .add_systems(PostStartup, welcome.run_if(resource_exists::<Live>))
-        .add_systems(Update, (press_unattended, new_game_clicks, close_welcome).chain())
+        .add_systems(Update, (press_unattended, new_game_clicks, close_welcome, family_named).chain())
         .add_systems(
             Update,
             (
@@ -208,6 +213,7 @@ pub fn plugin(app: &mut App) {
                 action_clicks,
                 decide_clicks,
                 post_clicks,
+                (post_card_close, post_card).chain(),
                 stance_clicks,
                 cancel_clicks,
                 panel_clicks,
@@ -815,6 +821,83 @@ fn post_clicks(q: Query<(&Interaction, &PostButton), Changed<Interaction>>, live
     }
 }
 
+/// The member being posted, while their card can show: the Family tab open in a game played.
+fn posting_now(ui: &UiState, fam: &FamilyView) -> Option<usize> {
+    let me = fam.player()?;
+    ui.expanded.filter(|_| fam.live && ui.tab == Some(crate::ui::Tab::Family)).filter(|&m| me.rep.members.get(m).is_some_and(|x| x.alive && family::postable(x)))
+}
+
+/// The card a member is posted from, in the middle of the screen (Lexi 82): drawn again when the
+/// member, the panel, the year or the orders change, and hidden with no member to post.
+#[allow(clippy::too_many_arguments)]
+fn post_card(
+    mut commands: Commands,
+    font: Res<UiFont>,
+    ui: Res<UiState>,
+    fam: Res<FamilyView>,
+    data: Res<Data>,
+    game: Res<Game>,
+    root: Query<Entity, With<family::PostCard>>,
+    mut drawn: Local<Option<(Option<usize>, u64, i32, u64)>>,
+) {
+    let who = posting_now(&ui, &fam);
+    let key = (who, ui.dirty, fam.year, game.version);
+    if *drawn == Some(key) {
+        return;
+    }
+    *drawn = Some(key);
+    for e in &root {
+        commands.entity(e).despawn();
+    }
+    let (Some(m), Some(me)) = (who, fam.player()) else { return };
+    let Some(member) = me.rep.members.get(m) else { return };
+    let f = &font.0;
+    let accent = me.colour;
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+            GlobalZIndex(55),
+            family::PostCard,
+        ))
+        .with_children(|w| {
+            let mut card = w.spawn(crate::ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(540.0), max_height: Val::Percent(78.0), padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)), row_gap: Val::Px(8.0), border: UiRect::left(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }));
+            card.insert((BorderColor::all(accent), Interaction::default(), FocusPolicy::Block, bevy::ui::RelativeCursorPosition::default()));
+            let card_id = card.id();
+            card.with_children(|c| {
+                c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+                    row.spawn(text(f, &format!("Post {} {}, {}", member.first, me.rep.surname, member.age), 18.0, INK));
+                    crate::ui::small_button(row, f, "Close", family::ClosePostCard);
+                });
+                c.spawn((
+                    Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), min_height: Val::Px(0.0), flex_shrink: 1.0, overflow: Overflow::scroll_y(), ..default() },
+                    ScrollPosition::default(),
+                    crate::ui::WheelList { card: card_id },
+                    family::PostList,
+                ))
+                .with_children(|list| family::post_choices(list, f, &fam, &data.r, me, member));
+            });
+        });
+}
+
+/// Close on the card a member is posted from.
+#[allow(deprecated)]
+fn post_card_close(q: Query<&Interaction, (Changed<Interaction>, With<family::ClosePostCard>)>, mut ui: ResMut<UiState>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        ui.expanded = None;
+        ui.dirty += 1;
+    }
+}
+
+/// Escape shuts the card, and nothing else sees the press.
+fn post_card_escape(mut keys: ResMut<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, fam: Option<Res<FamilyView>>, cards: Res<CardOpen>) {
+    let Some(fam) = fam else { return };
+    if !cards.0 && keys.just_pressed(KeyCode::Escape) && posting_now(&ui, &fam).is_some() {
+        ui.expanded = None;
+        ui.dirty += 1;
+        keys.clear_just_pressed(KeyCode::Escape);
+    }
+}
+
 fn stance_clicks(q: Query<(&Interaction, &StanceButton), Changed<Interaction>>, live: Res<Live>, mut game: ResMut<Game>) {
     for (i, s) in &q {
         if *i == Interaction::Pressed && !game.busy {
@@ -1167,7 +1250,25 @@ fn town_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, fam: &FamilyView,
                         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|chips| {
                             for m in &free {
                                 let own = if m.trade == Some(g) { "\u{2022} " } else { "" };
-                                family::chip_button(chips, f, &format!("{}{}", own, m.first), false, accent, PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } });
+                                // under the name, where they are now (Lexi 52)
+                                let now = match m.post {
+                                    Post::Unposted => "no post yet".to_string(),
+                                    Post::Manager { group } => format!("{} at {}", short_group(group), m.town_name),
+                                    _ => format!("at {}", m.town_name),
+                                };
+                                chips
+                                    .spawn((
+                                        Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(9.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() },
+                                        BackgroundColor(crate::ui::BTN),
+                                        Interaction::default(),
+                                        bevy::ui::FocusPolicy::Block,
+                                        crate::ui::Hoverable,
+                                        PostButton { member: m.index, posting: Posting::Manager { group: g, town: t } },
+                                    ))
+                                    .with_children(|b| {
+                                        b.spawn(text(f, &format!("{}{}", own, m.first), 13.5, INK));
+                                        b.spawn(text(f, &now, 11.0, MUTED));
+                                    });
                             }
                         });
                     }
@@ -1237,7 +1338,7 @@ fn cell_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, me: &FamilyRow, r
         row.spawn(Node { flex_direction: FlexDirection::Column, flex_shrink: 1.0, ..default() }).with_children(|col| {
             col.spawn(text(f, &held, 14.0, if site.owner == Some(PLAYER) { accent } else { INK }));
             if site.owner != Some(PLAYER) {
-                col.spawn(text(f, &format!("{} for the freehold, 25 years' rent.", money(site.land_price as f32)), 12.5, MUTED));
+                crate::ui::money_line(col, f, &format!("{} for the freehold, 25 years' rent.", money(site.land_price as f32)), 12.5, MUTED);
                 if let Err(why) = &site.land_allowed {
                     col.spawn(text(f, &format!("{}.", family::capitalised(why)), 12.0, MUTED));
                 }
@@ -1291,11 +1392,11 @@ fn cell_orders(p: &mut ChildSpawnerCommands, f: &Handle<Font>, me: &FamilyRow, r
                         });
                         if !pays {
                             // a works that would lose money is offered in a line: it can still be built
-                            col.spawn(text(f, &format!("{} to build, would lose money at today's prices", money(s.capital_cost as f32)), 12.5, MUTED));
+                            crate::ui::money_line(col, f, &format!("{} to build, would lose money at today's prices", money(s.capital_cost as f32)), 12.5, MUTED);
                             return;
                         }
                         let bonus = if s.bonus > 0.0 { format!(", {:.0}% cheaper run by the family", 100.0 * s.bonus) } else { String::new() };
-                        col.spawn(text(f, &format!("{} to build, about {:.0}% a year at today's prices{}", money(s.capital_cost as f32), 100.0 * s.expected_return, bonus), 12.5, MUTED));
+                        crate::ui::money_line(col, f, &format!("{} to build, about {:.0}% a year at today's prices{}", money(s.capital_cost as f32), 100.0 * s.expected_return, bonus), 12.5, MUTED);
                         let town = r.header.towns.get(s.town).map(|t| t.name.as_str()).unwrap_or("its town");
                         let share = if s.market_share >= 0.995 { format!("more than {town} buys") } else { format!("{:.0}% of what {town} buys", 100.0 * s.market_share.max(0.0)) };
                         let price = if s.price_ratio > 1.5 { format!(", selling at {:.1} times the usual price", s.price_ratio) } else { String::new() };
@@ -1489,7 +1590,8 @@ fn decision_card(mut commands: Commands, mut game: ResMut<Game>, fam: Res<Family
             .with_children(|c| {
                 let card = c.target_entity();
                 c.spawn(text(&f, &format!("{}  \u{00b7}  for the {} family", d.due - 1, rep.surname), 13.0, MUTED));
-                c.spawn(text(&f, &d.prompt, 23.0, INK));
+                // (with the family's name as it is now: naming.rs)
+                c.spawn(text(&f, &fam.former.now(&d.prompt), 23.0, INK));
                 // who and what it is about
                 match (first, member) {
                     (Some(Choice::Trade { .. }), _) => {
@@ -1824,7 +1926,10 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
             game.welcoming = true;
             let over = data.r.filled >= data.r.ny;
             let edits = back.orders + back.refused > 0 || !live.standing.waiting.is_empty();
-            session_card(&mut commands, &font.0, data.r.header.meta.seed, back, over, &begin_again_hint(data.r.header.meta.seed, data.r.y0, edits));
+            // (its name: the one given it, or the island's)
+            let seed = data.r.header.meta.seed;
+            let name = crate::saves::save_name(crate::saves::name_given(&crate::saves::folder(), live.started).as_deref(), "", seed);
+            session_card(&mut commands, &font.0, seed, &name, back, over, &begin_again_hint(seed, data.r.y0, edits));
         }
         return;
     }
@@ -2067,7 +2172,8 @@ pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool) -> String {
 /// island and where it was left, with Go on and Begin again. The buttons are
 /// the family card's own (`ContinueButton`, `NewGameButton`), so that what
 /// they do, `ISOSTATE_WELCOME` and `close_welcome` are as they are there.
-fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, back: &live::Resumed, over: bool, hint: &str) {
+#[allow(clippy::too_many_arguments)]
+fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, name: &str, back: &live::Resumed, over: bool, hint: &str) {
     let ink = crate::sandbox::HAND_INK;
     commands
         .spawn((
@@ -2085,7 +2191,10 @@ fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, back: &liv
                 BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.28), Val::Px(0.0), Val::Px(6.0), Val::Px(0.0), Val::Px(22.0)),
             ))
             .with_children(|c| {
-                c.spawn(text(f, &format!("Island {seed}"), 24.0, ink));
+                c.spawn(text(f, name, 24.0, ink));
+                if name != crate::ui::island_name(seed) {
+                    c.spawn(text(f, &crate::ui::island_name(seed), 14.0, MUTED));
+                }
                 c.spawn(text(f, &session_left_words(back, over), 15.0, INK));
                 if let Some(line) = begun_line(back) {
                     c.spawn(text(f, &line, 13.5, MUTED));
@@ -2197,6 +2306,12 @@ fn new_game_clicks(
     }
 }
 
+/// Somebody is at the window: not a script, not pictures. Only then does a new family game ask
+/// for its family's name (`close_welcome`).
+#[derive(Resource)]
+pub struct Attended(pub bool);
+
+#[allow(clippy::too_many_arguments)]
 fn close_welcome(
     mut commands: Commands,
     q: Query<(Entity, &Interaction), With<Welcome>>,
@@ -2204,6 +2319,11 @@ fn close_welcome(
     new_game: Query<&Interaction, With<NewGameButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     game: Option<ResMut<Game>>,
+    mut naming: Option<ResMut<crate::naming::Naming>>,
+    live: Option<Res<Live>>,
+    fam: Option<Res<FamilyView>>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    attended: Option<Res<Attended>>,
 ) {
     // New game leaves the card up until the program starts again
     if new_game.iter().any(|i| *i == Interaction::Pressed) {
@@ -2214,12 +2334,32 @@ fn close_welcome(
         if *i == Interaction::Pressed || go_on || keys.get_just_pressed().any(|k| !goes_with_others(k)) {
             commands.entity(e).despawn();
             if let Some(mut game) = game {
+                // a new family game, with somebody at it, is asked for its family's name first (Lexi
+                // 107: "a pop-up to name your family when first starting a new family save")
+                let new_family = live.as_ref().is_some_and(|l| l.resumed.is_none()) && sandbox.is_none() && attended.as_ref().is_some_and(|a| a.0);
+                if let (true, Some(me), Some(naming)) = (new_family, fam.as_ref().and_then(|f| f.player()), naming.as_mut()) {
+                    naming.open_first(me.rep.index);
+                    game.naming_first = true;
+                    return;
+                }
                 game.welcoming = false;
                 if game.open.is_none() {
                     game.open = game.queue.pop_front();
                 }
                 return;
             }
+        }
+    }
+}
+
+/// The family's name given or let be (naming.rs): the game goes on, and the decisions waiting open.
+fn family_named(naming: Option<Res<crate::naming::Naming>>, game: Option<ResMut<Game>>) {
+    let (Some(naming), Some(mut game)) = (naming, game) else { return };
+    if game.naming_first && !naming.typing() {
+        game.naming_first = false;
+        game.welcoming = false;
+        if game.open.is_none() {
+            game.open = game.queue.pop_front();
         }
     }
 }

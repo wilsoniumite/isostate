@@ -11,10 +11,12 @@
 
 mod ages_chart;
 mod back;
+mod probe;
 // the backlog seen from the help card, with her notes of the day
 mod backlog_seen;
 mod purse_chart;
 mod boats;
+mod tree_fade;
 mod built;
 mod carts;
 mod chart;
@@ -42,6 +44,7 @@ mod look;
 mod meshkit;
 mod network;
 mod newland;
+mod pace;
 // a note in her words, kept where she stands (N)
 mod note;
 mod overlay;
@@ -59,15 +62,21 @@ mod saves;
 mod scatter;
 mod script;
 mod shots;
+mod showcase;
 // the page a start with nothing on the command line opens (start_page.rs)
 mod start_page;
 mod take_back;
+mod naming;
+mod window_memory;
+// the program's icon on its windows, on Windows (window_icon.rs; build.rs puts it in the program)
+mod window_icon;
 mod terrain;
 mod tips;
 mod town_ideas;
 // MAKING: a town's making as a panel (town_flow.rs)
 mod town_flow;
 mod traffic;
+mod stock;
 mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
@@ -87,7 +96,7 @@ use bevy::post_process::bloom::Bloom;
 use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
-use bevy::render::view::screenshot::{save_to_disk, Screenshot};
+use bevy::render::view::screenshot::{save_to_disk, Screenshot, ScreenshotCaptured};
 use std::sync::Arc;
 use bevy::window::{ExitCondition, WindowResolution};
 use bevy::winit::WinitPlugin;
@@ -119,10 +128,23 @@ struct Args {
     frames: u32,
     /// the longest a picture waits for the renderer's shaders, in seconds (`--wait`)
     wait: Option<f32>,
+    /// the moment the water is held at, in seconds of its clock (`--time`; terrain.rs `WaterClock`)
+    time: Option<f32>,
+    /// the most frames a second for this run, not kept (`--fps`; pace.rs)
+    fps: Option<pace::Cap>,
+    /// each picture as moments of the water side by side: how many, and how many seconds apart
+    /// (`--strip`)
+    strip: Option<(usize, f32)>,
+    /// the part of each picture that is kept (`--crop`)
+    crop: Option<Crop>,
     tilt: bool,
     views: Vec<ShotSpec>,
     season: Option<f32>,
     describe: Option<(f32, f32)>,
+    /// what is drawn where, as text (`--probe`, probe.rs)
+    probe: Option<probe::Probe>,
+    /// the water painted solid: the sea red, the rivers blue (`--xray`)
+    xray: bool,
     /// a new live game instead of a recorded run (the default when no run is named)
     new: bool,
     named_run: bool,
@@ -156,6 +178,14 @@ struct Args {
     /// a sandbox: nobody plays a family, and the island is changed by hand (sandbox.rs). Asked
     /// for with `--sandbox`; at the end of `parse` it is what opens (`sandbox_wanted`)
     sandbox: bool,
+    /// the showcase island (showcase.rs): everything the game draws, with no game
+    showcase: bool,
+    /// the camera on a thing at the showcase, found by its name (showcase/find.rs)
+    go: Option<String>,
+    /// the camera on a town of the game by its name (`--town`)
+    town: Option<String>,
+    /// print everything at the showcase and where it is, and stop
+    list: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
     /// otherwise a sandbox
     family: bool,
@@ -175,6 +205,8 @@ struct Args {
     shots_note: String,
     /// compare two sets of standard shots already made, then stop
     compare_shots: Option<(String, String)>,
+    /// two pictures compared as numbers, and where to draw the difference (`--compare`)
+    compare: Option<(String, String, Option<String>)>,
     /// write a contact sheet of generators (or "all", or "list" to name them), then stop (lab.rs)
     lab: Option<String>,
     /// the directory the lab's pictures go in
@@ -253,6 +285,15 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --keep               keep the game in the island's autosave (a sandbox in its session) though
                        the start is not plain play (--advance, --demo, --script); with nobody
                        at the game it needs ISOSTATE_SAVES to name the folder
+  --showcase           the showcase island: everything the game can draw set out on a
+                       hand-drawn island (showcase.txt), with no game and only the seasons
+  --list               print everything at the showcase and where it is, and stop
+  --go NAME            open the showcase with the camera on the thing NAME names: the first
+                       whose name is NAME, or else the first whose name has every word of it
+                       (\"coke furnace 1760 38\"; --list shows the names)
+  --town NAME          open with the camera on the town NAME names, as the island named it: the
+                       first whose name is NAME, or begins with it, or has it in it, in any
+                       case (\"--town sand\" finds Sandmere); --at, --dist and the rest still move it
   --sandbox            a sandbox where the family game would open: pictures, a script and
                        --demo play the family game unless this is given. In a sandbox a tray
                        of tools under the clock changes the island by hand (money, people,
@@ -270,6 +311,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --demo               the family builds a works and buys land in its first year (a trial too)
   --year Y             open on this year
   --size WxH           the size of the window or the pictures (1600x1000)
+  --fps 30|60|screen   the most frames a second, for this run (the help card's choice is kept;
+                       60 unless chosen); 30 while the clock is stopped and nothing is touched,
+                       10 while the window is behind others
   --at X,Z             where the camera looks, in map cells
   --look FILE          a look file laid over the standard look (two numbers are taken as --at)
   --yaw D              the camera's turn, in degrees
@@ -281,6 +325,13 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --overlay NAME       start with a map view: rent, areas, reach, price, price:GOOD, wages, growth, residents
                        or plain
   --describe X,Z       print what a click there would show, and stop
+  --probe X,Z[,REACH]  print a map of what is drawn round there, REACH cells either way (3):
+                       the sea over ground under or above the tide, rivers, lakes, ground under
+                       the tide with no water drawn, dry land, and the heights; and stop.
+                       --probe shore counts the whole shore's ground under the tide with no water
+                       --probe marsh lists the island's marshes, the largest first, and where
+  --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
+                       picture shows what is water and what is ground painted like it
 
 Pictures and checks with no window:
 
@@ -294,6 +345,13 @@ Pictures and checks with no window:
   --shot PATH          a picture of the opening view
   --wait S             the longest a picture waits for the renderer's shaders (45; 120 with --shots)
   --frames N           frames to let a picture settle (40)
+  --time S             hold the water still at S seconds of its clock (froth, whitecaps, surf,
+                       ripples), so that a picture of it is the same every time it is taken
+  --strip N,STEP       each picture is N moments of the water, STEP seconds apart, from --time
+                       (or 0), side by side in one picture, four to a row: its movement at a look
+  --crop X,Y,W,H       keep only that part of each picture (--shot, --view, --shots, and
+                       --page-shot), in its pixels from the top left; --crop WxH keeps that
+                       much about its middle
   --ground-debug       draw the ground as flat class colours and nothing else
   --class-map          write the CPU's land class under every pixel of each view, and stop
   --script STEPS       play keys and clicks and print what happens (see src/script.rs)
@@ -312,6 +370,9 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --shots-compare DIR  with --shots: set each beside the shot of the same name in DIR
   --shots-note TEXT    with --shots: a line for the sheet, such as the commit
   --compare-shots A B  compare two sets of standard shots already taken, and stop
+  --compare A B [DIFF] compare two pictures and say in numbers how many pixels changed, by
+                       how much and where (a box, and a grid of four by four); with DIFF,
+                       draw the difference there; and stop (exit 0 if they are the same)
   --lab SHEET          contact sheets of the scenery's generators (a sheet, all, or list), and stop
   --out DIR            with --lab: where its pictures go
   --tilt               with --lab: through the miniature focus
@@ -328,6 +389,32 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What --version prints: the version and the commit the program was built from.
 fn version_line() -> String {
     format!("Isolated State {VERSION} (commit {})", note::COMMIT)
+}
+
+/// The branch the program was built from (build.rs), "HEAD" when none was checked out.
+pub const BRANCH: &str = env!("ISOSTATE_BRANCH");
+
+/// The build as the window's title and the fullscreen strip name it (Lexi 78): the version, the
+/// branch unless it is the main one (a contributor's `contrib/lexi` is "Lexi"), and the commit's
+/// first eight figures, a dot between each: "Isolated State 0.2.0 · Lexi · 4fc18fa1".
+pub fn build_line() -> String {
+    build_line_of(VERSION, BRANCH, note::COMMIT)
+}
+
+fn build_line_of(version: &str, branch: &str, commit: &str) -> String {
+    let mut parts = vec![format!("Isolated State {version}")];
+    let branch = branch.trim();
+    if !["", "main", "master", "HEAD", "unknown"].contains(&branch) {
+        parts.push(match branch.strip_prefix("contrib/") {
+            Some(who) => who.split(['-', '_']).map(|w| w.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(w.chars().skip(1)).collect())).collect::<Vec<_>>().join(" "),
+            None => branch.to_string(),
+        });
+    }
+    let hash: String = commit.chars().take_while(|c| c.is_ascii_hexdigit()).take(8).collect();
+    if hash.len() == 8 {
+        parts.push(hash);
+    }
+    parts.join(" \u{00b7} ")
 }
 
 /// The command line after the program's name. A Mac's Finder adds an argument
@@ -417,10 +504,16 @@ fn parse(v: &[String]) -> Result<Args, String> {
         dist: None,
         frames: 40,
         wait: None,
+        time: None,
+        fps: None,
+        strip: None,
+        crop: None,
         tilt: true,
         views: Vec::new(),
         season: None,
         describe: None,
+        probe: None,
+        xray: false,
         new: false,
         named_run: false,
         seed: 7,
@@ -436,6 +529,10 @@ fn parse(v: &[String]) -> Result<Args, String> {
         save: None,
         keep: false,
         sandbox: false,
+        showcase: false,
+        go: None,
+        town: None,
+        list: false,
         family: false,
         to: None,
         pick: None,
@@ -446,6 +543,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         shots_compare: None,
         shots_note: String::new(),
         compare_shots: None,
+        compare: None,
         lab: None,
         out: None,
         lab_tilt: false,
@@ -483,6 +581,30 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--dist" => { a.dist = Some(number(opt, &next(i)?)?); i += 1; }
             "--frames" => { a.frames = number(opt, &next(i)?)?; i += 1; }
             "--wait" => { a.wait = Some(number(opt, &next(i)?)?); i += 1; }
+            "--fps" => {
+                let w = next(i)?;
+                a.fps = Some(pace::Cap::parse(&w).ok_or_else(|| format!("{opt}: {w} is not a cap: 30, 60 or screen"))?);
+                i += 1;
+            }
+            "--time" => {
+                let t: f32 = number(opt, &next(i)?)?;
+                if t < 0.0 {
+                    return Err(format!("{opt}: the water's clock is held at nought seconds or more, not {t}"));
+                }
+                a.time = Some(t);
+                i += 1;
+            }
+            "--strip" => {
+                let s = next(i)?;
+                let (n, step) = s.split_once(',').ok_or_else(|| format!("{opt}: {s} should be how many moments and how many seconds apart, with a comma between them"))?;
+                let (n, step): (usize, f32) = (number(opt, n)?, number(opt, step)?);
+                if !(2..=STRIP_MOST).contains(&n) || step <= 0.0 {
+                    return Err(format!("{opt}: a strip is 2 to {STRIP_MOST} moments, more than nought seconds apart (--strip 6,0.4)"));
+                }
+                a.strip = Some((n, step));
+                i += 1;
+            }
+            "--crop" => { a.crop = Some(Crop::parse(opt, &next(i)?)?); i += 1; }
             "--no-tilt" => a.tilt = false,
             "--new" => { a.new = true; a.fresh = true; }
             "--seed" => { a.seed = number(opt, &next(i)?)?; a.fresh = true; i += 1; }
@@ -497,6 +619,12 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--save" => { a.save = Some(named(opt, next(i)?, "the name of a file to keep the game in")?); i += 1; }
             "--keep" => a.keep = true,
             "--sandbox" => a.sandbox = true,
+            "--showcase" => a.showcase = true,
+            "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
+            "--probe" => { a.probe = Some(probe::Probe::parse(opt, &next(i)?)?); i += 1; }
+            "--xray" => a.xray = true,
+            "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
+            "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
             "--families" => {
                 a.families = number(opt, &next(i)?)?;
@@ -550,6 +678,18 @@ fn parse(v: &[String]) -> Result<Args, String> {
                     _ => return Err(format!("{opt} needs two directories after it")),
                 }
                 i += 2;
+            }
+            "--compare" => {
+                match (v.get(i + 1), v.get(i + 2)) {
+                    (Some(x), Some(y)) => {
+                        let (x, y) = (named(opt, x.clone(), "two pictures")?, named(opt, y.clone(), "two pictures")?);
+                        // a third name, not an option, is where the difference is drawn
+                        let diff = v.get(i + 3).filter(|d| !d.starts_with("--")).cloned();
+                        i += 2 + diff.is_some() as usize;
+                        a.compare = Some((x, y, diff));
+                    }
+                    _ => return Err(format!("{opt} needs two pictures after it")),
+                }
             }
             "--lab" => { a.lab = Some(named(opt, next(i)?, "a sheet (or all, or list)")?); i += 1; }
             "--out" => { a.out = Some(named(opt, next(i)?, "a directory")?); i += 1; }
@@ -640,6 +780,17 @@ fn parse(v: &[String]) -> Result<Args, String> {
         eprintln!("--script takes pictures with its shot:PATH step: --view, --shot and --shots are passed over beside it");
         a.shots = None;
     }
+    if a.strip.is_some() && a.script.is_some() {
+        return Err("--strip is for --shot, --view and --shots: a script takes its moments with time:SECONDS and shot:PATH steps".into());
+    }
+    if (a.strip.is_some() || a.crop.is_some()) && a.shot.is_none() && a.views.is_empty() && a.shots.is_none() && a.script.is_none() {
+        return Err("--strip and --crop shape the pictures this run takes: give --shot, --view or --shots with them (or --crop with --script)".into());
+    }
+    if let Some(Crop::At(x, y, ..)) = a.crop {
+        if x >= a.size.0 || y >= a.size.1 {
+            return Err(format!("--crop: {x},{y} lies outside a picture of {} by {} (--size)", a.size.0, a.size.1));
+        }
+    }
     if a.shots.is_none() && (a.shots_compare.is_some() || !a.shots_note.is_empty()) {
         eprintln!("--shots-compare and --shots-note go with --shots and do nothing without it (two sets already shot are compared with --compare-shots A B)");
     }
@@ -675,7 +826,7 @@ fn sandbox_wanted(a: &Args) -> bool {
     if a.sandbox || a.family {
         return a.sandbox;
     }
-    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.class_map || a.script.is_some();
+    let nobody_at_it = a.shots.is_some() || a.shot.is_some() || !a.views.is_empty() || a.describe.is_some() || a.probe.is_some() || a.class_map || a.script.is_some();
     !nobody_at_it && !a.demo
 }
 
@@ -779,6 +930,13 @@ struct ShotPlan {
     default_dist: f32,
     default_look: (f32, f32),
     default_season: Option<f32>,
+    /// each picture as moments of the water: how many, how many seconds apart, from what moment
+    strip: Option<(usize, f32, f32)>,
+    /// the part of each picture kept
+    crop: Option<Crop>,
+    /// the moment of the strip to be taken next, and those taken, as they come back
+    moment: usize,
+    taken: std::sync::Arc<std::sync::Mutex<Vec<Option<Image>>>>,
 }
 
 /// A piece of news shown as it happens. It carries its own words: the list
@@ -788,6 +946,8 @@ struct ShotPlan {
 struct Toast {
     kind: String,
     title: String,
+    /// the square the news is about, if it is about one: a click on the toast goes there (Lexi 3)
+    cell: Option<usize>,
     /// what stands over it beside its kind: the month it is dated in
     when: String,
     /// when it went up, in seconds since the app started
@@ -808,7 +968,7 @@ struct Toasts {
 impl Toasts {
     /// Put up a line that is not news of the island: what became of the player's orders.
     fn say(&mut self, kind: &str, title: &str, when: &str, now: f32) {
-        self.shown.push(Toast { kind: kind.to_string(), title: title.to_string(), when: when.to_string(), since: now });
+        self.shown.push(Toast { kind: kind.to_string(), title: title.to_string(), cell: None, when: when.to_string(), since: now });
         self.fresh = true;
     }
 }
@@ -822,7 +982,7 @@ fn news_toasts(events: &[replay::Event], from: f32, to: f32, known: usize, now: 
     events
         .iter()
         .filter(|e| e.major() && e.year <= to && (e.year > from || (e.seq >= known && e.year > to - 1.0)))
-        .map(|e| Toast { kind: e.kind.clone(), title: e.title.clone(), when: clock::news_month(e.year), since: now })
+        .map(|e| Toast { kind: e.kind.clone(), title: e.title.clone(), cell: e.cell.and_then(|c| usize::try_from(c).ok()), when: clock::news_month(e.year), since: now })
         .collect()
 }
 
@@ -850,7 +1010,7 @@ struct Evergreen;
 #[derive(Resource)]
 struct SeasonMats {
     terrain: Handle<terrain::GroundMaterial>,
-    trees: Handle<StandardMaterial>,
+    trees: Handle<tree_fade::TreeMaterial>,
     rivers: Handle<StandardMaterial>,
     /// what houses and works are drawn in, and the yards and ponds that lie flat round
     /// them: winter lies on both (`built.rs`)
@@ -885,22 +1045,80 @@ struct InspectPanel;
 #[derive(Component)]
 pub struct InspectBody;
 
+/// The rolling stock's meshes (stock.rs), each van colour's its own, the couplings', and the
+/// material they share.
 #[derive(Resource)]
 struct TrainAssets {
-    mesh: Handle<Mesh>,
+    engine: Handle<Mesh>,
+    tender: Handle<Mesh>,
+    coal: Handle<Mesh>,
+    vans: Vec<Handle<Mesh>>,
+    carriage: Handle<Mesh>,
+    coupling: Handle<Mesh>,
     mat: Handle<StandardMaterial>,
 }
 
-#[derive(Resource, Default)]
-struct Rails(Vec<trains::TrainPath>);
+impl TrainAssets {
+    fn new(lk: &look::Look, meshes: &mut Assets<Mesh>, mat: Handle<StandardMaterial>) -> TrainAssets {
+        let mut add = |k: stock::Kind| meshes.add(meshkit::into_mesh(stock::mesh(k, lk)));
+        let vans = (0..lk.vehicles.wagons.len().max(1)).map(|c| add(stock::Kind::Van(c as u8))).collect();
+        TrainAssets {
+            engine: add(stock::Kind::Engine),
+            tender: add(stock::Kind::Tender),
+            coal: add(stock::Kind::Coal),
+            vans,
+            carriage: add(stock::Kind::Carriage),
+            coupling: meshes.add(meshkit::into_mesh(stock::coupling_mesh(lk))),
+            mat,
+        }
+    }
 
+    fn mesh_of(&self, k: stock::Kind) -> Handle<Mesh> {
+        match k {
+            stock::Kind::Engine => self.engine.clone(),
+            stock::Kind::Tender => self.tender.clone(),
+            stock::Kind::Coal => self.coal.clone(),
+            stock::Kind::Van(c) => self.vans[c as usize % self.vans.len()].clone(),
+            stock::Kind::Carriage => self.carriage.clone(),
+        }
+    }
+}
+
+/// The year's railway lines, and where they meet (`trains::joins`).
+#[derive(Resource, Default)]
+struct Rails(Vec<trains::TrainPath>, trains::Joins);
+
+/// A train: where its engine's nose is, on which line and how far along it, going which way and
+/// how fast; its vehicles, the engine first (stock.rs), and the entities that draw them and the
+/// couplings between them; and the track behind its nose they stand on (`trains::Trail`).
 #[derive(Component)]
 struct Train {
     path: usize,
     s: f32,
     dir: f32,
     speed: f32,
+    /// its own number, for the junctions it chooses at, and how many it has come to
+    seed: u32,
+    legs: u32,
+    /// how long it still waits at a terminus, in seconds, and whether it turns about when it has
+    turn: bool,
+    wait: f32,
+    consist: Vec<stock::Kind>,
+    bodies: Vec<Entity>,
+    couplings: Vec<Entity>,
+    trail: trains::Trail,
+    /// whether its vehicles are drawn: not while it is out of the main camera's view or too small
+    /// in it to make out (`trains::View`), when they are not placed either, but it goes on all
+    /// the same (`move_trains`)
+    shown: bool,
 }
+
+/// A vehicle of a train, or a coupling, drawn: it goes with its train (`Train`).
+#[derive(Component)]
+struct TrainPart;
+
+/// How long a train waits at a terminus before it turns back, in seconds.
+const TERMINUS_WAIT: f32 = 2.0;
 #[derive(Component)]
 struct InspectText;
 #[derive(Component)]
@@ -950,6 +1168,32 @@ fn main() {
         }
     }
     let args = parse_args();
+    if let Some((a, b, diff)) = &args.compare {
+        // no island and no window: two pictures, compared as numbers
+        let read = |p: &str| shots::load_rgba(std::path::Path::new(p));
+        match (read(a), read(b)) {
+            (Ok((wa, ha, pa)), Ok((wb, hb, pb))) if (wa, ha) == (wb, hb) => {
+                let c = shots::changes(wa, ha, &pa, &pb);
+                println!("{a} against {b}, {wa} by {ha}: {}", c.said());
+                if let Some(d) = diff {
+                    match shots::compare(std::path::Path::new(a), std::path::Path::new(b), std::path::Path::new(d)) {
+                        Ok(_) if c.any > 0 => println!("the difference, sixteen times over: {d}"),
+                        Ok(_) => println!("no difference to draw: {d} is not written"),
+                        Err(e) => eprintln!("{e}"),
+                    }
+                }
+                std::process::exit(if c.any == 0 { 0 } else { 1 });
+            }
+            (Ok((wa, ha, _)), Ok((wb, hb, _))) => {
+                eprintln!("--compare: the sizes differ, {wa} by {ha} and {wb} by {hb}");
+                std::process::exit(2);
+            }
+            (Err(e), _) | (_, Err(e)) => {
+                eprintln!("--compare: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     if let Some((a, b)) = &args.compare_shots {
         // no island and no window: two sets of pictures, compared
         let same = shots::compare_sets(a, b);
@@ -973,15 +1217,17 @@ fn main() {
         std::process::exit(if same { 0 } else { 1 });
     }
     // the look first, so a slip in a look file is told at once
-    let look = match &args.look_file {
-        Some(path) => match Look::with_file(path) {
+    // (the showcase reads a look.toml beside the game, if there is one, so a colour can be tried)
+    let look_file = args.look_file.clone().or_else(|| if args.showcase { showcase::look_file() } else { None });
+    let look = match &look_file {
+        _ if args.xray || look_file.is_some() => match Look::with(look_file.as_deref(), args.xray) {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
         },
-        None => Look::standard(),
+        _ => Look::standard(),
     };
     let look = Arc::new(look);
     if let Some(sheet) = args.lab.clone() {
@@ -1000,7 +1246,23 @@ fn main() {
         refuse_map_views(&args, |w| overlay::complaint_among(w, &goods));
     }
     let t0 = std::time::Instant::now();
-    let (r, live, families) = if args.new {
+    let mut showing = None;
+    let (r, live, families) = if args.showcase {
+        let (map, from) = showcase::map();
+        let fair = showcase::fair::plan(&map, &look.palette);
+        eprintln!("the showcase island, from {from}: {} sheets in {} districts", fair.blocks.len(), fair.districts.len());
+        if fair.overflow() > 0.0 {
+            eprintln!("showcase: the fair reaches {:.1} cells past the map's D ground", fair.overflow());
+        }
+        let r = showcase::replay(&map, &fair);
+        let names = map.names.iter().map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
+        let mut show = showcase::stage::Showcase::new(Arc::new(fair), names, from);
+        if let Some(season) = args.season {
+            show.season = season.rem_euclid(1.0);
+        }
+        showing = Some(show);
+        (r, None, None)
+    } else if args.new {
         let opening = opening(&args);
         // a check may write an autosave, but never among the player's own saved games
         if let Some(why) = opening.keep_refused(std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty())) {
@@ -1030,9 +1292,28 @@ fn main() {
             }
         }
     };
-    let g = world::build_ground(&r);
-    let slots = scatter::make_slots(&r, &g);
+    let mut g = world::build_ground(&r);
+    if let Some(show) = &showing {
+        // each swatch of ground its own through and through, square to its straight edges
+        showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
+        g.squares = show.fair.squares();
+    }
+    let mut slots = scatter::make_slots(&r, &g);
+    if let Some(show) = &showing {
+        // nothing of the island's own grows on the fair's plinths
+        showcase::fair::clear(&show.fair, &mut slots, r.w);
+    }
     let cen = network::centres(&r);
+    // everything at the showcase with a name, and where it is, now that the towns are placed
+    if let Some(show) = showing.as_mut() {
+        let towns: Vec<(String, Vec2)> = r.header.towns.iter().take(r.n_towns).map(|t| (t.name.clone(), Vec2::new(cen[t.node].0, cen[t.node].1))).collect();
+        show.found = showcase::find::everything(&show.fair, &show.names, &towns);
+        if args.list {
+            println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
+            print!("{}", showcase::find::list(&show.found));
+            std::process::exit(0);
+        }
+    }
     // a measuring tool asked for by an environment variable (newland.rs, plan.rs, rails.rs) does its work, and that is all
     if newland::maybe_report(&r, &g, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
         std::process::exit(0);
@@ -1083,6 +1364,11 @@ fn main() {
         }
         return;
     }
+    if let Some(p) = args.probe {
+        // what is drawn where, as text, then stop
+        println!("{}", probe::run(p, &r, &g));
+        return;
+    }
     // the island's land, for the opening view
     let (mut x0, mut z0, mut x1, mut z1) = (f32::MAX, f32::MAX, 0f32, 0f32);
     for c in 0..r.n {
@@ -1097,8 +1383,39 @@ fn main() {
     // a game opens over the family's home town; a replay over the whole island
     let home = families.as_ref().and_then(|f| f.player()).and_then(|p| r.header.towns.get(p.seat)).map(|t| cen[t.node]);
     let island = (((x0 + x1) * 0.5, (z0 + z1) * 0.5 + 4.0), (x1 - x0).max((z1 - z0) * 1.5) * 1.05);
-    let look_at = args.at.or(home.map(|(x, z)| (x, z + 1.0))).unwrap_or(island.0);
-    let dist = args.dist.unwrap_or(if home.is_some() { shots::PLAY_DIST } else { island.1 });
+    // the showcase opens over the fair's first districts
+    let fair_view = showing.as_ref().and_then(|s| s.fair.districts.first()).map(|d| ((d.lo.x + d.hi.x) * 0.5 + 3.0, d.hi.y + 1.0));
+    // --town: the camera on a town of the game, found by its name, as the island named it
+    let town_at = args.town.as_ref().map(|words| match town_named(&r.header.towns, words) {
+        Some(i) => {
+            let t = &r.header.towns[i];
+            let (x, z) = cen[t.node];
+            let when = if t.founded > r.y0 { format!(", founded in {}", t.founded) } else { String::new() };
+            eprintln!("--town: {}{when}, at {x:.1},{z:.1}", t.name);
+            (x, z + 1.0)
+        }
+        None => {
+            let some: Vec<&str> = r.header.towns.iter().take(12).map(|t| t.name.as_str()).collect();
+            eprintln!("--town: no town of this game is called {words:?}; its towns include {}", some.join(", "));
+            std::process::exit(1);
+        }
+    });
+    // --go: the camera on a thing at the showcase, found by its name
+    let went = match (&args.go, &showing) {
+        (Some(words), Some(show)) => match showcase::find::find(&show.found, words) {
+            Some(i) => {
+                eprintln!("--go: {}", showcase::find::full_name(&show.found, i));
+                Some(showcase::find::camera_on(&show.found[i]))
+            }
+            None => {
+                eprintln!("--go: nothing at the showcase is called {words:?}; --showcase --list lists everything there");
+                std::process::exit(1);
+            }
+        },
+        _ => None,
+    };
+    let look_at = args.at.or(town_at).or(went.map(|w| w.0)).or(home.map(|(x, z)| (x, z + 1.0))).or(fair_view).unwrap_or(island.0);
+    let dist = args.dist.or(went.map(|w| w.1)).unwrap_or(if home.is_some() || town_at.is_some() { shots::PLAY_DIST } else if fair_view.is_some() { 12.0 } else { island.1 });
     let orbit = Orbit {
         target: Vec3::new(look_at.0, world::height_at(&g, look_at.0, look_at.1).max(0.0), look_at.1),
         yaw: args.yaw.to_radians(),
@@ -1175,6 +1492,7 @@ fn main() {
         });
     }
     let headless = !views.is_empty() || args.script.is_some();
+    app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
     let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless);
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where
@@ -1191,7 +1509,7 @@ fn main() {
     } else {
         app.add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: format!("Isolated State {VERSION}"),
+                title: build_line(),
                 resolution: WindowResolution::new(args.size.0, args.size.1),
                 // the narrowest window the panels are laid out for: under 1280 the bar across the top has
                 // no room for its tabs, and under 720 the side panel and a decision's options grow short
@@ -1200,9 +1518,21 @@ fn main() {
             }),
             ..default()
         }));
+        // F11, and the window opened as it was last left (window_memory.rs; Lexi 59)
+        app.add_plugins(window_memory::plugin);
+        // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
+        app.add_plugins(window_icon::plugin);
     }
+    // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
+    pace::plugin(&mut app, args.fps, !headless);
+    // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
+    pace::in_turn(&mut app);
+    app.add_systems(Update, tell_pace.after(advance_time));
     terrain::register(&mut app);
+    // the water held still (--time), and for a strip from its first moment
+    app.insert_resource(terrain::WaterClock(args.time.or(args.strip.map(|_| 0.0))));
     built::register(&mut app);
+    tree_fade::register(&mut app);
     let mut start_overlay = overlay::MapOverlay::new(None, 0);
     if let Some(c) = args.overlay.as_deref().and_then(|w| overlay::parse(w, &r)) {
         start_overlay.choose(&c);
@@ -1236,6 +1566,7 @@ fn main() {
         .add_plugins(ideas_plate::plugin)
         .add_plugins(rulebook::plugin)
         .add_plugins(take_back::plugin)
+        .add_plugins(naming::plugin)
         .add_plugins(ground::plugin)
         .add_plugins(overlay::plugin)
         .add_plugins(traffic::plugin)
@@ -1248,7 +1579,8 @@ fn main() {
         .add_plugins(whats_new::plugin)
         .add_plugins(start_page::game_plugin)
         .insert_resource(about)
-        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
+        .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain())
+        .add_systems(Update, icons::fit_crests);
     year_systems(&mut app);
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
@@ -1267,6 +1599,10 @@ fn main() {
     if let Some(f) = families {
         app.insert_resource(f);
     }
+    if let Some(show) = showing {
+        app.insert_resource(show);
+        app.add_plugins(showcase::stage::plugin);
+    }
     if args.ground_debug {
         app.add_systems(Update, hide_all_but_ground.after(rebuild_year));
     }
@@ -1275,7 +1611,7 @@ fn main() {
     let stills = args.script.is_none() && headless;
     app.insert_resource(handover::HandOver::new(if stills { handover::Pace::Whole } else { handover::Pace::from_env() }));
     if let Some(s) = &args.script {
-        if let Err(e) = script::add(&mut app, s, args.size) {
+        if let Err(e) = script::add(&mut app, s, args.size, args.crop) {
             eprintln!("--script: {e}");
             std::process::exit(2);
         }
@@ -1286,7 +1622,7 @@ fn main() {
         // some frames for it to settle (take_shot); for the shaders no longer than this, which a busy
         // machine taking the standard shots has been given more of (`--wait` says how long)
         let wait = args.wait.unwrap_or(if args.shots.is_some() { 120.0 } else { 45.0 });
-        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at });
+        app.insert_resource(ShotPlanArgs { views, size: args.size, frames: args.frames, wait, default_dist: dist, default_look: look_at, strip: args.strip.map(|(n, step)| (n, step, args.time.unwrap_or(0.0))), crop: args.crop });
         app.add_systems(Update, take_shot.after(toasts));
         let waiting = PipelinesWaiting::default();
         app.insert_resource(waiting.clone());
@@ -1332,7 +1668,101 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     };
     let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
     let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
-    note::About { island, kept_in, folder }
+    let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
+    let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
+    let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));
+    note::About { island, settings, anew, kept_in, folder }
+}
+
+/// The town the words name (`--town`), by the name the island gave it: the first whose name is the
+/// words, in any case, else the first whose name begins with them, else the first that has them in
+/// it (Lexi, 2 December 2026: a town found by command, as the showcase finds its things).
+fn town_named(towns: &[replay::Town], words: &str) -> Option<usize> {
+    let w = words.trim().to_lowercase();
+    if w.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = towns.iter().map(|t| t.name.to_lowercase()).collect();
+    names.iter().position(|n| *n == w).or_else(|| names.iter().position(|n| n.starts_with(&w))).or_else(|| names.iter().position(|n| n.contains(&w)))
+}
+
+/// What a game was begun from, enough to begin it again: the island, its families, its land and
+/// start, the switches and settings it was made with, and its last year. Read from the saved game
+/// it goes on with, or from the command line of a new one (Lexi, 2 December 2026: a note says
+/// these, so that the island it is about can be made again without the saved game).
+#[derive(Clone, Debug, PartialEq)]
+struct Begun {
+    seed: u64,
+    families: usize,
+    new_land: bool,
+    landfall: bool,
+    switches: isostate_core::save::Switches,
+    island: isostate_core::island::Island,
+    to: Option<i64>,
+}
+
+/// The game's beginning, from its command line or the saved game it goes on with; None where that
+/// cannot be read.
+fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
+    if args.new {
+        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island, to: args.to });
+    }
+    let path = match opening(args).keeping() {
+        live::Keeping::Named(p) => p,
+        live::Keeping::Autosave => saves::autosave(seed, families),
+        live::Keeping::Trial(_) => saves::trial(seed, families),
+        live::Keeping::Session => saves::session(seed, families),
+        live::Keeping::Nowhere => return None,
+    };
+    let s = isostate_core::save::Save::from_text(&std::fs::read_to_string(path).ok()?).ok()?;
+    Some(Begun::from_save(&s))
+}
+
+impl Begun {
+    fn from_save(s: &isostate_core::save::Save) -> Begun {
+        // (a save that does not say its last year is a game to 1900)
+        let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
+        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island, to: Some(s.to.unwrap_or(1900)) }
+    }
+
+    /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
+    fn words(&self) -> String {
+        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "the settled island".to_string() }];
+        if !self.new_land {
+            w.push("the old island".into());
+        }
+        w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
+        w.push(if self.island.plain() { "the island as it comes".into() } else { self.island.words() });
+        if let Some(to) = self.to {
+            w.push(format!("played to {to}"));
+        }
+        w.join(", ")
+    }
+
+    /// The command line that begins the same game anew, a family game or a sandbox.
+    fn command(&self, family: bool) -> String {
+        let on = |b: bool| if b { "on" } else { "off" };
+        let mut c = format!("--new {} --seed {} --families {}", if family { "--family" } else { "--sandbox" }, self.seed, self.families);
+        if !self.new_land {
+            c.push_str(" --old-land");
+        }
+        if self.landfall {
+            c.push_str(" --landfall");
+        }
+        if let Some(b) = self.switches.settlers {
+            c.push_str(&format!(" --settlers {}", on(b)));
+        }
+        if let Some(b) = self.switches.ideas_by_sea {
+            c.push_str(&format!(" --ideas-by-sea {}", on(b)));
+        }
+        if !self.island.plain() {
+            c.push_str(&format!(" --island {}", self.island.words()));
+        }
+        if let Some(to) = self.to {
+            c.push_str(&format!(" --to {to}"));
+        }
+        c
+    }
 }
 
 /// `ISOSTATE_TIMING` is set: say on standard error what the heavy steps cost.
@@ -1387,6 +1817,9 @@ struct ShotPlanArgs {
     wait: f32,
     default_dist: f32,
     default_look: (f32, f32),
+    /// how many moments, how many seconds apart, from what moment (`--strip`, `--time`)
+    strip: Option<(usize, f32, f32)>,
+    crop: Option<Crop>,
 }
 
 /// The game's own systems in `Update`, in the order they run. A year comes
@@ -1400,7 +1833,7 @@ struct ShotPlanArgs {
 /// only by way of `game::next_clicks`, which comes after the pump in its chain
 /// and runs before `time_input`. A test holds it.
 fn year_systems(app: &mut App) {
-    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, labels, toasts, pick, label_clicks, inspect_panel).chain());
+    app.add_systems(Update, (ui::ui_hover, time_input, advance_time, rebuild_year, handover::feed, move_trains, seasons, camera_input, apply_camera, tree_fade::follow_camera, labels, toasts, toast_clicks, close_note, pick, label_clicks, inspect_panel).chain());
 }
 
 // ------------------------------------------------------------------ world setup
@@ -1439,6 +1872,7 @@ fn setup_world(
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut fonts: ResMut<Assets<Font>>,
+    mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
 ) {
     let (r, g) = (&data.r, &data.g);
     let lk: &Look = &look;
@@ -1461,6 +1895,9 @@ fn setup_world(
             overlay: images.add(overlay::blank(r)),
             rivers: images.add(world::timed("far rivers", || terrain::river_far(g))),
             field: year_field.clone(),
+            sea_paint: lk.sea.uniform(),
+            shore: images.add(terrain::shore_image(g)),
+            surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
         },
     });
     for chunk in terrain::terrain_chunks(g) {
@@ -1486,9 +1923,12 @@ fn setup_world(
     // trees: what is green all year as it is; the leaves of the broadleaves under a material
     // that turns with the seasons; their bare limbs, flat blades seen from both sides. The
     // leaves and the limbs of a group are shown turn about (`seasons`), so winter costs no rebuild.
-    let evergreen_mat = vertex_coloured(&mut materials, lk, lk.surfaces.foliage);
-    let tree_mat = vertex_coloured(&mut materials, lk, lk.surfaces.foliage);
-    let bare_mat = materials.add(bare_limb_material(lk));
+    // (each fades far off into the woods' canopy the ground paints there: tree_fade.rs, Lexi 86)
+    let foliage = || StandardMaterial { base_color: Color::WHITE, perceptual_roughness: lk.surfaces.foliage, reflectance: lk.surfaces.painted_reflectance, ..default() };
+    let evergreen_mat = tree_mats.add(tree_fade::material(foliage()));
+    let tree_mat = tree_mats.add(tree_fade::material(foliage()));
+    let bare_mat = tree_mats.add(tree_fade::material(bare_limb_material(lk)));
+    commands.insert_resource(tree_fade::TreeMats(vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()]));
     // houses and works (churches, farm buildings and bridges among them) are drawn in a
     // material that winter lies on; the trains keep the plain one, an engine being warm
     let phase = season_phase(&SeasonClock::default(), forced.0);
@@ -1509,8 +1949,9 @@ fn setup_world(
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, ..1, &mut drawers);
     commands.insert_resource(SeasonMats { terrain: terrain_mat, trees: tree_mat, rivers: river_mat, built: [built_mat.clone(), yards_mat.clone()], smoke: smoke_mat.clone(), forced: forced.0 });
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 1..3, &mut drawers);
-    commands.insert_resource(TrainAssets { mesh: meshes.add(meshkit::into_mesh(trains::train_mesh(lk))), mat: vc.clone() });
+    commands.insert_resource(TrainAssets::new(lk, &mut meshes, vc.clone()));
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
+    commands.insert_resource(mats);
     commands.insert_resource(Handles { year_cells, year_field, meshes: meshes_of_year, drawers });
 
     // a warm low sun from the south-west, and soft sky light; the seasons
@@ -1536,6 +1977,10 @@ fn setup_world(
             default_dist: shot.default_dist,
             default_look: shot.default_look,
             default_season: forced.0,
+            strip: shot.strip,
+            crop: shot.crop,
+            moment: 0,
+            taken: Default::default(),
         });
     }
 }
@@ -1588,7 +2033,7 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
             color: lk.haze.colour.color(),
             directional_light_color: lk.haze.sun_glow.color().with_alpha(lk.haze.sun_glow_strength),
             directional_light_exponent: lk.haze.sun_glow_tightness,
-            falloff: haze_falloff(lk, orbit.dist),
+            falloff: haze_falloff(lk, orbit_transform(orbit).translation.y),
         },
         orbit_transform(orbit),
     ));
@@ -1642,10 +2087,18 @@ fn tonemapping(t: look::Tonemap) -> Tonemapping {
     }
 }
 
-/// The haze begins and ends at multiples of the camera's distance, so it
-/// frames what is looked at from any height.
-fn haze_falloff(lk: &Look, dist: f32) -> FogFalloff {
-    FogFalloff::Linear { start: dist * lk.haze.start, end: dist * lk.haze.end }
+/// The haze, by how far a thing is across the map from the camera, whatever the camera's
+/// height (Lexi 83: from low and far off the land "looks blueish when it should be forests /
+/// grass", and the haze should not "kick in only near the ground"; until 30 November 2026 it
+/// began at 1.2 and was complete at 4 times the camera's distance from what it looked at, so a
+/// camera low and near hazed land a few cells off). The haze begins `haze.start` cells across
+/// the map and is complete at `haze.end`, as if it were measured round a cylinder about the
+/// camera: the renderer measures it from the camera straight, so each is put as far from the
+/// camera as a spot on the sea's level that many cells across lies (`height` the camera's over
+/// the sea). Everything on the map stands near that level, so for it this is the same.
+fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
+    let at = |across: f32| across.hypot(height.max(0.0));
+    FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
 }
 
 fn orbit_transform(o: &Orbit) -> Transform {
@@ -1709,7 +2162,21 @@ impl SeasonClock {
     }
 }
 
-fn season_clock(time: Res<Time>, tl: Res<Timeline>, data: Res<Data>, live: Option<Res<live::Live>>, stills: Option<Res<ShotPlanArgs>>, mut clock: ResMut<SeasonClock>) {
+#[allow(clippy::too_many_arguments)]
+fn season_clock(time: Res<Time>, tl: Res<Timeline>, data: Res<Data>, live: Option<Res<live::Live>>, stills: Option<Res<ShotPlanArgs>>, game: Option<Res<game::Game>>, mut clock: ResMut<SeasonClock>, mut held: Local<Option<f32>>) {
+    // a card that waits for the player stops the clock, which would ease the season onto the
+    // date (at a year's turn, midwinter): it holds the season where it stands instead, until the
+    // clock is played or moved (Lexi 88: "the pop-ups of choices resets the visual seasons")
+    let card = game.as_ref().is_some_and(|g| g.open.is_some());
+    if card && held.is_none() {
+        *held = Some(tl.t);
+    }
+    if let Some(at) = *held {
+        if card || (!tl.playing && (tl.t - at).abs() < 1e-4) {
+            return;
+        }
+        *held = None;
+    }
     let dated = shown_date(&tl, &data, live.as_deref(), stills.is_some()).is_some();
     clock.advance(tl.playing, tl.speed, tl.t, time.delta_secs(), dated);
 }
@@ -1746,6 +2213,8 @@ fn seasons(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
+    mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
+    (lakes, mut seas): (Option<Res<terrain::LakeWater>>, ResMut<Assets<terrain::SeaMaterial>>),
     mut sun: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut last: Local<Option<i32>>,
 ) {
@@ -1785,13 +2254,18 @@ fn seasons(
     // winter (`show_trees`). They go by the seasons' clock, as the ground and the sun do, so
     // a wood is gold, bare and green again once a round at any speed of the years, and holds
     // while paused
-    if let Some(mut m) = materials.get_mut(&sm.trees) {
-        m.base_color = leaf_tint(&look, ph);
+    if let Some(mut m) = tree_mats.get_mut(&sm.trees) {
+        m.base.base_color = leaf_tint(&look, ph);
     }
     // the rivers go to steel in the depth of winter
     if let Some(mut m) = materials.get_mut(&sm.rivers) {
         let t = look.water.river_tint(ph);
         m.base_color = Color::srgb(t[0], t[1], t[2]);
+    }
+    // and the lakes with them, drawn in the sea's water
+    if let Some(mut m) = lakes.and_then(|l| seas.get_mut(&l.0)) {
+        let t = look.water.river_tint(ph);
+        m.extension.params.tint = Vec4::new(t[0], t[1], t[2], 1.0);
     }
     let (strength, colour, stands) = sun_at(&look, ph);
     for (mut light, mut tf) in &mut sun {
@@ -1903,6 +2377,17 @@ fn time_input(keys: Res<ButtonInput<KeyCode>>, mut tl: ResMut<Timeline>, data: R
     }
 }
 
+/// The pace is told whether the game goes on by itself: the clock running, or a sandbox's run on
+/// under way (pace.rs draws fewer frames while it does not and nothing is touched).
+fn tell_pace(tl: Res<Timeline>, sandbox: Option<Res<sandbox::Sandbox>>, pace: Option<ResMut<pace::Pace>>) {
+    if let Some(mut pace) = pace {
+        let lively = tl.playing || sandbox.is_some_and(|s| s.running());
+        if pace.lively != lively {
+            pace.lively = lively;
+        }
+    }
+}
+
 fn advance_time(time: Res<Time>, mut tl: ResMut<Timeline>, data: Res<Data>, game: Res<game::Game>, live: Option<Res<live::Live>>) {
     // a card that waits for the player stops the clock, however it came to be open
     if game.modal() && tl.playing {
@@ -1923,6 +2408,36 @@ fn advance_time(time: Res<Time>, mut tl: ResMut<Timeline>, data: Res<Data>, game
 
 // ------------------------------------------------------------------ camera
 
+/// What a drag with the mouse is holding on to, from one frame to the next.
+#[derive(Default)]
+struct Drag {
+    /// a drag belongs to the map only if it started on the map: left, right
+    on_map: [bool; 2],
+    /// the spot on the ground the left button took hold of: while it is held, that spot stays
+    /// under the pointer (Lexi 1: the map ran away from the pointer at 1.5 to 2 times its speed)
+    anchor: Option<Vec3>,
+    /// where the pointer stood when the right button went down, to be put back there when it
+    /// comes up: the pointer is hidden while the view turns, rather than wandering off over the
+    /// window (Lexi 31)
+    turn_from: Option<Vec2>,
+}
+
+/// The ray from the eye of an orbit through a point of the window.
+fn orbit_ray(o: &Orbit, cam: &Camera, at: Vec2) -> Option<Ray3d> {
+    cam.viewport_to_world(&GlobalTransform::from(orbit_transform(o)), at).ok()
+}
+
+/// Where a ray meets the level plane at height `y`, if it comes down to it ahead of the eye.
+fn on_level(ray: Ray3d, y: f32) -> Option<Vec3> {
+    let dy = ray.direction.y;
+    if dy > -1e-3 {
+        return None;
+    }
+    let t = (y - ray.origin.y) / dy;
+    (t > 0.0).then(|| ray.origin + *ray.direction * t)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn camera_input(
     keys: Res<ButtonInput<KeyCode>>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -1932,37 +2447,108 @@ fn camera_input(
     mut o: ResMut<Orbit>,
     data: Res<Data>,
     ui: Res<UiState>,
-    mut on_map: Local<[bool; 2]>,
+    mut drag: Local<Drag>,
     brush: Option<Res<ground::Brush>>,
+    mut windows: Query<(&mut Window, &mut bevy::window::CursorOptions), With<bevy::window::PrimaryWindow>>,
+    cams: Query<&Camera, With<MainCam>>,
 ) {
     let dt = time.delta_secs();
-    // (with the brush in hand a drag with the left button paints, ground.rs)
-    let painting = brush.is_some_and(|b| b.in_hand());
+    // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
+    // held makes it a drag of the map again, so the view can move without putting the brush
+    // down: Lexi 7)
+    let modifier = keys.any_pressed([
+        KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::AltLeft, KeyCode::AltRight,
+    ]);
+    let painting = brush.is_some_and(|b| b.in_hand()) && !modifier;
     let fwd = Vec3::new(-o.yaw.sin(), 0.0, -o.yaw.cos());
     let right = Vec3::new(o.yaw.cos(), 0.0, -o.yaw.sin());
     let pan = o.dist * 0.0016;
-    // a drag belongs to the map only if it started on the map
+    let cam = cams.iter().next();
+    let mut window = windows.single_mut().ok();
+    let pointer = window.as_ref().and_then(|(w, _)| w.cursor_position());
     for (i, b) in [MouseButton::Left, MouseButton::Right].into_iter().enumerate() {
         if buttons.just_pressed(b) {
-            on_map[i] = !ui.hover;
+            drag.on_map[i] = !ui.hover;
         }
     }
-    if buttons.pressed(MouseButton::Left) && on_map[0] && !painting {
-        let d = motion.delta;
-        o.target -= right * d.x * pan;
-        o.target += fwd * d.y * pan;
+    // the left button takes hold of the ground under the pointer
+    if buttons.just_pressed(MouseButton::Left) {
+        drag.anchor = match (cam, pointer) {
+            (Some(cam), Some(at)) if drag.on_map[0] => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)),
+            _ => None,
+        };
     }
-    if buttons.pressed(MouseButton::Right) && on_map[1] {
+    if buttons.pressed(MouseButton::Left) && drag.on_map[0] && !painting {
+        let held = match (drag.anchor, cam, pointer) {
+            (Some(anchor), Some(cam), Some(at)) => orbit_ray(&o, cam, at).and_then(|r| on_level(r, anchor.y)).map(|hit| anchor - hit),
+            _ => None,
+        };
+        match held {
+            // a shift as long as the view is far is a pointer near the horizon: let it go
+            Some(shift) if shift.length() < o.dist * 2.0 => {
+                o.target.x += shift.x;
+                o.target.z += shift.z;
+            }
+            Some(_) => {}
+            // no hold on the ground (the pointer was over the sky, or no window): the old drag
+            None => {
+                let d = motion.delta;
+                o.target -= right * d.x * pan;
+                o.target += fwd * d.y * pan;
+            }
+        }
+    }
+    if !buttons.pressed(MouseButton::Left) {
+        drag.anchor = None;
+    }
+    // the right button turns and tilts the view, with the pointer hidden and held still; with
+    // the brush in hand it takes away instead, and Shift, Ctrl or Alt make it turn again (Lexi 55)
+    if buttons.just_pressed(MouseButton::Right) && painting {
+        drag.on_map[1] = false;
+    }
+    if buttons.just_pressed(MouseButton::Right) && drag.on_map[1] {
+        if let Some((w, c)) = window.as_mut() {
+            drag.turn_from = w.cursor_position();
+            c.visible = false;
+            c.grab_mode = bevy::window::CursorGrabMode::Locked;
+        }
+    }
+    if buttons.pressed(MouseButton::Right) && drag.on_map[1] {
         let d = motion.delta;
         o.yaw -= d.x * 0.005;
         o.pitch = (o.pitch + d.y * 0.004).clamp(0.22, 1.5);
+    }
+    if !buttons.pressed(MouseButton::Right) {
+        if let Some(from) = drag.turn_from.take() {
+            if let Some((w, c)) = window.as_mut() {
+                c.visible = true;
+                c.grab_mode = bevy::window::CursorGrabMode::None;
+                w.set_cursor_position(Some(from));
+            }
+        }
     }
     let lines = match scroll.unit {
         MouseScrollUnit::Line => scroll.delta.y,
         MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
     };
     if lines != 0.0 && !ui.hover {
+        // the wheel draws in on the spot under the pointer, which stays under it (Lexi 2);
+        // with Shift held it draws in on the middle of the view, as it always did
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        let spot = match (cam, pointer) {
+            (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
+            _ => None,
+        };
         o.dist = (o.dist * (-lines * 0.12).exp()).clamp(shots::CLOSE_DIST, shots::FURTHEST_DIST);
+        if let Some((cam, at, p)) = spot {
+            if let Some(now) = orbit_ray(&o, cam, at).and_then(|r| on_level(r, p.y)) {
+                let shift = p - now;
+                if shift.length() < o.dist * 2.0 {
+                    o.target.x += shift.x;
+                    o.target.z += shift.z;
+                }
+            }
+        }
     }
     let kp = o.dist * 0.8 * dt;
     let mut mv = Vec3::ZERO;
@@ -1978,8 +2564,33 @@ fn camera_input(
     let (w, h) = (data.r.w as f32, data.r.h as f32);
     o.target.x = o.target.x.clamp(-10.0, w + 10.0);
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
-    let ground = world::height_at(&data.g, o.target.x, o.target.z).max(0.0);
-    o.target.y += (ground - o.target.y) * (1.0 - (-8.0 * dt.max(1.0 / 30.0)).exp());
+    o.target.y += (view_level(&data.g, o.target, o.dist) - o.target.y) * (1.0 - (-3.0 * dt.max(1.0 / 30.0)).exp());
+}
+
+/// Where the view is told to be dragged at no height (Lexi 56: "it jumps up and down depending on
+/// the terrain. It should be smoother when closer to the ground and disregard the height map
+/// entirely once you're far enough away").
+const LEVEL_NEAR: f32 = 20.0;
+const LEVEL_FAR: f32 = 60.0;
+
+/// The height the view's middle eases to: the ground under it, averaged over a ring as wide as a
+/// tenth of the view's distance (a hedge or a knoll no longer lifts it), and from `LEVEL_NEAR`
+/// cells away drawn down to the sea's level, which it reaches at `LEVEL_FAR`, where the ground's
+/// shape is no longer looked at. Until 29 November 2026 it was the ground at the one point under
+/// the view's middle, eased to at once.
+fn view_level(g: &Ground, at: Vec3, dist: f32) -> f32 {
+    let far = ((dist - LEVEL_NEAR) / (LEVEL_FAR - LEVEL_NEAR)).clamp(0.0, 1.0);
+    let far = far * far * (3.0 - 2.0 * far);
+    if far >= 1.0 {
+        return 0.0;
+    }
+    let r = (dist * 0.1).clamp(0.25, 4.0);
+    let mut sum = world::height_at(g, at.x, at.z).max(0.0) * 2.0;
+    for i in 0..8 {
+        let a = i as f32 * std::f32::consts::FRAC_PI_4;
+        sum += world::height_at(g, at.x + r * a.cos(), at.z + r * a.sin()).max(0.0);
+    }
+    (sum / 10.0) * (1.0 - far)
 }
 
 fn apply_camera(
@@ -1991,7 +2602,7 @@ fn apply_camera(
 ) {
     for (e, mut t, mut fog, dof) in &mut cams {
         *t = orbit_transform(&o);
-        fog.falloff = haze_falloff(&look, o.dist);
+        fog.falloff = haze_falloff(&look, t.translation.y);
         match (tilt.0, dof) {
             (true, Some(mut d)) => {
                 d.focal_distance = o.dist;
@@ -2023,7 +2634,7 @@ const INSPECT_W: f32 = 380.0;
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
     // news as it happens, top right under the tabs
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             right: Val::Px(TOAST_RIGHT),
@@ -2041,7 +2652,7 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     // room is the column between the two, and past that its lines scroll under its title
     // (a square at the seat can list every works the family could build there)
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(TOAST_RIGHT),
@@ -2074,7 +2685,16 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
             ))
             .with_children(|p| {
                 let card = p.target_entity();
-                p.spawn((text(f, "", 20.0, INK), InspectTitle));
+                // the title, and Close, which puts the note away as Escape does (Lexi 6)
+                p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(10.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }).with_children(|row| {
+                    // the title; a town's is its name, which a click opens for typing a new one in its
+                    // place (naming.rs; Lexi 22 and 68)
+                    row.spawn((text(f, "", 20.0, INK), InspectTitle, Node { flex_shrink: 1.0, ..default() }, Interaction::default(), naming::RenameTitle));
+                    row.spawn(Node { flex_shrink: 0.0, ..default() }).with_children(|b| ui::small_button(b, f, "Close", CloseNote));
+                });
+                // MAKING: a town's chip that opens its making (town_flow.rs), at the top of the note and not
+                // under its long rows, where it was hard to find (Lexi 16)
+                p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() }, town_flow::MakingBlock));
                 ui::scroll_list(p, card, Node::default(), Node { row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, InspectBody, |p| {
                     p.spawn((text(f, "", 14.0, MUTED), InspectText));
                     // a firm's card, as terms and numbers (firm_card.rs)
@@ -2082,8 +2702,7 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), ..default() }, InspectActions));
                     // in a sandbox, what the simulation knows of the thing (inspector.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, inspector::InspectorBlock));
-                    // MAKING: a town's chip that opens its making (town_flow.rs)
-                    p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, town_flow::MakingBlock));
+
                     // and a town's ideas, in a section of their own (town_ideas.rs)
                     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, town_ideas::IdeasBlock));
                 });
@@ -2153,6 +2772,9 @@ fn labels(
     mut q: Query<(&TownLabel, &mut Node, &mut Visibility, &Children)>,
     mut boxes: Query<&Children, Without<TownLabel>>,
     mut fonts: Query<&mut TextFont>,
+    mut inks: Query<&mut TextColor>,
+    mut pills: Query<&mut BackgroundColor, With<LabelPill>>,
+    mut texts: Query<&mut Text>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
     let r = &data.r;
@@ -2173,36 +2795,61 @@ fn labels(
         let t = lab.0;
         let rank = order.iter().position(|x| x.0 == t);
         let Some(rank) = rank else {
-            *vis = Visibility::Hidden;
+            vis.set_if_neq(Visibility::Hidden);
             continue;
         };
         if rank >= max_shown {
-            *vis = Visibility::Hidden;
+            vis.set_if_neq(Visibility::Hidden);
             continue;
         }
         let (x, z) = data.cen[r.header.towns[t].node];
         let p = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0) + 0.35, z);
         match cam.world_to_viewport(cam_t, p) {
             Ok(v) => {
-                node.left = Val::Px(v.x - 110.0);
-                node.top = Val::Px(v.y - 34.0);
-                *vis = Visibility::Visible;
-                let size = 13.0 + 7.0 * (order[rank].1 / biggest).max(0.0).sqrt();
+                // (written only where they differ, as they do only while the camera moves: ui::put)
+                ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - 110.0));
+                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - 34.0));
+                vis.set_if_neq(Visibility::Visible);
+                // a city's name stands out: larger, and white on the ink (Lexi 54)
+                let city = ui::is_city(order[rank].1);
+                let size = 13.0 + 7.0 * (order[rank].1 / biggest).max(0.0).sqrt() + if city { 3.0 } else { 0.0 };
                 for c in children.iter() {
+                    if let Ok(mut bg) = pills.get_mut(c) {
+                        let want = if city { INK.with_alpha(0.88) } else { Color::srgba(0.99, 0.97, 0.92, 0.82) };
+                        if bg.0 != want {
+                            bg.0 = want;
+                        }
+                    }
                     if let Ok(inner) = boxes.get_mut(c) {
                         for tc in inner.iter() {
+                            // a town renamed by hand (naming.rs)
+                            if let Ok(mut tx) = texts.get_mut(tc) {
+                                if tx.0 != r.header.towns[t].name {
+                                    tx.0 = r.header.towns[t].name.clone();
+                                }
+                            }
                             if let Ok(mut tf) = fonts.get_mut(tc) {
-                                tf.font_size = FontSize::Px(size.round());
+                                ui::put(&mut tf, |f| &mut f.font_size, FontSize::Px(size.round()));
+                            }
+                            if let Ok(mut ink) = inks.get_mut(tc) {
+                                let want = if city { Color::WHITE } else { INK };
+                                if ink.0 != want {
+                                    ink.0 = want;
+                                }
                             }
                         }
                     }
                 }
             }
-            Err(_) => *vis = Visibility::Hidden,
+            Err(_) => {
+                vis.set_if_neq(Visibility::Hidden);
+            }
         }
     }
 }
 
+// (a toast about a place is a button: Interaction is deprecated in Bevy 0.20, see the note at the top of ui.rs)
+#[allow(deprecated)]
 fn toasts(
     mut commands: Commands,
     mut st: ResMut<Toasts>,
@@ -2253,7 +2900,7 @@ fn toasts(
         st.shown.remove(0);
     }
     let before = st.shown.len();
-    st.shown.retain(|t| now - t.since < 7.0);
+    st.shown.retain(|t| now - t.since < toast_secs(&t.kind));
     changed |= st.shown.len() != before;
     if !changed {
         return;
@@ -2268,7 +2915,7 @@ fn toasts(
     let shown = st.shown.clone();
     commands.entity(boxe).with_children(|p| {
         for e in shown.iter().rev() {
-            p.spawn((
+            let mut toast = p.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,
                     padding: UiRect::new(Val::Px(14.0), Val::Px(12.0), Val::Px(8.0), Val::Px(10.0)),
@@ -2279,13 +2926,51 @@ fn toasts(
                 BackgroundColor(PAPER),
                 BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.16), Val::Px(0.0), Val::Px(2.0), Val::Px(0.0), Val::Px(8.0)),
                 BorderColor::all(kind_colour(&e.kind)),
-            ))
-            .with_children(|q| {
+            ));
+            if let Some(c) = e.cell.filter(|&c| c < r.n) {
+                toast.insert((Interaction::default(), bevy::ui::FocusPolicy::Block, ToastPlace(c)));
+            }
+            // a town founded is a bigger moment (Lexi 53): a larger card, up twice as long, that says where a click goes
+            let founded = e.kind == "town";
+            toast.with_children(|q| {
                 q.spawn(text(f, &format!("{} \u{00b7} {}", kind_label(&e.kind), e.when), 13.0, kind_colour(&e.kind)));
-                q.spawn(text(f, &e.title, 18.0, INK));
+                q.spawn(text(f, &e.title, if founded { 23.0 } else { 18.0 }, INK));
+                if founded && e.cell.is_some_and(|c| c < r.n) {
+                    q.spawn(text(f, "Click to go and see it.", 12.5, MUTED));
+                }
             });
         }
     });
+}
+
+/// How long a toast stays up, in seconds: a town founded twice as long as other news (Lexi 53).
+fn toast_secs(kind: &str) -> f32 {
+    if kind == "town" { 14.0 } else { 7.0 }
+}
+
+/// The note on what was clicked: its Close.
+#[derive(Component)]
+struct CloseNote;
+
+#[allow(deprecated)]
+fn close_note(q: Query<&Interaction, (Changed<Interaction>, With<CloseNote>)>, mut picked: ResMut<Picked>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        (picked.what, picked.at) = (None, None);
+    }
+}
+
+/// A toast about a place: pressed, it takes the view there and opens the note on it (Lexi 3).
+#[derive(Component)]
+struct ToastPlace(usize);
+
+#[allow(deprecated)]
+fn toast_clicks(mut q: Query<(&Interaction, &ToastPlace, &mut BackgroundColor), Changed<Interaction>>, data: Res<Data>, mut o: ResMut<Orbit>, mut picked: ResMut<Picked>) {
+    for (i, t, mut bg) in &mut q {
+        bg.0 = if *i == Interaction::None { PAPER } else { ui::PAPER_2 };
+        if *i == Interaction::Pressed {
+            hand_tab::go_to(&data, &mut o, &mut picked, t.0);
+        }
+    }
 }
 
 // ------------------------------------------------------------------ headless screenshots
@@ -2302,6 +2987,7 @@ fn take_shot(
     data: Res<Data>,
     sheet: Option<Res<shots::Sheet>>,
     waiting: Res<PipelinesWaiting>,
+    mut water: ResMut<terrain::WaterClock>,
     mut patience: Local<u32>,
     mut held: Local<Option<std::time::Instant>>,
     mut gave_up: Local<Option<usize>>,
@@ -2386,8 +3072,142 @@ fn take_shot(
         plan.countdown -= 1;
         return;
     }
-    commands.spawn(Screenshot::image(plan.image.clone())).observe(save_to_disk(v.path.clone()));
-    plan.capturing = 6;
+    let Some((n, step, from)) = plan.strip else {
+        match plan.crop {
+            None => {
+                commands.spawn(Screenshot::image(plan.image.clone())).observe(save_to_disk(v.path.clone()));
+            }
+            Some(crop) => {
+                let path = v.path.clone();
+                commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| write_pictures(&path, std::slice::from_ref(&c.image), Some(crop)));
+            }
+        }
+        plan.capturing = 6;
+        return;
+    };
+    // a strip: each moment in turn, the water held there and drawn so for a few frames, then taken
+    if plan.moment < n {
+        let at = from + plan.moment as f32 * step;
+        if water.0 != Some(at) {
+            water.0 = Some(at);
+            plan.countdown = 3;
+            return;
+        }
+        let (m, taken) = (plan.moment, plan.taken.clone());
+        if m == 0 {
+            *taken.lock().unwrap() = vec![None; n];
+        }
+        commands.spawn(Screenshot::image(plan.image.clone())).observe(move |c: On<ScreenshotCaptured>| {
+            if let Some(slot) = taken.lock().unwrap().get_mut(m) {
+                *slot = Some(c.image.clone());
+            }
+        });
+        plan.moment += 1;
+        plan.countdown = 1;
+        return;
+    }
+    // then, once every moment has come back, laid side by side
+    let pictures: Option<Vec<Image>> = plan.taken.lock().unwrap().iter().cloned().collect();
+    let Some(pictures) = pictures else { return };
+    write_pictures(&v.path, &pictures, plan.crop);
+    eprintln!("{}: the water at {} seconds", v.path, (0..n).map(|m| format!("{:.2}", from + m as f32 * step)).collect::<Vec<_>>().join(", "));
+    plan.moment = 0;
+    plan.taken.lock().unwrap().clear();
+    plan.index += 1;
+    plan.countdown = (plan.frames / 3).max(8);
+}
+
+/// The most moments a strip of pictures may hold (`--strip`).
+const STRIP_MOST: usize = 16;
+
+/// The part of a picture that is kept (`--crop`): a box at X,Y, W by H, in the picture's pixels
+/// from its top left; or W by H about its middle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Crop {
+    At(u32, u32, u32, u32),
+    Middle(u32, u32),
+}
+
+impl Crop {
+    fn parse(opt: &str, s: &str) -> Result<Crop, String> {
+        let crop = if s.contains(',') {
+            let n: Vec<u32> = s.split(',').map(|v| number(opt, v)).collect::<Result<_, _>>()?;
+            match n[..] {
+                [x, y, w, h] => Crop::At(x, y, w, h),
+                _ => return Err(format!("{opt}: {s} should be X,Y,W,H, four numbers, or WxH")),
+            }
+        } else {
+            let (w, h) = pair(opt, s, 'x')?;
+            Crop::Middle(w, h)
+        };
+        match crop {
+            Crop::At(_, _, 0, _) | Crop::At(_, _, _, 0) | Crop::Middle(0, _) | Crop::Middle(_, 0) => Err(format!("{opt}: a part of a picture needs a width and a height")),
+            c => Ok(c),
+        }
+    }
+
+    /// The box within a picture `w` by `h`, kept inside it: x, y, width, height.
+    fn within(self, w: u32, h: u32) -> (u32, u32, u32, u32) {
+        let (x, y, cw, ch) = match self {
+            Crop::At(x, y, cw, ch) => (x, y, cw, ch),
+            Crop::Middle(cw, ch) => (w.saturating_sub(cw) / 2, h.saturating_sub(ch) / 2, cw, ch),
+        };
+        let (x, y) = (x.min(w.saturating_sub(1)), y.min(h.saturating_sub(1)));
+        (x, y, cw.min(w - x).max(1), ch.min(h - y).max(1))
+    }
+}
+
+/// How wide the white gap between the moments of a strip is, in pixels.
+const STRIP_GAP: usize = 4;
+
+/// Write pictures to `path`, each cut to `crop`: one alone, or several side by side, four to a
+/// row, with a white gap between them (a strip, `--strip`).
+fn write_pictures(path: &str, pictures: &[Image], crop: Option<Crop>) {
+    let cut: Vec<(usize, usize, Vec<u8>)> = pictures
+        .iter()
+        .filter_map(|img| {
+            let rgba = img.clone().try_into_dynamic().ok()?.to_rgba8();
+            let (w, h) = (rgba.width(), rgba.height());
+            let (x, y, cw, ch) = crop.map_or((0, 0, w, h), |c| c.within(w, h));
+            let px = rgba.into_raw();
+            let mut out = Vec::with_capacity((cw * ch * 4) as usize);
+            for row in y..y + ch {
+                let start = ((row * w + x) * 4) as usize;
+                out.extend_from_slice(&px[start..start + (cw * 4) as usize]);
+            }
+            Some((cw as usize, ch as usize, out))
+        })
+        .collect();
+    if cut.len() != pictures.len() || cut.is_empty() {
+        eprintln!("{path}: a picture could not be read back, and nothing was written");
+        return;
+    }
+    let (w, h) = (cut[0].0, cut[0].1);
+    // a strip says what changed from each moment to the next, so it can be read without a look
+    if cut.len() > 1 && cut.iter().all(|c| (c.0, c.1) == (w, h)) {
+        for i in 1..cut.len() {
+            let c = shots::changes(w as u32, h as u32, &cut[i - 1].2, &cut[i].2);
+            let at = c.bounds.map_or(String::new(), |(x0, y0, x1, y1)| format!(", within x {x0} to {x1}, y {y0} to {y1}"));
+            eprintln!("{path}: from moment {i} to {}: {} pixels changed enough to be seen ({:.2}%){at}", i + 1, c.seen, 100.0 * c.seen as f64 / c.pixels.max(1) as f64);
+        }
+    }
+    let across = cut.len().min(4);
+    let down = cut.len().div_ceil(4);
+    let (sw, sh) = (across * w + (across - 1) * STRIP_GAP, down * h + (down - 1) * STRIP_GAP);
+    let mut sheet = vec![255u8; sw * sh * 4];
+    for (i, (_, _, px)) in cut.iter().enumerate() {
+        let (x0, y0) = ((i % 4) * (w + STRIP_GAP), (i / 4) * (h + STRIP_GAP));
+        for row in 0..h {
+            let at = ((y0 + row) * sw + x0) * 4;
+            sheet[at..at + w * 4].copy_from_slice(&px[row * w * 4..(row + 1) * w * 4]);
+        }
+    }
+    let size = bevy::render::render_resource::Extent3d { width: sw as u32, height: sh as u32, depth_or_array_layers: 1 };
+    let image = Image::new(size, bevy::render::render_resource::TextureDimension::D2, sheet, TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::all());
+    match image.try_into_dynamic().map_err(|e| e.to_string()).and_then(|d| d.save(path).map_err(|e| e.to_string())) {
+        Ok(()) => {}
+        Err(e) => eprintln!("{path} could not be written: {e}"),
+    }
 }
 
 // ------------------------------------------------------------------ checking the ground shader
@@ -2503,10 +3323,27 @@ fn pick(
     mut picked: ResMut<Picked>,
     cards: Res<game::CardOpen>,
     pits: Res<pick::Pits>,
+    brush: Option<Res<ground::Brush>>,
+    mut right: Local<Option<f32>>,
 ) {
     // Esc on an open card puts that off and leaves the note alone
     if keys.just_pressed(KeyCode::Escape) && !cards.0 {
         picked.what = None;
+    }
+    // a right click that does not drag (which turns the view) puts the note and its ring away, as
+    // Esc does (Lexi 73); not with the Ground tool in hand, whose right button takes away
+    if buttons.just_pressed(MouseButton::Right) {
+        *right = (!ui.hover && !brush.as_ref().is_some_and(|b| b.in_hand())).then_some(0.0);
+    }
+    if buttons.pressed(MouseButton::Right) {
+        if let Some(m) = right.as_mut() {
+            *m += motion.delta.length();
+        }
+    }
+    if buttons.just_released(MouseButton::Right) {
+        if right.take().is_some_and(|m| m <= 5.0) && !cards.0 {
+            (picked.what, picked.at) = (None, None);
+        }
     }
     let Ok(window) = windows.single() else { return };
     let Some(cursor) = window.cursor_position() else { return };
@@ -2687,23 +3524,106 @@ fn inspect_panel(
     }
 }
 
-fn move_trains(time: Res<Time>, rails: Res<Rails>, mut q: Query<(&mut Train, &mut Transform)>) {
+/// The trains go on along their lines, every one of them, every frame; but only those the main
+/// camera may see, and not too small to make out (`trains::View`), have their vehicles placed and
+/// drawn (Lexi, 3 December 2026: "could you simply avoid drawing them when they're far enough
+/// away? You could still keep track of the engine position behind the scenes").
+fn move_trains(
+    time: Res<Time>,
+    rails: Res<Rails>,
+    cams: Query<(&GlobalTransform, &Projection, &Camera, &bevy::camera::primitives::Frustum), With<MainCam>>,
+    mut q: Query<&mut Train>,
+    mut parts: Query<(&mut Transform, &mut Visibility), With<TrainPart>>,
+) {
     let _frames = frames::span(frames::Sys::Traffic);
     let dt = time.delta_secs().min(0.1);
-    for (mut t, mut tf) in &mut q {
-        let Some(p) = rails.0.get(t.path) else { continue };
-        t.s += t.dir * t.speed * dt;
-        if t.s > p.len {
-            t.s = p.len;
-            t.dir = -1.0;
-        } else if t.s < 0.0 {
-            t.s = 0.0;
-            t.dir = 1.0;
+    // (with no camera, as in some tests, every train is drawn)
+    let view = cams.iter().next().and_then(|(tf, proj, cam, frustum)| {
+        let Projection::Perspective(p) = proj else { return None };
+        let height = cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32);
+        Some(trains::View { frustum, at: tf.translation(), per_cell: tree_fade::pixel_per_cell(p.fov, height) })
+    });
+    for mut t in &mut q {
+        let t = &mut *t;
+        let (_, length) = stock::spans(&t.consist);
+        let moved = step_train(t, &rails, dt, length);
+        let seen = view.as_ref().is_none_or(|v| v.sees(t.trail.back(0.0), length));
+        let back_in_view = seen && !t.shown;
+        if seen != t.shown {
+            t.shown = seen;
+            let vis = if seen { Visibility::Inherited } else { Visibility::Hidden };
+            for e in t.bodies.iter().chain(&t.couplings) {
+                if let Ok((_, mut v)) = parts.get_mut(*e) {
+                    *v = vis;
+                }
+            }
         }
-        let (pos, yaw) = p.at(t.s);
-        tf.translation = pos;
-        tf.rotation = Quat::from_rotation_y(yaw + if t.dir < 0.0 { std::f32::consts::PI } else { 0.0 });
+        if !(seen && (moved || back_in_view)) {
+            continue;
+        }
+        let (bodies, couplings) = stock::place(&t.consist, |d| t.trail.back(d));
+        for (e, (at, rot)) in t.bodies.iter().zip(bodies) {
+            if let Ok((mut tf, _)) = parts.get_mut(*e) {
+                tf.translation = at;
+                tf.rotation = rot;
+            }
+        }
+        for (e, (at, rot, len)) in t.couplings.iter().zip(couplings) {
+            if let Ok((mut tf, _)) = parts.get_mut(*e) {
+                *tf = Transform { translation: at, rotation: rot, scale: Vec3::new(len, 1.0, 1.0) };
+            }
+        }
     }
+}
+
+/// A train goes on by `dt` seconds: along its line and on at the line's end, or waiting at a
+/// terminus and then turning about. Whether its vehicles have moved.
+fn step_train(t: &mut Train, rails: &Rails, dt: f32, length: f32) -> bool {
+    if t.wait > 0.0 {
+        t.wait -= dt;
+        if t.wait > 0.0 || !t.turn {
+            return false;
+        }
+        // the engine runs round its train at the terminus: it leads from the far end now, the
+        // vehicles behind it the other way about, and the tender still behind it
+        let tail = t.trail.mark_back(length);
+        t.trail = t.trail.turned(length);
+        (t.path, t.s, t.dir) = (tail.path, tail.s, -tail.dir);
+        t.consist[2..].reverse();
+        t.bodies[2..].reverse();
+        t.turn = false;
+        return true;
+    }
+    if t.speed == 0.0 {
+        return false;
+    }
+    let Some(p) = rails.0.get(t.path) else { return false };
+    let (from, s0) = (t.path, t.s);
+    t.s += t.dir * t.speed * dt;
+    // at the end of its line: on along another that meets it there, or at a terminus a wait
+    let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
+    if let Some((end, over)) = end {
+        let edge = if end == 1 { p.len } else { 0.0 };
+        t.trail.lay(p, from, s0, edge, t.dir);
+        t.legs = t.legs.wrapping_add(1);
+        let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
+        match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n))) {
+            Some((q, e, next)) => {
+                let entry = if e == 0 { 0.0 } else { next.len };
+                (t.path, t.s, t.dir) = if e == 0 { (q, over.min(next.len), 1.0) } else { (q, (next.len - over).max(0.0), -1.0) };
+                t.trail.lay(next, q, entry, t.s, t.dir);
+            }
+            None => {
+                t.s = edge;
+                t.wait = TERMINUS_WAIT;
+                t.turn = true;
+            }
+        }
+    } else {
+        t.trail.lay(p, from, s0, t.s, t.dir);
+    }
+    t.trail.trim(length + 0.05);
+    true
 }
 
 #[cfg(test)]
@@ -3184,9 +4104,123 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--view", "--shot", "--wait", "--frames", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// Lexi 109: the most frames a second, for one run.
+    #[test]
+    fn the_frames_a_second_may_be_capped_for_a_run() {
+        assert_eq!(args("--fps 30").unwrap().fps, Some(pace::Cap::Thirty));
+        assert_eq!(args("--fps screen").unwrap().fps, Some(pace::Cap::Screen));
+        assert_eq!(args("--new").unwrap().fps, None);
+        assert!(args("--fps 144").err().unwrap().contains("30, 60 or screen"));
+    }
+
+    /// Lexi, 2 December 2026, on making the water cheaper to tweak: the water held at a moment, a
+    /// strip of moments in one picture, and only a part of a picture kept.
+    #[test]
+    fn the_water_may_be_held_still_and_pictures_taken_as_strips_and_cut() {
+        let a = args("--shot w.png --time 2.5 --strip 6,0.4 --crop 100,50,400,300").unwrap();
+        assert_eq!((a.time, a.strip, a.crop), (Some(2.5), Some((6, 0.4)), Some(Crop::At(100, 50, 400, 300))));
+        assert_eq!(args("--shot w.png --crop 300x200").unwrap().crop, Some(Crop::Middle(300, 200)));
+        // the water held still needs no picture: a game may be watched with it so
+        assert_eq!(args("--time 0").unwrap().time, Some(0.0));
+        assert!(args("--time -1").err().unwrap().contains("nought seconds or more"));
+        for bad in ["1,0.5", "17,0.5", "4,0", "4", "four,0.5"] {
+            assert!(args(&format!("--shot w.png --strip {bad}")).is_err(), "--strip {bad}");
+        }
+        for bad in ["0x200", "10,10,0,5", "1,2,3", "big"] {
+            assert!(args(&format!("--shot w.png --crop {bad}")).is_err(), "--crop {bad}");
+        }
+        // a part of a picture with no picture, or outside it, is refused
+        assert!(args("--strip 4,0.5").err().unwrap().contains("--shot, --view or --shots"));
+        assert!(args("--crop 200x100").err().unwrap().contains("--shot, --view or --shots"));
+        assert!(args("--shot w.png --size 800x600 --crop 900,10,50,50").err().unwrap().contains("outside"));
+        // a box is kept inside the picture, and the middle is the middle
+        assert_eq!(Crop::At(700, 500, 400, 400).within(800, 600), (700, 500, 100, 100));
+        assert_eq!(Crop::Middle(400, 200).within(800, 600), (200, 200, 400, 200));
+        assert_eq!(Crop::Middle(2000, 2000).within(800, 600), (0, 0, 800, 600));
+    }
+
+    /// A note says how its island was made, and the command that makes it again: from a new game's
+    /// command line as given, and read back from it the same.
+    #[test]
+    fn a_game_begun_says_how_and_begins_again_the_same() {
+        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950").unwrap();
+        let b = begun(&a, 39, 4).unwrap();
+        assert_eq!(b.words(), "from landfall, no settlers, lakes=0,rain=600, played to 1950".replace("lakes=0,rain=600", &b.island.words()));
+        let again = b.command(true);
+        assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --settlers off --island "), "{again}");
+        // the command read as a command line begins the same game
+        let a2 = args(&again).unwrap();
+        assert_eq!(begun(&a2, 39, 4), Some(b));
+        // an island as it comes says so, and a sandbox is begun as one
+        let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
+        assert_eq!(plain.words(), "the settled island, the island as it comes");
+        assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
+    }
+
+    /// A town found by its name: whole first, then its start, then a part of it, in any case.
+    #[test]
+    fn a_town_is_found_by_its_name_or_the_start_of_it() {
+        let towns: Vec<replay::Town> = ["Sandmere", "Sandford", "Kelside", "Upper Kelside"].iter().enumerate().map(|(i, n)| serde_json::from_value(serde_json::json!({"name": n, "node": i, "founded": 1700})).unwrap()).collect();
+        assert_eq!(town_named(&towns, "sandford"), Some(1));
+        assert_eq!(town_named(&towns, "Sand"), Some(0));
+        assert_eq!(town_named(&towns, " KELSIDE "), Some(2));
+        assert_eq!(town_named(&towns, "upper"), Some(3));
+        assert_eq!(town_named(&towns, "side"), Some(2));
+        assert_eq!(town_named(&towns, "Glenwick"), None);
+        assert_eq!(town_named(&towns, ""), None);
+        assert_eq!(args("--new --town Sandmere").unwrap().town.as_deref(), Some("Sandmere"));
+        assert!(args("--town").is_err() && args("--town --new").is_err());
+    }
+
+    /// Two pictures compared as numbers: how many pixels changed, how much, and where.
+    #[test]
+    fn two_pictures_are_compared_as_numbers_and_say_where_they_changed() {
+        let (w, h) = (8u32, 4u32);
+        let a = [50u8, 60, 70, 255].repeat((w * h) as usize);
+        let mut b = a.clone();
+        // two pixels changed in the top right quarter, one by too little to be seen
+        for (x, y, by) in [(6usize, 0usize, 40u8), (7, 1, 30), (0, 3, 4)] {
+            b[(y * w as usize + x) * 4] += by;
+        }
+        let c = shots::changes(w, h, &a, &b);
+        assert_eq!((c.pixels, c.any, c.seen, c.most, c.bounds), (32, 3, 2, 40, Some((6, 0, 7, 1))));
+        // the grid is four by four parts of two pixels by one: the top right part is all changed
+        assert_eq!((c.grid[0][3], c.grid[1][3], c.grid[3][0]), (0.5, 0.5, 0.0));
+        assert!(c.said().starts_with("2 of 32 pixels changed enough to be seen"), "{}", c.said());
+        assert!(shots::changes(w, h, &a, &a).said().ends_with("nothing to be seen changed"));
+        // the option reads two pictures and, if a third name follows, where to draw the difference
+        assert_eq!(args("--compare a.png b.png").unwrap().compare, Some(("a.png".into(), "b.png".into(), None)));
+        assert_eq!(args("--compare a.png b.png d.png --size 800x600").unwrap().compare, Some(("a.png".into(), "b.png".into(), Some("d.png".into()))));
+        assert!(args("--compare a.png").is_err());
+    }
+
+    /// Pictures written as a strip: each cut, four to a row, a white gap between them.
+    #[test]
+    fn a_strip_is_its_pictures_cut_and_laid_four_to_a_row() {
+        let picture = |shade: u8| {
+            let size = bevy::render::render_resource::Extent3d { width: 10, height: 8, depth_or_array_layers: 1 };
+            Image::new(size, bevy::render::render_resource::TextureDimension::D2, [shade, shade, shade, 255].repeat(80), TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::all())
+        };
+        let dir = std::env::temp_dir().join(format!("isostate-strip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("strip.png").to_string_lossy().into_owned();
+        let shades = [10u8, 60, 110, 160, 210];
+        write_pictures(&path, &shades.map(picture), Some(Crop::At(2, 1, 6, 5)));
+        let (w, h, px) = shots::load_rgba(std::path::Path::new(&path)).unwrap();
+        let at = |x: usize, y: usize| &px[(y * w as usize + x) * 4..(y * w as usize + x) * 4 + 4];
+        // five pictures 6 by 5: four across and one below, with gaps between
+        assert_eq!((w as usize, h as usize), (4 * 6 + 3 * STRIP_GAP, 2 * 5 + STRIP_GAP));
+        for (i, shade) in shades.iter().enumerate() {
+            let (x, y) = ((i % 4) * (6 + STRIP_GAP), (i / 4) * (5 + STRIP_GAP));
+            assert_eq!(at(x + 5, y + 4), [*shade, *shade, *shade, 255], "picture {i}");
+        }
+        assert_eq!(at(6, 0), [255, 255, 255, 255], "the gap");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -3197,6 +4231,15 @@ mod tests {
         assert!(line.starts_with(&format!("Isolated State {} (commit ", env!("CARGO_PKG_VERSION"))), "{line}");
         assert!(!note::COMMIT.is_empty() && line.contains(note::COMMIT), "{line}");
         assert_eq!(VERSION.split('.').count(), 3, "a version is three numbers: {VERSION}");
+    }
+
+    #[test]
+    fn the_build_is_named_with_its_branch_unless_main_and_its_commit() {
+        assert_eq!(build_line_of("0.2.0", "contrib/lexi", "4fc18fa123dd"), "Isolated State 0.2.0 \u{00b7} Lexi \u{00b7} 4fc18fa1");
+        assert_eq!(build_line_of("0.2.0", "main", "4fc18fa123dd, with changes not committed"), "Isolated State 0.2.0 \u{00b7} 4fc18fa1");
+        assert_eq!(build_line_of("0.2.0", "HEAD", "unknown"), "Isolated State 0.2.0");
+        assert_eq!(build_line_of("0.2.0", "contrib/sam-jones", "abcdef0123"), "Isolated State 0.2.0 \u{00b7} Sam Jones \u{00b7} abcdef01");
+        assert_eq!(build_line_of("0.2.0", "feature/roads", "abcdef0123"), "Isolated State 0.2.0 \u{00b7} feature/roads \u{00b7} abcdef01");
     }
 
     #[test]
@@ -3277,5 +4320,53 @@ mod tests {
         assert_eq!(season_phase(&c, None), 0.3);
         assert_eq!(season_phase(&c, Some(0.0)), 0.0);
         assert_eq!(season_phase(&c, Some(1.25)), 0.25);
+    }
+
+    #[test]
+    fn a_train_out_of_sight_runs_on_unplaced_and_is_placed_again_when_it_comes_into_view() {
+        // a line 40 cells long along x, and the camera 5 cells over its 30th cell, looking down at it
+        let paths = vec![trains::TrainPath::new(vec![Vec3::ZERO, Vec3::new(40.0, 0.0, 0.0)]).unwrap()];
+        let joins = trains::joins(&paths);
+        let cam = Transform::from_xyz(30.0, 5.0, 5.0).looking_at(Vec3::new(30.0, 0.0, 0.0), Vec3::Y);
+        let proj = PerspectiveProjection { fov: 30f32.to_radians(), aspect_ratio: 1.7, near: 0.1, far: 1000.0, ..default() };
+        let frustum = bevy::camera::CameraProjection::compute_frustum(&proj, &GlobalTransform::from(cam));
+        let mut app = App::new();
+        app.init_resource::<Time>();
+        app.world_mut().spawn((MainCam, Camera::default(), Projection::Perspective(proj), cam, GlobalTransform::from(cam), frustum));
+        // a train at the line's first cell, going along it at ten cells a second (a cell a frame)
+        let consist = stock::consist(1, 1);
+        let (_, length) = stock::spans(&consist);
+        let trail = trains::Trail::behind(&paths, &joins, 0, 1.0, 1.0, length + 0.05);
+        let (bodies, couplings) = stock::place(&consist, |d| trail.back(d));
+        let w = app.world_mut();
+        let bodies: Vec<Entity> = bodies.into_iter().map(|(at, rot)| w.spawn((Transform::from_translation(at).with_rotation(rot), Visibility::default(), TrainPart)).id()).collect();
+        let couplings: Vec<Entity> = couplings.into_iter().map(|(at, rot, _)| w.spawn((Transform::from_translation(at).with_rotation(rot), Visibility::default(), TrainPart)).id()).collect();
+        let engine = bodies[0];
+        let train = w.spawn(Train { path: 0, s: 1.0, dir: 1.0, speed: 10.0, seed: 1, legs: 0, turn: false, wait: 0.0, consist, bodies, couplings, trail, shown: true }).id();
+        app.insert_resource(Rails(paths, joins));
+        app.add_systems(Update, move_trains);
+        let frame = |app: &mut App| {
+            app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_millis(100));
+            app.update();
+        };
+        let at_first = app.world().get::<Transform>(engine).unwrap().translation;
+        // out of sight: it runs on, hidden, and its engine stays where it was put
+        for _ in 0..5 {
+            frame(&mut app);
+        }
+        let t = app.world().get::<Train>(train).unwrap();
+        assert!(!t.shown && (t.s - 6.0).abs() < 1e-3, "{} {}", t.shown, t.s);
+        assert_eq!(*app.world().get::<Visibility>(engine).unwrap(), Visibility::Hidden);
+        assert_eq!(app.world().get::<Transform>(engine).unwrap().translation, at_first);
+        // come into view (its nose at the 30th cell): shown, and its engine just behind its nose
+        for _ in 0..24 {
+            frame(&mut app);
+        }
+        let t = app.world().get::<Train>(train).unwrap();
+        let nose = t.trail.back(0.0);
+        assert!(t.shown && (nose.x - 30.0).abs() < 1e-3, "{} {nose}", t.shown);
+        assert_eq!(*app.world().get::<Visibility>(engine).unwrap(), Visibility::Inherited);
+        let drawn = app.world().get::<Transform>(engine).unwrap().translation;
+        assert!(drawn.distance(nose) < length, "the engine is drawn at {drawn}, the nose at {nose}");
     }
 }

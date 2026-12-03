@@ -38,24 +38,26 @@ use crate::{Data, MainCam, Timeline, Toasts};
 /// the Deposits view's first five kinds (`overlay::KINDS`).
 pub const KIND_WORDS: [&str; 5] = ["Coal", "Iron ore", "Clay", "Stone", "Timber"];
 /// The words of the sizes' chips, and how far each reaches from a square the
-/// brush passes over (`edits::stroke`): three, five and seven squares across.
-pub const SIZE_WORDS: [&str; 3] = ["Small", "Middling", "Large"];
-pub const SIZES: [u8; 3] = [1, 2, 3];
-const ACROSS: [&str; 3] = ["three", "five", "seven"];
+/// brush passes over (`edits::stroke`): one, three, five and seven squares
+/// across. Small was three squares until Lexi 17 ("the Small should be
+/// smaller"); the three that were are now Middling, Large and Very large.
+pub const SIZE_WORDS: [&str; 4] = ["Small", "Middling", "Large", "Very large"];
+pub const SIZES: [u8; 4] = [0, 1, 2, 3];
+const ACROSS: [&str; 4] = ["one square", "three squares", "five squares", "seven squares"];
 
 /// The tool's line: what a press or a drag will now do.
 pub fn hint(kind: usize, size: usize, lay: bool) -> String {
     let g = Ground::ALL[kind.min(Ground::ALL.len() - 1)];
     let wide = ACROSS[size.min(ACROSS.len() - 1)];
     match (g, lay) {
-        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} squares across, wherever woods may stand. The woods are cut and grow by their own rule."),
-        (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} squares across, are taken away, and no timber comes of them."),
+        (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} across, wherever woods may stand. The woods are cut and grow by their own rule. The right button takes them away; with Shift held the map moves instead."),
+        (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} across, are taken away, and no timber comes of them."),
         (_, true) => format!(
-            "Press or drag on the map: {} is laid down under the brush, {wide} squares across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays.",
+            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays. The right button takes it away; with Shift held the map moves instead.",
             g.label()
         ),
         (_, false) => format!(
-            "Press or drag on the map: the {} under the brush, {wide} squares across, is taken away. A working on it raises nothing more there, and the mines' rule gives it up once it has stood idle.",
+            "Press or drag on the map: the {} under the brush, {wide} across, is taken away. A working on it raises nothing more there, and the mines' rule gives it up once it has stood idle.",
             g.label()
         ),
     }
@@ -103,6 +105,9 @@ struct Stroke {
     kind: usize,
     size: u8,
     lay: bool,
+    /// the button the stroke is painted with: the left lays down or takes away as the tool's
+    /// chips say, the right always takes away (Lexi 55)
+    button: MouseButton,
     /// the squares the brush has passed over, in order
     squares: Vec<usize>,
     /// how rich it lays, once its first square is painted
@@ -130,7 +135,7 @@ pub struct Brush {
 }
 
 impl Brush {
-    /// The brush is in hand: a drag with the left button paints.
+    /// The brush is in hand: a drag with the left button paints, and one with the right takes away.
     pub fn in_hand(&self) -> bool {
         self.held
     }
@@ -157,8 +162,9 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The Deposits view of the kind in hand while the tool is up; the view there
-/// was before, when it is put down.
+/// The Deposits view of the kind in hand while the tool is up, held there so
+/// that nothing is painted unseen (Lexi 18: a press of M or G used to change
+/// the view under the brush); the view there was before, when it is put down.
 fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Brush>) {
     match sb.brush() {
         Some((kind, _, _)) => {
@@ -166,7 +172,7 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
             if brush.view.is_none() {
                 brush.view = Some((ov.kind, ov.deposit));
             }
-            if brush.shown != Some(kind) {
+            if brush.shown != Some(kind) || ov.kind != Some(Overlay::Deposits) || ov.deposit != kind {
                 ov.set(Some(Overlay::Deposits));
                 ov.deposit = kind;
                 brush.shown = Some(kind);
@@ -190,6 +196,7 @@ fn show_kind(sb: Res<Sandbox>, mut ov: ResMut<MapOverlay>, mut brush: ResMut<Bru
 #[allow(clippy::too_many_arguments)]
 fn paint(
     buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<(&Camera, &GlobalTransform), With<MainCam>>,
     ui: Res<UiState>,
@@ -212,6 +219,8 @@ fn paint(
     };
     let now = time.elapsed_secs();
     let (mut begin, mut next, mut release) = (false, None, false);
+    // the button a stroke begins with: a script's is the left
+    let mut button = brush.stroke.as_ref().map_or(MouseButton::Left, |s| s.button);
     if brush.scripting {
         match brush.script.pop_front() {
             Some(c) => {
@@ -221,15 +230,28 @@ fn paint(
             None => release = true,
         }
     } else {
-        begin = buttons.just_pressed(MouseButton::Left) && !ui.hover;
-        if buttons.pressed(MouseButton::Left) && (begin || brush.stroke.is_some()) {
+        // Shift, Ctrl or Alt held: the press moves the map instead (camera_input; Lexi 7)
+        let modifier = keys.any_pressed([
+            KeyCode::ShiftLeft, KeyCode::ShiftRight, KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::AltLeft, KeyCode::AltRight,
+        ]);
+        // a press of either button begins a stroke, unless one is under way
+        if brush.stroke.is_none() && !ui.hover && !modifier {
+            if buttons.just_pressed(MouseButton::Left) {
+                (begin, button) = (true, MouseButton::Left);
+            } else if buttons.just_pressed(MouseButton::Right) {
+                (begin, button) = (true, MouseButton::Right);
+            }
+        }
+        if buttons.pressed(button) && (begin || brush.stroke.is_some()) {
             next = square_under_pointer(&windows, &cams, &data);
         }
-        release = buttons.just_released(MouseButton::Left);
+        release = buttons.just_released(button);
     }
     if begin {
+        // the right button takes away, whichever way the chips say
+        let lay = lay && button == MouseButton::Left;
         match crate::sandbox::may_act(&sb, &tl, &data, &live, &game) {
-            Ok(()) => brush.stroke = Some(Stroke { kind, size: SIZES[size.min(SIZES.len() - 1)], lay, squares: Vec::new(), rich: None, before: ov.preview.clone(), cost: (0.0, 0.0) }),
+            Ok(()) => brush.stroke = Some(Stroke { kind, size: SIZES[size.min(SIZES.len() - 1)], lay, button, squares: Vec::new(), rich: None, before: ov.preview.clone(), cost: (0.0, 0.0) }),
             Err(why) => {
                 toasts.say("orders_refused", why, "By hand", now);
                 if brush.scripting {
@@ -334,7 +356,8 @@ mod tests {
             assert!(((a % 10) - (b % 10)).abs() <= 1 && ((a / 10) - (b / 10)).abs() <= 1, "{l:?}");
         }
         assert_eq!(line(7, 7, 10), vec![7]);
-        assert!(hint(0, 1, true).contains("coal is laid down") && hint(0, 1, true).contains("five squares across"));
+        assert!(hint(0, 2, true).contains("coal is laid down") && hint(0, 2, true).contains("five squares across"));
+        assert!(hint(0, 0, true).contains("one square across"));
         assert!(hint(4, 0, false).contains("no timber"));
         let at = |c: usize| format!("{}, {}", c % 10, c / 10);
         let near = |_: usize| Some("Melbourne".to_string());

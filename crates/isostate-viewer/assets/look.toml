@@ -168,6 +168,21 @@ town_roofs_far_hills = "#8f8d96"
 # take that tone and are bounded by walls of the hills' stone (field_wall)
 # where the lowland's are hedged
 close_grass_hills = "#7fb257"
+# marsh, over the open land of its parcels (terrain.wesl `marsh_ground`):
+# inland a fen of reed beds, green from June to September and dead and pale
+# as straw the rest of the year, and sedge between them, with dark pools that
+# freeze in midwinter; by the sea a saltmarsh, a low grey-green sward, browner
+# from autumn to spring, hazed with sea lavender in late summer, cut by
+# creeks of mud (the mud is a marsh's shore as well, where a beach would be)
+marsh_reed = "#8e9f6e"
+marsh_reed_winter = "#c8b07f"
+marsh_sedge = "#5f7d4d"
+marsh_pool = "#3d5d62"
+marsh_ice = "#cfdce0"
+saltmarsh = "#8b9f7d"
+saltmarsh_winter = "#9c9677"
+saltmarsh_bloom = "#a58fb8"
+mud = "#7b705b"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -180,6 +195,55 @@ deep = "#3b7fa3"
 open = "#2c5f86"
 # the foam at the water's edge and on the surf
 foam = "#f4f6f2"
+
+[water_surface]
+# How the sea and the lakes move and froth, and how clear they are
+# (src/sea.wesl; the ground paints the water by the same numbers where the
+# shore lies over it, src/terrain.wesl). A look file beside the game may
+# change any of these, and the showcase reads it again on F5. Sizes are
+# "grains": how many across one cell of the map (2 km), so more is finer.
+
+# The froth along the shore and the whitecaps step through three states, a
+# flip-book of the water's movement: how many steps a second
+steps_per_second = 1.2
+
+# The froth along the shore: blobs of a noise, how fine they are; how much
+# of the band they cover (a threshold on a noise from -1 to 1: lower covers
+# more); how white it is seen from far off, where the blobs are too small to
+# draw (keep it to what the blobs cover near: 0.41 at a threshold of 0.08,
+# or a seam shows between near and far); and how white the blobs are
+froth_grain = 30.0
+froth_threshold = 0.08
+froth_far = 0.41
+froth_white = 0.9
+# how far out from the shore its band reaches, in the water's depth, and
+# the most it reaches however far off it is seen (so a wide shallow bay is
+# not all froth)
+froth_band = 0.04
+froth_band_most = 0.06
+
+# The whitecaps on the open water: how fine, how few (a threshold as the
+# froth's: higher, fewer) and how white
+caps_grain = 20.0
+caps_threshold = 0.64
+caps_white = 0.65
+
+# The surf: bands of foam rolling in over the shallows. How fast they roll
+# in, how close together they lie (bands to a unit of depth), how white
+surf_speed = 0.12
+surf_spacing = 34.0
+surf_white = 0.7
+
+# The ripples that make the sun glint: how fine, how fast (1 as drawn), how
+# much they tilt the surface
+ripple_grain = 22.0
+ripple_speed = 1.0
+ripple_strength = 0.06
+
+# How much the water hides what is under it, over the shallows and out where
+# it is deep: 0 clear, 1 solid
+opacity_shallows = 0.5
+opacity_deep = 0.92
 
 [winter]
 # Winter on what is built: houses, works, churches, farm buildings, bridges
@@ -544,10 +608,27 @@ arch_shadow = "#8c8273"
 causeway = "#b8ac96"
 
 [vehicles]
+# the railway's rolling stock (stock.rs): an American-type engine of the 1860s,
+# its cab and its tender in green, its boiler in a blue-grey iron jacket with
+# brass domes and bands, its wheels and cowcatcher red
 engine = "#2f6b55"
 engine_black = "#2b2725"
-# a train's wagons, front to back
-wagons = ["#b5523f", "#8a6a4a", "#6f7a8a"]
+engine_jacket = "#5b6d80"
+engine_brass = "#d4a843"
+engine_red = "#a83a2c"
+# the goods vans, each painted in one of these, and their roofs
+wagons = ["#8e3b2b", "#7a5a3e", "#5e6670"]
+van_roof = "#4e4a47"
+# the coal wagons' weathered wood, and the coal
+coal_wagon = "#6d6256"
+coal = "#262422"
+# the passenger carriages, burgundy lined in gold, and their roofs
+carriage = "#6b1e2e"
+carriage_lining = "#caa14a"
+carriage_roof = "#3a3533"
+# windows, and the engine's headlamp
+window = "#33393f"
+window_lit = "#f3dfa0"
 cart_wood = "#8a5f3c"
 cart_canvas = "#efe6cf"
 cart_wheels = "#3a2c24"
@@ -625,10 +706,11 @@ colour = [0.72, 0.84, 0.93]
 sun_glow = [1.0, 0.93, 0.8]
 sun_glow_strength = 0.4
 sun_glow_tightness = 24.0
-# where the haze begins and where it is complete, as multiples of the
-# camera's distance from what it looks at
-start = 1.2
-end = 4.0
+# where the haze begins and where it is complete, in cells across the map
+# from the camera, whatever its height (an island is some 110 cells across;
+# the sea is drawn to four times as far past its edge)
+start = 70.0
+end = 260.0
 
 # ---------------------------------------------------------------- the lens
 

@@ -110,6 +110,13 @@ impl Flow {
     }
 }
 
+impl Flow {
+    /// The panel is open (the Esc card asks: ui.rs, `esc_card`).
+    pub fn is_open(&self) -> bool {
+        self.town.is_some()
+    }
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Flow>().add_systems(Startup, spawn_panel).add_systems(
         Update,
@@ -581,7 +588,7 @@ fn image(w: usize, h: usize, px: Vec<u8>) -> Image {
 // ---------------------------------------------------------------- the systems
 
 fn spawn_panel(mut commands: Commands) {
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             left: Val::Px(PANEL_LEFT),
@@ -630,20 +637,21 @@ fn card_chip(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl:
         commands.entity(e).with_children(|p| {
             p.spawn(Node { margin: UiRect::top(Val::Px(6.0)), column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
                 crate::family::chip_button(row, &f, "Making", false, INK, OpenMaking);
-                row.spawn(text(&f, "what it makes, from what, for whom", 11.5, MUTED));
+                row.spawn(text(&f, "what it makes, from what, for whom (key K)", 11.5, MUTED));
             });
         });
     }
     *drawn = Some(town);
 }
 
-/// Open from the card's chip; follow the town picked; close with Close,
-/// Escape, or when no town is picked.
+/// Open from the card's chip or with K; follow the town picked; close with
+/// Close, Escape, K, or when no town is picked.
 #[allow(clippy::too_many_arguments)]
 fn open_close(
     open: Query<&Interaction, (Changed<Interaction>, With<OpenMaking>)>,
     close: Query<&Interaction, (Changed<Interaction>, With<CloseMaking>)>,
     keys: Res<ButtonInput<KeyCode>>,
+    note: Option<Res<crate::note::NoteLine>>,
     data: Res<Data>,
     mut picked: ResMut<Picked>,
     mut flow: ResMut<Flow>,
@@ -664,7 +672,13 @@ fn open_close(
         return;
     }
     let town = town_picked(&picked);
-    if open.iter().any(|i| *i == Interaction::Pressed) {
+    // K opens the making of the town picked, and shuts it again (Lexi 15), unless a note is being typed
+    let key = keys.just_pressed(KeyCode::KeyK) && !note.is_some_and(|n| n.open());
+    if key && flow.town.is_some() {
+        flow.town = None;
+        return;
+    }
+    if open.iter().any(|i| *i == Interaction::Pressed) || (key && town.is_some()) {
         flow.town = town;
     } else if flow.town.is_some() && town.is_some() && flow.town != town {
         flow.town = town;
@@ -1328,7 +1342,7 @@ fn draw_menu(
             for item in &menu.items {
                 card.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(1.0), margin: UiRect::top(Val::Px(3.0)), ..default() }).with_children(|row| {
                     row.spawn(Node::default()).with_children(|r| crate::family::chip_button(r, &f, &item.label, false, HAND_INK, HandChip(item.clone())));
-                    row.spawn(text(&f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED }));
+                    crate::ui::money_line(row, &f, &item.line, 11.0, if item.edit.is_ok() { INK } else { MUTED });
                 });
             }
             card.spawn((Node { margin: UiRect::top(Val::Px(6.0)), ..default() }, text(&f, &menu.head, 11.0, MUTED)));

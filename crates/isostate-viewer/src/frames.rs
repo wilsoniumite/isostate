@@ -1566,6 +1566,7 @@ fn strip_draw(
     mut card: Query<&mut Visibility, With<StripCard>>,
     mut words: Query<&mut Text, With<StripText>>,
     mut looked: Local<bool>,
+    pace: Option<Res<crate::pace::Pace>>,
 ) {
     // F3, or ISOSTATE_FRAMES_STRIP=1 in the first frame
     let asked = !std::mem::replace(&mut *looked, true) && std::env::var_os("ISOSTATE_FRAMES_STRIP").is_some();
@@ -1586,7 +1587,8 @@ fn strip_draw(
     }
     // by the clock on the wall: the engine's own delta is held to a quarter of a second
     let now = Instant::now();
-    let took = strip.last.replace(now).map(|t| ms(t, now));
+    // (less the pause the pace took before the frame, pace.rs: a frame held back is not a slow one)
+    let took = strip.last.replace(now).map(|t| (ms(t, now) - pace.as_ref().map_or(0.0, |p| p.paused_ms)).max(0.0));
     let year = data.r.filled != strip.filled;
     strip.filled = data.r.filled;
     let handed = hand.sent.0 != strip.sent;

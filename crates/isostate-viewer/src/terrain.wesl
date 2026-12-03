@@ -18,6 +18,13 @@
 // their canopy, the relief shaded, the rivers as threads that keep a pixel or
 // two of width, the shore ruled with sand.
 //
+// On the new land the sea's shore is drawn smooth, finer than the mesh
+// (newland/shore.rs, sea.wesl): on its land side the ground is land, beach
+// first, however low the mesh lies, and on its sea side it is water however
+// high: where the mesh is above the tide there the sea's own sheet is under
+// the ground, so the ground paints the water itself, in the sea's colours,
+// with its foam and froth by the sea's own functions.
+//
 // Colours are mixed in sRGB, as the old CPU painter did, and turned linear at
 // the end.
 
@@ -25,7 +32,16 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     forward_io::{VertexOutput, FragmentOutput},
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    mesh_view_bindings::{view, globals},
 };
+
+// How wide a pixel is on the map, in cells, where the trees begin to go and
+// where they are gone (tree_fade.rs FADE_FROM and FADE_TO): the woods' canopy
+// is painted whole from where they have gone, so that a wood is still a wood.
+const TREES_GO_FROM: f32 = 0.018;
+const TREES_GONE: f32 = 0.04;
+// how much darker a wood is far off than its canopy's colour, the trees' shade
+const WOOD_SHADE: f32 = 0.18;
 
 // terrain.rs PatchworkParams
 struct PatchworkParams {
@@ -61,6 +77,13 @@ struct PatchworkParams {
     // 1 when the map view has cells whose tint lies on built ground only
     // (overlay.rs `Lie`): the lower half of the overlay's texture is then read
     overlay_built: f32,
+    // the showcase's row of squares of ground (world::Squares): its first
+    // corner and its far one, in cells; and each square's side, 0 for none
+    squares: vec4<f32>,
+    square_side: f32,
+    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
+    // (0 leaves the shore where the mesh crosses the tide)
+    sea_shore: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
@@ -177,9 +200,58 @@ struct LandPaint {
     town_roofs_far: vec4<f32>,
     town_roofs_far_hills: vec4<f32>,
     close_grass_hills: vec4<f32>,
+    marsh_reed: vec4<f32>,
+    marsh_reed_winter: vec4<f32>,
+    marsh_sedge: vec4<f32>,
+    marsh_pool: vec4<f32>,
+    marsh_ice: vec4<f32>,
+    saltmarsh: vec4<f32>,
+    saltmarsh_winter: vec4<f32>,
+    saltmarsh_bloom: vec4<f32>,
+    mud: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> paint: LandPaint;
+
+// The sea's colours (look.rs Sea, sea.wesl SeaPaint), for the water the ground paints.
+struct SeaPaint {
+    shallows: vec4<f32>,
+    shelf: vec4<f32>,
+    deep: vec4<f32>,
+    open: vec4<f32>,
+    foam: vec4<f32>,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var<uniform> sea_paint: SeaPaint;
+// the sea's shore drawn smooth, sixteen texels to a cell (terrain.rs shore_image)
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var shore_tex: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(111) var shore_sampler: sampler;
+
+// How the water moves and froths and how clear it is, from the look file (look.rs WaterSurface, in
+// the same order), and the clock it moves by: the game's below nought, or a moment it stands at.
+struct WaterSurface {
+    steps_per_second: f32,
+    froth_grain: f32,
+    froth_threshold: f32,
+    froth_far: f32,
+    froth_white: f32,
+    froth_band: f32,
+    froth_band_most: f32,
+    caps_grain: f32,
+    caps_threshold: f32,
+    caps_white: f32,
+    surf_speed: f32,
+    surf_spacing: f32,
+    surf_white: f32,
+    ripple_grain: f32,
+    ripple_speed: f32,
+    ripple_strength: f32,
+    opacity_shallows: f32,
+    opacity_deep: f32,
+    clock: f32,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(112) var<uniform> surface: WaterSurface;
 
 // display classes, as in world.rs
 const SEA: u32 = 0u;
@@ -248,6 +320,49 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
     let c = hash2(ix, iy + 1, s);
     let d = hash2(ix + 1, iy + 1, s);
     return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2.0 - 1.0;
+}
+
+// --- the sea's smooth shore (sea.wesl has these three word for word)
+
+// How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
+// the sea, as far as half a cell either way (newland/shore.rs SPAN).
+fn shore_at(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
+}
+
+// How near narrow water a spot is: 1 by it, 0 some 750 m from it (newland/shore.rs `by_narrow`).
+fn by_narrow(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    return textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).y;
+}
+
+// The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.
+fn edge_foam(p: vec2<f32>, out: f32, foot: f32, t: f32) -> f32 {
+    let breakup = 0.5 + 0.5 * vnoise(p.x * 9.0 + t * 0.05, p.y * 9.0, 7);
+    let edge = 1.0 - smoothstep(0.0, 0.01 + 0.6 * foot, out);
+    return edge * (0.55 + 0.45 * breakup);
+}
+
+// The stylised froth: blobs of a noise in one of three states, stepping on a little more than once
+// a second. They are of one size on the water, some 60 m across, wherever and however steeply it is
+// seen, and their edges are about a pixel soft (Lexi 103: "The animated water is too pixelated,
+// and the shimmer from far away view doesn't blend nicely with it (it also distractingly depends on
+// viewing angle)"); a second layer, finer and turned, keeps them from being square. As a pixel comes
+// to cover more of the water than a layer can be drawn in, the layer fades to what it is on the
+// whole: the fine one first, then the blobs into a still wash as white as they are on the whole
+// (`froth_far`), so the froth near and the froth far meet with no seam. The numbers are the look's
+// (`surface`).
+fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
+    let state = floor(fract(t * surface.steps_per_second / 3.0) * 3.0);
+    let grain = surface.froth_grain;
+    let turned = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * (grain * 2.3);
+    let fine = 1.0 - smoothstep(0.25, 0.6, foot * grain * 2.3);
+    let blob = 0.7 * vnoise(p.x * grain + state * 17.31, p.y * grain - state * 9.17, 23) + 0.3 * fine * vnoise(turned.x - state * 5.1, turned.y + state * 3.7, 31);
+    let soft = 0.01 + 0.7 * grain * foot;
+    let far = smoothstep(0.25, 0.6, foot * grain);
+    let edge = surface.froth_threshold;
+    return mix(smoothstep(edge - soft, edge + soft, blob), surface.froth_far, far);
 }
 
 // --- the field system (fields.rs)
@@ -523,6 +638,11 @@ struct Spot {
     frost: f32,
     // on a river's valley floor: 0..1
     flood: f32,
+    // on marsh (the core's wet ground: terrain.rs, the mesh's second texture
+    // coordinate), 0..1; and how near the sea it lies, 1 by the shore to 0 some
+    // 800 m inland, so that marsh by the sea is saltmarsh
+    marsh: f32,
+    salt: f32,
     // the field: its number, its block and cut, and the spot's distance to the
     // field's nearest edge (cells) and which way that edge lies on the map
     key: u32,
@@ -557,6 +677,9 @@ struct Spot {
     // 0 near, rising to 1 as the view draws so far off that trees and fields
     // are too small to see one by one
     far: f32,
+    // 0 where the trees stand, rising to 1 where they have gone far off into
+    // the canopy (tree_fade.rs, Lexi 86)
+    gone: f32,
     // (task A) town ground: the close the spot lies in (its parcel cut three
     // times more, world::CLOSE_LEVEL), and whether that close is open ground
     // at the town's edge and not built up (world::town_ground)
@@ -870,7 +993,8 @@ fn glade(p: vec2<f32>, deep: f32) -> f32 {
     let n = 0.5 + 0.5 * (0.7 * vnoise(q.x * 3.7, q.y * 3.7, 435) + 0.3 * vnoise(q.x * 9.1, q.y * 9.1, 437));
     let open = smoothstep(0.0, 0.07, n - mix(0.66, 0.8, deep));
     let ride = 1.0 - smoothstep(0.012, 0.03, abs(vnoise(q.x * 1.3 + 5.5, q.y * 1.3 + 2.5, 439)));
-    return max(open, ride * deep);
+    // a ride faint, a lighter trace the trees half fill (world::RIDE, Lexi 64 and 70)
+    return max(open, 0.3 * ride * deep);
 }
 
 // Rough grass and scrub: a glade, a ride, the margin of a wood or a heath.
@@ -905,15 +1029,24 @@ fn wood_floor(sp: Spot) -> vec3<f32> {
     // from far off the trees are too small to tell apart and the wood reads
     // by its canopy: darker in its depths, with a slow swell of taller and
     // lower stands (the stands scatter.rs grows the trees in)
-    let stand = 0.5 + 0.5 * vnoise(sp.p.x * 2.9 + 3.1, sp.p.y * 2.9 + 8.7, 457);
-    var canopy = mix(paint.wood_canopy.rgb, paint.wood_shade.rgb, 0.1 + 0.4 * deep * stand);
-    // in October the broadleaf woods of the low ground are gold, as their
-    // trees are, so that the far view is one tone and not gold specks on
-    // green; the conifers of the high ground keep their colour
-    let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
-    canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
-    canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph));
-    c = mix(c, canopy, sp.far);
+    // (not worked out where it does not show: near, where the trees stand, Lexi 111)
+    let by_canopy = max(sp.far, sp.gone);
+    if (by_canopy > 0.0) {
+        let stand = 0.5 + 0.5 * vnoise(sp.p.x * 2.9 + 3.1, sp.p.y * 2.9 + 8.7, 457);
+        var canopy = mix(paint.wood_canopy.rgb, paint.wood_shade.rgb, 0.1 + 0.4 * deep * stand);
+        // in October the broadleaf woods of the low ground are gold, as their
+        // trees are, so that the far view is one tone and not gold specks on
+        // green; the conifers of the high ground keep their colour
+        let broadleaf = 1.0 - 0.75 * smoothstep(0.34, 0.8, sp.h);
+        canopy = mix(canopy, paint.wood_canopy_autumn.rgb, 0.7 * broadleaf * bell(sp.ph, 0.83, 0.12));
+        // (far off, where the trees have gone into it, a wood keeps more of its green through the
+        // winter, so that it reads as a wood against the frosted fields and not as bare ground: Lexi 86)
+        canopy = mix(canopy, paint.wood_winter.rgb, 0.55 * winter(sp.ph) * (1.0 - 0.45 * by_canopy));
+        // where the trees have gone (tree_fade.rs) the canopy carries the shade they cast on one
+        // another and on the floor between them, which the trees drew while they stood
+        canopy *= 1.0 - WOOD_SHADE * sp.gone;
+        c = mix(c, canopy, by_canopy);
+    }
     // glades and rides, which the trees keep out of
     let open = glade(sp.p, deep) * (1.0 - smoothstep(0.03, 0.08, sp.foot));
     c = mix(c, rough(sp), open);
@@ -1139,6 +1272,59 @@ fn derelict(sp: Spot) -> vec3<f32> {
     return mix(paint.derelict.rgb, paint.derelict_weeds.rgb, 0.6 * weeds);
 }
 
+// ------------------------------------------------------------------ marsh
+
+// Marsh, over the open land of its parcels (Lexi, 3 December 2026: "You can start building marsh
+// land"). Inland a fen: reed beds and sedge in patches, with dark pools in the hollows ringed with
+// rushes. The reeds are green from June to September and stand dead and pale as straw the rest of
+// the year; the pools are fuller in winter and spring and freeze in midwinter. By the sea (`salt`)
+// a saltmarsh: a low grey-green sward, sea lavender in flower in late summer, cut by winding creeks
+// of mud with bare pans between. Far off each pattern settles on its average, so a marsh keeps its
+// tone from across the island.
+fn marsh_ground(sp: Spot) -> vec3<f32> {
+    let p = sp.p;
+    let ph = sp.ph;
+    let wint = winter(ph);
+    // the fen: reed and sedge in beds a few hundred metres across, the reeds' fine grain over them
+    let green = smoothstep(0.38, 0.47, ph) * (1.0 - smoothstep(0.68, 0.8, ph));
+    let reed = mix(paint.marsh_reed_winter.rgb, paint.marsh_reed.rgb, green);
+    let sedge = mix(mix(paint.marsh_sedge.rgb, paint.heath_brown.rgb, 0.45), paint.marsh_sedge.rgb, green);
+    let bedn = 0.6 * vnoise(p.x * 9.0 + 3.1, p.y * 9.0 + 7.7, 151) + 0.4 * vnoise(p.x * 23.0, p.y * 23.0, 153);
+    let beds = spots(bedn, 0.0, 23.0 * sp.foot, detail(9.0, sp.foot), 0.5);
+    var fen = mix(sedge, reed, beds);
+    fen *= 1.0 + 0.08 * vnoise(p.x * 70.0, p.y * 70.0, 155) * detail(70.0, sp.foot);
+    // the pools, a fringe of rushes round each, only well into the marsh; more of them in winter
+    // and in the spring floods
+    let pn = 0.65 * vnoise(p.x * 16.0 + 1.3, p.y * 16.0 + 5.2, 157) + 0.35 * vnoise(p.x * 41.0, p.y * 41.0, 159);
+    let thr = 0.44 - 0.07 * wint - 0.05 * bell(ph, 0.22, 0.1);
+    let dp = detail(16.0, sp.foot);
+    let deep = smoothstep(0.6, 0.85, sp.marsh);
+    let fringe = spots(pn, thr - 0.09, 41.0 * sp.foot, dp, 0.16) * deep;
+    let pool = spots(pn, thr, 41.0 * sp.foot, dp, 0.08) * deep;
+    fen = mix(fen, paint.rushes.rgb, 0.6 * fringe);
+    let water = mix(paint.marsh_pool.rgb, paint.marsh_ice.rgb, smoothstep(0.45, 0.85, wint));
+    fen = mix(fen, water, pool);
+    if (sp.salt <= 0.0) {
+        return fen;
+    }
+    // the saltmarsh: its sward, greyer and browner from autumn to spring, with the lavender's haze
+    let summer = smoothstep(0.3, 0.42, ph) * (1.0 - smoothstep(0.74, 0.86, ph));
+    var sm = mix(paint.saltmarsh_winter.rgb, paint.saltmarsh.rgb, summer);
+    sm *= 1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 161) * detail(30.0, sp.foot);
+    let lav = bell(ph, 0.6, 0.08) * spots(vnoise(p.x * 12.0 + 9.0, p.y * 12.0 + 2.0, 163), 0.1, 12.0 * sp.foot, detail(12.0, sp.foot), 0.4);
+    sm = mix(sm, paint.saltmarsh_bloom.rgb, 0.5 * lav);
+    // its creeks: winding lines of mud where a warped noise crosses nought, a few larger and many
+    // smaller; and pans of bare mud, wet and shining, between them
+    let q = p + 0.08 * vec2<f32>(vnoise(p.x * 5.0, p.y * 5.0, 165), vnoise(p.x * 5.0 + 7.0, p.y * 5.0 + 3.0, 167));
+    let c1 = abs(vnoise(q.x * 6.0, q.y * 6.0, 169));
+    let c2 = abs(vnoise(q.x * 17.0, q.y * 17.0, 171));
+    let creeks = max(spots(-c1, -0.05, 9.0 * sp.foot, detail(40.0, sp.foot), 0.05), 0.8 * spots(-c2, -0.045, 25.0 * sp.foot, detail(110.0, sp.foot), 0.04));
+    let pans = spots(vnoise(p.x * 26.0 + 4.0, p.y * 26.0 + 8.0, 173), 0.62, 26.0 * sp.foot, detail(26.0, sp.foot), 0.03);
+    sm = mix(sm, mix(paint.mud.rgb, paint.marsh_ice.rgb, 0.25), 0.8 * pans);
+    sm = mix(sm, paint.mud.rgb, creeks);
+    return mix(fen, sm, sp.salt);
+}
+
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
     var c: vec3<f32>;
     // just outside a wood, and outside a heath where the plough comes up to
@@ -1197,7 +1383,15 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
         }
         default: { c = rough(sp); }
     }
+    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh
+    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH)) {
+        c = mix(c, marsh_ground(sp), smoothstep(0.3, 0.75, sp.marsh));
+    }
     var frost = sp.frost;
+    // the frost lies on a wood's floor, which the canopy hides far off: the treetops take little
+    if (cls == WOOD) {
+        frost *= 1.0 - 0.85 * max(sp.far, sp.gone);
+    }
     if ((cls == URBAN && !sp.town_open) || cls == WORKS) {
         frost *= 0.6;
     } else if (cls != FARM && cls != PASTURE) {
@@ -1383,7 +1577,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Everything that needs screen-space derivatives comes first, while the
     // control flow is still uniform.
     let foot = max(length(dpdx(p)), length(dpdy(p)));
+    // and the pixel's narrow side: seen from low, a pixel's footprint is long down the view and
+    // narrow across it (the river threads, Lexi 83)
+    let thin = min(length(dpdx(p)), length(dpdy(p)));
     let hf = max(fwidth(h), 1e-5);
+    // the sea's smooth shore (on the new land): 1 on its sea side, 0 on its land side, the edge
+    // a pixel soft; and on the old kind of island nothing
+    let s = shore_at(p);
+    let sw = max(fwidth(s), 1e-5);
+    let sea_side = clamp(-s / sw + 0.5, 0.0, 1.0) * ground.sea_shore;
+    // by narrow water, the land a beach's width back from its shore is land however low the mesh
+    // lies there (the mesh drew narrow water wider than it is drawn)
+    // (read once: the salt of a marsh by the shore wants it too)
+    let narrow = by_narrow(p);
+    let banks = smoothstep(0.015, 0.04, s) * narrow * ground.sea_shore;
 
     // the parcel here (fields::parcel)
     let bl = locate(to_block(p));
@@ -1392,7 +1599,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // its class this year and what does not change about it, from the parcel
     // textures (world::Land::index): the CPU decides the class of every
     // parcel (world::year_land) and the shader only looks it up
-    let pt = parcel_texel(bl.i, bl.j, pc.id);
+    // in one of the showcase's squares, what the ground is is read at the
+    // square's middle, so that it is one kind to its straight edges
+    // (world::Squares, world::place_at)
+    var cp = p;
+    var pt = parcel_texel(bl.i, bl.j, pc.id);
+    if (ground.square_side > 0.0 && p.x >= ground.squares.x && p.y >= ground.squares.y && p.x < ground.squares.z && p.y < ground.squares.w) {
+        cp = ground.squares.xy + (floor((p - ground.squares.xy) / ground.square_side) + 0.5) * ground.square_side;
+        let cbl = locate(to_block(cp));
+        let cpc = cut(cbl, whole, 0u, PARCEL_LEVEL);
+        pt = parcel_texel(cbl.i, cbl.j, cpc.id);
+    }
     let yp = textureLoad(year_parcels, pt, 0);
     let fp = textureLoad(fixed_parcels, pt, 0);
     let own_cls = u32(round(yp.x * 255.0));
@@ -1429,7 +1646,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // the line, as the grass below it has gone rough toward it
             heathy = 0.5 + 0.5 * smoothstep(0.0, 0.12, above);
         } else {
-            let f = textureSampleLevel(land_field, land_field_sampler, edge_warp(p) / vec2<f32>(ground.width, ground.height), 0.0).rg + vec2<f32>(edge_fray(p));
+            let f = textureSampleLevel(land_field, land_field_sampler, edge_warp(cp) / vec2<f32>(ground.width, ground.height), 0.0).rg + vec2<f32>(edge_fray(cp));
             wooded = wood_depth(f.x);
             heathy = clamp(f.y, 0.0, 1.0);
             let under = u32(round(yp.w * 255.0));
@@ -1494,8 +1711,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     // sea floor below -0.004, beach up to 0.022, land above; a river's valley
     // floor is land however low it lies
-    let landk = max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x));
-    let wetk = clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0);
+    // (on the new land, the sea's smooth shore decides which side is the sea's: the mesh's height
+    // the rest, the beach and the land behind it)
+    let landk = max(max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)), banks) * (1.0 - sea_side);
+    let wetk = mix(clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0), sea_side, ground.sea_shore);
     let depth_w = clamp(-h, 0.0, 1.0);
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
@@ -1507,10 +1726,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // how far off the view is: 0 at play distance, 1 from where the whole
     // island is seen
     let far = smoothstep(0.012, 0.05, foot);
+    // how far the trees here have gone, by the same measure as theirs (tree_fade.wesl)
+    let per_cell = 2.0 / (view.clip_from_view[1][1] * view.viewport.w);
+    let gone = smoothstep(TREES_GO_FROM, TREES_GONE, distance(in.world_position.xyz, view.world_position) * per_cell);
     if (wetk < 1.0) {
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
         var top = mix(paint.beach_wet.rgb, paint.beach.rgb, smoothstep(0.0, 0.012, h));
         top = mix(top, paint.shingle.rgb, smoothstep(0.5, 1.2, slope) * (1.0 - ground.soft_shore));
+        // a marsh's shore is mud, not sand (and where there is no marsh, which is most of the
+        // island, its noise is not worked out: Lexi 111)
+        if (in.uv.y > 0.3) {
+            top = mix(top, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175)), smoothstep(0.3, 0.75, in.uv.y));
+        }
         if (landk > 0.0) {
             let winter_k = winter(ph);
             var sp: Spot;
@@ -1524,6 +1751,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.snow = clamp((h - 1.75 + 0.55 * winter_k + 0.12 * snow_n) / 0.45, 0.0, 1.0) * (1.0 - 0.5 * sp.rock);
             sp.frost = winter_k * clamp(0.36 + 0.2 * swell + 0.12 * h, 0.0, 0.62);
             sp.flood = in.uv.x;
+            sp.marsh = in.uv.y;
+            // (by the sea's shore, or by narrow water, which is the sea's too; only a marsh asks)
+            sp.salt = 0.0;
+            if (sp.marsh > 0.0) {
+                sp.salt = max(1.0 - smoothstep(0.1, 0.4, s), 0.8 * narrow) * ground.sea_shore;
+            }
             sp.key = field_key(bl, leaf);
             sp.bl = bl;
             sp.leaf = leaf;
@@ -1540,6 +1773,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.enclosed = 1.0 - smoothstep(-0.1, -0.01, above);
             sp.climb = smoothstep(-0.3, 0.0, above);
             sp.far = far;
+            sp.gone = gone;
             // (task A) on town ground, the close and whether it is built up:
             // a bit for each of a parcel's eight closes, in the year's texture
             // (where a parcel of open land has what it is farmed as)
@@ -1576,14 +1810,33 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     col *= 1.0 + 0.2 * far * facing * dry;
     // A river keeps its line to the sea as a thread that is never thinner
     // than a pixel or two, wider for a great river than for a stream; up
-    // close the river's own water is all there is.
+    // close the river's own water is all there is. The pixel is taken between
+    // its long side and its narrow one: held to its long side, as until 30
+    // November 2026, every stream seen from low and far was a band many pixels
+    // wide, and the land between them went blue (Lexi 83); held to its narrow
+    // side they all but went.
     let rv = textureSampleLevel(river_far, river_far_sampler, p / vec2<f32>(ground.width, ground.height), 0.0);
-    let thread_w = foot * (0.25 + 0.9 * rv.g);
-    let thread = (1.0 - smoothstep(thread_w, thread_w + foot, rv.r * 0.25)) * smoothstep(0.02, 0.045, foot);
+    let px = sqrt(foot * thin);
+    let thread_w = px * (0.25 + 0.9 * rv.g);
+    let thread = (1.0 - smoothstep(thread_w, thread_w + px, rv.r * 0.25)) * smoothstep(0.02, 0.045, px);
     col = mix(col, paint.river_thread.rgb, 0.85 * thread * dry);
-    // And the shore is ruled with a pale line of sand that holds its width.
-    let shore = (1.0 - smoothstep(0.7, 1.7, abs(h - 0.014) / hf)) * far;
+    // And the shore is ruled with a pale line of sand that holds its width (on the new land, just
+    // inside its smooth shore).
+    let off_shore = select(abs(h - 0.014) / hf, abs(s - 1.2 * sw) / sw, ground.sea_shore > 0.0);
+    let shore = (1.0 - smoothstep(0.7, 1.7, off_shore)) * far;
     col = mix(col, paint.shore_far.rgb, 0.6 * shore);
+    // Where the sea's smooth shore lies over ground the mesh has above the tide, the sea's sheet is
+    // under the ground there, and the ground paints the water: the shallows over sand as the sea
+    // draws them, with the sea's foam at the edge and its froth (sea.wesl).
+    let painted = sea_side * clamp(h / hf + 0.5, 0.0, 1.0);
+    if (painted > 0.0) {
+        // (the game's clock, or the moment the water is held at: `--time`)
+    let t = select(globals.time, surface.clock, surface.clock >= 0.0);
+        var water = mix(paint.seabed_sand.rgb, sea_paint.shallows.rgb, 0.5);
+        let white = max(edge_foam(p, max(-s, 0.0), foot, t), froth_at(p, foot, t) * surface.froth_white);
+        water = mix(water, sea_paint.foam.rgb, clamp(white, 0.0, 1.0));
+        col = mix(col, water, painted);
+    }
     // a map overlay, when one is chosen; without one nothing here runs
     if (ground.overlay > 0.0) {
         let on_built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);

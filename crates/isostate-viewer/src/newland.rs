@@ -18,12 +18,14 @@
 //! meeting place on dry and level ground (`middles`).
 
 mod ground;
+pub mod marsh;
 mod middles;
 #[cfg(test)]
 mod on_islands;
 pub mod passing;
 #[cfg(test)]
 mod passing_tests;
+pub mod shore;
 
 pub use ground::{ground, metres, rise, Laid, CELL_M, RELIEF};
 

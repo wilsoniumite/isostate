@@ -26,7 +26,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Startup, setup).add_systems(Update, (place, sail).chain());
 }
 
-fn boat_mesh(lk: &Look) -> Builder {
+pub(crate) fn boat_mesh(lk: &Look) -> Builder {
     let mut b = Builder::default();
     let hull = *lk.vehicles.boat_hull;
     let deck = *lk.vehicles.boat_deck;

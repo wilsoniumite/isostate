@@ -1,4 +1,17 @@
-//! Little trains running up and down the railway lines.
+//! Little trains running on the railway lines. A line runs from one junction
+//! or end of the track to the next; a train that comes to a junction goes on
+//! along one of the other lines that meet there, chosen at random, and turns
+//! back only at the end of the track, a terminus, where it waits a little first
+//! (Lexi's note 76, on her branch `contrib/lexi`: "give them nodes … and
+//! randomly go between them rather than just bouncing back and forth between
+//! the same two intersections").
+//!
+//! A train is an engine, its tender and a few vehicles behind them, each its
+//! own (stock.rs; Lexi 104). Its vehicles stand on the track behind its nose,
+//! which it lays as it goes, across junctions (`Trail`); at a terminus the
+//! engine runs round its train and leads it back the other way.
+
+use std::collections::VecDeque;
 
 use bevy::math::Vec3;
 
@@ -30,6 +43,53 @@ impl TrainPath {
     }
 }
 
+/// Where the lines meet: for each line's start (`[0]`) and end (`[1]`), the
+/// other lines' ends at the same place, as (line, which end).
+pub type Joins = Vec<[Vec<(usize, usize)>; 2]>;
+
+/// How near two lines' ends are to be taken for the same junction, in cells.
+const MEET: f32 = 0.05;
+
+/// The junctions of a year's lines (`Joins`).
+pub fn joins(paths: &[TrainPath]) -> Joins {
+    let end = |p: &TrainPath, e: usize| {
+        let v = if e == 0 { p.pts[0] } else { p.pts[p.pts.len() - 1] };
+        bevy::math::Vec2::new(v.x, v.z)
+    };
+    (0..paths.len())
+        .map(|a| {
+            [0, 1].map(|ea| {
+                let here = end(&paths[a], ea);
+                (0..paths.len()).flat_map(|b| [0, 1].map(move |eb| (b, eb))).filter(|&(b, eb)| (b, eb) != (a, ea) && end(&paths[b], eb).distance(here) < MEET).collect()
+            })
+        })
+        .collect()
+}
+
+/// Where a train goes on to at the `end` of line `path`: one of the other
+/// lines that meet there, the `pick`th of them round, as (line, the end it
+/// comes in at). Not one that would send it back the way it came, turning by
+/// more than a right angle and a little, unless there is no other. None at the
+/// end of the track, where it turns back.
+pub fn onward(paths: &[TrainPath], joins: &Joins, path: usize, end: usize, pick: u32) -> Option<(usize, usize)> {
+    let ways = joins.get(path)?.get(end)?;
+    if ways.is_empty() {
+        return None;
+    }
+    // the way the train heads, coming in at an end and going out from one, over the last or first stretch of a line
+    let flat = |v: Vec3| bevy::math::Vec2::new(v.x, v.z).normalize_or_zero();
+    let reach = |p: &TrainPath| p.len.min(0.15);
+    let p = paths.get(path)?;
+    let coming = if end == 1 { flat(p.at(p.len).0 - p.at(p.len - reach(p)).0) } else { flat(p.at(0.0).0 - p.at(reach(p)).0) };
+    let going = |&(q, e): &(usize, usize)| {
+        let q = &paths[q];
+        if e == 0 { flat(q.at(reach(q)).0 - q.at(0.0).0) } else { flat(q.at(q.len - reach(q)).0 - q.at(q.len).0) }
+    };
+    let ahead: Vec<(usize, usize)> = ways.iter().copied().filter(|w| going(w).dot(coming) > -0.2).collect();
+    let ways = if ahead.is_empty() { ways.clone() } else { ahead };
+    Some(ways[pick as usize % ways.len()])
+}
+
 /// `ISOSTATE_TRAINS_AT=X,Z;X,Z`: for pictures of trains on the line. Each
 /// spot of the map named is answered with the line that passes nearest it
 /// and how far along that line the spot is, so that a train can be put
@@ -59,6 +119,12 @@ pub fn pinned(paths: &[TrainPath]) -> Option<Vec<(usize, f32)>> {
         out.extend(best.map(|b| (b.1, b.2)));
     }
     Some(out)
+}
+
+/// The trains' lines of a year's railway (`rails::train_paths`), for the tests.
+#[cfg(test)]
+pub fn rail_paths_of(ry: &crate::rails::RailYear) -> Vec<TrainPath> {
+    crate::rails::train_paths(ry)
 }
 
 /// Railway lines for year k, along the graded track of rails.rs, so the trains
@@ -241,22 +307,218 @@ impl TrainPath {
     }
 }
 
-/// A locomotive and three wagons, pointing along +x, centred on the engine.
-pub fn train_mesh(lk: &Look) -> Builder {
-    let mut b = Builder::default();
-    let green = *lk.vehicles.engine;
-    let black = *lk.vehicles.engine_black;
-    b.block(Vec3::new(0.008, 0.0, 0.0), 0.05, 0.02, 0.02, 0.0, green, Some(green), 0.0);
-    b.block(Vec3::new(-0.014, 0.0, 0.0), 0.016, 0.022, 0.034, 0.0, green, Some(black), 0.0);
-    b.frustum(Vec3::new(0.026, 0.02, 0.0), 0.0045, 0.0055, 0.016, 6, black, Some(black));
-    b.ball(Vec3::new(0.036, 0.048, 0.0), 0.009, 0.007, 6, 3, *lk.smoke.steam, 0.3);
-    b.ball(Vec3::new(0.05, 0.056, 0.004), 0.007, 0.006, 6, 3, *lk.smoke.puff, 1.1);
-    for (i, c) in lk.vehicles.wagons.iter().enumerate() {
-        let x = -0.05 - 0.036 * i as f32;
-        b.block(Vec3::new(x, 0.0, 0.0), 0.03, 0.019, 0.018, 0.0, **c, Some(**c), 0.0);
-    }
-    b
+/// A point of the track a train has gone over: where it is, on which line and how far along it,
+/// and which way along that line the train went.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub at: Vec3,
+    pub path: usize,
+    pub s: f32,
+    pub dir: f32,
 }
+
+/// The track behind a train's nose, the nose first: what its vehicles stand on (Lexi 104: "make it
+/// so a train puts these together with bendable connections ... and that the trains handle curves
+/// of the track well"). It is laid as the nose goes, the line's own corners and the nose's place,
+/// on across a junction to the next line, and kept a little longer than the train.
+#[derive(Clone, Debug, Default)]
+pub struct Trail {
+    pub marks: VecDeque<Mark>,
+}
+
+impl Trail {
+    fn push(&mut self, m: Mark) {
+        match self.marks.front_mut() {
+            Some(f) if f.at.distance(m.at) < 1e-6 => *f = m,
+            _ => self.marks.push_front(m),
+        }
+    }
+
+    /// Lay the track the nose has gone over on line `path` (`p`), from `s0` to `s1`, going along
+    /// the line by `dir`: the line's corners passed, in the order passed, and the nose's place.
+    pub fn lay(&mut self, p: &TrainPath, path: usize, s0: f32, s1: f32, dir: f32) {
+        let mark = |s: f32, at: Vec3| Mark { at, path, s, dir };
+        if s1 >= s0 {
+            for i in 0..p.pts.len() {
+                if p.cum[i] > s0 && p.cum[i] < s1 {
+                    self.push(mark(p.cum[i], p.pts[i]));
+                }
+            }
+        } else {
+            for i in (0..p.pts.len()).rev() {
+                if p.cum[i] < s0 && p.cum[i] > s1 {
+                    self.push(mark(p.cum[i], p.pts[i]));
+                }
+            }
+        }
+        self.push(mark(s1, p.at(s1).0));
+    }
+
+    /// Keep the trail `keep` long behind the nose, and no longer.
+    pub fn trim(&mut self, keep: f32) {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            along += self.marks[i - 1].at.distance(self.marks[i].at);
+            if along >= keep {
+                self.marks.truncate(i + 1);
+                return;
+            }
+        }
+    }
+
+    /// The mark `d` behind the nose, its place along its line found between the two marks about it
+    /// when they are on one line (else the nearer of them); past the trail's end, its last.
+    pub fn mark_back(&self, d: f32) -> Mark {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            let (a, b) = (self.marks[i - 1], self.marks[i]);
+            let seg = a.at.distance(b.at);
+            if along + seg >= d && seg > 0.0 {
+                let t = ((d - along) / seg).clamp(0.0, 1.0);
+                if a.path == b.path {
+                    return Mark { at: a.at.lerp(b.at, t), path: b.path, s: a.s + (b.s - a.s) * t, dir: b.dir };
+                }
+                return if t < 0.5 { a } else { b };
+            }
+            along += seg;
+        }
+        self.marks.back().copied().unwrap_or(Mark { at: Vec3::ZERO, path: 0, s: 0.0, dir: 1.0 })
+    }
+
+    /// The point of the track `d` behind the nose; past the trail's end, straight on along its
+    /// last stretch.
+    pub fn back(&self, d: f32) -> Vec3 {
+        let mut along = 0.0;
+        for i in 1..self.marks.len() {
+            let (a, b) = (self.marks[i - 1].at, self.marks[i].at);
+            let seg = a.distance(b);
+            if along + seg >= d && seg > 0.0 {
+                return a.lerp(b, ((d - along) / seg).clamp(0.0, 1.0));
+            }
+            along += seg;
+        }
+        match (self.marks.len(), self.marks.back()) {
+            (n, Some(last)) if n >= 2 => {
+                let before = self.marks[n - 2].at;
+                last.at + (last.at - before).normalize_or_zero() * (d - along).max(0.0)
+            }
+            (_, Some(last)) => last.at,
+            _ => Vec3::ZERO,
+        }
+    }
+
+    /// The trail turned about `d` behind the nose, as a train turns at a terminus with its engine
+    /// at the other end: the track from there to the nose, the other way, gone over the other way.
+    pub fn turned(&self, d: f32) -> Trail {
+        let tail = self.mark_back(d);
+        let mut kept = vec![];
+        let mut along = 0.0;
+        for i in 0..self.marks.len() {
+            if i > 0 {
+                along += self.marks[i - 1].at.distance(self.marks[i].at);
+            }
+            if along >= d {
+                break;
+            }
+            kept.push(self.marks[i]);
+        }
+        kept.push(tail);
+        Trail { marks: kept.into_iter().rev().map(|m| Mark { dir: -m.dir, ..m }).collect() }
+    }
+
+    /// A trail laid back from a train's nose at `s` along line `path`, going along it by `dir`,
+    /// `length` long: back along the line, and at a junction on along the line that goes on
+    /// straightest from it, as the train would have come.
+    pub fn behind(paths: &[TrainPath], joins: &Joins, path: usize, s: f32, dir: f32, length: f32) -> Trail {
+        let mut out = Trail::default();
+        let (mut p, mut s, mut dir) = (path, s, dir);
+        let mut along = 0.0;
+        let mut last: Option<Vec3> = None;
+        for _ in 0..32 {
+            let Some(line) = paths.get(p) else { break };
+            // back along the line, toward its start if the train goes up it
+            let end = if dir > 0.0 { 0.0 } else { line.len };
+            let mut pts: Vec<(f32, Vec3)> = vec![(s, line.at(s).0)];
+            if dir > 0.0 {
+                pts.extend((0..line.pts.len()).rev().filter(|&i| line.cum[i] < s).map(|i| (line.cum[i], line.pts[i])));
+            } else {
+                pts.extend((0..line.pts.len()).filter(|&i| line.cum[i] > s).map(|i| (line.cum[i], line.pts[i])));
+            }
+            for (ps, at) in pts {
+                if let Some(l) = last {
+                    along += l.distance(at);
+                }
+                if last.is_none_or(|l| l.distance(at) > 1e-6) {
+                    out.marks.push_back(Mark { at, path: p, s: ps, dir });
+                }
+                last = Some(at);
+                if along >= length {
+                    return out;
+                }
+            }
+            // on at the junction behind, along the line that goes on straightest
+            let e = if end == 0.0 { 0 } else { 1 };
+            let n = line.pts.len();
+            if n < 2 {
+                break;
+            }
+            let into = if e == 0 { line.pts[0] - line.pts[1] } else { line.pts[n - 1] - line.pts[n - 2] }.normalize_or_zero();
+            let next = joins.get(p).map(|j| &j[e]).and_then(|cands| {
+                cands.iter().copied().max_by(|&(a, ae), &(b, be)| {
+                    let out_of = |q: usize, qe: usize| {
+                        let l = &paths[q];
+                        let m = l.pts.len();
+                        if m < 2 {
+                            return -2.0;
+                        }
+                        if qe == 0 { l.pts[1] - l.pts[0] } else { l.pts[m - 2] - l.pts[m - 1] }.normalize_or_zero().dot(into)
+                    };
+                    out_of(a, ae).total_cmp(&out_of(b, be))
+                })
+            });
+            let Some((q, qe)) = next else { break };
+            // (the train came along that line toward the junction)
+            (p, s, dir) = if qe == 0 { (q, 0.0, -1.0) } else { (q, paths[q].len, 1.0) };
+        }
+        out
+    }
+}
+
+/// How many pixels long a train is drawn at the least: further off it is not drawn, nor are its
+/// vehicles placed (it is then a fifth of a pixel wide). A train of the shortest make-up, some 0.14
+/// of a cell, goes some 85 cells off with the game's camera on a picture 1000 pixels high, beyond
+/// where the trees have gone into the woods (`tree_fade::FADE_TO`).
+pub const SEEN_PIXELS: f32 = 3.0;
+
+/// What a train must be in to be drawn: the main camera's view, where it stands, and how wide a
+/// pixel is on the map for each cell of distance from it (`tree_fade::pixel_per_cell`).
+pub struct View<'a> {
+    pub frustum: &'a bevy::camera::primitives::Frustum,
+    pub at: Vec3,
+    pub per_cell: f32,
+}
+
+impl View<'_> {
+    /// Whether a train of this `length` whose nose is `at` is worth drawing (Lexi, 3 December
+    /// 2026: "could you simply avoid drawing them when they're far enough away?"): some of it, or
+    /// of its shadow, may be in the view, and it is `SEEN_PIXELS` long or more. A train that is not
+    /// goes on along its lines all the same; only its vehicles are neither placed nor drawn.
+    pub fn sees(&self, at: Vec3, length: f32) -> bool {
+        let far = self.at.distance(at);
+        if length < SEEN_PIXELS * far * self.per_cell {
+            return false;
+        }
+        // (the nose, and room for the rest of the train behind it and its shadow; and the view is
+        // the one last drawn, the camera having maybe moved since, so a little more round it the
+        // further off it is)
+        let round = bevy::camera::primitives::Sphere { center: at.into(), radius: length + 0.1 + VIEW_MARGIN * far };
+        self.frustum.intersects_sphere(&round, true)
+    }
+}
+
+/// How far round the view a train is drawn all the same, for each cell it is from the camera (some
+/// six degrees): the view `View` has is the one last drawn.
+pub const VIEW_MARGIN: f32 = 0.1;
 
 /// A covered cart and its horse, pointing along +x.
 pub fn cart_mesh(lk: &Look) -> Builder {
@@ -278,4 +540,82 @@ pub fn cart_mesh(lk: &Look) -> Builder {
         b.beam(Vec3::new(dx, 0.0, dz), Vec3::new(dx, 0.009, dz), 0.002, dark);
     }
     b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(pts: &[(f32, f32)]) -> TrainPath {
+        TrainPath::new(pts.iter().map(|&(x, z)| Vec3::new(x, 0.0, z)).collect()).unwrap()
+    }
+
+    #[test]
+    fn a_train_s_trail_follows_it_round_a_junction_and_turns_about_at_a_terminus() {
+        // two lines meeting at a right angle at (1, 0): along x, then along z
+        let paths = [line(&[(0.0, 0.0), (0.5, 0.0), (1.0, 0.0)]), line(&[(1.0, 0.0), (1.0, 0.5), (1.0, 1.0)])];
+        let mut t = Trail::default();
+        t.lay(&paths[0], 0, 0.2, 1.0, 1.0);
+        t.lay(&paths[1], 1, 0.0, 0.3, 1.0);
+        // the nose at (1, 0.3): 0.3 back is the corner, 0.5 back is (0.8, 0) on the first line
+        let near = |a: Vec3, x: f32, z: f32| a.distance(Vec3::new(x, 0.0, z)) < 1e-4;
+        assert!(near(t.back(0.0), 1.0, 0.3) && near(t.back(0.3), 1.0, 0.0) && near(t.back(0.5), 0.8, 0.0));
+        let m = t.mark_back(0.5);
+        assert!(m.path == 0 && (m.s - 0.8).abs() < 1e-4, "{m:?}");
+        // turned about 0.5 back, as at a terminus: the nose is there now, going back down the first
+        // line, and the trail runs on to where the nose was
+        let u = t.turned(0.5);
+        assert!(near(u.back(0.0), 0.8, 0.0) && near(u.back(0.5), 1.0, 0.3));
+        assert_eq!(u.marks[0].dir, -1.0);
+        // laid back from a nose: across the junction behind it, as the train came
+        let b = Trail::behind(&paths, &joins(&paths), 1, 0.3, 1.0, 0.5);
+        assert!(near(b.back(0.5), 0.8, 0.0), "{:?}", b.back(0.5));
+        // and kept no longer than it is asked to be
+        t.trim(0.2);
+        assert_eq!(t.marks.len(), 2);
+    }
+
+    #[test]
+    fn a_train_goes_on_at_a_junction_and_turns_back_only_at_the_end_of_the_track() {
+        // three lines meeting at (5,5): from the west, to the north and to the east, the last on to a terminus
+        let paths = [line(&[(0.0, 5.0), (5.0, 5.0)]), line(&[(5.0, 5.0), (5.0, 0.0)]), line(&[(9.0, 5.0), (5.02, 5.0)])];
+        let j = joins(&paths);
+        // the west line's far end meets the other two, never itself
+        assert_eq!(j[0][1], vec![(1, 0), (2, 1)]);
+        assert_eq!(j[1][0], vec![(0, 1), (2, 1)]);
+        // and every pick goes on along one of them
+        let picked: std::collections::HashSet<_> = (0..6).map(|n| onward(&paths, &j, 0, 1, n).unwrap()).collect();
+        assert_eq!(picked.len(), 2);
+        // the ends of the track: a train turns back there
+        assert_eq!(onward(&paths, &j, 0, 0, 3), None);
+        assert_eq!(onward(&paths, &j, 2, 0, 3), None);
+        // a fourth line leaving the junction back to the south-west, sharply: one coming in from
+        // the west does not double back along it, though one coming down from the north may
+        let paths = [line(&[(0.0, 5.0), (5.0, 5.0)]), line(&[(5.0, 5.0), (5.0, 0.0)]), line(&[(9.0, 5.0), (5.02, 5.0)]), line(&[(5.0, 5.0), (0.0, 6.0)])];
+        let j = joins(&paths);
+        assert!((0..12).all(|n| onward(&paths, &j, 0, 1, n) != Some((3, 0))));
+        assert!((0..12).any(|n| onward(&paths, &j, 1, 0, n) == Some((3, 0))));
+    }
+
+    #[test]
+    fn a_train_is_drawn_only_in_the_view_and_while_it_is_some_pixels_long() {
+        use bevy::camera::{CameraProjection, PerspectiveProjection};
+        use bevy::prelude::{default, GlobalTransform, Transform};
+        // the game's camera: 30 degrees, a picture 1000 high, at (0,10,10) looking at the origin
+        let cam = Transform::from_xyz(0.0, 10.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y);
+        let proj = PerspectiveProjection { fov: 30f32.to_radians(), aspect_ratio: 1.7, near: 0.1, far: 1000.0, ..default() };
+        let frustum = proj.compute_frustum(&GlobalTransform::from(cam));
+        let view = View { frustum: &frustum, at: cam.translation, per_cell: crate::tree_fade::pixel_per_cell(proj.fov, 1000.0) };
+        let length = 0.14;
+        // in the middle of the view, and off to the side but near enough to its edge
+        assert!(view.sees(Vec3::ZERO, length));
+        assert!(view.sees(Vec3::new(4.0, 0.0, 0.0), length));
+        // well off to the side, and behind the camera
+        assert!(!view.sees(Vec3::new(30.0, 0.0, 0.0), length));
+        assert!(!view.sees(Vec3::new(0.0, 0.0, 30.0), length));
+        // straight ahead: drawn some 80 cells off, not 100 (less than three pixels long)
+        let ahead = |d: f32| cam.translation + cam.forward() * d;
+        assert!(view.sees(ahead(80.0), length));
+        assert!(!view.sees(ahead(100.0), length));
+    }
 }

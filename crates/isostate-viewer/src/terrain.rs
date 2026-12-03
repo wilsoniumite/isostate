@@ -19,10 +19,12 @@ const CHUNK: usize = 8;
 /// are not drawn. Chunks that are only open sea, far from any shore, are left
 /// out: the sea's own surface covers them. The normal comes from the whole
 /// heightfield, so chunks meet without seams. The first texture coordinate
-/// carries how much each vertex lies on a river's valley floor.
+/// carries how much each vertex lies on a river's valley floor, the second how
+/// much on marsh (the new land's `Laid::marsh`; none on the old island).
 pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
     let step = 1.0 / VRES as f32;
     let (gw, gh) = (g.gw, g.gh);
+    let marsh = |k: usize| g.laid.as_ref().and_then(|l| l.marsh.get(k).copied()).unwrap_or(0.0);
     let normal = |i: usize, j: usize| {
         let hl = g.hgt[j * gw + i.saturating_sub(1)];
         let hr = g.hgt[j * gw + (i + 1).min(gw - 1)];
@@ -57,7 +59,7 @@ pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
                     let k = j * gw + i;
                     pos.push([i as f32 * step, g.hgt[k], j as f32 * step]);
                     nrm.push(normal(i, j));
-                    uv.push([g.floodplain[k], 0.0]);
+                    uv.push([g.floodplain[k], marsh(k)]);
                 }
             }
             let mut idx = Vec::with_capacity((nw - 1) * (nh - 1) * 6);
@@ -136,6 +138,18 @@ pub struct Patchwork {
     #[texture(107)]
     #[sampler(108)]
     pub field: Handle<Image>,
+    /// the sea's colours, for the water the ground paints where the sea's smooth shore lies over
+    /// ground the mesh has above the tide
+    #[uniform(109)]
+    pub sea_paint: crate::look::SeaUniform,
+    /// the sea's shore drawn smooth (`shore_image`)
+    #[texture(110)]
+    #[sampler(111)]
+    pub shore: Handle<Image>,
+    /// how the water moves and froths, for the water the ground paints as the sea does, and the
+    /// clock it moves by (`WaterClock`)
+    #[uniform(112)]
+    pub surface: crate::look::WaterSurfaceUniform,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -168,6 +182,13 @@ pub struct PatchworkParams {
     /// 1 when the map view has cells whose tint lies on built ground only
     /// (`overlay::Lie`): the shader then reads the lower half of the overlay's texture
     pub overlay_built: f32,
+    /// the showcase's row of squares of ground (`world::Squares`): its first corner and its far
+    /// one, in cells; and each square's side, 0 for none
+    pub squares: Vec4,
+    pub square_side: f32,
+    /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
+    /// leaves the shore where the mesh crosses the tide, as it was drawn before
+    pub sea_shore: f32,
 }
 
 impl MaterialExtension for Patchwork {
@@ -182,8 +203,29 @@ pub fn register(app: &mut App) {
     embedded_asset!(app, "sea.wesl");
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default())
         .add_plugins(MaterialPlugin::<SeaMaterial>::default())
+        .init_resource::<WaterClock>()
         .add_systems(Startup, spawn_sea)
-        .add_systems(Update, show_year);
+        .add_systems(Update, (show_year, hold_the_water));
+}
+
+/// The clock the water moves by: the game's, or a moment it is held at, in seconds (`--time`, and
+/// each moment of a strip of pictures: main.rs `take_shot`). Held, a picture of the water is the
+/// same picture every time it is taken.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
+pub struct WaterClock(pub Option<f32>);
+
+/// The water's clock handed to the sea, the lakes and the ground whenever it changes.
+fn hold_the_water(clock: Res<WaterClock>, mut seas: ResMut<Assets<SeaMaterial>>, mut grounds: ResMut<Assets<GroundMaterial>>) {
+    if !clock.is_changed() {
+        return;
+    }
+    let at = clock.0.map_or(crate::look::FOLLOW_THE_GAME, |t| t.max(0.0));
+    for (_, m) in seas.iter_mut() {
+        m.extension.surface.clock = at;
+    }
+    for (_, m) in grounds.iter_mut() {
+        m.extension.surface.clock = at;
+    }
 }
 
 /// Tell the ground shader which year is shown, for the open fields round the
@@ -218,6 +260,14 @@ pub struct Sea {
     /// the water's colours, from the look
     #[uniform(102)]
     pub paint: crate::look::SeaUniform,
+    /// the sea's shore drawn smooth (`shore_image`)
+    #[texture(103)]
+    #[sampler(104)]
+    pub shore: Handle<Image>,
+    /// how the water moves and froths and how clear it is, from the look, and the clock it moves
+    /// by (`WaterClock`)
+    #[uniform(105)]
+    pub surface: crate::look::WaterSurfaceUniform,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -226,7 +276,25 @@ pub struct SeaParams {
     pub grid_h: f32,
     pub res: f32,
     pub season: f32,
+    /// how many times deeper the water reads than the ground says: 1 for the sea; for a lake,
+    /// whose depth the ground draws far shallower than the sea's (newland::units), more
+    pub depth_scale: f32,
+    /// what the water's colour is multiplied by (rgb), and how much (w): a lake goes to steel
+    /// with the rivers in the depth of winter (main.rs, `seasons`); the sea, nothing
+    pub tint: Vec4,
+    /// 1 for the sea of the new land, whose shore is drawn smooth from `shore`: none of it on the
+    /// land's side, and the foam along it; 0 for a lake, and for the sea of the old kind of island
+    pub shore: f32,
 }
+
+/// How much deeper a lake's water reads than the ground draws it: four metres of lake are drawn
+/// some twenty times shallower than four metres of sea, so that its shallows, its froth and its
+/// deep go by the same depths as the sea's.
+pub const LAKE_DEPTH_SCALE: f32 = 20.0;
+
+/// The lakes' water (on the new land), drawn as the sea is: its handle, for the seasons.
+#[derive(Resource)]
+pub struct LakeWater(pub Handle<SeaMaterial>);
 
 impl MaterialExtension for Sea {
     fn fragment_shader() -> ShaderRef {
@@ -242,6 +310,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
     let mut img = Image::new(size, TextureDimension::D2, bytes, TextureFormat::R32Float, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::nearest();
     let heights = images.add(img);
+    let shore = images.add(shore_image(g));
     let (w, h) = (g.w as f32, g.h as f32);
     let mat = seas.add(SeaMaterial {
         base: StandardMaterial {
@@ -251,13 +320,57 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             reflectance: look.surfaces.sea_reflectance,
             ..default()
         },
-        extension: Sea { params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5 }, heights, paint: look.sea.uniform() },
+        extension: Sea {
+            params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0), shore: smooth_shore(g) },
+            heights: heights.clone(),
+            paint: look.sea.uniform(),
+            shore,
+            surface: look.water_surface.uniform(crate::look::FOLLOW_THE_GAME),
+        },
     });
-    commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat), bevy::light::NotShadowCaster));
+    commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat.clone()), bevy::light::NotShadowCaster));
+    // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
+    // the shore and their deep as the sea's (Lexi 95: "in big enough bits of water (like lakes and
+    // around the coastline) add stylised white froth")
+    if let Some(laid) = &g.laid {
+        let mut b = crate::meshkit::Builder::default();
+        laid.sheets(&mut b, *look.water.river);
+        if !b.is_empty() {
+            let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
+            lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
+            lake.extension.params.tint = Vec4::new(1.0, 1.0, 1.0, 1.0);
+            // (a lake's shore is its sheet's edge)
+            lake.extension.params.shore = 0.0;
+            let lake = seas.add(lake);
+            commands.spawn((Mesh3d(meshes.add(crate::meshkit::into_mesh(b))), MeshMaterial3d(lake.clone()), bevy::light::NotShadowCaster));
+            commands.insert_resource(LakeWater(lake));
+        }
+    }
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0 }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side }
+}
+
+/// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless
+/// `ISOSTATE_OLD_SHORE` is set (`newland::shore::shore_unless_old`).
+pub fn smooth_shore(g: &Ground) -> f32 {
+    g.laid.as_ref().is_some_and(|l| l.sea_shore.w > 0) as u8 as f32
+}
+
+/// The sea's shore drawn smooth (`newland::shore`), as the shaders read it, between texels,
+/// sixteen to a cell: the distance from the shore, the shore at a half, the land above it and the
+/// sea below; and how near narrow water the spot is (`Shore::texels`). (On the old kind of island,
+/// which has none, one texel of land, which nothing reads.)
+pub fn shore_image(g: &Ground) -> Image {
+    let (w, h, data) = match &g.laid {
+        Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.texels()),
+        _ => (1, 1, vec![255, 0]),
+    };
+    let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::linear();
+    img
 }
 
 /// The bit of a parcel's depth byte that says it lies in a filled square

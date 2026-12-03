@@ -121,7 +121,7 @@ const SUBS: usize = 3;
 /// The first year a steep length is worked by a banking engine and not a rope.
 const BANKING_FROM: i32 = 1850;
 /// A curve of less than this radius is tighter than a train can take: the
-/// trains are 0.16 long.
+/// trains are some 0.15 to 0.24 long (stock.rs).
 const TIGHT: f32 = 0.05;
 /// The length of line a curve's radius is measured over.
 const CURVE_OVER: f32 = 0.08;
@@ -1853,12 +1853,27 @@ pub struct OverWater {
 /// sea, a tideway, a lake; not a river, which a line must cross somewhere)
 /// outside a tunnel, and whether each need have: whether a way lies from its
 /// one dry end to its other over dry ground, inside the cells of the map the
-/// stretch and its two ends lie in. Ground is dry here above the tide's
-/// beach, looked at every sixteenth of a cell (125 m), which is room for a line.
+/// stretch and its two ends lie in, and within the room a line has about the
+/// cells it passes (`passing::MARGIN`, 500 m: a way round further out is none
+/// the line could have taken). Ground is dry here above the tide's beach,
+/// looked at every sixteenth of a cell (125 m), which is room for a line.
 pub fn over_water(ry: &RailYear, g: &Ground) -> Vec<OverWater> {
     const FINE: i32 = 16;
     let square = |p: Vec3| ((p.x * FINE as f32).floor() as i32, (p.z * FINE as f32).floor() as i32);
     let dry = |s: (i32, i32)| world::height_at(g, (s.0 as f32 + 0.5) / FINE as f32, (s.1 as f32 + 0.5) / FINE as f32) >= 0.022;
+    // the cells the lines pass, and the room about them (where no cell is told, the cells alone)
+    let own: HashSet<(i32, i32)> = ry.stops.keys().map(|&c| ((c % g.w) as i32, (c / g.w) as i32)).collect();
+    let margin = crate::newland::passing::MARGIN as i32;
+    let in_room = |s: (i32, i32)| {
+        let c = (s.0.div_euclid(FINE), s.1.div_euclid(FINE));
+        own.is_empty()
+            || (-1..=1).any(|dz| {
+                (-1..=1).any(|dx| {
+                    let o = (c.0 + dx, c.1 + dz);
+                    own.contains(&o) && s.0 >= o.0 * FINE - margin && s.0 < (o.0 + 1) * FINE + margin && s.1 >= o.1 * FINE - margin && s.1 < (o.1 + 1) * FINE + margin
+                })
+            })
+    };
     let mut out = Vec::new();
     for (li, line) in ry.lines.iter().enumerate() {
         let n = line.pts.len();
@@ -1869,7 +1884,7 @@ pub fn over_water(ry: &RailYear, g: &Ground) -> Vec<OverWater> {
             // the cells of the map it lies in, and a way over dry squares within them from the
             // dry ground by its one end to the dry ground by its other
             let within: HashSet<(i32, i32)> = (a..=b).map(|q| (line.pts[q].x.floor() as i32, line.pts[q].z.floor() as i32)).collect();
-            let open = |s: (i32, i32)| within.contains(&(s.0.div_euclid(FINE), s.1.div_euclid(FINE))) && dry(s);
+            let open = |s: (i32, i32)| within.contains(&(s.0.div_euclid(FINE), s.1.div_euclid(FINE))) && in_room(s) && dry(s);
             let about = |p: Vec3| -> Vec<(i32, i32)> {
                 let s = square(p);
                 (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (s.0 + dx, s.1 + dz))).filter(|&s| open(s)).collect()

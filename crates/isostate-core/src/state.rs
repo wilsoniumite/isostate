@@ -481,6 +481,9 @@ pub struct State {
     /// For tests and scenarios: a cell where a town is to be founded this year,
     /// whatever the founding rule would say of its district.
     pub pp_found_next: Option<usize>,
+    /// the name given by hand to the town ordered in `pp_found_next`, if any
+    /// (`edits::Edit::NameOrderedTown`): it is founded under it
+    pub pp_found_name: Option<String>,
     // ---------------- towns: kept town ground (not in the Python; all empty while `towns.enabled` is off)
     /// The year each cell joined its town (0: not town ground).
     pub town_built: Vec<i64>,

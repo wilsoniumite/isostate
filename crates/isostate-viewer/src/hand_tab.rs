@@ -88,7 +88,8 @@ impl Pending {
     }
 }
 
-/// A row of the Hand tab about a place: the simulation's cell the news is about.
+/// A row of the Hand tab or of the News tab about a place: the simulation's
+/// cell the news is about. Pressed, it takes the view there (`hand_clicks`).
 #[derive(Component)]
 pub struct HandRow(pub usize);
 
@@ -329,7 +330,7 @@ fn pick_at(r: &Replay, cell: usize, at: (f32, f32)) -> Pick {
     }
 }
 
-/// A row about a place takes the camera there and opens the note about it.
+/// A row about a place, in the Hand tab or the News tab, takes the camera there and opens the note about it.
 /// `Picked::stamp` is left as it is: this is not a click on the map, and a
 /// tool in hand is not used by it.
 fn hand_clicks(mut q: Query<(&Interaction, &HandRow, &mut BackgroundColor), Changed<Interaction>>, data: Res<Data>, mut o: ResMut<Orbit>, mut picked: ResMut<Picked>) {
@@ -339,13 +340,19 @@ fn hand_clicks(mut q: Query<(&Interaction, &HandRow, &mut BackgroundColor), Chan
             _ => PAPER_2,
         };
         if *i == Interaction::Pressed {
-            if let Some(&(x, z)) = data.cen.get(row.0) {
-                o.target = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0), z);
-                o.dist = o.dist.min(9.0);
-                picked.what = Some(pick_at(&data.r, row.0, (x, z)));
-                picked.at = None;
-            }
+            go_to(&data, &mut o, &mut picked, row.0);
         }
+    }
+}
+
+/// Take the view to a cell, near enough to see it, and open the note about
+/// what is there: the town whose market place it is, or the spot.
+pub fn go_to(data: &Data, o: &mut Orbit, picked: &mut Picked, cell: usize) {
+    if let Some(&(x, z)) = data.cen.get(cell) {
+        o.target = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0), z);
+        o.dist = o.dist.min(9.0);
+        picked.what = Some(pick_at(&data.r, cell, (x, z)));
+        picked.at = None;
     }
 }
 

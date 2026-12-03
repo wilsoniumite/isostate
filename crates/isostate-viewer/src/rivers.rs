@@ -869,7 +869,60 @@ pub fn ribbons(rivers: &[River], lk: &Look) -> Builder {
             let ww: Vec<f32> = (s..e).map(|i| 2.0 * rv.half[i]).collect();
             b.ribbon_var(&banks, &wb, bank);
             b.ribbon_var(&wet, &ww, water);
+            waterfalls(&mut b, rv, s, e);
         }
     }
     b
+}
+
+/// The fall of the water, in the map's heights a cell along it, from which a
+/// river's step is drawn as a waterfall: about a fall of one in eight, 250 m
+/// in 2 km on the new land's scale (Lexi: "if the height difference is enough:
+/// make waterfalls").
+const FALL_STEEP: f32 = 0.38;
+/// The least drop that is drawn as one, in the map's heights (about 4 m).
+const FALL_LEAST: f32 = 0.006;
+/// White water, and the foam at a fall's foot.
+const FALL_WHITE: [f32; 4] = [0.93, 0.96, 0.98, 1.0];
+const FALL_FOAM: [f32; 4] = [0.84, 0.91, 0.95, 1.0];
+
+/// The waterfalls on a run of a river's water, from `s` to `e`: each a
+/// stretch where the water falls steeply, from its top to its foot, that
+/// falls more than `FALL_LEAST` in all.
+pub fn falls(rv: &River, s: usize, e: usize) -> Vec<(usize, usize)> {
+    let steep = |j: usize| (rv.level[j] - rv.level[j + 1]) / rv.pts[j].distance(rv.pts[j + 1]).max(1e-4) >= FALL_STEEP;
+    let mut out = Vec::new();
+    let mut i = s;
+    while i + 1 < e.min(rv.pts.len()) {
+        if !steep(i) {
+            i += 1;
+            continue;
+        }
+        let top = i;
+        while i + 1 < e.min(rv.pts.len()) && steep(i) {
+            i += 1;
+        }
+        if rv.level[top] - rv.level[i] >= FALL_LEAST {
+            out.push((top, i));
+        }
+    }
+    out
+}
+
+/// Waterfalls along a run of a river's water: each fall is drawn white, just
+/// over the ribbon, and a patch of foam lies on the pool at its foot.
+fn waterfalls(b: &mut Builder, rv: &River, s: usize, e: usize) {
+    let at = |j: usize, lift: f32| Vec3::new(rv.pts[j].x, rv.level[j].max(0.0) + lift, rv.pts[j].y);
+    for (top, foot) in falls(rv, s, e) {
+        let pts: Vec<Vec3> = (top..=foot).map(|j| at(j, 0.012)).collect();
+        let ww: Vec<f32> = (top..=foot).map(|j| 2.0 * rv.half[j] * 1.05).collect();
+        b.ribbon_var(&pts, &ww, FALL_WHITE);
+        // the foam below it, a little wider than the river and narrowing downstream
+        let below: Vec<usize> = (foot..e.min(foot + 4)).collect();
+        if below.len() >= 2 {
+            let pts: Vec<Vec3> = below.iter().map(|&j| at(j, 0.011)).collect();
+            let ww: Vec<f32> = below.iter().enumerate().map(|(k, &j)| 2.0 * rv.half[j] * (1.5 - 0.15 * k as f32)).collect();
+            b.ribbon_var(&pts, &ww, FALL_FOAM);
+        }
+    }
 }
