@@ -84,7 +84,7 @@ pub struct Settings {
     /// opening; below 22 km it gives way to new ocean floor.
     pub rift_km: f64,
     /// Two plates are welded into one when this much continent has met in
-    /// collision between them, km² (a front of 400 km pushed 150 km), counting
+    /// collision between them, km² (a front of 250 km pushed 100 km), counting
     /// only steps in which at least `weld_step_km2` met: the corners of plates
     /// sliding past each other do not weld them.
     pub weld_km2: f64,
@@ -123,7 +123,7 @@ impl Default for Settings {
             arc_width_km: 30.0,
             arc_yield_km: 4.0,
             rift_km: 40.0,
-            weld_km2: 60_000.0,
+            weld_km2: 25_000.0,
             weld_step_km2: 400.0,
             relax_myr: 250.0,
             swell_m: 500.0,

@@ -1281,6 +1281,21 @@ impl Planet {
         (0..self.grid.cells()).filter(|&c| self.past_of(c).iter().any(|r| r.what == what)).map(|c| self.grid.area_km2(c)).sum()
     }
 
+    /// Share of today's land whose past holds `what` in some era.
+    pub fn land_with(&self, what: What) -> f64 {
+        let (mut yes, mut all) = (0.0, 0.0);
+        for c in 0..self.grid.cells() {
+            if self.is_land(c) {
+                let a = self.grid.area_km2(c);
+                all += a;
+                if self.past_of(c).iter().any(|r| r.what == what) {
+                    yes += a;
+                }
+            }
+        }
+        if all > 0.0 { yes / all } else { 0.0 }
+    }
+
     /// Share of today's land that sat within `deg` degrees of the equator in
     /// some era.
     pub fn land_once_within(&self, deg: i8) -> f64 {
