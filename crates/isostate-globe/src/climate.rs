@@ -117,6 +117,12 @@ pub struct Sky {
     /// `icehouse_c` colder.
     pub hothouse_c: f64,
     pub icehouse_c: f64,
+    /// Today's world against Earth's at the equator, °C (twice it at the
+    /// poles): from an ice age below 0 to a hothouse above. Every era's
+    /// warmth and the glacial maximum's are read against it.
+    pub warmth_c: f64,
+    /// The rain, times Earth's: every month's rain everywhere is multiplied by it.
+    pub rain: f64,
 }
 
 impl Default for Sky {
@@ -152,6 +158,8 @@ impl Default for Sky {
             ice_keep_c: 3.0,
             hothouse_c: 8.0,
             icehouse_c: 4.0,
+            warmth_c: 0.0,
+            rain: 1.0,
         }
     }
 }
@@ -780,7 +788,7 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
                 let cold = 0.15 + 0.85 / (1.0 + (-(tm[c] as f64 + 10.0) / 8.0).exp());
                 let sst = (1.0 + 0.1 * anomaly_near[c] as f64).clamp(0.3, 1.2);
                 let wet = (qf[c].max(0.0) as f64).powf(0.9);
-                (belt_rain_mm(shifted[m][c] as f64) / 12.0 * wet * lift * lee * cold * sst) as f32
+                (belt_rain_mm(shifted[m][c] as f64) / 12.0 * wet * lift * lee * cold * sst * sky.rain) as f32
             })
             .collect();
         rain_mm.push(r);
@@ -982,7 +990,7 @@ pub struct Glacial {
 /// The glacial maximum of a planet whose heights today are `height_m` on `grid`.
 pub fn glacial(grid: &Grid, height_m: &[f32], sky: &Sky) -> Glacial {
     let low: Vec<f32> = height_m.iter().map(|&h| h + sky.glacial_sea_m as f32).collect();
-    let climate = run(grid, &low, sky, -sky.glacial_c);
+    let climate = run(grid, &low, sky, sky.warmth_c - sky.glacial_c);
     let n = grid.cells();
     let land = climate.land.clone();
     let warmest: Vec<f32> = (0..n).map(|c| (0..12).map(|m| climate.temp_c[m][c]).fold(f32::MIN, f32::max)).collect();

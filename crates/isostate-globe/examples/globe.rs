@@ -28,6 +28,10 @@
 //!   and at none, side by side;
 //! - `--n N`: cells along a face's side of the plates' grid (the setting's default
 //!   otherwise);
+//! - `--knob radius=600,rain=2`: turns the players' knobs (`knobs::KNOBS`),
+//!   each clamped into its range;
+//! - `--set climate.tilt_deg=40,plates=12`: any setting by its name
+//!   (`Settings::set`), unclamped, after the knobs;
 //! - `--times 128,256,512,1100`: makes planet N at each of those grids, timing
 //!   each, and draws nothing.
 
@@ -37,7 +41,7 @@ use std::time::Instant;
 use isostate_globe::area::{self, Area, Holds, Town};
 use isostate_globe::climate::{self, Climate, Group, Koppen};
 use isostate_globe::grid::V3;
-use isostate_globe::picture::{Image, RAIN_STOPS, TEMP_STOPS, age_map, ball, cell_map, field_map, height_colour, map_point, plates_map, relief_map};
+use isostate_globe::picture::{Image, RAIN_STOPS, TEMP_STOPS, age_map, ball, cell_map, field_map, height_colour, koppen_map, map_point, plates_map, relief_map};
 use isostate_globe::{Kind, Planet, Settings, What, make};
 
 fn parse_seeds(s: &str) -> Vec<u64> {
@@ -87,44 +91,6 @@ fn line(p: &Planet, secs: f64) -> String {
         p.unset_records(),
         secs
     )
-}
-
-/// One setting by its name, for trying settings without building again.
-fn set(s: &mut Settings, k: &str, v: &str) {
-    let f = || v.parse::<f64>().unwrap();
-    let u = || v.parse::<usize>().unwrap();
-    match k {
-        "radius_km" => s.radius_km = f(),
-        "plates" => s.plates = u(),
-        "eras" => s.eras = u(),
-        "steps" => s.steps = u(),
-        "continental_share" => s.continental_share = f(),
-        "land_share" => s.land_share = f(),
-        "supercontinents" => s.supercontinents = u(),
-        "hotspots" => s.hotspots = u(),
-        "speed_min_km" => s.speed_min_km = f(),
-        "speed_max_km" => s.speed_max_km = f(),
-        "split_chance" => s.split_chance = f(),
-        "belt_km" => s.belt_km = f(),
-        "belt_keep" => s.belt_keep = f(),
-        "arc_km" => s.arc_km = f(),
-        "arc_width_km" => s.arc_width_km = f(),
-        "arc_yield_km" => s.arc_yield_km = f(),
-        "rift_km" => s.rift_km = f(),
-        "weld_km2" => s.weld_km2 = f(),
-        "weld_step_km2" => s.weld_step_km2 = f(),
-        "relax_myr" => s.relax_myr = f(),
-        "swell_m" => s.swell_m = f(),
-        "disperse" => s.disperse = f(),
-        "climate.n" => s.climate.n = u(),
-        "climate.era_n" => s.climate.era_n = u(),
-        "climate.squeeze" => s.climate.squeeze = f(),
-        "climate.tilt_deg" => s.climate.tilt_deg = f(),
-        "climate.moisture_km" => s.climate.moisture_km = f(),
-        "climate.monsoon" => s.climate.monsoon = f(),
-        "climate.itcz_land_deg" => s.climate.itcz_land_deg = f(),
-        _ => panic!("no setting {k}"),
-    }
 }
 
 fn timed(seed: u64, s: &Settings) -> (Planet, f64) {
@@ -274,34 +240,6 @@ fn climate_secs(p: &Planet) -> (f64, f64, f64) {
         let _ = climate::run(eg, &h, sky, 3.0);
     }
     (today, glacial, t.elapsed().as_secs_f64())
-}
-
-/// Köppen's classes on a map of the planet, each pixel classed from the
-/// months read smoothly and brought to the ground's own height there.
-fn koppen_map(p: &Planet, c: &Climate, w: usize, h: usize) -> Image {
-    use rayon::prelude::*;
-    let lapse = p.settings.climate.lapse_c_km;
-    let shade = isostate_globe::picture::shading(&p.grid, &p.height_m, w, h, 3.0);
-    let rgb: Vec<[u8; 3]> = (0..w * h)
-        .into_par_iter()
-        .map(|i| {
-            let q = map_point(i % w, i / w, w, h);
-            let hh = p.height_at(q);
-            if hh <= 0.0 {
-                let d = hh as f64;
-                let t = (d / -6000.0).clamp(0.0, 1.0);
-                return [(214.0 - 64.0 * t) as u8, (228.0 - 58.0 * t) as u8, (236.0 - 40.0 * t) as u8];
-            }
-            let col = area::months_here(c, q, hh, lapse).2.colour();
-            let k = shade[i] as f64;
-            [(col[0] as f64 * k).min(255.0) as u8, (col[1] as f64 * k).min(255.0) as u8, (col[2] as f64 * k).min(255.0) as u8]
-        })
-        .collect();
-    let mut img = Image::new(w, h, [0, 0, 0]);
-    for (i, c) in rgb.iter().enumerate() {
-        img.set(i % w, i / w, *c);
-    }
-    img
 }
 
 /// The thirty classes as swatches, ten to a row, under a map.
@@ -564,10 +502,17 @@ fn main() {
     if let Some(n) = opt("--n") {
         s.n = n.parse().unwrap();
     }
+    if let Some(list) = opt("--knob") {
+        for kv in list.split(',') {
+            let (k, v) = kv.split_once('=').expect("--knob key=value,...");
+            let knob = isostate_globe::knobs::knob(k).unwrap_or_else(|| panic!("no knob {k}"));
+            knob.set(&mut s, v.parse().unwrap());
+        }
+    }
     if let Some(list) = opt("--set") {
         for kv in list.split(',') {
             let (k, v) = kv.split_once('=').expect("--set name=value,...");
-            set(&mut s, k, v);
+            s.set(k, v).unwrap();
         }
     }
     if let Some(list) = opt("--times") {

@@ -1170,7 +1170,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         let last = era + 1 == e;
         let (cg, map) = if last { (&today_grid, &to_today) } else { (&era_grid, &to_era) };
         let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
-        let clim = climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era]);
+        let clim = climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era] + s.climate.warmth_c);
         w.sea_climate.push(sea_by_latitude(&clim));
         {
             let grid = &w.grid;

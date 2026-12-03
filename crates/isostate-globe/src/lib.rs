@@ -20,6 +20,7 @@
 pub mod area;
 pub mod climate;
 pub mod grid;
+pub mod knobs;
 pub mod noise;
 pub mod picture;
 pub mod plates;
@@ -27,6 +28,7 @@ pub mod plates;
 use serde::{Deserialize, Serialize};
 
 pub use grid::Grid;
+pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
 pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
 
@@ -138,5 +140,86 @@ impl Default for Settings {
             hotspot_width_km: 20.0,
             climate: Sky::default(),
         }
+    }
+}
+
+impl Settings {
+    /// One setting by its name as the struct spells it, the sky's with
+    /// `climate.` before it (`climate.tilt_deg`), its value read from text: for
+    /// trying settings without building again. Nothing is clamped; the
+    /// players' knobs (`knobs`) are the safe way in.
+    pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
+        fn num<T: std::str::FromStr>(name: &str, v: &str) -> Result<T, String> {
+            v.trim().parse().map_err(|_| format!("{name}: {v} is not a number of the right kind"))
+        }
+        macro_rules! fields {
+            ($($key:literal => $($f:ident).+),* $(,)?) => {
+                match name {
+                    $($key => self.$($f).+ = num(name, value)?,)*
+                    _ => return Err(format!("no setting {name}")),
+                }
+            };
+        }
+        fields!(
+            "radius_km" => radius_km,
+            "n" => n,
+            "plates" => plates,
+            "eras" => eras,
+            "era_myr" => era_myr,
+            "steps" => steps,
+            "continental_share" => continental_share,
+            "land_share" => land_share,
+            "supercontinents" => supercontinents,
+            "hotspots" => hotspots,
+            "speed_min_km" => speed_min_km,
+            "speed_max_km" => speed_max_km,
+            "disperse" => disperse,
+            "split_chance" => split_chance,
+            "belt_km" => belt_km,
+            "belt_keep" => belt_keep,
+            "arc_km" => arc_km,
+            "arc_width_km" => arc_width_km,
+            "arc_yield_km" => arc_yield_km,
+            "rift_km" => rift_km,
+            "weld_km2" => weld_km2,
+            "weld_step_km2" => weld_step_km2,
+            "relax_myr" => relax_myr,
+            "swell_m" => swell_m,
+            "hotspot_km_per_era" => hotspot_km_per_era,
+            "hotspot_width_km" => hotspot_width_km,
+            "climate.n" => climate.n,
+            "climate.era_n" => climate.era_n,
+            "climate.tilt_deg" => climate.tilt_deg,
+            "climate.squeeze" => climate.squeeze,
+            "climate.moisture_km" => climate.moisture_km,
+            "climate.pickup_km" => climate.pickup_km,
+            "climate.inland_km" => climate.inland_km,
+            "climate.monsoon_km" => climate.monsoon_km,
+            "climate.itcz_sea_deg" => climate.itcz_sea_deg,
+            "climate.itcz_land_deg" => climate.itcz_land_deg,
+            "climate.belts_swing_deg" => climate.belts_swing_deg,
+            "climate.monsoon" => climate.monsoon,
+            "climate.maritime_c" => climate.maritime_c,
+            "climate.recycle" => climate.recycle,
+            "climate.lapse_c_km" => climate.lapse_c_km,
+            "climate.lift" => climate.lift,
+            "climate.lift_dry_m" => climate.lift_dry_m,
+            "climate.lee" => climate.lee,
+            "climate.cold_current_c" => climate.cold_current_c,
+            "climate.warm_current_c" => climate.warm_current_c,
+            "climate.current_km" => climate.current_km,
+            "climate.ice_c" => climate.ice_c,
+            "climate.ice_snow_mm" => climate.ice_snow_mm,
+            "climate.glacial_c" => climate.glacial_c,
+            "climate.glacial_sea_m" => climate.glacial_sea_m,
+            "climate.ice_spread_c" => climate.ice_spread_c,
+            "climate.ice_spread_km" => climate.ice_spread_km,
+            "climate.ice_keep_c" => climate.ice_keep_c,
+            "climate.hothouse_c" => climate.hothouse_c,
+            "climate.icehouse_c" => climate.icehouse_c,
+            "climate.warmth_c" => climate.warmth_c,
+            "climate.rain" => climate.rain,
+        );
+        Ok(())
     }
 }

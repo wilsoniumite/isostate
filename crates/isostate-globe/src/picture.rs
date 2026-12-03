@@ -6,6 +6,7 @@
 use rayon::prelude::*;
 
 use crate::grid::{Grid, V3, cross, dot, from_lat_lon, unit};
+use crate::climate::Climate;
 use crate::plates::{Boundary, Kind, Planet};
 
 #[derive(Clone)]
@@ -553,3 +554,30 @@ pub const RAIN_STOPS: [(f64, [f64; 3]); 7] = [
     (2500.0, [40.0, 110.0, 170.0]),
     (4000.0, [40.0, 40.0, 130.0]),
 ];
+
+/// Köppen's classes on a map of the planet, each pixel classed from the
+/// months read smoothly and brought to the ground's own height there.
+pub fn koppen_map(p: &Planet, c: &Climate, w: usize, h: usize) -> Image {
+    let lapse = p.settings.climate.lapse_c_km;
+    let shade = shading(&p.grid, &p.height_m, w, h, 3.0);
+    let rgb: Vec<[u8; 3]> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let q = map_point(i % w, i / w, w, h);
+            let hh = p.height_at(q);
+            if hh <= 0.0 {
+                let d = hh as f64;
+                let t = (d / -6000.0).clamp(0.0, 1.0);
+                return [(214.0 - 64.0 * t) as u8, (228.0 - 58.0 * t) as u8, (236.0 - 40.0 * t) as u8];
+            }
+            let col = crate::area::months_here(c, q, hh, lapse).2.colour();
+            let k = shade[i] as f64;
+            [(col[0] as f64 * k).min(255.0) as u8, (col[1] as f64 * k).min(255.0) as u8, (col[2] as f64 * k).min(255.0) as u8]
+        })
+        .collect();
+    let mut img = Image::new(w, h, [0, 0, 0]);
+    for (i, c) in rgb.iter().enumerate() {
+        img.set(i % w, i / w, *c);
+    }
+    img
+}
