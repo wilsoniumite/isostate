@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first stage built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stage 1 is built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first two stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates) and 2 (climate) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -38,9 +38,9 @@ A toy that moves plates, not a model of the mantle. Every rule is in kilometres 
 Everything moves with the crust, so a cell today carries its own crust's story:
 
 - its **kind** (ocean, continent, arc crust), its **age** in Myr, and its **thickness** in km;
-- for **each era** three bytes (`Era`): the **latitude** it sat at by the era's end, in whole degrees; **what was happening** there in the era, the most telling of nothing, rift, ridge, shelf (continent under less than 600 m of sea at the era's end), trench (within 40 km of the trench's edge on the plate that stays up), arc, collision, hotspot; and its **height** against that era's sea, in hundreds of metres. Crust made in a later era has the eras before it marked "unmade", at the latitude where it was made.
+- for **each era** three bytes (`Era`): the **latitude** it sat at by the era's end, in whole degrees; **what was happening** there in the era, the most telling of nothing, rift, ridge, shelf (continent under less than 600 m of sea at the era's end), trench (within 40 km of the trench's edge on the plate that stays up), arc, collision, hotspot; and its **height** against that era's sea, in hundreds of metres. Crust made in a later era has the eras before it marked "unmade", at the latitude where it was made. Stage 2 adds a fourth byte, the climate (below).
 
-A planet at the default grid keeps 30 bytes of past for each of its 393,216 cells (11.8 MB). Stage 3 will read the rock's latitude, whether it was land, shelf or deep sea, and whether it was in a rift, an arc or a belt, era by era.
+Stage 1 kept 30 bytes of past for each of the 393,216 cells of a planet at the default grid (11.8 MB); with the climate, 40. Stage 3 will read the rock's latitude, whether it was land, shelf or deep sea, and whether it was in a rift, an arc or a belt, era by era.
 
 The film's frames (the start and each era's end, heights and plates) are kept on a grid of at most 256 a side.
 
@@ -48,7 +48,7 @@ The film's frames (the start and each era's end, heights and plates) are kept on
 
 The same seed and settings give the same planet to the bit, whatever the number of threads: every parallel loop works out each cell's answer from the state before the step, every sum is taken in one order, and the distances over the grid (Dijkstra's way) break ties by cell. `tests/same.rs` makes two planets in one, five and sixteen threads and compares a fingerprint of every field, every cell's past and every frame.
 
-## Numbers
+## Numbers (stage 1)
 
 All from `cargo run --profile work -p isostate-globe --example globe -- --seed 1 --seeds 1-8 --out DIR` at the defaults (n 256, cells of 1.98 km), 3 December 2026; the notes of the night (`build.md` in its report folder) have each command and its whole output.
 
@@ -78,7 +78,7 @@ Without the push apart (`disperse` 0) the continents of a planet this small gath
 
 The default is n 256. Nearly the same planet comes out at 256, 512 and 1,100, the same continents in the same places with their coasts and belts drawn a little differently (the two maps of seed 1 at 256 and 512 side by side in the night's pictures): on seed 1, six landmasses over 10,000 km² at each, the largest 192,000, 194,000 and 189,000 km², the next 107,000, 107,000 and 100,000; at 128 the history parts (four landmasses, the largest 272,000). So the plates need not run finer than 256, and stage 4 reads their fields onto its 500 m grid with `Grid::resample`. Most of the time is spent in the distances over the grid that spread belts and arcs, which run on one thread.
 
-## What looks wrong
+## What looks wrong (stage 1)
 
 - **Arcs and belts touch most of the land.** 74 to 90 per cent of today's land has been in an arc in some era and 42 to 72 per cent in a collision belt: on a planet this small a continent is only a few times as wide as an arc stands behind its trench, and the continents keep moving over new subduction. Stage 3 should weigh by how much crust an era added, not by the mark alone; the record could keep that amount in place of the height if it is wanted.
 - **Ancient ocean floor survives.** Floor from before the record can sit unsubducted through all ten eras (the dark blue basins of the age map), where Earth's oldest is about 180 Myr. Nothing pulls an old, cold plate down; slab pull would.
@@ -86,3 +86,108 @@ The default is n 256. Nearly the same planet comes out at 256, 512 and 1,100, th
 - **The relief is smooth and blobby.** No erosion yet (stage 4); a belt is a smooth swell 3 to 4.6 km high, and continents' interiors stand 300 to 1,000 m above the sea, higher than Earth's.
 - **A seam at the cube's edges.** `Grid::sample` is off by up to a fifth of a cell's step near a face's edge (the next face's cells are not quite where the weights assume); inside a face, a twentieth. Not visible at the plates' scale; worth mending before stage 4 reads 500 m fields across edges.
 - **Island arcs rarely become land.** Arc crust is 0 to 1 per cent of the surface today: ocean seldom thickens past 20 km before it is carried off, so the island arcs show as shallows more than islands.
+
+## Stage 2: climate
+
+Built on 3 December 2026, in `src/climate.rs` and `src/area.rs`. It is a toy built from parts that each make sense, not a model of the atmosphere. The example draws it (its head lists the pictures; `--squeeze` adds the comparison below).
+
+### Only the sky is squeezed
+
+The planet is 350 km in radius, so a degree of latitude is 6.1 km and an area of 240 km north to south crosses 39 degrees. Earth's climate bands are kept by latitude. Every distance the air carries something over is Earth's divided by Earth's radius over ours, 6,371 / 350 = 18.2 (`Sky::shrink`): how far moisture reaches inland, how far the sea's mildness reaches, how large a stretch of land draws a monsoon, how far a cold current chills the coast. A continent of 500 km then has the climate of one of Earth's of 9,000 km, with a dry heart in the dry belts. The ground keeps its true size: lift is read from true slopes, cooling from true heights, and ice sheets flow over true distances. `squeeze` is a setting: 1 is the full squeeze, 0 keeps Earth's distances.
+
+### The rules, and their numbers
+
+All settings are in `Sky` (`Settings::climate`); Earth's distances are divided by the squeeze.
+
+- **Temperature at sea level** from latitude, fitted to Earth's zonal means: 27 - 24 sin²φ - 12 sin⁴φ - 8 sin⁸φ, which is 27 °C at the equator, 24 at 20 degrees, 20 at 30, 7.6 at 50, 0 at 60 and -17 at the pole. The world of an era is warmer by its warmth at the equator and twice that at the poles.
+- **The year's swing:** on land in a continent's heart, 32 sin^1.5 φ °C either side of the mean, falling back by a third from 60 degrees to the pole (half-ranges on Earth: Niamey about 5 °C at 13 N, In Salah 12 at 27 N, Yakutsk 29 at 62 N, Eureka about 22 at 80 N). The sea's swing is a quarter of that, the coast's between, by how far the sea's mildness reaches upwind. The warmest month comes a month after the solstice inland, two by the sea. The southern hemisphere's seasons are the other way. The axis's tilt is a setting (23.4 degrees); the swing and the belts' wandering grow with its sine.
+- **The sea's mildness** (`inland_km` 1,500): a tracer that is 1 over the sea and is carried inland on each month's wind, falling by e every 1,500 km (82 km here); a continent's heart has little of it. Air from the sea is milder than the zonal mean away from the tropics, a continent's heart as much colder, 6 °C times sin²φ (Ireland's 10 °C a year at 52 N against Siberia's -9 at 62 N); this fades past 60 degrees, where the sea freezes.
+- **Height** cools at 6.5 °C a km of true height.
+- **Currents:** the sea off a west coast between about 12 and 40 degrees (land to its east) is up to 5 °C colder, off an east coast up to 2 °C warmer, fading over 600 km of Earth's from the coast; the coast feels it too. Colder sea gives the air less moisture and less rain: coastal deserts, as the Atacama and the Namib.
+- **Wind:** trades from the east to about 30 degrees, westerlies to about 60, polar easterlies beyond, each with its turn toward or away from the equator, read at the latitude shifted by the sun. The belts beyond the tropics wander 6 degrees with the sun; the rain belt under the sun (the ITCZ) wanders 5 degrees over open sea and up to 18 over land, by how much of the country round is land. Air is also drawn onto the land in summer and pushed off it in winter, strongest at 18 degrees of latitude, in proportion to how fast the share of land changes across 1,500 km of Earth's (`monsoon` 1.5 against the belts' 1): monsoons.
+- **Rain** in a month: the belt's own wetness at the shifted latitude (Earth's ocean zonal means, 2,300 mm a year under the ITCZ, 300 at 25 degrees, 1,200 at 45, 150 at the poles), times the moisture in the air, times lift, times the cold.
+  - Moisture is a tracer that is 1 over the sea (less over a cold current), taken up again over 800 km of Earth's sea, and carried inland on the wind, falling by e every 6,000 km of Earth's in a belt of 1,000 mm (Eurasia's rain falls by about e from Ireland to Novosibirsk), half again as far under the ITCZ and a third less under the subtropical highs. Wet warm country gives some back: under the ITCZ the air's moisture does not fall below 0.6 (`recycle`), and in belts drier than 600 mm a year it gets nothing back. Air lifted over high ground loses moisture by e for each 2,500 m it rises.
+  - Lift: a slope facing the wind gets 1 + 0.04 times its rise in metres a km more rain (a slope of 50 m a km, three times); a slope behind it 1 - 0.015 times its fall, at least 0.35 (the rain shadow).
+  - Cold air holds little water: 0.15 + 0.85 / (1 + e^-(T+10)/8) of the rain, so 0.97 at 20 °C, 0.5 at -10, 0.2 at -30.
+- **Carrying the tracers.** Each cell reads the point upwind of it, two cells away, as `Grid::sample` reads it (`Grid::stencil` keeps the four cells and weights), and takes its value from there, a fixed number of steps: January's from the sea alone (2.5 e-folding distances), each later month from the month before (1.2). So the same planet comes out in any number of threads.
+- **Ice** today where the warmest month stays below 0 °C and at least 30 mm a year falls in months below 2 °C, and on any ground above the snowline (the height at which the warmest month is 0 °C, kept for each cell so that it can be read at 500 m later). An ice sheet of the glacial maximum lingers today wherever the warmest month stays below 3 °C: its own height and whiteness keep it, as Greenland's and Antarctica's do.
+- **The glacial maximum:** the same climate 6 °C colder at the equator and 12 at the poles, the sea 120 m lower (so more land), ice where it would lie then, and ice sheets flowing out from there ring by ring over land whose warmest month is below 6 °C, up to 250 km of true ground.
+- **The eras:** each era of stage 1 has its own geography at its end and its own warmth drawn from the seed (stream 7): between 2 °C cooler and 8 °C warmer than today, and one era of the past, or two half the time, an icehouse 2 to 4 °C colder. The same climate is run on each era's heights on a grid of n 64 (cells of 8 km); today's runs on n 128 (4 km), each read anywhere with `Grid::sample`. It reads only heights against the sea, so stage 4 can run it again on the worn land.
+
+Köppen's thirty classes follow Beck and others (2018), their colours too: B where the year's rain falls short of 20 times the mean temperature plus 280, 140 or 0 mm (by whether 70 per cent of it falls in summer, in neither half, or in winter), BW under half that; A where every month is 18 °C or warmer; C where the coldest month is above 0 °C; D below; E where the warmest is below 10 °C. Evaporation is Thornthwaite's, with the day's length from latitude and month; the aridity index is the year's rain over it.
+
+### What each cell keeps
+
+On today's grid (n 128), for each cell: twelve months of mean temperature (°C), rain (mm) and wind; the sea's mildness and the currents' anomaly; the year's mean temperature and rain; the Köppen class; the months above 5 °C and above 10 °C (the growing season) and below 0 °C (frost); the aridity index; a biome for drawing (rainforest, savanna, hot desert, cold desert, steppe, Mediterranean scrub, temperate forest, boreal forest, tundra, ice); the snowline and whether ice lies there. The same for the glacial maximum, with its own land and ice sheets. For each era, its warmth and its Köppen map (`Planet::era_climates`).
+
+Each cell's past (`Era`) gains a fourth byte, `climate::Past`: the Köppen group (A to E), a mark for a dry season or a dry climate (Aw, Cs, Cw, Ds, Dw and B; Am's short dry season, which the forest rides out, does not count), ice, and whether the crust lay under the sea at the era's end. It is written at each era's end from that era's climate, so it moves with the crust. Crust made later is given, for the eras before it was made, the open sea's climate at the latitude where it was made (the commonest over that era's sea cells of that degree). Stage 3 reads coal where the crust sat on land in a wet tropical climate (`Past::wet_tropical`), salt where it sat in a dry one, tillite where ice lay. A planet at the default grid keeps 40 bytes of past for each of its 393,216 cells (15.7 MB).
+
+### The played area
+
+`area::best` tries every middle 2 degrees of latitude and about 12 km of longitude apart, lays each area of 240 km north to south by 168 km flat about its middle (a map of true distances from the middle), reads it every 8 km, and keeps the one at least half land that holds the most of the least of three things: lowland (below 800 m) of group A, land of group B, lowland of group C. Then the most classes that hold 2 per cent of its land each, then the most land. Lowland, because the first search counted any C and on every seed chose an area on the equator whose C was a tropical highland (Cwb at 1,500 to 2,300 m, as Bogotá): our land stands high, and her wish is a jungle town, a desert town and a temperate town. Three towns are chosen at points 2 km apart, each low: the wettest of A, the driest of B, and the C nearest 12 °C a year. The picture classifies each pixel from the months read smoothly and brought to the ground's own height there.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example globe -- --seed 1 --seeds 1-8 --squeeze --out DIR`, the defaults, 3 December 2026; seeds 9 to 16 with `--seed 9 --seeds 9-16`. The night's notes (`build.md` in its report folder) have each command and its whole output.
+
+Share of the land in each Köppen group, per cent, and the played area:
+
+| seed | A | B | C | D | E | ice today | ice at the glacial maximum | area's middle | its lowland A, its B, its lowland C | its towns |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 17 | 33 | 14 | 18 | 17 | 7.7 | 28.0 | 29 N | 0.14, 0.52, 0.09 | Af, BWh, Cfb |
+| 2 | 10 | 26 | 18 | 32 | 14 | 3.9 | 37.1 | 25 S | 0.12, 0.34, 0.11 | Am, BWk, Cfa |
+| 3 | 20 | 39 | 20 | 14 | 6 | 2.7 | 13.1 | 29 N | 0.11, 0.46, 0.09 | Am, BWk, Cfb |
+| 4 | 15 | 50 | 15 | 15 | 4 | 0.5 | 12.2 | 19 N | 0.09, 0.65, 0.09 | Af, BWh, Cfb |
+| 5 | 14 | 40 | 15 | 18 | 12 | 3.9 | 24.3 | 15 N | 0.17, 0.48, 0.06 | Af, BWh, Csa |
+| 6 | 12 | 47 | 25 | 9 | 7 | 2.4 | 12.6 | 25 S | 0.06, 0.70, 0.05 | Aw, BWh, Cfb |
+| 7 | 9 | 32 | 11 | 24 | 24 | 11.2 | 38.7 | 27 N | 0.07, 0.79, 0.09 | Aw, BWh, Cfa |
+| 8 | 10 | 32 | 10 | 27 | 20 | 6.1 | 35.5 | 21 N | 0.09, 0.61, 0.07 | Af, BWk, Cfb |
+| mean | 13 | 37 | 16 | 20 | 13 | | | | | |
+| Earth | 19 | 28 | 15 | 22 | 16 | about 10 | about 25 | | | |
+
+Every seed of 1 to 8 has an area of 240 by 168 km, at least half land, whose land holds groups A, B and C, all three, at lowland; so has every seed of 9 to 16. The areas lie with their middles between 15 and 29 degrees, so they run from the tropics at one end (5 to 10 degrees) to the middle latitudes at the other (40 to 48): monsoon tropics, a hot desert, a cold desert, steppe, and a Cfb or Cs coast, one after another north to south (seed 3's picture is the plainest).
+
+The land's mean temperature and rain by bands of 10 degrees, the eight seeds pooled, beside Earth's land (roughly, from memory of the CRU and GPCC zonal means: good to a few degrees and a few hundred mm):
+
+| band | land, 1000 km² | °C, ours | °C, Earth | mm, ours | mm, Earth | mean height, m |
+|---|---|---|---|---|---|---|
+| 80 to 90 N | 15 | -19.4 | -20 | 51 | 150 | 549 |
+| 70 to 80 N | 46 | -14.9 | -15 | 131 | 250 | 518 |
+| 60 to 70 N | 113 | -9.5 | -8 | 278 | 400 | 691 |
+| 50 to 60 N | 181 | -2.3 | 0 | 525 | 550 | 849 |
+| 40 to 50 N | 208 | 5.4 | 7 | 655 | 550 | 841 |
+| 30 to 40 N | 241 | 11.2 | 15 | 299 | 550 | 909 |
+| 20 to 30 N | 348 | 15.4 | 21 | 238 | 350 | 953 |
+| 10 to 20 N | 377 | 18.5 | 25 | 800 | 800 | 1,000 |
+| 0 to 10 N | 374 | 20.1 | 25 | 1,322 | 1,800 | 1,020 |
+| 0 to 10 S | 328 | 19.5 | 25 | 1,429 | 1,900 | 1,109 |
+| 10 to 20 S | 272 | 18.2 | 24 | 920 | 1,100 | 1,055 |
+| 20 to 30 S | 242 | 15.1 | 20 | 277 | 550 | 1,006 |
+| 30 to 40 S | 203 | 10.4 | 15 | 346 | 600 | 1,007 |
+| 40 to 50 S | 223 | 4.9 | 9 | 630 | 1,000 | 896 |
+| 50 to 60 S | 230 | -4.4 | 4 | 467 | 1,000 | 1,085 |
+| 60 to 70 S | 173 | -11.9 | -15 | 227 | 200 | 945 |
+| 70 to 80 S | 94 | -18.9 | -30 | 81 | 150 | 1,050 |
+| 80 to 90 S | 25 | -24.9 | -45 | 30 | 50 | 1,400 |
+
+Where ours differs, mostly the land is to blame, not the sky. Our tropical land stands about 1,000 m high on average, Earth's 400 to 500 m, which takes 3.5 to 4 °C; the rest is that Earth's tropical land, dry and sunlit, runs 1 to 2 °C warmer than the zonal mean of land and sea together, which the toy does not do. Antarctica's cold comes from its 2 to 3 km of ice, which our polar land has not. Earth's land from 50 to 60 S is the tip of South America and islands in the westerlies, wet and mild; ours is the edge of a polar continent. The drier subtropics (20 to 40 degrees) are the large continents' hearts: in sky terms our continents are as large as Africa and Asia, and the land lies where it does.
+
+**The squeeze,** seed 1 (`squeeze.png`): at the full squeeze, A 17, B 33, C 14, D 18, E 17; at none (Earth's distances on a planet of 350 km), A 15, B 36, C 19, D 3, E 27. With Earth's distances every continent is wholly maritime: no heart far from the sea, summers cool, so D gives way to C in the middle latitudes and to tundra (E) toward the poles. The dry belts stay dry either way: in them the belt's own wetness rules.
+
+**The past,** for stage 3: the share of today's land that sat on land in a wet tropical climate (Af or Am) in some era is 0.15 to 0.26 by seed (coal), in a dry climate (B) 0.79 to 0.95 (salt), under ice 0.03 to 0.17 (tillite). Seed 1's eras were +2.9, +3.8, +1.8, -1.7, +1.2, +4.1, -2.5, +7.7 and +5.2 °C against today (`eras-climate.png`: the hothouse eras' continents red with desert, the icehouses grey with ice). Every cell's past holds a climate for every era on every seed (a test).
+
+**Times,** seed 1, the whole of `make` at n 256 (`--times 256`): on one thread 31.0 s against stage 1's 23.7 s; the climate alone 4.8 s on one thread (today's 1.3, the glacial maximum's 1.4, nine eras' 2.2), and 2 to 3 s on all threads of the shared machine (as little as 0.4, 0.4 and 1.4 s when it was quiet). So the climate adds about 7 s on one thread, and a few seconds otherwise.
+
+### The same planet every time
+
+`tests/same.rs` compares a fingerprint of every field at one, five and sixteen threads, now with every climate field (months, winds, the classes, the growing season, aridity, the snowline, ice), the glacial maximum's, each era's, and the past's fourth byte; and once more with the climate on grids coarser than the plates'. `tests/climate.rs` holds Köppen's classes of seven real places from their normals (Singapore Af, Cairo BWh, London Cfb, Rome Csa, Moscow Dfb, Yakutsk Dfd, Sydney Cfa), Thornthwaite's evaporation for London (600 to 700 mm), and a made-up continent whose answers are known in kind: the equator warmer and wetter than the subtropics, the seasons the other way in the south, the land's year swinging more than the sea's, the westerlies' rain on a ridge's west side and the trades' on its east, the poles cold, A, B and C all present; a colder glacial maximum with more land and no less ice; and rain carried farther inland with no squeeze.
+
+### What looks wrong (stage 2)
+
+- **Too dry, and too little tropical.** B is 26 to 50 per cent of the land (37 on average against Earth's 28), A 9 to 20 (13 against 19). The continents are large in sky terms and the land is high: the tropics' highlands turn A into C, and their hearts are steppe and desert. Erosion (stage 4) will lower the land; the rest is the toy.
+- **The tropics are 5 to 6 °C cooler than Earth's land,** most of it the land's height (above).
+- **The belts run as ruled stripes.** With no storms or eddies, the classes' edges follow latitude closely across a continent, and a played area reads as stripes north to south. Good for the game's purpose, but less varied than Earth.
+- **The glacial ice sheets have blocky edges** (they spread ring by ring over 4 km cells), and today's ice is wherever the glacial ice lingers, so it depends on a rule of thumb (3 °C).
+- **A square patch of tundra** sits at 15 to 18 N in seed 3's played area, with straight edges, on high ground; not chased.
+- **Most of today's land has been dry in some era** (0.79 to 0.95), as plates drift through the subtropics: stage 3 should lay salt only where a dry era met a basin or a rift, not wherever the mark is.
+- **The monsoon's reach is set by the share of land,** not by the land's heating; a large, flat, low continent and a small, high one pull the same.
