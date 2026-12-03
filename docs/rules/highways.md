@@ -75,7 +75,7 @@ later piece's.
 |---|---|---|
 | `highways.trunk` | on | trunk roads between the large towns |
 | `highways.bypass` | on | a bypass, or a high street widened, where the through traffic pays |
-| `TRUNK_FROM`, `BYPASS_FROM` | 1909, 1920 | the first year at whose end each is put in hand |
+| `highways.trunk_from`, `highways.bypass_from` | 1909, 1920 | the first year at whose end each is put in hand (`TRUNK_FROM`, `BYPASS_FROM`; settings since 3 December 2026, [years.md](years.md)); under `lorry.from_motor` the trunk roads begin with the motor vehicle's find instead |
 | `TRUNK_MULT` | 0.2 | a trunk road's square where every load goes by motor, against a turnpike's 0.3 |
 | `WORK_YEARS` | 60 | men's years a square of lowland, a third stone and two thirds wages |
 | `WAGES` | 2 | shillings of wages on every shilling of stone |

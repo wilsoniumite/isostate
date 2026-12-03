@@ -130,8 +130,16 @@ took half the fuel a ton-kilometre, so some thirty times a unit's work for its p
 nine per cent a year. At seven per cent the hands a load takes were halved 52 years after the find, at
 eight 46, at nine 43.
 
-`lorry::SURFACE` is `[0, 0.25, 1, 1]` (none, track, made road, turnpike); `lorry::KEEP_FROM` is 1901.
-Neither was swept.
+`lorry::SURFACE` is `[0, 0.25, 1, 1]` (none, track, made road, turnpike); `lorry.keep_from` is 1901
+(`lorry::KEEP_FROM`; a setting since 3 December 2026, [years.md](years.md)). Neither was swept.
+
+**Begun with the motor vehicle** (`lorry.from_motor`, since 3 December 2026; off under both sets of
+rules). With it on, made roads are kept, and the state's trunk roads begin ([highways.md](highways.md)),
+from the year the island finds the motor vehicle, and not from 1901 and 1909: `keep_from` and
+`highways.trunk_from` are then not read. It is the clean-out's note 3 for these two rules, a rule that
+stands for something the island comes to have beginning with it. The lorry's own saving on a made road
+(`lorry.roads`) needs no such switch: it is nothing until the lorry has carted. What it does to the
+islands is in [years.md](years.md), "Begun with the motor vehicle".
 
 The facts: `lorry_share_Y` (the carting's hauling done by the lorries in place), `cart_hands_a_load_Y`
 (the hands an hour of the carting's work takes, 1 by hand) and `cart_kappa_Y` (its cost over the wage),

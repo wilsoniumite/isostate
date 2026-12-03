@@ -15,6 +15,10 @@ with both on, island 7 is the same island to the end of 1900 to the bit (`tests/
 golden test held its first era, and of the 7,824 facts named by a year to 1900 on islands 1 to 8 the only
 ones that differ are reckoned over windows or whole runs that reach past 1900 (below).
 
+**The years are settings** (since 3 December 2026, [years.md](years.md)): `haulage.handling_from` and
+`haulage.wear_from`, each 1901 under both sets of rules (`haulage::FROM`), so that either can be set back
+apart, `--set haulage.wear_from=1750`. Under carriage in hands `handling_from` is not read, as the year was not.
+
 ## Why
 
 The lorry landed on 26 November and lifted the road's share of the island's freight from 0.08 to 0.16 by
