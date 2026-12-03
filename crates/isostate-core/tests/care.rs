@@ -72,7 +72,7 @@ fn care_stands_behind_its_switch() {
         assert_eq!(C.props[(k, s)] > 0.0, k == g, "only care serves the need of care");
     }
     assert_eq!(C.props[(g, s)], 1.0);
-    assert!(g >= C.G_base && m >= C.M_base, "care and its method come after the goods and methods of the start");
+    assert!(g == C.G - 1 && m == C.M - 1, "care and its method are the last good and the last method");
     assert!(!C.traded[g] && C.stock_months[g] == Some(0.0) && C.opens_dear[g]);
     let t = content::tech_index(&C, care::METHOD);
     assert_eq!(C.good_begins[g], Begins::Idea(t), "care begins with its method");

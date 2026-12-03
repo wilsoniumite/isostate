@@ -14,8 +14,8 @@ good after them (`G_base`, `M_base`, `pairwise_sum_from`). When the port's rules
 piece b), that order went with them: every sum over the goods and over the methods is now taken in the
 goods' or the methods' own order, one term at a time (`util::sum_in_order`). A term that is nothing
 leaves such a sum as it was wherever it stands, so a good added later moves no sum while it is nothing,
-with no list of the goods of the start to keep; the families' typical good is the median of the goods
-that have begun (`Content::good_begun`). The goods and methods stand in the file's order. The change
+with no list of the goods of the start to keep; the families' typical good is still the median of the
+goods with no `begins`, as it was. The goods and methods stand in the file's order. The change
 moved every golden hash once, on purpose. What follows is the account of 26 November.
 
 ## What was wrong
@@ -83,7 +83,7 @@ found_after = 1905
 ```
 
 That is all. Since 3 December 2026 the good and its methods may stand anywhere in the file: no sum is
-moved by a term that is nothing, and the families' median reads only the goods that have begun. Care, which no method of the start makes, is the same with `begins = 1901` or the idea that
+moved by a term that is nothing, and the families' median reads only the goods with no `begins`. Care, which no method of the start makes, is the same with `begins = 1901` or the idea that
 brings it. What the good does once it has begun is the builder's to show, as for any rule: its
 households' props, its uses, its sweep and its page.
 

@@ -52,15 +52,15 @@
 # stand; the economy, the books and the news hold
 # Taken: One set of rules (night/g-one-rules-b, 3 December 2026): the port's
 # rules went and the game's are the defaults; every sum over the goods and the
-# methods is taken in their order one term at a time in place of numpy's
-# pairwise order with the goods of the start first, the families' typical good
-# is the median of the goods that have begun, and the ledger adds what each
-# market sold in the order it was asked, line by line. The order of adding
-# moves the last digits from 1750, and with them every island.
+# methods is taken in their order one term at a time, in place of numpy's
+# pairwise order with the goods of the start first, the goods and methods
+# stand in the file's order, and the ledger adds what each market sold in the
+# order it was asked, line by line. The order of adding moves the last digits
+# from 1750, and with them every island.
 1750-1900 economy  0xa2d98c16c754527a
 1750-1900 books    0xa82963dc31829477
 1750-1900 news     0xc7dfe65faab95220
-1901-2050 economy  0x9fca0e0bc1284865
-1901-2050 books    0xb7f64c2e37760544
-1901-2050 news     0x0eb7e4909d8d7ce8
-1901-2050 run.bin  0x9fa7b83edf87df72
+1901-2050 economy  0x22afdc733d9c5c5e
+1901-2050 books    0x45e69661d0487070
+1901-2050 news     0xc63d9009ed14f8f7
+1901-2050 run.bin  0x806a50bbcb722ba5
