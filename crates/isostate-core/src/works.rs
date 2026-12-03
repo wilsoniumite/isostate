@@ -1,4 +1,4 @@
-//! A life cycle for works (not in the Python; `docs/rules/works.md`).
+//! A life cycle for works (`docs/rules/works.md`).
 //!
 //! Under the port a works is founded small, counts as still building for five to
 //! seven years after every order (an order is delivered a quarter of the remainder

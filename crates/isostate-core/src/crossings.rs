@@ -1,4 +1,4 @@
-//! Crossings (not in the Python; see docs/rules/crossings.md): one bank, one
+//! Crossings (see docs/rules/crossings.md): one bank, one
 //! bridge.
 //!
 //! Under the port a river that is not navigable costs a road nothing to cross,

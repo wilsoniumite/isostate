@@ -1,4 +1,4 @@
-//! The two starts (not in the Python; `docs/rules/landfall.md`).
+//! The two starts (`docs/rules/landfall.md`).
 //!
 //! **The settled island** is the start every run has had: six towns where the
 //! land's makers would put them, 135,000 people shared among them by the

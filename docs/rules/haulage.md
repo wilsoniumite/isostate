@@ -1,6 +1,6 @@
 # Haulage: the railway pays for its handling, and a road is worn by what runs on it
 
-Not in the Python. A mend between the ways' third and fourth stages ([../designs/ways.md](../designs/ways.md),
+A mend between the ways' third and fourth stages ([../designs/ways.md](../designs/ways.md),
 parts 3, 6 and 8), so that the lorry takes the short hauls. Two rules, each behind a switch of its own,
 both acting only from 1901:
 

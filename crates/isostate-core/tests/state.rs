@@ -1,4 +1,4 @@
-//! The state's purse (not in the Python; docs/rules/state.md): with nothing in
+//! The state's purse (docs/rules/state.md): with nothing in
 //! it the run is the run without it; with the book it pays from 1901, keeps
 //! its treasury within one and three months of its spending, loses no money
 //! and keeps the books; and a chip overrides the book.

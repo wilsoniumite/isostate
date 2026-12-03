@@ -1,4 +1,4 @@
-//! The stylised facts a finished run is reduced to (PLAN.md 1.3). Not in the Python.
+//! The stylised facts a finished run is reduced to (PLAN.md 1.3).
 //!
 //! One run is 150 years of a hundred monthly series, a map a year and a few
 //! thousand works. To compare many runs it helps to boil each down to a short

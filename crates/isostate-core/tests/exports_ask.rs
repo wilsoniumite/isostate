@@ -1,5 +1,5 @@
 //! What is carried out is asked (docs/rules/prices.md, "What is carried out is
-//! asked"; not in the Python). Under `prices.exports_ask` the flow term of a
+//! asked"). Under `prices.exports_ask` the flow term of a
 //! town's price rule counts what merchants carried out of the town in the month
 //! among what is asked of its market. The switch is off under both sets of rules
 //! until carriage is paid in hands; with it off, tests/golden.rs and

@@ -1,5 +1,5 @@
 //! Gauges on the books: work's share of income and of spending, what ownership
-//! costs and who owns what. Not in the Python (`docs/rules/gauges.md`).
+//! costs and who owns what (`docs/rules/gauges.md`).
 //!
 //! The books (`accounts.rs`) say who was paid what in a year. The gauges read
 //! a closed year of them and reckon what the books alone cannot say: of a unit

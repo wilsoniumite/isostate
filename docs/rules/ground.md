@@ -1,6 +1,6 @@
 # Ground: room that clears, and how far a town may reach
 
-Not in the Python. A stage of the run to 2050: from the end of 1900 a town's
+A stage of the run to 2050: from the end of 1900 a town's
 house rent clears the room it has built, and a town takes no ground farther
 than a walk, or later a tram ride, from its centre. The switch is
 `ground.enabled`, with `ground.room` and `ground.reach` for its two halves:

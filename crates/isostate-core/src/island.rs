@@ -1,4 +1,4 @@
-//! The island's settings (not in the Python; docs/rules/land.md, "The island's
+//! The island's settings (docs/rules/land.md, "The island's
 //! settings"): its land, its riches and its people at the start, a short list
 //! of dials said one way everywhere.
 //!

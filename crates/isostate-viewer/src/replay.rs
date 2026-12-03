@@ -43,9 +43,8 @@ pub struct Good {
     /// Its bulk in carting and its price at the start, as the run's own
     /// content has them: by these a works' site planner tells how the good
     /// is kept, in heaps, in stacks or under a roof (`scatter::process_of`).
-    /// A record that does not say leaves them out. (The Python's records and
-    /// the core's have always written the weight; the core's write the
-    /// price from 12 November 2026.)
+    /// A record that does not say leaves them out. (Every record has written
+    /// the weight; the price is written from 12 November 2026.)
     #[serde(default)]
     pub weight: Option<f32>,
     #[serde(default)]
@@ -215,8 +214,7 @@ pub struct Header {
     pub events: Vec<Event>,
     /// the names of the display classes of `mix_a` and `mix_b`, and of the land
     /// uses of `use`, in the order of their numbers: checked against the order
-    /// the viewer draws them in (`known_names`). Both recorders, the Python's
-    /// and the core's, have always written both.
+    /// the viewer draws them in (`known_names`). Every record has written both.
     #[serde(default)]
     pub disp: Vec<String>,
     pub uses: Vec<String>,

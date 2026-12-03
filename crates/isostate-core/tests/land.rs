@@ -1,4 +1,4 @@
-//! Land (not in the Python; docs/rules/land.md): an island made by uplift and
+//! Land (docs/rules/land.md): an island made by uplift and
 //! erosion, with its water. The island is the same for the same seed and
 //! different for another; water runs downhill all the way to the sea; the
 //! economy's `World` is whole; a run on it conserves money and is deterministic;

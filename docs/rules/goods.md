@@ -1,6 +1,6 @@
 # Goods that begin later: a new good that leaves the played century alone
 
-Not in the Python, and not a mechanism with a switch: a rule of the content, and of how a sum over the
+Not a mechanism with a switch: a rule of the content, and of how a sum over the
 goods is taken, that holds under both sets of rules. Since 26 November 2026 a good may say when it
 begins, a year or the idea it comes with, and a good that says so moves nothing of a run while
 nothing of it is made, bought or held. It is what the car and care wait on: the next goods are goods

@@ -1,4 +1,4 @@
-//! The ways' places and courses (`docs/rules/courses.md`, not in the Python):
+//! The ways' places and courses (`docs/rules/courses.md`):
 //! switched off they are the port (tests/golden.rs holds that to the byte) and
 //! the book stays empty; switched on, nothing in the economy, the books or the
 //! news moves with them; a live game is handed what the record keeps, year by

@@ -1,6 +1,6 @@
 # The state's purse: a treasury that balances, a rate on pay, schools and pensions
 
-Added on 20 November 2026. Not in the Python. `crates/isostate-core/src/purse.rs`, switched by
+Added on 20 November 2026. `crates/isostate-core/src/purse.rs`, switched by
 `state.enabled`: off under the port's rules, on under the game's, on the default book of acts, none of which
 can be met before 1900.
 

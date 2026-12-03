@@ -1,6 +1,6 @@
 # The state's ways: trunk roads between the large towns, and a bypass where the through traffic pays
 
-Added on 26 November 2026. Not in the Python. `crates/isostate-core/src/highways.rs`, switched by
+Added on 26 November 2026. `crates/isostate-core/src/highways.rs`, switched by
 `highways.trunk` and `highways.bypass`: off under the port's rules, on under the game's, and acting only after
 1908. The fourth stage of the ways' design ([designs/ways.md](../designs/ways.md), part 8): after 1900 the
 builder of main roads is the state, and the state counts everybody's time.

@@ -1,6 +1,6 @@
-//! The simulation state: Python's `st` dict as one struct of arrays.
+//! The simulation state: everything a run holds, as one struct of arrays.
 //!
-//! Field names are the Python keys (`use` becomes `land_use`, a Rust keyword).
+//! The port's fields keep their first short names (`use` became `land_use`, a Rust keyword).
 //! Per-town arrays have length `T_max`, per-cell arrays length `N`, per-firm arrays
 //! length `F_max`; 2D arrays are `Mat` (row-major). The struct is built by
 //! `sim::init_state`; every module reads and writes it through free functions.
@@ -116,7 +116,7 @@ pub struct Event {
     /// The family the news is about (`families`; never set without families).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub family: Option<usize>,
-    // chronicle (not in the Python): both absent unless `chronicle.enabled`
+    // chronicle: both absent unless `chronicle.enabled`
     /// Why this is news: the test, the number and what it was held against.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<crate::chronicle::Why>,
@@ -343,7 +343,7 @@ pub struct State {
     pub series: Series,
     pub obs: ObserverState,
 
-    // ---------------- families (not in the Python; all empty when `n_families` is 0)
+    // ---------------- families (all empty when `n_families` is 0)
     pub families: Vec<Family>,
     /// Owning family of each firm slot, or -1 for the anonymous small capital.
     pub f_owner: Vec<i64>,
@@ -360,7 +360,7 @@ pub struct State {
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
 
-    // ---------------- prices (not in the Python; see prices.rs). The anchors are
+    // ---------------- prices (see prices.rs). The anchors are
     // empty while `prices.enabled` is off; the rest is for probes and tests.
     /// (T, G): the slow anchor of each town's price of each good, moved by the
     /// port's price rule; the price stands above or below it with the stock.
@@ -380,11 +380,11 @@ pub struct State {
     /// every midpoint evaluated, with no Newton steps to say where the root is.
     pub plain_bisection: bool,
 
-    // ---------------- engel (not in the Python; empty while `engel.enabled` is off)
+    // ---------------- engel (empty while `engel.enabled` is off)
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 
-    // ---------------- machines (not in the Python; empty while `machines.enabled` is off)
+    // ---------------- machines (empty while `machines.enabled` is off)
     /// (T, NS * machines::SLOTS): the share of each land sector in each town
     /// worked by machines now standing (of its farms or pits, each counted by
     /// what it makes with no machine), one column per use (`machines::uses`);
@@ -395,7 +395,7 @@ pub struct State {
     /// running, set at each year's turn from 1901. Nothing while the ramp is off.
     pub machine_cap_lift: f64,
 
-    // ---------------- harvest (not in the Python; all empty while `harvest.enabled` is off)
+    // ---------------- harvest (all empty while `harvest.enabled` is off)
     /// (NS, N): what each sector's land in each cell yields in the year now
     /// running, against an average year. Empty during the warm-up.
     pub harvest_mult: Mat,
@@ -414,11 +414,11 @@ pub struct State {
     pub harvest_rent_gap: Vec<f64>,
     pub harvest_rent_gap_year: Vec<f64>,
 
-    // ---------------- chronicle (not in the Python; empty unless `chronicle.enabled`)
+    // ---------------- chronicle (empty unless `chronicle.enabled`)
     /// What the chronicle remembers of towns and families between years.
     pub chron: crate::chronicle::ChronicleState,
 
-    // ---------------- works: the life cycle (not in the Python; both empty while `works.enabled` is off)
+    // ---------------- works: the life cycle (both empty while `works.enabled` is off)
     /// (T, M): capacity each method in each town has ordered so far this year
     /// (growth, sister works, new works), against the year's room.
     pub works_added: Mat,
@@ -481,7 +481,7 @@ pub struct State {
     /// For tests and scenarios: a cell where a town is to be founded this year,
     /// whatever the founding rule would say of its district.
     pub pp_found_next: Option<usize>,
-    // ---------------- towns: kept town ground (not in the Python; all empty while `towns.enabled` is off)
+    // ---------------- towns: kept town ground (all empty while `towns.enabled` is off)
     /// The year each cell joined its town (0: not town ground).
     pub town_built: Vec<i64>,
     /// The people each town cell has room for this year, works on it allowed for.

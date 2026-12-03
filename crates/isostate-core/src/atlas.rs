@@ -1,5 +1,5 @@
-//! The atlas: plates that draw the island whole, for the eye. Not in the
-//! Python; a tool, not a rule, so it has no switch and changes nothing a run
+//! The atlas: plates that draw the island whole, for the eye.
+//! A tool, not a rule, so it has no switch and changes nothing a run
 //! does. `docs/atlas.md` is its page.
 //!
 //! ```text

@@ -1,6 +1,6 @@
 # Machines that reckon: office computing, a thin slice
 
-Not in the Python. One `[[use]]` of `data/tasks.toml`, `office_computing`,
+One `[[use]]` of `data/tasks.toml`, `office_computing`,
 standing behind a switch of its own, `tasks.computing`: off under the port's
 rules, on under the game's. It works through the rule for machines and tasks
 as it stands ([tasks.md](tasks.md)) and adds no good, no method and nothing

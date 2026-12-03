@@ -1,4 +1,4 @@
-//! A dense row-major 2D array of f64: the shape of the 2D numpy arrays in the Python state.
+//! A dense row-major 2D array of f64, for the state's tables of town by good, use by cell and the like.
 //!
 //! `m[(r, c)]` reads like numpy's `m[r, c]`, and `m.row(r)` is `m[r]`.
 

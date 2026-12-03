@@ -1,4 +1,4 @@
-//! Canals: a canal age before the railways. Not in the Python
+//! Canals: a canal age before the railways
 //! (`docs/rules/canals.md`).
 //!
 //! A canal is dug where the carting it would save pays for it: from a coalfield

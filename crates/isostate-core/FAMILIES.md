@@ -4,13 +4,13 @@ The company half of the family game, in the core: families that own works and
 land and grow through their people; the player's family, which chooses only
 from short lists; rival AI families that play by the same rules; and a live
 API so the viewer can run the simulation in a background thread and draw each
-year as it is simulated. None of it is in the Python.
+year as it is simulated.
 
 Everything is off by default. With `n_families = 0` the state has no families
 and no owner tables, every hook returns at once, and a run is byte for byte the
-same as the port of the Python (checked: `series_monthly.csv`, `events.json`,
+same as the port's run (checked: `series_monthly.csv`, `events.json`,
 `params.json` and `run.bin` are identical apart from the date in the header,
-and all parity tests pass unchanged). Turn families on with `n_families` in the
+and the golden test, `tests/golden.rs`, holds it). Turn families on with `n_families` in the
 parameters, or `isostate-core run --families 6`.
 
 ## The design in brief

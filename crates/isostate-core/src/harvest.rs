@@ -1,4 +1,4 @@
-//! Good years and bad: the harvest. Not in the Python; see `docs/rules/harvest.md`.
+//! Good years and bad: the harvest. See `docs/rules/harvest.md`.
 //!
 //! Each year the land gives a little more or less than anyone could have
 //! planned for. One number is drawn for the whole island and a smooth field for

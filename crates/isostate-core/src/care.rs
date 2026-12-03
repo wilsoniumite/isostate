@@ -1,4 +1,4 @@
-//! Care: work of presence in the towns. Not in the Python (`docs/rules/care.md`).
+//! Care: work of presence in the towns (`docs/rules/care.md`).
 //!
 //! Nursing, doctoring and minding the old and the sick: work that is done by
 //! being there, whose output a head hardly rises in a century, whose price

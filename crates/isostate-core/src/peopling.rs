@@ -1,4 +1,4 @@
-//! The game's rules for people (`P.people`; docs/rules/people.md; not in the Python):
+//! The game's rules for people (`P.people`; docs/rules/people.md):
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!

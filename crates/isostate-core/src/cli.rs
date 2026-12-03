@@ -1,14 +1,13 @@
-//! Command line: run a scenario and save it. Python: `cli.py`.
+//! Command line: run a scenario and save it.
 //!
 //! ```text
 //! isostate-core run --seed 7 --regime landlords --out runs/landlords [--end-year 1800] [--lite]
 //! ```
 //!
-//! writes run.bin, series_monthly.csv, events.json and params.json like
-//! `python -m isostate run`. Embedding runs into the HTML viewer stays in Python:
-//! `python3 -m isostate html runs/landlords --out dist/x.html` reads the run.bin.
+//! writes run.bin, series_monthly.csv, events.json and params.json; the viewer
+//! plays run.bin back (`cargo run -p isostate-viewer -- runs/landlords/run.bin`).
 //!
-//! `--rules port` (the default) runs the port of the Python; `--rules game` runs
+//! `--rules port` (the default) runs the port's rules; `--rules game` runs
 //! the rules a live game is played under (`params::game_params`).
 //!
 //! `--edits FILE` plays the run with a list of edits by hand, each carried out
@@ -46,7 +45,7 @@ pub fn python_json_pretty(v: &serde_json::Value) -> String {
     ensure_ascii(&String::from_utf8(buf).expect("utf8"))
 }
 
-/// The monthly series as Python's csv writer leaves them (CRLF line ends, `%.6g`).
+/// The monthly series with CRLF line ends and numbers as `%.6g` writes them.
 pub fn series_csv(result: &RunResult) -> String {
     let s = &result.state.series;
     let y0 = result.content.start_year;

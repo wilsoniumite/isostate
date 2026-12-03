@@ -1,7 +1,7 @@
 //! Load content (goods, services, sectors, methods, techs) into flat arrays.
 //!
 //! Everything downstream works with integer indices and plain arrays, so this is
-//! the only place that knows about names. Python: `content.py`.
+//! the only place that knows about names.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -515,7 +515,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     Ok(c)
 }
 
-/// Load content from a TOML file. Python: `content.load_content(path)`.
+/// Load content from a TOML file.
 pub fn load_content(path: &Path) -> Result<Content, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     content_from_str(&text)
@@ -527,7 +527,7 @@ pub fn default_content() -> Content {
 }
 
 /// The content a live game is played with: the port's goods, methods and techs,
-/// plus whatever a mechanism that is not in the Python needs (a new good, a new
+/// plus whatever a mechanism of the game's rules needs (a new good, a new
 /// method). Each such mechanism makes its additions here and nowhere in
 /// `default_content`, which stays the port.
 pub fn game_content() -> Content {

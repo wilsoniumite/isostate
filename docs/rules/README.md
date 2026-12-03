@@ -110,7 +110,7 @@ impl CanalParams {
 }
 
 // params.rs, at the end of Params
-    /// Canals (not in the Python; see docs/rules/canals.md).
+    /// Canals (see docs/rules/canals.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 

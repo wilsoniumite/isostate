@@ -1,6 +1,6 @@
 # Land: an island made by water
 
-A second way of making the island. Not in the Python. The switch is
+A second way of making the island. The switch is
 `land.enabled`; the code is `landform.rs` (the plan of an island and the
 erosion), `landwater.rs` (rain, lakes, flow, river courses) and
 `landcells.rs` (the `World` the economy runs on, and what is kept for the

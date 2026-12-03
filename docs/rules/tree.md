@@ -1,6 +1,6 @@
 # Tree
 
-A deeper production tree, first stage. Not in the Python. The switch is
+A deeper production tree, first stage. The switch is
 `tree.stage`: 0 is the content as it was, 1 lays the first stage of the
 game's overlay, `data/game.toml`, over it, and 6 (the game's) lays the first
 content after 1900 on top, electricity and electrical goods ("After 1900:

@@ -1,4 +1,4 @@
-//! The lorry's roads. Not in the Python (`docs/rules/lorry.md`).
+//! The lorry's roads (`docs/rules/lorry.md`).
 //!
 //! The lorry itself is a machine for the carters' tasks (`tasks.lorry`, a
 //! `[[use]]` of `data/tasks.toml` on the carting, made of motor vehicles and run

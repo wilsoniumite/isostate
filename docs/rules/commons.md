@@ -1,6 +1,6 @@
 # The common fund that carries its debt
 
-Not in the Python. `crates/isostate-core/src/commons.rs`, switched by
+`crates/isostate-core/src/commons.rs`, switched by
 `commons.carry_debt`: off under the port's rules, and under the game's since
 20 November 2026 (it was on from the mines until then); kept in the code. The
 whole story, with the island that showed the fault and every sweep behind

@@ -1,5 +1,5 @@
-//! Squares of 125 metres where something is built (not in the Python;
-//! `docs/rules/squares.md`). The shadow: kept from 1750, read by no rule.
+//! Squares of 125 metres where something is built
+//! (`docs/rules/squares.md`). The shadow: kept from 1750, read by no rule.
 //!
 //! The books say how much of a cell is works, pits and town ground, and not
 //! where in the cell each stands; the game's scenery invents that. With

@@ -1,7 +1,7 @@
 # An Engel curve, and an honest price index
 
 `P.engel`, in `crates/isostate-core/src/engel.rs`. Off under the port, on under
-the game's rules. Not in the Python.
+the game's rules.
 
 ## What was wrong
 

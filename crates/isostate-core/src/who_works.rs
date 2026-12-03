@@ -1,5 +1,5 @@
 //! Who works, by age: school, the university and the pension take hands out of
-//! work. Not in the Python; `docs/rules/who-works.md` is the longer account.
+//! work. `docs/rules/who-works.md` is the longer account.
 //!
 //! Under the port a town's hands for hire are half its people, whatever their
 //! ages (`participation`). Under this rule, from 1901, they are counted from

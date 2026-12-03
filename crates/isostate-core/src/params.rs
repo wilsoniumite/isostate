@@ -1,20 +1,19 @@
-//! Default parameters. Everything tunable lives here as one plain struct. Python: `params.py`.
+//! Default parameters. Everything tunable lives here as one plain struct.
 //!
-//! The field order is the order of Python's `default_params` dict, so `params.json`
-//! comes out the same. Overrides are partial TOML or JSON documents: any field left
-//! out keeps its default, and an unknown field is an error (Python would silently
-//! store a misspelt key).
+//! The field order is the order `params.json` is written in, which `tests/golden.rs`
+//! holds. Overrides are partial TOML or JSON documents: any field left out keeps its
+//! default, and an unknown field is an error, so a misspelt key is never stored.
 //!
 //! # Two sets of rules
 //!
-//! [`default_params`] is the port: a run under it is the Python's run, byte for
-//! byte, and must stay so (`tests/golden.rs` holds it to that). [`game_params`] is
-//! what a live game is played under: the port plus every mechanism the Python never
-//! had. `docs/rules/README.md` is the longer account.
+//! [`default_params`] is the port's rules: a run under them must stay byte for
+//! byte what it was (`tests/golden.rs` holds it to that). [`game_params`] is what
+//! a live game is played under: the port's numbers with every rule of the game
+//! switched on. `docs/rules/README.md` is the longer account.
 //!
 //! # Adding a mechanism
 //!
-//! A mechanism that is not in the Python keeps its numbers in its own small struct
+//! A mechanism of the game's rules keeps its numbers in its own small struct
 //! in its own module. The struct derives `Clone, Debug, PartialEq, Serialize,
 //! Deserialize` and carries `#[serde(default, deny_unknown_fields)]`; its `Default`
 //! is the mechanism switched off, and a `game()` constructor gives the tuned values
@@ -52,7 +51,7 @@
 //! }
 //!
 //! // params.rs, at the end of `Params`
-//!     /// Canals (not in the Python; see docs/rules/canals.md).
+//!     /// Canals (see docs/rules/canals.md).
 //!     #[serde(default, skip_serializing_if = "is_default")]
 //!     pub canals: CanalParams,
 //!
@@ -199,8 +198,8 @@ pub struct Params {
     // detectors
     pub crossing_lo: f64,
     pub crossing_hi: f64,
-    // families (not in the Python). Each is written to params.json only when it
-    // differs from its default, so a run without families writes Python's file.
+    // families. Each is written to params.json only when it
+    // differs from its default, so a run without families writes the port's file.
     /// Number of families, the player's (index 0) included; 0 turns families off.
     #[serde(skip_serializing_if = "is_zero")]
     pub n_families: usize,
@@ -246,214 +245,214 @@ pub struct Params {
     /// Skill gained at university.
     #[serde(skip_serializing_if = "is_default_university_gain")]
     pub university_gain: f64,
-    /// Last simulated year; `None` means the content's end year (Python: `P.get("end_year", C["end_year"])`).
+    /// Last simulated year; `None` means the content's end year (1900 in `data/content.toml`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_year: Option<i64>,
-    /// Merchants who mark prices with the stock they hold (not in the Python; see docs/rules/prices.md).
+    /// Merchants who mark prices with the stock they hold (see docs/rules/prices.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub prices: crate::prices::PriceParams,
-    /// An Engel curve in what households buy (not in the Python; see docs/rules/engel.md).
+    /// An Engel curve in what households buy (see docs/rules/engel.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub engel: crate::engel::EngelParams,
-    /// Machines bought where they pay, that improve, and steel that matters (not in
-    /// the Python; see docs/rules/machines.md).
+    /// Machines bought where they pay, that improve, and steel that matters
+    /// (see docs/rules/machines.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub machines: crate::machines::MachineParams,
-    /// Good years and bad (not in the Python; see docs/rules/harvest.md).
+    /// Good years and bad (see docs/rules/harvest.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub harvest: crate::harvest::HarvestParams,
-    /// The chronicle: news that reads like a history (not in the Python; see docs/rules/chronicle.md).
+    /// The chronicle: news that reads like a history (see docs/rules/chronicle.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub chronicle: crate::chronicle::ChronicleParams,
-    /// A life cycle for works (not in the Python; see docs/rules/works.md).
+    /// A life cycle for works (see docs/rules/works.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub works: WorksParams,
-    /// Branch lines priced on what they save, at a believable cost (not in the
-    /// Python; see docs/rules/railways.md).
+    /// Branch lines priced on what they save, at a believable cost
+    /// (see docs/rules/railways.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub railways: crate::railways::RailwayParams,
-    /// Carting takes labour (not in the Python; see docs/rules/carting.md).
+    /// Carting takes labour (see docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carting: crate::carting::CartingParams,
-    /// People (not in the Python; see docs/rules/people.md): a population that
+    /// People (see docs/rules/people.md): a population that
     /// answers to how people live, and towns founded all century.
     #[serde(default, skip_serializing_if = "is_default")]
     pub people: crate::peopling::PeopleParams,
-    /// Town ground that is kept (not in the Python; see docs/rules/towns.md).
+    /// Town ground that is kept (see docs/rules/towns.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub towns: TownsParams,
-    /// Mines and pits that take little of the surface (not in the Python; see
+    /// Mines and pits that take little of the surface (see
     /// docs/rules/mines.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub mines: crate::mines::MineParams,
-    /// Canals, dug where the carting they save pays for them (not in the Python;
-    /// see docs/rules/canals.md).
+    /// Canals, dug where the carting they save pays for them
+    /// (see docs/rules/canals.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: crate::canals::CanalParams,
-    /// Land (not in the Python; see docs/rules/land.md): an island made by
+    /// Land (see docs/rules/land.md): an island made by
     /// uplift and erosion, with its water, in place of the port's.
     #[serde(default, skip_serializing_if = "is_default")]
     pub land: crate::landform::LandParams,
-    /// A deeper production tree laid over the content (not in the Python; see
+    /// A deeper production tree laid over the content (see
     /// docs/rules/tree.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub tree: crate::tree::TreeParams,
-    /// Books that say who makes, moves, buys and earns what (not in the Python;
-    /// see docs/rules/accounts.md). An observer: the economy never reads them.
+    /// Books that say who makes, moves, buys and earns what
+    /// (see docs/rules/accounts.md). An observer: the economy never reads them.
     #[serde(default, skip_serializing_if = "is_default")]
     pub accounts: crate::accounts::AccountsParams,
     /// Gauges read off the books: work's share of income and of spending, the
-    /// labour inside a machine, who owns what (not in the Python; see
+    /// labour inside a machine, who owns what (see
     /// docs/rules/gauges.md). An observer, and it needs the books. (Beside the
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
-    /// Roads and bridges that somebody pays for (a probe, not in the Python; see
+    /// Roads and bridges that somebody pays for (a probe; see
     /// docs/probes/dx-roads.md). Off under both sets of rules.
     #[serde(default, skip_serializing_if = "is_default")]
     pub roads: crate::roads::RoadParams,
     /// A common fund in debt that charges nobody and pays no dividend until its
-    /// rents repay it (not in the Python; see docs/rules/commons.md). Under the
+    /// rents repay it (see docs/rules/commons.md). Under the
     /// landlords the fund never holds a penny. Off under both sets of rules
     /// since 20 November 2026.
     #[serde(default, skip_serializing_if = "is_default")]
     pub commons: crate::commons::CommonsParams,
-    /// A town cannot hire hands it does not have (not in the Python; see
+    /// A town cannot hire hands it does not have (see
     /// docs/rules/hands.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub hands: crate::hands::HandsParams,
-    /// New money issued on the island's true total, at the rate it has had (not
-    /// in the Python; see docs/rules/money.md).
+    /// New money issued on the island's true total, at the rate it has had
+    /// (see docs/rules/money.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub money: crate::money::MoneyParams,
     /// An island that can last three centuries: the bounds on prices and the
-    /// wage, and the freight, ride on a cost of living the simulation keeps (not
-    /// in the Python; see docs/rules/longrun.md).
+    /// wage, and the freight, ride on a cost of living the simulation keeps
+    /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
     /// Fewer children as a town's own people live better, and less crowding
-    /// once drains come with income (not in the Python; see
+    /// once drains come with income (see
     /// docs/rules/transition.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub transition: crate::transition::TransitionParams,
     /// Whoever put money into a works holds a share of it and is paid by it:
-    /// the landlords as well as the households (not in the Python; see
+    /// the landlords as well as the households (see
     /// docs/rules/owners.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub owners: crate::owners::OwnersParams,
     /// Hands and machines in the works: classes of task, and machines that
-    /// take the tasks where a unit costs less than a hand is worth (not in
-    /// the Python; see docs/rules/tasks.md).
+    /// take the tasks where a unit costs less than a hand is worth
+    /// (see docs/rules/tasks.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub tasks: crate::tasks::TasksParams,
     /// Managed woodland, an invention that grows the woods back faster where
-    /// it is known, and the woods' cover recorded (not in the Python; see
+    /// it is known, and the woods' cover recorded (see
     /// docs/rules/woods.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub woods: crate::woods::WoodsParams,
     /// Crossing water costs a ford's or a ferry's charge, and a parish
     /// builds a bridge where the carting it saves pays for it; on the new land
-    /// only (not in the Python; see docs/rules/crossings.md).
+    /// only (see docs/rules/crossings.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub crossings: crate::crossings::CrossingParams,
     /// From the end of 1900, house rent that clears the room a town has built,
-    /// and how far a town may reach from its centre (not in the Python; see
+    /// and how far a town may reach from its centre (see
     /// docs/rules/ground.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ground: crate::ground::GroundParams,
     /// A cost of living, the real wage on it and what is made, each linked
     /// every five years on the means of the five years before; the news's slump
-    /// clock reads what is made (not in the Python; it only watches; see
+    /// clock reads what is made (it only watches; see
     /// docs/rules/measures.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub linked: crate::linked::LinkedParams,
     /// Pay by class of task, reckoned from the hands the island plays with two
-    /// dials, and not played (not in the Python; it only watches; see
+    /// dials, and not played (it only watches; see
     /// docs/rules/pay.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub pay: crate::pay::PayParams,
     /// After 1900, people who follow jobs, works more productive in larger
-    /// towns, and room wanted less than in proportion as it dears (not in the
-    /// Python; see docs/rules/city.md).
+    /// towns, and room wanted less than in proportion as it dears
+    /// (see docs/rules/city.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub city: crate::city::CityParams,
     /// The people's ages, reckoned beneath the totals the island plays, with
-    /// schooling carried by cohort (not in the Python; it only watches; see
+    /// schooling carried by cohort (it only watches; see
     /// docs/rules/ages.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ages: crate::ages::AgesParams,
     /// The state's purse: a treasury that balances by rule, a rate on pay,
-    /// schools and pensions under a book of acts (not in the Python; see
+    /// schools and pensions under a book of acts (see
     /// docs/rules/state.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub state: crate::purse::StateParams,
     // traffic (night/g-traffic-record): the field, its default and its game's line, at the end
     /// The traffic record: what each way between two squares carried each
-    /// year, by cart, boat, rail and sea (not in the Python; it only watches;
+    /// year, by cart, boat, rail and sea (it only watches;
     /// see docs/rules/traffic.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub traffic: crate::traffic::TrafficParams,
     /// Who works, by age: from 1901 school, the university and the pension take
-    /// hands out of work, where the port's hands are half the people (not in the
-    /// Python; see docs/rules/who-works.md).
+    /// hands out of work, where the port's hands are half the people
+    /// (see docs/rules/who-works.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub who_works: crate::who_works::WhoWorksParams,
     /// The lorry's roads: its saving had by the road under it, and from 1901 no
-    /// made road unmade for want of traffic (not in the Python; see
+    /// made road unmade for want of traffic (see
     /// docs/rules/lorry.md, which has the lorry itself, `tasks.lorry`).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lorry: crate::lorry::LorryParams,
     /// Works that ask each month for a twelfth of the plant still to come, not
-    /// a quarter, so that it comes in over a year on the mean (not in the
-    /// Python; on under the game's rules from 1901; see docs/rules/pace.md).
+    /// a quarter, so that it comes in over a year on the mean
+    /// (on under the game's rules from 1901; see docs/rules/pace.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub pace: crate::pace::PaceParams,
     /// From 1901 a load pays a station's handling to be put on a train and
     /// again to be taken off, and a road is worn by its own traffic and not the
-    /// railway's (not in the Python; see docs/rules/haulage.md).
+    /// railway's (see docs/rules/haulage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub haulage: crate::haulage::HaulageParams,
     /// From 1909 the treasury betters the ways between the large towns into
     /// trunk roads, and from 1920 bypasses a town, or widens its high street,
-    /// where the through traffic pays (not in the Python; see docs/rules/highways.md).
+    /// where the through traffic pays (see docs/rules/highways.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub highways: crate::highways::HighwayParams,
-    /// Which start: the settled island, or landfall, one town in a corner (not
-    /// in the Python; a choice, not a rule: the settled island under both sets
+    /// Which start: the settled island, or landfall, one town in a corner
+    /// (a choice, not a rule: the settled island under both sets
     /// of rules; see docs/rules/landfall.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub start: crate::landfall::StartParams,
     /// Births that answer to free land, and towns founded at a hamlet's size
-    /// where land is free (not in the Python; off under the game's rules, on
+    /// where land is free (off under the game's rules, on
     /// with the landfall start; see docs/rules/frontier.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub frontier: crate::frontier::FrontierParams,
-    /// Settlers who come by ship from abroad (not in the Python; off under the
+    /// Settlers who come by ship from abroad (off under the
     /// game's rules, on with the landfall start; see docs/rules/immigration.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub immigration: crate::immigration::ImmigrationParams,
     /// Care: a need for work of presence in the towns, which richer and older
-    /// households buy more of and no machine takes (not in the Python; see
+    /// households buy more of and no machine takes (see
     /// docs/rules/care.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub care: crate::care::CareParams,
     /// Squares of 125 m kept where something is built: which works, house
     /// blocks, park, pit or derelict ground stands where in its cell, and since
-    /// when. Read by no rule yet (not in the Python; see docs/rules/squares.md).
+    /// when. Read by no rule yet (see docs/rules/squares.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub squares: crate::squares::SquaresParams,
-    /// Ideas by sea: every port has abroad for one more neighbour (not in the
-    /// Python; off under the game's rules, the isolated state, and on with the
+    /// Ideas by sea: every port has abroad for one more neighbour
+    /// (off under the game's rules, the isolated state, and on with the
     /// landfall start; see docs/rules/abroad.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub abroad: crate::abroad::AbroadParams,
     /// Courses: which ways the carts wore, where each passes through its
     /// cells and the course it runs, kept by the simulation for the squares
-    /// and the record. Read by no rule (not in the Python; see docs/rules/courses.md).
+    /// and the record. Read by no rule (see docs/rules/courses.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
-    /// Carriage in hands: a load takes hands and they are paid a wage (not in
-    /// the Python; off under every set of rules for now; see docs/rules/carriage.md).
+    /// Carriage in hands: a load takes hands and they are paid a wage
+    /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
 }
@@ -703,7 +702,7 @@ impl Default for Params {
 }
 
 /// The rules a live game is played under: the port's numbers, plus every mechanism
-/// that is not in the Python switched on with its tuned values. Each new mechanism
+/// of the game's rules switched on with its tuned values. Each new mechanism
 /// adds its switch here (`P.canals = CanalParams::game();`) and nowhere in
 /// `default_params`, which stays the port. Families are not switched on here: how
 /// many there are is the caller's choice (`n_families`), as it is under the port.
@@ -800,7 +799,7 @@ pub fn game_params() -> Params {
 /// Which rules a run is played under (`--rules port|game` on the command line).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rules {
-    /// The port of the Python: `default_params` and `default_content`.
+    /// The port's rules: `default_params` and `default_content`.
     Port,
     /// The game's rules: `game_params` and `game_content`.
     Game,

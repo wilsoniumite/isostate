@@ -1,5 +1,5 @@
 //! Machines: bought where they pay, better with every ton of steel poured, and
-//! new methods that start from what the trade already knows. Not in the Python;
+//! new methods that start from what the trade already knows.
 //! `docs/rules/machines.md` is the longer account.
 //!
 //! The port gives the land three kinds of machine: pumps and wagonways in the

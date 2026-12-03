@@ -1,4 +1,4 @@
-//! Town ground that is kept (not in the Python; `docs/rules/towns.md`).
+//! Town ground that is kept (`docs/rules/towns.md`).
 //!
 //! Under the port a town has no ground of its own. Every year `land::update_urban`
 //! works out how many cells the town's people need at that year's density and picks

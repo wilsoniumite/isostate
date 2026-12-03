@@ -1,4 +1,4 @@
-//! The lorry (not in the Python; docs/rules/lorry.md): a use of `data/tasks.toml`
+//! The lorry (docs/rules/lorry.md): a use of `data/tasks.toml`
 //! on the carting behind `tasks.lorry`, waiting on the motor vehicle, an idea of
 //! the tree (`data/game.toml`); the lorry's saving had by the road under it
 //! (`lorry.roads`); and from 1901 no made road unmade for want of traffic

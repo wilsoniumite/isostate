@@ -1,6 +1,6 @@
 # Canals
 
-A canal age before the railways. Not in the Python. The switch is
+A canal age before the railways. The switch is
 `canals.enabled`; the code is `canals.rs` (the numbers, the canal as one kind
 of way, the know-how, what the boats carried, the facts), the promoters of
 `ways.rs` in a canal mode, and a second layer in the cost graph

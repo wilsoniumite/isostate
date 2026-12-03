@@ -1,4 +1,4 @@
-//! Ideas by sea (`docs/rules/abroad.md`; not in the Python): every port has
+//! Ideas by sea (`docs/rules/abroad.md`): every port has
 //! abroad for one more neighbour, which knows each idea from the year
 //! `data/abroad.toml` gives. Off under both sets of rules; on with the landfall
 //! start.

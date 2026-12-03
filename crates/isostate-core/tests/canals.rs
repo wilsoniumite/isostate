@@ -1,4 +1,4 @@
-//! Canals (not in the Python; docs/rules/canals.md): somebody surveys one, the
+//! Canals (docs/rules/canals.md): somebody surveys one, the
 //! first is dug where its know-how is, the rest follow from town to town, the
 //! links are the network, boats carry what goes far, the railway takes the
 //! traffic, money is conserved and a run is deterministic. With the switch off

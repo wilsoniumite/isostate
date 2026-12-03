@@ -1,4 +1,4 @@
-//! Hands and machines in the works (not in the Python; docs/rules/tasks.md).
+//! Hands and machines in the works (docs/rules/tasks.md).
 //! With the switch off the golden test (tests/golden.rs) covers that the port
 //! did not move.
 //!

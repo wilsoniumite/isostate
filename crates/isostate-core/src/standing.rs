@@ -1,5 +1,5 @@
 //! The standing check (`isostate-core sweep ... --standing`; docs/rules/README.md,
-//! "The standing check"). Not in the Python.
+//! "The standing check").
 //!
 //! Every stage of the run to 2050 changes rules that the played century, 1750
 //! to 1900, also runs under. The standing check asks whether the century still

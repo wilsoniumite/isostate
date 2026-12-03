@@ -1,6 +1,6 @@
 //! The state's purse: a treasury that balances by rule, one tax on pay, and
 //! two programmes, schools and pensions, under a book of acts the island meets
-//! by itself. Not in the Python; `docs/rules/state.md` is the longer account.
+//! by itself. `docs/rules/state.md` is the longer account.
 //!
 //! - **The treasury** is a purse like any other: `econ::money_total` counts it,
 //!   and every flow in or out of it is a transfer with a household purse in the

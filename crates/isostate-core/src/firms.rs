@@ -1,4 +1,4 @@
-//! Firms: where they set up, when they grow, when they fail, and why. Python: `firms.py`.
+//! Firms: where they set up, when they grow, when they fail, and why.
 //!
 //! Entry is local and short-sighted. Each town's savers look at a handful of
 //! candidate sites for every method the town knows, price the output and inputs

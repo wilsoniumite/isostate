@@ -1,4 +1,4 @@
-//! Merchants who mark prices with the stock they hold. Not in the Python;
+//! Merchants who mark prices with the stock they hold.
 //! `docs/rules/prices.md` has the account, the numbers and what a sweep showed.
 //!
 //! In the port a town's price of a good moves each month by how far the

@@ -1,4 +1,4 @@
-//! The chronicle (not in the Python; docs/rules/chronicle.md): switched off it
+//! The chronicle (docs/rules/chronicle.md): switched off it
 //! leaves no trace; switched on it never touches the economy, says why every
 //! observer item is news, keeps a handful of items a decade, tells the towns'
 //! stories, and ends the flood of the player's own works. A live game's marks

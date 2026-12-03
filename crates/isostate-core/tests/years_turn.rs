@@ -1,5 +1,5 @@
 //! The hands that come with a district (`people.carry_hands`; docs/rules/people.md,
-//! "The hands that come with a district"; not in the Python). In the first month
+//! "The hands that come with a district"). In the first month
 //! after the year's turn a town that took a district counts as hands for hire at
 //! least the hands its land and its works carry into the month. These tests hold
 //! that the switch is off on both starts and not written out, that the rule

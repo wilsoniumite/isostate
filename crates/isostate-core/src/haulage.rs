@@ -1,5 +1,5 @@
-//! The railway's handling, and a road worn by its own traffic. Not in the
-//! Python (`docs/rules/haulage.md`).
+//! The railway's handling, and a road worn by its own traffic
+//! (`docs/rules/haulage.md`).
 //!
 //! Two mends of the ways after 1900, so that the lorry can take the short
 //! hauls, each behind a switch of its own:

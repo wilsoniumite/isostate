@@ -1,5 +1,4 @@
 //! Railway companies: lines get built where existing traffic would save most.
-//! Python: `rail.py`.
 //!
 //! A line is proposed between two towns once railway know-how reaches them. Its
 //! promoters estimate the yearly carting cost it would save on current traffic

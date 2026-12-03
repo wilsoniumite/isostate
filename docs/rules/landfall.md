@@ -1,6 +1,6 @@
 # Landfall: one town in a corner
 
-A second start for the island. Not in the Python. The code is `landfall.rs`
+A second start for the island. The code is `landfall.rs`
 (the start), with `frontier.rs` ([frontier.md](frontier.md)) and
 `immigration.rs` ([immigration.md](immigration.md)) for the rules that come
 with it. Built on 26 November 2026 from the trial of that morning. Until 27

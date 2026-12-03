@@ -1,4 +1,4 @@
-//! Saved games (not in the Python): a game played for thirty years with orders
+//! Saved games: a game played for thirty years with orders
 //! of every kind, saved, and loaded comes back the same to the last digit, and
 //! goes on the same; a save the rules no longer agree with loads anyway, and
 //! says what it could not repeat.

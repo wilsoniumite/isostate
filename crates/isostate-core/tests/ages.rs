@@ -1,5 +1,5 @@
-//! The people's ages, reckoned beneath the played totals (not in the Python;
-//! docs/rules/ages.md): they sum to every town's people at every year's end,
+//! The people's ages, reckoned beneath the played totals
+//! (docs/rules/ages.md): they sum to every town's people at every year's end,
 //! they change nothing in the run they watch, and they are nothing while off.
 //!
 //! The runs here are played under the game's rules as they stand; nothing in

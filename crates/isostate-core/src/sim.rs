@@ -1,8 +1,8 @@
-//! Set up a world and run it. Python: `sim.py`.
+//! Set up a world and run it.
 //!
 //! `run(params)` is the whole history in one call. The same loop is also split
 //! into `start` (world, warm-up and the 1750 baselines), `run_month`, `run_year`
-//! and `finish`, so a game loop or a Python binding can step through it.
+//! and `finish`, so a game loop can step through it.
 
 use crate::content::{Content, default_content, tech_index};
 use crate::econ;
@@ -547,7 +547,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         crate::canals::plan(st, C, P, year, &pbar, events);
         notable_closures(st, C, P, &closed, year, events);
         // the families (if any) act last, on the year's prices; they draw from the
-        // misc stream, which the Python never uses
+        // misc stream, which nothing else uses
         families::yearly(st, C, P, &mut rng.misc, year, events);
     }
 }

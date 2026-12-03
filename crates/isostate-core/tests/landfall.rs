@@ -1,6 +1,6 @@
 //! The two starts (`docs/rules/landfall.md`), births that answer to free land
 //! and hamlets (`docs/rules/frontier.md`), and settlers from abroad
-//! (`docs/rules/immigration.md`), none of them in the Python.
+//! (`docs/rules/immigration.md`).
 //!
 //! The settled island is what every run had before: none of the three is on
 //! under the game's rules, and the word "settled" changes nothing. Landfall is

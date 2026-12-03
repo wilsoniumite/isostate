@@ -1,5 +1,4 @@
 //! Yearly spatial update: transport, catchments, delivered prices and land use.
-//! Python: `land.py`.
 //!
 //! Land goes to whoever bids the most rent for it. For land-based sectors the bid
 //! is the Cobb-Douglas land rent a cell would earn at the town's prices and wage,

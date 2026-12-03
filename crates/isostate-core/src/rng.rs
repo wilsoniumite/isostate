@@ -1,10 +1,9 @@
 //! Random streams and the handful of numpy `Generator` methods the simulation uses.
 //!
-//! The Python sim draws from seven independent PCG64 streams spawned from one
-//! `SeedSequence` (`sim.make_rngs`). Here each stream is a `rand_pcg::Pcg64` whose
-//! 256-bit seed is derived from (seed, stream index) by SplitMix64. The streams are
-//! not bit-compatible with numpy; the sampling algorithms below follow numpy's so
-//! that the distributions are the same.
+//! A run draws from independent PCG64 streams, one for each part of the
+//! simulation. Each stream is a `rand_pcg::Pcg64` whose 256-bit seed is derived
+//! from (seed, stream index) by SplitMix64; the sampling algorithms below follow
+//! numpy's.
 
 use std::collections::VecDeque;
 
@@ -53,7 +52,7 @@ pub struct Rngs {
     pub people: Rng,
     pub rail: Rng,
     pub misc: Rng,
-    /// The weather (`harvest`; not in the Python, stream 7).
+    /// The weather (`harvest`, stream 7).
     pub harvest: Rng,
 }
 
@@ -87,7 +86,7 @@ pub fn make_rngs(seed: u64) -> Rngs {
     }
 }
 
-/// Stream 8, for `peopling` (not in the Python): made from the seed and its own
+/// Stream 8, for `peopling`: made from the seed and its own
 /// number exactly as the seven above are, so it disturbs none of them.
 pub fn people_stream(seed: u64) -> Rng {
     let mut x = seed ^ 9u64.wrapping_mul(0xD1B5_4A32_D192_ED03);
@@ -98,7 +97,7 @@ pub fn people_stream(seed: u64) -> Rng {
     Rng::from_seed(bytes)
 }
 
-/// Stream 9, for `canals` (not in the Python): made as the others are, so it
+/// Stream 9, for `canals`: made as the others are, so it
 /// disturbs none of them.
 pub fn canal_stream(seed: u64) -> Rng {
     let mut x = seed ^ 10u64.wrapping_mul(0xD1B5_4A32_D192_ED03);
@@ -109,7 +108,7 @@ pub fn canal_stream(seed: u64) -> Rng {
     Rng::from_seed(bytes)
 }
 
-/// Stream 11, for `landform` (not in the Python): the island made by water draws
+/// Stream 11, for `landform`: the island made by water draws
 /// every number it needs from here, made from the seed and its own number as the
 /// others are, so the port's world stream is never touched.
 pub fn land_stream(seed: u64) -> Rng {
@@ -122,7 +121,7 @@ pub fn land_stream(seed: u64) -> Rng {
 }
 
 /// The draws of one year's search for one idea that a machine for tasks waits
-/// on (`tasks::Use::idea`, docs/rules/tending.md; not in the Python): made
+/// on (`tasks::Use::idea`, docs/rules/tending.md): made
 /// afresh from the seed, the idea's name and the year, so that they keep no
 /// state to save and take nothing from the tree's own stream, whose draws for
 /// every other idea stand as they were.

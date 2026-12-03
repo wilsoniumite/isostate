@@ -1,4 +1,4 @@
-//! The state's ways (not in the Python; docs/rules/highways.md): from 1909 the
+//! The state's ways (docs/rules/highways.md): from 1909 the
 //! treasury betters the ways between the large towns into trunk roads with
 //! their fords bridged (`highways.trunk`), and from 1920 bypasses a town on
 //! one or widens its high street where what they save pays (`highways.bypass`).

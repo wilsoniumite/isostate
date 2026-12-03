@@ -1,4 +1,4 @@
-//! The life cycle for works (`docs/rules/works.md`, not in the Python): switched
+//! The life cycle for works (`docs/rules/works.md`): switched
 //! off it is the port (tests/golden.rs holds that to the byte); switched on,
 //! money is conserved, a run is deterministic, works grow where they stand
 //! instead of multiplying, no cell holds more works than it has ground for, a

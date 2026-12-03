@@ -1,5 +1,5 @@
 //! The core of the island: every rule the game switches on, turned off in turn.
-//! Not in the Python; a tool, not a rule, so it has no switch and changes
+//! A tool, not a rule, so it has no switch and changes
 //! nothing a run does. `docs/core.md` is the page it writes, and the page's
 //! last part says how to read it.
 //!
