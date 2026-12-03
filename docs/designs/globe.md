@@ -76,7 +76,7 @@ Without the push apart (`disperse` 0) the continents of a planet this small gath
 | 512 | 0.99 km | 1,572,864 | 43.7 s |
 | 1,100 | 0.46 km | 7,260,000 | 214 s |
 
-The default is n 256. The same planet comes out at 256, 512 and 1,100: on seed 1, six landmasses over 10,000 km² at each, the largest 192,000, 194,000 and 189,000 km², the next 107,000, 107,000 and 100,000; at 128 the history parts (four landmasses, the largest 272,000). So the plates need not run finer than 256, and stage 4 reads their fields onto its 500 m grid with `Grid::resample`. Most of the time is spent in the distances over the grid that spread belts and arcs, which run on one thread.
+The default is n 256. Nearly the same planet comes out at 256, 512 and 1,100, the same continents in the same places with their coasts and belts drawn a little differently (the two maps of seed 1 at 256 and 512 side by side in the night's pictures): on seed 1, six landmasses over 10,000 km² at each, the largest 192,000, 194,000 and 189,000 km², the next 107,000, 107,000 and 100,000; at 128 the history parts (four landmasses, the largest 272,000). So the plates need not run finer than 256, and stage 4 reads their fields onto its 500 m grid with `Grid::resample`. Most of the time is spent in the distances over the grid that spread belts and arcs, which run on one thread.
 
 ## What looks wrong
 
