@@ -696,8 +696,16 @@ pub fn run(grid: &Grid, height_m: &[f32], sky: &Sky, warmth_c: f64) -> Climate {
     let a_in = (-d / in_km).exp() as f32;
     // the first month from the sea alone, each later one from the month before
     // (a fixed number of steps, enough to carry the air about 2.5 and 1.2
-    // e-folding distances)
-    let steps = |l: f64, first: bool| ((if first { 2.5 } else { 1.2 } * l / d).ceil() as usize).clamp(8, 400);
+    // e-folding distances), but never farther than once round the planet for
+    // the first month and half round it for the later ones: air carried that
+    // far has crossed any continent, and with little or no squeeze the
+    // distances are longer than the planet (a player's knob)
+    let round = std::f64::consts::TAU * rk / d;
+    let steps = |l: f64, first: bool| {
+        let want = (if first { 2.5 } else { 1.2 } * l / d).ceil() as usize;
+        let most = (if first { round } else { round / 2.0 }).ceil() as usize;
+        want.min(most).clamp(8, 400)
+    };
     let mut marine = vec![0.0f32; n];
     let mut f: Vec<f32> = seaf.clone();
     for m in 0..12 {

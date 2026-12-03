@@ -10,7 +10,10 @@
 //! the thresholds) stay settings and are not knobs.
 //!
 //! Every knob at its default leaves the settings as `Settings::default()` has
-//! them, to the bit.
+//! them, to the bit. Knobs are meant to be turned on the default settings:
+//! two of them reach into others (the planet's size sets the plates' grid
+//! and may raise the land's share), so a planet's settings are the default's
+//! with every knob turned, in any order.
 
 use crate::Settings;
 
@@ -112,11 +115,30 @@ pub fn faults(p: &crate::Planet) -> Vec<String> {
 const SPEED_MIN_KM: f64 = 50.0;
 const SPEED_MAX_KM: f64 = 140.0;
 
+/// The plates' grid on a planet of this radius: the default's 256 a side at
+/// 350 km and larger, fewer on a smaller planet, so that its cells stay about
+/// 2 km. Every rule of the plates is in km, so on cells of 0.9 km (150 km at
+/// 256 a side) a belt or an arc spans five times as many cells, and a planet
+/// took 2 to 2.6 times as long to make.
+pub fn plates_n(radius_km: f64) -> usize {
+    (256.0 * radius_km.min(350.0) / 350.0).round() as usize
+}
+
+/// The least land a planet keeps, km²: about four played areas' worth, so
+/// that some area of 240 by 168 km is half land. A tenth of the default
+/// planet; on a small planet it is a larger share (0.53 at 150 km).
+pub const LEAST_LAND_KM2: f64 = 150_000.0;
+
+/// The least share of land on a planet of this radius.
+pub fn least_land(radius_km: f64) -> f64 {
+    (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
+}
+
 pub const KNOBS: [Knob; 15] = [
     Knob {
         name: "Planet size",
         key: "radius",
-        moves: "radius_km",
+        moves: "radius_km; below 350 km also n, the plates' grid, in proportion (`plates_n`), and the land's share up to its least (`least_land`)",
         unit: "km",
         low: 150.0,
         default: 350.0,
@@ -124,12 +146,16 @@ pub const KNOBS: [Knob; 15] = [
         whole: false,
         ends: "small: an area crosses 90 degrees, pole to equator, and the continents are sky-small; large: an area holds one climate, Earth-like belts",
         read: |s| s.radius_km,
-        write: |s, v| s.radius_km = v,
+        write: |s, v| {
+            s.radius_km = v;
+            s.n = plates_n(v);
+            s.land_share = s.land_share.max(least_land(v));
+        },
     },
     Knob {
         name: "Land",
         key: "land",
-        moves: "land_share (the sea's level)",
+        moves: "land_share (the sea's level), at least `least_land` of the planet's radius",
         unit: "share",
         // below a tenth some seeds hold no area of 240 by 168 km that is half
         // land, and a game could not be placed (0.03 and 0.06 on seeds 1 to 4)
@@ -139,7 +165,7 @@ pub const KNOBS: [Knob; 15] = [
         whole: false,
         ends: "low: peaks and ridges as islands in a world ocean; high: a world of land with seas in its basins",
         read: |s| s.land_share,
-        write: |s, v| s.land_share = v,
+        write: |s, v| s.land_share = v.max(least_land(s.radius_km)),
     },
     Knob {
         name: "Continents",
@@ -190,7 +216,9 @@ pub const KNOBS: [Knob; 15] = [
         unit: "eras",
         low: 1.0,
         default: 10.0,
-        high: 20.0,
+        // each era costs a tenth of the default's time: 20 eras took 1.9 to
+        // 2.2 times as long alone, and more beside other costly knobs
+        high: 15.0,
         whole: true,
         ends: "young: the first supercontinent just broken; old: many cycles of gathering and breaking",
         read: |s| s.eras as f64,

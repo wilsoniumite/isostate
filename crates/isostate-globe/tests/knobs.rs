@@ -15,6 +15,8 @@ fn every_knob_at_both_ends_makes_a_whole_planet() {
         for v in [k.low, k.high] {
             let mut s = small();
             k.set(&mut s, v);
+            // the planet's size sets the plates' grid: keep the test's small one
+            s.n = s.n.min(small().n);
             let p = make(5, &s);
             let bad = faults(&p);
             assert!(bad.is_empty(), "{} at {}: {}", k.key, v, bad.join("; "));
