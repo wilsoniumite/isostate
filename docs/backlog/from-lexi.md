@@ -196,6 +196,11 @@ Lexi asked how much dearer her branch is to run than `main`, and for ideas to ma
 111. The ground's paint: skip the shore's and the marsh's work where a spot has neither, which is most of the island.
 112. Starting a game: work out the rivers' bends (some 0.8 s) and the sea's floor (some 0.5 s) on several cores, or beside the island's history.
 
+### The sixteenth batch (3 December 2026)
+
+113. Holding Shift while WASDing should be faster
+114. Seasons slider during simulation (maybe enabled/disabled in the escape menu?)
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
