@@ -297,8 +297,9 @@ fn place_labels(show: Res<Showcase>, orbit: Res<Orbit>, levels: Res<Levels>, cam
         let shown = wanted
             && match cam.world_to_viewport(cam_t, l.at) {
                 Ok(v) => {
-                    node.left = Val::Px(v.x - LABEL_W * 0.5);
-                    node.top = Val::Px(v.y + 2.0);
+                    // (only where they differ: while the camera stands still they do not, ui::put)
+                    crate::ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - LABEL_W * 0.5));
+                    crate::ui::put(&mut node, |n| &mut n.top, Val::Px(v.y + 2.0));
                     true
                 }
                 Err(_) => false,

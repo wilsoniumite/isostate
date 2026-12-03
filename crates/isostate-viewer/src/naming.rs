@@ -361,14 +361,16 @@ fn draw(
     mut title: Query<&mut Text, (With<NamingTitle>, Without<NamingField>, Without<NamingFoot>)>,
     mut field: Query<&mut Text, (With<NamingField>, Without<NamingTitle>, Without<NamingFoot>)>,
     mut foot: Query<&mut Text, (With<NamingFoot>, Without<NamingTitle>, Without<NamingField>)>,
-    mut drawn: Local<u64>,
+    mut drawn: Local<Option<u64>>,
 ) {
-    if *drawn == naming.version && naming.version > 0 {
+    // (drawn once at the first frame and then as the naming changes: until 3 December 2026 it was
+    // drawn every frame until the first naming, the first version being 0)
+    if *drawn == Some(naming.version) {
         return;
     }
-    *drawn = naming.version;
+    *drawn = Some(naming.version);
     for mut v in &mut root {
-        *v = if naming.target.is_some() && !naming.inline { Visibility::Inherited } else { Visibility::Hidden };
+        v.set_if_neq(if naming.target.is_some() && !naming.inline { Visibility::Inherited } else { Visibility::Hidden });
     }
     let Some(target) = naming.target else { return };
     // the crests offered when a new family game is named and when the crest is chosen, the

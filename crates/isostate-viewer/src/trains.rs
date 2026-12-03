@@ -484,6 +484,42 @@ impl Trail {
     }
 }
 
+/// How many pixels long a train is drawn at the least: further off it is not drawn, nor are its
+/// vehicles placed (it is then a fifth of a pixel wide). A train of the shortest make-up, some 0.14
+/// of a cell, goes some 85 cells off with the game's camera on a picture 1000 pixels high, beyond
+/// where the trees have gone into the woods (`tree_fade::FADE_TO`).
+pub const SEEN_PIXELS: f32 = 3.0;
+
+/// What a train must be in to be drawn: the main camera's view, where it stands, and how wide a
+/// pixel is on the map for each cell of distance from it (`tree_fade::pixel_per_cell`).
+pub struct View<'a> {
+    pub frustum: &'a bevy::camera::primitives::Frustum,
+    pub at: Vec3,
+    pub per_cell: f32,
+}
+
+impl View<'_> {
+    /// Whether a train of this `length` whose nose is `at` is worth drawing (Lexi, 3 December
+    /// 2026: "could you simply avoid drawing them when they're far enough away?"): some of it, or
+    /// of its shadow, may be in the view, and it is `SEEN_PIXELS` long or more. A train that is not
+    /// goes on along its lines all the same; only its vehicles are neither placed nor drawn.
+    pub fn sees(&self, at: Vec3, length: f32) -> bool {
+        let far = self.at.distance(at);
+        if length < SEEN_PIXELS * far * self.per_cell {
+            return false;
+        }
+        // (the nose, and room for the rest of the train behind it and its shadow; and the view is
+        // the one last drawn, the camera having maybe moved since, so a little more round it the
+        // further off it is)
+        let round = bevy::camera::primitives::Sphere { center: at.into(), radius: length + 0.1 + VIEW_MARGIN * far };
+        self.frustum.intersects_sphere(&round, true)
+    }
+}
+
+/// How far round the view a train is drawn all the same, for each cell it is from the camera (some
+/// six degrees): the view `View` has is the one last drawn.
+pub const VIEW_MARGIN: f32 = 0.1;
+
 /// A covered cart and its horse, pointing along +x.
 pub fn cart_mesh(lk: &Look) -> Builder {
     let mut b = Builder::default();
@@ -559,5 +595,27 @@ mod tests {
         let j = joins(&paths);
         assert!((0..12).all(|n| onward(&paths, &j, 0, 1, n) != Some((3, 0))));
         assert!((0..12).any(|n| onward(&paths, &j, 1, 0, n) == Some((3, 0))));
+    }
+
+    #[test]
+    fn a_train_is_drawn_only_in_the_view_and_while_it_is_some_pixels_long() {
+        use bevy::camera::{CameraProjection, PerspectiveProjection};
+        use bevy::prelude::{default, GlobalTransform, Transform};
+        // the game's camera: 30 degrees, a picture 1000 high, at (0,10,10) looking at the origin
+        let cam = Transform::from_xyz(0.0, 10.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y);
+        let proj = PerspectiveProjection { fov: 30f32.to_radians(), aspect_ratio: 1.7, near: 0.1, far: 1000.0, ..default() };
+        let frustum = proj.compute_frustum(&GlobalTransform::from(cam));
+        let view = View { frustum: &frustum, at: cam.translation, per_cell: crate::tree_fade::pixel_per_cell(proj.fov, 1000.0) };
+        let length = 0.14;
+        // in the middle of the view, and off to the side but near enough to its edge
+        assert!(view.sees(Vec3::ZERO, length));
+        assert!(view.sees(Vec3::new(4.0, 0.0, 0.0), length));
+        // well off to the side, and behind the camera
+        assert!(!view.sees(Vec3::new(30.0, 0.0, 0.0), length));
+        assert!(!view.sees(Vec3::new(0.0, 0.0, 30.0), length));
+        // straight ahead: drawn some 80 cells off, not 100 (less than three pixels long)
+        let ahead = |d: f32| cam.translation + cam.forward() * d;
+        assert!(view.sees(ahead(80.0), length));
+        assert!(!view.sees(ahead(100.0), length));
     }
 }

@@ -1107,6 +1107,10 @@ struct Train {
     bodies: Vec<Entity>,
     couplings: Vec<Entity>,
     trail: trains::Trail,
+    /// whether its vehicles are drawn: not while it is out of the main camera's view or too small
+    /// in it to make out (`trains::View`), when they are not placed either, but it goes on all
+    /// the same (`move_trains`)
+    shown: bool,
 }
 
 /// A vehicle of a train, or a coupling, drawn: it goes with its train (`Train`).
@@ -1521,6 +1525,8 @@ fn main() {
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     pace::plugin(&mut app, args.fps, !headless);
+    // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
+    pace::in_turn(&mut app);
     app.add_systems(Update, tell_pace.after(advance_time));
     terrain::register(&mut app);
     // the water held still (--time), and for a strip from its first moment
@@ -2789,20 +2795,21 @@ fn labels(
         let t = lab.0;
         let rank = order.iter().position(|x| x.0 == t);
         let Some(rank) = rank else {
-            *vis = Visibility::Hidden;
+            vis.set_if_neq(Visibility::Hidden);
             continue;
         };
         if rank >= max_shown {
-            *vis = Visibility::Hidden;
+            vis.set_if_neq(Visibility::Hidden);
             continue;
         }
         let (x, z) = data.cen[r.header.towns[t].node];
         let p = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0) + 0.35, z);
         match cam.world_to_viewport(cam_t, p) {
             Ok(v) => {
-                node.left = Val::Px(v.x - 110.0);
-                node.top = Val::Px(v.y - 34.0);
-                *vis = Visibility::Visible;
+                // (written only where they differ, as they do only while the camera moves: ui::put)
+                ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - 110.0));
+                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - 34.0));
+                vis.set_if_neq(Visibility::Visible);
                 // a city's name stands out: larger, and white on the ink (Lexi 54)
                 let city = ui::is_city(order[rank].1);
                 let size = 13.0 + 7.0 * (order[rank].1 / biggest).max(0.0).sqrt() + if city { 3.0 } else { 0.0 };
@@ -2822,7 +2829,7 @@ fn labels(
                                 }
                             }
                             if let Ok(mut tf) = fonts.get_mut(tc) {
-                                tf.font_size = FontSize::Px(size.round());
+                                ui::put(&mut tf, |f| &mut f.font_size, FontSize::Px(size.round()));
                             }
                             if let Ok(mut ink) = inks.get_mut(tc) {
                                 let want = if city { Color::WHITE } else { INK };
@@ -2834,7 +2841,9 @@ fn labels(
                     }
                 }
             }
-            Err(_) => *vis = Visibility::Hidden,
+            Err(_) => {
+                vis.set_if_neq(Visibility::Hidden);
+            }
         }
     }
 }
@@ -3515,69 +3524,106 @@ fn inspect_panel(
     }
 }
 
-fn move_trains(time: Res<Time>, rails: Res<Rails>, mut q: Query<&mut Train>, mut parts: Query<&mut Transform, With<TrainPart>>) {
+/// The trains go on along their lines, every one of them, every frame; but only those the main
+/// camera may see, and not too small to make out (`trains::View`), have their vehicles placed and
+/// drawn (Lexi, 3 December 2026: "could you simply avoid drawing them when they're far enough
+/// away? You could still keep track of the engine position behind the scenes").
+fn move_trains(
+    time: Res<Time>,
+    rails: Res<Rails>,
+    cams: Query<(&GlobalTransform, &Projection, &Camera, &bevy::camera::primitives::Frustum), With<MainCam>>,
+    mut q: Query<&mut Train>,
+    mut parts: Query<(&mut Transform, &mut Visibility), With<TrainPart>>,
+) {
     let _frames = frames::span(frames::Sys::Traffic);
     let dt = time.delta_secs().min(0.1);
+    // (with no camera, as in some tests, every train is drawn)
+    let view = cams.iter().next().and_then(|(tf, proj, cam, frustum)| {
+        let Projection::Perspective(p) = proj else { return None };
+        let height = cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32);
+        Some(trains::View { frustum, at: tf.translation(), per_cell: tree_fade::pixel_per_cell(p.fov, height) })
+    });
     for mut t in &mut q {
         let t = &mut *t;
         let (_, length) = stock::spans(&t.consist);
-        if t.wait > 0.0 {
-            t.wait -= dt;
-            if t.wait > 0.0 || !t.turn {
-                continue;
-            }
-            // the engine runs round its train at the terminus: it leads from the far end now, the
-            // vehicles behind it the other way about, and the tender still behind it
-            let tail = t.trail.mark_back(length);
-            t.trail = t.trail.turned(length);
-            (t.path, t.s, t.dir) = (tail.path, tail.s, -tail.dir);
-            t.consist[2..].reverse();
-            t.bodies[2..].reverse();
-            t.turn = false;
-        } else {
-            if t.speed == 0.0 {
-                continue;
-            }
-            let Some(p) = rails.0.get(t.path) else { continue };
-            let (from, s0) = (t.path, t.s);
-            t.s += t.dir * t.speed * dt;
-            // at the end of its line: on along another that meets it there, or at a terminus a wait
-            let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
-            if let Some((end, over)) = end {
-                let edge = if end == 1 { p.len } else { 0.0 };
-                t.trail.lay(p, from, s0, edge, t.dir);
-                t.legs = t.legs.wrapping_add(1);
-                let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
-                match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n))) {
-                    Some((q, e, next)) => {
-                        let entry = if e == 0 { 0.0 } else { next.len };
-                        (t.path, t.s, t.dir) = if e == 0 { (q, over.min(next.len), 1.0) } else { (q, (next.len - over).max(0.0), -1.0) };
-                        t.trail.lay(next, q, entry, t.s, t.dir);
-                    }
-                    None => {
-                        t.s = edge;
-                        t.wait = TERMINUS_WAIT;
-                        t.turn = true;
-                    }
+        let moved = step_train(t, &rails, dt, length);
+        let seen = view.as_ref().is_none_or(|v| v.sees(t.trail.back(0.0), length));
+        let back_in_view = seen && !t.shown;
+        if seen != t.shown {
+            t.shown = seen;
+            let vis = if seen { Visibility::Inherited } else { Visibility::Hidden };
+            for e in t.bodies.iter().chain(&t.couplings) {
+                if let Ok((_, mut v)) = parts.get_mut(*e) {
+                    *v = vis;
                 }
-            } else {
-                t.trail.lay(p, from, s0, t.s, t.dir);
             }
-            t.trail.trim(length + 0.05);
+        }
+        if !(seen && (moved || back_in_view)) {
+            continue;
         }
         let (bodies, couplings) = stock::place(&t.consist, |d| t.trail.back(d));
         for (e, (at, rot)) in t.bodies.iter().zip(bodies) {
-            if let Ok(mut tf) = parts.get_mut(*e) {
+            if let Ok((mut tf, _)) = parts.get_mut(*e) {
                 tf.translation = at;
                 tf.rotation = rot;
             }
         }
         for (e, (at, rot, len)) in t.couplings.iter().zip(couplings) {
-            if let Ok(mut tf) = parts.get_mut(*e) {
+            if let Ok((mut tf, _)) = parts.get_mut(*e) {
                 *tf = Transform { translation: at, rotation: rot, scale: Vec3::new(len, 1.0, 1.0) };
             }
         }
     }
+}
+
+/// A train goes on by `dt` seconds: along its line and on at the line's end, or waiting at a
+/// terminus and then turning about. Whether its vehicles have moved.
+fn step_train(t: &mut Train, rails: &Rails, dt: f32, length: f32) -> bool {
+    if t.wait > 0.0 {
+        t.wait -= dt;
+        if t.wait > 0.0 || !t.turn {
+            return false;
+        }
+        // the engine runs round its train at the terminus: it leads from the far end now, the
+        // vehicles behind it the other way about, and the tender still behind it
+        let tail = t.trail.mark_back(length);
+        t.trail = t.trail.turned(length);
+        (t.path, t.s, t.dir) = (tail.path, tail.s, -tail.dir);
+        t.consist[2..].reverse();
+        t.bodies[2..].reverse();
+        t.turn = false;
+        return true;
+    }
+    if t.speed == 0.0 {
+        return false;
+    }
+    let Some(p) = rails.0.get(t.path) else { return false };
+    let (from, s0) = (t.path, t.s);
+    t.s += t.dir * t.speed * dt;
+    // at the end of its line: on along another that meets it there, or at a terminus a wait
+    let end = if t.s > p.len { Some((1, t.s - p.len)) } else if t.s < 0.0 { Some((0, -t.s)) } else { None };
+    if let Some((end, over)) = end {
+        let edge = if end == 1 { p.len } else { 0.0 };
+        t.trail.lay(p, from, s0, edge, t.dir);
+        t.legs = t.legs.wrapping_add(1);
+        let pick = (world::hash2(t.seed as i32, t.legs as i32, 11) * 1024.0) as u32;
+        match trains::onward(&rails.0, &rails.1, t.path, end, pick).and_then(|(q, e)| rails.0.get(q).map(|n| (q, e, n))) {
+            Some((q, e, next)) => {
+                let entry = if e == 0 { 0.0 } else { next.len };
+                (t.path, t.s, t.dir) = if e == 0 { (q, over.min(next.len), 1.0) } else { (q, (next.len - over).max(0.0), -1.0) };
+                t.trail.lay(next, q, entry, t.s, t.dir);
+            }
+            None => {
+                t.s = edge;
+                t.wait = TERMINUS_WAIT;
+                t.turn = true;
+            }
+        }
+    } else {
+        t.trail.lay(p, from, s0, t.s, t.dir);
+    }
+    t.trail.trim(length + 0.05);
+    true
 }
 
 #[cfg(test)]
@@ -4274,5 +4320,53 @@ mod tests {
         assert_eq!(season_phase(&c, None), 0.3);
         assert_eq!(season_phase(&c, Some(0.0)), 0.0);
         assert_eq!(season_phase(&c, Some(1.25)), 0.25);
+    }
+
+    #[test]
+    fn a_train_out_of_sight_runs_on_unplaced_and_is_placed_again_when_it_comes_into_view() {
+        // a line 40 cells long along x, and the camera 5 cells over its 30th cell, looking down at it
+        let paths = vec![trains::TrainPath::new(vec![Vec3::ZERO, Vec3::new(40.0, 0.0, 0.0)]).unwrap()];
+        let joins = trains::joins(&paths);
+        let cam = Transform::from_xyz(30.0, 5.0, 5.0).looking_at(Vec3::new(30.0, 0.0, 0.0), Vec3::Y);
+        let proj = PerspectiveProjection { fov: 30f32.to_radians(), aspect_ratio: 1.7, near: 0.1, far: 1000.0, ..default() };
+        let frustum = bevy::camera::CameraProjection::compute_frustum(&proj, &GlobalTransform::from(cam));
+        let mut app = App::new();
+        app.init_resource::<Time>();
+        app.world_mut().spawn((MainCam, Camera::default(), Projection::Perspective(proj), cam, GlobalTransform::from(cam), frustum));
+        // a train at the line's first cell, going along it at ten cells a second (a cell a frame)
+        let consist = stock::consist(1, 1);
+        let (_, length) = stock::spans(&consist);
+        let trail = trains::Trail::behind(&paths, &joins, 0, 1.0, 1.0, length + 0.05);
+        let (bodies, couplings) = stock::place(&consist, |d| trail.back(d));
+        let w = app.world_mut();
+        let bodies: Vec<Entity> = bodies.into_iter().map(|(at, rot)| w.spawn((Transform::from_translation(at).with_rotation(rot), Visibility::default(), TrainPart)).id()).collect();
+        let couplings: Vec<Entity> = couplings.into_iter().map(|(at, rot, _)| w.spawn((Transform::from_translation(at).with_rotation(rot), Visibility::default(), TrainPart)).id()).collect();
+        let engine = bodies[0];
+        let train = w.spawn(Train { path: 0, s: 1.0, dir: 1.0, speed: 10.0, seed: 1, legs: 0, turn: false, wait: 0.0, consist, bodies, couplings, trail, shown: true }).id();
+        app.insert_resource(Rails(paths, joins));
+        app.add_systems(Update, move_trains);
+        let frame = |app: &mut App| {
+            app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_millis(100));
+            app.update();
+        };
+        let at_first = app.world().get::<Transform>(engine).unwrap().translation;
+        // out of sight: it runs on, hidden, and its engine stays where it was put
+        for _ in 0..5 {
+            frame(&mut app);
+        }
+        let t = app.world().get::<Train>(train).unwrap();
+        assert!(!t.shown && (t.s - 6.0).abs() < 1e-3, "{} {}", t.shown, t.s);
+        assert_eq!(*app.world().get::<Visibility>(engine).unwrap(), Visibility::Hidden);
+        assert_eq!(app.world().get::<Transform>(engine).unwrap().translation, at_first);
+        // come into view (its nose at the 30th cell): shown, and its engine just behind its nose
+        for _ in 0..24 {
+            frame(&mut app);
+        }
+        let t = app.world().get::<Train>(train).unwrap();
+        let nose = t.trail.back(0.0);
+        assert!(t.shown && (nose.x - 30.0).abs() < 1e-3, "{} {nose}", t.shown);
+        assert_eq!(*app.world().get::<Visibility>(engine).unwrap(), Visibility::Inherited);
+        let drawn = app.world().get::<Transform>(engine).unwrap().translation;
+        assert!(drawn.distance(nose) < length, "the engine is drawn at {drawn}, the nose at {nose}");
     }
 }

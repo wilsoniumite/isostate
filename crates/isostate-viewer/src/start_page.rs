@@ -1113,6 +1113,8 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // the page drawn at the game's pace: its cap, fewer while untouched and while behind (pace.rs)
         crate::pace::plugin(&mut app, None, true);
     }
+    // its systems one after another, as the game's (pace.rs)
+    crate::pace::in_turn(&mut app);
     app.insert_resource(ClearColor(GROUND))
         .insert_resource(page)
         .insert_resource(PageSize(size))

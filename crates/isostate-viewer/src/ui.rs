@@ -93,6 +93,18 @@ impl Tab {
 
 /// The accent of the interface: the hand's ink in a sandbox, the player's
 /// family's colour in the family game, a warm brown in a recorded history.
+/// Writes `v` into a field of a component only where it differs. A write marks the component
+/// changed even when it puts back what was there, and what follows a change is done again: the
+/// layout of the whole interface for a node, the shaping of a text for its font, the upload of its
+/// colours for the drawing. Done every frame for nothing, that was a part of every frame.
+pub fn put<T, V: PartialEq>(c: &mut Mut<T>, field: impl FnOnce(&mut T) -> &mut V, v: V) {
+    let slot = field(c.bypass_change_detection());
+    if *slot != v {
+        *slot = v;
+        c.set_changed();
+    }
+}
+
 pub fn accent(fam: Option<&FamilyView>, sandbox: bool) -> Color {
     if sandbox {
         return crate::sandbox::HAND_INK;
@@ -1117,25 +1129,33 @@ fn active_styles(
     mut imgs: Query<&mut ImageNode>,
 ) {
     let accent = accent(fam.as_deref(), sandbox.is_some());
-    let mut paint = |e: Entity, children: &Children, on: bool, inter: &Interaction| {
+    // (`muted`: a step of the speed that can go no further has its word muted)
+    let mut paint = |e: Entity, children: &Children, on: bool, muted: bool, inter: &Interaction| {
         if let Ok(mut bg) = bgs.get_mut(e) {
-            bg.0 = if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => BTN } };
+            put(&mut bg, |b| &mut b.0, if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => BTN } });
         }
+        let ink = if on { Color::WHITE } else { INK };
         for c in children.iter() {
             if let Ok(mut tc) = cols.get_mut(c) {
-                tc.0 = if on { Color::WHITE } else { INK };
+                put(&mut tc, |t| &mut t.0, if muted { MUTED } else { ink });
             }
             if let Ok(mut im) = imgs.get_mut(c) {
-                im.color = if on { Color::WHITE } else { INK };
+                put(&mut im, |i| &mut i.color, ink);
             }
         }
     };
     for (t, i, ch, e) in &tabs {
-        paint(e, ch, ui.tab == Some(t.0), i);
+        paint(e, ch, ui.tab == Some(t.0), false, i);
     }
     // Play is lit while the clock is stopped, so a stopped clock is plain to see
+    let (slowest, fastest) = (clock::SPEEDS[0].rate, clock::SPEEDS[clock::SPEEDS.len() - 1].rate);
     for (s, i, ch, e) in &speeds {
-        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, i);
+        let end = match s {
+            SpeedButton::Slower => tl.speed <= slowest + 1e-4,
+            SpeedButton::Faster => tl.speed >= fastest - 1e-4,
+            SpeedButton::PlayPause => false,
+        };
+        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, end, i);
     }
 }
 
@@ -1148,21 +1168,8 @@ fn speed_words(
     mut cols: Query<&mut TextColor>,
 ) {
     let play = if tl.playing { "Pause" } else { "Play" };
-    // a step that can go no further is muted (after active_styles, which inks them)
-    let (slowest, fastest) = (clock::SPEEDS[0].rate, clock::SPEEDS[clock::SPEEDS.len() - 1].rate);
+    // (a step that can go no further is muted where the buttons are inked, `active_styles`)
     for (b, ch) in &buttons {
-        let end = match b {
-            SpeedButton::Slower => tl.speed <= slowest + 1e-4,
-            SpeedButton::Faster => tl.speed >= fastest - 1e-4,
-            SpeedButton::PlayPause => false,
-        };
-        if end {
-            for c in ch.iter() {
-                if let Ok(mut tc) = cols.get_mut(c) {
-                    tc.0 = MUTED;
-                }
-            }
-        }
         if *b == SpeedButton::PlayPause {
             for c in ch.iter() {
                 if let Ok(mut t) = texts.get_mut(c) {
@@ -1181,7 +1188,7 @@ fn speed_words(
             }
         }
         if let Ok(mut c) = cols.get_mut(e) {
-            c.0 = if tl.playing { INK } else { MUTED };
+            put(&mut c, |c| &mut c.0, if tl.playing { INK } else { MUTED });
         }
     }
 }
@@ -1365,10 +1372,10 @@ fn timeline_hover(
         clock::month_year(clock::date(data.r.y0, k.min(latest) as f32))
     };
     let shown = k.min(if sandbox.is_some() { last } else { latest });
-    node.display = Display::Flex;
+    put(&mut node, |d| &mut d.display, Display::Flex);
     // at the pointer where a press goes there, and else at the furthest a press goes
     let follows = shown == k;
-    node.left = Val::Percent(if follows { ((n.x + 0.5) * 100.0).clamp(0.0, 100.0) } else { shown as f32 / last as f32 * 100.0 });
+    put(&mut node, |d| &mut d.left, Val::Percent(if follows { ((n.x + 0.5) * 100.0).clamp(0.0, 100.0) } else { shown as f32 / last as f32 * 100.0 }));
     hide(follows);
     for c in ch.iter() {
         for l in kids.get(c).into_iter().flat_map(|k| k.iter()) {
@@ -1391,7 +1398,7 @@ fn timeline_knob(
 ) {
     let last = (data.r.ny.max(2) - 1) as f32;
     for mut n in &mut q {
-        n.left = Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0));
+        put(&mut n, |n| &mut n.left, Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0)));
     }
     let w = Val::Percent((data.latest() as f32 / last * 100.0).clamp(0.0, 100.0));
     for mut n in &mut fill {

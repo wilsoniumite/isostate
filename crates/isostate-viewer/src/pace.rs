@@ -185,6 +185,28 @@ pub fn plugin(app: &mut App, cap: Option<Cap>, attended: bool) {
     app.add_systems(Pause, (touches, pause).chain());
 }
 
+/// The frame's schedules run their systems one after another, on the main thread, rather than
+/// handed out among the processor's threads (Lexi, 3 December 2026: "go for it", on making the
+/// interface's share of a frame lighter). The game has some 170 systems in `Update` and 140 in
+/// `PostUpdate`, nearly all of them a few microseconds' work, and handing each out and waiting for
+/// it cost more than it saved: on island 39 the game's side of a frame took 10.2 ms one after
+/// another where it took 15.6 handed out (Update 4.9 against 7.8, PostUpdate 4.3 against 5.9; the
+/// frame recorder's medians, a run of each). What is heavy within a system still goes out among the
+/// threads as before: Bevy's own work over many things (the transforms, what each camera sees) and
+/// the year's scenery built off the main thread. `ISOSTATE_SYSTEMS=threaded` hands them out again,
+/// to measure against.
+pub fn in_turn(app: &mut App) {
+    if std::env::var("ISOSTATE_SYSTEMS").is_ok_and(|s| s == "threaded") {
+        return;
+    }
+    use bevy::ecs::schedule::SingleThreadedExecutor;
+    for label in [First.intern(), PreUpdate.intern(), Update.intern(), PostUpdate.intern(), Last.intern()] {
+        app.edit_schedule(label, |s| {
+            s.set_executor(SingleThreadedExecutor::new());
+        });
+    }
+}
+
 /// Any key, button, turn of the wheel or move of the pointer since the last frame.
 fn touches(mut pace: ResMut<Pace>, mut keys: MessageReader<KeyboardInput>, mut buttons: MessageReader<MouseButtonInput>, mut wheel: MessageReader<MouseWheel>, mut motion: MessageReader<MouseMotion>, mut cursor: MessageReader<CursorMoved>) {
     let touched = keys.read().count() + buttons.read().count() + wheel.read().count() + motion.read().count() + cursor.read().count() > 0;

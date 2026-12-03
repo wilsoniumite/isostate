@@ -825,7 +825,7 @@ pub fn rebuild_year(
                             .map(|(at, rot, len)| commands.spawn((Mesh3d(ta.coupling.clone()), MeshMaterial3d(ta.mat.clone()), Transform { translation: at, rotation: rot, scale: Vec3::new(len, 1.0, 1.0) }, TrainPart)).id())
                             .collect();
                         let speed = if pins.is_some() { 0.0 } else { 0.5 + 0.3 * world::hash2(pi as i32, i as i32, 3) };
-                        commands.spawn(Train { path: pi, s, dir, speed, seed, legs: 0, turn: false, wait: 0.0, consist, bodies, couplings, trail });
+                        commands.spawn(Train { path: pi, s, dir, speed, seed, legs: 0, turn: false, wait: 0.0, consist, bodies, couplings, trail, shown: true });
                     }
                 }
             }
