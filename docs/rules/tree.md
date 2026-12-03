@@ -388,7 +388,7 @@ of it).
 
 ## The fitter
 
-`crates/isostate-core/parity/tree_fit.py SWEEP_DIR [--write]`.
+`crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--write]`.
 
 The thresholds are plain numbers of units, so they are right for one island
 and one set of rules. The proof came at once: the mines made ore a third
@@ -708,7 +708,7 @@ station .30 .50 .05 .15 0, the works .15 .55 .05 .25 0), and names of its own
 ("Glenbrook Electric Light Co.", "Jowett Electrical Co.").
 
 The works are found by thresholds on what the island has made, fitted with
-`parity/tree_fit.py` in two passes as the rest of the tree's were, with a new
+`crates/isostate-core/tools/tree_fit.py` in two passes as the rest of the tree's were, with a new
 `--only` so that stage 1's thresholds are left as written: the electrical
 works on steel (the clock) and machinery, aimed at 1885; the station on
 electrical goods and coal, aimed at 1888.
@@ -883,14 +883,14 @@ times coal's heat on its own; the half unit of electricity, at about three a
 unit where it is sold, costs as much again as the coal. So oil warms nobody
 and fires no works: it is made for the tractors.
 
-**The thresholds** were fitted with `parity/tree_fit.py`, which now reads the
+**The thresholds** were fitted with `crates/isostate-core/tools/tree_fit.py`, which now reads the
 sweep's own last year (it stopped at 1900, which counted every island that
 had not found an invention by then as finding it in 1905): oil from coal on
 coal made, with electricity kept as a guard; the nitrogen works and breeding
 on chemicals made, the nitrogen works with electricity kept as a guard.
 Electricity is a poor clock: island 4 makes none until the 1920s. On a sweep
 to 2050 (`isostate-core sweep --seeds 1-8 --rules game --families 6
---end-year 2050`, then `python crates/isostate-core/parity/tree_fit.py DIR
+--end-year 2050`, then `python crates/isostate-core/tools/tree_fit.py DIR
 --only oil_from_coal,nitrogen_works,breeding`):
 
 | | aimed at | found, mean of 8 | least .. greatest |
@@ -950,7 +950,7 @@ standing check to 1900 holds by construction: twelve of twelve inside
 clocks every island runs at much the same pace, services and paper for the
 offices, building work and steel for the frames, so that the islands find
 them within a few years of each other, and they were fitted in two passes
-with `parity/tree_fit.py`, which now draws no number before an entry's
+with `crates/isostate-core/tools/tree_fit.py`, which now draws no number before an entry's
 `found_after`, as the engine does. By 1901 the clocks have run out on every
 island and the hazard is near its most, 0.18 a year, so a find comes some
 five years after 1901 on the mean island: the aim, 1906, is the soonest a

@@ -27,7 +27,7 @@ command line (`crates/isostate-core/FAMILIES.md`).
 | `isostate-core sweep` | port | `--rules game` |
 | the viewer, a new game | game | (a replay shows whatever was recorded) |
 | `examples/bots.rs`, `examples/live.rs` | game | `--rules port` |
-| `tests/parity.rs`, `tests/golden.rs`, `tests/run.rs`, `tests/families.rs` | port | |
+| `tests/golden.rs`, `tests/run.rs`, `tests/families.rs` | port | |
 | `tests/golden_game.rs` | game, with six families, from both starts | |
 
 In code, `Rules::Port` and `Rules::Game` name the two; `rules.params()` and
@@ -745,7 +745,7 @@ names change with the run (`pop_1760` for a run to 1760).
 
 The facts can be worked out a second time from the files `isostate-core run`
 writes (the monthly CSV, the events and `run.bin`):
-`crates/isostate-core/parity/check_facts.py` does it for one seed, in plain
+`crates/isostate-core/tools/check_facts.py` does it for one seed, in plain
 Python written from this page and sharing nothing with `facts.rs`. For seeds
 3 and 7, with and without families, and for a run to 1835, every fact that
 can be had from those files agrees (107 of them for a whole run). The rest
@@ -873,10 +873,6 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
   series and the news. A change that only moves what `run.bin` records for
   the viewer (a map layer, the works' table) passes it. The game's golden
   test hashes `run.bin` as well, but only under the game's rules.
-- **Without the Python dumps the golden test stands alone.** `tests/parity.rs`
-  compares each step with the Python, but only against fixtures made by
-  `parity/dump_state.py`, which are not in the repository; with none there
-  its fifteen tests pass in no time and check nothing.
 - **`growth_capped_*` does not see famines.** It reads the income rule in
   `people::growth` before the clamp; a town at the cap in a famine year grew
   two points slower and is still counted as capped.

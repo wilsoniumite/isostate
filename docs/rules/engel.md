@@ -740,7 +740,7 @@ little differently, the carters against everyone of working age and the
 mines' hands in December alone, so they only add up to the remainder roughly.
 
 These are not in the table of facts in this folder's `README.md` yet, and
-`crates/isostate-core/parity/check_facts.py` does not work them out a second
+`crates/isostate-core/tools/check_facts.py` does not work them out a second
 time (it lists them as not checked).
 
 ## What worries me

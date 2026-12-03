@@ -41,7 +41,7 @@
 # was changed after the tree was first run, the comment says "RUN:" and why.
 #
 # The thresholds (`discover`) are the exception: they are plain numbers of units, right for one
-# island and one set of rules, and they are not set by hand. crates/isostate-core/parity/tree_fit.py
+# island and one set of rules, and they are not set by hand. crates/isostate-core/tools/tree_fit.py
 # fits them to a sweep so that each invention is found, on average, in the year its `target` says
 # (docs/rules/tree.md, "The fitter"). These were fitted in three passes after the mines were merged,
 # which made ore a third cheaper and brought everything on iron and steel some ten years early, and

@@ -2,7 +2,7 @@
 
     cargo run --release -p isostate-core -- run --seed 7 --out /tmp/s7
     cargo run --release -p isostate-core -- sweep --seeds 7 --out /tmp/sweep7
-    python3 crates/isostate-core/parity/check_facts.py /tmp/s7 /tmp/sweep7/facts.json 7
+    python3 crates/isostate-core/tools/check_facts.py /tmp/s7 /tmp/sweep7/facts.json 7
 
 The first directory holds run.bin, series_monthly.csv and events.json as
 `isostate-core run` writes them (not --lite, and with the same rules, families

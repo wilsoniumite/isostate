@@ -32,7 +32,7 @@ pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
     init_state_with(P, C, make_rngs(P.seed))
 }
 
-/// `init_state` with the random streams given (the parity tests replay numpy's draws).
+/// `init_state` with the random streams given.
 pub fn init_state_with(P: &Params, C: &Content, mut rng: Rngs) -> (State, Rngs) {
     // land: an island made by water, from its own stream, in place of the port's
     let mut world = if P.land.enabled {

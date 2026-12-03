@@ -11,9 +11,9 @@ use std::collections::VecDeque;
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 
-/// One random stream: a PCG64 generator, or in parity tests a recorded sequence
-/// of the draws numpy made (`parity/dump_state.py`), replayed in order so a Rust
-/// function can be checked against the Python one draw for draw.
+/// One random stream: a PCG64 generator, or a recorded sequence of draws
+/// replayed in order, so that a function can be checked against a list of draws
+/// given to it. No test replays draws today; the generator is what every run uses.
 #[derive(Clone, Debug)]
 pub struct Rng {
     pcg: Pcg64,

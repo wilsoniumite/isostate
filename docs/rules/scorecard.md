@@ -611,7 +611,7 @@ the mean of islands 1 to 8, the settled island's 1.74.
   took 48.5 seconds of processor a run where they had taken 31.9, and the
   card before the pass, with a dozen other helpers building, 39.8.
 - **Only some of the facts are worked out a second way in Python.**
-  `parity/check_facts.py` (plain Python, no packages) works out the tools
+  `crates/isostate-core/tools/check_facts.py` (plain Python, no packages) works out the tools
   facts, the twenty-year means of the towns' share, the wage, output per head
   and the farm and industry shares, a few names by place, and the median
   town's worst year, from the files `isostate-core run` writes. On island 7
