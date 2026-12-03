@@ -3,7 +3,7 @@
 //! Each of the cube's six faces is cut into `n` by `n` cells, and the cut is
 //! equiangular: seen from the planet's centre, every column of a face spans the
 //! same angle (90 degrees over `n`). That keeps the cells nearly square and
-//! nearly of one size everywhere (the largest is about 1.3 times the smallest in
+//! nearly of one size everywhere (the largest is about 1.41 times the smallest in
 //! area), with no crowding at the poles as a grid of latitude and longitude has.
 //!
 //! A cell is numbered `face * n * n + j * n + i`. Face `f` looks down axis
