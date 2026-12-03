@@ -15,9 +15,8 @@ fn params(seed: u64, end_year: i64, harvest: Option<HarvestParams>) -> Params {
     let mut P = default_params();
     P.seed = seed;
     P.end_year = Some(end_year);
-    if let Some(h) = harvest {
-        P.harvest = h;
-    }
+    // None is the harvest switched off (until 3 December 2026, the port's run)
+    P.harvest = harvest.unwrap_or_default();
     P
 }
 
@@ -40,19 +39,18 @@ fn harvest_news(r: &RunResult) -> Vec<&isostate_core::Event> {
 
 #[test]
 #[allow(non_snake_case)]
-fn off_under_the_port_and_on_in_the_game() {
-    assert_eq!(default_params().harvest, HarvestParams::default());
-    assert!(!default_params().harvest.enabled);
+fn on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
     assert!(default_params().harvest.enabled);
-    // the port's params.json never mentions it; the game's does
-    let port = serde_json::to_value(default_params()).unwrap();
+    // off, params.json never mentions it; on, it does
+    let port = serde_json::to_value(params(3, 1752, None)).unwrap();
     assert!(port.get("harvest").is_none());
     assert_eq!(serde_json::to_value(default_params()).unwrap()["harvest"]["enabled"], true);
     // switching it on alone gives the game's numbers; the price of land on the
-    // rent paid is a switch of its own, off under the port and on in the game
-    let on = default_params().with_json_overrides(r#"{"harvest": {"enabled": true}}"#).unwrap();
+    // rent paid is a switch of its own, on in the game
+    let on = params(3, 1752, None).with_json_overrides(r#"{"harvest": {"enabled": true}}"#).unwrap();
     assert_eq!(on.harvest, HarvestParams { rent_as_paid: false, ..HarvestParams::game() });
-    assert!(!default_params().harvest.rent_as_paid && default_params().harvest.rent_as_paid);
+    assert!(default_params().harvest.rent_as_paid);
 
     // off: nothing is drawn, kept, told or written
     let r = run(&params(3, 1752, None));
@@ -196,8 +194,12 @@ fn money_is_conserved_and_runs_repeat_with_harvests_on() {
 #[test]
 #[allow(non_snake_case)]
 fn no_weather_and_the_ports_prices_tell_no_dearth() {
-    let still = params(3, 1809, Some(HarvestParams { island_sd: 0.0, district_sd: 0.0, ..HarvestParams::game() }));
-    let (r, port) = (run(&still), run(&params(3, 1809, None)));
+    // (played with the merchants' prices off, as the port's rules had them until 3 December 2026)
+    let mut still = params(3, 1809, Some(HarvestParams { island_sd: 0.0, district_sd: 0.0, ..HarvestParams::game() }));
+    still.prices = PriceParams::default();
+    let mut none = params(3, 1809, None);
+    none.prices = PriceParams::default();
+    let (r, port) = (run(&still), run(&none));
     let dearths: Vec<f64> = r.events.iter().filter(|e| e.kind == "dearth").map(|e| e.year).collect();
     assert!(dearths.is_empty(), "dearths told with no weather and no merchants' prices: {dearths:?}");
     assert_eq!(r.events, port.events, "the news is not the port's");

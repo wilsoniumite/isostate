@@ -28,23 +28,19 @@ fn game(seed: u64, families: usize, end_year: i64) -> Params {
 }
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert_eq!(default_params().tree, TreeParams::default());
-    assert_eq!(default_params().tree.stage, 0);
+fn on_in_the_game_and_stage_nothing_lays_nothing() {
+    // (until 3 December 2026 the port's rules had it off)
     assert_eq!(default_params().tree.stage, tree::GAME_STAGE);
-    // off, the content a run is played on is the content given
-    for (P, C) in [(default_params(), default_content()), (default_params(), default_content())] {
-        assert_eq!(printed(&tree::content(&P, C.clone()).unwrap()), printed(&C));
-    }
+    // at stage 0, the content a run is played on is the content given
     let mut P = default_params();
-    P.tree.stage = 0;
+    P.tree = TreeParams::default();
     assert_eq!(printed(&tree::content(&P, default_content()).unwrap()), printed(&default_content()));
-    // and a port run's params.json does not name it
-    assert!(!serde_json::to_string(&default_params()).unwrap().contains("tree"));
+    // and params.json does not name it
+    assert!(!serde_json::to_string(&P).unwrap().contains("\"tree\""));
     // the canals' clock is the canals' own without a stage, and for coal with one
     let (off, on) = (default_content(), tree::game_content_at(1));
     let P = default_params();
-    assert_eq!(default_params().tree.canal_stone, 1.0);
+    assert_eq!(TreeParams::default().canal_stone, 1.0);
     assert_eq!((tree::canal_clock(&off, &P, "stone"), tree::canal_clock(&off, &P, "coal")), (1.0, 1.0));
     assert_eq!((tree::canal_clock(&on, &P, "stone"), tree::canal_clock(&on, &P, "coal")), (P.tree.canal_stone, 1.0));
     assert!(P.tree.canal_stone > 0.0 && P.tree.canal_stone < 1.0);
@@ -319,7 +315,7 @@ fn bricks_for_the_days_trade(P: &Params) -> f64 {
 
 #[test]
 fn plant_waits_and_the_bricklayers_are_served() {
-    assert!(!default_params().tree.plant_waits && default_params().tree.plant_waits);
+    assert!(default_params().tree.plant_waits && !TreeParams::default().plant_waits);
     // seventy years with six families founding works: the island is short of
     // bricks, which every new works wants for its walls and the bricklayers
     // want every day

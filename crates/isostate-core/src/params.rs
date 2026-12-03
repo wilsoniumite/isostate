@@ -713,6 +713,21 @@ impl Default for Params {
     }
 }
 
+/// `P` with every rule switched off: each rule's struct at its `Default`, and
+/// the numbers no rule owns (the seed, the markets, the people's growth and the
+/// rest of the plain fields) as `P` has them. It is the island with none of the
+/// game's rules, the reference the core's table reads each switch against
+/// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
+/// but for the room of the works' table (`F_max`).
+pub fn every_rule_off(P: &Params) -> Params {
+    let mut v = serde_json::to_value(P).expect("the parameters are written as JSON");
+    if let Some(m) = v.as_object_mut() {
+        // a rule's struct is the one kind of field written as an object
+        m.retain(|_, x| !x.is_object());
+    }
+    serde_json::from_value(v).expect("the parameters without their rules are read back")
+}
+
 /// Which rules a run is played under: the game's, the only set since 3
 /// December 2026, when the Python model's rules that the game was laid over
 /// went. It is kept as the name a save, a sweep and an atlas write ("game"),
@@ -756,6 +771,23 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
             for (k, v) in o {
                 match b.get_mut(k) {
                     Some(slot) => merge_json(slot, v),
+                    None => {
+                        b.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (b, o) => *b = o.clone(),
+    }
+}
+
+/// `merge_json` for TOML.
+fn merge_toml(base: &mut toml::Value, over: &toml::Value) {
+    match (base, over) {
+        (toml::Value::Table(b), toml::Value::Table(o)) => {
+            for (k, v) in o {
+                match b.get_mut(k) {
+                    Some(slot) => merge_toml(slot, v),
                     None => {
                         b.insert(k.clone(), v.clone());
                     }
@@ -812,11 +844,19 @@ pub fn retired(doc: &serde_json::Value) -> Option<String> {
 impl Params {
     /// Defaults overridden by a partial TOML document, e.g. `seed = 3` and `land_theta = 2.5`.
     ///
-    /// Read over `default_params` field by field, as `with_toml_overrides`
-    /// reads, so that a mechanism's numbers left out keep the game's and not
-    /// the struct's `Default` (the mechanism off).
+    /// Read over `default_params` field by field, so that a mechanism's
+    /// numbers left out keep the game's and not the struct's `Default` (the
+    /// mechanism off). The two are merged as TOML, which can hold a number that
+    /// is not one (`nan`, `inf`), so that such a number reaches its mechanism's
+    /// own refusal, which names it.
     pub fn from_toml_str(text: &str) -> Result<Params, String> {
-        default_params().with_toml_overrides(text)
+        let over: toml::Value = toml::from_str(text).map_err(|e| format!("params: {e}"))?;
+        if let Some(why) = serde_json::to_value(&over).ok().as_ref().and_then(retired) {
+            return Err(format!("params: {why}"));
+        }
+        let mut base = toml::Value::try_from(default_params()).map_err(|e| format!("params: {e}"))?;
+        merge_toml(&mut base, &over);
+        base.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
     /// Defaults overridden by a partial JSON object, e.g. `{"seed": 3, "rent_regime": "commons"}`.

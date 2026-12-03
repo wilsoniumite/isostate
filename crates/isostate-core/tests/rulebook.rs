@@ -59,8 +59,12 @@ fn a_number_the_run_does_not_read_is_not_walked() {
     let book = rulebook(&default_params());
     assert!(entry(&book, "money_growth").is_none(), "money_growth is offered though it does nothing");
     assert!(entry(&book, "money.growth").is_some());
-    // under the port's rules it is the rate, and is walked
-    let port = rulebook(&default_params());
+    // with money's rule off it is the rate, and is walked (until 3 December 2026, the port's rules)
+    let port = rulebook(&{
+        let mut P = default_params();
+        P.money = Default::default();
+        P
+    });
     assert!(entry(&port, "money_growth").is_some_and(|e| !e.offers.is_empty()));
     // and money's switch thrown off in a running game brings it back
     let mut P = default_params();

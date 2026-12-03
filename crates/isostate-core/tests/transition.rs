@@ -24,14 +24,16 @@ fn params(seed: u64, on: bool) -> Params {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), default_params());
-    assert_eq!(port.transition, TransitionParams::default());
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut port = default_params();
+    port.transition = TransitionParams::default();
     assert!(!port.transition.enabled && game.transition.enabled);
     let t = &game.transition;
     assert_eq!((t.lag_years, t.z_half, t.z_power, t.floor, t.clean_from, t.clean_span), (25.0, 4.5, 4.0, 0.04, 4.0, 6.0));
     assert_eq!(TransitionParams::default().z_half, 4.0);
-    // a port run's params.json does not mention it
+    // off, params.json does not mention it
     assert!(!serde_json::to_string(&port).unwrap().contains("\"transition\""));
 }
 

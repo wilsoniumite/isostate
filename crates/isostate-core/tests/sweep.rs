@@ -119,7 +119,7 @@ fn a_tiny_sweep_writes_finite_facts() {
     assert!(facts_csv.lines().nth(1).unwrap().starts_with("0,1,ok,,135000,"));
     // the scorecard is written beside them, and says which aims a run to 1760 cannot be read on
     let card = std::fs::read_to_string(dir.join("scorecard.txt")).unwrap();
-    assert!(card.contains("Scorecard: port rules, 2 runs (seeds 1 2)") && card.contains("fewer than 16 islands"), "{card}");
+    assert!(card.contains("Scorecard: game rules, 2 runs (seeds 1 2)") && card.contains("fewer than 16 islands"), "{card}");
     assert!(card.contains("urban_share_1881_1900") && card.contains("PLAN.md 1.2") && card.contains("\nloss: "), "{card}");
     assert_eq!(isostate_core::scorecard::card(&dir, None).unwrap(), card, "the command prints what the sweep wrote");
     for name in ["summary.txt", "README.txt"] {
@@ -143,7 +143,7 @@ fn a_tiny_sweep_writes_finite_facts() {
     // and since a run is the same run every time, nothing has changed
     sweep(&["--seeds", "1,2", "--end-year", "1760", "--out", out, "--compare", out, "--jobs", "1", "--quiet"]).expect("the sweep runs again");
     let again = std::fs::read_to_string(dir.join("summary.txt")).unwrap();
-    assert!(again.contains("now: port rules (2 runs); then: port rules (2 runs)"), "{again}");
+    assert!(again.contains("now: game rules (2 runs); then: game rules (2 runs)"), "{again}");
     assert!(again.contains("the seconds aside, 0 differ and 0 of those are starred"), "{again}");
     assert_eq!(std::fs::read_to_string(dir.join("annual.csv")).unwrap().lines().collect::<Vec<_>>(), lines);
 
@@ -156,7 +156,10 @@ fn a_tiny_sweep_writes_finite_facts() {
 #[test]
 #[allow(non_snake_case)]
 fn the_facts_no_file_holds_agree_with_the_record() {
+    // the growth against the cap is the older growth rule's, so this is played with
+    // the people's rule off (until 3 December 2026, the port's rules)
     let mut P = default_params();
+    P.people = Default::default();
     P.seed = 3;
     P.end_year = Some(1790);
     let mut s = sim::start(&P, default_content());

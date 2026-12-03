@@ -1429,6 +1429,7 @@ mod tests {
     fn a_canal_being_dug_is_on_the_railway_promoters_graph() {
         let (mut st, railway) = island();
         let (mut P, C) = (default_params(), default_content());
+        P.canals.enabled = false;
         let canal = crate::canals::way(&st, &C, &P);
         let path = a_line(&st, &railway);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();

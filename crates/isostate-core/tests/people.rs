@@ -33,9 +33,9 @@ fn apart(st: &State, a: usize, b: usize) -> f64 {
 }
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert!(!default_params().people.enabled);
-    assert!(default_params().people.enabled);
+fn on_in_the_game() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().people.enabled && !PeopleParams::default().enabled);
     assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, ..PeopleParams::default() });
 }
 
@@ -142,6 +142,7 @@ fn people_conserve_money_and_runs_are_deterministic() {
 fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
     // the same seed to 1765, three ways
     let mut off = default_params();
+    off.people = PeopleParams::default();
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
     off_other_numbers.people.growth_top = 0.03;
@@ -177,7 +178,10 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
 /// wage for the year averaging 15.6 times the middle town's.
 #[test]
 fn a_district_that_changes_market_does_not_set_off_the_wage() {
+    // on the old island, where Kelrigg is (the port's rules were played on it
+    // until 3 December 2026; the game's rules have the new land)
     let mut P = params(1756);
+    P.land = isostate_core::landform::LandParams::default();
     P.seed = 7;
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;

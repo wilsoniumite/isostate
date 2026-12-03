@@ -39,12 +39,12 @@ fn largest_town(st: &State) -> usize {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    assert_eq!(default_params().hands, HandsParams::default());
-    assert!(!default_params().hands.ration && default_params().hands.ration);
-    // a port run's params.json never mentions it
-    let json = serde_json::to_string(&default_params()).unwrap();
-    assert!(!json.contains("\"hands\""));
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().hands.ration && !HandsParams::default().ration);
+    let mut off = default_params();
+    off.hands = HandsParams::default();
+    assert!(!serde_json::to_string(&off).unwrap().contains("\"hands\""));
     assert!(serde_json::to_string(&default_params()).unwrap().contains("\"hands\":{\"ration\":true}"));
 }
 

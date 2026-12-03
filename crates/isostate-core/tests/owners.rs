@@ -24,12 +24,13 @@ fn params(seed: u64, on: bool, end: i64) -> Params {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), default_params());
-    assert_eq!(port.owners, OwnersParams::default());
-    assert!(!port.owners.enabled && game.owners.enabled);
-    // a port run's params.json does not mention it
-    assert!(!serde_json::to_string(&port).unwrap().contains("\"owners\""));
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut off = default_params();
+    off.owners = OwnersParams::default();
+    assert!(!off.owners.enabled && game.owners.enabled);
+    assert!(!serde_json::to_string(&off).unwrap().contains("\"owners\""));
 }
 
 /// Island 7 to 1850: at every year's end each works no family holds has

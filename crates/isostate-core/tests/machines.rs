@@ -35,16 +35,16 @@ fn prices_with_machinery(s: &Sim, town: usize, p: f64) -> Mat {
 }
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert!(!default_params().machines.enabled);
-    assert_eq!(default_params().machines, MachineParams::default());
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
     assert!(default_params().machines.enabled);
-    // a port run keeps no machines and its machines never improve
+    // a run with it off keeps no machines and its machines never improve
     let mut P = default_params();
+    P.machines = MachineParams::default();
     P.seed = 3;
     P.end_year = Some(1753);
     let r = sim::run_with(&P, default_content(), false, true).expect("money conserved");
-    assert_eq!(r.state.machine_stock.rows, 0, "the port keeps no stock of machines");
+    assert_eq!(r.state.machine_stock.rows, 0, "no stock of machines is kept");
     assert_eq!(machines::quality(&r.state, &r.content, &r.params), 1.0);
 }
 
@@ -237,7 +237,8 @@ fn a_new_method_starts_from_its_predecessors_skill() {
 
 #[test]
 fn the_game_content_changes_only_the_converter_and_the_steel_rail_mill() {
-    let (port, game) = (default_content(), default_content());
+    // the file of content as it is read, and the content a game is played with
+    let (port, game) = (isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap(), default_content());
     let (bessemer, mill) = (method_index(&port, "bessemer"), method_index(&port, "steel_rolling"));
     let (steel, bricks) = (port.gi("steel"), port.gi("bricks"));
     assert_eq!((port.G, port.M, port.NT), (game.G, game.M, game.NT));

@@ -56,5 +56,5 @@ fn on_the_old_island_nothing_is_kept() {
     assert!(st.xs == crossings::CrossingState::default());
     assert!(st.projects.iter().all(|pr| pr.way != ways::ROAD));
     assert!(!off.events.iter().any(|e| e.kind == "bridge"));
-    assert!(!default_params().crossings.enabled && default_params().crossings.enabled, "off under the port's rules, on under the game's");
+    assert!(default_params().crossings.enabled, "on under the game's rules");
 }

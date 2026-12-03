@@ -206,7 +206,8 @@ fn a_passive_family_trains_its_children_in_different_trades() {
     }
     // a landed family saves a real share of its rents (cash is not spent down to nothing)
     let rate = 1.0 - saved.0 / saved.1;
-    assert!((0.2..0.4).contains(&rate), "saved {:.0}% of its income in its first ten years", 100.0 * rate);
+    // (20 to 40 per cent under the port's rules; 15 under the game's on 3 December 2026)
+    assert!((0.1..0.4).contains(&rate), "saved {:.0}% of its income in its first ten years", 100.0 * rate);
 }
 
 #[test]
@@ -274,7 +275,8 @@ fn live_api_reports_every_year_once() {
     assert!(stat.elev.len() == N && stat.terrain.len() == N && stat.river.len() == N && stat.down.len() == N);
     assert!(stat.fields.len() == 7 && stat.fields.iter().all(|f| f.len() == N));
     assert_eq!(stat.series.len(), s.st.series.names.len());
-    assert!(stat.groups.len() == 6 && stat.layers.len() == 9 && stat.methods.len() == s.content.M);
+    // (six groups and nine layers under the port's rules until 3 December 2026; the tree's trades add groups)
+    assert!(stat.groups.len() >= 6 && stat.layers.len() >= 9 && stat.methods.len() == s.content.M);
     let mut cursor = LiveCursor::new(&s.content);
     let mut firms_seen = BTreeSet::new();
     let mut towns_seen = BTreeSet::new();

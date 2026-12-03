@@ -49,11 +49,13 @@ fn content(P: &Params) -> Content {
 /// before 1901 or a track at any time.
 #[test]
 fn the_lorry_stands_behind_its_switches() {
-    let port = default_params();
-    assert!(!port.tasks.lorry && port.lorry == LorryParams::default());
+    // (until 3 December 2026 the port's rules had them off)
+    let mut port = default_params();
+    port.tasks.lorry = false;
+    port.lorry = LorryParams::default();
     assert!(!port.lorry.roads && !port.lorry.keep && !port.lorry.till);
     assert!(default_params().lorry.till, "the hauliers' till is on under the game's rules");
-    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "the port's file says nothing of the lorry");
+    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "with them off the file says nothing of the lorry");
     let (on, off) = (params(true), params(false));
     assert!(serde_json::to_string(&on).unwrap().contains("\"lorry\":true"));
     assert!(tasks::USE_SWITCHES.contains(&"lorry"));

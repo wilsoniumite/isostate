@@ -47,16 +47,18 @@ fn rel(a: f64, b: f64) -> f64 {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), default_params());
-    assert_eq!(port.money, MoneyParams::default());
-    assert!(!port.money.true_total && game.money.true_total);
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut off = default_params();
+    off.money = MoneyParams::default();
+    assert!(!off.money.true_total && game.money.true_total);
     assert_eq!(game.money.growth, 0.0175);
-    // the port's rate is the port's number, to the last bit; the game's is its own
-    assert_eq!(money::rate(&port).to_bits(), port.money_growth.to_bits());
+    // off, the rate is the older number, to the last bit; on, the rule's own
+    assert_eq!(money::rate(&off).to_bits(), off.money_growth.to_bits());
     assert_eq!(money::rate(&game), 0.0175);
-    // a port run's params.json does not mention it
-    assert!(!serde_json::to_string(&port).unwrap().contains("\"money\""));
+    // off, params.json does not mention it
+    assert!(!serde_json::to_string(&off).unwrap().contains("\"money\""));
 }
 
 #[test]

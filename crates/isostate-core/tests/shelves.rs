@@ -12,12 +12,14 @@ use isostate_core::mat::Mat;
 use isostate_core::*;
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert!(!default_params().people.shelves_go);
+fn on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
     assert!(default_params().people.shelves_go);
-    // a port run's params.json does not mention it
-    let j = serde_json::to_string(&default_params()).unwrap();
-    assert!(!j.contains("shelves_go"), "the port's parameters name the switch");
+    // with the people's rule off, params.json does not mention it
+    let mut off = default_params();
+    off.people = Default::default();
+    let j = serde_json::to_string(&off).unwrap();
+    assert!(!j.contains("shelves_go"), "the parameters name the switch");
 }
 
 /// An island of the game's in 1760 on island 3, its market areas as they stand

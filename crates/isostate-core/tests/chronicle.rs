@@ -60,16 +60,17 @@ fn class(e: &Event) -> String {
 
 #[test]
 fn switched_off_it_leaves_no_trace() {
-    assert_eq!(default_params().chronicle, ChronicleParams::default());
-    assert!(!default_params().chronicle.enabled && default_params().chronicle.enabled);
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().chronicle.enabled);
     let mut P = default_params();
+    P.chronicle = ChronicleParams::default();
     P.n_families = 6;
     P.end_year = Some(1775);
     let r = sim::run_with(&P, default_content(), false, true).unwrap();
     assert!(r.events.iter().all(|e| e.why.is_none() && e.kept.is_none()));
     let json = serde_json::to_string(&r.events).unwrap();
-    assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "the port's events.json has no new keys");
-    assert!(!serde_json::to_string(&P).unwrap().contains("chronicle"), "nor has its params.json");
+    assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "events.json has no keys of the chronicle's");
+    assert!(!serde_json::to_string(&P).unwrap().contains("\"chronicle\""), "nor has its params.json");
     assert!(r.state.chron.pop.is_empty() && r.state.chron.kinds.is_empty(), "and the chronicle remembers nothing");
     assert!(r.events.iter().filter(|e| e.family == Some(0)).all(|e| e.weight >= 0.6), "the player's own news weighs 0.6, as it did");
 }
@@ -415,7 +416,7 @@ fn ranking_a_decade() {
     chronicle::rank(&mut last, &P, 1750, 1900, 1900);
     assert_eq!(kept_titles(&last), ["a", "b"]);
     let mut off = vec![item(1761.5, "discovery", 0.9, "a")];
-    chronicle::rank(&mut off, &default_params(), 1750, 1900, 1900);
+    chronicle::rank(&mut off, &{ let mut P = default_params(); P.chronicle = ChronicleParams::default(); P }, 1750, 1900, 1900);
     assert_eq!(off[0].kept, None);
 }
 
@@ -486,7 +487,7 @@ fn a_succession_holds_to_the_facts_not_to_the_burials_wording() {
     chronicle::succession(&P, 0, &mut items, "Mary", Some(&burial("Kirkby", false)));
     assert_eq!(items[2].as_ref().unwrap().text, "Mary follows Henry Ashby, who died at 71 and is buried at Kirkby. The Ashbys are led from Fenmere.");
     // a rival's, the chronicle off, or nobody buried: as filed
-    for (P, family, b) in [(default_params(), 2, Some(burial("Fenmere", true))), (default_params(), 0, Some(burial("Fenmere", true))), (default_params(), 0, None)] {
+    for (P, family, b) in [(default_params(), 2, Some(burial("Fenmere", true))), ({ let mut P = default_params(); P.chronicle = ChronicleParams::default(); P }, 0, Some(burial("Fenmere", true))), (default_params(), 0, None)] {
         let mut items = year("Fenmere");
         chronicle::succession(&P, family, &mut items, "Mary", b.as_ref());
         assert_eq!(items[2].as_ref().unwrap().text, "The Ashbys are led from Fenmere.");
@@ -592,14 +593,15 @@ fn every_town_has_its_milestones() {
 
 #[test]
 fn a_first_of_its_kind_is_the_first_ever() {
-    let (off, on) = (default_params(), default_params());
+    let (mut off, on) = (default_params(), default_params());
+    off.chronicle = ChronicleParams::default();
     let mut st = State::default();
     assert!(chronicle::first_of_kind(&st, &on, 2, 5), "nothing held yet");
     // the family held a works of method 5 once, and has sold it
     st.chron.kinds.insert((2, 5));
     assert!(!chronicle::first_of_kind(&st, &on, 2, 5), "the chronicle remembers");
     assert!(chronicle::first_of_kind(&st, &on, 2, 6) && chronicle::first_of_kind(&st, &on, 3, 5));
-    assert!(chronicle::first_of_kind(&st, &off, 2, 5), "the port asks only what is owned today");
+    assert!(chronicle::first_of_kind(&st, &off, 2, 5), "switched off, it asks only what is owned today");
     // the works the families start with are remembered from the first day
     let s = sim::start(&game(6, 1751), default_content());
     let held = (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0).count();
@@ -611,11 +613,12 @@ fn a_first_of_its_kind_is_the_first_ever() {
 
 #[test]
 fn a_doubling_is_measured_from_the_first_years() {
-    let (off, on) = (default_params(), default_params());
+    let (mut off, on) = (default_params(), default_params());
+    off.chronicle = ChronicleParams::default();
     // seven years of a series that starts low: 1750 alone would be a poor baseline
     let mut series = vec![50.0; 12];
     series.extend(vec![100.0; 12 * 6]);
-    assert_eq!(chronicle::baseline(&off, &series, 1750, 1753, 1750, 50.0), Some(("1750".to_string(), 50.0)), "the port keeps its first year");
+    assert_eq!(chronicle::baseline(&off, &series, 1750, 1753, 1750, 50.0), Some(("1750".to_string(), 50.0)), "switched off, it keeps its first year");
     assert_eq!(chronicle::baseline(&on, &series, 1750, 1753, 1750, 50.0), None, "nothing doubles while the baseline forms");
     assert_eq!(chronicle::baseline(&on, &series, 1750, 1755, 1750, 50.0), Some(("1750\u{2013}54".to_string(), 90.0)));
 }

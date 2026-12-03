@@ -51,14 +51,14 @@ fn arrays(blob: &[u8]) -> Vec<(String, Vec<u64>)> {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().towns, TownsParams::default());
-    assert!(!default_params().towns.enabled, "the port's towns keep nothing");
-    assert!(default_params().towns.enabled, "the game's do");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().towns.enabled, "the game's towns keep their ground");
     // the numbers are the same either way, so --set towns.enabled=true measures the game's
     assert_eq!(TownsParams { enabled: false, ..TownsParams::game() }, TownsParams::default());
-    // a port run never fills the state's tables, and its files have no new layer
+    // a run with it off never fills the state's tables, and its files have no new layer
     let mut P = default_params();
+    P.towns = TownsParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");

@@ -11,14 +11,16 @@ use isostate_core::woods::{self, WoodsParams, MANAGED};
 use isostate_core::*;
 
 #[test]
-fn the_rule_is_off_under_the_port_and_on_in_the_game() {
-    assert_eq!(default_params().woods, WoodsParams::default());
+fn the_rule_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
     let off = WoodsParams::default();
     assert!(!off.enabled && !off.record && off.regrow == 3.0);
     let on = default_params().woods;
     assert!(on.enabled && on.record && on.regrow == 3.0);
-    // a port run's params.json does not name it
-    let written = serde_json::to_value(default_params()).unwrap();
+    // off, params.json does not name it
+    let mut plain = default_params();
+    plain.woods = off.clone();
+    let written = serde_json::to_value(plain).unwrap();
     assert!(written.get("woods").is_none());
     // the invention is stage 6's, found on timber made and not before 1895; the
     // port's content has no year before which an invention may not be found
@@ -31,9 +33,11 @@ fn the_rule_is_off_under_the_port_and_on_in_the_game() {
     assert_eq!(on, ["timber"]);
     assert!(six.tech_headline[t].contains("{town}") && !six.tech_story[t].is_empty());
     assert!(!tree::game_content_at(1).tech_name.iter().any(|n| n == MANAGED));
-    let port = default_content();
-    assert_eq!(port.tech_after.len(), port.NT);
-    assert!(port.tech_after.iter().all(|&y| y == 0));
+    // the file of content alone (without the tree laid) has no year before which an
+    // invention may not be found
+    let bare = isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap();
+    assert_eq!(bare.tech_after.len(), bare.NT);
+    assert!(bare.tech_after.iter().all(|&y| y == 0));
 }
 
 /// The game's content at stage 6 with managed woodland found on a single unit

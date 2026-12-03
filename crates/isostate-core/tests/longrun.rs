@@ -31,21 +31,24 @@ fn play(P: &Params, years: i64) -> sim::Sim {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), default_params());
-    assert_eq!(port.longrun, LongrunParams::default());
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut port = default_params();
+    port.longrun = LongrunParams::default();
     assert!(!port.longrun.enabled && game.longrun.enabled);
     assert!(!port.longrun.standin_growth && !game.longrun.standin_growth);
     assert_eq!((game.longrun.anchor_years, game.longrun.freight_from), (5, 1900));
-    // a port run's params.json does not mention it
+    // off, params.json does not mention it
     assert!(!serde_json::to_string(&port).unwrap().contains("\"longrun\""));
     // and a live game never runs the stand-in, whatever its rules say
     assert!(!save::params(Rules::Game, 7, 6).longrun.standin_growth);
 }
 
 #[test]
-fn off_the_bounds_and_the_freight_are_the_ports_constants() {
-    let P = default_params();
+fn off_the_bounds_and_the_freight_are_the_older_constants() {
+    let mut P = default_params();
+    P.longrun = LongrunParams::default();
     let C = default_content();
     let mut st = State::default();
     // whatever the state holds, an island with the switch off reads the constants

@@ -26,11 +26,11 @@ fn params(seed: u64, end_year: i64) -> Params {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().squares, SquaresParams::default());
-    assert!(!default_params().squares.enabled, "the port keeps no squares");
-    assert!(default_params().squares.enabled, "the game does");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().squares.enabled, "the game keeps squares");
     let mut P = default_params();
+    P.squares = SquaresParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
@@ -305,7 +305,7 @@ fn the_log_reads_back_what_was_written() {
 }
 
 #[test]
-fn a_save_plays_again_with_its_squares_and_a_port_record_keeps_none() {
+fn a_save_plays_again_with_its_squares_and_a_record_without_them_keeps_none() {
     // a game under the game's rules, three years, saved and played again
     let mut g = save::Game::new(4, 6, 0);
     assert!(g.sim.params.squares.enabled);
@@ -319,8 +319,10 @@ fn a_save_plays_again_with_its_squares_and_a_port_record_keeps_none() {
     let (a, b) = (&g.sim.st.sq, &again.game.sim.st.sq);
     assert!(a.told == 3 && b.told == 3 && !a.whole().is_empty());
     assert!(a.whole() == b.whole() && g.sim.rec.squares == again.game.sim.rec.squares, "the save's squares came out otherwise");
-    // the port keeps no squares, and its record says nothing of them
+    // a run with the squares off keeps none, and its record says nothing of them
+    // (until 3 December 2026, the port's run)
     let mut P = default_params();
+    P.squares = SquaresParams::default();
     P.seed = 4;
     P.end_year = Some(1751);
     let r = sim::run_with(&P, default_content(), false, true).unwrap();

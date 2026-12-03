@@ -45,19 +45,20 @@ fn run(P: &Params) -> sim::RunResult {
     sim::run_with(P, Rules::Game.content(), false, true).expect("money is conserved every month")
 }
 
-/// Off under the port's rules and left out of its file, on under the game's. The
-/// port's content has no care. The game's has a ninth need, care, with no share
+/// On under the game's rules, and left out of the file when off (until 3
+/// December 2026 the port's rules had it off). The file of content alone has
+/// no care: it comes with the tree. The game's has a ninth need, care, with no share
 /// in any set the content gives (so nothing moves before the rule gives it one),
 /// one good that serves it, not carried and not kept, beginning with its method;
 /// and the method, every hour of it presence, the class no machine may enter,
 /// learning nothing by doing, found from 1908.
 #[test]
 fn care_stands_behind_its_switch() {
-    let port = default_params();
-    assert_eq!(port.care, CareParams::default());
+    let mut port = default_params();
+    port.care = CareParams::default();
     assert!(!port.care.enabled);
     assert!(default_params().care.enabled, "care is on under the game's rules");
-    assert!(!serde_json::to_string(&port).unwrap().contains("care"), "the port's file says nothing of care");
+    assert!(!serde_json::to_string(&port).unwrap().contains("\"care\""), "with it off the file says nothing of care");
     assert!(!care::present(&default_content()), "the port's content has no care");
 
     let P = params(true);

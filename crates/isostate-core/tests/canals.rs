@@ -1,8 +1,8 @@
 //! Canals (docs/rules/canals.md): somebody surveys one, the
 //! first is dug where its know-how is, the rest follow from town to town, the
 //! links are the network, boats carry what goes far, the railway takes the
-//! traffic, money is conserved and a run is deterministic. With the switch off
-//! the golden test (tests/golden.rs) covers that the port did not move.
+//! traffic, money is conserved and a run is deterministic, and with the switch
+//! off nothing of them is kept.
 #![allow(non_snake_case)]
 
 use std::sync::OnceLock;
@@ -63,7 +63,7 @@ fn switched_off_nothing_is_kept_or_recorded() {
     let st = &off.state;
     assert!(st.canal.is_empty() && st.cn.links.is_empty() && st.cn.know.is_empty() && st.cn.years.is_empty());
     assert!(st.cn.book == ways::WayBook::default() && st.cn.found.is_none() && st.cn.rng.is_none());
-    assert!(st.projects.iter().all(|pr| pr.way == ways::PORT));
+    assert!(st.projects.iter().all(|pr| pr.way != ways::CANAL));
     assert!(off.rec.layer("trans").iter().all(|&t| t & (16 | 32) == 0), "no canal bit in the transport layer");
     assert!(header(&off).get("canals").is_none(), "no canals in the run's header");
     assert!(!off.events.iter().any(|e| e.kind == "canal" || e.kind == "canal_plan"));
@@ -327,11 +327,12 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
 
 #[test]
 fn canals_alone_or_in_company_are_the_same_mechanism() {
-    // the switch is one field of the parameters, and the game has it on
-    assert!(!default_params().canals.enabled && default_params().canals.enabled);
-    let on = default_params().with_json_overrides(r#"{"canals": {"enabled": true}}"#).unwrap();
-    assert_eq!(on.canals, canals::CanalParams::game());
-    // off, the parameters' file does not mention them
-    let text = serde_json::to_string(&default_params()).unwrap();
-    assert!(!text.contains("canals"));
+    // the switch is one field of the parameters, and the game has it on (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().canals.enabled);
+    let off = default_params().with_json_overrides(r#"{"canals": {"enabled": false}}"#).unwrap();
+    assert_eq!(off.canals, canals::CanalParams { enabled: false, ..canals::CanalParams::game() });
+    // at its struct's default, the parameters' file does not mention them
+    let mut plain = default_params();
+    plain.canals = canals::CanalParams::default();
+    assert!(!serde_json::to_string(&plain).unwrap().contains("\"canals\""));
 }

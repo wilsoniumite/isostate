@@ -453,7 +453,9 @@ mod tests {
         assert_eq!(st.price_anchor[(1, 0)], P.price_ceiling * base);
         // and with the merchants' prices off there is no anchor to move
         let mut off = State { price: crate::mat::Mat::filled(2, C.G, base), ..State::default() };
-        anchor_follows(&mut off, &C, &crate::default_params(), 1, 0, 2.0 * base);
+        let mut Poff = crate::default_params();
+        Poff.prices = PriceParams::default();
+        anchor_follows(&mut off, &C, &Poff, 1, 0, 2.0 * base);
         assert_eq!(off.price_anchor.rows, 0);
     }
 
@@ -490,8 +492,10 @@ mod tests {
         // and what is written is what is read, with the rest the game's
         let p = read("prices = { markup = 0.8 }").unwrap().prices;
         assert_eq!(p, PriceParams { markup: 0.8, ..PriceParams::game() });
-        // the port's and the game's numbers go out and come back unchanged
-        for P in [crate::default_params(), crate::default_params()] {
+        // the numbers, off and on, go out and come back unchanged
+        let mut Poff = crate::default_params();
+        Poff.prices = PriceParams::default();
+        for P in [Poff, crate::default_params()] {
             let back: crate::Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
             assert_eq!(back.prices, P.prices);
         }
@@ -508,17 +512,20 @@ mod tests {
         assert_eq!(markup_for(&on, 0.002), on.markup);
         let off = PriceParams { no_spoil_markup: false, ..on };
         assert_eq!(markup_for(&off, 0.5), off.markup);
-        // a file that does not name the switch has it off; one that does is read
-        let read = |text: &str| crate::default_params().with_toml_overrides(text).unwrap().prices;
+        // over the rule switched off, a file that does not name the switch has it
+        // off; one that does is read
+        let mut base = crate::default_params();
+        base.prices = PriceParams::default();
+        let read = |text: &str| base.with_toml_overrides(text).unwrap().prices;
         assert!(!read("prices = { enabled = true }").no_spoil_markup);
         assert!(read("prices = { no_spoil_markup = true }").no_spoil_markup);
     }
 
     #[test]
-    fn off_by_default_and_on_in_the_game() {
+    fn off_at_its_default_and_on_in_the_game() {
         assert!(!PriceParams::default().enabled);
         assert!(PriceParams::game().enabled);
-        assert!(!crate::default_params().prices.enabled);
+        // (until 3 December 2026 the port's rules had it off)
         assert!(crate::default_params().prices.enabled);
     }
 }

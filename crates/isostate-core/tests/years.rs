@@ -29,14 +29,15 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
     ]
 }
 
-/// Each year is today's under both sets of rules, the constant it replaced is
-/// its default, and a sweep can set each by its name. (The freight's year is
-/// 1750 under the port's rules, which carts at the coin price throughout, and
-/// 1900 under the game's.)
+/// Each year is today's, with every rule on and with every rule off
+/// (`params::every_rule_off`, the port's rules until 3 December 2026), the
+/// constant it replaced is its default, and a sweep can set each by its name.
+/// (The freight's year is 1750 with the long run off, which carts at the coin
+/// price throughout, and 1900 under the game's rules.)
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
     let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
-    for (port, P) in [(true, default_params()), (false, default_params())] {
+    for (port, P) in [(true, isostate_core::params::every_rule_off(&default_params())), (false, default_params())] {
         let got = years(&P);
         let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
         assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");
@@ -100,9 +101,13 @@ fn the_motor_switch_reads_nothing_before_the_find() {
     assert_eq!(Some(found), found_off, "the find is the same island's");
     // made roads are kept from the find, and not before it
     assert!(keeping.iter().all(|&(y, k)| k == (y >= found)), "{keeping:?}");
-    // every month to the end of the year of the find is the same, to the bit
+    // every month to the end of the year of the find is the same, to the bit; the
+    // books' and the gauges' figures of a year, which every month of it holds and
+    // which are taken at its end, after the find, to the year before it
     let months = ((found - on.content.start_year + 1) * 12) as usize;
     for (k, (a, b)) in on.st.series.data.iter().zip(&off.st.series.data).enumerate() {
+        let name = &on.st.series.names[k];
+        let months = if name.starts_with("acct_") || name.starts_with("gauge_") { months - 12 } else { months };
         let (a, b) = (&a[..months.min(a.len())], &b[..months.min(b.len())]);
         assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "series {} differs before the find of {found}", on.st.series.names[k]);
     }

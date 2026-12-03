@@ -42,13 +42,12 @@ fn mine_area(st: &State, C: &Content) -> f64 {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().mines, MineParams::default());
-    assert!(!default_params().mines.enabled, "the port's mines are land uses");
-    assert!(default_params().mines.enabled, "the game's are workings");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().mines.enabled, "the game's mines are workings");
     // the numbers are the same either way, so --set mines.enabled=true measures the game's
     assert_eq!(MineParams { enabled: false, ..MineParams::game() }, MineParams::default());
-    // and a port run never fills the state's tables or the record
+    // and a run with them off never fills the state's tables or the record
     let r = run(&port(3, 0, 1752));
     assert!(r.state.mine_sectors.is_empty() && r.state.mine_opened.is_empty() && r.state.mine_districts.is_empty());
     assert_eq!(r.state.mine_dug.rows, 0);
@@ -164,14 +163,14 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
 
 #[test]
 fn the_fund_has_a_switch_of_its_own() {
-    // off under the port, and under the game's rules since 20 November 2026
-    // (docs/rules/commons.md); on by name; and the mines' switch does not move it
+    // off under the game's rules since 20 November 2026 (docs/rules/commons.md);
+    // on by name; and the mines' switch does not move it
     assert_eq!(default_params().commons, CommonsParams::default());
-    assert!(!default_params().commons.carry_debt && !default_params().commons.carry_debt);
+    assert!(!default_params().commons.carry_debt);
     assert!(CommonsParams::carrying().carry_debt);
     let mut P = default_params();
-    P.mines = MineParams::game();
-    assert!(!P.commons.carry_debt, "the port with the mines switched on keeps the port's fund");
+    P.mines = MineParams::default();
+    assert!(!P.commons.carry_debt, "with the mines switched off the fund is as it was");
 }
 
 #[test]

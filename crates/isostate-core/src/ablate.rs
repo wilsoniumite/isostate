@@ -20,7 +20,7 @@
 //! rule off from the start (an arm, exactly what `sweep --set NAME=false`
 //! plays). The rules are found in the tree's own lists, not in one kept here
 //! ([`asked`]): every true/false name the rulebook's walk finds on under
-//! `default_params()` and off under the port's, and every lesser switch of a rule
+//! `default_params()` and off under `params::every_rule_off`, and every lesser switch of a rule
 //! that is on under the game's rules. So a rule added tomorrow is asked too.
 //! A name the game changes whose "off" is not a switch (a number, a regime of
 //! several kinds) is left out, and listed with why.
@@ -300,7 +300,7 @@ pub fn plan(o: &Options) -> Result<Plan, String> {
     base.check()?;
     let content = Rules::Game.content();
     check_end_year(&base, &content)?;
-    let (found, left_out) = asked(&default_params(), &default_params());
+    let (found, left_out) = asked(&default_params(), &crate::params::every_rule_off(&default_params()));
     let asked = match &o.only {
         None => found.clone(),
         Some(list) => {
@@ -1531,11 +1531,11 @@ pub fn again(o: &Options, print: bool) -> Result<(), String> {
         runs += r.islands + r.failed.len();
         failed += r.failed.len();
     }
-    let found = if played.only.is_some() { asked(&default_params(), &default_params()).0.len() } else { all.len() };
+    let found = if played.only.is_some() { asked(&default_params(), &crate::params::every_rule_off(&default_params())).0.len() } else { all.len() };
     // the rules switched on since the table was played: named, and no longer listed as left out
     let since: Vec<String> = {
         let played_names: Vec<&str> = rules.iter().filter_map(|r| r["label"].as_str()).collect();
-        let now = asked(&default_params(), &default_params()).0;
+        let now = asked(&default_params(), &crate::params::every_rule_off(&default_params())).0;
         if played.only.is_some() { Vec::new() } else { now.into_iter().filter(|n| !played_names.contains(&n.as_str())).collect() }
     };
     let mut left_out: Vec<LeftOut> = doc["left_out"].as_array().into_iter().flatten().map(|l| LeftOut { name: l["name"].as_str().unwrap_or("").to_string(), why: l["why"].as_str().unwrap_or("").to_string() }).collect();
@@ -1835,7 +1835,7 @@ mod tests {
     /// none that is off; the names left out each say why.
     #[test]
     fn the_rules_asked_are_the_trees_own() {
-        let (ask, out) = asked(&default_params(), &default_params());
+        let (ask, out) = asked(&default_params(), &crate::params::every_rule_off(&default_params()));
         println!("asked ({}): {ask:?}", ask.len());
         for l in &out {
             println!("left out: {}: {}", l.name, l.why);

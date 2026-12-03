@@ -31,11 +31,11 @@ fn params(seed: u64, end_year: i64) -> Params {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().courses, CourseParams::default());
-    assert!(!default_params().courses.enabled, "the port keeps no courses");
-    assert!(default_params().courses.enabled, "the game does");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().courses.enabled, "the game keeps courses");
     let mut P = default_params();
+    P.courses = CourseParams::default();
     P.seed = 3;
     P.end_year = Some(1752);
     let r = sim::run_with(&P, default_content(), false, true).expect("money is conserved");

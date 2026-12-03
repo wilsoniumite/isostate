@@ -40,17 +40,15 @@ fn method(C: &Content, name: &str) -> usize {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().works, WorksParams::default());
-    assert!(!default_params().works.enabled, "the port has no life cycle");
-    assert!(default_params().works.enabled, "the game has");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().works.enabled, "the game has a life cycle");
     // the numbers are the same either way, so --set works.enabled=true measures the game's
     // life cycle; the two mends G and H, the ground by method (I) and the works in
     // the blocks (J) are switches of their own, on in the game alone
     assert_eq!(WorksParams { enabled: false, spread_first: false, keep_order: false, by_method: false, in_blocks: false, ..WorksParams::game() }, WorksParams::default());
     assert!(default_params().works.spread_first && default_params().works.keep_order && default_params().works.by_method && default_params().works.in_blocks);
-    assert!(!default_params().works.spread_first && !default_params().works.keep_order && !default_params().works.by_method && !default_params().works.in_blocks);
-    // and a port run never fills the state's tables
+    // and a run with it off never fills the state's tables
     let r = sim::run_with(&port(3, 0, 1752), default_content(), false, true).expect("money is conserved");
     assert_eq!(r.state.works_added.rows, 0);
     assert!(r.state.works_lease.is_empty());
