@@ -38,7 +38,8 @@ What is out on the evening of 3 December 2026. Every piece of the table of 26 No
 | One set of rules, a: the Python's files and words leave the tree; then c (every year's gate a switch) and b (the game's rules the only rules), one builder after another | toward a stable core, 1 | `night/g-one-rules-a` (then `-c`, `-b`) | building; lands by hand after Lexi's branch (now landed) |
 | People kept by town and age, piece 1: the births' cause measured on eight islands before anything is built | toward a stable core, 2 | `night/g-people-1` | measuring; nothing of it lands |
 | A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | built 3 Dec (3f9b322, passed); lands with stage 2 |
-| A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | building; lands with stage 1 as one batch |
+| A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | built 3 Dec (d2d8d9c, passed); lands with stage 1 and the knobs |
+| A globe of our own: knobs for players, swept at the ends of their ranges and drawn | beside the order: on stage 2's branch | `night/g-globe-knobs` | building; land this branch, which holds stages 1 and 2 |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -598,7 +599,15 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
   - a knob may make a strange planet at the ends of its range, but never a crash or a hang;
   - the start page's globe (stage 6) shows the knobs, which is also her 27 November wish for a start page of island settings.
   - Candidates: the planet's radius (which squeezes the climates), the land's share, the continental crust, the number of plates, how lively the plates are, the number of eras, the hotspots, one supercontinent or two, the axis's tilt, the world's temperature (hothouse or ice age), the rain, and the squeeze of the sky.
-  - Stage 2's brief was given a note on knobs while it built.
+  - Stage 2's brief was given a note on knobs while it built, but the builder never saw it, so the knobs piece covers stage 2's settings too.
+- **Stage 2 built** the same day (d2d8d9c on `night/g-globe-2`, every check passed):
+  - twelve months of temperature, rain and wind; climate class, growing season, frost, dryness, biome, ice today and at an ice age's height; each era's climate written into every cell's past;
+  - the played area that crosses the most climates, with three towns and their monthly charts. Every one of 16 seeds has an area at least half land holding tropical, dry and temperate land.
+  - The climate adds about 7 s on one thread. Its page is `docs/designs/globe.md`, stage 2.
+  - Against Earth's land, the planet runs dry and short of tropics (dry 37 per cent against 28, tropical 13 against 19). The land stands high until stage 4 erodes it, and the climate bands run as ruled stripes.
+  - For stage 3: most of today's land has been in a dry belt in some era (0.79 to 0.95), so salt goes only where a dry era met a basin or a rift. Land once wet and tropical is 0.15 to 0.26.
+  - A square patch of tundra on high ground in seed 3's area is not chased yet.
+  - Land `night/g-globe-knobs` when it is built; it holds stages 1 and 2.
   - After stage 2, a short piece on the same branch (`night/g-globe-knobs`, brief `.claude/night/briefs/globe-knobs.md`) goes through every knob of stages 1 and 2 at the ends of its range, makes each one safe, and draws one sheet with each knob at low, default and high.
 - **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
 
