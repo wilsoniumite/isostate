@@ -31,18 +31,13 @@ Until the evening of 11 November her notes were taken up as they arrived, usuall
 
 ## In flight
 
-What is out at about half past five in the morning of 26 November 2026 (Greenwich time), from `git log main`, the `night/g-*` branches and the managing session's note to this piece.
+What is out on the evening of 3 December 2026. Every piece of the table of 26 November reached `main` by 27 November; since then `main` has taken only the backlog's pages and Lexi's branch, landed at 19:49 (785f88b; Lexi's notes, below). The design study for people kept by town and age is done: its verdict is under step 2 of the order toward a stable core.
 
 | Piece | Order of work | Branch | State |
 |---|---|---|---|
-| The lorry: a machine that hauls, a lorry's cost by the road under it, and nothing unmade by quiet from 1901 (`tasks.lorry`, `lorry.roads`, `lorry.keep`, all on; machines that tend stay off, since the towns still empty with both on) | 1, the ways, stage 3 | `night/g-batch-motor-a` (`night/g-lorry`) | in the gate; on `main` within the hour |
-| The island's ideas as a timeline, with a drag that pins an idea to a year or holds it back | 2, the atlas | `night/g-ideas-plate` | building |
-| The brush on the ground: a deposit laid down or taken away | 2, the atlas | `night/g-ground-brush` | building |
-| Streets with a surface of their own, and tall buildings gathered on main streets | 3, the look | `night/g-streets-surface` | building |
-| The note key, the backlog seen from the help card, and this file brought to date | 5, mending (the loop) | `night/g-backlog-notes` | built; this file is written on its branch |
-| Where the hands go when machines tend, traced as the timber cycle was, with tending turned on if a cure holds | beside the lines, on the core: the run to 2050 | `night/g-tending-trace` | starting within the hour |
-| The railway paying for its handling at each end of a haul, and a road worn by its own traffic | 1, the ways, stage 2 | `night/g-rail-handling` | starting within the hour |
-| The state's ways: the treasury buying road-making, trunk roads, bypasses | 1, the ways, stage 4 | `night/g-state-ways` | after the railway's handling, on its line |
+| One set of rules, a: the Python's files and words leave the tree; then c (every year's gate a switch) and b (the game's rules the only rules), one builder after another | toward a stable core, 1 | `night/g-one-rules-a` (then `-c`, `-b`) | building; lands by hand after Lexi's branch (now landed) |
+| People kept by town and age, piece 1: the births' cause measured on eight islands before anything is built | toward a stable core, 2 | `night/g-people-1` | measuring; nothing of it lands |
+| A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | building; lands with a later stage |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -93,7 +88,43 @@ What was decided, and where it stands:
 - **The look waits on the city,** which now exists (The order of work, 3).
 - **Mending as days have room,** with what the step back found slow or unsure (The order of work, 5).
 
+## The order of work toward a stable core (3 December)
+
+Her question of 3 December (at the foot) was how to order the work so as to come closer to a stable core, given the core's work, the plans, and the parts that may change a lot, toward the game's end: an elegant, complete, truthful simulation of 300 years of economic history. Claude's answer, which she agreed ("This is really good yeah. You can start working on it"), in short:
+
+- **What stable means.** The core is stable when the next piece of history is a line of data and not a module. The core went from about 29,000 lines of source in mid-November to about 65,000 on 3 December; the ways and carriage alone are about 8,000 (canals, highways, roads, railways, crossings, courses, carting), much of it code for one technology. Rules are cheap to change. Dear are the few things every rule reads: who the people are, what the ground is, when things are decided, and what capital costs. Those are settled first, and nothing is tuned meanwhile, since a number fitted on a thing about to change is fitted twice.
+- **A gauge of elegance:** the switches and the numbers chosen by hand on `main`, counted and printed with the core's table ([core.md](core.md)). Every step below should lower it; a piece that raises it says why. Not built yet.
+- **What stays still while the core moves:** the boundary between the core and the viewer, the record and the edits. Lexi's branch and the small squares' drawing lean on it. Lexi's branch landed first, on the evening of 3 December (785f88b), since step 1 touches most of the core's files.
+
+### 1. One set of rules
+
+The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. Built from 3 December by three builders in turn (a, then c, then b), and landed by hand now that Lexi's branch is in.
+
+### 2. People kept by town and age
+
+The keystone. *What is so:* a town's people are one number moved by a yearly rate (`peopling::growth`); its seventeen age groups are fitted under that number; its townsfolk are a formula on the hands in its works; its hands are half its people to 1900 and counted by age after; people move toward income a head to 1900 and follow jobs after. Nobody lives anywhere. *Why it matters:* where the hands go when machines take tasks, who can clerk, hours as a choice, pensions and who owns what are all questions about people, and today they are answered on a town's total. *To be built:* each town's people held by age group (and by schooling, later), born, dying and moving; a town's people their sum; its hands those of working age who work. It takes in "Agreed in the same talk", 3 (the ages played, then pay by class), and Lexi 67 ([backlog/from-lexi.md](backlog/from-lexi.md) on her branch, Questions for Stella): where people choose to live weighs the distance from people and markets as a cost, so the worked land grows out of the first town as a band by a cost and not by a radius, and beyond it only a group founds, at a site a colony would choose. She agreed the cost in place of the radius "on principle at least". First a design study, three designs written apart and then a judge, begun on 3 December. It moves every island from 1750.
+
+*The study's verdict (3 December):* three designs written apart, a judge and four critics. The verdict is design A, the smallest true change, mended in six places: one row a district, by single years of age, each year carrying its cohort's years of school; births from the women of 15 to 44 at the rate that replaces a people at a bare living, raised by income through marriage and by free land, and cut as each cohort's schooling rises, the families' schooling rising with income; hands by age from 1750; medicine as three ideas; the cost of living far as the household's time spent fetching what its own square does not yield; and the record gains a layer of hands on every land square. The gauge of elegance falls by 11. Eleven pieces of about 47 hours, then one planned move; the first, a measurement, began the same day (In flight). The verdict and the designs are kept out of the repository, since they read work of hers that is not published. Its five questions are under Waiting on Stella.
+
+### 3. Ways as data
+
+One cost of ground (below) and carriage in hands (built asleep on 27 November, [rules/carriage.md](rules/carriage.md)), aimed so that a canal, a railway, a trunk road and a motorway are each a card of data. With the small squares for built ground. It does not wait on 2 and goes on beside it.
+
+### 4. Knowledge and the clock
+
+Machines that learn by generations ("Agreed in the same talk", 4), in place of the fixed yearly gains, the land machines' ramp and the ideas that cannot be found before a year; and each works reviewed in its own month ("Agreed in the same talk", 5). Dates become causes.
+
+### 5. Capital as a market
+
+*What is so:* works, railways, canals and bridges each go ahead when their return passes a fixed hurdle of their own (`hurdle` 0.12 for works, `rail_hurdle` 0.06 for railways); households and landlords invest a fixed share of their cash (`invest_frac_hh`, `invest_frac_lord`); new money is issued at a set rate. Over 300 years the price of capital is one of the largest stories (the rate falling, machines deepening, the price of ownership in years of wages), and here it is a constant. *To be built, after 2:* saving by age, and a rate that clears saving against investment, or, as a setting of the island, a rate set abroad.
+
+**Then** the numbers are chosen once by hand on the new ground, and the run to 2050's labour (the tasks machines take, ownership, the instruments) is built on 2 and 5.
+
+**Paused until 2 has landed:** the founding number and the rest of the first century's lay-out beyond the gates as switches (moves A and B); tuning where the hands go when machines tend; anything new built on a town's one pool of hands.
+
 ## The order of work
+
+*Since 3 December the order toward a stable core (above) comes first. The lines below go on beside it where they do not meet it in the same files, and what it pauses waits.*
 
 Set by the managing session on 26 November, after the ways' page, machines that tend and the lorry had been measured. Five lines come first, in this order; what is ranked under "Ready next" comes behind them, unless it is something mended at once (How we work), and is taken up as they leave room. Its reasons, in short:
 
@@ -389,6 +420,12 @@ In full, with where to look for each, on [backlog/waiting-on-stella.md](backlog/
 - **Her call, if she wants it:** whether a faint idea on a town's card is discovered at once by one click, as it is since 26 November, or chosen first; its builder chose one click, since a discovery can now be taken back.
 - **The look's three questions,** asked by the board of the look of 1900 to 2050 (The order of work, 3): answered on 20 November, that the look follows technology, year and land value and the forms are assets the simulation chooses among; built the same night. What is left for her eye is the pictures of it.
 - **Twenty-eight matters of taste, to show her,** each with its picture: the managing session decides each and shows her. Among them the October and autumn colours, winter's woods and snow, the hill towns' slates and limewash, shop fronts and garden trees, how a town of 1900 reads from play distance, the churches' size and place, tall viaducts, and whether a lower sun should be the standard light. Any that would change how a house is drawn waits on her word, since the houses are the reference.
+- **Five questions from the study of people (3 December):** the study's verdict is under step 2 of the order toward a stable core. Claude recommends all five answers below and waits for her word.
+  - *A band or an edge:* a band now, with clearing woods to cost hands as the cost of changing a square's use under One cost of ground.
+  - *Why births fall:* births rise with income through marriage, then fall with the schooling income buys.
+  - *A home's cost as a cause of fewer births:* later, when the ground runs from 1750.
+  - *Telling Lexi her Landfall figures were misread:* now; done on her page (Lexi 67, under Questions for Stella).
+  - *The pause on a town's one pool of hands:* kept until pay by class splits it.
 
 ## Released on 19 November
 
@@ -539,6 +576,22 @@ Her notes are at the foot. The design study is done (its answer is at the end of
   - Waiting: plots that pay for their levelling (the small squares first), what stands in a way's path being bought, owners who refuse (the political mode). Rivers and the core's heights are left as they are.
 - **The stages:** 1, the true line (heights read on the line itself; it adds no number). 2, the carter's way (worn ways found by hauling alone, the heaviest link first so that lanes join; it deletes 19 numbers and adds 4). 3, the builder's way (a built way's grade paid in earth). 4, the trunk road's bill (the first small planned move). Then a stop, to look at the island. After it: railways and canals measured on the same finder and then charged, the drawn ground cut and filled, and digging as a navvies' method. The look of the roads (a road runs on through a place, a village is laid out from its crossroads) was begun on 27 November and paused the same day at her asking, since stages 1 and 2 change the courses it would dress; it is taken up after stage 2.
 
+## A globe of our own (her notes of 3 December)
+
+Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
+
+- **What she asked:** a system that makes the world as Dwarf Fortress does, mainly for the geography: plate tectonics, glaciers, temperatures by latitude, "a bit of a toy model to fit with the scale of the game", ending in a globe with several islands and continents, geographies and climates. What she hopes it brings: "very varied, complex, interesting geography", and an end to the rivers' old quibbles.
+- **What is so:** an island is made by `landform.rs`, `landwater.rs` and `landcells.rs`. Seven rocks of different hardness are lifted in a plan drawn from the seed (`Design`: a mountain belt, a tableland or two, a lowland, a basin, a coastal plain) and cut down by rivers; a westerly wind with a rain shadow brings about 900 mm a year. There is no latitude, no temperature, no seasons from the climate and no ice, and the rocks have no past: the coal measures are where the plan puts them. Every island comes from one menu, so islands look alike, and every river winds by one rule (its flow, its fall and the width of its valley floor).
+- **Agreed:**
+  - *One and the same.* The globe is the land, with no second generator. A player picks an area on the globe and the economy runs there; for now the area's edge is the end of the world. Later, things outside it may be run crudely. `Design` goes.
+  - *A small planet at full detail everywhere,* chosen by her over Claude's Earth-sized world with detail only where an area is played, so that one area crosses several climates: "a temperate town, and then a desert town, and then a jungle town, rather than ten temperate towns before your first desert town". Earth's climate bands are kept by latitude and the small planet squeezes them: about 350 km in radius, so that 240 km covers some 40 degrees, jungle at one edge and temperate at the other, with the area's long side running north and south. Only the sky is squeezed: mountains, rivers and erosion keep their true size. The radius and the share of land are settings.
+  - *The plates are there for the rock.* Each era lays down rock by where a place then was: coal in swamps near the equator, limestone and chalk in warm shallow seas, salt in dry rifts, granite and copper over subduction, iron in old shields. Collisions fold it and erosion bares different layers in different places. That is what the economy mines.
+  - *Ice and the sea's level* carve the land: U-shaped valleys, lakes in scoured hollows, till and loess, fjords, and drowned river mouths that make harbours.
+  - *Rivers* gain from the rock under their banks (her note on meanders and substrate, under "One cost of ground"), from the ice and the sea's past, and from gorges cut by rivers older than their ridges. How rivers are drawn (two and a half times their true width) is separate.
+- **What it moves:** the economy must read climate before the globe's land becomes the default, or a desert town farms like an English one: crops as data (what grows where, in which months, on how much water), heating, irrigation. That is core work and comes after people kept by town and age. The globe is built beside the order of work toward a stable core, in a crate of its own, and touches no core file until an area is played.
+- **The stages,** each ending in pictures: 1, the planet and its plates through the eras; 2, climate; 3, rock by era; 4, erosion, rivers, lakes and ice over the whole planet at 500 m, with its time measured; 5, an area picked, laid flat, and the economy run on it, built switched off; 6, the start page's globe, with the planet's past played as a short film while it is made; 7, the economy reads climate.
+- **For the managing session:** stage 1 was started from a discussion session on 3 December with `go.js` and `noLand`, on `night/g-globe-1` (brief `.claude/night/briefs/globe-1.md`). It moves no hash. Its landing is yours, best together with stage 2 or 3 as one batch.
+
 ## Towards a release (26 November)
 
 A release on Steam is the far goal (her note of 26 November, at the foot). Nothing here is taken up for its own sake yet; the list is kept so that work in hand does not close a door. What the store page says and what the game costs are hers, and are not kept in this file.
@@ -551,8 +604,8 @@ A release on Steam is the far goal (her note of 26 November, at the foot). Nothi
 - **Saves that outlive an update,** settings (the size of the interface, the keys), text a Steam Deck can read, and the game's words kept out of the code so that they can be translated.
 - **The Mac and Linux builds** (her question of 27 November) are made for every marked version on GitHub's machines (`docs/RELEASING.md`), and started there with a picture, but not yet played at a real Mac or Linux desktop. The Mac's app is signed by nobody, so macOS asks once before it opens; signing and notarising it take Apple's developer account, $99 a year.
 - **For version 0.3.0, from a laptop's first run of 0.1.0** (her note of 27 November, at the foot). On a laptop with an NVIDIA card, through Vulkan, the game lost its graphics device after eleven minutes of a sandbox and quit. The cause is not known. The game has no limit on its frame rate: frames follow the screen's refresh and are drawn always, paused or not. Wanted:
-  - a frame cap (30, 60, the screen's own) as an argument and as a setting;
-  - fewer frames drawn while the game is paused or its window is not in front;
+  - a frame cap (30, 60, the screen's own) as an argument and as a setting; *done by Lexi's round 28, landed 3 December (785f88b): chosen on the help card, kept in frames.txt beside the saves, `--fps` for one run;*
+  - fewer frames drawn while the game is paused or its window is not in front; *done by the same round: 30 while the clock is stopped and nothing is touched, 10 behind other windows;*
   - when the graphics device is lost, the session kept and the loss said plainly (the renderer made again, if the engine allows it);
   - the ground's shader through DirectX 12: tried on the home machine, it was still compiling after 45 seconds and the land was blank, so DirectX 12 is not yet a way round;
   - seen in the same log: the start page begins the game as a second process, so the console's prompt comes back while the game runs and the two logs run together.
@@ -617,6 +670,66 @@ What the pages decide, in a line each: what was decided, where, and the stage of
 - *Who pays for roads and bridges:* the prototype stays off in this pass, and if it is ever switched on, at its own toll of 0.05 a cell. When the roads' turn comes, railway and canal companies paid their fares come first, and shares that somebody owns are the edge of the core loop. Section 4.14. No stage.
 - *How much of a harvest is foreseen* (C60), *how hard a bad year should bite* (C61) and *a hungry July:* nothing is tuned under the harvest month, which will set `harvest.foreseen` and the shock's size again (section 6). The harvest month is to be built after the pass, with a price rule written for stores, bringing no more famine years than today's island has (`docs/probes/dx-harvest-month.md`).
 - *Drawing the new island,* by the land-view critic's verdict (`docs/probes/dx-land-view.md`, "Verdict: build it changed"): the relief is held at three times until heights are in metres (its stages 2 and 7); a preview switch lets her see the new land once the railways run on real relief (its stage 3); and the core settles its river widths and the evenness of its meanders before the water stage, since the water is tuned on them (its stage 5). The preview is built (`--new-land`, 13 November), with the relief at three times, and the railways run on real relief.
+
+## Lexi's notes (contrib/lexi)
+
+Not Stella's notes: Lexi's, cited as "Lexi N". Her words, what was built for each and her questions are on her page, [backlog/from-lexi.md](backlog/from-lexi.md). They are ranked here by the same rule as Stella's (How it is kept, "The ranking"); where the two disagree, Stella decides.
+
+Her 29 rounds landed on 3 December through the gate (785f88b), with two small mends: the core's state probe names the new field (1028f37), and the drawn rivers keep to the simulation's crossings with their mouths joined (4eac61c). They hold:
+
+- the interface: the camera, the clock and its timeline, Ctrl+Z, close buttons, a Towns tab, the window remembered, notes typed in the game, towns, families and saved games named and renamed, the family's crest, the game's icon;
+- the picture: the sea's shore drawn smooth, narrow water and marsh, froth and the water far off, trees far off fading into the woods, fields drawn as far as the towns' people reach, trains of an engine and its vehicles, and the showcase island with tools for pictures;
+- the frame: at most 60 frames a second, fewer while still or behind other windows, and a third off the game's side of a frame, which answers the first two wants for 0.3.0 under Towards a release.
+
+### Her open notes, ranked
+
+What the rounds did not answer, or answered in part, by where each belongs, highest first within each.
+
+*The core* (Stella's and the managing session's):
+
+- Lexi 65, 67, 44 and 58: Landfall looks worked from end to end, and starts with two towns. Step 2 of the order toward a stable core takes it in, with the cost of living far (above; Lexi 67 is answered on her page). Until then the picture fills the land from the towns' people (her sixth round).
+- Lexi 8: a bumper year chosen by hand showed the harvest falling. In the faults' round since the landing, with the line's words.
+- Lexi 20 and 35: country houses placed by their access to towns and gathered into small communities, and a square's market chosen by how hard the journey is. The scenery's half was built in her fifth round; the rest is step 2's cost of living far and One cost of ground.
+- Lexi 19 and 27: port towns, fishing and trade between towns by sea.
+- Lexi 54: towns that grow into cities. Named so on the map since her fifth round, and the simulation's first city stands since 20 November; how a town grows into one follows step 2.
+- Lexi 30, 28 and 29: crops by ground and climate (the globe's stage 7, crops as data), drinking water, worn soil.
+- Lexi 13: oil and copper in the ground from the start, before they are used (the globe's stage 3, rock by era).
+- Lexi 40: logging in swathes, cut at once and regrowing together (the woods are managed from about 1900 since 19 November).
+- Lexi 98: the island sculpted by hand, the ground raised and lowered and rivers drawn: terraforming under One cost of ground, and the globe.
+
+*The look* (Stella's taste):
+
+- Lexi 96 and 47: rivers that meet the sea and the lakes smoothly, and other places where water does not line up. Water that lines up is what she has raised most (47, 69, 96, 97, 102, 108), and her branch built much of it; 96 she marked for Stella. The globe hopes to end the rivers' quibbles.
+- Lexi 32: traffic by boat made evident (Ready next 14, what the simulation knows and the picture does not show).
+- Lexi 37 and 38: towns' styles that differ; parks, parking garages, malls, walkways and plazas (The order of work, 3).
+- Lexi 39: national parks of big untouched forests.
+- Not numbered, on her branch and waiting on her: marsh's second piece, what the land on it is used for (fields and farmsteads still stand on it).
+
+*The interface:*
+
+- Lexi 5 and 50: the news's words ("overtakes as the island's first town", "extends a works", a headline that misleads). Written in the core (`chronicle.rs`), so they go with the language and interface pass's news and may move the golden hashes.
+- Lexi 49 and 12: more told by hovering, and the Rules panel with real names and tooltips: the language and interface pass's own point.
+- Lexi 4, the rest: settings and changing the keys (Towards a release lists both).
+- Lexi 33, the rest: Money and Harvest have no map view to show while they are nudged.
+- Lexi 34: the families' flags under a town's name, too small to read.
+- Lexi 43: deleting and copying saved games; waits (below).
+- Lexi 71, notes hard to find, is answered in effect by the note window's list and its folder's link (Lexi 79, 91).
+
+*The family game, parked* (taken up with it, unless Stella says otherwise):
+
+- Lexi 48: what Grow, Hold and Wind Down do (a tooltip, with the language pass).
+- Lexi 46, the rest: a family's own menu, and dealings with the other families (its place is kept, blank, since her fourth round).
+- Lexi 3, the rest: news of a family as a link to it.
+
+### Her questions, answered 3 December
+
+Decided by the managing session when the branch landed:
+
+- **The fifth round's edits to the core** (`RenameTown`, `RenameFamily`, `NameOrderedTown` and the field `State::pp_found_name`) and **the nineteenth round's test held back** with `#[ignore]` (`the_work_charts_hold_what_the_core_kept`, until the hoist is priced again) were taken in with the branch.
+- **The build's settings for quicker viewer builds** (the twenty-third round): `[profile.dev.package.isostate-viewer] debug = "line-tables-only"` in the workspace's `Cargo.toml` is agreed, and goes in with the next batch through the gate.
+- **The trees far off left out of the drawing** (Lexi 110, stage 3 of [probes/dx-smooth.md](probes/dx-smooth.md)): hers to build on her branch, now that it has landed.
+- **Lexi 67's figures were misread:** what was read from the record as farm labour on the far land was the woods' cover. The answer is on her page under Questions for Stella; what still stands of her objection goes to step 2.
+- **These wait:** deleting and copying saved games (Lexi 43), the bumper year (Lexi 8), and the `libc` crate, to time the carts' test by the thread's own time.
 
 ## Found along the way
 
@@ -1058,8 +1171,52 @@ Filed above as "Her caution of 27 November: a ruler, not a gate".
 
 Done the same day: the piece was stopped and its work kept. It is taken up after the second stage of "One cost of ground", which changes the courses it would dress.
 
+**3 December 2026, on Lexi's branch.**
+
+> I want to run it and take a look but probably we'll want all of it in yeah
+
+**3 December 2026, on the order of work toward a stable core.**
+
+> I agree on your fix for 67 on principle at least. Hmm sounds like really good stuff! If we look at the core work, future plans, and parts that might change a lot in future, how do you think we should prioritise work to get closer towards a stable core? I feel like there might be core systems we will want to rebuild at some point to push towards the ultimate goal of the game: being an elegant, complete, truthful simulation of 300 years of economic history.
+
+And after the answer:
+
+> This is really good yeah. You can start working on it
+
+> although if you really want to wait for lexis stuff to be in, we can wait for that too
+
+Filed above as "The order of work toward a stable core (3 December)". The design study for its step 2 was begun the same day; step 1 waits for Lexi's branch to land.
+
 **27 November 2026, after version 0.1.0 quit on a laptop.**
 
 > this was on my laptop. Not critical to fix this or anything, btw do we have a framerate limit setting
 
 With it came the game's log: version 0.1.0 on a laptop with an NVIDIA card, through Vulkan, lost its graphics device after eleven minutes of a sandbox and quit. The answer given: there is no limit on the frame rate yet. What is wanted for it is under "Towards a release".
+
+**3 December 2026, on a globe made as Dwarf Fortress makes its world.**
+
+> Hey, I want to consider a new branch where we can do like dwarf fortress and have a fairly complex worldgen system, but mainly to do the geography. Meaning plate tectonics, glacial movement, temperatures at different latitudes, that sort of thing. It will have to be a bit of a toy model to fit with the scale of the game, but by the end we could have a globe with multiple islands (continents), geographies, climates etc. Do you think that's possible?
+
+And while it was being answered:
+
+> My hope is that this can give us very varied, complex, interesting geography, and I'm really hoping it can fix our river quibbles that we've had for a while
+
+After the answer, which had the globe hand its plan to today's island generator:
+
+> OK, I like it, but i don't want the globe to lead into the island generator, I want them to be one and the same, and you just pick an area on the globe to run the economy on. Later we maybe will want to put some stuff being crudely simmed outside the picked area, but for now, that becomes where the game is played when you choose it.
+
+After Claude argued for an Earth-sized world held coarse everywhere and fine where an area is played:
+
+> I prefer a small planet at full detail everywhere. The played area crossing multiple climates is actually kinda what I want, in that you have a temperate town, and then a desert town, and then a jungle town, rather than ten temperate towns before your first desert town. Something like that? Compress the real climate regions of the world?
+
+And after the answer:
+
+> OK, I like it, go ahead
+
+Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was started the same day.
+
+**3 December 2026, after trying Lexi's branch.**
+
+> I like all of lexis changes, there's still a lot of work to be done on top of course but we can definitely merge it all I think
+
+Landed the same day (785f88b), with two small mends; her page's questions are answered under "Lexi's notes".

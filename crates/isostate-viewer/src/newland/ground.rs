@@ -317,7 +317,8 @@ pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
     if kept > 0 {
         eprintln!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
     }
-    // last, a river that flows into another meets it where that one is drawn
+    // last, a river that flows into another meets it where that one is drawn (as `keep_crossings`
+    // has looked at them; this moves nothing unless its last round put a line back)
     join_mouths(&mut out);
     out
 }
@@ -348,8 +349,10 @@ fn core_rivers(l: &NewLand) -> Vec<River> {
 /// (a river crossed a different number of times), or meets two rivers at once
 /// (where the way's course round a bend depends on how they lie along it), the
 /// drawn lines are put back on the core's about there, with a short fade
-/// either side, and the ways are looked at again. The number of ways it was
-/// done at.
+/// either side, and the ways are looked at again. The lines are looked at
+/// with the rivers' mouths joined (`join_mouths`), as they are drawn, and
+/// where a river's mouth is put back, so is the river it flows into. The
+/// number of ways it was done at.
 pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, land: &[bool], middles: &[(f32, f32)]) -> usize {
     use std::collections::{BTreeMap, BTreeSet};
     let land_at = |c: usize| land.get(c).copied().unwrap_or(false);
@@ -391,6 +394,11 @@ pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, l
     let core_bk = buckets(core);
     let mut kept = 0;
     for _round in 0..4 {
+        // the lines looked at as they are drawn: a river that flows into another meets it where
+        // that one now runs, and the few points before its mouth move with it, so a mouth moved
+        // onto the other bank of a way crosses it (`join_mouths`; on island 2 the way from cell
+        // 5783 to 5902 crossed a stream's last length so, and the simulation has no crossing there)
+        let into = join_mouths(drawn);
         let drawn_bk = buckets(drawn);
         let mut at: Vec<Vec<Vec2>> = vec![Vec::new(); drawn.len()];
         for a in (0..w * h).filter(|&c| land_at(c)) {
@@ -408,8 +416,16 @@ pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, l
                 let (pa, pb) = (Vec2::new(middles[a].0, middles[a].1), Vec2::new(middles[b].0, middles[b].1));
                 let (d, c) = (counts(drawn, &drawn_bk, &cells, pa, pb), counts(core, &core_bk, &cells, pa, pb));
                 if d != c || (c.len() >= 2 && d.keys().any(|r| drawn[*r as usize].pts != core[*r as usize].pts)) {
+                    let mid = (pa + pb) * 0.5;
                     for &r in d.keys().chain(c.keys()) {
-                        at[r as usize].push((pa + pb) * 0.5);
+                        at[r as usize].push(mid);
+                        // (and where its mouth is about there, the river it flows into with it: the
+                        // two put back on the core's lines meet there, and joining moves neither)
+                        if let Some(m) = into[r as usize] {
+                            if drawn[r as usize].pts.last().is_some_and(|e| e.distance(mid) < 1.5) {
+                                at[m].push(mid);
+                            }
+                        }
                     }
                 }
             }
@@ -490,14 +506,16 @@ pub fn damp_bends(pts: &mut [Vec2], half: &[f32], amp: f32) {
 /// A river that flows into another ends where that one now runs: its last
 /// point is moved onto the nearest point of the other's line as drawn, and
 /// the few before it eased after it, so no gap or overlap of water is left
-/// where they meet.
-pub fn join_mouths(rivers: &mut [River]) {
+/// where they meet. Which river each flows into, so met (none for one that
+/// reaches the sea or ends in a lake).
+pub fn join_mouths(rivers: &mut [River]) -> Vec<Option<usize>> {
+    let mut into = vec![None; rivers.len()];
     for i in 0..rivers.len() {
         if rivers[i].mouth {
             continue;
         }
         let Some(&end) = rivers[i].pts.last() else { continue };
-        let mut best: Option<(f32, Vec2)> = None;
+        let mut best: Option<(f32, Vec2, usize)> = None;
         for (j, other) in rivers.iter().enumerate() {
             if j == i {
                 continue;
@@ -505,12 +523,13 @@ pub fn join_mouths(rivers: &mut [River]) {
             for &q in &other.pts {
                 let d = q.distance_squared(end);
                 if best.is_none_or(|b| d < b.0) {
-                    best = Some((d, q));
+                    best = Some((d, q, j));
                 }
             }
         }
         // (only a river that ends near another's line: one that ends in a lake is left as it is)
-        let Some((d2, onto)) = best.filter(|b| b.0.sqrt() < 0.6) else { continue };
+        let Some((d2, onto, j)) = best.filter(|b| b.0.sqrt() < 0.6) else { continue };
+        into[i] = Some(j);
         let shift = onto - end;
         if d2 < 1e-10 {
             continue;
@@ -523,6 +542,7 @@ pub fn join_mouths(rivers: &mut [River]) {
             pts[n - 1 - back] += shift * w;
         }
     }
+    into
 }
 
 /// Whether node `n` is the sea's (under the sea and under no lake).
