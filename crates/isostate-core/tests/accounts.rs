@@ -1,4 +1,4 @@
-//! The books (not in the Python; docs/rules/accounts.md): they change nothing
+//! The books (docs/rules/accounts.md): they change nothing
 //! in the run they watch, they balance, they agree with what the observer and
 //! the families keep for themselves, and they are the same books every time.
 //! With the switch off the golden test (tests/golden.rs) covers the port.

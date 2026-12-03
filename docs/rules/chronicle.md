@@ -6,7 +6,7 @@ everything of weight 0.6 or more "major": about 1,100 of them, of which over
 a thousand were the player's own works opening one by one. The chronicle is
 the editor that was missing. It decides nothing in the economy and the
 simulation never reads it: every series of a run with it on is the same to the
-last bit as with it off (`tests/chronicle.rs`). None of it is in the Python.
+last bit as with it off (`tests/chronicle.rs`).
 
 It is off by default (`chronicle.enabled`), and off it leaves no trace: no
 event has a new field, `State::chron` stays empty, and a port run's

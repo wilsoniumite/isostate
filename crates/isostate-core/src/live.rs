@@ -1,6 +1,6 @@
 //! A live view of a running simulation, for the viewer: what never changes, once
 //! (`live_static`), and after every simulated year what that year changed
-//! (`live_year`). Not in the Python; `record` keeps the same data for a whole
+//! (`live_year`). `record` keeps the same data for a whole
 //! run, and the encodings are the same as in `run.bin`. A viewer whose clock
 //! shows months may also ask after each month for the little that the months
 //! change (`live_month`: the series, the towns' prices and wages, the

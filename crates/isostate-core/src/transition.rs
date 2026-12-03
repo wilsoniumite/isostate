@@ -1,5 +1,5 @@
 //! Fewer children as a town's own people live better, and fewer deaths from
-//! crowding once drains and clean water come with income. Not in the Python
+//! crowding once drains and clean water come with income
 //! (`docs/rules/transition.md`).
 //!
 //! Under the game's people (`peopling::growth`) a town's rate of increase is

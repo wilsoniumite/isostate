@@ -1,6 +1,6 @@
 # Hands that exist
 
-A town cannot hire hands it does not have. Not in the Python. The switch is
+A town cannot hire hands it does not have. The switch is
 `hands.ration`, off under the port's rules and on under the game's; the code
 is `hands.rs` and two marked calls in `econ::step_month`. It is stage 2 of
 the pass over all the rules (`docs/designs/rules-pass.md`, section 4.1), and

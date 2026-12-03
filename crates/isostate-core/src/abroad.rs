@@ -1,4 +1,4 @@
-//! Ideas by sea (not in the Python; `docs/rules/abroad.md`).
+//! Ideas by sea (`docs/rules/abroad.md`).
 //!
 //! The island finds an idea by its own make of the goods the idea is found on
 //! (`tech::discovery`), and an idea spreads from town to town by contact over

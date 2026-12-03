@@ -1,7 +1,7 @@
 //! TREE: a deeper production tree, laid over the port's content by name.
-//! Not in the Python; see `docs/rules/tree.md`.
+//! See `docs/rules/tree.md`.
 //!
-//! The port's content is `data/content.toml` and stays the Python's file. The
+//! The port's content is `data/content.toml` and stays as it is. The
 //! game's tree is a second file, `data/game.toml`, laid over it: a good, a need,
 //! a sector, a method or an invention whose name the content already has changes
 //! only the keys the overlay writes, and a new name is added after the old ones,

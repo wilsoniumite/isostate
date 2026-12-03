@@ -1,4 +1,4 @@
-//! Machines that tend (not in the Python; docs/rules/tending.md): the moving
+//! Machines that tend (docs/rules/tending.md): the moving
 //! line, the automatic machine, the robot and the line that runs itself, four
 //! uses of `data/tasks.toml` behind `tasks.tending`, each waiting on an idea of
 //! the tree (`data/game.toml`).

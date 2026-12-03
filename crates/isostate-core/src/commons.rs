@@ -1,5 +1,5 @@
-//! The common fund that carries its debt (not in the Python;
-//! `docs/rules/mines.md`, "Under the commons").
+//! The common fund that carries its debt
+//! (`docs/rules/mines.md`, "Under the commons").
 //!
 //! Under the commons scenario (`RentRegime::Commons`) the rent of land nobody
 //! owns goes into a common fund, and each month the fund shares out nine

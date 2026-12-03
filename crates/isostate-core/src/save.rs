@@ -1,4 +1,4 @@
-//! Saved games, as a log of orders. Not in the Python.
+//! Saved games, as a log of orders.
 //!
 //! The state of a run cannot be written out as it stands (`State`, the random
 //! streams and the observer have no serialised form), but a run is decided by

@@ -1,4 +1,4 @@
-//! Who works, by age (not in the Python; docs/rules/who-works.md): off is off;
+//! Who works, by age (docs/rules/who-works.md): off is off;
 //! to 1900 nothing moves, and from 1901 the hands are counted by age; and
 //! nobody is counted twice, the university's students least of all.
 //!

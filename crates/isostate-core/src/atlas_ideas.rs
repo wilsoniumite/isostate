@@ -1,4 +1,4 @@
-//! The atlas, third plate: the ideas. Not in the Python; a tool, not a rule,
+//! The atlas, third plate: the ideas. A tool, not a rule,
 //! so it has no switch and changes nothing a run does. `docs/atlas.md` is its
 //! page, with the first plate's.
 //!

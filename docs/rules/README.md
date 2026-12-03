@@ -3,15 +3,14 @@
 The simulation can be run under two sets of rules, and everything added to it
 from here on has to say which of the two it belongs to.
 
-**The port** is `default_params()` and `default_content()`: a line-by-line
-port of the Python package, which stays the reference. Under it a run is the
-Python's run, checked step by step (`PORTING.md`), and it must stay exactly
-that. Nothing new is ever switched on here.
+**The port** is `default_params()` and `default_content()`: the model as it
+first stood, held byte for byte by the golden test, and it must stay exactly
+that. Nothing new is ever switched on here. (It began as a line-by-line port of
+a Python model, whose files have left the tree; git's history keeps them.)
 
 **The game's rules** are `game_params()` and `game_content()`: the port, plus
-every mechanism the Python never had (foreign trade, canals, harvests, a life
-cycle for works, whatever comes), each switched on with the numbers it was
-tuned to. This is what a live game is played under. The list at the end of
+every rule of the game (foreign trade, canals, harvests, a life cycle for
+works, whatever comes), each switched on with the numbers it was tuned to. This is what a live game is played under. The list at the end of
 this page says which mechanisms are in, and grows as they arrive.
 
 Families are the one thing older than this convention. They are off under
@@ -27,7 +26,7 @@ command line (`crates/isostate-core/FAMILIES.md`).
 | `isostate-core sweep` | port | `--rules game` |
 | the viewer, a new game | game | (a replay shows whatever was recorded) |
 | `examples/bots.rs`, `examples/live.rs` | game | `--rules port` |
-| `tests/parity.rs`, `tests/golden.rs`, `tests/run.rs`, `tests/families.rs` | port | |
+| `tests/golden.rs`, `tests/run.rs`, `tests/families.rs` | port | |
 | `tests/golden_game.rs` | game, with six families, from both starts | |
 
 In code, `Rules::Port` and `Rules::Game` name the two; `rules.params()` and
@@ -66,7 +65,7 @@ rules, invisible in a port run's files.
    disturbs none of the others), not `misc`, which the families draw from.
 4. **New state is empty while off**, as the family tables are; new goods or
    methods are added in `game_content()`, never in `data/content.toml`, which
-   is the Python's file. A new good says when it begins (`begins`, a year or
+   is the port's file. A new good says when it begins (`begins`, a year or
    an idea), or it moves the run from 1750 ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
@@ -110,7 +109,7 @@ impl CanalParams {
 }
 
 // params.rs, at the end of Params
-    /// Canals (not in the Python; see docs/rules/canals.md).
+    /// Canals (see docs/rules/canals.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 
@@ -128,7 +127,7 @@ families and once with six, and hashes the text of `series_monthly.csv` and of
 `events.json` exactly as `isostate-core run` writes them (64-bit FNV-1a). The
 four hashes are constants in the test file, taken at commit a5ea2ea, where the
 hashed strings were compared byte for byte with that commit's output files. A
-third check, instant, holds `params.json` to the Python's file. The two runs
+third check, instant, holds `params.json` to the port's file. The two runs
 are separate tests, so they run side by side: about 15 seconds together on a
 quiet machine.
 
@@ -745,7 +744,7 @@ names change with the run (`pop_1760` for a run to 1760).
 
 The facts can be worked out a second time from the files `isostate-core run`
 writes (the monthly CSV, the events and `run.bin`):
-`crates/isostate-core/parity/check_facts.py` does it for one seed, in plain
+`crates/isostate-core/tools/check_facts.py` does it for one seed, in plain
 Python written from this page and sharing nothing with `facts.rs`. For seeds
 3 and 7, with and without families, and for a run to 1835, every fact that
 can be had from those files agrees (107 of them for a whole run). The rest
@@ -873,10 +872,6 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
   series and the news. A change that only moves what `run.bin` records for
   the viewer (a map layer, the works' table) passes it. The game's golden
   test hashes `run.bin` as well, but only under the game's rules.
-- **Without the Python dumps the golden test stands alone.** `tests/parity.rs`
-  compares each step with the Python, but only against fixtures made by
-  `parity/dump_state.py`, which are not in the repository; with none there
-  its fifteen tests pass in no time and check nothing.
 - **`growth_capped_*` does not see famines.** It reads the income rule in
   `people::growth` before the clamp; a town at the cap in a famine year grew
   two points slower and is still counted as capped.
@@ -1244,3 +1239,9 @@ where `--start landfall` asks for it ([landfall.md](landfall.md), `start.landfal
   the same number on both starts, and they are paid the carting town's wage or the island's; beside it
   a good that spoils is not stocked. [carriage.md](carriage.md), `carriage.in_hands`, `carriage.wage`,
   `prices.spoils_unkept`.
+
+**The years in the rules.** Every rule above that acts only from a year of the calendar has that year as a
+setting at the year it was (`ground.from`, `who_works.from`, `haulage.wear_from` and the rest), with the two
+that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
+find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
+[years.md](years.md).

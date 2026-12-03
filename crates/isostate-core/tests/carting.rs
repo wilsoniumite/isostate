@@ -1,4 +1,4 @@
-//! Carting takes labour (not in the Python; docs/rules/carting.md): the carters
+//! Carting takes labour (docs/rules/carting.md): the carters
 //! come out of each town's supply of hands, measuring alone changes nothing,
 //! money is conserved and a run is deterministic. With the switch off the
 //! golden test (tests/golden.rs) covers that nothing changed.

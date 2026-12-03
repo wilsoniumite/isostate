@@ -1,4 +1,4 @@
-//! The chronicle: news that reads like a history. Not in the Python; see
+//! The chronicle: news that reads like a history. See
 //! `docs/rules/chronicle.md`.
 //!
 //! The observer and the families between them file well over a thousand items

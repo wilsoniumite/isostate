@@ -1,5 +1,5 @@
 //! Promoters of ways: who proposes a line, what it is reckoned to be worth, who
-//! pays for it and when it opens. Not in the Python (`docs/rules/railways.md`).
+//! pays for it and when it opens (`docs/rules/railways.md`).
 //!
 //! The port's promoters (`rail.rs`) look at pairs of towns and at the 25 busiest
 //! cells of the map, and by the 1850s they have nothing left to look at. These

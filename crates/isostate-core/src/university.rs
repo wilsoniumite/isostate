@@ -1,5 +1,5 @@
-//! The university: a programme of the treasury with a place. Not in the
-//! Python; `docs/rules/state.md`, "The university", is the longer account.
+//! The university: a programme of the treasury with a place.
+//! `docs/rules/state.md`, "The university", is the longer account.
 //!
 //! - **The seat.** When the treasury's first programme begins, the island's
 //!   seat is the town with the most townsfolk that year, and it stays the seat.

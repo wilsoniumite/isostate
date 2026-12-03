@@ -1,5 +1,5 @@
 //! The island as a laboratory: the same islands played with and without a
-//! list of edits, side by side. Not in the Python; a tool, not a rule, so it
+//! list of edits, side by side. A tool, not a rule, so it
 //! has no switch and changes nothing a run does. `docs/lab.md` is its page.
 //!
 //! ```text

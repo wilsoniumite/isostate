@@ -1,6 +1,6 @@
 # The shelves go with the district
 
-Not in the Python. One condition in `peopling::move_with_cells`
+One condition in `peopling::move_with_cells`
 (`crates/isostate-core/src/peopling.rs`), switched by `people.shelves_go`:
 off under the port's rules, on under the game's. It is stage 3 of the pass
 over all the rules (`docs/designs/rules-pass.md`, section 4.2), and it mends

@@ -1,6 +1,6 @@
 //! Courses: which ways the carts wore, where each passes through its cells
-//! and the course it runs between them, kept by the simulation (not in the
-//! Python; `docs/rules/courses.md`). It only watches: nothing in the economy
+//! and the course it runs between them, kept by the simulation
+//! (`docs/rules/courses.md`). It only watches: nothing in the economy
 //! reads it. The squares (`squares.rs`) turn to it, and the record keeps it.
 //!
 //! - **Which ways exist.** The viewer has drawn a road between two cells only

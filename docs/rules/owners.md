@@ -1,6 +1,6 @@
 # Who is paid for what they put up
 
-Not in the Python. `crates/isostate-core/src/owners.rs`, switched by
+`crates/isostate-core/src/owners.rs`, switched by
 `owners.enabled`: off under the port's rules, on under the game's. It is the
 fourth stage of the run to 2050, and the first step of a rule for who owns
 the works. **This step pays the landlords for the money they put into works;

@@ -1,5 +1,5 @@
-//! Who is paid for what they put up into a works (not in the Python;
-//! docs/rules/owners.md). With the switch off the golden test (tests/golden.rs)
+//! Who is paid for what they put up into a works
+//! (docs/rules/owners.md). With the switch off the golden test (tests/golden.rs)
 //! covers that the port did not move.
 //!
 //! The island runs here are played under the game's rules with the switches

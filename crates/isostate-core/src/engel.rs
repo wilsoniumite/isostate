@@ -1,5 +1,5 @@
-//! An Engel curve in what households buy, and a chained price index. Not in the
-//! Python; `docs/rules/engel.md` is the longer account.
+//! An Engel curve in what households buy, and a chained price index.
+//! `docs/rules/engel.md` is the longer account.
 //!
 //! The port's households split whatever they have above subsistence by fixed
 //! shares (`C.shares`: 28 per cent on food, however rich they are). So a town

@@ -1,5 +1,5 @@
-//! An island that can last three centuries (not in the Python;
-//! docs/rules/longrun.md): the bounds on prices and the wage, and the freight,
+//! An island that can last three centuries
+//! (docs/rules/longrun.md): the bounds on prices and the wage, and the freight,
 //! ride on a chained cost of living the simulation keeps for itself. With the
 //! switch off the golden test (tests/golden.rs) covers that nothing changed.
 //!

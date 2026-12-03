@@ -1,5 +1,5 @@
-//! The people's ages, reckoned under the totals the island plays. Not in the
-//! Python; it only watches. `docs/rules/ages.md` is the longer account.
+//! The people's ages, reckoned under the totals the island plays.
+//! It only watches. `docs/rules/ages.md` is the longer account.
 //!
 //! A town's people are one number in the game, and that number is what the
 //! game's rules of births, crowding, dearth, sailings, migrants and districts

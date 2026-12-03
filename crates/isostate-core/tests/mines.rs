@@ -1,5 +1,5 @@
-//! Mines and pits that take little of the surface (`docs/rules/mines.md`, not in
-//! the Python): switched off it is the port (tests/golden.rs holds that to the
+//! Mines and pits that take little of the surface (`docs/rules/mines.md`):
+//! switched off it is the port (tests/golden.rs holds that to the
 //! byte); switched on, money is conserved, a run is deterministic, the
 //! quarries, pits and mines give the surface back, every working stands on
 //! ground a pit head may have and works deposit nobody else has, the royalty

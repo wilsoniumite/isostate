@@ -6,7 +6,7 @@ collieries lay at a loss in their first wagonways are what teach the island
 to roll rails at all ("Decisions", below).
 
 Machines that are bought where they pay, that keep getting better, and steel
-that matters. None of it is in the Python. Off under the port
+that matters. Off under the port
 (`machines.enabled = false`), on under the game's rules; the code is
 `crates/isostate-core/src/machines.rs`, the content changes are
 `machines_content` in `content.rs`, and the numbers below come from
@@ -672,7 +672,8 @@ island has poured, up to `quality_cap`, 4. From 1901 that ceiling is
 `quality_cap + ramp * (year - 1900)`, up to `ramp_top`: 4.1 in 1901, 5 in
 1910, 7 in 1930, 9 from 1950 (`machines::close_year`, at each year's turn from
 `sim::end_year`, into `State::machine_cap_lift`). Before 1901 it does nothing,
-so the played century stands as it was. It lifts the farm machinery, the
+so the played century stands as it was. The year is `machines.ramp_from` (1901,
+`machines::RAMP_FROM`), a setting since 3 December 2026 ([years.md](years.md)). It lifts the farm machinery, the
 pumps, the wagonways and the quarries' engines together.
 
 **Why the ceiling, and why a ramp.** From 1900 to 1970 the chained wage grew

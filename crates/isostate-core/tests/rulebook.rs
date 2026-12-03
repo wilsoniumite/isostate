@@ -1,4 +1,4 @@
-//! The rules as a list (not in the Python; docs/designs/sandbox.md, sections
+//! The rules as a list (docs/designs/sandbox.md, sections
 //! 4.6 and 6.6): every name the sweep can set is walked, in the order of
 //! `Params`, rules that are off among them; every value walked is the one the
 //! parameters hold; the pinned names and every rule's switch are there; a name

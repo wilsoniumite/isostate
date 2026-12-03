@@ -1,4 +1,4 @@
-//! People (docs/rules/people.md; not in the Python): the population rule has the
+//! People (docs/rules/people.md): the population rule has the
 //! shape its page says, money is conserved and runs are deterministic with the
 //! rules on, no town is founded on a district too small to keep a market, and a
 //! town whose market area is a handful of cells all the same does not run away.

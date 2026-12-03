@@ -1,6 +1,6 @@
 # The state's ways: trunk roads between the large towns, and a bypass where the through traffic pays
 
-Added on 26 November 2026. Not in the Python. `crates/isostate-core/src/highways.rs`, switched by
+Added on 26 November 2026. `crates/isostate-core/src/highways.rs`, switched by
 `highways.trunk` and `highways.bypass`: off under the port's rules, on under the game's, and acting only after
 1908. The fourth stage of the ways' design ([designs/ways.md](../designs/ways.md), part 8): after 1900 the
 builder of main roads is the state, and the state counts everybody's time.
@@ -45,7 +45,7 @@ A trunk road's square costs a turnpike's (0.3 on lowland, cheapened by the lorry
 a trunk road pays only where it betters a track or a made road to a turnpike's standard, and after it on every
 square.
 
-**Bypasses** (`highways.bypass`, from the end of 1920). For each town that a trunk road, open all its length,
+**Bypasses** (`highways.bypass`; from the end of 1920 until 3 December 2026, when that year, which never bound, was taken out). For each town that a trunk road, open all its length,
 passes through, the state prices two cures for the town's stretch of it:
 
 - *a way round*, over the cheapest squares outside every town's ground in the year's cost graph, from the trunk
@@ -75,7 +75,7 @@ later piece's.
 |---|---|---|
 | `highways.trunk` | on | trunk roads between the large towns |
 | `highways.bypass` | on | a bypass, or a high street widened, where the through traffic pays |
-| `TRUNK_FROM`, `BYPASS_FROM` | 1909, 1920 | the first year at whose end each is put in hand |
+| `highways.trunk_from` | 1909 | the first year at whose end a trunk road is put in hand (`TRUNK_FROM`; a setting since 3 December 2026, [years.md](years.md)); under `lorry.from_motor` the trunk roads begin with the motor vehicle's find instead. Bypasses had a year too, 1920; it never bound and was taken out the same day: a bypass waits for a trunk road through its town |
 | `TRUNK_MULT` | 0.2 | a trunk road's square where every load goes by motor, against a turnpike's 0.3 |
 | `WORK_YEARS` | 60 | men's years a square of lowland, a third stone and two thirds wages |
 | `WAGES` | 2 | shillings of wages on every shilling of stone |

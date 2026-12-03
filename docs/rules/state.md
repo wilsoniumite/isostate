@@ -1,6 +1,6 @@
 # The state's purse: a treasury that balances, a rate on pay, schools and pensions
 
-Added on 20 November 2026. Not in the Python. `crates/isostate-core/src/purse.rs`, switched by
+Added on 20 November 2026. `crates/isostate-core/src/purse.rs`, switched by
 `state.enabled`: off under the port's rules, on under the game's, on the default book of acts, none of which
 can be met before 1900.
 
@@ -101,8 +101,8 @@ reaches are out of work. So the three programmes cost the island hands as well a
 on pay that balances the budget on the fewer workers is 0.164 where it was 0.142.
 
 **The book the game runs.** The acts the island meets by itself, the design's default book for these two
-programmes and no others. Each is checked at the end of every year from 1900, met by the island and not
-ordered by anybody, and is news in the January it comes into force:
+programmes and no others. Each is checked at the end of every year from 1900 (`state.book_from`, a setting
+since 3 December 2026, [years.md](years.md)), met by the island and not ordered by anybody, and is news in the January it comes into force:
 
 | act | sets | condition |
 |---|---|---|

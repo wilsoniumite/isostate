@@ -1,4 +1,4 @@
-//! The lorry's roads. Not in the Python (`docs/rules/lorry.md`).
+//! The lorry's roads (`docs/rules/lorry.md`).
 //!
 //! The lorry itself is a machine for the carters' tasks (`tasks.lorry`, a
 //! `[[use]]` of `data/tasks.toml` on the carting, made of motor vehicles and run
@@ -13,8 +13,17 @@
 //!   in full on a made road or a turnpike, a quarter of it on a track, and none
 //!   on open ground, so that a made road matters again. With it off the saving
 //!   is had on every land square alike.
-//! - **Nothing unmade by quiet** (`lorry.keep`): from 1901 a made road or a
-//!   turnpike no longer falls back for want of traffic. Only a track fades.
+//! - **Nothing unmade by quiet** (`lorry.keep`): from 1901 (`lorry.keep_from`)
+//!   a made road or a turnpike no longer falls back for want of traffic. Only a
+//!   track fades.
+//!
+//! And one switch of when, off under the game's rules:
+//!
+//! - **Begun with the motor vehicle** (`lorry.from_motor`): made roads are kept,
+//!   and the state's trunk roads begin (`docs/rules/highways.md`), from the
+//!   year the island finds the motor vehicle, an idea of the content, and not
+//!   from a year of the calendar (`keep_from`, `highways.trunk_from`, which
+//!   are then not read). Before the find neither acts.
 //!
 //! And one rule of the lorries' accounts, kept in `tasks.rs` beside the
 //! carting's orders:
@@ -35,6 +44,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::content::Content;
 use crate::facts::Kind;
 use crate::params::Params;
 use crate::sim::RunResult;
@@ -47,24 +57,30 @@ pub struct LorryParams {
     /// The lorry's saving is had by the road under it: in full on a made road
     /// or turnpike, `SURFACE` of it elsewhere.
     pub roads: bool,
-    /// From `KEEP_FROM` a made road or a turnpike no longer falls back for want
+    /// From `keep_from` a made road or a turnpike no longer falls back for want
     /// of traffic.
     pub keep: bool,
     /// The lorries are paid for out of the hauliers' till, never beyond it.
     pub till: bool,
+    /// The first year in which a made road is kept whatever its traffic.
+    pub keep_from: i64,
+    /// Made roads kept, and the trunk roads, begin with the motor vehicle's
+    /// find and not with a year (`keep_from` and `highways.trunk_from` are
+    /// then not read).
+    pub from_motor: bool,
 }
 
 impl Default for LorryParams {
     /// Off: what the port runs with.
     fn default() -> LorryParams {
-        LorryParams { roads: false, keep: false, till: false }
+        LorryParams { roads: false, keep: false, till: false, keep_from: KEEP_FROM, from_motor: false }
     }
 }
 
 impl LorryParams {
     /// The game's.
     pub fn game() -> LorryParams {
-        LorryParams { roads: true, keep: true, till: true }
+        LorryParams { roads: true, keep: true, till: true, ..LorryParams::default() }
     }
 }
 
@@ -74,8 +90,13 @@ impl LorryParams {
 /// a made surface it runs as it was built to.
 pub const SURFACE: [f64; 4] = [0.0, 0.25, 1.0, 1.0];
 
-/// The first year in which a made road is kept whatever its traffic.
+/// The first year in which a made road is kept whatever its traffic, unless
+/// `keep_from` says otherwise: the year after the played century, so that it
+/// stood as it was while the run to 2050 was built.
 pub const KEEP_FROM: i64 = 1901;
+
+/// The idea `from_motor` waits on.
+pub const MOTOR: &str = "motor_vehicle";
 
 /// The cost of a land square by its road level, for the year's cost graph
 /// (`land::update_transport`): the port's `ROAD_MULT`, each level's cut by the
@@ -91,10 +112,25 @@ pub fn road_mult(st: &State, P: &Params) -> [f64; 4] {
     std::array::from_fn(|l| ROAD_MULT[l] * (1.0 - g[l] * (1.0 - k)))
 }
 
-/// Whether a road of level `level` is kept this year whatever its traffic
-/// (`sim::update_roads`): a made road or a turnpike, from 1901, under `lorry.keep`.
-pub fn kept(P: &Params, year: i64, level: u8) -> bool {
-    P.lorry.keep && year >= KEEP_FROM && level >= 2
+/// Whether the island has found the motor vehicle by `year` (or has it from
+/// the start). False where the content has no such idea.
+pub fn motor_found(st: &State, C: &Content, year: i64) -> bool {
+    C.tech_name.iter().position(|n| n == MOTOR).is_some_and(|t| {
+        C.tech_known.get(t).copied().unwrap_or(false) || st.tech_year.get(t).is_some_and(|&y| y >= 0 && y <= year)
+    })
+}
+
+/// Whether made roads and turnpikes are kept this year whatever their traffic
+/// (`sim::update_roads`), under `lorry.keep`: from `keep_from`, or under
+/// `from_motor` from the motor vehicle's find.
+pub fn keeping(st: &State, C: &Content, P: &Params, year: i64) -> bool {
+    P.lorry.keep && if P.lorry.from_motor { motor_found(st, C, year) } else { year >= P.lorry.keep_from }
+}
+
+/// Whether a road of level `level` is kept, in a year `keeping` says roads are:
+/// a made road or a turnpike. A track still fades.
+pub fn kept(keeping: bool, level: u8) -> bool {
+    keeping && level >= 2
 }
 
 /// The lorry's series, after the reckoning of pay's and before the ages', only while the lorry may be found (a

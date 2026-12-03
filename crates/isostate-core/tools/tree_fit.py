@@ -1,6 +1,6 @@
 """Fit the discovery thresholds of the production tree to a sweep.
 
-    python crates/isostate-core/parity/tree_fit.py SWEEP_DIR [--overlay data/game.toml] [--damp 0.7] [--only A,B] [--write]
+    python crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--overlay data/game.toml] [--damp 0.7] [--only A,B] [--write]
 
 docs/rules/tree.md, "The fitter". Every invention of the overlay carries
 `target`, the year it is aimed at, and `discover`, what the island must have

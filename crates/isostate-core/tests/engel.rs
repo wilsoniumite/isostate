@@ -1,4 +1,4 @@
-//! The Engel curve (not in the Python; docs/rules/engel.md): the budget is spent
+//! The Engel curve (docs/rules/engel.md): the budget is spent
 //! exactly at every income, nothing changes below the reference income, every
 //! further shilling is split somewhere between the two sets of shares, demand
 //! still falls as a price rises, content can say the richer set, and a run with

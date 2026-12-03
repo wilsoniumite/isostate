@@ -1,5 +1,5 @@
 //! Machines: bought where they pay, better with every ton of steel poured, and
-//! new methods that start from what the trade already knows. Not in the Python;
+//! new methods that start from what the trade already knows.
 //! `docs/rules/machines.md` is the longer account.
 //!
 //! The port gives the land three kinds of machine: pumps and wagonways in the
@@ -73,9 +73,11 @@ pub struct MachineParams {
     /// A STAND-IN (docs/rules/machines.md, "The ceiling's ramp"): from 1901
     /// the ceiling on quality rises by this much a year over `quality_cap`, to
     /// `ramp_top`, standing for the generations of farm and pit machinery the
-    /// content does not have. 0 is no ramp; it never acts before 1901.
+    /// content does not have. 0 is no ramp; it never acts before `ramp_from`.
     pub ramp: f64,
     pub ramp_top: f64,
+    /// The first year the ramp acts in (1901: the played century stood as it was).
+    pub ramp_from: i64,
 }
 
 impl Default for MachineParams {
@@ -95,23 +97,25 @@ impl Default for MachineParams {
             inherit: 0.5,
             ramp: 0.0,
             ramp_top: 9.0,
+            ramp_from: RAMP_FROM,
         }
     }
 }
 
-/// The first year the ceiling's ramp acts in: the played century stands as it was.
+/// The first year the ceiling's ramp acts in unless `ramp_from` says
+/// otherwise: the played century stands as it was.
 pub const RAMP_FROM: i64 = 1901;
 
 /// The ceiling's ramp at the turn into `next` (`sim::end_year`): what it adds
-/// to `quality_cap` in that year, `ramp` a year from `RAMP_FROM` (so `ramp`
+/// to `quality_cap` in that year, `ramp` a year from `ramp_from` (so `ramp`
 /// in 1901 itself), up to `ramp_top` in all. Nothing while the ramp or the
-/// machines are off, and nothing before 1901.
+/// machines are off, and nothing before `ramp_from`.
 pub fn close_year(st: &mut State, P: &Params, next: i64) {
     let M = &P.machines;
     if !M.enabled || M.ramp <= 0.0 {
         return;
     }
-    let years = (next - RAMP_FROM + 1).max(0) as f64;
+    let years = (next - M.ramp_from + 1).max(0) as f64;
     st.machine_cap_lift = (M.ramp * years).min((M.ramp_top - M.quality_cap).max(0.0));
 }
 

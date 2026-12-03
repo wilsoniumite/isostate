@@ -1,4 +1,4 @@
-//! The rules as a list, for the sandbox's Rules tab (not in the Python; see
+//! The rules as a list, for the sandbox's Rules tab (see
 //! `docs/designs/sandbox.md`, sections 4.6 and 6.6). It only reads.
 //!
 //! [`rulebook`] walks every name the sweep's `--set` can set, in the order of

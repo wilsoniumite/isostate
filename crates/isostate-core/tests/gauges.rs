@@ -1,4 +1,4 @@
-//! The gauges (not in the Python; docs/rules/gauges.md): they change nothing in
+//! The gauges (docs/rules/gauges.md): they change nothing in
 //! the run they read, their reckoning adds up, and they need the books. With
 //! the switch off the golden test (tests/golden.rs) covers the port.
 //!

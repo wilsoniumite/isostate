@@ -100,7 +100,7 @@ fn invariants_hold_every_year() {
             assert!(pr.order.iter().all(|&v| v >= 0.0) && pr.cash.is_finite());
         }
         // Land shares sum to one minus the industrial footprint when update_land_use
-        // sets them (checked exactly in tests/parity.rs); the same year's closures and
+        // sets them; the same year's closures and
         // new firms then move the footprint, so at year end they are only bounded.
         for c in 0..st.N {
             let tot: f64 = (0..=C.NS).map(|r| st.lam[(r, c)]).sum();
