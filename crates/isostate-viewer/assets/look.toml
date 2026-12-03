@@ -168,6 +168,21 @@ town_roofs_far_hills = "#8f8d96"
 # take that tone and are bounded by walls of the hills' stone (field_wall)
 # where the lowland's are hedged
 close_grass_hills = "#7fb257"
+# marsh, over the open land of its parcels (terrain.wesl `marsh_ground`):
+# inland a fen of reed beds, green from June to September and dead and pale
+# as straw the rest of the year, and sedge between them, with dark pools that
+# freeze in midwinter; by the sea a saltmarsh, a low grey-green sward, browner
+# from autumn to spring, hazed with sea lavender in late summer, cut by
+# creeks of mud (the mud is a marsh's shore as well, where a beach would be)
+marsh_reed = "#8e9f6e"
+marsh_reed_winter = "#c8b07f"
+marsh_sedge = "#5f7d4d"
+marsh_pool = "#3d5d62"
+marsh_ice = "#cfdce0"
+saltmarsh = "#8b9f7d"
+saltmarsh_winter = "#9c9677"
+saltmarsh_bloom = "#a58fb8"
+mud = "#7b705b"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).

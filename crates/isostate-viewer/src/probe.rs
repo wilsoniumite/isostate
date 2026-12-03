@@ -4,6 +4,7 @@
 //!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9      a map round a spot
 //!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9,1.5  ... 1.5 cells either way
 //!     isostate-viewer --new --sandbox --seed 39 --probe shore           the whole island's shore
+//!     isostate-viewer --new --sandbox --seed 39 --probe marsh           where the island's marshes are
 //!     isostate-viewer --new --sandbox --seed 39 --probe 97.6,16.9,1.2,top.png
 //!                                                   ... and a picture of it from straight above
 //!
@@ -23,6 +24,10 @@
 //! `shore` counts, over the whole island, the spots within a tenth of a cell of the sea's shore
 //! that are ground under the tide with no water drawn, and those where the sea is drawn over
 //! ground above the tide, and names the cells with the most of the first.
+//!
+//! `marsh` finds the marshes the ground paints (Lexi, 3 December 2026), each a run of the mesh's
+//! vertices at least half on marsh, and lists the largest: where, how large, and whether by the
+//! sea, where it is painted as saltmarsh. Each is a place to put the camera (`--at X,Z`).
 
 use crate::replay::Replay;
 use crate::world::{self, Ground};
@@ -34,6 +39,8 @@ pub enum Probe {
     Around(f32, f32, f32, Option<String>),
     /// the whole island's shore, counted
     Shore,
+    /// the island's marshes, the largest first
+    Marsh,
 }
 
 /// How far either way a map reaches unless it is said.
@@ -46,6 +53,9 @@ impl Probe {
         if s.trim().eq_ignore_ascii_case("shore") {
             return Ok(Probe::Shore);
         }
+        if s.trim().eq_ignore_ascii_case("marsh") {
+            return Ok(Probe::Marsh);
+        }
         // a last part that names a picture
         let (s, picture) = match s.rsplit_once(',') {
             Some((head, p)) if p.trim().to_lowercase().ends_with(".png") => (head, Some(p.trim().to_string())),
@@ -55,7 +65,7 @@ impl Probe {
         match n[..] {
             [x, z] => Ok(Probe::Around(x, z, REACH, picture)),
             [x, z, r] if r > 0.0 => Ok(Probe::Around(x, z, r, picture)),
-            _ => Err(format!("{opt}: {s} should be X,Z or X,Z,REACH in cells (REACH more than nought), with a picture's name after it if one is wanted (X,Z,REACH,top.png), or shore")),
+            _ => Err(format!("{opt}: {s} should be X,Z or X,Z,REACH in cells (REACH more than nought), with a picture's name after it if one is wanted (X,Z,REACH,top.png), or shore, or marsh")),
         }
     }
 }
@@ -106,6 +116,7 @@ pub fn run(p: Probe, r: &Replay, g: &Ground) -> String {
             out
         }
         Probe::Shore => shore(r, g),
+        Probe::Marsh => marsh(g),
     }
 }
 
@@ -176,7 +187,7 @@ fn around(r: &Replay, g: &Ground, cx: f32, cz: f32, reach: f32) -> String {
         let res = crate::world::VRES as f32;
         let (vi, vj) = (((cx * res).round() as usize).min(g.gw - 1), ((cz * res).round() as usize).min(g.gh - 1));
         let m = laid.metres[vj * g.gw + vi];
-        at.push_str(&format!(" (laid at {m:.2} m, before the rivers' beds, the straits and the shore's levelling)"));
+        at.push_str(&format!(" (laid at {m:.2} m, before the rivers' beds, the straits and the shore's levelling; {:.2} on marsh)", laid.marsh[vj * g.gw + vi]));
         if laid.sea_shore.w > 0 {
             at.push_str(&format!(", {:.3} cells from the sea's shore ({})", laid.sea_shore.at(cx, cz).abs(), if laid.sea_shore.at(cx, cz) < 0.0 { "on its sea's side" } else { "on its land's side" }));
         }
@@ -185,7 +196,7 @@ fn around(r: &Replay, g: &Ground, cx: f32, cz: f32, reach: f32) -> String {
         let f = l.fine as f32;
         let (i, j) = (((cx * f) as usize).min(l.fw - 1), ((cz * f) as usize).min(l.fh - 1));
         let k = j * l.fw + i;
-        let wet = ["dry", "flood plain", "marsh"].get(l.wet[k] as usize).copied().unwrap_or("wet");
+        let wet = ["not wet", "flood plain", "marsh"].get(l.wet[k] as usize).copied().unwrap_or("wet");
         at.push_str(&format!("; the simulation's nearest node {:.1} m above the sea, {wet}", l.height[k]));
     }
     out.push_str(&at);
@@ -229,6 +240,65 @@ fn shore(r: &Replay, g: &Ground) -> String {
     )
 }
 
+/// How much of a vertex is marsh for it to count as on one (`Laid::marsh`, 0 to 1).
+const ON_MARSH: f32 = 0.5;
+/// How near the sea's shore marsh is painted as saltmarsh, in cells (terrain.wesl `sp.salt`, which
+/// is all salt to 0.1 and none past 0.4).
+const SALT_REACH: f32 = 0.25;
+
+fn marsh(g: &Ground) -> String {
+    let Some(laid) = g.laid.as_ref() else {
+        return "this is the old kind of island, which has no marsh".to_string();
+    };
+    let (gw, gh) = (g.gw, g.gh);
+    let res = crate::world::VRES as f32;
+    let on: Vec<bool> = (0..gw * gh).map(|k| laid.marsh.get(k).is_some_and(|&m| m >= ON_MARSH) && g.hgt[k] > -0.004).collect();
+    let mut seen = vec![false; gw * gh];
+    // each marsh: its vertices, the sum of their places, and how many lie by the sea
+    let mut found: Vec<(usize, f32, f32, usize)> = Vec::new();
+    for start in 0..gw * gh {
+        if !on[start] || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let mut stack = vec![start];
+        let (mut n, mut sx, mut sz, mut salt) = (0usize, 0.0f32, 0.0f32, 0usize);
+        while let Some(k) = stack.pop() {
+            let (i, j) = (k % gw, k / gw);
+            let (x, z) = (i as f32 / res, j as f32 / res);
+            n += 1;
+            sx += x;
+            sz += z;
+            if laid.sea_shore.w > 0 && laid.sea_shore.at(x, z) < SALT_REACH {
+                salt += 1;
+            }
+            for (a, b) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+                let (u, v) = (i as isize + a, j as isize + b);
+                if u >= 0 && v >= 0 && (u as usize) < gw && (v as usize) < gh {
+                    let q = v as usize * gw + u as usize;
+                    if on[q] && !seen[q] {
+                        seen[q] = true;
+                        stack.push(q);
+                    }
+                }
+            }
+        }
+        found.push((n, sx / n as f32, sz / n as f32, salt));
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    let land = (0..gw * gh).filter(|&k| g.hgt[k] > -0.004).count().max(1);
+    let all: usize = found.iter().map(|f| f.0).sum();
+    // a vertex stands for a square of the mesh, an eighth of a cell (250 m) a side
+    let km2 = |n: usize| n as f32 * (2.0 / res) * (2.0 / res);
+    let mut out = format!("{} marshes, {:.1} square km in all, {:.1}% of the land's vertices", found.len(), km2(all), 100.0 * all as f32 / land as f32);
+    out.push_str(if found.is_empty() { "\n" } else { "; the largest, each with where to put the camera (--at X,Z):\n" });
+    for &(n, x, z, salt) in found.iter().take(12) {
+        let by_sea = salt * 3 >= n;
+        out.push_str(&format!("  {:.2} square km at {x:.2},{z:.2}{}\n", km2(n), if by_sea { format!(", by the sea (saltmarsh), {}% of it", 100 * salt / n) } else { ", inland (fen)".to_string() }));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +310,7 @@ mod tests {
         assert_eq!(Probe::parse("--probe", "97.6,16.9,1.5,out/top.png"), Ok(Probe::Around(97.6, 16.9, 1.5, Some("out/top.png".into()))));
         assert_eq!(Probe::parse("--probe", "97.6,16.9,top.PNG"), Ok(Probe::Around(97.6, 16.9, REACH, Some("top.PNG".into()))));
         assert_eq!(Probe::parse("--probe", "Shore"), Ok(Probe::Shore));
+        assert_eq!(Probe::parse("--probe", "marsh"), Ok(Probe::Marsh));
         for bad in ["97.6", "1,2,0", "1,2,3,4", "here"] {
             assert!(Probe::parse("--probe", bad).is_err(), "{bad}");
         }

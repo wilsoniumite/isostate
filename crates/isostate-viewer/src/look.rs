@@ -173,6 +173,15 @@ shader_paint! {
         town_roofs_far,
         town_roofs_far_hills,
         close_grass_hills,
+        marsh_reed,
+        marsh_reed_winter,
+        marsh_sedge,
+        marsh_pool,
+        marsh_ice,
+        saltmarsh,
+        saltmarsh_winter,
+        saltmarsh_bloom,
+        mud,
     }
 }
 

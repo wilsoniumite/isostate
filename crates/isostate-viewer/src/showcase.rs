@@ -68,7 +68,8 @@ pub const LEGEND: &[(char, &str)] = &[
     ('h', "hills"),
     ('m', "mountains"),
     ('~', "a lake"),
-    ('r', "a river, from its far end to the sea"),
+    ('r', "a river, from its far end to the sea or a lake; a branch off it, a stream that joins it"),
+    ('f', "marsh: a fen inland, a saltmarsh by the sea"),
     ('T', "a town's ground"),
     ('D', "the fair's ground, level, where everything is set out"),
 ];
@@ -104,10 +105,19 @@ impl Map {
     }
 }
 
+/// Whether a character on a map marks a place to name: a digit, or a capital letter the legend
+/// has no use for (the digits alone ran out: Lexi, 3 December 2026, the water bay "missing some
+/// examples").
+fn is_mark(c: char) -> bool {
+    c.is_ascii_digit() || c.is_ascii_uppercase() && !LEGEND.iter().any(|&(l, _)| l == c)
+}
+
 /// Read a map. Lines starting `#` are notes; a line `1 = The L-bend` names
 /// the place where the digit 1 stands on the map (the digit is ground of the
-/// kind to its left). The map's other lines are its rows, top row first;
-/// rows shorter than the longest, and the edges up to a whole cell, are sea.
+/// kind to its left; a capital letter the legend has no use for names a place
+/// as well, `A = A tideway`). The map's other lines are its rows, top row
+/// first; rows shorter than the longest, and the edges up to a whole cell, are
+/// sea.
 pub fn parse(text: &str) -> Result<Map, String> {
     let mut rows: Vec<Vec<char>> = Vec::new();
     let mut named: Vec<(char, String)> = Vec::new();
@@ -121,11 +131,11 @@ pub fn parse(text: &str) -> Result<Map, String> {
             let d = d.trim();
             let mut cs = d.chars();
             match (cs.next(), cs.next()) {
-                (Some(c), None) if c.is_ascii_digit() => {
+                (Some(c), None) if is_mark(c) => {
                     named.push((c, words.trim().to_string()));
                     continue;
                 }
-                _ => return Err(format!("line {}: a name goes after a single digit, as \"1 = The L-bend\"", n + 1)),
+                _ => return Err(format!("line {}: a name goes after a single digit or capital letter, as \"1 = The L-bend\"", n + 1)),
             }
         }
         if t.is_empty() && rows.is_empty() {
@@ -147,7 +157,7 @@ pub fn parse(text: &str) -> Result<Map, String> {
         for (i, &c) in row.iter().enumerate() {
             let c = if c == ' ' { 'o' } else { c };
             let k = j * fw + i;
-            if c.is_ascii_digit() {
+            if is_mark(c) {
                 marks.push((c, k));
                 at[k] = if i > 0 { at[k - 1] } else { 'o' };
             } else if LEGEND.iter().any(|&(l, _)| l == c) {
@@ -205,6 +215,8 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         .map(|k| match m.at[k] {
             'x' | 'w' => LEVEL + 1.5 * rough(k),
             'b' => 1.2,
+            // (set again once the rivers are laid: a little over the tide, or the river nearest)
+            'f' => 0.3,
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
@@ -290,9 +302,49 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         let (cx, cy) = (sx / patch.len() as f32 / 4.0, sy / patch.len() as f32 / 4.0);
         lakes.push(Lake { level, area_km2: patch.len() as f32 * 0.25, depth: 4.0, x: cx, y: cy, outlet: (cx, cy), outflow: 0.0 });
     }
-    // the rivers: each line of `r` from the end furthest from the sea to the sea
+    // the rivers: each run of `r` a river from its far end to where it ends, the sea where the run
+    // comes to it and else a lake it comes to; a run that leaves a lake for the sea rises in the
+    // lake; and a branch of a run off its river is a stream that joins the river there
+    let step = |k: usize, dirs: &[(isize, isize)]| -> Vec<usize> {
+        let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+        dirs.iter()
+            .filter_map(|&(a, b)| {
+                let (u, v) = (x + a, y + b);
+                (u >= 0 && v >= 0 && u < fw as isize && v < fh as isize).then(|| v as usize * fw + u as usize)
+            })
+            .collect()
+    };
+    const FOUR: [(isize, isize); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    const EIGHT: [(isize, isize); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+    // the ways back to `from` through the nodes `within` lets in, and every node reached, nearest first
+    let ways = |from: usize, within: &dyn Fn(usize) -> bool| {
+        let mut back = std::collections::HashMap::new();
+        back.insert(from, from);
+        let mut order = vec![from];
+        let mut i = 0;
+        while i < order.len() {
+            let k = order[i];
+            i += 1;
+            for q in step(k, &EIGHT) {
+                if within(q) && !back.contains_key(&q) {
+                    back.insert(q, k);
+                    order.push(q);
+                }
+            }
+        }
+        (back, order)
+    };
+    // the way from `to` back to the node the ways began at
+    let way_back = |back: &std::collections::HashMap<usize, usize>, to: usize| {
+        let mut path = vec![to];
+        while back[path.last().unwrap()] != *path.last().unwrap() {
+            path.push(back[path.last().unwrap()]);
+        }
+        path
+    };
+    let node_pt = |k: usize| Vec2::new(xy(k).0 / 4.0, xy(k).1 / 4.0);
     let mut flow = vec![0.0f32; n];
-    let mut lines = Vec::new();
+    let mut lines: Vec<Line> = Vec::new();
     let mut seen = vec![false; n];
     for start in 0..n {
         if m.at[start] != 'r' || seen[start] {
@@ -304,76 +356,82 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         while i < patch.len() {
             let k = patch[i];
             i += 1;
-            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
-            for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                if m.get(x + a, y + b) == 'r' {
-                    let q = ((y + b) * fw as isize + x + a) as usize;
-                    if !seen[q] {
-                        seen[q] = true;
-                        patch.push(q);
-                    }
+            for q in step(k, &EIGHT) {
+                if m.at[q] == 'r' && !seen[q] {
+                    seen[q] = true;
+                    patch.push(q);
                 }
             }
         }
-        let by_sea = |k: usize| {
-            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
-            [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(a, b)| m.get(x + a, y + b) == 'o')
+        let by = |k: usize, want: &dyn Fn(usize) -> bool| step(k, &FOUR).into_iter().find(|&q| want(q));
+        let sea = |q: usize| m.at[q] == 'o';
+        let a_lake = |q: usize| lake[q] != 0;
+        // where it ends: the sea, else a lake
+        let Some((mouth, water, end)) = patch.iter().find_map(|&k| by(k, &sea).map(|q| (k, q, End::Sea))).or_else(|| patch.iter().find_map(|&k| by(k, &a_lake).map(|q| (k, q, End::Lake(lake[q] as usize - 1))))) else {
+            continue;
         };
-        let Some(&mouth) = patch.iter().find(|&&k| by_sea(k)) else { continue };
-        // the way back from the mouth to the furthest end
-        let mut back: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
-        let mut order = vec![mouth];
-        back.insert(mouth, mouth);
-        let mut i = 0;
-        while i < order.len() {
-            let k = order[i];
-            i += 1;
-            let (x, y) = ((k % fw) as isize, (k / fw) as isize);
-            for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                if m.get(x + a, y + b) == 'r' {
-                    let q = ((y + b) * fw as isize + x + a) as usize;
-                    if let std::collections::hash_map::Entry::Vacant(e) = back.entry(q) {
-                        e.insert(k);
-                        order.push(q);
-                    }
+        let in_patch: std::collections::HashSet<usize> = patch.iter().copied().collect();
+        let (back, order) = ways(mouth, &|q| in_patch.contains(&q));
+        // the river: from the lake it leaves, if it leaves one for the sea, else from its far end
+        let source = match end {
+            End::Sea => patch.iter().copied().find(|&k| k != mouth && by(k, &a_lake).is_some()),
+            _ => None,
+        };
+        let stem = way_back(&back, source.unwrap_or(*order.last().unwrap()));
+        let main = lines.len();
+        lay_river(&stem, water, end, false, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &node_pt, &step);
+        // the streams that join it, each from its own far end
+        let on_stem: std::collections::HashSet<usize> = stem.iter().copied().collect();
+        let mut left: std::collections::HashSet<usize> = patch.iter().copied().filter(|k| !on_stem.contains(k)).collect();
+        while let Some(start) = left.iter().copied().filter(|&k| step(k, &EIGHT).iter().any(|q| on_stem.contains(q))).min() {
+            let (back, order) = ways(start, &|q| left.contains(&q));
+            let joins = step(start, &EIGHT).into_iter().find(|q| on_stem.contains(q)).unwrap();
+            let way = way_back(&back, *order.last().unwrap());
+            lay_river(&way, joins, End::River(main), true, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &node_pt, &step);
+            for k in order {
+                left.remove(&k);
+            }
+        }
+    }
+    // marsh (`f`): by the sea a saltmarsh, a little over the tide; inland a fen, a little over the
+    // river nearest it
+    for k in (0..n).filter(|&k| m.at[k] == 'f') {
+        let (x, y) = ((k % fw) as isize, (k / fw) as isize);
+        let mut by_sea = false;
+        let mut river = f32::MAX;
+        for b in -4..=4isize {
+            for a in -4..=4isize {
+                match m.get(x + a, y + b) {
+                    'o' => by_sea = true,
+                    'r' => river = river.min(height[((y + b) * fw as isize + x + a) as usize]),
+                    _ => {}
                 }
             }
         }
-        let mut path = vec![*order.last().unwrap()];
-        while *path.last().unwrap() != mouth {
-            path.push(back[path.last().unwrap()]);
-        }
-        let len = path.len().max(2) as f32;
-        let top = path.iter().map(|&k| height[k]).fold(LEVEL, f32::max);
-        let mut pts: Vec<Vec2> = path.iter().map(|&k| Vec2::new(xy(k).0 / 4.0, xy(k).1 / 4.0)).collect();
-        // on into the sea a node, where its water meets the tide
-        let sea = {
-            let (x, y) = ((mouth % fw) as isize, (mouth / fw) as isize);
-            [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().find(|&&(a, b)| m.get(x + a, y + b) == 'o').map(|&(a, b)| Vec2::new((x + a) as f32 + 0.5, (y + b) as f32 + 0.5) / 4.0)
-        };
-        if let Some(s) = sea {
-            pts.push(s);
-        }
-        let count = pts.len();
-        let t = |i: usize| i as f32 / (count - 1).max(1) as f32;
-        for (i, &k) in path.iter().enumerate() {
-            flow[k] = 1.0 + 14.0 * (i as f32 / len);
-            height[k] = height[k].min(top * (1.0 - t(i)) + 0.3).max(0.3);
-        }
-        lines.push(Line {
-            width: (0..count).map(|i| 6.0 + 22.0 * t(i)).collect(),
-            level: (0..count).map(|i| (top - 1.0) * (1.0 - t(i))).collect(),
-            flow: (0..count).map(|i| 1.0 + 14.0 * t(i)).collect(),
-            pts,
-            end: End::Sea,
-        });
+        height[k] = if by_sea { 0.3 } else if river < f32::MAX { river + 0.25 } else { LEVEL - 0.5 };
     }
     let (w, h) = (m.w(), m.h());
-    // the swatch of marsh: its nodes wet
-    let mut wet = vec![0u8; n];
-    for s in fair.swatches.iter().filter(|s| s.marsh) {
-        for q in 0..16 {
-            wet[((s.cell / w) * 4 + q / 4) * fw + (s.cell % w) * 4 + q % 4] = crate::newland::WET_MARSH;
+    // the swatch of marsh: its nodes wet, as far as its bent edges reach (fair::bend)
+    let mut wet: Vec<u8> = m.at.iter().map(|&c| if c == 'f' { crate::newland::WET_MARSH } else { 0 }).collect();
+    // a river through a fen runs through marsh, not through a strip of dry ground of its own
+    for k in 0..fw * fh {
+        let (i, j) = (k % fw, k / fw);
+        let fen = |di: isize, dj: isize| {
+            let (a, b) = (i as isize + di, j as isize + dj);
+            a >= 0 && b >= 0 && (a as usize) < fw && (b as usize) < fh && m.at[b as usize * fw + a as usize] == 'f'
+        };
+        if m.at[k] == 'r' && (fen(-1, 0) && fen(1, 0) || fen(0, -1) && fen(0, 1)) {
+            wet[k] = crate::newland::WET_MARSH;
+        }
+    }
+    for (k, s) in fair.swatches.iter().enumerate().filter(|(_, s)| s.marsh) {
+        let (i0, j0) = ((s.lo.x as usize * 4).saturating_sub(4), (s.lo.y as usize * 4).saturating_sub(4));
+        for j in j0..(j0 + (fair::SWATCH + 2) * 4).min(fh) {
+            for i in i0..(i0 + (fair::SWATCH + 2) * 4).min(fw) {
+                if m.at[j * fw + i] != 'o' && fair.swatch_at((i as f32 + 0.5) / 4.0, (j as f32 + 0.5) / 4.0) == Some(k) {
+                    wet[j * fw + i] = crate::newland::WET_MARSH;
+                }
+            }
         }
     }
     let lake_cell = (0..w * h).map(|c| (0..16).filter(|&q| lake[((c / w) * 4 + q / 4) * fw + (c % w) * 4 + q % 4] != 0).count() >= 8).collect();
@@ -397,6 +455,65 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         estuary: vec![false; w * h],
         middles: Default::default(),
     }
+}
+
+/// Lay a river along `path` (nodes, from its far end to the one by the water it ends in), on into
+/// the node `water` (the sea's, a lake's, or the river's it joins), and set the ground along it a
+/// little over its water. A river whose far end is by a lake rises in it. Its level falls evenly
+/// from where it rises to the water it ends in; a stream is narrower than a river.
+#[allow(clippy::too_many_arguments)]
+fn lay_river(
+    path: &[usize],
+    water: usize,
+    end: End,
+    stream: bool,
+    lines: &mut Vec<Line>,
+    lakes: &mut [Lake],
+    height: &mut [f32],
+    flow: &mut [f32],
+    lake: &[u8],
+    node_pt: &dyn Fn(usize) -> Vec2,
+    step: &dyn Fn(usize, &[(isize, isize)]) -> Vec<usize>,
+) {
+    let from_lake = step(path[0], &[(1, 0), (-1, 0), (0, 1), (0, -1)]).into_iter().find(|&q| lake[q] != 0);
+    let mut pts: Vec<Vec2> = from_lake.map(node_pt).into_iter().chain(path.iter().map(|&k| node_pt(k))).collect();
+    pts.push(node_pt(water));
+    let lead = from_lake.is_some() as usize;
+    let end_level = match end {
+        End::Sea => 0.0,
+        End::Lake(l) => lakes[l].level,
+        End::River(r) => {
+            let at = node_pt(water);
+            let line = &lines[r];
+            line.pts.iter().zip(&line.level).min_by(|a, b| a.0.distance(at).total_cmp(&b.0.distance(at))).map_or(0.0, |(_, l)| *l)
+        }
+    };
+    let top = match from_lake {
+        Some(q) => lakes[lake[q] as usize - 1].level,
+        None => path.iter().map(|&k| height[k]).fold(LEVEL, f32::max) - 1.0,
+    }
+    .max(end_level + 0.6);
+    if let Some(q) = from_lake {
+        let l = &mut lakes[lake[q] as usize - 1];
+        l.outlet = (node_pt(q).x, node_pt(q).y);
+        l.outflow = 8.0;
+    }
+    let count = pts.len();
+    let t = |i: usize| i as f32 / (count - 1).max(1) as f32;
+    let level: Vec<f32> = (0..count).map(|i| top + (end_level - top) * t(i)).collect();
+    let (w0, w1, f0, f1) = if stream { (4.0, 10.0, 0.5, 4.0) } else { (6.0, 28.0, 1.0, 15.0) };
+    for (i, &k) in path.iter().enumerate() {
+        let l = level[i + lead];
+        flow[k] = f0 + (f1 - f0) * t(i + lead);
+        height[k] = height[k].min(l + 1.0).max(l + 0.3);
+    }
+    lines.push(Line {
+        width: (0..count).map(|i| w0 + (w1 - w0) * t(i)).collect(),
+        level,
+        flow: (0..count).map(|i| f0 + (f1 - f0) * t(i)).collect(),
+        pts,
+        end,
+    });
 }
 
 /// The towns' names, in the order their ground comes on the map, top row first.
@@ -493,9 +610,14 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
             r.inten[c] = 200;
         }
     }
-    // the fair's swatches of ground, each a cell of one kind
+    // the fair's swatches of ground, each a square of cells of one kind
     for s in &fair.swatches {
-        (r.mix_a[s.cell], r.mix_b[s.cell], r.mix_s[s.cell]) = (s.class, s.class, 255);
+        for dy in 0..fair::SWATCH {
+            for dx in 0..fair::SWATCH {
+                let c = s.cell + dy * w + dx;
+                (r.mix_a[c], r.mix_b[c], r.mix_s[c]) = (s.class, s.class, 255);
+            }
+        }
     }
     // a main road and a railway from each town to the next, straight across the cells between;
     // and a main road round the fair, a cell out from its ground, joined to each town (carts set
@@ -556,8 +678,13 @@ mod tests {
         assert_eq!((m.fw, m.fh), (4, 4));
         assert_eq!(m.at[4..8], ['x', 'o', 'o', 'o']);
         assert_eq!(m.names, vec![(6, "A creek".to_string())]);
-        assert!(parse("xxQx\n").unwrap_err().contains("\"Q\""));
+        assert!(parse("xxqx\n").unwrap_err().contains("\"q\""));
         assert!(parse("12 = no\nxxxx\n").is_err());
+        // a capital letter the legend has no use for names a place too; T and D are ground
+        let m = parse("A = A tideway\nxAxx\nxTDx\n").unwrap();
+        assert_eq!(m.names, vec![(1, "A tideway".to_string())]);
+        assert_eq!(m.at[4..8], ['x', 'T', 'D', 'x']);
+        assert!(parse("D = no\nxxxx\n").is_err());
     }
 
     #[test]

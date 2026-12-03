@@ -19,10 +19,12 @@ const CHUNK: usize = 8;
 /// are not drawn. Chunks that are only open sea, far from any shore, are left
 /// out: the sea's own surface covers them. The normal comes from the whole
 /// heightfield, so chunks meet without seams. The first texture coordinate
-/// carries how much each vertex lies on a river's valley floor.
+/// carries how much each vertex lies on a river's valley floor, the second how
+/// much on marsh (the new land's `Laid::marsh`; none on the old island).
 pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
     let step = 1.0 / VRES as f32;
     let (gw, gh) = (g.gw, g.gh);
+    let marsh = |k: usize| g.laid.as_ref().and_then(|l| l.marsh.get(k).copied()).unwrap_or(0.0);
     let normal = |i: usize, j: usize| {
         let hl = g.hgt[j * gw + i.saturating_sub(1)];
         let hr = g.hgt[j * gw + (i + 1).min(gw - 1)];
@@ -57,7 +59,7 @@ pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
                     let k = j * gw + i;
                     pos.push([i as f32 * step, g.hgt[k], j as f32 * step]);
                     nrm.push(normal(i, j));
-                    uv.push([g.floodplain[k], 0.0]);
+                    uv.push([g.floodplain[k], marsh(k)]);
                 }
             }
             let mut idx = Vec::with_capacity((nw - 1) * (nh - 1) * 6);

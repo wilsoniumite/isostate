@@ -89,8 +89,8 @@ fn whole(lo: Vec2, hi: Vec2, least: f32, most: f32) -> f32 {
 }
 
 /// Everything at the showcase: the fair, the places the map names (in cells), the towns (their
-/// names and middles, in cells), on a map `w` cells across.
-pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)], w: usize) -> Vec<Found> {
+/// names and middles, in cells).
+pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)]) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
     let add = |out: &mut Vec<Found>, what: What, name: String, lo: Vec2, hi: Vec2, dist: f32, within: Option<usize>| {
         out.push(Found { what, name, lo, hi, dist, within });
@@ -98,10 +98,9 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
     };
     // the stops, in the card's order
     let districts: Vec<usize> = fair.districts.iter().map(|d| add(&mut out, What::District, d.name.clone(), d.lo, d.hi, whole(d.lo, d.hi, 4.0, 30.0), None)).collect();
-    let cell = |c: usize| Vec2::new((c % w) as f32, (c / w) as f32);
     let ground = match (fair.swatches.first(), fair.swatches.last()) {
         (Some(a), Some(b)) => {
-            let (lo, hi) = (cell(a.cell), cell(b.cell) + Vec2::ONE);
+            let (lo, hi) = (a.lo, b.lo + Vec2::splat(super::fair::SWATCH as f32));
             Some(add(&mut out, What::Ground, "The ground of each kind".into(), lo, hi, (hi.x - lo.x) * 1.1, None))
         }
         _ => None,
@@ -122,7 +121,7 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         }
     }
     for s in &fair.swatches {
-        add(&mut out, What::Swatch, s.name.to_string(), cell(s.cell), cell(s.cell) + Vec2::ONE, 1.6, ground);
+        add(&mut out, What::Swatch, s.name.to_string(), s.lo, s.lo + Vec2::splat(super::fair::SWATCH as f32), 2.6, ground);
     }
     for (name, along) in VEHICLES {
         let p = Vec2::new(fair.depot.0.x + along, (fair.depot.0.y + fair.depot.1.y) * 0.5);
@@ -184,7 +183,7 @@ mod tests {
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
         let fair = super::super::fair::plan(&m, &look.palette);
         let names: Vec<(Vec2, String)> = m.names.iter().map(|(k, n)| (Vec2::new((k % m.fw) as f32 / 4.0, (k / m.fw) as f32 / 4.0), n.clone())).collect();
-        everything(&fair, &names, &[("Showhaven".into(), Vec2::new(48.0, 15.0))], m.w())
+        everything(&fair, &names, &[("Showhaven".into(), Vec2::new(48.0, 15.0))])
     }
 
     #[test]

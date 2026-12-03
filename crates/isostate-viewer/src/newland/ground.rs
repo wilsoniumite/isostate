@@ -181,8 +181,9 @@ pub struct Laid {
     /// the rivers' beds were cut. Nothing reads it yet but the tests: it is
     /// what the thresholds will be written in when they are put into metres.
     pub metres: Vec<f32>,
-    /// Per vertex: 1 on marsh, falling to 0 off it. Nothing reads it yet: the
-    /// land's classes will (the design's stage 3).
+    /// Per vertex: 1 on marsh, falling to 0 off it. The ground's mesh carries
+    /// it to the shader, which paints the marsh (terrain.rs); the land's
+    /// classes do not read it yet (the design's stage 3).
     pub marsh: Vec<f32>,
     /// Per square of the vertex grid (`gh - 1` rows of `gw - 1`): 0, or the
     /// lake whose sheet of water lies over it plus 1.

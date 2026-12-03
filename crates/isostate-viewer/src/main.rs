@@ -323,6 +323,7 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        the sea over ground under or above the tide, rivers, lakes, ground under
                        the tide with no water drawn, dry land, and the heights; and stop.
                        --probe shore counts the whole shore's ground under the tide with no water
+                       --probe marsh lists the island's marshes, the largest first, and where
   --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
                        picture shows what is water and what is ground painted like it
 
@@ -1275,7 +1276,11 @@ fn main() {
             }
         }
     };
-    let g = world::build_ground(&r);
+    let mut g = world::build_ground(&r);
+    if let Some(show) = &showing {
+        // each swatch of ground its own through and through, with bent edges
+        showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
+    }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
         // nothing of the island's own grows on the fair's plinths
@@ -1285,7 +1290,7 @@ fn main() {
     // everything at the showcase with a name, and where it is, now that the towns are placed
     if let Some(show) = showing.as_mut() {
         let towns: Vec<(String, Vec2)> = r.header.towns.iter().take(r.n_towns).map(|t| (t.name.clone(), Vec2::new(cen[t.node].0, cen[t.node].1))).collect();
-        show.found = showcase::find::everything(&show.fair, &show.names, &towns, r.w);
+        show.found = showcase::find::everything(&show.fair, &show.names, &towns);
         if args.list {
             println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
             print!("{}", showcase::find::list(&show.found));

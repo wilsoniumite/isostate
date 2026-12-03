@@ -11,7 +11,10 @@ island is set below, in nodes (x across, y down), with what it is for:
                              fair test says if it no longer fits, and by how much)
   the island's body          BODY, an ellipse with a ragged coast round the fair
   the water bay              COAST, the straight south coast west of BAY_EAST, and the creeks cut
-                             into it north of it (CREEKS), each a case of narrow water, named
+                             into it north of it, each a case of narrow water, named; at its east
+                             end a tideway with saltmarsh at its mouth and above it a river through
+                             a lake (TIDEWAY), a stream joining it and fen along it; a beach with a
+                             lagoon behind it; and islands off the coast (ISLAND, ROCK)
   hills and mountains        HILLS, MOUNTAINS, in the east
   the towns                  TOWNS: Showhaven on the east coast, Fairfield inland
   a lake and a river         LAKE among the hills, RIVER from the mountains to the south coast
@@ -29,13 +32,13 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 160
+W, H = 212, 184
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
 BODY = dict(cx=104, cy=74, rx=96, ry=66, ragged=0.05)
 # the water bay: its straight south coast's row, from x = 12 to BAY_EAST, the sea below it
-COAST, BAY_WEST, BAY_EAST = 124, 12, 150
+COAST, BAY_WEST, BAY_EAST = 148, 12, 150
 # hills and mountains: middle and half-widths of each, in nodes, and how ragged
 MOUNTAINS = dict(cx=178, cy=34, rx=17, ry=13, ragged=0.18)
 HILLS = dict(cx=170, cy=70, rx=16, ry=24, ragged=0.15)
@@ -46,18 +49,35 @@ HARBOUR = (196, 56, W, 64)
 LAKE = dict(cx=190, cy=76, rx2=40, ry2=25)
 # a river: where it starts, running south to the sea, a step aside every six nodes
 RIVER = (156, 34)
+# the tideway at the bay's east end: its x, and above it the lake the river runs through (middle,
+# and the squares of its half-widths)
+TIDEWAY = 134
+TIDEWAY_LAKE = dict(cx=134, cy=116, rx2=40, ry2=12)
+# an island off the coast (middle, half-widths) and a rock of one node
+ISLAND = dict(cx=58, cy=158, rx=7, ry=3)
+ROCK = (80, 156)
 
-# the names of the water bay's places, by their digits on the map
+# the names of the water bay's places, by the marks they stand at on the map: the digits, and
+# then capital letters the legend has no use for (not T or D)
 NAMES = [
-    "The L-bend",
-    "A creek's end at a bend",
-    "Up a square and down again",
-    "Up, along and down",
-    "A slanting creek",
-    "A strait between two waters",
-    "Cliffs",
-    "A flat beach",
-    "A river's mouth",
+    ("1", "The L-bend"),
+    ("2", "A creek's end at a bend"),
+    ("3", "Up a square and down again"),
+    ("4", "Up, along and down"),
+    ("5", "A slanting creek"),
+    ("6", "A strait between two waters"),
+    ("7", "Cliffs"),
+    ("8", "A flat beach"),
+    ("9", "A river's mouth"),
+    ("A", "Water meeting at a corner"),
+    ("B", "A creek two nodes wide"),
+    ("C", "A tideway, with saltmarsh at its mouth"),
+    ("E", "A river through a lake, with an island"),
+    ("F", "A stream joining a river"),
+    ("G", "Fen along a river"),
+    ("H", "A lagoon behind a beach"),
+    ("I", "An island off the coast"),
+    ("J", "A rock: an island of one node"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -71,11 +91,15 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #
 #   o sea              x lowland           w wood
 #   b low flat shore   c cliff             h hills
-#   m mountains        ~ lake              r river (to the sea)
-#   T a town's ground  D the fair's ground (everything is set out on it)
+#   m mountains        ~ lake              r river (to the sea or a lake)
+#   f marsh            T a town's ground   D the fair's ground (everything
+#                                            is set out on it)
 #
-# A digit names the place it stands on (it is ground of the kind to its
-# left); its name is given on a line like the ones below.
+# A river that leaves a lake rises in it, and a branch off a river is a
+# stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
+# A digit, or a capital letter other than T and D, names the place it
+# stands on (it is ground of the kind to its left); its name is given on a
+# line like the ones below.
 """
 
 
@@ -156,10 +180,12 @@ def make():
     for x, y in path:
         g[y][x] = "r"
     mouth = path[-1]
-    # a flat beach along the bay's east end
-    for x in range(120, BAY_EAST):
+    # a flat beach along the bay's east end, and a lagoon behind it with a bar of beach two nodes
+    # wide between it and the sea
+    for x in range(141, BAY_EAST):
         for y in range(COAST - 4, COAST):
             g[y][x] = "b"
+    rect((143, COAST - 6, 149, COAST - 2), "~")
 
     # the water bay: creeks cut into the land north of the coast, each a case
     def creek(cells):
@@ -190,11 +216,59 @@ def make():
     for y in range(fy1 + 6, COAST):
         for x in range(12, 16):
             put(x, y, "c")
-    # the places' digits, each on the ground it names
-    for digit, (x, y) in enumerate([(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (130, COAST - 2), (mouth[0] - 3, mouth[1] - 4)], 1):
-        put(x, y, str(digit))
+    # A water meeting at a corner: a creek going up and across a node at each step, each node of it
+    # touching the next only at a corner
+    creek([(113 + i, b - i) for i in range(8)])
+    # B a creek two nodes wide
+    rect((125, b - 9, 127, COAST), "o")
+    # C a tideway: the sea up a river's valley, one node wide, with saltmarsh at its mouth widening
+    # toward the bay; E above it a river through a lake with an island in it; F a stream joining the
+    # river between the lake and the tideway; G fen along the river above the lake
+    t = TIDEWAY
+    creek([(t, y) for y in range(b - 10, COAST)])
+    for y in range(b - 8, COAST):
+        for x in range(t - 7, t + 8):
+            if g[y][x] == "x" and abs(x - t) <= 1 + (y - (b - 8)) * 0.6:
+                g[y][x] = "f"
+    lk = TIDEWAY_LAKE
+    for y in range(H):
+        for x in range(W):
+            if (x - lk["cx"]) ** 2 / lk["rx2"] + (y - lk["cy"]) ** 2 / lk["ry2"] < 1 and g[y][x] == "x":
+                g[y][x] = "~"
+    rect((lk["cx"] + 2, lk["cy"] - 1, lk["cx"] + 4, lk["cy"] + 1), "x")
+    lake_top = min(y for y in range(H) if g[y][t] == "~")
+    lake_bottom = max(y for y in range(H) if g[y][t] == "~")
+    for y in range(lake_bottom + 1, b - 10):
+        put(t, y, "r")
+    above = [(t + (1 if (y // 5) % 2 else 0), y) for y in range(fy1 + 13, lake_top)]
+    for x, y in above:
+        put(x, y, "r")
+    # the fen's edges ragged, not ruled: how far it reaches either side, row by row
+    reach = [(2, 3), (3, 3), (3, 4), (4, 3), (3, 2), (2, 3), (3, 4), (4, 4), (3, 3), (2, 2)]
+    for i, (x, y) in enumerate(above[4:-3]):
+        left, right = reach[i % len(reach)]
+        for dx in range(-left, right + 1):
+            if dx and g[y][x + dx] == "x":
+                g[y][x + dx] = "f"
+    # (the stream comes in aslant, runs straight a little and bends aslant again to meet the river)
+    stream = [(t + 11 - i, lake_bottom + 2 + i) for i in range(5)] + [(t + 7, lake_bottom + 7), (t + 7, lake_bottom + 8)]
+    stream += [(t + 6 - i, lake_bottom + 9 + i) for i in range(6)]
+    for x, y in stream:
+        put(x, y, "r")
+    # I an island off the coast, and J a rock of one node
+    for y in range(H):
+        for x in range(W):
+            if ((x - ISLAND["cx"]) / ISLAND["rx"]) ** 2 + ((y - ISLAND["cy"]) / ISLAND["ry"]) ** 2 < 1 and g[y][x] == "o":
+                g[y][x] = "x"
+    put(*ROCK, "x")
+    # the places' marks, each on the ground it names
+    marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
+             (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
+             (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1)]
+    for (mark, _), (x, y) in zip(NAMES, marks):
+        put(x, y, mark)
 
-    lines = HEADER.splitlines() + [""] + [f"{i} = {name}" for i, name in enumerate(NAMES, 1)] + [""]
+    lines = HEADER.splitlines() + [""] + [f"{mark} = {name}" for mark, name in NAMES] + [""]
     lines += ["".join(row).rstrip("o") or "o" for row in g]
     return "\n".join(lines) + "\n"
 

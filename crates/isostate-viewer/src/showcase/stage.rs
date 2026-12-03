@@ -161,9 +161,8 @@ fn spawn_stage(
         let at = Vec2::new((b.lo.x + b.hi.x) * 0.5, b.lo.y + 0.02);
         label(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0);
     }
-    let w = data.r.w;
     for s in &fair.swatches {
-        let at = Vec2::new((s.cell % w) as f32 + 0.5, (s.cell / w) as f32 + 0.5);
+        let at = s.lo + Vec2::splat(super::fair::SWATCH as f32 * 0.5);
         label(&mut commands, f, s.name, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Place, 13.0);
     }
     for (p, name) in &show.names {

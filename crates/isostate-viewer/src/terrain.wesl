@@ -196,6 +196,15 @@ struct LandPaint {
     town_roofs_far: vec4<f32>,
     town_roofs_far_hills: vec4<f32>,
     close_grass_hills: vec4<f32>,
+    marsh_reed: vec4<f32>,
+    marsh_reed_winter: vec4<f32>,
+    marsh_sedge: vec4<f32>,
+    marsh_pool: vec4<f32>,
+    marsh_ice: vec4<f32>,
+    saltmarsh: vec4<f32>,
+    saltmarsh_winter: vec4<f32>,
+    saltmarsh_bloom: vec4<f32>,
+    mud: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> paint: LandPaint;
@@ -625,6 +634,11 @@ struct Spot {
     frost: f32,
     // on a river's valley floor: 0..1
     flood: f32,
+    // on marsh (the core's wet ground: terrain.rs, the mesh's second texture
+    // coordinate), 0..1; and how near the sea it lies, 1 by the shore to 0 some
+    // 800 m inland, so that marsh by the sea is saltmarsh
+    marsh: f32,
+    salt: f32,
     // the field: its number, its block and cut, and the spot's distance to the
     // field's nearest edge (cells) and which way that edge lies on the map
     key: u32,
@@ -1250,6 +1264,59 @@ fn derelict(sp: Spot) -> vec3<f32> {
     return mix(paint.derelict.rgb, paint.derelict_weeds.rgb, 0.6 * weeds);
 }
 
+// ------------------------------------------------------------------ marsh
+
+// Marsh, over the open land of its parcels (Lexi, 3 December 2026: "You can start building marsh
+// land"). Inland a fen: reed beds and sedge in patches, with dark pools in the hollows ringed with
+// rushes. The reeds are green from June to September and stand dead and pale as straw the rest of
+// the year; the pools are fuller in winter and spring and freeze in midwinter. By the sea (`salt`)
+// a saltmarsh: a low grey-green sward, sea lavender in flower in late summer, cut by winding creeks
+// of mud with bare pans between. Far off each pattern settles on its average, so a marsh keeps its
+// tone from across the island.
+fn marsh_ground(sp: Spot) -> vec3<f32> {
+    let p = sp.p;
+    let ph = sp.ph;
+    let wint = winter(ph);
+    // the fen: reed and sedge in beds a few hundred metres across, the reeds' fine grain over them
+    let green = smoothstep(0.38, 0.47, ph) * (1.0 - smoothstep(0.68, 0.8, ph));
+    let reed = mix(paint.marsh_reed_winter.rgb, paint.marsh_reed.rgb, green);
+    let sedge = mix(mix(paint.marsh_sedge.rgb, paint.heath_brown.rgb, 0.45), paint.marsh_sedge.rgb, green);
+    let bedn = 0.6 * vnoise(p.x * 9.0 + 3.1, p.y * 9.0 + 7.7, 151) + 0.4 * vnoise(p.x * 23.0, p.y * 23.0, 153);
+    let beds = spots(bedn, 0.0, 23.0 * sp.foot, detail(9.0, sp.foot), 0.5);
+    var fen = mix(sedge, reed, beds);
+    fen *= 1.0 + 0.08 * vnoise(p.x * 70.0, p.y * 70.0, 155) * detail(70.0, sp.foot);
+    // the pools, a fringe of rushes round each, only well into the marsh; more of them in winter
+    // and in the spring floods
+    let pn = 0.65 * vnoise(p.x * 16.0 + 1.3, p.y * 16.0 + 5.2, 157) + 0.35 * vnoise(p.x * 41.0, p.y * 41.0, 159);
+    let thr = 0.44 - 0.07 * wint - 0.05 * bell(ph, 0.22, 0.1);
+    let dp = detail(16.0, sp.foot);
+    let deep = smoothstep(0.6, 0.85, sp.marsh);
+    let fringe = spots(pn, thr - 0.09, 41.0 * sp.foot, dp, 0.16) * deep;
+    let pool = spots(pn, thr, 41.0 * sp.foot, dp, 0.08) * deep;
+    fen = mix(fen, paint.rushes.rgb, 0.6 * fringe);
+    let water = mix(paint.marsh_pool.rgb, paint.marsh_ice.rgb, smoothstep(0.45, 0.85, wint));
+    fen = mix(fen, water, pool);
+    if (sp.salt <= 0.0) {
+        return fen;
+    }
+    // the saltmarsh: its sward, greyer and browner from autumn to spring, with the lavender's haze
+    let summer = smoothstep(0.3, 0.42, ph) * (1.0 - smoothstep(0.74, 0.86, ph));
+    var sm = mix(paint.saltmarsh_winter.rgb, paint.saltmarsh.rgb, summer);
+    sm *= 1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 161) * detail(30.0, sp.foot);
+    let lav = bell(ph, 0.6, 0.08) * spots(vnoise(p.x * 12.0 + 9.0, p.y * 12.0 + 2.0, 163), 0.1, 12.0 * sp.foot, detail(12.0, sp.foot), 0.4);
+    sm = mix(sm, paint.saltmarsh_bloom.rgb, 0.5 * lav);
+    // its creeks: winding lines of mud where a warped noise crosses nought, a few larger and many
+    // smaller; and pans of bare mud, wet and shining, between them
+    let q = p + 0.08 * vec2<f32>(vnoise(p.x * 5.0, p.y * 5.0, 165), vnoise(p.x * 5.0 + 7.0, p.y * 5.0 + 3.0, 167));
+    let c1 = abs(vnoise(q.x * 6.0, q.y * 6.0, 169));
+    let c2 = abs(vnoise(q.x * 17.0, q.y * 17.0, 171));
+    let creeks = max(spots(-c1, -0.05, 9.0 * sp.foot, detail(40.0, sp.foot), 0.05), 0.8 * spots(-c2, -0.045, 25.0 * sp.foot, detail(110.0, sp.foot), 0.04));
+    let pans = spots(vnoise(p.x * 26.0 + 4.0, p.y * 26.0 + 8.0, 173), 0.62, 26.0 * sp.foot, detail(26.0, sp.foot), 0.03);
+    sm = mix(sm, mix(paint.mud.rgb, paint.marsh_ice.rgb, 0.25), 0.8 * pans);
+    sm = mix(sm, paint.mud.rgb, creeks);
+    return mix(fen, sm, sp.salt);
+}
+
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
     var c: vec3<f32>;
     // just outside a wood, and outside a heath where the plough comes up to
@@ -1307,6 +1374,10 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
             c = paint.heath.rgb;
         }
         default: { c = rough(sp); }
+    }
+    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh
+    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH)) {
+        c = mix(c, marsh_ground(sp), smoothstep(0.3, 0.75, sp.marsh));
     }
     var frost = sp.frost;
     // the frost lies on a wood's floor, which the canopy hides far off: the treetops take little
@@ -1642,6 +1713,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
         var top = mix(paint.beach_wet.rgb, paint.beach.rgb, smoothstep(0.0, 0.012, h));
         top = mix(top, paint.shingle.rgb, smoothstep(0.5, 1.2, slope) * (1.0 - ground.soft_shore));
+        // a marsh's shore is mud, not sand
+        top = mix(top, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175)), smoothstep(0.3, 0.75, in.uv.y));
         if (landk > 0.0) {
             let winter_k = winter(ph);
             var sp: Spot;
@@ -1655,6 +1728,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.snow = clamp((h - 1.75 + 0.55 * winter_k + 0.12 * snow_n) / 0.45, 0.0, 1.0) * (1.0 - 0.5 * sp.rock);
             sp.frost = winter_k * clamp(0.36 + 0.2 * swell + 0.12 * h, 0.0, 0.62);
             sp.flood = in.uv.x;
+            sp.marsh = in.uv.y;
+            // (by the sea's shore, or by narrow water, which is the sea's too)
+            sp.salt = max(1.0 - smoothstep(0.1, 0.4, s), 0.8 * by_narrow(p)) * ground.sea_shore;
             sp.key = field_key(bl, leaf);
             sp.bl = bl;
             sp.leaf = leaf;
