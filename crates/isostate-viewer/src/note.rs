@@ -15,11 +15,16 @@
 //! own beside the sessions (`saves::notes`). The managing session reads them
 //! there and files the words in docs/BACKLOG.md.
 //!
-//! The line is the least that works: letters as the keyboard gives them
-//! (Shift and accents included), Backspace, and a paste with Ctrl+V or
-//! Shift+Insert, which asks the system for its clipboard on a thread of its
-//! own. It has no caret to move, no selection and no undo; a newline pasted
-//! becomes a space, since a note is one line.
+//! The card (Lexi 79): "Gameplay note:" at its top left, **Notes from this
+//! build** at its top right, which lists the notes already kept with this build
+//! and where they are, the line under them, and at its foot on the right
+//! **Include a screenshot**, which is off until ticked (Lexi 72: the picture by
+//! choice), so that a note is its text alone unless asked. The line edits as a
+//! text box does (Lexi 74): a caret, the arrows and Home and End, Ctrl for a
+//! word at a time, Shift to select and Ctrl+A for all, Backspace and Delete, and
+//! a paste with Ctrl+V or Shift+Insert, which asks the system for its clipboard
+//! on a thread of its own. It has no undo; a newline pasted becomes a space,
+//! since a note is one line.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -30,7 +35,10 @@ use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::input::ButtonState;
 use bevy::prelude::*;
+use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::text::{EditableText, TextCursorStyle, TextEdit};
+use bevy::window::PrimaryWindow;
 
 use crate::ui::{self, MarketsShow, Tab, UiState, INK, MUTED};
 use crate::{clock, Data, MainCam, Orbit, Pick, Picked, Timeline, Toasts, UiFont};
@@ -47,6 +55,12 @@ const PICTURE_PATIENCE: u32 = 90;
 pub struct About {
     /// "Island 7 with 6 families, under the game's rules, on the new land"
     pub island: String,
+    /// how the island was made, in words: "from landfall, no settlers, rain=600, played to 1950"
+    pub settings: String,
+    /// the command line that makes the same island anew, and the year it began: a note is then
+    /// seen on its island without the saved game, all but what was chosen or done by hand in it
+    /// (Lexi, 2 December 2026). None for a recorded run.
+    pub anew: Option<(String, i32)>,
     /// where the game is kept, in words: "kept in" the session, the autosave
     /// or a file, "read from" a recorded run's file, or "not kept"
     pub kept_in: String,
@@ -56,7 +70,7 @@ pub struct About {
 
 impl Default for About {
     fn default() -> Self {
-        About { island: "an island".into(), kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
+        About { island: "an island".into(), settings: "not said".into(), anew: None, kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
     }
 }
 
@@ -102,6 +116,8 @@ pub struct Note {
     pub when: String,
     /// whether a picture is kept with it
     pub picture: bool,
+    /// whether one was asked for (the foot's tick, Lexi 72)
+    pub asked: bool,
 }
 
 impl Note {
@@ -116,6 +132,7 @@ impl Note {
         s.push_str(&format!("words: {}\n", self.words));
         s.push_str(&format!("kept: {}, the {} note of the day\n", self.when, ordinal(self.number)));
         s.push_str(&format!("island: {}\n", self.about.island));
+        s.push_str(&format!("settings: {}\n", self.about.settings));
         s.push_str(&format!("game: {}, {}\n", p.game, self.about.kept_in));
         s.push_str(&format!("clock: {} (the map is of {})\n", p.date, p.map_year));
         s.push_str(&format!("camera: looking at {:.3}, {:.3} in map cells, turned {:.2} degrees, tilted {:.2} above the horizon, {:.3} cells back\n", p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
@@ -124,9 +141,22 @@ impl Note {
         s.push_str(&format!("map view: {}\n", p.map.clone().unwrap_or_else(|| "plain".to_string())));
         s.push_str(&format!("making panel: {}\n", none(&p.making)));
         s.push_str(&format!("build: {COMMIT}\n"));
-        s.push_str(&format!("picture: {}\n", if self.picture { format!("{}.png", self.name) } else { "none (the renderer gave none in time)".to_string() }));
+        s.push_str(&format!(
+            "picture: {}\n",
+            match (self.picture, self.asked) {
+                (true, _) => format!("{}.png", self.name),
+                (false, true) => "none (the renderer gave none in time)".to_string(),
+                (false, false) => "none (not asked for)".to_string(),
+            }
+        ));
         s.push_str(&format!("stand here again: {camera}{overlay}\n"));
         s.push_str(&format!("as a picture: --view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
+        if let Some((anew, y0)) = &self.about.anew {
+            // (a year more played than the map is of, and --year to open on it, whichever way
+            // the years are counted)
+            let years = (p.map_year - y0 + 1).max(0);
+            s.push_str(&format!("the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} {camera}{overlay}\n", p.map_year));
+        }
         s
     }
 }
@@ -260,6 +290,15 @@ pub struct NoteLine {
     was_playing: bool,
     ctrl: bool,
     shift: bool,
+    /// a picture of the screen is kept with the note (Lexi 72, 79): off until ticked, and as it
+    /// was left for the next note
+    pub with_picture: bool,
+    /// the notes already kept with this build, while their list is open (Lexi 79), and the
+    /// folder they are kept in, which a click opens (Lexi 91)
+    listed: Option<(Vec<String>, Option<PathBuf>)>,
+    /// Enter (true) or Escape (false) was pressed: the note is kept or dropped once the text box
+    /// has taken every key before it (`finish_line`)
+    finish: Option<bool>,
     /// a paste asked of the system's clipboard, and what it gave once it has come
     paste: Option<Arc<Mutex<Option<String>>>>,
     /// raised whenever what the line shows changes
@@ -270,7 +309,37 @@ pub struct NoteLine {
     told: Option<(String, f32, String)>,
 }
 
+/// The text box's edit for a key (Lexi 94: "Make the notes a proper textbox"), with Ctrl (or
+/// Command on a Mac) and Shift as they are held: the arrows, Up and Down between the lines as
+/// laid, Home and End, Ctrl for a word at a time or the whole text, Shift to select, Ctrl+A for
+/// all, Backspace and Delete. None for a key that is not an edit.
+pub fn edit_for(key: &Key, ctrl: bool, shift: bool) -> Option<TextEdit> {
+    Some(match key {
+        Key::Backspace if ctrl => TextEdit::BackspaceWord,
+        Key::Backspace => TextEdit::Backspace,
+        Key::Delete if ctrl => TextEdit::DeleteWord,
+        Key::Delete => TextEdit::Delete,
+        Key::ArrowLeft if ctrl => TextEdit::WordLeft(shift),
+        Key::ArrowLeft => TextEdit::Left(shift),
+        Key::ArrowRight if ctrl => TextEdit::WordRight(shift),
+        Key::ArrowRight => TextEdit::Right(shift),
+        Key::ArrowUp => TextEdit::Up(shift),
+        Key::ArrowDown => TextEdit::Down(shift),
+        Key::Home if ctrl => TextEdit::TextStart(shift),
+        Key::Home => TextEdit::LineStart(shift),
+        Key::End if ctrl => TextEdit::TextEnd(shift),
+        Key::End => TextEdit::LineEnd(shift),
+        Key::Character(c) if ctrl && c.eq_ignore_ascii_case("a") => TextEdit::SelectAll,
+        _ => return None,
+    })
+}
+
 impl NoteLine {
+    /// The line is open, or opening: the keyboard is its.
+    pub fn open(&self) -> bool {
+        !matches!(self.stage, Stage::Shut)
+    }
+
     /// For a script's print: whether it is open, and what is typed.
     pub fn said(&self) -> String {
         match self.stage {
@@ -283,17 +352,80 @@ impl NoteLine {
 
 #[derive(Component)]
 struct LineRoot;
+/// The text box the note is typed in.
 #[derive(Component)]
-struct LineWords;
+pub struct LineWords;
 #[derive(Component)]
 struct LineDate;
 #[derive(Component)]
 struct LineFoot;
+#[derive(Component)]
+struct LineCard;
+/// The card's top right: the notes already kept with this build.
+#[derive(Component)]
+struct ListButton;
+/// Their list, under the line while it is open.
+#[derive(Component)]
+struct LineList;
+/// The foot's tick box: a picture of the screen with the note, or its text alone.
+#[derive(Component)]
+struct PictureBox;
+/// The tick in it.
+#[derive(Component)]
+struct PictureTick;
+/// The card's foot row.
+#[derive(Component)]
+struct LineTools;
+/// The folder the notes are kept in, under their list: a click opens it (Lexi 91).
+#[derive(Component)]
+struct LinePath;
 
 /// How long the card stays up after Enter, saying the note is kept, in seconds.
 const TOLD_FOR: f32 = 4.0;
-/// What the card says under the line while it is open.
-const FOOT: &str = "Enter keeps it, with a picture of the screen and where you stand. Escape drops it. Ctrl+V pastes.";
+/// How long the small card saying a note is kept stays, in seconds (Lexi 75).
+const KEPT_FOR: f32 = 1.5;
+/// What the small card says when a note is kept (Lexi 90: "Noted!", "a little under twice as
+/// large" as the headline).
+const KEPT: &str = "Noted!";
+const KEPT_SIZE: f32 = 26.0;
+const HEAD_SIZE: f32 = 14.5;
+/// The card's headline (Lexi 79).
+const HEAD: &str = "Gameplay note:";
+/// The most notes of this build its list shows.
+const LISTED: usize = 10;
+
+/// The notes kept with the build in `commit` in `folder`, the newest first: each its name and
+/// its words, read from its text.
+pub fn of_the_build(folder: &Path, commit: &str) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().strip_suffix(".txt")?.to_string();
+            let text = std::fs::read_to_string(e.path()).ok()?;
+            let words = text.lines().find_map(|l| l.strip_prefix("words: "))?.to_string();
+            (text.lines().find_map(|l| l.strip_prefix("build: "))? == commit).then_some((name, words))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found
+}
+
+/// The list's lines: the notes of this build, at most `LISTED`; and the folder they are all in.
+fn list_lines(folder: &Result<PathBuf, String>) -> (Vec<String>, Option<PathBuf>) {
+    let Ok(folder) = folder else {
+        return (vec!["No notes are kept from this game.".to_string()], None);
+    };
+    let notes = of_the_build(folder, COMMIT);
+    let mut out: Vec<String> = notes.iter().take(LISTED).map(|(name, words)| format!("{name}  {words}")).collect();
+    if notes.is_empty() {
+        out.push("None yet from this build.".to_string());
+    } else if notes.len() > LISTED {
+        out.push(format!("and {} older", notes.len() - LISTED));
+    }
+    (out, Some(folder.clone()))
+}
 
 /// What a note says of where she stands.
 #[derive(SystemParam)]
@@ -342,6 +474,7 @@ impl Where<'_, '_> {
                 Tab::News => "News",
                 Tab::Hand => "Hand",
                 Tab::Rules => "Rules",
+                Tab::Towns => "Towns",
             };
             match t {
                 Tab::Markets => format!(
@@ -379,10 +512,14 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<NoteLine>()
         .add_systems(PostStartup, setup_line)
         // after the keyboard has been read (and a script has pressed its keys), before anything else looks at it
+        .init_resource::<InputFocus>()
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus))
-        .add_systems(Update, draw_line);
+        .add_systems(Update, (line_buttons, line_pointer, draw_line, line_grows).chain())
+        // a note is kept or dropped once the text box has taken every key typed before Enter
+        .add_systems(PostUpdate, finish_line.after(bevy::text::EditableTextSystems));
 }
 
+#[allow(deprecated)]
 fn setup_line(mut commands: Commands, font: Res<UiFont>) {
     let f = &font.0;
     commands
@@ -394,11 +531,53 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
         ))
         .with_children(|wrap| {
             wrap.spawn(ui::card(Node { flex_direction: FlexDirection::Column, width: Val::Px(660.0), padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)), row_gap: Val::Px(6.0), border: UiRect::left(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(14.0)), ..default() }))
-                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK)))
+                // (a click on the card is the card's, not the map's)
+                .insert((GlobalZIndex(40), BorderColor::all(NOTE_INK), LineCard, Interaction::default(), bevy::ui::FocusPolicy::Block))
                 .with_children(|c| {
-                    c.spawn((ui::text(f, "A note, in your words", 13.5, NOTE_INK), LineDate));
-                    c.spawn((ui::text(f, "|", 19.0, INK), LineWords));
-                    c.spawn((ui::text(f, FOOT, 12.5, MUTED), LineFoot));
+                    // the headline, and the notes already kept with this build
+                    c.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|row| {
+                        row.spawn((ui::text(f, HEAD, 14.5, NOTE_INK), LineDate));
+                        ui::small_button(row, f, "Notes from this build", ListButton);
+                    });
+                    // the words: a text box of Bevy's own, which lays them on as many lines as they
+                    // take, with its caret and selection drawn over them (Lexi 94); the keys come to
+                    // it from `keys`, and a click or a drag from `line_pointer`
+                    let tf = TextFont { font: f.clone().into(), font_size: FontSize::Px(19.0), ..default() };
+                    c.spawn((
+                        EditableText { visible_lines: Some(1.0), allow_newlines: false, cursor_width: 0.12, ..EditableText::new("") },
+                        tf,
+                        TextColor(INK),
+                        TextCursorStyle { color: NOTE_INK, selection_color: NOTE_INK.with_alpha(0.28), unfocused_selection_color: NOTE_INK.with_alpha(0.15), selected_text_color: None, selection_radius: 0.15 },
+                        Node { width: Val::Percent(100.0), ..default() },
+                        // (its height comes from the lines it shows: `line_grows`)
+                        bevy::ui::ContentSize::default(),
+                        LineWords,
+                    ));
+                    // what became of a note that was not kept, after Enter
+                    c.spawn((ui::text(f, "", 12.5, MUTED), LineFoot));
+                    // the notes of this build, while their list is open, and the folder they are in
+                    c.spawn((ui::text(f, "", 12.5, INK), LineList, Node { display: Display::None, ..default() }));
+                    c.spawn((ui::text(f, "", 12.5, NOTE_INK), LinePath, Node { display: Display::None, ..default() }, Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable));
+                    // and at the foot on the right: a picture of the screen, or the text alone
+                    c.spawn((Node { justify_content: JustifyContent::End, ..default() }, LineTools)).with_children(|row| {
+                        row.spawn((
+                            Node { align_items: AlignItems::Center, column_gap: Val::Px(7.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+                            Interaction::default(),
+                            bevy::ui::FocusPolicy::Block,
+                            ui::Hoverable,
+                            PictureBox,
+                        ))
+                        .with_children(|b| {
+                            b.spawn((
+                                Node { width: Val::Px(15.0), height: Val::Px(15.0), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(3.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                                BorderColor::all(NOTE_INK),
+                            ))
+                            .with_children(|t| {
+                                t.spawn((Node { width: Val::Px(8.0), height: Val::Px(8.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() }, BackgroundColor(NOTE_INK), Visibility::Hidden, PictureTick));
+                            });
+                            b.spawn(ui::text(f, "Include a screenshot (Tab)", 13.0, INK));
+                        });
+                    });
                 });
         });
 }
@@ -406,18 +585,24 @@ fn setup_line(mut commands: Commands, font: Res<UiFont>) {
 /// The ink of a note: a deep green, apart from the hand's blue-black and the news's colours.
 pub const NOTE_INK: Color = Color::srgb(0.20, 0.42, 0.36);
 
-/// The line while it is open; and for a few seconds after Enter, the same
-/// card saying the note is kept, since a toast can stand under a panel or the
-/// tray, or be hidden by the News panel.
+/// The line while it is open, with its caret and its selection lit; and for a
+/// moment after Enter a small card where it stood saying the note is kept
+/// (Lexi 75: "better with a small pop-up just saying 'Sent!' or similar where
+/// the window was"), or for longer why it was not, since a toast can stand under
+/// a panel or the tray, or be hidden by the News panel.
 #[allow(clippy::type_complexity)]
 fn draw_line(
     line: Res<NoteLine>,
     time: Res<Time>,
     mut root: Query<&mut Visibility, With<LineRoot>>,
-    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineWords>>, Query<&mut Text, With<LineFoot>>)>,
+    mut texts: ParamSet<(Query<&mut Text, With<LineDate>>, Query<&mut Text, With<LineFoot>>, Query<&mut Text, With<LinePath>>, Query<&mut Text, With<LineList>>)>,
+    mut nodes: ParamSet<(Query<&mut Node, With<LineCard>>, Query<&mut Node, With<LineWords>>, Query<&mut Node, With<LineFoot>>, Query<&mut Node, With<LineList>>, Query<&mut Node, With<LineTools>>, Query<&mut Node, With<ListButton>>, Query<&mut Node, With<LinePath>>)>,
+    mut head_font: Query<&mut TextFont, With<LineDate>>,
+    mut tick: Query<&mut Visibility, (With<PictureTick>, Without<LineRoot>)>,
     mut drawn: Local<Option<(u64, bool)>>,
 ) {
-    let told = line.told.as_ref().filter(|(_, at, _)| time.elapsed_secs() - at < TOLD_FOR);
+    let now = time.elapsed_secs();
+    let told = line.told.as_ref().filter(|(said, at, _)| now - at < if said == KEPT { KEPT_FOR } else { TOLD_FOR });
     let state = (line.version, told.is_some());
     if *drawn == Some(state) {
         return;
@@ -428,19 +613,88 @@ fn draw_line(
     for mut v in &mut root {
         v.set_if_neq(want);
     }
-    let date = line.place.as_ref().map_or(String::new(), |p| format!(" \u{00b7} {}", p.date));
-    let (head, words, foot) = match (open, told) {
-        (false, Some((said, _, words))) => (format!("Your note{date}"), words.clone(), said.clone()),
-        _ => (format!("A note, in your words{date}"), format!("{}|", line.words), FOOT.to_string()),
+    let kept = !open && told.is_some_and(|(said, _, _)| said == KEPT);
+    let (head, foot) = match (open, told) {
+        (false, Some((said, _, _))) if said == KEPT => (KEPT.to_string(), String::new()),
+        // a note not kept: why, with its words
+        (false, Some((said, _, words))) if !words.is_empty() => (HEAD.to_string(), format!("{said} It said: {words}")),
+        (false, Some((said, _, _))) => (HEAD.to_string(), said.clone()),
+        _ => (HEAD.to_string(), String::new()),
     };
+    for mut font in &mut head_font {
+        let size = FontSize::Px(if kept { KEPT_SIZE } else { HEAD_SIZE });
+        if font.font_size != size {
+            font.font_size = size;
+        }
+    }
+    let listed = line.listed.as_ref().filter(|_| open);
+    for mut t in &mut texts.p3() {
+        t.0 = listed.map_or(String::new(), |l| l.0.join("\n"));
+    }
+    let path = listed.and_then(|l| l.1.as_ref());
+    for mut t in &mut texts.p2() {
+        t.0 = path.map_or(String::new(), |p| format!("Open the folder all notes are kept in: {}", p.display()));
+    }
+    for mut v in &mut tick {
+        v.set_if_neq(if line.with_picture { Visibility::Inherited } else { Visibility::Hidden });
+    }
     for mut t in &mut texts.p0() {
         t.0 = head.clone();
     }
     for mut t in &mut texts.p1() {
-        t.0 = words.clone();
-    }
-    for mut t in &mut texts.p2() {
         t.0 = foot.clone();
+    }
+    // kept: only its word, on a card as small as it
+    for mut n in &mut nodes.p0() {
+        n.width = if kept { Val::Auto } else { Val::Px(660.0) };
+    }
+    // the text box is the open line's
+    for mut n in &mut nodes.p1() {
+        n.display = if open { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut nodes.p2() {
+        n.display = if kept || foot.is_empty() { Display::None } else { Display::Flex };
+    }
+    for mut n in &mut nodes.p3() {
+        n.display = if listed.is_some() { Display::Flex } else { Display::None };
+    }
+    // the tools are the open line's
+    for mut n in &mut nodes.p4() {
+        n.display = if open { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut nodes.p5() {
+        n.display = if open { Display::Flex } else { Display::None };
+    }
+    for mut n in &mut nodes.p6() {
+        n.display = if path.is_some() { Display::Flex } else { Display::None };
+    }
+}
+
+/// The card's two buttons: the notes of this build listed (and put away), and the picture
+/// ticked or not.
+#[allow(deprecated)]
+fn line_buttons(mut line: ResMut<NoteLine>, list: Query<&Interaction, (Changed<Interaction>, With<ListButton>)>, tick: Query<&Interaction, (Changed<Interaction>, With<PictureBox>)>, path: Query<&Interaction, (Changed<Interaction>, With<LinePath>)>, about: Option<Res<About>>) {
+    if line.stage != Stage::Open {
+        return;
+    }
+    // the folder the notes are in, opened in the system's own window (Lexi 91)
+    if path.iter().any(|i| *i == Interaction::Pressed) {
+        if let Some(dir) = line.listed.as_ref().and_then(|l| l.1.clone()) {
+            if let Err(e) = crate::start_page::open_folder(&dir) {
+                eprintln!("note: the folder {} could not be opened: {e}", dir.display());
+            }
+        }
+    }
+    if list.iter().any(|i| *i == Interaction::Pressed) {
+        line.listed = match line.listed {
+            Some(_) => None,
+            None => Some(list_lines(&about.as_ref().map_or(Err(String::new()), |a| a.folder.clone()))),
+        };
+        line.version += 1;
+    }
+    if tick.iter().any(|i| *i == Interaction::Pressed) {
+        line.with_picture = !line.with_picture;
+        line.version += 1;
     }
 }
 
@@ -454,10 +708,9 @@ pub fn keys(
     mut tl: ResMut<Timeline>,
     cards: Res<crate::game::CardOpen>,
     at: Where,
-    about: Option<Res<About>>,
     cams: Query<&RenderTarget, With<MainCam>>,
-    mut toasts: ResMut<Toasts>,
-    time: Res<Time>,
+    mut boxes: Query<(Entity, &mut EditableText), With<LineWords>>,
+    mut focus: ResMut<InputFocus>,
 ) {
     let line = &mut *line;
     if line.stage == Stage::Shut {
@@ -471,6 +724,12 @@ pub fn keys(
         line.place = Some(at.place(&tl));
         line.words.clear();
         line.told = None;
+        line.finish = None;
+        // the text box emptied, and the keyboard's
+        for (e, mut text) in &mut boxes {
+            text.clear();
+            focus.set(e, FocusCause::Navigated);
+        }
         line.was_playing = tl.playing;
         tl.playing = false;
         // the picture of the screen as it stands, before the line is drawn over it
@@ -489,6 +748,7 @@ pub fn keys(
         line.version += 1;
         line.ctrl = false;
         line.shift = false;
+        line.listed = None;
         keys.reset_all();
         return;
     }
@@ -501,9 +761,14 @@ pub fn keys(
             line.version += 1;
         }
     }
-    let (mut enter, mut escape, mut back) = (false, false, 0usize);
+    if line.finish.is_some() {
+        keys.reset_all();
+        return;
+    }
+    let (mut enter, mut escape) = (false, false);
     let (mut enter_msg, mut escape_msg, mut back_msg) = (false, false, false);
     let mut paste = false;
+    let mut edits: Vec<TextEdit> = Vec::new();
     for ev in typed.read() {
         let down = ev.state == ButtonState::Pressed;
         match ev.key_code {
@@ -518,55 +783,149 @@ pub fn keys(
         }
         match &ev.logical_key {
             Key::Enter => (enter, enter_msg) = (true, true),
+            // Escape closes the whole card, its list of notes open or not (Lexi 89)
             Key::Escape => (escape, escape_msg) = (true, true),
-            Key::Backspace => {
-                back += 1;
-                back_msg = true;
+            // Tab ticks the picture, or takes the tick off
+            Key::Tab => {
+                line.with_picture = !line.with_picture;
+                line.version += 1;
             }
             Key::Insert if line.shift => paste = true,
             Key::Character(c) if line.ctrl && c.eq_ignore_ascii_case("v") => paste = true,
-            _ if line.ctrl => {}
-            _ => {
-                if let Some(t) = &ev.text {
-                    line.words.extend(t.chars().filter(|c| !c.is_control()));
-                    line.version += 1;
+            k => match edit_for(k, line.ctrl, line.shift) {
+                Some(edit) => {
+                    back_msg |= matches!(k, Key::Backspace);
+                    edits.push(edit);
                 }
-            }
+                None if line.ctrl => {}
+                None => {
+                    if let Some(t) = &ev.text {
+                        let t: String = t.chars().filter(|c| !c.is_control()).collect();
+                        if !t.is_empty() {
+                            edits.push(TextEdit::Insert(t.into()));
+                        }
+                    }
+                }
+            },
         }
     }
     // a script presses keys without the keyboard's messages
     enter |= !enter_msg && keys.just_pressed(KeyCode::Enter);
     escape |= !escape_msg && keys.just_pressed(KeyCode::Escape);
     if !back_msg && keys.just_pressed(KeyCode::Backspace) {
-        back += 1;
-    }
-    for _ in 0..back {
-        line.words.pop();
-        line.version += 1;
+        edits.push(TextEdit::Backspace);
     }
     if paste {
         line.paste = Some(ask_clipboard());
     }
     let pasted = line.paste.as_ref().and_then(|slot| slot.lock().ok().and_then(|mut s| s.take()));
     if let Some(text) = pasted {
-        line.words.push_str(&one_line(&text));
-        line.version += 1;
+        edits.push(TextEdit::Insert(one_line(&text).into()));
         line.paste = None;
     }
+    for (_, mut text) in &mut boxes {
+        for e in edits.drain(..) {
+            text.queue_edit(e);
+        }
+    }
     keys.reset_all();
-    if !(enter || escape) {
+    if enter || escape {
+        line.finish = Some(enter);
+    }
+}
+
+/// A click in the text box puts the caret there, a second soon after selects the word, Shift
+/// with a click selects to there, and a drag selects what it passes over (Lexi 94).
+#[allow(clippy::too_many_arguments)]
+fn line_pointer(
+    line: Res<NoteLine>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    mut boxes: Query<(&mut EditableText, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LineWords>>,
+    time: Res<Time>,
+    mut last_click: Local<f32>,
+    mut dragging: Local<bool>,
+) {
+    if line.stage != Stage::Open {
+        *dragging = false;
         return;
     }
+    let Ok(window) = windows.single() else { return };
+    let Some(cursor) = window.cursor_position() else { return };
+    let Ok((mut text, node, at)) = boxes.single_mut() else { return };
+    // the pointer in the box's own pixels, from its top left
+    let size = node.size();
+    let local = cursor * window.scale_factor() - (at.translation - 0.5 * size);
+    let inside = local.x >= 0.0 && local.y >= 0.0 && local.x <= size.x && local.y <= size.y;
+    if buttons.just_pressed(MouseButton::Left) && inside {
+        let now = time.elapsed_secs();
+        let edit = if now - *last_click < 0.35 {
+            TextEdit::SelectWordAtPoint(local)
+        } else if line.shift {
+            TextEdit::ShiftClickExtension(local)
+        } else {
+            TextEdit::MoveToPoint(local)
+        };
+        text.queue_edit(edit);
+        *last_click = now;
+        *dragging = true;
+    } else if *dragging && buttons.pressed(MouseButton::Left) {
+        text.queue_edit(TextEdit::ExtendSelectionToPoint(local));
+    }
+    if !buttons.pressed(MouseButton::Left) {
+        *dragging = false;
+    }
+}
+
+/// The most lines the text box grows to before what is typed scrolls in it.
+const MOST_LINES: f32 = 4.0;
+
+/// The text box as tall as the lines its words are laid on, from one to `MOST_LINES`.
+fn line_grows(mut boxes: Query<&mut EditableText, With<LineWords>>) {
+    for mut text in &mut boxes {
+        let Some(lines) = text.editor().try_layout().map(|l| l.len().max(1) as f32) else { continue };
+        let want = Some(lines.clamp(1.0, MOST_LINES));
+        if text.visible_lines != want {
+            text.visible_lines = want;
+        }
+    }
+}
+
+/// The note kept, or dropped, once Enter or Escape has been pressed and the text box has taken
+/// every key before it; and, while the line is open, what is typed so far, for a script's print.
+#[allow(clippy::too_many_arguments)]
+fn finish_line(
+    mut line: ResMut<NoteLine>,
+    mut boxes: Query<&mut EditableText, With<LineWords>>,
+    mut focus: ResMut<InputFocus>,
+    mut tl: ResMut<Timeline>,
+    at: Where,
+    about: Option<Res<About>>,
+    mut toasts: ResMut<Toasts>,
+    time: Res<Time>,
+) {
+    if line.stage == Stage::Shut {
+        return;
+    }
+    let typed = boxes.iter().next().map(|t| t.value().to_string()).unwrap_or_default();
+    if line.words != typed {
+        line.words = typed;
+    }
+    let Some(enter) = line.finish.take() else { return };
+    let line = &mut *line;
+    let escape = !enter;
     let now = time.elapsed_secs();
     let when = line.place.as_ref().map_or(String::new(), |p| p.date.clone());
     if enter && !line.words.trim().is_empty() {
         let about = about.map(|a| a.clone()).unwrap_or_default();
-        let picture = line.shot.lock().ok().and_then(|mut s| s.take());
+        // the picture taken as N was pressed is kept only if it was asked for
+        let picture = line.shot.lock().ok().and_then(|mut s| s.take()).filter(|_| line.with_picture);
+        let asked = line.with_picture;
         match about.folder.clone() {
             Ok(folder) => {
                 let (day, time_of_day) = day_and_time(crate::saves::now());
                 let (name, number) = next_name(&folder, &day);
-                let note = Note { words: line.words.clone(), place: line.place.clone().unwrap_or_else(|| at.place(&tl)), about, name: name.clone(), number, when: format!("{day} {time_of_day} UTC"), picture: picture.is_some() };
+                let note = Note { words: line.words.clone(), place: line.place.clone().unwrap_or_else(|| at.place(&tl)), about, name: name.clone(), number, when: format!("{day} {time_of_day} UTC"), picture: picture.is_some(), asked };
                 match write(&folder, &note) {
                     Ok(path) => {
                         if let Some(img) = picture {
@@ -574,9 +933,9 @@ pub fn keys(
                         }
                         println!("note: kept {} ({} words)", path.display(), note.words.split_whitespace().count());
                         line.last = Some(path);
-                        let said = format!("Kept, the {} note today{}.", ordinal(number), if note.picture { ", with a picture of the screen" } else { "" });
-                        toasts.say("note", &said, &when, now);
-                        line.told = Some((said, now, line.words.clone()));
+                        // a small "Noted!" where the line stood, and no toast as well (Lexi 75, 90)
+                        println!("note: the {} note today{}", ordinal(number), if note.picture { ", with a picture of the screen" } else { "" });
+                        line.told = Some((KEPT.to_string(), now, line.words.clone()));
                     }
                     Err(why) => {
                         eprintln!("note: not kept: {why}");
@@ -594,13 +953,18 @@ pub fn keys(
             }
         }
     } else if enter {
-        toasts.say("note", "Nothing was typed, so nothing was kept.", &when, now);
-    } else {
+        line.told = Some(("Nothing was typed, so nothing was kept.".to_string(), now, String::new()));
+    } else if escape {
         println!("note: dropped");
     }
     line.stage = Stage::Shut;
     line.words.clear();
+    for mut text in &mut boxes {
+        text.clear();
+    }
+    focus.clear();
     line.paste = None;
+    line.listed = None;
     line.version += 1;
     tl.playing = line.was_playing;
 }
@@ -672,6 +1036,23 @@ pub fn type_text(world: &mut World, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_keys_are_the_text_box_s_edits() {
+        // the arrows, Up and Down between lines, with Ctrl a word and Shift to select (Lexi 94)
+        assert_eq!(edit_for(&Key::ArrowLeft, false, false), Some(TextEdit::Left(false)));
+        assert_eq!(edit_for(&Key::ArrowLeft, true, true), Some(TextEdit::WordLeft(true)));
+        assert_eq!(edit_for(&Key::ArrowUp, false, true), Some(TextEdit::Up(true)));
+        assert_eq!(edit_for(&Key::ArrowDown, false, false), Some(TextEdit::Down(false)));
+        assert_eq!(edit_for(&Key::Home, false, false), Some(TextEdit::LineStart(false)));
+        assert_eq!(edit_for(&Key::End, true, false), Some(TextEdit::TextEnd(false)));
+        assert_eq!(edit_for(&Key::Backspace, true, false), Some(TextEdit::BackspaceWord));
+        assert_eq!(edit_for(&Key::Delete, false, false), Some(TextEdit::Delete));
+        assert_eq!(edit_for(&Key::Character("a".into()), true, false), Some(TextEdit::SelectAll));
+        // a letter is typed, not an edit; Alt does nothing of its own (Lexi 79)
+        assert_eq!(edit_for(&Key::Character("a".into()), false, false), None);
+        assert_eq!(edit_for(&Key::Alt, false, false), None);
+    }
+
     use super::*;
 
     fn a_place() -> Place {
@@ -691,8 +1072,14 @@ mod tests {
     }
 
     fn a_note(words: &str) -> Note {
-        let about = About { island: "Island 7 with 6 families, under the game's rules, on the new land".into(), kept_in: "kept in sandbox/island-7-families-6.json".into(), folder: Ok(PathBuf::from("notes")) };
-        Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true }
+        let about = About {
+            island: "Island 7 with 6 families, under the game's rules, on the new land".into(),
+            settings: "from landfall, no settlers, rain=600,lakes=0, played to 1950".into(),
+            anew: Some(("--new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
+            kept_in: "kept in sandbox/island-7-families-6.json".into(),
+            folder: Ok(PathBuf::from("notes")),
+        };
+        Note { words: words.into(), place: a_place(), about, name: "2026-11-26-03".into(), number: 3, when: "2026-11-26 05:41 UTC".into(), picture: true, asked: true }
     }
 
     #[test]
@@ -701,7 +1088,7 @@ mod tests {
         let words = "Dunheath's towers look like toys: café-height, NOT 12 storeys!  (two spaces)";
         let text = a_note(words).text();
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
-        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Island 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the island", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal"] {
+        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Island 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the island", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal", "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950", "the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal"] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }
         // and nothing chosen reads as none, the plain map as plain
@@ -721,6 +1108,29 @@ mod tests {
         let p = &note.place;
         assert!((at.0 - p.at.0).abs() < 1e-3 && (at.1 - p.at.1).abs() < 1e-3);
         assert!((yaw - p.yaw).abs() < 1e-2 && (pitch - p.pitch).abs() < 1e-2 && (dist - p.dist).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_notes_of_this_build_are_listed_newest_first_and_a_picture_only_when_asked() {
+        let dir = crate::saves::test_dir("notes-of-the-build");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, words) in [("2026-11-30-01", "first"), ("2026-11-30-02", "second")] {
+            let mut note = a_note(words);
+            (note.name, note.picture, note.asked) = (name.into(), false, false);
+            write(&dir, &note).unwrap();
+        }
+        // a note of another build is not listed
+        std::fs::write(dir.join("2026-11-29-01.txt"), "words: older\nbuild: 0123456789ab\n").unwrap();
+        assert_eq!(of_the_build(&dir, COMMIT), vec![("2026-11-30-02".to_string(), "second".to_string()), ("2026-11-30-01".to_string(), "first".to_string())]);
+        let (lines, folder) = list_lines(&Ok(dir.clone()));
+        assert_eq!(lines[0], "2026-11-30-02  second");
+        // the folder is given apart, as the link that opens it (Lexi 91)
+        assert_eq!(folder.as_deref(), Some(dir.as_path()));
+        // the text says no picture was asked for
+        let text = std::fs::read_to_string(dir.join("2026-11-30-01.txt")).unwrap();
+        assert!(text.contains("picture: none (not asked for)"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

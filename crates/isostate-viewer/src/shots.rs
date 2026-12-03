@@ -432,6 +432,70 @@ pub fn compare_classes(shot: &Path) -> Result<(String, bool), String> {
     Ok((line, inner * 1000 <= both))
 }
 
+/// Where two pictures of one size differ, as numbers to read in place of looking (Lexi, 2 December
+/// 2026, on making the work cheaper): how many pixels differ at all, how many by more than 8 of 255
+/// in a colour (enough to be seen), by how much at most, the box the seen changes lie in, and the
+/// share of each sixteenth of the picture (four across, four down) that changed so.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Changes {
+    pub pixels: usize,
+    pub any: usize,
+    pub seen: usize,
+    pub most: u8,
+    /// the first and last column and row with a change that is seen
+    pub bounds: Option<(u32, u32, u32, u32)>,
+    /// the share of each part that changed so, by rows down and then across
+    pub grid: [[f32; 4]; 4],
+}
+
+/// A change in a colour of more than this, of 255, is seen.
+pub const SEEN: u8 = 8;
+
+/// Two pictures `w` by `h`, RGBA, compared (`Changes`).
+pub fn changes(w: u32, h: u32, a: &[u8], b: &[u8]) -> Changes {
+    let (w, h) = (w as usize, h as usize);
+    let (mut any, mut seen, mut most) = (0, 0, 0u8);
+    let mut bounds: Option<(u32, u32, u32, u32)> = None;
+    let (mut cells, mut counts) = ([[0usize; 4]; 4], [[0usize; 4]; 4]);
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            let worst = (0..3).map(|c| a[i + c].abs_diff(b[i + c])).max().unwrap_or(0);
+            let (gy, gx) = (y * 4 / h, x * 4 / w);
+            counts[gy][gx] += 1;
+            most = most.max(worst);
+            any += (worst > 0) as usize;
+            if worst > SEEN {
+                seen += 1;
+                cells[gy][gx] += 1;
+                let (x, y) = (x as u32, y as u32);
+                bounds = Some(bounds.map_or((x, y, x, y), |(x0, y0, x1, y1)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y))));
+            }
+        }
+    }
+    let grid = std::array::from_fn(|r| std::array::from_fn(|c| cells[r][c] as f32 / counts[r][c].max(1) as f32));
+    Changes { pixels: w * h, any, seen, most, bounds, grid }
+}
+
+impl Changes {
+    /// The changes in a few lines: how many, how much, where.
+    pub fn said(&self) -> String {
+        let share = |n: usize| 100.0 * n as f64 / self.pixels.max(1) as f64;
+        let mut s = format!("{} of {} pixels changed enough to be seen ({:.2}%; more than {SEEN} of 255 in a colour), {} at all, by {} of 255 at most", self.seen, self.pixels, share(self.seen), self.any, self.most);
+        match self.bounds {
+            None => s.push_str("; nothing to be seen changed"),
+            Some((x0, y0, x1, y1)) => {
+                s.push_str(&format!("\nthey lie within x {x0} to {x1}, y {y0} to {y1}\nthe share of each part that changed, four across and four down:"));
+                for row in &self.grid {
+                    s.push_str("\n  ");
+                    s.push_str(&row.iter().map(|v| format!("{:>5.1}%", 100.0 * v)).collect::<Vec<_>>().join(" "));
+                }
+            }
+        }
+        s
+    }
+}
+
 /// Compare two pictures pixel by pixel. Where they differ at all, a picture of
 /// the difference (sixteen times over, so that one step of 255 can be seen) is
 /// written to `diff_path`.

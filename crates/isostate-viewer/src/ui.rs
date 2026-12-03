@@ -45,6 +45,8 @@ pub enum Tab {
     Hand,
     /// a sandbox's: the island's rules (rulebook.rs)
     Rules,
+    /// every town standing, biggest first: a click picks one, a second takes the view there (Lexi 14)
+    Towns,
 }
 
 impl Tab {
@@ -58,6 +60,7 @@ impl Tab {
             "news" => Some(Tab::News),
             "hand" => Some(Tab::Hand),
             "rules" => Some(Tab::Rules),
+            "towns" => Some(Tab::Towns),
             _ => None,
         }
     }
@@ -73,22 +76,35 @@ impl Tab {
             Tab::News => "News",
             Tab::Hand => "Hand",
             Tab::Rules => "Rules",
+            Tab::Towns => "Towns",
         }
     }
 
-    /// The tabs on the bar, in order, which are also the keys 1 to 5:
+    /// The tabs on the bar, in order, which are also the keys 1 to 6:
     /// a sandbox's (docs/designs/sandbox.md, 4.1) or the family game's.
     pub fn bar(sandbox: bool) -> &'static [Tab] {
         if sandbox {
-            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Family]
+            &[Tab::Hand, Tab::Rules, Tab::Markets, Tab::News, Tab::Family, Tab::Towns]
         } else {
-            &[Tab::Family, Tab::Holdings, Tab::Markets, Tab::News]
+            &[Tab::Family, Tab::Holdings, Tab::Markets, Tab::News, Tab::Towns]
         }
     }
 }
 
 /// The accent of the interface: the hand's ink in a sandbox, the player's
 /// family's colour in the family game, a warm brown in a recorded history.
+/// Writes `v` into a field of a component only where it differs. A write marks the component
+/// changed even when it puts back what was there, and what follows a change is done again: the
+/// layout of the whole interface for a node, the shaping of a text for its font, the upload of its
+/// colours for the drawing. Done every frame for nothing, that was a part of every frame.
+pub fn put<T, V: PartialEq>(c: &mut Mut<T>, field: impl FnOnce(&mut T) -> &mut V, v: V) {
+    let slot = field(c.bypass_change_detection());
+    if *slot != v {
+        *slot = v;
+        c.set_changed();
+    }
+}
+
 pub fn accent(fam: Option<&FamilyView>, sandbox: bool) -> Color {
     if sandbox {
         return crate::sandbox::HAND_INK;
@@ -197,11 +213,22 @@ pub enum TopPart {
     /// the tabs' card
     Tabs,
 }
+/// The clock's buttons: one that plays or pauses, saying which it will do, and
+/// a step slower and a step faster either side of the speed's name (Lexi 11:
+/// "a single word that you can speed up or slow down with a button on either
+/// side + a contextual pause/play button"). Until then there was a button for
+/// each speed and one to pause.
 #[derive(Component, Clone, Copy, PartialEq)]
 pub enum SpeedButton {
-    Pause,
-    Speed(f32),
+    PlayPause,
+    Slower,
+    Faster,
 }
+/// The name of the clock's speed, between its two steps.
+#[derive(Component)]
+pub struct SpeedWord;
+/// The widest the speed's name gets ("Fastest"), so the steps do not move.
+const SPEED_WORD_WIDTH: f32 = 62.0;
 #[derive(Component)]
 pub struct DateText;
 /// The small bar under the date: how far through its month the clock stands.
@@ -220,6 +247,9 @@ pub struct FamilyNameText;
 pub struct Crest;
 #[derive(Component)]
 pub struct CrestLetter;
+/// The crest on the family's shield (icons.rs `CRESTS`; naming.rs, where it is chosen).
+#[derive(Component)]
+pub struct CrestIcon;
 #[derive(Component)]
 pub struct SidePanel;
 #[derive(Component)]
@@ -234,6 +264,20 @@ pub struct UiBlock;
 pub struct Hoverable;
 #[derive(Component)]
 pub struct NewsFilter;
+/// The side panel's Close.
+#[derive(Component)]
+pub struct ClosePanel;
+
+fn close_panel(mut ui: ResMut<UiState>, q: Query<&Interaction, (Changed<Interaction>, With<ClosePanel>)>) {
+    if q.iter().any(|i| *i == Interaction::Pressed) {
+        ui.tab = None;
+    }
+}
+
+/// The side panel's lines that stand still above its list while the list
+/// scrolls: the news's count and its filter (Lexi 51). Empty for the other tabs.
+#[derive(Component)]
+pub struct PanelHead;
 /// Lists more of the news.
 #[derive(Component)]
 pub struct NewsMore;
@@ -253,6 +297,26 @@ pub struct TimelineFill;
 /// going to, shown while it goes.
 #[derive(Component)]
 pub struct RunOnMark;
+/// The timeline's rail, which thickens under the pointer (Lexi 41).
+#[derive(Component)]
+pub struct TimelineRail;
+/// The middle line of the timeline's rail, below the top of its track: the rail is 3 high at 17,
+/// and 6 high at 15.5 with the pointer on it.
+const RAIL_MID: f32 = 18.5;
+/// The hover's dot and its date (Lexi 63): where the date's top stands over the track, its
+/// height, and the dot's width.
+const GHOST_TOP: f32 = -28.0;
+const GHOST_LABEL_H: f32 = 24.0;
+const GHOST_DOT: f32 = 14.0;
+/// The knob on the timeline, and as it grows with the pointer on the timeline (Lexi 62).
+const KNOB: f32 = 14.0;
+const KNOB_HOVER: f32 = 18.0;
+
+/// A faint dot where a press on the timeline would put the clock, with the date over it, shown
+/// while the pointer is on the timeline (Lexi 41: "Show a shadow dot with the year and month written
+/// over it to indicate that you can jump to that moment in time").
+#[derive(Component)]
+pub struct TimelineGhost;
 /// Clicking this opens a tab (the family card opens the family).
 #[derive(Component)]
 pub struct OpenTab(pub Tab);
@@ -291,9 +355,10 @@ pub struct WheelList {
 pub struct ScrollThumb(pub Entity);
 
 pub fn plugin(app: &mut App) {
+    app.add_systems(PreUpdate, esc_card.after(bevy::input::InputSystems).after(crate::tips::escape).before(crate::note::keys));
     app.init_resource::<UiState>().add_systems(PostStartup, setup_hud).add_systems(
         Update,
-        (button_colours, row_colours, hotkeys, tab_clicks, speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, timeline_knob, timeline_ticks).chain(),
+        (button_colours, row_colours, (hotkeys, help_buttons).chain(), (tab_clicks, close_panel, town_rows).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, (timeline_knob, timeline_hover).chain(), timeline_ticks).chain(),
     );
 }
 
@@ -353,11 +418,84 @@ pub fn text(font: &Handle<Font>, s: &str, size: f32, color: Color) -> (Text, Tex
     (Text::new(s), TextFont { font: font.clone().into(), font_size: FontSize::Px(size), ..default() }, TextColor(color))
 }
 
+/// Subtle inks for money in a line (Lexi 92: "the money numbers should be a different colour so
+/// they're easy to scan for without demanding attention, maybe the cost should be some red hue and
+/// the pay some blue hue? Both subtle"): what a thing costs, and what it pays or earns.
+pub const COST_INK: Color = Color::srgb(0.68, 0.30, 0.25);
+pub const PAY_INK: Color = Color::srgb(0.22, 0.42, 0.66);
+
+/// A line cut into pieces about its sums: each piece, and whether it is a cost (`Some(true)`), a
+/// pay (`Some(false)`) or neither. A sum is a word that begins with £ or a figure; it is a cost
+/// where the words before it say so ("cost about £39", "it costs 622", "paid", "spent") or the
+/// words after ("£351 to build", "£900 for the freehold"), and a pay where they say it earns or
+/// returns ("earn about £19", "bringing in £3k", "should return 42%", "about 9% a year").
+pub fn money_pieces(s: &str) -> Vec<(String, Option<bool>)> {
+    // the words, each with where it begins and ends
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    let mut start = None;
+    for (i, c) in s.char_indices() {
+        match (c.is_whitespace(), start) {
+            (false, None) => start = Some(i),
+            (true, Some(b)) => {
+                words.push((b, i));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(b) = start {
+        words.push((b, s.len()));
+    }
+    let plain = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '%' && c != '\u{00a3}').to_lowercase();
+    let mut out: Vec<(String, Option<bool>)> = Vec::new();
+    let mut at = 0;
+    for (n, &(b, e)) in words.iter().enumerate() {
+        let w = &s[b..e];
+        let first = w.chars().next().unwrap_or(' ');
+        if !(first == '\u{00a3}' || first.is_ascii_digit() || (first == '-' && w[1..].starts_with('\u{00a3}'))) {
+            continue;
+        }
+        let before = words[n.saturating_sub(3)..n].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
+        let after = words[(n + 1).min(words.len())..(n + 3).min(words.len())].iter().map(|&(b, e)| plain(&s[b..e])).collect::<Vec<_>>().join(" ");
+        let cost = ["cost about", "cost", "costs", "paid", "spent", "price"].iter().any(|k| before.ends_with(k)) || after.starts_with("to build") || after.starts_with("for the") || after.starts_with("into");
+        let pay = !cost && (["earn", "earns", "earned", "bringing in", "return", "returns", "earn about"].iter().any(|k| before.ends_with(k)) || (before.ends_with("about") && after.starts_with("a year")));
+        if !(cost || pay) {
+            continue;
+        }
+        // the sum without a comma or full stop after it
+        let end = b + w.trim_end_matches([',', '.', ';', ':']).len();
+        if at < b {
+            out.push((s[at..b].to_string(), None));
+        }
+        out.push((s[b..end].to_string(), Some(cost)));
+        at = end;
+    }
+    if at < s.len() {
+        out.push((s[at..].to_string(), None));
+    }
+    out
+}
+
+/// A line of text whose sums are in the inks of cost and of pay (`money_pieces`).
+pub fn money_line(p: &mut ChildSpawnerCommands, f: &Handle<Font>, s: &str, size: f32, colour: Color) {
+    let tf = TextFont { font: f.clone().into(), font_size: FontSize::Px(size), ..default() };
+    p.spawn((Text::new(""), tf.clone(), TextColor(colour))).with_children(|t| {
+        for (piece, kind) in money_pieces(s) {
+            let ink = match kind {
+                Some(true) => COST_INK,
+                Some(false) => PAY_INK,
+                None => colour,
+            };
+            t.spawn((TextSpan::new(piece), tf.clone(), TextColor(ink)));
+        }
+    });
+}
+
 fn card_shadow() -> BoxShadow {
     BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.18), Val::Px(0.0), Val::Px(3.0), Val::Px(0.0), Val::Px(10.0))
 }
 
-fn button_node(px: f32, py: f32) -> Node {
+pub(crate) fn button_node(px: f32, py: f32) -> Node {
     Node {
         padding: UiRect::axes(Val::Px(px), Val::Px(py)),
         border_radius: BorderRadius::all(Val::Px(10.0)),
@@ -426,17 +564,22 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
     let family_name = fam.as_ref().and_then(|v| v.player()).map(|p| format!("The {} family", p.name)).unwrap_or_else(|| "A recorded history".into());
     // a sandbox's card is the island's: its number on the crest, its name beside it
     let seed = data.r.header.meta.seed;
-    let card_name = if sandbox { island_name(seed) } else { family_name.clone() };
+    let card_name = if sandbox { format!("Simulation \u{00b7} {}", island_name(seed)) } else { family_name.clone() };
 
     // three cards across the top: the family, the date and the clock, the tabs
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             Node { position_type: PositionType::Absolute, left: Val::Px(14.0), right: Val::Px(14.0), top: Val::Px(12.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Start, column_gap: Val::Px(TOP_GAP), ..default() },
             GlobalZIndex(10),
             TopPart::Bar,
+            crate::showcase::NotInShowcase,
         ))
         .with_children(|top| {
             // the side cards take what their contents need, the clock the rest, so a narrower window still fits
+            // the two side cards each stand in an equal share of the bar, so that the clock between
+            // them stands in the middle of the window (Lexi 61); their own widths are still what the
+            // tabs' fit measures (`tabs_fit`)
+            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::Start, ..default() }).with_children(|top| {
             top.spawn((Node { flex_shrink: 0.0, ..default() }, TopPart::Family)).with_children(|wrap| {
                 wrap.spawn((
                     card(Node {
@@ -464,18 +607,25 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         BackgroundColor(crest_col),
                         BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.75)),
                         Crest,
+                        Interaction::default(),
+                        FocusPolicy::Block,
                     ))
                     .with_children(|c| {
                         if sandbox {
                             let number = seed.to_string();
                             c.spawn((text(f, &number, crest_number_size(&number), Color::WHITE), TextLayout::default().with_no_wrap(), CrestLetter));
                         } else {
-                            let letter = family_name.trim_start_matches("The ").chars().next().unwrap_or('A').to_string();
-                            c.spawn((text(f, &letter, 19.0, Color::WHITE), CrestLetter));
+                            // the family's crest, as its name gives it until one is chosen (a click on
+                            // the shield offers them: naming.rs)
+                            let surname = fam.as_ref().and_then(|v| v.player()).map_or("", |p| p.name.as_str());
+                            let crest = crate::saves::crest_of(None, surname);
+                            // (as wide as the shield is within its border)
+                            c.spawn((crate::icons::icon(&icons.crests[crest], crate::icons::CREST_SIZE, Color::WHITE), CrestIcon));
                         }
                     });
                     left.spawn(Node { flex_direction: FlexDirection::Column, ..default() }).with_children(|col| {
-                        col.spawn((text(f, &card_name, 19.0, INK), FamilyNameText));
+                        // (a click on it, in a game, gives the saved game another name: naming.rs)
+                        col.spawn((text(f, &card_name, 19.0, INK), FamilyNameText, Interaction::default(), FocusPolicy::Block));
                         col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
                             let slot = |row: &mut ChildSpawnerCommands, i: usize, gap: bool| {
                                 row.spawn((text(f, "", 13.5, MUTED), FortuneSlot(i), Node { margin: UiRect::right(Val::Px(if gap { 8.0 } else { 0.0 })), ..default() }));
@@ -503,7 +653,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     });
                 });
             });
-            top.spawn(Node { flex_grow: 1.0, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), ..default() }).with_children(|wrap| {
+            });
+            top.spawn(Node { flex_shrink: 0.0, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), ..default() }).with_children(|wrap| {
                 wrap.spawn((
                     card(Node {
                         height: Val::Px(62.0),
@@ -527,11 +678,21 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         col.spawn((text(f, "", 11.5, MUTED), TextLayout::default().with_no_wrap(), StepNote));
                     });
                     mid.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|row| {
-                        for (label, b) in std::iter::once(("Pause", SpeedButton::Pause)).chain(clock::SPEEDS.iter().map(|s| (s.name, SpeedButton::Speed(s.rate)))) {
-                            row.spawn((button_node(CLOCK_BUTTON_PAD, 5.0), BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, b)).with_children(|bt| {
-                                bt.spawn((text(f, label, 14.0, INK), TextLayout::default().with_no_wrap()));
+                        // Play or Pause, as wide as the wider of the two so nothing moves when it changes
+                        row.spawn((Node { min_width: Val::Px(58.0), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::PlayPause)).with_children(|bt| {
+                            bt.spawn((text(f, "Pause", 14.0, INK), TextLayout::default().with_no_wrap()));
+                        });
+                        row.spawn(Node { margin: UiRect::left(Val::Px(4.0)), align_items: AlignItems::Center, ..default() }).with_children(|sp| {
+                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Slower)).with_children(|bt| {
+                                bt.spawn((text(f, "\u{2212}", 15.0, INK), TextLayout::default().with_no_wrap()));
                             });
-                        }
+                            sp.spawn(Node { width: Val::Px(SPEED_WORD_WIDTH + 12.0), justify_content: JustifyContent::Center, ..default() }).with_children(|w| {
+                                w.spawn((text(f, "", 14.0, INK), TextLayout::default().with_no_wrap(), SpeedWord));
+                            });
+                            sp.spawn((Node { width: Val::Px(26.0), ..button_node(0.0, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, SpeedButton::Faster)).with_children(|bt| {
+                                bt.spawn((text(f, "+", 15.0, INK), TextLayout::default().with_no_wrap()));
+                            });
+                        });
                         if data.live {
                             // a month on, or on to the year's turn, then stop: the two rhythms of a turn
                             row.spawn((Node { margin: UiRect::left(Val::Px(6.0)), ..button_node(CLOCK_BUTTON_PAD, 5.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, NextMonthButton)).with_children(|bt| {
@@ -559,6 +720,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     });
                 }
             });
+            top.spawn(Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), justify_content: JustifyContent::End, ..default() }).with_children(|top| {
             top.spawn((Node { flex_shrink: 0.0, justify_content: JustifyContent::End, ..default() }, TopPart::Tabs)).with_children(|wrap| {
                 wrap.spawn(card(Node {
                     height: Val::Px(62.0),
@@ -577,6 +739,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                             Tab::News => &icons.news,
                             Tab::Hand => &icons.pen,
                             Tab::Rules => &icons.scales,
+                            Tab::Towns => &icons.cross,
                         };
                         right.spawn((Node { column_gap: Val::Px(6.0), ..button_node(11.0, 7.0) }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, Hoverable, TabButton(t))).with_children(|bt| {
                             bt.spawn(crate::icons::icon(ic, 16.0, INK));
@@ -585,11 +748,12 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     }
                 });
             });
+            });
         });
 
     // the side panel
     commands
-        .spawn((
+        .spawn((crate::window_memory::HudTop::default(),
             card(Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(14.0),
@@ -603,16 +767,22 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             }),
             RelativeCursorPosition::default(),
             SidePanel,
+            crate::showcase::NotInShowcase,
         ))
         .with_children(|p| {
             let card = p.target_entity();
-            p.spawn((text(f, "News", 22.0, INK), PanelTitle, Node { margin: UiRect::bottom(Val::Px(8.0)), ..default() }));
+            // the tab's name, and Close, which shuts the panel as its tab or its number key does (Lexi 6)
+            p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, margin: UiRect::bottom(Val::Px(8.0)), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }).with_children(|row| {
+                row.spawn((text(f, "News", 22.0, INK), PanelTitle));
+                small_button(row, f, "Close", ClosePanel);
+            });
+            p.spawn((Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelHead));
             scroll_list(p, card, Node { flex_grow: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(6.0), padding: UiRect::right(Val::Px(THUMB_ROOM)), ..default() }, PanelBody, |_| {});
         });
 
     // a reminder of the keys, under the panel
     commands
-        .spawn(card(Node {
+        .spawn((crate::showcase::NotInShowcase, card(Node {
             position_type: PositionType::Absolute,
             left: Val::Px(14.0),
             bottom: Val::Px(12.0),
@@ -623,7 +793,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             column_gap: Val::Px(14.0),
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
-        }))
+        })))
         .with_children(|h| {
             for (key, what) in [("H", "help"), ("Space", "play"), ("Drag", "look around")] {
                 h.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|kv| {
@@ -662,32 +832,35 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 let keys: &[(&str, &str)] = &[
                     ("Drag", "move across the island"),
                     ("Right-drag", "turn and tilt the view"),
-                    ("Scroll", "come closer or stand back"),
+                    ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view, Q and E to turn"),
-                    ("Click", "ask about a works, a pit, a town or the country round it"),
+                    ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's or a family's name: click it to rename)"),
                     ("Space", "start or stop the clock"),
                     ("Right", "one month on, then stop"),
                     ("Page Up", "on to the year's turn, in January"),
                     ("Left", "back a year (Page Down: ten)"),
                     ("Up, Down", "faster or slower"),
                 ];
-                let tabs: (&str, &str) = if sandbox { ("1 2 3 4 5", "hand, rules, markets, news, families") } else { ("1 2 3 4", "family, holdings, markets, news") };
+                let tabs: (&str, &str) = if sandbox { ("1 to 6", "hand, rules, markets, news, families, towns") } else { ("1 to 5", "family, holdings, markets, news, towns") };
                 let more: &[(&str, &str)] = &[
                     // (task A) two more: when town ground joined its town, and who lives on it
                     ("M", "map views: rent, markets, reach, prices, made here, wages, town growth, residents, deposits, traffic"),
                     ("G", "the next good, or kind of ground, when one is mapped"),
                     ("T", "miniature focus on or off"),
+                    ("F11", "fullscreen on or off, kept for the next game; the strip at the top has the build and a red \u{00d7} to quit"),
                     // note.rs: her words, kept where she stands
-                    ("N", "a note in your words, kept with a picture of the screen"),
-                    ("Esc", if sandbox { "put the tool down, or close the note about what you clicked" } else { "close the note about what you clicked" }),
+                    ("N", "a note in your words, with a picture of the screen if you tick it"),
+                    ("Esc", if sandbox { "put the tool down, or close the note about what you clicked; with nothing open, this card" } else { "close the note about what you clicked; with nothing open, this card" }),
                 ];
-                let f3: &[(&str, &str)] = if sandbox { &[("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
+                let f3: &[(&str, &str)] = if sandbox { &[("K", "the making of the town picked"), ("Ctrl+Z", "take back the last edit by hand"), ("F3", "how long each frame takes to draw, as a strip")] } else { &[] };
                 for &(key, what) in keys.iter().chain(std::iter::once(&tabs)).chain(more).chain(f3) {
                     c.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() }).with_children(|row| {
                         row.spawn(Node { width: Val::Px(120.0), justify_content: JustifyContent::End, ..default() }).with_children(|kc| keycap(kc, f, key));
                         row.spawn(text(f, what, 15.0, INK));
                     });
                 }
+                // the most frames a second (pace.rs; Lexi 109)
+                crate::pace::row(c, f);
                 // her question of 19 November: the backlog, read from docs/BACKLOG.md, and her notes of the day
                 // and hers of 26 November: what the game has that is new, read from docs/DEVLOG.md (whats_new.rs)
                 c.spawn(Node { margin: UiRect::top(Val::Px(8.0)), column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
@@ -695,15 +868,17 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "The backlog and your notes of today", crate::backlog_seen::OpenBacklog);
                     // the way back to the start page (start_page.rs): the game is saved as it closes
                     small_button(row, f, "Start page", crate::start_page::OpenStartPage);
+                    small_button(row, f, "Quit", QuitGame);
+                    small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn((text(f, "Press H again to close this.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), ..default() }));
+                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. The frames a second are the one setting so far; changing the keys is not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
             });
         });
 
     // the timeline
     let r = &data.r;
     commands
-        .spawn(card(Node {
+        .spawn((crate::showcase::NotInShowcase, card(Node {
             position_type: PositionType::Absolute,
             left: Val::Px(408.0),
             right: Val::Px(14.0),
@@ -714,7 +889,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
             column_gap: Val::Px(12.0),
             border_radius: BorderRadius::all(Val::Px(14.0)),
             ..default()
-        }))
+        })))
         .with_children(|tlb| {
             tlb.spawn(text(f, &format!("{}", r.y0), 13.0, MUTED));
             tlb.spawn((
@@ -728,7 +903,27 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 track.spawn((
                     Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(17.0), height: Val::Px(3.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() },
                     BackgroundColor(RULE),
+                    TimelineRail,
                 ));
+                // where a press would go, under the pointer: a faint dot, and the date over it
+                track
+                    // (as wide as the longest date, centred on the year: the label over the dot)
+                    .spawn((
+                        Node { position_type: PositionType::Absolute, left: Val::Percent(0.0), top: Val::Px(GHOST_TOP), width: Val::Px(220.0), margin: UiRect::left(Val::Px(-110.0)), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, display: Display::None, ..default() },
+                        TimelineGhost,
+                    ))
+                    .with_children(|g| {
+                        // (the date larger, and the dot more solid and centred on the rail's middle line,
+                        // 18.5 below the track's top: Lexi 63)
+                        g.spawn((Node { height: Val::Px(GHOST_LABEL_H), padding: UiRect::axes(Val::Px(8.0), Val::Px(1.0)), align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(7.0)), ..default() }, BackgroundColor(INK)))
+                            .with_children(|l| {
+                                l.spawn((text(f, "", 14.5, Color::WHITE), TextLayout::default().with_no_wrap()));
+                            });
+                        g.spawn((
+                            Node { width: Val::Px(GHOST_DOT), height: Val::Px(GHOST_DOT), margin: UiRect::top(Val::Px(RAIL_MID - GHOST_TOP - GHOST_LABEL_H - 0.5 * GHOST_DOT)), border_radius: BorderRadius::all(Val::Px(0.5 * GHOST_DOT)), ..default() },
+                            BackgroundColor(INK.with_alpha(0.45)),
+                        ));
+                    });
                 // the years there are so far (all of them in a replay)
                 track.spawn((
                     Node { position_type: PositionType::Absolute, left: Val::Px(0.0), width: Val::Percent(100.0), top: Val::Px(17.0), height: Val::Px(3.0), border_radius: BorderRadius::all(Val::Px(2.0)), ..default() },
@@ -755,7 +950,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 }
                 // the knob with the year above it
                 track.spawn((
-                    Node { position_type: PositionType::Absolute, left: Val::Percent(100.0), top: Val::Px(11.0), width: Val::Px(14.0), height: Val::Px(14.0), margin: UiRect::left(Val::Px(-7.0)), border_radius: BorderRadius::all(Val::Px(7.0)), border: UiRect::all(Val::Px(2.0)), ..default() },
+                    Node { position_type: PositionType::Absolute, left: Val::Percent(100.0), top: Val::Px(RAIL_MID - 0.5 * KNOB), width: Val::Px(KNOB), height: Val::Px(KNOB), margin: UiRect::left(Val::Px(-0.5 * KNOB)), border_radius: BorderRadius::all(Val::Px(0.5 * KNOB)), border: UiRect::all(Val::Px(2.0)), ..default() },
                     BackgroundColor(crest_col),
                     BorderColor::all(Color::WHITE),
                     BoxShadow::new(Color::srgba(0.25, 0.18, 0.10, 0.25), Val::Px(0.0), Val::Px(1.0), Val::Px(0.0), Val::Px(3.0)),
@@ -774,6 +969,68 @@ pub fn ui_hover(mut ui: ResMut<UiState>, q: Query<&Interaction>, tips: Option<Re
     ui.hover = tips.is_some_and(|t| t.open()) || q.iter().any(|i| *i != Interaction::None);
 }
 
+/// The help card's Quit: the game closes, saved as on any close.
+#[derive(Component)]
+pub struct QuitGame;
+/// The help card's Close.
+#[derive(Component)]
+pub struct CloseHelp;
+
+fn help_buttons(quit: Query<&Interaction, (Changed<Interaction>, With<QuitGame>)>, close: Query<&Interaction, (Changed<Interaction>, With<CloseHelp>)>, mut help: Query<&mut Visibility, With<HelpCard>>, mut exit: MessageWriter<AppExit>) {
+    if quit.iter().any(|i| *i == Interaction::Pressed) {
+        exit.write(AppExit::Success);
+    }
+    if close.iter().any(|i| *i == Interaction::Pressed) {
+        for mut v in &mut help {
+            *v = Visibility::Hidden;
+        }
+    }
+}
+
+/// Esc with nothing else open opens the help card, which lists every key and holds What's new,
+/// the backlog, the start page and Quit (Lexi 4: "Esc menu"); Esc with the card open closes it.
+/// It runs before anything else reads the key and takes it when it acts, as the tooltips do, so
+/// nothing else is closed by the same press.
+#[allow(clippy::too_many_arguments)]
+pub fn esc_card(
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    picked: Res<crate::Picked>,
+    cards: Res<crate::game::CardOpen>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    plate: Option<Res<crate::ideas_plate::Plate>>,
+    flow: Option<Res<crate::town_flow::Flow>>,
+    note: Option<Res<crate::note::NoteLine>>,
+    cards_2: (Option<Res<crate::whats_new::WhatsNew>>, Option<Res<crate::backlog_seen::BacklogCard>>, Option<Res<crate::naming::Naming>>),
+    mut help: Query<&mut Visibility, With<HelpCard>>,
+) {
+    if !keys.just_pressed(KeyCode::Escape) {
+        return;
+    }
+    let open = help.iter().any(|v| *v != Visibility::Hidden);
+    if open {
+        for mut v in &mut help {
+            *v = Visibility::Hidden;
+        }
+        keys.clear_just_pressed(KeyCode::Escape);
+        return;
+    }
+    let busy = picked.what.is_some()
+        || cards.0
+        || sandbox.as_ref().is_some_and(|s| s.tool != crate::sandbox::Tool::Look || s.running())
+        || plate.as_ref().is_some_and(|p| p.is_open())
+        || flow.as_ref().is_some_and(|f| f.is_open())
+        || note.as_ref().is_some_and(|n| n.open())
+        || cards_2.0.as_ref().is_some_and(|w| w.open)
+        || cards_2.1.as_ref().is_some_and(|b| b.open)
+        || cards_2.2.as_ref().is_some_and(|n| n.typing());
+    if !busy {
+        for mut v in &mut help {
+            *v = Visibility::Inherited;
+        }
+        keys.clear_just_pressed(KeyCode::Escape);
+    }
+}
+
 fn toggle_tab(ui: &mut UiState, t: Tab) {
     ui.tab = if ui.tab == Some(t) { None } else { Some(t) };
 }
@@ -784,7 +1041,7 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut help: Q
         return;
     }
     // the keys 1 to 5 are the tabs on the bar, in its order
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5];
+    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6];
     for (&k, &t) in digits.iter().zip(Tab::bar(sandbox.is_some())) {
         if keys.just_pressed(k) {
             toggle_tab(&mut ui, t);
@@ -872,28 +1129,67 @@ fn active_styles(
     mut imgs: Query<&mut ImageNode>,
 ) {
     let accent = accent(fam.as_deref(), sandbox.is_some());
-    let mut paint = |e: Entity, children: &Children, on: bool, inter: &Interaction| {
+    // (`muted`: a step of the speed that can go no further has its word muted)
+    let mut paint = |e: Entity, children: &Children, on: bool, muted: bool, inter: &Interaction| {
         if let Ok(mut bg) = bgs.get_mut(e) {
-            bg.0 = if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => BTN } };
+            put(&mut bg, |b| &mut b.0, if on { accent } else { match inter { Interaction::Pressed => BTN_DOWN, Interaction::Hovered => BTN_HOVER, Interaction::None => BTN } });
         }
+        let ink = if on { Color::WHITE } else { INK };
         for c in children.iter() {
             if let Ok(mut tc) = cols.get_mut(c) {
-                tc.0 = if on { Color::WHITE } else { INK };
+                put(&mut tc, |t| &mut t.0, if muted { MUTED } else { ink });
             }
             if let Ok(mut im) = imgs.get_mut(c) {
-                im.color = if on { Color::WHITE } else { INK };
+                put(&mut im, |i| &mut i.color, ink);
             }
         }
     };
     for (t, i, ch, e) in &tabs {
-        paint(e, ch, ui.tab == Some(t.0), i);
+        paint(e, ch, ui.tab == Some(t.0), false, i);
     }
+    // Play is lit while the clock is stopped, so a stopped clock is plain to see
+    let (slowest, fastest) = (clock::SPEEDS[0].rate, clock::SPEEDS[clock::SPEEDS.len() - 1].rate);
     for (s, i, ch, e) in &speeds {
-        let on = match s {
-            SpeedButton::Pause => !tl.playing,
-            SpeedButton::Speed(v) => tl.playing && (tl.speed - v).abs() < 1e-3,
+        let end = match s {
+            SpeedButton::Slower => tl.speed <= slowest + 1e-4,
+            SpeedButton::Faster => tl.speed >= fastest - 1e-4,
+            SpeedButton::PlayPause => false,
         };
-        paint(e, ch, on, i);
+        paint(e, ch, *s == SpeedButton::PlayPause && !tl.playing, end, i);
+    }
+}
+
+/// The clock's words: Play or Pause, and the speed's name (muted while the clock is stopped).
+fn speed_words(
+    tl: Res<Timeline>,
+    buttons: Query<(&SpeedButton, &Children)>,
+    word: Query<Entity, With<SpeedWord>>,
+    mut texts: Query<&mut Text>,
+    mut cols: Query<&mut TextColor>,
+) {
+    let play = if tl.playing { "Pause" } else { "Play" };
+    // (a step that can go no further is muted where the buttons are inked, `active_styles`)
+    for (b, ch) in &buttons {
+        if *b == SpeedButton::PlayPause {
+            for c in ch.iter() {
+                if let Ok(mut t) = texts.get_mut(c) {
+                    if t.0 != play {
+                        t.0 = play.to_string();
+                    }
+                }
+            }
+        }
+    }
+    let name = clock::speed_at(tl.speed).map_or_else(|| format!("{:.2}/s", tl.speed), |s| s.name.to_string());
+    for e in &word {
+        if let Ok(mut t) = texts.get_mut(e) {
+            if t.0 != name {
+                t.0 = name.clone();
+            }
+        }
+        if let Ok(mut c) = cols.get_mut(e) {
+            put(&mut c, |c| &mut c.0, if tl.playing { INK } else { MUTED });
+        }
     }
 }
 
@@ -916,14 +1212,16 @@ fn speed_clicks(mut tl: ResMut<Timeline>, data: Res<Data>, q: Query<(&Interactio
             continue;
         }
         match s {
-            SpeedButton::Pause => tl.playing = false,
-            SpeedButton::Speed(v) => {
+            // as Space does
+            SpeedButton::PlayPause => {
                 if !tl.playing && tl.t >= (data.r.ny - 1) as f32 && !data.live {
                     tl.t = 0.0;
                 }
-                tl.playing = true;
-                tl.speed = *v;
+                tl.playing = !tl.playing;
             }
+            // as Down and Up do: a stopped clock stays stopped at its new speed
+            SpeedButton::Slower => tl.speed = clock::step_speed(tl.speed, false),
+            SpeedButton::Faster => tl.speed = clock::step_speed(tl.speed, true),
         }
     }
 }
@@ -1008,6 +1306,88 @@ fn timeline_drag(
     }
 }
 
+/// The pointer on the timeline: the rail thickens, and a faint dot with the date over it stands
+/// where a press would put the clock (`timeline_drag`): the year's turn, as far as the island has
+/// gone, or in a sandbox a run on to a year still to come.
+///
+/// The dot is the pointer while it is on the rail (Lexi 81: "the semi-opaque circle ... lags
+/// behind the cursor"). The system draws its pointer straight away and the game's picture comes a
+/// frame or two after, so anything drawn under the pointer trails it; and the dot stood at the
+/// year's turn, not at the pointer. So the system's pointer is hidden over the rail and the dot
+/// stands exactly where it was: nothing is left for it to trail. Where the dot cannot follow (in
+/// the family game, past the present, where a press goes no further) the pointer shows again.
+#[allow(clippy::too_many_arguments)]
+fn timeline_hover(
+    data: Res<Data>,
+    sandbox: Option<Res<crate::sandbox::Sandbox>>,
+    track: Query<&RelativeCursorPosition, With<TimelineTrack>>,
+    mut rail: Query<&mut Node, (With<TimelineRail>, Without<TimelineGhost>, Without<TimelineKnob>)>,
+    mut ghost: Query<(&mut Node, &Children), (With<TimelineGhost>, Without<TimelineRail>, Without<TimelineKnob>)>,
+    mut knob: Query<&mut Node, (With<TimelineKnob>, Without<TimelineRail>, Without<TimelineGhost>)>,
+    kids: Query<&Children>,
+    mut texts: Query<&mut Text>,
+    mut cursor: Query<&mut bevy::window::CursorOptions, With<bevy::window::PrimaryWindow>>,
+    mut hid: Local<bool>,
+) {
+    let Ok(rel) = track.single() else { return };
+    let at = rel.normalized.filter(|_| rel.cursor_over());
+    // the system's pointer hidden while the dot stands in its place, and shown again after
+    let mut hide = |on: bool| {
+        if on != *hid {
+            for mut c in &mut cursor {
+                c.visible = !on;
+            }
+            *hid = on;
+        }
+    };
+    // the rail thickens and the knob grows a little, about the same middle line (Lexi 62)
+    let h = if at.is_some() { 6.0 } else { 3.0 };
+    for mut n in &mut rail {
+        if n.height != Val::Px(h) {
+            (n.top, n.height) = (Val::Px(RAIL_MID - 0.5 * h), Val::Px(h));
+        }
+    }
+    let size = if at.is_some() { KNOB_HOVER } else { KNOB };
+    for mut n in &mut knob {
+        if n.width != Val::Px(size) {
+            (n.width, n.height, n.top) = (Val::Px(size), Val::Px(size), Val::Px(RAIL_MID - 0.5 * size));
+            n.margin = UiRect::left(Val::Px(-0.5 * size));
+            n.border_radius = BorderRadius::all(Val::Px(0.5 * size));
+        }
+    }
+    let Ok((mut node, ch)) = ghost.single_mut() else { return };
+    let Some(n) = at else {
+        if node.display != Display::None {
+            node.display = Display::None;
+        }
+        hide(false);
+        return;
+    };
+    let last = data.r.ny.max(2) - 1;
+    let k = timeline_year(n.x, last);
+    let latest = data.latest();
+    let words = if sandbox.is_some() && k > latest {
+        format!("Run on to {}", clock::month_year(clock::date(data.r.y0, k as f32)))
+    } else {
+        clock::month_year(clock::date(data.r.y0, k.min(latest) as f32))
+    };
+    let shown = k.min(if sandbox.is_some() { last } else { latest });
+    put(&mut node, |d| &mut d.display, Display::Flex);
+    // at the pointer where a press goes there, and else at the furthest a press goes
+    let follows = shown == k;
+    put(&mut node, |d| &mut d.left, Val::Percent(if follows { ((n.x + 0.5) * 100.0).clamp(0.0, 100.0) } else { shown as f32 / last as f32 * 100.0 }));
+    hide(follows);
+    for c in ch.iter() {
+        for l in kids.get(c).into_iter().flat_map(|k| k.iter()) {
+            if let Ok(mut t) = texts.get_mut(l) {
+                if t.0 != words {
+                    t.0 = words.clone();
+                }
+            }
+        }
+    }
+}
+
 fn timeline_knob(
     tl: Res<Timeline>,
     data: Res<Data>,
@@ -1018,7 +1398,7 @@ fn timeline_knob(
 ) {
     let last = (data.r.ny.max(2) - 1) as f32;
     for mut n in &mut q {
-        n.left = Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0));
+        put(&mut n, |n| &mut n.left, Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0)));
     }
     let w = Val::Percent((data.latest() as f32 / last * 100.0).clamp(0.0, 100.0));
     for mut n in &mut fill {
@@ -1116,7 +1496,11 @@ fn topbar_text(
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
     mut date: Query<&mut Text, (With<DateText>, Without<FortuneSlot>, Without<FamilyNameText>)>,
     mut slots: Query<(&mut Text, &FortuneSlot), (Without<DateText>, Without<FamilyNameText>)>,
-    mut name: Query<&mut Text, (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    mut name: Query<(&mut Text, &mut TextColor, Option<&Interaction>), (With<FamilyNameText>, Without<DateText>, Without<FortuneSlot>)>,
+    mut crest: Query<&mut ImageNode, With<CrestIcon>>,
+    icons: Option<Res<crate::icons::Icons>>,
+    naming: Option<Res<crate::naming::Naming>>,
+    save_name: Option<Res<crate::naming::SaveName>>,
 ) {
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
@@ -1136,20 +1520,50 @@ fn topbar_text(
             t.0 = s.clone();
         }
     }
+    // the card's name (Lexi 106: "If you're playing as a family it should say '[family] Family' and
+    // if you're in the free play it should say 'Simulation [name of save]'"): in a family game the
+    // family's, whatever the saved game is called (the card is the family's); in a sandbox the
+    // saved game's, the name given it or the island's (`saves::save_name`); as typed while it is
+    // renamed in place
+    let typed = naming.as_ref().and_then(|n| n.card_typed()).map(|t| format!("{t}|"));
+    let given = save_name.as_ref().and_then(|s| s.given.clone());
+    let mut title = |want: String| {
+        for (mut t, mut ink, hover) in &mut name {
+            if t.0 != want {
+                t.0 = want.clone();
+            }
+            let colour = if live.is_some() && (typed.is_some() || hover.is_some_and(|h| *h != Interaction::None)) { crate::sandbox::HAND_INK } else { INK };
+            if ink.0 != colour {
+                ink.0 = colour;
+            }
+        }
+    };
     let vals: Vec<String> = match fam.as_ref().and_then(|v| v.player()) {
-        // the island's card: its name stays, its figures are those of the year on the clock
-        _ if sandbox.is_some() => island_figures(r, k).to_vec(),
+        // the island's card: its figures are those of the year on the clock
+        _ if sandbox.is_some() => {
+            title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), "", r.header.meta.seed))));
+            island_figures(r, k).to_vec()
+        }
         Some(p) => {
             // the family is known as it stands today: beside an earlier date
             // its card says which year its figures are of (in the name, the
             // shorter line, so the cards beside it stay where they are)
             let past = live.as_ref().is_some_and(|l| crate::game::now_of(k, data.latest(), l.seen) == crate::game::Now::Past);
-            let who = if past { format!("The {} family in {}", p.name, r.y0 + data.latest() as i32) } else { format!("The {} family", p.name) };
-            for mut t in &mut name {
-                if t.0 != who {
-                    t.0 = who.clone();
+            let own = format!("{} Family", p.name);
+            // (and the crest on its shield: the one chosen, or the one its name gives it)
+            if let Some(icons) = &icons {
+                let want = &icons.crests[crate::saves::crest_of(save_name.as_ref().and_then(|s| s.crest), &p.name)];
+                for mut img in &mut crest {
+                    if img.image != *want {
+                        img.image = want.clone();
+                    }
                 }
             }
+            title(match typed.clone() {
+                Some(t) => t,
+                None if past => format!("{own} in {}", r.y0 + data.latest() as i32),
+                None => own,
+            });
             vec![format!("Worth {}", money(p.net_worth)), money(p.cash), format!("{}", p.works), format!("{}", p.land)]
         }
         None => {
@@ -1263,6 +1677,7 @@ fn panel_rebuild(
     mut images: ResMut<Assets<Image>>,
     mut body: Query<(Entity, Option<&Children>, &mut ScrollPosition), With<PanelBody>>,
     mut title: Query<&mut Text, With<PanelTitle>>,
+    head: Query<(Entity, Option<&Children>), With<PanelHead>>,
     mut last_list: Local<Option<(Tab, NewsShow)>>,
     time: Res<Time>,
     sandbox: Option<Res<crate::sandbox::Sandbox>>,
@@ -1302,6 +1717,12 @@ fn panel_rebuild(
             commands.entity(c).despawn();
         }
     }
+    let he = head.single().ok().map(|(he, ch)| {
+        for c in ch.into_iter().flat_map(|ch| ch.iter()) {
+            commands.entity(c).despawn();
+        }
+        he
+    });
     // another panel, or another choice of news, opens at its top
     if *last_list != Some((tab, ui.news)) {
         *last_list = Some((tab, ui.news));
@@ -1320,6 +1741,9 @@ fn panel_rebuild(
     // come may wait a moment to go into the run, and the goods would have no price to show)
     let by_month = ui.by_month.then(|| replay::month_reached(r, clock::series_month(tl.t).saturating_sub(1)));
     let stands = live.as_ref().map(|l| &l.standing).filter(|_| !past);
+    if let (Tab::News, Some(he)) = (tab, he) {
+        commands.entity(he).with_children(|p| news_head(p, &f, r, news_to, ui.news));
+    }
     commands.entity(be).with_children(|p| match tab {
         // (in a sandbox nobody's family is "Your family")
         Tab::News => news_panel(p, &f, r, news_to, ui.news, ui.news_rows, fam.and_then(|v| v.player).filter(|_| sandbox.is_none())),
@@ -1328,6 +1752,7 @@ fn panel_rebuild(
         Tab::Holdings => family::holdings_panel(p, &f, fam, r, k, past),
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
+        Tab::Towns => towns_panel(p, &f, r, k),
     });
 }
 
@@ -1399,14 +1824,116 @@ fn news_foot(listed: usize, n: usize) -> Option<String> {
     (n > listed).then(|| format!("The newest {listed} of {n} are listed."))
 }
 
-/// The news up to the end of `year`, newest first.
-fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize, player: Option<usize>) {
-    let wanted = |e: &replay::Event| match show {
+/// How many townsfolk make a town a city (Lexi 54: "Towns should be able to grow into cities").
+/// The simulation grows the island's first city after 1900 (docs/BACKLOG.md, "No town was a city":
+/// before it the largest town held about 70,000 in 2050); a town past this many is called one on
+/// the map and in the Towns tab.
+pub const CITY_TOWNSFOLK: f32 = 50_000.0;
+
+/// Whether a town of so many townsfolk is a city.
+pub fn is_city(townsfolk: f32) -> bool {
+    townsfolk >= CITY_TOWNSFOLK
+}
+
+/// A row of the Towns tab: the town.
+#[derive(Component)]
+pub struct TownRow(pub usize);
+
+/// The towns standing in year `k`, biggest first, with their people.
+pub fn towns_by_size(r: &Replay, k: usize) -> Vec<(usize, f32)> {
+    let nt = r.n_towns;
+    let mut v: Vec<(usize, f32)> = (0..nt.min(r.header.towns.len()))
+        .filter(|&t| r.town_active.get(k * nt + t).is_some_and(|&a| a != 0))
+        .map(|t| (t, r.town_pop.get(k * nt + t).copied().unwrap_or(0.0)))
+        .collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v
+}
+
+/// Every town standing in the year on the clock, biggest first (Lexi 14: "an easily accessible
+/// list of towns, clicking on a town should bring up the info and highlight it, double clicking it
+/// should take you to it on the map").
+fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize) {
+    let towns = towns_by_size(r, k);
+    let year = r.y0 + k as i32;
+    p.spawn(text(f, &format!("{} towns in {year}, the biggest first. Click one to see it and light it on the map; click it again to go there.", towns.len()), 13.0, MUTED));
+    for (rank, (t, people)) in towns.into_iter().enumerate() {
+        let town = &r.header.towns[t];
+        p.spawn((
+            Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, column_gap: Val::Px(10.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(5.0)), border: UiRect::bottom(Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::NONE),
+            Interaction::default(),
+            FocusPolicy::Block,
+            TownRow(t),
+        ))
+        .with_children(|row| {
+            row.spawn(Node { column_gap: Val::Px(8.0), align_items: AlignItems::Baseline, flex_shrink: 1.0, ..default() }).with_children(|l| {
+                l.spawn(text(f, &format!("{}", rank + 1), 12.0, MUTED));
+                l.spawn(text(f, &town.name, 15.5, INK));
+                if is_city(r.town_urban.get(k * r.n_towns + t).copied().unwrap_or(0.0)) {
+                    l.spawn(text(f, "city", 12.0, INK));
+                }
+                if town.founded > r.y0 {
+                    l.spawn(text(f, &format!("since {}", town.founded), 12.0, MUTED));
+                }
+            });
+            row.spawn(text(f, &format!("{} people", short_count(people)), 13.0, MUTED));
+        });
+    }
+}
+
+/// The Towns tab's rows: the town picked is lit, a click picks a town (its note opens and it is
+/// lit on the map), and a second click on the town already picked takes the view there.
+#[allow(deprecated)]
+fn town_rows(
+    mut rows: Query<(&Interaction, &TownRow, &mut BackgroundColor)>,
+    changed: Query<(&Interaction, &TownRow), Changed<Interaction>>,
+    data: Res<Data>,
+    mut o: ResMut<crate::Orbit>,
+    mut picked: ResMut<crate::Picked>,
+) {
+    for (i, row) in &changed {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        if picked.what == Some(crate::Pick::Town(row.0)) {
+            if let Some(town) = data.r.header.towns.get(row.0) {
+                crate::hand_tab::go_to(&data, &mut o, &mut picked, town.node);
+            }
+        } else {
+            (picked.what, picked.at) = (Some(crate::Pick::Town(row.0)), None);
+        }
+    }
+    for (i, row, mut bg) in &mut rows {
+        let want = match i {
+            _ if picked.what == Some(crate::Pick::Town(row.0)) => BTN_DOWN,
+            Interaction::None => Color::NONE,
+            _ => PAPER_2,
+        };
+        if bg.0 != want {
+            bg.0 = want;
+        }
+    }
+}
+
+/// Whether a piece of news is among those `show` lists.
+fn news_wanted(e: &replay::Event, show: NewsShow) -> bool {
+    match show {
         NewsShow::Major => e.major(),
         NewsShow::All => true,
         NewsShow::Families => e.family.is_some(),
-    };
-    let n = r.header.events.iter().filter(|e| (e.year.floor() as i32) <= year && wanted(e)).count();
+    }
+}
+
+/// How many pieces of news `show` lists up to the end of `year`.
+fn news_count(r: &Replay, year: i32, show: NewsShow) -> usize {
+    r.header.events.iter().filter(|e| (e.year.floor() as i32) <= year && news_wanted(e, show)).count()
+}
+
+/// The news's count and its filter, above the list and still while it scrolls (Lexi 51).
+fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow) {
+    let n = news_count(r, year, show);
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, margin: UiRect::bottom(Val::Px(4.0)), ..default() }).with_children(|row| {
         row.spawn(text(f, &format!("{n} {} up to {year}", if n == 1 { "item" } else { "items" }), 13.0, MUTED));
         let label = match show {
@@ -1416,6 +1943,14 @@ fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: 
         };
         small_button(row, f, label, NewsFilter);
     });
+}
+
+/// The news up to the end of `year`, newest first. A piece about a place is a
+/// button: pressed, it takes the view there and opens the note on it, as a
+/// row of the Hand tab does (`hand_tab::HandRow`; Lexi 3).
+fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i32, show: NewsShow, rows: usize, player: Option<usize>) {
+    let wanted = |e: &replay::Event| news_wanted(e, show);
+    let n = news_count(r, year, show);
     let mut shown = 0;
     for e in r.header.events.iter().rev() {
         if (e.year.floor() as i32) > year || !wanted(e) {
@@ -1425,9 +1960,16 @@ fn news_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: 
             break;
         }
         shown += 1;
-        p.spawn(Node { column_gap: Val::Px(9.0), padding: UiRect::vertical(Val::Px(4.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() })
-            .insert(BorderColor::all(RULE))
-            .with_children(|row| {
+        let at = e.cell.and_then(|c| usize::try_from(c).ok()).filter(|&c| c < r.n);
+        let mut row = p.spawn((
+            Node { column_gap: Val::Px(9.0), padding: UiRect::new(Val::Px(4.0), Val::Px(4.0), Val::Px(4.0), Val::Px(4.0)), border: UiRect::bottom(Val::Px(1.0)), border_radius: BorderRadius::all(Val::Px(6.0)), ..default() },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::NONE),
+        ));
+        if let Some(c) = at {
+            row.insert((Interaction::default(), FocusPolicy::Block, crate::hand_tab::HandRow(c)));
+        }
+        row.with_children(|row| {
                 // family news in the family's colour, the player's own marked as such
                 let (colour, label) = match e.family {
                     Some(fi) if Some(fi) == player => (family::banner(fi), "Your family"),
@@ -1843,6 +2385,21 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lines_costs_and_pays_are_found_and_nothing_else() {
+        let kinds = |s: &str| money_pieces(s).into_iter().filter_map(|(p, k)| k.map(|k| (p, k))).collect::<Vec<_>>();
+        // the posting card's line: a cost and a pay
+        assert_eq!(kinds("a works at Oakpit would cost about \u{00a3}39 and earn about \u{00a3}19 a year; Henry was apprenticed in it"), vec![("\u{00a3}39".to_string(), true), ("\u{00a3}19".to_string(), false)]);
+        // a price before its words, and a return as a share
+        assert_eq!(kinds("\u{00a3}351 to build, about 9% a year at today's prices"), vec![("\u{00a3}351".to_string(), true), ("9%".to_string(), false)]);
+        assert_eq!(kinds("Brickworks here: it costs 622, paid by hand, and should return 42% a year."), vec![("622".to_string(), true), ("42%".to_string(), false)]);
+        assert_eq!(kinds("\u{00a3}900 for the freehold, 25 years' rent."), vec![("\u{00a3}900".to_string(), true)]);
+        // a figure that is neither, and the line put back together as it was
+        assert!(kinds("Linbank 7,100 people in 1791").is_empty());
+        let s = "would cost about \u{00a3}39 and earn about \u{00a3}19 a year";
+        assert_eq!(money_pieces(s).into_iter().map(|(p, _)| p).collect::<String>(), s);
+    }
 
     #[test]
     fn a_sailing_is_news_of_its_own_kind() {

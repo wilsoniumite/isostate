@@ -510,7 +510,7 @@ impl Sandbox {
                 (None, Some(list)) if list.is_empty() => "Every method and technique has been found on the island: there is nothing left to find by hand.".to_string(),
                 _ => "Choose an idea, then click a town, or anywhere in its district: it is found there, and spreads from it as any idea does.".to_string(),
             },
-            Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there.".to_string(),
+            Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there. A stake marks the square until then.".to_string(),
             Tool::Works if c[0] == 1 => "Click a works: it is closed at the year's turn, and its cash goes to its owners. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 2 => "Click the land: a university is founded at the year's turn in the town whose district it is, paid for by the treasury. The tool is put down after.".to_string(),
             Tool::Works if c[0] == 3 => "Click in a town's district: its university is closed at the year's turn. The tool is put down after.".to_string(),
@@ -548,7 +548,25 @@ struct MethodChip(String);
 #[derive(Component)]
 struct BuildHere;
 
+/// The People tool shows the Residents view while it is in hand, so the people a click changes
+/// can be seen as they stand (Lexi 33), and puts the view there was before back when it is put
+/// down. (Money and Harvest have no view of what they change.)
+fn tool_view(sb: Res<Sandbox>, mut ov: ResMut<crate::overlay::MapOverlay>, mut before: Local<Option<Option<crate::overlay::Overlay>>>) {
+    use crate::overlay::Overlay;
+    if sb.tool == Tool::People {
+        if before.is_none() {
+            *before = Some(ov.kind);
+            ov.set(Some(Overlay::Residents));
+        }
+    } else if let Some(kind) = before.take() {
+        if ov.kind == Some(Overlay::Residents) {
+            ov.set(kind);
+        }
+    }
+}
+
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, tool_view.run_if(resource_exists::<Sandbox>));
     app.add_systems(PostStartup, setup.run_if(resource_exists::<Sandbox>)).add_systems(
         Update,
         (
@@ -572,7 +590,7 @@ pub fn plugin(app: &mut App) {
 fn setup(mut commands: Commands) {
     // a strip across the screen, 80 px from the top, that centres the tray and
     // takes no pointer itself: only the cards in it keep the pointer off the map
-    commands.spawn((
+    commands.spawn((crate::window_memory::HudTop::default(),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(80.0),
@@ -834,7 +852,8 @@ fn works_list(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: R
 /// The edit's answer goes up as a toast: the line it wrote in the island's
 /// news, with the figure before and after, or why it was refused. An idea's
 /// answer has the ideas asked for again; a town's puts the tool down.
-fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+#[allow(clippy::too_many_arguments)]
+fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>, mut naming: ResMut<crate::naming::Naming>, scripted: Option<Res<crate::script::Script>>) {
     let Some(tool) = sb.sent else { return };
     if game.busy {
         return;
@@ -857,6 +876,10 @@ fn answers(mut sb: ResMut<Sandbox>, game: Res<Game>, data: Res<Data>, live: Res<
             if sb.tool == Tool::Town {
                 sb.tool = Tool::Look;
                 sb.version += 1;
+            }
+            // and the card opens to name it (naming.rs; Lexi 25); not in a script, whose keys are its own
+            if scripted.is_none() {
+                naming.open(crate::naming::Target::Ordered, "");
             }
         }
         // (in the hand's ink and labelled "By hand", from stage 4)
@@ -1132,7 +1155,7 @@ fn works_offered(c: &mut ChildSpawnerCommands, f: &Handle<Font>, sb: &Sandbox) {
                 }
             }
             if let Some(line) = sb.offer_line() {
-                c.spawn(text(f, &line, 12.5, INK));
+                crate::ui::money_line(c, f, &line, 12.5, INK);
                 chip_row(c, |row| chip_button(row, f, "Build it here", false, HAND_INK, BuildHere));
             }
         }

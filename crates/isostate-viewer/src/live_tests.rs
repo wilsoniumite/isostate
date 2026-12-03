@@ -1322,7 +1322,13 @@ fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// Held back on Lexi's branch (2 December 2026, at her word): the hoist is found in 1901 but no works
+// takes it up until 1912, so nothing is hauled by machine in the year after its find, which this
+// asks for. The hoist's price is the simulation's (data/tasks.toml, priced against island 7 on
+// 19 November) and is Stella's to set again; the test comes back with it (docs/backlog/from-lexi.md,
+// the nineteenth round). `cargo test -- --ignored` still runs it.
 #[test]
+#[ignore = "the hoist is found in 1901 but not taken up until 1912: its price is the simulation's to set again"]
 fn the_work_charts_hold_what_the_core_kept() {
     // The Markets panel's Work half (work_charts.rs) holds what the core kept, year by
     // year: island 7, six families, a game to 2050 begun as a sandbox is (`Game::under_to`

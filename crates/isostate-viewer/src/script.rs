@@ -63,7 +63,14 @@
 //!     scroll:PIXELS   scroll the side panel down this far
 //!     card:PIXELS     scroll the card of what was clicked down this far (a
 //!                     town's ideas stand under its rows)
-//!     shot:PATH       save a picture
+//!     shot:PATH       save a picture (cut to --crop, where it is given)
+//!     time:SECONDS    hold the water still at this moment of its clock, as
+//!                     --time does (terrain.rs `WaterClock`); time:off lets it
+//!                     follow the game's clock again
+//!     go:NAME         at the showcase, put the camera on the thing NAME names,
+//!                     as --go does (showcase/find.rs); so one run takes a
+//!                     picture of each of many things:
+//!                     go:a flat beach;time:0.7;frames:8;shot:beach.png;go:the L-bend;shot:bend.png
 //!     rule:NAME=WORD  in a sandbox, press the chip WORD on the Rules tab's row
 //!                     NAME (rule:money.growth=None), opening the tab and the
 //!                     rule first if it must: many rows share None and Double
@@ -157,6 +164,10 @@ enum Step {
     /// the pointer rests on this spot of the map (cursor.rs), or goes back to the mouse
     Hover(Option<(f32, f32)>),
     Look(f32, f32, f32),
+    /// the water held at a moment of its clock, or following the game's
+    Time(Option<f32>),
+    /// at the showcase, the camera on a thing by its name
+    Go(String),
     Scroll(f32),
     /// scroll the card of what was clicked down this far
     Card(f32),
@@ -246,7 +257,7 @@ struct Tally {
 }
 
 #[derive(Resource)]
-struct Script {
+pub struct Script {
     steps: Vec<Step>,
     at: usize,
     /// the step in hand has started and is waiting
@@ -260,6 +271,8 @@ struct Script {
     image: Handle<Image>,
     /// frames left before stopping, once the steps are done
     closing: Option<u32>,
+    /// the part of each picture kept (`--crop`)
+    crop: Option<crate::Crop>,
 }
 
 fn key_code(name: &str) -> Option<KeyCode> {
@@ -280,6 +293,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "3" => KeyCode::Digit3,
         "4" => KeyCode::Digit4,
         "5" => KeyCode::Digit5,
+        "6" => KeyCode::Digit6,
         "a" => KeyCode::KeyA,
         "d" => KeyCode::KeyD,
         "e" => KeyCode::KeyE,
@@ -346,6 +360,13 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 [x, z, d] => Step::Look(*x, *z, *d),
                 _ => return Err(format!("{part}: look takes x,z,distance")),
             },
+            "time" if arg.trim().eq_ignore_ascii_case("off") => Step::Time(None),
+            "time" => match arg.trim().parse::<f32>() {
+                Ok(t) if t.is_finite() && t >= 0.0 => Step::Time(Some(t)),
+                _ => return Err(format!("{part}: time takes the seconds of the water's clock, nought or more, or off")),
+            },
+            "go" if !arg.trim().is_empty() => Step::Go(arg.trim().to_string()),
+            "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" => Step::Card(num("the pixels")?),
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
@@ -401,13 +422,13 @@ pub fn check(script: &str) -> Result<(), String> {
 }
 
 /// Add the scripted run to the app, or say what is wrong with the script.
-pub fn add(app: &mut App, script: &str, size: (u32, u32)) -> Result<(), String> {
+pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Crop>) -> Result<(), String> {
     let steps = parse(script)?;
     // a script that checks what is on screen has each year's build take its meshes' fingerprints
     if steps.iter().any(|s| matches!(s, Step::Scenery(_))) {
         crate::PRINT_YEAR_MESHES.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop })
         .add_systems(PostStartup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>, cams: Query<Entity, With<MainCam>>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -1009,7 +1030,18 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Click(label) => {
                 match find_button(world, &label) {
                     Ok(e) => press(world, sc, e),
-                    Err(why) => println!("script: no click: {why}"),
+                    // the clock had a button for each speed until Lexi 11 put them under one
+                    // word with a step either side: a click on a speed's old button sets that
+                    // speed and plays, and one on Pause stops the clock, as they did
+                    Err(why) => match crate::clock::SPEEDS.iter().find(|s| s.name.eq_ignore_ascii_case(&label)) {
+                        Some(s) => {
+                            let mut tl = world.resource_mut::<Timeline>();
+                            tl.speed = s.rate;
+                            tl.playing = true;
+                        }
+                        None if label.eq_ignore_ascii_case("Pause") => world.resource_mut::<Timeline>().playing = false,
+                        None => println!("script: no click: {why}"),
+                    },
                 }
                 frame = true;
             }
@@ -1193,6 +1225,29 @@ fn step(world: &mut World, sc: &mut Script) {
                 o.dist = d;
                 frame = true;
             }
+            Step::Time(t) => {
+                world.resource_mut::<crate::terrain::WaterClock>().0 = t;
+                match t {
+                    Some(t) => println!("script: time: the water held at {t} seconds"),
+                    None => println!("script: time: the water follows the game's clock"),
+                }
+                frame = true;
+            }
+            Step::Go(words) => {
+                let Some(show) = world.get_resource::<crate::showcase::stage::Showcase>() else {
+                    fail(&format!("go:{words}: go is for the showcase (--showcase)"))
+                };
+                let Some(i) = crate::showcase::find::find(&show.found, &words) else {
+                    fail(&format!("go:{words}: nothing at the showcase is called that; --showcase --list lists everything there"))
+                };
+                let ((x, z), d) = crate::showcase::find::camera_on(&show.found[i]);
+                println!("script: go: {}", crate::showcase::find::full_name(&show.found, i));
+                let y = world::height_at(&world.resource::<Data>().g, x, z).max(0.0);
+                let mut o = world.resource_mut::<Orbit>();
+                o.target = Vec3::new(x, y, z);
+                o.dist = d;
+                frame = true;
+            }
             Step::Scroll(px) => {
                 // as the wheel would, a positive turn of the wheel being up
                 let mut q = world.query_filtered::<(&mut ScrollPosition, &ComputedNode), With<ui::PanelBody>>();
@@ -1340,7 +1395,14 @@ fn step(world: &mut World, sc: &mut Script) {
                             fail(&format!("cannot make {}: {e}", parent.display()));
                         }
                     }
-                    world.spawn(Screenshot::image(sc.image.clone())).observe(save_to_disk(path));
+                    match sc.crop {
+                        None => {
+                            world.spawn(Screenshot::image(sc.image.clone())).observe(save_to_disk(path));
+                        }
+                        Some(crop) => {
+                            world.spawn(Screenshot::image(sc.image.clone())).observe(move |c: On<bevy::render::view::screenshot::ScreenshotCaptured>| crate::write_pictures(&path, std::slice::from_ref(&c.image), Some(crop)));
+                        }
+                    }
                 }
                 done = sc.frames == 0;
                 sc.frames = sc.frames.saturating_sub(1);
@@ -1407,6 +1469,19 @@ mod tests {
         assert_eq!(parse("tab:hand;tab:Rules;tab:families;key:5").unwrap(), [Step::Tab(Some(ui::Tab::Hand)), Step::Tab(Some(ui::Tab::Rules)), Step::Tab(Some(ui::Tab::Family)), Step::Key(KeyCode::Digit5, false)]);
         // steps are parted by semicolons: commas belong to pick and look
         assert!(parse("key:M,key:M").is_err());
+    }
+
+    /// Lexi, 2 December 2026, on making pictures cheaper: many pictures from one run, each of a
+    /// thing at the showcase by its name, with the water held at a moment.
+    #[test]
+    fn the_water_s_moment_and_a_thing_at_the_showcase_are_steps() {
+        assert_eq!(
+            parse("go:a flat beach;time:0.7;frames:8;shot:beach.png;go:The L-bend;time:off").unwrap(),
+            [Step::Go("a flat beach".into()), Step::Time(Some(0.7)), Step::Frames(8), Step::Shot("beach.png".into()), Step::Go("The L-bend".into()), Step::Time(None)]
+        );
+        for bad in ["time:-1", "time:soon", "time:", "go:", "go: "] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

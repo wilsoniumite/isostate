@@ -1064,15 +1064,11 @@ impl Waters {
 }
 
 /// The rivers: water and wet banks, lying on each river's own level (see
-/// rivers.rs). On the new land the lakes are with them, each a sheet of the
-/// rivers' water at its level (newland/ground.rs), so that a lake goes to
-/// steel in the depth of winter with the rivers that feed it.
+/// rivers.rs). On the new land the lakes are drawn apart, in the sea's water
+/// (terrain.rs, `spawn_sea`; Lexi 95), and go to steel in the depth of winter
+/// with the rivers that feed them (main.rs, `seasons`).
 pub fn rivers(g: &Ground, lk: &Look) -> Builder {
-    let mut b = crate::rivers::ribbons(&g.rivers, lk);
-    if let Some(laid) = &g.laid {
-        laid.sheets(&mut b, *lk.water.river);
-    }
-    b
+    crate::rivers::ribbons(&g.rivers, lk)
 }
 
 pub struct Nets {
