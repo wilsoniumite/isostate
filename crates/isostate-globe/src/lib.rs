@@ -1,0 +1,134 @@
+//! A globe of our own (docs/designs/globe.md): a small planet whose land is made
+//! as Dwarf Fortress makes its world, by plates moved through the eras, so that
+//! every place has a past and the rock can be laid down from it.
+//!
+//! This is stage 1: the ball and its grid (`grid`), the plates through the eras
+//! (`plates`), and pictures of both (`picture`). It depends on no crate of ours,
+//! so that the core can depend on it when an area of the globe is played.
+//!
+//! ```no_run
+//! let planet = isostate_globe::make(7, &isostate_globe::Settings::default());
+//! println!("{:.3} of it is land", planet.land_share());
+//! ```
+//!
+//! The same seed and settings give the same planet to the bit, whatever the
+//! number of threads: every parallel loop works out each cell's answer from
+//! the state before it, and every sum is taken in one order.
+
+pub mod grid;
+pub mod noise;
+pub mod picture;
+pub mod plates;
+
+use serde::{Deserialize, Serialize};
+
+pub use grid::Grid;
+pub use plates::{Boundary, Era, Kind, Planet, What, make};
+
+/// The planet's settings. Lengths are in kilometres, times in millions of
+/// years (Myr), speeds in kilometres an era.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    /// The planet's radius: 350 km, so that one area of 240 km crosses about
+    /// 40 degrees of latitude.
+    pub radius_km: f64,
+    /// Cells along a face's side of the grid the plates move on. The plates'
+    /// work is smooth, so it is coarser than the 500 m the land will be held at;
+    /// every field is read at any resolution with `Grid::sample`.
+    pub n: usize,
+    /// Plates at the start.
+    pub plates: usize,
+    /// Eras, the last being today.
+    pub eras: usize,
+    /// The length of an era: only to give the crust its age.
+    pub era_myr: f64,
+    /// Steps of motion in an era.
+    pub steps: usize,
+    /// Share of the surface that is continental crust at the start.
+    pub continental_share: f64,
+    /// Share of the surface that is land today: the sea's level is set to it,
+    /// and in each era of the past to the same share.
+    pub land_share: f64,
+    /// Supercontinents at the start, 1 or 2; 0 lets the seed choose (one, three
+    /// times in five).
+    pub supercontinents: usize,
+    /// Hotspots held still under the moving plates.
+    pub hotspots: usize,
+    /// The slowest and fastest a plate moves at its fastest point, km an era.
+    pub speed_min_km: f64,
+    pub speed_max_km: f64,
+    /// How strongly gathered continents push the plates apart at the start of
+    /// each era: the share of a plate's new heading that points away from the
+    /// continents' middle is this times their gathering (1 when all in one
+    /// place, near 0 when spread round the ball). A toy of the supercontinent
+    /// cycle: a gathered land warms the mantle beneath it, which rises and
+    /// breaks it up.
+    pub disperse: f64,
+    /// Chance that the plate with the most continent splits at the start of an
+    /// era (the first era always splits it: the supercontinent breaks).
+    pub split_chance: f64,
+    /// A collision belt's half-width: crust thickened by a collision is spread
+    /// over a bell this wide on both sides of the suture.
+    pub belt_km: f64,
+    /// Share of the continental crust pushed into a collision that thickens the
+    /// belt; the rest goes down with the plate beneath or is worn away. The
+    /// belt's crust is held to 65 km.
+    pub belt_keep: f64,
+    /// How far behind the trench the arc of volcanoes stands, and its half-width.
+    pub arc_km: f64,
+    pub arc_width_km: f64,
+    /// Crust added to the arc for each km² of ocean floor that goes down, km.
+    pub arc_yield_km: f64,
+    /// Continental crust stretched in a rift thins by e for each this many km of
+    /// opening; below 22 km it gives way to new ocean floor.
+    pub rift_km: f64,
+    /// Two plates are welded into one when this much continent has met in
+    /// collision between them, km² (a front of 400 km pushed 150 km), counting
+    /// only steps in which at least `weld_step_km2` met: the corners of plates
+    /// sliding past each other do not weld them.
+    pub weld_km2: f64,
+    pub weld_step_km2: f64,
+    /// Thickened crust settles back towards its usual thickness with this
+    /// e-folding time: old belts wear low.
+    pub relax_myr: f64,
+    /// How far the mantle's swells and basins lift and lower the ground, m
+    /// (about; noise some 300 km across, held still under the plates).
+    pub swell_m: f64,
+    /// Crust a hotspot adds at its middle, km an era, and its half-width.
+    pub hotspot_km_per_era: f64,
+    pub hotspot_width_km: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings {
+            radius_km: 350.0,
+            n: 256,
+            plates: 7,
+            eras: 10,
+            era_myr: 50.0,
+            steps: 8,
+            continental_share: 0.36,
+            land_share: 0.30,
+            supercontinents: 0,
+            hotspots: 4,
+            speed_min_km: 50.0,
+            speed_max_km: 140.0,
+            split_chance: 0.5,
+            disperse: 3.0,
+            belt_km: 40.0,
+            belt_keep: 0.5,
+            arc_km: 110.0,
+            arc_width_km: 30.0,
+            arc_yield_km: 4.0,
+            rift_km: 80.0,
+            weld_km2: 60_000.0,
+            weld_step_km2: 400.0,
+            relax_myr: 250.0,
+            swell_m: 500.0,
+            hotspot_km_per_era: 30.0,
+            hotspot_width_km: 20.0,
+        }
+    }
+}

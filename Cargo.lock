@@ -2932,6 +2932,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "isostate-globe"
+version = "0.2.0"
+dependencies = [
+ "rand",
+ "rand_pcg",
+ "rayon",
+ "serde",
+]
+
+[[package]]
 name = "isostate-viewer"
 version = "0.2.0"
 dependencies = [
