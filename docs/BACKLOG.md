@@ -31,12 +31,15 @@ Until the evening of 11 November her notes were taken up as they arrived, usuall
 
 ## In flight
 
-What is out on the evening of 3 December 2026. Every piece of the table of 26 November reached `main` by 27 November; since then `main` has taken only the backlog's pages and Lexi's branch, landed at 19:49 (785f88b; Lexi's notes, below). The design study for people kept by town and age is done: its verdict is under step 2 of the order toward a stable core.
+What is out in the night of 3 to 4 December 2026. Every piece of the table of 26 November reached `main` by 27 November; since then `main` has taken Lexi's branch (785f88b, 3 December at 19:49; Lexi's notes, below) and step 1 of the order toward a stable core: pieces a and c together (b4f36f9) and piece b (29778b8, 4 December), so the game's rules are now the only rules. The design study for people kept by town and age is done: its verdict is under step 2 of the order toward a stable core.
 
 | Piece | Order of work | Branch | State |
 |---|---|---|---|
-| One set of rules, b: the game's rules the only rules (a and c landed together at 22:47, b4f36f9: the Python's 40 files and 8,173 lines out; every year's gate a setting at main's value; no hash moved) | toward a stable core, 1 | `night/g-one-rules-b` | a second builder finishes it (two tests, one content file, the whole suite); lands by itself, every hash taken once |
-| People kept by town and age, pieces 1 and 1b: the births' cause, and the wage against rent, measured on sixteen islands | toward a stable core, 2 | `night/g-people-1`, `-1b` | measured 3 Dec; nothing of them lands; the next pieces wait for b |
+| One set of rules, d: what b left: one file of content with its stages kept as a dial, the pages and comments that still describe the port, a params file that reads back as written, and the viewer's quicker build setting (Lexi's round 23) | toward a stable core, 1 | `night/g-one-rules-d` | building; lands in one batch with S0, S4a and R; moves no hash |
+| People kept by town and age, S0: the cohorts as one value, the flows its methods, readers through one accessor | toward a stable core, 2 | `night/g-people-s0` | building; moves nothing |
+| People kept by town and age, S4a: the cost of living far, computed and read by nothing, to learn whether far squares turn wild or only thin | toward a stable core, 2 | `night/g-people-s4a` | building; moves nothing |
+| People kept by town and age, R: land hands on every land square, in the record and the live game | toward a stable core, 2 | `night/g-people-r` | building; moves `run.bin`'s hash once, for the layer |
+| People kept by town and age, pieces 1 and 1b: the births' cause, and the wage against rent, measured on sixteen islands | toward a stable core, 2 | `night/g-people-1`, `-1b` | measured 3 Dec; nothing of them lands |
 | A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | built 3 Dec (3f9b322, passed); lands with stage 2 |
 | A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | built 3 Dec (d2d8d9c, passed); lands with stage 1 and the knobs |
 | A globe of our own: knobs for players, swept at the ends of their ranges and drawn | beside the order: on stage 2's branch | `night/g-globe-knobs` | building; land this branch, which holds stages 1 and 2 |
@@ -100,7 +103,7 @@ Her question of 3 December (at the foot) was how to order the work so as to come
 
 ### 1. One set of rules
 
-The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. Built from 3 December by three builders in turn (a, then c, then b). Pieces a and c landed together on 3 December (b4f36f9) and moved no hash; b lands by itself.
+The clean-out's pieces (a) and (b) (below: the Python's files and words gone, the game's rules the only rules), and every rule gated on a year made a switch at `main`'s value (piece 3 of "The first century laid out anew", below). Mechanical; every hash moves once, and every step after it has one thing to prove and not two. Built from 3 December by three builders in turn (a, then c, then b). Pieces a and c landed together on 3 December (b4f36f9) and moved no hash; b landed by itself on 4 December (29778b8) and moved every hash once, for the one order of adding. Before it landed, a paired sweep of 200 islands on each start found no shift in the real wage or the railway of 1900 beyond that order's noise, and the settings a game runs on were found the same as `main`'s to the byte. What b left (one file of content, the pages that still describe the port, a params reader) is piece d.
 
 ### 2. People kept by town and age
 
