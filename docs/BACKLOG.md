@@ -593,6 +593,13 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
 - **The stages,** each ending in pictures: 1, the planet and its plates through the eras; 2, climate; 3, rock by era; 4, erosion, rivers, lakes and ice over the whole planet at 500 m, with its time measured; 5, an area picked, laid flat, and the economy run on it, built switched off; 6, the start page's globe, with the planet's past played as a short film while it is made; 7, the economy reads climate.
 - **For the managing session:** stage 1 was started from a discussion session on 3 December with `go.js` and `noLand`, on `night/g-globe-1` (brief `.claude/night/briefs/globe-1.md`). It moves no hash. Its landing is yours, best together with stage 2 or 3 as one batch.
 - **Stage 1 built** the same day (3f9b322 on `night/g-globe-1`, every check passed): the crate `crates/isostate-globe` with a cube-sphere grid, seven plates through ten eras, and three bytes of past per cell per era. Sixteen of sixteen seeds have three or more landmasses over 10,000 km², mostly three to six continents of 400 to 550 km. The default grid is 256 a side, made in 11 s. Its page is `docs/designs/globe.md`, and the landing adds a line for it to `docs/designs/README.md`. Stage 2, climate, was started at once on `night/g-globe-2` from stage 1's branch (brief `.claude/night/briefs/globe-2.md`). Land `night/g-globe-2`, which holds both stages.
+- **Knobs for players** (her note of 3 December, at the foot). She wants interesting settings that players can play with, and weird globes from extreme values or combinations are fine. What I take it to mean:
+  - every stage names its players' knobs in `docs/designs/globe.md`, each with what it does, its default, its range, and what its ends look like;
+  - a knob may make a strange planet at the ends of its range, but never a crash or a hang;
+  - the start page's globe (stage 6) shows the knobs, which is also her 27 November wish for a start page of island settings.
+  - Candidates: the planet's radius (which squeezes the climates), the land's share, the continental crust, the number of plates, how lively the plates are, the number of eras, the hotspots, one supercontinent or two, the axis's tilt, the world's temperature (hothouse or ice age), the rain, and the squeeze of the sky.
+  - Stage 2's brief was given a note on knobs while it built.
+  - After stage 2, a short piece on the same branch (`night/g-globe-knobs`, brief `.claude/night/briefs/globe-knobs.md`) goes through every knob of stages 1 and 2 at the ends of its range, makes each one safe, and draws one sheet with each knob at low, default and high.
 - **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
 
 ## Towards a release (26 November)
@@ -1217,6 +1224,12 @@ And after the answer:
 > OK, I like it, go ahead
 
 Filed above as "A globe of our own (her notes of 3 December)". Stage 1 was started the same day.
+
+After stage 1's pictures, with stage 2 building:
+
+> Also, make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes
+
+Filed above under "Knobs for players".
 
 **3 December 2026, after trying Lexi's branch.**
 
