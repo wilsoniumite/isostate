@@ -17,7 +17,7 @@
 
 use bevy::math::{Vec2, Vec3};
 
-use super::{NewLand, WET_MARSH};
+use super::NewLand;
 use crate::meshkit::Builder;
 use crate::rivers::River;
 use crate::world::VRES;
@@ -157,6 +157,15 @@ impl NewLand {
         (at(i, j) * (1.0 - tx) + at(i + 1, j) * tx) * (1.0 - ty) + (at(i, j + 1) * (1.0 - tx) + at(i + 1, j + 1) * tx) * ty
     }
 
+    /// A spot's value of `v`, read between the nodes.
+    fn mean_at(&self, x: f32, y: f32, v: &[f32]) -> f32 {
+        let (fx, fy) = ((x * self.fine as f32 - 0.5).clamp(0.0, self.fw as f32 - 1.001), (y * self.fine as f32 - 0.5).clamp(0.0, self.fh as f32 - 1.001));
+        let (i, j) = (fx.floor() as usize, fy.floor() as usize);
+        let (tx, ty) = (fx - i as f32, fy - j as f32);
+        let at = |i: usize, j: usize| v[j * self.fw + i];
+        (at(i, j) * (1.0 - tx) + at(i + 1, j) * tx) * (1.0 - ty) + (at(i, j + 1) * (1.0 - tx) + at(i + 1, j + 1) * tx) * ty
+    }
+
     /// The level of lake `id` (its number plus 1, as the nodes have it), in metres.
     fn lake_level(&self, id: u8) -> f32 {
         self.lakes.get(id as usize - 1).map_or(0.0, |l| l.level)
@@ -181,8 +190,11 @@ pub struct Laid {
     /// the rivers' beds were cut. Nothing reads it yet but the tests: it is
     /// what the thresholds will be written in when they are put into metres.
     pub metres: Vec<f32>,
-    /// Per vertex: 1 on marsh, falling to 0 off it. Nothing reads it yet: the
-    /// land's classes will (the design's stage 3).
+    /// Per vertex: 1 on marsh as it is drawn, falling to 0 off it: the
+    /// simulation's marsh, less what lies low by an open sea, where the
+    /// waves would make it a beach (`marsh.rs`). The ground's mesh carries
+    /// it to the shader, which paints the marsh (terrain.rs); the land's
+    /// classes do not read it yet (the design's stage 3).
     pub marsh: Vec<f32>,
     /// Per square of the vertex grid (`gh - 1` rows of `gw - 1`): 0, or the
     /// lake whose sheet of water lies over it plus 1.
@@ -194,6 +206,9 @@ pub struct Laid {
     /// Per cell: the record calls it water (the sea or a lake), and it holds
     /// dry ground all the same: a lake's shore, the land behind a tideway.
     pub shore_cell: Vec<bool>,
+    /// the sea's shore drawn smooth, finer than the mesh (`shore`): the ground's and the sea's
+    /// shaders draw the water's edge from it (none with `ISOSTATE_OLD_SHORE`: `shore_unless_old`)
+    pub sea_shore: super::shore::Shore,
 }
 
 impl Laid {
@@ -220,12 +235,20 @@ impl Laid {
     /// surface, as a height under nought: a lake is water as the sea is, so
     /// every rule that keeps a tree, a field, a house or a works off ground
     /// that is not "dry enough" keeps it out of a lake without being told
-    /// that there are lakes.
+    /// that there are lakes. And on the sea's side of its smooth shore
+    /// (`sea_shore`), which is drawn as water however high the mesh is there,
+    /// it is under the tide, a little deeper the further out: no tree or house
+    /// stands in the water of an inlet the shore has widened.
     pub fn asked(&self, h: f32, x: f32, z: f32) -> f32 {
-        match self.lake_over(h, x, z) {
+        let h = match self.lake_over(h, x, z) {
             Some(surface) => h - surface - LAKE_UNDER,
             None => h,
+        };
+        if self.sea_shore.w == 0 {
+            return h;
         }
+        let s = self.sea_shore.at(x, z);
+        if s < 0.0 { h.min(0.1 * s) } else { h }
     }
 
     /// How far a spot is from the water of the nearest lake, in cells: under
@@ -274,7 +297,34 @@ pub struct Made {
 
 /// The core's lines as the viewer's rivers: from where each first carries
 /// `MIN_FLOW`, at the core's width, its water at the core's level.
-pub fn rivers(l: &NewLand) -> Vec<River> {
+pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
+    let core = core_rivers(l);
+    let mut out = core.clone();
+    // the bends drawn shallower than the core grew them, as many of them and where they were
+    // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
+    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
+    for rv in out.iter_mut() {
+        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
+    }
+    // and where a way between two neighbouring cells would now cross a river a different number of
+    // times than the simulation's line does, the line is the core's there: a road is drawn crossing
+    // water only where the simulation has a crossing (newland::on_islands)
+    let land: Vec<bool> = terrain.iter().map(|&t| t > 0).collect();
+    // (the land's own list of them, by the core's rule (`crossings::meeting_places`) and kept:
+    // worked out anew here as well, it was more than half a second of the start, Lexi 112)
+    let middles = l.middles(terrain);
+    let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, middles);
+    if kept > 0 {
+        eprintln!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
+    }
+    // last, a river that flows into another meets it where that one is drawn (as `keep_crossings`
+    // has looked at them; this moves nothing unless its last round put a line back)
+    join_mouths(&mut out);
+    out
+}
+
+/// The core's lines as the viewer's rivers, as the core drew them.
+fn core_rivers(l: &NewLand) -> Vec<River> {
     let mut out = Vec::new();
     for line in &l.lines {
         let Some(from) = line.flow.iter().position(|&q| q >= MIN_FLOW) else { continue };
@@ -292,6 +342,565 @@ pub fn rivers(l: &NewLand) -> Vec<River> {
         out.push(River { swing: vec![0.0; pts.len()], pts, half, level, mouth: line.end == super::End::Sea, coast: len });
     }
     out
+}
+
+/// Wherever the straight way between two neighbouring land cells' meeting
+/// places would meet the rivers drawn otherwise than it meets the core's lines
+/// (a river crossed a different number of times), or meets two rivers at once
+/// (where the way's course round a bend depends on how they lie along it), the
+/// drawn lines are put back on the core's about there, with a short fade
+/// either side, and the ways are looked at again. The lines are looked at
+/// with the rivers' mouths joined (`join_mouths`), as they are drawn, and
+/// where a river's mouth is put back, so is the river it flows into. The
+/// number of ways it was done at.
+pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, land: &[bool], middles: &[(f32, f32)]) -> usize {
+    use std::collections::{BTreeMap, BTreeSet};
+    let land_at = |c: usize| land.get(c).copied().unwrap_or(false);
+    // the segments of every river by the cells they touch
+    let buckets = |rivers: &[River]| {
+        let mut b: Vec<Vec<(u32, u32)>> = vec![Vec::new(); w * h];
+        for (r, rv) in rivers.iter().enumerate() {
+            for (i, seg) in rv.pts.windows(2).enumerate() {
+                let (lo, hi) = (seg[0].min(seg[1]), seg[0].max(seg[1]));
+                for y in (lo.y.floor().max(0.0) as usize)..=(hi.y.floor().max(0.0) as usize).min(h - 1) {
+                    for x in (lo.x.floor().max(0.0) as usize)..=(hi.x.floor().max(0.0) as usize).min(w - 1) {
+                        b[y * w + x].push((r as u32, i as u32));
+                    }
+                }
+            }
+        }
+        b
+    };
+    let crosses = |a: Vec2, b: Vec2, p: Vec2, q: Vec2| {
+        let d = |u: Vec2, v: Vec2, t: Vec2| (v - u).perp_dot(t - u);
+        (d(a, b, p) > 0.0) != (d(a, b, q) > 0.0) && (d(p, q, a) > 0.0) != (d(p, q, b) > 0.0)
+    };
+    // how many times each river crosses the way a-b, looking in the cells it runs through
+    let counts = |rivers: &[River], bk: &[Vec<(u32, u32)>], cells: &[usize], a: Vec2, b: Vec2| {
+        let mut seen = BTreeSet::new();
+        let mut n: BTreeMap<u32, usize> = BTreeMap::new();
+        for &c in cells {
+            for &(r, i) in &bk[c] {
+                if seen.insert((r, i)) {
+                    let pts = &rivers[r as usize].pts;
+                    if crosses(a, b, pts[i as usize], pts[i as usize + 1]) {
+                        *n.entry(r).or_default() += 1;
+                    }
+                }
+            }
+        }
+        n
+    };
+    let core_bk = buckets(core);
+    let mut kept = 0;
+    for _round in 0..4 {
+        // the lines looked at as they are drawn: a river that flows into another meets it where
+        // that one now runs, and the few points before its mouth move with it, so a mouth moved
+        // onto the other bank of a way crosses it (`join_mouths`; on island 2 the way from cell
+        // 5783 to 5902 crossed a stream's last length so, and the simulation has no crossing there)
+        let into = join_mouths(drawn);
+        let drawn_bk = buckets(drawn);
+        let mut at: Vec<Vec<Vec2>> = vec![Vec::new(); drawn.len()];
+        for a in (0..w * h).filter(|&c| land_at(c)) {
+            let (x, y) = ((a % w) as isize, (a / w) as isize);
+            for (dx, dy) in isostate_core::crossings::FORWARD {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h {
+                    continue;
+                }
+                let b = ny as usize * w + nx as usize;
+                if !land_at(b) {
+                    continue;
+                }
+                let cells = [a, b, y as usize * w + nx as usize, ny as usize * w + x as usize];
+                let (pa, pb) = (Vec2::new(middles[a].0, middles[a].1), Vec2::new(middles[b].0, middles[b].1));
+                let (d, c) = (counts(drawn, &drawn_bk, &cells, pa, pb), counts(core, &core_bk, &cells, pa, pb));
+                if d != c || (c.len() >= 2 && d.keys().any(|r| drawn[*r as usize].pts != core[*r as usize].pts)) {
+                    let mid = (pa + pb) * 0.5;
+                    for &r in d.keys().chain(c.keys()) {
+                        at[r as usize].push(mid);
+                        // (and where its mouth is about there, the river it flows into with it: the
+                        // two put back on the core's lines meet there, and joining moves neither)
+                        if let Some(m) = into[r as usize] {
+                            if drawn[r as usize].pts.last().is_some_and(|e| e.distance(mid) < 1.5) {
+                                at[m].push(mid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let mut fixed = false;
+        for (r, mids) in at.into_iter().enumerate() {
+            let (rv, orig) = (&mut drawn[r], &core[r]);
+            if rv.pts.len() != orig.pts.len() {
+                continue;
+            }
+            for mid in mids {
+                let near: Vec<usize> = (0..rv.pts.len()).filter(|&i| orig.pts[i].distance(mid) < 1.5 || rv.pts[i].distance(mid) < 1.5).collect();
+                let (Some(&first), Some(&last)) = (near.first(), near.last()) else { continue };
+                if (first..=last).all(|i| rv.pts[i] == orig.pts[i]) {
+                    continue;
+                }
+                let fade = 8;
+                for i in first.saturating_sub(fade)..(last + fade + 1).min(rv.pts.len()) {
+                    let k = if i < first { (first - i) as f32 / fade as f32 } else if i > last { (i - last) as f32 / fade as f32 } else { 0.0 };
+                    rv.pts[i] = orig.pts[i] + (rv.pts[i] - orig.pts[i]) * k.clamp(0.0, 1.0);
+                }
+                kept += 1;
+                fixed = true;
+            }
+        }
+        if !fixed {
+            break;
+        }
+    }
+    kept
+}
+
+/// How far a river's bends swing out from its smoothed course, as a share of
+/// how far the core's meanders took them. 1 is the core's own line.
+pub const BEND_AMPLITUDE: f32 = 0.65;
+
+/// Pull a line part of the way back to its own smoothed course: each point to
+/// `amp` of its distance from a Gaussian mean of the line about it, eight
+/// widths of the water either way. That is longer than a bend (the core's
+/// grow some 15 widths long), so the bends stay where they are and as many,
+/// only shallower, and shorter than the river's long sweeps, which stay.
+/// Within two such reaches of either end the pull fades to nothing, so a
+/// river still meets the sea, a lake or the river it flows into where it did.
+pub fn damp_bends(pts: &mut [Vec2], half: &[f32], amp: f32) {
+    let n = pts.len();
+    if n < 5 || amp >= 1.0 {
+        return;
+    }
+    let mut s = vec![0.0f32; n];
+    for i in 1..n {
+        s[i] = s[i - 1] + pts[i].distance(pts[i - 1]);
+    }
+    let total = s[n - 1];
+    let old = pts.to_vec();
+    let mut lo = 0usize;
+    for i in 0..n {
+        let sigma = (16.0 * half.get(i).copied().unwrap_or(0.02)).max(0.06);
+        let reach = 3.0 * sigma;
+        while lo < i && s[lo] < s[i] - reach {
+            lo += 1;
+        }
+        let (mut sum, mut wsum) = (Vec2::ZERO, 0.0f32);
+        let mut j = lo;
+        while j < n && s[j] <= s[i] + reach {
+            let d = (s[j] - s[i]) / sigma;
+            let w = (-0.5 * d * d).exp();
+            sum += old[j] * w;
+            wsum += w;
+            j += 1;
+        }
+        let base = sum / wsum.max(1e-9);
+        let from_end = s[i].min(total - s[i]);
+        let k = amp + (1.0 - amp) * (1.0 - (from_end / (2.0 * reach)).clamp(0.0, 1.0));
+        pts[i] = base + (old[i] - base) * k;
+    }
+}
+
+/// A river that flows into another ends where that one now runs: its last
+/// point is moved onto the nearest point of the other's line as drawn, and
+/// the few before it eased after it, so no gap or overlap of water is left
+/// where they meet. Which river each flows into, so met (none for one that
+/// reaches the sea or ends in a lake).
+pub fn join_mouths(rivers: &mut [River]) -> Vec<Option<usize>> {
+    let mut into = vec![None; rivers.len()];
+    for i in 0..rivers.len() {
+        if rivers[i].mouth {
+            continue;
+        }
+        let Some(&end) = rivers[i].pts.last() else { continue };
+        let mut best: Option<(f32, Vec2, usize)> = None;
+        for (j, other) in rivers.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            for &q in &other.pts {
+                let d = q.distance_squared(end);
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, q, j));
+                }
+            }
+        }
+        // (only a river that ends near another's line: one that ends in a lake is left as it is)
+        let Some((d2, onto, j)) = best.filter(|b| b.0.sqrt() < 0.6) else { continue };
+        into[i] = Some(j);
+        let shift = onto - end;
+        if d2 < 1e-10 {
+            continue;
+        }
+        let pts = &mut rivers[i].pts;
+        let n = pts.len();
+        let ease = 6.min(n - 1);
+        for back in 0..=ease {
+            let w = 1.0 - back as f32 / (ease as f32 + 1.0);
+            pts[n - 1 - back] += shift * w;
+        }
+    }
+    into
+}
+
+/// Whether node `n` is the sea's (under the sea and under no lake).
+fn sea_node(l: &NewLand, n: usize) -> bool {
+    l.height[n] < 0.0 && l.lake[n] == 0
+}
+
+/// The narrow ways of the sea kept open as they are drawn (Lexi's note 69, on
+/// her branch `contrib/lexi`: "the rendering of the edges between inlets and
+/// land currently favours land too much for narrow water pathways, showing
+/// land bridges where the game clearly still expects boats to pass through").
+/// Where the sea goes on from one node to the next only corner to corner, with
+/// land on the other two corners, the kernel draws the corner where they meet
+/// as land, and the sea's way is shut by a bridge of it. Every such way that the
+/// ground as drawn shuts is cut to a shallow channel, the vertices within three
+/// quarters of a vertex of the line between the two nodes' middles lowered to
+/// a metre under the tide. The ground round a land cell's middle is left as it
+/// was, so where its roads meet stays dry. The number of ways so opened.
+pub fn open_straits(l: &NewLand, hgt: &mut [f32], gw: usize, gh: usize, terrain: &[u8]) -> usize {
+    let (fw, fh) = (l.fw as isize, l.fh as isize);
+    let res = VRES as f32;
+    let per_node = res / l.fine as f32;
+    let floor = units(-1.0);
+    let mut kept = vec![false; gw * gh];
+    for (c, &(mx, my)) in l.middles(terrain).iter().enumerate() {
+        if terrain[c] == 0 {
+            continue;
+        }
+        let (vx, vy) = ((mx * res) as isize, (my * res) as isize);
+        for y in vy.max(0)..=(vy + 1).min(gh as isize - 1) {
+            for x in vx.max(0)..=(vx + 1).min(gw as isize - 1) {
+                kept[y as usize * gw + x as usize] = true;
+            }
+        }
+    }
+    let sea = |i: isize, j: isize| i >= 0 && j >= 0 && i < fw && j < fh && sea_node(l, (j * fw + i) as usize);
+    // the ground as drawn between vertices, in vertices
+    let drawn = |hgt: &[f32], x: f32, y: f32| {
+        let (x, y) = (x.clamp(0.0, (gw - 1) as f32), y.clamp(0.0, (gh - 1) as f32));
+        let (i, j) = ((x as usize).min(gw - 2), (y as usize).min(gh - 2));
+        let (tx, ty) = (x - i as f32, y - j as f32);
+        let h = |a: usize, b: usize| hgt[b * gw + a];
+        (h(i, j) * (1.0 - tx) + h(i + 1, j) * tx) * (1.0 - ty) + (h(i, j + 1) * (1.0 - tx) + h(i + 1, j + 1) * tx) * ty
+    };
+    let mut opened = 0;
+    for j in 0..fh {
+        for i in 0..fw {
+            if !sea(i, j) {
+                continue;
+            }
+            for dy in [-1, 1] {
+                // the sea goes on corner to corner only: the two nodes beside the corner are land
+                if !sea(i + 1, j + dy) || sea(i + 1, j) || sea(i, j + dy) {
+                    continue;
+                }
+                let a = Vec2::new((i as f32 + 0.5) * per_node, (j as f32 + 0.5) * per_node);
+                let b = Vec2::new((i as f32 + 1.5) * per_node, (j as f32 + dy as f32 + 0.5) * per_node);
+                if (0..=16).all(|q| {
+                    let p = a.lerp(b, q as f32 / 16.0);
+                    drawn(hgt, p.x, p.y) < 0.0
+                }) {
+                    continue;
+                }
+                opened += 1;
+                let (x0, x1) = ((a.x.min(b.x) - 1.0).floor().max(0.0) as usize, ((a.x.max(b.x) + 1.0).ceil() as usize).min(gw - 1));
+                let (y0, y1) = ((a.y.min(b.y) - 1.0).floor().max(0.0) as usize, ((a.y.max(b.y) + 1.0).ceil() as usize).min(gh - 1));
+                let ab = b - a;
+                for vy in y0..=y1 {
+                    for vx in x0..=x1 {
+                        let p = Vec2::new(vx as f32, vy as f32);
+                        let t = ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+                        let k = vy * gw + vx;
+                        // (a vertex either side of its line: the narrow water round it had its shores
+                        // rounded first, `smooth_narrow_shores`)
+                        if p.distance(a + ab * t) <= 0.75 && !kept[k] {
+                            hgt[k] = hgt[k].min(floor);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    opened
+}
+
+/// How far under the tide the ground under the sea as drawn stands at least, in metres
+/// (`level_under_drawn_sea`).
+pub const UNDER_DRAWN_SEA: f32 = -0.4;
+/// How high over the tide the ground may stand where the drawn shore crosses the mesh, in metres.
+pub const AT_DRAWN_SHORE: f32 = 0.05;
+
+/// The ground under the sea as it is drawn (Lexi 102: "The shape of the water is great but the
+/// heightmap is wrong"). The shore is drawn from a field finer than the mesh (shore.rs). Where
+/// narrow water goes from node to node corner-wise, the mesh's vertex at the corner, between two
+/// dry nodes and two wet, stood a metre over the tide under the drawn water; the ground painted the
+/// water there on the rise, and the water ran up and down along its course. Now every vertex under
+/// the drawn sea is set at least `UNDER_DRAWN_SEA` under the tide, so the sea's level sheet lies
+/// over it; and a vertex of the land beside one is kept low enough that, where the drawn shore
+/// crosses the mesh between the two, the ground stands no more than `AT_DRAWN_SHORE` over the tide,
+/// so the water the ground paints at the edge is level with the sea's. A shore over deep water may
+/// rise steeply all the same: the deeper the water's vertex, the higher the land's may stand. Where
+/// a land cell's roads meet stays dry: of the square of vertices it stands in, those under the drawn
+/// sea go down only as far as leaves the meeting place at the building line (or as high as it was,
+/// if lower), and the others are left as they were. With the shore drawn as before
+/// (`ISOSTATE_OLD_SHORE`) nothing is changed. The number of vertices lowered.
+pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: &[u8], hgt: &mut [f32], gw: usize, gh: usize) -> usize {
+    use rayon::prelude::*;
+    if shore.w == 0 {
+        return 0;
+    }
+    let res = VRES as f32;
+    let sd: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| shore.at((k % gw) as f32 / res, (k / gw) as f32 / res)).collect();
+    let (under, line) = (units(UNDER_DRAWN_SEA), units(AT_DRAWN_SHORE));
+    // where land cells' roads meet: the square of vertices each stands in, and how much of the
+    // meeting place's height each vertex makes
+    let mut keep = vec![false; gw * gh];
+    let mut squares = Vec::new();
+    for (c, &(mx, my)) in l.middles(terrain).iter().enumerate() {
+        if terrain[c] == 0 {
+            continue;
+        }
+        let (gx, gy) = (mx * res, my * res);
+        let (vx, vy) = ((gx as usize).min(gw - 2), (gy as usize).min(gh - 2));
+        let (fx, fy) = (gx - vx as f32, gy - vy as f32);
+        let square = [(vy * gw + vx, (1.0 - fx) * (1.0 - fy)), (vy * gw + vx + 1, fx * (1.0 - fy)), ((vy + 1) * gw + vx, (1.0 - fx) * fy), ((vy + 1) * gw + vx + 1, fx * fy)];
+        for &(k, _) in &square {
+            keep[k] = true;
+        }
+        squares.push(square);
+    }
+    let mut lowered = 0;
+    // (the ground as it came here, after the rivers' beds were cut: nothing below is raised over it)
+    let entry = hgt.to_vec();
+    // (Lexi 108) the vertices so lowered come up toward the tide the nearer the drawn shore they
+    // lie, from `under` a vertex's width out to the tide at the shore: lowered all alike, the mesh
+    // between one and the land vertex beside it fell under the tide well before the drawn shore,
+    // and the ground there was drawn under the tide with no water over it, dry, some 18% of the
+    // spots by the shore. A vertex under the drawn sea that was deeper is left as deep.
+    let width = 1.0 / res;
+    for k in 0..gw * gh {
+        if sd[k] < 0.0 && hgt[k] > under && !keep[k] {
+            hgt[k] = hgt[k].min(under * (-sd[k] / width).min(1.0));
+            lowered += 1;
+        }
+    }
+    // (a meeting place stays at the building line, or as high as it was if it was lower)
+    for square in &squares {
+        let wet: f32 = square.iter().filter(|&&(k, _)| sd[k] < 0.0).map(|&(_, w)| w).sum();
+        if wet <= 1e-4 {
+            continue;
+        }
+        let stood: f32 = square.iter().map(|&(k, w)| w * hgt[k]).sum();
+        let dry: f32 = square.iter().filter(|&&(k, _)| sd[k] >= 0.0).map(|&(k, w)| w * hgt[k]).sum();
+        let to = ((stood.min(0.05) - dry) / wet).max(under);
+        for &(k, _) in square {
+            if sd[k] < 0.0 && hgt[k] > to {
+                hgt[k] = to;
+                lowered += 1;
+            }
+        }
+    }
+    // the land beside the drawn sea: the shore lies at `f` of the way from a water vertex `m` to
+    // this one, where the mesh stands at hgt[m] + f (hgt[k] - hgt[m]); that is kept to `line`, and
+    // (Lexi 108) no lower than the tide where the land vertex stood high enough for it as it came
+    // here: so the ground does not dip under the tide on the land's side of the drawn shore, dry,
+    // where this levelling itself would have put it there. Nothing is raised over the height it
+    // came with: not over the simulation's, nor out of a river's bed.
+    let was = hgt.to_vec();
+    for k in 0..gw * gh {
+        if sd[k] < 0.0 || keep[k] {
+            continue;
+        }
+        let (i, j) = ((k % gw) as isize, (k / gw) as isize);
+        let mut cap = f32::MAX;
+        let mut floor = f32::MIN;
+        for (di, dj) in [(-1isize, -1isize), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+            let (x, y) = (i + di, j + dj);
+            if x < 0 || y < 0 || x >= gw as isize || y >= gh as isize {
+                continue;
+            }
+            let m = y as usize * gw + x as usize;
+            // (a water vertex held up for a meeting place asks nothing of its neighbours)
+            if sd[m] >= 0.0 || was[m] >= line {
+                continue;
+            }
+            let f = (-sd[m] / (sd[k] - sd[m])).max(1e-3);
+            cap = cap.min(was[m] + (line - was[m]) / f);
+            floor = floor.max(was[m] - was[m] / f);
+        }
+        if hgt[k] > cap {
+            hgt[k] = cap;
+            lowered += 1;
+        }
+        if hgt[k] < floor {
+            hgt[k] = floor.min(cap.max(floor)).min(entry[k]);
+        }
+    }
+    lowered
+}
+
+/// How far under the tide the sea's floor is smoothed, in metres: nothing shallower is touched,
+/// so no shore moves.
+pub const SMOOTH_BELOW: f32 = -2.0;
+
+/// The sea's floor smoothed (Lexi 93: "The smoothing of the ground from the island to the absolute
+/// ground of the ocean is a bit comical, smooth it out simply"). The core's nodes are 500 m apart,
+/// and where its shelf ends the floor fell from one to the next to the deep: drawn, an underwater
+/// cliff that followed the mesh's squares, a saw-toothed dark line round every coast. Every vertex
+/// more than `SMOOTH_BELOW` under the tide takes the average of the floor round it, some two cells
+/// across (the land counted as at the tide), no shallower than that; the shallows and the shore
+/// are as the core has them.
+pub fn smooth_sea_floor(metres: &[f32], hgt: &mut [f32], gw: usize, gh: usize) {
+    const R: usize = 4;
+    let deep: Vec<bool> = metres.iter().map(|&m| m < SMOOTH_BELOW).collect();
+    if !deep.iter().any(|&d| d) {
+        return;
+    }
+    // a box blur along each axis, twice, of the floor with the land at the tide
+    let mut a: Vec<f32> = hgt.iter().map(|&h| h.min(0.0)).collect();
+    let mut b = vec![0.0f32; a.len()];
+    let blur = |from: &[f32], to: &mut [f32], along_x: bool| {
+        let (n, m) = if along_x { (gh, gw) } else { (gw, gh) };
+        for line in 0..n {
+            let at = |i: usize| if along_x { line * gw + i } else { i * gw + line };
+            let mut sum = 0.0;
+            let mut count = 0usize;
+            for i in 0..=R.min(m - 1) {
+                sum += from[at(i)];
+                count += 1;
+            }
+            for i in 0..m {
+                to[at(i)] = sum / count as f32;
+                if i + R + 1 < m {
+                    sum += from[at(i + R + 1)];
+                    count += 1;
+                }
+                if i >= R {
+                    sum -= from[at(i - R)];
+                    count -= 1;
+                }
+            }
+        }
+    };
+    for _ in 0..2 {
+        blur(&a, &mut b, true);
+        blur(&b, &mut a, false);
+    }
+    let floor = units(SMOOTH_BELOW);
+    for k in 0..hgt.len() {
+        if deep[k] {
+            hgt[k] = a[k].min(floor);
+        }
+    }
+}
+
+/// Which side of the tide the core's nodes about vertex `k` lie on: +1 all dry, -1 all under the
+/// sea, 0 some of each, where the shore runs. (A vertex at a node's middle has that node about it;
+/// one on a node's edge, the nodes that meet there.)
+fn tide_side(l: &NewLand, k: usize, gw: usize) -> i8 {
+    let per = VRES / l.fine.max(1);
+    let about = |v: usize, most: usize| if v % per == per / 2 { (v / per, v / per) } else { ((v / per).saturating_sub(1).min(most - 1), (v / per).min(most - 1)) };
+    let ((i0, i1), (j0, j1)) = (about(k % gw, l.fw), about(k / gw, l.fh));
+    let hs = [(i0, j0), (i1, j0), (i0, j1), (i1, j1)].map(|(i, j)| l.height[j * l.fw + i]);
+    if hs.iter().all(|&h| h > 0.0) {
+        1
+    } else if hs.iter().all(|&h| h <= 0.0) {
+        -1
+    } else {
+        0
+    }
+}
+
+/// A vertex's ground, eased from `was` to `h`, kept on the side of the tide its nodes are on
+/// (`tide_side`), or on the shore the side it was drawn on: never pushed under it on the dry side,
+/// nor raised over it on the wet (and never raised where it was lower already, as a river's bed
+/// has it).
+fn keep_side(h: f32, was: f32, side: i8) -> f32 {
+    // (a vertex on the shore stays on the side of the tide it was drawn on: no land comes up and
+    // no water spreads where the core has none, and the shore's line between vertices is all that
+    // moves, which is what rounds its teeth)
+    let side = if side == 0 { if was > 0.0 { 1 } else { -1 } } else { side };
+    match side {
+        1 => h.max(was.min(units(0.05))),
+        _ => h.min(was.max(0.0)).min(0.0),
+    }
+}
+
+/// The band about the tide where narrow water's shores are smoothed, in metres.
+const NARROW_BAND: (f32, f32) = (-4.0, 3.0);
+
+/// The shores of narrow water rounded (Lexi 97: "thin bits of water is very angular along the
+/// edges"). The core's nodes are 500 m squares, and where the sea or a tideway is only a node or
+/// two wide its banks are the squares' own steps, a saw edge either side of the water. Round every
+/// node of the sea with land within two nodes on two opposite sides, the vertices whose ground
+/// lies in `NARROW_BAND` of the tide are eased toward their neighbours, twice, with the vertex
+/// itself weighted most: the teeth are rounded off and the water keeps its course. The squares
+/// that land cells' meeting places stand in are left as they were, so where roads meet stays dry.
+/// The number of vertices so eased.
+pub fn smooth_narrow_shores(l: &NewLand, metres: &[f32], hgt: &mut [f32], gw: usize, gh: usize, terrain: &[u8]) -> usize {
+    let (fw, fh) = (l.fw as isize, l.fh as isize);
+    let per = VRES / l.fine.max(1);
+    let land = |i: isize, j: isize| i >= 0 && j >= 0 && i < fw && j < fh && !sea_node(l, (j * fw + i) as usize);
+    let near_land = |i: isize, j: isize, di: isize, dj: isize| (1..=2).any(|s| land(i + s * di, j + s * dj));
+    let mut zone = vec![false; gw * gh];
+    for j in 0..fh {
+        for i in 0..fw {
+            if !sea_node(l, (j * fw + i) as usize) {
+                continue;
+            }
+            let narrow = [(1, 0), (0, 1), (1, 1), (1, -1)].iter().any(|&(di, dj)| near_land(i, j, di, dj) && near_land(i, j, -di, -dj));
+            if !narrow {
+                continue;
+            }
+            // the node's vertices and two more round them
+            let (cx, cy) = (i as usize * per + per / 2, j as usize * per + per / 2);
+            let r = per + 2;
+            for y in cy.saturating_sub(r)..=(cy + r).min(gh - 1) {
+                for x in cx.saturating_sub(r)..=(cx + r).min(gw - 1) {
+                    zone[y * gw + x] = true;
+                }
+            }
+        }
+    }
+    // where land cells' roads meet is not touched
+    let res = VRES as f32;
+    for (c, &(mx, my)) in l.middles(terrain).iter().enumerate() {
+        if terrain[c] == 0 {
+            continue;
+        }
+        let (vx, vy) = ((mx * res) as usize, (my * res) as usize);
+        for y in vy..=(vy + 1).min(gh - 1) {
+            for x in vx..=(vx + 1).min(gw - 1) {
+                zone[y * gw + x] = false;
+            }
+        }
+    }
+    // (a node's middle keeps the core's height: the teeth are in the vertices between nodes)
+    let middle = |k: usize| (k % gw) % per == per / 2 && (k / gw) % per == per / 2;
+    let eased: Vec<usize> = (0..gw * gh).filter(|&k| zone[k] && !middle(k) && metres[k] > NARROW_BAND.0 && metres[k] < NARROW_BAND.1 && k % gw > 0 && k % gw < gw - 1 && k / gw > 0 && k / gw < gh - 1).collect();
+    // a vertex whose nodes all lie on one side of the tide stays on it: only those between a
+    // dry node and a wet one may cross, so the shore still runs where the core has it, and only
+    // its teeth are rounded (+1 dry, -1 wet, 0 between)
+    let side: Vec<i8> = eased.iter().map(|&k| tide_side(l, k, gw)).collect();
+    for _ in 0..2 {
+        let was: Vec<f32> = eased
+            .iter()
+            .zip(&side)
+            .map(|(&k, &side)| {
+                let n = [k - 1, k + 1, k - gw, k + gw];
+                let d = [k - gw - 1, k - gw + 1, k + gw - 1, k + gw + 1];
+                keep_side((4.0 * hgt[k] + 2.0 * n.iter().map(|&m| hgt[m]).sum::<f32>() + d.iter().map(|&m| hgt[m]).sum::<f32>()) / 16.0, hgt[k], side)
+            })
+            .collect();
+        for (&k, v) in eased.iter().zip(was) {
+            hgt[k] = v;
+        }
+    }
+    eased.len()
 }
 
 /// A bed for each river: every vertex of the squares of the mesh that the
@@ -414,16 +1023,46 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let res = VRES as f32;
     let at = |k: usize| ((k % gw) as f32 / res, (k / gw) as f32 / res);
     let t0 = std::time::Instant::now();
+    // the cells' meeting places, which the narrow shores, the rivers and the sea's shore all read,
+    // before any of them (`NewLand::middles` keeps them, and two at once would wait on each other)
+    l.middles(terrain);
     let metres: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.metres_at(at(k).0, at(k).1)).collect();
-    let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
-    let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] == WET_MARSH)).collect();
-    let mut hgt: Vec<f32> = metres.iter().map(|&m| units(m)).collect();
-    let t_lay = t0.elapsed();
+    // the sea's shore wants only the ground as laid, so it is worked out beside all that comes
+    // before the levelling under it, on a core of its own where there is one (Lexi 112)
+    let (sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
+        || super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh))),
+        || {
+            let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
+            // the marsh as drawn: all of it inland, and by the sea only where the sea is sheltered (marsh.rs)
+            let drawn = super::marsh::marsh(l).drawn;
+            let marsh: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.mean_at(at(k).0, at(k).1, &drawn)).collect();
+            let mut hgt: Vec<f32> = metres.iter().map(|&m| units(m)).collect();
+            smooth_sea_floor(&metres, &mut hgt, gw, gh);
+            let narrow = smooth_narrow_shores(l, &metres, &mut hgt, gw, gh, terrain);
+            if narrow > 0 {
+                eprintln!("water: the shores of narrow water smoothed at {narrow} vertices");
+            }
+            let t_lay = t0.elapsed();
 
+            let t1 = std::time::Instant::now();
+            let rivers = rivers(l, terrain);
+            let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
+            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
+            bed(&rivers, &mut hgt, gw, gh);
+            let straits = open_straits(l, &mut hgt, gw, gh, terrain);
+            if straits > 0 {
+                eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");
+            }
+            (floodplain, marsh, hgt, rivers, t_lay, t1.elapsed())
+        },
+    );
+    // the ground under the sea as it is drawn, level with it
     let t1 = std::time::Instant::now();
-    let rivers = rivers(l);
-    bed(&rivers, &mut hgt, gw, gh);
-    let t_bed = t1.elapsed();
+    let levelled = level_under_drawn_sea(&sea_shore, l, terrain, &mut hgt, gw, gh);
+    if levelled > 0 {
+        eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");
+    }
+    let t_bed = t_bed + t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water
     let t2 = std::time::Instant::now();
@@ -483,7 +1122,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
             shore_cell.iter().filter(|&&s| s).count()
         );
     }
-    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell } }
+    Made { hgt, rivers, floodplain, laid: Laid { gw, gh, metres, marsh, sheet, surface, lake_dist, shore_cell, sea_shore } }
 }
 
 #[cfg(test)]
@@ -515,5 +1154,31 @@ mod tests {
             let back = metres(u);
             assert!((back - m).abs() < 0.02 + 2e-4 * m.abs(), "{m} m is drawn at {u} and read back as {back} m");
         }
+    }
+}
+
+#[cfg(test)]
+mod bend_tests {
+    use super::*;
+
+    #[test]
+    fn damped_bends_keep_their_number_and_their_ends_and_swing_less() {
+        // a river 0.04 of a cell wide and 24 cells long, its bends 16 widths long (0.64 of a cell)
+        // and swinging three widths (0.12) either side of its course
+        let pts: Vec<Vec2> = (0..=2400).map(|i| {
+            let x = i as f32 * 0.01;
+            Vec2::new(x, 0.12 * (x * std::f32::consts::TAU / 0.64).sin())
+        }).collect();
+        let half = vec![0.02; pts.len()];
+        let mut d = pts.clone();
+        damp_bends(&mut d, &half, 0.5);
+        // the ends where they were
+        assert!(d[0].distance(pts[0]) < 1e-5 && d[d.len() - 1].distance(pts[pts.len() - 1]) < 1e-5);
+        // as many bends: the line crosses its course as often
+        let crossings = |p: &[Vec2]| p.windows(2).filter(|w| (w[0].y > 0.0) != (w[1].y > 0.0)).count();
+        assert_eq!(crossings(&d), crossings(&pts));
+        // and half as wide in the middle
+        let swing = |p: &[Vec2]| p[600..1800].iter().map(|q| q.y.abs()).fold(0.0f32, f32::max);
+        assert!((swing(&d) - 0.06).abs() < 0.01, "{}", swing(&d));
     }
 }

@@ -232,6 +232,10 @@ pub struct Standing {
     pub back: Option<(i64, usize)>,
     /// the edit that would be taken back, while there is one
     pub last: Option<Last>,
+    /// every town's name and every family's surname as the simulation has them
+    /// now, which an edit by hand may have changed (naming.rs)
+    pub town_names: Vec<String>,
+    pub surnames: Vec<String>,
 }
 
 /// A year's end as the thread sends it.
@@ -346,6 +350,9 @@ pub struct Live {
     /// far), until `game::pump` puts them in `Months`, where the months that
     /// come are added after them
     pub months_kept: Option<Months>,
+    /// when the game began (`Save::started`): the saved game's own mark, which a new game on the
+    /// same island does not share, and by which the player's name for it is kept (`saves::names`)
+    pub started: u64,
 }
 
 /// How going on with a saved game went.
@@ -729,13 +736,13 @@ pub fn trade_goods(c: &iso::content::Content) -> Vec<Vec<usize>> {
 pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage: u32, old_land: bool) -> Result<Replay, String> {
     let rules = iso::params::Rules::Game;
     let mut game = Game::under_to(rules, seed, families, 0, iso::save::content_last_year(rules))?;
-    let mut P = game.sim.params.clone();
-    P.tree.stage = stage;
-    P.towns.mean_hands = true;
+    let mut params = game.sim.params.clone();
+    params.tree.stage = stage;
+    params.towns.mean_hands = true;
     if old_land {
-        P.land = Default::default();
+        params.land = Default::default();
     }
-    game.sim = iso::sim::start(&P, game.rules.content());
+    game.sim = iso::sim::start(&params, game.rules.content());
     let mut board = Board::new(&game.sim);
     for _ in 0..advance + 1 {
         if game.over() {
@@ -859,7 +866,12 @@ fn standing(game: &Game, begun: &[usize], back: Option<&Back>) -> Standing {
         _ => 0.0,
     };
     let waiting_works = game.waiting.iter().filter_map(works_square);
-    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()) }
+    // and the square of a town ordered by hand, founded at the year's end: its stake says a town will
+    // be settled there (Lexi 25)
+    let town_ordered = s.st.pp_found_next;
+    let town_names = s.st.town_name.clone();
+    let surnames = s.st.families.iter().map(|f| f.surname.clone()).collect();
+    Standing { waiting: game.waiting.clone(), promised, pegs: begun.iter().copied().chain(waiting_works).chain(town_ordered).collect(), back: back.map(Back::at), last: back.and_then(|b| b.last.clone()), town_names, surnames }
 }
 
 /// The square a works is to stand on by this order: a family's works, or one
@@ -1021,6 +1033,10 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
         Edit::Discover { tech, town: t } => format!("By hand: {tech} found in {}", town(*t)),
         Edit::Rule { name, value } => format!("By hand: the rule {name} set to {value}"),
         Edit::FoundTown { cell } => format!("By hand: a town ordered on square {cell}"),
+        // NAMES (Lexi 22 and 25)
+        Edit::RenameTown { town: t, name } => format!("By hand: {} renamed {name}", town(*t)),
+        Edit::RenameFamily { name, .. } => format!("By hand: a family renamed {name}"),
+        Edit::NameOrderedTown { name } => format!("By hand: the town ordered to be called {name}"),
         Edit::Pin { idea, year, when } => format!("By hand: {idea} {} {year}", if *when == isostate_core::edits::PinWhen::In { "pinned to" } else { "held back until" }),
         // TOWN-FLOW-HAND (town_flow.rs)
         Edit::Forbid { town: t, method } => format!("By hand: {} turned off in {}", (n.method)(method), town(*t)),
@@ -1311,6 +1327,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<Cmd>();
     let (tx_msg, rx_msg) = mpsc::channel::<Msg>();
+    let started = game.started;
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || run_thread(game, cursor, learnt, saver, saved, begun, rx_cmd, tx_msg))
@@ -1336,6 +1353,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
         kept,
         unread,
         months_kept: Some(months_kept),
+        started,
     };
     Ok((r, live, view))
 }

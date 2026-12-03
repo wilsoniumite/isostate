@@ -569,8 +569,15 @@ pub fn found_towns(st: &mut State, C: &Content, P: &Params, year: i64, events: &
     }
     // tests and scenarios: a town ordered at a given cell is founded whatever its district
     if let Some(cell) = st.pp_found_next.take() {
+        let named = st.pp_found_name.take();
         if st.catch[cell] >= 0 {
             let t = open_town(st, C, P, cell, st.catch[cell] as usize, year);
+            // a name given by hand takes the place of the one drawn (which is still drawn, so
+            // that what follows draws as it would have)
+            if let Some(name) = named {
+                st.used_names.insert(name.clone());
+                st.town_name[t] = name;
+            }
             st.pp_gave[t] = year;
             return vec![t];
         }

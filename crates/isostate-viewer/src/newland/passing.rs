@@ -64,7 +64,7 @@ const CLIMB: f32 = 16.0;
 /// way between two cells. It lets a line round the end of a lake or the head
 /// of a gorge that fills the edge of its cell, and cut the corner where two
 /// of its cells meet only at one.
-const MARGIN: usize = 4;
+pub(crate) const MARGIN: usize = 4;
 /// Standing water (the sea, a tideway, a lake), for each cell of length.
 const WATER: f32 = 40.0;
 /// Ground too low to build on (the tide's edge), the square next to standing

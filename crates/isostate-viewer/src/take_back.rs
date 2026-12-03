@@ -7,8 +7,9 @@
 //!
 //! The chips: "Take back the last edit" in the tray's second row, beside Run
 //! on, with a muted line under the tray's tools saying where the island would
-//! go back to and before what ("The island goes back to January 1791,
-//! before: By hand: Melbourne's people, 19,380 to 9,690."); and "Take it
+//! go back to and before what ("Your last edit: Melbourne's people, 19,380 to
+//! 9,690. Taking it back puts the island back to January 1791."; until Lexi 36
+//! it began "The island goes back to", and read as being about the tool in hand); and "Take it
 //! back" on the cards that carry a hand's edit, while that edit is the last:
 //! a town's ideas card after a discovery there (town_ideas.rs) and a rule's
 //! row on the Rules tab after it was set by hand (rulebook.rs). Every one of
@@ -87,7 +88,10 @@ pub fn date_of(back: (i64, usize)) -> String {
 /// The muted line under the tray while there is something to take back.
 pub fn tray_line(s: &Standing) -> Option<String> {
     let (back, last) = (s.back?, s.last.as_ref()?);
-    Some(format!("The island goes back to {}, before: {}.", date_of(back), last.said.trim_end_matches('.')))
+    // (said as the last edit's, so that it is not read as being about the tool in hand: Lexi 36)
+    let said = last.said.trim_end_matches('.');
+    let said = said.strip_prefix("Ordered by hand: ").or_else(|| said.strip_prefix("By hand: ")).unwrap_or(said);
+    Some(format!("Your last edit: {said}. Taking it back puts the island back to {}.", date_of(back)))
 }
 
 /// The edit that would be taken back, while there is one.
@@ -156,6 +160,10 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
         }
         // GROUND-BRUSH (ground.rs)
         Edit::Ground { kind, lay, squares, .. } => crate::ground::before_words(*kind, *lay, squares, &at, &near),
+        // NAMES (naming.rs)
+        Edit::RenameTown { town: t, name } => format!("{} was renamed {name}", town(*t)),
+        Edit::RenameFamily { family, name } => format!("the {}s were renamed the {name}s", s.st.families.get(*family).map_or("family", |f| f.surname.as_str())),
+        Edit::NameOrderedTown { name } => format!("the town ordered was named {name}"),
     }
 }
 
@@ -176,6 +184,8 @@ fn may_take_back(tl: &Timeline, data: &Data, live: &Live, game: &Game, running: 
 #[allow(clippy::too_many_arguments)]
 fn press(
     q: Query<&Interaction, (Changed<Interaction>, With<TakeBackChip>)>,
+    keys: Res<ButtonInput<KeyCode>>,
+    note: Option<Res<crate::note::NoteLine>>,
     mut undo: ResMut<Undo>,
     mut tl: ResMut<Timeline>,
     data: Res<Data>,
@@ -185,7 +195,15 @@ fn press(
     mut toasts: ResMut<Toasts>,
     time: Res<Time>,
 ) {
-    if !q.iter().any(|i| *i == Interaction::Pressed) {
+    // Ctrl+Z (Cmd+Z on a Mac) is the tray's chip pressed (Lexi 23), unless a note is being typed
+    let undo_key = keys.just_pressed(KeyCode::KeyZ)
+        && keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight, KeyCode::SuperLeft, KeyCode::SuperRight])
+        && !note.is_some_and(|n| n.open());
+    if !undo_key && !q.iter().any(|i| *i == Interaction::Pressed) {
+        return;
+    }
+    // (a second press while the first is out is let be)
+    if undo.out() {
         return;
     }
     let now = time.elapsed_secs();
@@ -217,7 +235,8 @@ fn send(mut undo: ResMut<Undo>, live: Res<Live>, game: Res<Game>) {
 }
 
 /// The answer: a toast in the hand's ink, or the refusal in red.
-fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>) {
+#[allow(clippy::too_many_arguments)]
+fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<Live>, mut toasts: ResMut<Toasts>, time: Res<Time>, mut picked: ResMut<crate::Picked>) {
     let Some(at) = undo.sent else { return };
     if game.busy || game.answered <= at {
         return;
@@ -228,6 +247,9 @@ fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<
         Some((true, line)) if line.starts_with("Taken back") => {
             let said = taken_back_words(&undo.to, &undo.before);
             toasts.say("hand", &said, &when, time.elapsed_secs());
+            // the ring of the last click, which was very likely where the edit was made, goes with
+            // it: it no longer marks anything done (Lexi 24)
+            (picked.what, picked.at) = (None, None);
             println!("sandbox: {when}: {said}");
         }
         Some((_, why)) => {
@@ -255,12 +277,12 @@ mod tests {
         let edit = Edit::People { town: 3, factor: 0.5 };
         s.back = Some((1790, 0));
         s.last = Some(Last { edit: edit.clone(), said: "By hand: Melbourne's people, 19,380 to 9,690".into(), before: "Melbourne's people were halved".into() });
-        assert_eq!(tray_line(&s).unwrap(), "The island goes back to January 1791, before: By hand: Melbourne's people, 19,380 to 9,690.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: Melbourne's people, 19,380 to 9,690. Taking it back puts the island back to January 1791.");
         assert_eq!(last_edit(&s), Some(&edit));
         // five months into 1791, and an answer that ends in a full stop already
         s.back = Some((1790, 5));
         s.last.as_mut().unwrap().said = "Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.".into();
-        assert_eq!(tray_line(&s).unwrap(), "The island goes back to June 1791, before: Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: a works (brickworks) at 31, 40, at the year's turn, in January 1792. Taking it back puts the island back to June 1791.");
         assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791: the island stands as it did before Melbourne's people were halved, and runs on from there without it.");
         // with no copy the edit is not offered, whatever was last said
         s.back = None;

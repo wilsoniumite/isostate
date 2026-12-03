@@ -279,3 +279,23 @@ fn a_line_across_each_island_holds_together_and_keeps_to_its_cells() {
         }
     }
 }
+
+/// Lexi 76: a train goes on at a junction. Three lines meet where a branch leaves the row: the
+/// trains' lines each end there, and each end there meets the other two.
+#[test]
+fn the_lines_at_a_junction_meet_for_the_trains() {
+    let mut track = row(4, 1, 14);
+    track.extend((0..4).map(|y| (7, y)));
+    let (r, g, cen) = made_up(|p| 2.0 + 0.3 * p.x, |_| false, 0.0, &track);
+    let ry = rails::year(&r, &g, &cen, 0);
+    let paths = crate::trains::rail_paths_of(&ry);
+    let joins = crate::trains::joins(&paths);
+    let ends: Vec<_> = (0..paths.len()).flat_map(|p| [0, 1].map(move |e| (p, e))).collect();
+    let met: Vec<_> = ends.iter().filter(|&&(p, e)| !joins[p][e].is_empty()).collect();
+    for (p, path) in paths.iter().enumerate() {
+        eprintln!("line {p}: from {:.2},{:.2} to {:.2},{:.2}, {:.1} long; meets {:?} at its start and {:?} at its end", path.pts[0].x, path.pts[0].z, path.pts[path.pts.len() - 1].x, path.pts[path.pts.len() - 1].z, path.len, joins[p][0], joins[p][1]);
+    }
+    assert_eq!(paths.len(), 3, "the row and the branch make three lines");
+    assert_eq!(met.len(), 3, "one end of each line is at the junction");
+    assert!(met.iter().all(|&&(p, e)| joins[p][e].len() == 2), "each end at the junction meets the other two");
+}

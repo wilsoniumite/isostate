@@ -113,6 +113,33 @@ pub struct Ground {
     pub worn: crate::network::Worn,
     /// The roads' courses, fixed the year each is first drawn (`road_course`).
     pub courses: crate::road_course::Courses,
+    /// A row of squares each of one kind of ground to its straight edges (the showcase's
+    /// swatches); none in a game.
+    pub squares: Squares,
+}
+
+/// A row of squares of ground, each of one kind to its straight edges: what a spot in one is
+/// drawn as is read at the square's middle, so neither its parcels' own lines nor the wood's
+/// and the heath's lobes cross its edge (the showcase's swatches; Lexi, 3 December 2026: the
+/// ground types should look like a grid "in this one case"). `side` 0 is none.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Squares {
+    /// the row's first corner and its far corner, in cells
+    pub lo: Vec2,
+    pub hi: Vec2,
+    /// each square's side, in cells
+    pub side: f32,
+}
+
+impl Squares {
+    /// The middle of the square a spot lies in, if it lies in one.
+    pub fn middle(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        if self.side <= 0.0 || x < self.lo.x || z < self.lo.y || x >= self.hi.x || z >= self.hi.y {
+            return None;
+        }
+        let snap = |v: f32, lo: f32| lo + ((v - lo) / self.side).floor() * self.side + 0.5 * self.side;
+        Some((snap(x, self.lo.x), snap(z, self.lo.y)))
+    }
 }
 
 /// Land height in world units (one unit = one 2 km cell) from the stored elevation byte.
@@ -360,7 +387,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default() }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default() }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.
@@ -882,6 +909,82 @@ pub fn open_shares(r: &Replay, k: usize, c: usize) -> [f32; 4] {
     out
 }
 
+/// The farm hands a town has, as a share of its people: on the settled island
+/// in 1750 the record's farm labour comes to about a fifth of the people, and
+/// at Landfall that is what the colony's people are taken to work.
+pub const HANDS_A_HEAD: f32 = 0.2;
+/// The hands a cell's land fit to farm takes before it is all fields: ten a
+/// cell (4 km2) where all of it is fit, the frontier rule's `full`, "about
+/// what the settled island has on its land in 1750" (the core's
+/// docs/rules/frontier.md).
+pub const HANDS_FULL: f32 = 10.0;
+
+/// Fill places in their order, each up to its room, with `hands` until they
+/// are spent: the share of each place's room that is filled.
+pub fn fill(order: &[usize], room: &[f32], hands: f32, out: &mut [f32]) {
+    let mut left = hands;
+    for &c in order {
+        if left <= 0.0 {
+            break;
+        }
+        let r = room[c];
+        if r <= 0.0 {
+            continue;
+        }
+        let take = left.min(r);
+        out[c] = (take / r).clamp(0.0, 1.0);
+        left -= take;
+    }
+}
+
+/// How much of each cell's land fit to farm is drawn as fields in year `k`,
+/// 0 to 1: from the towns' people, not the record's farm labour (Lexi's notes
+/// 58 and 66). Each town's hands (`HANDS_A_HEAD` of its people) work the cells
+/// of its own market area nearest it by the way to market (the record's way
+/// cost, the Reach view's figure), each up to `HANDS_FULL` times its share fit
+/// to farm, until they are spent; the cells beyond are wild. So a colony of a
+/// few thousand is a clearing round its town, and a settled island of 135,000
+/// is fields wherever it can be farmed.
+///
+/// Why not the record's labour: on island 7 from Landfall in 1759 it comes to
+/// about 101,800 hands against 9,253 people, laid almost evenly over the island
+/// (docs/backlog/from-lexi.md, the first question for Stella), so it does not
+/// say where the colony's people are. On the settled island the two agree.
+pub fn settled(r: &Replay, k: usize, shares: &[[f32; 4]]) -> Vec<f32> {
+    let n = r.n;
+    let mut out = vec![0.0f32; n];
+    let (Some(catch), Some(dist)) = (r.catch.get(k * n..(k + 1) * n), r.dist.get(k * n..(k + 1) * n)) else {
+        return vec![1.0; n];
+    };
+    if r.n_towns == 0 || r.town_pop.is_empty() {
+        return vec![1.0; n];
+    }
+    let room: Vec<f32> = shares.iter().map(|s| HANDS_FULL * (s[0] + s[1])).collect();
+    for t in 0..r.n_towns {
+        let people = r.town_pop.get(k * r.n_towns + t).copied().unwrap_or(0.0);
+        if people <= 0.0 {
+            continue;
+        }
+        let mut order: Vec<usize> = (0..n).filter(|&c| catch[c] as usize == t + 1).collect();
+        order.sort_by_key(|&c| (dist[c], c));
+        fill(&order, &room, HANDS_A_HEAD * people, &mut out);
+    }
+    out
+}
+
+/// What the land a cell's hands do not reach is drawn as: this share wood, the rest heath.
+pub const UNWORKED_WOOD: f32 = 0.65;
+
+/// A cell's shares of arable, pasture, wood and heath as drawn: its arable and
+/// pasture as far as the towns' people reach it (`settled`), the rest of them
+/// woods and heath. Until 29 November 2026 every farmed cell was drawn all
+/// fields; on 29 November its fields followed the record's farm labour.
+pub fn worked_shares(s: [f32; 4], keep: f32) -> [f32; 4] {
+    let keep = keep.clamp(0.0, 1.0);
+    let wild = (s[0] + s[1]) * (1.0 - keep);
+    [s[0] * keep, s[1] * keep, s[2] + wild * UNWORKED_WOOD, s[3] + wild * (1.0 - UNWORKED_WOOD)]
+}
+
 /// Decide every parcel's class for year k. Towns, works, diggings and derelict
 /// ground lie where the patchwork rule of `pick_class` puts them, cell by cell.
 /// The open land that rule leaves is shared out again: the mix of arable,
@@ -893,7 +996,9 @@ pub fn open_shares(r: &Replay, k: usize, c: usize) -> [f32; 4] {
 pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
     let l = &g.land;
     let n = l.at.len();
-    let shares: Vec<[f32; 4]> = (0..r.n).map(|c| open_shares(r, k, c)).collect();
+    let raw: Vec<[f32; 4]> = (0..r.n).map(|c| open_shares(r, k, c)).collect();
+    let keep = settled(r, k, &raw);
+    let shares: Vec<[f32; 4]> = raw.iter().zip(&keep).map(|(s, &kp)| worked_shares(*s, kp)).collect();
     let mut class = vec![SEA; n];
     let mut under = vec![SEA; n];
     // how far each parcel's ranks stand inside what makes a wood of it, and a
@@ -946,6 +1051,12 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
         } else {
             under[i]
         };
+        // in a cell the towns' people do not wholly reach, a wild parcel's open spots (between its
+        // woods and its heath) are open ground and not a farmed field with its strips and hedges:
+        // nobody has fenced them (Lexi 66)
+        if (class[i] == WOOD || class[i] == HEATH) && keep.get(c).is_some_and(|&kp| kp < 1.0) {
+            under[i] = HEATH;
+        }
     }
     let field = timed("year's wood and heath", || land_field(l, &class, &lean));
     // the small closes round the towns founded since the record began
@@ -1690,6 +1801,9 @@ pub struct Place {
 }
 
 pub fn place_at(g: &Ground, fx: f32, fy: f32) -> Place {
+    // (in one of the showcase's squares, everything but the snow is read at its middle)
+    let snow = height_at(g, fx, fy) > summer_snow_line(fx, fy);
+    let (fx, fy) = g.squares.middle(fx, fy).unwrap_or((fx, fy));
     let (bl, pc, _) = fields::parcel(Vec2::new(fx, fy));
     let l = &g.land;
     let (qx, qz) = edge_warp(fx, fy);
@@ -1701,7 +1815,7 @@ pub fn place_at(g: &Ground, fx: f32, fy: f32) -> Place {
         tx: (u - i).clamp(0.0, 1.0),
         ty: (v - j).clamp(0.0, 1.0),
         fray: edge_fray(fx, fy),
-        snow: height_at(g, fx, fy) > summer_snow_line(fx, fy),
+        snow,
     }
 }
 
@@ -1762,8 +1876,14 @@ pub fn glade(x: f32, z: f32, deep: f32) -> f32 {
     let n = 0.5 + 0.5 * (0.7 * vnoise(qx * 3.7, qz * 3.7, 435) + 0.3 * vnoise(qx * 9.1, qz * 9.1, 437));
     let open = fields::smoothstep(0.0, 0.07, n - (0.66 + (0.8 - 0.66) * deep));
     let ride = 1.0 - fields::smoothstep(0.012, 0.03, vnoise(qx * 1.3 + 5.5, qz * 1.3 + 2.5, 439).abs());
-    open.max(ride * deep)
+    open.max(RIDE * ride * deep)
 }
+
+/// How open a ride through a wood is, painted and kept clear of trees (`glade`):
+/// faint, so that it is a lighter trace in the floor and the trees half fill it,
+/// not a pale track (Lexi 64 and 70). The same number is in terrain.wesl.
+/// Until 30 November 2026 it was 1.
+pub const RIDE: f32 = 0.3;
 
 /// How far above the tree line a spot of height `h` is, 0 to 1. Over the last
 /// climb to the snow that lies on the mountain all summer the woods thin out
@@ -1877,6 +1997,25 @@ pub fn pick_class(r: &Replay, k: usize, c: usize, u255: f32) -> u8 {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    #[test]
+    fn the_towns_hands_fill_the_nearest_cells_first_and_no_land_is_lost() {
+        // three cells by the way to market, with room for 10, 5 and 10 hands; 12 hands fill the
+        // first, two fifths of the second, and none of the third
+        let mut out = vec![0.0; 3];
+        fill(&[0, 1, 2], &[10.0, 5.0, 10.0], 12.0, &mut out);
+        assert_eq!(out, vec![1.0, 0.4, 0.0]);
+        // a cell of no land to farm takes no hands and is passed over
+        let mut out = vec![0.0; 3];
+        fill(&[0, 1, 2], &[0.0, 5.0, 10.0], 7.0, &mut out);
+        assert_eq!(out, vec![0.0, 1.0, 0.2]);
+        // what is not fields is wood and heath, and nothing of a cell is lost
+        let s = [0.5, 0.3, 0.2, 0.0];
+        let drawn = worked_shares(s, 0.25);
+        assert!((drawn.iter().sum::<f32>() - s.iter().sum::<f32>()).abs() < 1e-6);
+        assert!((drawn[0] - 0.125).abs() < 1e-6 && (drawn[1] - 0.075).abs() < 1e-6);
+        assert_eq!(worked_shares(s, 1.0), s);
+    }
+
     use super::*;
 
     /// A made-up island of 14 squares by 12: sea round the rim, the land in

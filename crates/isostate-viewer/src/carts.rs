@@ -728,12 +728,30 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert!(shown(&mut w), "the ribbons were never laid");
-        // and the clock turned on to a year not built: the carts and the ribbons stay on the roads drawn
-        w.resource_mut::<crate::Timeline>().t = last as f32;
-        let mut calm = 0.0f64;
-        for _ in 0..3 {
-            calm = calm.max(run(&mut w));
+        // and laid again, the view taken to another scale, which lays them afresh: the lesser of the
+        // two longest frames is kept, as for the turns above. (A cost of the laying's own shows in
+        // both; a frame the machine held back for other work, as a test among hundreds side by side
+        // may be, shows in one: this check failed now and then in full runs on a machine of four
+        // cores at 2 to 3 ms, and passed alone.) The ribbons laid before stay on screen while the
+        // new ones are laid, so the frames are run for long enough to take the laying in, some
+        // ten times the 20 ms it takes.
+        w.resource_mut::<MapOverlay>().scale = Some(Scale { lo: 1.0, hi: 2000.0, log: true });
+        let mut again = 0.0f64;
+        for _ in 0..40 {
+            again = again.max(run(&mut w));
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
+        let opened = opened.min(again);
+        // and the clock turned on to a year not built: the carts and the ribbons stay on the roads
+        // drawn (the lesser of two runs of three frames, as above)
+        w.resource_mut::<crate::Timeline>().t = last as f32;
+        let mut calm = [0.0f64; 2];
+        for c in calm.iter_mut() {
+            for _ in 0..3 {
+                *c = c.max(run(&mut w));
+            }
+        }
+        let calm = calm[0].min(calm[1]);
         assert_eq!(g.courses.kept_ways(), found, "a road's way was found on the main thread");
         assert_eq!(w.resource::<Roads>().year(), Some(k));
         eprintln!("the carts' and the Traffic view's systems on the main thread: {longest:.3} ms at most a frame with the view shut and at the turns, {handed:.1} ms the frame a year's {} carts go out, {opened:.3} ms at most a frame while the ribbons were laid off it, {calm:.3} ms a frame after; {found} ways found off it", carts(&mut w));

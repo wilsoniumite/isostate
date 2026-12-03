@@ -262,6 +262,14 @@ pub enum Edit {
     /// over, in the order it passed them. Carried out at once; what follows
     /// is the rules' own, from the next year's review of the land.
     Ground { kind: Ground, lay: bool, size: u8, squares: Vec<usize> },
+    // NAMES (Lexi's notes 22 and 25, on her branch `contrib/lexi`):
+    /// A town standing given another name. Carried out at once.
+    RenameTown { town: usize, name: String },
+    /// A family given another surname. Carried out at once.
+    RenameFamily { family: usize, name: String },
+    /// The town ordered by hand this year (`FoundTown`) given its name before
+    /// it is founded; it is founded under it at the year's end. At once.
+    NameOrderedTown { name: String },
 }
 
 /// What a pin asks of its idea.
@@ -480,6 +488,16 @@ pub fn carry_out(sim: &mut Sim, edit: &Edit) -> Result<String, String> {
         Edit::FoundTown { cell: c } => {
             cell = Some(*c);
             found_town(sim, *c)?
+        }
+        Edit::RenameTown { town, name } => {
+            let said = rename_town(sim, *town, name)?;
+            cell = sim.st.town_node.get(*town).copied();
+            said
+        }
+        Edit::RenameFamily { family, name } => rename_family(sim, *family, name)?,
+        Edit::NameOrderedTown { name } => {
+            cell = sim.st.pp_found_next;
+            name_ordered_town(sim, name)?
         }
         Edit::BuildWorks { method, cell: c } => {
             let (said, f) = build_works(sim, method, *c)?;
@@ -792,6 +810,79 @@ fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usiz
         sim.year
     );
     Ok((title, text, Some(donor)))
+}
+
+// ---------------------------------------------------------------- names (Lexi 22 and 25)
+
+/// The longest name a town or a family may be given, in characters.
+pub const NAME_LONGEST: usize = 32;
+
+/// A name as typed, trimmed and checked: letters (of any alphabet), spaces,
+/// hyphens, apostrophes and full stops, and at least one letter.
+pub fn name_ok(name: &str) -> Result<String, String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !name.chars().any(|c| c.is_alphabetic()) {
+        return Err("a name needs at least one letter".to_string());
+    }
+    if name.chars().count() > NAME_LONGEST {
+        return Err(format!("a name may be at most {NAME_LONGEST} letters long"));
+    }
+    if let Some(c) = name.chars().find(|c| !(c.is_alphabetic() || matches!(c, ' ' | '-' | '\'' | '.'))) {
+        return Err(format!("a name may hold letters, spaces, hyphens and apostrophes, not \"{c}\""));
+    }
+    Ok(name)
+}
+
+/// A name no town on the island has (standing, gone or ordered), but `except`.
+fn town_name_free(st: &State, name: &str, except: Option<usize>) -> Result<(), String> {
+    match st.town_name.iter().position(|n| n.eq_ignore_ascii_case(name)) {
+        Some(t) if Some(t) != except => Err(format!("{} is a town's name already", st.town_name[t])),
+        _ if st.pp_found_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(name)) => Err(format!("{name} is the name of the town ordered already")),
+        _ => Ok(()),
+    }
+}
+
+fn rename_town(sim: &mut Sim, town: usize, name: &str) -> Result<(String, String, Option<usize>), String> {
+    town_ok(sim, town)?;
+    let name = name_ok(name)?;
+    let st = &mut sim.st;
+    let old = st.town_name[town].clone();
+    if old == name {
+        return Err(format!("{old} is called that already"));
+    }
+    town_name_free(st, &name, Some(town))?;
+    st.town_name[town] = name.clone();
+    st.used_names.insert(name.clone());
+    Ok((format!("By hand: {old} is now called {name}"), format!("The town of {old} was given the name {name} by hand. Its people, works and history are as they were."), Some(town)))
+}
+
+fn rename_family(sim: &mut Sim, family: usize, name: &str) -> Result<(String, String, Option<usize>), String> {
+    let name = name_ok(name)?;
+    let st = &mut sim.st;
+    let Some(f) = st.families.get(family) else {
+        return Err(format!("there is no family {family} on the island"));
+    };
+    let old = f.surname.clone();
+    if old == name {
+        return Err(format!("the {old}s are called that already"));
+    }
+    if st.families.iter().enumerate().any(|(i, f)| i != family && f.surname.eq_ignore_ascii_case(&name)) {
+        return Err(format!("the {name}s are a family of the island already"));
+    }
+    st.families[family].surname = name.clone();
+    Ok((format!("By hand: the {old} family is now the {name} family"), format!("The {old}s took the name {name} by hand. What they own and do is as it was."), None))
+}
+
+fn name_ordered_town(sim: &mut Sim, name: &str) -> Result<(String, String, Option<usize>), String> {
+    let name = name_ok(name)?;
+    let st = &mut sim.st;
+    let Some(c) = st.pp_found_next else {
+        return Err("no town is ordered this year to be named".to_string());
+    };
+    town_name_free(st, &name, None)?;
+    st.pp_found_name = Some(name.clone());
+    let (x, y) = (c % st.world.W, c / st.world.W);
+    Ok((format!("By hand: the town ordered at {x}, {y} is to be called {name}"), format!("The town ordered by hand on the square at {x}, {y} is founded at the end of {} as {name}.", sim.year), None))
 }
 
 // ---------------------------------------------------------------- the kind that waits (stage 7a)
