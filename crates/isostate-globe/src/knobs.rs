@@ -131,7 +131,9 @@ pub const KNOBS: [Knob; 15] = [
         key: "land",
         moves: "land_share (the sea's level)",
         unit: "share",
-        low: 0.03,
+        // below a tenth some seeds hold no area of 240 by 168 km that is half
+        // land, and a game could not be placed (0.03 and 0.06 on seeds 1 to 4)
+        low: 0.10,
         default: 0.30,
         high: 0.90,
         whole: false,

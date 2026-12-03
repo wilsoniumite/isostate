@@ -8,6 +8,8 @@
 //! whether a played area was found, and anything wrong (`knobs::faults`). A
 //! run that panics is caught and printed as one. Other modes:
 //!
+//! - `--only KEY` with `--ends`: that knob alone; `--values 0.1,0.2`: those
+//!   values in place of its ends (still clamped into its range);
 //! - `--combos 12`: twelve planets with every knob drawn at random (each at its
 //!   low end, its high end, or anywhere between, a third of the time each),
 //!   combination k on seed k, each against the default of its seed, and a
@@ -193,8 +195,11 @@ fn main() {
         for &seed in &seeds {
             default_secs(seed);
         }
-        for kn in KNOBS.iter() {
-            for v in [kn.low, kn.high] {
+        let only = opt("--only");
+        let values: Option<Vec<f64>> = opt("--values").map(|v| v.split(',').map(|x| x.parse().unwrap()).collect());
+        for kn in KNOBS.iter().filter(|k| only.as_deref().is_none_or(|o| o == k.key)) {
+            let vals = values.clone().unwrap_or_else(|| vec![kn.low, kn.high]);
+            for &v in &vals {
                 for &seed in &seeds {
                     let mut s = base.clone();
                     kn.set(&mut s, v);
