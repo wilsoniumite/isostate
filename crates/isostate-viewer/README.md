@@ -375,6 +375,12 @@ For the water (Lexi, 2 December 2026, on making it cheaper to tweak): `--time 2.
 cargo run -p isostate-viewer -- --advance 100 --view out/coal.png,1850,60,46,0,52,130,markets,price:coal,open:coal
 ```
 
+`--bare` draws the island alone, with no bar, panel, card, label or button over it (`src/bare.rs`; Lexi, 4 December 2026: "launch the map without any windows open so you can take pictures more easily"), for `--view`, `--shot`, a script's `shot:` and the showcase alike; a map view still colours the ground. The interface is still there, laid out and working, and only not drawn, so a script presses it as it always does (`click:`, `tab:`, `chip:`, `decide:` and the rest), and `print` and `map` still say what it shows; `bare:on` and `bare:off` turn it on and off within a script, so one run gives a picture of a card and one of the land alone. In a window the unseen interface still takes the pointer where it would stand, so `--bare` is for pictures more than for play.
+
+```bash
+cargo run -p isostate-viewer -- --sandbox --bare --size 1600x1000 --script "settle;key:M;shot:out/rent-bare.png;bare:off;shot:out/rent.png"
+```
+
 `--describe X,Z` prints what a click at that spot would show and stops; with `--overlay NAME` it adds the line the inspector would add for that view.
 
 For a game, `--advance N` plays N years first, `--demo` has the family build a works and buy some land in the first year, and `--pick x,z` starts with that spot clicked, so the order panel shows:
@@ -444,6 +450,7 @@ That one starts a game thirty years in, closes the opening card, puts off a deci
 | `half:island`, `half:goods`, `half:work` | click a chip of the Markets panel; `print` on the Work half adds a `work:` line for each fifty-year mark the game holds and one for the year on the clock, every figure to four places as its charts hold it ("none" where there is none) and every class of task whether drawn or not; `isostate-core`'s example `work_charts` prints the same lines from the core, to set beside them; and from 1900 a `pay:` line for 1900, each fifty-year mark after it and the year on the clock, with the dials and every figure of the charts of pay to four places |
 | `map[:NOTE]` | let the panels catch up, then print in one line what the map and the Markets panel show |
 | `shot:PATH` | save a picture |
+| `bare:on`, `bare:off` | leave the interface undrawn, so that a picture is of the island alone, or draw it again (see `--bare`) |
 
 A scripted run takes its pictures with `shot:PATH`: `--view`, `--shot` and `--shots` are passed over beside it. Nobody is at a scripted game, so it is not kept and writes over no saved game: `--save FILE` keeps it in a file, and `--keep` in the island's autosave when `ISOSTATE_SAVES` names the folder. Where `ISOSTATE_SAVES` names a folder it goes on with the autosave found there. New game in a scripted run says what it would start instead of starting the program again. The list with what each step does is also at the top of `src/script.rs`.
 

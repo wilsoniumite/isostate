@@ -14,6 +14,7 @@ mod back;
 mod probe;
 // the backlog seen from the help card, with her notes of the day
 mod backlog_seen;
+mod bare;
 mod purse_chart;
 mod boats;
 mod tree_fade;
@@ -148,6 +149,8 @@ struct Args {
     probe: Option<probe::Probe>,
     /// the water painted solid: the sea red, the rivers blue (`--xray`)
     xray: bool,
+    /// nothing of the interface drawn, only the island (`--bare`, bare.rs)
+    bare: bool,
     /// a new live game instead of a recorded run (the default when no run is named)
     new: bool,
     named_run: bool,
@@ -335,6 +338,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        --probe marsh lists the island's marshes, the largest first, and where
   --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
                        picture shows what is water and what is ground painted like it
+  --bare               draw the island alone: no bars, panels, cards, labels or buttons over it.
+                       They are still there, unseen, for a script to press (bare:on and bare:off
+                       turn it on and off within a script)
 
 Pictures and checks with no window:
 
@@ -517,6 +523,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         describe: None,
         probe: None,
         xray: false,
+        bare: false,
         new: false,
         named_run: false,
         seed: 7,
@@ -626,6 +633,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
             "--probe" => { a.probe = Some(probe::Probe::parse(opt, &next(i)?)?); i += 1; }
             "--xray" => a.xray = true,
+            "--bare" => a.bare = true,
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
@@ -1655,6 +1663,7 @@ fn main() {
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(&mut app, args.script.is_some() || timing());
+    bare::add(&mut app, args.bare);
     app.run();
 }
 
@@ -4141,9 +4150,16 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// Lexi, 4 December 2026: the island alone, with nothing of the interface drawn over it.
+    #[test]
+    fn a_run_may_be_bare() {
+        assert!(args("--sandbox --bare --shot a.png").unwrap().bare);
+        assert!(!args("--sandbox --shot a.png").unwrap().bare);
     }
 
     /// Lexi 109: the most frames a second, for one run.

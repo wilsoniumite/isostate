@@ -174,6 +174,8 @@ enum Step {
     /// scroll the card of what was clicked down this far
     Card(f32),
     Shot(String),
+    /// the interface left undrawn, or drawn again (`--bare`, bare.rs)
+    Bare(bool),
     /// a chip of the legend card: an overlay, or none for Plain map and the pill
     Chip(String),
     /// the legend's step through the goods: 1 on, -1 back
@@ -376,6 +378,10 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "scroll" => Step::Scroll(num("the pixels")?),
             "card" => Step::Card(num("the pixels")?),
             "shot" if !arg.is_empty() => Step::Shot(arg.to_string()),
+            "bare" => match crate::bare::word(arg) {
+                Some(on) => Step::Bare(on),
+                None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
+            },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
             "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill")),
             "range" => Step::Range(crate::ranges::Range::parse(arg).ok_or_else(|| format!("{part}: range:year, range:30 or range:all"))?),
@@ -1401,6 +1407,11 @@ fn step(world: &mut World, sc: &mut Script) {
                     }
                 }
             }
+            Step::Bare(on) => {
+                world.insert_resource(crate::bare::Bare(on));
+                println!("script: bare: {}", if on { "the interface is not drawn" } else { "the interface is drawn" });
+                frame = true;
+            }
             Step::Shot(path) => {
                 if !sc.begun {
                     sc.begun = true;
@@ -1496,6 +1507,15 @@ mod tests {
             [Step::Go("a flat beach".into()), Step::Time(Some(0.7)), Step::Frames(8), Step::Shot("beach.png".into()), Step::Go("The L-bend".into()), Step::Time(None)]
         );
         for bad in ["time:-1", "time:soon", "time:", "go:", "go: "] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    /// Lexi, 4 December 2026: the island alone, with nothing of the interface over it, for pictures.
+    #[test]
+    fn the_interface_is_left_undrawn_and_drawn_again_by_steps() {
+        assert_eq!(parse("bare:on;shot:a.png;bare:Off;shot:b.png").unwrap(), [Step::Bare(true), Step::Shot("a.png".into()), Step::Bare(false), Step::Shot("b.png".into())]);
+        for bad in ["bare:", "bare:yes", "bare"] {
             assert!(parse(bad).is_err(), "{bad}");
         }
     }
