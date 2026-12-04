@@ -179,6 +179,14 @@ and so do the first city's pull of opened jobs (`city::pull`) and three facts th
 1900 and the blend after it with the people played, so that a measure of the step can leave this piece out and
 keep the rows.
 
+**The old country's hands a head** (`who_works::old_country`). The settlers' pull compares a living at a port
+with the living abroad, whose 1.5 baskets a head were set when hands were half the people. Counted by age, a young
+colony has fewer hands a head, so the pull reads the port's baskets a hand times the hands a head of an old
+country ([immigration.md](immigration.md), "Like for like"): the stationary people at a bare living, the shape the
+first people of both starts are made at, counted by the table above with the years of school a bare living buys
+and no university or pension. It is computed from the hazards each time it is read, not written down: about one
+in two, the settled island's own share in work in 1750. Only while the hands are counted from the start.
+
 **What eight islands show.** Islands 1 to 8, both starts, to 2050, with the people played and not:
 
 ```bash
