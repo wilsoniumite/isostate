@@ -24,17 +24,26 @@
 //! count is the same however often it is made: every list is sorted.
 //!
 //! What it leaves out, each by a rule and not by a list of names, save the
-//! one list below of modules that read a run ([`READERS`]):
+//! two short lists of modules below ([`READERS`] and [`PLUMBING`]):
 //!
 //! - code under `#[cfg(test)]` or `#[test]`;
 //! - the command line's tools: a module with a command of its own
-//!   (`fn main_with_args`), `main.rs`, `cli.rs` and `lib.rs`, and the modules
-//!   of [`READERS`], which read a finished run and write nothing into one;
+//!   (`fn main_with_args`), `main.rs`, `cli.rs` and `lib.rs`; the modules
+//!   of [`READERS`], which read a finished run and write nothing into one; and
+//!   those of [`PLUMBING`], whose numbers are arithmetic's. A rule was sought
+//!   first: by reach from `sim.rs` every module reaches every other (the run
+//!   reaches the record, the record the sweep), and some rules' modules
+//!   (`landform`, `tree`, `transport`) never take the state to change it;
+//! - a constant used only where a finished run is read: in a function that
+//!   takes a `RunResult` (the years a rule's facts are reported at), or in a
+//!   tool;
 //! - a constant that is not a number (words, rules' names, lists of kinds);
+//!   in a table of words and numbers only the numbers count;
 //! - a code, a size, an index or a step: a constant whose type holds `u8`
 //!   (the state keeps its kinds as bytes), `usize` or `isize`;
+//! - a pattern of bits, written in hex or binary;
 //! - a constant computed from another, or a sentinel: a value that names
-//!   anything (`GOODS_FIELDS.len()`, `i32::MAX`, `(1 << KIND_SHIFT) - 1`);
+//!   anything (`i32::MAX`, `BRANCH_GAP * 2.0`, `(1 << KIND_SHIFT) - 1`);
 //! - a tolerance of the arithmetic: one number written with an exponent and
 //!   smaller than a thousandth (`1e-11`);
 //! - a unit or a scale: a whole number of 100 or more whose name ends in a
@@ -1343,8 +1352,13 @@ pub fn section(now: &Gauge, now_label: &str, base: Option<(&Gauge, &str)>, comma
     );
     let _ = writeln!(
         p,
-        "- **A named number in the rules' code** is a `const` or `static` of a number in a module of `crates/isostate-core/src`, counted as many times as its value has numbers (`[0.65, 0.47, 0.26]` is three, `0.015 / 4.49` is one). Left out, each by a rule: test code; the command line's tools (a module with a command of its own, `main.rs`, `cli.rs`, `lib.rs`) and the modules that read a finished run and write nothing into one ({}: the one list kept by hand); a constant that is not a number; a code, a size, an index or a step (its type holds `u8`, `usize` or `isize`); a value computed from another name, or a sentinel (`i32::MAX`); a tolerance (one number written with an exponent, under a thousandth); a unit or a scale (a whole number of 100 or more whose name ends in `_M`, `_M2` or `_S` or is `METRES`, or a power of two of 256 or more); and the default of a setting, used nowhere but in a struct of settings' impl or in `params.rs`, which is counted once, as the setting.",
-        READERS.iter().map(|r| format!("`{r}`")).collect::<Vec<_>>().join(", ")
+        "- **A named number in the rules' code** is a `const` or `static` in a module of `crates/isostate-core/src`, counted as many times as its value has numbers (`[0.65, 0.47, 0.26]` is three, `0.015 / 4.49` is one, `(\"hay\", 0.5)` is one: words are not numbers)."
+    );
+    let _ = writeln!(
+        p,
+        "- **Left out, each by a rule:** test code; the command line's tools (a module with a command of its own, `main.rs`, `cli.rs`, `lib.rs`); the modules that read a finished run and write nothing into one ({}) and those of plumbing ({}), the two lists kept by hand, since no rule found tells them apart (every module reaches every other, and some rules' modules never take the state to change it); a constant used only where a finished run is read (in a function that takes a `RunResult`, as the years a rule's facts are reported at); a constant that is not a number; a code, a size, an index or a step (its type holds `u8`, `usize` or `isize`); a pattern of bits (written in hex); a value computed from another name, or a sentinel (`i32::MAX`); a tolerance (one number written with an exponent, under a thousandth); a unit or a scale (a whole number of 100 or more whose name ends in `_M`, `_M2` or `_S` or is `METRES`, or a power of two of 256 or more); and the default of a setting, used nowhere but in a struct of settings' impl or in `params.rs`, which is counted once, as the setting.",
+        READERS.iter().map(|r| format!("`{r}`")).collect::<Vec<_>>().join(", "),
+        PLUMBING.iter().map(|r| format!("`{r}`")).collect::<Vec<_>>().join(", ")
     );
     if let Some((b, l)) = base {
         let changes = diff(b, now);
@@ -1369,12 +1383,14 @@ pub fn section(now: &Gauge, now_label: &str, base: Option<(&Gauge, &str)>, comma
             }
             m.iter().map(|(k, v)| format!("{v} {k}")).collect::<Vec<_>>().join(", ")
         };
-        let _ = writeln!(p, "**Gone ({}, {}):** {}.\n", signed(sum(&gone)), kinds(&gone, false), if gone.is_empty() { "none".to_string() } else { gone.iter().map(|c| md_item(c.before.as_ref().unwrap())).collect::<Vec<_>>().join("; ") });
-        let _ = writeln!(p, "**New ({}, {}):** {}.\n", signed(sum(&new)), kinds(&new, true), if new.is_empty() { "none".to_string() } else { new.iter().map(|c| md_item(c.after.as_ref().unwrap())).collect::<Vec<_>>().join("; ") });
+        let head = |word: &str, v: &[&Change], side: bool| if v.is_empty() { format!("**{word}:** none.") } else { format!("**{word} ({}: {}):**", signed(sum(v)), kinds(v, side)) };
+        let list = |v: &[&Change], side: bool| v.iter().map(|c| md_item(if side { c.after.as_ref().unwrap() } else { c.before.as_ref().unwrap() })).collect::<Vec<_>>().join("; ");
+        let _ = writeln!(p, "{}{}\n", head("Gone", &gone, false), if gone.is_empty() { String::new() } else { format!(" {}.", list(&gone, false)) });
+        let _ = writeln!(p, "{}{}\n", head("New", &new, true), if new.is_empty() { String::new() } else { format!(" {}.", list(&new, true)) });
         let _ = writeln!(
             p,
-            "**Counted otherwise ({}):** {}.\n",
-            signed(sum(&recounted)),
+            "**Counted otherwise{}:** {}.\n",
+            if recounted.is_empty() { String::new() } else { format!(" ({})", signed(sum(&recounted))) },
             if recounted.is_empty() {
                 "none".to_string()
             } else {
@@ -1408,9 +1424,19 @@ pub fn section(now: &Gauge, now_label: &str, base: Option<(&Gauge, &str)>, comma
     );
     let _ = writeln!(
         p,
-        "- **The years written as rules and the years written for reading.** A year that gates a rule (`FROM: 1901`) and the years a reading reports (`MARKS`) are both named numbers in a rule module, and both are counted; so is a sentinel written as a plain number (`-9999`)."
+        "- **A year for reading that is not read in a reading.** A year that gates a rule (`FROM: 1901`) is counted, and the years a rule's facts are reported at are not, but only where they are used in a function that reads a finished run; the news's thresholds and a sentinel written as a plain number (`-9999`) are counted as rules' numbers."
+    );
+    let _ = writeln!(
+        p,
+        "- **Named numbers that are not the rules'** and that no rule above tells apart are counted all the same: the noise's table of gradients in `landform`, the least and most of the island page's sliders beside their defaults (`island::SETTINGS`), the versions of a written format and the scale of a byte (`squares::LOG_READS`, `traffic::BYTE_HI`), the thresholds of the news. They move seldom, so the difference between two commits is truer than either count."
     );
     let _ = writeln!(p, "- **The viewer, the generators and the globe**, whose numbers are outside the core; and a rule's code itself, which the ablation table above weighs and the gauge does not.");
+    let n_items = now.counted().len();
+    let _ = writeln!(p, "\n### A tag that would tell a number chosen by hand, proposed and not built\n");
+    let _ = writeln!(
+        p,
+        "The doc comment of each item would begin with its kind when it is not chosen by hand: `[source: ...]` for a number read from a source, named (the far cost's 0.127 from the National Travel Survey for England, 2015); `[fitted: ...]` for one raised or lowered until facts held, with the facts; `[derived]` for one another number fixes. An item with no tag is chosen by hand. The gauge would read the tag (it reads the doc comments already) and print the numbers by kind, the gauge itself being those chosen by hand and those fitted, since a fitted number is free until the fit is done again; a test would ask every new item for its tag. The cost is one reading of each of the {n_items} items counted at `{now_label}`, most of which stay untagged, at a minute or two each: two to four hours, once, and a line of doc comment for every number added after."
+    );
     let _ = writeln!(p, "{END}");
     p
 }
