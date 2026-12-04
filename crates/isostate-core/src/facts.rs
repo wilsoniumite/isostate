@@ -157,7 +157,13 @@ pub const PRICE_SPANS: [(i64, i64); 2] = [(1750, 1900), (1901, 2050)];
 ///   in the cost of living's basket (`cpi_basket`, the households' and the
 ///   lords' purchases of the first year) over the same basket at the prices of
 ///   the year's largest town by people, the least and the greatest of any town
-///   in any year;
+///   in any year. Only the goods that are carted between towns are in the
+///   basket here (`Content::traded`): a good that is not carted (building work,
+///   town gas, electricity, care) has a price in a town only where somebody
+///   there makes it, and in a hamlet with no builder its quote climbs to its
+///   ceiling and stays there, a price nobody pays (the births study's piece 1:
+///   island 1's Stanside, about 40 people, quoted building work at 1,000 times
+///   its city's in 2046 and read as 17.4 times its city's basket);
 /// - `wage_in_grain_decade_Y_vs_1760`: the island's mean wage over grain's
 ///   national price, the mean of the ten years round Y (Y-5 to Y+4, cut to the
 ///   run) over the same round 1760, for 1800, 1850 and 1900.
@@ -204,7 +210,7 @@ pub fn written_facts(r: &RunResult, ann: &[Vec<f64>]) -> Vec<(String, Kind, f64)
             for k in years(a) {
                 let towns = lived(k);
                 let Some(&city) = towns.iter().max_by(|&&i, &&j| rec.town_pop[k * T + i].total_cmp(&rec.town_pop[k * T + j])) else { continue };
-                let cost = |t: usize| (0..G).map(|g| basket[g] * price(k, t, g)).sum::<f64>();
+                let cost = |t: usize| (0..G).filter(|&g| C.traded[g]).map(|g| basket[g] * price(k, t, g)).sum::<f64>();
                 let at_city = cost(city);
                 if !(at_city > 0.0) {
                     continue;

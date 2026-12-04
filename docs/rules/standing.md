@@ -161,7 +161,14 @@ did, and the golden files are as they were).
   prices, over the same at the prices of the year's largest town by people; the
   least and the greatest of any town in any year of the span. The study asked
   for the largest town "within reach"; on an island with one road net every town
-  is within reach of the largest, so the largest is read.
+  is within reach of the largest, so the largest is read. Since 4 December 2026
+  only the goods carted between towns are in the basket here (building work,
+  town gas, electricity and care are not): a hamlet of forty people with no
+  builder quotes building work at its ceiling, a thousand times its city's, a
+  price for work nobody there can buy, since none is carted in. Read
+  with them, island 1 under the births study's `relative` setting gave a
+  greatest of 17.4 from that one quote, and the game's island 4 gave 2.71 the
+  same way (the births study's piece 1).
 - **The wage in grain by decade**, `wage_in_grain_decade_Y_vs_1760`: the
   island's mean wage over grain's national price, the mean of the ten years
   round Y (Y-5 to Y+4, cut to the run), over the same round 1760. A run that

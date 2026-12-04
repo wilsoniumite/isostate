@@ -175,6 +175,29 @@ fn the_cards_facts_are_what_they_say() {
     let gap = get("grain_price_gap_1760_1790");
     assert!(gap > 0.0 && gap < 1.0, "grain's price between towns {gap}");
     assert!(get("town_price_index_vs_city_least_1750_1790") > 0.1 && get("town_price_index_vs_city_greatest_1750_1790") < 10.0);
+    // a good that is not carted between towns is not in that basket: its quote in a town where
+    // nobody makes it is no price paid (the births study's piece 1, building work in a hamlet).
+    // Read again with grain marked not carted and its price a thousand times over in every town
+    // but the first, the index is what it is without grain at all, and nowhere near a thousand
+    {
+        let mut r2 = r.clone();
+        let gr = r2.content.gi("grain");
+        r2.content.traded[gr] = false;
+        let (T2, G2) = (r2.rec.T, r2.content.G);
+        for k in 0..r2.rec.n_years {
+            for t in 1..T2 {
+                r2.rec.town_price[(k * T2 + t) * G2 + gr] *= 1000.0;
+            }
+        }
+        let read = |r: &isostate_core::sim::RunResult, name: &str| facts::written_facts(r, &facts::annual_means(r)).into_iter().find(|(n, _, _)| n == name).map(|(_, _, v)| v).unwrap();
+        let mut r3 = r.clone();
+        r3.content.traded[gr] = false;
+        for name in ["town_price_index_vs_city_greatest_1750_1790", "town_price_index_vs_city_least_1750_1790"] {
+            let (dear, without) = (read(&r2, name), read(&r3, name));
+            assert_eq!(dear, without, "{name}");
+            assert!(dear > 0.1 && dear < 10.0, "{name} {dear}");
+        }
+    }
 
     // closures by age: every works that closed from 1750 on closed at some age, and the works-years
     // at risk are every year a works stood from 1750 on
