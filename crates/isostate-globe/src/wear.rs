@@ -80,6 +80,11 @@ pub struct Wear {
     /// Ground a rift stretched in the last era sinks this many metres a Myr
     /// (half for the era before): the floors of rift valleys, where lakes lie.
     pub subside: f64,
+    /// The span, millions of years, that the uplift and the rifts' sinking
+    /// are spread over whatever the time the rivers work: their rates are
+    /// scaled by this over the wear's own years, so that rivers working
+    /// longer wear land lifted no higher (16, the wear's years at the default).
+    pub lift_myr: f64,
     /// How much of the load a river carries it drops where it runs slack: the
     /// mean depth worn off upstream, times this.
     pub deposit: f64,
@@ -118,6 +123,7 @@ impl Default for Wear {
             uplift: 10.0,
             uplift_max: 120.0,
             subside: 30.0,
+            lift_myr: 16.0,
             deposit: 1.0,
             creep: 0.01,
             max_slope: 0.7,
@@ -870,8 +876,11 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
         }
         let rc = r.rcv[c];
         if rc == NONE {
-            // a playa's lowest cell keeps what reaches it
-            let lay = vol[c].max(0.0) / (lv.grid.area_km2(c) * 1e6);
+            // a playa's lowest cell keeps what reaches it, up to the height of
+            // its lowest neighbour (the rest is blown away as dust): laid all
+            // in one cell, a large dry basin's load built a spire of 20 km
+            let low = lv.grid.neighbours(c).all().iter().filter(|&&d| !lv.sea[d as usize]).map(|&d| lv.z[d as usize]).fold(f64::INFINITY, f64::min);
+            let lay = (vol[c].max(0.0) / (lv.grid.area_km2(c) * 1e6)).min(if low.is_finite() { (low - lv.z[c]).max(0.0) } else { 0.0 });
             lv.z[c] += lay;
             lv.sed[c] += lay as f32;
             continue;
@@ -1078,7 +1087,11 @@ pub fn wear(p: &Planet) -> Worn {
     let mut times = Vec::new();
     let t = Instant::now();
     let (run_mm, ev_mm) = water_mm(&p.climate, s.climate.tilt_deg);
-    let up0 = uplift(p, ws);
+    // the same lift spread over however long the rivers work (1 at the
+    // default, so that the default planet is as it was to the bit)
+    let years = ws.myr_coarse + ws.myr_mid + ws.myr_fine;
+    let spread = if years > 0.0 { ws.lift_myr / years } else { 1.0 };
+    let up0: Vec<f32> = uplift(p, ws).into_iter().map(|u| (u as f64 * spread) as f32).collect();
     let mut plan = vec![(p.grid.n, ws.steps_coarse, ws.myr_coarse)];
     for (n, st, myr) in [(ws.n_mid, ws.steps_mid, ws.myr_mid), (ws.n_fine, ws.steps_fine, ws.myr_fine)] {
         if n > plan.last().unwrap().0 {

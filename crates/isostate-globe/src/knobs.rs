@@ -407,7 +407,7 @@ pub const KNOBS: [Knob; 19] = [
     Knob {
         name: "Wear",
         key: "wear",
-        moves: "how long the rivers have worked (wear.myr_coarse, wear.myr_mid and wear.myr_fine, 12, 3 and 1 Myr at 1), with rock.wear (0.3 at 1) and rock.strip: each era's wear, and the rough stripping of a planet not worn",
+        moves: "how long the rivers have worked (wear.myr_coarse, wear.myr_mid and wear.myr_fine, 12, 3 and 1 Myr at 1; the young ranges rise no higher for it, wear.lift_myr), with rock.wear (0.3 at 1) and rock.strip: each era's wear, and the rough stripping of a planet not worn",
         unit: "times",
         low: 0.0,
         default: 1.0,
@@ -432,7 +432,7 @@ pub const KNOBS: [Knob; 19] = [
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "0: every range worn down where it stands, no peak above 4 km; 3: young ranges lifted into sharp, high walls",
+        ends: "0: every range worn down where it stands, no peak higher than the plates left it; 3: young ranges lifted into sharp, high walls, the highest near 10 km",
         read: |s| s.wear.uplift / UPLIFT[0],
         write: |s, v| {
             s.wear.uplift = UPLIFT[0] * v;
