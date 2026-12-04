@@ -1,5 +1,6 @@
-//! The one ground: a prototype of docs/designs/water-ground.md, behind a setting
-//! (`ISOSTATE_ONE_GROUND=1`), off unless it is asked for.
+//! The one ground: the viewer's half of docs/designs/water-ground.md (its stage 1), on by default
+//! since 4 December 2026 on the new land; `ISOSTATE_ONE_GROUND=0` (or `off`) draws today's ground,
+//! the ribbons and the lakes' sheets, instead.
 //!
 //! Today the water is drawn three ways (the rivers as ribbons, the lakes as sheets of the mesh's
 //! squares, the sea by its smooth shore), and the ground under a river is a trench as wide as the
@@ -28,8 +29,13 @@
 //!    ground are one thing.
 //!
 //! The water drawn is the mesh's own triangles in the water, at the water's level (`water_mesh`),
-//! save where the sea's shader draws the sea; the rivers' ribbons and the lakes' sheets are not
-//! drawn. What it does not do yet, and why, is in the design page.
+//! save where the sea's shader draws the sea: rivers, lakes and their joins with the sea as one
+//! mesh in the sea's own material, each vertex carrying the depth its colour reads and the water's
+//! span, so that a river comes into a lake or the sea in one colour (terrain.rs `spawn_sea`,
+//! sea.wesl); the ground under it is painted as a bed and its banks as wet earth and reeds
+//! (terrain.wesl `beds_and_banks`), and far off a river narrower than a pixel or so is its thread
+//! (`far_river`). The rivers' ribbons and the lakes' sheets are not drawn. What it does not do yet,
+//! and why, is in the design page.
 
 use std::collections::HashMap;
 
@@ -42,9 +48,9 @@ use crate::fields::smoothstep;
 use crate::rivers::River;
 use crate::world::VRES;
 
-/// Whether the one ground is asked for: `ISOSTATE_ONE_GROUND=1` (or any word but `0` and `off`).
+/// Whether the one ground is drawn: always, unless `ISOSTATE_ONE_GROUND` is `0` or `off`.
 pub fn wanted() -> bool {
-    std::env::var("ISOSTATE_ONE_GROUND").is_ok_and(|v| !v.is_empty() && v != "0" && v != "off")
+    std::env::var("ISOSTATE_ONE_GROUND").map_or(true, |v| v != "0" && v != "off")
 }
 
 /// The raster the water's edges are found on: this many spots along a square's side (16 to a

@@ -329,12 +329,12 @@ pub struct SeaParams {
     /// what the water's colour is multiplied by (rgb), and how much (w): a lake goes to steel
     /// with the rivers in the depth of winter (main.rs, `seasons`); the sea, nothing
     pub tint: Vec4,
-    /// 1 for the sea of the new land, whose shore is drawn smooth from `shore`: none of it on the
-    /// land's side, and the foam along it; 0 for a lake, and for the sea of the old kind of island
-    pub shore: f32,
     /// 1 for the one ground's water (`newland::one_ground`), which carries the depth its colour
     /// reads and its span at every vertex (UV_0), and is not read from `heights`; 0 for the rest
     pub own_depth: f32,
+    /// 1 for the sea of the new land, whose shore is drawn smooth from `shore`: none of it on the
+    /// land's side, and the foam along it; 0 for a lake, and for the sea of the old kind of island
+    pub shore: f32,
 }
 
 /// How much deeper a lake's water reads than the ground draws it: four metres of lake are drawn

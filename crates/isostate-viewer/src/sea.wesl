@@ -38,10 +38,10 @@ struct SeaParams {
     depth_scale: f32,
     // the water's colour multiplied by tint.rgb, as much as tint.w (a lake in winter)
     tint: vec4<f32>,
-    // 1 for the sea of the new land, its shore drawn smooth from `shore`; 0 for a lake
-    shore: f32,
     // 1 for the one ground's water, which carries its own depth and span at every vertex (`own`)
     own_depth: f32,
+    // 1 for the sea of the new land, its shore drawn smooth from `shore`; 0 for a lake
+    shore: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sea: SeaParams;

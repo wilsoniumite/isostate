@@ -1,7 +1,8 @@
 //! `ISOSTATE_WATER_MEASURE=1` (or `=DIR`, which also writes pictures there): how the water and the
 //! ground as drawn meet, measured, and stop (docs/designs/water-ground.md, "Today, measured"). It
-//! measures whatever is drawn: today's ribbons, sheets and trench, or the one ground when
-//! `ISOSTATE_ONE_GROUND=1` is set beside it, by the same rules, so the two can be set side by side.
+//! measures whatever is drawn: the one ground, as by default, or the ribbons, sheets and trench of
+//! before it when `ISOSTATE_ONE_GROUND=0` is set beside it, by the same rules, so the two can be set
+//! side by side.
 //!
 //! - **Joins**: along each river's line through where it meets the sea, a lake (in and out) or
 //!   another river, every 4 m: whether any water is drawn there (a gap), whether two waters are

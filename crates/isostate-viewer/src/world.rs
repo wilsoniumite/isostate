@@ -116,7 +116,7 @@ pub struct Ground {
     /// A row of squares each of one kind of ground to its straight edges (the showcase's
     /// swatches); none in a game.
     pub squares: Squares,
-    /// The one ground, a probe's prototype (`newland::one_ground`, `ISOSTATE_ONE_GROUND=1`): when
+    /// The one ground (`newland::one_ground`, on unless `ISOSTATE_ONE_GROUND=0`): when
     /// it is there, the ground drawn and the ground asked are its mesh, and the water its own.
     pub one: Option<std::sync::Arc<crate::newland::one_ground::OneGround>>,
 }
