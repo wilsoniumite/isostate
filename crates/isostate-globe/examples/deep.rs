@@ -339,6 +339,102 @@ fn ice_by_era(p: &Planet) -> Vec<(f64, f64)> {
         .collect()
 }
 
+/// What the 500 m wear left, in one line: the water's faults, the lakes and
+/// the land draining to closed basins, the rock at the surface, the land near
+/// coal and iron (within 300 m), and the played area's land near each; and
+/// whether the area holds both.
+fn worn_line(p: &Planet, w: &Worn) -> (String, bool) {
+    use isostate_globe::area;
+    use isostate_globe::grid::V3;
+    use isostate_globe::rock::{Class, NEAR_M};
+    let g = &w.grid;
+    let n = g.cells();
+    let faults = w.faults();
+    // where each cell's water ends: the sea, or a closed basin
+    let mut end = vec![u32::MAX; n];
+    for &c in &w.water.order {
+        let c = c as usize;
+        let r = w.water.rcv[c];
+        end[c] = if r == u32::MAX { c as u32 } else if !w.is_land(r as usize) { u32::MAX - 1 } else { end[r as usize] };
+    }
+    let per: Vec<(f64, bool, bool, u8, bool, bool)> = (0..n)
+        .into_par_iter()
+        .filter(|&c| w.is_land(c))
+        .map(|c| {
+            let lake = w.is_lake(c);
+            let closed = end[c] != u32::MAX - 1 && end[c] != u32::MAX;
+            let (coal, iron) = if lake { (false, false) } else { (w.within(p, c, Rich::Coal, NEAR_M as f32) > 0, w.within(p, c, Rich::Iron, NEAR_M as f32) > 0) };
+            (g.area_km2(c), lake, closed, w.rock[c], coal, iron)
+        })
+        .collect();
+    let (mut land, mut dry, mut lakes, mut closed, mut sed, mut gneiss, mut coal, mut iron) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for &(a, lake, cl, rk, co, ir) in &per {
+        land += a;
+        if lake {
+            lakes += a;
+        }
+        if cl {
+            closed += a;
+        }
+        if lake {
+            continue;
+        }
+        dry += a;
+        if (rk as usize) < Rock::COUNT {
+            let r = Rock::ALL[rk as usize];
+            if matches!(r.class(), Class::Sedimentary) {
+                sed += a;
+            }
+            if r == Rock::Gneiss {
+                gneiss += a;
+            }
+        }
+        if co {
+            coal += a;
+        }
+        if ir {
+            iron += a;
+        }
+    }
+    let lapse = p.settings.climate.lapse_c_km;
+    let hf = |q: V3| p.height_at(q);
+    let (mut al, mut ac, mut ai, mut mid) = (0.0, 0.0, 0.0, String::from("none"));
+    if let Some((ar, _)) = area::best(&p.climate, &hf, lapse, 240.0, 168.0) {
+        mid = format!("{:.0},{:.0}", ar.lat.to_degrees(), ar.lon.to_degrees());
+        for (_, _, q) in ar.lattice(1.0) {
+            let c = g.cell_of(q);
+            if !w.is_land(c) || w.is_lake(c) {
+                continue;
+            }
+            al += 1.0;
+            if w.within(p, c, Rich::Coal, NEAR_M as f32) > 0 {
+                ac += 1.0;
+            }
+            if w.within(p, c, Rich::Iron, NEAR_M as f32) > 0 {
+                ai += 1.0;
+            }
+        }
+    }
+    let both = ac > 0.0 && ai > 0.0;
+    let pc = |v: f64, t: f64| 100.0 * v / t.max(1e-9);
+    (
+        format!(
+            "water faults {}; lakes {:.2}% of the land, closed basins {:.1}%; sedimentary {:.1}%, gneiss {:.1}% at the surface; near coal {:.1}%, iron {:.1}%; area at {mid}: land near coal {:.1}%, iron {:.1}%{}",
+            faults.len(),
+            pc(lakes, land),
+            pc(closed, land),
+            pc(sed, dry),
+            pc(gneiss, dry),
+            pc(coal, dry),
+            pc(iron, dry),
+            pc(ac, al),
+            pc(ai, al),
+            if both { ", both" } else { ", NOT both" }
+        ),
+        both,
+    )
+}
+
 fn frame_heights(p: &Planet, f: &isostate_globe::plates::Frame) -> Vec<f32> {
     let _ = p;
     f.height_m.iter().map(|&v| v as f32).collect()
@@ -430,6 +526,7 @@ fn main() {
     let mut pooled_worn: Vec<([f64; 7], [f64; 7])> = Vec::new();
     let mut sheet_on: Vec<(u64, Image)> = Vec::new();
     let mut sheet_off: Vec<(u64, Image)> = Vec::new();
+    let (mut both_on, mut both_off) = (0usize, 0usize);
     for (i, &seed) in seeds.iter().enumerate() {
         let off = if only_deep {
             None
@@ -450,18 +547,32 @@ fn main() {
             deep.deep.steps,
             sys::peak_mb()
         );
-        println!("  era: worn km3, shelf km3, deep km3 | land mean m before > after, median before > after | hollows % before > after | ice %");
+        let parts = p.deep_log.iter().fold([0.0; 5], |mut a, s| {
+            for k in 0..5 {
+                a[k] += s.parts_s[k];
+            }
+            a
+        });
+        println!("  the wear's parts on the clock: routing {:.1} s, stream power {:.1}, shelf {:.1}, rebound {:.1}, floods for the pits and hollows {:.1}", parts[0], parts[1], parts[2], parts[3], parts[4]);
+        println!("  era: myr, steps | worn km3 = on land + shelf + deep + dust (books off by %) | land mean m before > after, median before > after | hollows % carried > pits filled > worn | ice %");
         for s in &p.deep_log {
+            let books = s.land_km3 + s.shelf_km3 + s.deep_km3 + s.dust_km3;
             println!(
-                "  {:>2}: {:>7.0} {:>7.0} {:>7.0} | {:>5.0} > {:>5.0}, {:>5.0} > {:>5.0} | {:>5.2} > {:>5.2} | {:>4.1}",
+                "  {:>2}: {:>4.0} {:>3} | {:>7.0} = {:>7.0} + {:>7.0} + {:>7.0} + {:>6.0} ({:+.2}) | {:>5.0} > {:>5.0}, {:>5.0} > {:>5.0} | {:>5.2} > {:>5.2} > {:>5.2} | {:>4.1}",
                 s.era + 1,
+                s.myr,
+                s.steps,
                 s.worn_km3,
+                s.land_km3,
                 s.shelf_km3,
                 s.deep_km3,
+                s.dust_km3,
+                100.0 * (books - s.worn_km3) / s.worn_km3.max(1e-9),
                 s.mean_before,
                 s.mean_after,
                 s.median_before,
                 s.median_after,
+                100.0 * s.hollow_carried,
                 100.0 * s.hollow_before,
                 100.0 * s.hollow_after,
                 100.0 * s.ice
@@ -500,6 +611,9 @@ fn main() {
             println!("  {}", age_lines("worn by last collision, with", &by_age(&p, &wd.grid, &wd.height_m)));
             let (gc, gr) = gorges(&wd);
             println!("  gorges with deep time: {gc} cells, {gr} reaches");
+            let (line, both) = worn_line(&p, &wd);
+            println!("  worn, with deep time: {line}");
+            both_on += both as usize;
             if let Some(o) = &off {
                 let wo = wear(o);
                 let hw_off = hypso(&wo.grid, &wo.height_m, &skip);
@@ -507,6 +621,9 @@ fn main() {
                 println!("  {}", age_lines("worn by last collision, without", &by_age(o, &wo.grid, &wo.height_m)));
                 let (gc, gr) = gorges(&wo);
                 println!("  gorges without: {gc} cells, {gr} reaches");
+                let (line, both) = worn_line(o, &wo);
+                println!("  worn, without: {line}");
+                both_off += both as usize;
                 pooled_worn.push((hw_off.0, hw_on.0));
             }
         }
@@ -536,6 +653,9 @@ fn main() {
         if let Some(o) = &out {
             hypso_chart(&[("EARTH", EARTH, [90, 90, 90]), ("WITHOUT", a, [120, 170, 220]), ("WITH DEEP TIME", b, [210, 120, 60])]).save(&o.join("hypsometry.png")).unwrap();
         }
+    }
+    if worn {
+        println!("played areas holding coal and iron within 300 m: with deep time {both_on} of {}, without {both_off}", seeds.len());
     }
     if !pooled_worn.is_empty() {
         let (a, b) = (mean(&pooled_worn, 0), mean(&pooled_worn, 1));

@@ -144,3 +144,41 @@ fn stage_4c_off_is_stage_4b() {
         assert_ne!(wear(&q).fingerprint(), off, "{name} on moved nothing");
     }
 }
+
+/// Deep time A off is stage 4c to the bit, plates, rock and wear: these
+/// fingerprints were taken from the branch of stage 4c (0ce4a87), built on
+/// its own, with the same settings.
+#[test]
+fn no_deep_time_is_stage_4c() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = false;
+    for (seed, planet, rock, worn) in [(2, 0xaeb8_bd6e_be9e_268a_u64, 0x1801_8705_826c_761f_u64, 0x6d67_8171_0942_a85f_u64), (6, 0x9534_8fc5_e648_0314, 0xadd1_22e7_9ccb_0701, 0xb090_3ebf_c407_fd07)] {
+        let p = make(seed, &s);
+        assert_eq!(p.fingerprint(), planet, "seed {seed}: deep time off moved the plates or the climate");
+        assert_eq!(p.rock_fingerprint(), rock, "seed {seed}: deep time off moved the rock");
+        assert_eq!(wear(&p).fingerprint(), worn, "seed {seed}: deep time off moved the wear");
+    }
+    s.deep.on = true;
+    assert_ne!(make(2, &s).fingerprint(), 0xaeb8_bd6e_be9e_268a, "deep time moved nothing");
+}
+
+/// Deep time A gives the same planet, its record of each era's wear and its
+/// wear at 500 m (which rebounds as it wears) in one, five and sixteen
+/// threads: every sum of its books and spreads is taken in the cells' order.
+#[test]
+fn the_same_deep_time_whatever_the_threads() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = true;
+    let run = |threads: usize, seed: u64| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| {
+            let p = make(seed, &s);
+            (p.fingerprint(), p.rock_fingerprint(), wear(&p).fingerprint())
+        })
+    };
+    for seed in [1, 6] {
+        let one = run(1, seed);
+        assert_eq!(one, run(5, seed), "seed {seed}: one thread and five differ");
+        assert_eq!(one, run(16, seed), "seed {seed}: one thread and sixteen differ");
+    }
+}

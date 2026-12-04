@@ -11,7 +11,9 @@
 //! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
 //! that wear, the ice flowing and carving and the sea falling and rising (`ice`);
 //! stage 4c rivers that wander among their ways down, the ice read at 500 m,
-//! and one climate run on the land as it stands through every phase.
+//! and one climate run on the land as it stands through every phase; deep
+//! time's part A the rivers wearing every era of the plates, the crust
+//! rebounding as it is unloaded, so that the land's shape has a history (`deep`).
 //! It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
@@ -133,7 +135,7 @@ pub struct Settings {
     pub wear: Wear,
     /// The ice's settings (`ice::Ice`, stage 4b), read by `wear::wear`.
     pub ice: Ice,
-    /// Deep time (`deep::Deep`, a study, off): the rivers wear every era.
+    /// Deep time (`deep::Deep`, part A): the rivers wear every era.
     pub deep: deep::Deep,
 }
 
@@ -329,16 +331,20 @@ impl Settings {
             "ice.wave_base_m" => ice.wave_base_m,
             "ice.one_climate" => ice.one_climate,
             "deep.on" => deep.on,
+            "deep.time" => deep.time,
             "deep.stretches" => deep.stretches,
             "deep.steps" => deep.steps,
             "deep.soft" => deep.soft,
             "deep.rebound" => deep.rebound,
             "deep.flex_km" => deep.flex_km,
-            "deep.apart" => deep.apart,
+            "deep.flex_sea_km" => deep.flex_sea_km,
             "deep.shelf_km" => deep.shelf_km,
             "deep.shelf_top_m" => deep.shelf_top_m,
-            "deep.relax" => deep.relax,
+            "deep.pit_m" => deep.pit_m,
+            "deep.leave_fine" => deep.leave_fine,
+            "deep.fine_rebound" => deep.fine_rebound,
             "deep.water" => deep.water,
+            "deep.rock" => deep.rock,
         );
         Ok(())
     }
