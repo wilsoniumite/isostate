@@ -68,10 +68,12 @@
 # bypass and a high street widened at the bills of the courses their links run
 # on, which moves the economy, the books and the news. 1750-1900 held: the
 # courses are read by no rule
+# Taken: stage 4b: the builder's search carries the level; built courses,
+# their formations and the trunk roads' bills move
 1750-1900 economy  0xa2d98c16c754527a
 1750-1900 books    0xa82963dc31829477
 1750-1900 news     0xc7dfe65faab95220
-1901-2050 economy  0xd12f35857f3efb36
-1901-2050 books    0x17dbf5aabdebcbe4
-1901-2050 news     0xea42d1ebe361566f
-1901-2050 run.bin  0xd02b7eeef9b9d6cc
+1901-2050 economy  0x92676ba36d9b33f5
+1901-2050 books    0x57bd6d3690147158
+1901-2050 news     0xa60e9c495cbfdd2a
+1901-2050 run.bin  0x2f337cb2fc215ae2
