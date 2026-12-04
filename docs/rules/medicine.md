@@ -67,28 +67,106 @@ one at six times it, as before: a town reaches an idea as far as its food is
 full, so a poor town gains less of it. That is the calendar's form with the
 year's knowledge put in the town's; the food term is kept as it was.
 
-| idea | children | working ages | the old | source |
+### The strengths, read as one chain of life tables
+
+Since piece "the hazards read again" (4 December 2026) the nine strengths are
+read from life tables, as `READ_FOOD` is, and not from the calendar. Each idea's
+strength in a group is the log of the ratio of that group's hazard in one table
+to its hazard in the next, so that a fed town that knows an idea whole dies as
+the later table's people did. The tables form one chain, and each idea takes
+the fall from where the one before left off:
+
+| link | from | to | life at birth, from and to |
+|---|---|---|---|
+| the base | | Farr's healthy districts of England and Wales, 1849 to 1853: the fed table already in the game, `READ_FOOD`'s top (Coale and Demeny's West, both sexes, at life 49; [played.md](played.md)) | 49.0 |
+| vaccines and the germ theory | the base | England and Wales, 1930 to 1932, the last English table before the sulfonamides (Prontosil, 1935) | 49.0 to 60.3 |
+| antibiotics | 1930 to 1932 | England and Wales, 1950 to 1952 | 60.3 to 68.5 |
+| modern medicine | 1950 to 1952 | England and Wales, 2017 to 2019, the last three years before 2020 | 68.5 to 81.3 |
+
+**The tables of England and Wales** are the Office for National Statistics'
+own: "Past and projected numbers surviving at exact age (lₓ) from the
+2022-based England and Wales life tables", period tables by single year of
+age, 0 to 125, 1841 to 2072 (published 6 January 2026; history from the
+registrations of deaths and births and the mid-year estimates to 2023; Open
+Government Licence). A three-year table is the mean of its three years'
+probabilities of dying at each age; both sexes the mean of the men's and the
+women's, as the West tables of both sexes are read. Not the West family: it
+stops at a life of about 77, and it puts the late fall on the wrong ages.
+
+**The reading** is people-1's for `READ_FOOD`. Each table's yearly probability
+of dying is taken in the game's seventeen groups (0 to 4, ..., 75 to 79, and 80
+and over, the open group at the table's own life at 80), and each broad
+group's hazard is read so that the table's deaths in that group, in its own
+stationary people, are kept, with `PROFILE`'s shape inside the group:
+
+```
+HAZ_g = sum over the group's ages of p_a x L_a  /  sum of PROFILE_a x L_a
+strength_g = ln(HAZ_g in the earlier table / HAZ_g in the later)
+```
+
+`p_a` is the table's yearly probability of dying in group `a`, `L_a` the years
+its stationary people live there. The reader is a short script beside the
+piece's notes, people-1's with the ONS's tables added.
+
+| idea | children | working ages | the old | the groups' hazards, from and to |
 |---|---|---|---|---|
-| vaccines and the germ theory | 0.42 | 0.225 | 0.025 | the calendar's first wave, 1.25, 0.45 and 0.05, without sanitary reform (below) |
-| antibiotics | 1.2 | 0.55 | 0.15 | the calendar's second wave, as it was |
-| modern medicine | 0.6 | 0.7 | 0.85 | the calendar's third wave, as it was |
+| vaccines and the germ theory | 0.74 | 0.43 | 0.15 | 0.01611, 0.01251, 0.07924 to 0.00771, 0.00815, 0.06832 |
+| antibiotics | 1.04 | 0.34 | 0.08 | to 0.00274, 0.00579, 0.06290 |
+| modern medicine | 2.05 | 1.01 | 0.67 | to 0.00035, 0.00210, 0.03227 |
+
+The children's strength of modern medicine is the largest of the nine: their
+hazard fell eightfold from 1950 to 2019 (infants' deaths from about 30 a
+thousand to about 4). In years of life the old's fall counts for more.
+
+**The steps they give.** At full food, with no crowding, a town that knows
+none, one, two or all three of the ideas lives (single years of age, as the
+rows are played; the constants as rounded):
+
+| known | life at birth | the table's | the gap |
+|---|---|---|---|
+| none | 48.3 | 49.0 | -0.7 |
+| the germ theory | 59.2 | 60.3 | -1.0 |
+| and antibiotics | 66.7 | 68.5 | -1.8 |
+| and modern medicine | 80.1 | 81.3 | -1.2 |
+
+Each step is a year or two under its table, for one reason: `PROFILE` keeps
+one shape of deaths within each broad group, and the tables' shapes change.
+In 1950 to 1952 the young adults die at a quarter to a third of the reading
+and those of 55 to 64 at one and a half to two and a half times it; spread
+evenly, the same deaths take more years of life.
 
 **Sanitary reform is drains.** The calendar's first wave was "sanitary reform
-and vaccines", and sanitary reform is already in the game: crowding's toll
+and vaccines", and sanitary reform is in the game as crowding's toll, which
 falls as drains and clean water come with income (`transition::drains`, read
-by `ages::crowd`). Counted in both, it was counted twice. So the first idea
-keeps only what vaccines and the germ theory did. The share left is read from
-Cutler and Miller (2005, "The role of public health improvements in health
-advances: the twentieth-century United States", Demography 42), from memory:
-clean water (filtration and chlorination) explains about half of the fall in
-deaths in the large American cities from 1900 to 1936, about three quarters of
-the fall in infants' deaths and nearly two thirds of the fall in children's.
-So children keep a third of the wave's strength (1.25 / 3, the children's
-two thirds to water; the infants' three quarters would leave less), and the
-working ages and the old keep a half (the half of all deaths). Later work
-finds the effect of filtration smaller (Anderson, Charles and Rees, 2022, from
-memory); taken from that, the first idea would keep more. The other two waves
-had no sanitary part and keep their strengths.
+by `ages::crowd`). The chain does not take it from the first idea: drains act
+on the toll, which only crowded towns pay, and the chain's base is the
+uncrowded people's (Farr's healthy districts), whose deaths drains never
+reached. So the first idea carries all of the uncrowded people's fall from
+1850 to 1931, and drains carry the crowded towns' extra deaths, as they did
+beside the whole wave before piece S3.
+
+**What the chain costs, named.**
+
+- **Each idea takes all of a span's fall.** What income, smaller families,
+  housing, the health service and every lesser cure did between two tables is
+  given to one idea. England's life is then no independent ruler for the
+  steps, as it is not for `READ_FOOD`.
+- **The overshoot of 1880 to 1910 shows plainly.** The germ theory is found
+  from 1858 to 1890 and known whole within a generation, so a fed island lives
+  as England did in 1931 some decades before England did. That is step 4's to
+  mend, with the staircase ("Knowledge and the clock": an idea taken up
+  slowly, a stream of lesser ones); no weaker strength is chosen here to hide
+  it. How large it is, is measured below.
+- **The tables are of all England and Wales**, towns included, while the base
+  is the uncrowded people's. The towns' extra deaths in 1931 and after are
+  small (drains are done by then on every island), so the error is small and
+  makes the later links a little weak.
+
+The calendar's waves (`ages::MEDICINE`), which these nine replace, had no
+source: they came in as a stand-in on 20 November 2026 and were reckoned to fit
+the game's runs to 1900 and England's rates after. The first idea's row was
+that wave cut by city shares (Cutler and Miller 2005); that reading went with
+this piece, since the cut came off deaths drains never reach.
 
 **`R0` is read with nothing known.** The births' rate of reproduction
 ([births.md](births.md)) is computed from the hazards at a bare living with
@@ -136,7 +214,7 @@ it learns every other idea, or finds it first on its own make.
 | `germ_theory` | glass, 1,000,000 units | the threshold, a date-aim for 1880 |
 | `antibiotics` | chemicals, 59,000,000 units | the threshold, a date-aim for 1940 |
 | `modern_medicine` | electricals, 15,000,000 units | the threshold, a date-aim for 1970 |
-| the strengths | the table above | three an idea, nine in all, moved from code to content |
+| the strengths | the table above | three an idea, nine in all, in the content; read from the chain of life tables |
 
 **How the thresholds were read.** Once, on 4 December 2026, off the sweep of
 the settled islands 1 to 8 with the people played and the calendar's medicine
@@ -170,6 +248,9 @@ describes.
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 \
     --set people.played=true --set people.medicine=true,false --out runs/medicine
 ```
+
+These tables were taken under S3's strengths (the calendar's waves, the first
+cut), before the chain; the chain's own are in "Under the chain" below.
 
 On 4 December 2026, 32 runs, none failed. With `people.medicine` off every
 fact of every island, 41,256 values on each start, is the build before this
@@ -266,6 +347,12 @@ land when the ideas come.
   ideas, the median settled island found the germ theory six years before its
   aim (1874 for 1880) and modern medicine three after (1973): inside the
   hazard's spread, and not read again.
-- **Sanitary reform is now only drains**, which act on crowding's toll, not
-  on the hazards of the fed. Whether drains carry as much as the first wave
-  lost is not measured here.
+- **Sanitary reform is drains**, which act on crowding's toll, not on the
+  hazards of the fed; the uncrowded people's fall from 1850 to 1931 is the
+  first idea's, whole (the chain, above).
+- **The overshoot of 1880 to 1910**, and the staircase after it, are step 4's
+  (the chain's costs, above).
+- **Medicine reaches a town only as far as it is fed.** Each idea acts as
+  `strength x know x food`, so a town whose income falls loses medicine it
+  knows. The truth lies between that and medicine kept whatever the income,
+  and would need a number; spending on care is a later column.

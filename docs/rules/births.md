@@ -36,9 +36,17 @@ lift   = 1 + 0.4 x the town's share of free land
   nothing known of medicine. It is not written in: it is computed from the
   hazards ([played.md](played.md), "Deaths") at `y_still`, as `60 / sum over 15
   to 44 of l_a`, where `l_a` is the share of one year's births alive at age
-  `a`. On the re-read hazards it is 3.82. So at a bare living, with no free land
+  `a`. On the hazards of a bare living (England about 1681, life at birth 32;
+  [played.md](played.md)) it is 4.15. So at a bare living, with no free land
   and little school, births equal deaths, and `y_still` keeps its meaning by
-  construction.
+  construction. **The stationarity test:** the people the bare living is read
+  at stood still, so its own births must be what `R0` says. England about
+  1681 bore a GRR "slightly over 2.0" (Wrigley 1985, below), read as 2.0 to 2.1
+  girls a woman, so 4.10 to 4.31 children at 105 boys to 100 girls; the
+  computed 4.15 lies inside. (Until piece "the hazards read again" the bare
+  living was England in the 1740s, life 35, `R0` 3.82, a people whose own
+  births stood 6 to 13 per cent above that: two sources describing one people
+  two ways.)
 - **`inc`** is how well the town lives, from nought at a bare living
   (`people.y_still`, 1.3 baskets a head) toward one at plenty, at the people
   rule's own pace (`people.ease`, 2.1). Below a bare living it is below
@@ -91,15 +99,17 @@ Only while played, so that the watcher's series and facts are as they were.
 ## Its numbers
 
 Each was read once from its source by piece people-1 (3 December 2026),
-before any island was played under the rule, and none has been moved since.
+before any island was played under the rule. `RISE` was read again by piece
+"the hazards read again" (4 December 2026), with the bare living it rises
+from, before any island was played under the two; nothing else has moved.
 They are constants in `ages/births.rs` and not settings while the rows are not
 the game's: a setting would change the game's parameters file with the switch
 off. When the rows are the game's (S6) they become settings.
 
 | name | value | source |
 |---|---|---|
-| `R0` | 3.82, computed | the stationary people of the re-read hazards at a bare living (played.md) |
-| `births::RISE` | 0.25 | England's children a woman rose about a third from the 1740s to the 1810s as the age at first marriage fell from about 26 to 23 and fewer stayed single; marriage carried about three quarters of the rise (Wrigley and Schofield 1981; Wrigley, Davies, Oeppen and Schofield 1997; from memory) |
+| `R0` | 4.15, computed | the stationary people of the hazards at a bare living, England about 1681 (played.md); the stationarity test above |
+| `births::RISE` | 0.40 | from the people that stood still to the 1810s: England's GRR rose "by almost 50 per cent from slightly over 2.0 to almost 3.0" over the long eighteenth century, 1680 to 1820, read as 2.05 to 2.95, a rise of 0.44; women's age at first marriage fell from about 26.5 to 23.5 and those never married from perhaps 15 to 7 per cent, with marital fertility unchanged, which "would have sufficed to raise the GRR by almost the full amount", births out of wedlock the small rest: read as nine tenths. 0.9 x 0.44 = 0.40 (Wrigley, "Population growth: England, 1680-1820", ReFRESH 1, 1985, summarising Wrigley and Schofield 1981 and Wrigley 1983) |
 | `births::TFR_LOW` | 1.7 | the middle of the rich countries' children a woman from 1975 to 2020, 1.5 to 1.9 (OECD; the World Bank's high-income group; from memory) |
 | `births::RAMP` | 3 to 9 years | children a woman against women's mean years of school across countries about 2010 (the UN's births, Barro and Lee's schooling; from memory): below about 3 years nearly every country has 5.5 to 7.5; from 3 to 9 they fall steeply; above about 9 every country has 1.3 to 2.0. Read as a share of the way from one plateau to the other, since western Europe's old plateau (`R0`) was below the cross-section's |
 | `births::FRONTIER` | 0.4 | about seven children a woman in the colonies against about five in an old country (Franklin 1751; Yasuba 1962; Easterlin 1976; colonial births of 45 to 55 a thousand; [frontier.md](frontier.md); from memory) |
@@ -126,8 +136,9 @@ isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfa
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050     --params played.toml --set state.school_years=0 --out runs/births-no-book
 ```
 
-with `played.toml` saying `people = { played = true }`. On 4 December 2026,
-48 runs, none failed. Children a woman (`ages_children`, the mean of the nine
+with `played.toml` saying `people = { played = true }`. These were taken
+before the bare living was read again (`R0` 3.82, `RISE` 0.25, the 1740s'
+table). On 4 December 2026, 48 runs, none failed. Children a woman (`ages_children`, the mean of the nine
 years round each year) and people, the mean of islands 1 to 8 with the
 lowest and highest; "open loop" is piece people-1's projection of the same
 rule on `main`'s incomes, the island as one district, with no crowding, dearth
@@ -202,12 +213,21 @@ are in the notes of the piece (not in the repository).
   read three ideas of medicine the island finds ([medicine.md](medicine.md),
   `people.medicine`); this page's tables were taken before, under the
   calendar.
-- **The settled island's first century grows too slowly** against England's
-  censuses: people over 1750 are 1.29 in 1800, 2.20 in 1850 and 4.49 in 1900
-  (the bands 1.35 to 1.60, 2.50 to 3.10 and 4.50 to 5.50; with S1a alone, 1.48,
-  2.66 and 4.98). At most `R0 x (1 + rise)` is 4.8 children a woman, against
-  England's 5.5 to 5.9 about 1800, and life at birth is 40. Read as a ruler,
-  not mended by a number.
+- **The settled island's first century grew too slowly** against England's
+  censuses on the 1740s' base: people over 1750 were 1.29 in 1800, 2.20 in 1850
+  and 4.49 in 1900 (the bands 1.35 to 1.60, 2.50 to 3.10 and 4.50 to 5.50; with
+  S1a alone, 1.48, 2.66 and 4.98). At most `R0 x (1 + rise)` was 4.8 children a
+  woman, England's level about 1750 and not its peak. On the still people's
+  base it is 4.15 x 1.40 = 5.8, the 1810s' level. Either way a ruler, not
+  mended by a number.
+- **`RISE` is read over a long span** (1681 to the 1810s) as all of it the
+  answer to living well. England's marriage answered to the real wage with a
+  lag of decades, and the island's rise in births rides its own income, which
+  doubles in its first fifty years (the backlog's early wage). When step 4
+  spreads husbandry over a century, the island's rise will come later.
+- **Food carries more since the bare living was read again**: 17 years of life
+  at birth from a bare living to full (32 to 49), where it carried 14 (35 to
+  49), so the hungry die more and the fed as before.
 - **The colony is twice as many people** from 1950 as `main`'s: its births
   fall only with schooling, where `main`'s fell with its townsfolk's income
   from the 1850s, and the colony's schooling passes three years late. S5 reads
