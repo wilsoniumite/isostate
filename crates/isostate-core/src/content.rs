@@ -507,11 +507,19 @@ pub fn load_content(path: &Path) -> Result<Content, String> {
 /// of task and their machines (`data/tasks.toml`). The tree's stages of the
 /// same file are laid over it when a run starts (`tree::content`).
 pub fn default_content() -> Content {
-    let mut c = content_from_str(DEFAULT_CONTENT_TOML).expect("embedded data/content.toml is valid");
+    default_content_of(DEFAULT_CONTENT_TOML).expect("embedded data/content.toml is valid")
+}
+
+/// [`default_content`] made from another text in the form of `data/content.toml`:
+/// its stage 0, with the machines' changes and the classes of task. A scratch
+/// copy of the content with a good added among those of stage 0 needs it
+/// (tests/new_good.rs); `tree::lay` of the same text then gives its game.
+pub fn default_content_of(text: &str) -> Result<Content, String> {
+    let mut c = content_from_str(text)?;
     machines_content(&mut c);
     // tasks (docs/rules/tasks.md): the classes of task and their machines
     crate::tasks::fill(&mut c);
-    c
+    Ok(c)
 }
 
 /// MACHINES (docs/rules/machines.md): the content the machines mechanism changes,
