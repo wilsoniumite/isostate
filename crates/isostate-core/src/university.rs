@@ -343,13 +343,12 @@ fn nearest(st: &State, t: usize) -> Option<usize> {
 /// The share of those aged 15 to 64 who have been taken in, on the island's
 /// rows: an age `a` this year was eighteen in `year - a + 18`.
 fn been_share(st: &State, year: i64) -> f64 {
-    let rows = &st.ages.rows;
-    if rows.is_empty() || st.purse.uni.been.is_empty() {
+    if st.ages.is_empty() || st.purse.uni.been.is_empty() {
         return 0.0;
     }
     let mut g = [0.0; crate::ages::GROUPS];
-    for (t, r) in rows.iter().enumerate() {
-        if st.town_active.get(t).copied().unwrap_or(false) {
+    for t in 0..st.ages.len() {
+        if let Some(r) = st.ages.row(t).filter(|_| st.town_active.get(t).copied().unwrap_or(false)) {
             for a in 0..crate::ages::GROUPS {
                 g[a] += r[a];
             }
@@ -451,10 +450,10 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
     let keep = years_taught(P);
     let mut moves: Vec<(usize, usize, f64)> = Vec::new();
     let mut into = vec![0.0; T];
-    if share > 0.0 && st.ages.rows.len() == T {
+    if share > 0.0 && st.ages.len() == T {
         for t in (0..T).filter(|&t| st.town_active[t]) {
             let Some(to) = nearest(st, t) else { continue };
-            let n = (share.min(1.0) * st.ages.rows[t][STUDENTS_GROUP] / 5.0).min(st.pop[t].max(0.0));
+            let n = (share.min(1.0) * st.ages.row(t).map_or(0.0, |r| r[STUDENTS_GROUP]) / 5.0).min(st.pop[t].max(0.0));
             if !(n > 0.0) {
                 continue;
             }
@@ -576,7 +575,7 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
         }
         // a student would be a hand at the working ages' rate: the island's
         // participation over the town's share at the working ages
-        let rate = match st.ages.rows.get(t) {
+        let rate = match st.ages.row(t) {
             Some(r) => {
                 let all: f64 = r.iter().sum();
                 let working: f64 = r[crate::ages::WORKING].iter().sum();

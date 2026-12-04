@@ -25,8 +25,8 @@ fn main() {
     P.n_families = 6;
     P.end_year = Some(end);
     let mut sim = sim::start(&P, Rules::Game.content());
-    // each year asked: every town's row and schooling, to pick the largest town at the end
-    let mut kept: Vec<(i64, Vec<[f64; GROUPS]>, Vec<[f64; GROUPS]>)> = Vec::new();
+    // each year asked: every town's row and its working ages' schooling, to pick the largest town at the end
+    let mut kept: Vec<(i64, Vec<[f64; GROUPS]>, Vec<f64>)> = Vec::new();
     println!("year   people  births_k deaths_k  life  under15 15-64 over64 school");
     while sim.year <= sim.end_year {
         let year = sim.year;
@@ -39,7 +39,9 @@ fn main() {
             );
         }
         if years.contains(&year) {
-            kept.push((year, st.ages.rows.clone(), st.ages.school.clone()));
+            let rows = (0..st.ages.len()).map(|t| st.ages.row(t).unwrap()).collect();
+            let school = (0..st.ages.len()).map(|t| ages::town(st, t).map_or(f64::NAN, |a| a.school)).collect();
+            kept.push((year, rows, school));
         }
     }
     let st = &sim.st;
@@ -53,7 +55,7 @@ fn main() {
     for (year, rows, school) in &kept {
         let r = rows[town];
         let n: f64 = r.iter().sum();
-        let sch = ages::working_school(&r, &school[town]);
+        let sch = school[town];
         let isl: Vec<f64> = (0..GROUPS).map(|a| rows.iter().map(|r| r[a]).sum()).collect();
         let sh = |rg: std::ops::Range<usize>| r[rg].iter().sum::<f64>() / n.max(1.0);
         println!("{year}: {n:9.0} people, under 15 {:.3}, 15 to 64 {:.3}, over 64 {:.3}, school {sch:.2}", sh(ages::YOUNG), sh(ages::WORKING), sh(ages::OLD));
