@@ -331,11 +331,16 @@ pub fn build_ground(r: &Replay) -> Ground {
 }
 
 fn build_ground_inner(r: &Replay) -> Ground {
+    build_ground_as(r, crate::newland::one_ground::wanted())
+}
+
+/// The ground, on the new land the one ground (`one`, newland/one_ground.rs) or today's.
+pub(crate) fn build_ground_as(r: &Replay, one: bool) -> Ground {
     // a run made on the new land has its ground from the core's heights, rivers and lakes
     // (newland/ground.rs); every other run has it as it always did, below
     if let Some(land) = &r.land {
-        let made = crate::newland::ground(land, &r.terrain);
-        if crate::newland::one_ground::wanted() {
+        let made = crate::newland::ground_as(land, &r.terrain, one);
+        if one {
             // the one ground, from the ground as laid with no river's bed cut in it
             let one = crate::newland::one_ground::OneGround::build(land, &made.rivers, &made.laid, made.hgt);
             eprintln!(

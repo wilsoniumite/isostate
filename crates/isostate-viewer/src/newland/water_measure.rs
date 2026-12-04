@@ -185,6 +185,21 @@ pub fn maybe(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, cen: &[(f32,
         }
     }
     joins(g, l, &rb, &of_line);
+    if let Some(one) = &g.one {
+        // the mesh against the one function between its vertices: what the core would be told
+        // if it read the function while the viewer reads the mesh (docs/designs/water-ground.md)
+        let mut off = Vec::new();
+        for k in 0..200_000u32 {
+            let x = isostate_core::crossings::hash2(k as i32, 1, 91) * (r.w as f32 - 0.01);
+            let z = isostate_core::crossings::hash2(k as i32, 2, 91) * (r.h as f32 - 0.01);
+            let s = one.water.at(x, z);
+            let f = one.water.ground(x, z, &s);
+            if f > 0.02 {
+                off.push((one.height(x, z) - f).abs() * M);
+            }
+        }
+        println!("water measure: the mesh against the one function between its vertices, at {} spots on land: half under {:.2} m, 90% under {:.2} m, 99% under {:.2} m, the most {:.1} m", off.len(), pct(&mut off, 0.5), pct(&mut off, 0.9), pct(&mut off, 0.99), pct(&mut off, 1.0));
+    }
     let worst = beds(g, &rb, &of_line, l);
     road_worry(r, g, slots, cen);
     if let Some(dir) = pictures {

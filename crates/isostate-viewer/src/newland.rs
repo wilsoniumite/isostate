@@ -21,6 +21,8 @@ mod ground;
 pub mod marsh;
 mod middles;
 pub mod one_ground;
+#[cfg(test)]
+mod one_ground_tests;
 pub mod water_measure;
 #[cfg(test)]
 mod on_islands;
@@ -29,7 +31,7 @@ pub mod passing;
 mod passing_tests;
 pub mod shore;
 
-pub use ground::{ground, metres, rise, Laid, CELL_M, RELIEF};
+pub use ground::{ground_as, metres, rise, Laid, CELL_M, RELIEF};
 
 use bevy::math::Vec2;
 

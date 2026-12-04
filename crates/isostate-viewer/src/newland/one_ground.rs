@@ -5,9 +5,9 @@
 //! squares, the sea by its smooth shore), and the ground under a river is a trench as wide as the
 //! mesh's squares. Here every water is one field and the ground is one function of it:
 //!
-//! 1. **The water as one field.** Each river is its line with its width (`River`), each lake the
-//!    ground's own contour at its level over the squares its sheet would cover, and the sea its
-//!    smooth shore (`shore.rs`). Each gives a signed distance from its water's edge, in cells (less
+//! 1. **The water as one field.** Each river is its line with its width (`River`), each lake a
+//!    smooth shore round the core's nodes under it, made as the sea's is (`LakeShore`), and the sea
+//!    its smooth shore (`shore.rs`). Each gives a signed distance from its water's edge, in cells (less
 //!    than nought in the water), and the three are joined by a smooth minimum, so that a river
 //!    meets the sea, a lake or another river with a rounded join and no seam (`Water::at`). Near
 //!    the sea a river that reaches it widens into a funnel (`FLARE`). The water's level is the
@@ -122,8 +122,10 @@ pub struct Water {
     bw: usize,
     bh: usize,
     sea: Shore,
-    /// per square of the vertex grid: 0, or the lake whose sheet lies over it plus 1
-    sheet: Vec<u8>,
+    /// each lake's smooth shore, and per cell of the map the lakes whose shores reach it
+    lakes: Vec<LakeShore>,
+    lakes_by_cell: Vec<Vec<u8>>,
+    map_w: usize,
     /// each lake's level, drawn height
     lake_level: Vec<f32>,
     /// the ground as laid with no river's bed cut, at every vertex of the regular grid
@@ -144,26 +146,205 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
+/// A lake's smooth shore: as the sea's (`shore.rs`), the core's nodes under the lake read as -1
+/// and the rest as +1 straight across from node to node, smoothed over some 250 m, and each spot
+/// of a grid sixteen to a cell given its distance from where that field is nought, in cells. So a
+/// lake is the shape the core gives it, rounded, and not the squares of the mesh it lies over nor
+/// the ground's own contour at its level, which wanders where the ground is nearly flat.
+pub struct LakeShore {
+    id: u8,
+    /// the grid's first spot, in spots, and its size
+    x0: usize,
+    z0: usize,
+    w: usize,
+    h: usize,
+    sd: Vec<f32>,
+}
+
+impl LakeShore {
+    const PER: usize = 16;
+
+    fn new(l: &NewLand, id: u8) -> Option<LakeShore> {
+        let nodes: Vec<usize> = (0..l.lake.len()).filter(|&n| l.lake[n] == id).collect();
+        if nodes.is_empty() {
+            return None;
+        }
+        let per = Self::PER as f32;
+        let fine = l.fine as f32;
+        // the grid: the lake's nodes and `FAR` round them
+        let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+        for &n in &nodes {
+            let p = Vec2::new(((n % l.fw) as f32 + 0.5) / fine, ((n / l.fw) as f32 + 0.5) / fine);
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        let (lo, hi) = ((lo - Vec2::splat(FAR + 0.3)).max(Vec2::ZERO), (hi + Vec2::splat(FAR + 0.3)).min(Vec2::new(l.w as f32, l.h as f32)));
+        let (x0, z0) = ((lo.x * per) as usize, (lo.y * per) as usize);
+        let (w, h) = ((hi.x * per) as usize - x0 + 1, (hi.y * per) as usize - z0 + 1);
+        // the field straight across from node to node
+        let node = |i: isize, j: isize| -> f32 {
+            let (i, j) = (i.clamp(0, l.fw as isize - 1) as usize, j.clamp(0, l.fh as isize - 1) as usize);
+            if l.lake[j * l.fw + i] == id { -1.0 } else { 1.0 }
+        };
+        let mut f: Vec<f32> = (0..w * h)
+            .map(|k| {
+                let (x, z) = (((x0 + k % w) as f32 + 0.5) / per, ((z0 + k / w) as f32 + 0.5) / per);
+                let (fx, fz) = (x * fine - 0.5, z * fine - 0.5);
+                let (i, j) = (fx.floor(), fz.floor());
+                let (tx, tz) = (fx - i, fz - j);
+                let (i, j) = (i as isize, j as isize);
+                (node(i, j) * (1.0 - tx) + node(i + 1, j) * tx) * (1.0 - tz) + (node(i, j + 1) * (1.0 - tx) + node(i + 1, j + 1) * tx) * tz
+            })
+            .collect();
+        // smoothed: a box of two spots each way, twice over (some 250 m in all)
+        let mut g = vec![0.0f32; w * h];
+        for _ in 0..2 {
+            for along_x in [true, false] {
+                box_blur(&f, &mut g, w, h, along_x, 2);
+                std::mem::swap(&mut f, &mut g);
+            }
+        }
+        // each spot's distance from where the field is nought: seeded beside the line where it
+        // changes sign, then carried on by a chamfer both ways
+        let step = 1.0 / per;
+        let mut d = vec![f32::MAX; w * h];
+        for k in 0..w * h {
+            let (i, j) = (k % w, k / w);
+            for (ni, nj) in [(i + 1, j), (i, j + 1)] {
+                if ni >= w || nj >= h {
+                    continue;
+                }
+                let m = nj * w + ni;
+                if (f[k] < 0.0) != (f[m] < 0.0) {
+                    let t = f[k] / (f[k] - f[m]);
+                    d[k] = d[k].min(t * step);
+                    d[m] = d[m].min((1.0 - t) * step);
+                }
+            }
+        }
+        let diag = step * std::f32::consts::SQRT_2;
+        for pass in 0..2 {
+            let order: Box<dyn Iterator<Item = usize>> = if pass == 0 { Box::new(0..w * h) } else { Box::new((0..w * h).rev()) };
+            for k in order {
+                let (i, j) = (k % w, k / w);
+                let back: [(isize, isize, f32); 4] = if pass == 0 { [(-1, 0, step), (0, -1, step), (-1, -1, diag), (1, -1, diag)] } else { [(1, 0, step), (0, 1, step), (1, 1, diag), (-1, 1, diag)] };
+                for (di, dj, c) in back {
+                    let (ni, nj) = (i as isize + di, j as isize + dj);
+                    if ni < 0 || nj < 0 || ni >= w as isize || nj >= h as isize {
+                        continue;
+                    }
+                    let m = nj as usize * w + ni as usize;
+                    if d[m] + c < d[k] {
+                        d[k] = d[m] + c;
+                    }
+                }
+            }
+        }
+        let sd = (0..w * h).map(|k| if f[k] < 0.0 { -d[k] } else { d[k] }.clamp(-FAR, FAR)).collect();
+        Some(LakeShore { id, x0, z0, w, h, sd })
+    }
+
+    /// From a spot near the lake (within some 600 m of its shore), the spot well inside its water
+    /// that is reached going straight down its field; none if the spot is not near it.
+    fn into_water(&self, p: Vec2) -> Option<Vec2> {
+        let d = self.at(p.x, p.y);
+        if !(-0.03..0.3).contains(&d) {
+            return None;
+        }
+        let e = 0.01;
+        let mut q = p;
+        for _ in 0..40 {
+            if self.at(q.x, q.y) < -0.03 {
+                return Some(q);
+            }
+            let g = Vec2::new(self.at(q.x + e, q.y) - self.at(q.x - e, q.y), self.at(q.x, q.y + e) - self.at(q.x, q.y - e));
+            q -= g.normalize_or_zero() * 0.02;
+        }
+        None
+    }
+
+    /// The distance at a spot of the map in cells, between the grid's spots; `FAR` off its grid.
+    fn at(&self, x: f32, z: f32) -> f32 {
+        let per = Self::PER as f32;
+        let (fx, fz) = (x * per - 0.5 - self.x0 as f32, z * per - 0.5 - self.z0 as f32);
+        if fx < 0.0 || fz < 0.0 || fx >= (self.w - 1) as f32 || fz >= (self.h - 1) as f32 {
+            return FAR;
+        }
+        let (i, j) = (fx as usize, fz as usize);
+        let (tx, tz) = (fx - i as f32, fz - j as f32);
+        let k = j * self.w + i;
+        let s = &self.sd;
+        (s[k] * (1.0 - tx) + s[k + 1] * tx) * (1.0 - tz) + (s[k + self.w] * (1.0 - tx) + s[k + self.w + 1] * tx) * tz
+    }
+}
+
+/// A box blur of radius `r` spots along one axis, from `from` into `to` (as shore.rs's).
+fn box_blur(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool, r: usize) {
+    let (n, m) = if along_x { (h, w) } else { (w, h) };
+    for line in 0..n {
+        let at = |i: usize| if along_x { line * w + i } else { i * w + line };
+        let (mut sum, mut count) = (0.0f32, 0usize);
+        for i in 0..=r.min(m - 1) {
+            sum += from[at(i)];
+            count += 1;
+        }
+        for i in 0..m {
+            to[at(i)] = sum / count as f32;
+            if i + r + 1 < m {
+                sum += from[at(i + r + 1)];
+                count += 1;
+            }
+            if i >= r {
+                sum -= from[at(i - r)];
+                count -= 1;
+            }
+        }
+    }
+}
+
 impl Water {
     /// The water of the new land as one field: the rivers as drawn today (`rivers`, from the
-    /// core's lines), the lakes' sheets and the sea's smooth shore from `laid`, and `base`, the
-    /// ground as laid with no river's bed cut, on the regular grid.
-    pub fn new(rivers: &[River], laid: &Laid, base: Vec<f32>, map_w: usize, map_h: usize) -> Water {
+    /// core's lines), each lake's smooth shore round the core's nodes under it (`LakeShore`), the
+    /// sea's smooth shore from `laid`, and `base`, the ground as laid with no river's bed cut, on
+    /// the regular grid.
+    pub fn new(l: &NewLand, rivers: &[River], laid: &Laid, base: Vec<f32>) -> Water {
+        let (map_w, map_h) = (l.w, l.h);
+        let lakes: Vec<LakeShore> = (1..=l.lakes.len().min(255)).filter_map(|id| LakeShore::new(l, id as u8)).collect();
         let (bw, bh) = ((map_w as f32 / BUCKET).ceil() as usize + 1, (map_h as f32 / BUCKET).ceil() as usize + 1);
         let mut buckets = vec![Vec::new(); bw * bh];
         let mut segs = Vec::new();
         for rv in rivers {
-            for i in 0..rv.pts.len().saturating_sub(1) {
-                if rv.level[i] < -0.005 && rv.level[i + 1] < -0.005 {
+            // a river that leaves a lake begins at the core's outlet, the node beside the lake, and
+            // one that ends in a lake ends at its last node; the lake's shore, rounded, can stand
+            // back from either: the river is carried on, straight, into the lake's water
+            let (mut pts, mut half, mut level) = (rv.pts.clone(), rv.half.clone(), rv.level.clone());
+            if pts.len() >= 2 {
+                for head in [true, false] {
+                    let end = if head { 0 } else { pts.len() - 1 };
+                    if let Some(q) = lakes.iter().find_map(|lk| lk.into_water(pts[end])) {
+                        if head {
+                            pts.insert(0, q);
+                            half.insert(0, half[0]);
+                            level.insert(0, level[0]);
+                        } else {
+                            pts.push(q);
+                            half.push(half[end]);
+                            level.push(level[end]);
+                        }
+                    }
+                }
+            }
+            for i in 0..pts.len().saturating_sub(1) {
+                if level[i] < -0.005 && level[i + 1] < -0.005 {
                     continue;
                 }
-                let (a, b) = (rv.pts[i], rv.pts[i + 1]);
+                let (a, b) = (pts[i], pts[i + 1]);
                 // (each length is in every bucket within a quarter of a cell of its water, so the
                 // field is true to that distance from it, which the banks and the cuts need)
-                let reach = rv.half[i].max(rv.half[i + 1]).max(MIN_HALF) * (1.0 + if rv.mouth { FLARE } else { 0.0 }) + BUCKET;
+                let reach = half[i].max(half[i + 1]).max(MIN_HALF) * (1.0 + if rv.mouth { FLARE } else { 0.0 }) + BUCKET;
                 let (lo, hi) = (a.min(b) - Vec2::splat(reach), a.max(b) + Vec2::splat(reach));
                 let id = segs.len() as u32;
-                segs.push(Seg { a, b, half: (rv.half[i], rv.half[i + 1]), level: (rv.level[i].max(0.0), rv.level[i + 1].max(0.0)), mouth: rv.mouth });
+                segs.push(Seg { a, b, half: (half[i], half[i + 1]), level: (level[i].max(0.0), level[i + 1].max(0.0)), mouth: rv.mouth });
                 for by in ((lo.y / BUCKET).floor().max(0.0) as usize)..=((hi.y / BUCKET).floor().max(0.0) as usize).min(bh - 1) {
                     for bx in ((lo.x / BUCKET).floor().max(0.0) as usize)..=((hi.x / BUCKET).floor().max(0.0) as usize).min(bw - 1) {
                         buckets[by * bw + bx].push(id);
@@ -172,7 +353,16 @@ impl Water {
             }
         }
         let lake_level = laid.surface.iter().map(|s| s - 0.0006).collect();
-        Water { segs, buckets, bw, bh, sea: laid.sea_shore.clone(), sheet: laid.sheet.clone(), lake_level, base, gw: laid.dims().0, gh: laid.dims().1 }
+        let mut lakes_by_cell = vec![Vec::new(); map_w * map_h];
+        for (k, lk) in lakes.iter().enumerate() {
+            let per = LakeShore::PER;
+            for cz in lk.z0 / per..((lk.z0 + lk.h) / per + 1).min(map_h) {
+                for cx in lk.x0 / per..((lk.x0 + lk.w) / per + 1).min(map_w) {
+                    lakes_by_cell[cz * map_w + cx].push(k as u8);
+                }
+            }
+        }
+        Water { segs, buckets, bw, bh, sea: laid.sea_shore.clone(), lakes, lakes_by_cell, map_w, lake_level, base, gw: laid.dims().0, gh: laid.dims().1 }
     }
 
     /// The ground as laid, between the grid's vertices (as the regular mesh's squares are read today).
@@ -219,7 +409,7 @@ impl Water {
     }
 
     /// The sea's smooth shore's distance (or, with the old shore, the ground as laid at the tide).
-    fn sea_at(&self, x: f32, z: f32) -> f32 {
+    pub fn sea_at(&self, x: f32, z: f32) -> f32 {
         if self.sea.w > 0 {
             self.sea.at(x, z)
         } else {
@@ -227,18 +417,20 @@ impl Water {
         }
     }
 
-    /// The lake whose sheet lies over a spot: its signed distance (the ground as laid at its
-    /// level, read as a distance by the slope there) and its level.
+    /// The nearest lake's water: its signed distance from the lake's smooth shore, and its level.
     fn lake(&self, x: f32, z: f32) -> (f32, f32) {
-        let (sw, sh) = (self.gw - 1, self.gh - 1);
-        let (i, j) = (((x * VRES as f32).max(0.0) as usize).min(sw - 1), ((z * VRES as f32).max(0.0) as usize).min(sh - 1));
-        match self.sheet[j * sw + i] {
-            0 => (FAR, 0.0),
-            id => {
-                let level = self.lake_level[id as usize - 1];
-                (((self.base_at(x, z) - level) / self.base_slope(x, z).max(0.1)).clamp(-FAR, FAR), level)
+        let mut best = (FAR, 0.0);
+        if x < 0.0 || z < 0.0 || x as usize >= self.map_w || z as usize * self.map_w >= self.lakes_by_cell.len() {
+            return best;
+        }
+        for &k in &self.lakes_by_cell[z as usize * self.map_w + x as usize] {
+            let lk = &self.lakes[k as usize];
+            let d = lk.at(x, z);
+            if d < best.0 {
+                best = (d, self.lake_level.get(lk.id as usize - 1).copied().unwrap_or(0.0));
             }
         }
+        best
     }
 
     /// What the water's field says at a spot of the map, in cells.
@@ -338,7 +530,7 @@ impl OneGround {
         use rayon::prelude::*;
         let t0 = std::time::Instant::now();
         let (gw, gh) = (l.w * VRES + 1, l.h * VRES + 1);
-        let water = Water::new(rivers, laid, base, l.w, l.h);
+        let water = Water::new(l, rivers, laid, base);
         let (sw, sh) = (gw - 1, gh - 1);
         let res = VRES as f32;
         // which squares a cut line may run through: those whose middle lies within reach of one
@@ -571,9 +763,6 @@ impl OneGround {
     pub fn water_mesh(&self, colour: [f32; 4]) -> Builder {
         let mut b = Builder::default();
         let sea: Vec<f32> = self.verts.iter().map(|v| self.water.sea_at(v.x, v.z)).collect();
-        // a point where the sea's shore crosses an edge, once for the two triangles that share it
-        let mut on_edge: HashMap<(u32, u32), u32> = HashMap::new();
-        let mut index: HashMap<u32, u32> = HashMap::new();
         let put = |b: &mut Builder, p: Vec3, level: f32| {
             let depth = (level - p.y).max(0.0);
             let k = 1.0 - 0.25 * smoothstep(0.0, 0.03, depth);
@@ -582,40 +771,54 @@ impl OneGround {
             b.col.push([colour[0] * k, colour[1] * k, colour[2] * k, colour[3]]);
             (b.pos.len() - 1) as u32
         };
+        // a corner of the water: where it is, its level, and the sea's shore's distance there
+        type Corner = (Vec3, f32, f32);
         for (t, tri) in self.tris.iter().enumerate() {
             if self.lies[t] != Lies::Water {
                 continue;
             }
-            // the triangle's corners, and where the sea's shore crosses its edges, in turn round it
-            let mut ring: Vec<(u32, bool)> = Vec::with_capacity(5);
-            for e in 0..3 {
-                let (a, c) = (tri[e], tri[(e + 1) % 3]);
-                ring.push((a, false));
-                let (sa, sc) = (sea[a as usize], sea[c as usize]);
-                if (sa < 0.0) != (sc < 0.0) {
-                    let key = (a.min(c), a.max(c));
-                    let v = *on_edge.entry(key).or_insert_with(|| {
-                        let (lo, hi) = (key.0 as usize, key.1 as usize);
-                        let f = sea[lo] / (sea[lo] - sea[hi]);
-                        let p = self.verts[lo].lerp(self.verts[hi], f);
-                        let level = lerp(self.level[lo], self.level[hi], f);
-                        put(&mut b, p, level)
-                    });
-                    ring.push((v, true));
+            let c: [Corner; 3] = tri.map(|v| (self.verts[v as usize], self.level[v as usize], sea[v as usize]));
+            let long = (0..3).map(|e| Vec2::new(c[e].0.x - c[(e + 1) % 3].0.x, c[e].0.z - c[(e + 1) % 3].0.z).length()).fold(0.0, f32::max);
+            // near the sea's shore the triangle is cut into pieces about 30 m across first, so
+            // that the shore, which bends between the corners, is followed (`n` to a side)
+            let n = if c.iter().any(|k| k.2 < long + 0.01) { ((long / 0.015).ceil() as usize).clamp(1, 8) } else { 1 };
+            let at = |i: usize, j: usize| -> Corner {
+                let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
+                let w0 = 1.0 - u - v;
+                let p = c[0].0 * w0 + c[1].0 * u + c[2].0 * v;
+                let level = c[0].1 * w0 + c[1].1 * u + c[2].1 * v;
+                let s = if n == 1 { [c[0].2, c[1].2, c[2].2][if i == 1 { 1 } else if j == 1 { 2 } else { 0 }] } else { self.water.sea_at(p.x, p.z) };
+                (p, level, s)
+            };
+            for j in 0..n {
+                for i in 0..n - j {
+                    let mut pieces = vec![[at(i, j), at(i + 1, j), at(i, j + 1)]];
+                    if i + j + 1 < n {
+                        pieces.push([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    }
+                    for piece in pieces {
+                        // the part of it on the land's side of the sea's shore, in turn round it
+                        let mut keep: Vec<(Vec3, f32)> = Vec::with_capacity(5);
+                        for e in 0..3 {
+                            let (a, d) = (piece[e], piece[(e + 1) % 3]);
+                            if a.2 >= 0.0 {
+                                keep.push((a.0, a.1));
+                            }
+                            if (a.2 < 0.0) != (d.2 < 0.0) {
+                                let f = a.2 / (a.2 - d.2);
+                                keep.push((a.0.lerp(d.0, f), lerp(a.1, d.1, f)));
+                            }
+                        }
+                        if keep.len() < 3 {
+                            continue;
+                        }
+                        let ids: Vec<u32> = keep.iter().map(|&(p, level)| put(&mut b, p, level)).collect();
+                        for k in 1..ids.len() - 1 {
+                            // (wound as the ground's triangles are, which face up)
+                            b.idx.extend_from_slice(&[ids[0], ids[k], ids[k + 1]]);
+                        }
+                    }
                 }
-            }
-            // the part of it on the land's side of the sea's shore
-            let mut keep: Vec<u32> = Vec::with_capacity(5);
-            for &(v, made) in &ring {
-                if made {
-                    keep.push(v);
-                } else if sea[v as usize] >= 0.0 {
-                    keep.push(*index.entry(v).or_insert_with(|| put(&mut b, self.verts[v as usize], self.level[v as usize])));
-                }
-            }
-            for k in 1..keep.len().saturating_sub(1) {
-                // (wound as the ground's triangles are, which face up)
-                b.idx.extend_from_slice(&[keep[0], keep[k], keep[k + 1]]);
             }
         }
         b

@@ -1026,8 +1026,9 @@ fn chamfer(w: usize, h: usize, seed: &[bool]) -> Vec<f32> {
 }
 
 /// The heights, the rivers, the valley floors and the lakes from the core's
-/// land. `terrain` is the record's class of each cell (0 for water).
-pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
+/// land. `terrain` is the record's class of each cell (0 for water). For the one ground (`one`)
+/// no river's bed is cut, as one_ground.rs cuts its own.
+pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
     use rayon::prelude::*;
     let (gw, gh) = (l.w * VRES + 1, l.h * VRES + 1);
     let res = VRES as f32;
@@ -1059,7 +1060,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
             let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
             eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
             // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
-            if !super::one_ground::wanted() {
+            if !one {
                 bed(&rivers, &mut hgt, gw, gh);
             }
             let straits = open_straits(l, &mut hgt, gw, gh, terrain);
