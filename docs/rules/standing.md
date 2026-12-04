@@ -161,14 +161,22 @@ did, and the golden files are as they were).
   prices, over the same at the prices of the year's largest town by people; the
   least and the greatest of any town in any year of the span. The study asked
   for the largest town "within reach"; on an island with one road net every town
-  is within reach of the largest, so the largest is read. Since 4 December 2026
-  only the goods carted between towns are in the basket here (building work,
-  town gas, electricity and care are not): a hamlet of forty people with no
-  builder quotes building work at its ceiling, a thousand times its city's, a
-  price for work nobody there can buy, since none is carted in. Read
-  with them, island 1 under the births study's `relative` setting gave a
-  greatest of 17.4 from that one quote, and the game's island 4 gave 2.71 the
-  same way (the births study's piece 1).
+  is within reach of the largest, so the largest is read. The whole basket,
+  but for a quote nobody pays (since 4 December 2026): a good that is not
+  carted between towns (building work, town gas, electricity, care) has a price
+  in a town only where somebody there makes it, and a hamlet with no builder
+  quotes building work at its ceiling, a thousand times its city's, for work
+  nobody there can buy. So in a town-year where no works with capacity makes
+  such a good (the works' town read from that year's catchments), the good is
+  priced at the city's; in a year where the city makes none, it is left out on
+  both sides. Read with every such quote, island 1 under the births study's
+  `relative` setting gave a greatest of 17.4 from one hamlet's building work,
+  and the game's island 4 gave 2.71 the same way (traced by
+  `examples/births_faults.rs`). A quote where a works stands is kept, however
+  dear: on 4 December 2026 island 5's Dalgate, 68 people with a builder,
+  quoted building work at 103 times its city's in 2046, and the greatest of
+  1901-2050 reads 1.94 there. The record keeps a works' capacity, not what it
+  made, so it cannot say whether that builder worked.
 - **The wage in grain by decade**, `wage_in_grain_decade_Y_vs_1760`: the
   island's mean wage over grain's national price, the mean of the ten years
   round Y (Y-5 to Y+4, cut to the run), over the same round 1760. A run that
