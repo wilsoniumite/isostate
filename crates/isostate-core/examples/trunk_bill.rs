@@ -10,10 +10,13 @@
 //!
 //!     cargo run --profile work -p isostate-core --example trunk_bill -- [--seeds 1-8]
 //!         [--start settled,landfall] [--years 1850,1900,1950,2050] [--jobs 8]
-//!         [--trunk-from YEAR] [--out FILE.csv]
+//!         [--trunk-from YEAR] [--out FILE.csv] [--hills N]
 //!
 //! It writes one row for each island and year to `--out`, and the run's
 //! trunk money by decade to `--out` with `-money` before its extension.
+//! With `--hills N` it names, for each island, the N trunk roads' courses
+//! that moved the most earth a km, with where they run: a trunk road over a
+//! hill, for a picture.
 #![allow(non_snake_case)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -80,6 +83,7 @@ fn main() {
     let starts: Vec<&'static str> = arg("--start").unwrap_or("settled,landfall".into()).split(',').map(|s| if s == "landfall" { "landfall" } else { "settled" }).collect();
     let jobs_n: usize = arg("--jobs").map(|s| s.parse().unwrap()).unwrap_or(8);
     let trunk_from: Option<i64> = arg("--trunk-from").map(|s| s.parse().unwrap());
+    let hills: usize = arg("--hills").map(|s| s.parse().unwrap()).unwrap_or(0);
     let to = *years.iter().max().unwrap();
     let mut jobs = Vec::new();
     for &start in &starts {
@@ -136,6 +140,14 @@ fn main() {
                 let first_open = st.hw.trunk.iter().copied().filter(|&y| y != highways::NOT).min().map_or(f64::NAN, |y| y as f64);
                 let first_hand = st.hw.routes.iter().map(|r| r.year).min().map_or(f64::NAN, |y| y as f64);
                 eprintln!("island {seed} {start}: {secs:.0} s, first trunk road in hand {first_hand}, open {first_open}, {} routes", st.hw.routes.len());
+                // the trunk roads' courses that moved the most earth a km, still kept
+                let mut cut: Vec<&courses::Bill> = st.wc.bills.iter().filter(|b| b.kind == courses::TRUNK && b.km > 0.0 && st.wc.courses.get(&b.link).is_some_and(|c| c.kind == courses::TRUNK && c.year == b.year)).collect();
+                cut.sort_by(|a, b| (b.earth / b.km).total_cmp(&(a.earth / a.km)));
+                for b in cut.iter().take(hills) {
+                    let c = &st.wc.courses[&b.link];
+                    let (p, q) = (CourseBook::at(c.pts[0]), CourseBook::at(*c.pts.last().unwrap()));
+                    eprintln!("  island {seed} {start}: link {} found {}, {:.2} km, {:.0} m3 a km, build {:.0} hand-months, from {:.2},{:.2} to {:.2},{:.2}, levels {:?}", b.link, b.year, b.km, b.earth / b.km, b.build, p.0, p.1, q.0, q.1, c.levels);
+                }
                 money.lock().unwrap().push(Money { seed, start, put, paid, first_open, first_hand, routes: st.hw.routes.len(), secs_year: secs / (to - y0 + 1) as f64 });
                 rows.lock().unwrap().extend(mine);
             });

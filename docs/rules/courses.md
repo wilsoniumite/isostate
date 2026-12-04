@@ -206,6 +206,71 @@ The treasury priced a trunk road at `highways::WORK_YEARS`, 60 men's years a squ
 
 A course is found only where the reckoning might pay: a way whose surface alone on the straight lines between its places, with its bridges, does not save its hurdle is not priced further (`courses::trunk_floor`).
 
+## The ways' planned move
+
+**4 December 2026.** The four stages above went into the game together, their switches with them: a lane is the carter's way, a turnpike and a trunk road the builder's way, every straight line is read on the line itself, a road that rises a kind seeks its course again, and the treasury pays for a trunk road what its courses cost to build. What they replaced went: the old prices of the lane, the turnpike and the trunk road (the climbs, the rulings' steep prices, the wet ground's, the straying's and the slack), the reading at the squares' middles, the course kept for ever, and the trunk road's price by terrain.
+
+**What it measured.** Islands 1 to 8 under the game's rules with six families, both starts, played to 2050 with `main` before the move and with the move, the two programs side by side under one load (`cargo run --profile work -p isostate-core --example trunk_bill -- --seeds 1-8 --start settled,landfall --jobs 12`, built against both trees). Summed over the eight islands, every drawn course, by the kind of its kept course:
+
+| start | year | | km of lane | km of turnpike | km of trunk road | km | corners a km | corners a km on steep ground | shared within 31 m, away from its ends |
+|---|---|---|---|---|---|---|---|---|---|
+| settled | 1850 | before | 20,726 | 8,147 | 0 | 28,872 | 1.04 | 3.83 | 0.015 |
+| settled | 1850 | the move | 13,687 | 14,530 | 0 | 28,217 | 0.28 | 0.76 | 0.101 |
+| settled | 1900 | before | 29,815 | 7,541 | 0 | 37,356 | 0.79 | 3.86 | 0.014 |
+| settled | 1900 | the move | 23,782 | 14,011 | 0 | 37,794 | 0.32 | 0.61 | 0.118 |
+| settled | 1950 | before | 36,155 | 14,749 | 304 | 51,207 | 0.86 | 3.76 | 0.015 |
+| settled | 1950 | the move | 23,292 | 27,862 | 882 | 52,035 | 0.29 | 0.65 | 0.090 |
+| settled | 2050 | before | 23,081 | 23,628 | 878 | 47,586 | 1.14 | 3.80 | 0.024 |
+| settled | 2050 | the move | 7,824 | 37,211 | 1,568 | 46,603 | 0.26 | 0.93 | 0.054 |
+| landfall | 1850 | before | 15,779 | 3,612 | 0 | 19,392 | 1.22 | 3.85 | 0.009 |
+| landfall | 1850 | the move | 7,126 | 11,290 | 0 | 18,416 | 0.27 | 0.84 | 0.040 |
+| landfall | 1900 | before | 29,910 | 7,006 | 0 | 36,917 | 0.86 | 3.96 | 0.018 |
+| landfall | 1900 | the move | 21,734 | 14,795 | 0 | 36,529 | 0.31 | 0.71 | 0.133 |
+| landfall | 1950 | before | 43,447 | 15,308 | 436 | 59,192 | 0.86 | 3.84 | 0.019 |
+| landfall | 1950 | the move | 26,124 | 31,975 | 771 | 58,870 | 0.28 | 0.82 | 0.101 |
+| landfall | 2050 | before | 36,614 | 31,176 | 634 | 68,423 | 0.92 | 3.80 | 0.020 |
+| landfall | 2050 | the move | 13,610 | 54,470 | 1,154 | 69,234 | 0.24 | 1.18 | 0.059 |
+
+What it says:
+
+- **The kinds.** Before the move a course kept the kind it was found as, so a lane made a turnpike was still counted, and drawn, as a lane's course; now its course is a turnpike's. So the move does not make more turnpikes: the roads (the economy's `road` levels) are the same to 1909, and what moved is that each road now runs on a course of its own kind. The total length moves by up to 5 per cent either way.
+- **Straight.** About a quarter of the corners a km, and a sixth to a third on steep ground: the builder's way's straight built roads and the carter's way's lanes, as the stages measured them alone.
+- **Lanes join.** Two to eight times as much length is shared with another course; less than the carter's way alone (a quarter of it by 2050), since the built roads go their own way.
+- **Trunk money by decade**, money put in hand (each route's cost, its bridges in), thousands, summed over the eight islands:
+
+| start | | 1910s | 1920s | 1930s | 1940s | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | in all |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| settled | before | 335 | 355 | 2,568 | 4,140 | 1,945 | 1,636 | 2,754 | 135 | 1,985 | 102 | 0 | 1,951 | 17,906 |
+| settled | the move | 326 | 255 | 2,714 | 4,197 | 1,211 | 341 | 1,073 | 52 | 292 | 0 | 0 | 2,303 | 12,765 |
+| landfall | before | 0 | 9 | 142 | 58 | 9 | 61 | 1 | 0 | 0 | 0 | 0 | 0 | 279 |
+| landfall | the move | 0 | 10 | 85 | 141 | 39 | 1 | 0 | 2 | 0 | 0 | 0 | 0 | 278 |
+
+  The first trunk roads cost what they did (a km of lowland is 360 hand-months either way). From the 1950s to the 1990s the settled islands put 3.0 million in hand against 8.5 million: fewer routes (55 against 74 settled in all, 25 against 34 at landfall), and, likely, cheaper ones where the old price charged a hill square its carting multiple and the course goes round the hill or cuts it at 1 in 25. The first comes up to two years later on most islands, five and thirteen on landfall islands 6 and 7 (below).
+- **Time.** Wall clock, the mean of eight runs to 2050, the four programs of the table and of the date's run (below) side by side on a shared machine, twelve threads each: 235 s a settled run against 269 before, 198 at landfall against 211. The move does not slow the run.
+
+**The date of trunk roads.** `highways.trunk_from` (1909) was played at 0, on the same sixteen runs, before and after the move. The first trunk road put in hand, by island:
+
+| start | island | before | the move | before, no date | the move, no date |
+|---|---|---|---|---|---|
+| settled | 1 | 1948 | 1949 | 1857 | 1857 |
+| settled | 2 | 1933 | 1933 | 1933 | 1933 |
+| settled | 3 | 1929 | 1930 | 1929 | 1930 |
+| settled | 4 | 1930 | 1931 | 1930 | 1931 |
+| settled | 5 | 1913 | 1914 | 1913 | 1914 |
+| settled | 6 | 1940 | 1940 | 1940 | 1940 |
+| settled | 7 | 1930 | 1931 | 1930 | 1931 |
+| settled | 8 | 1939 | 1941 | 1939 | 1941 |
+| landfall | 1 | 1928 | 1928 | 1928 | 1928 |
+| landfall | 2 | 1940 | 1942 | 1940 | 1942 |
+| landfall | 3 | 1928 | 1929 | 1791 | 1804 |
+| landfall | 4 | 1931 | 1932 | 1931 | 1932 |
+| landfall | 5 | 1931 | 1933 | 1931 | 1933 |
+| landfall | 6 | 1935 | 1940 | 1935 | 1940 |
+| landfall | 7 | 1933 | 1946 | 1933 | 1946 |
+| landfall | 8 | 1930 | 1932 | 1930 | 1932 |
+
+On fourteen of the sixteen the trunk roads come with the motor whatever the date; on two they come in the age of the horse, in 1857 on settled island 1 and in 1791 (1804 after the move) on landfall island 3, opened two to eight years later. A trunk road's square costs a turnpike's to pass until the lorries take the hauling (`trunk_mult`), so before the motor it saves only where it betters a track to a turnpike's standard; on those two islands a busy way between two large towns stayed a track long enough for the treasury to make it a turnpike. So **the date stays**, as the stand-in for the cause that is missing: who builds the island's roads before 1900. It is named for step 4 of the order toward a stable core, knowledge and the clock ([highways.md](highways.md), "Its numbers").
+
 ## The squares read it
 
 With the courses on, a square's way (`squares::frame`) is no longer the cell's eight half-links: it is every kept course that comes within half a cell of the cell, and the cell's place where no course does. A course whose link the carts no longer wear still counts: a town draws such a road as its own street. Each square keeps, as before, the bearing from its middle to the nearest point of a way when it is taken (`Table::face`), and a works or working the heading of the way at its first square (`Holding::along`).
