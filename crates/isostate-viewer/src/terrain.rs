@@ -150,6 +150,40 @@ pub struct Patchwork {
     /// clock it moves by (`WaterClock`)
     #[uniform(112)]
     pub surface: crate::look::WaterSurfaceUniform,
+    /// the showcase's land of biomes: where its districts are and each one's months
+    /// (`showcase::biomes`), none elsewhere
+    #[uniform(113)]
+    pub biomes: BiomeLand,
+    /// its ground's colours, from the look
+    #[uniform(114)]
+    pub biome_paint: crate::look::BiomeGroundUniform,
+}
+
+/// How many districts the land of biomes can have: the shader's arrays are this long.
+pub const BIOME_DISTRICTS: usize = 12;
+
+/// The showcase's land of biomes as the ground's shader reads it (terrain.wesl `BiomeLand`,
+/// `showcase::biomes::Biomes::shader`): a grid of square districts, each with the twelve months of
+/// a real place's climate and the biome it stands for. All nought where there is none.
+#[derive(Clone, Copy, Debug, Reflect, ShaderType)]
+pub struct BiomeLand {
+    /// the land's first corner and its far one, in cells
+    pub area: Vec4,
+    /// its districts across and down, each one's side in cells, and how many there are (a side of
+    /// nought for none)
+    pub grid: Vec4,
+    /// each district's months: mean temperature, °C, and rain, mm, four months to a vector
+    /// (district d's month m at `[d * 3 + m / 4][m % 4]`)
+    pub temperature: [Vec4; BIOME_DISTRICTS * 3],
+    pub rain: [Vec4; BIOME_DISTRICTS * 3],
+    /// each district's biome, by its place in `living::Biome::ALL`, four to a vector
+    pub biome: [Vec4; BIOME_DISTRICTS / 4],
+}
+
+impl Default for BiomeLand {
+    fn default() -> BiomeLand {
+        BiomeLand { area: Vec4::ZERO, grid: Vec4::ZERO, temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3], rain: [Vec4::ZERO; BIOME_DISTRICTS * 3], biome: [Vec4::ZERO; BIOME_DISTRICTS / 4] }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]

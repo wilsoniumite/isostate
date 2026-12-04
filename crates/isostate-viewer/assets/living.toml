@@ -1,0 +1,237 @@
+# The living things of the land, and the climates they live in.
+#
+# Lexi, 4 December 2026: a head start on the flora and fauna of the globe
+# Stella is building, "modular enough to easily be slotted into what she's
+# designing". So nothing here knows about the globe. A plant says, in the
+# units of the real world, what climate it lives in; a place is a climate,
+# twelve months of mean temperature (°C) and rain (mm); and the viewer's
+# living.rs works out from a place's months what each plant asks about
+# (below) and which plants live there. The globe keeps the same twelve months
+# for every spot of the planet (isostate-globe's climate.rs), so reading the
+# globe is handing these the months of the spot.
+#
+# What a plant can ask of a climate, each as [least, most], either side left
+# out by writing nothing for it (a missing one asks nothing):
+#
+#   coldest     the coldest month's mean, °C (frost-tender plants: the least)
+#   warmest     the warmest month's mean, °C (a tree needs about 10)
+#   growing     degree-days above 5 °C: each month's mean above 5, times its
+#               days, added up (the warmth of the growing season)
+#   wetness     the year's rain over what the year's warmth could evaporate
+#               (Thornthwaite's evaporation, as the globe works it out):
+#               under 0.2 a desert, about 1 a forest
+#   dry_months  how many months are dry: rain (mm) under twice the mean (°C)
+#
+# A plant is at home inside its limits and thins out over a soft edge beyond
+# each, rather than stopping at a line (living.rs, `EDGES`). `cover` is the share of the ground's
+# slots the plant takes where it is at home, and the plants are tried in the
+# order they are listed, each on what the ones before have left: list the
+# tallest first, so that the canopy shades out what would grow under it.
+# `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
+# rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
+# larch, birch, dwarf shrub). `size` is the least and the most, 1 being the
+# woods' trees.
+#
+# The bioclimatic limits of the trees follow those of the LPJ vegetation
+# model's plant types (Sitch and others, 2003) where it has one: the tropical
+# trees' coldest month of 15.5 °C, the temperate broadleaves' -17 to 15.5 and
+# 1,200 degree-days, the boreal evergreens' -32.5 to -2 and 600, the boreal
+# deciduous trees' 350. The rest are rounded from what each plant is known
+# for.
+
+[[plant]]
+name = "rainforest giant"
+form = "rainforest giant"
+cover = 0.9
+size = [1.0, 1.4]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "oak and beech"
+form = "oak"
+cover = 0.85
+size = [0.85, 1.2]
+coldest = [-17, 15.5]
+growing = [1200, 99999]
+wetness = [0.55, 99]
+dry_months = [0, 1]
+
+[[plant]]
+name = "spruce"
+form = "spruce"
+cover = 0.75
+size = [0.85, 1.25]
+coldest = [-32.5, -2]
+growing = [350, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "larch"
+form = "larch"
+cover = 0.7
+size = [0.8, 1.15]
+coldest = [-99, -20]
+growing = [350, 99999]
+wetness = [0.3, 99]
+
+[[plant]]
+name = "pine"
+form = "pine"
+cover = 0.25
+size = [0.8, 1.15]
+coldest = [-30, 10]
+growing = [600, 99999]
+wetness = [0.3, 99]
+dry_months = [0, 4]
+
+[[plant]]
+name = "birch"
+form = "birch"
+cover = 0.25
+size = [0.7, 1.0]
+coldest = [-50, 0]
+growing = [250, 99999]
+wetness = [0.4, 99]
+
+[[plant]]
+name = "olive and holm oak"
+form = "olive"
+cover = 0.35
+size = [0.8, 1.1]
+coldest = [3, 18]
+growing = [1500, 99999]
+wetness = [0.3, 1.3]
+dry_months = [2, 12]
+
+[[plant]]
+name = "cypress"
+form = "cypress"
+cover = 0.08
+size = [0.8, 1.1]
+coldest = [2, 18]
+wetness = [0.3, 1.3]
+dry_months = [2, 12]
+
+[[plant]]
+name = "acacia"
+form = "acacia"
+cover = 0.3
+size = [0.8, 1.15]
+coldest = [15.5, 99]
+wetness = [0.2, 1.0]
+dry_months = [4, 12]
+
+[[plant]]
+name = "palm"
+form = "palm"
+cover = 0.12
+size = [0.85, 1.15]
+coldest = [12, 99]
+wetness = [0.6, 99]
+
+[[plant]]
+name = "cactus"
+form = "cactus"
+cover = 0.05
+size = [0.8, 1.2]
+coldest = [5, 99]
+warmest = [20, 99]
+wetness = [0, 0.2]
+
+[[plant]]
+name = "saltbush and creosote"
+form = "dry shrub"
+cover = 0.15
+size = [0.8, 1.3]
+coldest = [-20, 99]
+warmest = [15, 99]
+wetness = [0, 0.35]
+
+[[plant]]
+name = "dwarf willow and birch"
+form = "dwarf shrub"
+cover = 0.5
+size = [0.8, 1.3]
+warmest = [2, 12]
+
+# Ten places, one for each of the globe's biomes for drawing (isostate-globe's
+# climate::Biome), each standing for its biome on the showcase's land of
+# biomes. `biome` is checked against the globe's own rule from Köppen's classes
+# (living.rs's test). The months are rounded normals: Singapore, Cairo,
+# London, Rome and Yakutsk as the globe's tests have them
+# (isostate-globe/tests/climate.rs); the others approximate, from published
+# normals (Bamako, Kashgar from WorldClim 2.1 1970-2000, Astrakhan,
+# Utqiagvik and Summit Camp from 1991-2020 where found, the rest rounded),
+# good to a degree or so and a few millimetres.
+
+[[place]]
+name = "Singapore"
+biome = "rainforest"
+latitude = 1.35
+temperature = [26.5, 27.0, 27.5, 28.0, 28.3, 28.3, 27.9, 27.9, 27.6, 27.6, 27.0, 26.5]
+rain = [234, 115, 170, 154, 171, 130, 158, 175, 169, 193, 256, 287]
+
+[[place]]
+name = "Bamako"
+biome = "savanna"
+latitude = 12.65
+temperature = [25.0, 28.0, 31.0, 32.4, 31.5, 28.8, 26.6, 26.0, 26.6, 27.8, 27.3, 25.0]
+rain = [0.4, 0.5, 3, 15, 50, 135, 239, 260, 180, 55, 4, 0.5]
+
+[[place]]
+name = "Cairo"
+biome = "hot desert"
+latitude = 30.0
+temperature = [14.0, 15.0, 18.0, 21.0, 25.0, 27.0, 28.0, 28.0, 26.0, 24.0, 19.0, 15.0]
+rain = [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 3, 6]
+
+[[place]]
+name = "Kashgar"
+biome = "cold desert"
+latitude = 39.5
+temperature = [-5, -1, 7, 15, 20, 23, 25, 24, 19, 12, 4, -3]
+rain = [3, 5, 9, 10, 16, 10, 10, 15, 10, 4, 3, 2]
+
+[[place]]
+name = "Astrakhan"
+biome = "steppe"
+latitude = 46.35
+temperature = [-4.4, -3.6, 2.6, 11.4, 18.6, 23.6, 25.9, 24.1, 17.6, 10.0, 2.7, -2.0]
+rain = [16, 13, 15, 19, 26, 24, 18, 15, 19, 17, 19, 19]
+
+[[place]]
+name = "Rome"
+biome = "mediterranean scrub"
+latitude = 41.9
+temperature = [8.0, 9.0, 11.0, 14.0, 18.0, 22.0, 25.0, 25.0, 21.0, 17.0, 12.0, 9.0]
+rain = [67, 73, 58, 81, 53, 34, 19, 37, 73, 113, 115, 81]
+
+[[place]]
+name = "London"
+biome = "temperate forest"
+latitude = 51.5
+temperature = [5.0, 5.0, 7.0, 9.0, 13.0, 16.0, 18.0, 18.0, 15.0, 12.0, 8.0, 6.0]
+rain = [55, 41, 42, 44, 49, 45, 45, 50, 49, 69, 59, 55]
+
+[[place]]
+name = "Yakutsk"
+biome = "boreal forest"
+latitude = 62.0
+temperature = [-39.0, -34.0, -20.0, -5.0, 7.0, 16.0, 19.0, 15.0, 6.0, -8.0, -28.0, -37.0]
+rain = [9, 8, 6, 9, 18, 32, 39, 39, 23, 17, 15, 10]
+
+[[place]]
+name = "Utqiagvik"
+biome = "tundra"
+latitude = 71.3
+temperature = [-24.2, -24.4, -23.0, -15.5, -5.0, 2.0, 5.0, 3.6, -0.6, -8.8, -17.0, -22.5]
+rain = [4, 4, 4, 4, 5, 9, 25, 28, 20, 14, 8, 6]
+
+[[place]]
+name = "Summit Camp"
+biome = "ice"
+latitude = 72.6
+temperature = [-39.1, -39.2, -38.4, -31.6, -21.0, -13.5, -10.5, -13.5, -21.5, -30.0, -35.5, -38.0]
+rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]

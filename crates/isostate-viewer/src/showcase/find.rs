@@ -9,8 +9,9 @@
 //! A thing is found by its name with what it is in before it ("Works: coke furnace, at each new
 //! look: founded 1760, size 38 and up"): the first whose name is the words given, in any case, or
 //! else the first that has every one of them. The stops are looked through first, then the
-//! blocks, the swatches, the vehicles and the places of the water bay, and the things in the
-//! blocks last, so a short word finds the larger thing ("coke" the coke furnace's block).
+//! districts of the land of biomes, the blocks, the swatches, the vehicles and the places of the
+//! water bay, and the things in the blocks last, so a short word finds the larger thing ("coke"
+//! the coke furnace's block).
 
 use bevy::math::Vec2;
 
@@ -39,6 +40,10 @@ pub enum What {
     Vehicle,
     /// a place the map names
     Place,
+    /// the land of biomes, all together
+    Biomes,
+    /// one district of the land of biomes
+    Biome,
 }
 
 impl What {
@@ -54,6 +59,8 @@ impl What {
             What::Swatch => "swatch",
             What::Vehicle => "vehicle",
             What::Place => "place",
+            What::Biomes => "biomes",
+            What::Biome => "biome",
         }
     }
 }
@@ -78,7 +85,7 @@ impl Found {
 
     /// Whether the card's Go to and the tour go to it.
     pub fn is_stop(&self) -> bool {
-        matches!(self.what, What::District | What::Ground | What::Vehicles | What::Bay | What::Town)
+        matches!(self.what, What::District | What::Ground | What::Vehicles | What::Bay | What::Biomes | What::Town)
     }
 }
 
@@ -110,8 +117,16 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         let (lo, hi) = names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
         add(&mut out, What::Bay, "The water bay".into(), lo, hi, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0), None)
     });
+    let land = &fair.biomes;
+    let biomes = (!land.districts.is_empty()).then(|| add(&mut out, What::Biomes, "The land of biomes".into(), land.lo, land.hi, whole(land.lo, land.hi, 4.0, 40.0), None));
     for (name, at) in towns {
         add(&mut out, What::Town, format!("{name}, and what moves"), *at, *at, 6.0, None);
+    }
+    // the land of biomes' districts before the blocks, so a biome's word finds it ("ice" the ice,
+    // not the offices)
+    let cat = crate::living::Catalogue::standard();
+    for d in &land.districts {
+        add(&mut out, What::Biome, d.name(cat), d.lo, d.hi, whole(d.lo, d.hi, 3.0, 12.0), biomes);
     }
     // what is in them
     for b in &fair.blocks {
@@ -206,11 +221,17 @@ mod tests {
         assert!(find(&all, "american engine").is_some_and(|i| all[i].what == What::Vehicle));
         assert!(find(&all, "passenger carriage").is_some_and(|i| all[i].what == What::Vehicle));
         assert!(find(&all, "no such thing at all").is_none());
+        // the land of biomes and each of its districts, by the biome or by the place
+        assert!(find(&all, "the land of biomes").is_some_and(|i| all[i].what == What::Biomes && all[i].is_stop()));
+        assert!(find(&all, "rainforest").is_some_and(|i| all[i].what == What::Biome && all[i].name == "Rainforest, as at Singapore"));
+        assert!(find(&all, "yakutsk").is_some_and(|i| all[i].name == "Boreal forest, as at Yakutsk"));
+        assert!(find(&all, "ice").is_some_and(|i| all[i].name == "Ice, as at Summit Camp"));
+        assert_eq!(all.iter().filter(|f| f.what == What::Biome).count(), 10);
         // each thing lies in what it is in
         for f in &all {
             if let Some(p) = f.within {
                 let p = &all[p];
-                if matches!(p.what, What::District | What::Block) {
+                if matches!(p.what, What::District | What::Block | What::Biomes) {
                     assert!(f.lo.cmpge(p.lo - 0.01).all() && f.hi.cmple(p.hi + 0.01).all(), "{} is outside {}", f.name, p.name);
                 }
             }

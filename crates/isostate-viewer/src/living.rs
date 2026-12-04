@@ -1,0 +1,452 @@
+//! What lives where: the catalogue of living things (`assets/living.toml`)
+//! and the rule that reads a place's climate and says which of them live
+//! there (Lexi, 4 December 2026: a head start on the flora and fauna of
+//! Stella's globe, "modular enough to easily be slotted into what she's
+//! designing").
+//!
+//! It knows nothing of the globe, the core or the island. A climate is twelve
+//! months of mean temperature (°C) and rain (mm) at a latitude, which is what
+//! the globe keeps for every spot of the planet (`isostate-globe`'s
+//! climate.rs); from them `Climate::of` works out what a plant asks about,
+//! and `Catalogue::living` says, plant by plant, what share of the ground's
+//! slots it takes there. The showcase's land of biomes is its first reader
+//! (showcase/biomes.rs); reading the globe is handing it a spot's months.
+//!
+//! The biome of a place is worked out by the globe's own rule
+//! (`biome_of`, the same as `isostate_globe::climate::classify` and
+//! `Biome::of`), kept here so that the viewer needs nothing of that crate
+//! until the globe is played; its test holds each place of the catalogue to
+//! the biome it stands for.
+
+use isostate_gen::flora::Form;
+use serde::Deserialize;
+
+/// The catalogue the game has built in.
+pub const STANDARD: &str = include_str!("../assets/living.toml");
+
+/// The globe's ten biomes for drawing (`isostate_globe::climate::Biome`), in its order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Biome {
+    Rainforest,
+    Savanna,
+    HotDesert,
+    ColdDesert,
+    Steppe,
+    MediterraneanScrub,
+    TemperateForest,
+    BorealForest,
+    Tundra,
+    Ice,
+}
+
+impl Biome {
+    pub const ALL: [Biome; 10] = [
+        Biome::Rainforest,
+        Biome::Savanna,
+        Biome::HotDesert,
+        Biome::ColdDesert,
+        Biome::Steppe,
+        Biome::MediterraneanScrub,
+        Biome::TemperateForest,
+        Biome::BorealForest,
+        Biome::Tundra,
+        Biome::Ice,
+    ];
+
+    /// Its name, as the globe has it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Biome::Rainforest => "rainforest",
+            Biome::Savanna => "savanna",
+            Biome::HotDesert => "hot desert",
+            Biome::ColdDesert => "cold desert",
+            Biome::Steppe => "steppe",
+            Biome::MediterraneanScrub => "mediterranean scrub",
+            Biome::TemperateForest => "temperate forest",
+            Biome::BorealForest => "boreal forest",
+            Biome::Tundra => "tundra",
+            Biome::Ice => "ice",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Biome> {
+        Biome::ALL.into_iter().find(|b| b.name() == name)
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Its name as a heading: "Mediterranean scrub".
+    pub fn title(self) -> String {
+        let n = self.name();
+        let mut c = n.chars();
+        c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    }
+}
+
+/// A plant of the catalogue.
+#[derive(Clone, Debug)]
+pub struct Plant {
+    pub name: String,
+    /// the model it is drawn as
+    pub form: Form,
+    /// the share of the ground's slots it takes where it is at home
+    pub cover: f32,
+    /// its least and most size, 1 the woods' trees
+    pub size: [f32; 2],
+    /// what it asks of the climate, each the least and the most (`Climate`'s fields)
+    pub coldest: Option<[f32; 2]>,
+    pub warmest: Option<[f32; 2]>,
+    pub growing: Option<[f32; 2]>,
+    pub wetness: Option<[f32; 2]>,
+    pub dry_months: Option<[f32; 2]>,
+}
+
+/// A place: a climate, and the biome it stands for.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub name: String,
+    pub biome: Biome,
+    pub latitude: f32,
+    /// each month's mean temperature, °C, January first
+    pub temperature: [f32; 12],
+    /// each month's rain, mm
+    pub rain: [f32; 12],
+}
+
+impl Place {
+    pub fn climate(&self) -> Climate {
+        Climate::of(self.latitude, &self.temperature, &self.rain)
+    }
+}
+
+/// The catalogue: its plants in the order they are tried, and its places.
+#[derive(Clone, Debug)]
+pub struct Catalogue {
+    pub plants: Vec<Plant>,
+    pub places: Vec<Place>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    #[serde(default)]
+    plant: Vec<PlantRow>,
+    #[serde(default)]
+    place: Vec<PlaceRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlantRow {
+    name: String,
+    form: String,
+    cover: f32,
+    size: [f32; 2],
+    coldest: Option<[f32; 2]>,
+    warmest: Option<[f32; 2]>,
+    growing: Option<[f32; 2]>,
+    wetness: Option<[f32; 2]>,
+    dry_months: Option<[f32; 2]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlaceRow {
+    name: String,
+    biome: String,
+    latitude: f32,
+    temperature: [f32; 12],
+    rain: [f32; 12],
+}
+
+impl Catalogue {
+    /// Read a catalogue from its text, saying what is wrong with it if anything is.
+    pub fn read(text: &str) -> Result<Catalogue, String> {
+        let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
+        let mut plants = Vec::new();
+        for p in file.plant {
+            let form = Form::named(&p.form).ok_or_else(|| format!("the plant \"{}\" is drawn as \"{}\", which is no form of flora.rs", p.name, p.form))?;
+            if !(0.0..=1.0).contains(&p.cover) {
+                return Err(format!("the plant \"{}\" has a cover of {}: it is a share, 0 to 1", p.name, p.cover));
+            }
+            plants.push(Plant { name: p.name, form, cover: p.cover, size: p.size, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
+        }
+        let mut places = Vec::new();
+        for p in file.place {
+            let biome = Biome::named(&p.biome).ok_or_else(|| format!("the place \"{}\" stands for \"{}\", which is none of the globe's biomes", p.name, p.biome))?;
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain });
+        }
+        Ok(Catalogue { plants, places })
+    }
+
+    /// The catalogue the game has built in.
+    pub fn standard() -> &'static Catalogue {
+        static C: std::sync::OnceLock<Catalogue> = std::sync::OnceLock::new();
+        C.get_or_init(|| Catalogue::read(STANDARD).unwrap_or_else(|e| panic!("the built-in catalogue of living things: {e}")))
+    }
+
+    /// The place of the catalogue that stands for a biome.
+    #[allow(dead_code)]
+    pub fn place_for(&self, b: Biome) -> Option<&Place> {
+        self.places.iter().find(|p| p.biome == b)
+    }
+
+    /// For each plant, in order, the chance that it takes a slot of the ground the plants
+    /// before it have left, in a climate: how well the climate suits it, times its cover.
+    pub fn living(&self, c: &Climate) -> Vec<f32> {
+        self.plants.iter().map(|p| p.suits(c) * p.cover).collect()
+    }
+
+    /// What stands on a slot: each plant in turn takes it with its chance (`living`), by a
+    /// number of the slot's own for each (`coin(i)`, 0 to 1); the first that does stands.
+    pub fn pick(&self, chances: &[f32], coin: impl Fn(usize) -> f32) -> Option<usize> {
+        chances.iter().enumerate().find(|&(i, &ch)| ch > 0.0 && coin(i) < ch).map(|(i, _)| i)
+    }
+
+    /// The share of the ground's slots each plant comes to stand on, in order, once the
+    /// ones before it have taken theirs.
+    #[allow(dead_code)]
+    pub fn shares(&self, c: &Climate) -> Vec<f32> {
+        let mut left = 1.0;
+        self.living(c)
+            .into_iter()
+            .map(|ch| {
+                let s = left * ch;
+                left -= s;
+                s
+            })
+            .collect()
+    }
+}
+
+/// How soft each limit's edge is: a plant is at home inside its limits and thins out over
+/// this much beyond each.
+pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0 };
+
+impl Plant {
+    /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge.
+    pub fn suits(&self, c: &Climate) -> f32 {
+        let limit = |range: Option<[f32; 2]>, v: f32, edge: f32| -> f32 {
+            let Some([lo, hi]) = range else { return 1.0 };
+            let ease = |d: f32| (d / edge + 1.0).clamp(0.0, 1.0);
+            ease(v - lo).min(ease(hi - v))
+        };
+        limit(self.coldest, c.coldest, EDGES.coldest)
+            * limit(self.warmest, c.warmest, EDGES.warmest)
+            * limit(self.growing, c.growing, EDGES.growing)
+            * limit(self.wetness, c.wetness, EDGES.wetness)
+            * limit(self.dry_months, c.dry_months, EDGES.dry_months)
+    }
+}
+
+/// What a plant asks of a climate, worked out from its twelve months.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Climate {
+    /// the coldest and warmest months' means, and the year's, °C
+    pub coldest: f32,
+    pub warmest: f32,
+    pub mean: f32,
+    /// the year's rain, mm
+    pub rain: f32,
+    /// degree-days above 5 °C
+    pub growing: f32,
+    /// the year's rain over its evaporation (Thornthwaite's)
+    pub wetness: f32,
+    /// months whose rain (mm) is under twice their mean (°C)
+    pub dry_months: f32,
+}
+
+const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
+/// The tilt of the axis, degrees: the globe's (`Settings`), Earth's.
+const TILT: f32 = 23.44;
+
+impl Climate {
+    pub fn of(latitude: f32, t: &[f32; 12], p: &[f32; 12]) -> Climate {
+        let coldest = t.iter().cloned().fold(f32::MAX, f32::min);
+        let warmest = t.iter().cloned().fold(f32::MIN, f32::max);
+        let mean = t.iter().sum::<f32>() / 12.0;
+        let rain: f32 = p.iter().sum();
+        let growing = (0..12).map(|m| (t[m] - 5.0).max(0.0) * DAYS[m]).sum();
+        let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
+        let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
+        let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months }
+    }
+}
+
+/// The hours of daylight in the middle of a month at a latitude (degrees).
+fn day_hours(latitude: f32, m: usize) -> f32 {
+    let day = [15, 46, 75, 105, 135, 162, 198, 228, 258, 288, 318, 344][m] as f32;
+    let decl = (TILT.to_radians()) * (std::f32::consts::TAU * (day - 81.0) / 365.0).sin();
+    let x = -(latitude.to_radians().tan()) * decl.tan();
+    24.0 * x.clamp(-1.0, 1.0).acos() / std::f32::consts::PI
+}
+
+/// Thornthwaite's evaporation in each month, mm, as the globe works it out (`climate::thornthwaite`).
+pub fn thornthwaite(t: &[f32; 12], latitude: f32) -> [f32; 12] {
+    let i: f32 = t.iter().map(|&v| if v > 0.0 { (v / 5.0).powf(1.514) } else { 0.0 }).sum();
+    let mut out = [0.0; 12];
+    if i <= 0.0 {
+        return out;
+    }
+    let a = 6.75e-7 * i.powi(3) - 7.71e-5 * i * i + 1.792e-2 * i + 0.49239;
+    for m in 0..12 {
+        let tm = t[m];
+        let base = if tm <= 0.0 {
+            0.0
+        } else if tm < 26.5 {
+            16.0 * (10.0 * tm / i).powf(a)
+        } else {
+            -415.85 + 32.24 * tm - 0.43 * tm * tm
+        };
+        out[m] = base * day_hours(latitude, m) / 12.0 * DAYS[m] / 30.0;
+    }
+    out
+}
+
+/// The biome of a climate by the globe's rule: Köppen's class (`climate::classify`, after Beck
+/// and others, 2018) and the biome for drawing it is one of (`Biome::of`). The summer half is
+/// April to September in the north. (Nothing calls it yet: the showcase's districts are given their
+/// biome, and the test holds each to this rule; a spot of the globe will be given its biome by it.)
+#[allow(dead_code)]
+pub fn biome_of(t: &[f32; 12], p: &[f32; 12], north: bool) -> Biome {
+    let tmin = t.iter().cloned().fold(f32::MAX, f32::min);
+    let tmax = t.iter().cloned().fold(f32::MIN, f32::max);
+    let tann = t.iter().sum::<f32>() / 12.0;
+    let pann: f32 = p.iter().sum();
+    let summer = |m: usize| if north { (3..=8).contains(&m) } else { !(3..=8).contains(&m) };
+    let (mut ps, mut pw) = (0.0f32, 0.0f32);
+    let (mut s_dry, mut s_wet, mut w_dry, mut w_wet) = (f32::MAX, 0.0f32, f32::MAX, 0.0f32);
+    for m in 0..12 {
+        if summer(m) {
+            ps += p[m];
+            s_dry = s_dry.min(p[m]);
+            s_wet = s_wet.max(p[m]);
+        } else {
+            pw += p[m];
+            w_dry = w_dry.min(p[m]);
+            w_wet = w_wet.max(p[m]);
+        }
+    }
+    if tmax < 10.0 {
+        return if tmax > 0.0 { Biome::Tundra } else { Biome::Ice };
+    }
+    let pth = 20.0 * tann + if ps >= 0.7 * pann { 280.0 } else if pw >= 0.7 * pann { 0.0 } else { 140.0 };
+    if pann < pth {
+        return if pann >= 0.5 * pth {
+            Biome::Steppe
+        } else if tann >= 18.0 {
+            Biome::HotDesert
+        } else {
+            Biome::ColdDesert
+        };
+    }
+    if tmin >= 18.0 {
+        let pdry = s_dry.min(w_dry);
+        return if pdry >= 60.0 || pdry >= 100.0 - pann / 25.0 { Biome::Rainforest } else { Biome::Savanna };
+    }
+    let s = s_dry < 40.0 && s_dry < w_wet / 3.0;
+    // a summer cool and short (the third letter c or d): fewer than four months of 10 °C
+    let short = tmax < 22.0 && t.iter().filter(|&&v| v >= 10.0).count() < 4;
+    if tmin > 0.0 {
+        return if s { Biome::MediterraneanScrub } else { Biome::TemperateForest };
+    }
+    if short {
+        Biome::BorealForest
+    } else if s {
+        Biome::MediterraneanScrub
+    } else {
+        Biome::TemperateForest
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shares_at(name: &str) -> Vec<(String, f32)> {
+        let cat = Catalogue::standard();
+        let place = cat.places.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no place {name}"));
+        cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares(&place.climate())).collect()
+    }
+
+    fn share(s: &[(String, f32)], plant: &str) -> f32 {
+        s.iter().find(|(n, _)| n == plant).unwrap_or_else(|| panic!("no plant {plant}")).1
+    }
+
+    #[test]
+    fn the_catalogue_reads_and_each_place_is_the_biome_it_stands_for() {
+        let cat = Catalogue::standard();
+        assert!(cat.plants.len() >= 10, "{} plants", cat.plants.len());
+        for b in Biome::ALL {
+            let place = cat.place_for(b).unwrap_or_else(|| panic!("no place stands for {}", b.name()));
+            assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), b, "{}", place.name);
+        }
+        // a catalogue that is wrong says so
+        assert!(Catalogue::read("[[plant]]\nname = \"x\"\nform = \"baobab\"\ncover = 0.5\nsize = [1, 1]\n").unwrap_err().contains("baobab"));
+        assert!(Catalogue::read("[[place]]\nname = \"x\"\nbiome = \"swamp\"\nlatitude = 0\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n").unwrap_err().contains("swamp"));
+    }
+
+    #[test]
+    fn the_climate_of_a_place_is_worked_out_as_the_globe_does() {
+        let cat = Catalogue::standard();
+        let london = cat.places.iter().find(|p| p.name == "London").unwrap();
+        let c = london.climate();
+        // the globe's test: Thornthwaite's method gives London about 600 to 700 mm a year
+        let pet: f32 = thornthwaite(&london.temperature, london.latitude).iter().sum();
+        assert!((550.0..750.0).contains(&pet), "London's evaporation {pet:.0} mm");
+        assert_eq!((c.coldest, c.warmest), (5.0, 18.0));
+        assert!((2000.0..2600.0).contains(&c.growing), "London's degree-days {}", c.growing);
+        assert_eq!(c.dry_months, 0.0);
+        let rome = cat.places.iter().find(|p| p.name == "Rome").unwrap().climate();
+        assert_eq!(rome.dry_months, 3.0, "Rome's dry summer: June to August");
+        let summit = cat.places.iter().find(|p| p.name == "Summit Camp").unwrap().climate();
+        assert_eq!(summit.growing, 0.0);
+    }
+
+    #[test]
+    fn each_place_grows_what_it_is_known_for() {
+        let s = shares_at("Singapore");
+        assert!(share(&s, "rainforest giant") > 0.8, "{s:?}");
+        assert!(share(&s, "acacia") == 0.0 && share(&s, "oak and beech") == 0.0, "{s:?}");
+        let s = shares_at("Bamako");
+        assert!(share(&s, "acacia") > 0.15 && share(&s, "rainforest giant") == 0.0, "{s:?}");
+        let s = shares_at("Cairo");
+        assert!(share(&s, "cactus") > 0.02 && share(&s, "saltbush and creosote") > 0.1, "{s:?}");
+        let trees: f32 = ["rainforest giant", "oak and beech", "spruce", "larch", "pine", "birch", "olive and holm oak", "acacia", "palm"].iter().map(|p| share(&s, p)).sum();
+        assert_eq!(trees, 0.0, "no trees in the desert away from water: {s:?}");
+        // no cactus in Asia's cold deserts: the winter kills it
+        let s = shares_at("Kashgar");
+        assert!(share(&s, "saltbush and creosote") > 0.1 && share(&s, "cactus") == 0.0, "{s:?}");
+        let s = shares_at("Astrakhan");
+        assert!(share(&s, "oak and beech") == 0.0 && s.iter().map(|x| x.1).sum::<f32>() < 0.2, "the steppe is grass: {s:?}");
+        // the Mediterranean's dry summer keeps the deciduous oak out and lets the olive in
+        let s = shares_at("Rome");
+        assert!(share(&s, "olive and holm oak") > 0.2 && share(&s, "oak and beech") == 0.0 && share(&s, "cypress") > 0.0, "{s:?}");
+        let s = shares_at("London");
+        assert!(share(&s, "oak and beech") > 0.7 && share(&s, "olive and holm oak") == 0.0, "{s:?}");
+        // Yakutsk's winter is too cold for spruce: larch and birch
+        let s = shares_at("Yakutsk");
+        assert!(share(&s, "larch") > 0.5 && share(&s, "birch") > 0.0 && share(&s, "spruce") == 0.0, "{s:?}");
+        assert_eq!(share(&s, "saltbush and creosote"), 0.0, "no desert shrubs in the taiga: {s:?}");
+        let s = shares_at("Utqiagvik");
+        assert!(share(&s, "dwarf willow and birch") > 0.3, "{s:?}");
+        assert!(s.iter().filter(|(n, _)| n != "dwarf willow and birch").all(|x| x.1 == 0.0), "no trees on the tundra: {s:?}");
+        let s = shares_at("Summit Camp");
+        assert!(s.iter().all(|x| x.1 == 0.0), "nothing on the ice: {s:?}");
+    }
+
+    #[test]
+    fn a_slot_takes_the_first_plant_whose_chance_it_falls_under() {
+        let cat = Catalogue::standard();
+        let chances = vec![0.0; cat.plants.len()];
+        assert_eq!(cat.pick(&chances, |_| 0.0), None);
+        let mut chances = chances;
+        chances[2] = 0.5;
+        chances[4] = 1.0;
+        assert_eq!(cat.pick(&chances, |_| 0.3), Some(2));
+        assert_eq!(cat.pick(&chances, |_| 0.7), Some(4));
+    }
+}

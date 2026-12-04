@@ -331,6 +331,18 @@ fn bushes(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     [(0.2, "gorse"), (0.8, "broom")].into_iter().map(|(v, name)| specimen(name, |m, site| bush(&mut m.green, site, v, 1.0, pal))).collect()
 }
 
+/// The wild plants of other climates (flora.rs), each at its middle size and the two ends.
+fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    use crate::flora::{plant, Form, Plant};
+    let mut out = Vec::new();
+    for form in Form::ALL {
+        for (i, size) in [1.0, 0.7, 1.3].into_iter().enumerate() {
+            out.push(specimen(format!("{}, size {size}", form.name()), move |m, site| plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 }, pal)));
+        }
+    }
+    out
+}
+
 fn pits(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     let mut out = Vec::new();
     for (kind, name) in [(PitKind::Coal, "colliery"), (PitKind::Ironstone, "iron mine"), (PitKind::Stone, "quarry"), (PitKind::Clay, "clay pit")] {
@@ -401,6 +413,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "tree", class: Class::Plant, covers: &["trees::tree"], build: trees, levels: false },
     Entry { name: "hedgerow tree", class: Class::Plant, covers: &["trees::hedge_tree"], build: hedge_trees, levels: false },
     Entry { name: "bush", class: Class::Plant, covers: &["trees::bush"], build: bushes, levels: false },
+    Entry { name: "wild plant", class: Class::Plant, covers: &["flora::plant"], build: wild_plants, levels: false },
     // the building forms after 1900 (forms::FORMS from its fifth line: the first four are the houses above)
     Entry { name: "form: semis 1919", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<4>, levels: true },
     Entry { name: "form: council pair", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<5>, levels: true },

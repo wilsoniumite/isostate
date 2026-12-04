@@ -188,6 +188,7 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "farmsteads", about: "A farmstead seen from its yard: lowland and upland, arable and pasture down the rows; six seeds across.", land: Land::Pasture, build: farmsteads },
     Sheet { name: "trees", about: "Trees and bushes: broadleaf, conifer, hedgerow tree and heath bush down the rows; sizes across (a tree has no age yet). With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Pasture, build: trees },
     Sheet { name: "woods", about: "A patch of lowland wood and of upland wood, with a tree at every slot as the island has them. With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Wood, build: woods },
+    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub. Three sizes of each. With --season 0 the larch and the birch are bare.", land: Land::Pasture, build: flora },
     Sheet { name: "heath", about: "Two patches of heath, fifteen slots each: gorse and broom at about one slot in six (and a tree at one in thirty: none here).", land: Land::Heath, build: heath },
     Sheet { name: "fences", about: "A family's fence round a field, in four colours a family might have (the banners themselves are the interface's): timber rails stained toward the colour, and post caps painted in it.", land: Land::Pasture, build: fences },
     Sheet { name: "bridges", about: "A road bridge: a lane's and a main road's down the rows; wider rivers across (water drawn flat and matt here).", land: Land::Pasture, build: bridges },
@@ -1225,6 +1226,29 @@ fn trees(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             .collect(),
     );
     rows
+}
+
+fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
+    use crate::flora::{plant, Form, Plant};
+    let rows: [&[Form]; 5] = [
+        &[Form::RainforestGiant, Form::Palm, Form::Acacia],
+        &[Form::Cactus, Form::DryShrub, Form::Olive, Form::Cypress],
+        &[Form::Oak, Form::Pine],
+        &[Form::Spruce, Form::Larch, Form::Birch],
+        &[Form::DwarfShrub],
+    ];
+    rows.iter()
+        .map(|forms| {
+            forms
+                .iter()
+                .flat_map(|&form| {
+                    [0.75, 1.0, 1.25].into_iter().enumerate().map(move |(i, size)| {
+                        Cell::new(format!("{}\nsize {size}", form.name()), move |m, site| plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 * 1.3 }, pal))
+                    })
+                })
+                .collect()
+        })
+        .collect()
 }
 
 fn woods(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {

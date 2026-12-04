@@ -32,6 +32,10 @@
 //! - everything with a name and where it is: find.rs, which the card's Go to
 //!   and the tour use, `--showcase --list` prints, and `--showcase --go NAME`
 //!   puts the camera on (`--go "coke furnace 1760 38" --shot coke.png`);
+//! - the land of biomes, an island of its own on the map's `g` ground: a
+//!   district for each of the globe's biomes, its ground and its plants by the
+//!   climate of a real place (biomes.rs, and the catalogue of living things,
+//!   `living.rs`);
 //! - drawing it all, the labels and the card: stage.rs.
 //!
 //! A new thing to show (city parks, say) is a sheet in `isostate-gen`'s
@@ -45,6 +49,7 @@ use crate::newland::{End, Lake, Line, NewLand};
 use crate::replay::Replay;
 use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
 
+pub mod biomes;
 pub mod fair;
 pub mod find;
 pub mod stage;
@@ -72,6 +77,7 @@ pub const LEGEND: &[(char, &str)] = &[
     ('f', "marsh: a fen inland, a saltmarsh by the sea"),
     ('T', "a town's ground"),
     ('D', "the fair's ground, level, where everything is set out"),
+    ('g', "the land of biomes, level, set out in a district for each of the globe's biomes"),
 ];
 
 /// The year the island is seen in: late enough for the railway.
@@ -220,7 +226,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
-            'T' | 'D' => LEVEL,
+            'T' | 'D' | 'g' => LEVEL,
             'r' => LEVEL,
             _ => 0.0,
         })
@@ -592,7 +598,7 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
         let (a, b, s) = match kind[c] {
             'w' => (WOOD, WOOD, 255),
             'T' => (URBAN, URBAN, 255),
-            'D' => (PASTURE, PASTURE, 255),
+            'D' | 'g' => (PASTURE, PASTURE, 255),
             'h' => if odd { (PASTURE, HEATH, 153) } else { (PASTURE, WOOD, 128) },
             'm' => if odd { (HEATH, WOOD, 179) } else { (HEATH, HEATH, 255) },
             _ => match (r.terrain[c], odd) {

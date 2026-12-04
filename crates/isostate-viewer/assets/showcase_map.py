@@ -18,6 +18,9 @@ island is set below, in nodes (x across, y down), with what it is for:
   hills and mountains        HILLS, MOUNTAINS, in the east
   the towns                  TOWNS: Showhaven on the east coast, Fairfield inland
   a lake and a river         LAKE among the hills, RIVER from the mountains to the south coast
+  the land of biomes (g)     BIOMES, an island of its own south of the bay, level ground that
+                             showcase/biomes.rs sets out in a district for each of the globe's
+                             biomes, with a beach round it
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -32,7 +35,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 184
+W, H = 212, 240
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -56,6 +59,10 @@ TIDEWAY_LAKE = dict(cx=134, cy=116, rx2=40, ry2=12)
 # an island off the coast (middle, half-widths) and a rock of one node
 ISLAND = dict(cx=58, cy=158, rx=7, ry=3)
 ROCK = (80, 156)
+# the land of biomes: its ground's box, x0, y0, x1, y1 (20 by 8 cells: two rows of five districts
+# four cells a side, showcase/biomes.rs), with a beach a node wide round it (no wider: a cell that is
+# half beach is land, and would be farmed)
+BIOMES = (24, 192, 104, 224)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -94,6 +101,8 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   m mountains        ~ lake              r river (to the sea or a lake)
 #   f marsh            T a town's ground   D the fair's ground (everything
 #                                            is set out on it)
+#   g the land of biomes: level ground, set out in a district for each of
+#     the globe's biomes (showcase/biomes.rs)
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
 # stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
@@ -261,6 +270,10 @@ def make():
             if ((x - ISLAND["cx"]) / ISLAND["rx"]) ** 2 + ((y - ISLAND["cy"]) / ISLAND["ry"]) ** 2 < 1 and g[y][x] == "o":
                 g[y][x] = "x"
     put(*ROCK, "x")
+    # the land of biomes, an island of its own: its ground, and a beach round it
+    bx0, by0, bx1, by1 = BIOMES
+    rect((bx0 - 1, by0 - 1, bx1 + 1, by1 + 1), "b")
+    rect(BIOMES, "g")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),

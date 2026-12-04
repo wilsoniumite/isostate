@@ -40,6 +40,7 @@ mod inspector;
 mod island_map;
 mod lab;
 mod live;
+mod living;
 mod look;
 mod meshkit;
 mod network;
@@ -1297,6 +1298,8 @@ fn main() {
         // each swatch of ground its own through and through, square to its straight edges
         showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
         g.squares = show.fair.squares();
+        // and the land of biomes painted by each district's climate
+        g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
@@ -1897,6 +1900,8 @@ fn setup_world(
             sea_paint: lk.sea.uniform(),
             shore: images.add(terrain::shore_image(g)),
             surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
+            biomes: g.biomes,
+            biome_paint: lk.biome_ground.uniform(),
         },
     });
     for chunk in terrain::terrain_chunks(g) {

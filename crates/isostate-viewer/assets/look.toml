@@ -184,6 +184,36 @@ saltmarsh_winter = "#9c9677"
 saltmarsh_bloom = "#a58fb8"
 mud = "#7b705b"
 
+[biome_ground]
+# The ground of the showcase's land of biomes (terrain.wesl `biome_ground`):
+# each biome's district is painted from the months of a real place's climate
+# (living.toml). Each biome has two colours: its ground where the month is
+# warm and wet enough for things to grow (rain over twice the mean
+# temperature, and warmer than a few degrees), and `_rest` where it is not,
+# dry or cold; the ground goes from one to the other as the months do, and
+# snow lies where the month is below freezing and wet enough. The ice's
+# colours are under its snow.
+rainforest = "#3b6f33"
+rainforest_rest = "#59703a"
+savanna = "#8fa34c"
+savanna_rest = "#c8ac70"
+hot_desert = "#cdb27c"
+hot_desert_rest = "#e0c38c"
+cold_desert = "#b8a984"
+cold_desert_rest = "#c7b28d"
+steppe = "#9aa65a"
+steppe_rest = "#c4b17a"
+mediterranean = "#7d9a4e"
+mediterranean_rest = "#bba56a"
+temperate = "#6f9a46"
+temperate_rest = "#8b8a5c"
+boreal = "#55703d"
+boreal_rest = "#706b4c"
+tundra = "#8a8f57"
+tundra_rest = "#8c7d5f"
+ice = "#eef3f7"
+ice_rest = "#cfe0ea"
+
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
 
@@ -552,6 +582,33 @@ tint_winter = [1.66, 0.74, 0.67]
 tint_spring = [0.92, 1.12, 0.86]
 tint_summer = [1.0, 1.0, 1.0]
 tint_autumn = [1.83, 0.93, 0.77]
+
+[flora]
+# The wild plants of other climates (isostate-gen's flora.rs), which the
+# showcase's land of biomes grows by each district's climate (living.toml).
+# The temperate forest's oak and pine are the woods' own trees, in [foliage].
+# a rainforest tree's crown, over a pale trunk
+rainforest = "#2f7a3a"
+rainforest_bark = "#9c8f78"
+palm = "#5f9a3c"
+palm_stem = "#8a7556"
+# the savanna's flat-topped acacia
+acacia = "#7f9a46"
+acacia_bark = "#5b4636"
+cactus = "#6f9a5a"
+# saltbush and creosote: low and grey
+dry_shrub = "#8c9468"
+olive = "#7f8f62"
+olive_bark = "#6b5a48"
+cypress = "#2e4f36"
+spruce = "#2a5741"
+# the larch's needles: they turn gold in autumn and fall
+larch = "#8fb85a"
+larch_bark = "#6e5440"
+birch = "#86b55a"
+birch_bark = "#e6e1d6"
+# the dwarf willow and birch of the tundra
+dwarf_shrub = "#7a7d45"
 
 [water]
 river = "#5d9fc4"
