@@ -205,7 +205,7 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Planet size, km | `radius_km`; below 350 km also `n`, the plates' grid, in proportion (256 at 350 km), and the land's share up to its least | 350 | 150 to 1,500 | 150: half the ball is land (the least it keeps, below), an area spans 90 degrees, a fifth of the land under ice. 1,500: many small continents, and an area crosses only 9 degrees, so one climate to a game |
 | Land, share | `land_share` (the sea's level), at least 150,000 km² | 0.30 | 0.10 to 0.90 | 0.1: scattered continents in a world ocean, more of it tropical (A 26 per cent). 0.9: the sea sinks to the old ocean floor, the land stands up to 10 km, and half of it is under ice |
 | Continents, share | `continental_share` | 0.36 | 0.05 to 0.85 | 0.05: the old continents stand as high icy plateaus among raised ocean floor. 0.85: low, flat continents and narrow seas |
-| Plates | `plates` | 7 | 2 to 20 | 2: one long continent, dry at heart (B 47). 20: many small high blocks, much of the land polar (at 30, three fifths) |
+| Plates | `plates` | 7 | 2 to 20 | 2: one long continent, dry at heart (B 47). 20: many small blocks; polar land 20 per cent on seed 1 and 28 to 42 on seeds 2 to 4 (at 30 plates, three fifths) |
 | Plate speed, times | `speed_min_km` and `speed_max_km` together (50 and 140 km an era at 1) | 1 | 0.2 to 3 | 0.2: the first continents barely part. 3: they cross the ball and pile into high belts, two thirds of the land polar |
 | Age, eras of 50 Myr | `eras` | 10 | 1 to 12 | 1: the first supercontinent just broken into rafts. 12: gathered and broken again |
 | Hotspots | `hotspots` | 4 | 0 to 40 | a subtle knob: more hotspots thicken the crust they pass and shift the coasts a little |

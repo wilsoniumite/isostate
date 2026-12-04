@@ -192,7 +192,7 @@ pub const KNOBS: [Knob; 12] = [
         // 20 there 1.45 times
         high: 20.0,
         whole: true,
-        ends: "2: one long continent, dry at heart; 20: many small high blocks, much of the land polar",
+        ends: "2: one long continent, dry at heart; 20: many small blocks, on most seeds more of the land polar",
         read: |s| s.plates as f64,
         write: |s, v| s.plates = v as usize,
     },
