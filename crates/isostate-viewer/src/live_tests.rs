@@ -862,7 +862,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
         }
         assert!(held[36..].iter().all(|v| v.is_nan()) && there[36..48].iter().all(|v| v.is_nan()), "{name}: the year in progress has no figure yet");
         // (a gauge can read the same two years running, new work at nothing before anything is found,
-        // and so can the reckoned years of school, two on an island too poor to buy more)
+        // and so can the years of school, two on an island too poor to buy more)
         assert!(held[..12].windows(2).all(|w| w[0] == w[1]) && (held[11] != held[12] || name.starts_with("gauge_") || name.starts_with("ages_")), "{name}: a year's figure, the same in its twelve months");
     }
     // which is the island's account of the year, and what a chart by the year shows

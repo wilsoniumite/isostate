@@ -44,18 +44,18 @@ fn carting_conserves_money_and_runs_are_deterministic() {
 #[test]
 fn measuring_the_bill_changes_nothing() {
     // with `labor = 0` the bill is added up and nobody is taken off other work
-    // (played with the people's ages, the state's purse and who works by age
-    // off, which watch the hands: until 3 December 2026 this was the port's run)
+    // (played with the state's purse off, which watches the hands: until
+    // 3 December 2026 this was the port's run)
     let quiet = |on: bool, labor: f64| {
         let mut P = params(on, labor, 1756);
-        P.ages.watch = false;
         P.state.enabled = false;
-        P.who_works.enabled = false;
         P
     };
     let (off, measured) = (run(&quiet(false, 1.0)), run(&quiet(true, 0.0)));
+    // by name: the carting's own series are kept only while it is on, and stand before
+    // the people's by age, which are kept on both
     for (k, name) in off.state.series.names.iter().enumerate() {
-        let (x, y) = (&off.state.series.data[k], &measured.state.series.data[k]);
+        let (x, y) = (&off.state.series.data[k], &measured.state.series.data[measured.state.series.index[name]]);
         assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} moved");
     }
     assert!(off.state.cart_years.is_empty() && off.state.cart_bill.is_empty() && off.state.carters.is_empty(), "nothing is kept while the switch is off");
@@ -82,7 +82,7 @@ fn carters_come_out_of_the_supply_of_hands() {
         assert!(bill.iter().sum::<f64>() > 0.0);
         step_month(&mut s.st, &s.content, &s.params);
         for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t]) {
-            let hands = s.params.participation * s.st.pop[t];
+            let hands = who_works::hands(&s.st, &s.params, t);
             let need = (bill[t] / wage[t]).min(s.params.carting.max_share * hands);
             let want = if adjust >= 1.0 { need } else { had[t] + adjust * (need - had[t]) };
             assert!((s.st.carters[t] - want).abs() <= 1e-9 * want.max(1.0), "town {t}, adjust {adjust}: {} carters against {want}", s.st.carters[t]);
@@ -92,7 +92,7 @@ fn carters_come_out_of_the_supply_of_hands() {
     }
 
     // over the first ten years: a believable share of all hands is on the road...
-    let hands: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| P.participation * st.pop[t]).sum();
+    let hands: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| who_works::hands(st, &P, t)).sum();
     let share = st.carters.iter().sum::<f64>() / hands;
     assert!(share > 0.02 && share < 0.25, "carters are {share:.3} of all hands");
     // ...the whole warm-up and every year since has its total...
@@ -150,8 +150,48 @@ fn carters_taken_on_by_degrees_do_not_set_the_wage_flipping() {
     let mut none = at_once.clone();
     none.carting.enabled = false;
     let (was, now, port) = (wage_flips(&at_once), wage_flips(&by_degrees), wage_flips(&none));
+    println!("town-months with the wage moving by half or more: {was:.4} at once, {now:.4} by degrees, {port:.4} without carters");
     assert!(was > 0.03, "the test sees the flipping it is for: {was:.4} of town-months with every carter hired at once");
-    assert!(now < 0.005, "{now:.4} of town-months have the wage move by half or more");
-    // what is left is the port's own (a new town's first months), give or take
-    assert!(now <= port + 0.003, "{now:.4} with carters against {port:.4} without");
+    // by degrees takes away nearly all of it: until 4 December 2026, when the hands of a
+    // run with every rule off came to be an old country's share of its people (about
+    // 0.497, docs/rules/who-works.md) and not a half, below 0.005 of town-months and within
+    // 0.003 of the run without carters; since, 0.0067 against 0.0025 on island 4, a tenth
+    // of the flipping of carters hired at once
+    assert!(now < 0.15 * was, "{now:.4} of town-months have the wage move by half or more, against {was:.4} at once");
+    assert!(now <= port + 0.005, "{now:.4} with carters against {port:.4} without");
+}
+
+#[test]
+fn with_the_games_people_off_the_carters_are_a_share_of_an_old_countrys_hands() {
+    // With the game's people off no ages are kept and no hands are counted by age
+    // (no `work_hands` series): a town's hands are an old country's share of its
+    // people (`who_works::hands`), and the carters' two shares of the hands are
+    // read over those. Played under the game's rules with `people.enabled` off by
+    // name, carting and the books on (the books for the carters between towns);
+    // island 3 to 1760. The case leans on no island's history: only that carters
+    // and books are kept.
+    let mut P = params(true, CartingParams::game().labor, 1760);
+    P.people.enabled = false;
+    assert!(P.accounts.enabled);
+    let mut s = sim::start(&P, default_content());
+    let mut g = isostate_core::facts::Gathered::default();
+    while s.year <= s.end_year {
+        isostate_core::facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");
+    }
+    let r = sim::finish(s);
+    assert!(!r.state.series.index.contains_key("work_hands"), "no hands are counted by age with the people off");
+    let f = isostate_core::facts::stylised_facts(&r, &g, 0.0);
+    let old = isostate_core::who_works::old_country(&P);
+    let y0 = r.content.start_year;
+    let warm = P.warmup_years.max(0) as usize;
+    for y in [1750, 1760] {
+        let share = f.get(&format!("carters_share_of_hands_{y}")).unwrap_or_else(|| panic!("{y}: the carters' share of hands is a number"));
+        let carters = r.state.cart_years[warm + (y - y0) as usize].1 / 12.0;
+        let want = carters / (old * annual(series(&r, "pop"), y0, y));
+        println!("{y}: carters {share:.4} of an old country's hands");
+        assert!(share > 0.0 && share < 1.0, "{y}: {share}");
+        assert!((share / want - 1.0).abs() < 1e-12, "{y}: {share} against {want}");
+        let between = f.get(&format!("carters_between_towns_share_of_hands_{y}")).unwrap_or_else(|| panic!("{y}: the carters between towns are a number"));
+        assert!(between > 0.0 && between < share, "{y}: between towns {between}, all {share}");
+    }
 }

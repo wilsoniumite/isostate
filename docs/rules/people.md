@@ -2,8 +2,9 @@
 
 A population that answers to how people live, towns founded all century, and
 households that go with their cells when a market's area changes. The code is
-`crates/isostate-core/src/peopling.rs`; the switch is `people.enabled`, off in
-the port and on in the game.
+`crates/isostate-core/src/peopling.rs`, with the people kept by town and age
+in `src/ages.rs` ([played.md](played.md)); the switch is `people.enabled`,
+off in the port and on in the game.
 
 ## Why
 
@@ -43,56 +44,37 @@ Five things, the first four each in place of one of the port's.
 
 ### Births and deaths
 
-Each town's people change once a year by
+Each town's people are kept by single years of age, and once a year, town by
+town, those who took ship leave, the settlers come, the year's births are read
+from its women of 15 to 44 and its deaths from each age's hazard, and everyone
+left is a year older ([played.md](played.md)). What each part stands for:
 
-```text
-rate = growth_top * (1 - (y_still / y)^ease)        income
-     - town_deaths * (townsfolk / people) * townsfolk / (townsfolk + town_size)   the town itself
-     - dearth * depth                                a hungry year
-     - emigration * depth                            those who sail, if a port can be reached
-```
-
-where `y` is the year's income per head over the cost of subsistence (the same
-number the port's rule reads), `townsfolk` are the people living on town
-ground, and `depth` runs from 0 when the worst month fed everyone
-(`dearth_from`) to 1 when it fed six in ten (`dearth_full`).
-
-There are no separate purses for the born and the dead; the rate is births
-less deaths. What each part stands for:
-
-- **Income.** At `y_still`, 1.3 times bare subsistence, a household just
-  replaces itself. Above it more children live and people marry younger, but
-  only so far: the rate climbs toward `growth_top` and never reaches it,
-  because there is a limit to how fast a people without modern medicine can
-  grow however well it eats. At one and a half times subsistence, where the
-  game's island stands in 1750, the income part is 0.42 per cent a year; at
-  twice 0.95, at three times 1.32, at six times 1.54, at a hundred 1.60. So a
-  town's fortunes show in its cradles, and a doubling of mid-century incomes
-  adds a fifth of a point, not a population bomb. (These are the game's two
-  numbers. On the port's island, which is richer in 1750 and much poorer in
-  1900, `y_still` was 1.5 and `growth_top` 0.0165, and everything under "What
-  a sweep showed" was measured with those; "In company" says why they moved.)
+- **Income.** Births rise with how well the town lives, from what a people at
+  a bare living has (`y_still`, 1.3 times bare subsistence) toward a quarter
+  more, as people marry younger; schooling cuts them, and free land lifts them
+  ([births.md](births.md)). Food lowers each age's deaths, from a bare
+  living's toward a well-fed people's, and what the island knows of medicine
+  lowers them again ([medicine.md](medicine.md)). So a town's fortunes show in
+  its cradles and its graves, and a good decade leaves more children than a
+  bad one.
 - **The town itself.** Crowded streets kill. The cost rises with the share of
   the district's people who live on town ground and with how great the town
   is: nothing in a village, four tenths of a point where half of 40,000
-  people are townsfolk, never more than `town_deaths`.
-- **Dearth.** A year whose worst month left people short takes up to three
-  per cent of them. The port's famine news still fires at its own threshold.
-- **Emigration.** In the same years up to two per cent take ship, from the
-  nearest town on the coast that can be reached. They leave the count for
-  good. Their share of the households' cash does not leave the island: it is
-  paid to that port's merchants as the passage (`hh_cash` of the town they
-  leave to `merch_cash` of the port), so `econ::money_total` is unchanged.
-  When a thousandth of the island goes in one year the news says so.
-
-Births less deaths never fall below -6 per cent a year (`peopling::GROWTH_FLOOR`,
--0.06, a setting called `growth_floor` until stage 5 of the pass over the
-rules): it is a guard, and in no town of the sweeps has the rate come near
-it. And whatever the numbers
-are set to, deaths and sailings together never take more than half a town in
-a year: with `dearth` and `emigration` both at 1 a town's people went below
-nothing and the money check failed, and a town with nobody in it is not
-something the markets can price.
+  people are townsfolk, never more than `town_deaths`. Drains and clean water
+  take it away as income rises (`clean_from`, `clean_span`). The deaths fall on
+  each broad age as `ages.toll` has it.
+- **Dearth.** A year whose worst month left people short has more deaths, up to
+  three per cent of the town, falling twice as heavily under five and over
+  64. `depth` runs from 0 when the worst month fed everyone (`dearth_from`) to
+  1 when it fed six in ten (`dearth_full`). The famine news fires at its own
+  threshold.
+- **Emigration.** In the same years up to two per cent (`emigration x depth`)
+  take ship, drawn three times as heavily from 15 to 34, from the nearest town
+  on the coast that can be reached. They leave the count for good. Their share
+  of the households' cash does not leave the island: it is paid to that port's
+  merchants as the passage (`hh_cash` of the town they leave to `merch_cash` of
+  the port), so `econ::money_total` is unchanged. When a thousandth of the
+  island goes in one year the news says so.
 
 ### Migration between towns
 
@@ -266,12 +248,12 @@ leaves 7 of the twelve standing facts inside, so it is a piece of its own.
 
 | name | value | what it is |
 |---|---|---|
-| `enabled` | off; on in the game | the switch |
-| `growth_top` | 0.016 (first tuned to 0.0165 on the port's island) | births less deaths a year that income alone can approach |
-| `y_still` | 1.3 (first tuned to 1.5 on the port's island) | income over subsistence at which births balance deaths |
-| `ease` | 2.1 | how quickly the rate nears its ceiling |
+| `enabled` | off; on in the game | the switch; with it on the people are kept by town and age ([played.md](played.md)) |
+| `y_still` | 1.3 | income over subsistence at which births balance deaths: tuned under the old net rate on seeds 1 to 6 (first 1.5 on the port's island), kept, not refitted |
+| `ease` | 2.1 | how quickly births rise with income above `y_still`: tuned under the old net rate with no record of how, kept, not refitted |
 | `town_deaths` | 0.012 | extra deaths a year per head in a great town where all live on town ground |
 | `town_size` | 10,000 | townsfolk at which a town is half way to being a great one |
+| `clean_from`, `clean_span` | 4, 6 | drains and clean water begin at 4 baskets a head and are complete 6 baskets later, taking crowding's deaths away as they come |
 | `dearth_from`, `dearth_full` | 1.0, 0.6 | the worst month's food over need at which dearth begins and is complete |
 | `dearth` | 0.03 | deaths a year per head in a complete dearth |
 | `emigration` | 0.02 | share who leave the island in a complete dearth |
@@ -282,46 +264,18 @@ leaves 7 of the twelve standing facts inside, so it is a piece of its own.
 | `donor_max` | 0.2 | the most of its people a town gives to one founding |
 | `donor_rest` | 8 | years a giving town, or a new one, is left alone |
 | `shelves_go` | off; on in the game | the merchants' stock, cash and measure of sales go with a district to a town that already stood, as to a new one ([shelves.md](shelves.md)) |
+| `school_cut`, `medicine`, `far_cost` | on in the game | births cut by schooling ([births.md](births.md)), medicine as three ideas ([medicine.md](medicine.md)), the far cost ([far-cost.md](far-cost.md)); each may be thrown in a running island |
 
-`growth_top` was set so that the island grows about fivefold on the port's
-income path: on seeds 1 to 8 (with `found_saving` at 0.05, before the review's
-repairs, and `y_still` at 1.5), 0.016 gave 636,000 people in 1900, 0.0165
-gave 667,000 and 0.017 gave 703,000. Both it and `y_still` were set again
-beside the game's other rules, for the same fivefold and the same slow start
-on an island that begins poorer and ends three times as rich ("In company").
-To measure people alone on the port's island as it was tuned there, add
-`--set people.y_still=1.5 --set people.growth_top=0.0165`.
-`found_saving` decides how many towns there are, and is the one
-to turn if you want more or fewer (see the sweep below). The rest are first
-values that gave sensible histories and have not been searched. What goes
-with a district has no numbers of its own: the weights are the trade itself.
-
-At the edges that were tried (four seeds, six families): a town allowed
-anywhere, of any size, every year (`found_saving`, `found_people`,
-`found_spacing` and `donor_rest` at 0, `found_cells` 1, `donor_max` 1) fills
-all 48 town slots by 1791 and ends with a real wage of 1.19, no run failing;
-`growth_top` doubled to 0.033 gives 2.2 million people and a real wage of
-0.63, which is Malthus and not a crash, no run failing; and the hardest
-dearth the numbers allow (`dearth` and `emigration` 1, `growth_floor` -1,
-while it was a setting)
-leaves 330,000 people in 1900, no run failing. One edge does break:
-`growth_top` 0.05 with `y_still` 0.5 and no limit on arrivals puts six to
-eight million people on the island, and three runs of four then fail the
-money check between 1887 and 1899, with single purses of thirty thousand
-million and a total gone negative. I did not trace it. My guess is the
-port's own issue of money, which is reckoned in the middle of a month from
-a total that leaves out incomes on their way, and goes negative when a
-month's incomes outgrow the stock; nothing near the game's numbers comes
-within sight of it.
+`found_saving` decides how many towns there are, and is the one to turn if
+you want more or fewer. The rest are first values that gave sensible
+histories and have not been searched. What goes with a district has no
+numbers of its own: the weights are the trade itself.
 
 ### Who works
 
-Under the port, and under these rules to 1900, a town's hands for hire are half its people
-(`participation`, 0.5), whatever their ages, and the townsfolk are counted against that half. Under the
-game's rules that no longer stands after 1900: from 1901 a town's hands are counted from its people by age,
-so that children at school, the university's students and the old a pension reaches are out of work, coming
-in over ten years (`who_works.enabled`, [who-works.md](who-works.md)). The island's share in work falls from
-the half in 1900 to 0.42 by 2050 on islands 1 to 16.
+A town's hands are counted from its people by age from 1750, so that
+children, those at school, the university's students and the old a pension
+reaches are out of work ([who-works.md](who-works.md)).
 
 ## Where it touches the rest
 
@@ -339,15 +293,10 @@ the half in 1900 to 0.42 by 2050 on islands 1 to 16.
   mechanisms merged since have added theirs after them) stay empty while the
   switch is off.
 - The sweep gains `town_growth_pct_p10`, `_p50` and `_p90` (every town-year's
-  rate of increase, in per cent; under the port, its clamped rule),
-  `town_growth_near_old_cap` (the share of town-years within a tenth of a
-  point of the port's 1.1 per cent), and with the switch on `late_towns` (the
-  towns founded from 1800), `late_towns_coal`, `_iron`, `_stone`, `_works`,
+  rate of increase, in per cent; under the port, its clamped rule), and with
+  the switch on `late_towns` (the towns founded from 1800), `late_towns_coal`, `_iron`, `_stone`, `_works`,
   `_farm`, `late_towns_port`, `late_towns_rail`, `late_town_people_median`,
-  `late_town_people_largest` and `emigrants`. With the switch on,
-  `growth_capped_*` count a town as held when income has carried it to within
-  a twentieth of `growth_top`, which takes an income above 5.4 times
-  subsistence (6.25 at the numbers first tuned on the port's island).
+  `late_town_people_largest` and `emigrants`.
 - Beside the game's other rules (see "In company"): a new town takes its
   donor's price anchors (`prices::found_town`), and every price that
   `move_with_cells` sets takes its anchor with it (`prices::anchor_follows`);
@@ -365,6 +314,12 @@ the half in 1900 to 0.42 by 2050 on islands 1 to 16.
   looked at, `--set people.NAME=VALUE`, `--end-year`).
 
 ## What a sweep showed
+
+*Measured under the older rule of births and deaths, a yearly net rate of
+increase, which the people moved by until 4 December 2026 (git's history
+keeps it). The towns' founding, the districts and migration are as they were;
+the counts of people are not. What eight islands show with the people kept by
+age is on [played.md](played.md).*
 
 Seeds 1 to 16 under the port's rules with `--set people.enabled=true`, set
 seed for seed against the port alone, once without families and once with
@@ -513,6 +468,12 @@ save 15 to 17 per cent of their income in the 1750s where they saved 24 to
 30 (see the worries).
 
 ## In company
+
+*Measured under the older rule of births and deaths, a yearly net rate of
+increase, which the people moved by until 4 December 2026 (git's history
+keeps it). The towns' founding, the districts and migration are as they were;
+the counts of people are not. What eight islands show with the people kept by
+age is on [played.md](played.md).*
 
 People was merged into the game's rules last of nine, after the merchants'
 prices, the Engel curve, the machines, the harvests, the chronicle, the life
@@ -734,8 +695,9 @@ or under the port, and are left as measured.
 
 ## Tests
 
-`tests/people.rs`: the rate's shape (zero at `y_still`, rising, flattening,
-under its ceiling, a doubling of income worth less than a third of a point);
+`tests/people.rs`: how far income lifts births (`births::inc`: nothing at
+`y_still`, below nothing under it, rising with income, by less each time,
+never to one);
 crowding and dearth; the probe's district of four cells and 363 people
 refused; sixty years with six families run twice, with money conserved every
 month, the two runs the same bit for bit, every founding on a district of
@@ -749,8 +711,8 @@ six stay hamlets of 2 to 22 cells for the rest of the run. Their wage stays
 between a twenty-fifth and four times the island's (in the run, 0.08 to
 1.1), and while a planted town's area is no larger its people grow by no
 more than births and the arrivals limit allow. Those histories are the
-port's island's at `y_still` 1.5 and `growth_top` 0.0165, and the tests keep
-that pair. One more runs the whole of the game's rules with six families
+port's island's at `y_still` 1.5 and `growth_top` 0.0165, and the tests kept
+that pair until 4 December 2026. One more runs the whole of the game's rules with six families
 on seed 4 to 1800, month by month: every town's wage within 0.2 and 3 times
 the middle town's, the wage moving by half or more in under one town-month
 in two hundred, and every new town opening with each price between half and
@@ -789,13 +751,11 @@ is.
   the other way with families, and it should be measured again in their
   company. It was ("In company"): 3 per cent lower again on twelve seeds,
   and 6 per cent on the six where four more towns stand.
-- **Two numbers were set again on six seeds.** `y_still` 1.3 and
-  `growth_top` 0.016 were chosen on seeds 1 to 6 and checked on 7 to 12,
-  for a start as slow as this page describes and an island of about five
-  times its people. They answer to where the game's island stands in 1750
-  and in 1900, so anything that moves those (carting's `labor`, the
-  machines) moves them again. If the island should rather stand still for
-  its first twenty years, as it did at the reviewed numbers, 1.5 does it.
+- **Two numbers were set on six seeds under the older rule.** `y_still` 1.3
+  and `ease` were chosen on seeds 1 to 6 for the yearly net rate the people
+  moved by until 4 December 2026, and are kept, not refitted
+  ([played.md](played.md)). They answer to where the game's island stands in
+  1750, so anything that moves that moves what they mean.
 - **A town of exporters carts a great deal.** With carters real, a new
   quarry or colliery town can have three hands in ten on the road against
   one in seven on the island, because the cart from its market to its
@@ -814,14 +774,6 @@ is.
   is a fair measure of where a market is missed and a poor measure of what
   the island gains, and a town of exporters gains least. A better test would
   net off the onward journey of what the district sells beyond itself.
-- **If incomes rise, so will the population.** That is the point of the
-  rule, and it is bounded: at six times subsistence the income part is 1.54
-  per cent a year against 1.32 at three (1.56 against 1.27 at the numbers
-  first tuned on the port's island). But fifty years at the higher rate
-  is 15 per cent more people in 1900, and they press on the same land.
-  `growth_top` was tuned on the port's incomes and will want turning down a
-  little if the island gets much richer. (It did, and was: 0.016 beside the
-  game's other rules. See "In company".)
 - **What the probe's crash was.** It was not reproduced on its own branch.
   What was found instead is the thing it was the far end of: prices and
   expectations that did not go with cells (see Why). With that mended a town
@@ -854,9 +806,6 @@ is.
   travellers and shippers, say), and neither the first helper nor the
   reviewer wanted to invent one that the prices do not already speak for.
 - **`found_saving` is a judgement.** See the table above.
-- **Births and deaths are one number.** A game that wants to show a cholera
-  year or a baby boom will want them apart. The state keeps only each town's
-  rate and its income part (`pp_growth`, `pp_income_term`).
 - **Emigrants' cash goes to merchants.** It keeps the money on the island,
   which the conservation check needs, and a passage is a fair thing for it
   to buy, but it is a windfall to the port's merchants with no service made

@@ -20,7 +20,7 @@
 //!   before the wage is sought, counted at work, and paid the town's wage. The
 //!   years of school a cohort gets are the years the treasury paid for while it
 //!   was at school, where that is more than its families' income bought
-//!   (`ages::school_years`). A programme grows toward its law by at most
+//!   (`ages::births::school_line`). A programme grows toward its law by at most
 //!   `year_room` of the law a year, what a trade may add.
 //! - **Pensions.** A share of the town's wage to each person over the pension's
 //!   age, paid into the household purse of the town they live in.

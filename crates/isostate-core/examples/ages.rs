@@ -1,4 +1,4 @@
-//! The people's ages on one island, reckoned beneath the played totals
+//! The people's ages on one island, as the rows keep them by town and age
 //! (docs/rules/ages.md): the island's figures every `--every` years, and the
 //! rows of its largest town at the end (its first city) at the years asked.
 //!

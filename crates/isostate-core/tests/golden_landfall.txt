@@ -68,12 +68,26 @@
 # bypass and a high street widened at the bills of the courses their links run
 # on, which moves the economy, the books and the news. 1750-1900 held: the
 # courses are read by no rule
-# Taken: stage 4b: the builder's search carries the level; built courses,
-# their formations and the trunk roads' bills move
-1750-1900 economy  0xa2d98c16c754527a
-1750-1900 books    0xa82963dc31829477
-1750-1900 news     0xc7dfe65faab95220
-1901-2050 economy  0x92676ba36d9b33f5
-1901-2050 books    0x57bd6d3690147158
-1901-2050 news     0xa60e9c495cbfdd2a
-1901-2050 run.bin  0x2f337cb2fc215ae2
+# Taken: the people kept by town and age in the game's rules (S6, the planned
+# move): every hash moves, since the game's default run is now main's run with
+# people.played and people.far_cost on, which it equals in the record on
+# islands 1-8 from both starts to 2050
+# Taken: S6 commit 2, 4 December 2026: the numbers chosen again with their
+# sources (the bare living read at England in the 1740s, births::RISE 0.25,
+# who_works.working 0.70), schooling read from one line, and two new series
+# and their facts (far_hands_share, the far cost at 20 path units by good, the
+# first year deaths pass births)
+# Taken: S6, the people's planned move (people kept by town and age, the bare
+# living at the 1740s' reading, births::RISE 0.25, who_works.working 0.70, the
+# far facts), met on one tree with the ground's planned move (the true line,
+# the carter's way, the builder's way and the trunk road's bill the game's):
+# taken again on the merged tree of the batch night/g-batch-people-s6
+# Taken: stage 4b merged with main: the people's planned move (S6) and the
+# level-carrying search together
+1750-1900 economy  0xf42b86092a321349
+1750-1900 books    0x0369b3d84e01be5d
+1750-1900 news     0xcd6c577214046032
+1901-2050 economy  0x74e83cfea34b052e
+1901-2050 books    0xb1e3f34608b0f8a2
+1901-2050 news     0xc8436161fd3ff25b
+1901-2050 run.bin  0x308c7afa4116f891

@@ -1,8 +1,8 @@
 # Medicine as three ideas
 
-Switches: `people.played` ([played.md](played.md)), off in `default_params()`
-and fixed at the start of a run; beneath it `people.medicine`, on, which acts
-only while the people are played and may be thrown in a running island. Code:
+Switch: `people.medicine`, on in the game's rules, acting wherever the people
+are kept by age (`people.enabled`, [played.md](played.md)); it may be thrown in
+a running island. Code:
 `ages::medicine` and `ages::hazards` in `src/ages.rs`; the three ideas in
 `data/content.toml`, each with its `medicine` line; `tree::content` lays them;
 `tech::discovery` and `abroad::sea` seek them. Test: `tests/medicine.rs`. Built
@@ -11,14 +11,9 @@ core (people kept by town and age).
 
 ## What it is for
 
-With the people played, each year of age dies at a hazard that falls with
-food and with medicine ([played.md](played.md), "Deaths"). Until this piece
-medicine was known by the calendar: three waves (`ages::MEDICINE`), each with
-the year half the island knows it, the years it takes to spread and how far
-it lowers the hazard of children, the working ages and the old. So from 1900
-every island's deaths fell on the same dates, whatever it had made or learned.
-
-Here medicine is three ideas of the tree, found as the tree finds every idea
+With the people kept by age, each year of age dies at a hazard that falls
+with food and with medicine ([played.md](played.md), "What it does").
+Medicine is three ideas of the tree, found as the tree finds every idea
 (on what the island has made since 1750, [tree.md](tree.md)) and spread from
 town to town as every idea spreads. A town's hazards read what that town
 knows. A poorer island, or one slow to make the good an idea is found on,
@@ -53,24 +48,26 @@ people was seen.
 ## How far each lowers the hazards
 
 The hazard of each broad group (children, the working ages, the old) at a bare
-living with nothing known of medicine is `ages::READ_HAZARD`, and food and
-medicine lower it:
+living with nothing known of medicine is the setting `ages.hazard`, and food
+and medicine lower it (`ages.food` is how far full food lowers it, both read
+from life tables on [played.md](played.md), "The bare living"):
 
 ```
-hazard_g = READ_HAZARD_g x exp(-(READ_FOOD_g + sum over ideas of strength_g x know)  x food)
+hazard_g = hazard_g x exp(-(food_g + sum over ideas of strength_g x know)  x fed)
            + crowding's toll_g
 ```
 
 `know` is how much the town knows of the idea, 0 to 1 (`State::know`, as the
-tree spreads it), and `food` is the town's food from nought at a bare living to
-one at six times it, as before: a town reaches an idea as far as its food is
-full, so a poor town gains less of it. That is the calendar's form with the
-year's knowledge put in the town's; the food term is kept as it was.
+tree spreads it), and `fed` is the town's food from nought at a bare living to
+one at six times it (`ages.food_full`): a town reaches an idea as far as its
+food is full, so a poor town gains less of it. The form is the one the
+calendar's waves had until this piece, with the town's own knowledge in place
+of the year.
 
 ### The strengths, read as one chain of life tables
 
 Since piece "the hazards read again" (4 December 2026) the nine strengths are
-read from life tables, as `READ_FOOD` is, and not from the calendar. Each idea's
+read from life tables, as `ages.food` is, and not from the calendar. Each idea's
 strength in a group is the log of the ratio of that group's hazard in one table
 to its hazard in the next, so that a fed town that knows an idea whole dies as
 the later table's people did. The tables form one chain, and each idea takes
@@ -78,7 +75,7 @@ the fall from where the one before left off:
 
 | link | from | to | life at birth, from and to |
 |---|---|---|---|
-| the base | | Farr's healthy districts of England and Wales, 1849 to 1853: the fed table already in the game, `READ_FOOD`'s top (Coale and Demeny's West, both sexes, at life 49; [played.md](played.md)) | 49.0 |
+| the base | | Farr's healthy districts of England and Wales, 1849 to 1853: the fed table already in the game, `ages.food`'s top (Coale and Demeny's West, both sexes, at life 49; [played.md](played.md)) | 49.0 |
 | vaccines and the germ theory | the base | England and Wales, 1930 to 1932, the last English table before the sulfonamides (Prontosil, 1935) | 49.0 to 60.3 |
 | antibiotics | 1930 to 1932 | England and Wales, 1950 to 1952 | 60.3 to 68.5 |
 | modern medicine | 1950 to 1952 | England and Wales, 2017 to 2019, the last three years before 2020 | 68.5 to 81.3 |
@@ -93,7 +90,7 @@ probabilities of dying at each age; both sexes the mean of the men's and the
 women's, as the West tables of both sexes are read. Not the West family: it
 stops at a life of about 77, and it puts the late fall on the wrong ages.
 
-**The reading** is people-1's for `READ_FOOD`. Each table's yearly probability
+**The reading** is people-1's for `ages.food`. Each table's yearly probability
 of dying is taken in the game's seventeen groups (0 to 4, ..., 75 to 79, and 80
 and over, the open group at the table's own life at 80), and each broad
 group's hazard is read so that the table's deaths in that group, in its own
@@ -120,14 +117,17 @@ thousand to about 4). In years of life the old's fall counts for more.
 
 **The steps they give.** At full food, with no crowding, a town that knows
 none, one, two or all three of the ideas lives (single years of age, as the
-rows are played; the constants as rounded):
+rows are played; the game's settings, the 1740s' bare living, as rounded):
 
 | known | life at birth | the table's | the gap |
 |---|---|---|---|
-| none | 48.3 | 49.0 | -0.7 |
-| the germ theory | 59.2 | 60.3 | -1.0 |
-| and antibiotics | 66.7 | 68.5 | -1.8 |
-| and modern medicine | 80.1 | 81.3 | -1.2 |
+| none | 48.4 | 49.0 | -0.6 |
+| the germ theory | 59.3 | 60.3 | -1.0 |
+| and antibiotics | 66.8 | 68.5 | -1.7 |
+| and modern medicine | 80.2 | 81.3 | -1.1 |
+
+(Until 4 December 2026's move these were 48.3, 59.2, 66.7 and 80.1, on England
+about 1681's bare living; the fed table's rounding is all that differs.)
 
 Each step is a year or two under its table, for one reason: `PROFILE` keeps
 one shape of deaths within each broad group, and the tables' shapes change.
@@ -137,7 +137,7 @@ evenly, the same deaths take more years of life.
 
 **Sanitary reform is drains.** The calendar's first wave was "sanitary reform
 and vaccines", and sanitary reform is in the game as crowding's toll, which
-falls as drains and clean water come with income (`transition::drains`, read
+falls as drains and clean water come with income (`peopling::drains`, read
 by `ages::crowd`). The chain does not take it from the first idea: drains act
 on the toll, which only crowded towns pay, and the chain's base is the
 uncrowded people's (Farr's healthy districts), whose deaths drains never
@@ -150,7 +150,7 @@ beside the whole wave before piece S3.
 - **Each idea takes all of a span's fall.** What income, smaller families,
   housing, the health service and every lesser cure did between two tables is
   given to one idea. England's life is then no independent ruler for the
-  steps, as it is not for `READ_FOOD`.
+  steps, as it is not for `ages.food`.
 - **The overshoot of 1880 to 1910 shows plainly.** The germ theory is found
   from 1858 to 1890 and known whole within a generation, so a fed island lives
   as England did in 1931 some decades before England did. That is step 4's to
@@ -162,8 +162,8 @@ beside the whole wave before piece S3.
   small (drains are done by then on every island), so the error is small and
   makes the later links a little weak.
 
-The calendar's waves (`ages::MEDICINE`), which these nine replace, had no
-source: they came in as a stand-in on 20 November 2026 and were reckoned to fit
+The calendar's waves (`ages::MEDICINE`, gone on 4 December 2026), which these
+nine replaced, had no source: they came in as a stand-in on 20 November 2026 and were reckoned to fit
 the game's runs to 1900 and England's rates after. The first idea's row was
 that wave cut by city shares (Cutler and Miller 2005); that reading went with
 this piece, since the cut came off deaths drains never reach.
@@ -175,31 +175,27 @@ whatever the island knows, or it would fall as medicine spreads and births
 with it. The rows made at the start are the stationary people of the same
 hazards.
 
-## Laid only while played
+## Laid only while the people are kept by age
 
 The three ideas are written in `data/content.toml` at stage 6, each with its
 `medicine` line, and `tree::content` lays an entry with a `medicine` line only
-when the people are played. With `people.played` off (the game's rules)
-neither the content nor a run's record holds them, so nothing a run makes,
-its record (`run.bin`) included, moves.
+when the people are kept by age. With the game's people off neither the
+content nor a run's record holds them.
 
-While the people are played the ideas are in the content, and:
+While the people are kept by age the ideas are in the content, and:
 
 - **they are sought only while `people.medicine` is on**, and each draws its
   numbers afresh from the seed, its name and the year (`rng::idea_stream`), as
   the tending ideas and care's do, so that the tree's own stream, and every
   other idea's find, stand as they were;
-- **with it on**, a town's hazards read its knowledge of the three and
-  `ages::MEDICINE` is read nowhere;
-- **with it off**, they are not sought, come by no sea, and the hazards read
-  the calendar's medicine (`ages::MEDICINE`), as before this piece. That is
-  the calendar the tables below set against the ideas; when the move makes
-  the people played the game's (piece S6) the calendar goes, and off means no
-  medicine at all.
+- **with it on**, a town's hazards read its knowledge of the three;
+- **with it off**, they are not sought and come by no sea, and the hazards
+  read no medicine at all (`ages::medicine` gives nothing): the fed table of
+  1850 is the best a town does.
 
 **Thrown in a running island.** `people.medicine` is not fixed at the start:
-thrown off, the next year's hazards read the calendar; thrown on, the ideas
-are sought from that year and the hazards read what the towns know of them.
+thrown off, the next year's hazards read no medicine; thrown on, the ideas are
+sought from that year and the hazards read what the towns know of them.
 
 **At landfall** the colony's ships bring ideas from abroad
 ([abroad.md](abroad.md)): abroad knows each idea of medicine from the year
@@ -210,7 +206,7 @@ it learns every other idea, or finds it first on its own make.
 
 | name | value | what it is |
 |---|---|---|
-| `people.medicine` | on | the switch, acting only while played |
+| `people.medicine` | on | the switch |
 | `germ_theory` | glass, 1,000,000 units | the threshold, a date-aim for 1880 |
 | `antibiotics` | chemicals, 59,000,000 units | the threshold, a date-aim for 1940 |
 | `modern_medicine` | electricals, 15,000,000 units | the threshold, a date-aim for 1970 |
@@ -236,13 +232,13 @@ were 1867 to 1888 for the germ theory, 1933 to 1945 for antibiotics and 1967 to
 1996 for modern medicine: an island that makes few electrical goods finds it
 late.
 
-Why `people.medicine` is on by default, when every new rule is born off: as
-`people.school_cut`, it is part of the deaths `people.played` reads and acts
-only beneath it, which is off; it is written into a run's parameters only when
-off. A reader who turns the people played gets the deaths the verdict
-describes.
-
 ## What sixteen islands show
+
+*Taken before 4 December 2026's move, when the people kept by age were the
+switch `people.played` and medicine off meant a calendar of three waves
+(`ages::MEDICINE`, gone with the move: git's history keeps it), the dates every
+island's deaths fell on whatever it had made or learned. What the game does now is on [played.md](played.md),
+"What eight islands show".*
 
 ```bash
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 \
@@ -333,6 +329,8 @@ land when the ideas come.
 
 ## Under the chain
 
+*Taken as the section above, before the move.*
+
 On 4 December 2026, after the strengths above and the bare living of
 [played.md](played.md) were written and committed, four builds were played
 alike, each with its own content built in (`sweep --content` does not reach
@@ -345,9 +343,14 @@ isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfa
 
 - **before**: the build before this piece (the calendar's first wave cut, the
   bare living of the 1740s);
-- **the chain**: the strengths above, the old bare living;
+- **the chain**: the strengths above, the 1740s' bare living. It is the
+  game's since the move of the same day (S6), which took it over "both"
+  after both had been played ([played.md](played.md), "Why the 1740s and not
+  a people that stood still"), though the game itself differs from this row
+  by the move's other changes;
 - **the bare living**: England about 1681, the old strengths;
-- **both**: this build.
+- **both**: the build of this piece, England about 1681 with the chain: the
+  reading the game did not take.
 
 64 runs, none failed. With the people not played the gate's two sweeps are
 `main`'s (none of 1,261 facts settled and none of 1,243 at landfall differ).
@@ -386,8 +389,9 @@ The chain alone makes it some three and a half years worse, as it must: the
 germ theory now carries the whole fall from Farr's 49 to the table of 1930-32,
 and an island knows it by about 1890. The lower bare living takes most of that
 back; both together are half a year past before. England lived 45.9 years in
-1900 and the fed island of both lives 54.5. It is step 4's (the chain's costs,
-above).
+1900 and the fed island of both lives 54.5. The game, on the chain's bare
+living, keeps the chain's larger overshoot (played.md gives its life at birth
+56.9 in 1900). It is step 4's (the chain's costs, above).
 
 **After 1950** the chain lifts the late century: life in 2000 is 78.9 under it
 against England's 77.8, and 80.6 in 2050. Under both mends it is lower, 74.1 in
@@ -422,10 +426,10 @@ a woman do not move under it (3.90 and 3.91 in 1900).
 - **An island that makes few electrical goods** finds modern medicine late
   (island 5 in 2018): its old die as in 1960 for half a century. The good is a
   clock of the tree's kind, not a cause.
-- **The thresholds were read on the calendar's world.** Played under the
-  ideas, the median settled island found the germ theory six years before its
-  aim (1874 for 1880) and modern medicine three after (1973): inside the
-  hazard's spread, and not read again.
+- **The thresholds were read on the calendar's world**, the older medicine of
+  dated waves. Played under the ideas, the median settled island found the
+  germ theory six years before its aim (1874 for 1880) and modern medicine
+  three after (1973): inside the hazard's spread, and not read again.
 - **Sanitary reform is drains**, which act on crowding's toll, not on the
   hazards of the fed; the uncrowded people's fall from 1850 to 1931 is the
   first idea's, whole (the chain, above).

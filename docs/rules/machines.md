@@ -724,8 +724,9 @@ that band. A faster ramp adds little: at two or three tenths a year to 12 the
 growth is 1.16 and 1.15, since the steel curve sits above the ceiling only
 until the 1920s.
 
-**How much of it is fewer births.** A richer island has fewer children
-([transition.md](transition.md)): with the ramp there are 1.00 million people
+**How much of it is fewer births.** Under the people's rules of that time a
+richer island had fewer children through the transition ([transition.md](transition.md),
+retired on 4 December 2026): with the ramp there are 1.00 million people
 in 1970 and 1.10 million in 2050, against 1.17 and 1.55 without it. To part
 the two, the lab played islands 1 to 8 with the transition switched off from
 1901, so that births no longer fall as the towns grow richer, once without

@@ -262,8 +262,12 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     let mut before = s.st.urban.clone();
     let mut built = s.st.town_built.clone();
     let (mut left, mut joined, mut detached) = (0usize, 0usize, 0usize);
-    // the town reads last year's map for the pits it grows round
+    // the town reads last year's map for the pits it grows round: the old iron mines and
+    // collieries by their cells' use, and a mines' working's pit head at work, which blocks a
+    // town without being its cell's main use (`mines::blocks_town`, docs/rules/mines.md)
+    let blocks = |st: &State| -> Vec<bool> { (0..st.N).map(|d| isostate_core::mines::blocks_town(st, &P, d)).collect() };
     let mut use_before = s.st.land_use.clone();
+    let mut blocks_before = blocks(&s.st);
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved");
         let (st, year) = (&s.st, s.year - 1);
@@ -288,13 +292,18 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
                 if !touches && !new_town {
                     detached += 1;
                     let pit = |u: u8| u == land::USE_SECTOR0 + 5 || u == land::USE_SECTOR0 + 6;
-                    let by_pit = (0..st.N).any(|d| pit(use_before[d]) && (d as i64 / W - y).abs() <= 1 && (d as i64 % W - x).abs() <= 1);
+                    // (until 4 December 2026 only the old pits were looked for: island 7 under the
+                    // people kept by age has Dunheath grow round a working's pit head in 1780, cell
+                    // 7481 beyond the pit head on 7482, and the test was held back over it)
+                    let blocks_now = blocks(st);
+                    let by_pit = (0..st.N).any(|d| (pit(use_before[d]) || blocks_before[d] || blocks_now[d]) && (d as i64 / W - y).abs() <= 1 && (d as i64 % W - x).abs() <= 1);
                     assert!(by_pit, "{year}: cell {c} joined {} without touching it, and no pit lies between", st.town_name[st.catch[c] as usize]);
                 }
             }
         }
         before = st.urban.clone();
         use_before = st.land_use.clone();
+        blocks_before = blocks(st);
         built = st.town_built.clone();
     }
     let end = town_cells(&s.st);

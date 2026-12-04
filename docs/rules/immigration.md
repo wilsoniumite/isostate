@@ -16,8 +16,9 @@ switches").
 
 Until this rule nobody came to the island. Its people grew by their own
 births less deaths, and left it only by ship in a hungry year
-([people.md](people.md)). With the switch on, once a year, after each town's
-births and deaths are set:
+([people.md](people.md)). With the switch on, once a year, after those who
+took ship and before the year's births and deaths are read from the rows
+([played.md](played.md)):
 
 - **The pull** of a town on the coast is how far the living there stands
   above the living abroad: `clamp(y / abroad_now - 1, 0, 1)`, where `y` is
@@ -26,9 +27,9 @@ births and deaths are set:
   better than abroad and full where it is twice as good.
 - **Like for like, with the hands counted by age.** `abroad`'s 1.5 was set
   when every town's hands were half its people, so a living a head stood for
-  a living a hand on both sides. With the people played and the hands counted
-  by age from the start (`who_works::from_start`, [who-works.md](who-works.md),
-  "From 1750, with the people played"), a young colony has fewer hands a head
+  a living a hand on both sides. With the people kept by age and the hands
+  counted on them from the start ([who-works.md](who-works.md)), a young colony
+  has fewer hands a head
   than that (0.41 to 0.43 in its first fifty years), and its income a head
   falls with its children while a hand there earns more. A family at home
   deciding whether to sail does not take on the colony's children. So the
@@ -38,9 +39,9 @@ births and deaths are set:
   (`ages::bare_shape`), counted by the rule of who works with the school a
   bare living buys, no university and no pension
   (`who_works::old_country`). It is computed, not written: about one hand in
-  two, so `abroad` keeps the meaning it was set with. Where the hands are half
-  the people (the people not played, or `who_works.keep_seam`), the pull
-  reads `y` as before. The door abroad, a later rule by which people go as
+  two, so `abroad` keeps the meaning it was set with. (Until 4 December 2026
+  a run could have its hands at half the people, and there the pull read `y`
+  raw; the people are now always kept by age where this rule acts.) The door abroad, a later rule by which people go as
   well as come by the gap in living, is to replace this pull.
 - **The living abroad** is `abroad`, 1.5 baskets a head, until `abroad_from`
   (1820), and grows `abroad_growth`, 1 per cent a year, after it.
@@ -63,9 +64,10 @@ births and deaths are set:
   went hungry and how many ports were passed by each year.
 - **Their ages** are mostly young adults (`immigration::AGES`): two in three
   between 15 and 34, a fifth children who came with them, few past fifty.
-  They enter the reckoning of ages at those ages as the year begins, after
-  those who took ship and before the year's deaths, so that births stay what
-  is left over, as before ([ages.md](ages.md)). Those past fifteen bring the
+  They enter the rows of ages at those ages as the year begins, after
+  those who took ship and before the year's births and deaths, so the women
+  among them are among those the year's births are read from
+  ([births.md](births.md), [ages.md](ages.md)). Those past fifteen bring the
   schooling a living of `abroad_now` buys.
 - **People only.** They bring no money, and the island trades with nobody:
   every purse is the island's, and the monthly check of the money is
@@ -101,10 +103,10 @@ a living that stands at about 1.5 baskets a head in 1750, so they come only
 as its towns grow richer than abroad, and stop as abroad grows richer after
 1820. Not measured on the settled island on this branch.
 
-**Like for like**, 4 December 2026, with the people played (`people.played`
-and `people.far_cost` on), Landfall, islands 1 to 8 to 2050, the mean of the
+**Like for like**, 4 December 2026, before the people kept by age were the
+game's, with them played (`people.played` and `people.far_cost` on), Landfall, islands 1 to 8 to 2050, the mean of the
 islands; laid over Landfall's founders at the stationary shape
-([landfall.md](landfall.md), "Their ages, with the people played"). Read by a
+([landfall.md](landfall.md), "Their ages"). Read by a
 reader one line a year; "no S2" is `who_works.keep_seam`, whose hands are
 half the people to 1900, so that its pull read like for like before this
 change:

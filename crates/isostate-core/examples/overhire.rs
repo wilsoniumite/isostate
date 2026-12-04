@@ -71,7 +71,7 @@ fn watch(P: &Params, port: bool) -> Watch {
                 }
             }
             for t in (0..T).filter(|&t| st.town_active[t] && st.pop[t] > 0.0) {
-                let (work, have) = (st.month_stats.employment[t], P.participation * st.pop[t]);
+                let (work, have) = (st.month_stats.employment[t], who_works::hands(st, &P, t));
                 w.months += 1;
                 w.at_work += work / 12.0;
                 let r = work / have;

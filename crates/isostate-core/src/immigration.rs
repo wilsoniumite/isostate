@@ -2,15 +2,16 @@
 //!
 //! The island trades with nobody, and until this rule nobody came to it: its
 //! people grew by their own births alone, and left it only by ship in a hungry
-//! year. With `enabled`, once a year (`peopling::growth`, after each town's
-//! births and deaths), settlers come by ship to every town on the coast:
+//! year. With `enabled`, once a year (`peopling::growth`, after those who took
+//! ship and before the rows make the year's births and deaths in `ages::year`),
+//! settlers come by ship to every town on the coast:
 //!
 //! - **The pull** of a port is how far the living there, `y` baskets a head
 //!   (income over the cost of a bare living), stands above the living
 //!   abroad: `clamp(y / abroad_now - 1, 0, 1)`, nothing where it is no better,
 //!   full where it is twice as good. `abroad_now` is `abroad` until
 //!   `abroad_from`, growing `abroad_growth` a year after. With the hands
-//!   counted by age from the start (`who_works::from_start`), `y` is read
+//!   counted by age (the people kept by age, `ages::played`), `y` is read
 //!   like for like: the port's baskets a hand times an old country's hands a
 //!   head (`who_works::old_country`).
 //! - **The settlers** are the pull times `ships` a year shared among the ports
@@ -143,9 +144,9 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
             st.immigration.hungry[t] = Some(year);
         }
     }
-    // like for like (docs/rules/immigration.md): with the hands counted by age from the
-    // start, a port's baskets a hand times an old country's hands a head
-    let old = if crate::who_works::from_start(P) { Some(crate::who_works::old_country(P)) } else { None };
+    // like for like (docs/rules/immigration.md): with the hands counted by age, a port's
+    // baskets a hand times an old country's hands a head
+    let old = if crate::ages::played(P) { Some(crate::who_works::old_country(P)) } else { None };
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {

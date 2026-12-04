@@ -439,7 +439,7 @@ fn wages(o: &Opts) {
                 // the hands for hire this month, as the month will count them
                 let supply = if watch && t.is_some() {
                     let mut probe = sim.st.clone();
-                    let mut s: Vec<f64> = probe.pop.iter().map(|&p| P.participation * p).collect();
+                    let mut s: Vec<f64> = (0..probe.T_max).map(|t| who_works::hands(&probe, &P, t)).collect();
                     let s0 = s.clone();
                     carting::take_carters(&mut probe, &sim.content, &P, &mut s);
                     let s1 = s.clone();

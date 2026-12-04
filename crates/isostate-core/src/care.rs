@@ -47,9 +47,6 @@ pub const NEED: &str = "care";
 pub const GOOD: &str = "care";
 pub const METHOD: &str = "care_homes";
 
-/// A town's old, weighed as `old_need` weighs them, read where the ages are not kept.
-pub const OLD_WITHOUT_AGES: f64 = 0.25;
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CareParams {
@@ -120,14 +117,20 @@ pub fn active(C: &Content, P: &Params) -> bool {
 }
 
 /// A town's old, as the last year's end left its ages: its people over 64 and
-/// `over80` more for each of 80 and over, over all its people. (The ages keep
-/// seventeen groups; the last is 80 and over.)
+/// `over80` more for each of 80 and over, over all its people. (The ages are
+/// read in seventeen groups; the last is 80 and over.) A town with nobody, or
+/// an island whose ages are not kept, is read at the stationary people of a
+/// bare living (`ages::bare_shape`).
 pub fn old_need(st: &State, P: &Params, t: usize) -> f64 {
-    let Some(r) = st.ages.row(t) else { return OLD_WITHOUT_AGES };
+    let r = match st.ages.row(t) {
+        Some(r) if r.iter().sum::<f64>() > 0.0 => r,
+        _ => {
+            let shape = crate::ages::bare_shape(P);
+            let n = shape.len();
+            crate::ages::Cohorts::from_groups(1, shape, vec![crate::ages::Carried::default(); n]).row()
+        }
+    };
     let all: f64 = r.iter().sum();
-    if !(all > 0.0) {
-        return OLD_WITHOUT_AGES;
-    }
     let old: f64 = r[crate::ages::OLD].iter().sum();
     (old + P.care.over80 * r[crate::ages::GROUPS - 1]) / all
 }

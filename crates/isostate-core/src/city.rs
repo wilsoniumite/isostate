@@ -120,8 +120,8 @@ pub fn pull(st: &mut State, P: &Params, year: i64, act: &[usize]) -> Option<Vec<
         .iter()
         .map(|&t| {
             let w = st.wbar.get(t).copied().unwrap_or(0.0).max(1e-9);
-            // (who works: the counted hands, where they are counted from the start)
-            let hands = if crate::who_works::from_start(P) { crate::who_works::hands(st, P, t) } else { P.participation * st.pop[t] }.max(1.0);
+            // (who works: the hands counted by age)
+            let hands = crate::who_works::hands(st, P, t).max(1.0);
             let open = ((st.ind_labor[t] - was[t]) / hands).clamp(0.0, 0.5);
             w * (1.0 + cp.jobs * open)
         })
