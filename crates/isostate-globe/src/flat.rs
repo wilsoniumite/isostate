@@ -802,7 +802,10 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                 let to_sea = !out && w.sea[r as usize];
                 let smooth = rules.ground == Ground::Smooth;
                 let on_edge = |k: usize| k % fw == 0 || k / fw == 0 || k % fw + 1 == fw || k / fw + 1 == fh;
-                let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]) || (out && on_edge(k));
+                // the lower cell's nodes: on smooth ground also those any of whose
+                // sixteen points lie in it (its nodes under the middle may have
+                // been read again at other cells by the ways laid before)
+                let goal = |k: usize, cell: &[u32]| cell[k] == r || (smooth && sub[k].contains(&r)) || (to_sea && sea[k]) || (out && on_edge(k));
                 // where the water comes in: on smooth ground, each node a way
                 // from above arrived at, at the level it stands at now, since
                 // the ground between one node of a cell and another need not
@@ -854,7 +857,11 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                     }
                     // on smooth ground the upper cell's nodes need not stand at
                     // its water: the water passes at the lowest of them, if higher
-                    let top = if src.is_some() { top } else { local.iter().filter(|&&k| start(k, &cell)).map(|&k| z[k]).fold(f64::INFINITY, f64::min).max(top) };
+                    let lowest = local.iter().filter(|&&k| start(k, &cell)).map(|&k| z[k]).fold(f64::INFINITY, f64::min);
+                    if !lowest.is_finite() {
+                        continue;
+                    }
+                    let top = if src.is_some() { top } else { lowest.max(top) };
                     // the way's end on the lower cell, where its water comes in
                     let mut arrive = |k: usize| {
                         if smooth && !to_sea && !out && !sea[k] {
