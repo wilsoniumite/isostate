@@ -9,7 +9,9 @@
 //! a column for every cell laid era by era from its past, with its riches,
 //! and chains of volcanic islands (`rock`); stage 4a the land worn at 500 m
 //! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
-//! that wear, the ice flowing and carving and the sea falling and rising (`ice`).
+//! that wear, the ice flowing and carving and the sea falling and rising (`ice`);
+//! stage 4c rivers that wander among their ways down, the ice read at 500 m,
+//! and one climate run on the land as it stands through every phase.
 //! It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
@@ -296,6 +298,7 @@ impl Settings {
             "wear.width_b" => wear.width_b,
             "wear.depth_c" => wear.depth_c,
             "wear.depth_f" => wear.depth_f,
+            "wear.wander" => wear.wander,
             "ice.on" => ice.on,
             "ice.cycles" => ice.cycles,
             "ice.glacial_share" => ice.glacial_share,
@@ -317,6 +320,9 @@ impl Settings {
             "ice.moraine_m" => ice.moraine_m,
             "ice.loess_m" => ice.loess_m,
             "ice.loess_km" => ice.loess_km,
+            "ice.fine" => ice.fine,
+            "ice.channel" => ice.channel,
+            "ice.one_climate" => ice.one_climate,
         );
         Ok(())
     }

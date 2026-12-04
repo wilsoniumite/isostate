@@ -24,7 +24,9 @@ pub struct Stream(Pcg64);
 
 /// The globe's streams, by number: 1 the plates, 2 the continents, 3 the
 /// motions of each era, 4 the hotspots, 5 the seeds of the noise, 6 the
-/// splits, 7 the eras' warmth, 8 the seed of the rock's noise.
+/// splits, 7 the eras' warmth, 8 the seed of the rock's noise; the wear's
+/// are 9 (its noise), 10 (the columns read smoothly) and 11 (the water's
+/// wander, stage 4c).
 pub fn stream(seed: u64, k: u64) -> Stream {
     let mut x = seed ^ (k + 0x61).wrapping_mul(0xD1B5_4A32_D192_ED03);
     let mut bytes = [0u8; 32];

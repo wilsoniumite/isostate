@@ -5,7 +5,8 @@
 //!   and interglacial phases, a handful of cycles, the last ending today. A
 //!   glacial phase has stage 2's colder world (`climate::glacial`), run on the
 //!   land as it then stands, and the sea lower by its fall; an interglacial
-//!   has today's.
+//!   has today's, run on the land as it then stands too (stage 4c,
+//!   `Ice::one_climate`).
 //! - **The balance.** Snow falls in the months below about 0 °C at the ice's
 //!   surface; melt comes from the months above, by positive degree-days.
 //! - **The flux and the thickness.** The balance is summed down the ice's own
@@ -18,7 +19,11 @@
 //!   divides rather than lie thin along its valleys.
 //! - **On the fine grid** the ice's surface is read smoothly and the ice fills
 //!   the ground up to it: thick in the valleys, thin on the spurs, none on the
-//!   peaks that stand above it.
+//!   peaks that stand above it. Since stage 4c (`Ice::fine`) the ground round
+//!   the sheet gives its own lowest point as the surface there, so the ice's
+//!   edge follows the fine ground, and the sheet's flux is shared among the
+//!   fine cells by their thickness, so the ice slides fastest in the valleys'
+//!   floors (`wear::ice_at_500`).
 //! - **Carving** goes as the ice's sliding speed, which is the balance speed
 //!   spread across the glacier's width by the ice's depth there, so a valley
 //!   widens into a U rather than deepening into a V. It is not bounded by the
@@ -98,6 +103,20 @@ pub struct Ice {
     /// `loess_km` of true ground downwind.
     pub loess_m: f64,
     pub loess_km: f64,
+    /// Stage 4c: the ice read at 500 m. Its surface is read smoothly onto the
+    /// fine grid with the ground round the sheet's edge as its own (the lowest
+    /// of the fine ground there), so that its edge follows the fine ground; and
+    /// its sliding is gathered where it is thickest, each fine cell's share
+    /// going as its thickness to the power `channel`, smoothed once over its
+    /// neighbours, with the flux of each cell of the sheet kept. Off: stage
+    /// 4b's reading, gated by the sheet's own thickness.
+    pub fine: bool,
+    pub channel: f64,
+    /// Stage 4c: one climate through the wear. Each phase's climate, the
+    /// interglacials' as well as the glacial ones', is run again on the land
+    /// as it stands at the phase's start. Off: the interglacials keep the
+    /// plates' climate, as stage 4b had it.
+    pub one_climate: bool,
 }
 
 impl Default for Ice {
@@ -124,6 +143,9 @@ impl Default for Ice {
             moraine_m: 30.0,
             loess_m: 20.0,
             loess_km: 30.0,
+            fine: true,
+            channel: 3.0,
+            one_climate: true,
         }
     }
 }

@@ -29,6 +29,11 @@
 //!   level where its evaporation meets what flows in: a salt lake, or a dry
 //!   playa if too little comes to keep any water.
 //!
+//! - **Rivers that wander** (stage 4c): each cell's way down is drawn among
+//!   its lower neighbours by their slopes, by a hash of the cell and the
+//!   seed (`Wear::wander`), so that rivers on an even slope gather into a
+//!   tree rather than run side by side in straight rows.
+//!
 //! Every loop over cells that is parallel works out each cell from the state
 //! before it, and the flood and the passes along the drainage run in one
 //! order, so the same planet comes out in any number of threads.
@@ -106,6 +111,12 @@ pub struct Wear {
     pub width_b: f64,
     pub depth_c: f64,
     pub depth_f: f64,
+    /// How much the water wanders (stage 4c): each cell's way down is drawn
+    /// among its lower neighbours, each weighed by its slope to the power
+    /// 1 / `wander`, by a hash of the cell and the seed. 0 takes the steepest
+    /// of the eight ways, as stages 4a and 4b did; 1 weighs them by their
+    /// slope (Fairfield and Leymarie, 1991); higher, more evenly.
+    pub wander: f64,
 }
 
 impl Default for Wear {
@@ -135,6 +146,7 @@ impl Default for Wear {
             width_b: 0.5,
             depth_c: 0.3,
             depth_f: 0.4,
+            wander: 1.0,
         }
     }
 }
@@ -354,14 +366,63 @@ pub(crate) struct Flood {
 
 /// The priority flood, for the ice (`ice::sheet`).
 pub(crate) fn flood_of(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
-    flood(grid, centre, z, sea)
+    flood(grid, centre, z, sea, Wander::NONE)
+}
+
+/// How the water chooses its way down among a cell's lower neighbours
+/// (stage 4c, `Wear::wander`): `amount` 0 takes the steepest; otherwise each
+/// lower neighbour is weighed by its slope to the power 1 / `amount` and one
+/// is drawn by a hash of the cell and `seed`, so that the planet is the same
+/// every time and in any number of threads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wander {
+    pub amount: f64,
+    pub seed: u64,
+}
+
+impl Wander {
+    pub const NONE: Wander = Wander { amount: 0.0, seed: 0 };
+
+    /// A draw in [0, 1) for a cell.
+    fn draw(self, c: usize) -> f64 {
+        let mut z = self.seed ^ (c as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        (z >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// The way down for cell `c` among `ways` (each a slope and a cell, in
+    /// the neighbours' order): the steepest, or one drawn by their slopes.
+    fn choose(self, c: usize, ways: &[(f64, u32)]) -> u32 {
+        let mut best = (0.0f64, NONE);
+        for &(s, d) in ways {
+            if s > best.0 {
+                best = (s, d);
+            }
+        }
+        if self.amount <= 0.0 || ways.len() < 2 || best.1 == NONE {
+            return best.1;
+        }
+        let e = 1.0 / self.amount;
+        let w = |s: f64| (s / best.0).powf(e);
+        let sum: f64 = ways.iter().map(|&(s, _)| w(s)).sum();
+        let mut at = self.draw(c) * sum;
+        for &(s, d) in ways {
+            at -= w(s);
+            if at < 0.0 {
+                return d;
+            }
+        }
+        best.1
+    }
 }
 
 /// The rise the flood gives each cell it raises over the one it came from, m:
 /// enough to order the cells, too little to see.
 const EPS: f64 = 1e-4;
 
-fn flood(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
+fn flood(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool], wander: Wander) -> Flood {
     let n = z.len();
     let rk = grid.radius_km;
     let mut fill = z.to_vec();
@@ -396,7 +457,8 @@ fn flood(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
         order.push(c as u32);
         let nb = grid.neighbours(c);
         let h = hollow[c];
-        let mut best = (0.0f64, NONE);
+        let mut ways = [(0.0f64, NONE); 8];
+        let mut nw = 0;
         for &d in nb.all() {
             let du = d as usize;
             if state[du] != 2 {
@@ -409,12 +471,10 @@ fn flood(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
             if fd >= fill[c] {
                 continue;
             }
-            let s = (fill[c] - fd) / dist_m(centre, c, du, rk);
-            if s > best.0 {
-                best = (s, d);
-            }
+            ways[nw] = ((fill[c] - fd) / dist_m(centre, c, du, rk), d);
+            nw += 1;
         }
-        rcv[c] = best.1;
+        rcv[c] = wander.choose(c, &ways[..nw]);
         let lvl = fill[c] + EPS;
         // the cells this one floods all join its hollow, or one new hollow
         // with this cell as its outlet (two hollows spilling at one point
@@ -445,10 +505,12 @@ fn flood(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
 
 /// Where the water goes over the surface `z` (sea where `sea`), with each
 /// cell giving `runoff` m³/s as land and losing `evap` m³/s as lake.
-pub fn route(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool], runoff: &[f32], evap: &[f32], lake_min_m: f64) -> Routing {
+/// Each cell's way down is the steepest, or drawn among the lower ones
+/// (`wander`, stage 4c).
+pub fn route(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool], runoff: &[f32], evap: &[f32], lake_min_m: f64, wander: Wander) -> Routing {
     let n = z.len();
     let rk = grid.radius_km;
-    let fl = flood(grid, centre, z, sea);
+    let fl = flood(grid, centre, z, sea, wander);
     let Flood { fill, rcv: rcv1, order: order1, mut hollow, outlet } = fl;
     let nh = outlet.len();
     // the hollows' cells, each hollow's lowest first; a hollow shallower than
@@ -595,18 +657,17 @@ pub fn route(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool], runoff: 
             let h = hollow[c];
             let nb = grid.neighbours(c);
             if !seed[c] {
-                let mut best = (0.0f64, NONE);
+                let mut ways = [(0.0f64, NONE); 8];
+                let mut nw = 0;
                 for &d in nb.all() {
                     let du = d as usize;
                     if state[du] != 2 || hollow[du] != h || surface[du] >= surface[c] {
                         continue;
                     }
-                    let s = (surface[c] - surface[du]) / dist_m(centre, c, du, rk);
-                    if s > best.0 {
-                        best = (s, d);
-                    }
+                    ways[nw] = ((surface[c] - surface[du]) / dist_m(centre, c, du, rk), d);
+                    nw += 1;
                 }
-                rcv[c] = best.1;
+                rcv[c] = wander.choose(c, &ways[..nw]);
             }
             let lvl = surface[c] + EPS;
             for &d in nb.all() {
@@ -1078,7 +1139,7 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
     // land (a lake), as it was on the coarser grid
     let sea: Vec<bool> = if with_ice { (0..n).map(|c| z[c] <= 0.0 && prev.sea[near[c] as usize]).collect() } else { z.iter().map(|&v| v <= 0.0).collect() };
     // the noise makes no hollow of its own
-    let fl = flood(&grid, &centre, &z, &sea);
+    let fl = flood(&grid, &centre, &z, &sea, Wander::NONE);
     for c in 0..n {
         if fl.hollow[c] != NONE && fields[c].3 < 0.5 {
             z[c] = fl.fill[c];
@@ -1114,7 +1175,7 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
 /// across; it makes no hollow that was not there before.
 fn roughen(grid: &Grid, centre: &[[f32; 3]], z: &mut [f64], sea: &[bool], ws: &Wear, seed: u64) {
     let n = z.len();
-    let before = flood(grid, centre, z, sea);
+    let before = flood(grid, centre, z, sea, Wander::NONE);
     let rk = grid.radius_km;
     let feature = 3.0 * grid.cell_km();
     let z0 = z.to_vec();
@@ -1127,7 +1188,7 @@ fn roughen(grid: &Grid, centre: &[[f32; 3]], z: &mut [f64], sea: &[bool], ws: &W
         let amp = ws.rough * relief + 0.01 * z0[c].max(0.0);
         *v = (z0[c] + amp * fbm(grid.centre(c), rk, feature, seed, 3, 0.5)).max(0.5);
     });
-    let after = flood(grid, centre, z, sea);
+    let after = flood(grid, centre, z, sea, Wander::NONE);
     for c in 0..n {
         if after.hollow[c] != NONE && before.hollow[c] == NONE {
             z[c] = after.fill[c];
@@ -1343,8 +1404,12 @@ fn melt_paths(r: &Routing, h: &[f32], sea: &[bool]) -> Vec<bool> {
 
 /// The ice on a fine grid from the ice's own (`ice::sheet`): it fills the
 /// ground up to the sheet's surface read smoothly, where the sheet lies.
-/// Each cell's thickness, m, and its sliding speed, m a year.
-fn ice_on_fine(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::Ice) -> Vec<(f32, f32)> {
+/// Each cell's thickness, m, and its sliding speed, m a year. `to_pg` is each
+/// fine cell's cell of the ice's grid (`blocks`).
+fn ice_on_fine(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::Ice, to_pg: &[u32]) -> Vec<(f32, f32)> {
+    if is.fine {
+        return ice_at_500(pg, sh, lv, is, to_pg);
+    }
     (0..lv.z.len())
         .into_par_iter()
         .map(|c| {
@@ -1361,6 +1426,104 @@ fn ice_on_fine(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::I
             }
             // the balance speed spread across the glacier's width by its depth
             let ub = is.slide * warm as f64 * u as f64 * (hf / (hc as f64).max(10.0)).powi(2).min(4.0);
+            (hf as f32, ub as f32)
+        })
+        .collect()
+}
+
+/// Stage 4c: the ice read at 500 m (`Ice::fine`).
+///
+/// - **Its surface** is the sheet's, read smoothly; round the sheet, each
+///   cell of the ice's grid with no ice gives as its surface the lowest fine
+///   ground in it and its eight neighbours (a metre under it, and never above
+///   its own surface), so no fine cell is iced by the ice-free cells round it,
+///   and the ice thins to its edge over the fine ground: it runs on down the
+///   valleys and stops short on the spurs, its edge following the contours.
+/// - **Its thickness** is that surface less the fine ground, never below
+///   nothing, where any of the four cells it is read from holds ice.
+/// - **Its sliding** is gathered where it is thick: each fine cell's share of
+///   the flux of its cell of the sheet goes as its thickness to the power
+///   `Ice::channel`, smoothed once over its neighbours (a glacier slides
+///   fastest along its middle and drags at its sides), and the flux through
+///   each cell of the sheet is kept. On a flat bed this is the sheet's own
+///   speed; in a valley, the ice in its floor slides fastest and deepens it,
+///   so the troughs and fjords come out as wide as the valleys the ice found.
+fn ice_at_500(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::Ice, to_pg: &[u32]) -> Vec<(f32, f32)> {
+    let n = lv.z.len();
+    let np = pg.cells();
+    let grid = &lv.grid;
+    // the lowest fine ground in each cell of the ice's grid, and with its neighbours
+    let mut low = vec![f64::INFINITY; np];
+    for c in 0..n {
+        if !lv.sea[c] {
+            let k = to_pg[c] as usize;
+            low[k] = low[k].min(lv.z[c]);
+        }
+    }
+    let low3: Vec<f64> = (0..np).into_par_iter().map(|k| pg.neighbours(k).all().iter().map(|&d| low[d as usize]).fold(low[k], f64::min)).collect();
+    let surf: Vec<f64> = (0..np).map(|k| if sh.h[k] > 0.0 { sh.s[k] as f64 } else { (sh.s[k] as f64).min(low3[k] - 1.0) }).collect();
+    let flux: Vec<f64> = (0..np).map(|k| sh.u[k] as f64 * sh.h[k] as f64).collect();
+    // the thickness, and the flux a metre of width carries and the share of
+    // the base that slides, read smoothly
+    let rows: Vec<(f64, f64, f64)> = (0..n)
+        .into_par_iter()
+        .map(|c| {
+            if lv.sea[c] {
+                return (0.0, 0.0, 0.0);
+            }
+            let (cells, w) = pg.stencil(grid.centre(c));
+            if !(0..4).any(|k| w[k] > 0.0 && sh.h[cells[k] as usize] > 0.0) {
+                return (0.0, 0.0, 0.0);
+            }
+            let (mut sf, mut q, mut warm) = (0.0f64, 0.0f64, 0.0f64);
+            for k in 0..4 {
+                let d = cells[k] as usize;
+                sf += w[k] as f64 * surf[d];
+                q += w[k] as f64 * flux[d];
+                warm += w[k] as f64 * sh.warm[d] as f64;
+            }
+            ((sf - lv.z[c]).clamp(0.0, is.max_m), q, warm)
+        })
+        .collect();
+    // each cell's weight, its thickness to the power, smoothed once over the ice round it
+    let pw: Vec<f64> = rows.iter().map(|r| if r.0 > 0.0 { r.0.powf(is.channel.max(0.0)) } else { 0.0 }).collect();
+    let wt: Vec<f64> = (0..n)
+        .into_par_iter()
+        .map(|c| {
+            if pw[c] <= 0.0 {
+                return 0.0;
+            }
+            let nb = grid.neighbours(c);
+            let (mut s, mut k) = (0.0, 0.0);
+            for &d in nb.all() {
+                if pw[d as usize] > 0.0 {
+                    s += pw[d as usize];
+                    k += 1.0;
+                }
+            }
+            0.5 * pw[c] + 0.5 * if k > 0.0 { s / k } else { pw[c] }
+        })
+        .collect();
+    // the mean of thickness times weight over each cell of the sheet (all its
+    // fine cells, the ice-free too), read smoothly: the flux each carries
+    let mut sum = vec![0.0f64; np];
+    let mut count = vec![0u32; np];
+    for c in 0..n {
+        let k = to_pg[c] as usize;
+        sum[k] += rows[c].0 * wt[c];
+        count[k] += 1;
+    }
+    let mean: Vec<f32> = (0..np).map(|k| if count[k] > 0 { (sum[k] / count[k] as f64) as f32 } else { 0.0 }).collect();
+    (0..n)
+        .into_par_iter()
+        .map(|c| {
+            let hf = rows[c].0;
+            if hf <= 0.0 {
+                return (0.0, 0.0);
+            }
+            let m = pg.sample(&mean, grid.centre(c)) as f64;
+            let u = if m > 0.0 { rows[c].1 * wt[c] / m } else { 0.0 };
+            let ub = (is.slide * rows[c].2 * u).min(3000.0);
             (hf as f32, ub as f32)
         })
         .collect()
@@ -1404,6 +1567,9 @@ pub fn wear(p: &Planet) -> Worn {
     let mut glacial_phases = 0;
     let mut ice_s = 0.0;
     let mut noise = stream(p.seed, 9);
+    // stage 4c: the water's draws, one set for each grid
+    let wander_seed = stream(p.seed, 11).seed();
+    let wander_on = |n: usize| Wander { amount: ws.wander.max(0.0), seed: wander_seed ^ (n as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93) };
     let mut lv: Option<Level> = None;
     let mut last: Option<(Routing, Vec<f32>)> = None;
     for (li, &(n, steps, myr)) in plan.iter().enumerate() {
@@ -1443,6 +1609,7 @@ pub fn wear(p: &Planet) -> Worn {
         cur.runoff = per_second(&cur.grid, &read(&p.climate.grid, &run_mm, &cur.grid));
         cur.evap = per_second(&cur.grid, &read(&p.climate.grid, &ev_mm, &cur.grid));
         let dt = if steps > 0 { myr / steps as f64 } else { 0.0 };
+        let wand = wander_on(n);
         let mut r = None;
         let mut erod = Vec::new();
         // stage 4b: ice on the grids after the first (or on the only one)
@@ -1466,6 +1633,25 @@ pub fn wear(p: &Planet) -> Worn {
         let to_pg = if iced { blocks(&cur.grid, pg) } else { Vec::new() };
         let mut glacial = false;
         let mut gair: Option<ice::Air> = None;
+        // stage 4c: the interglacials' air, run on the land as it stands (or
+        // the plates' climate, as stage 4b had it)
+        let mut iair: Option<ice::Air> = None;
+        let one = iced && is.one_climate;
+        // today's climate run again on the land as it stands: its runoff and
+        // evaporation on this grid, and its air on the ice's grid
+        let today_on = |lv: &Level| {
+            let to_cg = blocks(&lv.grid, cg);
+            let h: Vec<f32> = mean_by(&to_cg, cg.cells(), |c| lv.z[c], |k| p.climate.height_m[k] as f64).iter().map(|&v| v as f32).collect();
+            let cl = climate::run(cg, &h, &s.climate, s.climate.warmth_c);
+            let (r, e) = water_mm(&cl, s.climate.tilt_deg);
+            (per_second(&lv.grid, &read(cg, &r, &lv.grid)), per_second(&lv.grid, &read(cg, &e, &lv.grid)), ice::air(&cl, pg))
+        };
+        if one && sched.first().is_some_and(|&g| !g) {
+            let (r, e, a) = today_on(&cur);
+            cur.runoff = r;
+            cur.evap = e;
+            iair = Some(a);
+        }
         let mut phase: Option<Phase> = None;
         for &g in sched.iter() {
             if g != glacial {
@@ -1513,15 +1699,22 @@ pub fn wear(p: &Planet) -> Worn {
                             }
                         }
                     }
-                    cur.runoff = per_second(&cur.grid, &read(cg, &run_mm, &cur.grid));
-                    cur.evap = per_second(&cur.grid, &read(cg, &ev_mm, &cur.grid));
+                    if one {
+                        let (r, e, a) = today_on(&cur);
+                        cur.runoff = r;
+                        cur.evap = e;
+                        iair = Some(a);
+                    } else {
+                        cur.runoff = per_second(&cur.grid, &read(cg, &run_mm, &cur.grid));
+                        cur.evap = per_second(&cur.grid, &read(cg, &ev_mm, &cur.grid));
+                    }
                 }
                 glacial = g;
             }
             drown(&cur.grid, &cur.z, &cur.ice, &mut cur.sea);
             erod = erodibility(&cur, &strat);
             if !iced {
-                let rr = route(&cur.grid, &cur.centre, &cur.z, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
+                let rr = route(&cur.grid, &cur.centre, &cur.z, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m, wand);
                 if steps > 0 && dt > 0.0 {
                     erode(&mut cur, &rr, &erod, ws, dt, None);
                 }
@@ -1530,7 +1723,7 @@ pub fn wear(p: &Planet) -> Worn {
             }
             // the ice on its own grid, from the ground's mean and the sea
             let ti = Instant::now();
-            let air = if glacial { gair.as_ref().unwrap() } else { &today_air };
+            let air = if glacial { gair.as_ref().unwrap() } else { iair.as_ref().unwrap_or(&today_air) };
             let bed = mean_by(&to_pg, pg.cells(), |c| cur.z[c], |k| p.height_m[k] as f64 + if glacial { fall } else { 0.0 });
             let seaf = mean_by(&to_pg, pg.cells(), |c| cur.sea[c] as u8 as f64, |k| (p.height_m[k] <= 0.0) as u8 as f64);
             let psea: Vec<bool> = seaf.iter().map(|&v| v > 0.5).collect();
@@ -1538,7 +1731,7 @@ pub fn wear(p: &Planet) -> Worn {
             sheet_h.clone_from(&sh.h);
             // on this grid: the ice fills the ground up to its surface, and
             // carves as it slides, no deeper than the floor
-            let rows = ice_on_fine(pg, &sh, &cur, is);
+            let rows = ice_on_fine(pg, &sh, &cur, is, &to_pg);
             let floor = is.floor_m + if glacial { fall } else { 0.0 };
             let yr = dt * 1e6;
             let mut hf: Vec<f32> = rows.iter().map(|v| v.0).collect();
@@ -1568,7 +1761,7 @@ pub fn wear(p: &Planet) -> Worn {
             ice_s += ti.elapsed().as_secs_f64();
             // the water runs over the ice's surface and leaves from its snouts
             let ze: Vec<f64> = (0..nc).map(|c| cur.z[c] + hf[c] as f64).collect();
-            let rr = route(&cur.grid, &cur.centre, &ze, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
+            let rr = route(&cur.grid, &cur.centre, &ze, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m, wand);
             drop(ze);
             let melt = melt_paths(&rr, &hf, &cur.sea);
             if steps > 0 && dt > 0.0 {
@@ -1632,11 +1825,11 @@ pub fn wear(p: &Planet) -> Worn {
         let seaf = mean_by(&to_pg, pg.cells(), |c| lv.sea[c] as u8 as f64, |k| (p.height_m[k] <= 0.0) as u8 as f64);
         let psea: Vec<bool> = seaf.iter().map(|&v| v > 0.5).collect();
         let sh = ice::sheet(pg, &pcentre, &bed, &psea, &ice::air(&climate, pg), &sheet_h, is, lapse);
-        let mut h: Vec<f32> = ice_on_fine(pg, &sh, &lv, is).iter().map(|v| v.0).collect();
+        let mut h: Vec<f32> = ice_on_fine(pg, &sh, &lv, is, &to_pg).iter().map(|v| v.0).collect();
         let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + h[c] as f64).collect();
         // a hollow that holds any ice is the ice's, all of it: it flows into
         // the dips between its tongues rather than leaving a lake there
-        let fl = flood(&lv.grid, &lv.centre, &ze, &lv.sea);
+        let fl = flood(&lv.grid, &lv.centre, &ze, &lv.sea, Wander::NONE);
         let ids = fl.hollow.iter().filter(|&&v| v != NONE).map(|&v| v as usize + 1).max().unwrap_or(0);
         let mut icy = vec![false; ids];
         for c in 0..n {
@@ -1661,12 +1854,13 @@ pub fn wear(p: &Planet) -> Worn {
         Vec::new()
     };
     let mut ice_m = ice_m;
+    let wand = wander_on(lv.grid.n);
     drown(&lv.grid, &lv.z, &ice_m, &mut lv.sea);
     let mut water = if ice_m.is_empty() {
-        route(&lv.grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
+        route(&lv.grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m, wand)
     } else {
         let ze: Vec<f64> = (0..lv.z.len()).map(|c| lv.z[c] + ice_m[c] as f64).collect();
-        route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
+        route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m, wand)
     };
     // a lake the routing still finds against the ice (dammed by tongues the
     // hollows' filling raised) is the ice's too: it fills it and the water
@@ -1692,7 +1886,7 @@ pub fn wear(p: &Planet) -> Worn {
                 }
             }
             let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + ice_m[c] as f64).collect();
-            water = route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m);
+            water = route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m, wand);
         }
     }
     // flats and the dry hollows of closed basins are filled to their water's

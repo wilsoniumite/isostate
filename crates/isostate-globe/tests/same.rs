@@ -109,12 +109,13 @@ fn the_same_wear_whatever_the_threads() {
     assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
 }
 
-/// Stage 4b with the ice off (`Ice::on`) is stage 4a to the bit: these
+/// Stage 4b with the ice off (`Ice::on`) and the water taking the steepest
+/// way (`Wear::wander` 0, stage 4c) is stage 4a to the bit: these
 /// fingerprints were taken from the branch of stage 4a (1414d33), built on its
 /// own, with the same settings.
 #[test]
 fn no_ice_is_stage_4a() {
-    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, ..Wear::default() }, ..small() };
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
     s.ice.on = false;
     assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
     assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");

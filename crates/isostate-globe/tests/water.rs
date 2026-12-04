@@ -8,7 +8,7 @@
 //! pool and no turn.
 
 use isostate_globe::grid::{Grid, cross, dot, unit};
-use isostate_globe::wear::{NONE, centres, route};
+use isostate_globe::wear::{NONE, Wander, centres, route};
 use isostate_globe::{Settings, Wear, make, wear};
 
 /// A small planet and a short wear: the plates on 48 cells a side, the
@@ -86,7 +86,7 @@ fn water_crosses_the_cube_edges_with_no_break() {
     let sea: Vec<bool> = (0..n).map(|c| dot(g.centre(c), low) < -0.97).collect();
     let runoff = vec![1.0f32; n];
     let evap = vec![0.0f32; n];
-    let r = route(&g, &centre, &z, &sea, &runoff, &evap, 0.1);
+    let r = route(&g, &centre, &z, &sea, &runoff, &evap, 0.1, Wander::NONE);
     assert!(r.lakes.is_empty(), "{} pools on a smooth slope", r.lakes.len());
     // every land cell reaches the sea
     let land = (0..n).filter(|&c| !sea[c]).count();

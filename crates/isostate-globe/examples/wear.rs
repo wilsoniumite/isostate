@@ -33,7 +33,15 @@
 //!   and high on the first seed, each frame the largest continent worn (the
 //!   river load's as its rock, since it moves the alluvium, not the heights);
 //! - `--knob-sheet-ice`: `knobs-ice.png`, the ice's three knobs likewise, each
-//!   frame 160 km about the default's largest fjord.
+//!   frame 160 km about the default's largest fjord;
+//! - `--knob-sheet-wander`: `knobs-wander.png`, the rivers' wander at low,
+//!   default and high, 100 km about the played area's highest ground;
+//! - `--before`: wears each planet again with the ice off and draws the two
+//!   side by side (`range`, `range-rock`, `fjord`, `ria`, `flank`, `river`,
+//!   `icecap`); `--before-set wear.wander=0,...` wears it again with those
+//!   settings instead, and `--before-label` and `--after-label` title the two
+//!   sides. Either prints the share of the rivers' course that runs at 0, 45
+//!   or 90 degrees on the grid, before and after, and the fjords' widths.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -446,6 +454,94 @@ fn fjords(w: &Worn) -> Vec<Vec<usize>> {
     groups(&w.grid, &keep).into_iter().filter(|g| g.len() >= 3).collect()
 }
 
+/// Each fjord's width, km, and its area, km²: twice its area over its shore
+/// against the land (traced along the cells' sides, and taken by π/4 for the
+/// tracing's steps), as a channel's width is its area over half its banks.
+fn fjord_widths(w: &Worn) -> Vec<(f64, f64)> {
+    let g = &w.grid;
+    fjords(w)
+        .iter()
+        .map(|f| {
+            let a: f64 = f.iter().map(|&c| g.area_km2(c)).sum();
+            let sides: usize = f.iter().map(|&c| g.neighbours(c).sides().iter().filter(|&&d| w.is_land(d as usize)).count()).sum();
+            let shore = sides as f64 * g.cell_km() * std::f64::consts::FRAC_PI_4;
+            (if shore > 0.0 { 2.0 * a / shore } else { f64::NAN }, a)
+        })
+        .collect()
+}
+
+/// The fjords' widths, km: the median of the fjords, the median by area (half
+/// the fjords' water lies in fjords narrower), and the tenth and ninetieth
+/// percentiles of the fjords.
+fn fjord_width_line(w: &Worn) -> String {
+    let mut v: Vec<(f64, f64)> = fjord_widths(w).into_iter().filter(|x| x.0.is_finite()).collect();
+    if v.is_empty() {
+        return "no fjords".into();
+    }
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize].0;
+    let total: f64 = v.iter().map(|x| x.1).sum();
+    let mut acc = 0.0;
+    let mut by_area = v[v.len() - 1].0;
+    for x in &v {
+        acc += x.1;
+        if acc >= 0.5 * total {
+            by_area = x.0;
+            break;
+        }
+    }
+    let g = &w.grid;
+    let (mut shallow, mut all) = (0.0, 0.0);
+    for f in fjords(w) {
+        for c in f {
+            all += g.area_km2(c);
+            if w.height_m[c] > -40.0 {
+                shallow += g.area_km2(c);
+            }
+        }
+    }
+    format!(
+        "fjords' width: median {:.1} km, by area {:.1}, p10 {:.1}, p90 {:.1} ({} fjords); {:.0}% of their water shallower than 40 m",
+        at(0.5),
+        by_area,
+        at(0.1),
+        at(0.9),
+        v.len(),
+        100.0 * shallow / all.max(1e-9)
+    )
+}
+
+/// The share of the rivers' length whose course runs at exactly 0, 45 or 90
+/// degrees on the cube's grid: for each river cell, the step from it to the
+/// cell eight ways down its water's path (within one face), in the face's
+/// rows and columns; on the grid where the rows or the columns do not change,
+/// or change alike. The share, and the cells counted.
+fn on_grid(w: &Worn) -> (f64, usize) {
+    let g = &w.grid;
+    let (on, all) = (0..g.cells())
+        .into_par_iter()
+        .filter(|&c| w.is_river(c))
+        .map(|c| {
+            let (f, i, j) = g.fij(c);
+            let mut d = c;
+            for _ in 0..8 {
+                let r = w.water.rcv[d];
+                if r == NONE || !w.is_land(r as usize) || w.is_lake(r as usize) {
+                    return (0usize, 0usize);
+                }
+                d = r as usize;
+            }
+            let (f2, i2, j2) = g.fij(d);
+            if f2 != f {
+                return (0, 0);
+            }
+            let (di, dj) = (i2 as i64 - i as i64, j2 as i64 - j as i64);
+            ((di == 0 || dj == 0 || di.abs() == dj.abs()) as usize, 1)
+        })
+        .reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    (on as f64 / all.max(1) as f64, all)
+}
+
 /// Drowned valleys: sea today that was land on the planet worn with no ice
 /// (`before`) and that no ice ever covered, in groups of three cells or more.
 fn drowned(w: &Worn, before: &Worn) -> Vec<Vec<usize>> {
@@ -497,6 +593,8 @@ fn ice_numbers(p: &Planet, w: &Worn, before: Option<&Worn>) -> String {
     let fj = fjords(w);
     let fj_km2: f64 = fj.iter().flatten().map(|&c| g.area_km2(c)).sum();
     let cover = |r: Rock| share(&|c| !w.is_lake(c) && w.rock[c] == r as u8);
+    out += &format!("{}
+", fjord_width_line(w));
     out += &format!(
         "ice: today {:.1}% of the land (mean {:.0} m thick where it lies), at the last glacial maximum {:.1}% of that phase's land ({} glacial phases, reached the sea: {}); ever under ice {:.1}%; carved where over 1 m: median {:.0} m, p90 {:.0}, most {:.0}\n",
         ice_today,
@@ -589,6 +687,10 @@ fn main() {
         knob_sheet(&s, seeds[0], out.as_ref().expect("--out"));
         return;
     }
+    if has("--knob-sheet-wander") {
+        knob_sheet_wander(&s, seeds[0], out.as_ref().expect("--out"));
+        return;
+    }
     if has("--knob-sheet-ice") {
         knob_sheet_ice(&s, seeds[0], out.as_ref().expect("--out"));
         return;
@@ -628,8 +730,21 @@ fn main() {
         if quiet {
             println!();
         }
-        // stage 4b: the same planet worn with no ice, to set beside it
-        let before = if has("--before") && s.ice.on {
+        // stage 4b: the same planet worn with no ice, to set beside it; or
+        // (stage 4c) worn with other settings, `--before-set`
+        let before = if let Some(list) = opt("--before-set") {
+            let mut p0 = p.clone();
+            for kv in list.split(',') {
+                let (k, v) = kv.split_once('=').expect("--before-set name=value,...");
+                p0.settings.set(k, v).unwrap();
+            }
+            let (t0, c0) = (Instant::now(), sys::cpu_s());
+            let b = wear(&p0);
+            println!("  (worn again with {list} in {:.1} s, {:.0} s processor)", t0.elapsed().as_secs_f64(), sys::cpu_s() - c0);
+            print!("  before: {}", numbers(&p0, &b, true).line);
+            println!();
+            Some(b)
+        } else if has("--before") && s.ice.on {
             let mut p0 = p.clone();
             p0.settings.ice.on = false;
             let t0 = Instant::now();
@@ -639,6 +754,19 @@ fn main() {
         } else {
             None
         };
+        let (og, ogn) = on_grid(&w);
+        match &before {
+            Some(b) => {
+                let (bg, bgn) = on_grid(b);
+                println!("rivers' course on the grid (0, 45 or 90 degrees over 8 cells): {:.1}% of {} cells, before {:.1}% of {}", 100.0 * og, ogn, 100.0 * bg, bgn);
+            }
+            None => println!("rivers' course on the grid (0, 45 or 90 degrees over 8 cells): {:.1}% of {} cells", 100.0 * og, ogn),
+        }
+        if let Some(b) = &before {
+            if !b.ice_m.is_empty() {
+                println!("  before: {}", fjord_width_line(b));
+            }
+        }
         print!("{}", ice_numbers(&p, &w, before.as_ref()));
         if let Some(o) = &out {
             let tag = format!("{seed:02}");
@@ -702,6 +830,10 @@ fn main() {
                     }
                     unit(m)
                 };
+                let (lname, rname) = match opt("--before-label") {
+                    Some(l) => (l, opt("--after-label").unwrap_or_else(|| "after".into())),
+                    None => ("worn with no ice".to_string(), "with the ice ages and the sea's fall".to_string()),
+                };
                 let pair = |name: &str, mid: V3, span: f64, title: &str, geo: bool| {
                     let a = area_about(mid, span, span, rk);
                     let km = span / 700.0;
@@ -709,8 +841,44 @@ fn main() {
                     let left = area_map(&p, b, &a, km, show, 1.0);
                     let right = area_map(&p, &w, &a, km, show, 1.0);
                     let (lat, lon) = (a.lat.to_degrees(), a.lon.to_degrees());
-                    side_by_side(&left, &format!("seed {seed}: {title}, {span:.0} km across at {lat:.0},{lon:.0}: worn with no ice"), &right, "with the ice ages and the sea's fall").save(&o.join(format!("{name}-{tag}.png"))).unwrap();
+                    side_by_side(&left, &format!("seed {seed}, {title}, {span:.0} km at {lat:.0},{lon:.0}: {lname}"), &right, &rname).save(&o.join(format!("{name}-{tag}.png"))).unwrap();
                 };
+                // stage 4c: a range's flank in the played area (its highest
+                // ground free of today's ice), a long river over a plain (two
+                // thirds of the way down the longest river's main stem), and
+                // the edge of today's largest ice cap nearest its middle
+                if want("flank") {
+                    let lapse = p.settings.climate.lapse_c_km;
+                    let hf = |q: V3| p.height_at(q);
+                    if let Some((a, _)) = area::best(&p.climate, &hf, lapse, 240.0, 168.0) {
+                        let top = a.lattice(1.0).into_iter().map(|(_, _, q)| g.cell_of(q)).filter(|&c| w.is_land(c) && !w.is_ice(c)).max_by(|&x, &y| w.height_m[x].total_cmp(&w.height_m[y]).then(x.cmp(&y)));
+                        if let Some(c) = top {
+                            pair("flank", g.centre(c), 80.0, "the area's highest range", false);
+                        }
+                    }
+                }
+                if want("river") {
+                    let path = biggest_river(&w);
+                    if path.len() > 3 {
+                        let mut along = vec![0.0f64];
+                        for k in 1..path.len() {
+                            along.push(along[k - 1] + g.distance_km(path[k - 1], path[k]));
+                        }
+                        let total = *along.last().unwrap();
+                        let k = along.iter().position(|&d| d >= 0.67 * total).unwrap_or(path.len() / 2);
+                        pair("river", g.centre(path[k]), 100.0, &format!("the largest river, {total:.0} km"), false);
+                    }
+                }
+                if want("icecap") && !w.ice_m.is_empty() {
+                    let keep: Vec<bool> = (0..g.cells()).map(|c| w.is_ice(c)).collect();
+                    if let Some(cap) = groups(g, &keep).into_iter().max_by_key(|v| v.len()) {
+                        let mid = mid_of(&cap);
+                        let edge = cap.iter().copied().filter(|&c| g.neighbours(c).all().iter().any(|&d| w.is_land(d as usize) && !w.is_ice(d as usize))).min_by(|&x, &y| angle(mid, g.centre(x)).total_cmp(&angle(mid, g.centre(y))).then(x.cmp(&y)));
+                        if let Some(c) = edge {
+                            pair("icecap", g.centre(c), 60.0, "today's ice cap's edge", false);
+                        }
+                    }
+                }
                 // the glaciated range: round the land the ice carved most, with
                 // no ice of today within 20 km (where today's caps hide it)
                 if want("range") && !w.carved_m.is_empty() {
@@ -1034,6 +1202,24 @@ fn longest_river(w: &Worn, up: &[f32]) -> Vec<usize> {
     path
 }
 
+/// The river that brings the most water to the sea, up its main stem (the
+/// donor with the most water at every fork): the cells from its source.
+fn biggest_river(w: &Worn) -> Vec<usize> {
+    let g = &w.grid;
+    let end = (0..g.cells()).filter(|&c| w.is_land(c) && !w.is_lake(c) && w.water.rcv[c] != NONE && !w.is_land(w.water.rcv[c] as usize)).max_by(|&x, &y| w.water.q[x].total_cmp(&w.water.q[y]).then(x.cmp(&y)));
+    let Some(end) = end else { return Vec::new() };
+    let mut path = vec![end];
+    let mut c = end;
+    loop {
+        let next = g.neighbours(c).all().iter().map(|&d| d as usize).filter(|&d| w.water.rcv[d] == c as u32 && w.is_land(d)).max_by(|&x, &y| w.water.q[x].total_cmp(&w.water.q[y]).then(x.cmp(&y)));
+        let Some(next) = next else { break };
+        path.push(next);
+        c = next;
+    }
+    path.reverse();
+    path
+}
+
 /// The long profile of a river: its height from source to end, with the rock
 /// under it to 600 m down in its colours, and the water's discharge below.
 fn profile(p: &Planet, w: &Worn, path: &[usize]) -> Image {
@@ -1286,6 +1472,41 @@ fn knob_sheet_ice(base: &Settings, seed: u64, out: &std::path::Path) {
         }
     }
     img.save(&out.join("knobs-ice.png")).unwrap();
+}
+
+/// The wander knob (stage 4c) at low, default and high, each frame 100 km
+/// about the played area's highest ground free of today's ice on the default
+/// planet, with its rivers.
+fn knob_sheet_wander(base: &Settings, seed: u64, out: &std::path::Path) {
+    let k = isostate_globe::knobs::knob("wander").unwrap();
+    let fw = 620usize;
+    let span = 100.0;
+    let mut img = Image::new(fw * 3 + 20, fw + 40, [255, 255, 255]);
+    let p0 = make(seed, base);
+    let w0 = wear(&p0);
+    let g = &w0.grid;
+    let hf = |q: V3| p0.height_at(q);
+    let a0 = area::best(&p0.climate, &hf, p0.settings.climate.lapse_c_km, 240.0, 168.0).map(|v| v.0).expect("a played area");
+    let top = a0.lattice(1.0).into_iter().map(|(_, _, q)| g.cell_of(q)).filter(|&c| w0.is_land(c) && !w0.is_ice(c)).max_by(|&x, &y| w0.height_m[x].total_cmp(&w0.height_m[y]).then(x.cmp(&y))).unwrap();
+    let mid = g.centre(top);
+    for (col, v) in [k.low, k.default, k.high].into_iter().enumerate() {
+        let mut s = base.clone();
+        k.set(&mut s, v);
+        // the knob moves only the wear's settings: the planet is the same
+        let w = if v == k.default {
+            w0.clone()
+        } else {
+            let mut p = p0.clone();
+            p.settings = s;
+            wear(&p)
+        };
+        let a = area_about(mid, span, span, w.grid.radius_km);
+        let frame = area_map(&p0, &w, &a, span / fw as f64, Show::Worn, 1.0);
+        let x = col * (fw + 10);
+        img.text(x + 4, 8, &format!("{} {}", k.name, v), 2, [0, 0, 0]);
+        img.blit(&frame, x, 36);
+    }
+    img.save(&out.join("knobs-wander.png")).unwrap();
 }
 
 /// The islands of 50 to 5,000 km² on the worn land: how many, the mean of

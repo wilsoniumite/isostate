@@ -180,7 +180,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 22] = [
+pub const KNOBS: [Knob; 23] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -490,6 +490,19 @@ pub const KNOBS: [Knob; 22] = [
         ends: "0: today's climate and sea throughout, only today's ice; 8: a glacial phase in nearly every other step, the troughs and lakes carved deepest",
         read: |s| s.ice.cycles as f64,
         write: |s, v| s.ice.cycles = v as usize,
+    },
+    Knob {
+        name: "Wandering rivers",
+        key: "wander",
+        moves: "wear.wander: how the water picks its way down among the lower neighbours, each weighed by its slope to the power 1 / this (stage 4c)",
+        unit: "",
+        low: 0.0,
+        default: 1.0,
+        high: 4.0,
+        whole: false,
+        ends: "0: every stream takes the steepest way, straight valleys in rows down every slope; 4: streams wander almost at random downhill and gather into fewer, more crooked rivers",
+        read: |s| s.wear.wander,
+        write: |s, v| s.wear.wander = v,
     },
 ];
 
