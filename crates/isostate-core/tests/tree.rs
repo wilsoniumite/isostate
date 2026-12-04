@@ -9,7 +9,8 @@ use isostate_core::econ::{service_mix, service_mix_widths};
 use isostate_core::families::Group;
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::tree::{self, GAME_OVERLAY_TOML, TreeParams};
+use isostate_core::content::DEFAULT_CONTENT_TOML;
+use isostate_core::tree::{self, TreeParams};
 use isostate_core::{Content, Params, default_content, default_params, observer};
 
 /// The content without its one table that has no order of its own.
@@ -106,7 +107,7 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     let mut P = P;
     P.tree.stage = 1;
     assert_eq!(printed(&tree::content(&P, C.clone()).unwrap()), printed(&C));
-    assert_eq!(printed(&tree::lay(&C, GAME_OVERLAY_TOML, 1).unwrap()), printed(&C));
+    assert_eq!(printed(&tree::lay(&C, DEFAULT_CONTENT_TOML, 1).unwrap()), printed(&C));
 }
 
 /// A small overlay with a good and a method at each of two stages.

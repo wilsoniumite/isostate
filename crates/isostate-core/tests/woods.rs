@@ -124,7 +124,7 @@ fn with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it(
     // the overlay without the invention
     // (read with its line ends made plain, so that a checkout that writes the file with
     // Windows line ends finds the blank line after the invention too)
-    let overlay = tree::GAME_OVERLAY_TOML.replace("\r\n", "\n");
+    let overlay = isostate_core::content::DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
     let start = overlay.find("name = \"managed_woodland\"").unwrap();
     let start = overlay[..start].rfind("[[tech]]").unwrap();
     let end = overlay[start..].find("\n\n").map_or(overlay.len(), |k| start + k);

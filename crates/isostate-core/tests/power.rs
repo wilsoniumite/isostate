@@ -8,7 +8,8 @@ use isostate_core::accounts::{KMO, MONTH_FIELDS};
 use isostate_core::content::method_index;
 use isostate_core::families::Group;
 use isostate_core::sim;
-use isostate_core::tree::{self, GAME_OVERLAY_TOML};
+use isostate_core::content::DEFAULT_CONTENT_TOML;
+use isostate_core::tree;
 use isostate_core::{Content, Params, default_content, default_params, save};
 
 fn game(seed: u64, families: usize, end_year: i64) -> Params {
@@ -92,7 +93,7 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.len() == 3));
     // laid again it is the same content
     let mut a = six.clone();
-    let mut b = tree::lay(&six, GAME_OVERLAY_TOML, 6).unwrap();
+    let mut b = tree::lay(&six, DEFAULT_CONTENT_TOML, 6).unwrap();
     a.good_index.clear();
     b.good_index.clear();
     assert_eq!(format!("{a:?}"), format!("{b:?}"));
