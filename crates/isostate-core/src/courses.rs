@@ -82,7 +82,39 @@ pub struct WaysParams {
     /// less than the two lines through it. Off: the squares' middles, as
     /// since 27 November 2026.
     pub true_line: bool,
+    /// Stage 2, the carter's way (docs/rules/courses.md, "The carter's
+    /// way"): a lane is found by hauling alone, its length paid at the
+    /// ground's rolling resistance against a worn way's (`R_WAY`, `R_OPEN`,
+    /// `R_WET`) and half its rise and fall at a worn way's, a step steeper
+    /// than the cart's limit (`CART_LIMIT`) refused, standing water refused;
+    /// a square on a kept course is worn; the year's links are found the
+    /// heaviest first. Turnpikes and trunk roads pay the same for their
+    /// length and keep their own climbing prices. Reads the ground on the
+    /// line, as the true line does. Off: the prices of 27 November 2026.
+    pub carters: bool,
 }
+
+/// The carter's way's four numbers (`ways.carters`; their sources are on
+/// docs/rules/courses.md, "The carter's way"). Rolling resistance as a share
+/// of the load: a worn way (the middle of the earth road's 50 to 200 lb a
+/// ton, Byrne 1917, Table I), open ground (its worst end), and wet ground
+/// (twice open: Baker's muddy road against a spongy one).
+const R_WAY: f32 = 1.0 / 20.0;
+const R_OPEN: f32 = 1.0 / 10.0;
+const R_WET: f32 = 1.0 / 5.0;
+/// Where a link's two places lie across standing water with no way round in
+/// its box (a ferry), each square of water costs this: not a price, but
+/// enough to outweigh any way over the land of a box, so that the course
+/// crosses as little water as it can.
+const FERRY: f32 = 1000.0;
+/// The steepest a cart takes, rise over run: a horse on a grade of 15 per
+/// cent "is less strong than three" men (Byrne 1917). Refused, not priced.
+const CART_LIMIT: f32 = 0.15;
+
+/// A square's ground as the carter's way reads it (`Patch::ground`).
+const OPEN: u8 = 0;
+const WET: u8 = 1;
+const WATER_SQ: u8 = 2;
 
 // ---------------------------------------------------------------- the viewer's numbers
 
@@ -181,6 +213,8 @@ struct Patch {
     dear: [f32; FINE * FINE],
     /// a river's water within reach
     river: [bool; FINE * FINE],
+    /// open, wet (marsh, or under `DRY_M`) or standing water (`OPEN`, `WET`, `WATER_SQ`)
+    ground: [u8; FINE * FINE],
 }
 
 /// Everything the courses keep. Empty while the switch is off.
@@ -221,6 +255,17 @@ pub struct CourseBook {
     pub found: (usize, usize),
     /// Corners the true line dropped from the courses found (`ways.true_line`; for the measure).
     pub dropped: usize,
+    /// The carter's way is on in this run (`ways.carters`).
+    pub carters: bool,
+    /// With the carter's way, by square of the whole map (`FINE` to a cell's
+    /// side, row by row): worn, a kept course passes over it. Empty while off.
+    worn_sq: Vec<bool>,
+    /// Courses found whose way over the squares touched the edge of its box
+    /// (for the measure), and courses for which the carter's way found no way
+    /// within its refusals: sought again with the cart's limit lifted
+    /// (`lifted.0`), and with standing water crossed as little as can be (`lifted.1`).
+    pub edge: usize,
+    pub lifted: (usize, usize),
 }
 
 impl CourseBook {
@@ -300,11 +345,18 @@ fn patch(st: &State, rivers: &[[f32; 5]], c: usize) -> Patch {
     let lf = st.world.landform.as_deref().expect("the new land");
     let l = OnLand { lf, w, h: st.world.H };
     let (cx, cy) = ((c % w) as f32, (c / w) as f32);
-    let mut p = Patch { metres: [0.0; FINE * FINE], dear: [0.0; FINE * FINE], river: [false; FINE * FINE] };
+    let mut p = Patch { metres: [0.0; FINE * FINE], dear: [0.0; FINE * FINE], river: [false; FINE * FINE], ground: [OPEN; FINE * FINE] };
     for k in 0..FINE * FINE {
         let (x, y) = (cx + ((k % FINE) as f32 + 0.5) / FINE as f32, cy + ((k / FINE) as f32 + 0.5) / FINE as f32);
         let m = crossings::metres_at(&l, x, y);
         let n = crossings::node_at(&l, x, y);
+        p.ground[k] = if m <= 0.0 || l.lake(n) > 0 {
+            WATER_SQ
+        } else if m < DRY_M || l.wet(n) >= 2 {
+            WET
+        } else {
+            OPEN
+        };
         let mut e = if m <= 0.0 || l.lake(n) > 0 {
             WATER
         } else if m < DRY_M {
@@ -350,6 +402,62 @@ fn square_at(b: &CourseBook, w: usize, sx: usize, sy: usize) -> (f32, f32, bool,
     (p.metres[k], p.dear[k], p.river[k], c)
 }
 
+/// The ground of a square of the whole map as the carter's way reads it
+/// (`OPEN`, `WET`, `WATER_SQ`; a river's band is wet). The cell's ground must be known.
+fn ground_at(b: &CourseBook, w: usize, sx: usize, sy: usize) -> u8 {
+    let c = (sy / FINE) * w + sx / FINE;
+    let k = (sy % FINE) * FINE + sx % FINE;
+    let p = b.patches[c].as_deref().expect("the ground is known");
+    if p.ground[k] == OPEN && p.river[k] { WET } else { p.ground[k] }
+}
+
+/// A square's rolling resistance against a worn way's (`ways.carters`):
+/// worn 1, open 2, wet 4, standing water refused (infinite); where the way
+/// must cross water (`lift` 2), water is `FERRY`.
+fn resistance(ground: u8, worn: bool, lift: u8) -> f32 {
+    match ground {
+        WATER_SQ if lift < 2 => f32::INFINITY,
+        WATER_SQ => FERRY,
+        WET => R_WET / R_WAY,
+        _ if worn => 1.0,
+        _ => R_OPEN / R_WAY,
+    }
+}
+
+/// Marks the squares a course's straight lengths pass over as worn, read
+/// every eighth of a square (`ways.carters`).
+fn wear_course(b: &mut CourseBook, w: usize, h: usize, pts: &[[u16; 2]]) {
+    let (fw, fh) = (w * FINE, h * FINE);
+    if b.worn_sq.len() != fw * fh {
+        return;
+    }
+    let f = FINE as f32;
+    for pair in pts.windows(2) {
+        let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+        let k = (((q.0 - p.0).hypot(q.1 - p.1) * f * 8.0).ceil() as usize).max(1);
+        for s in 0..=k {
+            let t = s as f32 / k as f32;
+            let (x, y) = ((p.0 + (q.0 - p.0) * t) * f, (p.1 + (q.1 - p.1) * t) * f);
+            let (sx, sy) = ((x.max(0.0) as usize).min(fw - 1), (y.max(0.0) as usize).min(fh - 1));
+            b.worn_sq[sy * fw + sx] = true;
+        }
+    }
+}
+
+/// With the carter's way, the worn squares of every kept course, laid the
+/// first time they are needed.
+fn ensure_worn(st: &mut State) {
+    let (w, h) = (st.world.W, st.world.H);
+    if !st.wc.carters || st.wc.worn_sq.len() == w * FINE * h * FINE {
+        return;
+    }
+    st.wc.worn_sq = vec![false; w * FINE * h * FINE];
+    let all: Vec<Vec<[u16; 2]>> = st.wc.courses.values().map(|c| c.pts.clone()).collect();
+    for pts in &all {
+        wear_course(&mut st.wc, w, h, pts);
+    }
+}
+
 #[derive(PartialEq)]
 struct Reach(f32, u32);
 impl Eq for Reach {}
@@ -384,12 +492,34 @@ struct Field {
     rise: f32,
     steep: f32,
     ruling: f32,
+    /// The carter's way (`ways.carters`), where it is on.
+    carter: Option<Carter>,
+}
+
+/// The box as the carter's way prices it (`ways.carters`).
+struct Carter {
+    /// each square's rolling resistance against a worn way's (`resistance`)
+    rr: Vec<f32>,
+    /// a town's ground that is neither of the link's own cells, for each cell of length
+    town: Vec<f32>,
+    /// the ground's metres on the lattice of half squares over the box, `2 nx + 1`
+    /// to a row: a square's middle at odd and odd, and the middle of every step
+    /// the search takes on it
+    h2: Vec<f32>,
+    /// a lane, which pays the carter's climb and keeps to the cart's limit; a
+    /// turnpike or trunk road pays its own kind's climbing prices
+    lane: bool,
+    /// the refusals lifted, where no way was found within them: 1 the cart's
+    /// limit, 2 that and standing water
+    lift: u8,
 }
 
 impl Field {
     /// The box round `a` and `b` for a road of `kind`; `own` are the link's
-    /// own cells, `town` tells a town's cell. The ground must be known (`know`).
-    fn new(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool]) -> Field {
+    /// own cells, `town` tells a town's cell. The ground must be known
+    /// (`know`). Priced as the carter's way where `carter` is `Some(lift)`
+    /// (`ways.carters`; `lift`: its refusals lifted, `Carter::lift`), the worn squares laid (`ensure_worn`).
+    fn priced(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], carter: Option<u8>) -> Field {
         let pr = price(kind);
         let (w, h) = (st.world.W, st.world.H);
         let f = FINE as f32;
@@ -419,7 +549,61 @@ impl Field {
             river[i] = r;
         }
         let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
-        Field { x0, y0, x1, y1, nx, ny, ground, dear, river, rise, steep, ruling }
+        let carter = carter.map(|lift| {
+            let fw = w * FINE;
+            let worn = |sx: usize, sy: usize| st.wc.worn_sq.get(sy * fw + sx).copied().unwrap_or(false);
+            let mut rr = vec![0.0f32; n];
+            let mut tw = vec![0.0f32; n];
+            for i in 0..n {
+                let (sx, sy) = ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
+                rr[i] = resistance(ground_at(&st.wc, w, sx, sy), worn(sx, sy), lift);
+                let c = (sy / FINE) * w + sx / FINE;
+                if !own.contains(&c) && town[c] {
+                    tw[i] = TOWN;
+                }
+            }
+            // the two ends are never refused: a place stands where it was chosen
+            let sq = |p: (f32, f32)| {
+                let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
+                (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
+            };
+            for e in [sq(a), sq(b)].into_iter().flatten() {
+                rr[e] = rr[e].min(FERRY);
+            }
+            let lf = st.world.landform.as_deref().expect("the new land");
+            let l = OnLand { lf, w, h };
+            let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
+            let mut h2 = vec![0.0f32; hx * hy];
+            for j in 0..hy {
+                for i in 0..hx {
+                    h2[j * hx + i] = if i % 2 == 1 && j % 2 == 1 {
+                        ground[(j / 2) * nx + i / 2]
+                    } else {
+                        crossings::metres_at(&l, (x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f)
+                    };
+                }
+            }
+            Carter { rr, town: tw, h2, lane: kind == LANE, lift }
+        });
+        Field { x0, y0, x1, y1, nx, ny, ground, dear, river, rise, steep, ruling, carter }
+    }
+
+    /// What a piece of way `len` cells long that climbs or falls `dh` metres
+    /// pays for it under the carter's way, in cells of worn way: a lane half
+    /// its rise and fall at a worn way's resistance (each metre between its
+    /// ends is climbed once in the two journeys of a link hauled both ways),
+    /// refused beyond the cart's limit unless lifted; a turnpike or trunk
+    /// road its kind's rise, and steep beyond its ruling.
+    fn climb(&self, cw: &Carter, dh: f32, len: f32) -> Option<f32> {
+        let dh = dh.abs();
+        if cw.lane {
+            if cw.lift == 0 && dh > CART_LIMIT * len * CELL_M {
+                return None;
+            }
+            Some(0.5 * dh / (R_WAY * CELL_M))
+        } else {
+            Some(self.rise * dh + self.steep * (dh - self.ruling * len).max(0.0))
+        }
     }
 
     /// The square of the box a spot in cells lies in.
@@ -440,6 +624,25 @@ impl Field {
         let dist = (q.0 - p.0).hypot(q.1 - p.1);
         let k = ((dist * f * 2.0).ceil() as usize).max(1);
         let len = dist / k as f32;
+        if let Some(cw) = &self.carter {
+            // the carter's way: the same samples, each piece paying its length at the
+            // resistance of the squares at its two ends, and its climb read on the line
+            let l = on.expect("the carter's way reads the ground on the line");
+            let (mut prev, mut h, mut total) = (self.square(p)?, crossings::metres_at(l, p.0, p.1), 0.0f32);
+            for s in 1..=k {
+                let t = s as f32 / k as f32;
+                let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                let v = self.square((x, y))?;
+                let r = 0.5 * (cw.rr[prev] + cw.rr[v]);
+                if !r.is_finite() {
+                    return None;
+                }
+                let m = crossings::metres_at(l, x, y);
+                total += len * (r + 0.5 * (cw.town[prev] + cw.town[v])) + self.climb(cw, m - h, len)?;
+                (prev, h) = (v, m);
+            }
+            return Some(total);
+        }
         let (dear, ground) = (&self.dear, &self.ground);
         let (mut prev, mut run, mut total) = (self.square(p)?, 0.0f32, 0.0f32);
         for s in 1..=k {
@@ -481,16 +684,38 @@ fn climb_along<L: Fine + ?Sized>(l: &L, (rise, steep, ruling): (f32, f32, f32), 
     total
 }
 
+/// What `seek` found: the points between the two places, the corners the
+/// true line dropped, whether the way over the squares touched the box's
+/// edge, and whether a way was found at all.
+struct Sought {
+    mid: Vec<(f32, f32)>,
+    dropped: usize,
+    edge: bool,
+    found: bool,
+}
+
 /// The cheapest way from `a` to `b` for a road of `kind`, over the squares in
 /// a box `PAD` round them, pulled taut: its points between `a` and `b` (not
 /// those two), and how many corners the true line dropped. `own` are the
 /// link's own cells, `town` tells a town's cell. Empty where the two are in
-/// one square or no way is found.
-fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], true_line: bool) -> (Vec<(f32, f32)>, usize) {
-    let fd = Field::new(st, a, b, kind, own, town);
-    let (Some(start), Some(goal)) = (fd.square(a), fd.square(b)) else { return (Vec::new(), 0) };
+/// one square or no way is found. `carter`: priced as the carter's way
+/// (`ways.carters`), with its refusals lifted as `Carter::lift` says.
+fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], true_line: bool, carter: Option<u8>) -> Sought {
+    let fd = Field::priced(st, a, b, kind, own, town, carter);
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w: st.world.W, h: st.world.H };
+    walk(&fd, &land, a, b, true_line)
+}
+
+/// The search and the taut pull of `seek`, in a box laid (`Field::priced`),
+/// on the ground `land`.
+fn walk<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), true_line: bool) -> Sought {
+    let none = |found: bool| Sought { mid: Vec::new(), dropped: 0, edge: false, found };
+    let true_line = true_line || fd.carter.is_some();
+    let slack = if fd.carter.is_some() { 0.0 } else { SLACK };
+    let (Some(start), Some(goal)) = (fd.square(a), fd.square(b)) else { return none(true) };
     if start == goal {
-        return (Vec::new(), 0);
+        return none(true);
     }
     let f = FINE as f32;
     let (nx, ny) = (fd.nx, fd.ny);
@@ -520,9 +745,23 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
             // a knight's move pays for the river between too
             let mid = (vy - sy / 2) as usize * nx + (vx - sx / 2) as usize;
             let len = ((sx * sx + sy * sy) as f32).sqrt() / f;
-            let dh = (ground[v] - ground[u]).abs();
-            let over = if mid != u && mid != v && river[mid] { RIVER * len } else { 0.0 };
-            let step = len * (1.0 + 0.5 * (dear[u] + dear[v])) + over + rise * dh + steep * (dh - ruling * len).max(0.0);
+            let step = if let Some(cw) = &fd.carter {
+                // the carter's way: the resistance of the squares the step touches, and
+                // its climb read at its two ends and its middle, on the lattice of half squares
+                let r = if mid != u && mid != v { (cw.rr[u] + cw.rr[mid] + cw.rr[v]) / 3.0 } else { 0.5 * (cw.rr[u] + cw.rr[v]) };
+                if !r.is_finite() {
+                    continue;
+                }
+                let hx = 2 * nx + 1;
+                let at = |i: isize, j: isize| cw.h2[j as usize * hx + i as usize];
+                let (hu, hm, hv) = (at(2 * ux + 1, 2 * uy + 1), at(2 * ux + 1 + sx, 2 * uy + 1 + sy), at(2 * vx + 1, 2 * vy + 1));
+                let (Some(c1), Some(c2)) = (fd.climb(cw, hm - hu, 0.5 * len), fd.climb(cw, hv - hm, 0.5 * len)) else { continue };
+                len * (r + 0.5 * (cw.town[u] + cw.town[v])) + c1 + c2
+            } else {
+                let dh = (ground[v] - ground[u]).abs();
+                let over = if mid != u && mid != v && river[mid] { RIVER * len } else { 0.0 };
+                len * (1.0 + 0.5 * (dear[u] + dear[v])) + over + rise * dh + steep * (dh - ruling * len).max(0.0)
+            };
             if cost + step < best[v] {
                 best[v] = cost + step;
                 came[v] = u as u32;
@@ -531,22 +770,21 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
         }
     }
     if !best[goal].is_finite() {
-        return (Vec::new(), 0);
+        return none(false);
     }
     let mut path = vec![goal];
     while *path.last().unwrap() != start {
         path.push(came[*path.last().unwrap()] as usize);
     }
     path.reverse();
+    let edge = path.iter().any(|&i| i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1);
     let (x0, y0) = (fd.x0, fd.y0);
     let spot = |i: usize| ((x0 + (i % nx) as isize) as f32 + 0.5, (y0 + (i / nx) as isize) as f32 + 0.5);
     let mut pts: Vec<(f32, f32)> = path.iter().map(|&i| (spot(i).0 / f, spot(i).1 / f)).collect();
     let last = pts.len() - 1;
     pts[0] = a;
     pts[last] = b;
-    let lf = st.world.landform.as_deref().expect("the new land");
-    let land = OnLand { lf, w: st.world.W, h: st.world.H };
-    let on = true_line.then_some(&land);
+    let on = true_line.then_some(land);
     let line = |p: (f32, f32), q: (f32, f32)| fd.line(on, p, q);
     // pulled taut: from each point on, straight to the furthest point that the straight
     // line reaches for no more than the way over the squares costs between them
@@ -554,7 +792,7 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
     let mut i = 0;
     while i < last {
         let mut j = last;
-        while j > i + 1 && !line(pts[i], pts[j]).is_some_and(|c| c <= (best[path[j]] - best[path[i]]) * (1.0 + SLACK) + 1e-4) {
+        while j > i + 1 && !line(pts[i], pts[j]).is_some_and(|c| c <= (best[path[j]] - best[path[i]]) * (1.0 + slack) + 1e-4) {
             j -= 1;
         }
         if j < last {
@@ -563,7 +801,7 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
         i = j;
     }
     if !true_line {
-        return (taut, 0);
+        return Sought { mid: taut, dropped: 0, edge, found: true };
     }
     // the true line: the corners as they are kept (in `UNIT`s), and each corner
     // dropped where the straight line past it costs less than the two through it
@@ -571,7 +809,7 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
     kept.extend(taut.into_iter().map(|p| CourseBook::at(quant(p))));
     kept.push(b);
     let dropped = drop_corners(&mut kept, line);
-    (kept[1..kept.len() - 1].to_vec(), dropped)
+    Sought { mid: kept[1..kept.len() - 1].to_vec(), dropped, edge, found: true }
 }
 
 /// Drops each corner of `pts` (not the two ends) where the straight line from
@@ -610,6 +848,25 @@ fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32), true_line: bool) -> f
     let dist = (q.0 - p.0).hypot(q.1 - p.1);
     let k = ((dist * f).ceil() as usize).max(1);
     let len = dist / k as f32;
+    if st.wc.carters {
+        // the carter's way: each square's resistance, standing water refused, and
+        // half the rise and fall read on the line; the cart's limit is not read
+        // here, since a straight line is not the course
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let land = OnLand { lf, w, h: st.world.H };
+        let sq = |t: f32| (((p.0 + (q.0 - p.0) * t) * f) as usize).min(fw - 1) + (((p.1 + (q.1 - p.1) * t) * f) as usize).min(fh - 1) * fw;
+        let r = |i: usize| resistance(ground_at(&st.wc, w, i % fw, i / fw), st.wc.worn_sq.get(i).copied().unwrap_or(false), 0);
+        let (mut prev, mut h) = (r(sq(0.0)), crossings::metres_at(&land, p.0, p.1));
+        let mut total = 0.0;
+        for s in 1..=k {
+            let t = s as f32 / k as f32;
+            let here = r(sq(t));
+            let m = crossings::metres_at(&land, p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+            total += len * 0.5 * (prev + here) + 0.5 * (m - h).abs() / (R_WAY * CELL_M);
+            (prev, h) = (here, m);
+        }
+        return total;
+    }
     let at = |t: f32| {
         let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
         square_at(&st.wc, w, ((x * f) as usize).min(fw - 1), ((y * f) as usize).min(fh - 1))
@@ -668,21 +925,24 @@ fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)], true_line: bool
     let f = FINE as f32;
     let mut best = (f32::INFINITY, meet);
     for &p in &spots {
-        let (m, e, r, _) = square_at(&st.wc, w, ((p.0 * f) as usize).min(fw - 1), ((p.1 * f) as usize).min(fh - 1));
+        let (sx, sy) = (((p.0 * f) as usize).min(fw - 1), ((p.1 * f) as usize).min(fh - 1));
+        let (m, e, r, _) = square_at(&st.wc, w, sx, sy);
         // not in water, nor on a river's band, nor on ground too low to build on
-        if r || e >= LOW || m < DRY_M {
+        let water = if st.wc.carters { ground_at(&st.wc, w, sx, sy) == WATER_SQ } else { e >= LOW };
+        if r || water || m < DRY_M {
             continue;
         }
         // nor on a steep slope: above 1 in 12, priced as the squares price ground to build on
+        // (the carter's way: no steeper than the cart's limit, and no price for it)
         let lf = st.world.landform.as_deref().unwrap();
         let l = OnLand { lf, w, h: st.world.H };
         let d = 0.5 / f;
         let grade = (crossings::metres_at(&l, p.0 + d, p.1) - crossings::metres_at(&l, p.0 - d, p.1)).hypot(crossings::metres_at(&l, p.0, p.1 + d) - crossings::metres_at(&l, p.0, p.1 - d)) / 125.0;
-        if grade > 1.0 / 8.0 {
+        if grade > if st.wc.carters { CART_LIMIT } else { 1.0 / 8.0 } {
             continue;
         }
         let ways: f32 = others.iter().map(|&o| straight_cost(st, p, o, true_line)).sum();
-        let cost = ways + e + (grade / 0.083).powi(2).min(4.0) * 0.1 + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1);
+        let cost = if st.wc.carters { ways + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1) } else { ways + e + (grade / 0.083).powi(2).min(4.0) * 0.1 + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1) };
         if cost < best.0 {
             best = (cost, p);
         }
@@ -741,6 +1001,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     let _ = C;
     start_book(st);
+    st.wc.carters = P.ways.carters;
     let N = st.N;
     let mut links = Vec::new();
     for c in 0..N {
@@ -770,6 +1031,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     if !st.wc.kept() {
         start_book(st);
     }
+    st.wc.carters = P.ways.carters;
     let _ = C;
     wear(st);
     let N = st.N;
@@ -833,6 +1095,14 @@ fn find(st: &mut State, links: &[usize], year: i16, true_line: bool) {
         return;
     }
     let N = st.N;
+    ensure_worn(st);
+    // the carter's way: the heaviest link first, by the weight carted over it this year
+    let mut order = links.to_vec();
+    if st.wc.carters {
+        let weight = |l: usize| st.tf.goods.get(l).copied().unwrap_or(0.0);
+        order.sort_by(|&x, &y| weight(y).total_cmp(&weight(x)).then(x.cmp(&y)));
+    }
+    let links = &order[..];
     // the ways that meet at each cell to be placed: the far ends of these links and of
     // the drawn links already there, at their places, or their meeting places if they have none yet
     let mut meet: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -862,12 +1132,25 @@ fn find(st: &mut State, links: &[usize], year: i16, true_line: bool) {
         let lv = st.road[c].min(3).min(st.road[m].min(3));
         let kind = kind_of(st, c, m, lv);
         know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
-        let (mid, dropped) = seek(st, a, b, kind, [c, m], &town, true_line);
-        st.wc.dropped += dropped;
+        let carter = st.wc.carters.then_some(0);
+        let mut got = seek(st, a, b, kind, [c, m], &town, true_line, carter);
+        if !got.found && carter.is_some() {
+            // no way within the carter's refusals: sought again over ground steeper than
+            // the cart takes, and then across water, crossing as little of it as can be
+            got = seek(st, a, b, kind, [c, m], &town, true_line, Some(1));
+            st.wc.lifted.0 += 1;
+            if !got.found {
+                got = seek(st, a, b, kind, [c, m], &town, true_line, Some(2));
+                st.wc.lifted.1 += 1;
+            }
+        }
+        st.wc.dropped += got.dropped;
+        st.wc.edge += got.edge as usize;
         let mut pts = vec![st.wc.place[c]];
-        pts.extend(mid.into_iter().map(quant));
+        pts.extend(got.mid.into_iter().map(quant));
         pts.push(st.wc.place[m]);
         pts.dedup();
+        wear_course(&mut st.wc, w, h, &pts);
         st.wc.courses.insert(l as u32, Course { year, kind, pts });
         st.wc.new_courses.push(l as u32);
         st.wc.found.1 += 1;
@@ -1127,9 +1410,39 @@ pub struct LineProbe {
     /// the part of it within one square of another drawn course.
     pub mid_km: f64,
     pub mid_near_km: f64,
+    /// Of their length away from their own ends, the part within a quarter of
+    /// a square (31 m) of another drawn course: on the same way, shared, km.
+    /// What is near and not shared runs beside another course.
+    pub mid_shared_km: f64,
+    /// The courses that share some of their length away from their ends.
+    pub joining: usize,
+    /// Their length over standing water (the sea and the lakes), away from
+    /// the squares of their own two places, km.
+    pub water_km: f64,
     /// Their corners that could be dropped for a lower price on the true line
     /// (`droppable`).
     pub droppable: usize,
+}
+
+/// The length of the straight line from `p` to `q`, in cells, over standing
+/// water (the sea and the lakes), read every eighth of a square, leaving out
+/// the squares of the course's two ends `a` and `b`. The ground must be known.
+fn water_on(st: &State, p: (f32, f32), q: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let f = FINE as f32;
+    let (fw, fh) = (st.world.W * FINE, st.world.H * FINE);
+    let sq = |x: f32, y: f32| (((x * f).max(0.0) as usize).min(fw - 1), ((y * f).max(0.0) as usize).min(fh - 1));
+    let ends = [sq(a.0, a.1), sq(b.0, b.1)];
+    let dist = (q.0 - p.0).hypot(q.1 - p.1);
+    let k = ((dist * f * 8.0).ceil() as usize).max(1);
+    let mut out = 0.0;
+    for s in 0..k {
+        let t = (s as f32 + 0.5) / k as f32;
+        let (sx, sy) = sq(p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+        if !ends.contains(&(sx, sy)) && st.wc.patches[(sy / FINE) * st.world.W + sx / FINE].as_deref().is_some_and(|pa| pa.ground[(sy % FINE) * FINE + sx % FINE] == WATER_SQ) {
+            out += dist / k as f32;
+        }
+    }
+    out
 }
 
 /// The grade of the ground at a spot in cells, rise over run, read across a
@@ -1157,7 +1470,8 @@ pub fn droppable(st: &mut State, l: u32) -> usize {
     let c = l as usize / 4;
     let Some(m) = traffic::other_end(st.world.W, st.world.H, c, l as usize % 4) else { return 0 };
     know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
-    let fd = Field::new(st, a, b, kind, [c, m], &st.urban);
+    ensure_worn(st);
+    let fd = Field::priced(st, a, b, kind, [c, m], &st.urban, st.wc.carters.then_some(0));
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
     let line = |p: (f32, f32), q: (f32, f32)| fd.line(Some(&land), p, q);
@@ -1207,6 +1521,7 @@ pub fn probe(st: &mut State) -> LineProbe {
             let pts: Vec<(f32, f32)> = course.pts.iter().map(|&p| CourseBook::at(p)).collect();
             let (a, b) = (pts[0], pts[pts.len() - 1]);
             out.courses += 1;
+            let mut joins = false;
             for &p in &pts[1..pts.len().saturating_sub(1).max(1)] {
                 out.corners += 1;
                 if grade_at(&land, p.0, p.1) > steep {
@@ -1227,7 +1542,8 @@ pub fn probe(st: &mut State) -> LineProbe {
                         out.steep_km += len;
                     }
                     let c = (y.floor().max(0.0) as usize).min(h - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
-                    let near = cells[c].iter().any(|&(o, s)| o != l && seg_dist(x, y, &s) * f <= 1.0);
+                    let d = cells[c].iter().filter(|&&(o, _)| o != l).map(|(_, s)| seg_dist(x, y, s) * f).fold(f32::INFINITY, f32::min);
+                    let near = d <= 1.0;
                     let mid = (x - a.0).hypot(y - a.1) * f > 1.0 && (x - b.0).hypot(y - b.1) * f > 1.0;
                     if near {
                         out.near_km += len;
@@ -1237,9 +1553,15 @@ pub fn probe(st: &mut State) -> LineProbe {
                         if near {
                             out.mid_near_km += len;
                         }
+                        if d <= 0.25 {
+                            out.mid_shared_km += len;
+                            joins = true;
+                        }
                     }
                 }
             }
+            out.joining += joins as usize;
+            out.water_km += pts.windows(2).map(|p| water_on(st, p[0], p[1], a, b)).sum::<f32>() as f64 * km;
         }
     }
     for &l in &drawn {
@@ -1320,7 +1642,105 @@ mod tests {
         let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
         let ground = (0..nx * ny).map(|i| crossings::metres_at(l, ((x0 + (i % nx) as isize) as f32 + 0.5) / f, ((y0 + (i / nx) as isize) as f32 + 0.5) / f)).collect();
         let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
-        Field { x0, y0, x1, y1, nx, ny, ground, dear: vec![0.0; nx * ny], river: vec![false; nx * ny], rise, steep, ruling }
+        Field { x0, y0, x1, y1, nx, ny, ground, dear: vec![0.0; nx * ny], river: vec![false; nx * ny], rise, steep, ruling, carter: None }
+    }
+
+    /// The same box priced as a lane's carter's way (`ways.carters`), each
+    /// square's resistance against a worn way's given by `rr` from the
+    /// square's place on the map (in squares), no town.
+    fn carter_field(l: &Plane, a: (f32, f32), b: (f32, f32), rr: impl Fn(isize, isize) -> f32) -> Field {
+        let mut fd = field(l, a, b, LANE);
+        let f = FINE as f32;
+        let (nx, ny) = (fd.nx, fd.ny);
+        let r: Vec<f32> = (0..nx * ny).map(|i| rr(fd.x0 + (i % nx) as isize, fd.y0 + (i / nx) as isize)).collect();
+        let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
+        let h2 = (0..hx * hy).map(|k| crossings::metres_at(l, (fd.x0 as f32 + 0.5 * (k % hx) as f32) / f, (fd.y0 as f32 + 0.5 * (k / hx) as f32) / f)).collect();
+        fd.carter = Some(Carter { rr: r, town: vec![0.0; nx * ny], h2, lane: true, lift: 0 });
+        fd
+    }
+
+    /// A course's points, its two ends first and last.
+    fn course(fd: &Field, l: &Plane, a: (f32, f32), b: (f32, f32)) -> Vec<(f32, f32)> {
+        let got = walk(fd, l, a, b, true);
+        assert!(got.found, "a way is found");
+        let mut pts = vec![a];
+        pts.extend(got.mid);
+        pts.push(b);
+        pts
+    }
+
+    #[test]
+    fn the_carters_way_runs_straight_over_a_slope_gentler_than_the_cart_takes() {
+        // 1 in 8 falling to the south-east, and a link up and across it
+        let l = Plane::new(0.6 / 8.0, 0.8 / 8.0);
+        for (a, b) in [((4.3, 7.6), (5.4, 5.2)), ((4.1, 4.2), (6.0, 6.9)), ((7.7, 4.4), (4.6, 7.1))] {
+            let fd = carter_field(&l, a, b, |_, _| R_OPEN / R_WAY);
+            let pts = course(&fd, &l, a, b);
+            assert_eq!(pts, vec![a, b], "the course from {a:?} to {b:?} is the straight line");
+            // and it costs its length on open ground and half its rise and fall
+            let (cost, dist) = (fd.line(Some(&l), a, b).unwrap(), (b.0 - a.0).hypot(b.1 - a.1));
+            let dh = (crossings::metres_at(&l, b.0, b.1) - crossings::metres_at(&l, a.0, a.1)).abs();
+            let want = 2.0 * dist + 0.5 * dh / (R_WAY * CELL_M);
+            assert!((cost - want).abs() < 1e-3 * want, "{cost} against {want}");
+        }
+    }
+
+    #[test]
+    fn on_a_slope_steeper_than_the_cart_takes_the_way_winds_within_the_limit() {
+        // 1 in 4 rising to the south: straight up it is refused
+        let l = Plane::new(0.0, 0.25);
+        let (a, b) = ((5.5, 4.2), (5.6, 5.9));
+        let fd = carter_field(&l, a, b, |_, _| R_OPEN / R_WAY);
+        assert!(fd.line(Some(&l), a, b).is_none(), "the straight line up the slope is refused");
+        let pts = course(&fd, &l, a, b);
+        assert!(pts.len() > 2, "the way winds");
+        // (the first and last pieces join a place to the middle of a square beside its own,
+        // as the way over the squares leaves it, and are not read against the limit)
+        for p in pts[1..pts.len() - 1].windows(2) {
+            let (dist, dh) = ((p[1].0 - p[0].0).hypot(p[1].1 - p[0].1), (crossings::metres_at(&l, p[1].0, p[1].1) - crossings::metres_at(&l, p[0].0, p[0].1)).abs());
+            assert!(dh <= CART_LIMIT * dist * CELL_M * 1.001, "a piece of {dist} cells climbs {dh} m: {pts:?}");
+        }
+    }
+
+    #[test]
+    fn a_way_follows_a_worn_way_where_the_way_round_costs_less_than_the_open_ground_saved() {
+        let l = Plane::new(0.0, 0.0);
+        let f = FINE as f32;
+        // a worn way along the squares of row 5 cells + 2 squares, from 3 cells to 9
+        let row = (5.0 * f) as isize + 2;
+        let worn = move |x: isize, y: isize| if y == row && x >= (3.0 * f) as isize && x < (9.0 * f) as isize { 1.0 } else { R_OPEN / R_WAY };
+        let on_way = (row as f32 + 0.5) / f;
+        // two squares off it (250 m), over 3.6 cells: the way round is two squares each way,
+        // the open ground saved is most of 3.6 cells
+        let (a, b) = ((4.2, on_way + 2.0 / f), (7.8, on_way + 2.0 / f));
+        let fd = carter_field(&l, a, b, worn);
+        let pts = course(&fd, &l, a, b);
+        let along: f32 = pts.windows(2).filter(|p| (p[0].1 - on_way).abs() < 0.2 / f && (p[1].1 - on_way).abs() < 0.2 / f).map(|p| (p[1].0 - p[0].0).abs()).sum();
+        assert!(along > 3.0, "the way runs {along} cells on the worn way: {pts:?}");
+        // a link that runs across the worn way crosses it and does not follow it
+        let (c, d) = ((5.0, on_way - 0.5), (5.3, on_way + 0.5));
+        let fd = carter_field(&l, c, d, worn);
+        assert_eq!(course(&fd, &l, c, d), vec![c, d]);
+    }
+
+    #[test]
+    fn no_course_crosses_standing_water() {
+        let l = Plane::new(0.01, 0.0);
+        let f = FINE as f32;
+        // a lake of squares across the straight line, with ground round its north end
+        let lake = |x: isize, y: isize| (x >= (5.5 * f) as isize && x < (6.0 * f) as isize && y >= (4.0 * f) as isize && y < (5.5 * f) as isize);
+        let rr = move |x: isize, y: isize| if lake(x, y) { f32::INFINITY } else { R_OPEN / R_WAY };
+        let (a, b) = ((4.5, 5.2), (7.0, 5.3));
+        let fd = carter_field(&l, a, b, rr);
+        assert!(fd.line(Some(&l), a, b).is_none(), "the straight line over the water is refused");
+        let pts = course(&fd, &l, a, b);
+        for p in pts.windows(2) {
+            for s in 0..=64 {
+                let t = s as f32 / 64.0;
+                let (x, y) = (p[0].0 + (p[1].0 - p[0].0) * t, p[0].1 + (p[1].1 - p[0].1) * t);
+                assert!(!lake((x * f).floor() as isize, (y * f).floor() as isize), "the course {pts:?} crosses the water at ({x}, {y})");
+            }
+        }
     }
 
     #[test]

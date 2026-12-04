@@ -5,10 +5,15 @@
 //! steeper than their kind's ruling grade; the share of their length within
 //! one square (125 m) of another drawn course, all of it and away from their
 //! own ends; and their corners that could be dropped for a lower price on the
-//! true line.
+//! true line. With `--rules off,line,carters` the carter's way (`ways.carters`,
+//! stage 2) is played as a third rule, and the share of length shared with
+//! another course (within a quarter of a square) is counted, with the courses
+//! that touched their box's edge and those sought again with the carter's
+//! refusals lifted.
 //!
 //!     cargo run --profile work -p isostate-core --example true_line -- [--seeds 1-8]
 //!         [--start settled,landfall] [--years 1900,2050] [--jobs 8] [--out FILE.csv]
+//!         [--rules off,line]
 //!
 //! It prints, for each start, year and rule, the islands summed, and writes
 //! one row for each island to `--out`.
@@ -59,14 +64,20 @@ fn most_corners(st: &State, n: usize, steep_only: bool) -> String {
     v.iter().take(n).map(|&(c, k)| format!("({}.5,{}.5) {k}", c % w, c / w)).collect::<Vec<_>>().join(", ")
 }
 
+const RULES: [&str; 3] = ["off", "line", "carters"];
+
 struct Row {
     seed: u64,
     start: &'static str,
-    on: bool,
+    /// 0 off, 1 the true line, 2 the carter's way
+    on: usize,
     year: i64,
     probe: LineProbe,
     /// corners the true line dropped from the courses found so far
     dropped: usize,
+    /// courses found so far whose way touched their box's edge, and sought again with the refusals lifted
+    edge: usize,
+    lifted: usize,
     /// the run's wall seconds
     secs: f64,
 }
@@ -79,11 +90,12 @@ fn main() {
     let starts: Vec<&'static str> = arg("--start").unwrap_or("settled,landfall".into()).split(',').map(|s| if s == "landfall" { "landfall" } else { "settled" }).collect();
     let jobs_n: usize = arg("--jobs").map(|s| s.parse().unwrap()).unwrap_or(8);
     let hills: usize = arg("--hills").map(|s| s.parse().unwrap()).unwrap_or(0);
+    let rules: Vec<usize> = arg("--rules").unwrap_or("off,line".into()).split(',').map(|r| RULES.iter().position(|&x| x == r).expect("a rule: off, line or carters")).collect();
     let to = *years.iter().max().unwrap();
     let mut jobs = Vec::new();
     for &start in &starts {
         for &seed in &seeds {
-            for on in [false, true] {
+            for &on in &rules {
                 jobs.push((seed, start, on));
             }
         }
@@ -103,7 +115,8 @@ fn main() {
                 if start == "landfall" {
                     isostate_core::landfall::landfall(&mut P);
                 }
-                P.ways.true_line = on;
+                P.ways.true_line = on >= 1;
+                P.ways.carters = on >= 2;
                 let mut s = sim::start(&P, default_content());
                 let mut mine = Vec::new();
                 while s.year <= s.end_year {
@@ -111,15 +124,15 @@ fn main() {
                     sim::run_year(&mut s).expect("money is conserved");
                     if years.contains(&year) {
                         if hills > 0 {
-                            eprintln!("island {seed} {start} {year} true_line={on}: the cells whose drawn courses have the most corners on ground steeper than 1 in 12: {}", most_corners(&s.st, hills, true));
-                            eprintln!("island {seed} {start} {year} true_line={on}: every cell's corners: {}", most_corners(&s.st, usize::MAX, false));
+                            eprintln!("island {seed} {start} {year} rule={}: the cells whose drawn courses have the most corners on ground steeper than 1 in 12: {}", most_corners(&s.st, hills, true), RULES[on]);
+                            eprintln!("island {seed} {start} {year} rule={}: every cell's corners: {}", most_corners(&s.st, usize::MAX, false), RULES[on]);
                         }
                         let probe = courses::probe(&mut s.st);
-                        mine.push(Row { seed, start, on, year, probe, dropped: s.st.wc.dropped, secs: 0.0 });
+                        mine.push(Row { seed, start, on, year, probe, dropped: s.st.wc.dropped, edge: s.st.wc.edge, lifted: s.st.wc.lifted.1, secs: 0.0 });
                     }
                 }
                 let secs = t0.elapsed().as_secs_f64();
-                eprintln!("island {seed} {start} true_line={on}: {secs:.0} s");
+                eprintln!("island {seed} {start} rule={}: {secs:.0} s", RULES[on]);
                 for mut r in mine {
                     r.secs = secs;
                     rows.lock().unwrap().push(r);
@@ -129,13 +142,13 @@ fn main() {
     });
     let mut rows = rows.into_inner().unwrap();
     rows.sort_by_key(|r| (r.start, r.year, r.on, r.seed));
-    println!("| start | year | true line | courses | km | corners a km | km on steep ground | corners on it a km | length within a square of another course | the same, away from its ends | corners that could be dropped | corners dropped so far |");
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("| start | year | rule | courses | km | corners a km | km on steep ground | corners on it a km | length within a square of another course | the same, away from its ends | of which shared (within 31 m) | courses that share | corners that could be dropped | corners dropped so far | courses at their box's edge so far | sought again across water (ferries) | km over standing water |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for &start in &starts {
         for &year in &years {
-            for on in [false, true] {
+            for &on in &rules {
                 let mut t = LineProbe::default();
-                let mut dropped = 0;
+                let (mut dropped, mut edge, mut lifted) = (0, 0, 0);
                 for r in rows.iter().filter(|r| r.start == start && r.year == year && r.on == on) {
                     let p = &r.probe;
                     t.courses += p.courses;
@@ -147,11 +160,16 @@ fn main() {
                     t.mid_km += p.mid_km;
                     t.mid_near_km += p.mid_near_km;
                     t.droppable += p.droppable;
+                    t.mid_shared_km += p.mid_shared_km;
+                    t.joining += p.joining;
+                    t.water_km += p.water_km;
                     dropped += r.dropped;
+                    edge += r.edge;
+                    lifted += r.lifted;
                 }
                 println!(
-                    "| {start} | {year} | {} | {} | {:.0} | {:.2} | {:.0} | {:.2} | {:.3} | {:.3} | {} | {} |",
-                    if on { "on" } else { "off" },
+                    "| {start} | {year} | {} | {} | {:.0} | {:.2} | {:.0} | {:.2} | {:.3} | {:.3} | {:.3} | {} | {} | {} | {} | {} | {:.1} |",
+                    RULES[on],
                     t.courses,
                     t.km,
                     t.corners as f64 / t.km.max(1e-9),
@@ -159,19 +177,24 @@ fn main() {
                     t.steep_corners as f64 / t.steep_km.max(1e-9),
                     t.near_km / t.km.max(1e-9),
                     t.mid_near_km / t.mid_km.max(1e-9),
+                    t.mid_shared_km / t.mid_km.max(1e-9),
+                    t.joining,
                     t.droppable,
-                    dropped
+                    dropped,
+                    edge,
+                    lifted,
+                    t.water_km
                 );
             }
         }
     }
     if let Some(path) = arg("--out") {
-        let mut csv = String::from("seed,start,true_line,year,courses,km,corners,steep_km,steep_corners,near_km,mid_km,mid_near_km,droppable,dropped,run_s\n");
+        let mut csv = String::from("seed,start,true_line,year,courses,km,corners,steep_km,steep_corners,near_km,mid_km,mid_near_km,mid_shared_km,joining,droppable,dropped,edge,lifted,water_km,run_s\n");
         for r in &rows {
             let p = &r.probe;
             csv += &format!(
-                "{},{},{},{},{},{:.3},{},{:.3},{},{:.3},{:.3},{:.3},{},{},{:.1}\n",
-                r.seed, r.start, r.on, r.year, p.courses, p.km, p.corners, p.steep_km, p.steep_corners, p.near_km, p.mid_km, p.mid_near_km, p.droppable, r.dropped, r.secs
+                "{},{},{},{},{},{:.3},{},{:.3},{},{:.3},{:.3},{:.3},{:.3},{},{},{},{},{},{:.3},{:.1}\n",
+                r.seed, r.start, RULES[r.on], r.year, p.courses, p.km, p.corners, p.steep_km, p.steep_corners, p.near_km, p.mid_km, p.mid_near_km, p.mid_shared_km, p.joining, p.droppable, r.dropped, r.edge, r.lifted, p.water_km, r.secs
             );
         }
         std::fs::write(&path, csv).expect("the table is written");
