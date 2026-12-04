@@ -21,7 +21,7 @@
 //!   sandstone to quartzite. Where it added much, granite with tin intrudes.
 //! - **An arc** piles andesite and intrudes granite with copper and gold, by
 //!   how much crust it added; **hotspots** and **rifts** pour basalt.
-//! - **Oil and gas** come at the end: black shale buried 2 to 4.5 km deep
+//! - **Oil and gas** come at the end: black shale buried 1.5 to 4 km deep
 //!   gives oil, deeper gas, held in the first sandstone or limestone above it
 //!   that something seals.
 //!
@@ -627,6 +627,10 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
             } else if h > -150.0 {
                 put(&mut col, era, dt, Rock::Sandstone, m);
             } else if let Some(i) = put(&mut col, era, dt, Rock::Shale, m) {
+                // a cool sea shut in goes stagnant at depth, as the Black Sea has
+                if shut {
+                    col[i].organic = 0.5;
+                }
                 if sea_c >= 10.0 && n_ore > 0.8 {
                     col[i].l.enrich(Rich::Iron, 150.0 * s.riches.min(1.5) * smooth(0.8, 0.95, n_ore));
                 }
@@ -680,8 +684,8 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
     compact(col, s)
 }
 
-/// Oil and gas: black shale that has been buried 2 to 4.5 km gives oil, 4.5 to
-/// 7 km gas; it rises into the first sandstone, limestone or chalk above it
+/// Oil and gas: black shale that has been buried 1.5 to 4 km gives oil, 4 to
+/// 6.5 km gas (the window of a crust a little warmer than the average); it rises into the first sandstone, limestone or chalk above it
 /// within three layers, if some layer still lies on that one to seal it.
 fn oil(col: &mut [Work], s: &Strata) {
     // the oil knob: at 1 a source of either richness, rising through three
@@ -692,9 +696,9 @@ fn oil(col: &mut [Work], s: &Strata) {
             continue;
         }
         let d = col[i].deepest_m as f64;
-        let what = if (2000.0..4500.0).contains(&d) {
+        let what = if (1500.0..4000.0).contains(&d) {
             Rich::Oil
-        } else if (4500.0..7000.0).contains(&d) {
+        } else if (4000.0..6500.0).contains(&d) {
             Rich::Gas
         } else {
             continue;

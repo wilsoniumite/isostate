@@ -61,9 +61,9 @@ fn has_rich(p: &Planet, c: usize, r: Rich) -> bool {
 }
 
 /// Shares of today's land under each rock at the surface, and within 300 m of each rich.
-fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64, f64) {
+fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64, f64, f64) {
     let rk = &p.rock;
-    let (mut rocks, mut riches, mut all, mut drill) = ([0.0; 17], [0.0; 10], 0.0, 0.0);
+    let (mut rocks, mut riches, mut all, mut drill, mut anywhere) = ([0.0; 17], [0.0; 10], 0.0, 0.0, 0.0);
     for c in 0..p.grid.cells() {
         if !p.is_land(c) {
             continue;
@@ -81,8 +81,11 @@ fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64, f64) {
         if has_rich(p, c, Rich::Oil) {
             drill += a;
         }
+        if rk.of(c).iter().any(|l| l.holds(Rich::Oil) > 0 || l.holds(Rich::Gas) > 0) {
+            anywhere += a;
+        }
     }
-    (rocks.map(|v| v / all), riches.map(|v| v / all), all, drill / all)
+    (rocks.map(|v| v / all), riches.map(|v| v / all), all, drill / all, anywhere / all)
 }
 
 /// Cells within `rings` steps over the grid of cell c.
@@ -150,7 +153,7 @@ fn pct(v: f64) -> String {
 /// The rock's numbers of one planet.
 fn report(p: &Planet, secs: f64, rock_secs: f64) -> (String, bool) {
     let rk = &p.rock;
-    let (rocks, riches, all, drill) = shares(p);
+    let (rocks, riches, all, drill, anywhere) = shares(p);
     let land: Vec<usize> = (0..p.grid.cells()).filter(|&c| p.is_land(c)).collect();
     let layers: Vec<usize> = land.iter().map(|&c| rk.count(c)).collect();
     let empty = layers.iter().filter(|&&v| v == 0).count();
@@ -188,7 +191,7 @@ fn report(p: &Planet, secs: f64, rock_secs: f64) -> (String, bool) {
     for r in Rich::ALL {
         s += &format!(" {} {}", r.name(), pct(riches[r as usize]));
     }
-    s += &format!(" | oil or gas within 2,000 m {}", pct(drill));
+    s += &format!(" | oil or gas within 2,000 m {}, anywhere in the column {}", pct(drill), pct(anywhere));
     let mut pass = SHOWN[..4].iter().all(|&r| riches[r as usize] > 0.0) && empty == 0;
     match find_area(p) {
         Some(a) => {
@@ -287,7 +290,7 @@ fn riches_legend(w: usize) -> Image {
         img.text(x + 36, 10, if *r == Rich::Oil { "oil, gas: 2 km" } else { r.name() }, 2, [30, 30, 30]);
     }
     let x = 8 + SHOWN.len() * cw;
-    img.text(x, 10, "WITHIN 300 M; STRIPES WHERE SEVERAL", 2, [30, 30, 30]);
+    img.text(x, 10, "300 M; STRIPES: SEVERAL", 2, [30, 30, 30]);
     img
 }
 
