@@ -200,6 +200,12 @@ are in the notes of the piece (not in the repository).
 - **From 1900 deaths read only the calendar's medicine** (`ages::MEDICINE`),
   so life at birth is nearly the same on every island; S3 brings medicine as
   ideas.
+- **The settled island's first century grows too slowly** against England's
+  censuses: people over 1750 are 1.29 in 1800, 2.20 in 1850 and 4.49 in 1900
+  (the bands 1.35 to 1.60, 2.50 to 3.10 and 4.50 to 5.50; with S1a alone, 1.48,
+  2.66 and 4.98). At most `R0 x (1 + rise)` is 4.8 children a woman, against
+  England's 5.5 to 5.9 about 1800, and life at birth is 40. Read as a ruler,
+  not mended by a number.
 - **The colony is twice as many people** from 1950 as `main`'s: its births
   fall only with schooling, where `main`'s fell with its townsfolk's income
   from the 1850s, and the colony's schooling passes three years late. S5 reads
