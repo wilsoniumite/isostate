@@ -73,6 +73,7 @@ fn main() {
     let bills = Mutex::new(String::from("start,seed,link,year,kind,km,weight,sum0,bill0,sum1,bill1,sum2,bill2,earth,kept,build,steep\n"));
     let probes = Mutex::new(String::from("start,seed,year,km_lane,km_turnpike,km_trunk,km,corners,steep_km,steep_corners,mid_km,mid_near_km,mid_shared_km,edge,droppable,droppable_built\n"));
     let decades: Vec<i64> = (1900..=to).step_by(10).collect();
+    let searched = Mutex::new(String::from("start,seed,kind,links,states,secs\n"));
     let money = Mutex::new(format!("start,seed,secs,routes,{}\n", decades.iter().map(|d| format!("put_{d}")).collect::<Vec<_>>().join(",")));
     std::thread::scope(|sc| {
         for _ in 0..jobs_n.min(jobs.len()) {
@@ -125,6 +126,11 @@ fn main() {
                     }
                 }
                 eprintln!("island {seed} {start}: {secs:.0} s, {} built courses, {} routes", st.wc.bills.len(), st.hw.routes.len());
+                let mut sr = String::new();
+                for (k, x) in st.wc.searched.iter().enumerate() {
+                    let _ = writeln!(sr, "{start},{seed},{},{},{},{:.4}", courses::KINDS[k], x.links, x.states, x.secs);
+                }
+                searched.lock().unwrap().push_str(&sr);
                 bills.lock().unwrap().push_str(&b);
                 probes.lock().unwrap().push_str(&rows);
                 let _ = writeln!(money.lock().unwrap(), "{start},{seed},{secs:.1},{},{}", st.hw.routes.len(), put.iter().map(|v| format!("{v:.6e}")).collect::<Vec<_>>().join(","));
@@ -136,5 +142,6 @@ fn main() {
         std::fs::write(format!("{dir}/bills.csv"), bills.into_inner().unwrap()).unwrap();
         std::fs::write(format!("{dir}/probe.csv"), probes.into_inner().unwrap()).unwrap();
         std::fs::write(format!("{dir}/money.csv"), money.into_inner().unwrap()).unwrap();
+        std::fs::write(format!("{dir}/searched.csv"), searched.into_inner().unwrap()).unwrap();
     }
 }
