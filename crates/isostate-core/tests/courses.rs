@@ -375,3 +375,41 @@ fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
     }
     assert!(laid > 0, "no billed link opened");
 }
+
+#[test]
+fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
+    // Played as the trunk road's bill above is, with the trunk road and the state that pays
+    // for it on: the treasury prices trunk links year after year, so the memo is read. The
+    // book's `plain` searches every built way in full each time, without the memo, the quick
+    // search's guess or the shared rows of a square's steps.
+    let runs: Vec<(State, String, String)> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [false, true]
+            .into_iter()
+            .map(|plain| {
+                sc.spawn(move || {
+                    let mut P = params(2, 1935);
+                    P.highways = isostate_core::highways::HighwayParams::game();
+                    P.state.enabled = true;
+                    let mut s = sim::start(&P, default_content());
+                    s.st.wc.plain = plain;
+                    while s.year <= s.end_year {
+                        sim::run_year(&mut s).expect("money is conserved");
+                    }
+                    let r = sim::finish(s);
+                    let (series, news) = (series_csv(&r), events_json(&r));
+                    (r.state, series, news)
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (quick, plain) = (&runs[0], &runs[1]);
+    assert!(quick.0.wc.searched[courses::TRUNK as usize].remembered > 0, "no trunk link was laid from the memo");
+    assert!(plain.0.wc.searched[courses::TRUNK as usize].remembered == 0);
+    assert!(!quick.0.hw.routes.is_empty(), "no trunk road was put in hand");
+    assert!(quick.0.wc.courses == plain.0.wc.courses, "the quicker search found other courses or levels");
+    // (read as text, since a bill not reckoned is NaN, which equals nothing)
+    assert!(format!("{:?}", quick.0.wc.bills) == format!("{:?}", plain.0.wc.bills), "the quicker search billed its courses otherwise");
+    assert!(format!("{:?}", quick.0.hw.routes) == format!("{:?}", plain.0.hw.routes), "the trunk roads put in hand differ");
+    assert!(quick.1 == plain.1 && quick.2 == plain.2, "the months or the news moved with the quicker search");
+}
