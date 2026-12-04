@@ -277,6 +277,7 @@ impl Settings {
             "wear.m" => wear.m,
             "wear.uplift" => wear.uplift,
             "wear.uplift_max" => wear.uplift_max,
+            "wear.subside" => wear.subside,
             "wear.deposit" => wear.deposit,
             "wear.creep" => wear.creep,
             "wear.max_slope" => wear.max_slope,

@@ -2,7 +2,7 @@
 //! number of threads, its rock and riches too (stage 3); and a finished
 //! planet's past is whole.
 
-use isostate_globe::{Settings, make};
+use isostate_globe::{Settings, Wear, make, wear};
 
 fn small() -> Settings {
     Settings { n: 48, eras: 5, steps: 4, ..Settings::default() }
@@ -88,3 +88,20 @@ fn no_islands_is_the_planet_before_them() {
 /// mend moves every reading near the cube's edges, and so every planet (the
 /// crate before the mend gave 0x03d4_a7c6_fd21_4652).
 const BEFORE_ISLANDS: u64 = 0x550a_7db9_4c3b_b8b0;
+
+/// Stage 4a: the worn heights, the water's ways, its discharge, the lakes and
+/// the climate run again are the same in one, five and sixteen threads.
+#[test]
+fn the_same_wear_whatever_the_threads() {
+    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, ..Wear::default() }, ..small() };
+    let worn = |threads: usize, seed: u64| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| wear(&make(seed, &s)).fingerprint())
+    };
+    for seed in [2, 6] {
+        let one = worn(1, seed);
+        assert_eq!(one, worn(5, seed), "seed {seed}: one thread and five differ");
+        assert_eq!(one, worn(16, seed), "seed {seed}: one thread and sixteen differ");
+    }
+    assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
+}

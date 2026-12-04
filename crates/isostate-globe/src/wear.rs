@@ -43,7 +43,7 @@ use serde::{Deserialize, Serialize};
 use crate::climate::{self, Climate, thornthwaite};
 use crate::grid::{Grid, V3};
 use crate::noise::{fbm, stream};
-use crate::plates::Planet;
+use crate::plates::{Planet, What};
 use crate::rock::{Layer, Rich, Rock};
 
 /// No cell.
@@ -77,6 +77,9 @@ pub struct Wear {
     /// `uplift_max`.
     pub uplift: f64,
     pub uplift_max: f64,
+    /// Ground a rift stretched in the last era sinks this many metres a Myr
+    /// (half for the era before): the floors of rift valleys, where lakes lie.
+    pub subside: f64,
     /// How much of the load a river carries it drops where it runs slack: the
     /// mean depth worn off upstream, times this.
     pub deposit: f64,
@@ -105,15 +108,16 @@ impl Default for Wear {
             n_mid: 512,
             n_fine: 1100,
             steps_coarse: 30,
-            steps_mid: 8,
-            steps_fine: 3,
+            steps_mid: 12,
+            steps_fine: 8,
             myr_coarse: 12.0,
-            myr_mid: 2.0,
-            myr_fine: 0.5,
+            myr_mid: 3.0,
+            myr_fine: 1.0,
             k: 2000.0,
             m: 0.5,
             uplift: 10.0,
             uplift_max: 120.0,
+            subside: 30.0,
             deposit: 1.0,
             creep: 0.01,
             max_slope: 0.7,
@@ -735,7 +739,8 @@ fn per_second(grid: &Grid, mm: &[f32]) -> Vec<f32> {
 }
 
 /// Uplift on the plates' grid, m a Myr: the crust the last three eras added,
-/// the last era's whole, the one before half and the one before that a quarter.
+/// the last era's whole, the one before half and the one before that a quarter;
+/// less where a rift stretched the crust in the last two eras, which sinks.
 fn uplift(p: &Planet, ws: &Wear) -> Vec<f32> {
     let e = p.eras();
     (0..p.grid.cells())
@@ -743,10 +748,15 @@ fn uplift(p: &Planet, ws: &Wear) -> Vec<f32> {
         .map(|c| {
             let past = p.past_of(c);
             let mut g = 0.0f64;
+            let mut rift = 0.0f64;
             for j in 0..3.min(e) {
-                g += past[e - 1 - j].gain_qkm as f64 / 4.0 * 0.5f64.powi(j as i32);
+                let w = 0.5f64.powi(j as i32);
+                g += past[e - 1 - j].gain_qkm as f64 / 4.0 * w;
+                if j < 2 && past[e - 1 - j].what == What::Rift {
+                    rift = rift.max(w);
+                }
             }
-            (ws.uplift * g).min(ws.uplift_max) as f32
+            ((ws.uplift * g).min(ws.uplift_max) - ws.subside * rift) as f32
         })
         .collect()
 }
