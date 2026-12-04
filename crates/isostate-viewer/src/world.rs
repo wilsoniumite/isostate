@@ -344,13 +344,14 @@ pub(crate) fn build_ground_as(r: &Replay, one: bool) -> Ground {
             // the one ground, from the ground as laid with no river's bed cut in it
             let one = crate::newland::one_ground::OneGround::build(land, &made.rivers, &made.laid, made.hgt);
             eprintln!(
-                "one ground: {} vertices ({} of the grid), {} triangles, {} squares cut along the water's edges, {} small loops left out, {} faces fanned, in {:.0} ms",
+                "one ground: {} vertices ({} of the grid), {} triangles, {} squares cut along the water's edges, {} small loops left out, {} faces fanned, {} slivers left out, in {:.0} ms",
                 one.verts.len(),
                 one.gw * one.gh,
                 one.tris.len(),
                 one.cut_squares,
                 one.loops,
                 one.fans,
+                one.slivers.len(),
                 one.ms
             );
             let faults = one.faults();

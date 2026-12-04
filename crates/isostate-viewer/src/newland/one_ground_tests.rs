@@ -33,10 +33,10 @@ fn the_one_ground_covers_every_square_once() {
     for (seed, g) in grounds() {
         let o = one(g);
         let faults = o.faults();
-        // (a square or two in a hundred thousand may still be cut amiss where three cut lines
-        // meet in it: they are named on the terminal at every build, and are a fault to mend;
-        // more than that is a fault in the cutting itself)
-        assert!(faults.len() <= 4, "island {seed}: {} squares not covered once, the first {:?}", faults.len(), &faults[..faults.len().min(4)]);
+        // (where three cut lines meet in a square a sliver under a square metre can turn over:
+        // it is left out as the mesh is built; any square still not covered once is named on the
+        // terminal at every build, and is a fault in the cutting)
+        assert!(faults.is_empty(), "island {seed}: {} squares not covered once, the first {:?}", faults.len(), &faults[..faults.len().min(4)]);
     }
 }
 
@@ -56,9 +56,10 @@ fn every_height_asked_is_the_mesh_s() {
     for (seed, g) in grounds() {
         let o = one(g);
         // at the vertices, the mesh read where they are is the vertex's own height (but in the
-        // few squares not covered once, named by the first test, and those beside them)
+        // few squares not covered once, named by the first test, those a sliver was left out of,
+        // and those beside them)
         let sw = o.gw - 1;
-        let amiss: Vec<usize> = o.faults().iter().map(|f| f.0).collect();
+        let amiss: Vec<usize> = o.faults().iter().map(|f| f.0).chain(o.slivers.iter().copied()).collect();
         for (k, v) in o.verts.iter().enumerate().step_by(7) {
             let sq = (v.z * crate::world::VRES as f32).floor() as usize * sw + (v.x * crate::world::VRES as f32).floor() as usize;
             if amiss.iter().any(|&a| a.abs_diff(sq) <= 1 || a.abs_diff(sq) == sw) {
@@ -209,5 +210,41 @@ fn probe() {
         let (t, w) = o.locate(x, z);
         let tri: Vec<_> = if t == usize::MAX { vec![] } else { o.tris[t].iter().map(|&v| (o.verts[v as usize], o.water.at(o.verts[v as usize].x, o.verts[v as usize].z).w)).collect() };
         eprintln!("{seed}:{x},{z}: {s:?}; function {}; ground as laid {}; mesh {}; water {:?}; lies {:?}; weights {w:?}; triangle {tri:?}", o.water.ground(x, z, &s), o.water.base_at(x, z), o.height(x, z), o.water(x, z), o.lies.get(t));
+    }
+}
+
+/// The squares not covered once on the eight islands of the sweeps (seeds 1 to 8), told on the
+/// terminal: `cargo test -p isostate-viewer eight_islands -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn the_squares_not_covered_once_on_the_eight_islands() {
+    use rayon::prelude::*;
+    let told: Vec<String> = (1u64..=8)
+        .into_par_iter()
+        .map(|seed| {
+            let isl = super::on_islands::make(seed);
+            let g = world::build_ground_as(&isl.r, true);
+            let o = one(&g);
+            let sw = o.gw - 1;
+            let res = crate::world::VRES as f32;
+            let at: Vec<String> = o
+                .faults()
+                .iter()
+                .map(|&(s, cover, down)| {
+                    // (the turned over triangles' areas, in square metres)
+                    let turned: Vec<String> = (o.start[s] as usize..o.start[s + 1] as usize)
+                        .map(|t| o.tris[t].map(|v| Vec2::new(o.verts[v as usize].x, o.verts[v as usize].z)))
+                        .map(|[a, b, c]| (b - a).perp_dot(c - a) * 0.5 * 4.0e6)
+                        .filter(|&a| a > 0.0)
+                        .map(|a| format!("{a:.3} m²"))
+                        .collect();
+                    format!("{:.3},{:.3} (covered {cover:.3}, {down} turned over: {turned:?})", (s % sw) as f32 / res, (s / sw) as f32 / res)
+                })
+                .collect();
+            format!("island {seed}: {} squares cut, {} not covered once {at:?}, {} slivers left out", o.cut_squares, at.len(), o.slivers.len())
+        })
+        .collect();
+    for t in &told {
+        println!("{t}");
     }
 }

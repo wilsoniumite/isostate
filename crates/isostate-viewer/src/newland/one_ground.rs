@@ -104,6 +104,9 @@ pub const FLARE_REACH: f32 = 0.25;
 pub const CUTS: [f32; 3] = [0.0, BANK, 3.0 * BANK];
 /// How far the cut lines may stray from the raster's line when they are thinned, in cells (4 m).
 const TOL: f32 = 0.002;
+/// Twice the area, in square cells, under which a triangle turned over is a sliver to leave out (one
+/// square metre, where a square is 62,500 m²; those found on the eight islands are 0.2 to 0.4 m²).
+const SLIVER: f32 = 5e-7;
 /// As far as a distance is told: past it, nothing of the water is near.
 const FAR: f32 = 0.5;
 
@@ -565,13 +568,15 @@ pub struct OneGround {
     pub tris: Vec<[u32; 3]>,
     pub lies: Vec<Lies>,
     /// per square of the grid, where its triangles begin in `tris` (and one past the last)
-    start: Vec<u32>,
+    pub(crate) start: Vec<u32>,
     pub water: Water,
     /// what building it came to: squares cut, loops of a cut line left out, faces that would not
-    /// part into triangles by their ears, milliseconds
+    /// part into triangles by their ears, the squares a turned over sliver was left out of (where
+    /// a neighbour of it lies over that square metre), milliseconds
     pub cut_squares: usize,
     pub loops: usize,
     pub fans: usize,
+    pub slivers: Vec<usize>,
     pub ms: f64,
 }
 
@@ -634,7 +639,7 @@ impl OneGround {
         let mut verts: Vec<Vec3> = (0..gw * gh).map(|k| Vec3::new((k % gw) as f32 / res, 0.0, (k / gw) as f32 / res)).collect();
         let mut crossing: HashMap<Key, u32> = HashMap::new();
         let (mut tris, mut lies, mut start) = (Vec::with_capacity(2 * sw * sh), Vec::with_capacity(2 * sw * sh), Vec::with_capacity(sw * sh + 1));
-        let (mut cut_squares, mut loops, mut fans) = (0, 0, 0);
+        let (mut cut_squares, mut loops, mut fans, mut slivers) = (0, 0, 0, Vec::new());
         // the squares not cut lie wholly on one side of every cut line: one look at their middles
         let whole: Vec<Lies> = (0..sw * sh)
             .into_par_iter()
@@ -681,6 +686,15 @@ impl OneGround {
                                 }),
                             });
                         }
+                        // (a crossing two squares share is placed once, by the first; where three
+                        // cut lines meet, a sliver of the second's, under a square metre, can lie
+                        // turned over on its neighbour: it is left out, and the neighbour covers
+                        // that square metre; one to five on each of the eight islands)
+                        let [a, b, c] = tri.map(|v| Vec2::new(verts[v as usize].x, verts[v as usize].z));
+                        if (b - a).perp_dot(c - a) > 0.0 && (b - a).perp_dot(c - a) < SLIVER {
+                            slivers.push(s);
+                            continue;
+                        }
                         tris.push(tri);
                         lies.push(li);
                     }
@@ -700,7 +714,7 @@ impl OneGround {
             v.y = a[0];
         }
         let (level, inland, span) = (at.iter().map(|a| a[1]).collect(), at.iter().map(|a| a[2]).collect(), at.iter().map(|a| a[3]).collect());
-        OneGround { gw, gh, verts, level, inland, span, tris, lies, start, water, cut_squares, loops, fans, ms: t0.elapsed().as_secs_f64() * 1e3 }
+        OneGround { gw, gh, verts, level, inland, span, tris, lies, start, water, cut_squares, loops, fans, slivers, ms: t0.elapsed().as_secs_f64() * 1e3 }
     }
 
     /// The squares whose triangles do not cover them once, each with how much of it they cover

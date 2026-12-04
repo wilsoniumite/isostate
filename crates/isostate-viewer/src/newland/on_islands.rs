@@ -61,7 +61,7 @@ pub(crate) fn bare_run(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Ve
     crate::replay::made_up(seed, w, h, terrain, elev, river, down, towns, land)
 }
 
-fn make(seed: u64) -> Island {
+pub(super) fn make(seed: u64) -> Island {
     let (w, h) = (120usize, 84usize);
     let world = isostate_core::landcells::generate_land(seed, w, h, 6, &isostate_core::landform::LandParams::game());
     let lf = world.landform.as_deref().expect("the generator keeps its land");
