@@ -30,7 +30,8 @@
 //!   seed, made and worn, with the wear's time against the default's of its
 //!   seed and anything wrong (`knobs::faults` and `knobs::worn_faults`);
 //! - `--knob-sheet`: `knobs-wear.png`, the wear's three knobs at low, default
-//!   and high on the first seed, each frame the largest continent worn.
+//!   and high on the first seed, each frame the largest continent worn (the
+//!   river load's as its rock, since it moves the alluvium, not the heights).
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -973,9 +974,11 @@ fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path) {
             let p = make(seed, &s);
             let w = wear(&p);
             let a = area_about(mid, span, span, w.grid.radius_km);
-            let frame = area_map(&p, &w, &a, span / fw as f64, Show::Worn, 2.0);
+            // the river load moves the alluvium, not the heights: its row is the rock
+            let show = if *key == "load" { Show::Geology } else { Show::Worn };
+            let frame = area_map(&p, &w, &a, span / fw as f64, show, 2.0);
             let (x, y) = (col * (fw + 10), row * (fw + 30));
-            img.text(x + 4, y + 8, &format!("{} {}", k.name, v), 2, [0, 0, 0]);
+            img.text(x + 4, y + 8, &format!("{} {}{}", k.name, v, if *key == "load" { ", the rock" } else { "" }), 2, [0, 0, 0]);
             img.blit(&frame, x, y + 30);
         }
     }
