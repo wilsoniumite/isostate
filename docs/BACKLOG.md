@@ -43,6 +43,7 @@ What is out in the night of 3 to 4 December 2026. Every piece of the table of 26
 | A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | built 3 Dec (3f9b322, passed); lands with stage 2 |
 | A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | built 3 Dec (d2d8d9c, passed); lands with stage 1 and the knobs |
 | A globe of our own: knobs for players, swept at the ends of their ranges and drawn | beside the order: on stage 2's branch | `night/g-globe-knobs` | built 4 Dec (8cbd81d, passed); land this branch, which holds stages 1 and 2 |
+| A globe of our own, stage 3: rock by era (a column of layers in every cell, riches in it, the marks weighed, archipelagos) | beside the order: on the knobs' branch | `night/g-globe-3` | building (brief `.claude/night/briefs/globe-3.md`); the knobs' branch may land before it |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
