@@ -223,6 +223,11 @@ impl Laid {
         }
     }
 
+    /// The vertex grid's size.
+    pub fn dims(&self) -> (usize, usize) {
+        (self.gw, self.gh)
+    }
+
     /// Whether a lake's water stands over a spot where the ground is `h` high.
     #[cfg(test)]
     pub fn in_lake(&self, h: f32, x: f32, z: f32) -> bool {
@@ -1048,7 +1053,10 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
             let rivers = rivers(l, terrain);
             let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
             eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
-            bed(&rivers, &mut hgt, gw, gh);
+            // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
+            if !super::one_ground::wanted() {
+                bed(&rivers, &mut hgt, gw, gh);
+            }
             let straits = open_straits(l, &mut hgt, gw, gh, terrain);
             if straits > 0 {
                 eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");

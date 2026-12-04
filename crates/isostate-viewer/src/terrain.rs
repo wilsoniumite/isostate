@@ -22,6 +22,9 @@ const CHUNK: usize = 8;
 /// carries how much each vertex lies on a river's valley floor, the second how
 /// much on marsh (the new land's `Laid::marsh`; none on the old island).
 pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
+    if let Some(one) = &g.one {
+        return one_chunks(g, one);
+    }
     let step = 1.0 / VRES as f32;
     let (gw, gh) = (g.gw, g.gh);
     let marsh = |k: usize| g.laid.as_ref().and_then(|l| l.marsh.get(k).copied()).unwrap_or(0.0);
@@ -83,10 +86,46 @@ pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
     out
 }
 
+/// The one ground's mesh in chunks of 8 by 8 cells, as `terrain_chunks` makes the regular one's
+/// (`newland::one_ground`): its own vertices and triangles, its normals from its triangles, and the
+/// valley floor and marsh read at each vertex from the grid.
+fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Mesh> {
+    let normals = one.normals();
+    let marsh = |x: f32, z: f32| g.laid.as_ref().map_or(0.0, |l| crate::world::grid_at(&l.marsh, g.gw, g.gh, x, z));
+    let cv = CHUNK * VRES;
+    let mut out = Vec::new();
+    for cj in 0..g.h.div_ceil(CHUNK) {
+        for ci in 0..g.w.div_ceil(CHUNK) {
+            let (i0, j0) = (ci * cv, cj * cv);
+            let (i1, j1) = ((i0 + cv).min(g.gw - 1), (j0 + cv).min(g.gh - 1));
+            let (used, idx) = one.chunk(i0, j0, i1, j1);
+            if idx.is_empty() || used.iter().all(|&v| one.verts[v as usize].y <= -0.75) {
+                continue;
+            }
+            let pos: Vec<[f32; 3]> = used.iter().map(|&v| one.verts[v as usize].to_array()).collect();
+            let nrm: Vec<[f32; 3]> = used.iter().map(|&v| normals[v as usize].to_array()).collect();
+            let uv: Vec<[f32; 2]> = used.iter().map(|&v| {
+                let p = one.verts[v as usize];
+                [crate::world::flood_at(g, p.x, p.z), marsh(p.x, p.z)]
+            }).collect();
+            let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+            m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+            m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
+            m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+            m.insert_indices(Indices::U32(idx));
+            out.push(m);
+        }
+    }
+    out
+}
+
 /// Height of the terrain mesh itself, two flat triangles per quad as
 /// `terrain_mesh` builds it (inside a quad this differs a little from the
 /// bilinear `world::height_at`).
 pub fn mesh_height(g: &Ground, x: f32, z: f32) -> f32 {
+    if let Some(one) = &g.one {
+        return one.height(x, z);
+    }
     let gx = (x * VRES as f32).clamp(0.0, (g.gw - 1) as f32 - 0.001);
     let gy = (z * VRES as f32).clamp(0.0, (g.gh - 1) as f32 - 0.001);
     let (i, j) = (gx.floor() as usize, gy.floor() as usize);
@@ -332,7 +371,8 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
     // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
     // the shore and their deep as the sea's (Lexi 95: "in big enough bits of water (like lakes and
     // around the coastline) add stylised white froth")
-    if let Some(laid) = &g.laid {
+    // (on the one ground the lakes are its own water, drawn with the rivers: newland::one_ground)
+    if let Some(laid) = g.laid.as_ref().filter(|_| g.one.is_none()) {
         let mut b = crate::meshkit::Builder::default();
         laid.sheets(&mut b, *look.water.river);
         if !b.is_empty() {

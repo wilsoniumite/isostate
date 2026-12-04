@@ -20,6 +20,7 @@
 mod ground;
 pub mod marsh;
 mod middles;
+pub mod one_ground;
 #[cfg(test)]
 mod on_islands;
 pub mod passing;

@@ -116,6 +116,9 @@ pub struct Ground {
     /// A row of squares each of one kind of ground to its straight edges (the showcase's
     /// swatches); none in a game.
     pub squares: Squares,
+    /// The one ground, a probe's prototype (`newland::one_ground`, `ISOSTATE_ONE_GROUND=1`): when
+    /// it is there, the ground drawn and the ground asked are its mesh, and the water its own.
+    pub one: Option<std::sync::Arc<crate::newland::one_ground::OneGround>>,
 }
 
 /// A row of squares of ground, each of one kind to its straight edges: what a spot in one is
@@ -332,6 +335,29 @@ fn build_ground_inner(r: &Replay) -> Ground {
     // (newland/ground.rs); every other run has it as it always did, below
     if let Some(land) = &r.land {
         let made = crate::newland::ground(land, &r.terrain);
+        if crate::newland::one_ground::wanted() {
+            // the one ground, from the ground as laid with no river's bed cut in it
+            let one = crate::newland::one_ground::OneGround::build(land, &made.rivers, &made.laid, made.hgt);
+            eprintln!(
+                "one ground: {} vertices ({} of the grid), {} triangles, {} squares cut along the water's edges, {} small loops left out, {} faces fanned, in {:.0} ms",
+                one.verts.len(),
+                one.gw * one.gh,
+                one.tris.len(),
+                one.cut_squares,
+                one.loops,
+                one.fans,
+                one.ms
+            );
+            let faults = one.faults();
+            if !faults.is_empty() {
+                let sw = one.gw - 1;
+                let first: Vec<String> = faults.iter().take(8).map(|&(s, cover, down)| format!("{:.3},{:.3} covered {cover:.3} with {down} turned over", (s % sw) as f32 / VRES as f32, (s / sw) as f32 / VRES as f32)).collect();
+                eprintln!("one ground: {} squares not covered once: {}", faults.len(), first.join("; "));
+            }
+            let mut g = finish_ground(r, one.grid_heights(), made.rivers, made.floodplain, Some(made.laid));
+            g.one = Some(std::sync::Arc::new(one));
+            return g;
+        }
         return finish_ground(r, made.hgt, made.rivers, made.floodplain, Some(made.laid));
     }
     let (w, h) = (r.w, r.h);
@@ -387,7 +413,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default() }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), one: None }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.
@@ -405,10 +431,32 @@ pub(crate) fn grid_at(a: &[f32], gw: usize, gh: usize, x: f32, z: f32) -> f32 {
 /// (`newland::Laid::asked`): a lake is water to whoever asks, as the sea is,
 /// and the lake's bed is under its sheet where nobody sees it.
 pub fn height_at(g: &Ground, x: f32, z: f32) -> f32 {
+    if let Some(one) = &g.one {
+        return one_height_at(g, one, x, z);
+    }
     let h = grid_at(&g.hgt, g.gw, g.gh, x, z);
     match &g.laid {
         Some(laid) => laid.asked(h, x, z),
         None => h,
+    }
+}
+
+/// The height told on the one ground (`newland::one_ground`): the mesh's own surface; under the
+/// water it draws, the depth below the water as a height under nought, as a lake's is told today;
+/// and on the sea's side of the sea's smooth shore, under the tide, as `Laid::asked` has it.
+fn one_height_at(g: &Ground, one: &crate::newland::one_ground::OneGround, x: f32, z: f32) -> f32 {
+    use crate::newland::one_ground::Lies;
+    let h = one.height(x, z);
+    let h = match one.water(x, z) {
+        Some((level, Lies::Water)) => h.min(level) - level - 0.01,
+        _ => h,
+    };
+    match &g.laid {
+        Some(laid) if laid.sea_shore.w > 0 => {
+            let s = laid.sea_shore.at(x, z);
+            if s < 0.0 { h.min(0.1 * s) } else { h }
+        }
+        _ => h,
     }
 }
 
@@ -1903,6 +1951,10 @@ pub fn above_tree_line(x: f32, z: f32, h: f32) -> f32 {
 /// more means nowhere near. On the new land a lake's water counts with the
 /// rivers' (`newland::Laid::lake_dist_at`).
 pub fn water_dist(g: &Ground, x: f32, z: f32) -> f32 {
+    if let Some(one) = &g.one {
+        // the rivers' and lakes' water as the one ground draws it, joined
+        return one.water.at(x, z).inland;
+    }
     let d = g.water.dist(Vec2::new(x, z));
     match &g.laid {
         Some(laid) => d.min(laid.lake_dist_at(x, z)),
