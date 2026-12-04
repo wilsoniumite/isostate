@@ -22,9 +22,8 @@ fn params(start: &str, end_year: i64) -> Params {
     landfall::set_start(&mut P, start).unwrap();
     P.people.played = true;
     P.who_works.keep_seam = false;
-    // played with the calendar's medicine (docs/rules/medicine.md): the last
-    // assertion of `read_nowhere` leans on the island having a pension by its last
-    // year, which it has on the island as played before medicine came as ideas
+    // played with the calendar's medicine (docs/rules/medicine.md), as these
+    // runs were before medicine came as ideas
     P.people.medicine = false;
     P
 }
@@ -56,10 +55,14 @@ fn read_nowhere(start: &str, end_year: i64) {
         sim::run_year(&mut b).unwrap_or_else(|e| panic!("{start} with no half, {}: {e}", b.year));
     }
     same(&a, &b, &format!("{start}, at the end of {end_year}"));
-    // the run passed the pension, the schools acts and the university, whose
-    // students were taken out of the hands by the half before
+    // the run passed the schools acts and the university, whose students were
+    // taken out of the hands by the half before (the university reads the half
+    // when the hands are not counted). The pension is not asked for: on the
+    // bare living of a people that stood still (England about 1681, piece
+    // "the hazards read again") island 7 is poorer and has none by these years,
+    // and the pension reads no half
     let w = a.st.who_works.years.iter().find(|v| v.year == end_year).expect("a count for the last year");
-    assert!(w.pensioned > 0.0 && w.at_school > 0.0, "{start}: {w:?}");
+    assert!(w.at_school > 0.0 && w.students > 0.0, "{start}: {w:?}");
 }
 
 #[test]
@@ -69,8 +72,8 @@ fn with_the_people_played_the_half_is_read_nowhere_on_the_settled_island() {
 
 #[test]
 fn with_the_people_played_the_half_is_read_nowhere_from_landfall() {
-    // to 1950: with births by cohort (S1b) the colony of island 7 has no pension
-    // until the 1940s (none in 1940, 98,764 pensioners in 1950)
+    // to 1950, as when the colony's pension came in the 1940s (S1b): the
+    // university has students by then
     read_nowhere("landfall", 1950);
 }
 
@@ -102,6 +105,22 @@ fn the_hands_are_counted_from_the_first_month_of_the_warm_up() {
     assert!(v.at_work[0] > 0.0 && v.pensioned == 0.0 && v.students == 0.0, "{v:?}");
     assert!((v.at_work[3] / v.of_age[3] - P.who_works.old).abs() < 1e-12);
     assert!(edits::fixed_at_start("who_works.keep_seam"));
+}
+
+#[test]
+fn the_old_country_is_the_first_people_of_both_starts_counted() {
+    // the settlers' pull reads an old country's hands a head (docs/rules/immigration.md,
+    // "Like for like"): the stationary people at a bare living, counted by the same rule,
+    // which is what every town of both starts is where its rows are made
+    let old = who_works::old_country(&params("settled", 1750));
+    println!("the old country's hands a head: {old:.4}");
+    assert!(old > 0.45 && old < 0.55, "{old}");
+    for start in ["settled", "landfall"] {
+        let (st, _) = sim::init_state(&params(start, 1750), &default_content());
+        for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+            assert!((st.who_works.share[t] - old).abs() < 1e-12, "{start}, town {t}: {} against {old}", st.who_works.share[t]);
+        }
+    }
 }
 
 #[test]

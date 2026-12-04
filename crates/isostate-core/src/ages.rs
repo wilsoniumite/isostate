@@ -162,15 +162,16 @@ pub const INTAKE_AGE: usize = 18;
 
 /// The yearly hazard of children, the working ages and the old at a bare
 /// living with nothing known of medicine, re-read from a life table (Coale and
-/// Demeny's West, both sexes, at life 35: England in the 1740s), for the rows
-/// played (`people.played`; docs/rules/played.md). The watched rows keep
+/// Demeny's West, both sexes, at life 32: England about 1681, a people that
+/// stood still, Wrigley 1985), for the rows played (`people.played`;
+/// docs/rules/played.md, "The bare living"). The watched rows keep
 /// `AgesParams::hazard`, fitted, until the rows played are the game's.
-pub const READ_HAZARD: [f64; 3] = [0.0308, 0.0201, 0.1023];
+pub const READ_HAZARD: [f64; 3] = [0.0349, 0.0222, 0.1095];
 
 /// How far full food lowers each broad group's hazard, re-read with
 /// `READ_HAZARD`: the log of the ratio of the table at a bare living to the
 /// table at life 49 (Farr's healthy districts, 1849 to 1853).
-pub const READ_FOOD: [f64; 3] = [0.65, 0.47, 0.26];
+pub const READ_FOOD: [f64; 3] = [0.77, 0.57, 0.32];
 
 /// Whether the people are played by age (`people.played`, with the game's
 /// people on): each town's people the sum of its rows by single years.
@@ -360,35 +361,40 @@ pub fn stationary(h: &[f64; GROUPS]) -> Vec<f64> {
     n.iter().map(|v| v / s).collect()
 }
 
+/// The stationary people at a bare living, by single years, one in all: the
+/// shape the first people of both starts are made at (`make`), and the old
+/// country whose hands a head the settlers' pull reads
+/// (`who_works::old_country`).
+pub fn bare_shape(P: &Params) -> Vec<f64> {
+    let y_still = P.people.y_still;
+    stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, NOTHING))
+}
+
 /// Every town's rows played, made where the island's people are first set
 /// (`sim::init_before_firms`, before the warm-up), and the people written
-/// from them. On the settled island each town's row is the stationary shape
-/// at a bare living (births equal deaths by construction, so no rate is
-/// solved), with the two years of school a bare living buys from fifteen; at
-/// landfall the first people are the settlers they are, at their ages
-/// (`immigration::AGES`), with what a living abroad buys. Nothing unless the
-/// people are played.
+/// from them. On both starts each town's row is the stationary shape at a
+/// bare living (births equal deaths by construction, so no rate is solved).
+/// From fifteen they carry the two years of school a bare living buys on the
+/// settled island, and at landfall, whose 5,000 came from abroad, what a
+/// living abroad buys (docs/rules/landfall.md, "Their ages, with the people
+/// played"). Nothing unless the people are played.
 pub fn make(st: &mut State, P: &Params, year: i64) {
     if !played(P) {
         return;
     }
     let T = st.T_max;
     let y_still = P.people.y_still;
-    let shape = stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, NOTHING));
-    let home = Carried { school: births::school_line(y_still) };
-    let landed = Carried { school: births::school_line(crate::immigration::abroad(P, year)) };
-    let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { home } else { Carried::default() }).collect();
+    let shape = bare_shape(P);
+    let bought = if P.start.landfall { crate::immigration::abroad(P, year) } else { y_still };
+    let schooled = Carried { school: births::school_line(bought) };
+    let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { schooled } else { Carried::default() }).collect();
     let mut rows = vec![Cohorts::empty(1); T];
     for t in 0..T {
         let n = if st.town_active[t] { st.pop[t].max(0.0) } else { 0.0 };
         if n <= 0.0 {
             continue;
         }
-        if P.start.landfall {
-            rows[t].settle(n, &crate::immigration::AGES, landed);
-        } else {
-            rows[t] = Cohorts::from_groups(1, shape.iter().map(|v| v * n).collect(), carried.clone());
-        }
+        rows[t] = Cohorts::from_groups(1, shape.iter().map(|v| v * n).collect(), carried.clone());
     }
     st.ages.rows = rows;
     // the income a town's schooling is bought with, from the start (who works
@@ -942,7 +948,8 @@ fn figures(st: &mut State, C: &Content, year: i64) {
         births_k: k(sums.births),
         deaths_k: k(sum(&sums.deaths)),
         children: if sums.women > 0.0 { births::MOTHERS.len() as f64 * sums.births / sums.women } else { f64::NAN },
-        life: if before > 0.0 { life_at_birth(&h) } else { f64::NAN },
+        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/ages.md, "Life at birth")
+        life: if sums.people.iter().all(|&p| p > 0.0) { life_at_birth(&h) } else { f64::NAN },
         under15: share(YOUNG),
         working: share(WORKING),
         over64: share(OLD),
@@ -1085,10 +1092,10 @@ mod tests {
         for (a, (x, y)) in next.each().map(|(_, _, p, _)| p).zip(&n).enumerate() {
             assert!((x - y).abs() < 1e-14, "age {a}: {x} {y}");
         }
-        // and the life it gives is England's of the 1740s, about 35 years (35.2
-        // counted at the year's start, as the rows are; 34.7 with the half year
+        // and the life it gives is England's about 1681, about 32 years (32.3
+        // counted at the year's start, as the rows are; 31.8 with the half year
         // of the year one dies in, as the life table counts it)
-        assert!((1.0 / deaths - 35.2).abs() < 0.1, "life at birth {}", 1.0 / deaths);
+        assert!((1.0 / deaths - 32.3).abs() < 0.1, "life at birth {}", 1.0 / deaths);
     }
 
     #[test]

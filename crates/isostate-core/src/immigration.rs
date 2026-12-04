@@ -9,7 +9,10 @@
 //!   (income over the cost of a bare living), stands above the living
 //!   abroad: `clamp(y / abroad_now - 1, 0, 1)`, nothing where it is no better,
 //!   full where it is twice as good. `abroad_now` is `abroad` until
-//!   `abroad_from`, growing `abroad_growth` a year after.
+//!   `abroad_from`, growing `abroad_growth` a year after. With the hands
+//!   counted by age from the start (`who_works::from_start`), `y` is read
+//!   like for like: the port's baskets a hand times an old country's hands a
+//!   head (`who_works::old_country`).
 //! - **The settlers** are the pull times `ships` a year shared among the ports
 //!   by their people (the ships that call, whatever the colony's size), plus
 //!   `rate` of the port's own people (those who come because kin wrote home),
@@ -140,6 +143,9 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
             st.immigration.hungry[t] = Some(year);
         }
     }
+    // like for like (docs/rules/immigration.md): with the hands counted by age from the
+    // start, a port's baskets a hand times an old country's hands a head
+    let old = if crate::who_works::from_start(P) { Some(crate::who_works::old_country(P)) } else { None };
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {
@@ -147,7 +153,14 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
             shunned_ports += 1;
             continue;
         }
-        let pull = (y.get(t).copied().unwrap_or(0.0) / there - 1.0).clamp(0.0, 1.0);
+        let mut here = y.get(t).copied().unwrap_or(0.0);
+        if let Some(old) = old {
+            let hands = crate::who_works::hands(st, P, t);
+            if hands > 0.0 {
+                here *= old * st.pop[t] / hands;
+            }
+        }
+        let pull = (here / there - 1.0).clamp(0.0, 1.0);
         let n = (pull * (ip.ships * st.pop[t] / port_people.max(1.0) + ip.rate * st.pop[t])).min(ip.max_share * st.pop[t]).max(0.0);
         came[t] = n;
         g[t] += n / st.pop[t];
