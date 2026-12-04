@@ -1054,7 +1054,7 @@ impl<'a> World<'a> {
     /// broke into the land are filled (`Deep::pit_m`). With `before`, the
     /// heights the wear starts from are kept on the film's grid.
     #[allow(clippy::too_many_arguments)]
-    fn deep_stretch(&mut self, era: usize, t_now: f64, myr: f64, warmth_c: f64, cg: &Grid, rough: Option<u64>, wander_seed: u64, before: Option<(&Grid, &mut Vec<Frame>)>) -> crate::deep::Stretch {
+    fn deep_stretch(&mut self, era: usize, t_now: f64, myr: f64, warmth_c: f64, cg: &Grid, rough: Option<u64>, wander_seed: u64, before: Option<(&Grid, &mut Vec<Frame>)>) -> (crate::deep::Stretch, climate::Climate) {
         let n = self.cells();
         let t0 = std::time::Instant::now();
         let (plain, abs, sea) = self.deep_heights(t_now);
@@ -1118,7 +1118,7 @@ impl<'a> World<'a> {
             self.crust.relief[c] += (out.z[c] - z0[c]) as f32 - (plain2[c] - plain[c]);
         }
         let heights_s = t2.elapsed().as_secs_f64();
-        crate::deep::Stretch {
+        let log = crate::deep::Stretch {
             era,
             myr,
             steps,
@@ -1139,7 +1139,8 @@ impl<'a> World<'a> {
             hollow_before,
             hollow_after,
             ice: clim.ice_share(),
-        }
+        };
+        (log, clim)
     }
 
     fn frame(&self, fg: &Grid, h: &[f32], sea: f32) -> Frame {
@@ -1436,6 +1437,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         }
         w.log[era].absorbed += w.absorb_tiny();
         let mut from = 0;
+        let mut era_clim: Option<climate::Climate> = None;
         for st in 0..s.steps {
             let t_now = (era as f64 + (st + 1) as f64 / s.steps as f64) * s.era_myr;
             w.step(era, 1.0 / s.steps as f64, t_now);
@@ -1448,8 +1450,13 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let myr = (st + 1 - from) as f64 / s.steps as f64 * span * s.deep.time.max(0.0);
                 let rough = if era == 0 && from == 0 { Some(rough_seed) } else { None };
                 let before = if from == 0 { Some((&fg, &mut deep_before)) } else { None };
-                let log = w.deep_stretch(era, t_now, myr, warmth[era] + s.climate.warmth_c, &era_grid, rough, wander_seed ^ (era * 8 + st) as u64, before);
+                let (log, clim) = w.deep_stretch(era, t_now, myr, warmth[era] + s.climate.warmth_c, &era_grid, rough, wander_seed ^ (era * 8 + st) as u64, before);
                 deep_log.push(log);
+                // the era's last stretch ends at the era's end: its climate
+                // may stand for the era's (`Deep::one_climate`)
+                if st + 1 == s.steps && s.deep.one_climate && !last {
+                    era_clim = Some(clim);
+                }
                 from = st + 1;
             }
         }
@@ -1478,7 +1485,10 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         let last = era + 1 == e;
         let (cg, map) = if last { (&today_grid, &to_today) } else { (&era_grid, &to_era) };
         let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
-        let clim = climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era] + s.climate.warmth_c);
+        let clim = match era_clim.take() {
+            Some(c) => c,
+            None => climate::run(cg, &w.grid.resample(&rel, cg), &s.climate, warmth[era] + s.climate.warmth_c),
+        };
         w.sea_climate.push(sea_by_latitude(&clim));
         {
             let grid = &w.grid;

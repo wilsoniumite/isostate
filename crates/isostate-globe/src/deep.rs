@@ -63,6 +63,12 @@ pub struct Deep {
     /// `flex_km`; with deep time on, it does not lift the young ranges by
     /// stage 4a's rule (`Wear::uplift`), whatever this says.
     pub fine_rebound: bool,
+    /// The era's climate, run on the land as the plates leave it for the
+    /// era's wear, is also the one written into the era's past (but the
+    /// last era's, whose past takes today's climate on today's grid): one
+    /// climate an era rather than two. Off, the past's is run again on the
+    /// worn land.
+    pub one_climate: bool,
     /// Part B, off: the sea keeps the water it had at the first stretch,
     /// rather than being set each era so that `land_share` is land.
     pub water: bool,
@@ -87,6 +93,7 @@ impl Default for Deep {
             pit_m: 50.0,
             leave_fine: true,
             fine_rebound: true,
+            one_climate: true,
             water: false,
             rock: false,
         }

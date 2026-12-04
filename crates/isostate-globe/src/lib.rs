@@ -343,6 +343,7 @@ impl Settings {
             "deep.pit_m" => deep.pit_m,
             "deep.leave_fine" => deep.leave_fine,
             "deep.fine_rebound" => deep.fine_rebound,
+            "deep.one_climate" => deep.one_climate,
             "deep.water" => deep.water,
             "deep.rock" => deep.rock,
         );
