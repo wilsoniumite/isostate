@@ -1,6 +1,6 @@
 //! The lorry (docs/rules/lorry.md): a use of `data/tasks.toml`
 //! on the carting behind `tasks.lorry`, waiting on the motor vehicle, an idea of
-//! the tree (`data/game.toml`); the lorry's saving had by the road under it
+//! the tree (`data/content.toml`); the lorry's saving had by the road under it
 //! (`lorry.roads`); and from 1901 no made road unmade for want of traffic
 //! (`lorry.keep`); and the lorries paid for out of the hauliers' till, never
 //! beyond it (`lorry.till`).
@@ -40,7 +40,8 @@ fn content(P: &Params) -> Content {
     isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
-/// The switches are off under the port's rules and left out of its file. The
+/// The switches are on under the game's rules, and, off, left out of the
+/// parameters' file. The
 /// lorry is laid with the content after 1900: it hauls for the carters alone,
 /// from the easiest task to the whole of the class, waits on the motor vehicle
 /// (an invention of the tree's stage 6 with a floor after 1900), and with its

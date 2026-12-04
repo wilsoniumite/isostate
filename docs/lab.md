@@ -185,7 +185,7 @@ early in the run, or for one island at a time.
 ```
 
 `pin` names an idea: one of the tree's methods or techniques, by its name in
-the data (`data/content.toml`, `data/game.toml`), or a use of the tasks rule
+the data (`data/content.toml`), or a use of the tasks rule
 (`data/tasks.toml`). With `"when": "in"`, which may be left out, the island
 does not find it before `year` and finds it in that year whatever it has
 made: an idea of the tree in the town that handled most of what it is found

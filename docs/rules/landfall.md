@@ -25,7 +25,7 @@ How to ask for it:
 | `isostate-core run` and `sweep` | nothing, or `--start settled` | `--start landfall` |
 | the sweep, the start alone | | `--set start.landfall=true` |
 | the viewer, a new game | `--new` | `--landfall`, or **New game from landfall** on the card of a game gone on with |
-| code | `game_params()` | `landfall::set_start(&mut P, "landfall")` or `landfall::landfall(&mut P)` |
+| code | `default_params()` | `landfall::set_start(&mut P, "landfall")` or `landfall::landfall(&mut P)` |
 
 `--start landfall` is the start with the three rules that make a colony a
 colony: births that answer to free land and hamlets (`frontier.enabled`,

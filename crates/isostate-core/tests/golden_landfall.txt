@@ -58,10 +58,12 @@
 # stand in the file's order, and the ledger adds what each market sold in the
 # order it was asked, line by line. The order of adding moves the last digits
 # from 1750, and with them every island.
+# Taken: the record gained a layer of land hands on every land square
+# (people-r); the simulation's hashes did not move
 1750-1900 economy  0xa2d98c16c754527a
 1750-1900 books    0xa82963dc31829477
 1750-1900 news     0xc7dfe65faab95220
 1901-2050 economy  0x22afdc733d9c5c5e
 1901-2050 books    0x45e69661d0487070
 1901-2050 news     0xc63d9009ed14f8f7
-1901-2050 run.bin  0x806a50bbcb722ba5
+1901-2050 run.bin  0x7721a2efc0720ed1

@@ -1,7 +1,7 @@
 # Care: work of presence in the towns
 
-Added on 26 November 2026. One switch, `care.enabled`, off under the port's rules and on
-under the game's. `src/care.rs`, the need, the good and the method in `data/game.toml`, their kind in
+Added on 26 November 2026. One switch, `care.enabled`, on under the game's rules
+(and off with every rule off, `params::every_rule_off`). `src/care.rs`, the need, the good and the method in stage 6 of `data/content.toml`, their kind in
 `data/tasks.toml`, and `tests/care.rs`.
 
 Care is nursing, doctoring and minding the old and the sick: work that is done by being there. Its output a
@@ -206,7 +206,7 @@ piece decides whether to switch tending on; the four arms are in the sweeps name
 
 ## The tests
 
-`tests/care.rs`: the rule is off under the port's rules and out of its file, on under the game's; the game's
+`tests/care.rs`: the rule is on under the game's rules, and off and out of the parameters' file with every rule off; the game's
 content has the ninth need with no share in any set, one good that serves it, not carried and not kept,
 beginning with its method, every hour of which is presence and which learns nothing (`care_stands_behind_its_switch`);
 the want makes room in proportion and adds up (`the_want_makes_room_in_proportion`); and island 7 to 1935 with

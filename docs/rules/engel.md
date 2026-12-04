@@ -167,7 +167,7 @@ The chained index stays as it is, since two of the standing facts read it.
 | `engel.y_ref` | 2.0 | real income up to which the content's shares hold. A value under 1 is taken as 1: subsistence is always bought by the subsistence rule |
 | `engel.strength` | 3.0 | how fast the shares turn: at twice `y_ref` they are `1 - 0.5^strength` of the way. 0 is a flat curve: the port's households, with the new series recorded |
 | `shares_rich` (content) | 0.05, 0.06, 0.24, 0.22, 0.07, 0.36 | the richer set |
-| `engel.lean` | off (port), on (game, set in `game_params`) | after `lean_from` the richer set moves toward `shares_lean` ("After 1900", below) |
+| `engel.lean` | on (set in `default_params`; off at its `Default`) | after `lean_from` the richer set moves toward `shares_lean` ("After 1900", below) |
 | `engel.lean_from` | 1900 | the last year of the richer set as the content gives it |
 | `engel.lean_years` | 70 | years until the richer set is the leaned one: complete in 1970 |
 | `shares_lean` (content) | the game's: 0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.10 | the richer set once leaned; `shares_rich` where the content has none |
@@ -608,7 +608,7 @@ lean(year)  =  0                                         up to and in lean_from
             =  min(1, (year - lean_from) / lean_years)   after it
 ```
 
-The game's `shares_lean` (in `data/game.toml`, beside `shares_rich`) takes
+The game's `shares_lean` (in `data/content.toml`, stage 1's needs, beside `shares_rich`) takes
 0.06 of a further shilling from shelter (0.20 to 0.14) and 0.14 from clothing
 (0.17 to 0.03), and gives the 0.20 to comfort (0.28 to 0.48). The experiments
 took 0.10 from each; that split was tried first and moved once (below). With `lean_from` 1900 and `lean_years` 70 the lean is

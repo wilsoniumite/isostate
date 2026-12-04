@@ -732,7 +732,7 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
     assert_eq!(Save { to: Some(2050), ..late.clone() }.sound(), Ok(()));
     assert_eq!(Save { year: 2050, to: Some(2050), ..good.clone() }.sound(), Ok(()));
     assert!(Save { year: 1951, to: Some(1950), ..good.clone() }.sound().unwrap_err().ends_with("the island's years are 1750 to 1950"));
-    // a last year outside 1900 to 2050, or past 1900 under the port's rules, is refused
+    // a last year outside 1900 to 2050 is refused
     let said = |to: i64, rules: &str| {
         let mut s = Save { to: Some(to), ..good.clone() };
         s.rules.name = rules.to_string();

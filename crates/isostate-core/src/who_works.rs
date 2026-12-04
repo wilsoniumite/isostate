@@ -290,7 +290,7 @@ pub const BANDS: [std::ops::Range<usize>; 4] = [0..3, 3..5, 5..13, 13..17];
 /// and from `from` its share in work set, blended in. Nothing while the rule
 /// or the ages are off.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    if !on(P) || st.ages.rows.len() != st.T_max {
+    if !on(P) || st.ages.len() != st.T_max {
         return;
     }
     let next = year + 1;
@@ -305,7 +305,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
         if !st.town_active[t] {
             continue;
         }
-        let r = st.ages.rows[t];
+        let Some(r) = st.ages.row(t) else { continue };
         let n: f64 = r.iter().sum();
         if !(n > 0.0) {
             continue;

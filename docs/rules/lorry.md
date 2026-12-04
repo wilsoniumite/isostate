@@ -10,7 +10,7 @@ part 6 and part 8, stage 3), in three rules and a mend of their accounts, each b
 | `lorry.keep` | nothing unmade by quiet: from 1901 a made road or a turnpike no longer falls back for want of traffic | `lorry.rs`, `sim::update_roads` |
 | `lorry.till` | the hauliers' till: each town's carting is paid the lorries' part of its carting pay into a till of its own, the lorries are paid for out of it, and their order is cut to what it holds, so that no town's households pay for lorries with money they do not have ("The lorry's bill", below; since 26 November 2026) | `tasks::cart_orders`, `tasks::cart_pay`, `tasks::cart_till_close` |
 
-All four are off under the port's rules and left out of its files. Nothing of them acts before
+All four are on under the game's rules, and, off, left out of the parameters' file. Nothing of them acts before
 1901: the motor vehicle is not sought before 1905, and the road is kept only from 1901. So the
 played century stands by construction, and it was proved: with the three off, islands 1 to 16 to
 2050 differ from main in none of the 4,312 facts both have; with the lorry on, the twelve standing
@@ -35,7 +35,7 @@ because of the lorry.
 
 ## What it does
 
-**The motor vehicle** is an idea of the tree's stage 6 (`data/game.toml`), an invention as the
+**The motor vehicle** is an idea of the tree's stage 6 (`data/content.toml`), an invention as the
 tending ideas are: found by the tree's hazard on what the island has made, machinery (6 million units,
 the moving line's) and oil (300 units, the tractor's: the first oil works' first months), from 1905,
 with draws of its own (`rng::idea_stream`), and sought only while the lorry may be found, so that with

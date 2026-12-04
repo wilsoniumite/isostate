@@ -214,7 +214,7 @@ families, set beside the same sweep of `main` before the gauges: "of the 624
 facts both have, the seconds aside, 0 differ". The game's golden test moves
 `books` and `run.bin` (the gauges' series and their years in the header)
 and holds `economy` and `news`; with the gauges switched off in
-`game_params()` it holds all four.
+the game's parameters it held all four (when this was written, in November 2026).
 
 **On the island as it is**, seeds 1 to 8, six families, as run on 19
 November 2026 (the mean across seeds, then the least and greatest):

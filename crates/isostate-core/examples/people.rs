@@ -6,7 +6,7 @@
 //!         [--end-year Y] [--town NAME_OR_INDEX] [--every-year] [--candidates]
 //!         [--set people.NAME=VALUE]...
 //!
-//! `--off` runs the port's rules for comparison. `--town` follows one town's
+//! `--off` runs with the people's rule off, for comparison. `--town` follows one town's
 //! people (the default is town 0), with the cells of its market area. A line is
 //! printed every ten years, or every year with `--every-year`. `--candidates`
 //! prints, every ten years, the sites the founding rule looked at, with what the

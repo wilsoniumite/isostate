@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::mat::Mat;
 
-/// The content file shipped with the repository, embedded at compile time.
+/// The content file shipped with the repository, embedded at compile time: its
+/// stage 0 and the production tree's stages laid over it (docs/rules/tree.md).
 pub const DEFAULT_CONTENT_TOML: &str = include_str!("../../../data/content.toml");
 
 /// The flat tables the simulation reads. Field names follow the Python content dict `C`.
@@ -201,9 +202,9 @@ pub(crate) struct RawContent {
 pub(crate) struct RawMeta {
     pub(crate) start_year: i64,
     pub(crate) end_year: i64,
-    /// The stage of the production tree the file is laid to (docs/rules/tree.md):
-    /// 6 in `data/content.toml`; none (0) in a file written before 3 December
-    /// 2026, over which the tree's overlay was laid when a run began.
+    /// The stage of the production tree a content written out was laid to
+    /// (docs/rules/tree.md); none (0) for `data/content.toml`, whose stage 0 is
+    /// read and whose tree is laid over it when a run begins.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) stage: Option<u32>,
     pub(crate) goods: Vec<RawGood>,
@@ -308,10 +309,10 @@ pub(crate) struct RawMethod {
     pub(crate) ground_history: Option<f64>,
 }
 
-/// Parse content from TOML text.
+/// Parse content from TOML text: its stage 0 (`tree::content_of`). An entry
+/// that says no stage is of stage 0, so a file with no stages is read whole.
 pub fn content_from_str(text: &str) -> Result<Content, String> {
-    let raw: RawContent = toml::from_str(text).map_err(|e| format!("content: {e}"))?;
-    content_from_raw(&raw)
+    crate::tree::content_of(text)
 }
 
 /// The flat tables from the file as written.
@@ -501,10 +502,10 @@ pub fn load_content(path: &Path) -> Result<Content, String> {
     content_from_str(&text)
 }
 
-/// The content the game is played with: `data/content.toml` (embedded at
-/// build time), with the machines' changes to it and the classes of task and
-/// their machines (`data/tasks.toml`). The tree's overlay (`data/game.toml`) is
-/// laid over it when a run starts (`tree::content`).
+/// The content the game is played with: stage 0 of `data/content.toml`
+/// (embedded at build time), with the machines' changes to it and the classes
+/// of task and their machines (`data/tasks.toml`). The tree's stages of the
+/// same file are laid over it when a run starts (`tree::content`).
 pub fn default_content() -> Content {
     let mut c = content_from_str(DEFAULT_CONTENT_TOML).expect("embedded data/content.toml is valid");
     machines_content(&mut c);

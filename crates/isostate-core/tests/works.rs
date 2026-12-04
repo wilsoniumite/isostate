@@ -258,8 +258,8 @@ fn more_ground_is_never_free() {
 
 #[test]
 fn the_ground_a_works_takes_is_by_its_method() {
-    // I. the game's content laid as a run lays it, under the port's rules with the
-    // life cycle and the ground by method (so that 1750 is the port's, and quick)
+    // I. the game's content laid as a run lays it, under the game's rules with the
+    // life cycle at its first numbers and the ground by method (quick: to 1750)
     let mut on = params(7, 0, 1750);
     on.works.by_method = true;
     let mut off = on.clone();
@@ -323,9 +323,9 @@ fn the_ground_a_works_takes_is_by_its_method() {
 
 #[test]
 fn the_works_of_a_street_let_floor_in_the_blocks() {
-    // J. the game's content laid as a run lays it, under the port's rules with the
-    // life cycle, the ground by method and the works in the blocks (quick, and
-    // 1750 is the port's)
+    // J. the game's content laid as a run lays it, under the game's rules with the
+    // life cycle at its first numbers, the ground by method and the works in the
+    // blocks (quick: to 1750)
     let mut on = params(7, 0, 1750);
     on.works.by_method = true;
     on.works.in_blocks = true;

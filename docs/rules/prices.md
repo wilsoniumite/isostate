@@ -810,8 +810,8 @@ before, and with the switch off services are marked too.
 ## Measuring it again
 
 ```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --out DIR-base
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --set prices.enabled=true --out DIR --compare DIR-base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --set prices.enabled=false --out DIR-base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --out DIR --compare DIR-base
 cargo run --release -p isostate-core --example prices_probe -- --out base.json --shock
 cargo run --release -p isostate-core --example prices_probe -- --out prices.json --shock --set prices.enabled=true --compare base.json
 ```

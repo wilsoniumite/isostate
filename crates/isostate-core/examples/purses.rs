@@ -10,9 +10,10 @@
 //!         [port] [landlords] [monthly] [from=YEAR] [MECHANISM.NAME=VALUE]...
 //!
 //! The defaults are the game's rules under the commons, no families, to 1900,
-//! and a line each December. `port` runs the port's rules, `landlords` the other
-//! regime, `monthly` prints every month, `from=1751` starts printing there, and
-//! `mines.enabled=false` takes a mechanism out (or, over the port, puts one in).
+//! and a line each December. `landlords` runs the other regime, `monthly`
+//! prints every month, `from=1751` starts printing there, and
+//! `mines.enabled=false` takes a mechanism out. The word `port` is still taken
+//! and changes nothing: the port's rules went on 3 December 2026.
 //!
 //! Each line: the money there is and how far the purses are from it (the
 //! check allows a millionth of the money); the purses; the fund and the rents

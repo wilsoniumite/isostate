@@ -150,7 +150,15 @@ pub struct Process {
 /// process as the run it is showing has it (the viewer's
 /// `scatter::process_of`, from the record's header or the live game's
 /// content), so that a run with a content of its own is laid out by its own.
+/// Only its stage 0 is read here (the entries with `stage = 0`): the
+/// production tree's stages, laid over it in a run, are the lab's
+/// `sheets::LATER` where it draws them.
 const CONTENT: &str = include_str!("../../../../data/content.toml");
+
+/// An entry of the content's stage 0.
+fn first_stage(v: &toml::Value) -> bool {
+    v.get("stage").and_then(|s| s.as_integer()).unwrap_or(0) == 0
+}
 
 fn content() -> &'static toml::Table {
     static TABLE: OnceLock<toml::Table> = OnceLock::new();
@@ -168,7 +176,7 @@ impl Process {
         goods
             .into_iter()
             .flatten()
-            .find(|g| g.get("name").and_then(|n| n.as_str()) == Some(name))
+            .find(|g| first_stage(g) && g.get("name").and_then(|n| n.as_str()) == Some(name))
             .map(|g| Good::new(name, g.get("weight").map_or(1.0, num), g.get("price").map_or(1.0, num)))
             .unwrap_or_else(|| Good::new(name, 1.0, 1.0))
     }
@@ -176,7 +184,7 @@ impl Process {
     /// The process of a method of the shipped content, if it has one of that name.
     pub fn standard(method: &str) -> Option<Process> {
         let methods = content().get("method")?.as_array()?;
-        let m = methods.iter().find(|m| m.get("name").and_then(|n| n.as_str()) == Some(method))?;
+        let m = methods.iter().find(|m| first_stage(m) && m.get("name").and_then(|n| n.as_str()) == Some(method))?;
         let table = |key: &str| m.get(key).and_then(|t| t.as_table());
         let inputs = table("inputs").into_iter().flatten().map(|(name, amount)| (Process::good(name), num(amount))).collect();
         let capital = table("capital").into_iter().flatten().map(|(name, amount)| Process::good(name).price * num(amount)).sum();

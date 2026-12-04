@@ -1,6 +1,6 @@
 """Fit the discovery thresholds of the production tree to a sweep.
 
-    python crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--overlay data/game.toml] [--damp 0.7] [--only A,B] [--write]
+    python crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--overlay data/content.toml] [--damp 0.7] [--only A,B] [--write]
 
 docs/rules/tree.md, "The fitter". Every invention of the overlay carries
 `target`, the year it is aimed at, and `discover`, what the island must have
@@ -198,7 +198,7 @@ def main():
     args = sys.argv[1:]
     if not args or args[0].startswith("--"):
         sys.exit(__doc__)
-    sweep, overlay, damp, write, only = args[0], "data/game.toml", 0.7, False, None
+    sweep, overlay, damp, write, only = args[0], "data/content.toml", 0.7, False, None
     k = 1
     while k < len(args):
         if args[k] == "--overlay":
@@ -234,12 +234,19 @@ def main():
         print("%-20s %5d %8.0f (%d/%d) %7.0f   %s" % (name, target, f[0], f[1], f[2], reckoned, "  ".join(
             "%s %s -> %s" % (g, ("%.3g" % v if not isinstance(v, str) else v), ("%.3g" % out[g] if not isinstance(out[g], str) else out[g])) for g, v in now.items())))
         if write and out != now:
-            # the entry's own `discover` line: the first after its `name = "..."`
-            at = text.index('name = "%s"' % name)
-            m2 = re.compile(r"^discover = \{[^}]*\}", re.M).search(text, at)
-            nxt = text.find("[[", at)
-            if m2 is None or (nxt != -1 and m2.start() > nxt):
-                sys.exit("no discover line for " + name)
+            # the entry's own `discover` line: of the entries of this name (stage 0's, the tree's,
+            # the table of ground's), the one that writes both `target` and `discover`
+            at, m2 = 0, None
+            while m2 is None:
+                at = text.find('name = "%s"' % name, at)
+                if at == -1:
+                    sys.exit("no discover line for " + name)
+                nxt = text.find("[[", at)
+                end = len(text) if nxt == -1 else nxt
+                found = re.compile(r"^discover = \{[^}]*\}", re.M).search(text, at, end)
+                if found is not None and re.compile(r"^target = ", re.M).search(text, at, end):
+                    m2 = found
+                at += 1
             text = text[:m2.start()] + "discover = " + written(out) + text[m2.end():]
     if write:
         open(overlay, "w", encoding="utf-8", newline="").write(text)

@@ -4,7 +4,7 @@ A stage of the run to 2050: from the end of 1900 a town's
 house rent clears the room it has built, and a town takes no ground farther
 than a walk, or later a tram ride, from its centre. The switch is
 `ground.enabled`, with `ground.room` and `ground.reach` for its two halves:
-off under the port's rules, on under the game's, with no belt. The code is
+on under the game's rules, with no belt. The code is
 `ground.rs`, with hooks marked "ground" in `towns.rs` (where a town grows and
 its room is counted), `econ.rs` (where house rent is paid), `gauges.rs` (the
 fork's room) and `facts.rs`. It acts only from 1901, on one kind of household

@@ -47,8 +47,8 @@ pub struct Traffic {
 /// game a year at a time (`LiveYear::ways`). A year whose log is the whole
 /// book (a live game that missed a year) stands alone. The bytes are kept as
 /// they come and read by `network::Worn`, which goes through the years in
-/// order. Empty in a run that keeps no courses: the port's rules, the old
-/// island, and a record made before 27 November 2026.
+/// order. Empty in a run that keeps no courses: the courses' or the traffic's
+/// rule off, the old island, and a record made before 27 November 2026.
 #[derive(Clone, Default, Debug)]
 pub struct Ways {
     /// By year: whether its log is the whole book, the bytes, and where the year's begin and end in them.

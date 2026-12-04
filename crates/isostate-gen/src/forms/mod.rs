@@ -120,7 +120,7 @@ impl Lot {
 }
 
 /// What a form's builders must know. Some of it is in the content now (the
-/// game's methods, `data/game.toml`), and a town knows it when it knows the
+/// game's methods, `data/content.toml`), and a town knows it when it knows the
 /// method; the rest the content does not have yet, and a year stands in for
 /// it (`Know::year`) until it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -176,7 +176,7 @@ impl Know {
     }
 
     /// The year that stands for it: for what the content has, the year its
-    /// method is aimed at (`target` in data/game.toml); for the rest, the
+    /// method is aimed at (`target` in data/content.toml); for the rest, the
     /// year that stands in until the content has it.
     pub fn year(self) -> i32 {
         match self {

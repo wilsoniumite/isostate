@@ -929,9 +929,9 @@ pub(crate) const UNKNOWN: [Unknown; 8] = [
 /// The processes of the methods of the twentieth century that are drawn as
 /// kinds of their own (`Kind::PowerStation`, `ElectricalWorks`,
 /// `ChemicalPlant`), in the same form: they are the game's overlay's
-/// (data/game.toml), not the port's content that `Process::standard` reads,
+/// (data/content.toml's stages 1 and on), not stage 0, which `Process::standard` reads,
 /// so the lab and the tests take them from here and draw them without a run.
-/// The station and the electrical works are stage 6's as data/game.toml has
+/// The station and the electrical works are stage 6's as data/content.toml has
 /// them on 19 November 2026; the nitrogen works and oil from coal are stage
 /// 7's, as its own branch had them that day, the nitrogen works making
 /// fertiliser at a tenth of its old unit since the land's century. The plant is the `capital` line

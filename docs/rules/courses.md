@@ -61,9 +61,9 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 
 ## Its numbers
 
-`CourseParams`, in `courses.rs`. Off under `default_params()`; `CourseParams::game()` in `game_params()`. It acts only where the traffic is kept (`traffic.enabled`, whose carting wears the ways) and on the new land (whose heights and rivers the courses read).
+`CourseParams`, in `courses.rs`. Off at its `Default`; `CourseParams::game()` in `default_params()`. It acts only where the traffic is kept (`traffic.enabled`, whose carting wears the ways) and on the new land (whose heights and rivers the courses read).
 
-| | port | game | |
+| | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
 

@@ -581,9 +581,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         (r(hi), r(lo))
     };
     let share_of = |t: usize, f: &dyn Fn(&[f64; crate::ages::GROUPS]) -> f64| -> f64 {
-        st.ages.rows.get(t).map_or(0.0, |r| {
+        st.ages.row(t).map_or(0.0, |r| {
             let all: f64 = r.iter().sum();
-            if all > 0.0 { f(r) / all } else { 0.0 }
+            if all > 0.0 { f(&r) / all } else { 0.0 }
         })
     };
     let (old_many, old_few) = halves(&|t| share_of(t, &|r| over(r, 65.0)));
@@ -715,7 +715,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     p.pensioners.resize(T, 0.0);
     p.teachers_want.resize(T, 0.0);
     for t in 0..T {
-        let row = if st.town_active[t] { st.ages.rows.get(t).copied() } else { None };
+        let row = if st.town_active[t] { st.ages.row(t) } else { None };
         let (pu, pe) = match row {
             Some(r) => (pupils(&r, p.school_level), if p.pension_share > 0.0 { over(&r, p.pension_age) } else { 0.0 }),
             None => (0.0, 0.0),

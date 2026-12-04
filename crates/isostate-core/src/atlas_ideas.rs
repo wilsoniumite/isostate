@@ -15,7 +15,7 @@
 //! 1750) or a use of the tasks rule (`Content::tasks.uses`). The list is read
 //! from the content when the command runs, never written here, so an idea
 //! added to the data is drawn the next time. History's year is the data's own
-//! `target` (the tree's in `data/game.toml`, the uses' in `data/tasks.toml`);
+//! `target` (the tree's in `data/content.toml`, the uses' in `data/tasks.toml`);
 //! where the data has none the row says so.
 //!
 //! Each island is played as the lab plays an arm (`edits::play_noting`), with

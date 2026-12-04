@@ -48,6 +48,7 @@ pub mod edits;
 pub mod engel;
 pub mod facts;
 pub mod families;
+pub mod far;
 pub mod firms;
 pub mod frontier;
 pub mod gauges;

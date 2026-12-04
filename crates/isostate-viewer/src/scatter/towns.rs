@@ -637,8 +637,8 @@ pub(super) struct Into<'a> {
 
 /// The houses of the towns for year `k`. In a run whose towns keep their
 /// ground they are laid out from the record of that ground (`kept.rs`, task
-/// A), and what that came to is handed back; a run under the port's rules is
-/// laid out by the density of its town cells, as before.
+/// A), and what that came to is handed back; a run whose towns keep no ground
+/// is laid out by the density of its town cells, as before.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn houses(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, parishes: &[Parish], near_plot: &dyn Fn(f32, f32) -> bool, land: &world::YearLand, into: &mut Into) -> Option<Census> {
     if r.kept() {
@@ -896,8 +896,8 @@ fn cottage(into: &mut Into, r: &Replay, lk: &Look, g: &Ground, height: &dyn Fn(f
     let site = Site::on(ground(g, pl.p.x, pl.p.y), pl.yaw, height);
     let green = &mut into.trees[leaf_group(pl.v)];
     if pl.row.is_none() && houses::villa_plot(year, seed) {
-        // (a run under the port's rules knows no streets to tell its houses of: they are
-        // the houses they always were)
+        // (a run whose towns keep no ground knows no streets to tell its houses of: they
+        // are the houses they always were)
         let v = Villa { plot_width: pl.width, plot_depth: pl.depth, roof, era, upland, street: houses::Street::ALONE, detail, seed };
         houses::villa(into.houses, into.smoke, green, &site, &v, lk);
     } else {
@@ -968,8 +968,8 @@ mod tests {
     /// and its people grow every year but the last, when a fifth of them are
     /// gone. With `kept` the record holds the three layers of town ground
     /// that is kept (when each square joined, its residents, its works);
-    /// without, it is a run under the port's rules, with the same squares of
-    /// town and a density in place of the residents.
+    /// without, it is a run whose towns keep no ground, with the same squares
+    /// of town and a density in place of the residents.
     pub(in crate::scatter) fn made_up(kept: bool) -> Replay {
         let (w, h, ny) = (14usize, 12usize, 7usize);
         let n = w * h;
@@ -1063,7 +1063,7 @@ mod tests {
         r
     }
 
-    /// (task A) The made-up town under the port's rules is drawn as it was
+    /// (task A) The made-up town that keeps no ground is drawn as it was
     /// before the towns kept their ground: the figures are those of the same
     /// town's houses built from the code without the task (main at 85d1d15),
     /// where this test was run with the three layers left out of `made_up`.
@@ -1111,7 +1111,7 @@ mod tests {
         assert_eq!(crate::terrain::patchwork_params(&made_up(true), &g, 0.5, false).town_kept, 1.0);
     }
 
-    /// The houses of the made-up town under the port's rules in its first
+    /// The houses of the made-up town that keeps no ground in its first
     /// year and its sixth: vertices, indices, and the sums of the vertices'
     /// three coordinates to the nearest whole number.
     const PORT_TOWN: [(usize, usize, [i64; 3]); 2] = [(7156, 10560, [37670, 2086, 38931]), (47639, 71547, [253890, 14575, 259799])];

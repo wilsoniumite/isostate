@@ -30,7 +30,8 @@
 //!   heard of one passes it on at a fifth of the rate (`hearsay`). So the canal
 //!   age moves across the island at the pace canals are dug. The know-how is
 //!   kept here and not in the content's list of inventions, so that the canals
-//!   are the same canals under the port's rules and the game's, and so that
+//!   are the same canals at every stage of the content (and were under the
+//!   port's rules and the game's, until 3 December 2026), and so that
 //!   switching them on or off leaves the dates of every other invention where
 //!   they were.
 //!

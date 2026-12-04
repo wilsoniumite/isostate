@@ -111,7 +111,8 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
     sim
 }
 
-/// The switches are off under the port's rules and left out of its file.
+/// The switches are on under the game's rules, and, off, left out of the
+/// parameters' file.
 /// Island 7 to 1900 is the same island with them on and off, to the bit; on
 /// from there to 1906, money is conserved every month, the cost graph has its
 /// railway as a layer of its own from 1902, some square is reached off a

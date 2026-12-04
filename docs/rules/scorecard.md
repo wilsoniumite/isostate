@@ -154,8 +154,8 @@ names and gives no number, and the pass reads with every stage without an aim:
   prices page measured them with its own probe.
 - Iron and rails no longer cycling with a period of a few years (PLAN.md 1.2).
   No number is given; read `price_swing_iron` and `price_swing_rails`.
-- 150 years in under 15 seconds (PLAN.md 1.1). Set for the port's rules,
-  and a run under the game's rules does more. `cpu_seconds` and
+- 150 years in under 15 seconds (PLAN.md 1.1). Set for the port's rules
+  (the model as it first stood), and a run under the game's rules does more. `cpu_seconds` and
   `seconds` are read without an aim: a search over the economy's numbers
   should not be steered by the machine.
 - Two to four items a decade in the major feed (PLAN.md 1.4). The chronicle's

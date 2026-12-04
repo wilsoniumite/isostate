@@ -16,9 +16,9 @@ only considers pairs of towns, and by the 1850s every pair is joined;
 then are all on the line. Meanwhile three fifths of what the country carts
 starts more than a cell from any track, and the whole network has cost two to
 four per cent of one year's output, where Britain's cost about forty. (These
-are the port's numbers, dx-rail's and the first sweeps'. The port's rules are
-held byte for byte by `tests/golden.rs`, so they still stand, but they were
-not measured again for this page.)
+are the port's numbers, dx-rail's and the first sweeps'. The port's rules were
+held byte for byte by `tests/golden.rs` until 3 December 2026, when both went,
+and these numbers were not measured again for this page.)
 
 ## What the game's promoters do
 

@@ -171,7 +171,7 @@ and each arm's `facts.csv` and `annual.csv` set against the control's, island by
 
 Twenty-two ideas and uses of the content cannot be found before a year (`found_after`), 1895 to 2030. They stay:
 machines that learn (step 4 of the order of work toward a stable core) replace them with a cause. In
-`data/game.toml`: offices (1901), the steel-frame builders (1901), hospitals and homes of care (1908), managed
+`data/content.toml`: offices (1901), the steel-frame builders (1901), hospitals and homes of care (1908), managed
 woodland (1895), the moving line (1908), the automatic machine (1952), the industrial robot (1978), the line that
 runs itself (2030), the motor vehicle (1905). In `data/tasks.toml`: the hoist (1901), the electric drive (1901),
 the tractor (1915), the cutter (1920), the combine (1935), office machines (1901), office computing (1960),

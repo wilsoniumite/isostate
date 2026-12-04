@@ -497,7 +497,7 @@ counts the wages that run away and the hungry years.
 
 The scripted players (`examples/bots.rs`, seeds 1, 2, 3 and 7, four
 strategies each) all play a whole game under these rules without a failure.
-Set beside the same games under the port (`--rules port`), in millions in
+Set beside the same games under the port (`--rules port`, as it then was), in millions in
 1900 on seeds 1, 2, 3 and 7:
 
 | player | port | with people | place among the six, with people |
@@ -825,9 +825,9 @@ is.
 - **What the probe's crash was.** It was not reproduced on its own branch.
   What was found instead is the thing it was the far end of: prices and
   expectations that did not go with cells (see Why). With that mended a town
-  planted on two cells is poor and quiet. The port still does it, and any
-  mechanism that moves catchments under the port's rules (a railway, a canal)
-  will meet it there.
+  planted on two cells is poor and quiet. With the people's rule off it still
+  happens, and any mechanism that moves catchments with that rule off (a
+  railway, a canal) will meet it there.
 - **Prices are set by rule on one day a year.** When a district changes
   market the market's prices, expected prices and wage are set to averages,
   not found by trade. It is the same kind of thing as the port copying a
