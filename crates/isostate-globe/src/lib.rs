@@ -11,8 +11,9 @@
 //! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
 //! that wear, the ice flowing and carving and the sea falling and rising (`ice`);
 //! stage 4c rivers that wander among their ways down, the ice read at 500 m,
-//! and one climate run on the land as it stands through every phase.
-//! It depends on no crate of ours,
+//! and one climate run on the land as it stands through every phase; stage 5a
+//! the played area laid flat on the core's grid, as plain data the core can
+//! take in (`flat`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
