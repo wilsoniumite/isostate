@@ -878,9 +878,11 @@ struct Piece {
     surface: f32,
 }
 
-/// Half a knight's move, in squares (the square root of five over two): no
-/// gap of a piece is longer.
-const HALF_STEP: f32 = 1.118_034;
+/// Half the search's longest step (a knight's move), in squares: no gap of a
+/// piece is longer.
+fn half_step() -> f32 {
+    STEPS.iter().map(|&(x, y)| (x as f32).hypot(y as f32)).fold(0.0, f32::max) / 2.0
+}
 
 /// The earth of a sample whose formation stands `d` metres below the ground
 /// (negative: above it, a bank), for `w` metres of way: the formation's
@@ -1082,7 +1084,7 @@ impl Field {
         let cw = &self.carter;
         let f = FINE as f32;
         let dist = (q.0 - p.0).hypot(q.1 - p.1);
-        let n = ((dist * f / HALF_STEP - 1e-3).ceil() as usize).max(2);
+        let n = ((dist * f / half_step() - 1e-3).ceil() as usize).max(2);
         let len = dist / n as f32;
         let mut pc = Piece { gaps: vec![len * CELL_M; n], ..Piece::default() };
         let mut prev = 0;
