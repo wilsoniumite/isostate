@@ -8,7 +8,7 @@
 //! carry exactly the books' figures. Each box's worth in and out is the sum of
 //! its ribbons, no more than the budget of boxes stands by name, the columns
 //! run from the sources on the left to the sinks on the right, and every word
-//! is a word. Before a year has closed, under the port's rules (no books), and
+//! is a word. Before a year has closed, with the books switched off, and
 //! for a town that is not there, the question is refused in a sentence.
 //!
 //! The case leans on one rule's switch, `accounts.enabled` (the books the
@@ -130,8 +130,13 @@ fn a_towns_making_balances_good_by_good_and_carries_the_books_figures() {
 
 #[test]
 fn without_the_books_the_making_is_refused_in_a_sentence() {
-    // the port's rules keep no books
-    let mut g = Game::under(Rules::Port, 7, 6, 0);
+    // a game begun with the books switched off (until 3 December 2026, the
+    // port's rules, which kept none)
+    let mut g = Game::under(Rules::Game, 7, 6, 0);
+    let mut P = g.sim.params.clone();
+    P.accounts.enabled = false;
+    P.gauges.enabled = false;
+    g.sim = isostate_core::sim::start(&P, Rules::Game.content());
     while g.sim.year < 1752 {
         if g.month().expect("a month is played") {
             g.turn();

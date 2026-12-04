@@ -2057,7 +2057,8 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         ("money", "The island's money", &pounds, &pounds),
     ];
     // what a wage buys is the linked wage over its 1750 figure (the chained one in a run without
-    // it); a run with neither (the port's rules) keeps the fixed basket of 1750, and says so
+    // it); a run with neither (an older record, or `linked.enabled` and `engel.enabled` both off) keeps the fixed
+    // basket of 1750, and says so
     let chained = crate::work_charts::true_wage(r, span.as_ref().map(|sp| (sp.first, sp.n)));
     let made = crate::work_charts::made_a_head(r, span.as_ref().map(|sp| (sp.first, sp.n)));
     for (name, label, now, side) in rows {

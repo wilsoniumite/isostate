@@ -1,6 +1,6 @@
 //! The state's purse: a treasury that balances by rule, one tax on pay, and
 //! two programmes, schools and pensions, under a book of acts the island meets
-//! by itself. Not in the Python; `docs/rules/state.md` is the longer account.
+//! by itself. `docs/rules/state.md` is the longer account.
 //!
 //! - **The treasury** is a purse like any other: `econ::money_total` counts it,
 //!   and every flow in or out of it is a transfer with a household purse in the
@@ -95,6 +95,8 @@ pub struct StateParams {
     pub university_hands: f64,
     /// Rooms a student: units of building work standing.
     pub university_rooms: f64,
+    /// The default book meets no act before this year (`book::FROM`, 1900).
+    pub book_from: i64,
 }
 
 impl Default for StateParams {
@@ -115,6 +117,7 @@ impl Default for StateParams {
             university_years: 3.0,
             university_hands: 0.15,
             university_rooms: 60.0,
+            book_from: book::FROM,
         }
     }
 }
@@ -128,7 +131,7 @@ impl StateParams {
 
 /// The book's acts, as the design dates and conditions them.
 pub mod book {
-    /// No act is met before this year.
+    /// No act is met before this year, unless `state.book_from` says otherwise.
     pub const FROM: i64 = 1900;
     /// Schools: the towns hold this share of the people.
     pub const SCHOOLS_TOWNS: f64 = 0.30;
@@ -578,9 +581,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         (r(hi), r(lo))
     };
     let share_of = |t: usize, f: &dyn Fn(&[f64; crate::ages::GROUPS]) -> f64| -> f64 {
-        st.ages.rows.get(t).map_or(0.0, |r| {
+        st.ages.row(t).map_or(0.0, |r| {
             let all: f64 = r.iter().sum();
-            if all > 0.0 { f(r) / all } else { 0.0 }
+            if all > 0.0 { f(&r) / all } else { 0.0 }
         })
     };
     let (old_many, old_few) = halves(&|t| share_of(t, &|r| over(r, 65.0)));
@@ -649,7 +652,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // ---- the book: the acts met this year
     let (towns, old, baskets) = island_now(st);
     let p = &mut st.purse;
-    if sp.book == Book::Default && year >= book::FROM {
+    if sp.book == Book::Default && year >= sp.book_from {
         let mut said: Vec<(String, String)> = Vec::new();
         if p.schools_step == 0 && towns > book::SCHOOLS_TOWNS
             || (1..3).contains(&p.schools_step) && year >= p.schools_year + book::GENERATION
@@ -712,7 +715,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     p.pensioners.resize(T, 0.0);
     p.teachers_want.resize(T, 0.0);
     for t in 0..T {
-        let row = if st.town_active[t] { st.ages.rows.get(t).copied() } else { None };
+        let row = if st.town_active[t] { st.ages.row(t) } else { None };
         let (pu, pe) = match row {
             Some(r) => (pupils(&r, p.school_level), if p.pension_share > 0.0 { over(&r, p.pension_age) } else { 0.0 }),
             None => (0.0, 0.0),

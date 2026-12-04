@@ -89,7 +89,7 @@ a town 30, a works 26. Threes: there is no 28, on the island 22, the year's turn
 
 ## What reads well already
 
-- The names of goods and kinds of works (`data/content.toml`, `data/game.toml`): Bloomery,
+- The names of goods and kinds of works (`data/content.toml`): Bloomery,
   Colliery, Coke blast furnace, Town gas. Short, real, and each has an encyclopedia article.
 - The Markets panel: a name, a bar and a number on each row.
 - Short empty states: "Nothing yet. Press play."

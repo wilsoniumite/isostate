@@ -2,10 +2,10 @@
 //! families, `live_year` after every year, then the time it took and a short
 //! table of the families and how much of the economy they own.
 //!
-//!     cargo run -p isostate-core --release --example live [--rules port|game] [N_FAMILIES] [END_YEAR]
+//!     cargo run -p isostate-core --release --example live [--rules game] [N_FAMILIES] [END_YEAR]
 //!
-//! The run is under the game's rules (`game_params`, `game_content`), as the
-//! viewer's is; `--rules port` runs the port of the Python instead. The
+//! The run is under the game's rules (`default_params`, `default_content`), as the
+//! viewer's is. The
 //! argument parsing is that small: `--rules X` anywhere, the other arguments
 //! in order.
 #![allow(non_snake_case)]
@@ -20,7 +20,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--rules" {
-            rules = args.next().as_deref().and_then(Rules::parse).expect("--rules port or --rules game");
+            rules = args.next().as_deref().and_then(Rules::parse).expect("--rules game");
         } else {
             rest.push(a);
         }

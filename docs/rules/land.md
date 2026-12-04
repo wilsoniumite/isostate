@@ -1,6 +1,6 @@
 # Land: an island made by water
 
-A second way of making the island. Not in the Python. The switch is
+A second way of making the island. The switch is
 `land.enabled`; the code is `landform.rs` (the plan of an island and the
 erosion), `landwater.rs` (rain, lakes, flow, river courses) and
 `landcells.rs` (the `World` the economy runs on, and what is kept for the
@@ -813,8 +813,8 @@ it (no run failed, and a run took as long), the viewer drew its ground,
 rivers and lakes, and the crossings acted on it alone; what stood in the way
 was plumbing. That was done with the switch:
 
-- `game_params()` sets `P.land = LandParams::game()`. The port's rules do not
-  change, and the port's golden test is untouched.
+- `game_params()` (since 3 December 2026 `default_params()`) set `P.land = LandParams::game()`. The port's rules did not
+  change, and the port's golden test was untouched.
 - **Saves say their land, always.** The save's layout is 3, and every save
   writes `"land": true` or `"land": false`. A save without the line was made
   before the switch, in layout 1 or 2, on the old island, and is played

@@ -248,6 +248,7 @@ fn same(a: &Table, b: &Table, when: &str) {
         ("second land class", &ra.mix_b, &rb.mix_b),
         ("their shares", &ra.mix_s, &rb.mix_s),
         ("towns standing", &ra.town_active, &rb.town_active),
+        ("the land's workers", &ra.holds.hands, &rb.holds.hands),
     ] {
         assert!(x == y, "{when}: {name} differs");
     }
@@ -652,7 +653,7 @@ fn the_thread_tells_the_rules_and_a_rule_set_by_hand_is_in_its_next_answer() {
     }
     assert!(!before.unfound.is_empty());
     let growth = |now: &RulesNow| now.entries.iter().find(|e| e.name == "money.growth").cloned().unwrap();
-    let game = isostate_core::params::game_params().money.growth;
+    let game = isostate_core::params::default_params().money.growth;
     assert_eq!(growth(&before).value.as_f64(), Some(game));
     assert!(a.order("by_hand", Cmd::ByHand(Edit::Rule { name: "money.growth".into(), value: serde_json::json!(0) })), "{}", a.said);
     assert!(a.said.starts_with("By hand"), "{}", a.said);

@@ -1,4 +1,4 @@
-//! The state's ways (not in the Python; docs/rules/highways.md): from 1909 the
+//! The state's ways (docs/rules/highways.md): from 1909 the
 //! treasury betters the ways between the large towns into trunk roads with
 //! their fords bridged (`highways.trunk`), and from 1920 bypasses a town on
 //! one or widens its high street where what they save pays (`highways.bypass`).
@@ -35,8 +35,8 @@ fn island(on: bool, end: i64) -> Sim {
     sim::start(&P, rules.content())
 }
 
-/// The switches are off under the port's rules and left out of its file, and
-/// on under the game's. Island 7 to the end of 1909 is the same island with
+/// The switches are on under the game's rules, and, off, left out of the
+/// parameters' file. Island 7 to the end of 1909 is the same island with
 /// them on and off, to the bit (the first trunk road is put in hand at the end
 /// of 1909 at the soonest). On from there to 1935: money is conserved every
 /// month and the books balance every year; a trunk road is open; every square
@@ -46,11 +46,13 @@ fn island(on: bool, end: i64) -> Sim {
 /// is never below nothing.
 #[test]
 fn island_7_stands_to_1909_and_the_state_builds_after() {
-    let port = default_params();
-    assert!(port.highways == HighwayParams::default() && !port.highways.trunk && !port.highways.bypass);
-    assert!(!serde_json::to_string(&port).unwrap().contains("highways"), "the port's file says nothing of the state's ways");
+    // (until 3 December 2026 the port's rules had it off)
+    let mut port = default_params();
+    port.highways = HighwayParams::default();
+    assert!(!port.highways.trunk && !port.highways.bypass);
+    assert!(!serde_json::to_string(&port).unwrap().contains("highways"), "off, the file says nothing of the state's ways");
     assert_eq!(Rules::Game.params().highways, HighwayParams::game());
-    assert_eq!((highways::TRUNK_FROM, highways::BYPASS_FROM), (1909, 1920));
+    assert_eq!(highways::TRUNK_FROM, 1909);
     let (mut on, off) = std::thread::scope(|s| {
         let a = s.spawn(|| {
             let mut sim = island(true, 1935);

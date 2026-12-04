@@ -2,7 +2,7 @@
 //! (`docs/rules/towns.md`): how many cells the towns stand on, how often a cell
 //! comes and goes, where the works' hands are, and what the ground pays.
 //!
-//!     cargo run -p isostate-core --release --example towns_census -- [--rules port|game]
+//!     cargo run -p isostate-core --release --example towns_census -- [--rules game]
 //!         [--families N] [--set JSON] [--town NAME] [SEED ...]
 //!
 //! `--set` takes a JSON object of parameter overrides, laid over the chosen
@@ -209,7 +209,7 @@ fn census(P: &Params, C: Content, town: Option<&str>) -> Census {
 }
 
 fn main() {
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut families = 0usize;
     let mut set: Option<String> = None;
     let mut town: Option<String> = None;
@@ -217,7 +217,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             "--town" => town = Some(args.next().expect("--town NAME")),

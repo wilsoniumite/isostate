@@ -1,8 +1,8 @@
 # Machines that tend: the line, the automatic machine and the robot
 
-Not in the Python. Four `[[use]]` of `data/tasks.toml` and four ideas of the
-tree in `data/game.toml`, behind one switch, `tasks.tending`. It is **off under
-the port's rules and off under the game's rules too**: it was built to be
+Four `[[use]]` of `data/tasks.toml` and four ideas of the
+tree in `data/content.toml` (stage 6), behind one switch, `tasks.tending`. It is **off under
+the game's rules**: it was built to be
 switched on if it lifted the wage of 2050 over 1970's to 1.20 on islands 1 to 8,
 and it lifts it from 1.07 to 1.13, while the hands it frees go to the carts and
 the fields and the towns' share of people falls by seven points ("Why it stands
@@ -113,7 +113,7 @@ the class), so dearer towns take more.
 ## How each is found
 
 **By the tree's own rules.** Each machine waits on an idea of the tree
-(`idea` in the file), an invention of stage 6 in `data/game.toml`, found as
+(`idea` in the file), an invention of stage 6 in `data/content.toml`, found as
 every invention is: a hazard each year that rises as the island's making of
 the goods it names passes their threshold ([tree.md](tree.md)), in the town
 that made most of them, and spread between towns along the roads. The use is

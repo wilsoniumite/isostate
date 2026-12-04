@@ -3,7 +3,7 @@
 Gauges read off the books: what share of the island's income and of its
 spending goes to work, what the plant worn out does to that share, a floor
 under it, the labour inside a machine, what a wage buys of made goods and of
-the land's, and who owns the works and the land. Not in the Python. The
+the land's, and who owns the works and the land. The
 switch is `gauges.enabled`, which needs `accounts.enabled`; the code is
 `gauges.rs`, one marked call each in `sim.rs` (to make ready and at the
 year's end), `observer.rs`, `facts.rs`, `record.rs` and `live.rs`, and one
@@ -214,7 +214,7 @@ families, set beside the same sweep of `main` before the gauges: "of the 624
 facts both have, the seconds aside, 0 differ". The game's golden test moves
 `books` and `run.bin` (the gauges' series and their years in the header)
 and holds `economy` and `news`; with the gauges switched off in
-`game_params()` it holds all four.
+the game's parameters it held all four (when this was written, in November 2026).
 
 **On the island as it is**, seeds 1 to 8, six families, as run on 19
 November 2026 (the mean across seeds, then the least and greatest):

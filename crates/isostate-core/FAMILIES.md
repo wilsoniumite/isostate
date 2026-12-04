@@ -4,13 +4,13 @@ The company half of the family game, in the core: families that own works and
 land and grow through their people; the player's family, which chooses only
 from short lists; rival AI families that play by the same rules; and a live
 API so the viewer can run the simulation in a background thread and draw each
-year as it is simulated. None of it is in the Python.
+year as it is simulated.
 
 Everything is off by default. With `n_families = 0` the state has no families
 and no owner tables, every hook returns at once, and a run is byte for byte the
-same as the port of the Python (checked: `series_monthly.csv`, `events.json`,
+same as the port's run (checked: `series_monthly.csv`, `events.json`,
 `params.json` and `run.bin` are identical apart from the date in the header,
-and all parity tests pass unchanged). Turn families on with `n_families` in the
+and the golden test, `tests/golden.rs`, holds it). Turn families on with `n_families` in the
 parameters, or `isostate-core run --families 6`.
 
 ## The design in brief
@@ -98,7 +98,7 @@ parameters, or `isostate-core run --families 6`.
 
 ## A family's works under the game's rules
 
-The design above was written under the port's rules, where every new works is
+The design above was written under the port's rules (the model as it first stood, gone since 3 December 2026), where every new works was
 two fifths of its trade's usual size and all a family chooses is what and
 where. A game is played under the game's rules, and there works have a life
 cycle (`docs/rules/works.md`, `src/works.rs`). It changes three things for a
@@ -222,7 +222,7 @@ live`, run on 12 November 2026 with the mines and the canals in).
 
 The tables and the worries in the rest of this page were measured under the
 port's rules, before the game's rules existed. `examples/bots.rs` and
-`examples/live.rs` now play the game's rules unless given `--rules port`. The
+`examples/live.rs` now play the game's rules, the only rules. The
 scripted players under the game's rules are in `docs/rules/works.md` ("The
 scripted players" and "In company with the rest of the game"),
 `docs/rules/towns.md` ("In company, after the merge") and
@@ -305,8 +305,8 @@ and the succession (0.3), and their first works of each kind (0.35).
 ## Is there a game? (v2)
 
 This section and the three after it were measured on 9 November 2026, under
-what are now the port's rules. `examples/bots.rs --rules port` plays them
-today, and `docs/rules/works.md` has a later table of it beside the game's.
+what became the port's rules (gone since 3 December 2026), and
+`docs/rules/works.md` has a later table of them beside the game's.
 What changes under the game's rules is in "A family's works under the game's
 rules" above.
 

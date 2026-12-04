@@ -1,6 +1,6 @@
 //! The state's ways: the treasury buys road-making, trunk roads between the
-//! large towns, and a bypass where the through traffic pays for one. Not in the
-//! Python (`docs/rules/highways.md`).
+//! large towns, and a bypass where the through traffic pays for one
+//! (`docs/rules/highways.md`).
 //!
 //! After 1900 the builder of main roads is the state (docs/designs/ways.md, part
 //! 4), and the state counts everybody's time. Two rules, each behind a switch
@@ -22,7 +22,7 @@
 //!   that save `HURDLE` a year on their cost, best first, as far as the year's
 //!   budget for works goes. A trunk road is bettered in place, on the old
 //!   road's squares, and no trunk road fords a river.
-//! - **Bypasses** (`highways.bypass`, from `BYPASS_FROM`). For each town a
+//! - **Bypasses** (`highways.bypass`). For each town a
 //!   finished trunk road passes through, the state prices two cures for the
 //!   town's stretch of it, the high street the trunk road was not bettered
 //!   through: a way round over the cheapest squares outside every town's
@@ -65,33 +65,34 @@ use crate::transport as tr;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HighwayParams {
-    /// From `TRUNK_FROM` the treasury betters the ways between the large towns
+    /// From `trunk_from` the treasury betters the ways between the large towns
     /// into trunk roads, where the traffic pays for them.
     pub trunk: bool,
-    /// From `BYPASS_FROM` the treasury bypasses a town a trunk road passes
-    /// through, or widens its high street, where what it saves pays.
+    /// The treasury bypasses a town a trunk road passes through, or widens
+    /// its high street, where what it saves pays.
     pub bypass: bool,
+    /// The first year at whose end a trunk road may be put in hand (not read
+    /// under `lorry.from_motor`, when it is the motor vehicle's find).
+    pub trunk_from: i64,
 }
 
 impl Default for HighwayParams {
     /// Off: what the port runs with.
     fn default() -> HighwayParams {
-        HighwayParams { trunk: false, bypass: false }
+        HighwayParams { trunk: false, bypass: false, trunk_from: TRUNK_FROM }
     }
 }
 
 impl HighwayParams {
     /// The game's: both on.
     pub fn game() -> HighwayParams {
-        HighwayParams { trunk: true, bypass: true }
+        HighwayParams { trunk: true, bypass: true, ..HighwayParams::default() }
     }
 }
 
-/// The first year at whose end the state puts a trunk road in hand: the year
-/// of Britain's Road Board.
+/// The first year at whose end the state puts a trunk road in hand, unless
+/// `trunk_from` says otherwise: the year of Britain's Road Board.
 pub const TRUNK_FROM: i64 = 1909;
-/// The first year at whose end a bypass may be put in hand.
-pub const BYPASS_FROM: i64 = 1920;
 /// What a square of trunk road costs to pass, against 0.3 for a turnpike: a
 /// wider, graded, surfaced road with its fords bridged.
 pub const TRUNK_MULT: f64 = 0.2;
@@ -553,10 +554,14 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     }
     let mut room = budget - in_hand(st);
     let mut started = false;
-    if P.highways.trunk && year >= TRUNK_FROM {
+    // trunk roads from their year, or from the motor vehicle's find (`lorry.from_motor`)
+    let trunk_due = if P.lorry.from_motor { crate::lorry::motor_found(st, C, year) } else { year >= P.highways.trunk_from };
+    if P.highways.trunk && trunk_due {
         plan_trunk(st, C, P, year, budget, &mut room, &mut started);
     }
-    if P.highways.bypass && year >= BYPASS_FROM {
+    // bypasses: no year of their own (it never bound: docs/rules/years.md); a
+    // bypass is only for a town a trunk road passes through
+    if P.highways.bypass {
         plan_bypass(st, C, P, year, budget, &mut room, &mut started);
     }
     fund(st, C);

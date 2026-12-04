@@ -1,4 +1,4 @@
-//! Hands and machines in the works (not in the Python; docs/rules/tasks.md).
+//! Hands and machines in the works (docs/rules/tasks.md).
 //! With the switch off the golden test (tests/golden.rs) covers that the port
 //! did not move.
 //!
@@ -24,7 +24,7 @@ use isostate_core::*;
 const END: i64 = 1925;
 
 fn params(on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(END);
@@ -37,17 +37,20 @@ fn params(on: bool) -> Params {
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), game_params());
-    assert_eq!(port.tasks, TasksParams::default());
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut port = default_params();
+    port.tasks = TasksParams::default();
     assert!(!port.tasks.enabled && game.tasks.enabled);
     assert!(!serde_json::to_string(&port).unwrap().contains("\"tasks\""));
-    // only the game's content has the classes
-    assert!(default_content().tasks.is_empty());
+    // the file of content alone has no classes: they are laid from data/tasks.toml
+    assert!(isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap().tasks.is_empty());
+    assert!(!default_content().tasks.is_empty());
     let C = content(&game);
     assert_eq!(C.tasks.method.len(), C.M);
     assert!(C.tasks.closed[tasks::PRESENCE] && C.tasks.spread[tasks::PRESENCE].is_empty());
@@ -98,7 +101,7 @@ fn the_switch_is_off_under_the_port_and_on_in_the_game() {
 #[test]
 fn the_drive_is_laid_only_with_its_goods() {
     let at = |stage: u32| {
-        let mut P = game_params();
+        let mut P = default_params();
         P.tree.stage = stage;
         content(&P)
     };
@@ -141,7 +144,7 @@ fn the_drive_is_laid_only_with_its_goods() {
 /// `replaces`, and a use whose goods are missing, read from a file of their own.
 #[test]
 fn a_use_replaces_another_where_it_is_laid() {
-    let C = content(&game_params());
+    let C = content(&default_params());
     let head = "[tasks]\nclasses = [\"haul\", \"tend\", \"clerk\", \"judge\", \"presence\"]\nclosed = [\"presence\"]\n[tasks.spread]\nhaul = [[0.0, 0.3], [1.0, 100.0]]\n";
     let one = |name: &str, on: &str, good: &str, replaces: &str| {
         format!(
@@ -257,24 +260,20 @@ fn island_7_to_1925() {
         assert!(last.held[tasks::HAUL] > 0.0 && last.book > 0.0, "{last:?}");
         save::check(&s)
     });
-    let check_of = |P: Params, C: Content| {
-        std::thread::spawn(move || {
-            let mut s = sim::start(&P, C);
-            while s.year <= s.end_year {
-                sim::run_year(&mut s).expect("money is conserved every month");
-            }
-            save::check(&s)
-        })
-    };
     let P = params(true);
     let mut empty = content(&P);
-    empty.tasks.uses.clear();
-    empty.tasks.plant_goods.clear();
-    // the motor vehicle, which only the lorry waits on, is then an idea like any other
-    // and would be sought: it is held back past the run, as it is with the lorry off
-    if let Some(t) = empty.tech_name.iter().position(|n| n == "motor_vehicle") {
+    // every idea that only a use waits on (the lorry's motor vehicle, the tending
+    // machines' moving line and the rest) is then an idea like any other and would
+    // be sought, with draws from the tree's own stream: each is held back past the
+    // run, as it is with its rule off. (Until 3 December 2026 holding back the motor
+    // vehicle alone was enough; since the one order of adding, the draws of the
+    // others move the steel frame's find on this island, from 1912)
+    let of_uses: Vec<usize> = (0..empty.NT).filter(|&t| isostate_core::tasks::idea_of_use(&empty, t)).collect();
+    for t in of_uses {
         empty.tech_after[t] = 9999;
     }
+    empty.tasks.uses.clear();
+    empty.tasks.plant_goods.clear();
     let none = check_of(P, empty);
     let off = check_of(params(false), content(&params(false)));
     let (on, none, off) = (on.join().unwrap(), none.join().unwrap(), off.join().unwrap());
@@ -531,14 +530,15 @@ fn starved_of_plant_nothing_is_held() {
 }
 
 /// Office computing (docs/rules/computing.md) stands behind a switch of its
-/// own, `tasks.computing`: off under the port's rules and left out of their
-/// file, on under the game's; it clerks in the works, from the easiest task to
+/// own, `tasks.computing`: on under the game's rules, and, off, left out of
+/// the parameters' file; it clerks in the works, from the easiest task to
 /// the hardest; it is laid only with the content after 1900, whose goods it is
 /// made of; and a use naming a switch the rule does not have is refused.
 #[test]
 fn computing_stands_behind_its_switch() {
-    let (port, game) = (default_params(), game_params());
-    assert!(!port.tasks.computing && game.tasks.computing);
+    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    assert!(game.tasks.computing);
     let mut off = game.clone();
     off.tasks.computing = false;
     let json = serde_json::to_string(&off).unwrap();
@@ -703,16 +703,17 @@ fn computing_off_is_off_and_on_stays_in_reach() {
 }
 
 /// The office machines (docs/rules/tasks.md, "Office machines") stand behind a
-/// switch of their own, `tasks.office_machines`: off under the port's rules
-/// and left out of their file, on under the game's. They clerk in the works,
+/// switch of their own, `tasks.office_machines`: on under the game's rules,
+/// and, off, left out of the parameters' file. They clerk in the works,
 /// from the easiest task to a quarter of the class and no further; they are
 /// made of electrical goods and burn nothing; their find is read per head, and
 /// nothing is found before 1901; and they are laid only with the content after
 /// 1900. Office computing goes on above them in the same class.
 #[test]
 fn office_machines_stand_behind_their_switch() {
-    let (port, game) = (default_params(), game_params());
-    assert!(!port.tasks.office_machines && game.tasks.office_machines);
+    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    assert!(game.tasks.office_machines);
     let mut off = game.clone();
     off.tasks.office_machines = false;
     let json = serde_json::to_string(&off).unwrap();
@@ -833,8 +834,8 @@ fn office_machines_hold_no_more_than_a_quarter() {
 }
 
 /// Models (docs/rules/computing.md, "Models") stand behind a switch of their
-/// own, `tasks.models`: off under the port's rules and left out of their file,
-/// on under the game's. They judge, from the easiest task to the hardest, in
+/// own, `tasks.models`: on under the game's rules, and, off, left out of the
+/// parameters' file. They judge, from the easiest task to the hardest, in
 /// the works and on the seven land sectors, not the carters; they are rented:
 /// no plant, no minders, a cost that is all goods bought each month
 /// (electricity and electrical goods), so the works' table of plant goods is
@@ -842,8 +843,9 @@ fn office_machines_hold_no_more_than_a_quarter() {
 /// laid only with the content after 1900.
 #[test]
 fn models_stand_behind_their_switch() {
-    let (port, game) = (default_params(), game_params());
-    assert!(!port.tasks.models && game.tasks.models);
+    // (on under the game's rules; until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    assert!(game.tasks.models);
     let mut off = game.clone();
     off.tasks.models = false;
     let json = serde_json::to_string(&off).unwrap();

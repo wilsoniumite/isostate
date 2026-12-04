@@ -1,4 +1,4 @@
-//! Carting takes labour (not in the Python; docs/rules/carting.md): the carters
+//! Carting takes labour (docs/rules/carting.md): the carters
 //! come out of each town's supply of hands, measuring alone changes nothing,
 //! money is conserved and a run is deterministic. With the switch off the
 //! golden test (tests/golden.rs) covers that nothing changed.
@@ -44,7 +44,16 @@ fn carting_conserves_money_and_runs_are_deterministic() {
 #[test]
 fn measuring_the_bill_changes_nothing() {
     // with `labor = 0` the bill is added up and nobody is taken off other work
-    let (off, measured) = (run(&params(false, 1.0, 1756)), run(&params(true, 0.0, 1756)));
+    // (played with the people's ages, the state's purse and who works by age
+    // off, which watch the hands: until 3 December 2026 this was the port's run)
+    let quiet = |on: bool, labor: f64| {
+        let mut P = params(on, labor, 1756);
+        P.ages.watch = false;
+        P.state.enabled = false;
+        P.who_works.enabled = false;
+        P
+    };
+    let (off, measured) = (run(&quiet(false, 1.0)), run(&quiet(true, 0.0)));
     for (k, name) in off.state.series.names.iter().enumerate() {
         let (x, y) = (&off.state.series.data[k], &measured.state.series.data[k]);
         assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} moved");
@@ -128,7 +137,12 @@ fn carters_taken_on_by_degrees_do_not_set_the_wage_flipping() {
     // swinging: many carters, few hands for the rest, the wage doubles, the bill
     // buys half the carters, the wage halves, month about. Taken on a quarter of
     // the way each month they do not.
-    let mut at_once = params(true, 1.0, 1789);
+    // the case leans on an island where carters hired at once set the wage
+    // swinging, which the game's other rules damp: it is played with every other
+    // rule off (`params::every_rule_off`), as under the port's rules until 3
+    // December 2026
+    let mut at_once = isostate_core::params::every_rule_off(&params(true, 1.0, 1789));
+    at_once.carting = CartingParams { adjust: 1.0, ..CartingParams::game() };
     at_once.seed = 4;
     at_once.carting.adjust = 1.0;
     let mut by_degrees = at_once.clone();

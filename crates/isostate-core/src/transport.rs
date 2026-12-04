@@ -1,5 +1,4 @@
 //! Movement costs, shortest paths, catchments, delivered-price fields and traffic.
-//! Python: `transport.py`.
 //!
 //! The map is a graph with one node per cell and 8-neighbour edges. Edge cost is
 //! the average cost of the two cells times step length, plus a slope penalty.
@@ -144,15 +143,15 @@ pub fn build_graph(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], 
     build_graph_with(world, road, rail, port_mask, cover, &ROAD_MULT)
 }
 
-/// `build_graph` with a land square's cost by road level given (not in the
-/// Python): the lorry's year (`lorry::road_mult`, docs/rules/lorry.md) cheapens
+/// `build_graph` with a land square's cost by road level given:
+/// the lorry's year (`lorry::road_mult`, docs/rules/lorry.md) cheapens
 /// the squares where it runs. With `ROAD_MULT` it is `build_graph`.
 pub fn build_graph_with(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], cover: &[f64], road_mult: &[f64; 4]) -> Graph {
     build_graph_trains(world, road, rail, port_mask, cover, road_mult, None)
 }
 
-/// `build_graph_with`, and with `handling` given (not in the Python;
-/// docs/rules/haulage.md) the railway a layer of its own: the ground's edges
+/// `build_graph_with`, and with `handling` given
+/// (docs/rules/haulage.md) the railway a layer of its own: the ground's edges
 /// between cells with track cost what the ground costs, and a train runs over
 /// the cells with track (`Graph::train`) at `RAIL_COST` a step, for `handling`
 /// to get on and again to get off. With None it is `build_graph_with`.

@@ -1,6 +1,6 @@
 # Accounts
 
-Books that say who makes, moves, buys and earns what. Not in the Python. The
+Books that say who makes, moves, buys and earns what. The
 switch is `accounts.enabled`; the code is `accounts.rs`, five marked calls in
 `econ::step_month` (and two lines there reshaped, so that the hired managers'
 cuts and the mines' list of who is paid each royalty live long enough to be
@@ -486,7 +486,7 @@ the works' inputs by good are not in the file.
 **From the command line.**
 
 ```bash
-cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules port|game]
+cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules game]
     [--families N] [--end-year Y] [--good iron] [--year 1850] [--town NAME_OR_INDEX]
     [--works] [--island] [--years] [--no-works-books]
 ```

@@ -1,9 +1,9 @@
 # Tree
 
-A deeper production tree, first stage. Not in the Python. The switch is
-`tree.stage`: 0 is the content as it was, 1 lays the first stage of the
-game's overlay, `data/game.toml`, over it, and 6 (the game's) lays the first
-content after 1900 on top, electricity and electrical goods ("After 1900:
+A deeper production tree, first stage. The switch is
+`tree.stage`: 0 is the content as it was (stage 0 of `data/content.toml`), 1
+lays the tree's first stage, from the same file, over it, and 6 (the game's)
+lays the first content after 1900 on top, electricity and electrical goods ("After 1900:
 electricity", below). The code is `tree.rs`, with hooks
 marked "tree" in `content.rs`, `econ::step_month`, `sim.rs`, `land.rs`,
 `observer.rs`, `families.rs`, `names.rs`, `save.rs`, `util.rs` and
@@ -37,27 +37,35 @@ how few they are.
 
 ### The overlay
 
-`data/content.toml` is the Python's file and stays as it is. The game's tree
-is a second file laid over it by name:
+The content is one file, `data/content.toml`, and every entry in it says its
+`stage`. Stage 0 is the port's content, the sixteen goods and methods as the
+Python model had them, each entry whole. The game's tree is the entries of
+stage 1 and on, laid over stage 0 by name (until 4 December 2026 they were a
+second file, `data/game.toml`; the two were joined with no number changed):
 
-- an entry (a good, a method, a sector, an invention, a row of the needs'
-  table) whose name the content already has changes only the keys the overlay
-  writes; a table written (`inputs`, `capital`, `discover`) replaces the
-  content's table whole;
-- a new name is added after the content's own, so the port's goods and
+- an entry (a good, a method, a sector, an invention, a change of the needs'
+  lists or a row of their props) whose name a lower stage already has changes
+  only the keys it writes; a table written (`inputs`, `capital`, `discover`)
+  replaces the old table whole;
+- a new name is added after the old ones, so the port's goods and
   methods keep their places and their numbers;
-- every entry carries `stage`, and `tree.stage` is a ceiling: the entries
-  with a stage no greater are kept. A good of a later stage does not exist,
-  and an input, a line of plant or a threshold that names it is dropped. The
-  stages are numbered in the order they are to be built.
+- `tree.stage` is a ceiling: the entries with a stage from 1 to it are laid.
+  A good of a later stage does not exist, and an input, a line of plant or a
+  threshold that names it is dropped. The stages are numbered in the order
+  they are to be built. A row of `[heat]` is of its good's stage, and the
+  needs' lists of the tree are the `[[services.change]]` entries.
 
-`tree::lay(base, overlay_text, stage)` does it, and says what is wrong with an
-overlay that does not hold together (a new good with no price, a method of a
-family trade that is not one of the six, needs' lists of unequal length).
-Stage 0 lays nothing and returns the content as given.
+`content::default_content` reads stage 0 (`tree::content_of`: an entry that
+says no stage is of stage 0 there, so a content file of the older form, with
+no stages, reads as it always did), and `tree::lay(base, text, stage)` lays the
+stages 1 to `stage` of a file over a content already read (an entry that says
+no stage is of stage 1 there, as in an overlay file of the older form). It says
+what is wrong with an overlay that does not hold together (a new good with no
+price, a method of a family trade that is not one of the six, needs' lists of
+unequal length). Stage 0 lays nothing and returns the content as given.
 
 **Where it is laid.** `sim::start` lays it, on whatever content it is handed,
-as far as `P.tree.stage` says. So `game_content()` is still the port's file
+as far as `P.tree.stage` says. So `default_content()` is still stage 0
 with the machines' changes, the stage is a parameter like any other, and
 `--set tree.stage=0,1` works in a sweep. The price is that a caller who keeps
 a content of its own beside the run's must ask for the laid one
@@ -106,8 +114,8 @@ All of it reads as the port when the content does not say otherwise.
   for up to sixteen; it is 64 now, and the sum is the same sum.
 - **The yearly delivered-price pass** is run only for goods some works buys
   (an input or a fuel); nothing reads the others' fields.
-- **A save's fingerprint** is taken on the content with the overlay laid, so
-  a change to `data/game.toml` shows.
+- **A save's fingerprint** is taken on the content with the tree laid, so
+  a change to any stage of `data/content.toml` shows.
 
 Nothing else assumed sixteen goods, six needs or the port's method names in a
 way that breaks: the record and the live API size their tables from the
@@ -164,7 +172,7 @@ a run is the run without the tree.
 ### Stage 1: what is in the file
 
 Nine goods, making 25; two needs, making 8; 28 methods, making 44; and five
-of the port's methods touched. `data/game.toml` has every number with its
+of the port's methods touched. `data/content.toml` has every number with its
 unit sums; in brief:
 
 | good | made by (the year aimed at) | bought by |
@@ -193,7 +201,7 @@ a real loss.
 Everything the design marks for later stages is out: sites (water, wind,
 harbours), flour, fish and produce, cotton and foreign trade, improvements as
 data, ships. `docs/designs/production-tree-draft.toml` has them written out;
-each waits for an engine change and joins `data/game.toml` when that is
+each waits for an engine change and joins `data/content.toml` when that is
 built.
 
 ## Its numbers
@@ -203,13 +211,13 @@ built.
 | | default | game | |
 |---|---|---|---|
 | `stage` | 0 | 6 | how much of the overlay is laid: every entry with a stage no greater (1 was the game's until the content after 1900, and is the island as it was then) |
-| `file` | "" | "" | an overlay file to read in place of the one built in, for trying numbers without building again |
+| `file` | "" | "" | a file whose stages 1 and on are laid in place of those built in, for trying numbers without building again: a copy of `data/content.toml`, changed, will do (its stage 0 is not read from it) |
 | `seed_trades` | true | true | open 1750 with the new goods' trades in place |
 | `plant_waits` | false | true | households and the works at work are served before orders for plant; acts only with a stage laid |
 | `canal_stone` | 1 | 0.35 | the share of `canals.discover_stone` the canals' first survey waits for; acts only with a stage laid ("In company with the canals", below) |
 
-`--set tree.stage=1 --set tree.plant_waits=true` measures the tree alone under
-the port's rules. Under the game's rules, `--set tree.stage=0` is the game
+`--set tree.stage=1 --set tree.plant_waits=true` measured the tree alone under
+the port's rules until 3 December 2026. Under the game's rules, `--set tree.stage=0` is the game
 without it, to the byte: the other numbers do nothing without a stage.
 
 ## What the sweeps showed
@@ -388,7 +396,7 @@ of it).
 
 ## The fitter
 
-`crates/isostate-core/parity/tree_fit.py SWEEP_DIR [--write]`.
+`crates/isostate-core/tools/tree_fit.py SWEEP_DIR [--write]`.
 
 The thresholds are plain numbers of units, so they are right for one island
 and one set of rules. The proof came at once: the mines made ore a third
@@ -614,7 +622,7 @@ converter 3.3 to 3.8 million, machinery for the machine-tool works 150,000
 to 170,000 and steel 1.7 to 2.0 million, steel for the engineering works 5.8
 to 5.4 million and machinery 1.3 to 1.1 million, services for the new shops
 20 to 18 million, soap and chemicals for the ammonia-soda works 5.6 to 6.2
-million; the rest by a few per cent (`data/game.toml` has them all). On the
+million; the rest by a few per cent (`data/content.toml` has them all). On the
 second sweep the fitter reckons every invention it fits within two years of
 its aim; the two it is told to keep are the shops, four years late, and the
 edge-tool works, four. In the sweep itself every invention is found within
@@ -674,7 +682,7 @@ which are not built. And there is no grid: electricity is not carried between
 towns, so every town that wants it builds its own station.
 
 **The switch is the overlay's stage.** The content after 1900 is numbered on
-from the tree's own five stages, so its entries in `data/game.toml` carry
+from the tree's own five stages, so its entries in `data/content.toml` carry
 `stage = 6`; the tree's stages 2 to 5 have no entries yet, so stage 6 lays
 stage 1 and these and nothing else. `tree::GAME_STAGE` is 6 and the game's
 rules lay it. `--set tree.stage=1` is the island as it was, to the byte: a
@@ -708,7 +716,7 @@ station .30 .50 .05 .15 0, the works .15 .55 .05 .25 0), and names of its own
 ("Glenbrook Electric Light Co.", "Jowett Electrical Co.").
 
 The works are found by thresholds on what the island has made, fitted with
-`parity/tree_fit.py` in two passes as the rest of the tree's were, with a new
+`crates/isostate-core/tools/tree_fit.py` in two passes as the rest of the tree's were, with a new
 `--only` so that stage 1's thresholds are left as written: the electrical
 works on steel (the clock) and machinery, aimed at 1885; the station on
 electrical goods and coal, aimed at 1888.
@@ -831,7 +839,7 @@ month, and a town with no station that has none to buy.
 ## Oil, nitrogen and the land
 
 The second part of stage 6 is the land's twentieth century: oil, two methods
-and an invention in `data/game.toml`, all with `stage = 6`; the tractor and
+and an invention in `data/content.toml`, all with `stage = 6`; the tractor and
 the cutter that run on oil and electricity, in `data/tasks.toml`
 ([tasks.md](tasks.md), "The tractor and the cutter"); and nitrogen and
 breeding in the land machines' table ([machines.md](machines.md), "Nitrogen
@@ -883,14 +891,14 @@ times coal's heat on its own; the half unit of electricity, at about three a
 unit where it is sold, costs as much again as the coal. So oil warms nobody
 and fires no works: it is made for the tractors.
 
-**The thresholds** were fitted with `parity/tree_fit.py`, which now reads the
+**The thresholds** were fitted with `crates/isostate-core/tools/tree_fit.py`, which now reads the
 sweep's own last year (it stopped at 1900, which counted every island that
 had not found an invention by then as finding it in 1905): oil from coal on
 coal made, with electricity kept as a guard; the nitrogen works and breeding
 on chemicals made, the nitrogen works with electricity kept as a guard.
 Electricity is a poor clock: island 4 makes none until the 1920s. On a sweep
 to 2050 (`isostate-core sweep --seeds 1-8 --rules game --families 6
---end-year 2050`, then `python crates/isostate-core/parity/tree_fit.py DIR
+--end-year 2050`, then `python crates/isostate-core/tools/tree_fit.py DIR
 --only oil_from_coal,nitrogen_works,breeding`):
 
 | | aimed at | found, mean of 8 | least .. greatest |
@@ -924,7 +932,7 @@ time on a machine shared with other builds.
 ## Offices and steel frames
 
 The third part of stage 6: the office as a way of making services, and
-building on a steel frame, two methods in `data/game.toml` with `stage = 6`;
+building on a steel frame, two methods in `data/content.toml` with `stage = 6`;
 and the office machines, the first machines for clerks' tasks, in
 `data/tasks.toml` ([tasks.md](tasks.md), "Office machines"). The switch of
 the methods is the overlay's stage, as for the rest of stage 6: `--set
@@ -950,7 +958,7 @@ standing check to 1900 holds by construction: twelve of twelve inside
 clocks every island runs at much the same pace, services and paper for the
 offices, building work and steel for the frames, so that the islands find
 them within a few years of each other, and they were fitted in two passes
-with `parity/tree_fit.py`, which now draws no number before an entry's
+with `crates/isostate-core/tools/tree_fit.py`, which now draws no number before an entry's
 `found_after`, as the engine does. By 1901 the clocks have run out on every
 island and the hazard is near its most, 0.18 a year, so a find comes some
 five years after 1901 on the mean island: the aim, 1906, is the soonest a
@@ -1092,7 +1100,7 @@ gives them their own.
   makes bricks at half their base price, raw brick is 11 per cent of shelter
   and raw stone 7, even rated at a half and a quarter. Builders are still
   8 per cent of hands in 1900 and the quarries under 3.
-- **Under the port's rules the tree alone has more famine news** (4.1 items
+- **Under the port's rules the tree alone had more famine news** (4.1 items
   a run against 2.2 without families, 4.4 against 2.5 with). Under the
   game's rules, with the harvest and people rules, famines fall (0.6
   against 2.6) and dearths rise a little (8.5 against 7.0). I did not trace

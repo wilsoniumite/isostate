@@ -1,5 +1,6 @@
 # The game's golden hashes at landfall (tests/golden_game.rs): seed 7 under
-# game_params() and game_content(), six families, from the landfall start
+# default_params() and default_content() (game_params() and game_content()
+# until 3 December 2026), six families, from the landfall start
 # (--start landfall: one town of 5,000 at a harbour in a corner, with births
 # that answer to free land, hamlets, settlers by ship and the other rules that
 # come with the start; docs/rules/landfall.md), in two eras, hashed exactly as the
@@ -50,10 +51,19 @@
 # Taken: 1901-2050 run.bin on both starts again: a works wants its way within
 # three squares (courses.rs, squares::YARD_REACH), which moves where works
 # stand; the economy, the books and the news hold
-1750-1900 economy  0xef46c76a7eeafd23
-1750-1900 books    0x6d85927f7cc7b723
-1750-1900 news     0x30baf694ae81b223
-1901-2050 economy  0x853e55c74e22e33a
-1901-2050 books    0x1fe6f071e62750d4
-1901-2050 news     0xfb257c2f0a0c7dac
-1901-2050 run.bin  0x539bd8230c53f1d9
+# Taken: One set of rules (night/g-one-rules-b, 3 December 2026): the port's
+# rules went and the game's are the defaults; every sum over the goods and the
+# methods is taken in their order one term at a time, in place of numpy's
+# pairwise order with the goods of the start first, the goods and methods
+# stand in the file's order, and the ledger adds what each market sold in the
+# order it was asked, line by line. The order of adding moves the last digits
+# from 1750, and with them every island.
+# Taken: the record gained a layer of land hands on every land square
+# (people-r); the simulation's hashes did not move
+1750-1900 economy  0xa2d98c16c754527a
+1750-1900 books    0xa82963dc31829477
+1750-1900 news     0xc7dfe65faab95220
+1901-2050 economy  0x22afdc733d9c5c5e
+1901-2050 books    0x45e69661d0487070
+1901-2050 news     0xc63d9009ed14f8f7
+1901-2050 run.bin  0x7721a2efc0720ed1

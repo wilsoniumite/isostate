@@ -25,7 +25,7 @@ fn the_rules_page_lists_the_commons_and_the_roads() {
         assert!(entry.contains(&format!("]({page})")) && entry.contains(&format!("`{switch}`")), "{name}: {entry}");
         assert!(repo().join("docs/rules").join(page).exists(), "{name}'s page {page} is missing");
         // the switch is a setting the sweep's --set takes
-        let set = isostate_core::sweep::set_field(&isostate_core::game_params(), switch, &serde_json::json!(true));
+        let set = isostate_core::sweep::set_field(&isostate_core::default_params(), switch, &serde_json::json!(true));
         assert!(set.is_ok(), "{switch}: {:?}", set.err());
     }
 }

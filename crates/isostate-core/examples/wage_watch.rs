@@ -1,13 +1,15 @@
 //! Does any town's wage run away, and do new towns eat? One line a seed, the
-//! seeds run side by side under the port's rules with or without `people`
-//! (docs/rules/people.md, where these numbers are quoted).
+//! seeds run side by side under the game's rules with or without `people`
+//! (docs/rules/people.md, where these numbers are quoted under the port's
+//! rules, as they were measured before 3 December 2026).
 //!
 //!     cargo run --release -p isostate-core --example wage_watch -- [game] [FAMILIES] [on|off] [FIRST_SEED LAST_SEED]
 //!         [people.NAME=VALUE | MECHANISM.NAME=VALUE]...
 //!
-//! The defaults are six families, `people` on and seeds 1 to 16. With the word
-//! `game` the rest of the game's rules are in force too, and
-//! `carting.enabled=false` takes one of them out again. For each run:
+//! The defaults are six families, `people` on and seeds 1 to 16, under the
+//! game's rules; `carting.enabled=false` takes one of them out. The word
+//! `game` is still taken and changes nothing but the first line printed (it
+//! laid the game's rules over the port's until 3 December 2026). For each run:
 //!
 //! - the town-months in which a town's wage is over four times the middle town's;
 //! - the town-months in which a town's wage moved by half or more from the month
@@ -40,7 +42,7 @@ struct Watch {
 }
 
 fn watch(P: &Params, game: bool) -> Watch {
-    let mut sim = sim::start(P, if game { game_content() } else { default_content() });
+    let mut sim = sim::start(P, if game { default_content() } else { default_content() });
     sim.check_money = true;
     let T = sim.st.T_max;
     let mut w = Watch { least: (f64::INFINITY, String::new()), ..Watch::default() };
@@ -109,7 +111,7 @@ fn main() {
     let on = plain.get(1).map(|s| s.as_str() != "off").unwrap_or(true);
     let first: u64 = plain.get(2).map(|s| s.parse().expect("the first seed")).unwrap_or(1);
     let last: u64 = plain.get(3).map(|s| s.parse().expect("the last seed")).unwrap_or(16);
-    let mut base = if game { game_params() } else { default_params() };
+    let mut base = if game { default_params() } else { default_params() };
     base.n_families = families;
     base.people.enabled = on;
     // a bare NAME is one of people's numbers; MECHANISM.NAME is another mechanism's

@@ -1,7 +1,7 @@
 # Who works, by age: school, the university and the pension take hands out of work
 
-Added on 25 November 2026. Not in the Python. `crates/isostate-core/src/who_works.rs`, switched by
-`who_works.enabled`: off under the port's rules, on under the game's. It acts from 1901 and comes in over
+Added on 25 November 2026. `crates/isostate-core/src/who_works.rs`, switched by
+`who_works.enabled`: on under the game's rules. It acts from 1901 and comes in over
 ten years; to 1900 every town's hands are half its people, as they have always been, and nothing of the
 played century moves.
 
@@ -106,7 +106,9 @@ fewer people in work and as many pensioners and pupils, the rate rises: 0.105 in
 | `who_works.old` | 0.55 | of those 65 and over whom no pension reaches, the share at work |
 | `who_works.pensioned` | 0.08 | of those a pension reaches, the share who work on |
 
-`who_works::FROM` (1901) and `who_works::BLEND_YEARS` (10) are constants. The four shares are the design's
+`who_works.from` (1901 under both sets of rules, `who_works::FROM`) is the first year the rule acts, a
+setting since 3 December 2026 so that it can be set back ([years.md](years.md)); `who_works::BLEND_YEARS`
+(10) is a constant. The four shares are the design's
 table, with one rate for all the working ages where it had a rising one for 25 to 64.
 
 ## What sixteen islands show

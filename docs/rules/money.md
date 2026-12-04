@@ -1,7 +1,7 @@
 # New money issued on the true total
 
-Not in the Python. `crates/isostate-core/src/money.rs`, switched by
-`money.true_total`: off under the port's rules, on under the game's. It is
+`crates/isostate-core/src/money.rs`, switched by
+`money.true_total`: on under the game's rules. It is
 stage 4 of the pass over all the rules (`docs/designs/rules-pass.md`,
 section 4.3), and the fault it mends was measured in
 `docs/probes/tr-money.md`, section 1.

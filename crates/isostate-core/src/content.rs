@@ -1,16 +1,17 @@
 //! Load content (goods, services, sectors, methods, techs) into flat arrays.
 //!
 //! Everything downstream works with integer indices and plain arrays, so this is
-//! the only place that knows about names. Python: `content.py`.
+//! the only place that knows about names.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::mat::Mat;
 
-/// The content file shipped with the repository, embedded at compile time.
+/// The content file shipped with the repository, embedded at compile time: its
+/// stage 0 and the production tree's stages laid over it (docs/rules/tree.md).
 pub const DEFAULT_CONTENT_TOML: &str = include_str!("../../../data/content.toml");
 
 /// The flat tables the simulation reads. Field names follow the Python content dict `C`.
@@ -19,16 +20,8 @@ pub struct Content {
     pub start_year: i64,
     pub end_year: i64,
     pub G: usize,
-    /// The goods every run has from the start: those the content gives no
-    /// `begins`, which come first in the list. The goods after them begin
-    /// later, in a year or with an idea (`good_begins`). A sum over the goods
-    /// adds these in numpy's order and each later good's term after them, one
-    /// at a time (`sum_goods`), so that a good added after today's moves
-    /// nothing while nothing of it is made, bought or held (docs/rules/goods.md).
-    /// It is every good of the port's content, and of the game's as it stood on
-    /// 26 November 2026.
-    pub G_base: usize,
-    /// When each good begins: `Begins::Start` for the first `G_base`.
+    /// When each good begins: `Begins::Start` for a good every run has from the
+    /// start (no `begins` in the file), or a year or an idea (docs/rules/goods.md).
     pub good_begins: Vec<Begins>,
     pub good_name: Vec<String>,
     pub good_label: Vec<String>,
@@ -63,11 +56,6 @@ pub struct Content {
     pub sector_field: Vec<String>,
     pub sector_mine: Vec<bool>,
     pub M: usize,
-    /// The methods that make goods of the start (`G_base`), which come first:
-    /// those of a later good go after them, as their goods do. A sum over the
-    /// methods adds these in numpy's order and the rest after
-    /// (`sum_methods_of`, docs/rules/goods.md). Every method of today's content.
-    pub M_base: usize,
     pub method_name: Vec<String>,
     pub method_label: Vec<String>,
     pub method_out: Vec<usize>,
@@ -139,8 +127,8 @@ pub struct Content {
     /// old towns out anew. 0 where the books already use history's number.
     pub m_ground_history: Vec<f64>,
     /// TASKS (docs/rules/tasks.md): the classes of task and the machines for
-    /// them (`data/tasks.toml`). Empty in the port's content; only
-    /// `game_content` fills it.
+    /// them (`data/tasks.toml`), filled by `default_content`; empty in a
+    /// content read from a file alone.
     pub tasks: crate::tasks::TaskTable,
 }
 
@@ -166,24 +154,22 @@ impl Content {
         }
     }
 
-    /// The sum of `f(g)` over the goods that a good added after today's cannot
-    /// move: the first `G_base` terms in numpy's pairwise order, as every sum
-    /// over the goods has always been taken, then each later good's term added
-    /// on its own (`util::pairwise_sum_from`). With no later goods it is
-    /// `pairwise_sum_by(G, f)` to the last bit.
+    /// The sum of `f(g)` over the goods, in the goods' order, one term at a time
+    /// (`util::sum_in_order`): a good that is nothing in the sum moves it not at
+    /// all, so a good added later moves nothing while nothing of it is made,
+    /// bought or held (docs/rules/goods.md).
     pub fn sum_goods(&self, f: impl Fn(usize) -> f64) -> f64 {
-        crate::util::pairwise_sum_from(self.G_base, self.G, f)
+        crate::util::sum_in_order(self.G, f)
     }
 
     /// `sum_goods` of a slice with a value for each good.
     pub fn sum_goods_of(&self, v: &[f64]) -> f64 {
-        crate::util::pairwise_sum_from(self.G_base, v.len(), |g| v[g])
+        crate::util::sum_in_order(v.len(), |g| v[g])
     }
 
-    /// The same for a slice with a value for each method: the methods of the
-    /// goods of the start in numpy's order, the methods of later goods after.
+    /// The same for a slice with a value for each method.
     pub fn sum_methods_of(&self, v: &[f64]) -> f64 {
-        crate::util::pairwise_sum_from(self.M_base, v.len(), |m| v[m])
+        crate::util::sum_in_order(v.len(), |m| v[m])
     }
 
     /// Whether good `g` has begun by `year` (with the ideas found so far in
@@ -201,7 +187,7 @@ impl Content {
 // The file as it is written. The tree's overlay (`tree.rs`) is laid over these
 // by name, so they are open to the crate; the keys marked "tree" are the ones
 // the port's file never uses.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct RawContent {
     pub(crate) meta: RawMeta,
     pub(crate) services: RawServices,
@@ -212,14 +198,19 @@ pub(crate) struct RawContent {
     pub(crate) tech: Vec<RawMethod>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct RawMeta {
     pub(crate) start_year: i64,
     pub(crate) end_year: i64,
+    /// The stage of the production tree a content written out was laid to
+    /// (docs/rules/tree.md); none (0) for `data/content.toml`, whose stage 0 is
+    /// read and whose tree is laid over it when a run begins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stage: Option<u32>,
     pub(crate) goods: Vec<RawGood>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct RawGood {
     pub(crate) name: String,
     pub(crate) label: String,
@@ -238,14 +229,14 @@ pub(crate) struct RawGood {
 }
 
 /// `begins = 1950` or `begins = "motor_works"`.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub(crate) enum RawBegins {
     Year(i64),
     Idea(String),
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct RawServices {
     pub(crate) names: Vec<String>,
     pub(crate) labels: Vec<String>,
@@ -259,7 +250,7 @@ pub(crate) struct RawServices {
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct RawSector {
     pub(crate) name: String,
     pub(crate) label: String,
@@ -273,7 +264,7 @@ pub(crate) struct RawSector {
 }
 
 /// A threshold is either a number of units or "xN", N years of start-year output.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(untagged)]
 pub(crate) enum Threshold {
     Num(f64),
@@ -281,7 +272,7 @@ pub(crate) enum Threshold {
 }
 
 /// Methods and extra techs share this shape; techs leave the firm fields out.
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub(crate) struct RawMethod {
     pub(crate) name: String,
     pub(crate) label: String,
@@ -318,20 +309,16 @@ pub(crate) struct RawMethod {
     pub(crate) ground_history: Option<f64>,
 }
 
-/// Parse content from TOML text.
+/// Parse content from TOML text: its stage 0 (`tree::content_of`). An entry
+/// that says no stage is of stage 0, so a file with no stages is read whole.
 pub fn content_from_str(text: &str) -> Result<Content, String> {
-    let raw: RawContent = toml::from_str(text).map_err(|e| format!("content: {e}"))?;
-    content_from_raw(&raw)
+    crate::tree::content_of(text)
 }
 
 /// The flat tables from the file as written.
 pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
-    // goods (docs/rules/goods.md): a good that begins later goes after every
-    // good a run has from the start, whatever the file's order, and the later
-    // ones keep their own order among themselves
-    let goods: Vec<&RawGood> =
-        raw.meta.goods.iter().filter(|g| g.begins.is_none()).chain(raw.meta.goods.iter().filter(|g| g.begins.is_some())).collect();
-    let G_base = goods.iter().filter(|g| g.begins.is_none()).count();
+    // goods and methods in the file's order (docs/rules/goods.md)
+    let goods: Vec<&RawGood> = raw.meta.goods.iter().collect();
     let gname: Vec<String> = goods.iter().map(|g| g.name.clone()).collect();
     let gi: HashMap<String, usize> = gname.iter().enumerate().map(|(i, n)| (n.clone(), i)).collect();
     let G = goods.len();
@@ -386,11 +373,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     let fuel_goods: Vec<usize> = (0..G).filter(|&g| heat[g] > 0.0).collect();
 
     let sectors = &raw.sector;
-    // goods (docs/rules/goods.md): the methods that make a good of a later year
-    // or idea go after the others, as their goods do, and keep their order
-    let later = |d: &RawMethod| d.output.as_deref().is_some_and(|o| goods.iter().any(|g| g.name == o && g.begins.is_some()));
-    let methods: Vec<&RawMethod> = raw.method.iter().filter(|d| !later(d)).chain(raw.method.iter().filter(|d| later(d))).collect();
-    let M_base = raw.method.iter().filter(|d| !later(d)).count();
+    let methods: Vec<&RawMethod> = raw.method.iter().collect();
     let M = methods.len();
     let mut m_in = Mat::zeros(M, G);
     let mut m_cap = Mat::zeros(M, G);
@@ -441,7 +424,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         start_year: raw.meta.start_year,
         end_year: raw.meta.end_year,
         G,
-        G_base,
         good_begins,
         good_name: gname.clone(),
         good_label: goods.iter().map(|g| g.label.clone()).collect(),
@@ -469,7 +451,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
         M,
-        M_base,
         method_name: methods.iter().map(|d| d.name.clone()).collect(),
         method_label: methods.iter().map(|d| d.label.clone()).collect(),
         method_out,
@@ -490,7 +471,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_headline: tech_list.iter().map(|(d, _)| d.headline.clone()).collect(),
         tech_story: tech_list.iter().map(|(d, _)| d.story.clone()).collect(),
         // tree
-        stage: 0,
+        stage: raw.meta.stage.unwrap_or(0),
         decay: goods.iter().map(|g| g.decay).collect(),
         stock0: goods.iter().map(|g| g.stock0).collect(),
         traded: goods.iter().map(|g| g.traded.unwrap_or(true)).collect(),
@@ -515,27 +496,30 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     Ok(c)
 }
 
-/// Load content from a TOML file. Python: `content.load_content(path)`.
+/// Load content from a TOML file.
 pub fn load_content(path: &Path) -> Result<Content, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     content_from_str(&text)
 }
 
-/// The content shipped with the repository (`data/content.toml`, embedded at build time).
+/// The content the game is played with: stage 0 of `data/content.toml`
+/// (embedded at build time), with the machines' changes to it and the classes
+/// of task and their machines (`data/tasks.toml`). The tree's stages of the
+/// same file are laid over it when a run starts (`tree::content`).
 pub fn default_content() -> Content {
-    content_from_str(DEFAULT_CONTENT_TOML).expect("embedded data/content.toml is valid")
+    default_content_of(DEFAULT_CONTENT_TOML).expect("embedded data/content.toml is valid")
 }
 
-/// The content a live game is played with: the port's goods, methods and techs,
-/// plus whatever a mechanism that is not in the Python needs (a new good, a new
-/// method). Each such mechanism makes its additions here and nowhere in
-/// `default_content`, which stays the port.
-pub fn game_content() -> Content {
-    let mut c = default_content();
+/// [`default_content`] made from another text in the form of `data/content.toml`:
+/// its stage 0, with the machines' changes and the classes of task. A scratch
+/// copy of the content with a good added among those of stage 0 needs it
+/// (tests/new_good.rs); `tree::lay` of the same text then gives its game.
+pub fn default_content_of(text: &str) -> Result<Content, String> {
+    let mut c = content_from_str(text)?;
     machines_content(&mut c);
     // tasks (docs/rules/tasks.md): the classes of task and their machines
     crate::tasks::fill(&mut c);
-    c
+    Ok(c)
 }
 
 /// MACHINES (docs/rules/machines.md): the content the machines mechanism changes,

@@ -43,12 +43,12 @@ fn main() {
         i += 1;
     }
     let end = *years.iter().max().expect("a year");
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);
     P.ground.enabled = !off;
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     let mut f = std::fs::File::create(&out).expect("the file can be written");
     writeln!(f, "year,town,name,townsfolk,cell,x,y,from_centre,by_way,dens,room,people,floors").unwrap();
     while s.year <= end {

@@ -1,4 +1,4 @@
-//! The rules as a list, for the sandbox's Rules tab (not in the Python; see
+//! The rules as a list, for the sandbox's Rules tab (see
 //! `docs/designs/sandbox.md`, sections 4.6 and 6.6). It only reads.
 //!
 //! [`rulebook`] walks every name the sweep's `--set` can set, in the order of
@@ -26,7 +26,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use crate::edits::{self, SWITCHABLE, SWITCHES};
-use crate::params::{game_params, Params};
+use crate::params::{default_params, Params};
 use crate::sim::Sim;
 
 /// The numbers that matter most, pinned at the head of the tab (section 4.6),
@@ -97,7 +97,7 @@ pub struct Entry {
     pub rule: String,
     /// its value in the run
     pub value: Value,
-    /// its value under the game's rules (`game_params`)
+    /// its value under the game's rules (`default_params`)
     pub game: Value,
     pub kind: Kind,
     /// what a click may set it to, each with why it would be refused, if it would
@@ -349,7 +349,7 @@ fn offers_of(run: &Params, name: &str, kind: Kind, game: &Value) -> Vec<Offer> {
 /// value in `run`, its value under the game's rules and what a click may set
 /// it to. It runs on the simulation's thread between months.
 pub fn rulebook(run: &Params) -> Vec<Entry> {
-    let game: HashMap<String, Value> = flat(&game_params()).into_iter().collect();
+    let game: HashMap<String, Value> = flat(&default_params()).into_iter().collect();
     flat(run)
         .into_iter()
         .filter(|(name, _)| !unread(run, name))

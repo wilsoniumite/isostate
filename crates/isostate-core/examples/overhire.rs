@@ -6,9 +6,9 @@
 //!         [MECHANISM.NAME=VALUE]...
 //!
 //! The defaults are the game's rules under the landlords, six families and
-//! seeds 1 to 16. `port` runs the port's rules, `commons` the other regime,
-//! and `mines.enabled=false` takes a mechanism out (or, over the port, puts
-//! one in).
+//! seeds 1 to 16. `commons` runs the other regime, and `mines.enabled=false`
+//! takes a mechanism out. The word `port` is still taken and changes nothing
+//! but the first line printed: the port's rules went on 3 December 2026.
 //!
 //! The port's labour market looks for each town's wage between half and twice
 //! last month's. When even twice last month's wage leaves more hands wanted
@@ -47,7 +47,7 @@ struct Watch {
 }
 
 fn watch(P: &Params, port: bool) -> Watch {
-    let mut sim = sim::start(P, if port { default_content() } else { game_content() });
+    let mut sim = sim::start(P, if port { default_content() } else { default_content() });
     sim.check_money = true;
     let C = sim.content.clone();
     let T = sim.st.T_max;
@@ -115,7 +115,7 @@ fn main() {
     let first: u64 = plain.get(1).map(|s| s.parse().expect("the first seed")).unwrap_or(1);
     let last: u64 = plain.get(2).map(|s| s.parse().expect("the last seed")).unwrap_or(16);
     let port = has("port");
-    let mut base = if port { default_params() } else { game_params() };
+    let mut base = default_params();
     base.n_families = families;
     base.rent_regime = if has("commons") { RentRegime::Commons } else { RentRegime::Landlords };
     for kv in &sets {

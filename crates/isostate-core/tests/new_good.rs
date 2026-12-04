@@ -8,18 +8,21 @@
 //! Each test here runs an island twice, once on the content as it is and once
 //! with test goods added, and holds the two equal: every fact the sweep takes
 //! and every yearly mean of every series, to the last digit, but those of the
-//! test goods themselves. Under either set of rules, whatever its switches: the
-//! two runs are played under the same rules, so no rule's history is leaned on.
+//! test goods themselves. Whatever the rules' switches: the two runs are played
+//! under the same rules, so no rule's history is leaned on.
 //!
-//! The test goods are eight, so that the sums pass a row of eight in the
-//! port's content (16 goods to 24) and the game's (29 to 37). One opens at its
+//! The test goods are eight, so that the sums would pass a row of eight in
+//! numpy's order (29 goods to 37). Since 3 December 2026 every sum over the
+//! goods is taken one term at a time (`util::sum_in_order`), which a term of
+//! nothing never moves, and these tests hold that too. One opens at its
 //! ceiling, as a good nobody has until it is found does; one does not keep and
-//! is not carried, as electricity; the rest are plain.
+//! is not carried, as electricity; the rest are plain. (Until 3 December 2026
+//! the same was held under the port's rules as well.)
 //!
 //! The default run holds one island of each case, about a run to 2050's time.
-//! The whole proof, islands 1 to 8 to 2050 under both sets of rules and to 1949
-//! with a method of 1950, is one command (some 25 minutes of processor time,
-//! six or seven on the clock with cores to spare):
+//! The whole proof, islands 1 to 8 to 2050 and to 1949 with a method of 1950,
+//! is one command (some 15 minutes of processor time, a few on the clock with
+//! cores to spare):
 //!
 //! ```text
 //! cargo test --profile work -p isostate-core --test new_good -- --ignored --nocapture
@@ -33,12 +36,12 @@
 
 use std::collections::BTreeMap;
 
-use isostate_core::content::{Begins, Content, content_from_str, DEFAULT_CONTENT_TOML};
+use isostate_core::content::{Begins, Content, content_from_str, default_content_of, DEFAULT_CONTENT_TOML};
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, Sim};
 use isostate_core::sweep::{self, Sweep};
-use isostate_core::util::{pairwise_sum_by, pairwise_sum_from};
-use isostate_core::{game_content, game_params, tree};
+use isostate_core::util::{pairwise_sum_by, sum_in_order};
+use isostate_core::{default_content, default_params, tree};
 
 /// The test goods, in the form of a line of `goods`; `begins` is said by the caller.
 fn good_lines(n: usize, begins: &str) -> String {
@@ -88,24 +91,32 @@ story = \"{who} opens a test works at {town}.\"
 
 /// The game's content with the test goods (and the test method) laid with the tree.
 fn game_with(lines: &str, method: bool) -> Content {
-    let mut over = with_goods(tree::GAME_OVERLAY_TOML, lines);
+    let mut over = with_goods(DEFAULT_CONTENT_TOML, lines);
     if method {
         over.push_str(TEST_METHOD);
     }
-    tree::lay(&game_content(), &over, game_params().tree.stage).expect("the overlay with test goods is valid")
+    game_of(&over)
 }
 
-/// The port's content with the test goods.
-fn port_with(lines: &str) -> Content {
-    content_from_str(&with_goods(DEFAULT_CONTENT_TOML, lines)).expect("the content with test goods is valid")
+/// The game's content from a whole text in the form of `data/content.toml`: its
+/// stage 0 as `default_content` makes it, and its tree laid over it.
+fn game_of(text: &str) -> Content {
+    let base = default_content_of(text).expect("the scratch content is valid");
+    tree::lay(&base, text, default_params().tree.stage).expect("the scratch content's tree is valid")
 }
 
 /// A sweep as the command line runs it, on the content given (or the rules' own).
 fn sweep_of(rules: &str, seeds: &str, end: i64, content: Option<Content>) -> Sweep {
-    let args: Vec<String> = ["--out", "unused", "--seeds", seeds, "--rules", rules, "--families", "6", "--end-year", &end.to_string(), "--quiet"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    sweep_from(rules, seeds, end, "settled", content)
+}
+
+/// [`sweep_of`] from a start (`settled` or `landfall`).
+fn sweep_from(rules: &str, seeds: &str, end: i64, start: &str, content: Option<Content>) -> Sweep {
+    let args: Vec<String> =
+        ["--out", "unused", "--seeds", seeds, "--rules", rules, "--families", "6", "--end-year", &end.to_string(), "--start", start, "--quiet"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
     let o = sweep::parse_args(&args).unwrap();
     let mut plan = sweep::plan(&o).unwrap();
     if let Some(c) = content {
@@ -129,6 +140,15 @@ fn same(a: Option<f64>, b: Option<f64>) -> bool {
 /// last digit; those only one has must be the test goods' and methods' own.
 /// Returns the number of numbers set side by side.
 fn hold_equal(what: &str, a: &Sweep, b: &Sweep) -> usize {
+    let (wrong, compared) = differences(a, b);
+    assert!(wrong.is_empty(), "{what}: {} numbers differ, the first: {:#?}", wrong.len(), &wrong[..wrong.len().min(12)]);
+    eprintln!("{what}: {compared} numbers, every one equal");
+    compared
+}
+
+/// What [`hold_equal`] holds: the numbers that differ, and how many were set
+/// side by side.
+fn differences(a: &Sweep, b: &Sweep) -> (Vec<String>, usize) {
     let mut wrong = Vec::new();
     let mut compared = 0;
     let own = |name: &str| name.contains("test_good") || name.contains("test_works");
@@ -137,7 +157,7 @@ fn hold_equal(what: &str, a: &Sweep, b: &Sweep) -> usize {
         let seed = ra.seed;
         let (da, db) = match (&ra.outcome, &rb.outcome) {
             (Ok(x), Ok(y)) => (x, y),
-            (x, y) => panic!("{what}, island {seed}: a run failed: {:?} / {:?}", x.as_ref().err(), y.as_ref().err()),
+            (x, y) => panic!("island {seed}: a run failed: {:?} / {:?}", x.as_ref().err(), y.as_ref().err()),
         };
         let fa: BTreeMap<&str, Option<f64>> = da.facts.facts.iter().map(|f| (f.name.as_str(), f.value)).collect();
         let fb: BTreeMap<&str, Option<f64>> = db.facts.facts.iter().map(|f| (f.name.as_str(), f.value)).collect();
@@ -180,18 +200,15 @@ fn hold_equal(what: &str, a: &Sweep, b: &Sweep) -> usize {
             }
         }
     }
-    assert!(wrong.is_empty(), "{what}: {} numbers differ, the first: {:#?}", wrong.len(), &wrong[..wrong.len().min(12)]);
-    eprintln!("{what}: {compared} numbers, every one equal");
-    compared
+    (wrong, compared)
 }
 
 /// Test goods that begin with the run and nothing makes leave the run as it was.
 fn idle_goods(rules: &str, seeds: &str, end: i64) {
     let lines = good_lines(8, "1750");
-    let with = if rules == "game" { game_with(&lines, false) } else { port_with(&lines) };
-    let base = if rules == "game" { game_with("", false) } else { port_with("") };
+    let with = game_with(&lines, false);
+    let base = game_with("", false);
     assert_eq!(with.G, base.G + 8);
-    assert_eq!(with.G_base, base.G_base);
     let a = sweep_of(rules, seeds, end, Some(base));
     let b = sweep_of(rules, seeds, end, Some(with));
     hold_equal(&format!("{rules} rules, islands {seeds} to {end}, eight idle goods"), &a, &b);
@@ -212,11 +229,6 @@ fn idle_goods_leave_island_2_as_it_was_to_2050_under_the_game() {
 }
 
 #[test]
-fn idle_goods_leave_island_7_as_it_was_under_the_port() {
-    idle_goods("port", "7", 1900);
-}
-
-#[test]
 fn a_good_of_1950_leaves_island_7_as_it_was_to_1949() {
     good_of_1950("7");
 }
@@ -229,40 +241,140 @@ fn proof_idle_goods_leave_islands_1_to_8_as_they_were_to_2050_under_the_game() {
 
 #[test]
 #[ignore]
-fn proof_idle_goods_leave_islands_1_to_8_as_they_were_to_2050_under_the_port() {
-    idle_goods("port", "1-8", 2050);
-}
-
-#[test]
-#[ignore]
 fn proof_a_good_of_1950_leaves_islands_1_to_8_as_they_were_to_1949() {
     good_of_1950("1-8");
 }
 
+// ---------------------------------------------------------------- one good, wherever it stands
+
+/// The game's content with one test good that nothing makes and nothing needs,
+/// written at `place` in the file's list of goods:
+///
+/// - `end`: of stage 6, after care, the last good of all;
+/// - `middle`: of stage 1, before beer, so that every good of the tree after it
+///   moves up one place;
+/// - `start`: of stage 0, before steel, among the sixteen goods of the start.
+///
+/// `begins` is the good's `begins` as written (`1750`, or `"test_works_zero"`
+/// for the idea of its method), or `none` for no `begins` at all, a good of
+/// the start. With `method`, a method that could make it is written too, of
+/// stage 1 and before the masons, the first new method of the tree, so that it
+/// stands in the middle of the methods; it may be found only from 2200, so it
+/// never runs.
+fn one_good(place: &str, begins: &str, method: bool) -> Content {
+    let text = DEFAULT_CONTENT_TOML;
+    let (stage, before) = match place {
+        "end" => (6, None),
+        "middle" => (1, Some("  { name = \"beer\",")),
+        "start" => (0, Some("  { name = \"steel\",")),
+        _ => panic!("place: end, middle or start, not {place:?}"),
+    };
+    let begins = if begins == "none" { String::new() } else { format!("begins = {begins}, ") };
+    let line = format!(
+        "  {{ name = \"test_good_zero\", label = \"Test good\", weight = 1.0, price = 5.0, color = \"#777777\", decay = 0.002, stock0 = 0.0, {begins}stage = {stage} }},"
+    );
+    let mut text = match before {
+        None => with_goods(text, &format!("\n{line}")),
+        Some(b) => {
+            assert!(text.contains(b), "the content has {b:?}");
+            text.replacen(b, &format!("{line}\n{b}"), 1)
+        }
+    };
+    if method {
+        let at = text.find("name = \"masons\"").expect("the masons' method");
+        let at = text[..at].rfind("[[method]]").expect("the masons' [[method]]");
+        let m = TEST_METHOD
+            .replace("name = \"test_works\"", "name = \"test_works_zero\"")
+            .replace("output = \"test_good0\"", "output = \"test_good_zero\"")
+            .replace("found_after = 1950", "found_after = 2200\nstage = 1");
+        text.insert_str(at, &format!("{}\n\n", m.trim()));
+    }
+    let c = game_of(&text);
+    let base = game_with("", false);
+    assert_eq!(c.G, base.G + 1);
+    assert_eq!(c.M, base.M + method as usize);
+    let g = c.gi("test_good_zero");
+    let expect = match place {
+        "end" => base.G,
+        "middle" => base.gi("beer"),
+        _ => base.gi("steel"),
+    };
+    assert_eq!(g, expect, "the test good stands where it was written");
+    if method {
+        assert_eq!(c.method_name[base.method_name.iter().position(|n| n == "masons").unwrap()], "test_works_zero");
+    }
+    c
+}
+
+/// A good that nothing makes and nothing needs leaves island 2 to 1800 as it
+/// was, to the bit, on both starts: at the end of the goods, in the middle of
+/// the tree's, among the goods of the start, and in the middle again with a
+/// method that could make it written in the middle of the methods and never
+/// found. Until 26 November 2026 such a good moved island 2 from 1764; the
+/// good among those of the start moved every island from 1750 until 4 December
+/// 2026, when the port's two tables of the goods were still read by place
+/// (`tree::PORT_GOODS`). Played under the game's rules, as they are: the two
+/// runs of each pair share them, so no rule's history is leaned on.
+#[test]
+fn one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands() {
+    for start in ["settled", "landfall"] {
+        let a = sweep_from("game", "2", 1800, start, Some(game_with("", false)));
+        for (place, method) in [("end", false), ("middle", false), ("start", false), ("middle", true)] {
+            let b = sweep_from("game", "2", 1800, start, Some(one_good(place, "1750", method)));
+            let with = if method { " with a method never found" } else { "" };
+            hold_equal(&format!("island 2 from {start} to 1800, one idle good at the {place}{with}"), &a, &b);
+        }
+    }
+}
+
+/// One good at a place, against the content as it is, on the islands, start and
+/// years given: what differs, printed. The experiment of 4 December 2026, run by
+/// name with ZERO_PLACE (end), ZERO_BEGINS (1750), ZERO_METHOD (0), ZERO_SEEDS
+/// (1-8), ZERO_START (settled), ZERO_END (1900):
+///
+/// ```text
+/// ZERO_PLACE=middle ZERO_METHOD=1 cargo test --profile work -p isostate-core --test new_good one_good_against_main -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore]
+fn one_good_against_main() {
+    let (place, begins, method) = (env("ZERO_PLACE", "end"), env("ZERO_BEGINS", "1750"), env("ZERO_METHOD", "0") == "1");
+    let (seeds, start, end) = (env("ZERO_SEEDS", "1-8"), env("ZERO_START", "settled"), env("ZERO_END", "1900").parse::<i64>().unwrap());
+    let what = format!("one good at the {place}, begins {begins}, method {method}, islands {seeds} from {start} to {end}");
+    let a = sweep_from("game", &seeds, end, &start, Some(game_with("", false)));
+    let b = sweep_from("game", &seeds, end, &start, Some(one_good(&place, &begins, method)));
+    let (wrong, compared) = differences(&a, &b);
+    eprintln!("{what}: {compared} numbers set side by side, {} differ", wrong.len());
+    for w in wrong.iter().take(40) {
+        eprintln!("  {w}");
+    }
+}
+
 // ---------------------------------------------------------------- the content and the sums
 
+/// A good that begins later stands where the file puts it (until 3 December
+/// 2026 it was moved after every good of the start, for numpy's order).
 #[test]
-fn a_good_that_begins_goes_after_every_good_of_the_start() {
-    // written before the port's last good, it is put after it
+fn a_good_that_begins_stands_where_the_file_puts_it() {
+    // written before the last of the first sixteen goods, it stays there
     let text = DEFAULT_CONTENT_TOML.replacen(
         "  { name = \"services\",",
         "  { name = \"late\", label = \"Late\", weight = 1.0, price = 1.0, color = \"#000000\", begins = 1950 },\n  { name = \"services\",",
         1,
     );
     let c = content_from_str(&text).unwrap();
-    let port = content_from_str(DEFAULT_CONTENT_TOML).unwrap();
-    assert_eq!((c.G, c.G_base), (port.G + 1, port.G));
-    assert_eq!(c.good_name[..port.G], port.good_name[..]);
-    assert_eq!(c.good_name[port.G], "late");
-    assert_eq!(c.good_begins[port.G], Begins::Year(1950));
-    assert!(port.good_begins.iter().all(|&b| b == Begins::Start) && port.G_base == port.G);
+    let plain = content_from_str(DEFAULT_CONTENT_TOML).unwrap();
+    let at = plain.gi("services");
+    assert_eq!(c.G, plain.G + 1);
+    assert_eq!((c.good_name[at].as_str(), c.good_name[at + 1].as_str()), ("late", "services"));
+    assert_eq!(c.good_begins[at], Begins::Year(1950));
+    assert!(plain.good_begins.iter().all(|&b| b == Begins::Start));
     // begun from its year
-    assert!(!c.good_begun(port.G, 1949, &[]) && c.good_begun(port.G, 1950, &[]));
-    // and the game's content keeps every good it had on 26 November 2026 among those of the
-    // start; care (docs/rules/care.md), added after, is the one that begins later
+    assert!(!c.good_begun(at, 1949, &[]) && c.good_begun(at, 1950, &[]));
+    // and in the game's content care (docs/rules/care.md) is the one good that begins later
     let game = game_with("", false);
-    assert_eq!(game.G_base + 1, game.G);
-    assert_eq!(game.good_name[game.G_base], "care");
+    let later: Vec<&str> = (0..game.G).filter(|&g| game.good_begins[g] != Begins::Start).map(|g| game.good_name[g].as_str()).collect();
+    assert_eq!(later, ["care"]);
 }
 
 #[test]
@@ -275,24 +387,28 @@ fn a_good_that_begins_with_an_idea_begins_when_it_is_found() {
     found[t] = 1953;
     assert!(!c.good_begun(g, 1952, &found) && c.good_begun(g, 1953, &found));
     // an idea the content does not have is refused
-    let over = with_goods(tree::GAME_OVERLAY_TOML, &good_lines(1, "\"no_such_idea\""));
-    let e = tree::lay(&game_content(), &over, game_params().tree.stage).unwrap_err();
+    let over = with_goods(DEFAULT_CONTENT_TOML, &good_lines(1, "\"no_such_idea\""));
+    let e = tree::lay(&default_content(), &over, default_params().tree.stage).unwrap_err();
     assert!(e.contains("no_such_idea"), "{e}");
 }
 
 #[test]
-fn a_term_of_nothing_after_the_goods_of_the_start_moves_no_sum() {
-    // 29 terms, as the game's goods: three rows of eight and five more
+fn a_term_of_nothing_moves_no_sum_wherever_it_stands() {
+    // 29 terms, as the game's goods were: three rows of eight and five more
     let v: Vec<f64> = (0..29).map(|k| (k + 1) as f64 / 7.0).collect();
-    let old = pairwise_sum_by(29, |k| v[k]);
-    // three terms of nothing make 32: four rows, and numpy's order rounds otherwise
+    // three terms of nothing make 32: four rows, and numpy's order rounds otherwise (the
+    // reason the sums are taken one term at a time since 3 December 2026)
     let mut w = v.clone();
     w.extend([0.0; 3]);
-    assert_ne!(pairwise_sum_by(32, |k| w[k]).to_bits(), old.to_bits(), "the case this guards: if it no longer parts, choose terms that do");
-    // taken after the 29, they move nothing; and with no later term it is numpy's sum itself
-    assert_eq!(pairwise_sum_from(29, 32, |k| w[k]).to_bits(), old.to_bits());
-    assert_eq!(pairwise_sum_from(29, 29, |k| v[k]).to_bits(), old.to_bits());
-    assert_eq!(pairwise_sum_from(64, 29, |k| v[k]).to_bits(), old.to_bits());
+    assert_ne!(pairwise_sum_by(32, |k| w[k]).to_bits(), pairwise_sum_by(29, |k| v[k]).to_bits(), "the case this guards: if it no longer parts, choose terms that do");
+    // one term at a time, nothing moves it: at the end, or anywhere among the others
+    let old = sum_in_order(29, |k| v[k]);
+    assert_eq!(sum_in_order(32, |k| w[k]).to_bits(), old.to_bits());
+    let mut x = v.clone();
+    for at in [0, 7, 16, 29] {
+        x.insert(at, 0.0);
+    }
+    assert_eq!(sum_in_order(x.len(), |k| x[k]).to_bits(), old.to_bits());
 }
 
 // ---------------------------------------------------------------- the probe
@@ -362,9 +478,10 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
     d.0
 }
 
-/// PROBE_SEED (2), PROBE_RULES (game or port), PROBE_GOODS (8), PROBE_BEGINS
+/// PROBE_SEED (2), PROBE_GOODS (8), PROBE_BEGINS
 /// (1750; "none" for goods with no `begins`, which shows the leaks of old),
-/// PROBE_END (1800):
+/// PROBE_END (1800), PROBE_PLACE and PROBE_METHOD (one good where
+/// [`one_good`] writes it):
 ///
 /// ```text
 /// PROBE_GOODS=3 PROBE_BEGINS=none cargo test --profile work -p isostate-core --test new_good probe -- --ignored --nocapture
@@ -373,7 +490,6 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
 #[ignore]
 fn probe() {
     let seed: u64 = env("PROBE_SEED", "2").parse().unwrap();
-    let rules = env("PROBE_RULES", "game");
     let n: usize = env("PROBE_GOODS", "8").parse().unwrap();
     let end: i64 = env("PROBE_END", "1800").parse().unwrap();
     let begins = env("PROBE_BEGINS", "1750");
@@ -383,15 +499,17 @@ fn probe() {
     } else {
         lines = lines.replace("begins = 1750", &format!("begins = {begins}"));
     }
-    let (mut P, ca, cb) = if rules == "port" {
-        (isostate_core::default_params(), port_with(""), port_with(&lines))
-    } else {
-        (game_params(), game_with("", false), game_with(&lines, begins.contains("test_works")))
+    // PROBE_PLACE (end, middle or start) plays one good where `one_good` writes it, with
+    // PROBE_METHOD=1 its method too, in place of the eight at the end
+    let cb = match std::env::var("PROBE_PLACE") {
+        Ok(place) => one_good(&place, &begins, env("PROBE_METHOD", "0") == "1"),
+        Err(_) => game_with(&lines, begins.contains("test_works")),
     };
+    let (mut P, ca) = (default_params(), game_with("", false));
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end);
-    eprintln!("goods {} against {} ({} of the start), methods {} against {}", ca.G, cb.G, cb.G_base, ca.M, cb.M);
+    eprintln!("goods {} against {}, methods {} against {}", ca.G, cb.G, ca.M, cb.M);
     let mut a = sim::start(&P, ca);
     let mut b = sim::start(&P, cb);
     let first = compare(&a, &b);

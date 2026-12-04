@@ -1,4 +1,4 @@
-//! A scorecard: one sweep read against the aims of the pass over the rules (R8). Not in the Python.
+//! A scorecard: one sweep read against the aims of the pass over the rules (R8).
 //!
 //! ```text
 //! isostate-core scorecard DIR [--spread-from OTHER_DIR]
@@ -189,7 +189,7 @@ pub const UNREAD: [&str; 5] = [
     "iron output swinging under 0.09 a year in every half-century (docs/rules/prices.md, Measuring it again): no fact gives iron output's swing by half-century",
     "iron stock near 2 months with under 4 per cent of orders unfilled (docs/rules/prices.md, Measuring it again): no fact gives either",
     "iron and rails no longer cycling with a period of a few years (PLAN.md 1.2): no number; read price_swing_iron and price_swing_rails",
-    "150 years in under 15 seconds (PLAN.md 1.1): set for the port of the Python; the speed of the code is read below and not judged, so that a search over the economy's numbers is not steered by the machine",
+    "150 years in under 15 seconds (PLAN.md 1.1): set for the model as it first stood; the speed of the code is read below and not judged, so that a search over the economy's numbers is not steered by the machine",
     "two to four items a decade in the major feed (PLAN.md 1.4): held by the chronicle's own rule (per_decade and AT_LEAST), so not a thing to calibrate",
 ];
 

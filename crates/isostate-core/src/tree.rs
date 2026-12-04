@@ -1,15 +1,22 @@
-//! TREE: a deeper production tree, laid over the port's content by name.
-//! Not in the Python; see `docs/rules/tree.md`.
+//! TREE: a deeper production tree, laid over the content's first stage by
+//! name. See `docs/rules/tree.md`.
 //!
-//! The port's content is `data/content.toml` and stays the Python's file. The
-//! game's tree is a second file, `data/game.toml`, laid over it: a good, a need,
-//! a sector, a method or an invention whose name the content already has changes
-//! only the keys the overlay writes, and a new name is added after the old ones,
-//! so the port's sixteen goods and sixteen methods keep their places. Every
-//! entry of the overlay carries a stage, and `P.tree.stage` is the ceiling: 0
-//! lays nothing, and a run is the port's (or the game's as it was) to the last
-//! digit; 1 is the building trades, sawn timber, lime, beer, pottery, town gas,
-//! soap, glass and paper with their works.
+//! The content is one file, `data/content.toml`, and every entry in it says its
+//! stage. Stage 0 is the content as the Python model had it (sixteen goods,
+//! sixteen methods); stages 1 and on are the game's tree, laid over stage 0: a
+//! good, a need, a sector, a method or an invention whose name a lower stage
+//! already has changes only the keys the entry writes, and a new name is added
+//! after the old ones, so stage 0's goods and methods keep their places.
+//! `P.tree.stage` is the ceiling: 0 lays nothing, and a run is played on
+//! stage 0 alone (`params::every_rule_off` does); 1 is the building trades,
+//! sawn timber, lime, beer, pottery, town gas, soap, glass and paper with their
+//! works; 6 adds the content after 1900.
+//!
+//! One reader does both: `content_of` lays a file's stage 0 over nothing (what
+//! `content::default_content` and `--content` read), and `lay` lays its stages
+//! 1 and on over a content already read (what `content` does as a run begins).
+//! Until 4 December 2026 stage 0 and the tree were two files, the second
+//! `data/game.toml`; they were joined with nothing changed.
 //!
 //! What the engine had to learn for a seventeenth good is small and is here or
 //! marked "tree" where it stands: decay and opening stock from the content
@@ -22,12 +29,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::content::{Content, Begins, RawBegins, RawContent, RawGood, RawMeta, RawMethod, RawSector, RawServices, Threshold, content_from_raw};
+use crate::content::{Content, Begins, DEFAULT_CONTENT_TOML, RawBegins, RawContent, RawGood, RawMeta, RawMethod, RawSector, RawServices, Threshold, content_from_raw};
 use crate::mat::Mat;
 use crate::params::Params;
-
-/// The game's overlay, embedded at compile time.
-pub const GAME_OVERLAY_TOML: &str = include_str!("../../../data/game.toml");
 
 /// The highest stage the overlay has that runs soundly (docs/rules/tree.md).
 /// Stage 6 is the first content after 1900, electricity and electrical goods
@@ -41,8 +45,11 @@ pub struct TreeParams {
     /// How much of the game's tree is laid over the content: every entry of the
     /// overlay with a stage no greater than this. 0 is none of it.
     pub stage: u32,
-    /// An overlay file to read in place of the one built in (`data/game.toml`):
-    /// for trying numbers without building again. Empty is the one built in.
+    /// A file whose stages 1 and on are laid in place of those of the one
+    /// built in (`data/content.toml`), for trying numbers without building
+    /// again: a copy of that file, changed, will do (its stage 0 is not read
+    /// from here). An entry in it that says no stage is of stage 1. Empty is
+    /// the one built in.
     pub file: String,
     /// Open 1750 with the new goods' trades in place (the methods the overlay
     /// marks `seed = true`), as the port opens with its smiths and weavers.
@@ -67,7 +74,7 @@ pub struct TreeParams {
 }
 
 impl Default for TreeParams {
-    /// Off: the port's content as it is.
+    /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
         TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0 }
     }
@@ -80,8 +87,11 @@ impl TreeParams {
     }
 }
 
-// ---------------------------------------------------------------- the overlay file
+// ---------------------------------------------------------------- the file
 
+/// A file of content, in the form of `data/content.toml`: entries by name, each
+/// with its stage. A file of the older form, an entry of each name written whole
+/// and no stages, is the same form with everything at one stage.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Overlay {
@@ -96,6 +106,11 @@ struct Overlay {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct OverMeta {
+    /// The years of a run, read with stage 0.
+    start_year: Option<i64>,
+    end_year: Option<i64>,
+    /// The stage a content written out was laid to (`RawMeta::stage`).
+    stage: Option<u32>,
     goods: Vec<OverGood>,
 }
 
@@ -119,7 +134,8 @@ struct OverGood {
 
 /// The needs. Each list written replaces the content's; a row of `props` adds
 /// to or changes the needs it names. `change` holds the same again for later
-/// stages, applied in the order written.
+/// stages, applied in the order written (stage 0's lists are the table itself,
+/// and the tree's are its changes).
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct OverServices {
@@ -187,9 +203,10 @@ struct OverMethod {
     stage: Option<u32>,
 }
 
-/// An entry without a stage belongs to the first.
-fn stage_of(s: Option<u32>) -> u32 {
-    s.unwrap_or(1)
+/// The stage of an entry: the one it says, or `bare` where it says none (0
+/// for a file read as content, 1 for one laid as the tree: `content_of`, `lay`).
+fn stage_of(s: Option<u32>, bare: u32) -> u32 {
+    s.unwrap_or(bare)
 }
 
 // ---------------------------------------------------------------- laying it
@@ -231,6 +248,7 @@ fn raw_of(C: &Content) -> RawContent {
         meta: RawMeta {
             start_year: C.start_year,
             end_year: C.end_year,
+            stage: (C.stage > 0).then_some(C.stage),
             goods: (0..C.G)
                 .map(|g| RawGood {
                     name: C.good_name[g].clone(),
@@ -287,19 +305,67 @@ fn raw_of(C: &Content) -> RawContent {
     }
 }
 
-/// `over` laid over `base` up to `stage`. Stage 0 lays nothing.
+/// The stages 1 to `stage` of `over` (a file in the form of
+/// `data/content.toml`) laid over `base`; an entry that says no stage is of
+/// stage 1. Stage 0 lays nothing.
 pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
     if stage == 0 {
         return Ok(base.clone());
     }
     let over: Overlay = toml::from_str(over).map_err(|e| format!("tree: {e}"))?;
     let mut raw = raw_of(base);
-    let missing = |what: &str, name: &str, key: &str| format!("tree: the new {what} {name:?} has no {key}");
+    lay_raw(&mut raw, &over, (1, stage), 1, "tree")?;
+    let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
+    C.stage = stage;
+    // tasks (docs/rules/tasks.md): the game's table, laid again on the new
+    // methods by name, where the content laid over had it
+    if !base.tasks.is_empty() {
+        crate::tasks::fill(&mut C);
+    }
+    Ok(C)
+}
+
+/// The content of a file in the form of `data/content.toml`: its stage 0 laid
+/// over nothing. An entry that says no stage is of stage 0, so a file of the
+/// older form (each entry whole, no stages) is read as it always was.
+pub(crate) fn content_of(text: &str) -> Result<Content, String> {
+    let over: Overlay = toml::from_str(text).map_err(|e| format!("content: {e}"))?;
+    let (Some(start_year), Some(end_year)) = (over.meta.start_year, over.meta.end_year) else {
+        return Err("content: [meta] must give start_year and end_year".to_string());
+    };
+    let mut raw = RawContent {
+        meta: RawMeta { start_year, end_year, stage: over.meta.stage, goods: Vec::new() },
+        services: RawServices {
+            names: Vec::new(),
+            labels: Vec::new(),
+            subsistence: Vec::new(),
+            shares: Vec::new(),
+            lord_shares: None,
+            shares_rich: None,
+            shares_lean: None,
+            theta: None,
+            props: BTreeMap::new(),
+        },
+        heat: BTreeMap::new(),
+        sector: Vec::new(),
+        method: Vec::new(),
+        tech: Vec::new(),
+    };
+    lay_raw(&mut raw, &over, (0, 0), 0, "content")?;
+    content_from_raw(&raw)
+}
+
+/// The entries of `over` whose stage is within `(lo, hi)` laid over `raw`, in
+/// the order written; `bare` is the stage of an entry that says none. Errors
+/// begin with `who`.
+fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str) -> Result<(), String> {
+    let laid = |s: Option<u32>| (lo..=hi).contains(&stage_of(s, bare));
+    let missing = |what: &str, name: &str, key: &str| format!("{who}: the new {what} {name:?} has no {key}");
 
     // goods: a new one goes after the old ones; one of a later stage does not
     // exist yet, and whatever names it below is dropped without complaint
-    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage) > stage).map(|g| g.name.as_str()).collect();
-    for g in over.meta.goods.iter().filter(|g| stage_of(g.stage) <= stage) {
+    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage, bare) > hi).map(|g| g.name.as_str()).collect();
+    for g in over.meta.goods.iter().filter(|g| laid(g.stage)) {
         match raw.meta.goods.iter_mut().find(|r| r.name == g.name) {
             Some(r) => {
                 r.label = g.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -336,14 +402,15 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
         } else if later.contains(g) {
             Ok(false)
         } else {
-            Err(format!("tree: {what} names a good {g:?} that neither the content nor the overlay has"))
+            Err(format!("{who}: {what} names a good {g:?} that neither the content nor the overlay has"))
         }
     };
 
-    lay_needs(&mut raw.services, &over.services, stage, &known)?;
+    lay_needs(&mut raw.services, &over.services, &laid, &known, who)?;
     let S = raw.services.names.len();
     let s = &raw.services;
-    for (what, n) in [
+    // stage 0 is checked as the content always was, by `content_from_raw`
+    for (what, n) in if lo == 0 { Vec::new() } else { vec![
         ("labels", s.labels.len()),
         ("subsistence", s.subsistence.len()),
         ("shares", s.shares.len()),
@@ -351,22 +418,25 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
         ("shares_lean", s.shares_lean.as_ref().map_or(S, |v| v.len())),
         ("lord_shares", s.lord_shares.as_ref().map_or(S, |v| v.len())),
         ("theta", s.theta.as_ref().map_or(S, |v| v.len())),
-    ] {
+    ] } {
         if n != S {
-            return Err(format!("tree: there are {S} needs and {n} values in the needs' {what}"));
+            return Err(format!("{who}: there are {S} needs and {n} values in the needs' {what}"));
         }
     }
-    if s.theta.as_ref().is_some_and(|v| v.iter().any(|&t| !(t > 0.0))) {
-        return Err("tree: every need's theta must be above nothing".to_string());
+    if lo > 0 && s.theta.as_ref().is_some_and(|v| v.iter().any(|&t| !(t > 0.0))) {
+        return Err(format!("{who}: every need's theta must be above nothing"));
     }
 
+    // a row of heat is of its good's stage (the good's first entry in the same
+    // file), or of `bare` for a good the file does not list
+    let good_stage = |g: &str| over.meta.goods.iter().find(|o| o.name == g).map_or(bare, |o| stage_of(o.stage, bare));
     for (g, v) in &over.heat {
-        if known("[heat]", g)? {
+        if (lo..=hi).contains(&good_stage(g)) && known("[heat]", g)? {
             raw.heat.insert(g.clone(), *v);
         }
     }
 
-    for o in over.sector.iter().filter(|o| stage_of(o.stage) <= stage) {
+    for o in over.sector.iter().filter(|o| laid(o.stage)) {
         match raw.sector.iter_mut().find(|r| r.name == o.name) {
             Some(r) => {
                 r.label = o.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -400,7 +470,7 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
         Ok(out)
     };
     for (list, kind, over_list) in [(&mut raw.method, "method", &over.method), (&mut raw.tech, "invention", &over.tech)] {
-        for o in over_list.iter().filter(|o| stage_of(o.stage) <= stage) {
+        for o in over_list.iter().filter(|o| laid(o.stage)) {
             let what = format!("the {kind} {:?}", o.name);
             let r = match list.iter().position(|r| r.name == o.name) {
                 Some(k) => &mut list[k],
@@ -451,30 +521,23 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
             }
             if let Some(g) = r.group.as_deref() {
                 if crate::families::Group::from_name(g).is_none() {
-                    return Err(format!("tree: {what} is of the family trade {g:?}, which is not one of the six"));
+                    return Err(format!("{who}: {what} is of the family trade {g:?}, which is not one of the six"));
                 }
             }
         }
     }
 
-    let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
-    C.stage = stage;
-    // tasks (docs/rules/tasks.md): the game's table, laid again on the new
-    // methods by name, where the content laid over had it
-    if !base.tasks.is_empty() {
-        crate::tasks::fill(&mut C);
-    }
-    Ok(C)
+    Ok(())
 }
 
 /// The needs of the overlay laid over the content's: each list written
 /// replaces the content's (the names may only grow), a row of props adds to or
 /// changes the needs it names, and then the same for each later change.
-fn lay_needs(s: &mut RawServices, o: &OverServices, stage: u32, known: &dyn Fn(&str, &str) -> Result<bool, String>) -> Result<(), String> {
+fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -> bool, known: &dyn Fn(&str, &str) -> Result<bool, String>, who: &str) -> Result<(), String> {
     // a content laid already has the needs a later change added (care's, docs/rules/care.md):
     // laid again, the lists written for fewer needs are passed over, and the change lays its own
     let fewer = o.names.as_ref().is_some_and(|n| n.len() < s.names.len() && n[..] == s.names[..n.len()]);
-    if stage_of(o.stage) <= stage && fewer {
+    if laid(o.stage) && fewer {
         for (g, row) in &o.props {
             if !known("a row of [services.props]", g)? {
                 continue;
@@ -484,10 +547,10 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, stage: u32, known: &dyn Fn(&
                 have.insert(need.clone(), *v);
             }
         }
-    } else if stage_of(o.stage) <= stage {
+    } else if laid(o.stage) {
         if let Some(names) = &o.names {
             if names.len() < s.names.len() || names[..s.names.len()] != s.names[..] {
-                return Err("tree: the overlay's needs must begin with the content's own, in their order".to_string());
+                return Err(format!("{who}: the overlay's needs must begin with the content's own, in their order"));
             }
             s.names = names.clone();
         }
@@ -523,43 +586,57 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, stage: u32, known: &dyn Fn(&
         }
     }
     for c in &o.change {
-        lay_needs(s, c, stage, known)?;
+        lay_needs(s, c, laid, known, who)?;
     }
     Ok(())
 }
 
-/// The content a run under `P` is played on: the one given, with the game's
-/// overlay laid over it up to `P.tree.stage`. Content that already carries that
-/// stage (or a later one) is returned as it is.
+/// The content a run under `P` is played on: the one given, with the tree's
+/// stages of `data/content.toml` (or of `P.tree.file`) laid over it up to
+/// `P.tree.stage`. Content that already carries that stage (or a later one) is
+/// returned as it is.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
         return Ok(C);
     }
     if P.tree.file.is_empty() {
-        lay(&C, GAME_OVERLAY_TOML, P.tree.stage)
+        lay(&C, DEFAULT_CONTENT_TOML, P.tree.stage)
     } else {
         let text = std::fs::read_to_string(&P.tree.file).map_err(|e| format!("tree: {}: {e}", P.tree.file))?;
         lay(&C, &text, P.tree.stage)
     }
 }
 
-/// The game's content at a stage of the tree: `game_content()` with the overlay
-/// built in laid over it.
+/// The game's content at a stage of the tree: `default_content()` with the
+/// tree's stages of the file built in laid over it.
 pub fn game_content_at(stage: u32) -> Content {
-    lay(&crate::content::game_content(), GAME_OVERLAY_TOML, stage).expect("embedded data/game.toml is valid")
+    lay(&crate::content::default_content(), DEFAULT_CONTENT_TOML, stage).expect("embedded data/content.toml is valid")
 }
 
 // ---------------------------------------------------------------- what the engine reads
 
+/// The port's sixteen goods, in the order of its two tables of the goods
+/// (`P.decay`, and the opening stocks a head in `sim::start`). A good finds its
+/// row in them by its name, so that a good written among these in the content
+/// moves no other good's row (until 4 December 2026 the row was the good's
+/// place, and a good added before steel gave steel the tools' rates).
+pub const PORT_GOODS: [&str; 16] =
+    ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails", "services"];
+
+/// Good `g`'s row in the port's tables, if it is one of the port's goods.
+fn port_row(C: &Content, g: usize) -> Option<usize> {
+    PORT_GOODS.iter().position(|n| *n == C.good_name[g])
+}
+
 /// Monthly loss of stock of each good: the content's where it says, the
 /// port's table for the port's goods, and nothing for a good neither names.
 pub fn decay(C: &Content, P: &Params) -> Vec<f64> {
-    (0..C.G).map(|g| C.decay.get(g).copied().flatten().unwrap_or_else(|| P.decay.get(g).copied().unwrap_or(0.0))).collect()
+    (0..C.G).map(|g| decay_of(C, P, g)).collect()
 }
 
 /// Good `g`'s monthly loss of stock, as [`decay`] gives it.
 fn decay_of(C: &Content, P: &Params, g: usize) -> f64 {
-    C.decay.get(g).copied().flatten().unwrap_or_else(|| P.decay.get(g).copied().unwrap_or(0.0))
+    C.decay.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| P.decay.get(r)).copied().unwrap_or(0.0))
 }
 
 /// What is lost of each good's stock left at a month's end, once the month's
@@ -626,9 +703,10 @@ pub fn opening_price(st: &crate::state::State, C: &Content, P: &Params, g: usize
 }
 
 /// Opening stock a head of good `g`: the content's where it says, else the
-/// port's table (`port`, in the order of the port's goods).
+/// port's table (`port`, in the order of [`PORT_GOODS`]) for a good of the
+/// port's, found by its name, and nothing for a good neither names.
 pub fn stock0(C: &Content, g: usize, port: &[f64]) -> f64 {
-    C.stock0.get(g).copied().flatten().unwrap_or_else(|| port.get(g).copied().unwrap_or(0.0))
+    C.stock0.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| port.get(r)).copied().unwrap_or(0.0))
 }
 
 /// The logit's width within each need: the content's, or the port's one
@@ -878,11 +956,11 @@ pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::{default_content, game_content};
+    use crate::content::default_content;
 
     #[test]
     fn written_out_and_read_back_the_content_is_itself() {
-        for mut C in [default_content(), game_content()] {
+        for mut C in [default_content(), default_content()] {
             let mut back = content_from_raw(&raw_of(&C)).unwrap();
             // the classes of task come from a file of their own, laid again by name
             if !C.tasks.is_empty() {
@@ -923,10 +1001,76 @@ mod tests {
         }
     }
 
+    /// The one file cut in two as it was until 4 December 2026: its stage 0 as
+    /// a content file of the older form (each entry whole, no stages), and its
+    /// tree as an overlay.
+    fn cut(text: &str) -> (String, String) {
+        use toml::{Table, Value};
+        let all: Table = toml::from_str(text).unwrap();
+        let first = |v: &Value| v.get("stage").and_then(|s| s.as_integer()) == Some(0);
+        let unstaged = |v: &Value| {
+            let mut t = v.as_table().unwrap().clone();
+            t.remove("stage");
+            Value::Table(t)
+        };
+        let (mut zero, mut tree) = (Table::new(), Table::new());
+        // the goods, and the years with stage 0
+        let mut meta = all["meta"].as_table().unwrap().clone();
+        let goods = meta.remove("goods").unwrap();
+        let goods = goods.as_array().unwrap();
+        let named: Vec<String> = goods.iter().filter(|g| first(g)).map(|g| g["name"].as_str().unwrap().to_string()).collect();
+        meta.insert("goods".into(), Value::Array(goods.iter().filter(|g| first(g)).map(unstaged).collect()));
+        zero.insert("meta".into(), Value::Table(meta));
+        let mut over = Table::new();
+        over.insert("goods".into(), Value::Array(goods.iter().filter(|g| !first(g)).cloned().collect()));
+        tree.insert("meta".into(), Value::Table(over));
+        // the needs: the table is stage 0, its changes the tree's
+        let mut needs = unstaged(&all["services"]).as_table().unwrap().clone();
+        let mut changes = Table::new();
+        changes.insert("change".into(), needs.remove("change").unwrap());
+        zero.insert("services".into(), Value::Table(needs));
+        tree.insert("services".into(), Value::Table(changes));
+        // heat by its good's stage
+        let (h0, h1): (Table, Table) = all["heat"].as_table().unwrap().clone().into_iter().partition(|(g, _)| named.contains(g));
+        zero.insert("heat".into(), Value::Table(h0));
+        tree.insert("heat".into(), Value::Table(h1));
+        for list in ["sector", "method", "tech"] {
+            let entries = all[list].as_array().unwrap();
+            zero.insert(list.into(), Value::Array(entries.iter().filter(|e| first(e)).map(unstaged).collect()));
+            tree.insert(list.into(), Value::Array(entries.iter().filter(|e| !first(e)).cloned().collect()));
+        }
+        (toml::to_string(&zero).unwrap(), toml::to_string(&tree).unwrap())
+    }
+
+    #[test]
+    fn the_one_file_lays_as_the_two_it_was_made_of() {
+        // every entry says its stage, so the file reads the same as content and as a tree
+        let all: toml::Table = toml::from_str(DEFAULT_CONTENT_TOML).unwrap();
+        let says = |v: &toml::Value| v.get("stage").and_then(|s| s.as_integer()).is_some();
+        let entries = all["meta"]["goods"].as_array().unwrap().iter().chain(["sector", "method", "tech"].iter().flat_map(|l| all[*l].as_array().unwrap()));
+        for e in entries.chain([&all["services"]]).chain(all["services"]["change"].as_array().unwrap()) {
+            assert!(says(e), "an entry with no stage: {:?}", e.get("name"));
+        }
+        let printed = |C: &Content| {
+            let mut C = C.clone();
+            C.good_index.clear();
+            format!("{C:?}")
+        };
+        let (zero, tree) = cut(DEFAULT_CONTENT_TOML);
+        // stage 0, read by the reader of the older form, is the one file's stage 0
+        let raw: RawContent = toml::from_str(&zero).unwrap();
+        assert_eq!(printed(&content_from_raw(&raw).unwrap()), printed(&crate::content::content_from_str(DEFAULT_CONTENT_TOML).unwrap()));
+        assert_eq!(printed(&crate::content::content_from_str(&zero).unwrap()), printed(&content_from_raw(&raw).unwrap()));
+        // and the tree, laid alone over it, is the one file's at every stage
+        for stage in 0..=GAME_STAGE + 1 {
+            assert_eq!(printed(&lay(&default_content(), &tree, stage).unwrap()), printed(&game_content_at(stage)), "stage {stage}");
+        }
+    }
+
     #[test]
     fn stage_nothing_lays_nothing() {
-        let mut C = game_content();
-        let mut same = lay(&C, GAME_OVERLAY_TOML, 0).unwrap();
+        let mut C = default_content();
+        let mut same = lay(&C, DEFAULT_CONTENT_TOML, 0).unwrap();
         C.good_index.clear();
         same.good_index.clear();
         assert_eq!(format!("{C:?}"), format!("{same:?}"));

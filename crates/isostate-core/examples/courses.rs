@@ -218,7 +218,7 @@ fn straight_on_eight(A: &State, deg: f32) -> (f64, f64) {
 
 #[allow(clippy::too_many_arguments)]
 fn run(seed: u64, to: i64, families: usize, landfall: bool, time: bool, pictures: bool) -> Out {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(to);
@@ -228,14 +228,14 @@ fn run(seed: u64, to: i64, families: usize, landfall: bool, time: bool, pictures
     let mut off = P.clone();
     off.courses = courses::CourseParams::default();
     let t0 = Instant::now();
-    let mut a = sim::start(&P, game_content());
-    let mut b = sim::start(&off, game_content());
+    let mut a = sim::start(&P, default_content());
+    let mut b = sim::start(&off, default_content());
     let mut out = Out { seed, rows: Vec::new(), faults: Vec::new(), times: Vec::new(), run_s: 0.0, shots: Vec::new(), windows: Vec::new(), w: a.st.world.W, log_bytes: 0, hold_bytes: 0 };
     let mut c_sim = time.then(|| {
         let mut bare = P.clone();
         bare.courses = courses::CourseParams::default();
         bare.squares = squares::SquaresParams::default();
-        let mut s = sim::start(&bare, game_content());
+        let mut s = sim::start(&bare, default_content());
         courses::open(&mut s.st, &s.content, &P, s.year);
         squares::open(&mut s.st, &s.content, &P, s.year);
         s

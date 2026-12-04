@@ -1,9 +1,9 @@
-//! The atlas, third plate: the ideas. Not in the Python; a tool, not a rule,
+//! The atlas, third plate: the ideas. A tool, not a rule,
 //! so it has no switch and changes nothing a run does. `docs/atlas.md` is its
 //! page, with the first plate's.
 //!
 //! ```text
-//! isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+//! isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
 //!                           [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
 //!                           [--against DIR0] [--jobs N] [--quiet]
 //! isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]
@@ -15,7 +15,7 @@
 //! 1750) or a use of the tasks rule (`Content::tasks.uses`). The list is read
 //! from the content when the command runs, never written here, so an idea
 //! added to the data is drawn the next time. History's year is the data's own
-//! `target` (the tree's in `data/game.toml`, the uses' in `data/tasks.toml`);
+//! `target` (the tree's in `data/content.toml`, the uses' in `data/tasks.toml`);
 //! where the data has none the row says so.
 //!
 //! Each island is played as the lab plays an arm (`edits::play_noting`), with
@@ -46,7 +46,7 @@ use crate::params::{Params, Rules};
 use crate::sim::Sim;
 use crate::sweep;
 
-pub const USAGE: &str = "usage: isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
                                  [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
                                  [--against DIR0] [--jobs N] [--quiet]
        isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]   (draw the page again from DIR/ideas.json)";

@@ -1,6 +1,6 @@
 # Mines
 
-Mines and pits that take little of the surface. Not in the Python. The switch
+Mines and pits that take little of the surface. The switch
 is `mines.enabled`; the code is `mines.rs`, hooked in by marked lines (each
 says "mines") in `land::update_land_use`, `land::update_urban`,
 `towns::update_urban` and `econ::step_month`, and a few in `record.rs`,

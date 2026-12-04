@@ -33,7 +33,7 @@ struct Opts {
 }
 
 fn parse(args: &[String]) -> Opts {
-    let mut o = Opts { seeds: (1..=8).collect(), years: vec![1900, 1950, 2000, 2050], P: game_params(), top: 5 };
+    let mut o = Opts { seeds: (1..=8).collect(), years: vec![1900, 1950, 2000, 2050], P: default_params(), top: 5 };
     let (mut families, mut sets, mut landfall) = (6usize, Vec::new(), false);
     let mut i = 0;
     while i < args.len() {
@@ -261,7 +261,7 @@ fn run(seed: u64, o: &Opts, C0: &Content) -> Island {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let o = parse(&args);
-    let C0 = game_content();
+    let C0 = default_content();
     println!("works in the blocks: seeds {:?}, {} families, years {:?}", o.seeds, o.P.n_families, o.years);
     let runs: Vec<Island> = std::thread::scope(|sc| {
         let hs: Vec<_> = o.seeds.iter().map(|&seed| { let (o, C) = (&o, &C0); sc.spawn(move || run(seed, o, C)) }).collect();

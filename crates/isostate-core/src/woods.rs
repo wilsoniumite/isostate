@@ -1,5 +1,5 @@
-//! WOODS: managed woodland, and the woods' cover recorded (not in the Python;
-//! see `docs/rules/woods.md`).
+//! WOODS: managed woodland, and the woods' cover recorded
+//! (`docs/rules/woods.md`).
 //!
 //! Under the port the woods grow back on their own, at `forest_regrow` a year
 //! on what stands (`land::update_land_use`), and are cut by the woodmen and by
@@ -9,7 +9,7 @@
 //! the builders' work (the diagnosis of 19 November 2026).
 //!
 //! The forester's craft is an invention of the game's tree, `managed_woodland`
-//! (`data/game.toml`, stage 6): woods planted, thinned and felled in rotation.
+//! (`data/content.toml`, stage 6): woods planted, thinned and felled in rotation.
 //! It is found as the tree's inventions are, on what the island has made (here
 //! timber), but not before its `found_after`, and spreads between towns as they
 //! all do. Where a town knows it, the woods of its market area grow back faster:

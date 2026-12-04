@@ -1,4 +1,4 @@
-//! Saved games, as a log of orders. Not in the Python.
+//! Saved games, as a log of orders.
 //!
 //! The state of a run cannot be written out as it stands (`State`, the random
 //! streams and the observer have no serialised form), but a run is decided by
@@ -240,7 +240,7 @@ pub struct Outcome {
 /// Which rules a game is played under, as a save names them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RulesId {
-    /// "game" or "port" (`params::Rules`).
+    /// "game" (`params::Rules`; "port" in a save from before 3 December 2026).
     pub name: String,
     /// A fingerprint of every number of the rules (the parameters and the
     /// content), so a mechanism added or retuned since the save shows. It does
@@ -254,7 +254,7 @@ pub fn rules_id(rules: Rules) -> RulesId {
     h.bytes(serde_json::to_string(&rules.params()).unwrap_or_default().as_bytes());
     // the content has no serialised form, but it prints; its one table with
     // no order of its own (the goods by name) is left out
-    // tree: with the overlay the rules lay over it, so a change to data/game.toml shows
+    // tree: with the tree's stages the rules lay over it, so a change to any stage of data/content.toml shows
     let mut content = crate::tree::content(&rules.params(), rules.content()).unwrap_or_else(|_| rules.content());
     content.good_index.clear();
     h.bytes(format!("{content:?}").as_bytes());
@@ -288,7 +288,7 @@ pub fn params_to(rules: Rules, seed: u64, families: usize, to: i64) -> Result<Pa
 #[derive(Clone, Debug)]
 pub struct Game {
     pub sim: Sim,
-    /// The rules it is played under: the game's, unless a save says the port's.
+    /// The rules it is played under: the game's.
     pub rules: Rules,
     pub orders: Vec<Given>,
     /// When the game began, in seconds since 1970. It tells one game on an
@@ -802,7 +802,9 @@ impl Save {
     }
 
     /// The rules it was played under. A name this version does not know is
-    /// taken for the game's, which every game a player starts is under.
+    /// taken for the game's, which every game a player starts is under; so
+    /// is "port", the rules that went on 3 December 2026 (such a save is played
+    /// again under the game's rules and says its rules have changed).
     pub fn played_under(&self) -> Rules {
         Rules::parse(&self.rules.name).unwrap_or(Rules::Game)
     }

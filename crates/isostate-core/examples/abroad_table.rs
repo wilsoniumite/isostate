@@ -6,7 +6,7 @@
 //!     cargo run --profile work -p isostate-core --example abroad_table -- DIR/facts.json > data/abroad.toml
 //!
 //! An idea of the tree or a use of the tasks rule takes history's year, its
-//! `target` (`data/game.toml`, `data/tasks.toml`), where the content gives
+//! `target` (`data/content.toml`, `data/tasks.toml`), where the content gives
 //! one, and never before the content's first year for it (`found_after`).
 //! Else it takes the median of the years the sweep's islands found it
 //! (`discovered_NAME`, `use_found_year_NAME`), an island that never found it
@@ -36,8 +36,8 @@ fn main() {
     let runs = facts["runs"].as_array().expect("runs");
     let years = |key: &str| -> Vec<Option<i64>> { runs.iter().map(|r| r["facts"][key].as_f64().map(|y| y as i64)).collect() };
     let seeds: Vec<String> = runs.iter().map(|r| r["seed"].to_string()).collect();
-    let P = game_params();
-    let C = tree::content(&P, game_content()).unwrap();
+    let P = default_params();
+    let C = tree::content(&P, default_content()).unwrap();
     let show = |ys: &[Option<i64>]| ys.iter().map(|y| y.map_or("never".to_string(), |y| y.to_string())).collect::<Vec<_>>().join(" ");
     println!("# The year abroad knows each idea of the tree and each use of the tasks rule");
     println!("# (docs/rules/abroad.md): history's year, the content's `target`, where it gives one");

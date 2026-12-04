@@ -1,4 +1,4 @@
-//! The island's settings (not in the Python; docs/rules/land.md, "The island's
+//! The island's settings (docs/rules/land.md, "The island's
 //! settings"): its land, its riches and its people at the start, a short list
 //! of dials said one way everywhere.
 //!
@@ -302,24 +302,24 @@ impl Island {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::params::game_params;
+    use crate::params::default_params;
 
     #[test]
     fn the_island_as_it_comes_reads_as_nothing_set() {
-        assert!(Island::read(&game_params()).plain());
-        let mut P = game_params();
+        assert!(Island::read(&default_params()).plain());
+        let mut P = default_params();
         crate::landfall::landfall(&mut P);
         assert!(Island::read(&P).plain());
         // and setting nothing changes nothing
-        let mut Q = game_params();
+        let mut Q = default_params();
         assert!(Island::default().set(&mut Q).unwrap().plain());
-        assert_eq!(Q, game_params());
+        assert_eq!(Q, default_params());
         // nor does setting each to its default
         let all = Island::parse("hills=1000,rain=900,wander=1,lakes=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
-        let mut R = game_params();
+        let mut R = default_params();
         assert!(all.set(&mut R).unwrap().plain());
-        assert_eq!(R, game_params());
-        assert_eq!(serde_json::to_string(&R).unwrap(), serde_json::to_string(&game_params()).unwrap());
+        assert_eq!(R, default_params());
+        assert_eq!(serde_json::to_string(&R).unwrap(), serde_json::to_string(&default_params()).unwrap());
     }
 
     #[test]
@@ -327,14 +327,14 @@ mod tests {
         let s = Island::parse("rain=600, hills=1400,coal=2,people=270000,towns=8").unwrap();
         assert_eq!(s.words(), "hills=1400,rain=600,coal=2,people=270000,towns=8");
         assert_eq!(Island::parse(&s.words()).unwrap(), s);
-        let mut P = game_params();
+        let mut P = default_params();
         assert_eq!(s.set(&mut P).unwrap(), s);
         assert_eq!((P.land.relief, P.land.rain, P.land.riches.coal, P.pop0, P.n_towns), (1400.0, 600.0, 2.0, 270_000, 8));
         assert_eq!(Island::read(&P), s);
         // in JSON, only what is set
         assert_eq!(serde_json::to_string(&Island { rain: Some(600.0), ..Island::default() }).unwrap(), r#"{"rain":600.0}"#);
         // landfall's people are its own
-        let mut L = game_params();
+        let mut L = default_params();
         crate::landfall::landfall(&mut L);
         let l = Island::parse("people=8000").unwrap();
         assert_eq!(l.set(&mut L).unwrap(), l);
@@ -346,15 +346,15 @@ mod tests {
         assert!(Island::parse("hils=3").unwrap_err().contains("no setting called \"hils\""));
         assert!(Island::parse("rain=wet").unwrap_err().contains("not a number"));
         assert!(Island::parse("rain=600,rain=700").unwrap_err().contains("given twice"));
-        let mut P = game_params();
+        let mut P = default_params();
         assert!(Island::parse("rain=100").unwrap().set(&mut P).unwrap_err().contains("outside its range"));
         assert!(Island::parse("towns=6.5").unwrap().set(&mut P).unwrap_err().contains("whole number"));
-        assert_eq!(P, game_params());
-        let mut L = game_params();
+        assert_eq!(P, default_params());
+        let mut L = default_params();
         crate::landfall::landfall(&mut L);
         assert!(Island::parse("towns=3").unwrap().set(&mut L).unwrap_err().contains("landfall begins with one town"));
         assert!(Island::parse("people=135000").unwrap().set(&mut L).unwrap_err().contains("at landfall"));
-        let mut old = game_params();
+        let mut old = default_params();
         old.land = crate::landform::LandParams::default();
         assert!(Island::parse("coal=2").unwrap().set(&mut old).unwrap_err().contains("new land only"));
         assert!(Island::parse("people=60000").unwrap().set(&mut old).is_ok());

@@ -1,11 +1,11 @@
 # Woods
 
-Managed woodland, and the woods' cover recorded. Not in the Python. The
+Managed woodland, and the woods' cover recorded. The
 switch is `woods.enabled`; `woods.record` keeps the two new series. Both are
 off under the port and on under the game's rules. The code is `woods.rs`,
 with hooks marked "woods" in `land.rs` (where the woods grow back),
 `tech.rs` (where inventions are sought), `observer.rs`, `facts.rs` and
-`inspect.rs`; the invention is `managed_woodland` in `data/game.toml`, stage
+`inspect.rs`; the invention is `managed_woodland` in `data/content.toml`, stage
 6 of the tree.
 
 **The standing check passes: twelve of twelve inside.** Islands 1 to 8 with
@@ -52,7 +52,7 @@ diagnosis reckoned it back from timber cut and timber's price.
 
 **An invention, managed woodland.** The forester's craft: woods planted,
 thinned and felled in rotation. It is an invention of the tree, not a works,
-as breeding is: `[[tech]] managed_woodland` in `data/game.toml`, stage 6,
+as breeding is: `[[tech]] managed_woodland` in `data/content.toml`, stage 6,
 headline "Woods planted in rotation at {town}". It is found as the tree's
 inventions are, on what the island has made since 1750 (`tech::discovery`),
 in the town that handles most of it, and spreads to other towns along the
@@ -86,7 +86,7 @@ on the mean island, between 1895 and 1910.
 **Off is off.** With `woods.enabled` false the invention is never sought (no
 number is drawn for it from the knowledge stream, so every other invention is
 found in the year it was) and the woods grow back at the port's rate. The
-game's golden test with the rule thrown off in `game_params()` holds the
+game's golden test with the rule thrown off in the game's parameters (then `game_params()`) held the
 economy, the books and the news of both eras to the hashes before it; only
 `run.bin` moves, because the record lists the content's inventions and every
 town's knowledge of each, and managed woodland is in stage 6's content
@@ -121,7 +121,7 @@ column.
 | `regrow` | 3 | 3 | how many times as fast the woods grow back where the whole town knows the craft |
 | `record` | false | true | the observer keeps the woods' cover and timber in months of the wage, and the facts read them |
 
-In `data/game.toml`: `discover = { timber = 40000000.0 }`, `target = 1902`,
+In `data/content.toml`: `discover = { timber = 40000000.0 }`, `target = 1902`,
 `found_after = 1895`. `woods.enabled` may be thrown in a running island
 (`edits::SWITCHABLE`; tried as every switch is, `tests/edits.rs`).
 

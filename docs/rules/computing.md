@@ -1,6 +1,6 @@
 # Machines that reckon: office computing, a thin slice
 
-Not in the Python. One `[[use]]` of `data/tasks.toml`, `office_computing`,
+One `[[use]]` of `data/tasks.toml`, `office_computing`,
 standing behind a switch of its own, `tasks.computing`: off under the port's
 rules, on under the game's. It works through the rule for machines and tasks
 as it stands ([tasks.md](tasks.md)) and adds no good, no method and nothing
@@ -260,8 +260,8 @@ after about 1975: its pace is then all that cheapens it.
 # Models: machines that judge
 
 The second half of the thin slice. One more `[[use]]` of `data/tasks.toml`,
-`models`, standing behind a switch of its own, `tasks.models`: off under the
-port's rules (and left out of their parameters' file), on under the game's.
+`models`, standing behind a switch of its own, `tasks.models`: on under the
+game's rules (and, off, left out of the parameters' file).
 Like office computing it adds no good, no method and nothing drawn.
 
 **The standing check: 12 of 12 inside**, with models on and off, and with

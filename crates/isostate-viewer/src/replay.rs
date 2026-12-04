@@ -43,9 +43,8 @@ pub struct Good {
     /// Its bulk in carting and its price at the start, as the run's own
     /// content has them: by these a works' site planner tells how the good
     /// is kept, in heaps, in stacks or under a roof (`scatter::process_of`).
-    /// A record that does not say leaves them out. (The Python's records and
-    /// the core's have always written the weight; the core's write the
-    /// price from 12 November 2026.)
+    /// A record that does not say leaves them out. (Every record has written
+    /// the weight; the price is written from 12 November 2026.)
     #[serde(default)]
     pub weight: Option<f32>,
     #[serde(default)]
@@ -214,8 +213,7 @@ pub struct Header {
     pub events: Vec<Event>,
     /// the names of the display classes of `mix_a` and `mix_b`, and of the land
     /// uses of `use`, in the order of their numbers: checked against the order
-    /// the viewer draws them in (`known_names`). Both recorders, the Python's
-    /// and the core's, have always written both.
+    /// the viewer draws them in (`known_names`). Every record has written both.
     #[serde(default)]
     pub disp: Vec<String>,
     pub uses: Vec<String>,
@@ -313,7 +311,8 @@ pub struct Replay {
     /// owning family of every cell by year, `[year, cell]`, -1 for none (empty without families)
     pub owner: Vec<i8>,
     /// Town ground that is kept (docs/rules/towns.md), `[year, cell]`; all three
-    /// are empty in a run whose towns do not keep their ground (the port's rules).
+    /// are empty in a run whose towns do not keep their ground (an older record,
+    /// or the towns' or the ground's rule off).
     /// The year the cell joined its town less `BUILT_YEAR0`, in steps of
     /// `built_step` years, 1 to 255; 0 where the cell is not town ground.
     pub built: Vec<u8>,
@@ -382,8 +381,8 @@ pub const FILLED_VALUE: f32 = 1.0;
 /// year by year, and what each town knew of what builders need: what the
 /// lots of a town past 1900 are built and rebuilt by (the core's
 /// `record::GROUND_LAYERS`, and its `town_know`). Each part is empty where the
-/// run does not have it: a run to 1900, a run under the port's rules, or one
-/// recorded before these were.
+/// run does not have it: a run to 1900, a run with the towns' or the ground's
+/// rule off, or one recorded before these were.
 #[derive(Clone, Default, Debug)]
 pub struct Builds {
     /// `[year, cell]`: 0 off town ground, else 1 plus hundredths of `dens` above 1
@@ -662,6 +661,11 @@ pub struct Holds {
     /// (ground.rs): the cell, the kind (`DEPOSIT_FIELDS`) and what it holds
     /// as the year ends, 0 to 255, in place of the field the island was made with.
     pub now: Vec<Vec<(u32, u8, u8)>>,
+    /// The hands that work each cell's land as each year ends, `[year, cell]`,
+    /// packed as the core's `record::hands_byte` packs them (0: none). Empty
+    /// where the run does not keep them (a record made before 4 December
+    /// 2026), and there they are not known, which is not none (`hands`).
+    pub hands: Vec<u8>,
 }
 
 /// The fields that are deposits, in the order `Holds::left` numbers them.
@@ -671,6 +675,12 @@ impl Holds {
     /// A field of the ground by name, if the run has it.
     pub fn field(&self, name: &str) -> Option<&[u8]> {
         self.fields.iter().find(|f| f.0 == name).map(|f| f.1.as_slice())
+    }
+
+    /// The hands that work cell `c`'s land at the end of year `k`, of `n`
+    /// cells, if the run keeps them (None in a record from before the layer).
+    pub fn hands(&self, k: usize, n: usize, c: usize) -> Option<f32> {
+        (c < n).then(|| self.hands.get(k * n + c)).flatten().map(|&b| isostate_core::record::hands_of_byte(b) as f32)
     }
 
     /// What town `t` made of good `g` in year `k`, if the run kept it.
@@ -1148,6 +1158,14 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             if v.len() == w * h {
                 holds.fields.push((name.to_string(), v));
             }
+        }
+    }
+    // the land hands on every cell, in a record made since 4 December 2026 (an older one has none,
+    // and its hands are not known)
+    if has("hands") {
+        let v = u8s("hands")?;
+        if v.len() == ny * w * h {
+            holds.hands = v;
         }
     }
     // the books' table of goods, `[year, town, good, column]`: only its first column, what was made
@@ -1686,7 +1704,7 @@ mod tests {
 
     #[test]
     fn the_layers_of_kept_town_ground_are_read_where_the_run_has_them() {
-        // a run under the port's rules has none of them
+        // a run whose towns keep no ground (here, the made-up run) has none of them
         let port = parse("tiny.bin", &tiny_run()).unwrap();
         assert!(!port.kept() && port.built.is_empty() && port.joined(0, 0).is_none());
         assert_eq!((port.residents(0, 0), port.works_share(0, 1)), (0.0, 0.0));
@@ -1713,6 +1731,38 @@ mod tests {
         assert_eq!((r.joined(0, 0), r.joined(0, 1)), (Some(1700), None));
         assert_eq!((r.residents(0, 0), r.residents(0, 1)), (488.0, 0.0));
         assert!((r.works_share(0, 1) - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_land_s_workers_are_read_where_the_record_has_them_and_not_known_where_it_has_not() {
+        // a record made before the layer (every one before 4 December 2026) opens, and its
+        // workers are not known: not none
+        let old = parse("tiny.bin", &tiny_run()).unwrap();
+        assert!(old.holds.hands.is_empty());
+        assert_eq!((old.holds.hands(0, 2, 0), old.holds.hands(0, 2, 1)), (None, None));
+        // the same run with the layer after its last array: none on the first cell, 1.6 on the second
+        let whole = tiny_run();
+        let hlen = u32::from_le_bytes([whole[0], whole[1], whole[2], whole[3]]) as usize;
+        let mut v: serde_json::Value = serde_json::from_slice(&whole[4..4 + hlen]).unwrap();
+        let mut body = whole[4 + hlen..].to_vec();
+        let bytes = [0u8, isostate_core::record::hands_byte(1.6)];
+        v["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": "hands", "dtype": "uint8", "shape": [1, 2], "offset": body.len(), "nbytes": 2}));
+        body.extend_from_slice(&bytes);
+        body.resize(body.len() + 6, 0);
+        v["meta"]["hands"] = serde_json::json!({"floor_inverse": 1024.0, "steps": 10.0});
+        let mut h = serde_json::to_vec(&v).unwrap();
+        while (4 + h.len()) % 8 != 0 {
+            h.push(b' ');
+        }
+        let mut file = (h.len() as u32).to_le_bytes().to_vec();
+        file.extend_from_slice(&h);
+        file.extend_from_slice(&body);
+        let r = parse("hands.bin", &file).unwrap();
+        assert_eq!(r.holds.hands(0, 2, 0), Some(0.0));
+        let back = r.holds.hands(0, 2, 1).unwrap();
+        assert!((back - 1.6).abs() < 1.6 * 0.036, "{back}");
+        // a cell or a year past the record's is not known
+        assert_eq!((r.holds.hands(0, 2, 2), r.holds.hands(1, 2, 0)), (None, None));
     }
 
     /// The tiny run as one made on the new land: the header's `land` object

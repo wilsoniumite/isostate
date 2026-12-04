@@ -1,4 +1,4 @@
-//! Carting takes labour. Not in the Python (`docs/rules/carting.md`).
+//! Carting takes labour (`docs/rules/carting.md`).
 //!
 //! In the port every unit of weight moved costs money, and that money is paid to
 //! the town's households as income, but nobody's time goes into it: the carters

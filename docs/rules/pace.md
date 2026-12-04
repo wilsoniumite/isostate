@@ -2,7 +2,7 @@
 
 **On under the game's rules from 1901, since its check of 26 November 2026; off under the port's.** It damps the timber-and-brick cycle that the trace found ([tr-timber.md](../probes/tr-timber.md)): timber's price, and bricks' after 1950, swinging threefold to fivefold every few years in the century after 1900. The trace built it and left it off; the check tried the trace's claim on sixteen islands it had not used, found the cause and the effect of the cure standing and the trace's account of how the cure works wrong, and switched it on (the trace's page, "The check"). With it on, islands 17 to 32 to 2050, on the tree of 26 November: the standing check twelve of twelve inside, every fact of 1900 and before to the last digit; the three growth asks met (the linked wage 1.31 per cent a year from 1900 to 1970 against 1.30 with it off, 2050 over 1970 1.20 against 1.17, the land's share of hands 0.125 lower in 2050 than in 1900 against 0.121).
 
-The code is `pace.rs`, with one hook in `econ::step_month` marked "pace". Not in the Python.
+The code is `pace.rs`, with one hook in `econ::step_month` marked "pace".
 
 ## What was wrong
 
@@ -16,9 +16,9 @@ From January of `from` (1901), a works asks each month for `1 / months` of the p
 
 ## Its numbers
 
-`PaceParams`, in `pace.rs`. Off under `default_params()`; `PaceParams::on()` in `game_params()`.
+`PaceParams`, in `pace.rs`. Off at its `Default`; `PaceParams::on()` in `default_params()`.
 
-| | port | game | |
+| | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | works ask for their plant at a twelfth of what is still to come from `from` |
 | `months` | 12 | 12 | each month a works asks for one part in this many of what is still to come (the port's is a quarter, as if 4) |

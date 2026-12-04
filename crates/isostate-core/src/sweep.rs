@@ -1,7 +1,7 @@
-//! Many runs at once: every seed against every setting (PLAN.md 1.1 and 1.3). Not in the Python.
+//! Many runs at once: every seed against every setting (PLAN.md 1.1 and 1.3).
 //!
 //! ```text
-//! isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules port|game] [--families N] [--end-year Y]
+//! isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game] [--families N] [--end-year Y]
 //!                     [--set key=v1[,v2...]]... [--params FILE] [--content FILE] [--jobs N]
 //!                     [--compare OTHER_DIR] [--standing [--growth]] [--quiet]
 //! ```
@@ -61,7 +61,7 @@ use crate::params::{Params, Rules};
 use crate::sim;
 use crate::util::{fmt_g6, fmt_thousands_f0};
 
-pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules port|game] [--families N] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game] [--families N] [--end-year Y]
                            [--start settled|landfall|settled,landfall] [--island NAME=VALUE[,NAME=VALUE...]]
                            [--set key=v1[,v2...]]... [--params FILE.toml|FILE.json]
                            [--content content.toml] [--jobs N] [--compare OTHER_DIR]
@@ -222,7 +222,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         out: PathBuf::new(),
         seeds: (1..=8).collect(),
-        rules: Rules::Port,
+        rules: Rules::Game,
         families: None,
         end_year: None,
         starts: Vec::new(),
@@ -781,8 +781,7 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
     let _ = writeln!(s, "A sweep of Isolated State (isostate-core sweep), {} (UTC).\n", crate::record::today());
     let _ = writeln!(s, "command:  {}", o.command);
     let _ = writeln!(s, "rules:    {} ({})", sw.rules.as_str(), match sw.rules {
-        Rules::Port => "default_params and default_content: the port of the Python",
-        Rules::Game => "game_params and game_content: what a live game is played under",
+        Rules::Game => "default_params and default_content: the game's rules",
     });
     let _ = writeln!(s, "code:     {}", code.map_or("unknown (git describe gave nothing)".to_string(), |c| format!("{c} (git describe where it was run)")));
     let _ = writeln!(s, "start:    {}", if o.starts.is_empty() { "settled (the settled island)".to_string() } else { o.starts.join(", ") });
@@ -1390,7 +1389,7 @@ mod tests {
         assert_eq!(s[5].label, "land_theta=3 hurdle=0.14");
         assert_eq!((s[4].params.land_theta, s[4].params.hurdle), (3.0, 0.12));
         let none = parse_args(&["--out".to_string(), "x".to_string()]).unwrap();
-        assert_eq!(settings(&none).unwrap()[0].label, "port rules");
+        assert_eq!(settings(&none).unwrap()[0].label, "game rules");
         assert_eq!(none.seeds, (1..=8).collect::<Vec<u64>>());
         assert!(parse_args(&["--out".to_string(), "x".to_string(), "--set".to_string(), "seed=3".to_string()]).is_err());
         let twice = parse_args(&["--out".to_string(), "x".to_string(), "--set".to_string(), "land_theta=2,3,2".to_string()]);
@@ -1398,8 +1397,7 @@ mod tests {
         // the column is named after the families that run, wherever they were asked for
         let mut six = none.clone();
         six.families = Some(6);
-        assert_eq!(settings(&six).unwrap()[0].label, "port rules, 6 families");
-        six.rules = Rules::Game;
+        assert_eq!(settings(&six).unwrap()[0].label, "game rules, 6 families");
         six.families = Some(1);
         assert_eq!(settings(&six).unwrap()[0].label, "game rules, 1 family");
     }
@@ -1437,7 +1435,7 @@ mod tests {
             ["--out", "x", "--rules", "game", "--set", "price_target_months=3,100"].iter().map(|s| s.to_string()).collect();
         let e = settings(&parse_args(&args).unwrap()).unwrap_err();
         assert!(e.contains("prices.glut_stop_months") && e.contains("price_target_months (100)"), "{e}");
-        assert!(crate::game_params().with_json_overrides(r#"{"price_target_months": 100}"#).is_err());
+        assert!(crate::default_params().with_json_overrides(r#"{"price_target_months": 100}"#).is_err());
     }
 
     /// A sweep written out by hand: two settings, four seeds, a few facts of each kind.
@@ -1464,7 +1462,7 @@ mod tests {
             Err(_) => unreachable!(),
         };
         Sweep {
-            rules: Rules::Port,
+            rules: Rules::Game,
             seeds: vec![1, 2, 3, 4],
             keys: vec!["hurdle".to_string()],
             settings: vec![setting("0.1"), setting("0.12")],
@@ -1480,7 +1478,7 @@ mod tests {
         let text = table(&by_hand());
         println!("{text}");
         let want = "\
-8 runs under the port rules: seeds 1 2 3 4, 2 settings; 0 failed; 51 s, 2 at a time
+8 runs under the game rules: seeds 1 2 3 4, 2 settings; 0 failed; 51 s, 2 at a time
 each fact: its mean across seeds, then [least .. greatest] unless the two print the same;
 (n/N) when only n of N runs have a value, - when none has
 

@@ -126,8 +126,10 @@ fn the_command_line_is_checked_before_anything_runs() {
     assert!(atlas::parse_args(&strings(&["making"])).unwrap_err().contains("--out is required"));
     let e = atlas::parse_args(&strings(&["making", "--out", "x", "--set", "woods.enabled=true,false"])).unwrap_err();
     assert!(e.contains("one setting"), "{e}");
-    // the port keeps no books, and the atlas reads them
-    let o = atlas::parse_args(&strings(&["making", "--out", "x", "--rules", "port"])).unwrap();
+    // the atlas reads the books, and refuses a run that keeps none (until 3
+    // December 2026 that was the port's rules, which are gone)
+    assert!(atlas::parse_args(&strings(&["making", "--out", "x", "--rules", "port"])).unwrap_err().contains("gone"));
+    let o = atlas::parse_args(&strings(&["making", "--out", "x", "--set", "accounts.enabled=false"])).unwrap();
     assert!(atlas::params(&o).unwrap_err().contains("books of account"));
     let o = atlas::parse_args(&strings(&["making", "--out", "x", "--set", "no_such_rule=1"])).unwrap();
     assert!(atlas::params(&o).is_err());

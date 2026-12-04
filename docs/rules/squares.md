@@ -2,7 +2,7 @@
 
 **On under the game's rules since 26 November 2026; off under the port's. A shadow: kept from 1750, read by no rule, so the economy, the books and the news are the same to the bit with it on or off.** It is stage 6 of leaving the grid (the judge's design of 26 November, `study-offgrid`), in two pieces: the first keeps the squares, the second writes them into the record and hands them to a live game, as a log of what changed (below, "In the record").
 
-The code is `squares.rs`, with two hooks in `sim.rs` marked "squares": `squares::open` as the run opens (in `start_from`, after the families) and `squares::close_year` at each year's end (in `end_year`, after every rule that changes the books). The state is `State::sq`. The record keeps the log in `record.rs` (`squares_snapshot`, `squares_log`), the live year in `live.rs` (`LiveYear::squares`), and the viewer reads it in its `replay.rs` (`Squares`). Not in the Python.
+The code is `squares.rs`, with two hooks in `sim.rs` marked "squares": `squares::open` as the run opens (in `start_from`, after the families) and `squares::close_year` at each year's end (in `end_year`, after every rule that changes the books). The state is `State::sq`. The record keeps the log in `record.rs` (`squares_snapshot`, `squares_log`), the live year in `live.rs` (`LiveYear::squares`), and the viewer reads it in its `replay.rs` (`Squares`).
 
 ## Why
 
@@ -64,7 +64,7 @@ The squares reach the record and a live game as a log, not as a picture of every
 
 **In `run.bin`.** Two arrays, written only by a run that keeps the squares: `sq_log`, the bytes of every year's changes one year after another, and `sq_first`, where each year's begin (n_years + 1 of them, as `mine_first`); and since layout 3 (27 November 2026) the holdings' log beside them, `sq_hold` and `sq_hold_first`, laid out the same way ([courses.md](courses.md), "In the record"). The header says `"squares": {"layout": 3, "side": 16, "metres": 125, "kinds": [...], "floor": [...]}`. A year's bytes (`squares::encode_year`, read by `squares::decode_year`) go cell by cell in rising order: the cell less the one before it, the number of runs, and each run of squares given to one tenant with one year and one floor: a head, `((number << 3 | kind) << 1 | dated) << 1 | floored` with the kind as `squares::KINDS` numbers it (0 for squares given up), the year less the log's own year where `dated` says it differs, zigzagged, the floor's byte where `floored` says it is let, the count, and for each square its place in the cell and its face (no face for a square given up). Layout 1, before the floor, had no `floored` bit; a reader of layout 2 refuses a record of layout 1 by its header's word, as the viewer does, and says so. Layout 3's `sq_log` is layout 2's, so a reader of either reads both (`squares::LOG_READS`). Every number but the squares and faces is a varint, seven bits a byte, low first. A square taken by a tenant that takes others in its cell that year is two bytes.
 
-**Old records and saves.** A record made before the squares were kept, or under the port's rules, has neither array nor the header's word: it opens as it always did, and the viewer says in its log that the run "keeps no squares of 125 m". A save is a log of orders, played again under today's rules, so its squares are worked out again as it plays and come out as they were (`tests/squares.rs`, `a_save_plays_again_with_its_squares_and_a_port_record_keeps_none`); a save made before the squares were kept gets them the same way.
+**Old records and saves.** A record made before the squares were kept, or with the rule off, has neither array nor the header's word: it opens as it always did, and the viewer says in its log that the run "keeps no squares of 125 m". A save is a log of orders, played again under today's rules, so its squares are worked out again as it plays and come out as they were (`tests/squares.rs`, `a_save_plays_again_with_its_squares_and_a_port_record_keeps_none`); a save made before the squares were kept gets them the same way.
 
 **The viewer** reads the log into `Builds::squares` (`replay.rs`, `Squares`) and draws nothing from it yet. It can give the squares of any cell in any year (`Squares::cell`, a binary search in each year's list) and every cell's in a year (`Squares::year`, the log read once to that year); both read the log and nothing else, so a scenery build can ask for them off the frame. A record's years are kept as their bytes and read the first time they are asked for, so that opening a record does not wait for them.
 
@@ -103,9 +103,9 @@ What the builders of the judge's stages 8 (works on their squares) and 10 (the v
 
 ## Its numbers
 
-`SquaresParams`, in `squares.rs`. Off under `default_params()`; `SquaresParams::game()` in `game_params()`.
+`SquaresParams`, in `squares.rs`. Off at its `Default`; `SquaresParams::game()` in `default_params()`.
 
-| | port | game | |
+| | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the squares |
 

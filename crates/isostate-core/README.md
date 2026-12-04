@@ -1,10 +1,12 @@
 # isostate-core
 
 The simulation of Isolated State, in Rust: a library that the game links to,
-and the `isostate-core` command. It began as a line-by-line port of the Python
-package at the top of the repository, which stays as the reference, and has
-grown the game's own rules beside the port, each behind a switch of its own.
-There is no Bevy here and nothing that draws.
+and the `isostate-core` command. It plays one island from 1750 to 2050, from
+one of two starts (the settled island or landfall), under the game's rules,
+each behind a switch of its own. Until 3 December 2026 the port's rules, the
+model as it first stood, were kept beside them; with every switch off
+(`params::every_rule_off`) the island is that model but for the order of its
+sums. There is no Bevy here and nothing that draws.
 
 ## Running it
 
@@ -14,14 +16,15 @@ generators:
 ```bash
 cargo build -p isostate-core --release
 cargo run -p isostate-core --release -- --help
-cargo run -p isostate-core --release -- run --seed 7 --out runs/port7                             # the port of the Python
-cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --out runs/game7  # what a game is played under
+cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7                             # to 1900, no families
+cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --end-year 2050 --out runs/game7  # what a game is played under, the whole run
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --out runs/sweep-game
 python crates/isostate-core/run_tests.py   # the tests, every test program at once, in about four minutes
 cargo test -p isostate-core --test money   # one file of tests
 ```
 
-A run to 1900 takes 15 to 20 seconds on a quiet machine and writes `run.bin`,
+`run` and `sweep` stop at 1900 unless told `--end-year 2050`. A run of island 7
+to 1900 takes 20 to 25 seconds on a quiet machine and writes `run.bin`,
 `series_monthly.csv`, `events.json` and `params.json`. A sweep runs many
 islands at once and boils each down to its stylised facts. Both are described,
 with what they print, in the README at the top of the repository ("Other things
@@ -35,11 +38,13 @@ censuses and probes kept from the work they were written for. Each says at its
 top what it does and how to run it, as in
 `cargo run -p isostate-core --release --example bots -- 1 2 3 7`.
 
+Two tools in Python, with no packages, sit in `tools/`: `tree_fit.py` fits the
+production tree's thresholds from a sweep (`docs/rules/tree.md`), and
+`check_facts.py` works a sweep's facts out a second way for one island
+(`docs/rules/README.md`).
+
 ## Where things are explained
 
-- [PORTING.md](PORTING.md): how the Python was ported, the module for each of
-  its modules, how every step was checked against it, every deliberate
-  difference, and ten things in the Python that look like bugs.
 - [FAMILIES.md](FAMILIES.md): the families, the API the game calls between
   years, and what the scripted players found.
 - [docs/rules/README.md](../../docs/rules/README.md): the two sets of rules,
@@ -47,4 +52,4 @@ top what it does and how to run it, as in
   port byte for byte (`tests/golden.rs`), the sweep and its facts; and beside
   it a page for each mechanism of the game's rules.
 - `src/lib.rs` re-exports what a caller needs; each module says at its top
-  what it does and, where it is not in the Python, which page explains it.
+  what it does and which page explains it.

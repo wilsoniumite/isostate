@@ -1,5 +1,5 @@
-//! The university: a programme of the treasury with a place. Not in the
-//! Python; `docs/rules/state.md`, "The university", is the longer account.
+//! The university: a programme of the treasury with a place.
+//! `docs/rules/state.md`, "The university", is the longer account.
 //!
 //! - **The seat.** When the treasury's first programme begins, the island's
 //!   seat is the town with the most townsfolk that year, and it stays the seat.
@@ -88,8 +88,6 @@ pub const JUDGING: f64 = 2.0 / 3.0;
 /// The most of a town's hands left after the teachers that its university's
 /// students and staff may take out in a month.
 pub const HANDS_MOST: f64 = 0.25;
-/// The group a student is of: fifteen to nineteen.
-const STUDENTS_GROUP: usize = crate::ages::WORKING.start;
 /// The most of its money the treasury puts into rooms in a month: a sixth.
 const ROOMS_PURSE: f64 = 1.0 / 6.0;
 
@@ -343,13 +341,12 @@ fn nearest(st: &State, t: usize) -> Option<usize> {
 /// The share of those aged 15 to 64 who have been taken in, on the island's
 /// rows: an age `a` this year was eighteen in `year - a + 18`.
 fn been_share(st: &State, year: i64) -> f64 {
-    let rows = &st.ages.rows;
-    if rows.is_empty() || st.purse.uni.been.is_empty() {
+    if st.ages.is_empty() || st.purse.uni.been.is_empty() {
         return 0.0;
     }
     let mut g = [0.0; crate::ages::GROUPS];
-    for (t, r) in rows.iter().enumerate() {
-        if st.town_active.get(t).copied().unwrap_or(false) {
+    for t in 0..st.ages.len() {
+        if let Some(r) = st.ages.row(t).filter(|_| st.town_active.get(t).copied().unwrap_or(false)) {
             for a in 0..crate::ages::GROUPS {
                 g[a] += r[a];
             }
@@ -451,10 +448,12 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
     let keep = years_taught(P);
     let mut moves: Vec<(usize, usize, f64)> = Vec::new();
     let mut into = vec![0.0; T];
-    if share > 0.0 && st.ages.rows.len() == T {
+    if share > 0.0 && st.ages.len() == T {
         for t in (0..T).filter(|&t| st.town_active[t]) {
             let Some(to) = nearest(st, t) else { continue };
-            let n = (share.min(1.0) * st.ages.rows[t][STUDENTS_GROUP] / 5.0).min(st.pop[t].max(0.0));
+            // one year's cohort, those of eighteen (a fifth's over five while the rows are fifths)
+            let (group, years) = st.ages.group_at(t, crate::ages::INTAKE_AGE).unwrap_or((0.0, 1.0));
+            let n = (share.min(1.0) * group / years).min(st.pop[t].max(0.0));
             if !(n > 0.0) {
                 continue;
             }
@@ -525,13 +524,18 @@ fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
     crate::transition::migrate(st, P, &act, &flow);
     crate::ages::students(st, P, moves);
     let cash_pc: Vec<f64> = (0..st.T_max).map(|t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
+    let played = crate::ages::played(P);
     for &(i, j, n) in moves {
         let money = n * cash_pc[i];
-        st.pop[i] -= n;
-        st.pop[j] += n;
+        if !played {
+            st.pop[i] -= n;
+            st.pop[j] += n;
+        }
         st.hh_cash[i] -= money;
         st.hh_cash[j] += money;
     }
+    // played (docs/rules/played.md): the students moved on the rows; the people written from them
+    crate::ages::write_pop(st, P);
 }
 
 /// The students living in town `t`, who are its townsfolk whatever its works
@@ -576,7 +580,7 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
         }
         // a student would be a hand at the working ages' rate: the island's
         // participation over the town's share at the working ages
-        let rate = match st.ages.rows.get(t) {
+        let rate = match st.ages.row(t) {
             Some(r) => {
                 let all: f64 = r.iter().sum();
                 let working: f64 = r[crate::ages::WORKING].iter().sum();
@@ -733,7 +737,8 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.push(("state_seat_year".into(), Kind::Year, if u.seat.is_some() { u.seat_year as f64 } else { f64::NAN }));
     if let Some(seat) = u.seat {
         let T = rec.T;
-        for y in [1900, 1950, 2000, y1].into_iter().filter(|&y| y >= u.seat_year && y <= y1) {
+        // (the last year once, where it is also one of the three)
+        for y in [1900, 1950, 2000].into_iter().chain([y1].into_iter().filter(|y| ![1900, 1950, 2000].contains(y))).filter(|&y| y >= u.seat_year && y <= y1) {
             let k = (y - y0) as usize;
             let towns: Vec<(usize, f64)> = (0..T).filter(|&t| rec.town_active[k * T + t] != 0).map(|t| (t, rec.town_urban[k * T + t] as f64)).collect();
             let all: f64 = towns.iter().map(|x| x.1).sum();

@@ -1,4 +1,4 @@
-//! PACE: works whose plant comes in over a year (not in the Python; see
+//! PACE: works whose plant comes in over a year (see
 //! `docs/rules/pace.md` and `docs/probes/tr-timber.md`).
 //!
 //! Under the port a works that orders plant asks the merchants each month for
@@ -57,7 +57,7 @@ impl Default for PaceParams {
 }
 
 impl PaceParams {
-    /// The rule switched on with its numbers, as `game_params` has it.
+    /// The rule switched on with its numbers, as `default_params` has it.
     pub fn on() -> PaceParams {
         PaceParams { enabled: true, ..PaceParams::default() }
     }

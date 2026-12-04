@@ -1,9 +1,9 @@
-//! The game's rules for people (`P.people`; docs/rules/people.md; not in the Python):
+//! The game's rules for people (`P.people`; docs/rules/people.md):
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
-//! The port's rules are in `people.rs` and stay as they are. With the switch off
-//! nothing here runs. With it on:
+//! The model's first rules for people are in `people.rs` and stay as they
+//! are. With the switch off nothing here runs. With it on:
 //!
 //! - `growth` sets each town's yearly rate in place of the capped rule;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;
@@ -94,6 +94,35 @@ pub struct PeopleParams {
     /// out while off, so that the game's parameters read as they did.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub carry_hands: bool,
+
+    // ---- the far cost (docs/rules/far-cost.md)
+    /// Once a year, how much dearer the household's basket is on each land
+    /// square than in its town (`far::year`), every good the square does not
+    /// yield carted out to it. A reading: nothing reads it yet. Not written out
+    /// while off, so that the game's parameters read as they did.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub far_cost: bool,
+
+    // ---- the people kept by town and age (docs/rules/played.md)
+    /// Each town's people are held by single years of age, made before the
+    /// warm-up, and every way people come, go, age and die runs on them; a
+    /// town's people are the sum of its rows (`ages::write_pop`). Acts only
+    /// with `enabled`. Fixed at the start of a run. Not written out while
+    /// off, so that the game's parameters read as they did.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub played: bool,
+    /// While the people are played, births fall as the women's own schooling
+    /// rises (docs/rules/births.md): off, the women of every schooling have
+    /// children as at a bare living, lifted by income and free land. On by
+    /// default, since it is part of the births `played` reads, and it acts
+    /// only beneath `played`, which is off; written out only when off, so that
+    /// the game's parameters read as they did.
+    #[serde(skip_serializing_if = "is_true")]
+    pub school_cut: bool,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Default for PeopleParams {
@@ -119,6 +148,9 @@ impl Default for PeopleParams {
             donor_rest: 8,
             shelves_go: false,
             carry_hands: false,
+            far_cost: false,
+            played: false,
+            school_cut: true,
         }
     }
 }
@@ -191,9 +223,12 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
     st.pp_income_term = vec![0.0; T];
     // who sailed this year: from each town, and through each port
     let (mut left, mut sailed) = (vec![0.0; T], vec![0.0; T]);
+    // played (docs/rules/births.md): the rows make the year's births and deaths, so no
+    // rate is reckoned here, and the transition's slow measure is neither moved nor read
+    let played = crate::ages::played(P);
     // transition (docs/rules/transition.md): each town's share of its income term kept
     // and how far its drains have come, None while the rule is off
-    let fs = crate::transition::year(st, P, y, year);
+    let fs = if played { None } else { crate::transition::year(st, P, y, year) };
     // frontier (docs/rules/frontier.md): each town's share of free land within its reach, None while off
     let free = crate::frontier::year(st, P);
     for t in 0..T {
@@ -207,7 +242,10 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
         let depth = dearth_depth(pp, st.food_min_acc[t]);
         // whatever the numbers are set to, no town loses more than half its people in a
         // year (a town with nobody in it is not something the markets can price)
-        let mut rate = if let Some(fs) = &fs {
+        // (played: no rate, so the sailings below stop only at half the people)
+        let mut rate = if played {
+            0.0
+        } else if let Some(fs) = &fs {
             let (f, s) = fs[t];
             (inc * f - crowding_term(pp, st.urban_pop[t], st.pop[t]) * (1.0 - s) - pp.dearth * depth).max(GROWTH_FLOOR).max(WORST_YEAR)
         } else {
@@ -713,8 +751,11 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                     continue;
                 }
                 let people = pop[i] * frac;
-                st.pop[i] -= people;
-                st.pop[j] += people;
+                // (played: the rows move below, and the people are written from them)
+                if !crate::ages::played(P) {
+                    st.pop[i] -= people;
+                    st.pop[j] += people;
+                }
                 came[j] += people;
                 earned[j] += people * wage[i];
                 for (v, was) in [(&mut st.hh_cash, &hh), (&mut st.lord_cash, &lord)] {
@@ -758,6 +799,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
         crate::transition::move_with_cells(st, P, &pop, &share);
         // ages (docs/rules/ages.md): and their ages and schooling (nothing while it is off)
         crate::ages::move_with_cells(st, P, &pop, &share);
+        crate::ages::write_pop(st, P);
         // the town's wage starts the year as the average of what its old hands and its
         // new were paid (a new town has no old hands: it starts at the newcomers' wage)
         for j in 0..T {

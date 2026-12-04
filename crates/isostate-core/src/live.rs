@@ -1,6 +1,6 @@
 //! A live view of a running simulation, for the viewer: what never changes, once
 //! (`live_static`), and after every simulated year what that year changed
-//! (`live_year`). Not in the Python; `record` keeps the same data for a whole
+//! (`live_year`). `record` keeps the same data for a whole
 //! run, and the encodings are the same as in `run.bin`. A viewer whose clock
 //! shows months may also ask after each month for the little that the months
 //! change (`live_month`: the series, the towns' prices and wages, the
@@ -222,6 +222,10 @@ pub struct LiveLayers {
     /// The share of it kept as a park (`record::park_byte`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub park: Option<Vec<u8>>,
+    /// The hands that work each square's land (`record::hands_byte`, a
+    /// tenth of a doubling a step; 0: none), the same bytes as `run.bin`'s
+    /// `hands`.
+    pub hands: Vec<u8>,
 }
 
 /// Town arrays for the year, indexed by town slot (`T_max` of them).
@@ -536,6 +540,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         value: gl.next(),
         fill: gl.next(),
         park: gl.next(),
+        hands: record::hands_layer(st),
     };
     let towns = LiveTowns {
         active: st.town_active.clone(),

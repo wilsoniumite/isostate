@@ -1,7 +1,7 @@
 # Crossings: one bank, one bridge
 
 Crossing water is a thing that costs, that is built once by somebody, and
-that everybody then uses. Not in the Python. The switch is
+that everybody then uses. The switch is
 `crossings.enabled`, on under the game's rules and off under the port's; the
 code is `crossings.rs` in the core, `network.rs` (`route`, the fords) in the
 viewer and `bridge.rs` (`road_ford`) in the generators. It acts on the new

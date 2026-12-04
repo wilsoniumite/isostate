@@ -52,10 +52,24 @@ pub fn pairwise_sum_by(n: usize, f: impl Fn(usize) -> f64) -> f64 {
     }
 }
 
+/// The sum of `f(i)` for i in 0..n, added in order, one term at a time: the one
+/// order every sum over the goods and the methods is taken in since 3 December
+/// 2026 (`Content::sum_goods`, docs/rules/goods.md). A term that is nothing
+/// leaves the sum as it was, wherever it stands, so a good or a method that
+/// nothing makes, buys or holds moves no sum.
+pub fn sum_in_order(n: usize, f: impl Fn(usize) -> f64) -> f64 {
+    let mut s = 0.0;
+    for i in 0..n {
+        s += f(i);
+    }
+    s
+}
+
 /// The sum of `f(i)` for i in 0..n with the first `base` terms in numpy's pairwise
 /// order (`pairwise_sum_by(base, f)`) and every later term added after them, one at
 /// a time, in order. With `base` at `n` or above it is `pairwise_sum_by(n, f)` to
-/// the last bit.
+/// the last bit. No sum of the core takes it since 3 December 2026; it is kept for
+/// `tests/new_good.rs`, which shows why it was needed.
 ///
 /// Why (docs/rules/goods.md): the pairwise sum keeps eight partial sums while
 /// it has whole rows of eight terms and adds the rest one by one, so the place of

@@ -12,7 +12,7 @@ use isostate_core::sim::{self, Sim};
 use isostate_core::*;
 
 fn game(stage: u32, seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -23,7 +23,7 @@ fn game(stage: u32, seed: u64, end_year: i64) -> Params {
 /// January 1750 at a stage of the tree, and its first active town.
 fn at_start(stage: u32) -> (Sim, usize) {
     let P = game(stage, 3, 1751);
-    let s = sim::start(&P, tree::content(&P, game_content()).unwrap());
+    let s = sim::start(&P, tree::content(&P, default_content()).unwrap());
     let town = (0..s.st.T_max).find(|&t| s.st.town_active[t]).expect("a town");
     (s, town)
 }
@@ -113,7 +113,7 @@ fn nitrogen_multiplies_the_crop_and_is_paid_for_in_fertiliser() {
 #[test]
 fn the_land_waits_for_its_machines() {
     let P = game(6, 7, 1935);
-    let mut s = sim::start(&P, tree::content(&P, game_content()).unwrap());
+    let mut s = sim::start(&P, tree::content(&P, default_content()).unwrap());
     // by name: the electric drive of stage 6 stands before them in the file
     let by = |n: &str| s.content.tasks.uses.iter().position(|u| u.name == n).expect("a use of stage 6");
     let (tractor, cutter) = (by("tractor"), by("cutter"));

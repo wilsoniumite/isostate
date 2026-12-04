@@ -1,5 +1,5 @@
-//! The people's ages, reckoned beneath the played totals (not in the Python;
-//! docs/rules/ages.md): they sum to every town's people at every year's end,
+//! The people's ages, reckoned beneath the played totals
+//! (docs/rules/ages.md): they sum to every town's people at every year's end,
 //! they change nothing in the run they watch, and they are nothing while off.
 //!
 //! The runs here are played under the game's rules as they stand; nothing in
@@ -41,12 +41,13 @@ fn the_groups_sum_to_every_towns_people_at_every_years_end() {
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).unwrap();
         let st = &sim.st;
-        assert_eq!(st.ages.rows.len(), st.T_max);
+        assert_eq!(st.ages.len(), st.T_max);
         for t in 0..st.T_max {
             let n = if st.town_active[t] { st.pop[t] } else { 0.0 };
-            let s: f64 = st.ages.rows[t].iter().sum();
+            let r = st.ages.row(t).unwrap();
+            let s: f64 = r.iter().sum();
             assert!((s - n).abs() <= 1e-9 * n.max(1.0), "town {t} in {}: {s} for {n}", sim.year - 1);
-            assert!(st.ages.rows[t].iter().all(|&v| v >= 0.0), "town {t} in {}: {:?}", sim.year - 1, st.ages.rows[t]);
+            assert!(r.iter().all(|&v| v >= 0.0), "town {t} in {}: {r:?}", sim.year - 1);
         }
     }
     assert!(sim.st.ages.drift < 1e-9, "a row was {} out before it was put right", sim.st.ages.drift);
@@ -81,22 +82,23 @@ fn a_run_is_the_same_with_the_ages_watched_or_not() {
     assert_eq!(bits(&a.price.data), bits(&b.price.data));
 }
 
+/// On under the game's rules; switched off, nothing is kept and nothing said.
+/// (Until 3 December 2026 this was the port's run, under which the ages were off.)
 #[test]
-fn off_under_the_port_and_on_in_the_game() {
-    assert!(!default_params().ages.watch && game_params().ages.watch);
-    let r = sim::run_with(&params(Rules::Port, 3, 1755, false), Rules::Port.content(), false, true).unwrap();
-    assert!(r.state.ages.rows.is_empty() && r.state.ages.years.is_empty());
+fn switched_off_nothing_is_kept() {
+    assert!(default_params().ages.watch);
+    let r = sim::run_with(&params(Rules::Game, 3, 1755, false), Rules::Game.content(), false, true).unwrap();
+    assert!(r.state.ages.is_empty() && r.state.ages.years.is_empty());
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("ages_")));
     assert!(ages::facts(&r).is_empty());
-    assert!(!serde_json::to_string(&r.params).unwrap().contains("ages"), "params.json of a port run does not mention the ages");
-    // thrown on under the port, it reckons beneath the port's people too (a new town there
-    // takes its people some way the watcher does not follow, and is given the island's shape)
-    let r = sim::run_with(&params(Rules::Port, 3, 1760, true), Rules::Port.content(), false, true).unwrap();
+    assert!(!serde_json::to_string(&r.params).unwrap().contains("\"ages\""), "params.json does not mention the ages while they are off");
+    // on, eleven years' rows of seventeen groups
+    let r = sim::run_with(&params(Rules::Game, 3, 1760, true), Rules::Game.content(), false, true).unwrap();
     let st = &r.state;
     for t in 0..st.T_max {
         let n = if st.town_active[t] { st.pop[t] } else { 0.0 };
-        assert!((st.ages.rows[t].iter().sum::<f64>() - n).abs() <= 1e-9 * n.max(1.0));
+        assert!((st.ages.row(t).unwrap().iter().sum::<f64>() - n).abs() <= 1e-9 * n.max(1.0));
     }
     assert_eq!(st.ages.years.len(), 11);
-    assert_eq!(st.ages.rows[0].len(), GROUPS);
+    assert_eq!(st.ages.row(0).unwrap().len(), GROUPS);
 }

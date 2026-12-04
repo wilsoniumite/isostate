@@ -3,8 +3,8 @@
 //! wage on a chained index, how far machinery's price runs away, how fast the
 //! engine works answer, and when the converter and the steel rail mill arrive.
 //!
-//!     cargo run -p isostate-core --release --example machines -- [--seeds 1-8] [--rules port|game]
-//!         [--content port|game] [--families N] [--end-year Y] [--set key=value]... [--jobs N] [--out DIR]
+//!     cargo run -p isostate-core --release --example machines -- [--seeds 1-8] [--rules game]
+//!         [--content game] [--families N] [--end-year Y] [--set key=value]... [--jobs N] [--out DIR]
 //!
 //! `--set` takes one value per key (`--set machines.enabled=true`), by the same
 //! names as the sweep. `--content` picks the content apart from the rules, so the
@@ -252,7 +252,7 @@ fn row(out: &mut String, label: &str, vals: &[f64], dp: usize) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut seeds: Vec<u64> = (1..=8).collect();
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut content: Option<Rules> = None;
     let (mut families, mut end_year, mut jobs, mut out_dir) = (None, None, 8usize, None);
     let mut sets: Vec<(String, String)> = Vec::new();
@@ -261,8 +261,8 @@ fn main() {
         let mut value = || it.next().cloned().unwrap_or_else(|| panic!("{a} needs a value"));
         match a.as_str() {
             "--seeds" => seeds = parse_seeds(&value()).unwrap_or_else(|e| panic!("{e}")),
-            "--rules" => rules = Rules::parse(&value()).expect("--rules port|game"),
-            "--content" => content = Some(Rules::parse(&value()).expect("--content port|game")),
+            "--rules" => rules = Rules::parse(&value()).expect("--rules game"),
+            "--content" => content = Some(Rules::parse(&value()).expect("--content game")),
             "--families" => families = Some(value().parse::<usize>().expect("--families N")),
             "--end-year" => end_year = Some(value().parse::<i64>().expect("--end-year Y")),
             "--jobs" => jobs = value().parse::<usize>().expect("--jobs N").max(1),

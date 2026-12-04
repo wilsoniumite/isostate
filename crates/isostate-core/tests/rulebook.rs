@@ -1,4 +1,4 @@
-//! The rules as a list (not in the Python; docs/designs/sandbox.md, sections
+//! The rules as a list (docs/designs/sandbox.md, sections
 //! 4.6 and 6.6): every name the sweep can set is walked, in the order of
 //! `Params`, rules that are off among them; every value walked is the one the
 //! parameters hold; the pinned names and every rule's switch are there; a name
@@ -15,7 +15,7 @@
 use std::collections::BTreeSet;
 
 use isostate_core::edits::{self, Edit, SWITCHABLE, SWITCHES};
-use isostate_core::params::{default_params, game_params};
+use isostate_core::params::default_params;
 use isostate_core::rulebook::{rulebook, unfound, Entry, Kind, FIXED, PINNED, WIDE, WIDE_OFFERS};
 use isostate_core::save::Game;
 use isostate_core::sweep::set_field;
@@ -26,7 +26,7 @@ fn entry<'a>(book: &'a [Entry], name: &str) -> Option<&'a Entry> {
 
 #[test]
 fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
-    for P in [game_params(), default_params()] {
+    for P in [default_params(), default_params()] {
         let book = rulebook(&P);
         // (the reader's own list of the fields is how the walk knows the order: seed first)
         assert_eq!(book.first().map(|e| e.name.as_str()), Some("seed"));
@@ -56,14 +56,18 @@ fn every_name_walked_holds_the_value_the_rules_hold_and_comes_in_their_order() {
 fn a_number_the_run_does_not_read_is_not_walked() {
     // under the game's rules money is issued at money.growth, and the port's money_growth
     // is read by nothing (money::rate), so the tab must not offer it
-    let book = rulebook(&game_params());
+    let book = rulebook(&default_params());
     assert!(entry(&book, "money_growth").is_none(), "money_growth is offered though it does nothing");
     assert!(entry(&book, "money.growth").is_some());
-    // under the port's rules it is the rate, and is walked
-    let port = rulebook(&default_params());
+    // with money's rule off it is the rate, and is walked (until 3 December 2026, the port's rules)
+    let port = rulebook(&{
+        let mut P = default_params();
+        P.money = Default::default();
+        P
+    });
     assert!(entry(&port, "money_growth").is_some_and(|e| !e.offers.is_empty()));
     // and money's switch thrown off in a running game brings it back
-    let mut P = game_params();
+    let mut P = default_params();
     P.money.true_total = false;
     assert!(entry(&rulebook(&P), "money_growth").is_some());
     // the tasks stage's ceiling and freeze year are walked as nothing, and say so
@@ -71,7 +75,7 @@ fn a_number_the_run_does_not_read_is_not_walked() {
         let e = entry(&book, name).unwrap();
         assert!(e.value.is_null() && e.game.is_null() && e.offers.is_empty(), "{name}: {e:?}");
     }
-    let mut P = game_params();
+    let mut P = default_params();
     P.tasks.yield_cap = Some(3.0);
     P.tasks.freeze_from = Some(1960);
     let book = rulebook(&P);
@@ -81,7 +85,7 @@ fn a_number_the_run_does_not_read_is_not_walked() {
 
 #[test]
 fn the_pinned_names_and_every_rules_switch_are_there() {
-    let book = rulebook(&game_params());
+    let book = rulebook(&default_params());
     for name in PINNED {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} is pinned and not a rule's name"));
         assert!(matches!(e.kind, Kind::Number | Kind::Choice), "{name} is pinned and is {:?}", e.kind);
@@ -106,7 +110,7 @@ fn the_pinned_names_and_every_rules_switch_are_there() {
 
 #[test]
 fn a_name_fixed_when_the_island_is_made_offers_nothing() {
-    let book = rulebook(&game_params());
+    let book = rulebook(&default_params());
     for name in ["seed", "W", "n_families", "tree.stage", "land.enabled", "accounts.enabled", "family_start_cash"] {
         let e = entry(&book, name).unwrap_or_else(|| panic!("{name} not walked"));
         assert_eq!(e.fixed.as_deref(), Some(FIXED), "{name}");
@@ -114,7 +118,7 @@ fn a_name_fixed_when_the_island_is_made_offers_nothing() {
     }
     for e in book.iter().filter(|e| e.fixed.is_some()) {
         assert!(e.offers.is_empty(), "{} is fixed and offers {:?}", e.name, e.offers);
-        assert!(edits::rule_refused(&game_params(), &e.name, &e.value).is_some(), "{} is fixed and an edit of it is not refused", e.name);
+        assert!(edits::rule_refused(&default_params(), &e.name, &e.value).is_some(), "{} is fixed and an edit of it is not refused", e.name);
     }
     // a number that is nothing under the game's rules offers nothing, and so do lists and words
     for e in &book {
@@ -180,11 +184,11 @@ fn what_the_walk_says_of_an_offer_is_what_the_edit_does_with_it() {
 #[test]
 fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
     // The machines' dial (docs/rules/tasks.md) is turned in multiples, a tenth to a
-    // hundredfold, and stands among the most asked. Under game_params(): the dial's
+    // hundredfold, and stands among the most asked. Under default_params(): the dial's
     // offers are read from the rules, so the case leans on no island's history but
     // the dial being 1 under them (it says so if not).
     assert!(PINNED.contains(&"tasks.dial") && WIDE.contains(&"tasks.dial"));
-    let P = game_params();
+    let P = default_params();
     assert_eq!(P.tasks.dial, 1.0, "the game's dial is no longer 1: the words below are of its multiples");
     let book = rulebook(&P);
     let dial = entry(&book, "tasks.dial").unwrap();
@@ -219,7 +223,7 @@ fn the_dial_is_offered_in_multiples_and_set_by_hand_to_tenfold() {
 
 #[test]
 fn the_walk_of_the_games_rules_is_quick() {
-    let P = game_params();
+    let P = default_params();
     let _ = rulebook(&P);
     // The quickest of up to twenty walks, each timed alone, stopping at the first under the limit:
     // what the walk itself costs, as near as the wall clock can tell it (see the limit below).
@@ -236,7 +240,7 @@ fn the_walk_of_the_games_rules_is_quick() {
     }
     let count = |k: fn(&Entry) -> bool| book.iter().filter(|e| k(e)).count();
     eprintln!(
-        "the walk of game_params(): {} entries, {} switches ({} throwable), {} other switches, {} numbers ({} offering nothing), 1 choice, {} others, {} fixed; {:.1} ms",
+        "the walk of default_params(): {} entries, {} switches ({} throwable), {} other switches, {} numbers ({} offering nothing), 1 choice, {} others, {} fixed; {:.1} ms",
         book.len(),
         count(|e| matches!(e.kind, Kind::Switch { .. })),
         count(|e| e.kind == Kind::Switch { throwable: true }),

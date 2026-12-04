@@ -1,7 +1,7 @@
 # Fewer children as towns live better
 
-Not in the Python. `crates/isostate-core/src/transition.rs`, switched by
-`transition.enabled`: off under the port's rules, on under the game's. It is
+`crates/isostate-core/src/transition.rs`, switched by
+`transition.enabled`: on under the game's rules. It is
 the second stage of the run to 2050, and the first step of a fall in births.
 **On an island that has stopped growing richer it slows the people and does
 not level them off.** The rule answers to how well each town's townsfolk
@@ -117,9 +117,9 @@ already taken a third of the income term by then (`F` 0.63).
 
 All under the game's rules with six families, on islands 1 to 8.
 
-**1. Nothing moves with the switch off.** The port's golden test passes,
-and the game's passes on its four hashes from before the rule with the
-switch off in `game_params()`. A sweep of islands 1 to 4 to 1900 with `--set
+**1. Nothing moves with the switch off.** The port's golden test passed,
+and the game's passed on its four hashes from before the rule with the
+switch off in the game's parameters (then `game_params()`). A sweep of islands 1 to 4 to 1900 with `--set
 transition.enabled=false`, set beside the same sweep made before this stage
 (`--compare`): of the 739 facts the two share, the seconds aside, 0 differ.
 

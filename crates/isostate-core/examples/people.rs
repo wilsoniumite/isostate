@@ -6,7 +6,7 @@
 //!         [--end-year Y] [--town NAME_OR_INDEX] [--every-year] [--candidates]
 //!         [--set people.NAME=VALUE]...
 //!
-//! `--off` runs the port's rules for comparison. `--town` follows one town's
+//! `--off` runs with the people's rule off, for comparison. `--town` follows one town's
 //! people (the default is town 0), with the cells of its market area. A line is
 //! printed every ten years, or every year with `--every-year`. `--candidates`
 //! prints, every ten years, the sites the founding rule looked at, with what the
@@ -16,7 +16,7 @@ use isostate_core::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     let mut sets: Vec<String> = Vec::new();
     let (mut follow, mut show_cands, mut every) = (String::from("0"), false, false);
     let mut i = 0;
@@ -49,7 +49,7 @@ fn main() {
     if !sets.is_empty() {
         P = P.with_json_overrides(&format!("{{\"people\": {{{}}}}}", sets.join(", "))).unwrap();
     }
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let T = sim.st.T_max;
     let followed = |st: &State| -> usize { follow.parse().unwrap_or_else(|_| st.town_name.iter().position(|n| *n == follow).expect("no town of that name")) };
     let home = followed(&sim.st);

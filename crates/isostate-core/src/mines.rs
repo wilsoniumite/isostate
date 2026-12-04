@@ -1,5 +1,5 @@
-//! Mines and pits that take little of the surface (not in the Python;
-//! `docs/rules/mines.md`).
+//! Mines and pits that take little of the surface
+//! (`docs/rules/mines.md`).
 //!
 //! Under the port a quarry, a clay pit, an iron mine and a colliery are land
 //! uses like a farm: each bids for a share of its cell's surface, its output is
@@ -383,6 +383,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
     // a working opened by this review is sunk over the twelve months that follow
     st.mine_year = if initial { 0 } else { year };
     st.mine_districts.clear();
+    // the far cost (docs/rules/far-cost.md): c on every square, where it is read
+    let far: Option<Vec<f64>> = crate::far::read(st, P).map(|c| c.to_vec());
     for r in 0..R {
         let s = st.mine_sectors[r];
         let (g, a) = (C.sector_good[s], C.sector_alpha[s]);
@@ -407,6 +409,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             W,
         };
         let mut per_town: Vec<Option<(f64, f64, f64, f64, f64)>> = vec![None; T];
+        // (the far cost: each town's hands' part of an hour's work, and its machines')
+        let mut parts: Vec<Option<(f64, f64)>> = vec![None; T];
         for h in 0..N {
             // nobody sinks on a taken cell; a pit head that stands on one is reckoned as any other
             if st.catch[h] < 0 || !st.world.land[h] || st.urban[h] || (taken[h] && st.mine_opened[r * N + h] == 0) {
@@ -431,6 +435,18 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             };
             let npr = p - crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[h] - in_unit;
             if npr > 0.0 && w > 0.0 {
+                // the far cost (docs/rules/far-cost.md): a pit's hands there do
+                // 1/(1 + c) of a hand's work, so the hands' part of its hour costs more
+                let cl = match far.as_deref() {
+                    Some(cv) if cv[h] > 0.0 => {
+                        let (hw, m) = *parts[t].get_or_insert_with(|| {
+                            let (hp, m) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
+                            (hp * w, m)
+                        });
+                        crate::far::work_cost(hw, m, 1.0 + cv[h])
+                    }
+                    _ => cl,
+                };
                 y.k[h] = a * ((1.0 - a) / cl).powf((1.0 - a) / a) * (A * npr).powf(1.0 / a);
                 y.npr[h] = npr;
                 y.p[h] = p;

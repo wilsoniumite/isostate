@@ -1,5 +1,5 @@
 //! GROUND: house rent that clears the room there is, and how far a town may
-//! reach, from the end of 1900 (not in the Python; see `docs/rules/ground.md`).
+//! reach, from the end of 1900 (see `docs/rules/ground.md`).
 //!
 //! Under the towns' rule (`towns.rs`) a town's house rent is a fixed share of
 //! the wage a head (`urban_rent_rate`), and a town takes its best free
@@ -31,9 +31,10 @@
 //!   age as before, so a town on cheap ground still spreads in ribbons.
 //!
 //! The tramway is found here, on the island as a whole, as office computing
-//! is found (`docs/rules/computing.md`): not before `tram_after`, and then in
-//! the first year the island has made `tram_floor` electrical goods a head
-//! since 1750.
+//! is found (`docs/rules/computing.md`): in the first year the island has
+//! made `tram_floor` electrical goods a head since 1750. (It had a year too,
+//! 1901, before which it was not found; the year never bound, and was taken
+//! out on 3 December 2026: docs/rules/years.md.)
 //!
 //! Nothing acts before the year after `from`: the yearly step of `from` only
 //! takes the town's rent and room as they stand, and the months of the next
@@ -85,9 +86,8 @@ pub struct GroundParams {
     pub tram_people: f64,
     /// The most cells a town may add in a year (unset: no limit).
     pub belt: Option<u32>,
-    /// The tramway is not found before this year...
-    pub tram_after: i64,
-    /// ...nor before the island has made this many electrical goods a head.
+    /// The tramway is not found before the island has made this many
+    /// electrical goods a head.
     pub tram_floor: f64,
     /// A town fills its ground before it spreads: from the year after `from`
     /// a square a town takes is built whole at once where the town's rent for
@@ -119,7 +119,6 @@ impl Default for GroundParams {
             reach_tram: 8,
             tram_people: 30_000.0,
             belt: None,
-            tram_after: 1901,
             // the office machines' floor (to2050-7b): the electric drive's
             // threshold, 15,000 made, over island 7's people in 1893
             tram_floor: 0.02,
@@ -346,8 +345,8 @@ pub fn year_start(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     let gp = &P.ground;
     let (N, T) = (st.N, st.T_max);
-    // the tramway: island-wide, from its year, once enough electrical goods have been made
-    if st.ground.tram_year.is_none() && year >= gp.tram_after {
+    // the tramway: island-wide, once enough electrical goods have been made
+    if st.ground.tram_year.is_none() {
         if let Some(&e) = C.good_index.get("electricals") {
             let pop: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.pop[t]).sum();
             if pop > 0.0 && st.cumprod[e] / pop >= gp.tram_floor {

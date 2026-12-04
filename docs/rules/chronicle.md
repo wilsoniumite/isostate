@@ -6,7 +6,7 @@ everything of weight 0.6 or more "major": about 1,100 of them, of which over
 a thousand were the player's own works opening one by one. The chronicle is
 the editor that was missing. It decides nothing in the economy and the
 simulation never reads it: every series of a run with it on is the same to the
-last bit as with it off (`tests/chronicle.rs`). None of it is in the Python.
+last bit as with it off (`tests/chronicle.rs`).
 
 It is off by default (`chronicle.enabled`), and off it leaves no trace: no
 event has a new field, `State::chron` stays empty, and a port run's
@@ -14,7 +14,8 @@ event has a new field, `State::chron` stays empty, and a port run's
 test). The game's rules switch it on. To see it alone:
 
 ```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --families 6 --set chronicle.enabled=true --out DIR
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --set chronicle.enabled=false --out DIR-off
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --out DIR --compare DIR-off
 cargo run --release -p isostate-core --example chronicle            # seed 7's major feed, decade by decade
 cargo run --release -p isostate-core --example chronicle -- --why   # the same, with each item's provenance
 cargo run --release -p isostate-core --example chronicle -- --seeds 1-8   # the counts below

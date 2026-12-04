@@ -7,14 +7,14 @@
 //! being built and their machines' plant; railways, canals and the
 //! university's rooms).
 //!
-//! Played under `game_params()` with six families, as the game's golden test
+//! Played under `default_params()` with six families, as the game's golden test
 //! is. The test leans on no island's history: whatever buyers a month has,
 //! they must add up. Which kinds were there is printed, not asserted (with
 //! `--nocapture`), since that is the island's history.
 #![allow(non_snake_case)]
 
 use isostate_core::accounts::{GOODS_FIELDS, KG, KT, TOWN_FIELDS};
-use isostate_core::ledger::{ASK_ORDER, Buyer, Kind, Ledger, Trade};
+use isostate_core::ledger::{ORDER, Buyer, Kind, Ledger, Trade};
 use isostate_core::mat::Mat;
 use isostate_core::*;
 
@@ -103,7 +103,7 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
     // more than they asked); the markets' totals are the lines' sums
     let (mut asked, mut sold) = (Mat::zeros(T, G), Mat::zeros(T, G));
     let mut seen = Vec::new();
-    for kind in ASK_ORDER {
+    for kind in ORDER {
         let Some(l) = lg.line(kind) else { continue };
         seen.push(format!("{:?} {:?} ({} rows)", kind.0, kind.1, l.ask.rows));
         let fill = if kind.1 == Trade::Day { &lg.fill } else { &lg.fill_plant };
@@ -188,13 +188,13 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
 }
 
 fn check(start: &str) {
-    let mut P = game_params();
+    let mut P = default_params();
     landfall::set_start(&mut P, start).expect("the start is one of the two");
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(*YEARS.last().unwrap());
     assert!(P.accounts.enabled, "the books are kept under the game's rules");
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     for &year in &YEARS {
         while sim.year < year {
             sim::run_year(&mut sim).expect("money is conserved");

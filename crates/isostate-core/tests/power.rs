@@ -8,11 +8,12 @@ use isostate_core::accounts::{KMO, MONTH_FIELDS};
 use isostate_core::content::method_index;
 use isostate_core::families::Group;
 use isostate_core::sim;
-use isostate_core::tree::{self, GAME_OVERLAY_TOML};
-use isostate_core::{Content, Params, game_content, game_params, save};
+use isostate_core::content::DEFAULT_CONTENT_TOML;
+use isostate_core::tree;
+use isostate_core::{Content, Params, default_content, default_params, save};
 
 fn game(seed: u64, families: usize, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = families;
     P.end_year = Some(end_year);
@@ -22,7 +23,7 @@ fn game(seed: u64, families: usize, end_year: i64) -> Params {
 #[test]
 fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     assert_eq!(tree::GAME_STAGE, 6);
-    assert_eq!(game_params().tree.stage, 6);
+    assert_eq!(default_params().tree.stage, 6);
     let one = tree::game_content_at(1);
     let six = tree::game_content_at(6);
     // five goods (electricity, electrical goods, oil, fertiliser and care: docs/rules/care.md), one
@@ -92,7 +93,7 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     assert!(groups.iter().any(|(n, k, m)| n == "heat" && k == "heat" && m.len() == 3));
     // laid again it is the same content
     let mut a = six.clone();
-    let mut b = tree::lay(&six, GAME_OVERLAY_TOML, 6).unwrap();
+    let mut b = tree::lay(&six, DEFAULT_CONTENT_TOML, 6).unwrap();
     a.good_index.clear();
     b.good_index.clear();
     assert_eq!(format!("{a:?}"), format!("{b:?}"));
@@ -102,7 +103,9 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// 1900 under the game's rules with `tree.stage = 1`, as the build this stage
 /// was cut from (night/g-to2050-5c-plant at 7e42fa6, where the game's rules
 /// were stage 1) plays it. Taken there with the code of this test.
-const STAGE_ONE_1900: &str = "87f7b4e58257d704";
+/// Taken again on 3 December 2026 when every sum over the goods was put in one
+/// plain order (night/g-one-rules-b), which moves every island in its last digits.
+const STAGE_ONE_1900: &str = "de741becdd17d4ad";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {
@@ -137,7 +140,7 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;
     P.lorry = Default::default();
-    let mut s = sim::start(&P, game_content());
+    let mut s = sim::start(&P, default_content());
     while s.year <= 1900 {
         sim::run_year(&mut s).unwrap();
     }
@@ -238,7 +241,7 @@ fn electricity_does_not_keep_and_a_town_without_a_station_has_none() {
 #[test]
 fn the_gap_of_a_good_that_does_not_keep_is_asking_against_making() {
     let C = tree::game_content_at(6);
-    let P = game_params();
+    let P = default_params();
     let (e, coal) = (C.gi("electricity"), C.gi("coal"));
     // asked and made alike: no gap; asked and none made: all the way up; made and none asked: all the way down
     assert_eq!(tree::price_gap(&C, &P, e, 50.0, 10.0, 7.0, 7.0), 0.0);

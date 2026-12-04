@@ -1,7 +1,7 @@
 # Settlers from abroad
 
-People who come to the island by ship. Not in the Python. The switch is
-`immigration.enabled`, off under the port's rules and under the game's, and
+People who come to the island by ship. The switch is
+`immigration.enabled`, off under the game's rules on the settled island, and
 on with the landfall start ([landfall.md](landfall.md)); the code is
 `immigration.rs`, one call at the end of `peopling::growth`, and the
 settlers' place in the ages' reckoning (`ages::came`, `ages::year`). The

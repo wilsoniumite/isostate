@@ -1,6 +1,6 @@
 [package]
 name = "isostate-core"
-description = "Isolated State: an agent-based spatial economy on a procedural island, 1750 to 1900 (Rust port of the Python sim)"
+description = "Isolated State: an agent-based spatial economy on a procedural island, one run from 1750 to 2050"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

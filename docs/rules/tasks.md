@@ -1,8 +1,8 @@
 # Hands and machines in the works and at the pits
 
-Not in the Python. `crates/isostate-core/src/tasks.rs` and
+`crates/isostate-core/src/tasks.rs` and
 `data/tasks.toml`, switched by `tasks.enabled`, and on the land by
-`tasks.land`: both off under the port's rules, on under the game's. It is
+`tasks.land`: both on under the game's rules. It is
 the fifth stage of the run to 2050, in two halves: the works first, then the
 land ("On the land", below); its first real machine came with the sixth.
 **The works' machine is the electric drive** ("The electric drive", below),
@@ -800,8 +800,8 @@ machines' ceiling ([machines.md](machines.md), "The ceiling's ramp").
 
 The typewriter, the adding machine and the office's telephone exchange: the
 first machines for clerks' tasks, behind a switch of their own,
-`tasks.office_machines` (off under the port's rules and left out of their
-`params.json`, on under the game's), laid with the content after 1900 (they
+`tasks.office_machines` (on under the game's rules, and, off, left out of
+`params.json`), laid with the content after 1900 (they
 are made of electrical goods), and found from 1901, so the played century
 cannot move.
 
@@ -1110,7 +1110,10 @@ wanted fits; which units stand at the ceiling is taken from last month
 (whether the work a unit wanted at last month's wage would have taken it
 there), so in the wage search a town's sum is still two numbers a sector.
 Before 1950 nothing acts and the run is the run without it (a test holds
-island 7 to 1949 to the digit).
+island 7 to 1949 to the digit). The year is `tasks.ceiling_from` (1950,
+`tasks::CEILING_FROM`), a setting since 3 December 2026 ([years.md](years.md)).
+It is not a gate on a cause but the ceiling's own measure (the best years
+before it), so it stays a year where the idle gates' years were taken out.
 
 ```bash
 isostate-core sweep --seeds 1-8 --rules game --families 6 --end-year 2050 --set tasks.yield_cap=null,2 --out DIR
@@ -1179,8 +1182,8 @@ Markets panel's Work half draws the part of each class machines do. `land`, `yie
 `params.json` while off or unset, so a run with them so writes the first
 half's file. The classes, the spreads, the shares and the machines are content,
 in `data/tasks.toml`, and only the game's content has them
-(`content::game_content`, laid again by name when the tree's overlay
-rebuilds the content). A machine (`[[use]]`) naming a good the content lacks
+(`content::default_content`, laid again by name when the tree's stages
+rebuild the content). A machine (`[[use]]`) naming a good the content lacks
 is not laid; `replaces = "NAME"` takes the places it is `on` from the use
 named (a name that is no other use of the file is an error).
 

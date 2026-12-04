@@ -1,7 +1,7 @@
 # Railways
 
-Branch lines priced on what they save, at a believable cost. Not in the
-Python. The switch is `railways.enabled`; the code is `ways.rs` (the promoters,
+Branch lines priced on what they save, at a believable cost.
+The switch is `railways.enabled`; the code is `ways.rs` (the promoters,
 who know nothing about railways in particular) and `railways.rs` (the numbers,
 the railway as one kind of way, and the facts for the sweep). The diagnosis
 this answers is `docs/probes/dx-rail.md`.
@@ -16,9 +16,9 @@ only considers pairs of towns, and by the 1850s every pair is joined;
 then are all on the line. Meanwhile three fifths of what the country carts
 starts more than a cell from any track, and the whole network has cost two to
 four per cent of one year's output, where Britain's cost about forty. (These
-are the port's numbers, dx-rail's and the first sweeps'. The port's rules are
-held byte for byte by `tests/golden.rs`, so they still stand, but they were
-not measured again for this page.)
+are the port's numbers, dx-rail's and the first sweeps'. The port's rules were
+held byte for byte by `tests/golden.rs` until 3 December 2026, when both went,
+and these numbers were not measured again for this page.)
 
 ## What the game's promoters do
 

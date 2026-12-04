@@ -11,14 +11,16 @@ use isostate_core::woods::{self, WoodsParams, MANAGED};
 use isostate_core::*;
 
 #[test]
-fn the_rule_is_off_under_the_port_and_on_in_the_game() {
-    assert_eq!(default_params().woods, WoodsParams::default());
+fn the_rule_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
     let off = WoodsParams::default();
     assert!(!off.enabled && !off.record && off.regrow == 3.0);
-    let on = game_params().woods;
+    let on = default_params().woods;
     assert!(on.enabled && on.record && on.regrow == 3.0);
-    // a port run's params.json does not name it
-    let written = serde_json::to_value(default_params()).unwrap();
+    // off, params.json does not name it
+    let mut plain = default_params();
+    plain.woods = off.clone();
+    let written = serde_json::to_value(plain).unwrap();
     assert!(written.get("woods").is_none());
     // the invention is stage 6's, found on timber made and not before 1895; the
     // port's content has no year before which an invention may not be found
@@ -31,9 +33,11 @@ fn the_rule_is_off_under_the_port_and_on_in_the_game() {
     assert_eq!(on, ["timber"]);
     assert!(six.tech_headline[t].contains("{town}") && !six.tech_story[t].is_empty());
     assert!(!tree::game_content_at(1).tech_name.iter().any(|n| n == MANAGED));
-    let port = default_content();
-    assert_eq!(port.tech_after.len(), port.NT);
-    assert!(port.tech_after.iter().all(|&y| y == 0));
+    // the file of content alone (without the tree laid) has no year before which an
+    // invention may not be found
+    let bare = isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap();
+    assert_eq!(bare.tech_after.len(), bare.NT);
+    assert!(bare.tech_after.iter().all(|&y| y == 0));
 }
 
 /// The game's content at stage 6 with managed woodland found on a single unit
@@ -57,7 +61,7 @@ fn played(P: &Params, C: Content) -> Sim {
 }
 
 fn game(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -120,12 +124,12 @@ fn with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it(
     // the overlay without the invention
     // (read with its line ends made plain, so that a checkout that writes the file with
     // Windows line ends finds the blank line after the invention too)
-    let overlay = tree::GAME_OVERLAY_TOML.replace("\r\n", "\n");
+    let overlay = isostate_core::content::DEFAULT_CONTENT_TOML.replace("\r\n", "\n");
     let start = overlay.find("name = \"managed_woodland\"").unwrap();
     let start = overlay[..start].rfind("[[tech]]").unwrap();
     let end = overlay[start..].find("\n\n").map_or(overlay.len(), |k| start + k);
     let without = format!("{}{}", &overlay[..start], &overlay[end..]);
-    let C = tree::lay(&game_content(), &without, 6).unwrap();
+    let C = tree::lay(&default_content(), &without, 6).unwrap();
     assert!(!C.tech_name.iter().any(|n| n == MANAGED));
     let none = played(&P, C);
     assert_eq!(save::check(&off), save::check(&none));

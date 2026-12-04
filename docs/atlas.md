@@ -19,7 +19,7 @@ the page's own drawing code in `crates/isostate-core/src/atlas_page.html`;
 ## The first plate: the making
 
 ```text
-isostate-core atlas making --out DIR [--seeds 1-8] [--rules port|game] [--families N] [--end-year Y]
+isostate-core atlas making --out DIR [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
                            [--set NAME=VALUE]... [--step 10] [--no-towns] [--jobs N] [--quiet]
 isostate-core atlas making --from DIR [--out DIR2]
 ```
@@ -216,7 +216,7 @@ and 640 lines.
 ## The third plate: the ideas
 
 ```text
-isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
                           [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
                           [--against DIR0] [--jobs N] [--quiet]
 isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]
@@ -243,14 +243,14 @@ shared with other builds, and 77 s later that day, all sixteen at once (the
 default, half the machine's processors) with a heap for each thread.
 
 **Which ideas.** Every idea in the data the runs were played on, read when
-the command runs: the tree's methods and techniques (`data/content.toml` with
-`data/game.toml` laid over it) that are not known in 1750, and every use of
+the command runs: the tree's methods and techniques (`data/content.toml`, its stage 0 with
+the tree's stages laid over it) that are not known in 1750, and every use of
 the tasks rule (`data/tasks.toml`). Those known in 1750 are named under the
 tables, not drawn. An idea added to the data tomorrow is drawn tomorrow.
 
 **History's year** is the data's own `target`. The overlay's ideas have one;
 of the port's own, railways (1825) and farm machinery (1850) have theirs from
-the overlay since 20 November 2026 (`data/game.toml` says why each), and the
+the overlay since 20 November 2026 (`data/content.toml` says why each), and the
 rest (the coke furnace, the powered mill, the engine works, crucible steel,
 the rolling mill, improved husbandry) have none in the data, and their rows
 say "no year in the data". The uses carried their year only in comments; they

@@ -3,7 +3,7 @@
 //! adding to it, how long the works that close have lived and why they closed,
 //! and what each island's worst year for the real wage was made of.
 //!
-//!     cargo run --release -p isostate-core --example trace_works -- [--rules port|game]
+//!     cargo run --release -p isostate-core --example trace_works -- [--rules game]
 //!         [--families N] [--set JSON] [--only growth|life|worst] [SEED ...]
 //!
 //! `--set` takes a JSON object of parameter overrides, laid over the chosen rules
@@ -683,7 +683,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             "--only" => only = Some(args.next().expect("--only growth|life|worst")),

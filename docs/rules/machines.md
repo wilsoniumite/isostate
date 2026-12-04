@@ -6,7 +6,7 @@ collieries lay at a loss in their first wagonways are what teach the island
 to roll rails at all ("Decisions", below).
 
 Machines that are bought where they pay, that keep getting better, and steel
-that matters. None of it is in the Python. Off under the port
+that matters. Off under the port
 (`machines.enabled = false`), on under the game's rules; the code is
 `crates/isostate-core/src/machines.rs`, the content changes are
 `machines_content` in `content.rs`, and the numbers below come from
@@ -93,7 +93,7 @@ skills are (`firms::update_productivity`), from the earlier method's skill as
 it then stands: once the new method's own curve passes it, the method is on
 its own.
 
-**6. Content** (`machines_content`, applied in `game_content`):
+**6. Content** (`machines_content`, applied in `default_content`):
 
 - The converter's and the steel rail mill's plant cost `MACHINES_PLANT_SCALE`
   (0.3) of the port's. The port's converter needs 150 bricks and 2 machinery
@@ -143,7 +143,7 @@ the port's content file: `--rules game --content data/content.toml`
 ## What the sweeps showed
 
 Sixteen seeds to 1900, mean and range over seeds, from
-`cargo run --release -p isostate-core --example machines -- --seeds 1-16 --rules port|game [--families 6]`.
+`cargo run --release -p isostate-core --example machines -- --seeds 1-16 --rules port|game [--families 6]` (as it was then; since 3 December 2026 the example plays the game's rules alone).
 "Game" in this section and under "Decisions" is the game's rules as they were
 then, the port with the machines and their content and nothing else; these
 numbers are the record of how the machines were built and cannot be read
@@ -672,7 +672,8 @@ island has poured, up to `quality_cap`, 4. From 1901 that ceiling is
 `quality_cap + ramp * (year - 1900)`, up to `ramp_top`: 4.1 in 1901, 5 in
 1910, 7 in 1930, 9 from 1950 (`machines::close_year`, at each year's turn from
 `sim::end_year`, into `State::machine_cap_lift`). Before 1901 it does nothing,
-so the played century stands as it was. It lifts the farm machinery, the
+so the played century stands as it was. The year is `machines.ramp_from` (1901,
+`machines::RAMP_FROM`), a setting since 3 December 2026 ([years.md](years.md)). It lifts the farm machinery, the
 pumps, the wagonways and the quarries' engines together.
 
 **Why the ceiling, and why a ramp.** From 1900 to 1970 the chained wage grew

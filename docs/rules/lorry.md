@@ -1,6 +1,6 @@
 # The lorry: a machine that hauls, and roads that matter again
 
-Not in the Python. The third stage of the ways' design page ([../designs/ways.md](../designs/ways.md),
+The third stage of the ways' design page ([../designs/ways.md](../designs/ways.md),
 part 6 and part 8, stage 3), in three rules and a mend of their accounts, each behind a switch of its own:
 
 | switch | what it does | code |
@@ -10,7 +10,7 @@ part 6 and part 8, stage 3), in three rules and a mend of their accounts, each b
 | `lorry.keep` | nothing unmade by quiet: from 1901 a made road or a turnpike no longer falls back for want of traffic | `lorry.rs`, `sim::update_roads` |
 | `lorry.till` | the hauliers' till: each town's carting is paid the lorries' part of its carting pay into a till of its own, the lorries are paid for out of it, and their order is cut to what it holds, so that no town's households pay for lorries with money they do not have ("The lorry's bill", below; since 26 November 2026) | `tasks::cart_orders`, `tasks::cart_pay`, `tasks::cart_till_close` |
 
-All four are off under the port's rules and left out of its files. Nothing of them acts before
+All four are on under the game's rules, and, off, left out of the parameters' file. Nothing of them acts before
 1901: the motor vehicle is not sought before 1905, and the road is kept only from 1901. So the
 played century stands by construction, and it was proved: with the three off, islands 1 to 16 to
 2050 differ from main in none of the 4,312 facts both have; with the lorry on, the twelve standing
@@ -35,7 +35,7 @@ because of the lorry.
 
 ## What it does
 
-**The motor vehicle** is an idea of the tree's stage 6 (`data/game.toml`), an invention as the
+**The motor vehicle** is an idea of the tree's stage 6 (`data/content.toml`), an invention as the
 tending ideas are: found by the tree's hazard on what the island has made, machinery (6 million units,
 the moving line's) and oil (300 units, the tractor's: the first oil works' first months), from 1905,
 with draws of its own (`rng::idea_stream`), and sought only while the lorry may be found, so that with
@@ -130,8 +130,16 @@ took half the fuel a ton-kilometre, so some thirty times a unit's work for its p
 nine per cent a year. At seven per cent the hands a load takes were halved 52 years after the find, at
 eight 46, at nine 43.
 
-`lorry::SURFACE` is `[0, 0.25, 1, 1]` (none, track, made road, turnpike); `lorry::KEEP_FROM` is 1901.
-Neither was swept.
+`lorry::SURFACE` is `[0, 0.25, 1, 1]` (none, track, made road, turnpike); `lorry.keep_from` is 1901
+(`lorry::KEEP_FROM`; a setting since 3 December 2026, [years.md](years.md)). Neither was swept.
+
+**Begun with the motor vehicle** (`lorry.from_motor`, since 3 December 2026; off under both sets of
+rules). With it on, made roads are kept, and the state's trunk roads begin ([highways.md](highways.md)),
+from the year the island finds the motor vehicle, and not from 1901 and 1909: `keep_from` and
+`highways.trunk_from` are then not read. It is the clean-out's note 3 for these two rules, a rule that
+stands for something the island comes to have beginning with it. The lorry's own saving on a made road
+(`lorry.roads`) needs no such switch: it is nothing until the lorry has carted. What it does to the
+islands is in [years.md](years.md), "Begun with the motor vehicle".
 
 The facts: `lorry_share_Y` (the carting's hauling done by the lorries in place), `cart_hands_a_load_Y`
 (the hands an hour of the carting's work takes, 1 by hand) and `cart_kappa_Y` (its cost over the wage),

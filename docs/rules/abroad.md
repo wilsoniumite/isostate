@@ -1,7 +1,7 @@
 # Ideas by sea
 
 Every port has one more neighbour in the spreading of ideas: abroad, across a
-sea. Not in the Python. The code is `abroad.rs`, with a few lines in
+sea. The code is `abroad.rs`, with a few lines in
 `tech::diffusion_with` and the tasks rule's year's turn (`tasks.rs`); the
 table of years is `data/abroad.toml`. The switch is `abroad.ideas`: off under
 both sets of rules, on with the landfall start ([landfall.md](landfall.md)).
@@ -21,7 +21,7 @@ switches: what an isolated people gets is measured below.
 Before this rule nothing but people crossed the sea to the colony. An idea is
 found when the island's own make of certain goods passes a threshold, mostly
 fixed in tons (`tech::discovery`, the thresholds in `data/content.toml` and
-`data/game.toml`), so a colony of thousands found 65 to 112 years late what
+`data/content.toml`), so a colony of thousands found 65 to 112 years late what
 the settled island finds, and its railway came in 1890. History's colonies did
 not find their techniques: settlers, books, machines and craftsmen carried
 them, and the lag shrank across the period (a Newcomen engine in New Jersey
@@ -89,7 +89,7 @@ cargo run --profile work -p isostate-core --example abroad_table -- DIR/facts.js
 ```
 
 Each idea of the tree and each use takes history's year, its `target`
-(`data/game.toml` for the tree, `data/tasks.toml` for the uses), where the
+(`data/content.toml` for the tree, `data/tasks.toml` for the uses), where the
 content gives one, and never before its `found_after` (the hoist: target 1850,
 found after 1901, so 1901). Seven have no target and take the median of the
 years the settled island found them on islands 1 to 8 under the game's rules

@@ -39,7 +39,7 @@ fn col(fields: &[&str], name: &str) -> usize {
 
 fn parse(args: &[String]) -> (String, Opts) {
     let mode = args.first().cloned().expect("a mode: merchants, wages, twins or extend");
-    let mut o = Opts { seeds: (1..=8).collect(), P: game_params(), rules: Rules::Game, decades: false, town: String::new(), from: 1750, to: 1900, works: String::new() };
+    let mut o = Opts { seeds: (1..=8).collect(), P: default_params(), rules: Rules::Game, decades: false, town: String::new(), from: 1750, to: 1900, works: String::new() };
     let (mut families, mut end_year, mut sets) = (6usize, None, Vec::new());
     let mut i = 1;
     while i < args.len() {

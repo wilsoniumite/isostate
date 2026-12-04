@@ -1,9 +1,9 @@
-//! The few `scipy.ndimage` routines the Python sim calls, on row-major (H, W) grids.
+//! A few image routines on row-major (H, W) grids, as `scipy.ndimage` has them:
+//! smoothing, labelling, dilation and distance.
 //!
 //! Each follows scipy's algorithm closely enough to give the same numbers (the
 //! running-sum uniform filter is reproduced step by step, because its rounding
-//! leaks into firm agglomeration counts); `tests/ndimage.rs` checks them against
-//! scipy outputs.
+//! leaks into firm agglomeration counts).
 
 use std::collections::VecDeque;
 

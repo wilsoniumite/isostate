@@ -1088,8 +1088,8 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 /// `advance` more, to start later), then the simulation moves to its own
 /// thread. With a save to go on from (one named, or the island's autosave or a
 /// sandbox's session when nothing else was asked for) its years are played again first, with the
-/// orders in it. A new game is played under the game's rules (`game_params`,
-/// `game_content`), not the port's; a saved one under the rules it names.
+/// orders in it. A new game is played under the game's rules (`default_params`,
+/// `default_content`), not the port's; a saved one under the rules it names.
 pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let t0 = std::time::Instant::now();
     // said before any year is played, not after
@@ -2012,6 +2012,13 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             }
             dst[k * n..(k + 1) * n].copy_from_slice(&src[..n]);
         }
+    }
+    // the land hands on every cell, as a recording keeps them (`hands`)
+    if l.hands.len() == n {
+        if r.holds.hands.len() != ny * n {
+            r.holds.hands = vec![0; ny * n];
+        }
+        r.holds.hands[k * n..(k + 1) * n].copy_from_slice(&l.hands);
     }
     // what a town's lots past 1900 are built by: four more, in a game past 1900 that builds by them
     for (dst, src) in [(&mut r.builds.dens, &l.dens), (&mut r.builds.value, &l.value), (&mut r.builds.fill, &l.fill), (&mut r.builds.park, &l.park)] {

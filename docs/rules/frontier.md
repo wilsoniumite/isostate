@@ -1,7 +1,7 @@
 # Births that answer to free land, and hamlets
 
-Not in the Python. Three switches, all off under the port's rules and under
-the game's, and all on with the landfall start ([landfall.md](landfall.md)):
+Three switches, all off under the game's rules
+on the settled island, and all on with the landfall start ([landfall.md](landfall.md)):
 `frontier.enabled`, births that answer to free land, `frontier.hamlets`,
 towns founded at a hamlet's size where the land is free, and
 `frontier.claimed`, land once taken stays taken. The code is `frontier.rs`,
@@ -46,7 +46,10 @@ per cent a year whatever the land, and reached 37,000 people by 1900.
   cell weighed by its fertility and by how far it is from holding `full`
   (10) hands at work on its land: `clamp(1 - hands / full, 0, 1)`. Ten hands
   a cell (4 km2) is about what the settled island has on its land in 1750,
-  so the settled island is what full looks like at 1750's farming.
+  so the settled island is what full looks like at 1750's farming. With the
+  far cost read (`people.far_cost`, [far-cost.md](far-cost.md)) there is no
+  radius: every cell of the market area counts, weighed by the hands a farm
+  would put on it, `(1 + c)^(-1/alpha)`, and `reach` is read nowhere.
 - *The lift* is that share times how far the town lives off its land: its
   hands on the land over all its hands at work, over `farmers` (0.5), at most
   1. The extra births are the farm families'. Half is about what the first

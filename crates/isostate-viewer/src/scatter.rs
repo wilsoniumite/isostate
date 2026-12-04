@@ -52,7 +52,7 @@ pub struct Slots {
     pub trees: Vec<Slot>,
     pub houses: Vec<Slot>,
     pub farms: Vec<Slot>,
-    /// the four spots of a cell a pit stands on where the run keeps no workings (the port's rules)
+    /// the four spots of a cell a pit stands on where the run keeps no workings (an older record, or the mines' rule off)
     pub mines: Vec<Slot>,
     /// the spots a working's pit may take, sixteen a cell at random, sorted by
     /// the warped cell they lie on (`pits::ground_spots`)
@@ -2161,7 +2161,8 @@ mod tests {
         };
         // the port's content, as a record of today says it and as an older record says it
         // (no prices, no cost of plant): the same process as the shipped file gives, for every method
-        let c = isostate_core::default_content();
+        // (the file as shipped, without the machines' changes default_content makes since 3 December 2026)
+        let c = isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap();
         for with_prices in [true, false] {
             let h = header_of(&c, with_prices);
             for (m, method) in h.methods.iter().enumerate() {

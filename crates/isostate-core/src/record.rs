@@ -1,11 +1,9 @@
-//! Record a run as yearly snapshots and pack it for the viewer. Python: `record.py`.
+//! Record a run as yearly snapshots and pack it for the viewer.
 //!
 //! The export is one binary container: a JSON header (names, events, firm
 //! histories, array layout) followed by raw typed arrays. Map layers are stored
 //! layer-major so consecutive years of the same layer sit next to each other and
-//! compress well. The Python package also embeds runs into the HTML viewer
-//! (`build_html`); that stays in Python (`python3 -m isostate html DIR`), which
-//! reads the run.bin written here.
+//! compress well.
 
 use serde_json::{Value, json};
 
@@ -49,6 +47,47 @@ pub const TOWN_LAYERS: [&str; 3] = ["built", "res", "works"];
 /// - `park`: the share of the square kept open as a park, in 250ths (0: none).
 ///   The park is the last of the square's ground to fill.
 pub const GROUND_LAYERS: [&str; 4] = ["dens", "value", "fill", "park"];
+
+/// The land hands' layer (`hands` in `run.bin`, since 4 December 2026): the
+/// hands that work each square's land as the year ends (`State::cell_labor`:
+/// the farms', the pastures', the woods' and the diggings' together), one
+/// byte a square and year, on a scale of logarithms so that a colony's
+/// thinnest worked square and a crowded farm both read to within a tenth.
+///
+/// - 0: no hands, or fewer than `HANDS_FLOOR`, a 1,024th of a hand (a square
+///   with less than 0.00094, half a step below it, is written 0);
+/// - 1 to 255: `HANDS_FLOOR` times 2 to the power of (byte - 1) /
+///   `HANDS_STEPS`, so each step is a tenth of a doubling, 7.2 per cent, and
+///   a figure is read back within half a step, 3.5 per cent of itself. 255 is
+///   43,237 hands, and a square with more is written as 255.
+///
+/// On island 7 run to 2050 (4 December 2026) the squares held from 0.0005
+/// hands (a few squares after 2000, which read as none) to 6,208 (the most
+/// worked square, from landfall), and the colony's thinnest in its first years 0.0045.
+/// A record made before the layer has no `hands` array: a reader takes the
+/// hands there as not known, not as none.
+pub const HANDS_FLOOR: f64 = 1.0 / 1024.0;
+/// Steps of the `hands` byte to a doubling.
+pub const HANDS_STEPS: f64 = 10.0;
+
+/// The `hands` byte of a square worked by `h` hands.
+pub fn hands_byte(h: f64) -> u8 {
+    // below the floor by more than half a step is none
+    if !(h.is_finite() && h >= HANDS_FLOOR * (-0.5 / HANDS_STEPS).exp2()) {
+        return 0;
+    }
+    to_u8((1.0 + ((h / HANDS_FLOOR).log2() * HANDS_STEPS).round_ties_even()).clamp(1.0, 255.0))
+}
+
+/// The hands a `hands` byte stands for (0 for 0).
+pub fn hands_of_byte(b: u8) -> f64 {
+    if b == 0 { 0.0 } else { HANDS_FLOOR * ((b as f64 - 1.0) / HANDS_STEPS).exp2() }
+}
+
+/// The year's `hands` layer: one byte a square, 0 on the sea.
+pub fn hands_layer(st: &State) -> Vec<u8> {
+    (0..st.N).map(|c| if st.world.land[c] { hands_byte(st.cell_labor.get(c).copied().unwrap_or(0.0)) } else { 0 }).collect()
+}
 
 /// The `fill` byte of a square of town ground built on `share` of its ground.
 pub fn fill_byte(share: f64) -> u8 {
@@ -291,6 +330,8 @@ pub struct Record {
     /// the run keeps its courses).
     pub way_log: Vec<u8>,
     pub way_first: Vec<u32>,
+    /// The land hands on every square, `hands_byte`, laid out as `layers` is.
+    pub hands: Vec<u8>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -342,6 +383,7 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         sq_hold_first: if P.squares.enabled { vec![0; n_years + 1] } else { Vec::new() },
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
+        hands: vec![0u8; n_years * N],
     }
 }
 
@@ -492,6 +534,10 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
     }
     for (dst, src) in rec.layers.iter_mut().zip(layers(st, C, scale)) {
         dst[base..base + N].copy_from_slice(&src);
+    }
+    // the hands that work each square's land
+    if rec.hands.len() >= base + N {
+        rec.hands[base..base + N].copy_from_slice(&hands_layer(st));
     }
     // towns: when each cell joined its town, its residents, and the works' share of it
     if !rec.town_layers.is_empty() {
@@ -698,6 +744,10 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         for (name, layer) in GROUND_LAYERS.iter().zip(&rec.ground_layers) {
             arrays.push(u8_array(name, vec![n_years, N], layer.clone()));
         }
+        // the land hands on every square (`hands_byte`), in every record since 4 December 2026
+        if rec.hands.len() == n_years * N {
+            arrays.push(u8_array("hands", vec![n_years, N], rec.hands.clone()));
+        }
         // longrun: what each year's rent byte was taken over, in a record past 1900
         if !rec.rent_scale.is_empty() {
             arrays.push(f32_array("rent_scale", vec![n_years], &rec.rent_scale));
@@ -844,7 +894,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     let methods: Vec<Value> = (0..C.M)
         .map(|m| {
             let inputs: Vec<Value> = (0..C.G).filter(|&g| C.m_in[(m, g)] != 0.0).map(|g| json!([g, C.m_in[(m, g)]])).collect();
-            // (not in the Python's header: each good's starting price above and, here, what
+            // (each good's starting price above and, here, what
             // a unit of monthly capacity costs to build at those prices. With the inputs, the
             // heat and the labour they are the method's process, from which the viewer lays
             // a works out, so that a trade its art has never heard of gets a plan of its own)
@@ -881,6 +931,8 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             "label": label, "lite": lite, "seed": P.seed, "W": W, "H": H, "start_year": y0,
             "end_year": C.end_year, "n_years": n_years, "rent_regime": P.rent_regime.as_str(),
             "generated": today(), "freight": P.freight, "km_per_cell": 2.0,
+            // the hands' layer's scale: byte b > 0 is 2^((b - 1) / steps) / floor_inverse hands
+            "hands": {"floor_inverse": 1.0 / HANDS_FLOOR, "steps": HANDS_STEPS},
         },
         "goods": goods,
         "methods": methods,

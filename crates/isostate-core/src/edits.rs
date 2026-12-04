@@ -1,5 +1,5 @@
-//! The hand: edits made to a running island from outside. Not in the Python;
-//! see `docs/designs/sandbox.md`, sections 2 and 6.1.
+//! The hand: edits made to a running island from outside.
+//! See `docs/designs/sandbox.md`, sections 2 and 6.1.
 //!
 //! The sandbox lets whoever is at the window change what the simulation holds
 //! (the money in a town's purses, its people, the rest of a year's crop) and
@@ -89,6 +89,8 @@ pub const FIXED_AT_START: &[&str] = &[
     "state.enabled",
     // (the start, settled or landfall: the island's towns are placed when it is made)
     "start",
+    // (the people kept by age: their rows are made before the warm-up, docs/rules/played.md)
+    "people.played",
 ];
 
 /// Every rule's own switch, by the dotted name `--set` takes: `enabled` where
@@ -608,9 +610,14 @@ fn people(sim: &mut Sim, town: usize, factor: f64) -> Result<(String, String, Op
     let name = sim.st.town_name.get(town).cloned().unwrap_or_default();
     factor_ok(factor, PEOPLE_BOUNDS, &format!("{name}'s people"))?;
     town_ok(sim, town)?;
-    let st = &mut sim.st;
+    let (st, P) = (&mut sim.st, &sim.params);
     let before = st.pop[town];
-    st.pop[town] = before * factor;
+    if crate::ages::played(P) {
+        // played (docs/rules/played.md): every age scaled, and the people written from the rows
+        crate::ages::by_hand(st, P, town, factor);
+    } else {
+        st.pop[town] = before * factor;
+    }
     st.by_hand.people += st.pop[town] - before;
     let title = format!("By hand: {name}'s people, {} to {}", fmt_thousands_f0(before), fmt_thousands_f0(st.pop[town]));
     let text = if factor >= 1.0 {

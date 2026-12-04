@@ -1,6 +1,6 @@
 # The people's ages, reckoned beneath the played totals
 
-Added on 20 November 2026. Not in the Python. The rule `ages` (`src/ages.rs`) only watches: nothing in the
+Added on 20 November 2026. The rule `ages` (`src/ages.rs`) only watches: nothing in the
 economy reads it. On islands 1 to 8 run to 2050, every one of the 3,890 facts the island had before gives
 what it gave before, and the game's golden test holds the economy and the news in both eras.
 
@@ -42,8 +42,8 @@ goes whole, as it is: its households did not move, the market's edge did. A new 
 with their districts in the year it is founded, are drawn as movers are. At each year's end every row is
 held to its town's people (`close_year`), and the largest mismatch found there before anything is put right
 is kept as a check: on islands 1 to 8 to 2050 it is under one part in a thousand million million
-(`ages_drift`, 8.9e-16 at most), which says that every way the game moves people has been followed. Under
-the port's rules, thrown on by hand, a town founded there takes its people some way the watcher does not
+(`ages_drift`, 8.9e-16 at most), which says that every way the game moves people has been followed. With
+every other rule off (`params::every_rule_off`) and this one thrown on by hand, a town founded there takes its people some way the watcher does not
 follow (`people::resettle_new_towns`), and its row is given the island's shape at the year's end.
 
 **At the start**, after the warm-up, each town's row is the stable shape of its first year's hazards for a
@@ -64,11 +64,64 @@ figure kept is the mean years of school of the people aged 15 to 64. Since the s
 more; the ages are then read by the purse (its pupils and pensioners) and are no longer only a watcher after
 1900.
 
+## The cohorts as one value
+
+Since 4 December 2026 a town's row is one value, a `Cohorts` (`src/ages/cohorts.rs`), and nothing outside it
+touches its numbers: its fields are private to its file, so the compiler refuses any other code that would.
+It holds:
+
+- **a width of group**: 5 years for the rows kept here, or 1 for single years of age (0 to 79, and 80 and
+  over: 81 groups), which the played rows of the next piece will use;
+- **the people in each group**;
+- **what each group carries** (`Carried`), as a mean over its people. Today that is one named column, mean
+  years of school. A second column later (wealth, say, or a pension right) is one more field of `Carried`,
+  and every flow below carries it with no further change.
+
+Every way people come, go, age and die is a method on it, so no flow carries school by hand:
+
+| method | what it does |
+|---|---|
+| `draw`, `draw_ages` | movers drawn by age, heavier from the ages asked (15 to 34 for movers, the frail for a dearth); they carry their groups' columns |
+| `sail` | those who took ship, drawn as movers and taken out |
+| `remove` | people who went, taken out; no group below nothing |
+| `put` | people who came, put in; each group's column becomes the weighted mean of what it had and what they bring |
+| `settle` | settlers from abroad, spread over the ages; those of fifteen and over bring their schooling |
+| `deaths`, `more_deaths` | the year's deaths at the hazards of the fifths, and a dearth's on top |
+| `aged` | a year on: one year's worth of each group up (a fifth of a five-year group, all of a single year); those turning fifteen take their schooling |
+| `born` | births into the first group, which carries nothing yet |
+| `times`, `per_head`, `held_to`, `hold_to` | the same people scaled |
+| `row` | the people in fifths, whatever the width: the one way a reader sees them |
+
+The purse (its pupils and pensioners, and its halves by age), the university (its intake and who has been),
+care (the old) and who works read a town's ages only through `st.ages.row(t)`, in fifths. So when the rows
+are kept in single years, or a second kind of person comes, no reader changes.
+
+The rows kept here still run at width 5 and give the island bit for bit what they gave before: both of the
+game's golden files hold, and the 1,261 facts of the settled sweep and the 1,243 of Landfall's are what they
+were. Where today's flows did the same thing with slightly different arithmetic (an arrival weighs every group
+again or only those that gain; a removal floors at nothing or not; a share is divided before it is scaled or
+after), each is kept as it was, since making them one would move the hashes in their last digit. The played
+rows can make them one when they move the hashes anyway.
+
+At width 1, five years of single years read in fifths match five years of fifths only where the arithmetic
+allows: a year on from a row spread evenly within its fifths, and for ever for a people with as many in every
+year of age. Otherwise moving a fifth up each year smears a cohort: one year's births are all aged 5 to 9 five
+years later in single years, while a third of them are still counted under five in fifths (the type's tests).
+
 ## What a later piece reads
 
 - `ages::town(&st, t)`: town `t`'s people under 15, aged 15 to 64 and over 64, and the working ages' mean
   years of school, as the last year's end left them (None while the watcher is off or the town is empty).
-- `st.ages.rows[t]` and `st.ages.school[t]`: the seventeen groups and each group's years of school.
+- `st.ages.row(t)`: the seventeen groups of town `t`, as the last year's end left them.
+- `st.ages.group_at(t, age)`: the group holding one year of age, as its people and its years (the university's
+  intake reads one year's cohort through it, the fifth over five here and the year's own when played);
+  `st.ages.people(t)`, the rows' sum; `st.ages.cohorts(t)`, the rows themselves, read group by group with
+  `Cohorts::each` (each group's first age, its years, its people and what they carry).
+- With `people.played` on ([played.md](played.md)) the rows are kept at single years from before the warm-up
+  and played: every flow runs on them and a town's people are their sum. The readers above do not change.
+  Births are then read from the women of 15 to 44 and their schooling ([births.md](births.md)), and the
+  island's children a woman are kept as `AgesYear::children`, the series `ages_children` and the facts
+  `ages_children_Y`.
 - `st.ages.years`: the island's year by year (`AgesYear`: people, the groups, births and deaths a thousand,
   life at birth, the three shares, the years of school, the shortfalls).
 - The series, the books' own, a year's figure in its twelve months: `ages_g00` to `ages_g16`,
@@ -192,7 +245,7 @@ falls with income goes. What it changes against this reckoning:
 - **Deaths in 1900 are a richer island's.** The hazards answer to food on the island's own scale, which
   reaches full by 1900; the stand-in for medicine is history's dates, not the island's knowledge.
 - **A fifth up a year blurs the cohorts**: in a five-year group a fifth move up each year whatever their age
-  within it, so a baby boom spreads over the groups faster than a real one would. The full rule could keep
-  single years where the blur matters.
+  within it, so a baby boom spreads over the groups faster than a real one would. The value the rows are kept
+  in takes single years too ("The cohorts as one value"), which the played rows will use.
 - **Movers are drawn from 15 to 34, children with them not.** A family that moves takes its children; here
   a migrant is a young adult. It makes the first city's working ages heavier than a city's would be.

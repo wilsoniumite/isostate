@@ -1,6 +1,6 @@
 # Landfall: one town in a corner
 
-A second start for the island. Not in the Python. The code is `landfall.rs`
+A second start for the island. The code is `landfall.rs`
 (the start), with `frontier.rs` ([frontier.md](frontier.md)) and
 `immigration.rs` ([immigration.md](immigration.md)) for the rules that come
 with it. Built on 26 November 2026 from the trial of that morning. Until 27
@@ -25,7 +25,7 @@ How to ask for it:
 | `isostate-core run` and `sweep` | nothing, or `--start settled` | `--start landfall` |
 | the sweep, the start alone | | `--set start.landfall=true` |
 | the viewer, a new game | `--new` | `--landfall`, or **New game from landfall** on the card of a game gone on with |
-| code | `game_params()` | `landfall::set_start(&mut P, "landfall")` or `landfall::landfall(&mut P)` |
+| code | `default_params()` | `landfall::set_start(&mut P, "landfall")` or `landfall::landfall(&mut P)` |
 
 `--start landfall` is the start with the three rules that make a colony a
 colony: births that answer to free land and hamlets (`frontier.enabled`,

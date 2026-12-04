@@ -1,9 +1,9 @@
 # The first city: people follow jobs, work gathers where work is, and room that grows dear
 
-Not in the Python. Three rules of the run to 2050, each with a switch of its
+Three rules of the run to 2050, each with a switch of its
 own, each acting only after 1900: `city.follow_jobs`, `city.gather` and
-`city.dear_room`, off under the port's rules and all three on under the game's
-(`game_params()` in `params.rs`, the line `P.city = CityParams::game()`). The
+`city.dear_room`, all three on under the game's rules
+(`default_params()` in `params.rs`, the line `city: CityParams::game()`). The
 code is `city.rs`, with hooks marked "city" in `people.rs` (migration),
 `firms.rs` (a works' productivity and the reckoning of a site), `ground.rs`
 (the month's rent) and `sim.rs`.

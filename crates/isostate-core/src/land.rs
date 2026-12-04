@@ -1,5 +1,4 @@
 //! Yearly spatial update: transport, catchments, delivered prices and land use.
-//! Python: `land.py`.
 //!
 //! Land goes to whoever bids the most rent for it. For land-based sectors the bid
 //! is the Cobb-Douglas land rent a cell would earn at the town's prices and wage,
@@ -140,11 +139,17 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
     let ct: Vec<usize> = catch.iter().map(|&c| if c >= 0 { c as usize } else { 0 }).collect();
     let mut bids = Mat::zeros(NS, N);
     let fields = sector_fields(st, C);
+    // the far cost (docs/rules/far-cost.md): a hand on a square far from its town
+    // does 1/(1 + c) of a hand's work, so the hands' part of an hour's work costs
+    // 1 + c times as much there (None while the rule is off)
+    let far = crate::far::read(st, P);
     for s in 0..NS {
         let g = C.sector_good[s];
         let a = C.sector_alpha[s];
         // sector_tfp and the wage factor depend only on the town
         let mut per_town: Vec<Option<(f64, f64, f64)>> = vec![None; T];
+        // (the far cost: each town's hands' part of an hour's work, and its machines')
+        let mut parts: Vec<Option<(f64, f64)>> = vec![None; T];
         let f = &fields[s];
         for c in 0..N {
             let ok = catch[c] >= 0;
@@ -166,6 +171,18 @@ pub fn sector_bids(st: &State, C: &Content, P: &Params, pbar: &Mat, wbar: &[f64]
             let good = ok && npr > 0.0 && f[c] > 0.0;
             if good {
                 let base = A * f[c] * npr;
+                let wage_term = match far {
+                    Some(cv) if cv[c] > 0.0 => {
+                        let (hw, m) = *parts[t].get_or_insert_with(|| {
+                            let w = wbar[t].max(1e-6);
+                            let (h, m) = crate::tasks::land_work_parts(st, C, P, t, s, &|g| pbar[(t, g)]);
+                            (h * w, m)
+                        });
+                        let w = crate::far::work_cost(hw, m, 1.0 + cv[c]).max(1e-6);
+                        a * ((1.0 - a) / w).powf((1.0 - a) / a)
+                    }
+                    _ => wage_term,
+                };
                 bids[(s, c)] = wage_term * base.powf(1.0 / a);
             }
         }
@@ -245,6 +262,12 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
     let bids = crate::mines::surface_bids(C, P, sector_bids(st, C, P, pbar, wbar));
     let ct: Vec<usize> = st.catch.iter().map(|&c| if c >= 0 { c as usize } else { 0 }).collect();
     let wild_bid: Vec<f64> = ct.iter().map(|&t| P.land_fixed_cost * wbar[t].max(1e-6)).collect();
+    // the far cost (docs/rules/far-cost.md): the wild's bid is a cost in hands,
+    // and a hand there does 1/(1 + c) of a hand's work
+    let wild_bid: Vec<f64> = match crate::far::read(st, P) {
+        Some(cv) => wild_bid.iter().enumerate().map(|(c, &b)| b * (1.0 + cv[c])).collect(),
+        None => wild_bid,
+    };
 
     if P.towns.enabled {
         // towns: a town keeps its ground and grows from it, in place of the yearly re-pick

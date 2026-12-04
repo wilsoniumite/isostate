@@ -1,6 +1,6 @@
 # Canals
 
-A canal age before the railways. Not in the Python. The switch is
+A canal age before the railways. The switch is
 `canals.enabled`; the code is `canals.rs` (the numbers, the canal as one kind
 of way, the know-how, what the boats carried, the facts), the promoters of
 `ways.rs` in a canal mode, and a second layer in the cost graph
@@ -176,8 +176,8 @@ makes it short is that nearly every canal that will ever pay pays already in
 The know-how is kept in the canals' own state (`CanalState::know`), not in
 the content's list of inventions, and the survey is drawn from a stream of
 its own (stream 9). I would have preferred a line in `game_content()`. But
-the sweep measures a mechanism alone under the port's rules, with the port's
-content, where such an invention would not exist and the canals would fall
+the sweeps then measured a mechanism alone under the port's rules, with the port's
+content, where such an invention did not exist and the canals would have fallen
 back to need; and an eleventh invention draws from the stream the other ten
 are drawn from, so switching canals off would have moved the date of the
 railway. As it is the canals are the same canals under both sets of rules,
@@ -401,7 +401,7 @@ the rest the first build on eight:
 | with railways and carting (first build) | 1.42 for 1.37 (7/1) | 1.53 for 1.51 (6/2) | 1.48 for 1.52 (2/6) | 1.36 for 1.32 (6/2) | 1.31 for 1.29 (4/4) | 1.19 for 1.22 (4/4) |
 | the same, six families (first build) | 1.44 for 1.40 (8/0) | 1.49 for 1.44 (4/4) | 1.54 for 1.49 (4/4) | 1.38 for 1.35 (7/1) | 1.26 for 1.29 (4/4) | 1.27 for 1.22 (6/2) |
 
-Alone, under the port's rules, canals do nothing that can be told from the
+Alone, under the port's rules (as they were in November 2026), canals did nothing that could be told from the
 spread between islands, for the reason railways did little: carting there
 uses nobody's time, so a canal saves money that nobody was short of and
 costs the navvies' work. With six families the port's own railway is later

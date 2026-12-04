@@ -1,4 +1,4 @@
-//! Roads that somebody pays for (a probe, not in the Python; docs/probes/dx-roads.md):
+//! Roads that somebody pays for (a probe; docs/probes/dx-roads.md):
 //! with the switch on, money is conserved, a run is deterministic, the parishes
 //! make roads, the trusts take tolls and pay their lenders, and a road works is
 //! never listed as a railway building. With the switch off nothing is kept, and
@@ -8,7 +8,7 @@
 use isostate_core::*;
 
 fn params(on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.end_year = Some(1789);
     P.roads.enabled = on;
@@ -17,7 +17,7 @@ fn params(on: bool) -> Params {
 
 fn run(on: bool) -> RunResult {
     // run_with checks every month that money only changed by what was issued
-    sim::run_with(&params(on), game_content(), false, true).expect("money is conserved every month")
+    sim::run_with(&params(on), default_content(), false, true).expect("money is conserved every month")
 }
 
 #[test]
@@ -54,10 +54,10 @@ fn switched_off_nothing_is_kept() {
     // is the crossings' doing and not this probe's
     let mut P = params(false);
     P.crossings.enabled = false;
-    let off = sim::run_with(&P, game_content(), false, true).expect("money is conserved every month");
+    let off = sim::run_with(&P, default_content(), false, true).expect("money is conserved every month");
     let st = &off.state;
     assert!(st.rd == roads::RoadState::default());
     assert!(st.projects.iter().all(|pr| pr.way != ways::ROAD));
     assert!(!off.events.iter().any(|e| e.kind == "turnpike"));
-    assert!(!default_params().roads.enabled && !game_params().roads.enabled, "off under both sets of rules");
+    assert!(!default_params().roads.enabled && !default_params().roads.enabled, "off under both sets of rules");
 }

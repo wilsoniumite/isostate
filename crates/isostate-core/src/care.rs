@@ -1,4 +1,4 @@
-//! Care: work of presence in the towns. Not in the Python (`docs/rules/care.md`).
+//! Care: work of presence in the towns (`docs/rules/care.md`).
 //!
 //! Nursing, doctoring and minding the old and the sick: work that is done by
 //! being there, whose output a head hardly rises in a century, whose price
@@ -123,7 +123,7 @@ pub fn active(C: &Content, P: &Params) -> bool {
 /// `over80` more for each of 80 and over, over all its people. (The ages keep
 /// seventeen groups; the last is 80 and over.)
 pub fn old_need(st: &State, P: &Params, t: usize) -> f64 {
-    let Some(r) = st.ages.rows.get(t) else { return OLD_WITHOUT_AGES };
+    let Some(r) = st.ages.row(t) else { return OLD_WITHOUT_AGES };
     let all: f64 = r.iter().sum();
     if !(all > 0.0) {
         return OLD_WITHOUT_AGES;

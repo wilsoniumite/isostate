@@ -1,6 +1,6 @@
 # Measures of what a wage buys and of what is made
 
-Added on 20 November 2026. Not in the Python. The rule `linked` (`src/linked.rs`) only watches: nothing in the
+Added on 20 November 2026. The rule `linked` (`src/linked.rs`) only watches: nothing in the
 economy reads it. With it off under the game's rules, eight islands to 2050 give every one of their 3,700
 facts as main does, the news among them.
 
@@ -133,7 +133,7 @@ isostate-core sweep --seeds 1-16 --rules game --families 6 --end-year 2050 --set
 - **The news's slump clock** (`observer::yearly`, "downturns, on two clocks") reads the yearly mean of
   `made_linked` in place of `gdp_real` under the game's rules: "What the island makes fell 3.2% this year", and
   the dated slump that follows. The doublings of real output and of the real wage still read the basket of
-  1750. Under the port's rules the clock reads `gdp_real`, byte for byte.
+  1750. With `linked.enabled` off the clock reads `gdp_real`, byte for byte.
 - **The viewer**: what a wage buys, in the island's charts and in the Work half, is the linked wage where a run
   keeps it, and the island's charts show what is made a head beside it.
 - **The facts**: `real_wage_linked_Y_vs_1750` and `made_linked_pc_Y_vs_1750` for 1850, 1900, 1950, 1970, 2000

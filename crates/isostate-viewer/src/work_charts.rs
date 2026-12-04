@@ -111,7 +111,8 @@ pub fn over_first(vals: &[f32]) -> Vec<f32> {
 }
 
 /// The wage the charts read: the linked one where the replay keeps it, else
-/// the chained one; None for a run with neither (the port's rules).
+/// the chained one; None for a run with neither (an older record, or
+/// `linked.enabled` and `engel.enabled` both off).
 pub fn wage_row(r: &Replay) -> Option<&'static str> {
     [LINKED, CHAINED].into_iter().find(|name| r.series_names.iter().any(|s| s == name))
 }
@@ -119,8 +120,9 @@ pub fn wage_row(r: &Replay) -> Option<&'static str> {
 /// What a wage buys against 1750: the linked wage, or the chained one in a run
 /// without it (`wage_row`; the year's mean of its months), over its own figure
 /// for the first year, year by year, or with `months` (the first month and how
-/// many) month by month over the same figure. None for a run with neither (the
-/// port's rules), whose charts keep the fixed basket of 1750.
+/// many) month by month over the same figure. None for a run with neither (an
+/// older record, or `linked.enabled` and `engel.enabled` both off), whose charts keep the fixed
+/// basket of 1750.
 pub fn true_wage(r: &Replay, months: Option<(usize, usize)>) -> Option<Vec<f32>> {
     let row = wage_row(r)?;
     let years = replay::yearly(r, row);

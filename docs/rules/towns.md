@@ -1,7 +1,7 @@
 # Town ground that is kept
 
 `towns.enabled`, in `crates/isostate-core/src/towns.rs`. Off under the port,
-on under the game's rules. None of it is in the Python. It builds on the life
+on under the game's rules. It builds on the life
 cycle for works ([works.md](works.md)) and is measured here with that on.
 
 Under the port a town has no ground of its own. Every year it is given as
@@ -805,8 +805,8 @@ the merge's.
 ## Measuring it
 
 ```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --set works.enabled=true --out DIR/base
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --set works.enabled=true --set towns.enabled=true --out DIR/towns --compare DIR/base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --set towns.enabled=false --out DIR/base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --out DIR/towns --compare DIR/base
 cargo run --release -p isostate-core --example towns_census -- --families 6 --set '{"works":{"enabled":true},"towns":{"enabled":true}}' 1 2 3 4 5 6 7 8
 cargo run --release -p isostate-core --example towns_edges -- 1 2 3 4 5 6 7 8
 ```

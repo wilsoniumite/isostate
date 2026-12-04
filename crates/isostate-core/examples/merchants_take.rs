@@ -9,7 +9,7 @@
 //! What is left over is the rest: sales out of stock at other prices than the
 //! year's mean, goods sold that were not in store, and rounding.
 //!
-//!     cargo run --release -p isostate-core --example merchants_take -- [--seeds 1-8] [--rules port|game]
+//!     cargo run --release -p isostate-core --example merchants_take -- [--seeds 1-8] [--rules game]
 //!         [--families 0] [--set key=value ...] > OUT.csv
 //!
 //! `--set` takes a parameter by its dotted name, as the sweep does, one value
@@ -34,7 +34,7 @@ fn main() {
         }
         i += 2;
     }
-    let r = if rules == "port" { Rules::Port } else { Rules::Game };
+    let r = Rules::parse(&rules).expect("--rules game, the only rules");
     let mut P = r.params();
     P.n_families = families;
     for s in &sets {

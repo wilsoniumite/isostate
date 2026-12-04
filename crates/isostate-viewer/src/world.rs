@@ -1266,8 +1266,9 @@ fn land_field(l: &Land, class: &[u8], lean: &[[f32; 2]]) -> Vec<u8> {
 // built up as the cell's houses need ground for (`closes_built`; the works
 // stand in yards of their own, which the houses keep out of).
 //
-// A run under the port's rules has none of this: all its town ground is
-// built up, and is drawn as it always was.
+// A run whose towns keep no ground (an older record, or the towns' rule off)
+// has none of this: all its town ground is built up, and is drawn as it
+// always was.
 
 /// People to one drawn house: twelve. The number is the map's, not the
 /// period's: everything that stands on the map is drawn about five times life
