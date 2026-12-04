@@ -40,9 +40,10 @@ What is out in the night of 3 to 4 December 2026. Every piece of the table of 26
 | One cost of ground, stage 1, the true line: a road's search reads the ground on the line itself and not at the squares' middles, the study's cause of the short zigzags; adds no number | toward a stable core, 3 | `night/g-true-line` | building |
 | One cost of ground, stage 2, the carter's way: lanes found by hauling alone, worn ground cheaper to follow, the heaviest link first so that lanes join; deletes 19 numbers and adds 4 | toward a stable core, 3 | `night/g-carters-way` | waits on stage 1 and builds on its branch; the two land together |
 | People kept by town and age, pieces 1 and 1b: the births' cause, and the wage against rent, measured on sixteen islands | toward a stable core, 2 | `night/g-people-1`, `-1b` | measured 3 Dec; nothing of them lands |
-| A globe of our own, stage 4a: water and wear at 500 m (the planet worn by rain and rivers, lakes and salt lakes, rock bared, water that lines up, time and memory at 500 m) | beside the order: on stage 3's branch | `night/g-globe-4a` | built 4 Dec (1414d33, passed); stage 4b's branch holds it and lands in its place |
-| A globe of our own, stage 4b: ice and the sea's past (ice ages that carve U-shaped valleys, scoured lakes and fjords; till, moraines, outwash and loess; the sea's fall and the valleys it drowned; coasts that crinkle) | beside the order: on stage 4a's branch | `night/g-globe-4b` | built 4 Dec (50b2907, passed); lands in the next batch in place of 4a's branch, and brings stages 4a and 4b on top of stage 3 (merges with main at 1c2514d with no conflict) |
-| A globe of our own, stage 4c: rivers that wander, ice read at 500 m, one climate through the wear | beside the order: on stage 4b's branch | `night/g-globe-4c` | building (brief `.claude/night/briefs/globe-4c.md`); stage 4b's branch may land before it |
+| A globe of our own, stage 4a: water and wear at 500 m (the planet worn by rain and rivers, lakes and salt lakes, rock bared, water that lines up, time and memory at 500 m) | beside the order: on stage 3's branch | `night/g-globe-4a` | built 4 Dec (1414d33, passed); stage 4c's branch holds it and lands in its place |
+| A globe of our own, stage 4b: ice and the sea's past (ice ages that carve U-shaped valleys, scoured lakes and fjords; till, moraines, outwash and loess; the sea's fall and the valleys it drowned; coasts that crinkle) | beside the order: on stage 4a's branch | `night/g-globe-4b` | built 4 Dec (50b2907, passed); stage 4c's branch holds it and lands in its place |
+| A globe of our own, stage 4c: rivers that wander, ice read at 500 m, one climate through the wear | beside the order: on stage 4b's branch | `night/g-globe-4c` | built 4 Dec (0ce4a87, passed); lands in the next batch in place of 4a's and 4b's branches, and brings stages 4a to 4c on top of stage 3 |
+| A globe of our own, deep time A: the land's shape from its history (rivers wear every era of the plates, the rock stays stage 3's) | beside the order: on the deep-time study's branch, which holds 4c | `night/g-globe-deep-a` | building (brief `.claude/night/briefs/globe-deep-a.md`); 4c's branch may land before it. The study's branch `night/g-globe-deep-study` never lands |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); then the car, no longer blocked by a new good (the blocker of 26 November is gone as of 968d271 on `night/g-new-good-zero`: a good with nothing making it moves nothing, wherever it is written).
 
@@ -665,6 +666,35 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
   - the ice's surface read onto 500 m, so that fjords narrow and the ice's edges follow the ground;
   - one climate through the wear: my decision on 4b's open question. Each phase's climate is run on the land as it then stands, and no rule is added to bring the lakes or the closed basins nearer Earth's.
 - **Stage 5 waits for the core's turn.** Stage 5 picks an area and runs the economy on it, built switched off. It is the first stage to touch the core: the island's land would be read from the globe's area in place of `landform.rs`'s design. *For the managing session:* say here when the order toward a stable core leaves the land's input free. Until then the line mends what is in the crate.
+- **Deep time** (her question of 4 December, at the foot: ice and wear, then the plates, then ice and wear again). Today the plates build 500 million years of land, but the rivers wear it for only the last 16, so 4a lifts ranges by the crust the last three eras added, a shortcut.
+  - **My proposal:** wear every era at 2 km (the plates' grid) for its 50 Myr, on the climate of that era's land, with the ice where that era is cold. The wear takes rock off the crust, so a worn range rebounds by the plates' own rule for height (a km of rock off lowers the ground by 150 m) and wears for hundreds of millions of years, baring its roots. What the rivers carry off is laid down where they drop it, and goes into each cell's record of its past. The fine wear and today's ice ages stay at the end, since the surface shows only the last few million years.
+  - **What I expect to change:**
+    - the rock most of all: coal in the basins beside the ranges that fed them, as in the coal fields of Britain and the Ruhr; the roots of old ranges bared, with granite, tin and copper; gold and tin in the gravel of rivers below them; buried rock from old ice ages (tillite);
+    - old and young ranges by cause, with 4a's shortcut turned off;
+    - ice ages that come when the drift carries land over a pole, not on a schedule;
+    - wider shelves and coastal plains where the sediment went, and oil in their thick fill;
+    - perhaps gorges where a river held its course while a range rose across it, if the plates move in steps shorter than an era. That would give passes for roads and rails.
+  - **Doable:** yes, and cheap. The plates already run era by era and each era's climate is already worked out. My guess is 10 to 20 s added to a planet.
+  - **When:** after stage 4c (both touch `wear.rs`) and before stage 5 if the core is not yet free. It moves stage 3's rule for how thick a layer is onto the wear's own numbers; stage 3 still says what kind of rock a layer is.
+- **Stage 4c built** on 4 December (0ce4a87 on `night/g-globe-4c`, every check passed; I ran the crate's tests again, 34 passed):
+  - rivers choose their way down among the lower neighbours by their slope (Fairfield and Leymarie), drawn by a hash of the cell and the seed. River length along the grid's lines fell from 26 to 15 per cent on every seed, and the comb on the ranges' flanks is gone. New knob, "Wandering rivers", 0 to 4;
+  - the ice is read at 500 m, so its edges follow the ground;
+  - each interglacial runs today's climate on the land as it stands. Lakes 0.37 to 0.58 per cent of the land;
+  - waves cut slower behind a shallow foreshore;
+  - the water lines up on seeds 1 to 8; fjords on every seed; 7 of 8 played areas hold coal and iron within 300 m; 4 to 10 s added a planet;
+  - **this is the branch to land,** in place of 4a's and 4b's.
+  - Left: the fjords are no narrower by area (most carving is on the 1 km grid, and the widest are drowned lowlands); no cirques; closed basins 2.2 per cent of the land (Earth 18).
+- **The deep-time study** (4 December, `night/g-globe-deep-study`, a prototype never to land; notes in `.claude/night/reports/go/globe-deep-study/build.md`):
+  - rivers that wear every era give Earth's spread of heights: on seed 1 a median of 480 m against Earth's 450 and 4c's 706;
+  - old worn ranges beside sharp young ones (the last era's belts 841 m of local relief, against 185 without);
+  - lakes 2.3 per cent of the land (4c 0.1 to 0.3 on the same seeds) and closed basins 7 to 8 per cent (4c under 1);
+  - but over 500 Myr the wear strips every continent to its shields: gneiss at the surface on 49 to 63 per cent of the land (Earth 18 to 20), and land near coal falls from 2.4–6.0 per cent to 0.3–0.6. Four processes that keep Earth's cover are missing: a sea that keeps its water, platform seas, forelands that sink beside ranges, and cover that wears faster than basement;
+  - no gorges either way: they need rivers that keep their course while the plates move in steps of a few hundred thousand years;
+  - 35 to 60 s added as built, about 15 with fewer steps.
+- **Deep time in two parts** (my decision, 4 December):
+  - **A, the land's shape,** started the same day on `night/g-globe-deep-a` from the study's branch (brief `.claude/night/briefs/globe-deep-a.md`, about eight hours). The heights come from deep time, 4a's uplift shortcut goes with it, and the rock stays stage 3's columns, so the coal does not suffer while B is built. It is on by default only if 6 of 8 played areas keep coal and iron and it adds under 20 s.
+  - A also checks whether the study's lakes were partly the pits that carrying the land from era to era breaks into it. If they were, the gain is smaller than it looks.
+  - **B, the rock from its history,** comes after A: the sea by volume, platform seas, forelands (where the coal comes from), erodibility from the cover, the columns laid from the wear, and stage 3's thickness rules retired. About fourteen hours by the study's reckoning.
 - **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. (Stage 3 has since weighed the marks and raised the islands, and stage 4a mended the seam.) 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
 
 ## Towards a release (26 November)
@@ -1296,6 +1326,12 @@ After stage 1's pictures, with stage 2 building:
 > Also, make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes
 
 Filed above under "Knobs for players".
+
+On 4 December, after stage 4b's pictures, with stage 4c building:
+
+> What do you think might change if we allowed for a few cycles of ice and stuff, then plate movement, then ice and stuff again? Is that even doable?
+
+Filed above as "Deep time".
 
 **3 December 2026, after trying Lexi's branch.**
 
