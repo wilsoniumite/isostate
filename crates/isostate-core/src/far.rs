@@ -9,7 +9,9 @@
 //! - every good the square does not yield costs the town's price plus
 //!   `freight_at(t) x dcatch(s) x weight`: it is carted out; a good had by a
 //!   journey (`JOURNEYS`) costs the journey's time at the wage instead
-//!   (`journey_rate`), shorter where the motor carries it;
+//!   (`journey_rate`), over the journey's own path (`journey_paths`: a walk,
+//!   and on the made roads of the path the motor's speed, `MOTOR`, as far as
+//!   the motor has spread), by the journey's weight (`journey_weight`);
 //! - the land goods the square yields (the good of every land sector holding a
 //!   share of it, and timber where woods stand on it) cost the town's price;
 //! - each need is spread over the goods that serve it by the logit the
@@ -48,6 +50,11 @@ pub struct FarState {
     /// (T): what a journey costs from each town, a unit of weight over a unit
     /// of path (`journey_rate`), at the last turn.
     pub journey: Vec<f64>,
+    /// (N): the journey's path from each square's town (`journey_paths`), in
+    /// path units of a walk, with the motor's part at the motor's speed; and
+    /// the same path all at a walk. Infinite where `c` is not reckoned.
+    pub go: Vec<f64>,
+    pub walk: Vec<f64>,
     /// (G): the goods a household (or a tradesman) makes a journey for,
     /// `JOURNEYS`.
     pub by_journey: Vec<bool>,
@@ -66,6 +73,19 @@ pub struct FarState {
 /// their pipes and wires, not by anybody's journey, and are carted as the
 /// rest.
 pub const JOURNEYS: [&str; 3] = ["services", "building", "care"];
+
+/// A journey's time by motor over its time on foot, on a made road: 0.127.
+/// From the Department for Transport's National Travel Survey: England 2015
+/// (published 8 September 2016), its key facts by mode: a walking trip went
+/// 0.92 miles in 18 minutes (184 miles in 200 trips a person a year), 3.07
+/// miles an hour, and a trip by car or van, driver or passenger, 8.83 miles in
+/// 22 minutes (5,159 miles in 584 trips), 24.1 miles an hour. A survey of the
+/// journeys people make, door to door, so that the parking, the town's
+/// streets and the waiting are in it, which a car's top speed is not; and of
+/// the motor fully spread, which the rule spreads by the core's own share of
+/// the motor (`motor_share`). The walk stands for the cart too, as it always
+/// has here: a horse and cart go at a walk.
+pub const MOTOR: f64 = 0.127;
 
 /// The month's spending by need, each town's, added to the year's (nothing
 /// while the switch is off). Called from the households' month in
@@ -108,7 +128,10 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar
     st.far.shares = shares_of(&acc, C, T, S);
     st.far.need_acc = Mat::zeros(T, S);
     st.far.prices = pbar.clone();
-    st.far.journey = (0..T).map(|t| journey_rate(st, P, t, wbar.get(t).copied().unwrap_or(0.0))).collect();
+    st.far.journey = (0..T).map(|t| journey_rate(P, wbar.get(t).copied().unwrap_or(0.0))).collect();
+    let (go, walk) = journey_paths(st, P);
+    st.far.go = go;
+    st.far.walk = walk;
     st.far.by_journey = C.good_name.iter().map(|n| JOURNEYS.contains(&n.as_str())).collect();
     st.far.farm_alpha = C.sector_name.iter().position(|n| n == "farm").map_or(C.sector_alpha[0], |s| C.sector_alpha[s]);
     st.far.unit = town_units(C, P, pbar);
@@ -116,26 +139,116 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar
     st.far.year = year;
 }
 
-/// What a journey from town `t` costs, a unit of weight over a unit of path:
-/// the hands a load takes over a unit of path by hand (`carriage.hands`, the
-/// core's measure of how long carriage takes, read whether or not carriage is
-/// paid in hands), at the town's wage `w` (last year's mean), times the part of
-/// the carting's cost that is still hands' time where the motor carries it
-/// (`h / kappa`: the hands an hour of the town's carting takes, over its cost
-/// an hour over the wage, `tasks::cart_hands` and `cart_cost`; 1 by hand,
-/// before the motor vehicle). The path itself is the year's, which the lorry
-/// has already made shorter on made roads by `kappa` (`lorry::road_mult`), so
-/// on a made road the journey's time is the hands' part of a lorry's: the
-/// motor's speed, as the core knows it. Nothing where the town has no wage.
-pub fn journey_rate(st: &State, P: &Params, t: usize, w: f64) -> f64 {
+/// What a journey costs at a town whose wage is `w` (last year's mean), a unit
+/// of weight over a unit of path at a walk: the hands a load takes over a unit
+/// of path by hand (`carriage.hands`, the core's measure of how long carriage
+/// takes, read whether or not carriage is paid in hands), at the wage: a
+/// journey costs the time of the hand who makes it. The motor is in the path
+/// (`journey_paths`), not here. Nothing where the town has no wage.
+pub fn journey_rate(P: &Params, w: f64) -> f64 {
     if !(w > 0.0 && w.is_finite()) {
         return 0.0;
     }
-    let h = st.tasks.cart_hands.get(t).copied().unwrap_or(1.0);
-    let m = st.tasks.cart_cost.get(t).copied().unwrap_or(0.0);
-    let wt = st.wage.get(t).copied().unwrap_or(0.0);
-    let motor = if h > 0.0 && m > 0.0 && wt > 0.0 && (m / wt).is_finite() { h / (h + m / wt) } else { 1.0 };
-    P.carriage.hands * w * motor
+    P.carriage.hands * w
+}
+
+/// What a unit of good `g` weighs as a journey: its base price, in units of
+/// weight a coin of grain's (grain weighs 1 and costs 1 in the content). A
+/// journey good is hands' time had in person (a tradesman's day, a doctor's
+/// hour, the household's errand in town), so the journeys it takes go with
+/// the hands' time bought, which the price measures; and a coin's worth of it
+/// takes as long to fetch as a coin's worth of grain, the good the cart bill
+/// was set by. The content's weights (building work 12, services 4, care 0.5)
+/// are cargo weights set for the cart bill, and are not read for a journey.
+pub fn journey_weight(C: &Content, g: usize) -> f64 {
+    let grain = C.good_index.get("grain").copied().unwrap_or(0);
+    let per_coin = if C.base_price[grain] > 0.0 { C.weight[grain] / C.base_price[grain] } else { 1.0 };
+    C.base_price[g] * per_coin
+}
+
+/// How far the motor has spread at town `t`: the share of its carting's
+/// hauling its lorries in place did in the last month (`tasks::cart_held`, the
+/// `lorry_share` the Traffic view reads), nothing before the lorry is found.
+/// A journey goes by motor on that share of the made road.
+pub fn motor_share(st: &State, t: usize) -> f64 {
+    st.tasks.cart_held.get(t).map_or(0.0, |h| h[crate::tasks::HAUL]).clamp(0.0, 1.0)
+}
+
+/// The journey's path from each square's town (N), along the year's paths
+/// (`st.pred`, the carting's), each step re-weighed: (the path with the motor
+/// on its made roads, the path at a walk), in path units of a walk.
+///
+/// A step over the ground (from a square to its neighbour by the cost graph's
+/// own edge) costs what it would cost with every road at the port's
+/// multipliers (`ROAD_MULT`), without the lorry's cut, which is freight's, and
+/// on a made road or a turnpike that times `1 - s (1 - MOTOR)`, `s` the
+/// town's `motor_share`: on foot (or by cart, at a walk) where the motor has
+/// not come, at the motor's speed where it has, and the motor only on the made
+/// roads of the path, a track and open ground walked. The step's cost as laid
+/// (its toll, its crossing, a trunk road's) is scaled by the same ratio. A
+/// step by river, canal, train or sea keeps the cost it has: the motor does
+/// not hasten it. Infinite where `c` is not reckoned.
+pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
+    use crate::transport::{RIVER_COST, ROAD_MULT, SLOPE_K, TERRAIN_COST, step_len};
+    let N = st.N;
+    let (mut go, mut walk) = (vec![f64::INFINITY; N], vec![f64::INFINITY; N]);
+    let T = st.T_max;
+    let g = &st.graph;
+    if st.pred.len() < T || st.settle.len() < T || st.dist.rows < T || g.w.len() != N * 8 || st.road.len() != N {
+        return (st.dcatch.clone(), st.dcatch.clone());
+    }
+    let (W, wd) = (st.world.W as isize, &st.world);
+    let lorry = crate::lorry::road_mult(st, P);
+    // a square's cost before its road's multiplier, as `transport::build_graph_trains` lays it
+    let base = |c: usize| {
+        let woods = if st.cover.get(c).copied().unwrap_or(0.0) > 0.6 && st.road[c] == 0 { 0.25 } else { 0.0 };
+        TERRAIN_COST[wd.terrain[c] as usize] * (1.0 + woods)
+    };
+    let (mut a_go, mut a_walk) = (vec![0.0; N], vec![0.0; N]);
+    for t in 0..T {
+        if !st.town_active[t] {
+            continue;
+        }
+        let on_made = 1.0 - motor_share(st, t) * (1.0 - MOTOR);
+        let by_motor: [f64; 4] = std::array::from_fn(|l| ROAD_MULT[l] * if l >= 2 { on_made } else { 1.0 });
+        for &n in &st.settle[t] {
+            let n = n as usize;
+            let p = st.pred[t][n];
+            if p < 0 {
+                a_go[n] = 0.0;
+                a_walk[n] = 0.0;
+            } else {
+                let p = p as usize;
+                let d = st.dist[(t, n)] - st.dist[(t, p)];
+                // the step's ratios, journey by motor and at a walk over the step as laid
+                let (mut fg, mut fw) = (1.0, 1.0);
+                let (dy, dx) = ((n as isize) / W - (p as isize) / W, (n as isize) % W - (p as isize) % W);
+                if let Some(k) = crate::world::NEIGH8.iter().position(|&(a, b)| a == dy && b == dx) {
+                    let e = p * 8 + k;
+                    let laid = g.w[e];
+                    let by_ground = laid.is_finite() && (d - laid).abs() <= 1e-9 * st.dist[(t, n)].max(1.0) && !g.railed[e];
+                    if by_ground && wd.land[p] && wd.land[n] {
+                        let step = step_len(k);
+                        let slope = if st.road[p] == 0 { SLOPE_K * (wd.h[p] - wd.h[n]).abs() } else { 0.0 };
+                        let (bp, bn, lp, ln) = (base(p), base(n), st.road[p] as usize, st.road[n] as usize);
+                        let ground = step * 0.5 * (bp * lorry[lp] + bn * lorry[ln]) + slope;
+                        let river = wd.navigable[p] && wd.navigable[n] && RIVER_COST * step < ground;
+                        if !river && ground > 0.0 {
+                            fg = (step * 0.5 * (bp * by_motor[lp] + bn * by_motor[ln]) + slope) / ground;
+                            fw = (step * 0.5 * (bp * ROAD_MULT[lp] + bn * ROAD_MULT[ln]) + slope) / ground;
+                        }
+                    }
+                }
+                a_go[n] = a_go[p] + d * fg;
+                a_walk[n] = a_walk[p] + d * fw;
+            }
+            if st.catch[n] == t as i64 && reckoned(st, n) {
+                go[n] = a_go[n];
+                walk[n] = a_walk[n];
+            }
+        }
+    }
+    (go, walk)
 }
 
 /// `c` on every square, where the rule is read: the switch on and a year's
@@ -410,14 +523,17 @@ fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dy
 
 /// The price of every good (G) on square `cell` as its household meets it:
 /// the town's, and for a good the square does not yield (`y`) the carting of
-/// it out to the square, or for a good had by a journey (`JOURNEYS`) the
-/// journey's time at the wage (`journey_rate`), in both by the good's weight.
+/// it out to the square by the good's weight, or for a good had by a journey
+/// (`JOURNEYS`) the journey's time at the wage (`journey_rate`) over the
+/// journey's path (`journey_paths`), by the journey's weight
+/// (`journey_weight`).
 fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> Vec<f64> {
     let (t, d) = (st.catch[cell] as usize, st.dcatch[cell]);
     let carry = crate::carriage::freight_at(st, P, t) * d;
-    let go = st.far.journey.get(t).copied().unwrap_or(0.0) * d;
+    let path = st.far.go.get(cell).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let go = st.far.journey.get(t).copied().unwrap_or(0.0) * path;
     let by = |g: usize| st.far.by_journey.get(g).copied().unwrap_or(false);
-    (0..C.G).map(|g| st.far.prices[(t, g)] + if y[g] { 0.0 } else if by(g) { go * C.weight[g] } else { carry * C.weight[g] }).collect()
+    (0..C.G).map(|g| st.far.prices[(t, g)] + if y[g] { 0.0 } else if by(g) { go * journey_weight(C, g) } else { carry * C.weight[g] }).collect()
 }
 
 /// `c` on one square taken apart: for each good (G), the carting the

@@ -14,9 +14,11 @@
 //! births (`frontier::lift` of the share weighed by how far the town lives off
 //! its land), each weighed by the towns' people; and the median `c` of the
 //! land squares (not town ground) at 5 and 10 path units (bands 4 to 6 and 8
-//! to 12), nothing while the rule is off; and the part of a journey's time
-//! the motor leaves (`far::journey_rate` over the hands' time by hand at the
-//! same wage), weighed by the towns' people, 1 by hand.
+//! to 12), nothing while the rule is off; the share of the made road a
+//! journey goes by motor (`far::motor_share`), weighed by the towns' people,
+//! nothing by hand; and at 4 to 6 path units the median of the journey's
+//! path over the same path at a walk (`far::journey_paths`, 1 by hand) and of
+//! the path at a walk over the carting's path.
 #![allow(non_snake_case)]
 use isostate_core::*;
 use std::io::Write;
@@ -69,7 +71,7 @@ fn main() {
     for (lo, hi) in BANDS {
         head += &format!(",hands_{lo}_{hi},squares_{lo}_{hi}");
     }
-    head += ",free,lifted,lift,c5,c10,motor";
+    head += ",free,lifted,lift,c5,c10,motor,go5,walk5";
     writeln!(f, "{head}").unwrap();
     let mut sim = sim::start(&P, default_content());
     while sim.year <= end {
@@ -80,6 +82,7 @@ fn main() {
         let mut squares = [0usize; 5];
         let (mut all, mut far) = (0.0, 0.0);
         let (mut c5, mut c10) = (Vec::new(), Vec::new());
+        let (mut go5, mut walk5) = (Vec::new(), Vec::new());
         for c in 0..st.N {
             if !(st.world.land[c] && st.catch[c] >= 0 && st.dcatch[c].is_finite()) {
                 continue;
@@ -98,6 +101,10 @@ fn main() {
             if !st.urban[c] && st.far.c.len() == st.N {
                 if (4.0..=6.0).contains(&d) {
                     c5.push(st.far.c[c]);
+                    if st.far.go.len() == st.N && st.far.walk[c] > 0.0 {
+                        go5.push(st.far.go[c] / st.far.walk[c]);
+                        walk5.push(st.far.walk[c] / d);
+                    }
                 } else if (8.0..=12.0).contains(&d) {
                     c10.push(st.far.c[c]);
                 }
@@ -117,15 +124,14 @@ fn main() {
             fr += p * free;
             li += p * lifted;
             lift += p * frontier::lift(Pr, lifted);
-            let w = st.wbar.get(t).copied().unwrap_or(0.0);
-            motor += p * if w > 0.0 { far::journey_rate(st, Pr, t, w) / (Pr.carriage.hands * w) } else { 1.0 };
+            motor += p * far::motor_share(st, t);
         }
         let people = people.max(1.0);
         let mut line = format!("{y},{:.0},{:.1},{:.5}", st.pop.iter().sum::<f64>(), all, if all > 0.0 { far / all } else { f64::NAN });
         for k in 0..5 {
             line += &format!(",{:.1},{}", hands[k], squares[k]);
         }
-        line += &format!(",{:.5},{:.5},{:.5},{:.5},{:.5},{:.4}", fr / people, li / people, lift / people, median(c5), median(c10), motor / people);
+        line += &format!(",{:.5},{:.5},{:.5},{:.5},{:.5},{:.4},{:.4},{:.4}", fr / people, li / people, lift / people, median(c5), median(c10), motor / people, median(go5), median(walk5));
         writeln!(f, "{line}").unwrap();
     }
 }
