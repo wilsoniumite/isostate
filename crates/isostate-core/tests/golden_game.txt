@@ -382,10 +382,15 @@
 # who_works.working 0.70), schooling read from one line, and two new series
 # and their facts (far_hands_share, the far cost at 20 path units by good, the
 # first year deaths pass births)
+# Taken: S6, the people's planned move (people kept by town and age, the bare
+# living at the 1740s' reading, births::RISE 0.25, who_works.working 0.70, the
+# far facts), met on one tree with the ground's planned move (the true line,
+# the carter's way, the builder's way and the trunk road's bill the game's):
+# taken again on the merged tree of the batch night/g-batch-people-s6
 1750-1900 economy  0x33922c2638ead7a3
 1750-1900 books    0xe167bb0d29359a45
 1750-1900 news     0x3a834fddba46d49c
-1901-2050 economy  0xdf5089be07880b28
-1901-2050 books    0xda1ec116edd7e842
-1901-2050 news     0x792fa6121e0dd692
-1901-2050 run.bin  0x599cfb33cd1a5472
+1901-2050 economy  0x86d2722aba3b3e80
+1901-2050 books    0x8dfe376db2195a06
+1901-2050 news     0xfb44d09a666d5ddc
+1901-2050 run.bin  0xd641e5d0260405cf
