@@ -88,8 +88,6 @@ pub const JUDGING: f64 = 2.0 / 3.0;
 /// The most of a town's hands left after the teachers that its university's
 /// students and staff may take out in a month.
 pub const HANDS_MOST: f64 = 0.25;
-/// The group a student is of: fifteen to nineteen.
-const STUDENTS_GROUP: usize = crate::ages::WORKING.start;
 /// The most of its money the treasury puts into rooms in a month: a sixth.
 const ROOMS_PURSE: f64 = 1.0 / 6.0;
 
@@ -453,7 +451,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
     if share > 0.0 && st.ages.len() == T {
         for t in (0..T).filter(|&t| st.town_active[t]) {
             let Some(to) = nearest(st, t) else { continue };
-            let n = (share.min(1.0) * st.ages.row(t).map_or(0.0, |r| r[STUDENTS_GROUP]) / 5.0).min(st.pop[t].max(0.0));
+            // one year's cohort, those of eighteen (a fifth's over five while the rows are fifths)
+            let (group, years) = st.ages.group_at(t, crate::ages::INTAKE_AGE).unwrap_or((0.0, 1.0));
+            let n = (share.min(1.0) * group / years).min(st.pop[t].max(0.0));
             if !(n > 0.0) {
                 continue;
             }
@@ -524,13 +524,18 @@ fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
     crate::transition::migrate(st, P, &act, &flow);
     crate::ages::students(st, P, moves);
     let cash_pc: Vec<f64> = (0..st.T_max).map(|t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
+    let played = crate::ages::played(P);
     for &(i, j, n) in moves {
         let money = n * cash_pc[i];
-        st.pop[i] -= n;
-        st.pop[j] += n;
+        if !played {
+            st.pop[i] -= n;
+            st.pop[j] += n;
+        }
         st.hh_cash[i] -= money;
         st.hh_cash[j] += money;
     }
+    // played (docs/rules/played.md): the students moved on the rows; the people written from them
+    crate::ages::write_pop(st, P);
 }
 
 /// The students living in town `t`, who are its townsfolk whatever its works

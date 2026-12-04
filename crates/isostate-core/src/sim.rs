@@ -84,6 +84,8 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     for (k, &w) in wts.iter().enumerate() {
         st.pop[k] = crate::landfall::people(P) * w / wsum;
     }
+    // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
+    crate::ages::make(&mut st, P, C.start_year);
 
     // cells
     st.land_use = world.land.iter().map(|&l| if l { land::USE_WILD } else { land::USE_SEA }).collect();

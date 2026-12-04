@@ -1,0 +1,111 @@
+//! The people kept by town and age (docs/rules/played.md): with
+//! `people.played` on, a town's people are the sum of its rows, exactly, in
+//! every town at the start and at every year's end of a run to 1900, from both
+//! starts, and no month's money check fails on the way; an edit by hand
+//! scales every age; and with the switch off the rows are the watcher's
+//! fifths, made after the warm-up, as before.
+//!
+//! The runs are played on island 7 under the game's rules with six families,
+//! with the switch set by name. They lean on no island's history: whatever
+//! the island does, its people must be its rows' sum.
+#![allow(non_snake_case)]
+
+use isostate_core::edits::{self, Edit};
+use isostate_core::*;
+
+fn params(start: &str, played: bool, end_year: i64) -> Params {
+    let mut P = default_params();
+    P.seed = 7;
+    P.n_families = 6;
+    P.end_year = Some(end_year);
+    landfall::set_start(&mut P, start).unwrap();
+    P.people.played = played;
+    P
+}
+
+/// Every town's people against its rows' sum, to the bit.
+fn the_people_are_the_rows(sim: &sim::Sim, when: &str) {
+    let st = &sim.st;
+    assert_eq!(st.ages.len(), st.T_max, "{when}: a row for every town");
+    for t in 0..st.T_max {
+        assert_eq!(st.pop[t].to_bits(), st.ages.people(t).to_bits(), "{when}: town {t} has {} people and {} in its rows", st.pop[t], st.ages.people(t));
+    }
+}
+
+fn the_rows_make_the_people_to_1900(start: &str) {
+    let mut sim = sim::start(&params(start, true, 1900), default_content());
+    the_people_are_the_rows(&sim, "after the warm-up");
+    assert_eq!(sim.st.ages.cohorts(0).unwrap().width(), 1, "single years");
+    let mut years = 0;
+    while sim.year <= sim.end_year {
+        sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{start}, {}: {e}", sim.year));
+        the_people_are_the_rows(&sim, &format!("{start}, the end of {}", sim.year - 1));
+        years += 1;
+    }
+    assert_eq!(years, 151);
+    let st = &sim.st;
+    let island: f64 = (0..st.T_max).map(|t| st.pop[t]).sum();
+    assert!(island > 0.0 && st.ages.drift == 0.0, "{start}: {island} people, drift {}", st.ages.drift);
+    // the year's figures are kept as the watcher keeps them, one a year
+    assert_eq!(st.ages.years.len(), 151);
+}
+
+#[test]
+fn the_people_are_the_rows_sum_every_year_to_1900_on_the_settled_island() {
+    the_rows_make_the_people_to_1900("settled");
+}
+
+#[test]
+fn the_people_are_the_rows_sum_every_year_to_1900_from_landfall() {
+    the_rows_make_the_people_to_1900("landfall");
+}
+
+#[test]
+fn the_rows_are_made_before_the_warm_up_and_the_switch_is_fixed_at_the_start() {
+    // made where the people are first set: a stationary people at a bare
+    // living on the settled island, the settlers at their ages at landfall
+    let mut P = params("settled", true, 1750);
+    let (st, _) = sim::init_state(&P, &default_content());
+    assert_eq!(st.ages.len(), st.T_max);
+    for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+        assert_eq!(st.pop[t].to_bits(), st.ages.people(t).to_bits());
+        let r = st.ages.row(t).unwrap();
+        // fewer in each older fifth, from five on (the first fifth's hazards are the heaviest)
+        for f in 1..ages::GROUPS - 2 {
+            assert!(r[f + 1] < r[f], "town {t}, fifth {f}: {r:?}");
+        }
+    }
+    landfall::set_start(&mut P, "landfall").unwrap();
+    let (st, _) = sim::init_state(&P, &default_content());
+    let t = (0..st.T_max).find(|&t| st.town_active[t]).unwrap();
+    let r = st.ages.row(t).unwrap();
+    for f in 0..ages::GROUPS {
+        assert!((r[f] / st.pop[t] - immigration::AGES[f]).abs() < 1e-12, "fifth {f}: {r:?}");
+    }
+    // off, nothing is kept before the warm-up, and the watcher's fifths come after it
+    let off = params("settled", false, 1750);
+    let (st, _) = sim::init_state(&off, &default_content());
+    assert!(st.ages.is_empty());
+    let sim = sim::start(&off, default_content());
+    assert_eq!(sim.st.ages.cohorts(0).unwrap().width(), ages::WIDTH);
+    assert!(sim.st.ages.natural.is_empty());
+    assert!(edits::fixed_at_start("people.played"));
+}
+
+#[test]
+fn an_edit_by_hand_scales_every_age() {
+    let mut sim = sim::start(&params("settled", true, 1760), default_content());
+    for _ in 0..3 {
+        sim::run_year(&mut sim).unwrap();
+    }
+    let t = (0..sim.st.T_max).filter(|&t| sim.st.town_active[t]).max_by(|&a, &b| sim.st.pop[a].total_cmp(&sim.st.pop[b])).unwrap();
+    let before = sim.st.ages.row(t).unwrap();
+    edits::carry_out(&mut sim, &Edit::People { town: t, factor: 0.5 }).unwrap();
+    let after = sim.st.ages.row(t).unwrap();
+    for f in 0..ages::GROUPS {
+        assert!((after[f] - 0.5 * before[f]).abs() <= 1e-9 * before[f], "fifth {f}");
+    }
+    the_people_are_the_rows(&sim, "after the edit");
+    sim::run_year(&mut sim).unwrap();
+    the_people_are_the_rows(&sim, "a year after the edit");
+}

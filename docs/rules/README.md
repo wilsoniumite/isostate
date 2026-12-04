@@ -938,6 +938,14 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   place of a radius. Off. In the colony it is too small to shape the band; after
   1900 it is large close to the towns, since the core knows nothing of the motor
   car. [far-cost.md](far-cost.md), `people.far_cost`.
+- **the people kept by town and age**: each town's people held by single
+  years of age, made before the warm-up (a stationary people at a bare
+  living on the settled island, the settlers at their ages at landfall),
+  dying by hazards re-read from a life table, and every flow (sailings,
+  settlers, migrants, districts, students, an edit by hand) run on the rows;
+  a town's people are the rows' sum. Off, and fixed at the start; until
+  births are reckoned by cohort they are what the played rate implies, so the
+  island follows today's path. [played.md](played.md), `people.played`.
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
