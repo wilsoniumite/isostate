@@ -12,10 +12,14 @@
 //!
 //! How each thing is read across:
 //!
-//! - **Ground and the sea** at a node are those of the planet's cell its
-//!   middle lies in (`Flat::cell`), not an average, so that a lake's water is
-//!   level and the ground stands at the water's surface wherever there is no
-//!   lake, as on the planet.
+//! - **Ground and the sea.** Whether a node is sea or lake, and its rock,
+//!   cover and ice, are those of the planet's cell its middle lies in
+//!   (`Flat::cell`), so that a lake's water and the sea are level. Its dry
+//!   ground is the planet's water surface read smoothly between the four
+//!   cell middles round it (`Ground::Smooth`, stage 5a3): read from the one
+//!   cell, as stages 5a and 5a2 did, the ground stepped in diagonal stripes,
+//!   since the planet's cells lie at an angle to the nodes. The ground stands
+//!   at the water's surface wherever there is no lake, as on the planet.
 //! - **The water** is routed again on the flat grid, by a priority flood from
 //!   the sea, the closed lakes and basins, and the frame's edge where the
 //!   planet's water leaves it; each node's way down is the planet's own where
@@ -270,6 +274,8 @@ pub struct Flat {
     /// raised to the water's surface by the flood (how many, the most, m).
     pub cut: (usize, f64),
     pub raised: (usize, f64),
+    /// Node: how far the flood raised it, m (0 off the dry land).
+    pub raised_m: Vec<f32>,
     /// Node: how deep the planet's ways cut it, m.
     pub cut_m: Vec<f32>,
     /// Dry nodes on the planet's ways read at another of the planet's cells
@@ -400,13 +406,49 @@ impl Cuts {
     pub const DEFAULT: Cuts = Cuts { stray: 1.5, reread: true, deepest_m: 50.0 };
 }
 
-/// Lays the area `a` of the worn planet `w` (of the planet `p`) flat onto `frame`.
-pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
-    hand_over_with(p, w, a, frame, Cuts::DEFAULT)
+/// How a dry node's ground is read from the planet (stage 5a3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ground {
+    /// The planet's cell under the node's middle (stages 5a and 5a2). The
+    /// planet's cells (about 460 m) lie at an angle to the nodes (500 m), so
+    /// the ground steps from cell to cell in diagonal stripes and a chequer.
+    Nearest,
+    /// The planet's water surface read bilinearly between the four cell
+    /// middles round the node's middle, on the cube face's own grid
+    /// (`Grid::stencil`): a lake's cell gives its level, a sea cell the sea's
+    /// (0 m), a dry cell its ground. A node under a lake or the sea keeps its
+    /// nearest cell, so that a level stays flat.
+    Smooth,
 }
 
-/// `hand_over`, with the planet's ways cut in by the rule `cuts`.
+/// The rules of a hand-over: how the ground is read and how the planet's
+/// ways are cut into it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rules {
+    pub ground: Ground,
+    pub cuts: Cuts,
+}
+
+impl Rules {
+    /// Stage 5a2's: the nearest cell, its cuts.
+    pub const STAGE_5A2: Rules = Rules { ground: Ground::Nearest, cuts: Cuts::DEFAULT };
+    /// Stage 5a3's: the ground smooth, 5a2's cuts run on it.
+    pub const DEFAULT: Rules = Rules { ground: Ground::Smooth, cuts: Cuts::DEFAULT };
+}
+
+/// Lays the area `a` of the worn planet `w` (of the planet `p`) flat onto `frame`.
+pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
+    hand_over_by(p, w, a, frame, Rules::DEFAULT)
+}
+
+/// `hand_over`, the ground smooth, with the planet's ways cut in by the rule `cuts`.
 pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts) -> Flat {
+    hand_over_by(p, w, a, frame, Rules { cuts, ..Rules::DEFAULT })
+}
+
+/// `hand_over` by the rules `rules`.
+pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules) -> Flat {
+    let cuts = rules.cuts;
     let t0 = std::time::Instant::now();
     let mut times = Vec::new();
     let lay = Lay::new(a, frame);
@@ -480,10 +522,25 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
     let tw = std::time::Instant::now();
     let lakes_g = &wt.lakes;
     let closed = |c: usize| wt.lake[c] != NONE && lakes_g[wt.lake[c] as usize].outlet == NONE;
+    // the ground the water runs over: the sea's floor and a lake's level from
+    // the nearest cell, dry ground by the rule `rules.ground`
     let z: Vec<f64> = (0..n)
+        .into_par_iter()
         .map(|k| {
             let c = cell[k] as usize;
-            if sea[k] { w.height_m[c] as f64 } else { wt.surface[c] }
+            if sea[k] {
+                return w.height_m[c] as f64;
+            }
+            if rules.ground == Ground::Nearest || wt.lake[c] != NONE {
+                return wt.surface[c];
+            }
+            let (cs, ws) = g.stencil(pts[k]);
+            let mut v = 0.0;
+            for i in 0..4 {
+                let d = cs[i] as usize;
+                v += ws[i] as f64 * if w.sea[d] { 0.0 } else { wt.surface[d] };
+            }
+            v
         })
         .collect();
     // the planet's ways down cut into the flat grid: each step of the
@@ -502,7 +559,7 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
             let (ax, ay) = a.flat(q);
             lay.to_frame(ax, ay)
         };
-        let lines: Vec<(f64, u32, u32, (f64, f64), (f64, f64))> = globe_cells
+        let mut lines: Vec<(f64, u32, u32, (f64, f64), (f64, f64))> = globe_cells
             .iter()
             .filter_map(|&c| {
                 let cu = c as usize;
@@ -513,6 +570,16 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
                 Some((wt.surface[cu], c, r, to_frame(g.centre(cu)), to_frame(g.centre(r as usize))))
             })
             .collect();
+        if rules.ground == Ground::Smooth {
+            // on smooth ground a way passes at the level its upper cell's
+            // nodes stand at, which the ways above it may have cut: so the
+            // ways are laid from upstream down, in the planet's own order
+            let mut pos = vec![u32::MAX; g.cells()];
+            for (i, &c) in wt.order.iter().enumerate() {
+                pos[c as usize] = i as u32;
+            }
+            lines.sort_by_key(|l| (Reverse(pos[l.1 as usize]), l.1));
+        }
         let touch = |a: usize, b: usize| (a % fw).abs_diff(b % fw) <= 1 && (a / fw).abs_diff(b / fw) <= 1;
         let node_at = |fx: f64, fy: f64| -> Option<usize> {
             if fx < 0.0 || fy < 0.0 || fx >= lay.w_km || fy >= lay.h_km {
@@ -576,7 +643,9 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
                     let (mut under, mut low) = ((f64::NEG_INFINITY, NONE), (f64::INFINITY, NONE));
                     for &d in &sub[k] {
                         let du = d as usize;
-                        if d == cell[k] || !dry(du) {
+                        // on smooth ground the cell under the node's middle
+                        // may be read too: its own water, not the mean's
+                        if (d == cell[k] && rules.ground == Ground::Nearest) || !dry(du) {
                             continue;
                         }
                         let s = wt.surface[du];
@@ -611,6 +680,9 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
             let mut local: Vec<usize> = Vec::new();
             let mut at_local: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
             let mut poly: Vec<(f64, f64)> = Vec::new();
+            // on smooth ground, the nodes each cell's water came in at from
+            // the ways above it, and at what level
+            let mut arrived: std::collections::HashMap<u32, Vec<(usize, f64)>> = std::collections::HashMap::new();
             for &(top, c, r0, (x0, y0), _) in &lines {
                 if !is_held(c) {
                     continue;
@@ -643,119 +715,165 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
                     continue;
                 }
                 let to_sea = !out && w.sea[r as usize];
+                let smooth = rules.ground == Ground::Smooth;
                 let on_edge = |k: usize| k % fw == 0 || k / fw == 0 || k % fw + 1 == fw || k / fw + 1 == fh;
                 let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]) || (out && on_edge(k));
-                let start = |k: usize, cell: &[u32]| cell[k] == c;
-                // the corridor: nodes whose middles lie within `stray` of the chain
-                let (mut bx0, mut by0, mut bx1, mut by1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-                for &(x, y) in &poly {
-                    (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
-                }
-                let (i0, i1) = ((bx0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((bx1 + cuts.stray + 1.0).ceil() as usize).min(fw - 1));
-                let (j0, j1) = ((by0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((by1 + cuts.stray + 1.0).ceil() as usize).min(fh - 1));
-                local.clear();
-                at_local.clear();
-                for j in j0..=j1 {
-                    for i in i0..=i1 {
-                        let k = j * fw + i;
-                        let (px, py) = (i as f64 + 0.5, j as f64 + 0.5);
-                        let near = poly.windows(2).any(|s| {
-                            let ((ax, ay), (bx, by)) = (s[0], s[1]);
-                            let (vx, vy) = (bx - ax, by - ay);
-                            let t = (((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy).max(1e-12)).clamp(0.0, 1.0);
-                            let (ex, ey) = (px - ax - t * vx, py - ay - t * vy);
-                            ex * ex + ey * ey <= r2
-                        });
-                        if near || start(k, &cell) || (goal(k, &cell) && !to_sea) {
-                            at_local.insert(k, local.len());
-                            local.push(k);
+                // where the water comes in: on smooth ground, each node a way
+                // from above arrived at, at its own level, since the ground
+                // between one node of a cell and another need not be low;
+                // else every node of the cell
+                let sources: Vec<(Option<usize>, f64)> = match arrived.get(&c) {
+                    Some(v) if smooth => v.iter().map(|&(k, l)| (Some(k), l)).collect(),
+                    _ => vec![(None, top)],
+                };
+                for (src, top) in sources {
+                    let start = |k: usize, cell: &[u32]| match src {
+                        Some(a) => k == a,
+                        None => cell[k] == c,
+                    };
+                    // the corridor: nodes whose middles lie within `stray` of
+                    // the chain (from the node the water came in at, if one)
+                    let mut pl: Vec<(f64, f64)> = Vec::with_capacity(poly.len() + 1);
+                    if let Some(a) = src {
+                        pl.push(((a % fw) as f64 + 0.5, (a / fw) as f64 + 0.5));
+                    }
+                    pl.extend_from_slice(&poly);
+                    let (mut bx0, mut by0, mut bx1, mut by1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+                    for &(x, y) in &pl {
+                        (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
+                    }
+                    let (i0, i1) = ((bx0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((bx1 + cuts.stray + 1.0).ceil() as usize).min(fw - 1));
+                    let (j0, j1) = ((by0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((by1 + cuts.stray + 1.0).ceil() as usize).min(fh - 1));
+                    local.clear();
+                    at_local.clear();
+                    for j in j0..=j1 {
+                        for i in i0..=i1 {
+                            let k = j * fw + i;
+                            let (px, py) = (i as f64 + 0.5, j as f64 + 0.5);
+                            let near = pl.windows(2).any(|s| {
+                                let ((ax, ay), (bx, by)) = (s[0], s[1]);
+                                let (vx, vy) = (bx - ax, by - ay);
+                                let t = (((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy).max(1e-12)).clamp(0.0, 1.0);
+                                let (ex, ey) = (px - ax - t * vx, py - ay - t * vy);
+                                ex * ex + ey * ey <= r2
+                            });
+                            if near || start(k, &cell) || (goal(k, &cell) && !to_sea) {
+                                at_local.insert(k, local.len());
+                                local.push(k);
+                            }
                         }
                     }
-                }
-                // nothing to do where a node of the upper cell already touches
-                // one of the lower
-                if local.iter().any(|&k| start(k, &cell) && local.iter().any(|&d| goal(d, &cell) && touch(k, d))) {
-                    continue;
-                }
-                let goal = |k: usize| goal(k, &cell);
-                let start = |k: usize| start(k, &cell);
-                let m = local.len();
-                let mut best: Vec<(u64, u64, u32)> = vec![(u64::MAX, u64::MAX, u32::MAX); m];
-                let mut val: Vec<(f64, f64)> = vec![(0.0, 0.0); m];
-                let mut from = vec![usize::MAX; m];
-                let mut heap: BinaryHeap<Reverse<(u64, u64, u32, usize)>> = BinaryHeap::new();
-                for (li, &k) in local.iter().enumerate() {
-                    if start(k) {
-                        let (ck, lk, _) = need(k, top, &z, &cell);
-                        if ck.is_finite() {
-                            best[li] = (key(ck), key(lk), 0);
-                            val[li] = (ck, lk);
-                            heap.push(Reverse((key(ck), key(lk), 0, li)));
+                    // on smooth ground the upper cell's nodes need not stand at
+                    // its water: the water passes at the lowest of them, if higher
+                    let top = if src.is_some() { top } else { local.iter().filter(|&&k| start(k, &cell)).map(|&k| z[k]).fold(f64::INFINITY, f64::min).max(top) };
+                    // the way's end on the lower cell, where its water comes in
+                    let mut arrive = |k: usize, z: &[f64]| {
+                        if smooth && !to_sea && !out && !sea[k] {
+                            let e = arrived.entry(r).or_default();
+                            if !e.iter().any(|v| v.0 == k) {
+                                e.push((k, z[k]));
+                            }
+                        }
+                    };
+                    // nothing to do where a node of the upper cell already
+                    // touches one of the lower no higher than the water (on the
+                    // nearest cells always so, but at the frame's edge, as stage
+                    // 5a2 had it)
+                    let low = |k: usize| rules.ground == Ground::Nearest || sea[k] || z[k] <= top;
+                    let mut touching: Option<usize> = None;
+                    for &k in local.iter().filter(|&&k| start(k, &cell) && low(k)) {
+                        for &d in local.iter().filter(|&&d| goal(d, &cell) && touch(k, d) && low(d)) {
+                            if touching.is_none_or(|t| (key(z[d]), d) < (key(z[t]), t)) {
+                                touching = Some(d);
+                            }
                         }
                     }
-                }
-                let mut found = None;
-                while let Some(Reverse((mc, sl, st, li))) = heap.pop() {
-                    if (mc, sl, st) > best[li] {
+                    if let Some(d) = touching {
+                        arrive(d, &z);
                         continue;
                     }
-                    let k = local[li];
-                    if goal(k) {
-                        found = Some(li);
-                        break;
-                    }
-                    let (ki, kj) = ((k % fw) as isize, (k / fw) as isize);
-                    for dj in -1..=1isize {
-                        for di in -1..=1isize {
-                            let (x, y) = (ki + di, kj + dj);
-                            if (di == 0 && dj == 0) || x < 0 || y < 0 || x as usize >= fw || y as usize >= fh {
-                                continue;
-                            }
-                            let Some(&ld) = at_local.get(&(y as usize * fw + x as usize)) else { continue };
-                            let (cd, lowd, _) = need(local[ld], top, &z, &cell);
-                            if !cd.is_finite() {
-                                continue;
-                            }
-                            let v = (val[li].0.max(cd), val[li].1 + lowd);
-                            let cand = (key(v.0), key(v.1), st + 1);
-                            if cand < best[ld] {
-                                best[ld] = cand;
-                                val[ld] = v;
-                                from[ld] = li;
-                                heap.push(Reverse((cand.0, cand.1, cand.2, ld)));
+                    let goal = |k: usize| goal(k, &cell);
+                    let start = |k: usize| start(k, &cell);
+                    let m = local.len();
+                    let mut best: Vec<(u64, u64, u32)> = vec![(u64::MAX, u64::MAX, u32::MAX); m];
+                    let mut val: Vec<(f64, f64)> = vec![(0.0, 0.0); m];
+                    let mut from = vec![usize::MAX; m];
+                    let mut heap: BinaryHeap<Reverse<(u64, u64, u32, usize)>> = BinaryHeap::new();
+                    for (li, &k) in local.iter().enumerate() {
+                        if start(k) {
+                            let (ck, lk, _) = need(k, top, &z, &cell);
+                            if ck.is_finite() {
+                                best[li] = (key(ck), key(lk), 0);
+                                val[li] = (ck, lk);
+                                heap.push(Reverse((key(ck), key(lk), 0, li)));
                             }
                         }
                     }
-                }
-                // along the path found, each node read again or cut as it needs
-                let Some(mut li) = found else { continue };
-                loop {
-                    let k = local[li];
-                    let (ck, _, d) = need(k, top, &z, &cell);
-                    if d != NONE {
-                        let s = wt.surface[d as usize];
-                        reread.0 += 1;
-                        reread.1 = reread.1.max(z[k] - s);
-                        reread_m[k] += (z[k] - s) as f32;
-                        cell[k] = d;
-                        z[k] = s;
-                    }
-                    if ck > 0.0 && z[k] > top {
-                        // what a node has been cut by every way through it counts
-                        let by = (z[k] - top).min((cuts.deepest_m - (z_orig[k] - z[k])).max(0.0));
-                        if by > 0.0 {
-                            if cut_m[k] == 0.0 {
-                                cut.0 += 1;
+                    let mut found = None;
+                    while let Some(Reverse((mc, sl, st, li))) = heap.pop() {
+                        if (mc, sl, st) > best[li] {
+                            continue;
+                        }
+                        let k = local[li];
+                        if goal(k) {
+                            found = Some(li);
+                            break;
+                        }
+                        let (ki, kj) = ((k % fw) as isize, (k / fw) as isize);
+                        for dj in -1..=1isize {
+                            for di in -1..=1isize {
+                                let (x, y) = (ki + di, kj + dj);
+                                if (di == 0 && dj == 0) || x < 0 || y < 0 || x as usize >= fw || y as usize >= fh {
+                                    continue;
+                                }
+                                let Some(&ld) = at_local.get(&(y as usize * fw + x as usize)) else { continue };
+                                let (cd, lowd, _) = need(local[ld], top, &z, &cell);
+                                if !cd.is_finite() {
+                                    continue;
+                                }
+                                let v = (val[li].0.max(cd), val[li].1 + lowd);
+                                let cand = (key(v.0), key(v.1), st + 1);
+                                if cand < best[ld] {
+                                    best[ld] = cand;
+                                    val[ld] = v;
+                                    from[ld] = li;
+                                    heap.push(Reverse((cand.0, cand.1, cand.2, ld)));
+                                }
                             }
-                            cut_m[k] += by as f32;
-                            cut.1 = cut.1.max(cut_m[k] as f64);
-                            z[k] -= by;
                         }
                     }
-                    if from[li] == usize::MAX {
-                        break;
+                    // along the path found, each node read again or cut as it needs
+                    let Some(mut li) = found else { continue };
+                    let end = local[li];
+                    loop {
+                        let k = local[li];
+                        let (ck, _, d) = need(k, top, &z, &cell);
+                        if d != NONE {
+                            let s = wt.surface[d as usize];
+                            reread.0 += 1;
+                            reread.1 = reread.1.max(z[k] - s);
+                            reread_m[k] += (z[k] - s) as f32;
+                            cell[k] = d;
+                            z[k] = s;
+                        }
+                        if ck > 0.0 && z[k] > top {
+                            // what a node has been cut by every way through it counts
+                            let by = (z[k] - top).min((cuts.deepest_m - (z_orig[k] - z[k])).max(0.0));
+                            if by > 0.0 {
+                                if cut_m[k] == 0.0 {
+                                    cut.0 += 1;
+                                }
+                                cut_m[k] += by as f32;
+                                cut.1 = cut.1.max(cut_m[k] as f64);
+                                z[k] -= by;
+                            }
+                        }
+                        if from[li] == usize::MAX {
+                            break;
+                        }
+                        li = from[li];
                     }
-                    li = from[li];
+                    arrive(end, &z);
                 }
             }
         }
@@ -1024,6 +1142,7 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
     // the flood raised is filled to it, as the planet's flats are
     // (and a node the planet's ways cut is cut, its ice first)
     let mut raised = (0usize, 0.0f64);
+    let mut raised_m = vec![0f32; n];
     let mut ground_m = ground_m;
     let mut ice_m = ice_m;
     for k in 0..n {
@@ -1033,6 +1152,7 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
         if fill[k] > z[k] {
             raised.0 += 1;
             raised.1 = raised.1.max(fill[k] - z[k]);
+            raised_m[k] = (fill[k] - z[k]) as f32;
         }
         let fall = ground_m[k] - fill[k] as f32;
         if fall > 0.0 {
@@ -1226,6 +1346,7 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
         koppen: cl.iter().map(|v| v.3).collect(),
         cut,
         raised,
+        raised_m,
         cut_m,
         reread,
         reread_m,
@@ -1316,6 +1437,21 @@ fn trace(fw: usize, fine: usize, sea: &[bool], lake: &[u32], q: &[f32], order: &
         rivers.push(rv);
     }
     (rivers, owner)
+}
+
+/// How rough the ground is at the scale of a node (`Flat::speckle`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Speckle {
+    /// Dry nodes measured on the land the planet has gentle; their departure from their four
+    /// side neighbours' mean, root mean square, m; the share of them more
+    /// than the given metres off.
+    pub gentle: usize,
+    pub gentle_rms_m: f64,
+    pub gentle_off: f64,
+    /// The same over all the dry land measured.
+    pub land: usize,
+    pub land_rms_m: f64,
+    pub land_off: f64,
 }
 
 /// What the hand-over kept of the planet's area, for the checks (`kept`).
@@ -1610,6 +1746,61 @@ impl Flat {
             eat(&[self.koppen[c] as u8]);
         }
         h
+    }
+
+    /// How rough the ground is at the scale of a node (stage 5a3): each dry
+    /// node's departure from the mean of its four side neighbours, on the dry
+    /// land the hand-over neither cut, read again nor raised (nor any node
+    /// beside it); and apart on the land the planet itself has gentle, where
+    /// the water's surface of the node's cell and its eight neighbours spans
+    /// less than `relief_m` (all of them dry). There the planet is smooth at
+    /// the scale of its cells, so whatever roughness a node shows is the
+    /// reading's: read from the one cell under it, the ground steps from cell
+    /// to cell in the beat of the two lattices, and a node departs by a share
+    /// of a step; read smoothly, by the land's curvature only.
+    pub fn speckle(&self, w: &Worn, relief_m: f64, off_m: f64) -> Speckle {
+        let (fw, fh) = (self.fw, self.fh);
+        let wt = &w.water;
+        let plain = |k: usize| !self.sea[k] && self.lake[k] == NONE && self.cut_m[k] == 0.0 && self.reread_m[k] == 0.0 && self.raised_m[k] <= 0.01;
+        let gentle = |c: usize| {
+            let (mut lo, mut hi) = (wt.surface[c], wt.surface[c]);
+            for &d in w.grid.neighbours(c).all().iter().chain(std::iter::once(&(c as u32))) {
+                let d = d as usize;
+                if w.sea[d] || wt.lake[d] != NONE {
+                    return false;
+                }
+                (lo, hi) = (lo.min(wt.surface[d]), hi.max(wt.surface[d]));
+            }
+            hi - lo < relief_m
+        };
+        let mut out = Speckle::default();
+        let (mut ss_g, mut ss_l) = (0.0f64, 0.0f64);
+        let (mut off_g, mut off_l) = (0usize, 0usize);
+        for j in 1..fh.saturating_sub(1) {
+            for i in 1..fw.saturating_sub(1) {
+                let k = j * fw + i;
+                if !(j - 1..=j + 1).all(|y| (i - 1..=i + 1).all(|x| plain(y * fw + x))) {
+                    continue;
+                }
+                let g = |k: usize| self.ground_m[k] as f64;
+                let (e, wv, s, nv) = (g(k + 1), g(k - 1), g(k + fw), g(k - fw));
+                let r = g(k) - (e + wv + s + nv) / 4.0;
+                out.land += 1;
+                ss_l += r * r;
+                off_l += (r.abs() > off_m) as usize;
+                if gentle(self.cell[k] as usize) {
+                    out.gentle += 1;
+                    ss_g += r * r;
+                    off_g += (r.abs() > off_m) as usize;
+                }
+            }
+        }
+        let m = |a: f64, b: usize| if b > 0 { a / b as f64 } else { 0.0 };
+        out.gentle_rms_m = m(ss_g, out.gentle).sqrt();
+        out.gentle_off = m(off_g as f64, out.gentle);
+        out.land_rms_m = m(ss_l, out.land).sqrt();
+        out.land_off = m(off_l as f64, out.land);
+        out
     }
 
     /// Each cell's mean ground over its land nodes, m, and its share of land.
