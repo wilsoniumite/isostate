@@ -426,7 +426,7 @@ pub const KNOBS: [Knob; 25] = [
     Knob {
         name: "Young ranges",
         key: "uplift",
-        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn",
+        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn (stage 4a; nothing with deep time on, which takes the uplift away)",
         unit: "times",
         low: 0.0,
         default: 1.0,
@@ -513,7 +513,7 @@ pub const KNOBS: [Knob; 25] = [
         default: 1.0,
         high: 2.0,
         whole: false,
-        ends: "0: the plates' land as they leave it, worn only at 500 m: high, smooth, old belts standing above the shields; 2: every era worn twice as long, low land, worn-down old ranges and sharp young ones",
+        ends: "0: the plates' land as they leave it, worn only at 500 m: high, smooth, old belts standing above the shields; 2: every era worn twice as long, low land, broad shallow shelves and inland seas, old ranges worn down to the shields",
         read: |s| if s.deep.on { s.deep.time } else { 0.0 },
         write: |s, v| {
             if v > 0.0 {

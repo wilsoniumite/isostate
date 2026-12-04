@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock), 4a (water and wear at 500 m), 4b (ice and the sea's past) and 4c (rivers that wander, the ice read at 500 m, one climate through the wear) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock), 4a (water and wear at 500 m), 4b (ice and the sea's past) and 4c (rivers that wander, the ice read at 500 m, one climate through the wear) are built, and deep time A (the land's shape from its history, the rivers wearing every era of the plates), in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -576,9 +576,119 @@ Seed by seed, by the example's clock, the wear at 4c against the same planet wor
 
 `tests/same.rs`: `the_same_wear_whatever_the_threads` wears a small planet at the defaults, so with the four mends, in one, five and sixteen threads and finds its fingerprint the same; the wander's draws hang on the cell and the seed alone, and the fine ice's sums per sheet cell are taken in the cells' order. `no_ice_is_stage_4a` now sets the wander to 0 too. `stage_4c_off_is_stage_4b` checks that the four mends off give 4b's fingerprints of seeds 2 and 6 to the bit (taken from 4b's branch built on its own), and that each mend alone moves the planet.
 
+## Deep time A: the land's shape from its history
+
+Built on 4 December 2026, in `src/deep.rs` (the settings `Deep`, `Settings::deep`, and `Spread`, a blur folded into one pass), `src/plates.rs` (each era's wear, `deep_stretch`) and `src/wear.rs` (`deep_wear`, `fill_pits`, and what deep time changes in the 500 m wear). Her question of 4 December was what would change if the land were worn through a few cycles of plates and ice and plates again. A study the same day (its notes in the night's report folder, `globe-deep-study`) answered: rivers that wear every era of the plates give the land Earth's spread of heights, old worn ranges beside sharp young ones, and more lakes; over 500 Myr they also strip every continent to its shields and leave almost no coal, since four things that keep Earth's cover are missing (a sea that keeps its water, platform seas, forelands that sink beside ranges, and cover that wears faster than basement). So it is built in two parts: **A**, this one, the land's shape from its history, with the rock still stage 3's; **B**, later, the rock from its history. Deep time is on by default; `deep.on` false gives stage 4c's planet to the bit (a test). The example `deep` makes each planet with deep time and without, prints and draws both (its head lists what; `--worn` wears both at 500 m).
+
+### The rules, and their numbers
+
+- **The plates keep no height,** so the wear is kept in two things they carry. Rock worn off a column of floating crust thins it by as much, and rock laid on it thickens it, so the plates' own rule lowers the ground by 150 m for each km taken; and the worn surface's departure from the height the plates' rule gives is kept as `relief`, carried from cell to cell with the crust as its thickness is.
+- **Each era's wear.** At each era's end the land as the plates leave it, with its carried relief, is worn on the plates' grid (n 256, 2 km) for the era's 50 Myr in 10 steps (`deep.steps`), by stage 4a's stream power (K 2,000 m a Myr, and stage 4c's wander), in the climate run on that land at the era's warmth (n 64). Erodibility is `deep.soft` (1, sandstone's), 0.6 on crust over 45 km (a belt's hard core). The first era's land gets stage 4a's roughening first. Thickened land no longer settles back by the plates' rule (`relax_myr`): the wear does it.
+- **One climate an era** (`deep.one_climate`, on). The climate run for the era's wear is also the one written into the era's past, from which stage 3 lays its rock; only the last era's past takes today's climate on today's finer grid. The wear is laid on in one lump at the era's end, so a climate on the land before it is no less true than one on the land after it, and this takes nine of ten climate runs off deep time's cost.
+- **The shelf.** What the rivers bring to the sea is spread over 30 km of sea about each mouth (`deep.shelf_km`) and laid up to 20 m below the sea (`deep.shelf_top_m`), never more than came; what the shelf has no room for is lost to the deep.
+- **The rebound, on its own side of the coast.** After each step the land rises by 0.85 of the rock taken off it (`deep.rebound`), the mean over the land within 40 km (`deep.flex_km`), and the sea floor sinks by 0.85 of what was laid on it, the mean over the sea within 80 km (`deep.flex_sea_km`): the margin's crust is older, colder and stiffer. The study coupled the two at first, and on a planet this small, where every continent lies within a flexure's reach of its coast, the shelf's load pulled the land down as fast as the wear let it rise (today's median land 226 m against Earth's 450).
+- **The blurs folded** (`deep::Spread`). The rebound and the shelf are means over a width, masked to the land or the sea. Each is worked out once a planet: a coarse grid of that width, each fine cell's coarse cell from its column and row, and each step's masked mean taken on the coarse grid and read back once, bilinearly from its own face. The prototype's blur found every cell's coarse cell afresh, on one thread, six times a step, and cost more than the routing. A test holds the spread within 3 per cent of a field's range of the plates' blur.
+- **The carrying's pits** (`deep.pit_m`, 50 m). The plates carry the relief from cell to cell by the nearest cell, which breaks valleys into chains of pits (closed hollows deeper than a metre on 7 to 10 per cent of the land before each era's wear, on seed 1). Before each era's wear a priority flood raises each land cell toward its hollow's spill by at most 50 m, and the fill goes into the relief, so that the wear spends its steps on the land and not on mending the carrying.
+- **The last 16 Myr are worn once.** The last era's wear stops short of today by the 500 m wear's years (`deep.leave_fine`): 34 Myr at the defaults. The study wore the last 16 Myr twice, once in deep time and again at 500 m.
+- **The 500 m wear on a worn surface.** With deep time on, stage 4a's uplift of the young ranges is off: it stood in for what deep time now does (ranges held up by their rebound), and on top of it the young ranges rose to 8.4 km. The active rifts still sink by 4a's rule. The 500 m wear now rebounds as deep time does, on the land, over 40 km, after every step of every grid (`deep.fine_rebound`). That was the cause of the study's sunken land, not K or the steps: deep time's land wears 11 to 18 m a Myr and sinks only 2 to 3, since 85 per cent comes back, while the 500 m wear without a rebound lowered the land by all it wore, some 250 m in 16 Myr, and took the median from 480 m to 203–252. So the fine wear keeps stage 4a's K and steps.
+- **The broad shape handed on** (`deep.hand_km`, 6 km). The valleys deep time wears on 2 km cells are a cell or two wide, and read smoothly at 500 m they made the uplands a field of rounded knobs 4 to 8 km across, which the 500 m wear's 16 Myr followed rather than cut anew (`deep-knobs-03.png`). Stage 4a's roughening off made no difference. So the 500 m wear starts from the worn land's mean over 6 km, three cells of the plates' grid, roughened as without deep time, and cuts its own valleys. What deep time leaves is the land's broad shape: its spread of heights, its worn old ranges, its plains and shelves.
+- **The rock is stage 3's.** Its rules for each rock's kind and thickness are read from the past as before, now with deep time's heights in the record, and the 500 m wear bares it as before. The study's rock laid from the wear's own record (`rock::lay_deep`, `columns_deep`) is kept behind `deep.rock`, off, for part B; so is its sea that keeps its water (`deep.water`).
+- **How long, a knob.** `deep.time` (1) scales every era's years of wear; thickened land settles by the plates' rule for the share of the era its wear does not last.
+
+### What each cell keeps
+
+The crust carries `relief` (m, the worn surface less the plates' height) and two running sums, rock worn and laid this era (m); at each era's end the two go into the cell's past as two numbers (`Planet::deep`, m, one pair an era), for part B, and the sums start again. `Planet::deep_log` keeps each era's books (below), `Planet::deep_before` each era's land before its wear on the film's grid. Today's heights (`Planet::height_m`) are the worn ones.
+
+### The books
+
+Each era, what the rivers wore off the land equals what was laid on land, on the shelf, lost to the deep and blown off dry basins as dust, to within 0.4 to 0.7 per cent (a test holds 1 per cent on two seeds). On seed 1, of 430,000 to 650,000 km³ worn an era: 210,000 to 260,000 on the shelf, 130,000 to 330,000 to the deep, 33,000 to 63,000 dust, next to nothing left on land. The dust is a fault: stage 4a's rule drops what a full lake would pass on, and a lake that fills in a 5 Myr step passes nothing.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example deep -- --seeds 1-8 --worn --eras 2,5,8,10 --out DIR`, the defaults, 4 December 2026; "without" is stage 4c. The land's heights are today's, worn at 500 m; shares are of the land, per cent; "both" is whether the played area holds coal and iron within 300 m of the surface.
+
+| seed | mean m | median m | lakes | closed basins | sedimentary at the surface | gneiss | near coal | near iron | played area: both |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 761 to 736 | 452 to 516 | 0.17 to 0.32 | 1.4 to 1.3 | 69.1 to 73.2 | 12.4 to 7.2 | 2.0 to 3.8 | 2.5 to 2.0 | yes, yes |
+| 2 | 831 to 644 | 654 to 435 | 0.65 to 0.68 | 0.5 to 0.5 | 55.3 to 66.2 | 29.2 to 18.8 | 0.7 to 2.9 | 4.5 to 4.4 | yes, yes |
+| 3 | 858 to 684 | 612 to 461 | 0.09 to 0.09 | 0.5 to 0.4 | 48.6 to 67.2 | 28.5 to 14.0 | 3.8 to 4.8 | 4.7 to 3.1 | yes, yes |
+| 4 | 819 to 770 | 653 to 543 | 0.40 to 0.09 | 4.9 to 2.3 | 55.2 to 63.8 | 29.6 to 20.0 | 2.6 to 3.9 | 9.2 to 7.4 | yes, yes |
+| 5 | 1,063 to 685 | 953 to 510 | 0.25 to 0.25 | 1.5 to 6.1 | 44.4 to 62.3 | 43.0 to 26.7 | 1.4 to 3.0 | 1.4 to 2.2 | yes, yes |
+| 6 | 1,105 to 800 | 867 to 573 | 2.31 to 0.45 | 5.2 to 2.9 | 51.2 to 66.9 | 19.9 to 9.7 | 2.0 to 3.8 | 2.5 to 2.4 | yes, yes |
+| 7 | 728 to 656 | 387 to 426 | 0.53 to 2.20 | 3.0 to 8.1 | 73.1 to 75.1 | 10.7 to 9.3 | 3.2 to 3.3 | 5.9 to 5.7 | no coal, yes |
+| 8 | 727 to 521 | 617 to 338 | 0.27 to 0.57 | 0.3 to 3.5 | 56.2 to 70.6 | 30.9 to 17.4 | 3.2 to 4.3 | 5.9 to 5.3 | yes, yes |
+
+The rulers, beside Earth's. They are rulers, not gates, and no rule was added to come nearer them.
+
+| | 4c | deep time A | Earth, about |
+|---|---|---|---|
+| land's mean height, m (mean of seeds) | 862 | 687 | 840 |
+| land's median height, m | 649 | 475 | 450 |
+| land by height, per cent: 0-200, 200-500, 500-1k, 1-2k, 2-3k, 3-4k, 4k+ (seeds pooled) | 23 19 25 24 5 2 1 | 24 28 25 18 4 1 0 | 28 20 20 18 8 4 2 |
+| lakes' share of the land | 0.58 | 0.58 (0.09 to 2.20) | 2 |
+| land draining to closed basins | 2.2 | 3.1 (0.4 to 8.1) | 18 |
+| sedimentary rock at the surface | 56.6 | 68.2 | about 70 |
+| gneiss at the surface | 25.5 | 15.4 | |
+| land near coal, near iron (within 300 m) | 2.4, 4.6 | 3.7, 4.1 | |
+| played areas with coal and iron within 300 m | 7 of 8 | 8 of 8 | |
+
+`hypsometry-worn.png` draws the pooled spread beside Earth's: deep time takes a fifth of the land out of 1 to 2 km and puts it at 200 to 500 m, which brings the median to Earth's, but it thins the high land further, where 4c was already short (5 per cent above 2 km against Earth's 14).
+
+**The land by its last collision** (mean height, m, and local relief on the 500 m grid, the most a cell's neighbours stand above or below it, m; means of seeds 1 to 8):
+
+| last thickened | 4c: height, relief | deep time A: height, relief |
+|---|---|---|
+| the last era | 2,007, 169 | 1,177, 87 |
+| 1 or 2 eras before | 1,448, 135 | 987, 82 |
+| 3 to 5 eras before | 975, 75 | 689, 59 |
+| 6 to 9 eras before | 812, 68 | 586, 62 |
+| never | 643, 46 | 586, 55 |
+
+Without deep time the old belts stand 170 to 330 m above the land that never collided, as high as the young ones' plains; with it they have worn down to it (on seeds 4, 5 and 8 the belts 6 to 9 eras old stand below it), and the shields' relief rises a little, as they are cut by rivers in every era. But the young ranges stand lower and less rugged than in 4c: 1,177 m and 87 m of relief against 2,007 and 169. 4c's young ranges were held up by stage 4a's uplift through the 16 Myr of the fine wear, and deep time takes it away (the brief's rule, and the young ranges then rose to 8.4 km); what is left of a young range is its crust's height worn for 34 Myr on 2 km cells, handed on at 6 km and worn 16 Myr more. Before the hand-off the young ranges kept their relief (seed 1: 150 m against 4c's 156), in knobs.
+
+**Lakes and closed basins, and the pits.** On average deep time leaves as many lakes as 4c (0.58 per cent of the land, either way) and a little more land draining to closed basins (3.1 per cent against 2.2). Seed by seed they move both ways, since the land is another. With the carrying's pits left unfilled (`deep.pit_m` 0), lakes are 0.97 per cent and closed basins 3.6: the 50 m pits the fill would have mended survive the hand-off as lakes. Before the hand-off was made (the worn land handed on whole), lakes on seeds 1 to 4 were 1.18 per cent with the pits unfilled and 0.51 with them filled, against 0.30 with the hand-off and 4c's 0.33. So most of the lakes the study counted were the carrying's pits, and the rest the knobs' hollows; on the land as it is now handed on, old land gives no more lakes than 4c's.
+
+**The rock** is stage 3's, laid on the same past with deep time's heights in it, and bared by the 500 m wear as before. More of the surface is sedimentary (68 per cent against 57), less is gneiss (15 against 26): the 500 m wear, which no longer lifts young ranges, bares fewer belts' roots. Every played area holds coal and iron within 300 m (seed 7's had no coal in 4c and in 4b).
+
+What the played areas show (`area-03.png`, `area-08.png`, with deep time and without): the land is another, so each area lies elsewhere. Seed 3's, at 27 N 162 E, is a coast where a broad upland rises inland, valleys cut into its seaward edge and rolling hills with branching rivers to the south; 4c's was a green lowland with long rivers below a young icy range. Seed 8's, at 29 N 75 W, is a smooth upland between a lowland of small lakes and a wide shallow bay; 4c's was the dry plateau with its scarps. The old range beside a young one (`ranges-03.png`, `ranges-08.png`): the old land rolling, cut by branching rivers, and its rock a patchwork of the eras; the young range a smooth dome on seed 3 and worn to lowland on seed 8 (below).
+
+### Water lines up
+
+Stage 4a's rules (`Worn::faults`) hold on seeds 1 to 8 with deep time, with the pits filled and unfilled, before the hand-off and after it, and at both ends of both new knobs on seeds 1 and 3.
+
+### Time and memory
+
+Seeds 1 to 4, made one after another when the shared machine was quiet: deep time's own parts take 12.5 to 16.8 s by the clock (each era's climate 4.1 to 6.3 s in all, the wear 7.6 to 9.6, the heights worked out again 0.8 to 0.9), and the planet is made in 25.3 to 32.5 s against 15.7 to 18.1 without (seed 4's run without stalled). So deep time adds 10 to 17 s to a planet, against the brief's 20 (and its 15 for the cleaned wear alone, which three seeds of four meet). Of the wear's parts on seed 1: the routing 4.4 s, the stream power 2.0, the shelf 1.2, the rebound 1.9, the floods for the pits and the hollows 0.7. Before the blurs were folded, the shelf took 5.6 s and the rebound 9.2; before the one climate, deep time ran ten more climates and added 21 s on seed 2. In processor time it is dearer, 70 to 140 s, since each part is short and the threads wait on one another. The 500 m wear, with its rebound and the hand-off, takes no more by the clock (seed 1 57.3 s against 75.8 without, seed 3 58.7 against 56.4, in one run each) and up to 20 s more in processor time. The plates' peak memory rises from 250 MB to about 410 (the spreads, the relief, the record); a whole planet's peak, 2.3 GB in the wear, is unchanged.
+
+### Knobs
+
+Two new knobs (the table under "Knobs for players"). "Deep time" (`deep_time`, 0 to 2, default 1) sets `deep.on` and `deep.time`: 0 is stage 4c, 2 wears every era twice as long. "Stiff crust" (`stiff_crust`, 0.25 to 3, default 1) sets `deep.flex_km` and `deep.flex_sea_km` together (40 and 80 km at 1). The brief's other suggestion, how soft the world's rock is, is not a knob: in stream power a softer rock and a longer time are one number (K times t), so it would be the deep-time knob a second time; the crust's stiffness is the setting the study found to move the land most, and it is deep time's own.
+
+`--knob-ends --only deep_time,stiff_crust` on seeds 1 and 3: nothing wrong at either end, no field that is not a number, no fault of the water. No wear took more than 1.36 times the default's in processor time. By the clock deep time at 2 read 2.1 times the default on seed 1 and 5.9 on seed 3, stalls of the shared machine: seed 3 timed again alone took 60.1 s, against 61.4 with deep time at 0. Seed 1: deep time 0, land mean 761 m, lakes 0.17 per cent; at 2, 584 m and 1.30 per cent; the stiff crust at 0.25, 771 m, lakes 0.61; at 3, 703 m, 0.55. `knobs-deep_time-stiff_crust.png` (`--knob-sheet --only deep_time,stiff_crust`) draws seed 1's largest continent at low, default and high: deep time 0 is 4c's continent, high and smooth-coasted; at 1 the continent is lower, its coasts fringed with broad shallow shelves and inland seas; at 2 more of it drowned, a large lake and a salt flat in its dry heart. The stiff crust at 0.25 leaves sharper, higher ranges; at 3 smoother ones over lower land.
+
+### What looks wrong (deep time A)
+
+- **The young ranges are low and smooth.** With 4a's uplift off and the worn land handed on at 6 km, the ranges the last era raised stand 1,177 m on average against 4c's 2,007, with half its relief; seed 8's has worn to rolling lowland (`ranges-08.png`), and seed 3's is a smooth dome (`ranges-03.png`). The highest points are 3.3 to 6.3 km. Deep time wears its ranges on 2 km cells, where a range's valleys cannot be cut, and nothing lifts a young range through the last 16 Myr.
+- **Smooth undissected uplands.** Where the 500 m wear's 16 Myr do not reach, the handed-on broad shape stays as it was smoothed: domes and plateaus with valleys only at their edges (`area-08.png`, the middle). Handed on whole they were knobs instead (`deep-knobs-03.png`).
+- **Too little high land.** 5 per cent of the land above 2 km against Earth's 14, and 28 per cent at 200 to 500 m against Earth's 20.
+- **The shelf's stairs.** The shelf is laid on the 2 km grid to 20 m below the sea, so in the 500 m pictures its edge is a stair of 2 km steps (`ranges-08.png`, `area-08.png` at the top).
+- **Dust.** 7 to 14 per cent of each era's wear (seed 1) leaves the books as dust: a lake that fills in a 5 Myr step passes nothing on.
+- **The knob "Young ranges" moves nothing** with deep time on, since the uplift it scales is off: a dead knob at the defaults, until the young ranges are lifted again (below).
+
+### For part B (the rock from its history)
+
+- Lay the rock from deep time's record (`Planet::deep`, two numbers a cell an era), not from stage 3's rules, with the four things the study found missing: a sea that keeps its water (`deep.water`), platform seas, forelands that sink beside ranges, and cover that wears faster than basement; without them the study's 500 Myr stripped every continent to its shields.
+- Lift the young ranges through the last 16 Myr from the plates' own thickening rate, not 4a's rule, so that they stand sharp again, and let the knob "Young ranges" scale that lift.
+- Give the shelf's laying and the hand-off a finer grid, or wear the last era at 1 km, so that deep time can cut a valley and not only a basin.
+- Book the dust where it goes (the loess and the sea) and let a filling lake pass on what it cannot hold.
+
+### The same planet every time
+
+`tests/same.rs`: `no_deep_time_is_stage_4c` makes seeds 2 and 6 with deep time off and finds the plates', the rock's and the wear's fingerprints those of stage 4c's branch (0ce4a87) built on its own; `the_same_deep_time_whatever_the_threads` makes and wears seeds 1 and 6 with deep time in one, five and sixteen threads and finds the three fingerprints the same: every sum of its books and spreads is taken in the cells' order (the sea's water was a parallel sum and is now taken in order). The earlier stages' pinned tests now set deep time off. `tests/deep.rs`: the books within 1 per cent; the pits filled (fewer hollows after the fill than carried, none left with the cap lifted); the last era's 34 Myr; no uplift of young ranges with deep time on; and the spread against the plates' blur.
+
 ## Knobs for players
 
-Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twenty-three, twelve from stages 1 and 2, five from stage 3, two from stage 4a, three from stage 4b and one from stage 4c, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
+Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twenty-five, twelve from stages 1 and 2, five from stage 3, two from stage 4a, three from stage 4b, one from stage 4c and two from deep time A, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
 
 Two settings are new, for knobs the sky did not have: `Sky::warmth_c`, today's world against Earth's at the equator (twice it at the poles), which every era's warmth and the glacial maximum's are read against; and `Sky::rain`, which multiplies every month's rain. At their defaults, 0 and 1, they change nothing.
 
@@ -603,12 +713,14 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Ore, times | `rock.riches`: how much of the noise's range lays iron, copper, gold, lead, zinc and tin, and how rich | 1 | 0 to 3 | 0: no metal ore. 3: ore through most old shields, granites and belts |
 | Oil, times | `rock.oil`: which black shales give oil, and how many layers up it rises | 1 | 0 to 3 | 0: no oil or gas. 3: every black shale gives it, risen up to seven layers |
 | Wear, times | how long the rivers have worked (`wear.myr_coarse`, `wear.myr_mid`, `wear.myr_fine`, 12, 3 and 1 Myr at 1; stage 4a; the ranges are lifted no higher for it), with `rock.wear` (0.3 at 1) and `rock.strip` | 1 | 0 to 3 | 0: the plates' land as they left it, smooth and high (mean 884 m), young sediment over everything, lakes 1.8 per cent of the land in its hollows. 3: deep valleys, low land (mean 472 m, median 146), the old basement and the belts' roots bared |
-| Young ranges, times | `wear.uplift` and `wear.uplift_max` together (10 m a Myr for each km of crust the last era added, at most 120, at 1; stage 4a) | 1 | 0 to 3 | 0: every range worn down where it stands (highest 4.2 km, mean 589 m, no lake left). 3: young ranges lifted into high, sharp walls, the highest 9 to 10 km on seeds 1 and 3 |
+| Young ranges, times | `wear.uplift` and `wear.uplift_max` together (10 m a Myr for each km of crust the last era added, at most 120, at 1; stage 4a; with deep time on, nothing, since the uplift is off) | 1 | 0 to 3 | 0: every range worn down where it stands (highest 4.2 km, mean 589 m, no lake left). 3: young ranges lifted into high, sharp walls, the highest 9 to 10 km on seeds 1 and 3 |
 | River load, times | `wear.deposit`: how much of what rivers carry they drop where they slow (stage 4a) | 1 | 0 to 3 | 0: rivers carry everything to the sea and cut bare rock (alluvium 1.6 per cent of the dry land). 3: broad plains of alluvium along the rivers (18.6 per cent); the heights barely move, so its row of the sheet is drawn as rock |
 | Ice ages, °C | `climate.glacial_c`: how much colder an ice age is at the equator (twice it at the poles), for the glacial maximum's climate and every glacial phase of the wear (stage 4b) | 6 | 0 to 15 | 0: no colder phases, only today's ice, though the sea still falls: no fjords, the lakes fewer than with no ice at all (0.07 per cent on seeds 1 and 3). 15: thick cold-based ice over the cold coasts, lakes 0.5 per cent of the land |
 | Sea's fall, m | `climate.glacial_sea_m`: how far the sea falls in an ice age (stage 4b) | 120 | 0 to 300 | 0: the sea at one level, the fjords kept and the drowned river mouths gone. 300: the troughs and valleys drowned deeper and further inland |
 | Ice-age cycles | `ice.cycles`: glacial and interglacial phases in turn over the wear's last two grids (stage 4b) | 4 | 0 to 8 | 0: today's climate and sea throughout, only today's ice and the waves, a coast as 4a's. 8: a glacial phase in nearly every other step, the cost 1.4 times the default's in processor time |
 | Wandering rivers | `wear.wander`: how freely each stream picks its way down among the lower neighbours, weighted by their slopes (stage 4c) | 1 | 0 to 4 | 0: every stream takes the steepest way, straight valleys in rows down every slope (the comb of stages 4a and 4b). 4: streams wander almost at random downhill and gather into fewer, more crooked rivers |
+| Deep time | `deep.on` and `deep.time`: how long the rivers wear every era of the plates, as a share of each era's 50 Myr (deep time A) | 1 | 0 to 2 | 0: stage 4c, the plates' land worn only for its last 16 Myr, high, old belts standing above the shields, no lowland shelves (mean 761 m on seed 1). 2: every era worn twice as long, low land (584 m), broad shallow shelves and inland seas, a large lake in a dry heart (lakes 1.3 per cent) |
+| Stiff crust | `deep.flex_km` and `deep.flex_sea_km` together (40 and 80 km at 1): how widely the land rises as it is worn, and the shelf sinks under its load (deep time A; nothing with deep time at 0) | 1 | 0.25 to 3 | 0.25: each range rises under its own wear and stands sharper and higher. 3: the rebound is shared across a continent, ranges wear down over lower land (mean 703 m against 771) |
 
 Three more were tried and dropped, since a player could not see them move the planet: how much of a collision piles up (`belt_keep`; the belts are held to 65 km of crust, so the highest peak moved from 3.8 to 4.3 km), the monsoons' strength (`climate.monsoon`, 0 to 5: the groups moved by a point) and the ice ages' depth (`climate.glacial_c`, 0 to 15: the ice today moved from 7.5 to 7.7 per cent, since the glacial ice lingers only where today's summers stay below 3 °C). The last came back with stage 4b, whose ice carves the land in every glacial phase: it is now the knob "Ice ages".
 
