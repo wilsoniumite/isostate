@@ -361,7 +361,9 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
         if rel > n.wage_greatest_vs_middle {
             n.wage_greatest_vs_middle = rel;
         }
-        n.more_at_work_than_people += ms.employment.get(t).is_some_and(|&e| e > P.participation * st.pop[t] * (1.0 + 1e-9)) as usize;
+        // (the hands counted by age where they are counted from the start: who works)
+        let hands = if crate::who_works::from_start(P) { crate::who_works::hands(st, P, t) } else { P.participation * st.pop[t] };
+        n.more_at_work_than_people += ms.employment.get(t).is_some_and(|&e| e > hands * (1.0 + 1e-9)) as usize;
         // January begins on the year's new districts, so it is not set against December
         if month > 0 && n.last_wage.get(t).is_some_and(|&w| w > 0.0) {
             n.wage_compared += 1;
@@ -970,7 +972,9 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
                 }
                 v
             });
-            b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / (r.params.participation * at("pop", y)));
+            // (over the hands counted by age, where they are counted from the start: who works)
+            let hands = if crate::who_works::from_start(&r.params) { at("work_hands", y) } else { r.params.participation * at("pop", y) };
+            b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / hands);
         }
     }
     // The carters a unit of weight and path cost (design 4.6, "How it is checked"): the
