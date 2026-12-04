@@ -458,7 +458,7 @@ pub fn at(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[f64], serve: &[Vec<(usize, f64)>], sv: &mut Vec<f64>, sh: &mut Vec<f64>) -> f64 {
     let t = st.catch[cell] as usize;
-    let price = square_prices(st, C, P, cell, y);
+    let price = square_prices(st, C, P, cell, y, None);
     let town = |g: usize| st.far.prices[(t, g)];
     let (mut sum, mut w) = (0.0, 0.0);
     for s in 0..C.S {
@@ -529,11 +529,13 @@ fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dy
 /// it out to the square by the good's weight, or for a good had by a journey
 /// (`JOURNEYS`) the journey's time at the wage (`journey_rate`) over the
 /// journey's path (`journey_paths`), by the journey's weight
-/// (`journey_weight`).
-fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> Vec<f64> {
-    let (t, d) = (st.catch[cell] as usize, st.dcatch[cell]);
+/// (`journey_weight`). With `away`, the square is read as though it lay that
+/// many path units from its town, by cart and by journey alike.
+fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], away: Option<f64>) -> Vec<f64> {
+    let t = st.catch[cell] as usize;
+    let d = away.unwrap_or(st.dcatch[cell]);
     let carry = crate::carriage::freight_at(st, P, t) * d;
-    let path = st.far.go.get(cell).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let path = away.or_else(|| st.far.go.get(cell).copied().filter(|v| v.is_finite())).unwrap_or(d);
     let go = st.far.journey.get(t).copied().unwrap_or(0.0) * path;
     let by = |g: usize| st.far.by_journey.get(g).copied().unwrap_or(false);
     let jw = |g: usize| st.far.journey_weight.get(g).copied().unwrap_or_else(|| journey_weight(C, g));
@@ -551,6 +553,12 @@ fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -
 /// is what the square yields (`yields`, or a square as the tables ask it,
 /// wooded or open).
 pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (Vec<f64>, f64) {
+    parts_away(st, C, P, cell, y, None)
+}
+
+/// `parts`, with the square read as though it lay `away` path units from its
+/// town (`None`: where it lies).
+pub fn parts_away(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], away: Option<f64>) -> (Vec<f64>, f64) {
     let mut out = vec![0.0; C.G];
     let mut remix = 0.0;
     if !reckoned(st, cell) || st.far.unit.rows == 0 {
@@ -559,7 +567,7 @@ pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (V
     let widths = crate::tree::widths(C, P);
     let serve = servers(C);
     let t = st.catch[cell] as usize;
-    let price = square_prices(st, C, P, cell, y);
+    let price = square_prices(st, C, P, cell, y, away);
     let town = |g: usize| st.far.prices[(t, g)];
     let (mut sv, mut sh) = (Vec::new(), Vec::new());
     let mut w = 0.0;
@@ -592,4 +600,77 @@ pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (V
         remix /= w;
     }
     (out, remix)
+}
+
+/// The path units beyond which a land hand is far from its market, and at
+/// which the far cost is read by good in the facts: 20.
+pub const FAR: f64 = 20.0;
+
+/// The rule's series while the switch is on: the share of the land's hands
+/// (each square's hands of the month, town ground left out) working beyond
+/// `FAR` path units of their market.
+pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
+    if P.people.far_cost {
+        reg.add("far_hands_share", "Land hands beyond 20 path units of their market", "people", "share", n_months);
+    }
+}
+
+/// The month's figure (`observer::record_month`): nothing in a run begun with
+/// the switch off, which made no series for it.
+pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
+    if !P.people.far_cost || !s.index.contains_key("far_hands_share") {
+        return;
+    }
+    let (mut all, mut far) = (0.0, 0.0);
+    for c in 0..st.N {
+        if !reckoned(st, c) || st.urban[c] {
+            continue;
+        }
+        let h = st.cell_labor.get(c).copied().unwrap_or(0.0);
+        all += h;
+        if st.dcatch[c] > FAR {
+            far += h;
+        }
+    }
+    s.set("far_hands_share", t, if all > 0.0 { far / all } else { 0.0 });
+}
+
+/// The facts of the year `c` was last reckoned at (`facts::facts`), while the
+/// switch is on: `c` on every land square worked from a town (town ground
+/// left out) read as though it lay `FAR` path units from its town, at its
+/// town's prices, units and shares and its own yields (`parts_away`), the plain
+/// mean over the squares, as `far_cost_20_Y`; and taken apart into the re-mix,
+/// `far_cost_20_remix_Y`, and the carting of each good, `far_cost_20_<good>_Y`.
+/// Read so, and not on the squares that do lie 20 units out, since by 1900
+/// none do (`far_hands_share`). Nothing where no square is worked.
+pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
+    let (st, C, P) = (&r.state, &r.content, &r.params);
+    let mut out = Vec::new();
+    if !P.people.far_cost || st.far.c.len() != st.N || st.far.unit.rows == 0 {
+        return out;
+    }
+    let y = st.far.year;
+    let (mut n, mut c_sum, mut remix_sum) = (0usize, 0.0, 0.0);
+    let mut by_good = vec![0.0; C.G];
+    for cell in 0..st.N {
+        if !reckoned(st, cell) || st.urban[cell] {
+            continue;
+        }
+        let (carts, remix) = parts_away(st, C, P, cell, &yields(st, C, cell), Some(FAR));
+        n += 1;
+        c_sum += carts.iter().sum::<f64>() + remix;
+        remix_sum += remix;
+        by_good.iter_mut().zip(&carts).for_each(|(a, v)| *a += v);
+    }
+    if n == 0 {
+        return out;
+    }
+    let k = n as f64;
+    use crate::facts::Kind::Real;
+    out.push((format!("far_cost_20_{y}"), Real, c_sum / k));
+    out.push((format!("far_cost_20_remix_{y}"), Real, remix_sum / k));
+    for (g, v) in by_good.iter().enumerate() {
+        out.push((format!("far_cost_20_{}_{y}", C.good_name[g]), Real, v / k));
+    }
+    out
 }

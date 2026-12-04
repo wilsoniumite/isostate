@@ -1,7 +1,7 @@
 //! The island's people by age, at the foot of the island half of the Markets
 //! panel (docs/rules/ages.md): the pyramid in the year on the clock, and the
-//! shares under 15 and over 64 year by year. Both are reckoned beneath the
-//! played people, not played, and say so.
+//! shares under 15 and over 64 year by year. Both are the people the island
+//! plays, each town's kept by single years of age (docs/rules/played.md).
 //!
 //! Read from the core's series (`ages_g00` to `ages_g16`, `ages_under15`,
 //! `ages_over64`), which every game and every run recorded under the game's
@@ -11,8 +11,8 @@
 //!
 //! Beneath them, "Who works" (docs/rules/who-works.md): the share of the
 //! people in work, of all and of each age, from `work_share` and the four
-//! series by age, which are nought until the rule acts in 1901 and are drawn
-//! from there; a run without them draws nothing.
+//! series by age, which are counted by age from 1750; a run without them
+//! draws nothing.
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
@@ -130,7 +130,6 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
             row.spawn(text(f, &format!("People by age in {}", r.y0 + y as i32), 15.0, INK));
-            row.spawn(text(f, "reckoned", 13.0, MUTED));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
             for (words, rg) in [("under 15", isostate_core::ages::YOUNG), ("15 to 64", isostate_core::ages::WORKING), ("over 64", isostate_core::ages::OLD)] {
@@ -154,13 +153,13 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
         if young.iter().any(|v| v.is_finite()) {
             let (cy, co) = (colour(0), colour(GROUPS - 1));
             col.spawn(Node { margin: UiRect::top(Val::Px(8.0)), ..default() }).with_children(|row| {
-                row.spawn(text(f, "Under 15 and over 64, reckoned", 15.0, INK));
+                row.spawn(text(f, "Under 15 and over 64", 15.0, INK));
             });
             let lines: Vec<(&[f32], [u8; 3])> = vec![(&young[..], cy), (&old[..], co)];
             let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: k, years: young.len().max(old.len()), first_year: r.y0, from_zero: true };
             chart::spawn_lines(col, f, images, &c, &pct);
         }
-        col.spawn(text(f, "Reckoned beneath the people the island plays: births are what its totals need once the deaths by age are counted (docs/rules/ages.md).", 12.5, MUTED));
+        col.spawn(text(f, "Each town's people are kept by single years of age: births come from its women of 15 to 44, deaths from each age's hazard (docs/rules/played.md).", 12.5, MUTED));
         // who works, by age (docs/rules/who-works.md), beside the people by age
         spawn_work(col, f, images, r, k);
     });
@@ -217,14 +216,14 @@ fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Ass
             keys.spawn(text(f, &said, 13.0, Color::srgb_u8(c[0], c[1], c[2])));
         }
     });
-    // drawn from the year before the rule's first, as the purse's chart is from 1900
+    // drawn from the year before the first counted
     let from = w[0].iter().position(|v| v.is_finite()).unwrap_or(0).saturating_sub(1);
     if k >= from {
         let lines: Vec<(&[f32], [u8; 3])> = (0..5).map(|i| (&w[i][from..], work_colour(i))).collect();
         let c = Lines { width: CHART_W, height: 90.0, lines: &lines, mark: k - from, years: w[0].len() - from, first_year: r.y0 + from as i32, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
     }
-    col.spawn(text(f, "From 1901 a town's hands are counted by age: children at school, students at the university and the old a pension reaches are out of work. To 1900 they are half its people (docs/rules/who-works.md).", 12.5, MUTED));
+    col.spawn(text(f, "A town's workers are counted by age from 1750: children at school, students at the university and the old a pension reaches do not work (docs/rules/who-works.md).", 12.5, MUTED));
 }
 
 #[cfg(test)]

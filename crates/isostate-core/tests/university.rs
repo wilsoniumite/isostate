@@ -21,7 +21,6 @@ fn params(seed: u64, end_year: i64) -> Params {
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
-    P.ages.watch = true;
     P.state.enabled = true;
     P.state.book = Book::Default;
     P.state.university = true;

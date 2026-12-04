@@ -462,8 +462,6 @@ pub struct State {
     // ---------------- people (docs/rules/people.md; all empty while `P.people` is off)
     /// The rate of increase each town had last year.
     pub pp_growth: Vec<f64>,
-    /// Its part from income alone (the sweep reads how near its ceiling a town is).
-    pub pp_income_term: Vec<f64>,
     /// People who have left the island so far.
     pub pp_emigrants: f64,
     /// Towns founded under these rules, and why.
@@ -581,10 +579,6 @@ pub struct State {
     /// the right side of the monthly money check (`sim::run_month`).
     pub by_hand: crate::edits::Ledger,
 
-    // ---------------- transition (docs/rules/transition.md; empty while `transition.enabled` is off)
-    /// Each town's slow measure of how well its townsfolk live, which its births follow.
-    pub transition: crate::transition::TransitionState,
-
     // ---------------- owners (docs/rules/owners.md; empty while `owners.enabled` is off)
     /// Each works' shares held by its town's households, its landlords, the
     /// savers' fund and the public; and each year's holdings, for the facts.
@@ -610,9 +604,9 @@ pub struct State {
     /// productivity factor for the year.
     pub city: crate::city::CityState,
 
-    // ---------------- ages (docs/rules/ages.md; empty while `ages.watch` is off)
-    /// Each town's people in seventeen five-year groups and their schooling,
-    /// reckoned beneath the played totals. The observer's alone.
+    // ---------------- ages (docs/rules/ages.md; empty while `people.enabled` is off)
+    /// Each town's people by single years of age and their schooling: a town's
+    /// people are the sum of its row.
     pub ages: crate::ages::AgesState,
 
     // ---------------- state (docs/rules/state.md; empty while `state.enabled` is off)
@@ -625,7 +619,7 @@ pub struct State {
     /// and each year's sums. The observer's alone.
     pub tf: crate::traffic::TrafficState,
 
-    // ---------------- who works (docs/rules/who-works.md; empty while `who_works.enabled` is off)
+    // ---------------- who works (docs/rules/who-works.md; empty while `people.enabled` is off)
     /// Each town's share of its people in work this year, and each year's count by age.
     pub who_works: crate::who_works::WhoState,
 

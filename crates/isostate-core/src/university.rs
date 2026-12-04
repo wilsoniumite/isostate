@@ -152,8 +152,6 @@ pub struct UniState {
     pub students: Vec<f64>,
     pub staff_want: Vec<f64>,
     pub staff: Vec<f64>,
-    /// each town's hands held out of work this month as students
-    pub held: Vec<f64>,
     /// each town's rooms standing, in units of building work
     pub rooms: Vec<f64>,
     /// the share of each cohort taken in, by the year it was taken in
@@ -489,7 +487,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
     }
     u.staff_want = u.students.iter().map(|s| s * P.state.university_hands).collect();
     u.staff.resize(T, 0.0);
-    u.held.resize(T, 0.0);
     u.rooms.resize(T, 0.0);
     let staff_next: f64 = (0..T).map(|t| st.purse.uni.staff_want[t] * wage(st, t)).sum();
     // the rooms it will order over the year, at December's prices
@@ -507,21 +504,12 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
 }
 
 /// The year's intake moved to its universities, as migrants move
-/// (`people::migration`): its towns' measure of how well they live, its ages
-/// and schooling, its people and its cash a head.
+/// (`people::migration`): its ages and schooling, its people and its cash a
+/// head.
 fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
     if moves.is_empty() {
         return;
     }
-    let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-    let at: Vec<Option<usize>> = (0..st.T_max).map(|t| act.iter().position(|&a| a == t)).collect();
-    let mut flow = Mat::zeros(act.len(), act.len());
-    for &(i, j, n) in moves {
-        if let (Some(a), Some(b)) = (at[i], at[j]) {
-            flow[(a, b)] += n;
-        }
-    }
-    crate::transition::migrate(st, P, &act, &flow);
     crate::ages::students(st, P, moves);
     let cash_pc: Vec<f64> = (0..st.T_max).map(|t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
     let played = crate::ages::played(P);
@@ -534,7 +522,7 @@ fn move_students(st: &mut State, P: &Params, moves: &[(usize, usize, f64)]) {
         st.hh_cash[i] -= money;
         st.hh_cash[j] += money;
     }
-    // played (docs/rules/played.md): the students moved on the rows; the people written from them
+    // the game's people: the students moved on the rows; the people written from them
     crate::ages::write_pop(st, P);
 }
 
@@ -557,58 +545,27 @@ pub fn cohort_years(st: &State, P: &Params) -> f64 {
     st.purse.uni.share * P.state.university_years
 }
 
-/// The students and the staff are not for hire (`econ::step_month`, after the
-/// schools' teachers): each town's students are taken out of its hands at the
-/// working ages' rate of work, and its staff are hired out of what is left,
-/// together at most `HANDS_MOST` of it.
+/// The staff are not for hire (`econ::step_month`, after the schools'
+/// teachers): each town's staff are hired out of its hands, at most
+/// `HANDS_MOST` of them. (The students are out of work already: the hands are
+/// counted by age, docs/rules/who-works.md.)
 pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
     if !on(P) || st.purse.uni.students.is_empty() {
         return;
     }
     let T = supply.len();
-    // who works (docs/rules/who-works.md): counted by age from the start, the
-    // students are out of work already, and none is held
-    let counted = crate::who_works::from_start(P);
-    let held_part = if counted { None } else { crate::who_works::students_held(st, P) };
     let u = &mut st.purse.uni;
     u.staff.resize(T, 0.0);
-    u.held.resize(T, 0.0);
     for t in 0..T {
         let s = u.students.get(t).copied().unwrap_or(0.0);
         let want = u.staff_want.get(t).copied().unwrap_or(0.0) * st.purse.cut;
         if s <= 0.0 && want <= 0.0 {
             u.staff[t] = 0.0;
-            u.held[t] = 0.0;
             continue;
         }
         let most = (HANDS_MOST * supply[t]).max(0.0);
-        if counted {
-            let staff = want.min(most).max(0.0);
-            supply[t] -= staff;
-            u.held[t] = 0.0;
-            u.staff[t] = staff;
-            continue;
-        }
-        // a student would be a hand at the working ages' rate: the island's
-        // participation over the town's share at the working ages
-        let rate = match st.ages.row(t) {
-            Some(r) => {
-                let all: f64 = r.iter().sum();
-                let working: f64 = r[crate::ages::WORKING].iter().sum();
-                if working > 0.0 { (P.participation * all / working).min(1.0) } else { P.participation }
-            }
-            None => P.participation,
-        };
-        let held = (s * rate).min(most);
-        // who works (docs/rules/who-works.md): the count by age has the students
-        // out of work already, so only the part still reckoned as the half is held
-        let held = match held_part {
-            Some(k) => (k * s * rate).min(most),
-            None => held,
-        };
-        let staff = want.min(most - held).max(0.0);
-        supply[t] -= held + staff;
-        u.held[t] = held;
+        let staff = want.min(most).max(0.0);
+        supply[t] -= staff;
         u.staff[t] = staff;
     }
 }

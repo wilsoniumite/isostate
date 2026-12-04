@@ -26,9 +26,9 @@ births and deaths are set:
   better than abroad and full where it is twice as good.
 - **Like for like, with the hands counted by age.** `abroad`'s 1.5 was set
   when every town's hands were half its people, so a living a head stood for
-  a living a hand on both sides. With the people played and the hands counted
-  by age from the start (`who_works::from_start`, [who-works.md](who-works.md),
-  "From 1750, with the people played"), a young colony has fewer hands a head
+  a living a hand on both sides. With the people kept by age and the hands
+  counted on them from the start ([who-works.md](who-works.md)), a young colony
+  has fewer hands a head
   than that (0.41 to 0.43 in its first fifty years), and its income a head
   falls with its children while a hand there earns more. A family at home
   deciding whether to sail does not take on the colony's children. So the
@@ -101,10 +101,10 @@ a living that stands at about 1.5 baskets a head in 1750, so they come only
 as its towns grow richer than abroad, and stop as abroad grows richer after
 1820. Not measured on the settled island on this branch.
 
-**Like for like**, 4 December 2026, with the people played (`people.played`
-and `people.far_cost` on), Landfall, islands 1 to 8 to 2050, the mean of the
+**Like for like**, 4 December 2026, before the people kept by age were the
+game's, with them played (`people.played` and `people.far_cost` on), Landfall, islands 1 to 8 to 2050, the mean of the
 islands; laid over Landfall's founders at the stationary shape
-([landfall.md](landfall.md), "Their ages, with the people played"). Read by a
+([landfall.md](landfall.md), "Their ages"). Read by a
 reader one line a year; "no S2" is `who_works.keep_seam`, whose hands are
 half the people to 1900, so that its pull read like for like before this
 change:

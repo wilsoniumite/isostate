@@ -5,14 +5,16 @@
 //! (`lorry.keep`); and the lorries paid for out of the hauliers' till, never
 //! beyond it (`lorry.till`).
 //!
-//! The island runs are played on island 7 to 1935, and to 2050 for the till,
+//! The island runs are played on island 7 to 1955, and to 2050 for the till,
 //! under the game's rules with six families, with the switches their cases
 //! lean on set by name (`tasks.enabled`, `tasks.land`, `tasks.lorry`,
 //! `tasks.tending` off, `carting.enabled`, `lorry.roads`, `lorry.keep`,
 //! `lorry.till`) and every other rule as the game has it. What they check holds
 //! on any island's history (a run against another run, shares within their
 //! bounds, money that adds up, no purse below nothing), but for two things:
-//! that island 7 finds the lorry by 1935, and that with the till off some town
+//! that island 7 finds the lorry by 1955 (by 1935 until 4 December 2026, when
+//! the people came to be kept by age and island 7 found the motor vehicle in
+//! 1944, not 1928), and that with the till off some town
 //! of island 7's ends a month below nothing by 2050, which the tests say if a
 //! later rule stops them.
 #![allow(non_snake_case)]
@@ -22,7 +24,7 @@ use isostate_core::tasks::{self, TasksParams};
 use isostate_core::transport::ROAD_MULT;
 use isostate_core::*;
 
-const TO: i64 = 1935;
+const TO: i64 = 1955;
 
 fn params(lorry: bool) -> Params {
     let mut P = default_params();
@@ -106,7 +108,7 @@ fn print(s: &sim::Sim) -> String {
 ")
 }
 
-/// Island 7 to 1935, two runs side by side:
+/// Island 7 to 1955, two runs side by side:
 ///
 /// - with the lorry on: money is conserved every month (`run_year` checks);
 ///   the lorry is found in the year after the motor vehicle; no town's carting
@@ -119,7 +121,7 @@ fn print(s: &sim::Sim) -> String {
 /// - with the lorry off: the motor vehicle is never found, and the cost graph
 ///   is the port's every year.
 #[test]
-fn island_7_to_1935() {
+fn island_7_to_1955() {
     let off = std::thread::spawn(move || {
         let P = params(false);
         let mut s = sim::start(&P, content(&P));

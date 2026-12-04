@@ -49,7 +49,7 @@ fn main() {
                 let nf = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t).count();
                 // the hands for hire as the next month will reckon them, on a copy
                 let mut cp = st.clone();
-                let mut sup: Vec<f64> = cp.pop.iter().map(|&p| P.participation * p).collect();
+                let mut sup: Vec<f64> = (0..cp.T_max).map(|t| who_works::hands(&cp, &P, t)).collect();
                 let s0 = sup[t];
                 carting::take_carters(&mut cp, &sim.content, &P, &mut sup);
                 let s1 = sup[t];

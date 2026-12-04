@@ -223,12 +223,27 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     // game's rules took the new land (docs/rules/land.md, "The switch") seed 7
     // is another island, so the case is played with the land off.
     // (1797 until 3 December 2026, when one plain order of adding moved the island:
-    // a working is being sunk in 1797 again, not in 1796)
-    const END: i64 = 1798;
-    let mut P = params(Rules::Game, 7, 6, END, true);
+    // a working is being sunk in 1797 again, not in 1796; 1798 until 4 December 2026,
+    // when the people came to be kept by age and no working was begun in 1797.) Since
+    // then the year is found, not written: the first year from 1790 that ends with a
+    // working begun the year before, found by a first run and then played to.
+    let mut P = params(Rules::Game, 7, 6, 1820, true);
     P.owners.enabled = false;
     P.tree.stage = 1;
     P.land = Default::default();
+    let END: i64 = {
+        let mut s = sim::start(&P, Rules::Game.content());
+        let mut end = None;
+        while s.year <= s.end_year && end.is_none() {
+            let year = s.year;
+            sim::run_year(&mut s).expect("money is conserved every month");
+            if year >= 1790 && s.st.mine_opened.iter().any(|&y| y as i64 == year - 1) {
+                end = Some(year);
+            }
+        }
+        end.expect("no working was begun on island 7 from 1789 to 1819")
+    };
+    P.end_year = Some(END);
     let r = run(Rules::Game, &P);
     let (st, C) = (&r.state, &r.content);
     assert!(r.params.mines.enabled && r.params.canals.enabled && r.params.canals.wages > 0.3);

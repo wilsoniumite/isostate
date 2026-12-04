@@ -1,6 +1,7 @@
 # The far cost
 
-Switch: `people.far_cost`, off in `default_params()`. Code: `src/far.rs`, with one
+Switch: `people.far_cost`, on in the game's rules since 4 December 2026 (S6).
+Code: `src/far.rs`, with one
 call in the households' month (`econ::month_ledger`) and one at the year's turn
 (`sim::yearly`); read in the month's hiring (`econ::month_ledger`), the land's
 bids and the wild's (`land.rs`), the pits' (`mines::review`) and the frontier's
@@ -186,6 +187,25 @@ One, `far::MOTOR` (above). Beyond it, it reads the content's weights, base
 prices, props and widths, the island's freight, paths, roads, land shares and
 cover, the lorries' share of the hauling, and last year's prices and spending.
 
+## Its facts
+
+Under "People and towns", while the switch is on:
+
+- `far_hands_share_Y` at the facts' years (1800, 1850, 1900, 1950, 2000
+  and the run's last), the share of the land's hands (each square's hands of
+  the month, town ground left out) working beyond 20 path units of their
+  market (`far::FAR`), the year's mean of the series `far_hands_share`;
+- `far_cost_20_Y`, `c` on every land square worked from a town, read as
+  though it lay 20 path units from its town (by cart and by journey), at its
+  town's prices, units and shares and with its own yields, the plain mean over
+  the squares, as the run's last turn of the year reckoned it (`Y`, the run's
+  last year); and taken apart as above (`far::parts_away`) into
+  `far_cost_20_remix_Y` and the carting of each good, `far_cost_20_<good>_Y`,
+  which sum to it. It is read so, and not on the squares that do lie 20 units
+  out, since from about 1900 none do (`far_hands_share_Y` is nothing on every
+  island, both starts): what it says is what a square that far out would pay
+  for its distance in the island's last year.
+
 ## What it costs to reckon
 
 `far::reckon` over the 5,800 land squares a town works: 2.2 to 3.2 ms a year
@@ -231,8 +251,8 @@ what it did before where it is not.
   `(1 + c)^(-1/alpha)` at the farm's alpha (`far::free_weight`): the hands a
   farm would put on the square against one where a hand does a whole hand's
   work, which is also how far the land's bid over the wild's falls.
-  `frontier.reach` is then read nowhere (a test plays an island with it set to
-  no number).
+  There is no reach in the frontier's numbers: the far cost is the one way
+  distance thins its free land.
 
 ## What the runs showed
 
