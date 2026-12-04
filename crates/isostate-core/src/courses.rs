@@ -26,7 +26,10 @@
 //!   of 125 m by the prices of its kind that year (the viewer's lane, turnpike
 //!   and trunk road), pulled taut. Kept for ever: a road that rises a level
 //!   keeps the course it was found on, as the game draws it today, and a road
-//!   that went back to grass and is worn again comes back on it.
+//!   that went back to grass and is worn again comes back on it. (With the
+//!   builder's way, `ways.builders`, a turnpike or trunk road is found by what
+//!   building it and hauling over it cost, its formation graded and kept, and
+//!   a road that rises a level seeks its course again.)
 //!
 //! The island's roads are older than the record: as the run opens (`open`)
 //! the made roads that stand are given their places and courses, so that the
@@ -1044,14 +1047,22 @@ fn grade<L: Fine + ?Sized>(fd: &Field, l: &L, pts: &[(f32, f32)]) -> Option<Grad
     for i in 1..n {
         let r = rs[i - 1];
         let mut next = vec![f32::INFINITY; m];
+        // the least of the levels within reach, the lowest of equals, as a window slides up the levels
+        let mut window: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+        let mut fed = 0;
         for k in 0..m {
-            let (a, b) = (k.saturating_sub(r), (k + r).min(m - 1));
-            let (mut bk, mut bv) = (k, f32::INFINITY);
-            for j in a..=b {
-                if best[j] < bv {
-                    (bk, bv) = (j, best[j]);
+            while fed <= (k + r).min(m - 1) {
+                while window.back().is_some_and(|&j| best[j] > best[fed]) {
+                    window.pop_back();
                 }
+                window.push_back(fed);
+                fed += 1;
             }
+            while window.front().is_some_and(|&j| j + r < k) {
+                window.pop_front();
+            }
+            let bk = *window.front().expect("a level within reach");
+            let bv = best[bk];
             if bv.is_finite() {
                 next[k] = bv + cost(i, k);
                 came[i * m + k] = bk as u32;

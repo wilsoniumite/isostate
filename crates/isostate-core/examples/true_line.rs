@@ -83,6 +83,10 @@ struct Bills {
     earth: f64,
     earth_hm: f64,
     bill: f64,
+    /// the search's sum and the bill of the courses the search found, where both are reckoned, and how many of those the bill finds more than twice the sum
+    sum_found: f64,
+    bill_found: f64,
+    twice: usize,
 }
 
 fn bills(b: &[courses::Bill]) -> Bills {
@@ -105,6 +109,11 @@ fn bills(b: &[courses::Bill]) -> Bills {
         t.km += r.km as f64;
         t.earth += r.earth as f64;
         t.bill += r.bill[r.kept as usize] as f64;
+        if r.sum[0].is_finite() && r.bill[0].is_finite() {
+            t.sum_found += r.sum[0] as f64;
+            t.bill_found += r.bill[0] as f64;
+            t.twice += (r.bill[0] > 2.0 * r.sum[0]) as usize;
+        }
     }
     t.earth_hm = t.earth / 110.0;
     t
@@ -176,6 +185,21 @@ fn main() {
                         }
                         let probe = courses::probe(&mut s.st);
                         mine.push(Row { seed, start, on, year, probe, dropped: s.st.wc.dropped, edge: s.st.wc.edge, lifted: s.st.wc.lifted.1, bills: bills(&s.st.wc.bills), secs: 0.0 });
+                        if on >= 3 && hills > 0 {
+                            // where to point a picture: the drawn built courses that move most earth,
+                            // and those that were a lane before
+                            let w = s.st.world.W;
+                            let mut last: std::collections::BTreeMap<u32, &courses::Bill> = Default::default();
+                            for b in &s.st.wc.bills {
+                                last.insert(b.link, b);
+                            }
+                            let mut v: Vec<(&u32, &&courses::Bill)> = last.iter().filter(|(l, _)| s.st.wc.drawn[**l as usize]).collect();
+                            v.sort_by(|a, b| b.1.earth.total_cmp(&a.1.earth));
+                            let show = |(l, b): &(&u32, &&courses::Bill)| format!("({},{} slot {}) {} {} {:.0} m3 {:.2} km w {:.0} found {}", (**l / 4) as usize % w, (**l / 4) as usize / w, **l % 4, courses::KINDS[b.kind as usize], if b.bill[2].is_finite() { "was a lane" } else { "" }, b.earth, b.km, b.weight, b.year);
+                            eprintln!("island {seed} {start} {year}: drawn built courses with most earth: {}", v.iter().take(hills).map(show).collect::<Vec<_>>().join("; "));
+                            let up: Vec<String> = v.iter().filter(|(_, b)| b.bill[2].is_finite() && b.kind == courses::TRUNK).take(hills).map(show).collect();
+                            eprintln!("island {seed} {start} {year}: drawn trunk roads that were lanes: {}", up.join("; "));
+                        }
                         if on >= 3 {
                             let p = s.st.wc.prices;
                             eprintln!("island {seed} {start} {year}: the builder's prices, hand-months a km: surface turnpike {:.1} trunk {:.1}; haul a unit of weight a year turnpike {:.3e} trunk {:.3e}", p.surface[1], p.surface[2], p.haul[1], p.haul[2]);
@@ -252,8 +276,8 @@ fn main() {
     }
     if rules.contains(&3) {
         println!();
-        println!("| start | year | built courses found so far | ranked differently by the search's sum and the bill | of them against the straight line | against the lane's course | kept the straight line or the lane's course | ends steeper than the ruling | km | earth, million m3 | earth, hand-months a km | bill, hand-months a km |");
-        println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        println!("| start | year | built courses found so far | ranked differently by the search's sum and the bill | of them against the straight line | against the lane's course | kept the straight line or the lane's course | ends steeper than the ruling | km | earth, million m3 | earth, hand-months a km | bill, hand-months a km | the found courses' bills over their search's sums | found courses billed over twice their sum |");
+        println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         for &start in &starts {
             for &year in &years {
                 let mut t = Bills::default();
@@ -269,8 +293,11 @@ fn main() {
                     t.earth += b.earth;
                     t.earth_hm += b.earth_hm;
                     t.bill += b.bill;
+                    t.sum_found += b.sum_found;
+                    t.bill_found += b.bill_found;
+                    t.twice += b.twice;
                 }
-                println!("| {start} | {year} | {} | {} | {} | {} | {} | {} | {:.0} | {:.2} | {:.1} | {:.1} |", t.graded, t.differ, t.differ_straight, t.differ_lane, t.kept_other, t.steep_ends, t.km, t.earth / 1e6, t.earth_hm / t.km.max(1e-9), t.bill / t.km.max(1e-9));
+                println!("| {start} | {year} | {} | {} | {} | {} | {} | {} | {:.0} | {:.2} | {:.1} | {:.1} | {:.2} | {} |", t.graded, t.differ, t.differ_straight, t.differ_lane, t.kept_other, t.steep_ends, t.km, t.earth / 1e6, t.earth_hm / t.km.max(1e-9), t.bill / t.km.max(1e-9), t.bill_found / t.sum_found.max(1e-9), t.twice);
             }
         }
     }
