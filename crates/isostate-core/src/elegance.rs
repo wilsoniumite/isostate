@@ -526,7 +526,7 @@ struct Read {
 
 /// A file's module path: `crates/isostate-core/src/ages/births.rs` is `ages::births`.
 fn module_of(path: &str) -> String {
-    let rel = path.rsplit_once("/src/").map(|(_, r)| r).unwrap_or(path);
+    let rel = path.strip_prefix("src/").or_else(|| path.rsplit_once("/src/").map(|(_, r)| r)).unwrap_or(path);
     let rel = rel.strip_suffix(".rs").unwrap_or(rel);
     let rel = rel.strip_suffix("/mod").unwrap_or(rel);
     rel.replace('/', "::")
