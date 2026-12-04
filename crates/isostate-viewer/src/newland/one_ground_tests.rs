@@ -67,7 +67,8 @@ fn every_height_asked_is_the_mesh_s() {
             assert!((o.height(v.x, v.z) - v.y).abs() < 2e-5, "island {seed}: the mesh read at vertex {k} ({},{}) is {}, the vertex {}", v.x, v.z, o.height(v.x, v.z), v.y);
         }
         // anywhere, the height drawn (`mesh_height`) and the height asked (`height_at`) are the
-        // mesh's, on dry land; in the water the height asked is told below the water's surface
+        // mesh's, on dry land and under a river (its bed, as today); in a lake or the sea the
+        // height asked is told below the water's surface
         let (mut dry, mut wet) = (0, 0);
         for k in 0..200_000u32 {
             let p = spot(k, g.w, g.h);
@@ -75,9 +76,17 @@ fn every_height_asked_is_the_mesh_s() {
             assert_eq!(crate::terrain::mesh_height(g, p.x, p.y), m, "island {seed}: the ground drawn at {p} is not the mesh");
             let asked = world::height_at(g, p.x, p.y);
             match o.water(p.x, p.y) {
+                Some((_, Lies::Water)) if o.lake_top(p.x, p.y).is_none() => {
+                    dry += 1;
+                    assert_eq!(asked, m, "island {seed}: the height asked under a river at {p} is not its bed drawn");
+                }
                 None => {
                     dry += 1;
-                    assert_eq!(asked, m, "island {seed}: the height asked at {p} is not the ground drawn");
+                    // (but on the sea's side of the sea's smooth shore, where a sliver of a square
+                    // may still be land, it is told under the tide, as today: `Laid::asked`)
+                    let sea = o.water.sea_at(p.x, p.y);
+                    let told = if sea < 0.0 { m.min(0.1 * sea) } else { m };
+                    assert_eq!(asked, told, "island {seed}: the height asked at {p} is not the ground drawn");
                 }
                 Some((level, _)) => {
                     wet += 1;
@@ -154,5 +163,55 @@ fn no_water_is_drawn_twice_over() {
         assert!(over <= 0.001 * all && deepest < 0.005, "island {seed}: {:.4} of the water drawn is over the sea, up to {:.0} m into it", over / all.max(1e-9), deepest * 2000.0);
         let water = o.lies.iter().filter(|&&l| l == Lies::Water).count();
         assert!(water > 1000, "island {seed}: {water} triangles of water");
+    }
+}
+
+
+#[test]
+fn the_one_ground_only_cuts_and_keeps_the_core_s_heights_beyond_its_banks() {
+    // It never stands over the ground as laid through the core's nodes: at every vertex. And at
+    // the middle of every dry node, which is the core's height there, it is within a step of the
+    // core's byte (5.9 m) at all but a few in a thousand: a bank reaches 180 m from the water and
+    // no further, and does not cut back the valley's sides the core prices.
+    use super::ground::metres;
+    for (seed, g) in grounds() {
+        let o = one(g);
+        for (k, v) in o.verts.iter().enumerate() {
+            let b = o.water.base_at(v.x, v.z);
+            assert!(v.y <= b + 1e-6, "island {seed}: vertex {k} at {},{} stands at {}, over the ground as laid at {b}", v.x, v.z, v.y);
+        }
+        let isl = islands().iter().find(|i| i.seed == *seed).expect("the island");
+        let l = isl.r.land.as_deref().expect("the new land");
+        let per = world::VRES / l.fine;
+        let (mut dry, mut cut, mut worst) = (0usize, 0usize, 0.0f32);
+        for n in (0..l.fw * l.fh).filter(|&n| l.lake[n] == 0 && l.height[n] > 0.0) {
+            dry += 1;
+            let k = ((n / l.fw) * per + per / 2) * g.gw + (n % l.fw) * per + per / 2;
+            let off = l.height[n] - metres(g.hgt[k]);
+            cut += (off > 1500.0 / 255.0) as usize;
+            worst = worst.max(off);
+        }
+        eprintln!("island {seed}: of {dry} dry nodes {cut} are cut by more than a step at their middles, the most by {worst:.0} m");
+        assert!(cut * 1000 <= dry, "island {seed}: {cut} of {dry} dry nodes cut by more than a step");
+    }
+}
+
+/// `ISOSTATE_ONE_GROUND_PROBE=seed:x,z;...`: what the one ground is at each spot, on the three
+/// islands, for looking into a fault a test names.
+#[test]
+#[ignore]
+fn probe() {
+    let Ok(at) = std::env::var("ISOSTATE_ONE_GROUND_PROBE") else { return };
+    for item in at.split(';') {
+        let (seed, xz) = item.split_once(':').expect("seed:x,z");
+        let seed: u64 = seed.parse().expect("a seed");
+        let (x, z) = xz.split_once(',').expect("x,z");
+        let (x, z): (f32, f32) = (x.parse().expect("x"), z.parse().expect("z"));
+        let g = &grounds().iter().find(|(s, _)| *s == seed).expect("one of the three islands").1;
+        let o = one(g);
+        let s = o.water.at(x, z);
+        let (t, w) = o.locate(x, z);
+        let tri: Vec<_> = if t == usize::MAX { vec![] } else { o.tris[t].iter().map(|&v| (o.verts[v as usize], o.water.at(o.verts[v as usize].x, o.verts[v as usize].z).w)).collect() };
+        eprintln!("{seed}:{x},{z}: {s:?}; function {}; ground as laid {}; mesh {}; water {:?}; lies {:?}; weights {w:?}; triangle {tri:?}", o.water.ground(x, z, &s), o.water.base_at(x, z), o.height(x, z), o.water(x, z), o.lies.get(t));
     }
 }

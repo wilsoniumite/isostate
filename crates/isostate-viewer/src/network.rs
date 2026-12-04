@@ -803,6 +803,9 @@ pub fn causeways(g: &Ground, way: &Way) -> Vec<(Vec2, Vec2, f32)> {
 /// lake's sheet where one lies over it, else the sea's, nought.
 fn water_top(g: &Ground, p: Vec2) -> f32 {
     let Some(laid) = &g.laid else { return 0.0 };
+    if let Some(one) = &g.one {
+        return one.lake_top(p.x, p.y).unwrap_or(0.0);
+    }
     let h = world::grid_at(&g.hgt, g.gw, g.gh, p.x, p.y);
     laid.lake_over(h, p.x, p.y).unwrap_or(0.0)
 }

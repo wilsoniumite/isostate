@@ -53,18 +53,22 @@ pub const SUB: usize = 16;
 /// The narrowest a river is drawn, as half its width in cells: 12 m, so 24 m across. The core's
 /// streams begin at 11 m; under 24 m the raster above cannot hold both banks apart everywhere.
 pub const MIN_HALF: f32 = 0.006;
-/// How far from the water's edge its bank reaches before the ground is as it was laid, in cells
-/// (60 m), at the least.
+/// The bank's top, where the squares are cut a second time, in cells (60 m); the bank reaches
+/// three times as far, to the valley's foot (180 m), where the ground is as it was laid.
 pub const BANK: f32 = 0.03;
-/// How steeply a bank may rise from the water, in the drawn height a cell along (0.5 is 1 in 12
-/// in the land's real metres at three times the relief).
-pub const SLOPE: f32 = 0.5;
+/// How steeply a bank may rise from the water, in the drawn height a cell along (1.5 is 1 in 2
+/// in the land's real metres, drawn at three times the relief).
+pub const SLOPE: f32 = 1.5;
 /// The smooth minimum's reach, in cells: how round a join of two waters is (40 m).
 pub const K: f32 = 0.02;
 /// How far over its water the ground at the water's edge stands, in the drawn height (some 20 cm).
 pub const EDGE: f32 = 0.0003;
 /// How deep a river's channel is cut under its water at its middle, in the drawn height.
 pub const DEPTH: f32 = 0.004;
+/// How far over the tide a river's channel on the land's side of the sea's shore is cut at the
+/// lowest, in the drawn height, where the ground as laid stands over it: under the tide the sea
+/// would show through inland.
+pub const FLOOR: f32 = 0.0002;
 /// How far over its level the water is drawn (a lake's sheet was drawn so).
 pub const LIFT: f32 = 0.0006;
 /// How much wider a river that reaches the sea is drawn where it meets it, and over how far
@@ -196,13 +200,19 @@ impl LakeShore {
                 (node(i, j) * (1.0 - tx) + node(i + 1, j) * tx) * (1.0 - tz) + (node(i, j + 1) * (1.0 - tx) + node(i + 1, j + 1) * tx) * tz
             })
             .collect();
-        // smoothed: a box of two spots each way, twice over (some 250 m in all)
+        // smoothed: a box of two spots each way, twice over (some 250 m in all); but held within
+        // half of the straight field, so that every node of the lake is in it and every dry node
+        // out of it, however thin an arm of it or a spit of land between two arms
+        let raw = f.clone();
         let mut g = vec![0.0f32; w * h];
         for _ in 0..2 {
             for along_x in [true, false] {
                 box_blur(&f, &mut g, w, h, along_x, 2);
                 std::mem::swap(&mut f, &mut g);
             }
+        }
+        for (f, r) in f.iter_mut().zip(&raw) {
+            *f = f.clamp(r - 0.5, r + 0.5);
         }
         // each spot's distance from where the field is nought: seeded beside the line where it
         // changes sign, then carried on by a chamfer both ways
@@ -417,6 +427,11 @@ impl Water {
         }
     }
 
+    /// Whether a spot is inside a lake's smooth shore.
+    pub fn in_lake(&self, x: f32, z: f32) -> bool {
+        self.lake(x, z).0 < 0.0
+    }
+
     /// The nearest lake's water: its signed distance from the lake's smooth shore, and its level.
     fn lake(&self, x: f32, z: f32) -> (f32, f32) {
         let mut best = (FAR, 0.0);
@@ -451,10 +466,19 @@ impl Water {
     }
 
     /// The one ground's height at a spot, from the field there (`s`) and the ground as laid.
+    ///
+    /// It only ever cuts: nowhere does it stand over the ground as laid through the core's nodes,
+    /// and on the land's side of the sea's shore it cuts no lower than just over the tide.
+    /// Where a river's line runs over land lower than its water, the ground is left low and the
+    /// water's edge stands a little over it; raising the land to its river is the core's to do,
+    /// by its nodes (the design's stage 4), not the viewer's by its own.
     pub fn ground(&self, x: f32, z: f32, s: &Sample) -> f32 {
         let b = self.base_at(x, z);
         let l = s.level;
-        if s.w < 0.0 {
+        // on the land's side of the sea's shore never under the tide, where the sea would show
+        // through: a river's channel by its mouth is cut no deeper than the sea's level
+        let floor = if s.sea > 0.0 { b.min(FLOOR * smoothstep(0.0, 0.05, s.sea)) } else { f32::MIN };
+        let cut = if s.w < 0.0 {
             // a channel under the water: from the edge down to the bed, as wide as the water is
             let hw = if s.kind == Kind::River { s.half } else { 0.02 };
             let sm = smoothstep(0.0, hw.max(0.004), -s.w);
@@ -463,13 +487,14 @@ impl Water {
             // the sea's own ground as today's shore has it, a join between the two blended
             lerp(b, channel, s.inland_share).min(prof)
         } else {
-            // a bank from the water's edge, no steeper than `SLOPE`, and the ground as laid beyond
-            // it; the bank reaches further where the ground as laid stands far over the water
+            // a bank from the water's edge, no steeper than `SLOPE`, and the ground as laid from
+            // the valley's foot (the third cut) on: the bank mends only where the river's line and
+            // the ground as laid disagree at the water, and leaves the core's heights beyond it be
             let lb = l + EDGE + (b - l - EDGE).clamp(0.0, SLOPE * s.w);
-            let reach = BANK + (b - l).max(0.0) / SLOPE;
-            let bank = lerp(lb, b, smoothstep(0.0, reach, s.w));
+            let bank = lerp(lb, b, smoothstep(0.0, CUTS[2], s.w));
             lerp(b, bank, s.inland_share)
-        }
+        };
+        cut.min(b).max(floor)
     }
 }
 
@@ -710,6 +735,14 @@ impl OneGround {
             Lies::Sea => Some((0.0, Lies::Sea)),
             Lies::Water if self.water.sea_at(x, z) < 0.0 => Some((0.0, Lies::Sea)),
             Lies::Water => Some((self.interpolate(t, w, |v| self.level[v]) + LIFT, Lies::Water)),
+        }
+    }
+
+    /// A lake's water over a spot, if one is drawn there: its surface (drawn height).
+    pub fn lake_top(&self, x: f32, z: f32) -> Option<f32> {
+        match self.water(x, z) {
+            Some((level, Lies::Water)) if self.water.in_lake(x, z) => Some(level),
+            _ => None,
         }
     }
 

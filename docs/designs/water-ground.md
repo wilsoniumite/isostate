@@ -50,7 +50,7 @@ On island 2 the same: into the sea (30 mouths) 18 with a gap, 5,780 m of gap and
 
 Island 2 (6,924 places): the trench across, 90%, 684 m today and 200 m on the one ground; past the water's edge, 90%, 512 m and 76 m. In the section across its great river (`section-0.png` of each) today's trench is a flat floor some 500 m wide with the water standing on it as a block; the one ground's is a channel at the river's width with banks rising from it.
 
-At half the places neither lowers the ground at all: there the river already runs at the level of the land. Where the one ground still lowers it by more, it is a bank coming down from high land to the water, as wide as the height asks at a slope of one in twelve (`SLOPE`).
+At half the places neither lowers the ground at all: there the river already runs at the level of the land. Where the one ground lowers it, it is a bank no steeper than one in two (`SLOPE`) that comes down to the water and reaches no further than the valley's foot, 180 m from it, beyond which the ground is the core's. A first bank reached as far as the height above the water asked, at one in six: the island tests with the setting on caught it lowering a fifth of the dry nodes, by 114 m on average, valley sides cut back into broad troughs. The core's land has valley sides steeper than one in two at 500 m, and a bank that fights them cuts away what the core prices. That is stage 4's work, not the bank's.
 
 **The road worry.** Every height the year's scenery asks of `world::height_at` was recorded and set against the ground drawn at the same spot (`terrain::mesh_height`):
 
@@ -79,8 +79,8 @@ The road worry's whole scope. "Grid" says which surface each reads.
 | `world.rs` | `water_dist` | the distance to the nearest river's edge or lake | the rivers' segments (`WaterIndex`), the lakes' chamfer on the vertex grid |
 | `world.rs` | `flood_at`, the summer snow line, the cells' mean heights, the dry test of a meeting place | height, the floodplain | vertex grid |
 | `terrain.rs` | `mesh_height`; the chunks' colours (`flood_at`, the marsh) | the drawn surface | the mesh, two triangles a square |
-| `network.rs` | `drape`, the roads' crossings, bridges (`roadway_at`), fords, the sea test | height every 160 m, under the tide | `height_at` |
-| `rails.rs` | the line's profile, cuttings and banks, stations' stands, the wet test, viaducts, the sea test | height, water distance, a lake's surface | `height_at`, `water_dist`, `Laid::lake_over` |
+| `network.rs` | `drape`, the roads' crossings, bridges (`roadway_at`), fords, the sea test; `water_top` | height every 160 m, under the tide; the standing water's surface | `height_at`; `water_top` the vertex grid itself, with `Laid::lake_over` |
+| `rails.rs` | the line's profile, cuttings and banks, stations' stands, the wet test, viaducts, the sea test | height, water distance, a lake's surface | `height_at`, `water_dist`; `lie`, which every line's profile reads, the vertex grid itself, with `Laid::lake_over` |
 | `scatter.rs` | houses, works and their level platforms, farmsteads, flags, trees, yards, the wet and shore tests | height at a footprint's corners, water distance | `height_at`, `water_dist` |
 | `scatter/towns.rs`, `towns/kept.rs`, `kept/lots.rs`, `kept/estates.rs` | streets, plots, closes, backs, the dry test of a lot, rings round a square | height, water distance | `height_at`, `water_dist` |
 | `scatter/pits.rs`, `fences.rs`, `plan.rs` | pits clear of water, fences on dry land, the plan's levels and slopes | height, slope by differences, water distance, flood | `height_at`, `water_dist`, `flood_at` |
