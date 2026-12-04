@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first three stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock) and 4a (water and wear at 500 m) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock) and 4a (water and wear at 500 m) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -297,6 +297,119 @@ How much coal or ore a cell gives should come from the rich's amount within reac
 - **A last era's blanket.** Large low continents (seed 1's polar one) lie under the youngest era's sediment from coast to coast.
 - **Islands stand straight out of deep water** with steep edges and flat tops at 2.5 km, and island arcs near a continent can run in one long ridge; stage 4's wear should round them. *Stage 4a's does (below).*
 - **The neighbourhood is read from today's neighbours.** Crust that a ridge has since parted is read as if it lay together in an era before.
+
+## Stage 4a: water and wear at 500 m
+
+Built on 4 December 2026, in `src/wear.rs`, with the seam mended in `src/grid.rs`. Stage 4 of the line is split in two: 4a, the planet at 500 m worn by rain and rivers, with its lakes and rivers and its time and memory measured; 4b, later, ice and the sea's past. `cargo run --profile work -p isostate-globe --example wear -- --seeds 1-8 --out DIR` makes each planet, wears it, prints its numbers and draws its pictures (the example's head lists them; `--knob-ends` and `--knob-sheet` try the knobs). `make` does not wear: `wear::wear(&planet)` does, and returns the worn land, its water and its climate run again (`Worn`), so the planet of stages 1 to 3, its tests and its fingerprints stand apart from it. Like the stages before, it is a toy built from parts that each make sense; the island's own generator in the core (`landform.rs`, `landwater.rs`, docs/rules/land.md) lent it most of them.
+
+### The seam
+
+`Grid::sample` read a field bilinearly in a face's angles, as if the next face's cells stood on the same lattice; across an edge they stand up to a fifth of a step away along it, so a reading there was off by up to 0.17 of a step. Inside a face nothing changes, to the bit. Where one of the four cells round a point is over the next face, or missing at a cube's corner, the four middles and the point are laid on the plane touching the ball at the point, where great circles are straight, and the weights are those of that true quadrilateral (or a triangle's at a corner); if the point lies outside it, the next quadrilateral along is tried. The plane is the point's own, so both faces' lattices give one reading at an edge. Over 50,000 points at n 40 a reading of a smooth field is now off by at most 0.0097 of a step anywhere and under 0.02 near an edge; walked along 60 great circles, it never jumps by more than the field changes plus 0.0028 of a step's worth, where the face's own reading hands over to the true one a cell from the edge (`tests/grid.rs`). Flow routing needed nothing more: a cell's neighbours across an edge were already exact, and the way down is chosen by true distances between middles. Water routed down a smooth slope over the whole ball crosses the edges as straight as it runs inside a face, with no pool (`tests/water.rs`). The mend moves every reading near an edge, so every planet's fingerprint moved; the crate before stage 3 with the mended grid put in gives the small planet `tests/same.rs` holds with the islands at 0, as before.
+
+### The rules, and their numbers
+
+All settings are in `Wear` (`Settings::wear`).
+
+- **Coarse to fine.** The plates' land is worn on their own grid (n 256, cells of 2 km) for 30 steps over 12 Myr, sampled up to n 512 (1 km) and worn 12 steps over 3 Myr, sampled up to n 1,100 (0.46 km) and worn 8 steps over 1 Myr. Before the first, the plates' smooth land gets noise of a quarter of its local relief and a hundredth of its height, in features three cells across; at each sampling up, noise of a quarter of the coarser grid's local relief, more on hard rock. Noise never makes a hollow: one that was not there before is filled. The steps were chosen by their cost: the first 500 m run, with 30, 8 and 3 steps, took 8.6 s for the wear, so the fine grids were given more.
+- **Discharge from the climate,** not from area. Each cell gives, in each month, its rain less Thornthwaite's evaporation, where that is more than nothing; summed over the year (the climate's grid, n 128, read onto every grid). Rivers carry little out of deserts and swell in monsoon lands; they never lose water over dry land.
+- **The law.** Stream power, dz/dt = U - K k Q^0.5 S, with Q in m³/s and K 2,000 m a Myr: a river of 100 m³/s on a slope of 1 in 100 in sandstone cuts 200 m a Myr, and a step in its bed climbs it 20 km a Myr. Solved implicitly from the sea up, one pass a step (Braun and Willett, 2013). A river drops load where it runs slack, the mean depth worn off upstream in the step before (Yuan and others, 2019, as the core does it), building its bed no steeper than it can carry the load on, gentler for big rivers. Lakes catch all the load that reaches them, spread over their floor; the sea's first cell takes what it can up to a metre under the sea, the rest is lost to the deep. Ground steeper than 0.7 slides back; soil creeps 0.01 m² a year on cells that drain fewer than four.
+- **Uplift from the past.** Continental ground rises by 10 m a Myr for each km of crust the last era added there (half for the era before, a quarter for the one before that), at most 120 m a Myr; a rift of the last era sinks 30 m a Myr (15 for the one before). The old shields do not rise, and nor do the volcanic islands, whose pile is already in their height. A first try with 25 m a Myr, at most 300, raised seed 1's highest peak from 4.2 to 8.5 km. Coastal land that a rift sinks below the sea, where it touches the sea, becomes sea before every step.
+- **Erodibility from the rock,** against sandstone's 1: alluvium 2.5, evaporite 3, shale 2, coal measures and red beds 1.6, chalk 1.5, tillite 1.3, limestone 0.9, andesite and slate 0.8, basalt 0.7, schist and marble 0.6, gneiss 0.5, granite 0.4, quartzite 0.35 (`Rock::erodibility`). It is read at the depth the surface has worn to, in stage 3's columns read smoothly (`Strat`): each layer of the nearest column has its top at the weighted mean of the tops of that era's layer in the four columns round the point (its own where a column has none of that era), so strata dip from one column to the next and outcrop in bands along the valleys; and the nearest column is chosen at the point pushed aside by noise of half a column, so the line between two columns' different stacks wanders as a geological boundary does. Alluvium (where more than a metre is laid) is soft. This true wear replaces stage 3's rough stripping for the worn land, and the geological map is drawn again from it; `Columns::strip_m` remains, for a planet not worn.
+- **Lakes.** A priority flood from the sea over the cube-sphere's graph (Barnes and others, 2014, with a queue for the pits) finds the hollows: every cell it raises belongs to the hollow of the cell that raised it, or to one new hollow whose outlet is that cell. Hollows shallower than a metre are flats. Going down the drainage, at each outlet: a hollow whose inflow (rivers and the runoff of its own slopes) beats the year's evaporation less rain over its whole floor fills to its rim and spills there, its one outlet the lowest point of the rim; otherwise it is a closed lake whose level is found by flooding its cells lowest first, each cell taken giving up its runoff and starting to lose its evaporation, until what flows in is spent: a salt lake; or, if not even its lowest cell stays wet, a playa. A closed hollow's dry slopes drain by a second flood from its water. At the end, flats and the dry floors of closed hollows are filled to their water's surface, as their sediment would fill them, so that the ground is the water's surface wherever there is no lake; and the floods' small steps (0.1 mm a cell) are taken out, so that no surface rises downstream by a millimetre.
+- **Climate again.** Today's climate runs again on the worn land, its heights averaged over each cell of the climate's grid, with the glacial maximum's ice that lingers as `make` has it, and the final water is found with it.
+
+### What each cell keeps
+
+On the finest grid (`Worn`): the worn height and the plates' height sampled up (m); the rock worn away and the alluvium laid (m); where its water goes (a cell, or nothing for a closed lake's water), its discharge (m³/s) and the area draining through it (km²); its water's surface (m); its lake, if any, and for each lake its outlet or none, its level, its rim, its area, what flows in and out, salt or playa; the rock at the surface (alluvium where more than a metre lies). A river's width is 4 Q^0.5 m and its depth 0.3 Q^0.4 m (Leopold and Maddock's exponents: 40 m and 1.9 m at 100 m³/s), and the rock under its banks is the rock at the surface (`Worn::width_m`, `depth_m`, `bank_rock`); `Worn::stack` and `within` read the column under any cell after the wear. At 500 m that is 7.26 million cells, about 50 bytes each kept.
+
+Meanders are not this stage's: at 500 m a river's course is its valley, and its bends belong to the played area's finer scale (stage 5).
+
+### Water lines up
+
+`Worn::faults` holds the rules, and `tests/water.rs` checks them on three small planets worn (n 48 to 96) and on a dry one, and on every knob's ends (`tests/knobs.rs`):
+
+- every land cell drains, with no loop, to the sea, a lake, or a closed basin;
+- a lake that spills does so through one outlet, the lowest point of its rim, and a closed lake has none;
+- along every way the water's surface never rises downstream, and the ground is the water's surface wherever there is no lake;
+- every river goes on into a river, a lake or the sea, or ends where its water ends, in a closed basin;
+- a river's mouth touches the sea at or above its level.
+
+These are her quibbles, and Lexi's notes 47, 69, 96, 97, 102 and 108, made impossible by construction rather than mended after. On seeds 1 to 8 at the defaults at 500 m, none is broken. The first pass of the eight seeds found four kinds of break, each mended in the rules above: coastal land sunk below the sea by a rift with no way down (seeds 2 and 8), surfaces rising 1 to 3 mm downstream by the floods' small steps (seeds 6 and 7), and, in the first build, two hollows spilling at one point (seed 1).
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example wear -- --seeds 1-8 --out DIR`, the defaults, 4 December 2026; the night's notes (`build.md` in its report folder) have each command and its whole output. Heights are of the land, before the wear (the plates' heights sampled up) and after; shares are of the land, per cent; "near" is within 300 m of the worn surface; the area is stage 2's played area (240 km north to south by 168).
+
+| seed | mean height m, before to after | median after | highest after | rock worn, mean m | closed basins | lakes (salt lakes) | lakes, of them salt, playas | largest basin km², its longest river km | near coal, iron, copper, salt | area's land near coal, near iron | Köppen A B C D E after (before) | ice, before to after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 884 to 731 | 402 | 6,107 | 331 | 1.3 | 0.15 (0.02) | 57, 13, 34 | 29,912, 262 | 2.2, 2.5, 0.8, 1.1 | 2.7, 7.2 | 21 34 10 18 16 (17 33 14 18 17) | 7.6 to 8.9 |
+| 2 | 1,015 to 794 | 612 | 5,584 | 358 | 0.9 | 0.09 (0.04) | 88, 19, 29 | 24,427, 446 | 1.0, 4.5, 0.4, 0.5 | 2.4, 1.0 | 15 30 14 30 12 (10 26 18 31 14) | 4.0 to 4.4 |
+| 3 | 1,002 to 829 | 581 | 5,503 | 352 | 2.5 | 0.12 (0.06) | 80, 17, 35 | 19,846, 324 | 4.0, 4.7, 0.7, 0.6 | 6.0, 16.1 | 25 41 14 13 8 (20 39 21 14 6) | 2.9 to 3.7 |
+| 4 | 906 to 798 | 634 | 5,043 | 308 | 9.5 | 1.10 (1.01) | 141, 40, 75 | 26,254, 270 | 2.8, 9.1, 0.4, 0.7 | 0.5, 7.9 | 19 49 13 15 5 (15 50 16 15 4) | 0.5 to 1.2 |
+| 5 | 1,217 to 1,014 | 906 | 5,551 | 339 | 2.6 | 0.13 (0.09) | 56, 19, 33 | 37,851, 518 | 1.6, 1.5, 0.7, 1.1 | 3.6, 1.1 | 18 43 11 16 13 (14 40 16 18 13) | 4.1 to 4.7 |
+| 6 | 1,160 to 1,077 | 849 | 5,640 | 416 | 13.9 | 2.30 (2.14) | 211, 52, 97 | 32,178 (closed), 80 to its salt lake | 2.1, 2.5, 0.9, 1.0 | 0.5, 0.4 | 19 47 15 9 11 (12 47 24 9 8) | 2.8 to 4.1 |
+| 7 | 757 to 696 | 354 | 6,370 | 290 | 2.6 | 1.13 (0.04) | 122, 15, 47 | 25,186, 334 | 3.3, 5.9, 1.0, 1.2 | 0.0, 12.8 | 11 33 11 22 24 (9 32 12 24 23) | 10.9 to 12.5 |
+| 8 | 881 to 692 | 576 | 4,904 | 298 | 0.1 | 0.06 (0.00) | 35, 0, 32 | 39,957, 615 | 3.3, 5.9, 0.7, 0.7 | 0.9, 0.2 | 12 34 11 26 18 (10 32 11 26 20) | 6.0 to 5.7 |
+
+The rulers, the eight seeds' mean (range), beside Earth's. They are rulers, not gates: nothing was tuned to them.
+
+| | ours | Earth, about |
+|---|---|---|
+| land's mean height, m | 829 (692 to 1,077); before the wear 978 | 840 (the continents) |
+| land's median height, m | 614 (354 to 906); before the wear 863 | 450 |
+| highest point, m | 4,900 to 6,370; before the wear 3,050 to 4,600 | |
+| land draining to closed basins | 4.2 (0.1 to 13.9) | 18 |
+| lakes' share of the land | 0.64 (0.06 to 2.30), most of it salt lakes on seeds 4 and 6 | 2 |
+| the largest basin, km² | 20,000 to 40,000 | for land of ours (465,000 km², in five to eight pieces): Spain's Tagus about 80,000, Madagascar's Mangoky about 56,000 |
+| its longest river, km | 206 to 615 (the largest basin that reaches the sea), 0.4 to 0.85 of Hack's law (1.27 A^0.6) | Tagus about 1,000, Mangoky about 560 |
+| sedimentary rock at the surface | 56 (44 to 72); stage 3's rough stripping 58 | 66 |
+| gneiss at the surface | 26 (11 to 44); stripping 23 | 18 to 20 |
+| alluvium at the surface | 4.3 (3.0 to 5.4) | |
+| land near coal, iron, copper, salt | 2.5, 4.6, 0.7, 0.9; stripping 4.0, 4.8, 0.6, 1.0 | |
+| Köppen A B C D E | after 18 39 12 19 13; before 13 37 17 19 13 | 19 28 15 22 16 |
+| ice today | 5.7 (1.2 to 12.5); before 4.9 | about 10 |
+
+The worn land's mean height comes to Earth's continents' (829 m against 840), where the plates' stood 16 per cent higher. Lower land is warmer: A gains 4 points, most of it from C's tropical highlands, and B a point and a half; the young ranges, now higher, carry a little more ice. The played area holds coal and iron within 300 m on seven seeds of eight after the true wear, as after the rough stripping; seed 7's, the driest, has iron and no coal, as before. Less of the land is near coal than the rough stripping said (2.5 per cent against 4.0): the stripping bared the coal measures under every young cover, where the rivers cut through it only in their valleys.
+
+What the played areas show (`area-03.png`, `area-08.png`): seed 3's is a wet lowland of red beds cut by a river that wanders in 45-degree steps to the coast, with a young range to the south whose flanks are combed by parallel valleys, and where the rivers cut through the cover the beds beneath show as stripes along each valley. Seed 8's is a dry plateau with few rivers, broken by a scarp to the north, and its rock is large blocks of the column's top layers with alluvium along the few valleys. Neither has a lake worth the name.
+
+### Time and memory
+
+Seed 1, the defaults, on the shared machine of 48 threads, by the example's own clock and the process's processor time and peak working set:
+
+| finest grid | cells | the plates | the wear, on the clock | the wear, processor | peak memory |
+|---|---|---|---|---|---|
+| n 256 (2 km), the wear's 50 steps all on it | 0.39 million | 12.8 s | 3.0 s | 46 s | 266 MB |
+| n 512 (1 km) | 1.57 million | 13.2 s | 8.4 s | 71 s | 401 MB |
+| n 1,100 (0.46 km), the default | 7.26 million | 12.8 to 16.5 s | 12.4 to 19.9 s | 78 to 102 s | 1,166 to 1,238 MB |
+
+The default's wear, on the eight seeds: 12.4 to 16.1 s on the clock, 78 to 89 s of processor, of which the wear at n 1,100 is 7.2 to 9.7 s; the whole planet, made and worn, 24 to 36 s on the clock and 214 to 281 s of processor, at most 1.24 GB. Most of the processor's time in a whole planet is still the plates' (about 130 to 180 s).
+
+**Is 500 m everywhere feasible?** Yes. The whole planet made and worn at 500 m takes about half a minute on all threads of this machine and 1.2 GB at most, against the target of 3 minutes and 4 GB. There is room for many more steps on the fine grid, or for 4b's ice, before either limit.
+
+### The same planet every time
+
+`tests/same.rs` wears a small planet (n 48, 64 and 88) in one, five and sixteen threads and finds its fingerprint the same (`Worn::fingerprint`: the worn heights, the rock worn and laid, where each cell's water goes, its discharge, the lakes, the rock at the surface and the climate run again).
+
+### What looks wrong (stage 4a)
+
+- **Few closed basins and few lakes.** Closed basins drain 4.2 per cent of the land against Earth's 18, and lakes cover 0.64 per cent against Earth's 2; the two seeds with most, 4 and 6, owe it to salt lakes in dry hearts. The plates' land has hollows, most in wet country (with no wear at all, lakes are 1.7 to 1.8 per cent of the land and closed basins 0.3 to 2.4 on seeds 1 and 3), and the wear fills them with what the rivers bring or cuts them open. Earth's closed basins are tectonic and dry (rifts, ranges round high plateaus, basin and range, the wind's hollows), and most of its lakes are glacial (stage 4b).
+- **Rivers run straight and short.** The longest rivers are about half as long as Hack's law gives for their basins: at 500 m a river goes from cell to cell by the steepest of eight ways, so its course is a valley's line in 45-degree steps, with no bends (meanders are stage 5's). On a long, even slope the ways run side by side, and a range's flanks are combed with parallel valleys a few km apart.
+- **Young ranges stand higher than before.** The uplift keeps them sharp, and their peaks rise above the plates' (the highest points 4.9 to 6.4 km after, 3.1 to 4.6 before); the highest stand where the last era's collisions added most, and some are white with snow the year round.
+- **The volcanic islands are worn low fast.** With no uplift of their own their tops fall by a half to four fifths in 16 Myr (seed 1: 911 m to 304 m on average; seed 7: 2,329 to 802); Hawaii's islands do wear that fast, but stage 3's archipelagos become low.
+- **Walls between columns remain** where two neighbouring columns share no era's layer (a young cover on one, an old basement on the other): the line between them wanders now, but the rock maps still show blocks a column wide, and the river's long profile shows vertical edges under it.
+- **Lakes lie on today's ice caps** (the polar south of seed 1): under ice they should be ice.
+- **The long profile's river is the longest way, not the main stem.** On seed 1 it runs 260 km down a dry valley with almost no water and meets the main river only at its end (`profile-01.png`): the example picks the longest path from the sea, where the river a reader expects is the one with the most water.
+
+### For stage 4b (ice and the sea's past)
+
+- Wear by ice where the glacial maximum's ice lay: U-shaped valleys, hollows scoured below their sills, which hold most of Earth's lakes (ours are a third of Earth's 2 per cent), and the fjords of coasts in the westerlies.
+- The sea 120 m lower at the glacial maximum: rivers cut down to it, and the sea since rose into their mouths (estuaries, rias, harbours). Today the wear stops at today's sea.
+- Till and loess laid on the columns where the ice and the wind left them; the alluvium of 4a is laid only by rivers.
+- Lakes on today's ice caps should be ice.
+- Deltas: the sea's first cell takes a little load and the rest is lost; a delta built out into the sea would move the coast.
+- Basins of the land's own making: ranges round high plateaus and the wind's deflation, for Earth's 18 per cent of land draining nowhere.
+- The time: 4a leaves about 2.5 minutes and 2.7 GB of the target unused at 500 m.
 
 ## Knobs for players
 
