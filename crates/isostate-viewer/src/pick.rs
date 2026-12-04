@@ -383,8 +383,24 @@ pub fn describe_place(r: &Replay, cen: &[(f32, f32)], x: f32, z: f32, c: usize, 
         }
         None => "Open country\nNo market reaches it.".to_string(),
     };
-    s.push_str(&format!("\n\nRound here: {}.\n{}", uses(r, k, c), whereabouts(r, cen, town, x, z)));
+    s.push_str(&format!("\n\nRound here: {}.", uses(r, k, c)));
+    // the workers on its land, where the record keeps them (since 4 December 2026)
+    if let Some(h) = r.holds.hands(k, r.n, c) {
+        s.push_str(&format!("\nWorkers on the land: {}.", fmt_workers(h)));
+    }
+    s.push_str(&format!("\n{}", whereabouts(r, cen, town, x, z)));
     s
+}
+
+/// A count of workers that may be a share of one: "none", "0.016", "1.6", "38", "1,240".
+fn fmt_workers(h: f32) -> String {
+    match h {
+        h if h <= 0.0 || !h.is_finite() => "none".to_string(),
+        h if h < 0.1 => format!("{h:.3}"),
+        h if h < 1.0 => format!("{h:.2}"),
+        h if h < 10.0 => format!("{h:.1}"),
+        h => fmt_pop(h),
+    }
 }
 
 /// What a click on a pit shows: the working, its hands and what it raised,
@@ -592,6 +608,16 @@ mod tests {
         for word in ["square", "cell"] {
             assert!(!said.contains(word), "{said}");
         }
+        // a record without the land's workers (one made before 4 December 2026) says nothing of them
+        assert!(!said.contains("Workers"), "{said}");
+        // one with them says how many, to two figures, or none
+        let mut r = r;
+        r.holds.hands = vec![0; r.ny * r.n];
+        r.holds.hands[2 * r.w + 5] = isostate_core::record::hands_byte(1.6);
+        let said = describe_place(&r, &cen, 5.5, 2.5, 2 * r.w + 5, 0);
+        assert!(said.contains("Round here: 60% farmland and 40% woodland in 1750.\nWorkers on the land: 1.6.\n6.0 km north"), "{said}");
+        assert!(describe_place(&r, &cen, 5.5, 3.5, 3 * r.w + 5, 0).contains("Workers on the land: none."));
+        assert_eq!([0.0156, 0.24, 38.4, 1240.0].map(fmt_workers), ["0.016", "0.24", "38", "1,240"]);
         assert_eq!(bearing(1.0, -1.0), "north-east");
         assert_eq!(bearing(-1.0, 0.1), "west");
         assert!(describe_pit(&r, &cen, 2 * r.w + 5, world::QUARRY, 0).starts_with("Quarry near Ashby\nNo longer worked in 1750."));

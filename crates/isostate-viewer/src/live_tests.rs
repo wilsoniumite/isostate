@@ -248,6 +248,7 @@ fn same(a: &Table, b: &Table, when: &str) {
         ("second land class", &ra.mix_b, &rb.mix_b),
         ("their shares", &ra.mix_s, &rb.mix_s),
         ("towns standing", &ra.town_active, &rb.town_active),
+        ("the land's workers", &ra.holds.hands, &rb.holds.hands),
     ] {
         assert!(x == y, "{when}: {name} differs");
     }
