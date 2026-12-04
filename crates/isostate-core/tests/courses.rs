@@ -66,6 +66,91 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     assert!(!on.rec.way_log.is_empty() && off.rec.way_first.is_empty());
 }
 
+/// The true line (docs/rules/courses.md, "The true line"; `ways.true_line`),
+/// played with the three switches above set by name and the true line set by
+/// name on and off: off it is left out of the parameters; on, the economy,
+/// the books and the news are the same, the courses are found anew, and no
+/// course found in the run's last year has a corner that could be dropped
+/// for a lower price on the true line.
+#[test]
+fn the_true_line_moves_only_the_courses_and_leaves_no_corner_to_drop() {
+    assert!(!default_params().ways.true_line, "the true line waits for its planned move");
+    assert!(!serde_json::to_string(&default_params()).unwrap().contains("\"ways\""), "params.json does not mention it while it is off");
+    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, false]
+            .into_iter()
+            .map(|on| {
+                sc.spawn(move || {
+                    let mut P = params(5, 1790);
+                    P.ways.true_line = on;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (off, on) = (runs.pop().unwrap(), runs.pop().unwrap());
+    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the true line");
+    assert!(events_json(&on) == events_json(&off), "the news moved with the true line");
+    assert!(on.state.wc.courses != off.state.wc.courses, "the courses were found as before");
+    assert!(on.state.wc.dropped > 0 && off.state.wc.dropped == 0);
+    // played year by year, each year's courses priced again with that year's towns
+    let mut P = params(5, 1770);
+    P.ways.true_line = true;
+    let mut s = sim::start(&P, default_content());
+    let mut checked = 0;
+    let mut check = |st: &mut State, year: i16| {
+        let found: Vec<u32> = st.wc.courses.iter().filter(|(_, c)| c.year == year && c.pts.len() > 2).map(|(&l, _)| l).collect();
+        for l in found {
+            assert_eq!(courses::droppable(st, l), 0, "link {l}'s course, found in {year}, has a corner that could be dropped");
+            checked += 1;
+        }
+    };
+    // the opening's roads, dated the year before the first
+    check(&mut s.st, s.year as i16 - 1);
+    while s.year <= s.end_year {
+        let year = s.year as i16;
+        sim::run_year(&mut s).expect("money is conserved");
+        check(&mut s.st, year);
+    }
+    assert!(checked >= 20, "only {checked} courses with corners were looked at");
+}
+
+/// The carter's way (docs/rules/courses.md, "The carter's way";
+/// `ways.carters`), played with the three switches above set by name and the
+/// carter's way set by name on (twice) and off: it waits for its planned move;
+/// on, the economy, the books and the news are the same as off; the same run
+/// twice finds the same places and courses; and the courses share far more of
+/// their length with one another, and cross less standing water, than off.
+#[test]
+fn the_carters_way_moves_only_the_courses_finds_them_alike_twice_and_joins_them() {
+    assert!(!default_params().ways.carters, "the carter's way waits for its planned move");
+    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, true, false]
+            .into_iter()
+            .map(|on| {
+                sc.spawn(move || {
+                    let mut P = params(5, 1790);
+                    P.ways.carters = on;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (mut off, mut again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
+    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the carter's way");
+    assert!(events_json(&on) == events_json(&off), "the news moved with the carter's way");
+    assert!(on.state.wc.courses != off.state.wc.courses, "the courses were found as before");
+    assert!(on.state.wc.courses == again.state.wc.courses && on.state.wc.place == again.state.wc.place, "the same run twice found other courses");
+    assert!(on.rec.way_log == again.rec.way_log);
+    let (p_on, p_again, p_off) = (courses::probe(&mut on.state), courses::probe(&mut again.state), courses::probe(&mut off.state));
+    assert_eq!(p_on, p_again);
+    let shared = |p: &courses::LineProbe| p.mid_shared_km / p.mid_km;
+    assert!(shared(&p_on) > 2.0 * shared(&p_off), "shared away from their ends: {} on against {} off", shared(&p_on), shared(&p_off));
+    assert!(p_on.water_km <= p_off.water_km, "over standing water: {} km on against {} off", p_on.water_km, p_off.water_km);
+}
+
 /// What a reader of the ways' log holds: each cell's place, each link's course, the links drawn.
 #[derive(Default, PartialEq, Debug)]
 struct Ways {
