@@ -21,6 +21,7 @@ mod ground;
 pub mod marsh;
 mod middles;
 pub mod one_ground;
+pub mod water_measure;
 #[cfg(test)]
 mod on_islands;
 pub mod passing;

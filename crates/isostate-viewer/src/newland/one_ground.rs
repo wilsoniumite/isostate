@@ -377,7 +377,17 @@ impl OneGround {
         // the squares not cut lie wholly on one side of every cut line: one look at their middles
         let whole: Vec<Lies> = (0..sw * sh)
             .into_par_iter()
-            .map(|s| if cut[s] { Lies::Land } else { lies_of(&water.at(((s % sw) as f32 + 0.5) / res, ((s / sw) as f32 + 0.5) / res)) })
+            .map(|s| {
+                if cut[s] {
+                    return Lies::Land;
+                }
+                let (x0, z0) = ((s % sw) as f32 / res, (s / sw) as f32 / res);
+                match lies_of(&water.at(x0 + 0.5 / res, z0 + 0.5 / res)) {
+                    // (the sea's only if all of it is, as for the faces cut below)
+                    Lies::Sea if [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].iter().any(|&(a, b)| water.sea_at(x0 + a / res, z0 + b / res) >= 0.0) => Lies::Water,
+                    what => what,
+                }
+            })
             .collect();
         for s in 0..sw * sh {
             start.push(tris.len() as u32);
@@ -807,9 +817,22 @@ fn cut_square(water: &Water, i: usize, j: usize, gw: usize) -> Piece {
         if ts.is_empty() {
             continue;
         }
-        let [a, b, c] = ts[0].map(|v| pts[v as usize].1);
-        let mid = (a + b + c) / 3.0;
-        let what = lies_of(&water.at((gx0 as f32 + mid.x) / fine, (gy0 as f32 + mid.y) / fine));
+        // what the field says in the middle of each of its triangles, the largest share by area
+        // (one look at one triangle can fall on the wrong side of a thinned edge, in a sliver)
+        let mut votes = [0.0f32; 3];
+        for t in &ts {
+            let [a, b, c] = t.map(|v| pts[v as usize].1);
+            let mid = (a + b + c) / 3.0;
+            let area = 0.5 * (b - a).perp_dot(c - a).abs() + 1e-9;
+            votes[lies_of(&water.at((gx0 as f32 + mid.x) / fine, (gy0 as f32 + mid.y) / fine)) as usize] += area;
+        }
+        let most = (0..3).max_by(|&a, &b| votes[a].total_cmp(&votes[b])).unwrap();
+        let mut what = [Lies::Land, Lies::Water, Lies::Sea][most];
+        // a face of water is the sea's only if all of it is: one that runs from the sea up a
+        // river is the river's, and the sea's shore is cut out of it where it is drawn
+        if what == Lies::Sea && f.iter().any(|&v| water.sea_at((gx0 as f32 + pts[v as usize].1.x) / fine, (gy0 as f32 + pts[v as usize].1.y) / fine) >= 0.0) {
+            what = Lies::Water;
+        }
         for t in ts {
             tris.push(t);
             lies.push(what);

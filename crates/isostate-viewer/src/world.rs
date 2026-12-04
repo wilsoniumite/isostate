@@ -431,14 +431,32 @@ pub(crate) fn grid_at(a: &[f32], gw: usize, gh: usize, x: f32, z: f32) -> f32 {
 /// (`newland::Laid::asked`): a lake is water to whoever asks, as the sea is,
 /// and the lake's bed is under its sheet where nobody sees it.
 pub fn height_at(g: &Ground, x: f32, z: f32) -> f32 {
-    if let Some(one) = &g.one {
-        return one_height_at(g, one, x, z);
+    let h = match &g.one {
+        Some(one) => one_height_at(g, one, x, z),
+        None => {
+            let h = grid_at(&g.hgt, g.gw, g.gh, x, z);
+            match &g.laid {
+                Some(laid) => laid.asked(h, x, z),
+                None => h,
+            }
+        }
+    };
+    if RECORDING.load(std::sync::atomic::Ordering::Relaxed) {
+        ASKED.lock().unwrap_or_else(|e| e.into_inner()).push([x, z, h]);
     }
-    let h = grid_at(&g.hgt, g.gw, g.gh, x, z);
-    match &g.laid {
-        Some(laid) => laid.asked(h, x, z),
-        None => h,
-    }
+    h
+}
+
+/// Whether every height asked is being written down (`record_asked`), and what was asked: for
+/// measuring how far what the rules ask strays from the ground drawn (newland/water_measure.rs).
+static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ASKED: std::sync::Mutex<Vec<[f32; 3]>> = std::sync::Mutex::new(Vec::new());
+
+/// Start (or go on) writing down every height `height_at` is asked, or stop; either way, what was
+/// asked since the last call: each spot and the height told.
+pub fn record_asked(on: bool) -> Vec<[f32; 3]> {
+    RECORDING.store(on, std::sync::atomic::Ordering::Relaxed);
+    std::mem::take(&mut *ASKED.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 /// The height told on the one ground (`newland::one_ground`): the mesh's own surface; under the

@@ -223,6 +223,11 @@ impl Laid {
         }
     }
 
+    /// The ground as laid through the core's nodes at a spot, in metres, between the vertices.
+    pub fn metres_grid_at(&self, x: f32, z: f32) -> f32 {
+        crate::world::grid_at(&self.metres, self.gw, self.gh, x, z)
+    }
+
     /// The vertex grid's size.
     pub fn dims(&self) -> (usize, usize) {
         (self.gw, self.gh)
