@@ -958,8 +958,13 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
                 }
                 v
             });
-            // (over the hands counted by age: who works)
-            let hands = at("work_hands", y);
+            // (over the hands counted by age: who works; with the game's people off, which
+            // keeps no count, an old country's share of the people, as `who_works::hands`)
+            let hands = if st.series.index.contains_key("work_hands") {
+                at("work_hands", y)
+            } else {
+                crate::who_works::old_country(&r.params) * at("pop", y)
+            };
             b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / hands);
         }
     }
