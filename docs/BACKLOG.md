@@ -47,8 +47,11 @@ What is out in the night of 3 to 4 December 2026. Every piece of the table of 26
 | A globe of our own, stage 4a: water and wear at 500 m (the planet worn by rain and rivers, lakes and salt lakes, rock bared, water that lines up, time and memory at 500 m) | beside the order: on stage 3's branch | `night/g-globe-4a` | built 4 Dec (1414d33, passed); stage 4c's branch holds it and lands in its place |
 | A globe of our own, stage 4b: ice and the sea's past (ice ages that carve U-shaped valleys, scoured lakes and fjords; till, moraines, outwash and loess; the sea's fall and the valleys it drowned; coasts that crinkle) | beside the order: on stage 4a's branch | `night/g-globe-4b` | built 4 Dec (50b2907, passed); stage 4c's branch holds it and lands in its place |
 | A globe of our own, stage 4c: rivers that wander, ice read at 500 m, one climate through the wear | beside the order: on stage 4b's branch | `night/g-globe-4c` | built 4 Dec (0ce4a87, passed); landing now as batch globe-4c in place of 4a's and 4b's branches, and brings stages 4a to 4c on top of stage 3 |
-| A globe of our own, deep time A: the land's shape from its history (rivers wear every era of the plates, the rock stays stage 3's) | beside the order: on the deep-time study's branch, which holds 4c | `night/g-globe-deep-a` | building (brief `.claude/night/briefs/globe-deep-a.md`); 4c's branch may land before it. The study's branch `night/g-globe-deep-study` never lands |
-| A globe of our own, stage 5a: the played area handed over, inside the crate (laid flat onto the core's grid with every field the core reads, checked; 5b's plan with the core files it touches) | beside the order: on stage 4c's branch | `night/g-globe-5a` | building (brief `.claude/night/briefs/globe-5a.md`), beside deep time A in other files of the crate |
+| A globe of our own, deep time A: the land's shape from its history (rivers wear every era of the plates, the rock stays stage 3's) | beside the order: on the deep-time study's branch, which holds 4c | `night/g-globe-deep-a` | built (06c470f, every check passed; deep time on by default); it holds 4c and lands in its place, and deep time B's branch holds it. The study's branch `night/g-globe-deep-study` never lands |
+| A globe of our own, deep time B: ranges that rise while they wear, the shelf smooth, the books closed, and the rock laid from its history | beside the order: on deep time A's branch | `night/g-globe-deep-b` | building (brief `.claude/night/briefs/globe-deep-b.md`, about fourteen hours); I merge 5a2 into the deep line when both are built |
+| A globe of our own, stage 5a: the played area handed over, inside the crate (laid flat onto the core's grid with every field the core reads, checked; 5b's plan with the core files it touches) | beside the order: on stage 4c's branch | `night/g-globe-5a` | built (1a86914, every check passed; 36 tests pass); stage 5a2's branch holds it and lands in its place |
+| A globe of our own, stage 5a2: the hand-over mended before the core reads it (no cut deeper than 50 m, the area chosen on the worn land, north up, the frontier's fields, 5b's plan rewritten) | beside the order: on stage 5a's branch | `night/g-globe-5a2` | building (brief `.claude/night/briefs/globe-5a2.md`), beside deep time A in other files of the crate |
+| Water and ground, a probe: pictures of today's seam and trench, every query of the ground listed, a design for one ground that the drawing and the rules both read, and its prototype behind a setting (her note of 4 December) | beside the order; the core's part on paper, for the managing session to time | `night/g-water-ground` | building (brief `.claude/night/briefs/water-ground.md`, about ten hours); nothing lands until she and Lexi have seen it |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); then the car, no longer blocked by a new good (the blocker of 26 November is gone as of 968d271 on `night/g-new-good-zero`: a good with nothing making it moves nothing, wherever it is written).
 
@@ -704,7 +707,43 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
   - **A, the land's shape,** started the same day on `night/g-globe-deep-a` from the study's branch (brief `.claude/night/briefs/globe-deep-a.md`, about eight hours). The heights come from deep time, 4a's uplift shortcut goes with it, and the rock stays stage 3's columns, so the coal does not suffer while B is built. It is on by default only if 6 of 8 played areas keep coal and iron and it adds under 20 s.
   - A also checks whether the study's lakes were partly the pits that carrying the land from era to era breaks into it. If they were, the gain is smaller than it looks.
   - **B, the rock from its history,** comes after A: the sea by volume, platform seas, forelands (where the coal comes from), erodibility from the cover, the columns laid from the wear, and stage 3's thickness rules retired. About fourteen hours by the study's reckoning.
+- **Stage 5a built** (4 December, 1a86914 on `night/g-globe-5a`; the table of fields, the numbers and 5b's plan are in docs/designs/globe.md, "Stage 5a"):
+  - the played area is laid onto the core's grid of 120 by 84 cells of 2 km (nodes of 500 m) in a fifth of a second, with every field the core reads: heights and the sea, the seven rocks, the nine riches within reach, rivers and lakes routed again on the grid, and each cell's climate by month;
+  - on seeds 1 to 8 the water lines up, no planet cell is lost, coal and iron come through at 0.996 to 1.020 of the planet's, the land keeps to 0.15 points and the coast to 0.95 to 1.03 of its length;
+  - its view, and mine: the core draws the globe's river courses and does not route its own, since those valleys were carved by those rivers and the core's meanders only move the drawn line;
+  - what looks wrong: slots up to 415 m deep where the planet's ways are cut into the grid; the frame's edge is land on 42 to 64 per cent of its length; the search promises climates the wear then changes (lowland jungle on seed 7 from 6.7 per cent to 0.5); north lies to the frame's left.
+  - **5b's plan, for the managing session:** the switch `LandParams::globe`, born off; an adapter `globeland.rs`; `make_water` split so that its second half draws any routing; the frame's edge as a frontier. Core files: `Cargo.toml`, `lib.rs`, `landform.rs`, `params.rs`, `globeland.rs` (new), `landwater.rs`, `landcells.rs`, `sim.rs`, `landfall.rs`, `save.rs`, docs/rules/land.md and the tests; in the viewer `island_map.rs`, `newland/on_islands.rs` and the compass. About 9 to 10 hours, the frontier the least sure. 5a2 rewrites it for north up.
+- **Stage 5a2** started the same day on `night/g-globe-5a2` from 5a (brief `.claude/night/briefs/globe-5a2.md`, about three hours), in `flat.rs`, `area.rs` and their example and test, beside deep time A:
+  - no cut deeper than 50 m;
+  - the area chosen on the worn land, with its climate;
+  - north up, the frame portrait (84 by 120) when the globe is on (my decision: a player reads a map north up, and the sun, the wind and the compass stay right with no translation kept for ever);
+  - the frontier's fields (the edge's nodes, the rivers in and out);
+  - the pictures' rivers at the core's threshold.
+  - The frontier is 5a's answer and mine: the frame's edge is wilderness the game does not enter, as von Thünen's isolated state was a plain ringed by wilderness.
+- **Deep time A built** (4 December, 06c470f on `night/g-globe-deep-a`, on by default; the numbers are in docs/designs/globe.md, "Deep time A"):
+  - seeds 1 to 8, 4c against A: the land's mean 862 to 687 m (Earth about 840), its median 649 to 475 (Earth about 450); sedimentary rock at the surface 57 to 68 per cent, gneiss 26 to 15; land near coal 2.4 to 3.7 per cent; played areas with coal and iron 7 of 8 to 8 of 8; no fault of the water; 10 to 17 s added;
+  - the study's lakes were not the old land's: with the carrying's pits filled, lakes stay at 0.58 per cent and closed basins go from 2.2 to 3.1 (unfilled, 0.97 and 3.6); much of the rest was hollows among knobs the 2 km wear leaves, so the 500 m wear is now handed the land's shape over 6 km and cuts its own valleys;
+  - new knobs "Deep time" (0 to 2) and "Stiff crust" (0.25 to 3). A knob for the rock's softness would repeat "Deep time": in the wear a softer rock and a longer time are one number;
+  - what looks wrong: the young ranges are gone (1,177 m with 87 m of relief, against 4c's 2,007 and 169; seed 8's worn to lowland), because an era's thickening arrives in one lump and nothing lifts the land through the last 16 Myr; the shelf shows stairs of 2 km; 7 to 14 per cent of each era's wear leaves the books; uplands the 500 m wear does not reach stay smooth.
+- **Deep time B** started the same day on `night/g-globe-deep-b` from A (brief `.claude/night/briefs/globe-deep-b.md`, about fourteen hours), in this order:
+  - ranges that rise while they wear: an era's thickening through its steps, today's belts rising through the last 16 Myr, the knob "Young ranges" live again;
+  - the shelf smooth, and the wear's books closed;
+  - the rock from its history behind `deep.rock`: the sea by its water's volume, platform seas, forelands with their coal, cover softer than basement, the columns laid from the record. It is the default only if 6 of 8 played areas keep coal and iron.
+  - When 5a2 is built I merge it into the deep line, so that one globe branch holds everything for the managing session to land.
 - **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. (Stage 3 has since weighed the marks and raised the islands, and stage 4a mended the seam.) 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
+
+## Water and ground (her note of 4 December)
+
+Her words are at the foot. A probe is building.
+
+- **What she and Lexi see:** a seam between the narrow rivers and the wide water, and wide rivers hamstrung by the grid. Water that lines up is what Lexi has raised most (her notes 47, 69, 96, 97, 102, 108).
+- **What is so** (my reading of the code): rivers are ribbons laid on the core's lines, and under each every vertex of the ground's 250 m squares near the water is brought down to it (`newland/ground.rs`, `bed`): a trench of 250 to 500 m whatever the river's width. The sea, the tideways and the lakes are sheets whose shore is wherever the mesh dips under the level. Each ribbon stops where a sheet begins, at the tide and at a lake, and that is the seam. The viewer moves the core's line (its bends damped, Lexi 21) and puts it back wherever a way would cross it differently (`keep_crossings`): two truths kept in step.
+- **My proposal:** one outline for all inland water, river, estuary, lake and sea joined in one shape, and the ground cut to fit its banks. The risk I named, which she shares: roads, houses and carts ask the regular grid how high the ground is, and at a cut bank they would disagree with the ground drawn.
+- **The probe** (started 4 December, `night/g-water-ground`, brief `.claude/night/briefs/water-ground.md`, about ten hours, build only):
+  - pictures of today; every place that asks the ground's height or water, or shapes a river or a shore; today's measures, the road's among them;
+  - a design weighing at least three whole designs, around my leans: one ground that the drawing and every rule read (a base through the core's nodes, with features laid on it, each with its cross-section: water now, and later roads, railways, canals and the brush, which is "One cost of ground" made visible); the core owning water's shape; the mesh fitted to the features' edges first, a finer mesh near the camera when needed; water at its true width up close;
+  - a prototype on one island behind a setting, with before and after pictures and the road's measure near nought by construction;
+  - the core's part on paper with its files named, for the managing session to time against the order toward a stable core.
 
 ## Towards a release (26 November)
 
@@ -1359,3 +1398,13 @@ After the answer (reasonable as a cause and not as a target; a falling wage make
 > i mean, womens rising earning was because they were entering the workforce, and I'm wondering if they were forced into the workforce by a changing w/r
 
 Answered: partly, from 1973 on (the added worker, the two-income trap), and not the start in the 1950s and 1960s, which was pulled. Measured the same evening (people-1b) and filed under Waiting on Stella, the study of people's question on a home's cost.
+
+**4 December 2026, on rivers.**
+
+> Right now me and Lexi both agree rivers don't quite work well. There's the seam between the 2d rivers and the wide rivers, and the fact that the wide rivers are really hamstrung by the grid. Thoughts?
+
+After the answer (one kind of water drawn as outlines, the ground cut to fit its banks, and the worry that roads ask the ground on another grid):
+
+> Start that probe. And think outside the box, I want this done well, even if it takes time or requires more changes to the core. Your road worry worries me too.
+
+Filed above as "Water and ground (her note of 4 December)". The probe was started the same day.

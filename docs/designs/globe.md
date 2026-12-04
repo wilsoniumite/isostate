@@ -686,6 +686,281 @@ Two new knobs (the table under "Knobs for players"). "Deep time" (`deep_time`, 0
 
 `tests/same.rs`: `no_deep_time_is_stage_4c` makes seeds 2 and 6 with deep time off and finds the plates', the rock's and the wear's fingerprints those of stage 4c's branch (0ce4a87) built on its own; `the_same_deep_time_whatever_the_threads` makes and wears seeds 1 and 6 with deep time in one, five and sixteen threads and finds the three fingerprints the same: every sum of its books and spreads is taken in the cells' order (the sea's water was a parallel sum and is now taken in order). The earlier stages' pinned tests now set deep time off. `tests/deep.rs`: the books within 1 per cent; the pits filled (fewer hollows after the fill than carried, none left with the cap lifted); the last era's 34 Myr; no uplift of young ranges with deep time on; and the spread against the plates' blur.
 
+## Stage 5a: the played area handed over
+
+Built on 4 December 2026, in `src/flat.rs`, inside the crate: nothing in the core was touched. `flat::hand_over(&Planet, &Worn, &Area, &Frame) -> Flat` lays the played area of a worn planet onto a regular grid of the core's size, `Frame::CORE`, 120 by 84 cells of 2 km with four nodes of 500 m to a cell's side (480 by 336 nodes), as plain numbers and plain structs of the crate's own: the crate still depends on no crate of ours. `Flat::faults` checks that the water lines up, `flat::kept` measures what came across, and the example `flat` prints both for any seeds and draws the area as the core would see it (`--pictures 3,8 --out DIR`).
+
+### How the area is laid down
+
+- **Turned a quarter.** The area the search finds is 240 km north to south by 168 east to west; the core's map is 240 across by 168 down. The area is laid with its north to the frame's left (`Flat::north` = (-1, 0)) rather than the core's map stood on its side, so the core's W and H, its pictures, saves and the viewer's camera stay as they are. The map from the frame to the sphere is the area's own azimuthal equidistant one (`Area::point`, and its inverse `Area::flat`, new).
+- **Ground, sea, rock, ice and cover** at a node are those of the planet's cell its middle lies in, not an average, so that a lake's water is level and the ground stands at the water's surface away from the lakes, as on the planet. A planet cell at the defaults is about 460 m across, a node 500 m, so a node is one cell, now and then a cell is read twice or skipped (below).
+- **Riches** are each node's mean over sixteen points spread across it, each point the planet's cell it lies in, and each cell's nine riches read from its smooth column at its worn depth as `Worn::within` reads them (300 m; oil and gas 2,000 m). Every planet cell in the frame is read by at least one point (none lost on any seed), and the amount over the area is kept to the edge's sampling.
+- **The water is routed again** on the flat grid by a priority flood, seeded from the sea, the closed lakes and basins, and the nodes on the frame's edge where the planet's water leaves it within 64 steps. Each node's way down is the planet's own where a neighbour popped before it lies on the planet's way down from its cell (up to eight steps on), else the steepest such neighbour. A receiver is always popped first, so no loops; the filled surface never rises in the order popped, so no river climbs. A lake is each 8-connected piece of a planet lake on the grid; its outlet is the first node of its dry rim the flood came in by, and its nodes are led across it to the outlet; a piece the flood came into from its own node on the frame's edge is led to that node.
+- **The planet's ways cut in.** A planet cell's way down often runs corner to corner across the turned grid, and on the flat grid the two nodes beside that corner then dam it: in the first try, 1,386 dry nodes of seed 3 (on a coarser planet, n 128) had to be raised to the water's surface, by up to 422 m. Now each of the planet's steps between two cells in the frame is burned in as a line before the flood, and a node on the line the water could not step past (by its eight neighbours) is cut to the upper cell's water (`Flat::cut_m`). The same then raised 13 nodes, by at most 23 m; at the defaults 2 to 35 a seed (below).
+- **Discharge** is the planet's runoff (its density, `water_mm` on the worn climate, read at each node), less a lake's evaporation, gathered again down the flat ways, plus the planet's discharge of every cell outside the frame that runs into a cell inside it, at the node holding that cell's middle. So water is kept by construction, and the planet's discharge at each river node is a check, not an input.
+- **Rivers as lines** are traced on the flat routing as the core traces its own (`landwater::make_water`: each line from a source up the largest donor, ending at the sea, a lake, another river, a closed basin, or the frame's edge), with each point's discharge, width and depth (the planet's hydraulic geometry, 4 Q^0.5 and 0.3 Q^0.4; the core draws 11 Q^0.5) and the water's level, which never rises downstream.
+- **Climate** per cell (2 km), read at the cell's middle and brought to its mean ground by the lapse rate (`area::months_here`): each month's temperature and rain, the runoff (rain less Thornthwaite's evaporation, where more: the planet's rule), and the Köppen class.
+
+### Every field the game reads, and what fills it
+
+The core makes its land in `landcells::generate_land` (from `sim.rs`, `init_state`): `landform::draw_design` (the island's plan), `build_relief` (the eroder), `landwater::make_water`, `landcells::make_world`. The game reads the `World` and its `Landform`; nothing else of the land. "Core rule" means the core's own rule, run as now on what the globe gives.
+
+| core field | type | units | made in | the globe's field that fills it |
+|---|---|---|---|---|
+| `World::land` | bool per cell | | `make_world`: half the cell's nodes dry, one island kept, inlets narrower than a cell made land | core rule over `Flat::sea` and `Flat::lake` |
+| `World::h` | f64 per cell | 0 to 1 of `h_ref` (m) | `make_world`, mean dry ground | `Flat::ground_m` / `h_ref` |
+| `World::terrain` | u8 per cell | plains, hills, mountains | `make_world`: above 380 m or relief over 260 m | core rule over `ground_m` |
+| `World::down`, `acc` | i64, f64 per cell | cell, cells | `make_world`: the way of each cell's largest stream | core rule over `Flat::rcv`, `q` |
+| `World::river`, `navigable` | bool per cell | | `make_world`, from the flow | core rule over `Flat::q` |
+| `World::coast` | bool per cell | | `make_world` | core rule over `land` |
+| `World::fertility`, `pasture`, `forest_pot` | f64 per cell | 0 to 1 | `make_world`: height, slope, year's rain, soil by rock, silt, flood plain, marsh | core rule over `ground_m`, `core_rock`, `laid_m`, the sum of `rain_mm` |
+| `World::rock`, `clay` | f64 per cell | 0 to 1 | `make_world`: by rock and slope | core rule over `core_rock` |
+| `World::coal` | f64 per cell | 0 to 1 | `make_world`: the design's coal field, its seam's depth against the wear | `Flat::riches[Coal]` (0 to 255 grade within 300 m), summed over the cell and scaled |
+| `World::ore` | f64 per cell | 0 to 1 | `make_world`: the design's ore belts, ironstone in the coal | `Flat::riches[Iron]` the same way |
+| `World::jitter`, `forest0`, `town_sites` | f64, f64, cells | | `make_world`: noise from the design's seeds; the first clearing; town sites from the fields | core rule (its seed noise kept) |
+| `Landform::height` | f32 per node | m against the sea; a lake's bed | the eroder, the lakes carved, the sea let in | `Flat::ground_m` (with `cut_m` in it) |
+| `Landform::rock` | u8 per node | `landform::ROCK_*`, seven | the design's strata, worn | `Flat::core_rock` (`Rock::core_rock`, stage 3) |
+| `Landform::lake_id`, `lakes` | u16 per node; level, area, depth, middle, outlet, outflow | m, km², m, cells, m³/s | `make_water`: hollows of 0.75 km² and more kept | `Flat::lake`, `Flat::lakes` (all of these, and `salt`) |
+| `Landform::flow` | f32 per node | m³/s | `make_water`: `runoff_months` gathered | `Flat::q` |
+| `Landform::wet` | u8 per node | dry, flood plain, marsh | `wet_ground`: height above the water drained to, the planed floors | core rule over the given routing (the floor from `laid_m`) |
+| `Landform::rivers` | lines of x, y, width, level, flow, braided, end | cells, m, m³/s | `make_water`: traced, smoothed, meandered, eased | `Flat::rivers` (x, y, q, level, end) drawn by the core (below) |
+| `Landform::oxbows` | lines | cells, m | `make_water`'s meanders | core rule |
+| `Landform::outlets` | cell, area, flow | km², m³/s | `make_world` | core rule over the routing |
+| `Landform::wind` | (x, y) | unit | the design | **lacks**: the planet's winds are in its climate, not carried in `Flat`; read only by `rainfall`, which is bypassed, and the viewer's header |
+| `Landform::drowned` | f64 | m | `drown` | **lacks** a number: the planet's sea rose through its glacial phases; for the header only |
+| `Landform::rain` | f32 per cell | mm a year | `rainfall`: the design's wind, height, the island setting `rain` | sum of `Flat::rain_mm` |
+| `Landform::runoff` | f32 per cell and month | mm | `runoff_months`: rain into a soil store | `Flat::runoff_mm` (Thornthwaite, no store: not the same rule) |
+| `Landform::lake`, `shore`, `lake_share`, `estuary`, `discharge`, `basin`, `stream`, `power`, `floodplain`, `marsh`, `wetness`, `slope`, `relief`, `site_kind`, `site` | per cell | | `make_world` | core rule over the above |
+
+What the globe has that the core does not read: each month's **temperature** and the **Köppen class** (the core has no temperature at all); **rock by depth**, the column under each cell, of which the core sees only the top; **seven riches more** than coal and iron (copper, gold, lead and zinc, tin, salt, oil, gas; `Flat::riches` carries all nine); **today's ice** (`ice_m`) and the **loose cover** by kind (loess, till, moraine, outwash: folded into the core's alluvium, vale and band); twenty-one rocks folded to seven; whether a lake is **salt**; the water that **crosses the frame's edge**; and the planet's **past** (each cell's latitude and climate through the eras).
+
+What the core makes for itself and should keep making: **meanders, oxbows, eased bends, braided reaches**, the river cut into the ground under its drawn course, **wet ground** (flood plain and marsh), estuaries and tideways, outlets, town sites, its noise for grain, and every resource field.
+
+What the core makes that the globe replaces, so that 5b bypasses it: the island's **plan** (`draw_design`), the **eroder** (`build_relief`), the **lakes carved** and the **sea let in** (`carve_lakes`, `drown`), the **planed floors**, the **rule for which lakes stay**, **rainfall** and **`runoff_months`**, and the **flow**. And the island's dials `hills`, `rain`, `wander` and `lakes` mean nothing on the globe (the riches' five multiply as before).
+
+### Water lines up
+
+`Flat::faults` holds stage 4a's rules on the flat grid: every land node's water reaches the sea, a closed lake or basin, or the frame's edge, with no loops; a lake that spills does so at one outlet, the lowest point of its rim, and a closed lake (or one cut by the frame's edge) sends no water out; the water's surface never rises downstream and stands on the ground off the lakes; every river goes on into a river, a lake or the sea, or ends where its water ends, and its level never rises. Nothing wrong on seeds 1 to 8 at the defaults.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example flat -- --seeds 1-8 --pictures 3,8 --out DIR`, the defaults, 4 December 2026, on a machine shared with other work. "Water" is `Flat::faults`. Coast is the length of the land's edge with the sea traced along the nodes' sides (500 m each), over the same traced along the planet's cells' sides in the frame. Coal and iron are the amount within 300 m over the area, flat over the planet's cells in the frame. A river node is "within 10%" when its discharge is within a tenth of the planet's at its cell, and "follows" when its way down leads to the planet's way down from its cell. Nodes cut and raised are the hand-over's changes to the ground (above).
+
+| seed | water | hand-over s: clock, one thread | land % flat, planet | coast flat / planet | cells lost | coal, iron flat / planet | river nodes within 10%, follow | river lines (to the edge) | lakes flat, planet | nodes cut (over 50 m), deepest m | raised, most m | edge land % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | none | 0.10, 0.60 | 50.1, 50.0 | 0.973 | 0 of 188197 | 1.0122, 1.0131 | 0.900, 0.952 | 32 (14) | 0, 0 | 1233 (71), 232 | 13, 16 | 53.0 |
+| 2 | none | 0.17, 0.77 | 50.8, 50.8 | 0.975 | 0 of 202907 | 1.0054, 1.0149 | 0.765, 0.851 | 63 (5) | 17, 19 | 2862 (485), 390 | 9, 18 | 64.0 |
+| 3 | none | 0.12, 0.65 | 64.7, 64.7 | 1.005 | 0 of 187555 | 1.0201, 1.0143 | 0.922, 0.941 | 56 (9) | 29, 30 | 1898 (74), 298 | 35, 36 | 62.3 |
+| 4 | none | 0.22, 0.70 | 71.7, 71.8 | 0.948 | 0 of 187417 | 0.9959, 1.0081 | 0.966, 0.972 | 19 (3) | 11, 12 | 1338 (201), 415 | 2, 9 | 64.4 |
+| 5 | none | 0.10, 0.63 | 50.6, 50.5 | 1.034 | 0 of 181329 | 1.0133, 1.0131 | 0.941, 0.950 | 23 (1) | 2, 2 | 1251 (141), 308 | 16, 21 | 52.8 |
+| 6 | none | 0.14, 0.65 | 53.6, 53.6 | 0.957 | 0 of 203443 | 1.0099, 1.0103 | 0.769, 0.791 | 21 (4) | 6, 6 | 2200 (140), 218 | 4, 22 | 48.1 |
+| 7 | none | 0.13, 0.60 | 68.7, 68.8 | 0.952 | 0 of 186320 | 1.0100, 1.0100 | 0.841, 0.851 | 15 (1) | 3, 2 | 1743 (38), 157 | 13, 21 | 58.5 |
+| 8 | none | 0.12, 0.64 | 77.0, 77.1 | 1.016 | 0 of 176697 | 1.0119, 1.0146 | 0.918, 0.930 | 17 (4) | 3, 3 | 1419 (95), 210 | 3, 31 | 42.3 |
+
+Every seed lines up, keeps all its land to a tenth of a point, and reads every planet cell in the frame: none lost, none doubled in the amounts (coal and iron within 0.996 to 1.020 of the planet's, the other six found within 1.00 to 1.10, the largest on a rare one of a few hundred units; no gas lies within reach anywhere). The coast is 0.95 to 1.03 of the planet's. The discharge at the river nodes matches the planet's to a tenth on 77 to 97 per cent of them, its median ratio 1.00 to 1.02; where it does not, the flat way has left the planet's at a bend the turned grid cuts across, and the river runs a node over from the cell the check compares it with. Every lake of the planet in the frame is there but two on seed 2 and one each on seeds 3 and 4 (most likely lakes of a cell or two whose cells no node's middle falls in: there are 176,697 to 203,443 planet cells in the frame and 161,280 nodes), and seed 7's two are three (one cut in two on the grid). Two lakes each on seeds 6 and 7 run out across the frame's edge.
+
+The first run found three faults, mended before these numbers: on seeds 6 and 7 a lake cut by the frame's edge sent water out with no outlet (the flood came into it from a node of its own on the edge; now its water is led to that node), and on seed 8 a lake spilled through the sea (now it spills over the first dry node of its rim the flood came in by, and into the sea or a lake beside it only where the planet's dry outlet fell between nodes: no lake on any seed needs that now).
+
+The climates, in per cent of the land: what the area search promised (the plates' climate on the land before the wear), what the search's own rule reads on the same area of the worn land with the climate the wear ran on it, and what the flat grid holds; and the share of the river lines' length that the core's meanders would move (below).
+
+| seed | lowland A: promised, worn, flat | B | lowland C | river length the core's meanders would move |
+|---|---|---|---|---|
+| 1 | 14.5, 25.2, 25.4 | 51.8, 50.5, 50.5 | 9.2, 11.0, 10.9 | 53.0% |
+| 2 | 12.8, 31.6, 31.7 | 26.5, 26.3, 26.1 | 8.8, 10.5, 10.7 | 22.0% |
+| 3 | 11.3, 13.5, 13.7 | 45.9, 46.0, 46.0 | 9.3, 10.9, 10.9 | 43.0% |
+| 4 | 8.3, 10.0, 10.0 | 66.9, 62.5, 62.6 | 7.5, 8.0, 8.2 | 55.0% |
+| 5 | 16.7, 22.6, 22.6 | 48.7, 52.6, 52.7 | 6.3, 5.3, 5.3 | 19.0% |
+| 6 | 6.1, 12.4, 12.4 | 70.2, 72.3, 72.3 | 5.5, 5.4, 5.5 | 48.0% |
+| 7 | 6.7, 0.5, 0.5 | 79.5, 88.5, 88.4 | 9.3, 10.6, 10.7 | 66.0% |
+| 8 | 9.3, 14.1, 14.1 | 60.7, 67.6, 67.7 | 7.3, 8.1, 8.0 | 56.0% |
+
+The flat grid holds what the search's rule reads on the worn land to a few tenths of a point on every seed: the hand-over keeps the climate. The gap from the promise is the wear's: a worn land is lower, so more of it is lowland, and the climate run on it is not the plates'. Lowland jungle moves most, from 6.7 per cent to 0.5 on seed 7 and from 12.8 to 31.7 on seed 2. The search should be run again on the worn land (5b, risk 4).
+
+### Whose courses the core should draw
+
+The globe's. The core should take `rcv`, `order`, `q` and the lakes as they come and only draw them: smooth the lines, wobble and meander them, cut its oxbows, ease the bends, and cut the ground under its drawn course a few metres down to the water. Four reasons. The globe's valleys were carved by those rivers through 3 Myr of wear, so a course the core routed for itself on the same ground would mostly find them, and where it did not it would run a river off its valley. The hand-over already lines the water up by the rules (no faults on any seed) and keeps the discharge (within a tenth of the planet's on 77 to 97 per cent of the river nodes). The core's own routing would have to flood the globe's closed basins and lakes again by its own rule (0.75 km² kept) and would lose the salt lakes and the inflow across the edge. And the core's meanders move only the drawn line, within a few widths (`landwater::meander`, where a reach carries 1 m³/s or more and falls less than 4 in 1,000: 19 to 66 per cent of the river lines' length on seeds 1 to 8, 43 on seed 3 and 56 on seed 8), so drawing over the globe's courses is what they already do over the eroder's.
+
+The case against, which I weighed: the core's planing of valley floors and its wet ground read its own routing, and the globe's courses on cells of 460 m keep a little of the grid's eight directions (15 per cent of their length, stage 4c). Neither changes the answer: the wet ground runs on any routing, the floor can come from the globe's alluvium (`laid_m`), and the core's smoothing and meanders take the grain out of the drawn line.
+
+### Pictures
+
+`flat-03.png` and `flat-08.png` (the example, `--pictures 3,8`) draw the area as the core would see it, 8 pixels a cell as the core's `land_picture`: relief with rivers and lakes, the seven rocks, coal and iron within 300 m, and the Köppen class of each cell. `side-03.png` and `side-08.png` set each panel beside the core's own island of the same seed at the same scale, drawn by the core's `land_picture` (relief, geology, coal, ore).
+
+What they show. Seed 3's area is a broad lowland plain around a deep bay, desert on the bay's shore (BWh) through steppe to a continental north (to the left: Dfa, the planet's 350 km radius puts 40 degrees of latitude across the area), a range with today's ice and its tarns to the south-west (bottom right) and the coal measures and iron of an old belt in the south-east (top right). The core's own island of seed 3 is ringed by sea, its one ore body and its coal in the middle of the island. Seed 8's is the dry plateau with its scarps, rias on its southern coast (right), coal in small fields along the scarp and next to no iron, and climates from a cool dry-summer coast in the north (Dsb) through desert to savanna in the south. Beside the core's islands the globe's areas have far fewer rivers drawn: the globe draws a river from 2 m³/s (`Wear::river_q`), the core from 0.3 (`LandParams::stream_flow`), and both areas are mostly dry. In 5b the core traces at its own threshold on the globe's flow, so the network will be as dense as the water allows. `zoom-03-mountains.png` shows the range at twice the scale: the rivers lie in their valleys, and a few dark grooves are the cuts (below).
+
+### For stage 5b: the switch
+
+Stage 5a2 rewrote this plan for north up, the area chosen on the worn land, the cuts mended and the frontier carried: its own section, below, is the one to follow.
+
+- **The switch.** `LandParams::globe`, born off, with the globe's `Settings` beside it (`--set land.globe=true`, then any `globe.*` name the crate's `Settings::set` knows). Off, the island is made as now, to the bit; the core's tests and sweeps say so.
+- **The adapter**, a new `crates/isostate-core/src/globeland.rs`: make the planet from the island's seed, wear it, find its area (`area::best`), `flat::hand_over`, and build from the `Flat` what `make_world` takes. A `Relief` with `z` = `ground_m`, `rock` = `core_rock`, `sed` = `laid_m`, `worn` and `coal` left at nothing; a `Design` with the frame's W and H, the seeds for the core's noise drawn from the island's seed, no ore belts and the planet's wind at the area's middle; and a `Water` built by the second half of `make_water` (below) from `sea`, `lake`, `rcv`, `order`, `q`, the lakes, and per cell the year's rain (`rain_mm` summed) and `runoff_mm`. Then `make_world` as now, and after it `World::coal` and `World::ore` from `Flat::riches` (coal and iron, each summed over a cell and scaled so that a seam the core would call good reads as its 0.18 to 1, times the island's `coal` and `ore` dials). It plugs in at `sim.rs`, `init_state`, where `generate_land` is called, and at the viewer's `island_map.rs` and `newland/on_islands.rs`, which draw islands for the new-game screen.
+- **`make_water` split in two** at "height above the water each node drains to": the first half (carve, drown, plane, keep lakes, rain, runoff, flow) stays the island's; the second (`wet_ground`, the rivers traced, smoothed, wobbled, meandered, eased, oxbows, the ground cut under the course) becomes `landwater::draw_water`, called by both. The island's path must stay the same to the bit.
+- **Steps bypassed** with the switch on: `draw_design`, `build_relief` and its eroder, `carve_lakes`, `drown`, the planing of floors, the rule for which lakes stay, `rainfall`, `runoff_months`, the flow; and in `make_world` the coal from the design's coal field and the ore from its belts.
+- **What the game notices.** A different land: not an island but a piece of a continent cut by the frame, its north to the left, with climates from jungle to desert across it, today's ice on the high ground, salt lakes in closed basins, and rivers that run in from beyond the frame and out across it. Coal and iron where the planet's rocks put them. Rain and runoff by month from a real climate, so a dry season shows in the rivers. The island's dials `hills`, `rain`, `wander` and `lakes` do nothing; the five riches' dials work as before. A new game takes the globe's time (below) before its first year.
+- **Risks, the worst first.**
+  1. *The frame's edge is land*: 42 to 64 per cent of it on seeds 1 to 8. The core assumes an island ringed by sea: `make_world`'s open sea is flooded from node 0, a corner, so where the corner is land every inlet becomes land; it keeps one island and drops the rest; the fine grid's neighbours (`Grid::offsets`) step off the frame at its edge; and `landfall::site` and the towns keep 3 cells from it. My answer: the edge is a frontier, wilderness the game does not enter, as von Thünen's isolated state was a plain ringed by wilderness and not an island. Open sea flooded from every sea node on the edge, every piece of land kept, the edge's nodes their own way out, trade by sea only. That touches `landcells.rs`, `landwater.rs` (`open_sea`, the neighbours at the edge), `landfall.rs`, and the viewer wherever it draws the sea round the island.
+  2. *Time*: a planet and its wear take about a minute on all threads of a quiet machine (80 to 150 s on tonight's shared one) and 1.65 GB at the peak, and a save is replayed from its seed (`save.rs`, `Game::begin_with` makes the land again), so loading a save would make the planet again, and the new-game screen draws several islands. Answer: keep each made `Flat` on disk by its seed and settings (a few MB), and make it on a thread behind the screen with its progress shown.
+  3. *The cuts*: the planet's ways cut slots into the flat ground, a few of them over 200 m deep (below). The core's slopes, terrain and rock fields read the cut ground; a notch would read as a gorge. Answer: before 5b, the cut taken from the next node along the line rather than from the upper cell, or the ways sampled at the node's corners.
+  4. *The climates promised*: the area search reads the planet before the wear, the hand-over the worn one, and the lowland jungle moves most (below). Answer: the search run again on the worn land in 5b, or in the wear.
+  5. *North to the left*: the viewer's compass, the wind's direction, sunlight and any text saying "north" read the frame's top as north.
+  6. *The wind*: the core's `Landform::wind` would come from the planet's winds at the area's middle; `rainfall` is bypassed, so only the viewer's header reads it.
+- **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency: our own, no new crate from outside), `src/lib.rs`, `src/landform.rs` (`LandParams::globe` and its settings), `src/params.rs` (if the switch is said there), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea and one island), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour away from the edge), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs`, `src/newland/on_islands.rs` and its compass.
+- **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the edge as a frontier 2 to 3; coal and ore scaled, 0.5; the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 9 to 10 hours, the edge the least sure.
+
+### Time and memory
+
+The hand-over takes 0.10 to 0.22 s by the clock on all threads and 0.60 to 0.77 s on one, on a machine shared with other work (riches 0.04 s, the water 0.07; seed 7's first run 1.75 s when the machine stalled): a few seconds at most, as the brief asked. The planet and its wear before it took 80 to 150 s by the clock in the runs these numbers come from, and up to 640 s in the first run when the machine was most loaded; stage 4c's quiet times put them at about a minute. A `Flat` holds about 90 bytes a node and 150 a cell, some 16 MB; the planet and its wear's peak stays 1.65 GB (stage 4c).
+
+### What looks wrong (stage 5a)
+
+- **Slots where the planet's ways are cut in.** 1,233 to 2,862 nodes a seed, 38 to 485 of them by more than 50 m, the deepest 157 to 415 m (seed 4). Where the planet's water runs corner to corner past a high node, that node is cut to the upper cell's water: a slot one node wide through a spur, which the core would read as a gorge. A better cut takes the level from the line between the two cells and widens the slot where it is deep, or reads the planet's ways at the nodes' corners. Not done: the water lines up, and 5b can read `cut_m`.
+- **The frame's edge is land,** 42 to 64 per cent of it on every seed, and 1 to 14 river lines a seed end there; 5 to 226 m³/s run in across it. The core assumes an island (5b, risk 1).
+- **The climates promised are not the climates there** (above): lowland jungle 6.7 to 0.5 per cent on seed 7. Not the hand-over's doing; the search reads the land before the wear.
+- **Dry nodes the flood still raises,** 2 to 35 a seed, by up to 36 m: hollows on the flat grid the cuts did not reach, filled flat to their spill, as the planet's own flats are.
+- **The discharge leaves the planet's** on up to a quarter of the river nodes on seeds 2 and 6 (within a tenth on 0.77 of them), where the flat ways follow the planet's on only 0.79 to 0.85: a river a node over from the cell it is compared with.
+- **Aw and Dfb are near alike in the pictures' key** (the usual colours, Beck and others 2018): on seed 8's sheet the savanna coast and a continental strip read as one.
+
+### The same planet every time
+
+`tests/same.rs`: `the_same_hand_over_whatever_the_threads` lays a small worn planet's area flat in one, five and sixteen threads and finds `Flat::fingerprint` the same (every node's cell, ground, ice, cover, cuts, rocks and riches, the water's ways, discharge and lakes, the rivers' lines, each cell's climate). `tests/flat.rs`: `the_area_handed_over_keeps_the_planet` does the checks above on seeds 1 and 3 of a small planet: no faults, no cell lost, coal and iron within 3 per cent, the land within 2 points and the coast within a quarter, the climates the search promised present, water leaving the frame.
+
+## Stage 5a2: the hand-over mended before the core reads it
+
+Built on 4 December 2026, in `src/flat.rs` and the example and test beside it: nothing in the core or the viewer was touched, and no run of the game moves. Stage 5a left four things that would cost more to mend once the core reads the hand-over: slots cut through spurs, an area chosen on land the wear then changed, north to the left, and the frame's edge said nowhere. All four are mended here.
+
+### The cuts
+
+Stage 5a laid each of the planet's steps of water, from a cell to the next, on the frame as a straight line and cut every node on it the water could not step past to the upper cell's water. That made slots a node wide through spurs: 1,233 to 2,862 nodes a seed, 38 to 485 of them deeper than 50 m, the deepest 157 to 415 m. Most of those cuts were for nothing. The planet's cells (about 460 m) are smaller than the nodes (500 m), so a sixth of them lie under no node's middle; a straight line from such a cell's middle starts on a node of some other, higher cell, and 5a cut through it though no water of its own came that way.
+
+The rule now (`Cuts::DEFAULT`, in `hand_over`):
+
+1. **Only the cells the grid holds take part.** From each planet cell some node is read at, the planet's chain is followed down to the next such cell, or the sea, or out of the frame (then any node of the frame's edge will do), past the cells between that no node holds.
+2. **The path that needs the shallowest cut.** Among the nodes within a node and a half of that chain, the path from a node of the upper cell to a node of the lower is found whose deepest cut is least, then whose lowering in all is least, then the shortest.
+3. **Read again before cutting.** A node on the path that stands too high is read at another of the planet's cells that lies under it (one of its sixteen points, as the riches read them): the highest whose water lets the water pass. That is no cut: the node's square holds part of the valley's own cell, and the node now stands on it (`Flat::reread_m`). Only what is left is cut (`Flat::cut_m`).
+4. **No node lowered by more than 50 m**, read again and cut together. Where the path needs more, it is cut 50 m, and the flood fills the hollow left behind it to its spill (`Flat::raised`), as the planet's own flats are filled.
+
+Stage 5a's rule is kept as `Cuts::STAGE_5A`, to draw what it did; `hand_over_with` takes any `Cuts`, and `--compare-cuts` in the example lays the same area by five rules side by side.
+
+What is left after the first two steps sits where the planet itself is that steep: a valley one cell wide across the grid's diagonal, its walls falling 150 to 650 m in one cell (the example prints, for the deepest, the fall from the node's cell to its lowest neighbour, and it is always a little more than the cut). On nodes of 500 m such a valley can only be a notch or a plug; with the cap it is a plug. The plugs are small, 1 to 21 nodes each, but up to 330 m deep (seed 1). The water still lines up with no faults, every cell is read, and the discharge keeps to the planet's better than in 5a, because reading again puts the rivers' nodes on the rivers' own cells.
+
+Each seed's area laid by 5a's rule and by this one (`--compare-cuts`; the same area, chosen on the worn land, north up). Lowered: the nodes cut or read again, those by more than 50 m, the most in metres. Raised: the dry nodes the flood lifts, and the most. The rivers: the share of river nodes whose discharge is within a tenth of the planet's cell's, and the share whose way follows the planet's.
+
+| seed | 5a: lowered, over 50 m, most | 5a2: lowered (of them cut), over 50 m, most | 5a: raised, most | 5a2: raised, most | rivers within a tenth, 5a and 5a2 | follow, 5a and 5a2 |
+|---|---|---|---|---|---|---|
+| 1 | 3,359, 265, 410 | 696 (106), 0, 50 | 24, 59 | 257, 332 | 0.79, 0.91 | 0.84, 0.96 |
+| 2 | 4,004, 611, 406 | 772 (191), 0, 50 | 22, 103 | 332, 189 | 0.82, 0.92 | 0.84, 0.93 |
+| 3 | 3,038, 244, 337 | 631 (84), 0, 50 | 15, 28 | 130, 127 | 0.79, 0.90 | 0.86, 0.98 |
+| 4 | 1,564, 128, 449 | 334 (49), 0, 50 | 73, 7 | 240, 109 | 0.91, 0.95 | 0.94, 0.98 |
+| 5 | 3,827, 296, 199 | 660 (108), 0, 50 | 14, 18 | 175, 83 | 0.80, 0.91 | 0.81, 0.92 |
+| 6 | 2,226, 351, 419 | 430 (107), 0, 50 | 20, 109 | 306, 180 | 0.90, 0.96 | 0.92, 0.97 |
+| 7 | 1,863, 69, 220 | 422 (23), 0, 50 | 10, 14 | 82, 170 | 0.87, 0.95 | 0.90, 0.99 |
+| 8 | 1,170, 52, 205 | 247 (17), 0, 50 | 5, 15 | 74, 97 | 0.92, 0.98 | 0.93, 0.99 |
+
+On every seed by both rules no faults in the water; by 5a2's, every planet cell in the frame read by some node or point (none lost), the hand-over 0.13 to 0.26 s by the clock. Five rules were tried on each seed: 5a's line; the chain with no cap; the chain read again with no cap (the rivers best, but nodes lowered up to 250 m); the chain capped at 50 m with no reading again (the rivers no better than 5a's); and the one chosen. Reading again is what makes the rivers follow; the cap is what keeps the land whole; the chain is what drops the cuts for nothing. The plugs are the price: 7 to 38 nodes a seed raised more than 50 m.
+
+### The area chosen on the worn land
+
+`flat::played(&Planet, &Worn) -> Option<(Area, Holds)>` runs the area search (`area::best`, unchanged) on the worn land with today's ice on it, and on the climate the wear ran on that land. 5b's adapter calls this one function. The example and the test use it; the other examples still choose on the planet before the wear, as they did.
+
+The area moves a long way: the worn land's best area is another place on every seed, 318 to 1,040 km from the one chosen before the wear. That is no fault of either search. The wear lowers the land and the climate run on the lower land is not the plates', so the place that held the most of the least of lowland jungle, desert and temperate lowland is a different place. What it promises is now what the flat grid holds, within a point on every seed (below: lowland A, B and lowland C in per cent of the land, promised and flat, and the largest gap). On seed 7, where 5a promised 6.7 per cent of lowland jungle and laid 0.5, the promise and the grid now agree.
+
+| seed | moved, km | lowland A, promised and flat | B | lowland C | the largest gap, points |
+|---|---|---|---|---|---|
+| 1 | 1,040 | 9.9, 10.2 | 70.5, 70.3 | 12.1, 12.2 | 0.3 |
+| 2 | 318 | 20.6, 20.7 | 35.4, 35.5 | 16.8, 16.9 | 0.1 |
+| 3 | 736 | 16.1, 16.0 | 56.1, 56.1 | 14.6, 14.9 | 0.3 |
+| 4 | 633 | 10.3, 10.5 | 57.3, 57.3 | 8.3, 8.4 | 0.2 |
+| 5 | 828 | 12.3, 12.3 | 52.6, 52.4 | 12.4, 12.3 | 0.2 |
+| 6 | 505 | 12.8, 12.6 | 51.0, 51.0 | 8.9, 9.0 | 0.2 |
+| 7 | 951 | 10.6, 10.6 | 67.3, 67.4 | 10.7, 10.8 | 0.1 |
+| 8 | 1,027 | 14.5, 14.6 | 62.9, 62.8 | 13.7, 13.9 | 0.2 |
+
+The gaps left are the frame's: the search reads the planet's cells within the area's rectangle, the grid reads them at nodes, and a cell on the edge counts in one and not the other. Moving 318 to 1,040 km on a planet of 350 km's radius (2,200 km round) is a seventh to nearly half of the way round: the two searches pick different coasts, not the same place nudged.
+
+### North up
+
+The hand-over's frame is now the core's map stood on its side: `Frame::CORE_GLOBE`, 84 cells across by 120 down, the same cells of 2 km and nodes of 500 m (336 by 480 nodes), and `Frame::default()`. The area lies on it as it lies on the planet, north up (`Flat::north` = (0, -1)), so the sun, the wind, the compass and every "north" in the game are right with no turning. `Frame::CORE`, the core's 120 by 84 with the area turned a quarter, still works (the test lays seed 1 on it). The core's W and H are settings already.
+
+What in the core and the viewer assumes a landscape map or 120 by 84, read on 4 December 2026 and changed nowhere:
+
+| place | what it assumes | what 5b does | hours |
+|---|---|---|---|
+| `params.rs` (W 120, H 84) | the only literal 120 and 84 in the core, the viewer and the generators | the switch sets W 84, H 120 itself, where `land.globe` is read, so a saved game (replayed from its rules and its `--set` lines, `save.rs`) gets the same frame | 0.25 |
+| the viewer's `island_map.rs` (the new-game screen's map, 360 by 252 pixels) | one scale across (360 / W) and another down (252 / H): a portrait map would be squashed to half its height | one scale, the smaller, and the map centred in the picture; `start_page.rs` sizes the picture from the same two numbers | 0.5 |
+| the opening view (`main.rs`, the land's bounds) and the standard pictures (`shots.rs`) | nothing: both frame the land's bounds, the distance the larger of its width and 1.5 times its depth | look at the pictures; perhaps a nearer start, since a portrait land opens further out (189 cells against 126) | 0.5 |
+| text that says where (`note.rs`, `pick.rs`: "km east and km south of the north-west corner", bearings), the sun's direction | north at the top of the map | nothing: right with north up (wrong had the area been turned) | 0 |
+| `landfall.rs`, the sea's floor beyond the map, the camera's bounds, `newland` | W and H as numbers | nothing for north up (the frontier is its own risk, below) | 0 |
+| tests and sweeps | `tests/atlas_ideas.rs` sets its own 48 by 36; golden tests and sweeps run the game's rules, switch off | nothing | 0 |
+| a minimap | there is none | | 0 |
+
+About an hour and a half in all, well under three: so north up is the hand-over's default and 5b's plan below is written for it, and 5a's risk 5 (north to the left) is gone.
+
+### The frontier
+
+5a found the frame's edge is land on 42 to 64 per cent of its length, and the answer for 5b stands: the edge is a frontier, wilderness the game does not enter, as von Thünen's isolated state was a plain ringed by wilderness. The `Flat` now carries what 5b needs for it, in `Flat::frontier` (`Frontier`):
+
+- `nodes`, every node of the frame's edge once, clockwise from the top-left corner, and `kind`, each `EDGE_SEA`, `EDGE_LAKE` or `EDGE_LAND` (`Frontier::land_share` counts the lakes as land);
+- `inflow`, the water that runs in from beyond the edge: each node where it comes in (the planet's discharge of every cell outside the frame that drains to a cell inside, at the node holding that cell's middle, as 5a gathered it), its nearest node of the edge, its discharge in m³/s, and the river line it starts, if any;
+- `outflow`, the water that runs out: each node of the edge whose water leaves the area (`END_EDGE`), its discharge and its river line.
+
+The pictures draw it: a dark dashed band along the edge where it is land, a green square where water of 0.3 m³/s or more runs in and a red one where it runs out, larger for more.
+
+On seeds 1 to 8 (1,628 nodes of edge on every seed; the water in and out in m³/s, with the nodes of 0.3 m³/s or more):
+
+| seed | land, per cent of the edge | lakes on it, nodes | in: m³/s, nodes of 0.3 or more, the most | out: m³/s, nodes of 0.3 or more, the most |
+|---|---|---|---|---|
+| 1 | 63.0 | 3 | 202.6, 32, 80.4 | 87.6, 11, 60.6 |
+| 2 | 62.9 | 0 | 290.4, 23, 73.9 | 15.9, 8, 3.8 |
+| 3 | 44.5 | 0 | 132.8, 18, 23.2 | 155.4, 16, 53.5 |
+| 4 | 48.8 | 0 | 104.2, 11, 43.4 | 139.1, 16, 62.0 |
+| 5 | 50.4 | 0 | 72.4, 18, 40.2 | 22.5, 9, 5.6 |
+| 6 | 45.4 | 1 | 68.6, 12, 21.4 | 61.4, 8, 32.5 |
+| 7 | 56.8 | 0 | 75.0, 10, 44.9 | 30.3, 14, 5.5 |
+| 8 | 42.4 | 0 | 35.0, 16, 14.0 | 29.2, 20, 5.5 |
+
+A river of 40 to 80 m³/s running in across the frontier, as on seeds 1, 2, 4, 5 and 7, is a large river: the core's islands have none so big. 5b should draw such a river's line from the edge and give it a name of its own.
+
+### The pictures' rivers
+
+The pictures now draw the rivers from 0.3 m³/s, the core's least stream (`LandParams::stream_flow`), so that they sit fairly beside the core's islands: `Flat::rivers_at(q, &Wear)` traces the lines again at any threshold, as the core traces its own (`Flat::rivers` stays traced at the planet's 2 m³/s, for the checks). `--river-q 2` draws as 5a did. Savanna (Aw), near alike the continental Dfb in the usual colours, is drawn violet.
+
+### Pictures
+
+`flat-03.png` and `flat-08.png` (the example, `--pictures 3,8`) draw each area north up as the core would see it, 8 pixels a cell, in the four panels of 5a, the rivers from 0.3 m³/s and the frontier over them. `side-03.png` and `side-08.png` set each panel, half size, beside the core's own island of the same seed (the core's `land_picture`: relief, geology, coal, ore). `atlas-1-8.png` (`--atlas`) has every seed's area, relief and rivers, small. `zoom-03-before.png` and `zoom-03-after.png` (`--zoom auto`) show 36 cells of seed 3 about 5a's deepest cut, by 5a's cuts and by these, the nodes lowered 10 m or more tinted red and those raised tinted blue.
+
+What they show. Seed 3 is a coast running north and south with a dry plateau inland to the south-west and a rough range below it; seed 8 lies at 19 degrees south, a long coast to the west, tropical in the north, a desert plain in the middle crossed by rivers from the wetter hills inland, temperate in the south. Beside the core's islands both are larger in land, rougher in the hills and drier, and the frontier runs down a whole side. Seed 3's close view: 5a's cuts are red specks all over the range, nodes notched through every spur; with 5a2's they are a few, most along the rivers' own lines, and a few blue plugs where a canyon was narrower than a node. The atlas shows the eight areas: every one a coast, the frontier on the land's sides; seed 2's is two shores across a sound, the land in two pieces, and seed 7's has a piece of another shore in its north-east corner, so 5b must keep every piece of land, not one island. The diagonal stripes on the dry plateaus of seeds 3 and 8 are the planet's cells read at nodes (below).
+
+### For stage 5b: the switch (rewritten)
+
+What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CORE_GLOBE` and the switch sets W 84 and H 120; the edge is a frontier read from `Flat::frontier`; the cuts need nothing more from the core; and the risk of north to the left is gone.
+
+- **The switch.** `LandParams::globe`, born off, with the globe's `Settings` beside it (`--set land.globe=true`, then any `globe.*` name the crate's `Settings::set` knows). On, it sets W 84 and H 120 in the same place. Off, the island is made as now, to the bit; the core's tests and sweeps say so.
+- **The adapter**, a new `crates/isostate-core/src/globeland.rs`: make the planet from the island's seed, wear it, `flat::played`, `flat::hand_over(.., &Frame::CORE_GLOBE)`, and build from the `Flat` what `make_world` takes, as 5a's plan says (a `Relief` from `ground_m`, `core_rock` and `laid_m`; a `Design` with the frame's W and H, the core's noise seeds, no ore belts, the planet's wind at the area's middle, which now needs no turning; a `Water` from `sea`, `lake`, `rcv`, `order`, `q`, the lakes, the year's rain and `runoff_mm`). Then `make_world`, and `World::coal` and `World::ore` from `Flat::riches`.
+- **`make_water` split in two** at "height above the water each node drains to", as 5a's plan says, the island's path the same to the bit.
+- **The frontier.** The frame's edge is wilderness: no town, road, farm or works on a cell that touches it; the open sea flooded from every sea node of the edge (`Frontier::kind`), not from node 0; every piece of land kept, not one island; an edge node's water leaves the map (`END_EDGE`) and what runs in is already in `Flat::q`. Trade with the world goes by sea, as now. The water that runs in across the frontier is a river from nowhere on the map: the viewer may draw its line from the edge. Landfall's harbour must be on the sea, at least 3 cells from the frontier.
+- **Steps bypassed** with the switch on, as 5a's plan says (`draw_design`, `build_relief`, `carve_lakes`, `drown`, the planing, the lakes' rule, `rainfall`, `runoff_months`, the flow, the design's coal and ore).
+- **What the game notices.** A piece of a continent ringed by a frontier of wilderness and by sea, north up, its climates as the search promised them (within a point), today's ice on the high ground, salt lakes, rivers that run in across the frontier and out; coal and iron where the planet's rocks put them; rain by month from a real climate. The island's dials `hills`, `rain`, `wander` and `lakes` do nothing.
+- **Risks, the worst first.**
+  1. *The frontier* (5a's risk 1, unchanged in kind): `make_world`'s open sea from node 0, its one island, `Grid::offsets` at the edge, `landfall::site`, and the viewer's sea round the island all assume an island. Now the `Flat` says which edge node is what, so the work is in the core: flood the open sea from the edge's sea nodes, keep every piece of land, mark the frontier's cells, keep towns and works off them.
+  2. *Time* (5a's risk 2, unchanged): a planet and its wear take about a minute on all threads, and a save is replayed from its seed. Keep each made `Flat` on disk by its seed and settings; make it on a thread behind the new-game screen.
+  3. *The plugs left by the cuts* (new, smaller than 5a's slots): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
+  4. *The wind* (5a's risk 6): only the viewer's header reads `Landform::wind`; from the planet's winds at the area's middle, north up, no turning.
+- **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency), `src/lib.rs`, `src/landform.rs` (`LandParams::globe`), `src/params.rs` (W and H with the switch), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea, every piece of land, the frontier's cells), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour off the frontier), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs` (one scale), `src/start_page.rs` (the map's picture), `src/newland/on_islands.rs` (a globe island among its cases), and a look at `main.rs`'s opening view.
+- **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the frontier 2 to 3; coal and ore scaled 0.5; north up in the viewer 1.5 (the table above); the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 10.5 to 11.5 hours, the frontier the least sure. North up adds an hour and a half to 5a's plan and takes away the turning 5a's plan would have needed in the wind, the compass and every "north" (5a's risk 5, which had no hours of its own).
+
+### What looks wrong (stage 5a2)
+
+- **The plugs.** Where the planet's valley is a cell wide across the grid's diagonal and its walls fall more than 50 m, the flat grid now fills the hollow behind the 50 m cut instead of cutting a slot: 7 to 38 nodes a seed are raised more than 50 m, the most 83 m (seed 5) to 331 m (seed 1). They are small pieces of 1 to 21 nodes, flat on top; the core would read a little level floor in a canyon. Risk 3 of 5b's plan says the two ways out.
+- **Small lakes are lost**: seed 1 has 10 of the planet's 13 in its area, seed 3 has 9 of 10; the other seeds have all, and seed 6 has two more than the planet (21 against 19; not looked into, likely a lake parted by a node of higher ground). On seeds 2 and 6 one lake each stands at another level than the planet's, by 29.5 m and 4.4 m; not looked into, likely the lake's outlet node read again or cut, so that the flood levels the lake at another spill. A lake of a cell or two whose cells no node's middle falls in is not on the grid (5a saw the same, a lake or two short on some seeds). Its water still runs on.
+- **The globe's dry areas still look thinly watered** beside the core's islands, even with the rivers drawn from 0.3 m³/s: most of their land is steppe and desert (B 35 to 71 per cent), where the planet's runoff is a few millimetres a year, while the core's islands are wet all over. That is the climate, not the hand-over; but a player used to the islands will notice it.
+- **Diagonal stripes on the dry plateaus** (seeds 3 and 8, the close view shows them best): each node reads the one planet cell under its middle, and the planet's cells (about 460 m, a different lattice) beat against the nodes' 500 m in stripes a few nodes apart. Only the relief shows them; the core's shading would too. A node that took the mean of its sixteen points' heights would not stripe; the cuts read single cells, so it waits for 5b.
+- **The side pictures pair the climate with the core's ore**: the core draws no climate, so the fourth row sets the globe's Köppen panel beside the core's ore.
+- **The frontier is drawn faintly** in the pictures (a dashed band two pixels wide): enough to read here, not a design for the game.
+
+### The same planet every time
+
+`tests/same.rs` is unchanged: `the_same_hand_over_whatever_the_threads` still finds `Flat::fingerprint` the same in one, five and sixteen threads, and the fingerprint now takes in what was read again (`reread_m`) and the frontier. The cuts are found one way of the planet after another in the planet's own order, so the threads cannot change them. `tests/flat.rs`, `the_area_handed_over_keeps_the_planet`, now lays seeds 1 and 3 of a small planet on the north-up frame from `flat::played`, and checks also that no node is lowered by more than 50 m, that lowland A, B and lowland C on the flat grid are the promised within a point, that the frontier holds every node of the edge once with its kind, and the water in and out across it as the checks count it, and that the core's landscape frame still takes the area turned. Coal and iron are held within 6 per cent there, not 3: the small planet's cells are 5.7 km, and the frame's edge cuts them.
+
 ## Knobs for players
 
 Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twenty-five, twelve from stages 1 and 2, five from stage 3, two from stage 4a, three from stage 4b, one from stage 4c and two from deep time A, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).

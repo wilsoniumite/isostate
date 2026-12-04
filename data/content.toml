@@ -1768,36 +1768,37 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # Each is found on one good, its threshold read once (4 December 2026) off a sweep of islands 1 to 8 with
 # the people played and the calendar's medicine (`--set people.played=true`, 6c16d7b), so that the median
 # island's expected year of finding under the tree's hazard is the idea's aim (`target`). The aims are
-# dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are the calendar's
-# three waves (`ages::MEDICINE`), the first without sanitary reform, which is drains.
+# dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are read as one
+# chain of life tables (docs/rules/medicine.md): each the log of the ratio of a broad group's hazard in one
+# table to the next, read as `READ_FOOD` is, from Farr's healthy districts (West at life 49, the fed table)
+# to England and Wales 1930-32, 1950-52 and 2017-19 (the ONS's 2022-based period tables, both sexes).
 # ====================================================================================================
 
 # The germ theory and the vaccines that came of it, 1857 to 1894 (Pasteur, Lister, Koch); aimed at 1880.
 # Found on glass, the microscope and the laboratory's glassware: islands 1 to 8 had made 0.58 to 2.09
 # million units of glass by 1880; at a million the median island finds it in 1880 (1867 to 1888).
-# Strengths: the calendar's first wave (1.25, 0.45, 0.05) with sanitary reform taken out, after Cutler and
-# Miller (2005): clean water explains about two thirds of the fall in children's deaths and half of all
-# deaths in American cities 1900 to 1936, so children keep a third and the rest a half.
+# Strengths: Farr's healthy districts (life 49) to England and Wales 1930-32 (life 60.3), the last table
+# before the sulfonamides. Drains carry the crowded towns' extra deaths, crowding's toll, apart.
 [[tech]]
 name = "germ_theory"
 label = "Vaccines and the germ theory"
 discover = { glass = 1000000.0 }
 target = 1880
-medicine = [0.42, 0.225, 0.025]
+medicine = [0.74, 0.43, 0.15]
 stage = 6
 headline = "Germs seen under the glass at {town}"
 story = "{who} shows at {town} that a fever is carried by a living germ, too small to see without a lens, and that a weakened germ given to a child keeps the fever off. The doctors wash their hands, and the children are brought in to be vaccinated."
 
 # Antibiotics: the sulfonamides (1935), penicillin made in quantity (1943), streptomycin (1944); aimed at
 # 1940. Found on soap and chemicals, the trade the drugs came out of: islands 1 to 8 had made 47 to 72
-# million units by 1940; at 59 million the median island finds it in 1940 (1933 to 1945). Strengths: the
-# calendar's second wave, as it was.
+# million units by 1940; at 59 million the median island finds it in 1940 (1933 to 1945). Strengths:
+# England and Wales 1930-32 (life 60.3) to 1950-52 (68.5).
 [[tech]]
 name = "antibiotics"
 label = "Antibiotics"
 discover = { chemicals = 59000000.0 }
 target = 1940
-medicine = [1.2, 0.55, 0.15]
+medicine = [1.04, 0.34, 0.08]
 stage = 6
 headline = "A drug that kills the germ at {town}"
 story = "{who} brews a mould at {town} whose juice kills the germs of a wound, a pneumonia or a fever of childbed. A sickness that was a death sentence is gone in a week of tablets."
@@ -1806,13 +1807,13 @@ story = "{who} brews a mould at {town} whose juice kills the germs of a wound, a
 # for the blood pressure, the coronary care unit (1962), beta blockers (1964) and bypass surgery (1967);
 # aimed at 1970. Found on electrical goods: the X-ray, the cardiograph and the ward's monitors. Islands 1
 # to 8 had made 4.8 to 15.0 million by 1970; at 15 million the median island finds it in 1971 (1967 to
-# 1996). Strengths: the calendar's third wave, as it was.
+# 1996). Strengths: England and Wales 1950-52 (life 68.5) to 2017-19 (81.3), the last years before 2020.
 [[tech]]
 name = "modern_medicine"
 label = "Modern medicine"
 discover = { electricals = 15000000.0 }
 target = 1970
-medicine = [0.6, 0.7, 0.85]
+medicine = [2.05, 1.01, 0.67]
 stage = 6
 headline = "A ward that watches the heart at {town}"
 story = "{who} opens a ward at {town} where the heart is watched on a screen day and night, and the old are given pills for the blood pressure. Men who would have died of a stroke at sixty live to see their grandchildren grown."
