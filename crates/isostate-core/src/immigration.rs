@@ -143,9 +143,9 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64, g: &mut [f64], eve
             st.immigration.hungry[t] = Some(year);
         }
     }
-    // like for like (docs/rules/immigration.md): with the hands counted by age from the
-    // start, a port's baskets a hand times an old country's hands a head
-    let old = if crate::who_works::from_start(P) { Some(crate::who_works::old_country(P)) } else { None };
+    // like for like (docs/rules/immigration.md): with the hands counted by age, a port's
+    // baskets a hand times an old country's hands a head
+    let old = if crate::ages::played(P) { Some(crate::who_works::old_country(P)) } else { None };
     let mut came = vec![0.0; T];
     let mut shunned_ports = 0;
     for &t in &ports {

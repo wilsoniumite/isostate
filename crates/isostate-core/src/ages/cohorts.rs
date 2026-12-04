@@ -233,13 +233,6 @@ impl Cohorts {
         self.with(if all > 0.0 { self.people.iter().map(|v| v * n / all).collect() } else { vec![0.0; self.groups()] })
     }
 
-    /// Held to `n` people in place; left as it is if there is nobody.
-    pub fn hold_to(&mut self, n: f64) {
-        if self.people() > 0.0 {
-            *self = self.held_to(n);
-        }
-    }
-
     /// `m` people drawn from these, `heavy` times as heavily from the groups
     /// whose first age `at` picks as from the rest; never more of a group than
     /// it has. They carry what their groups carry.

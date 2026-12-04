@@ -263,8 +263,6 @@ impl Facts {
 /// What the sweep's loop notes after each year, because nothing else keeps it.
 #[derive(Clone, Debug, Default)]
 pub struct Gathered {
-    /// Per year: the share of people living in towns whose growth was held at `growth_cap`.
-    pub capped: Vec<f64>,
     /// Per year: the land under each sector and, last, the land left wild, in cells
     /// (every cell's share summed). The yearly snapshot keeps only each cell's main use.
     pub area: Vec<Vec<f64>>,
@@ -361,8 +359,8 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
         if rel > n.wage_greatest_vs_middle {
             n.wage_greatest_vs_middle = rel;
         }
-        // (the hands counted by age where they are counted from the start: who works)
-        let hands = if crate::who_works::from_start(P) { crate::who_works::hands(st, P, t) } else { P.participation * st.pop[t] };
+        // (the hands counted by age: who works)
+        let hands = crate::who_works::hands(st, P, t);
         n.more_at_work_than_people += ms.employment.get(t).is_some_and(|&e| e > hands * (1.0 + 1e-9)) as usize;
         // January begins on the year's new districts, so it is not set against December
         if month > 0 && n.last_wage.get(t).is_some_and(|&w| w > 0.0) {
@@ -435,23 +433,14 @@ pub fn gather_year(g: &mut Gathered, sim: &Sim) {
         }
     }
     g.near_market.push(if hands > 0.0 { near / hands } else { f64::NAN });
-    let (mut capped, mut all) = (0.0, 0.0);
     for t in 0..st.T_max {
         if !st.town_active[t] || st.y_ratio[t] <= 0.0 {
             continue;
         }
         // the rule in people::growth before its clamp (a famine's two points off are not seen here)
         let rate = P.growth_slope * st.y_ratio[t].max(1e-3).ln() + P.growth_base;
-        all += st.pop[t];
-        // people: under the game's rule nothing is clamped; a town counts as held when
-        // income has carried its rate to within a twentieth of the rule's ceiling
-        let held = if P.people.enabled { st.pp_income_term[t] >= 0.95 * P.people.growth_top } else { rate >= P.growth_cap };
-        if held {
-            capped += st.pop[t];
-        }
         g.rates.push(if P.people.enabled { st.pp_growth[t] } else { rate.clamp(-0.04, P.growth_cap) });
     }
-    g.capped.push(if all > 0.0 { capped / all } else { f64::NAN });
     g.area.push((0..st.lam.rows).map(|r| (0..st.N).map(|c| st.lam[(r, c)]).sum()).collect());
     g.mines.push(crate::mines::gather(st, &sim.content, P));
 }
@@ -693,20 +682,12 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     for &y in &marks {
         b.num(format!("pop_{y}"), Kind::Count, at("pop", y));
     }
-    let capped: Vec<f64> = g.capped.iter().copied().filter(|v| v.is_finite()).collect();
-    // a year sat at the cap if most people lived in towns growing at it
-    b.num("growth_capped_years".into(), Kind::Share, mean(&capped.iter().map(|&v| if v >= 0.5 { 1.0 } else { 0.0 }).collect::<Vec<_>>()));
-    b.num("growth_capped_people".into(), Kind::Share, mean(&capped));
     // people: how the towns' rates of natural increase are spread, in per cent a year
     let mut rates = g.rates.clone();
     rates.sort_by(f64::total_cmp);
     for (name, q) in [("p10", 0.1), ("p50", 0.5), ("p90", 0.9)] {
         b.num(format!("town_growth_pct_{name}"), Kind::Ratio, 100.0 * quantile(&rates, q));
     }
-    // and the share of town-years within a tenth of a point of the port's cap
-    let r_cap = r.params.growth_cap;
-    let near = rates.iter().filter(|&&r| (r - r_cap).abs() <= 0.001).count();
-    b.num("town_growth_near_old_cap".into(), Kind::Share, if rates.is_empty() { f64::NAN } else { near as f64 / rates.len() as f64 });
     for &y in &marks {
         b.num(format!("urban_share_{y}"), Kind::Share, at("urban_share", y));
     }
@@ -765,18 +746,13 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
         b.num("emigrants".into(), Kind::Count, st.pp_emigrants);
     }
     // the most people the island had in a year (the yearly mean), and the year: the
-    // last year if people never fell (docs/rules/transition.md)
+    // last year if people never fell
     let pop = series("pop");
     let top = (0..pop.len()).filter(|&k| pop[k].is_finite()).max_by(|&i, &j| pop[i].total_cmp(&pop[j]));
     b.num("people_peak".into(), Kind::Count, top.map(|k| pop[k]).unwrap_or(f64::NAN));
     b.year("people_peak_year".into(), top.map(|k| years[k]));
-    // transition (docs/rules/transition.md): how much of the income term the towns keep,
-    // and how well their townsfolk live, at the marks
-    for (name, kind, v) in crate::transition::facts(r) {
-        b.num(name, kind, v);
-    }
-    // ages (docs/rules/ages.md): births and deaths a thousand, life at birth, the shares
-    // by age and the years of school, reckoned beneath the played totals
+    // ages (docs/rules/ages.md): births and deaths a thousand, life at birth, children a
+    // woman, the shares by age and the years of school
     for (name, kind, v) in crate::ages::facts(r) {
         b.num(name, kind, v);
     }
@@ -972,8 +948,8 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
                 }
                 v
             });
-            // (over the hands counted by age, where they are counted from the start: who works)
-            let hands = if crate::who_works::from_start(&r.params) { at("work_hands", y) } else { r.params.participation * at("pop", y) };
+            // (over the hands counted by age: who works)
+            let hands = at("work_hands", y);
             b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / hands);
         }
     }

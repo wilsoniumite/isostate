@@ -122,7 +122,6 @@ pub struct Params {
     pub F_max: usize,
     pub warmup_years: i64,
     // people
-    pub participation: f64,
     pub growth_slope: f64,
     pub growth_base: f64,
     pub growth_cap: f64,
@@ -347,11 +346,6 @@ pub struct Params {
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
-    /// Fewer children as a town's own people live better, and less crowding
-    /// once drains come with income (see
-    /// docs/rules/transition.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub transition: crate::transition::TransitionParams,
     /// Whoever put money into a works holds a share of it and is paid by it:
     /// the landlords as well as the households (see
     /// docs/rules/owners.md).
@@ -565,7 +559,6 @@ pub fn default_params() -> Params {
         F_max: 60_000,
         warmup_years: 10,
         // people
-        participation: 0.5,
         growth_slope: 0.03,
         growth_base: -0.004,
         growth_cap: 0.011,
@@ -698,7 +691,6 @@ pub fn default_params() -> Params {
         hands: crate::hands::HandsParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        transition: crate::transition::TransitionParams::game(),
         owners: crate::owners::OwnersParams::game(),
         tasks: crate::tasks::TasksParams::game(),
         woods: crate::woods::WoodsParams::game(),
@@ -827,7 +819,7 @@ pub const RETIRED: &[(&str, &str)] = &[
         "it is restated as mines.open_at, the royalty in the town's wages a month that a site must promise to be opened, 10 (which was sink over payback, 40 over 4; for payback p, set mines.open_at to the sink over p)",
     ),
     ("mines.cell_limit", "it is the constant mines::CELL_LIMIT, half a cell"),
-    ("people.growth_floor", "it is the constant peopling::GROWTH_FLOOR, -0.06 a year"),
+    ("people.growth_floor", "it went with the yearly rate of increase it bounded: the people are kept by age, and births and deaths are counted (docs/rules/people.md)"),
     ("towns.decline_years", "it is the constant towns::DECLINE_YEARS, 15 years"),
     ("towns.back_span", "it is the constant towns::BACK_SPAN, 40 years"),
     ("prices.glut_floor", "it is the constant prices::GLUT_FLOOR, nothing: in the worst glut merchants take none of a works' make"),

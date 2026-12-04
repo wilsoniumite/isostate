@@ -9,16 +9,16 @@ use isostate_core::peopling::{self, PeopleParams};
 use isostate_core::*;
 
 /// The people's rule with every other rule off (the port's rules with people
-/// on, until 3 December 2026), at the two numbers people was tuned to on
-/// the port's island (`y_still` 1.5, `growth_top` 0.0165). The game's are 1.3
-/// and 0.016, set where its own island stands in 1750 (docs/rules/people.md, "In
-/// company"). The histories below (Kelrigg, the hemmed-in sites) are the port's
-/// island's under the first pair, so they are kept on it, and on the shelves as
-/// they were when the histories were written (docs/rules/shelves.md has its own
-/// tests, in tests/shelves.rs).
+/// on, until 3 December 2026), at the bare living people was tuned to on the
+/// port's island (`y_still` 1.5; the game's is 1.3, set where its own island
+/// stands in 1750, docs/rules/people.md, "Its numbers"). The histories below
+/// (Kelrigg, the hemmed-in sites) are the port's island's under it, so they
+/// are kept on it, and on the shelves as they were when the histories were
+/// written (docs/rules/shelves.md has its own tests, in tests/shelves.rs).
+/// Since 4 December 2026 the people are kept by age under it (S6).
 fn params(end_year: i64) -> Params {
     let mut P = default_params();
-    P.people = PeopleParams { y_still: 1.5, growth_top: 0.0165, shelves_go: false, ..PeopleParams::game() };
+    P.people = PeopleParams { y_still: 1.5, shelves_go: false, ..PeopleParams::game() };
     P.end_year = Some(end_year);
     P
 }
@@ -37,28 +37,24 @@ fn apart(st: &State, a: usize, b: usize) -> f64 {
 fn on_in_the_game() {
     // (until 3 December 2026 the port's rules had it off)
     assert!(default_params().people.enabled && !PeopleParams::default().enabled);
-    assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, ..PeopleParams::default() });
+    assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() });
 }
 
 #[test]
-fn the_rate_answers_to_income_and_does_not_explode() {
+fn income_lifts_births_and_does_not_explode() {
+    // how far income lifts births (docs/rules/births.md): nothing at a bare living, less
+    // than nothing below it, rising with income all the way, by less each time, never to one
     let pp = PeopleParams::game();
-    // births balance deaths at y_still; below it the town shrinks
-    assert!(peopling::income_term(&pp, pp.y_still).abs() < 1e-12);
-    assert!(peopling::income_term(&pp, 0.8 * pp.y_still) < 0.0);
-    // it rises with income all the way, and by less each time
+    let inc = |y: f64| ages::births::inc(pp.y_still, pp.ease, y);
+    assert!(inc(pp.y_still).abs() < 1e-12);
+    assert!(inc(0.8 * pp.y_still) < 0.0);
     let ys = [1.6, 2.0, 2.5, 3.0, 4.0, 6.0, 12.0, 100.0];
-    let r: Vec<f64> = ys.iter().map(|&y| peopling::income_term(&pp, y)).collect();
+    let r: Vec<f64> = ys.iter().map(|&y| inc(y)).collect();
     for k in 1..r.len() {
-        assert!(r[k] > r[k - 1], "more income, more people: {r:?}");
+        assert!(r[k] > r[k - 1], "more income, more births: {r:?}");
     }
     assert!(r[2] - r[1] > r[4] - r[3], "the gain flattens: {r:?}");
-    // the ceiling holds however rich the town
-    assert!(r[7] < pp.growth_top);
-    // incomes of 1900 doubled add less than a third of a point a year
-    assert!(r[5] - r[3] < 0.0033, "doubling income from 3 to 6 adds {}", r[5] - r[3]);
-    // on today's incomes (2 to 3.5 times subsistence) the rate brackets the port's 1.1 per cent
-    assert!(peopling::income_term(&pp, 2.0) < 0.011 && peopling::income_term(&pp, 3.5) > 0.011);
+    assert!(r[7] < 1.0);
 }
 
 #[test]
@@ -133,10 +129,10 @@ fn people_conserve_money_and_runs_are_deterministic() {
             assert!(st.pop[t] > 500.0 && st.pop[t].is_finite(), "{} has {} people", st.town_name[t], st.pop[t]);
         }
     }
-    // the towns do not all grow at one rate, and none at the port's cap by rule
+    // the towns do not all grow at one rate
     let g: Vec<f64> = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.pp_growth[t]).collect();
     let (lo, hi) = (g.iter().cloned().fold(f64::INFINITY, f64::min), g.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
-    assert!(hi > lo && hi < pp.growth_top, "rates from {lo} to {hi}");
+    assert!(hi > lo && hi.is_finite() && lo.is_finite(), "rates from {lo} to {hi}");
 }
 
 #[test]
@@ -145,7 +141,7 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
     let mut off = isostate_core::params::every_rule_off(&default_params());
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
-    off_other_numbers.people.growth_top = 0.03;
+    off_other_numbers.people.y_still = 2.0;
     off_other_numbers.people.found_saving = 0.001;
     let on = Params { people: params(1765).people, ..off.clone() };
     let run = |P: &Params| sim::run_with(P, default_content(), false, true).unwrap();
@@ -279,9 +275,10 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
                 // (the wage's floor of 0.02 is under a hundredth of the island's)
                 assert!((0.04..=4.0).contains(&rel), "{year}: the wage in {} is {rel:.2} of the island's", st.town_name[t]);
                 // nobody pours in: while the market area is no larger, a year adds at most
-                // the births and the arrivals a town can house
+                // the births (never five per cent a year of its people by births less deaths,
+                // the colonies' fastest being about three) and the arrivals a town can house
                 if cells <= *cells_before {
-                    let most = *people_before * (1.0 + P.people.growth_top) * (1.0 + P.people.arrivals_max);
+                    let most = *people_before * 1.05 * (1.0 + P.people.arrivals_max);
                     assert!(st.pop[t] <= most + 1.0, "{year}: {} went from {people_before:.0} to {:.0} people on {cells} cells", st.town_name[t], st.pop[t]);
                 }
             }

@@ -111,7 +111,6 @@ fn the_constants_are_the_values_the_settings_had() {
     assert_eq!((canals::MAX_PROJECTS, canals::DISTRICTS, canals::COOL_YEARS), (12, 6, 5));
     assert_eq!((canals::BRANCH_GAP, canals::DISTRICT_SPACING, canals::NAVVY_MAX_SHARE, canals::NAVVY_ADJUST), (3.0, 6.0, 0.2, 0.25));
     assert_eq!(mines::CELL_LIMIT, 0.5);
-    assert_eq!(peopling::GROWTH_FLOOR, -0.06);
     assert_eq!((towns::DECLINE_YEARS, towns::BACK_SPAN), (15, 40));
     assert_eq!(prices::GLUT_FLOOR, 0.0);
     assert_eq!((chronicle::AT_LEAST, chronicle::FILL_FLOOR, chronicle::BASE_YEARS), (2, 0.45, 5));

@@ -753,6 +753,8 @@ fn a_works_pays_for_its_order_before_its_owners() {
     assert!(left > 0.5 * cost, "most of the order is still to come after a month: {left} of {cost}");
     let expected = c - rate * (c - buffer - left).max(0.0);
     assert!((on.st.f_cash[f] - expected).abs() <= 1e-9 * c, "with it the dividend is 0.4 of what stands above the costs and the order: {} against {expected}", on.st.f_cash[f]);
-    assert!(on.st.f_cash[f] >= left.min(c), "so the works still holds the money for what is to come");
+    // (to the rounding the line above allows: where the works holds less than its order,
+    // as island 7's first works has since 4 December 2026, it keeps all it holds)
+    assert!(on.st.f_cash[f] >= left.min(c) * (1.0 - 1e-9), "so the works still holds the money for what is to come: {} for {left} to come, {c} before the dividend", on.st.f_cash[f]);
     assert!(off.st.f_cash[f] < left, "where without it the owners took part of it: {} for {left} to come", off.st.f_cash[f]);
 }

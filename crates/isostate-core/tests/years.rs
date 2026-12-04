@@ -20,7 +20,6 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
         ("longrun.freight_from", P.longrun.freight_from),
         ("haulage.handling_from", P.haulage.handling_from),
         ("haulage.wear_from", P.haulage.wear_from),
-        ("who_works.from", P.who_works.from),
         ("lorry.keep_from", P.lorry.keep_from),
         ("machines.ramp_from", P.machines.ramp_from),
         ("highways.trunk_from", P.highways.trunk_from),
@@ -36,7 +35,7 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
 /// price throughout, and 1900 under the game's rules.)
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
-    let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
+    let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
     for (port, P) in [(true, isostate_core::params::every_rule_off(&default_params())), (false, default_params())] {
         let got = years(&P);
         let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
@@ -48,8 +47,8 @@ fn every_year_is_a_setting_at_its_old_value() {
         }
     }
     assert_eq!(
-        (haulage::FROM, who_works::FROM, lorry::KEEP_FROM, machines::RAMP_FROM, highways::TRUNK_FROM, purse::book::FROM, tasks::CEILING_FROM),
-        (1901, 1901, 1901, 1901, 1909, 1900, 1950)
+        (haulage::FROM, lorry::KEEP_FROM, machines::RAMP_FROM, highways::TRUNK_FROM, purse::book::FROM, tasks::CEILING_FROM),
+        (1901, 1901, 1901, 1909, 1900, 1950)
     );
     // the switch of when is off under both sets of rules
     assert!(!default_params().lorry.from_motor && !default_params().lorry.from_motor);
@@ -107,7 +106,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
     let months = ((found - on.content.start_year + 1) * 12) as usize;
     for (k, (a, b)) in on.st.series.data.iter().zip(&off.st.series.data).enumerate() {
         let name = &on.st.series.names[k];
-        let months = if name.starts_with("acct_") || name.starts_with("gauge_") { months - 12 } else { months };
+        let months = if name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("ages_") { months - 12 } else { months };
         let (a, b) = (&a[..months.min(a.len())], &b[..months.min(b.len())]);
         assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "series {} differs before the find of {found}", on.st.series.names[k]);
     }

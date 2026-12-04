@@ -123,7 +123,7 @@ fn main() {
             let lifted = st.frontier.lifted.get(t).copied().unwrap_or(0.0);
             fr += p * free;
             li += p * lifted;
-            lift += p * frontier::lift(Pr, lifted);
+            lift += p * (1.0 + Pr.frontier.births * lifted);
             motor += p * far::motor_share(st, t);
         }
         let people = people.max(1.0);

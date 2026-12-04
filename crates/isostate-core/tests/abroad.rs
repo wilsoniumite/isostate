@@ -18,10 +18,9 @@ fn the_table_has_not_gone_stale_against_the_content() {
     // line names an idea or a use the content has; and every idea or use with
     // history's year (`target`) is known abroad from that year, never before its
     // `found_after`. When this fails, make the table again (examples/abroad_table.rs).
-    // The content with every idea in it: medicine's three are laid only while the
-    // people are played (docs/rules/medicine.md).
-    let mut P = default_params();
-    P.people.played = true;
+    // The content with every idea in it: medicine's three are laid only while
+    // `people.medicine` is on, as it is by default (docs/rules/medicine.md).
+    let P = default_params();
     let C = tree::content(&P, default_content()).unwrap();
     let table = abroad::table();
     let unknown: Vec<String> =

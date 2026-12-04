@@ -41,8 +41,6 @@ fn a_tiny_sweep_writes_finite_facts() {
         for name in [
             "pop_1750",
             "pop_1760",
-            "growth_capped_years",
-            "growth_capped_people",
             "urban_share_1760",
             "towns_1760",
             "farm_share_1760",
@@ -85,9 +83,10 @@ fn a_tiny_sweep_writes_finite_facts() {
         }
         // and are of a sensible size
         let f = |name: &str| facts[name].as_f64().unwrap();
-        assert_eq!(f("pop_1750"), 135_000.0);
+        // (the rows' sum, by single years of age: 135,000 to the last digits)
+        assert!((f("pop_1750") - 135_000.0).abs() < 1e-6, "{}", f("pop_1750"));
         assert!(f("pop_1760") > 100_000.0 && f("pop_1760") < 200_000.0);
-        assert!((0.0..=1.0).contains(&f("growth_capped_years")) && (0.0..=1.0).contains(&f("urban_churn_10y")));
+        assert!((0.0..=1.0).contains(&f("urban_churn_10y")));
         assert!(f("farm_share_1760") + f("industry_share_1760") <= 1.0 + 1e-9);
         assert!(f("works_ex_services_1760") <= f("works_1760"));
         assert!(f("works_size_median_1760") <= f("works_size_p90_1760") && f("works_size_p90_1760") <= f("works_size_largest_1760"));
@@ -151,13 +150,15 @@ fn a_tiny_sweep_writes_finite_facts() {
     let _ = std::fs::remove_dir_all(&dir2);
 }
 
-/// Four facts cannot be worked out from the files a run writes. Here they are
-/// worked out a second way from what the run keeps in memory.
+/// Two facts cannot be worked out from the files a run writes. Here they are
+/// worked out a second way from what the run keeps in memory. (Until
+/// 4 December 2026 two more, the growth against the old rate's cap, which went
+/// with that rate.)
 #[test]
 #[allow(non_snake_case)]
 fn the_facts_no_file_holds_agree_with_the_record() {
-    // the growth against the cap is the older growth rule's, so this is played with
-    // the people's rule off (until 3 December 2026, the port's rules)
+    // played with the people's rule off (until 3 December 2026, the port's rules), as
+    // when the growth against the old rate's cap was among its facts
     let mut P = default_params();
     P.people = Default::default();
     P.seed = 3;
@@ -170,30 +171,7 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     }
     let r = sim::finish(s);
     let f = facts::stylised_facts(&r, &gathered, 0.0);
-    let (st, C, rec) = (&r.state, &r.content, &r.rec);
-
-    // growth against the cap: the sweep notes it between years from the live state. The yearly
-    // snapshot keeps each town's income ratio and people (as f32), which is another road to it.
-    let T = rec.T;
-    let mut share = Vec::new();
-    for k in 0..rec.n_years {
-        let (mut capped, mut all) = (0.0, 0.0);
-        for t in (0..T).filter(|&t| rec.town_active[k * T + t] == 1 && rec.town_y[k * T + t] > 0.0) {
-            let (y, pop) = (rec.town_y[k * T + t] as f64, rec.town_pop[k * T + t] as f64);
-            all += pop;
-            if P.growth_slope * y.ln() + P.growth_base >= P.growth_cap {
-                capped += pop;
-            }
-        }
-        share.push(capped / all);
-    }
-    let people = share.iter().sum::<f64>() / share.len() as f64;
-    let years = share.iter().filter(|&&v| v >= 0.5).count() as f64 / share.len() as f64;
-    // not every year of this run sits at the cap, or the check would show nothing
-    // (above a half under the port's rules; 0.49 under the game's with the people's rule off, 3 December 2026)
-    assert!(people > 0.3 && people < 0.999, "{people}");
-    assert!((f.get("growth_capped_people").unwrap() - people).abs() < 1e-4, "{:?} against {people}", f.get("growth_capped_people"));
-    assert_eq!(f.get("growth_capped_years"), Some(years));
+    let (st, C) = (&r.state, &r.content);
 
     // utilisation and the top hundredth's share of capacity, from the final state
     let alive: Vec<usize> = (0..st.F_count).filter(|&w| st.f_alive[w]).collect();
@@ -230,10 +208,12 @@ fn the_facts_no_file_holds_agree_with_the_record() {
 }
 
 /// Every fact a run under the game's rules had on 12 November 2026 (main at 295a379), for a
-/// run to 1760 with six families, the news aside (its kinds come and go with the run).
+/// run to 1760 with six families, the news aside (its kinds come and go with the run), less
+/// the three that went with the old yearly rate of increase on 4 December 2026
+/// (`growth_capped_years`, `growth_capped_people`, `town_growth_near_old_cap`).
 const FACTS_OF_MAIN: &str = "
-    pop_1750 pop_1760 growth_capped_years growth_capped_people town_growth_pct_p10 town_growth_pct_p50
-    town_growth_pct_p90 town_growth_near_old_cap urban_share_1750 urban_share_1760 towns_1750 towns_1760
+    pop_1750 pop_1760 town_growth_pct_p10 town_growth_pct_p50
+    town_growth_pct_p90 urban_share_1750 urban_share_1760 towns_1750 towns_1760
     last_town_founded late_towns late_towns_coal late_towns_iron late_towns_stone late_towns_works
     late_towns_farm late_towns_port late_towns_rail late_town_people_median late_town_people_largest emigrants
     farm_share_1750 farm_share_1760 industry_share_1750 industry_share_1760 real_wage_1760_vs_1750

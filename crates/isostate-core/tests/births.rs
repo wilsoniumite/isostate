@@ -13,7 +13,7 @@
 //! then fall under `R0` by the rule's own design.
 #![allow(non_snake_case)]
 
-use isostate_core::ages::{self, births, AgesParams, Cohorts};
+use isostate_core::ages::{self, births, Cohorts};
 use isostate_core::*;
 
 fn params(start: &str, cut: bool, end_year: i64) -> Params {
@@ -22,7 +22,6 @@ fn params(start: &str, cut: bool, end_year: i64) -> Params {
     P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
-    P.people.played = true;
     P.people.school_cut = cut;
     P
 }
@@ -32,7 +31,7 @@ fn params(start: &str, cut: bool, end_year: i64) -> Params {
 /// its five-year group's hazard; the women of 15 to 44 (half of them) must
 /// have one birth among them over their thirty years.
 fn r0(P: &Params) -> f64 {
-    let ap = AgesParams { hazard: ages::READ_HAZARD, food: ages::READ_FOOD, ..P.ages.clone() };
+    let ap = P.ages.clone();
     let h = ages::hazards(&ap, P.people.y_still, P.people.y_still, 0.0, ages::NOTHING);
     let mut l = 1.0;
     let mut mothers = 0.0;
@@ -50,7 +49,7 @@ fn r0(P: &Params) -> f64 {
 /// k_a tfr_low)`, `k_a = ramp(school_a, 3, 9)`, `inc = 1 - (y_still / y)^ease`.
 fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
     let inc = 1.0 - (P.people.y_still / y).powf(P.people.ease);
-    let lift = 1.0 + births::FRONTIER * lifted;
+    let lift = 1.0 + P.frontier.births * lifted;
     let mut b = 0.0;
     for (age, years, n, carried) in c.each() {
         assert_eq!(years, 1, "single years");
