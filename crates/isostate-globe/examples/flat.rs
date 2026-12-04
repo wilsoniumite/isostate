@@ -1,10 +1,14 @@
-//! The played area handed over (stage 5a): checks and pictures.
+//! The played area handed over (stages 5a and 5a2): checks and pictures.
 //!
 //!     cargo run --profile work -p isostate-globe --example flat -- --seeds 1-8 --out DIR
 //!
-//! makes each planet, wears it, finds its played area (`area::best`, as the
-//! examples before it do), lays the area flat onto the core's grid
-//! (`flat::hand_over`, `Frame::CORE`) and prints, a block a seed: the time of
+//! makes each planet, wears it, finds its played area on the worn land
+//! (`flat::played`; and, to say how far it moved, on the planet before the
+//! wear, as stage 5a did), lays the area flat onto the hand-over's frame north
+//! up (`flat::hand_over`, `Frame::CORE_GLOBE`; `--frame core` for the core's
+//! landscape frame, the area turned) and prints a line a seed (what was
+//! lowered and raised, how far the area moved, the frontier's land) and then,
+//! unless `--quiet`, a block a seed: the time of
 //! the hand-over (on the clock, and again on one thread), what is wrong with
 //! the water on the flat grid (none, when it lines up), the land's share and
 //! the coast's length against the planet's own, coal, iron and the other
@@ -15,10 +19,17 @@
 //! each seed of `--pictures` (all, if not named): the area as the core would
 //! see it, 8 pixels to a cell of 2 km (the scale of the core's own
 //! `land_picture`), in four panels: relief with rivers and lakes, the core's
-//! seven rocks, coal and iron within 300 m, and the cells' Köppen classes.
+//! seven rocks, coal and iron within 300 m, and the cells' Köppen classes;
+//! rivers from `--river-q` m³/s (0.3, the core's least stream; 2 is the
+//! planet's), and the frontier: a dark band where the edge is land, a green
+//! mark where water runs in and a red one where it runs out.
 //!
 //! Other options: `--n N` (the plates' grid), `--fine N` (`wear.n_fine`),
-//! `--set name=value,...` as `globe` takes them, `--quiet` (a line a seed).
+//! `--set name=value,...` as `globe` takes them, `--quiet` (the line a seed
+//! only), `--compare-cuts` (stage 5a's cuts and 5a2's side by side),
+//! `--zoom X0,Y0,X1,Y1` (with `--out`: those cells close up at 4 pixels a node,
+//! by 5a's cuts and by 5a2's, `zoom-NN-before.png` and `-after.png`), and
+//! `--atlas NAME` (with `--out`: every seed's relief and rivers on one sheet).
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -120,7 +131,9 @@ fn main() {
         {
             let all: Vec<f32> = f.cut_m.iter().zip(&f.reread_m).map(|(a, b)| a + b).collect();
             let (l0, l1, l2) = spread(&all);
-            print!("{seed} | lowered {l0}, over 50 m {l1}, most {l2:.1} | raised {}, most {:.1} | area moved {moved_km:.0} km | edge land {:.3} | ", f.raised.0, f.raised.1, f.frontier.land_share());
+            let up: Vec<f32> = (0..f.fw * f.fh).map(|k| if f.sea[k] || f.lake[k] != NONE { 0.0 } else { (f.surface_m[k] - w.water.surface[f.cell[k] as usize]) as f32 }).collect();
+            let (u0, u1, u2) = spread(&up.iter().map(|&v| if v > 0.01 { v } else { 0.0 }).collect::<Vec<f32>>());
+            print!("{seed} | lowered {l0}, over 50 m {l1}, most {l2:.1} | raised {u0}, over 50 m {u1}, most {u2:.1} | area moved {moved_km:.0} km | edge land {:.3} | ", f.frontier.land_share());
             let (pa, pb, pc, fa, fb, fc) = (pa * 100.0, pb * 100.0, pc * 100.0, fa * 100.0, fb * 100.0, fc * 100.0);
             println!(
                 "{th:.2}, {t1:.2} | {} | {:.3}, {:.3} | {:.0}, {:.0} | {:.4}, {:.4} | {} of {} | {:.3}, {:.3}, {:.3} | {}, {}, {} | {:.1} {:.1} {:.1} | {:.1} {:.1} {:.1}",

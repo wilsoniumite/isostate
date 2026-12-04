@@ -20,11 +20,13 @@
 //!   the sea, the closed lakes and basins, and the frame's edge where the
 //!   planet's water leaves it; each node's way down is the planet's own where
 //!   one of its neighbours lies on the planet's way down from its cell, so the
-//!   rivers keep their courses. Before the flood, each of the planet's steps
-//!   down between two cells in the frame is burned in as a line, and a node on
-//!   it the water could not step past is cut to the upper cell's water
-//!   (`Flat::cut_m`): a planet cell's way down can run corner to corner across
-//!   the turned grid, and without the cut its neighbours dam it. The discharge is the planet's runoff gathered
+//!   rivers keep their courses. Before the flood, the planet's ways are cut
+//!   in (`Cuts`): from each planet cell a node is read at, down the planet's
+//!   chain to the next such cell, the path of nodes near the chain that needs
+//!   the shallowest cut is found, and its nodes are read at a lower cell of
+//!   the planet under them or cut, by 50 m at the most (`Flat::reread_m`,
+//!   `Flat::cut_m`): a planet cell's way down can run corner to corner across
+//!   the grid, and without the cut its neighbours dam it. The discharge is the planet's runoff gathered
 //!   again down those ways, with what flows in across the frame's edge, so no
 //!   water is lost or counted twice.
 //! - **Riches** are each node's mean over sixteen points spread across it, each
@@ -34,9 +36,17 @@
 //! - **Climate** is read at each cell's middle and brought to the cell's mean
 //!   ground, as the area search reads it.
 //!
-//! The area is 240 km north to south by 168 east to west, the core's map 240
-//! across by 168 down: so the area is turned a quarter, its north to the
-//! frame's left (`Flat::north`), rather than the core's map turned on its side.
+//! The area is 240 km north to south by 168 east to west. Stage 5a laid it on
+//! the core's map of 240 km across by 168 down turned a quarter, its north to
+//! the frame's left (`Frame::CORE`); since stage 5a2 the hand-over's own frame
+//! is the core's map stood on its side, 84 cells across by 120 down, so that
+//! north is up (`Frame::CORE_GLOBE`, the default). Both are laid the same way
+//! (`Flat::north` says which).
+//!
+//! Stage 5a2 also chose the area on the worn land (`played`), cut the
+//! planet's ways in no deeper than 50 m (`Cuts`), and carries the frame's
+//! edge as a frontier (`Frontier`): which of its nodes are land, sea or lake,
+//! and the water that runs in and out across it.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -605,17 +615,20 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
                 if !is_held(c) {
                     continue;
                 }
-                // down the chain to the next held cell, or the sea
+                // down the chain to the next held cell, the sea, or out of the
+                // frame (then to any node of its edge)
                 poly.clear();
                 poly.push((x0 / dx_km, y0 / dx_km));
                 let mut r = r0;
                 let mut ok = false;
+                let mut out = false;
                 for _ in 0..8 {
                     let (fx, fy) = to_frame(g.centre(r as usize));
+                    poly.push((fx / dx_km, fy / dx_km));
                     if node_at(fx, fy).is_none() {
+                        (ok, out) = (true, true);
                         break;
                     }
-                    poly.push((fx / dx_km, fy / dx_km));
                     if w.sea[r as usize] || is_held(r) {
                         ok = true;
                         break;
@@ -629,8 +642,9 @@ pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts)
                 if !ok {
                     continue;
                 }
-                let to_sea = w.sea[r as usize];
-                let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]);
+                let to_sea = !out && w.sea[r as usize];
+                let on_edge = |k: usize| k % fw == 0 || k / fw == 0 || k % fw + 1 == fw || k / fw + 1 == fh;
+                let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]) || (out && on_edge(k));
                 let start = |k: usize, cell: &[u32]| cell[k] == c;
                 // the corridor: nodes whose middles lie within `stray` of the chain
                 let (mut bx0, mut by0, mut bx1, mut by1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
