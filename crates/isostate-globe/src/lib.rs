@@ -7,7 +7,8 @@
 //! the glacial maximum's and each era's (`climate`), and the search for a
 //! played area that crosses the most climates (`area`); stage 3 the rock,
 //! a column for every cell laid era by era from its past, with its riches,
-//! and chains of volcanic islands (`rock`). It depends on no crate of ours,
+//! and chains of volcanic islands (`rock`); stage 4a the land worn at 500 m
+//! by the rain, with its rivers and lakes (`wear`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -27,6 +28,7 @@ pub mod noise;
 pub mod picture;
 pub mod plates;
 pub mod rock;
+pub mod wear;
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +37,7 @@ pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
 pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
 pub use rock::{Columns, Fold, Layer, Rich, Rock, Strata};
+pub use wear::{Lake, Routing, Wear, Worn, wear};
 
 /// The planet's settings. Lengths are in kilometres, times in millions of
 /// years (Myr), speeds in kilometres an era.
@@ -119,6 +122,8 @@ pub struct Settings {
     pub climate: Sky,
     /// The rock's settings (`rock::Strata`).
     pub rock: Strata,
+    /// The wear's settings (`wear::Wear`): `wear::wear` reads them, `make` does not.
+    pub wear: Wear,
 }
 
 impl Default for Settings {
@@ -153,6 +158,7 @@ impl Default for Settings {
             volcano: 1.0,
             climate: Sky::default(),
             rock: Strata::default(),
+            wear: Wear::default(),
         }
     }
 }
@@ -259,6 +265,28 @@ impl Settings {
             "rock.riches" => rock.riches,
             "rock.oil" => rock.oil,
             "rock.strip" => rock.strip,
+            "wear.n_mid" => wear.n_mid,
+            "wear.n_fine" => wear.n_fine,
+            "wear.steps_coarse" => wear.steps_coarse,
+            "wear.steps_mid" => wear.steps_mid,
+            "wear.steps_fine" => wear.steps_fine,
+            "wear.myr_coarse" => wear.myr_coarse,
+            "wear.myr_mid" => wear.myr_mid,
+            "wear.myr_fine" => wear.myr_fine,
+            "wear.k" => wear.k,
+            "wear.m" => wear.m,
+            "wear.uplift" => wear.uplift,
+            "wear.uplift_max" => wear.uplift_max,
+            "wear.deposit" => wear.deposit,
+            "wear.creep" => wear.creep,
+            "wear.max_slope" => wear.max_slope,
+            "wear.rough" => wear.rough,
+            "wear.lake_min_m" => wear.lake_min_m,
+            "wear.river_q" => wear.river_q,
+            "wear.width_a" => wear.width_a,
+            "wear.width_b" => wear.width_b,
+            "wear.depth_c" => wear.depth_c,
+            "wear.depth_f" => wear.depth_f,
         );
         Ok(())
     }
