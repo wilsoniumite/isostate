@@ -176,6 +176,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
         h.made[kept * made..].fill(0.0);
     }
     cut(&mut h.cover, n, 0);
+    cut(&mut h.hands, n, 0);
     for row in h.left.iter_mut().skip(kept) {
         row.clear();
     }

@@ -363,10 +363,12 @@
 # stand in the file's order, and the ledger adds what each market sold in the
 # order it was asked, line by line. The order of adding moves the last digits
 # from 1750, and with them every island.
+# Taken: 1901-2050 run.bin on both starts: the record gained the layer of land
+# hands (hands, a byte a square and year on a log scale; people-r)
 1750-1900 economy  0x9751e1e7127346fb
 1750-1900 books    0x050012b2a29c3553
 1750-1900 news     0xe5e928628cfad043
 1901-2050 economy  0x7167c0e0824e3537
 1901-2050 books    0x81f3acb01a9e99e4
 1901-2050 news     0xd97bf0d83e17f805
-1901-2050 run.bin  0x440aade17352b958
+1901-2050 run.bin  0x51a077059203c373
