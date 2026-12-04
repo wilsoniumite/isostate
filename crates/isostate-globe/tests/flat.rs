@@ -102,17 +102,15 @@ fn the_area_handed_over_keeps_the_planet() {
         // the ground smooth: a dry node departs from its four neighbours'
         // mean far less than when it read the one cell under its middle
         // (stage 5a2), whose steps the small planet's cells of 5.7 km make
-        // tall and few; on the land the planet has gentle (seed 1 has some,
-        // seed 3's cells are all steeper than 20 m across three) by a tenth
+        // tall and few. Measured off the planet's rivers, whose cells keep
+        // their floor; the land the planet has gentle (`Speckle::gentle`) is
+        // nearly all river cells here, so it is measured on the real planet
+        // only (the example's `--compare-ground`)
         let near = hand_over_by(&p, &w, &a, &Frame::CORE_GLOBE, Rules::STAGE_5A2);
         assert!(near.faults().is_empty(), "seed {seed}, the nearest cell: {}", near.faults().join("; "));
         let (s0, s1) = (near.speckle(&w, 20.0, 1.0), f.speckle(&w, 20.0, 1.0));
         assert!(s1.land > 10_000, "seed {seed}: {} nodes measured", s1.land);
         assert!(s1.land_rms_m < 0.2 * s0.land_rms_m, "seed {seed}: departure {} m smooth against {} m nearest", s1.land_rms_m, s0.land_rms_m);
-        if seed == 1 {
-            assert!(s1.gentle > 100, "seed {seed}: {} gentle nodes measured", s1.gentle);
-            assert!(s1.gentle_rms_m < 0.1 * s0.gentle_rms_m, "seed {seed}: departure on gentle land {} m smooth against {} m nearest", s1.gentle_rms_m, s0.gentle_rms_m);
-        }
         // the core's own frame, landscape, takes the area turned a quarter
         if seed == 1 {
             let c = hand_over(&p, &w, &a, &Frame::CORE);

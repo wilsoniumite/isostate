@@ -18,8 +18,9 @@
 //!   ground is the planet's water surface read smoothly between the four
 //!   cell middles round it (`Ground::Smooth`, stage 5a3): read from the one
 //!   cell, as stages 5a and 5a2 did, the ground stepped in diagonal stripes,
-//!   since the planet's cells lie at an angle to the nodes. The ground stands
-//!   at the water's surface wherever there is no lake, as on the planet.
+//!   since the planet's cells lie at an angle to the nodes. A river's cell
+//!   keeps its own floor. The ground stands at the water's surface wherever
+//!   there is no lake, as on the planet.
 //! - **The water** is routed again on the flat grid, by a priority flood from
 //!   the sea, the closed lakes and basins, and the frame's edge where the
 //!   planet's water leaves it; each node's way down is the planet's own where
@@ -420,7 +421,9 @@ pub enum Ground {
     /// middles round the node's middle, on the cube face's own grid
     /// (`Grid::stencil`): a lake's cell gives its level, a sea cell the sea's
     /// (0 m), a dry cell its ground. A node under a lake or the sea keeps its
-    /// nearest cell, so that a level stays flat.
+    /// nearest cell, so that a level stays flat; so does a node on a river's
+    /// cell (`Wear::river_q` or more), so that the river keeps its valley's
+    /// floor and its course.
     Smooth,
 }
 
@@ -616,7 +619,8 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             if sea[k] {
                 return w.height_m[c] as f64;
             }
-            if rules.ground == Ground::Nearest || wt.lake[c] != NONE {
+            // a river's own cell keeps its floor, so the river keeps its valley
+            if rules.ground == Ground::Nearest || wt.lake[c] != NONE || wt.q[c] >= w.river_q {
                 return wt.surface[c];
             }
             let (cs, ws) = g.stencil(pts[k]);
@@ -1006,7 +1010,17 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         let mut c = cell[k] as usize;
         for _ in 0..64 {
             let r = wt.rcv[c];
-            if r == NONE || w.sea[r as usize] {
+            if r == NONE {
+                break;
+            }
+            if w.sea[r as usize] {
+                // a sea beyond the frame: the water leaves the area here
+                // (since stage 5a3; before, a valley running out to such a
+                // sea at the frame's edge was flooded to its walls' height)
+                if !inside(g.centre(r as usize)) {
+                    seed[k] = true;
+                    end[k] = END_EDGE;
+                }
                 break;
             }
             c = r as usize;
@@ -1851,8 +1865,9 @@ impl Flat {
 
     /// How rough the ground is at the scale of a node (stage 5a3): each dry
     /// node's departure from the mean of its four side neighbours, on the dry
-    /// land the hand-over neither cut, read again nor raised (nor any node
-    /// beside it); and apart on the land the planet itself has gentle, where
+    /// land the hand-over neither cut, read again nor raised, off the
+    /// planet's rivers, whose cells keep their floor (nor any node beside
+    /// such a one); and apart on the land the planet itself has gentle, where
     /// the water's surface of the node's cell and its eight neighbours spans
     /// less than `relief_m` (all of them dry). There the planet is smooth at
     /// the scale of its cells, so whatever roughness a node shows is the
@@ -1862,7 +1877,7 @@ impl Flat {
     pub fn speckle(&self, w: &Worn, relief_m: f64, off_m: f64) -> Speckle {
         let (fw, fh) = (self.fw, self.fh);
         let wt = &w.water;
-        let plain = |k: usize| !self.sea[k] && self.lake[k] == NONE && self.cut_m[k] == 0.0 && self.reread_m[k] == 0.0 && self.raised_m[k] <= 0.01;
+        let plain = |k: usize| !self.sea[k] && self.lake[k] == NONE && self.cut_m[k] == 0.0 && self.reread_m[k] == 0.0 && self.raised_m[k] <= 0.01 && wt.q[self.cell[k] as usize] < w.river_q;
         let gentle = |c: usize| {
             let (mut lo, mut hi) = (wt.surface[c], wt.surface[c]);
             for &d in w.grid.neighbours(c).all().iter().chain(std::iter::once(&(c as u32))) {
