@@ -82,10 +82,18 @@
 # far facts), met on one tree with the ground's planned move (the true line,
 # the carter's way, the builder's way and the trunk road's bill the game's):
 # taken again on the merged tree of the batch night/g-batch-people-s6
-1750-1900 economy  0xf42b86092a321349
-1750-1900 books    0x0369b3d84e01be5d
-1750-1900 news     0xcd6c577214046032
-1901-2050 economy  0xb26532948dbf65c4
-1901-2050 books    0xee8f0611159df36e
-1901-2050 news     0x51ebbc4e8965dbb0
-1901-2050 run.bin  0x3e7824519e4f10e4
+# Taken: Stage 5c2 of the globe: the land as it comes is a piece of a globe,
+# so seed 7 is planet 7's piece (84 by 120 cells, its hills by slope, its coal
+# at a scale of 2, its corn land no better than England's best) and no longer
+# the island maker's island 7, whose hashes moved unchanged to
+# golden_island.txt and golden_island_landfall.txt. Every hash moves, as it
+# must: another land. With the globe off (--island globe=0) the game is the
+# same to the byte: the island maker's hashes hold, and the gate's two sweeps
+# on the island maker's islands 1 to 8 find 0 facts differing.
+1750-1900 economy  0x7a3ae25b1b65bf32
+1750-1900 books    0x5160b901f5528341
+1750-1900 news     0xb47f5dabd8eaeedb
+1901-2050 economy  0x318a105e08fca5dd
+1901-2050 books    0x14c5a93a89240efe
+1901-2050 news     0x16abdfbe07d722f5
+1901-2050 run.bin  0x6399058f30da98c6

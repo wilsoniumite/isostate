@@ -104,7 +104,7 @@ fn main() {
         let g = globeland::build(&area, seed, P.W, P.H, P.n_towns, &P.land);
         println!("seed {seed}: the area at {:.1} N {:.1} E, {} in {took:.2} s", area.lat_deg, area.lon_deg, if kept { "read" } else { "made" });
         line("globe", &g);
-        let I = default_params();
+        let I = isostate_core::params::island_params();
         let island = isostate_core::landcells::generate_land(seed, I.W, I.H, I.n_towns, &I.land);
         line("island", &island);
         let m = area.months.clone();

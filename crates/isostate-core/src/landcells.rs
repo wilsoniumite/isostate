@@ -741,7 +741,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
             let warm = s.warmest_c as f64;
             // corn: the year's growth against the island's, and how far the
             // corn ripens (the flood plain watered by its river); sodden as the island's
-            let grow = crate::globeland::corn_climate(s, fp);
+            // (no year better for corn than England's: `globeland::CORN_BEST`)
+            let grow = crate::globeland::corn_climate(s, fp).min(crate::globeland::CORN_BEST);
             let sodden = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, wet_rain);
             let f = (0.06 + 0.82 * grow * level * sodden * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
             world.fertility[c] = f.clamp(0.0, 1.0);

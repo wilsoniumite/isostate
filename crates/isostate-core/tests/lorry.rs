@@ -198,10 +198,16 @@ fn island_7_to_1955() {
 ///   later rule ends them, this test must be set again).
 #[test]
 fn the_hauliers_till_island_7_to_2050() {
+    // With the till the run is on the land as it comes, planet 7. Without it the run is held back
+    // on the island maker's island 7 (`globe=0`) since stage 5c2 of the globe: the case, a town a
+    // lorries' bill puts below nothing, is that island's, and planet 7 has none by 2050.
     let watch = |till: bool| {
         let mut P = params(true);
         P.end_year = Some(2050);
         P.lorry.till = till;
+        if !till {
+            isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+        }
         let C = content(&P);
         // town-months below nothing with a lorries' bill that month, and without
         // one; the least a till held; what the lorries cost, all told

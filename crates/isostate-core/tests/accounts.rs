@@ -230,7 +230,7 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     let mut P = params(Rules::Game, 7, 6, 1820, true);
     P.owners.enabled = false;
     P.tree.stage = 1;
-    P.land = Default::default();
+    isostate_core::params::old_land(&mut P);
     let END: i64 = {
         let mut s = sim::start(&P, Rules::Game.content());
         let mut end = None;
@@ -290,7 +290,8 @@ fn the_books_are_ready_for_the_island_made_by_water() {
     // it. With it thrown, thirty years with six families: the books balance,
     // and the run is the run it is without them.
     let mut P = params(Rules::Game, 3, 6, 1779, true);
-    P.land = landform::LandParams::game();
+    isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+    assert!(P.land == landform::LandParams::island());
     let on = run(Rules::Game, &P);
     assert!(on.state.world.landform.is_some(), "the island was made by the land mechanism");
     assert_eq!(on.state.acct.years.len(), 30);

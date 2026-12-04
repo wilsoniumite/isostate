@@ -148,7 +148,7 @@ fn brambank_hires_no_more_than_it_has() {
         P.works.spread_first = false;
         P.works.keep_order = false;
         P.tree = Default::default();
-        P.land = Default::default();
+        isostate_core::params::old_land(&mut P);
         let mut s = started(&P);
         sim::run_year(&mut s).expect("money is conserved through 1750");
         let mut worst = (0.0f64, String::new());

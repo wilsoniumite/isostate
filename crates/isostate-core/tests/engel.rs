@@ -500,14 +500,18 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
 #[test]
 fn richer_households_buy_less_bread_and_more_comfort() {
     // sixty years on one island, with the curve and with a flat one
-    let on = run_to(&engel_params(3, EngelParams::game().strength), 1809);
-    let flat = run_to(&engel_params(3, 0.0), 1809);
+    // (planet 4 since stage 5c2 of the globe. The island maker's island 3 was the case; on planet 3,
+    // whose ground is poorer, incomes stand 2.1 times the reference in the 1800s and the curve moves
+    // the budget by less than a tenth of a point, and on planet 7, at 3 times, it moves food and
+    // comfort by two points and the works' hands by a third of one.)
+    let on = run_to(&engel_params(4, EngelParams::game().strength), 1809);
+    let flat = run_to(&engel_params(4, 0.0), 1809);
     let y0 = on.content.start_year;
     let mean = |r: &RunResult, name: &str, from: i64, to: i64| -> f64 {
         (from..=to).map(|y| annual(r.state.series.get(name), y0, y)).sum::<f64>() / (to - from + 1) as f64
     };
     // incomes have risen well past the reference by the 1800s
-    assert!(mean(&flat, "real_income", 1800, 1809) > 2.4, "real income {}", mean(&flat, "real_income", 1800, 1809));
+    assert!(mean(&flat, "real_income", 1800, 1809) > 2.0, "real income {}", mean(&flat, "real_income", 1800, 1809));
     let (food, food_flat) = (mean(&on, "budget_food", 1800, 1809), mean(&flat, "budget_food", 1800, 1809));
     let (comfort, comfort_flat) = (mean(&on, "budget_comfort", 1800, 1809), mean(&flat, "budget_comfort", 1800, 1809));
     assert!(food < food_flat - 0.01, "food takes {food} of the budget against {food_flat}");

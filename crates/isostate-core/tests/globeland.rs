@@ -1,13 +1,14 @@
 //! A piece of a globe in place of the island (docs/rules/land.md, "Stage 5b:
 //! a piece of a globe"; `globeland.rs`).
 //!
-//! Off, the switch is nothing: the game's parameters do not name it, and the
-//! island is the island. On, a small planet's area (the plates on 48 cells a
+//! The land as it comes since stage 5c2. Off (`--island globe=0`), the switch
+//! is nothing: the parameters do not name it, and the island is the island
+//! maker's. On, a small planet's area (the plates on 48 cells a
 //! side, the wear on 48, 72 and 96, as the globe's own tests make it, kept on
 //! disk in place of the full planet) becomes the land: its water lines up as the
 //! core holds it, its frontier holds no town, road, rail, farm or works, and a
 //! game runs a few years on it with the books balanced. Played under the game's
-//! rules with six families and `globe=1`.
+//! rules with six families.
 #![allow(non_snake_case)]
 
 use isostate_core::globeland::{self, GlobeParams};
@@ -16,8 +17,8 @@ use isostate_core::landwater::RiverEnd;
 use isostate_core::*;
 use isostate_globe::Settings;
 
-/// The game's rules on island `seed` with `globe=1`, its planet the small one,
-/// kept where the game looks for it.
+/// The game's rules on island `seed`, its planet the small one, kept where
+/// the game looks for it.
 fn on_small_globe(seed: u64, landfall: bool) -> Params {
     let dir = std::env::temp_dir().join(format!("isostate-globeland-test-{}", std::process::id()));
     globeland::set_cache_dir(dir);
@@ -27,7 +28,7 @@ fn on_small_globe(seed: u64, landfall: bool) -> Params {
     if landfall {
         landfall::set_start(&mut P, "landfall").unwrap();
     }
-    Island::parse("globe=1").unwrap().set(&mut P).unwrap();
+    assert!(P.land.globe.enabled && (P.W, P.H) == (globeland::GLOBE_W, globeland::GLOBE_H));
     if !globeland::cached(seed, &P.land.globe) {
         let a = globeland::make(seed, &globeland::small_planet()).expect("a played area on the small planet");
         globeland::keep(seed, &P.land.globe, &a).unwrap();
@@ -37,26 +38,43 @@ fn on_small_globe(seed: u64, landfall: bool) -> Params {
 
 #[test]
 fn off_the_switch_is_nothing() {
-    let P = default_params();
-    assert!(!P.land.globe.enabled && P.land.globe.off());
+    // the island maker's land (`globe=0`, `params::island_params`): the switch off, not written
+    // out, on the island's map
+    let P = params::island_params();
+    assert!(!P.land.globe.enabled && P.land.globe.off() && (P.W, P.H) == (120, 84));
     assert!(!serde_json::to_string(&P).unwrap().contains("globe"), "the switch is written out while it is off");
     assert!(P.check().is_ok());
-    // on, it asks for the globe's map; the island's settings set both
-    let mut Q = default_params();
+    let mut O = default_params();
+    assert_eq!(Island::parse("globe=0").unwrap().set(&mut O).unwrap().words(), "globe=0");
+    assert!(O == P, "globe=0 on the game's rules is the island maker's land");
+    // on, as the game's rules come: the globe's map, and nothing to say
+    let G = default_params();
+    assert!(G.land.globe.enabled && (G.W, G.H) == (84, 120) && G.check().is_ok());
+    assert!(Island::read(&G).plain() && Island::read(&G).words().is_empty());
+    // it asks for the globe's map; the island's settings set both
+    let mut Q = params::island_params();
     Q.land.globe.enabled = true;
     assert!(Q.check().unwrap_err().contains("W=84 and H=120"));
-    let mut R = default_params();
-    let said = Island::parse("globe=1,rain=1.5,radius=500,people=60000").unwrap();
-    let read = said.set(&mut R).unwrap();
-    assert!(R.land.globe.enabled && (R.W, R.H) == (84, 120) && R.check().is_ok());
-    assert_eq!(R.land.globe.knobs.get("rain"), Some(&1.5));
-    assert_eq!(read, said);
-    assert_eq!(read.words(), "globe=1,radius=500,rain=1.5,people=60000");
-    assert_eq!(Island::parse(&read.words()).unwrap(), said);
-    // a knob without the globe, a knob out of its range, the island's hills on the globe: refused in words
-    assert!(Island::parse("radius=500").unwrap_err().contains("say globe=1"));
-    assert!(Island::parse("globe=1,radius=5000").unwrap().set(&mut default_params()).unwrap_err().contains("outside its range"));
-    assert!(Island::parse("globe=1,hills=1200").unwrap().set(&mut default_params()).unwrap_err().contains("does nothing on a piece of a globe"));
+    for words in ["rain=1.5,radius=500,people=60000", "globe=1,rain=1.5,radius=500,people=60000"] {
+        let (mut R, mut S) = (default_params(), params::island_params());
+        let said = Island::parse(words).unwrap();
+        let read = said.set(&mut R).unwrap();
+        assert!(R.land.globe.enabled && (R.W, R.H) == (84, 120) && R.check().is_ok());
+        assert_eq!(R.land.globe.knobs.get("rain"), Some(&1.5));
+        // (said on the game's rules it reads back without `globe=1`, which is how the land comes)
+        assert_eq!(read.words(), "radius=500,rain=1.5,people=60000");
+        assert_eq!(Island::parse(&read.words()).unwrap(), read);
+        // and `globe=1` said over the island maker's land turns the globe on
+        if words.starts_with("globe=1") {
+            said.set(&mut S).unwrap();
+            assert!(S == R);
+        }
+    }
+    // a knob out of its range, the island's hills on the globe: refused in words
+    assert!(Island::parse("radius=5000").unwrap().set(&mut default_params()).unwrap_err().contains("outside its range"));
+    assert!(Island::parse("hills=1200").unwrap().set(&mut default_params()).unwrap_err().contains("does nothing on a piece of a globe"));
+    // and a globe's knob on the island maker's island
+    assert!(Island::parse("globe=0,radius=500").is_err() || Island::parse("globe=0,radius=500").unwrap().set(&mut default_params()).is_err());
     // every knob reachable by name, at its default the planet's settings as they come
     for k in isostate_globe::KNOBS.iter() {
         let g = GlobeParams { enabled: true, knobs: [(k.key.to_string(), k.default)].into_iter().collect() };
@@ -68,12 +86,12 @@ fn off_the_switch_is_nothing() {
 fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
     let P = on_small_globe(3, false);
     let island = Island::read(&P);
-    assert!(island.globe);
+    assert!(island.on_globe() && island.plain());
     let mut g = save::Game::begin_with(Rules::Game, 3, 6, 0, 2050, true, false, save::Switches::default(), &island).unwrap();
     assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.enabled);
     g.year().unwrap();
     let text = g.save(0).to_text();
-    assert!(text.contains("\"island\": {\"globe\":true"), "the save says its land is a piece of a globe");
+    assert!(!text.contains("\"island\"") && text.contains("\"format\": 4"), "a piece of a globe is the land as it comes: the save says nothing of it");
     let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!back.drifted && back.refused.is_empty());
     assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);

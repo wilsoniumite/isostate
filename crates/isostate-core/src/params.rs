@@ -535,6 +535,30 @@ fn is_default_university_gain(v: &f64) -> bool {
     *v == UNIVERSITY_GAIN
 }
 
+/// The island maker's map, cells across and down: the game's until stage 5c2,
+/// and still `--island globe=0`'s.
+pub const ISLAND_W: usize = 120;
+pub const ISLAND_H: usize = 84;
+
+/// The game's rules on the island maker's land (`--island globe=0`): the game
+/// as it was played until the land became a piece of a globe (stage 5c2), to
+/// the bit. For comparison, and for the tests that are about the island
+/// maker or hold a history of one of its islands.
+pub fn island_params() -> Params {
+    let mut P = default_params();
+    P.land = crate::landform::LandParams::island();
+    (P.W, P.H) = (ISLAND_W, ISLAND_H);
+    P
+}
+
+/// The port's island laid on `P`: the land switched off, on the island's map
+/// of 120 by 84 cells (the game's own map is the globe's 84 by 120 since
+/// stage 5c2, so switching the land off alone would make another island).
+pub fn old_land(P: &mut Params) {
+    P.land = crate::landform::LandParams::default();
+    (P.W, P.H) = (ISLAND_W, ISLAND_H);
+}
+
 /// The rules the game is played under: every rule of the game with its
 /// numbers. Families are not set here: how many there are is the caller's
 /// choice (`n_families`, 0 by default). The rules that are off (`roads`,
@@ -544,8 +568,9 @@ fn is_default_university_gain(v: &f64) -> bool {
 pub fn default_params() -> Params {
     Params {
         seed: 7,
-        W: 120,
-        H: 84,
+        // the land is a piece of a globe since stage 5c2 (`land`, below), laid north up
+        W: crate::globeland::GLOBE_W,
+        H: crate::globeland::GLOBE_H,
         n_towns: 6,
         pop0: 135_000,
         T_max: 48,
@@ -726,14 +751,20 @@ impl Default for Params {
 /// rest of the plain fields) as `P` has them. It is the island with none of the
 /// game's rules, the reference the core's table reads each switch against
 /// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
-/// but for the room of the works' table (`F_max`).
+/// but for the room of the works' table (`F_max`). With the land's rule off
+/// the island is the port's, on its own map (`old_land`): the map's size is a
+/// plain field, and the game's is the globe's since stage 5c2.
 pub fn every_rule_off(P: &Params) -> Params {
     let mut v = serde_json::to_value(P).expect("the parameters are written as JSON");
     if let Some(m) = v.as_object_mut() {
         // a rule's struct is the one kind of field written as an object
         m.retain(|_, x| !x.is_object());
     }
-    serde_json::from_value(v).expect("the parameters without their rules are read back")
+    let mut off: Params = serde_json::from_value(v).expect("the parameters without their rules are read back");
+    if (P.W, P.H) == (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H) && P.land.globe.enabled {
+        old_land(&mut off);
+    }
+    off
 }
 
 /// Which rules a run is played under: the game's, the only set since 3
@@ -965,6 +996,8 @@ mod tests {
         let written = serde_json::to_value(&off).unwrap();
         assert!(written.as_object().unwrap().values().all(|v| !v.is_object()));
         reads_back(&off, "every rule off");
+        // and the island is the port's, on its own map
+        assert!(!off.land.enabled && (off.W, off.H) == (ISLAND_W, ISLAND_H));
         // until 4 December 2026 a rule left out was read back as the game has it
         assert_ne!(Params::from_json_str(&serde_json::to_string(&off).unwrap()).unwrap().canals, default_params().canals);
     }

@@ -33,7 +33,8 @@ fn strings(args: &[&str]) -> Vec<String> {
 
 /// A small island under the game's rules, to `end`.
 fn small(seed: u64, end: i64) -> Params {
-    let mut P = Rules::Game.params();
+    // (a small map is the island maker's: a piece of a globe has one size)
+    let mut P = isostate_core::params::island_params();
     P.seed = seed;
     P.W = 48;
     P.H = 36;
@@ -49,7 +50,7 @@ fn pin(idea: &str, year: i64, when: PinWhen) -> Dated {
 #[test]
 fn every_idea_of_the_data_is_on_the_page_and_the_page_fetches_nothing() {
     let dir = scratch("small");
-    let args = strings(&["ideas", "--seeds", "3,4", "--families", "0", "--end-year", "1780", "--set", "W=48", "--set", "H=36", "--quiet", "--jobs", "2", "--out", dir.to_str().unwrap()]);
+    let args = strings(&["ideas", "--seeds", "3,4", "--families", "0", "--end-year", "1780", "--set", "land.globe.enabled=false", "--set", "W=48", "--set", "H=36", "--quiet", "--jobs", "2", "--out", dir.to_str().unwrap()]);
     atlas::command(&args, false).expect("the plate runs");
     let html = std::fs::read_to_string(dir.join("ideas.html")).unwrap();
     let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("ideas.json")).unwrap()).unwrap();

@@ -25,7 +25,12 @@ fn by_hand(edit: Edit) -> Order {
 
 /// Island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    on_island(7, years)
+}
+
+/// Island `seed` played `years` years from its start, at the turn.
+fn on_island(seed: u64, years: usize) -> Game {
+    let mut g = Game::new(seed, 6, 1_000);
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -75,7 +80,9 @@ fn coal_price(g: &Game, t: usize) -> (f64, f64) {
 
 #[test]
 fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_session_comes_back() {
-    let base = at(40);
+    // (planet 19 since stage 5c2 of the globe: a piece of a globe with coal under 18 of its cells.
+    // Planet 7 has coal under 730, and by 1790 every town's district there holds some.)
+    let base = on_island(19, 40);
     let st = &base.sim.st;
     // the most peopled town whose district holds no coal
     let t = (0..st.T_max).filter(|&t| st.town_active[t] && coal_in(&base, t) == 0.0).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).expect("a town with no coal");
@@ -140,7 +147,7 @@ fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_ses
     assert!(!b.drifted && b.refused.is_empty(), "{:?}", b.refused);
     assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
     assert_eq!(b.game.sim.st.by_hand, g.sim.st.by_hand);
-    let mut P = save::params(Rules::Game, 7, 6);
+    let mut P = save::params(Rules::Game, 19, 6);
     P.end_year = Some(g.sim.year - 1);
     let run = edits::play(&P, Rules::Game.content(), &[Dated { before: (1790, 1), edit }]).unwrap();
     assert_eq!(save::check(&run), save::check(&g.sim), "the stroke and the same list played with no window give the same island");

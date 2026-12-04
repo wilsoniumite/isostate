@@ -223,6 +223,10 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     check_end_year(&P, &content)?;
     // read before the run, so that a wrong file is refused at once
     let edits = edits_file.as_deref().map(read_edits).transpose()?;
+    // a piece of a globe whose planet is not kept yet is a minute's wait, said
+    if !quiet && let Some(line) = crate::globeland::wait_line(&[(P.seed, &P)]) {
+        eprintln!("{line}");
+    }
     let t0 = std::time::Instant::now();
     let result = match &edits {
         Some(list) => run_edited(&P, content, list, &out, lite)?,

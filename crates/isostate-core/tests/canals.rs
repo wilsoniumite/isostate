@@ -302,7 +302,9 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
     let book = &st.cn.book;
-    assert!(book.lines.len() >= 5 && st.cn.links.len() >= 50, "{} canals, {} links", book.lines.len(), st.cn.links.len());
+    // (planet 7 is two thirds dry: three canals of 47 links by 1800; the island maker's island 7
+    // dug five or more of fifty links, which this asked for until stage 5c2 of the globe)
+    assert!(book.lines.len() >= 3 && st.cn.links.len() >= 40, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
     assert!(st.cn.years.iter().any(|y| y.navvies > 50.0 && y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never

@@ -118,7 +118,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         P.works.spread_first = false;
         P.works.keep_order = false;
         P.tree = Default::default();
-        P.land = Default::default();
+        isostate_core::params::old_land(&mut P);
         let mut s = sim::start(&P, default_content());
         let money = s.st.money_start;
         let (mut months, mut deepest) = (0, 0.0f64);

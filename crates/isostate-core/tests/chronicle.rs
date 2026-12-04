@@ -708,7 +708,8 @@ fn a_founding_redraws_only_the_districts_it_was_cut_from() {
             }
         }
     }
-    assert!(foundings >= 5 && spared > foundings, "{foundings} foundings, and towns they did not touch ({spared})");
+    // (planet 7 founds four towns in its fifty years; the island maker's island 7 five or more)
+    assert!(foundings >= 4 && spared > foundings, "{foundings} foundings, and towns they did not touch ({spared})");
     assert!(carried > 0, "and a district that changed market with no founding redrew a town");
 }
 
@@ -775,7 +776,8 @@ fn towns_and_districts_have_stories() {
         }
         places += 1;
     }
-    assert!(places >= 5, "seed 7 tells its first and second places: {places} stories");
+    // (three on planet 7, where fewer towns change places; five or more on the island maker's island 7)
+    assert!(places >= 3, "seed 7 tells its first and second places: {places} stories");
     // the same town is not said to decline twice within a few years
     let mut told: BTreeMap<&str, f64> = BTreeMap::new();
     for e in stories.iter().filter(|e| e.title.ends_with("in decline")) {
@@ -825,7 +827,7 @@ fn towns_and_districts_have_stories() {
     // and on the old island: since the game's rules took the new land
     // (docs/rules/land.md, "The switch") seed 3 is another island, so this half is
     // played with the land off (seed 7's half above is played on the new land)
-    P.land = Default::default();
+    isostate_core::params::old_land(&mut P);
     // and with the merchants' crumb off (docs/rules/prices.md, "A crumb is no glut"),
     // which came after it and moves the island's history from its first month
     P.prices.crumb = 0.0;

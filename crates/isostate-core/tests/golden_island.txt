@@ -1,0 +1,33 @@
+# The island maker's golden hashes (tests/golden_game.rs): seed 7 on the island
+# maker's island (`--island globe=0`, params::island_params()), six
+# families, in two eras, hashed as golden_game.txt says. Since stage 5c2 of the
+# globe the land as it comes is a piece of a globe, whose hashes are in
+# golden_game.txt and golden_landfall.txt; the island maker is switched off, not
+# cut, and these are the ruler for "with the globe off the game is as it was".
+#
+# Their two tests are ignored unless asked for, and the gate does not anchor
+# these files:
+#   cargo test -p isostate-core --test golden_game -- --ignored
+# A rule that moves the game leaves them behind. Take them again, with the
+# other two, before using them across a change:
+#   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture --include-ignored
+#
+# The history, oldest first.
+#
+# Taken: these are golden_game.txt's hashes as they stood on main on 4 December
+# 2026 (the people's planned move, S6, the last to move them), when seed 7 was
+# the island maker's island 7 by default. Stage 5c2 moved none of them: with
+# the globe off the game is that day's to the byte. Six of the seven are that
+# day's own. The seventh, the run file's, is taken here: the file's header says
+# its island's settings, and the island maker's island is now a setting said
+# ("island": {"globe": false}), where that day it was the land as it came and
+# said nothing. Its arrays, 189 MB of them, are that day's to the byte (the run
+# to 2050 of the program built before this stage set beside this one's): run.bin
+# was 0xd641e5d0260405cf that day.
+1750-1900 economy  0x33922c2638ead7a3
+1750-1900 books    0xe167bb0d29359a45
+1750-1900 news     0x3a834fddba46d49c
+1901-2050 economy  0x86d2722aba3b3e80
+1901-2050 books    0x8dfe376db2195a06
+1901-2050 news     0xfb44d09a666d5ddc
+1901-2050 run.bin  0xb073751cad816af8

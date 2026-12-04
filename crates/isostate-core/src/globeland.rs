@@ -80,6 +80,13 @@ pub struct GlobeParams {
 }
 
 impl GlobeParams {
+    /// The game's land since stage 5c2: a piece of a globe, no knob turned.
+    /// (`Default` stays off, so that a run's parameters or a saved game
+    /// written before the globe was the land read back on their island.)
+    pub fn game() -> GlobeParams {
+        GlobeParams { enabled: true, knobs: BTreeMap::new() }
+    }
+
     /// Off, with no knob turned: the island.
     pub fn off(&self) -> bool {
         *self == GlobeParams::default()
@@ -109,7 +116,7 @@ pub fn check(P: &Params) -> Result<(), String> {
         return Ok(());
     }
     if !P.land.enabled {
-        return Err("land.globe: a piece of a globe is the new land's, and land.enabled is off".to_string());
+        return Err("land.globe: a piece of a globe is the new land's, and land.enabled is off; for the old island turn the globe off too (--island globe=0, which also sets the map back to the island's 120 by 84 cells)".to_string());
     }
     if (P.W, P.H) != (GLOBE_W, GLOBE_H) {
         return Err(format!("land.globe: the globe's area is laid on a map of {GLOBE_W} by {GLOBE_H} cells, north up; set W={GLOBE_W} and H={GLOBE_H} too (the island's settings' globe=1 does both)"));
@@ -317,26 +324,56 @@ pub fn trees_grow(s: &Season) -> f64 {
 /// cold, not from its height above the sea: mountains where the relief inside
 /// the cell is over 260 m, the ground's mean slope is over 0.2 (where the
 /// island's plough gives up), or the warmest month stays under 10 °C (above
-/// the tree line, where no corn ripens); hills where the relief is over 50 m,
-/// as the island's; else lowland, however high the plateau stands.
+/// the tree line, where no corn ripens); hills where the ground's mean slope is
+/// over one in twenty (`HILL_SLOPE`); else lowland, however high the plateau
+/// stands and however far it tilts.
 pub fn terrain(relief_m: f64, slope: f64, s: &Season) -> u8 {
     use crate::world::{HILLS, LOWLAND, MOUNTAINS};
     if relief_m > MOUNTAIN_RELIEF_M || slope > MOUNTAIN_SLOPE || s.warmest_c < 10.0 {
         MOUNTAINS
-    } else if relief_m > HILL_RELIEF_M {
+    } else if slope > HILL_SLOPE {
         HILLS
     } else {
         LOWLAND
     }
 }
 
-/// The island's relief limits, m, kept on the globe; and the slope (the
-/// steepest fall from a node of 500 m to a neighbour, a cell's mean) that
-/// makes a mountain there. (A slope for hills, 0.05, was tried: it added
-/// 5 to 13 cells an area to the relief's, so the relief alone says it.)
+/// The island's relief limit for mountains, m, kept on the globe; and the
+/// slopes (the steepest fall from a node of 500 m to a neighbour, a cell's
+/// mean) that make a mountain and a hill there.
+///
+/// Until stage 5c2 a hill was the island's: 50 m of relief inside the cell.
+/// On the island that is a fair mark, since its lowland is nearly level (three
+/// fifths of its land falls less than 1 in 40). A piece of a globe stands high
+/// and tilts: a plateau's flank falling 1 in 40 has 50 m of relief across a
+/// 2 km cell and no hill on it, and half to three quarters of every area read
+/// as hills. So a hill is read from what it costs. The carter pays 1.7 times
+/// the lowland's cost on hills (`transport::TERRAIN_COST`): on the gravel
+/// roads of 1750 a team draws about a fifteenth of its load on the level, and
+/// 1.7 times that up a gradient of 1 in 21. The plough (`level`, which falls
+/// from a slope of 0.025 to nothing at 0.2) has lost a twentieth of the corn
+/// at 1 in 20. Both say about one in twenty.
 pub const MOUNTAIN_RELIEF_M: f64 = 260.0;
-pub const HILL_RELIEF_M: f64 = 50.0;
 pub const MOUNTAIN_SLOPE: f64 = 0.2;
+pub const HILL_SLOPE: f64 = 0.05;
+/// The island's hill, 50 m of relief inside a cell: no longer read on the
+/// globe (above), kept for the probe that sets the two side by side.
+pub const HILL_RELIEF_M: f64 = 50.0;
+
+/// The best a year can do for corn, against England's (`corn_climate` is cut
+/// off here where the land reads it, landcells.rs). The year's growth in the
+/// wet tropics is up to twice England's, and until stage 5c2 it was held back
+/// only by the field's own limit of 1, so that steep or poor tropical ground
+/// read as England's best. What farming before 1900 got from such land was not
+/// more corn than England's best: the growth stands in the forest, not in a
+/// soil the rain has leached (a cleared field bears two or three crops and
+/// then lies ten or twenty years), no winter breaks the pests' year, the
+/// grain keeps badly, and where the tsetse fly is no ox draws the plough. Where
+/// tropical land did feed more people than England's, on wet rice, it was
+/// ground a river waters and renews, which is the flood plain's silt here. So
+/// no year is better for corn than England's, and the soil, the slope and the
+/// silt tell as they do there.
+pub const CORN_BEST: f64 = 1.0;
 
 /// What the core keeps of the played area of a planet, and builds the land
 /// from: the `Flat` less what only the globe's checks read.
@@ -506,6 +543,26 @@ impl Area {
     }
 }
 
+// ------------------------------------------------------------------ the gate's areas
+
+/// The landing gate's eight pieces of a globe (`sweep --seeds gate`; stage
+/// 5c2, docs/designs/globe.md): a planet's number, the globe's knobs it is
+/// made with (none: the planet as it comes), and what it is there for. Chosen
+/// from planets 1 to 40 for what they cover between them, not for how their
+/// histories run: every area as it comes crosses tropical, dry and temperate
+/// ground (the area's search asks for all three), so each is named for what it
+/// has most of or alone.
+pub const GATE_AREAS: [(u64, &str, &str); 8] = [
+    (6, "", "temperate and wet, a long coast, a great river coming in"),
+    (7, "", "dry, with coal and ore"),
+    (22, "", "tropical"),
+    (11, "", "cold winters, rich ground"),
+    (12, "radius=220", "ice in sight"),
+    (21, "", "a long coast, rivers coming in, rich ground"),
+    (13, "", "mostly inland, the most coal"),
+    (23, "", "poor ground, high and bare, next to no coal"),
+];
+
 // ------------------------------------------------------------------ the cache
 
 static CACHE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -565,6 +622,22 @@ pub fn cached(seed: u64, g: &GlobeParams) -> bool {
     cache_path(seed, g).is_ok_and(|p| p.is_file())
 }
 
+/// What a command says before it plays pieces of a globe whose planets are not
+/// kept yet (`to_make`: each seed with its parameters), so that nobody waits a
+/// minute a planet at a silent prompt; nothing when every planet is kept or no
+/// land is a piece of a globe.
+pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
+    let mut seeds: Vec<u64> = to_make.iter().filter(|(s, P)| P.land.enabled && P.land.globe.enabled && !cached(*s, &P.land.globe)).map(|(s, _)| *s).collect();
+    seeds.sort_unstable();
+    seeds.dedup();
+    let list = seeds.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
+    match seeds.len() {
+        0 => None,
+        1 => Some(format!("planet {list} is not kept yet: making it takes about a minute, once (kept in {})", cache_dir().display())),
+        n => Some(format!("planets {list} are not kept yet: making them takes about a minute each, once ({n} planets, one at a time; kept in {})", cache_dir().display())),
+    }
+}
+
 /// The area for island `seed` under the knobs `g`: read from disk where it is
 /// kept, else made (about a minute on all threads) and kept.
 pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
@@ -581,13 +654,81 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     if let Some(a) = read(&path) {
         return Ok(a);
     }
-    let a = make(seed, &g.settings()?)?;
+    // and one at a time in a folder, whatever the program: the core's tests are eighty
+    // programs side by side, and each would make the same planet on all threads
+    let turn = Turn::take(&path);
+    if let Some(a) = read(&path) {
+        return Ok(a);
+    }
+    let a = make_in_turn(seed, &g.settings()?, &turn)?;
     // a folder that cannot be written to costs only the time: the area is made again next time
     let _ = write(&path, &a);
     if pruned && let Some(dir) = path.parent() {
         prune(dir, PLANETS_KEPT);
     }
     Ok(a)
+}
+
+/// A program's turn at making a planet in a folder of kept planets: the file
+/// `making.lock` there, made by the one program that may make and removed when
+/// it has done. Another program waits for the file to go (looking every fifth
+/// of a second, and no longer once the planet it wants is kept), and takes a
+/// lock left by a program that died: one not touched for `TURN_STALE_S`, which
+/// the maker touches at every step of the planet's making. Where the folder
+/// cannot be written the turn is nobody's and the planet is made anyway.
+struct Turn(Option<PathBuf>);
+
+/// How long a `making.lock` nobody has touched stands before another program
+/// takes it, seconds: the longest a planet's slowest step takes on a busy
+/// machine, several times over.
+const TURN_STALE_S: u64 = 600;
+
+impl Turn {
+    fn take(planet: &Path) -> Turn {
+        let Some(dir) = planet.parent() else { return Turn(None) };
+        if std::fs::create_dir_all(dir).is_err() {
+            return Turn(None);
+        }
+        let lock = dir.join("making.lock");
+        loop {
+            match std::fs::File::options().write(true).create_new(true).open(&lock) {
+                Ok(mut f) => {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{}", std::process::id());
+                    return Turn(Some(lock));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if planet.is_file() {
+                        return Turn(None);
+                    }
+                    let stale = std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() > TURN_STALE_S);
+                    if stale {
+                        let _ = std::fs::remove_file(&lock);
+                        continue;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+                Err(_) => return Turn(None),
+            }
+        }
+    }
+
+    /// Say the maker is still at work (`make_in_turn` calls it between its steps).
+    fn touch(&self) {
+        if let Some(p) = &self.0
+            && let Ok(f) = std::fs::File::options().append(true).open(p)
+        {
+            let _ = f.set_modified(std::time::SystemTime::now());
+        }
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
 }
 
 /// Mark a kept planet as played now, so that pruning keeps it.
@@ -628,10 +769,16 @@ pub fn small_planet() -> Settings {
 
 /// Make the planet, wear it, find its played area and lay it flat.
 pub fn make(seed: u64, s: &Settings) -> Result<Area, String> {
+    make_in_turn(seed, s, &Turn(None))
+}
+
+fn make_in_turn(seed: u64, s: &Settings, turn: &Turn) -> Result<Area, String> {
     isostate_globe::progress::say("the plates");
     let p = isostate_globe::make(seed, s);
+    turn.touch();
     isostate_globe::progress::say("the rivers' wear");
     let w = isostate_globe::wear(&p);
+    turn.touch();
     isostate_globe::progress::say("the played area");
     let (a, _) = flat::played(&p, &w).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
     let f = flat::hand_over(&p, &w, &a, &Frame::CORE_GLOBE);
@@ -875,7 +1022,22 @@ fn write(path: &Path, a: &Area) -> std::io::Result<()> {
     // written beside and then put in place, so that a reader never finds half a file
     let tmp = path.with_extension(format!("part{}", std::process::id()));
     std::fs::write(&tmp, to_bytes(a))?;
-    std::fs::rename(&tmp, path)
+    // (on Windows a file just written may be held for a moment by whatever scans new files,
+    // and the move is then refused: seen once in thirty-two planets. Tried again for two seconds.)
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(e) if tries >= 20 => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+            Err(_) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------ the land
@@ -937,11 +1099,38 @@ pub fn place() -> Option<Place> {
     PLACE.lock().ok().and_then(|p| *p)
 }
 
+/// The corn land of a world, cells: its fertility summed over the land below
+/// the mountains and inside the frontier (where people may live and farm).
+pub fn corn_land(world: &World) -> f64 {
+    use crate::world::MOUNTAINS;
+    let wild = world.landform.as_deref();
+    (0..world.land.len()).filter(|&c| world.land[c] && world.terrain[c] != MOUNTAINS && !wild.is_some_and(|lf| lf.is_wild(c))).map(|c| world.fertility[c]).sum()
+}
+
+/// The corn land of the island as it comes, cells: the mean of islands 1 to 8, 3,080 to 3,229
+/// (`corn_land` of each; `cargo run -p isostate-core --example globe_areas --
+/// 1-8 --island` prints them). A ruler for an area's ground, rich or poor,
+/// and no rule's: the settled start's people are the start's on any land
+/// (stage 5c2 tried them in proportion to the corn land and left it out:
+/// docs/designs/globe.md, "Stage 5c2").
+pub const ISLAND_CORN_LAND: f64 = 3138.0;
+
 /// How the planet's coal and iron (0 to 255, the grade within 300 m) become
 /// the core's fields (0 to 1, a seam or body worth working from 0.18 and 0.15):
 /// a cell's mean grade over its dry nodes, over 255, times these, times the
 /// island's `coal` and `ore` settings.
-pub const COAL_SCALE: f64 = 4.0;
+///
+/// Coal's was 4 until stage 5c2, and coal ran 1.6 times the island's in 1900.
+/// Part of that was the scale's: at 4 a quarter to a third of an area's coal
+/// cells stood at the field's most (1), where 0 to 8 per cent of an island's
+/// do, and the field's middle was 0.48 to 0.73 against the island's 0.42 to
+/// 0.52. At 2 the planet's coal cells are graded as the island's are (the
+/// middle 0.35 to 0.47, the ninth tenth 0.73 to 0.97 against 0.69 to 0.86, 1
+/// to 9 per cent at the most; planets 1 to 8 but 3, whose field is far richer:
+/// `examples/globe_areas.rs --coal`). What is left is the land's: an area has
+/// from a quarter of an island's coal cells to twice as many. Iron's stays as
+/// stage 5c1 left it, looked at by its output and not by its field's shape.
+pub const COAL_SCALE: f64 = 2.0;
 pub const IRON_SCALE: f64 = 4.0;
 
 /// The world from a kept area.

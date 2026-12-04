@@ -27,7 +27,7 @@ fn strings(args: &[&str]) -> Vec<String> {
     args.iter().copied().map(String::from).collect()
 }
 
-const SMALL: [&str; 14] = ["making", "--seeds", "3", "--families", "0", "--end-year", "1765", "--set", "W=48", "--set", "H=36", "--quiet", "--jobs", "1"];
+const SMALL: [&str; 16] = ["making", "--seeds", "3", "--families", "0", "--end-year", "1765", "--set", "land.globe.enabled=false", "--set", "W=48", "--set", "H=36", "--quiet", "--jobs", "1"];
 
 #[test]
 fn the_page_is_made_for_a_small_island_and_draws_everything() {
