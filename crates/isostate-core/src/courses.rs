@@ -69,6 +69,21 @@ impl CourseParams {
     }
 }
 
+/// The ways as data: the stages of One cost of ground (docs/BACKLOG.md), each
+/// behind a switch of its own that stays off until its planned move.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WaysParams {
+    /// Stage 1, the true line (docs/rules/courses.md, "The true line"): a
+    /// straight line between two points of a course is priced on the ground
+    /// read on the line itself (`crossings::metres_at` at each of its
+    /// samples), not at the middles of the squares it crosses, and a corner
+    /// of a course found is dropped where the straight line past it costs
+    /// less than the two lines through it. Off: the squares' middles, as
+    /// since 27 November 2026.
+    pub true_line: bool,
+}
+
 // ---------------------------------------------------------------- the viewer's numbers
 
 /// What a link must carry by cart in a year for that year to wear it (the
@@ -204,6 +219,8 @@ pub struct CourseBook {
     pub told: u64,
     /// Seconds spent finding places and courses, and how many were found (for the measure).
     pub found: (usize, usize),
+    /// Corners the true line dropped from the courses found (`ways.true_line`; for the measure).
+    pub dropped: usize,
 }
 
 impl CourseBook {
@@ -347,48 +364,139 @@ impl PartialOrd for Reach {
     }
 }
 
+/// The squares round two places as a way of one kind finds them (`seek`):
+/// in a box `PAD` round the two, their ground at their middles, what lying on
+/// each costs besides its length, and where a river's band is.
+struct Field {
+    x0: isize,
+    y0: isize,
+    x1: isize,
+    y1: isize,
+    nx: usize,
+    ny: usize,
+    /// metres above the sea at each square's middle
+    ground: Vec<f32>,
+    /// what lying there costs besides its length, for each cell of length
+    dear: Vec<f32>,
+    river: Vec<bool>,
+    /// what a metre climbed or fallen costs, and a metre beyond the ruling, in
+    /// cells of level way; and the metres a cell of length may climb
+    rise: f32,
+    steep: f32,
+    ruling: f32,
+}
+
+impl Field {
+    /// The box round `a` and `b` for a road of `kind`; `own` are the link's
+    /// own cells, `town` tells a town's cell. The ground must be known (`know`).
+    fn new(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool]) -> Field {
+        let pr = price(kind);
+        let (w, h) = (st.world.W, st.world.H);
+        let f = FINE as f32;
+        let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
+        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
+        let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+        let n = nx * ny;
+        let (mut ground, mut dear, mut river) = (vec![0.0f32; n], vec![0.0f32; n], vec![false; n]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len_ab = dx.hypot(dy).max(1e-6);
+        for i in 0..n {
+            let (sx, sy) = ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
+            let (m, e, r, c) = square_at(&st.wc, w, sx, sy);
+            ground[i] = m;
+            let mut d = e * pr.wet;
+            if !own.contains(&c) && town[c] {
+                d += TOWN;
+            }
+            // off the straight line between the places
+            let (px, py) = ((sx as f32 + 0.5) / f, (sy as f32 + 0.5) / f);
+            d += pr.off_line * ((px - a.0) * dy - (py - a.1) * dx).abs() / len_ab;
+            if r {
+                d += RIVER;
+            }
+            dear[i] = d;
+            river[i] = r;
+        }
+        let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+        Field { x0, y0, x1, y1, nx, ny, ground, dear, river, rise, steep, ruling }
+    }
+
+    /// The square of the box a spot in cells lies in.
+    fn square(&self, p: (f32, f32)) -> Option<usize> {
+        let f = FINE as f32;
+        let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
+        (sx >= self.x0 && sx <= self.x1 && sy >= self.y0 && sy <= self.y1).then(|| (sy - self.y0) as usize * self.nx + (sx - self.x0) as usize)
+    }
+
+    /// What the straight line between two spots costs, read every half
+    /// square: its length, the wet and the towns of the squares it lies on,
+    /// and its climbs. With the true line (`on`, `ways.true_line`) the climbs
+    /// are read on the line itself (`climb_along`); without, between the
+    /// middles of the squares it passes, a climb each time it enters another
+    /// square, judged steep over the length since it entered the last.
+    fn line<L: Fine + ?Sized>(&self, on: Option<&L>, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+        let f = FINE as f32;
+        let dist = (q.0 - p.0).hypot(q.1 - p.1);
+        let k = ((dist * f * 2.0).ceil() as usize).max(1);
+        let len = dist / k as f32;
+        let (dear, ground) = (&self.dear, &self.ground);
+        let (mut prev, mut run, mut total) = (self.square(p)?, 0.0f32, 0.0f32);
+        for s in 1..=k {
+            let t = s as f32 / k as f32;
+            let v = self.square((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))?;
+            run += len;
+            total += len * (1.0 + 0.5 * (dear[prev] + dear[v]));
+            if on.is_some() {
+                prev = v;
+            } else if v != prev {
+                let dh = (ground[v] - ground[prev]).abs();
+                total += self.rise * dh + self.steep * (dh - self.ruling * run).max(0.0);
+                (prev, run) = (v, 0.0);
+            }
+        }
+        if let Some(l) = on {
+            total += climb_along(l, (self.rise, self.steep, self.ruling), p, q, k);
+        }
+        Some(total)
+    }
+}
+
+/// What a straight line from `p` to `q` pays for its climbs, read on the line
+/// itself (`ways.true_line`): the ground's metres (`crossings::metres_at`) at
+/// each end of `k` even steps, each step paying `rise` for each metre it
+/// climbs or falls and `steep` for each metre beyond `ruling` metres a cell of
+/// its length. In cells of level way.
+fn climb_along<L: Fine + ?Sized>(l: &L, (rise, steep, ruling): (f32, f32, f32), p: (f32, f32), q: (f32, f32), k: usize) -> f32 {
+    let len = (q.0 - p.0).hypot(q.1 - p.1) / k as f32;
+    let mut prev = crossings::metres_at(l, p.0, p.1);
+    let mut total = 0.0f32;
+    for s in 1..=k {
+        let t = s as f32 / k as f32;
+        let m = crossings::metres_at(l, p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+        let dh = (m - prev).abs();
+        total += rise * dh + steep * (dh - ruling * len).max(0.0);
+        prev = m;
+    }
+    total
+}
+
 /// The cheapest way from `a` to `b` for a road of `kind`, over the squares in
 /// a box `PAD` round them, pulled taut: its points between `a` and `b` (not
-/// those two). `own` are the link's own cells, `town` tells a town's cell.
-/// Empty where the two are in one square or no way is found.
-fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool]) -> Vec<(f32, f32)> {
-    let pr = price(kind);
-    let (w, h) = (st.world.W, st.world.H);
-    let f = FINE as f32;
-    let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
-    let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
-    let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
-    let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
-    let square = |p: (f32, f32)| -> Option<usize> {
-        let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
-        (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
-    };
-    let (Some(start), Some(goal)) = (square(a), square(b)) else { return Vec::new() };
+/// those two), and how many corners the true line dropped. `own` are the
+/// link's own cells, `town` tells a town's cell. Empty where the two are in
+/// one square or no way is found.
+fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], true_line: bool) -> (Vec<(f32, f32)>, usize) {
+    let fd = Field::new(st, a, b, kind, own, town);
+    let (Some(start), Some(goal)) = (fd.square(a), fd.square(b)) else { return (Vec::new(), 0) };
     if start == goal {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
+    let f = FINE as f32;
+    let (nx, ny) = (fd.nx, fd.ny);
     let n = nx * ny;
-    let (mut ground, mut dear, mut river) = (vec![0.0f32; n], vec![0.0f32; n], vec![false; n]);
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len_ab = dx.hypot(dy).max(1e-6);
-    for i in 0..n {
-        let (sx, sy) = ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
-        let (m, e, r, c) = square_at(&st.wc, w, sx, sy);
-        ground[i] = m;
-        let mut d = e * pr.wet;
-        if !own.contains(&c) && town[c] {
-            d += TOWN;
-        }
-        // off the straight line between the places
-        let (px, py) = ((sx as f32 + 0.5) / f, (sy as f32 + 0.5) / f);
-        d += pr.off_line * ((px - a.0) * dy - (py - a.1) * dx).abs() / len_ab;
-        if r {
-            d += RIVER;
-        }
-        dear[i] = d;
-        river[i] = r;
-    }
-    let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+    let (ground, dear, river) = (&fd.ground, &fd.dear, &fd.river);
+    let (rise, steep, ruling) = (fd.rise, fd.steep, fd.ruling);
     let mut best = vec![f32::INFINITY; n];
     let mut came = vec![u32::MAX; n];
     let mut heap = std::collections::BinaryHeap::new();
@@ -423,37 +531,23 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
         }
     }
     if !best[goal].is_finite() {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
     let mut path = vec![goal];
     while *path.last().unwrap() != start {
         path.push(came[*path.last().unwrap()] as usize);
     }
     path.reverse();
+    let (x0, y0) = (fd.x0, fd.y0);
     let spot = |i: usize| ((x0 + (i % nx) as isize) as f32 + 0.5, (y0 + (i / nx) as isize) as f32 + 0.5);
     let mut pts: Vec<(f32, f32)> = path.iter().map(|&i| (spot(i).0 / f, spot(i).1 / f)).collect();
     let last = pts.len() - 1;
     pts[0] = a;
     pts[last] = b;
-    // what the straight line between two points costs, read every half square
-    let line = |p: (f32, f32), q: (f32, f32)| -> Option<f32> {
-        let dist = (q.0 - p.0).hypot(q.1 - p.1);
-        let k = ((dist * f * 2.0).ceil() as usize).max(1);
-        let len = dist / k as f32;
-        let (mut prev, mut run, mut total) = (square(p)?, 0.0f32, 0.0f32);
-        for s in 1..=k {
-            let t = s as f32 / k as f32;
-            let v = square((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))?;
-            run += len;
-            total += len * (1.0 + 0.5 * (dear[prev] + dear[v]));
-            if v != prev {
-                let dh = (ground[v] - ground[prev]).abs();
-                total += rise * dh + steep * (dh - ruling * run).max(0.0);
-                (prev, run) = (v, 0.0);
-            }
-        }
-        Some(total)
-    };
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w: st.world.W, h: st.world.H };
+    let on = true_line.then_some(&land);
+    let line = |p: (f32, f32), q: (f32, f32)| fd.line(on, p, q);
     // pulled taut: from each point on, straight to the furthest point that the straight
     // line reaches for no more than the way over the squares costs between them
     let mut taut = Vec::new();
@@ -468,12 +562,47 @@ fn seek(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], tow
         }
         i = j;
     }
-    taut
+    if !true_line {
+        return (taut, 0);
+    }
+    // the true line: the corners as they are kept (in `UNIT`s), and each corner
+    // dropped where the straight line past it costs less than the two through it
+    let mut kept = vec![a];
+    kept.extend(taut.into_iter().map(|p| CourseBook::at(quant(p))));
+    kept.push(b);
+    let dropped = drop_corners(&mut kept, line);
+    (kept[1..kept.len() - 1].to_vec(), dropped)
+}
+
+/// Drops each corner of `pts` (not the two ends) where the straight line from
+/// the corner before it to the corner after costs less than the two lines
+/// through it, as `line` prices them, until no corner can be dropped; how many
+/// it dropped. A corner whose neighbour went is looked at again.
+fn drop_corners(pts: &mut Vec<(f32, f32)>, line: impl Fn((f32, f32), (f32, f32)) -> Option<f32>) -> usize {
+    let mut dropped = 0;
+    let mut m = 1;
+    while m + 1 < pts.len() {
+        let (p, c, q) = (pts[m - 1], pts[m], pts[m + 1]);
+        let cheaper = match (line(p, q), line(p, c), line(c, q)) {
+            (Some(past), Some(x), Some(y)) => past < x + y,
+            _ => false,
+        };
+        if cheaper {
+            pts.remove(m);
+            dropped += 1;
+            m = (m - 1).max(1);
+        } else {
+            m += 1;
+        }
+    }
+    dropped
 }
 
 /// What the straight way between two spots costs a lane, read every square:
-/// how a cell's place is chosen (`place`). The ground must be known.
-fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32)) -> f32 {
+/// how a cell's place is chosen (`place`). The ground must be known. With the
+/// true line (`ways.true_line`) its climbs are read on the line itself
+/// (`climb_along`), otherwise between the middles of the squares.
+fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32), true_line: bool) -> f32 {
     let pr = price(LANE);
     let w = st.world.W;
     let (fw, fh) = (st.world.W * FINE, st.world.H * FINE);
@@ -491,8 +620,17 @@ fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32)) -> f32 {
         let here = at(s as f32 / k as f32);
         let dh = (here.0 - prev.0).abs();
         let wet = 0.5 * (prev.1 + here.1) + if here.2 { RIVER } else { 0.0 };
-        total += len * (1.0 + wet) + pr.rise / CELL_M * dh + pr.steep / CELL_M * (dh - CELL_M / pr.ruling * len).max(0.0);
+        if true_line {
+            total += len * (1.0 + wet);
+        } else {
+            total += len * (1.0 + wet) + pr.rise / CELL_M * dh + pr.steep / CELL_M * (dh - CELL_M / pr.ruling * len).max(0.0);
+        }
         prev = here;
+    }
+    if true_line {
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let land = OnLand { lf, w, h: st.world.H };
+        total += climb_along(&land, (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling), p, q, k);
     }
     total
 }
@@ -507,7 +645,7 @@ const LEAN: f32 = 0.5;
 /// Where the ways through cell c pass (`CourseBook::place`): a town's meeting
 /// place; elsewhere the best spot of the cell for the ways that meet there,
 /// `others` the places at their far ends.
-fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)]) -> (f32, f32) {
+fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)], true_line: bool) -> (f32, f32) {
     let w = st.world.W;
     let meet = meeting(st, c);
     if st.urban.get(c).copied().unwrap_or(false) || others.is_empty() {
@@ -543,7 +681,7 @@ fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)]) -> (f32, f32) {
         if grade > 1.0 / 8.0 {
             continue;
         }
-        let ways: f32 = others.iter().map(|&o| straight_cost(st, p, o)).sum();
+        let ways: f32 = others.iter().map(|&o| straight_cost(st, p, o, true_line)).sum();
         let cost = ways + e + (grade / 0.083).powi(2).min(4.0) * 0.1 + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1);
         if cost < best.0 {
             best = (cost, p);
@@ -615,7 +753,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     let y16 = (year - 1).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
-    find(st, &links, y16);
+    find(st, &links, y16, P.ways.true_line);
     for &l in &links {
         st.wc.drawn[l] = true;
     }
@@ -659,7 +797,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             }
         }
     }
-    find(st, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16);
+    find(st, &new, year.clamp(i16::MIN as i64, i16::MAX as i64) as i16, P.ways.true_line);
     lay_near(st);
     tell(st);
 }
@@ -690,7 +828,7 @@ fn wear(st: &mut State) {
 }
 
 /// Places for the cells of `links` that have none, then a course for each link.
-fn find(st: &mut State, links: &[usize], year: i16) {
+fn find(st: &mut State, links: &[usize], year: i16, true_line: bool) {
     if links.is_empty() {
         return;
     }
@@ -711,7 +849,7 @@ fn find(st: &mut State, links: &[usize], year: i16) {
     let placed_before: Vec<bool> = (0..N).map(|c| st.wc.placed[c] != 0).collect();
     for (&c, far) in &meet {
         let others: Vec<(f32, f32)> = far.iter().map(|&o| if placed_before[o] { CourseBook::at(st.wc.place[o]) } else { meeting(st, o) }).collect();
-        let p = choose_place(st, c, &others);
+        let p = choose_place(st, c, &others, true_line);
         st.wc.place[c] = quant(p);
         st.wc.placed[c] = year;
         st.wc.new_places.push(c as u32);
@@ -724,7 +862,8 @@ fn find(st: &mut State, links: &[usize], year: i16) {
         let lv = st.road[c].min(3).min(st.road[m].min(3));
         let kind = kind_of(st, c, m, lv);
         know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
-        let mid = seek(st, a, b, kind, [c, m], &town);
+        let (mid, dropped) = seek(st, a, b, kind, [c, m], &town, true_line);
+        st.wc.dropped += dropped;
         let mut pts = vec![st.wc.place[c]];
         pts.extend(mid.into_iter().map(quant));
         pts.push(st.wc.place[m]);
@@ -967,4 +1106,277 @@ pub fn to_course(st: &State, x: f32, y: f32) -> Option<f32> {
     let w = st.world.W;
     let c = (y.floor().max(0.0) as usize).min(st.world.H - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
     st.wc.near.get(c)?.iter().map(|s| seg_dist(x, y, s) * FINE as f32).reduce(f32::min)
+}
+
+/// What the probe of the true line counts over the courses drawn in a year
+/// (`probe`; docs/rules/courses.md, "The true line").
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LineProbe {
+    /// The courses drawn.
+    pub courses: usize,
+    /// Their length, km, and their corners (the points between their two places).
+    pub km: f64,
+    pub corners: usize,
+    /// Their length on ground steeper than their kind's ruling grade, km, and
+    /// their corners on such ground.
+    pub steep_km: f64,
+    pub steep_corners: usize,
+    /// Their length within one square (125 m) of another drawn course, km.
+    pub near_km: f64,
+    /// Their length further than one square from both their own ends, km, and
+    /// the part of it within one square of another drawn course.
+    pub mid_km: f64,
+    pub mid_near_km: f64,
+    /// Their corners that could be dropped for a lower price on the true line
+    /// (`droppable`).
+    pub droppable: usize,
+}
+
+/// The grade of the ground at a spot in cells, rise over run, read across a
+/// square (half a square each way), as a cell's place reads it.
+fn grade_at(l: &OnLand, x: f32, y: f32) -> f32 {
+    let d = 0.5 / FINE as f32;
+    let m = |x: f32, y: f32| crossings::metres_at(l, x, y);
+    (m(x + d, y) - m(x - d, y)).hypot(m(x, y + d) - m(x, y - d)) / (CELL_M / FINE as f32)
+}
+
+/// How many corners of link `l`'s kept course could be dropped for a lower
+/// price: corners where the straight line from the corner before to the
+/// corner after costs less, on the true line, than the two lines through it,
+/// priced as `seek` prices its kind in the box round its two places, with
+/// the towns as they stand now. A course found this year under
+/// `ways.true_line` has none.
+pub fn droppable(st: &mut State, l: u32) -> usize {
+    let Some(course) = st.wc.courses.get(&l) else { return 0 };
+    let pts: Vec<(f32, f32)> = course.pts.iter().map(|&p| CourseBook::at(p)).collect();
+    let kind = course.kind;
+    if pts.len() < 3 {
+        return 0;
+    }
+    let (a, b) = (pts[0], pts[pts.len() - 1]);
+    let c = l as usize / 4;
+    let Some(m) = traffic::other_end(st.world.W, st.world.H, c, l as usize % 4) else { return 0 };
+    know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
+    let fd = Field::new(st, a, b, kind, [c, m], &st.urban);
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w: st.world.W, h: st.world.H };
+    let line = |p: (f32, f32), q: (f32, f32)| fd.line(Some(&land), p, q);
+    (1..pts.len() - 1)
+        .filter(|&i| match (line(pts[i - 1], pts[i + 1]), line(pts[i - 1], pts[i]), line(pts[i], pts[i + 1])) {
+            (Some(past), Some(x), Some(y)) => past < x + y,
+            _ => false,
+        })
+        .count()
+}
+
+/// The probe of the true line, over the courses drawn this year: their corners
+/// on ground steeper than their kind's ruling grade, how much of their length
+/// runs within one square of another drawn course, and their corners that
+/// could be dropped for a lower price. Reads the ground (`know`) and changes
+/// nothing else.
+pub fn probe(st: &mut State) -> LineProbe {
+    let mut out = LineProbe::default();
+    if !st.wc.kept() || st.world.landform.is_none() {
+        return out;
+    }
+    let (w, h) = (st.world.W, st.world.H);
+    let f = FINE as f32;
+    let drawn: Vec<u32> = st.wc.courses.keys().copied().filter(|&l| st.wc.drawn[l as usize]).collect();
+    // each drawn course's straight lengths, by the cells within a square of them
+    let mut cells: Vec<Vec<(u32, [f32; 4])>> = vec![Vec::new(); w * h];
+    for &l in &drawn {
+        for pair in st.wc.courses[&l].pts.windows(2) {
+            let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+            let r = 1.0 / f;
+            let (x0, x1) = ((p.0.min(q.0) - r).floor().max(0.0) as usize, ((p.0.max(q.0) + r).floor().max(0.0) as usize).min(w - 1));
+            let (y0, y1) = ((p.1.min(q.1) - r).floor().max(0.0) as usize, ((p.1.max(q.1) + r).floor().max(0.0) as usize).min(h - 1));
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    cells[y * w + x].push((l, [p.0, p.1, q.0, q.1]));
+                }
+            }
+        }
+    }
+    let km = (CELL_M / 1000.0) as f64;
+    {
+        let lf = st.world.landform.as_deref().unwrap();
+        let land = OnLand { lf, w, h };
+        for &l in &drawn {
+            let course = &st.wc.courses[&l];
+            let steep = 1.0 / price(course.kind).ruling;
+            let pts: Vec<(f32, f32)> = course.pts.iter().map(|&p| CourseBook::at(p)).collect();
+            let (a, b) = (pts[0], pts[pts.len() - 1]);
+            out.courses += 1;
+            for &p in &pts[1..pts.len().saturating_sub(1).max(1)] {
+                out.corners += 1;
+                if grade_at(&land, p.0, p.1) > steep {
+                    out.steep_corners += 1;
+                }
+            }
+            for pair in pts.windows(2) {
+                let (p, q) = (pair[0], pair[1]);
+                let dist = (q.0 - p.0).hypot(q.1 - p.1);
+                // read every half square, at the middle of each piece
+                let k = ((dist * f * 2.0).ceil() as usize).max(1);
+                let len = (dist / k as f32) as f64 * km;
+                for s in 0..k {
+                    let t = (s as f32 + 0.5) / k as f32;
+                    let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                    out.km += len;
+                    if grade_at(&land, x, y) > steep {
+                        out.steep_km += len;
+                    }
+                    let c = (y.floor().max(0.0) as usize).min(h - 1) * w + (x.floor().max(0.0) as usize).min(w - 1);
+                    let near = cells[c].iter().any(|&(o, s)| o != l && seg_dist(x, y, &s) * f <= 1.0);
+                    let mid = (x - a.0).hypot(y - a.1) * f > 1.0 && (x - b.0).hypot(y - b.1) * f > 1.0;
+                    if near {
+                        out.near_km += len;
+                    }
+                    if mid {
+                        out.mid_km += len;
+                        if near {
+                            out.mid_near_km += len;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for &l in &drawn {
+        out.droppable += droppable(st, l);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A land that is one tilted plane, `gx` and `gy` metres a metre east and
+    /// south, 1,000 m high at the corner, nodes 500 m apart as the core's are,
+    /// on a map of 12 by 12 cells, with no water.
+    struct Plane {
+        height: Vec<f32>,
+    }
+
+    const NODES: usize = 4;
+    const SIDE: usize = 12;
+
+    impl Plane {
+        fn new(gx: f32, gy: f32) -> Plane {
+            let n = NODES * SIDE;
+            let at = |i: usize| (i as f32 + 0.5) / NODES as f32 * CELL_M;
+            Plane { height: (0..n * n).map(|k| 1000.0 + gx * at(k % n) + gy * at(k / n)).collect() }
+        }
+    }
+
+    impl Fine for Plane {
+        fn cells(&self) -> (usize, usize) {
+            (SIDE, SIDE)
+        }
+        fn grid(&self) -> (usize, usize, usize) {
+            (NODES, NODES * SIDE, NODES * SIDE)
+        }
+        fn height(&self) -> &[f32] {
+            &self.height
+        }
+        fn lake(&self, _: usize) -> u8 {
+            0
+        }
+        fn wet(&self, _: usize) -> u8 {
+            0
+        }
+        fn lake_level(&self, _: u8) -> f32 {
+            0.0
+        }
+        fn rivers(&self) -> usize {
+            0
+        }
+        fn points(&self, _: usize) -> usize {
+            0
+        }
+        fn point(&self, _: usize, _: usize) -> (f32, f32) {
+            (0.0, 0.0)
+        }
+        fn width(&self, _: usize) -> &[f32] {
+            &[]
+        }
+        fn level(&self, _: usize) -> &[f32] {
+            &[]
+        }
+        fn flow(&self, _: usize) -> &[f32] {
+            &[]
+        }
+    }
+
+    /// The box `Field::new` lays round `a` and `b` for a road of `kind`, on
+    /// the plane, with its ground at the squares' middles and nothing dear.
+    fn field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8) -> Field {
+        let pr = price(kind);
+        let f = FINE as f32;
+        let fw = (SIDE * FINE) as isize;
+        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fw - 1));
+        let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+        let ground = (0..nx * ny).map(|i| crossings::metres_at(l, ((x0 + (i % nx) as isize) as f32 + 0.5) / f, ((y0 + (i / nx) as isize) as f32 + 0.5) / f)).collect();
+        let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+        Field { x0, y0, x1, y1, nx, ny, ground, dear: vec![0.0; nx * ny], river: vec![false; nx * ny], rise, steep, ruling }
+    }
+
+    #[test]
+    fn on_a_tilted_plane_a_line_along_the_contour_costs_its_length_and_nothing_more() {
+        // 1 in 15 falling to the south-east: the contours run south-west to north-east
+        let l = Plane::new(1.0 / 15.0 / 2f32.sqrt(), 1.0 / 15.0 / 2f32.sqrt());
+        let (a, b): ((f32, f32), (f32, f32)) = ((4.13, 7.71), (7.38, 4.46));
+        let dist = (b.0 - a.0).hypot(b.1 - a.1);
+        for kind in [LANE, TURNPIKE, TRUNK] {
+            let fd = field(&l, a, b, kind);
+            let on = fd.line(Some(&l), a, b).unwrap();
+            assert!((on - dist).abs() < 1e-4 * dist, "kind {kind}: the true line costs {on} for a length of {dist}");
+            // read at the squares' middles it was charged a climb each time it clipped a higher square
+            let off = fd.line(None::<&Plane>, a, b).unwrap();            assert!(off > dist * 1.5, "kind {kind}: the squares' middles charged only {off} for {dist}");
+        }
+        // and a cell's place reads the same line the same way
+        let pr = price(LANE);
+        let k = ((dist * FINE as f32).ceil() as usize).max(1);
+        // (what is left is the rounding of metres near 2,000 m in 32 bits: under a millimetre a step)
+        let climb = climb_along(&l, (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling), a, b, k);
+        assert!(climb.abs() < 1e-4 * dist, "a lane's place pays {climb} for its climbs along the contour");
+    }
+
+    #[test]
+    fn a_line_at_the_ruling_grade_pays_no_steep_term() {
+        for kind in [LANE, TURNPIKE, TRUNK] {
+            let pr = price(kind);
+            let (a, b): ((f32, f32), (f32, f32)) = ((4.2, 5.1), (7.9, 5.1));
+            let dist = b.0 - a.0;
+            let climb = dist * CELL_M / pr.ruling;
+            let k = ((dist * FINE as f32 * 2.0).ceil() as usize).max(1);
+            let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+            // at the ruling grade: its climb at the price of a metre climbed, and no more
+            let at = climb_along(&Plane::new(1.0 / pr.ruling, 0.0), (rise, steep, ruling), a, b, k);
+            assert!((at - rise * climb).abs() < 1e-4 * rise * climb, "kind {kind}: {at} against {}", rise * climb);
+            // a tenth steeper: the tenth beyond pays the steep term
+            let over = climb_along(&Plane::new(1.1 / pr.ruling, 0.0), (rise, steep, ruling), a, b, k);
+            let want = 1.1 * rise * climb + steep * 0.1 * climb;
+            assert!((over - want).abs() < 1e-3 * want, "kind {kind}: {over} against {want}");
+        }
+    }
+
+    #[test]
+    fn a_corner_is_dropped_where_the_line_past_it_costs_less() {
+        // priced by length alone, every corner of a zigzag goes
+        let length = |p: (f32, f32), q: (f32, f32)| Some((q.0 - p.0).hypot(q.1 - p.1));
+        let mut zig = vec![(0.0, 0.0), (0.1, 0.05), (0.2, -0.04), (0.3, 0.06), (0.4, 0.0)];
+        assert_eq!(drop_corners(&mut zig, length), 3);
+        assert_eq!(zig, vec![(0.0, 0.0), (0.4, 0.0)]);
+        // a lake on the straight line: the corner round it stays
+        let wet = |p: (f32, f32), q: (f32, f32)| {
+            let crosses = (p.1 < 0.01 && q.1 < 0.01) && p.0.min(q.0) < 0.2 && p.0.max(q.0) > 0.2;
+            Some((q.0 - p.0).hypot(q.1 - p.1) + if crosses { 40.0 } else { 0.0 })
+        };
+        let mut round = vec![(0.0, 0.0), (0.2, 0.3), (0.4, 0.0)];
+        assert_eq!(drop_corners(&mut round, wet), 0);
+        assert_eq!(round.len(), 3);
+    }
 }

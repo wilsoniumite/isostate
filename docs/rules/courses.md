@@ -30,13 +30,49 @@ The year each link was first drawn is kept (`CourseBook::first`).
 - squares of 125 m in a box 800 m round the two places, sixteen steps from each (the eight neighbours and the knight's moves);
 - each step costs its length (a cell of 2 km is 1), and for each metre it climbs or falls the metres of level road its kind says a metre is worth, and far more for each metre beyond its ruling gradient: a lane 20 and 60 beyond 1 in 12, a turnpike (level 3) 20 and 60 beyond 1 in 20, a trunk road 10 and 30 beyond 1 in 25, as the viewer prices them;
 - wet ground, for each cell of length: standing water 40, ground under 1.8 m 3, marsh 1.5, a valley's floor 0.3 (a trunk road half); a town's ground that is neither of the link's own cells 6; a river's band 16, so that a way crosses a river square to it and once; and for straying from the straight line between the places, 0.5 a lane, 1 a turnpike, 3 a trunk road, for each cell off it for each cell of length;
-- the way found over the squares is pulled taut: from each point, straight to the furthest point the straight line reaches for no more than the squares' way costs between them, with 3 per cent of slack. What is kept is the taut line's corners, the two places first and last.
+- the way found over the squares is pulled taut: from each point, straight to the furthest point the straight line reaches for no more than the squares' way costs between them, with 3 per cent of slack. What is kept is the taut line's corners, the two places first and last. A straight line is priced every half square: its length, the wet and town of the squares it lies on, and its climbs, read at the middles of the squares it passes (a climb each time it enters another square) or, with the true line on, on the line itself (below).
 
 The ground is the simulation's: heights from `crossings::metres_at`, the smooth surface through the land's nodes 500 m apart that the game lays its own heights through (the viewer's `newland/ground.rs`), water and lakes from the nodes, marsh and flood plain from the nodes' wetness, and the rivers' lines from the land, those the game draws (a cubic metre a second or more) above the tide. No height the game draws moves.
 
 **When a road rises a level.** A course is found for the kind of road its link is the year it is first drawn, and kept: a lane made a turnpike, or a trunk road, keeps its course. The game draws the course kept; a road that went back to grass and is worn again comes back on its old course. Finding a straighter course for a turnpike would move a line already drawn, and every house and works that has stood beside it; a later piece may let a trunk road take a new course of its own beside the old lane, which then stays.
 
 **The roads that stand in 1750.** The island's roads are older than the record. As the run opens, every made road that today's rule joins is given its places and its course, dated the year before the first; the squares of the opening face them, so that the towns of 1750 line their own roads. From the first year on, links are drawn by the carts.
+
+## The true line
+
+**Off under the game's rules (`ways.true_line`), to be turned on by the planned move of stage 4 of One cost of ground (docs/BACKLOG.md).** It is stage 1 of that work, and adds no number. Built 4 December 2026.
+
+**The fault.** A course's straight lines were priced on the heights at the middles of the 125 m squares they pass: a climb each time the line entered another square, judged steep over the length since it entered the last. A line that runs level along a hillside clips a higher square, then a lower one, and was charged a climb and a fall each time. On a plane at 1 in 15, a line along the contour 9.2 km long was charged 2.6 times its length as a lane, 3.4 times as a turnpike and 2.5 times as a trunk road. So the taut pull could not take the straight line along a hillside, and the courses kept short zigzags.
+
+**What it does.** With `ways.true_line` on:
+
+- a straight line between two points of a course (the taut pull's `Field::line`) and between two spots of a cell (a cell's place, `straight_cost`) reads the ground's metres on the line itself, at each of its samples (`crossings::metres_at`, the same surface the squares are read from), and each step between samples pays for its own climb and for what passes its kind's ruling over its own length (`climb_along`). The samples are where they were: every half square, and every square for a cell's place. The wet, the towns and the rivers are still read square by square;
+- a corner of a course found is dropped wherever the straight line from the corner before it to the corner after costs less than the two lines through it, until none can be (`drop_corners`), on the corners as the record keeps them (in 256ths of a cell). The taut pull compares a line with the way over the squares, not with the two lines through a corner, so without this a course could keep a corner that costs it more.
+
+The search over the squares (its sixteen steps between middles) is as it was.
+
+So on a plane a line along the contour costs its length and nothing more; a line at its kind's ruling grade pays its climb and no steep term; and no course kept has a corner that could be dropped for a lower price, as `seek` prices it in its box with the towns of the year it was found (`tests/courses.rs`, and the tests in `courses.rs`). Nothing in the economy, the books or the news moves with it; the ways' log in the record does.
+
+**What it measured.** Islands 1 to 8 under the game's rules with six families, played to 2050 with the true line off and on (`cargo run --profile work -p isostate-core --example true_line -- --seeds 1-8 --start settled,landfall --years 1900,2050 --jobs 16`), the courses drawn in each year, summed over the eight islands:
+
+| start | year | true line | km of course | corners a km | km on ground steeper than the kind's ruling | corners there a km of it | length within a square of another course (away from its ends) | corners that could be dropped |
+|---|---|---|---|---|---|---|---|---|
+| settled | 1900 | off | 37,356 | 0.79 | 2,513 | 3.86 | 0.111 (0.045) | 8,871 of 29,623 |
+| settled | 1900 | on | 37,185 | 0.37 | 2,389 | 2.41 | 0.111 (0.045) | 24 of 13,645 |
+| settled | 2050 | off | 47,586 | 1.14 | 5,959 | 3.80 | 0.149 (0.075) | 15,937 of 54,119 |
+| settled | 2050 | on | 47,289 | 0.55 | 5,758 | 2.35 | 0.148 (0.073) | 718 of 25,793 |
+| landfall | 1900 | off | 36,917 | 0.86 | 3,476 | 3.96 | 0.127 (0.055) | 8,858 of 31,827 |
+| landfall | 1900 | on | 36,704 | 0.43 | 3,339 | 2.56 | 0.126 (0.053) | 14 of 15,947 |
+| landfall | 2050 | off | 68,423 | 0.92 | 5,359 | 3.80 | 0.143 (0.069) | 18,641 of 62,815 |
+| landfall | 2050 | on | 68,080 | 0.41 | 5,177 | 2.38 | 0.142 (0.067) | 456 of 27,960 |
+
+What it says:
+
+- **The fault was large.** With the squares' middles, between 28 and 30 per cent of the corners of the courses drawn could be dropped for a lower price on the ground as it is; with the true line on, the courses have half the corners a km (0.37 to 0.55 against 0.79 to 1.14), on every island and both starts (each island alone: 0.44 to 0.63 against 0.96 to 1.32 settled, 0.35 to 0.47 against 0.79 to 1.07 at landfall, in 2050).
+- **The zigzags are fewer, not gone.** On ground steeper than a kind's ruling grade the corners fall by about 38 per cent (3.8 to 4.0 a km of such ground, to 2.35 to 2.56). What is left there is what the prices ask for: a lane rules at 1 in 12 and pays 60 metres of level way for each metre beyond, so on a hillside steeper than that it climbs in hairpins. Stage 2 (the carter's way) takes the lane's ruling and steep price away.
+- The courses are about half a per cent shorter (0.46 to 0.62 per cent). Roads side by side are as many as before (a ninth to a seventh of the length within one square of another course): that is stage 2's, which makes worn ground cheaper to follow.
+- The corners that could still be dropped with the true line on (24 to 718) are on courses found in earlier years whose boxes a town has since grown into: priced with the towns of the year each was found, none has one.
+- A run takes the same time either way (the 32 runs of the table, side by side on a shared machine: 403 s off and 407 s on for the settled island, 655 and 653 s at landfall, wall clock, the mean of eight).
 
 ## The squares read it
 
@@ -66,6 +102,7 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 | | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
+| `ways.true_line` | false | false | a straight line of a course is priced on the ground read on the line itself, and a corner that costs more than the line past it is dropped ("The true line"); its own group, `WaysParams`, which the later stages of One cost of ground join |
 
 The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are in the code, at `courses::price` and the constants beside it.
 
@@ -98,4 +135,4 @@ What it says. The courses leave the lattice: a third of their length lies within
 - **Two rules of wear.** Since 27 November 2026 the game draws the links this log says are drawn, and the course kept for each, eased through its corners (the viewer's README, "Roads on the simulation's courses"); its own rule of wear (`network::wear_through`) is left for a record made before, and a test still holds the two to the link on island 7 for forty years.
 - **A town that grew where a way had passed.** A cell's place is chosen once, the year a way first reaches it; a town's cell keeps its meeting place only if it was a town's then. A town that grows later in a cell whose place was chosen out in the fields has its market at the meeting place and its ways meeting elsewhere (on island 7, 1 of 10 towns' cells, 900 m apart), and its streets, which the game lays along the straight lines between meeting places, do not run along the roads drawn.
 - **Bridges.** The crossings' table (`crossings.rs`) prices a link's fords and bridges where the straight line between meeting places crosses a river; a course may cross it elsewhere, or a link whose straight line crosses none may have a course that does. Nothing in the economy reads the courses, so the books are not wrong; the picture would put the bridge where the course crosses.
-- **Zigzags.** On a steep valley side a lane's course climbs in short hairpins, as the prices say a carter would; drawn as it is kept it looks nervous. The game should ease it when it draws it, and not keep the easing.
+- **Zigzags.** On a steep valley side a lane's course climbs in short hairpins, as the prices say a carter would; drawn as it is kept it looks nervous. The game should ease it when it draws it, and not keep the easing. Half the corners came from reading the ground at the squares' middles, which the true line mends (above); the hairpins on ground steeper than a lane's 1 in 12 stay until the lane's ruling goes (stage 2).
