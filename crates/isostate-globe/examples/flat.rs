@@ -466,7 +466,7 @@ const OFF_M: f64 = 1.0;
 /// The two rules for the ground, 5a2's nearest cell and 5a3's smooth reading,
 /// side by side on one area.
 fn compare_grounds(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame: &Frame, seed: u64, nodes: Option<usize>) {
-    println!("seed {seed}: ground | s | faults | speckle gentle rms m, off, nodes; land rms m, off | lowered (cut), over 50 m, most | raised, over 50 m, most, largest piece | lakes flat, planet, moved, most m | lost | coal, iron | rivers within 10%, follow | MB");
+    println!("seed {seed}: ground | s | faults | speckle gentle rms m, off, nodes, the planet's own rms m; land rms m, off | lowered (cut), over 50 m, most | raised, over 50 m, most, largest piece | lakes flat, planet, moved, most m | lost | coal, iron | rivers within 10%, follow | MB");
     let mut rows = vec![("nearest (5a2)".to_string(), Ground::Nearest, *frame), ("smooth (5a3)".to_string(), Ground::Smooth, *frame)];
     if let Some(n) = nodes {
         rows.push((format!("smooth, {n} nodes a cell"), Ground::Smooth, Frame { fine: n, ..*frame }));
@@ -485,17 +485,19 @@ fn compare_grounds(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame:
         let big = pieces.iter().map(|v| v.0).max().unwrap_or(0);
         let ratio = |r: usize| if k.riches[r].1 > 0.0 { k.riches[r].0 / k.riches[r].1 } else { f64::NAN };
         println!(
-            "  {name} | {s:.2} | {} | {:.2}, {:.3}, {}; {:.2}, {:.3} | {a0} ({c0}), {a1}, {a2:.0} | {u0}, {u1}, {u2:.0}, {big} | {}, {}, {}, {:.2} | {} | {:.4}, {:.4} | {:.3}, {:.3} | {:.1}",
+            "  {name} | {s:.2} | {} | {:.2}, {:.3}, {}, {:.2}; {:.2}, {:.3} | {a0} ({c0}), {a1}, {a2:.0} | {u0}, {u1}, {u2:.0}, {big} | {}, {}, {}, {:.2}, joined {} | {} | {:.4}, {:.4} | {:.3}, {:.3} | {:.1}",
             f.faults().len(),
             sp.gentle_rms_m,
             sp.gentle_off,
             sp.gentle,
+            sp.planet_rms_m,
             sp.land_rms_m,
             sp.land_off,
             k.lakes.0,
             k.lakes.1,
             k.lakes.2,
             k.lakes.3,
+            f.joined,
             k.lost.0,
             ratio(0),
             ratio(1),

@@ -283,6 +283,9 @@ pub struct Flat {
     /// how many, and the most one was lowered, m; and each node's, m.
     pub reread: (usize, f64),
     pub reread_m: Vec<f32>,
+    /// Dry nodes read at a lake's cell to join the lake's pieces across a
+    /// neck the nodes had parted (stage 5a3).
+    pub joined: usize,
     /// The planet's cells read by the riches' points, sorted, and each one's
     /// riches (for the checks, `kept`).
     pub globe_cells: Vec<u32>,
@@ -518,6 +521,88 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         .collect();
     times.push(("riches".to_string(), tr.elapsed().as_secs_f64()));
 
+    // a lake's necks (stage 5a3, on smooth ground): where a lake narrows to a
+    // cell on the planet's diagonal, the nodes can read the dry cells either
+    // side and part it in two, each piece a lake of its own. A dry node one of
+    // whose sixteen points lies in the lake, and that the lake's nodes about
+    // it touch in two or more runs round it, is read at the lake's cell; a
+    // few passes join a neck a few nodes long.
+    let mut joined = 0usize;
+    if rules.ground == Ground::Smooth {
+        let wt = &w.water;
+        let ring: [(isize, isize); 8] = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
+        for _ in 0..4 {
+            // the pieces: each 8-connected run of a lake's nodes
+            let mut piece = vec![u32::MAX; n];
+            let mut pieces = 0u32;
+            let mut stack: Vec<usize> = Vec::new();
+            for s in 0..n {
+                let l = wt.lake[cell[s] as usize];
+                if piece[s] != u32::MAX || sea[s] || l == NONE {
+                    continue;
+                }
+                piece[s] = pieces;
+                stack.push(s);
+                while let Some(k) = stack.pop() {
+                    let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+                    for &(di, dj) in &ring {
+                        let (x, y) = (i + di, j + dj);
+                        if x < 0 || y < 0 || x as usize >= fw || y as usize >= fh {
+                            continue;
+                        }
+                        let d = y as usize * fw + x as usize;
+                        if piece[d] == u32::MAX && !sea[d] && wt.lake[cell[d] as usize] == l {
+                            piece[d] = pieces;
+                            stack.push(d);
+                        }
+                    }
+                }
+                pieces += 1;
+            }
+            let found: Vec<(usize, u32)> = (0..n)
+                .into_par_iter()
+                .filter_map(|k| {
+                    let c = cell[k] as usize;
+                    if sea[k] || wt.lake[c] != NONE {
+                        return None;
+                    }
+                    let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+                    for &d in &sub[k] {
+                        let l = wt.lake[d as usize];
+                        if l == NONE || w.sea[d as usize] {
+                            continue;
+                        }
+                        // the pieces of this lake round the node: two or more, a neck
+                        let mut seen = [u32::MAX; 8];
+                        let mut m = 0;
+                        for &(di, dj) in &ring {
+                            let (x, y) = (i + di, j + dj);
+                            if x < 0 || y < 0 || x as usize >= fw || y as usize >= fh {
+                                continue;
+                            }
+                            let e = y as usize * fw + x as usize;
+                            if !sea[e] && wt.lake[cell[e] as usize] == l && !seen[..m].contains(&piece[e]) {
+                                seen[m] = piece[e];
+                                m += 1;
+                            }
+                        }
+                        if m >= 2 {
+                            return Some((k, d));
+                        }
+                    }
+                    None
+                })
+                .collect();
+            if found.is_empty() {
+                break;
+            }
+            for &(k, d) in &found {
+                cell[k] = d;
+                joined += 1;
+            }
+        }
+    }
+
     // the water: a priority flood on the flat grid
     let tw = std::time::Instant::now();
     let lakes_g = &wt.lakes;
@@ -719,14 +804,18 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                 let on_edge = |k: usize| k % fw == 0 || k / fw == 0 || k % fw + 1 == fw || k / fw + 1 == fh;
                 let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]) || (out && on_edge(k));
                 // where the water comes in: on smooth ground, each node a way
-                // from above arrived at, at its own level, since the ground
-                // between one node of a cell and another need not be low;
-                // else every node of the cell
-                let sources: Vec<(Option<usize>, f64)> = match arrived.get(&c) {
-                    Some(v) if smooth => v.iter().map(|&(k, l)| (Some(k), l)).collect(),
-                    _ => vec![(None, top)],
+                // from above arrived at, at the level it stands at now, since
+                // the ground between one node of a cell and another need not
+                // be low; else every node of the cell. And on smooth ground,
+                // the level of the lowest lake the water has come through,
+                // which no node on its way out may stand above (the lake would
+                // rise behind it), however deep it must be cut
+                let lake_here = if smooth && wt.lake[c as usize] != NONE { top } else { f64::INFINITY };
+                let sources: Vec<(Option<usize>, f64, f64)> = match arrived.get(&c) {
+                    Some(v) if smooth => v.iter().map(|&(k, keep)| (Some(k), z[k], keep.min(lake_here))).collect(),
+                    _ => vec![(None, top, lake_here)],
                 };
-                for (src, top) in sources {
+                for (src, top, keep) in sources {
                     let start = |k: usize, cell: &[u32]| match src {
                         Some(a) => k == a,
                         None => cell[k] == c,
@@ -767,11 +856,12 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                     // its water: the water passes at the lowest of them, if higher
                     let top = if src.is_some() { top } else { local.iter().filter(|&&k| start(k, &cell)).map(|&k| z[k]).fold(f64::INFINITY, f64::min).max(top) };
                     // the way's end on the lower cell, where its water comes in
-                    let mut arrive = |k: usize, z: &[f64]| {
+                    let mut arrive = |k: usize| {
                         if smooth && !to_sea && !out && !sea[k] {
                             let e = arrived.entry(r).or_default();
-                            if !e.iter().any(|v| v.0 == k) {
-                                e.push((k, z[k]));
+                            match e.iter_mut().find(|v| v.0 == k) {
+                                Some(v) => v.1 = v.1.min(keep),
+                                None => e.push((k, keep)),
                             }
                         }
                     };
@@ -789,7 +879,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                         }
                     }
                     if let Some(d) = touching {
-                        arrive(d, &z);
+                        arrive(d);
                         continue;
                     }
                     let goal = |k: usize| goal(k, &cell);
@@ -858,7 +948,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                         }
                         if ck > 0.0 && z[k] > top {
                             // what a node has been cut by every way through it counts
-                            let by = (z[k] - top).min((cuts.deepest_m - (z_orig[k] - z[k])).max(0.0));
+                            let by = (z[k] - top).min((cuts.deepest_m - (z_orig[k] - z[k])).max(z[k] - keep).max(0.0));
                             if by > 0.0 {
                                 if cut_m[k] == 0.0 {
                                     cut.0 += 1;
@@ -873,7 +963,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
                         }
                         li = from[li];
                     }
-                    arrive(end, &z);
+                    arrive(end);
                 }
             }
         }
@@ -1350,6 +1440,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         cut_m,
         reread,
         reread_m,
+        joined,
         globe_cells,
         globe_riches,
         times,
@@ -1452,6 +1543,9 @@ pub struct Speckle {
     pub land: usize,
     pub land_rms_m: f64,
     pub land_off: f64,
+    /// The planet's own departure on the gentle cells measured, each cell
+    /// against its four side neighbours' mean, root mean square, m.
+    pub planet_rms_m: f64,
 }
 
 /// What the hand-over kept of the planet's area, for the checks (`kept`).
@@ -1776,6 +1870,7 @@ impl Flat {
         let mut out = Speckle::default();
         let (mut ss_g, mut ss_l) = (0.0f64, 0.0f64);
         let (mut off_g, mut off_l) = (0usize, 0usize);
+        let mut cells: Vec<u32> = Vec::new();
         for j in 1..fh.saturating_sub(1) {
             for i in 1..fw.saturating_sub(1) {
                 let k = j * fw + i;
@@ -1792,6 +1887,7 @@ impl Flat {
                     out.gentle += 1;
                     ss_g += r * r;
                     off_g += (r.abs() > off_m) as usize;
+                    cells.push(self.cell[k]);
                 }
             }
         }
@@ -1800,6 +1896,19 @@ impl Flat {
         out.gentle_off = m(off_g as f64, out.gentle);
         out.land_rms_m = m(ss_l, out.land).sqrt();
         out.land_off = m(off_l as f64, out.land);
+        // the planet's own, at its own scale: each gentle cell measured against
+        // its four side neighbours' mean, once a cell
+        cells.sort_unstable();
+        cells.dedup();
+        let own: Vec<f64> = cells
+            .iter()
+            .map(|&c| {
+                let nb = w.grid.neighbours(c as usize);
+                let sides = nb.sides();
+                wt.surface[c as usize] - sides.iter().map(|&d| wt.surface[d as usize]).sum::<f64>() / sides.len().max(1) as f64
+            })
+            .collect();
+        out.planet_rms_m = (own.iter().map(|v| v * v).sum::<f64>() / own.len().max(1) as f64).sqrt();
         out
     }
 
