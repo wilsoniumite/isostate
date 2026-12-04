@@ -1,16 +1,15 @@
 //! The far cost (`people.far_cost`; docs/rules/far-cost.md): how much dearer
 //! the household's basket is on a land square than in the town the square is
-//! worked from, as a reading.
+//! worked from, and, read, a hand there doing `1/(1 + c)` of a hand's work.
 //!
-//! On square `s`, worked from town `t`,
-//!
-//! ```text
-//! c(s) = max(0, (cost of the household's basket at s) / (its cost in t) - 1)
-//! ```
+//! On square `s`, worked from town `t`, `c(s)` is the rise of the basket's
+//! cost from town to square, by the logit's own cost (its log-sum, `rise`),
+//! over what the town's households spend: never below nothing.
 //!
 //! - every good the square does not yield costs the town's price plus
-//!   `freight_at(t) x dcatch(s) x weight`: it is carted out, or the household
-//!   goes in for it;
+//!   `freight_at(t) x dcatch(s) x weight`: it is carted out; a good had by a
+//!   journey (`JOURNEYS`) costs the journey's time at the wage instead
+//!   (`journey_rate`), shorter where the motor carries it;
 //! - the land goods the square yields (the good of every land sector holding a
 //!   share of it, and timber where woods stand on it) cost the town's price;
 //! - each need is spread over the goods that serve it by the logit the
@@ -18,10 +17,11 @@
 //!   wooded square warms and shelters itself from its own timber;
 //! - the needs are weighed by the town's own budget shares by need, last year's.
 //!
-//! It is reckoned once a year, only while the switch is on, and nothing reads
-//! it: no rule, no money and no record. The next piece (S4b) reads it in the
-//! land's bid, the wild's and the month's hiring, as a hand on the square doing
-//! `1/(1 + c)` of a hand's work.
+//! It is reckoned once a year, only while the switch is on (S4a), and read
+//! (S4b) as a hand on the square doing `1/(1 + c)` of a hand's work: in the
+//! month's hiring (`hiring`), the land's bid and the pits' (`work_cost`), the
+//! wild's bid (times `1 + c`) and the frontier's free land (`free_weight`, in
+//! place of its radius). No money moves.
 
 use crate::content::Content;
 use crate::mat::Mat;
