@@ -949,7 +949,12 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   bare living, raised by income and free land and cut as each cohort's own
   schooling passes 3 to 9 years; the families' schooling rises on a line in the
   log of income, never below the parents'. [births.md](births.md),
-  `people.school_cut` (on, acting only while played).
+  `people.school_cut` (on, acting only while played). And **medicine as
+  three ideas**: the germ theory, antibiotics and modern medicine, laid in the
+  content only while played, found on glass, chemicals and electrical goods
+  made and spread as every idea is; each town's hazards read what it knows of
+  them in place of the calendar's waves. [medicine.md](medicine.md),
+  `people.medicine` (on, acting only while played; off, the calendar's).
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
