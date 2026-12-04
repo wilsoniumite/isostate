@@ -122,3 +122,23 @@ fn no_ice_is_stage_4a() {
     s.ice.on = true;
     assert_ne!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice moved nothing");
 }
+
+/// Stage 4c's three mends off (the steepest way down, the ice read as stage
+/// 4b read it, the interglacials on the plates' climate) give stage 4b to the
+/// bit: these fingerprints were taken from the branch of stage 4b (50b2907),
+/// built on its own, with the same settings. Each mend on moves the planet.
+#[test]
+fn stage_4c_off_is_stage_4b() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
+    s.ice.fine = false;
+    s.ice.one_climate = false;
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0xf95d_3ffa_c532_f8e9, "stage 4c's mends off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0x9b88_2852_12fc_2ac1, "stage 4c's mends off moved the wear of seed 6");
+    let p = make(2, &s);
+    let off = wear(&p).fingerprint();
+    for (name, set) in [("wear.wander", "1"), ("ice.fine", "true"), ("ice.one_climate", "true")] {
+        let mut q = p.clone();
+        q.settings.set(name, set).unwrap();
+        assert_ne!(wear(&q).fingerprint(), off, "{name} on moved nothing");
+    }
+}
