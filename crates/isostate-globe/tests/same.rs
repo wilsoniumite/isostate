@@ -109,6 +109,29 @@ fn the_same_wear_whatever_the_threads() {
     assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
 }
 
+/// Stage 5a: the played area of a small worn planet laid flat onto the
+/// core's grid is the same to the bit in one, five and sixteen threads
+/// (`Flat::fingerprint`: every node's cell, ground, ice, cover, rock and
+/// riches, the water's ways, discharge and lakes, the rivers' lines, and each
+/// cell's climate).
+#[test]
+fn the_same_hand_over_whatever_the_threads() {
+    use isostate_globe::area;
+    use isostate_globe::flat::{Frame, hand_over};
+    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    let p = make(3, &s);
+    let w = wear(&p);
+    let hf = |q: isostate_globe::grid::V3| p.height_at(q);
+    let (a, _) = area::best(&p.climate, &hf, p.settings.climate.lapse_c_km, 240.0, 168.0).expect("a played area");
+    let flat = |threads: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| hand_over(&p, &w, &a, &Frame::CORE).fingerprint())
+    };
+    let one = flat(1);
+    assert_eq!(one, flat(5), "one thread and five differ");
+    assert_eq!(one, flat(16), "one thread and sixteen differ");
+}
+
 /// Stage 4b with the ice off (`Ice::on`) and the water taking the steepest
 /// way (`Wear::wander` 0, stage 4c) is stage 4a to the bit: these
 /// fingerprints were taken from the branch of stage 4a (1414d33), built on its

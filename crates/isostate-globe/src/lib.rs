@@ -26,6 +26,7 @@
 
 pub mod area;
 pub mod climate;
+pub mod flat;
 pub mod grid;
 pub mod ice;
 pub mod knobs;
