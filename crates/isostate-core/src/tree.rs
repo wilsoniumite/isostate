@@ -192,6 +192,10 @@ struct OverMethod {
     target: Option<i64>,
     /// The first year it may be found (`Content::tech_after`).
     found_after: Option<i64>,
+    /// An idea of medicine: how far it lowers the hazard of children, the
+    /// working ages and the old (`Content::tech_medicine`). An entry that says
+    /// it is laid only while the people are played (`lay_with`).
+    medicine: Option<[f64; 3]>,
     /// Square metres a hand of plant, and history's number where the books
     /// keep the old one (`Content::m_ground`, `m_ground_history`).
     ground: Option<f64>,
@@ -240,6 +244,7 @@ fn raw_of(C: &Content) -> RawContent {
             seed: m.and_then(|m| C.method_seed.get(m)).copied().unwrap_or(false),
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
+            medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
             ground_history: m.and_then(|m| C.m_ground_history.get(m)).copied().filter(|&v| v != 0.0),
         }
@@ -309,12 +314,20 @@ fn raw_of(C: &Content) -> RawContent {
 /// `data/content.toml`) laid over `base`; an entry that says no stage is of
 /// stage 1. Stage 0 lays nothing.
 pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
+    lay_with(base, over, stage, false)
+}
+
+/// As [`lay`], with the ideas of medicine (an entry with a `medicine` line,
+/// docs/rules/medicine.md) laid too where `cures` says so: while the people
+/// are played. Without them the content is the content as it was, so that
+/// with the people not played nothing a run makes moves.
+pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
     if stage == 0 {
         return Ok(base.clone());
     }
     let over: Overlay = toml::from_str(over).map_err(|e| format!("tree: {e}"))?;
     let mut raw = raw_of(base);
-    lay_raw(&mut raw, &over, (1, stage), 1, "tree")?;
+    lay_raw(&mut raw, &over, (1, stage), 1, "tree", cures)?;
     let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
     C.stage = stage;
     // tasks (docs/rules/tasks.md): the game's table, laid again on the new
@@ -351,14 +364,14 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         method: Vec::new(),
         tech: Vec::new(),
     };
-    lay_raw(&mut raw, &over, (0, 0), 0, "content")?;
+    lay_raw(&mut raw, &over, (0, 0), 0, "content", false)?;
     content_from_raw(&raw)
 }
 
 /// The entries of `over` whose stage is within `(lo, hi)` laid over `raw`, in
 /// the order written; `bare` is the stage of an entry that says none. Errors
-/// begin with `who`.
-fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str) -> Result<(), String> {
+/// begin with `who`. An idea of medicine is laid only with `cures`.
+fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, cures: bool) -> Result<(), String> {
     let laid = |s: Option<u32>| (lo..=hi).contains(&stage_of(s, bare));
     let missing = |what: &str, name: &str, key: &str| format!("{who}: the new {what} {name:?} has no {key}");
 
@@ -470,7 +483,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         Ok(out)
     };
     for (list, kind, over_list) in [(&mut raw.method, "method", &over.method), (&mut raw.tech, "invention", &over.tech)] {
-        for o in over_list.iter().filter(|o| laid(o.stage)) {
+        for o in over_list.iter().filter(|o| laid(o.stage) && (cures || o.medicine.is_none())) {
             let what = format!("the {kind} {:?}", o.name);
             let r = match list.iter().position(|r| r.name == o.name) {
                 Some(k) => &mut list[k],
@@ -511,6 +524,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.group = o.group.clone().or(r.group.take());
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
+            r.medicine = o.medicine.or(r.medicine);
             r.ground = o.ground.or(r.ground);
             r.ground_history = o.ground_history.or(r.ground_history);
             if let Some(v) = &o.headline {
@@ -599,11 +613,13 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
         return Ok(C);
     }
+    // the ideas of medicine only while the people are played (docs/rules/medicine.md)
+    let cures = crate::ages::played(P);
     if P.tree.file.is_empty() {
-        lay(&C, DEFAULT_CONTENT_TOML, P.tree.stage)
+        lay_with(&C, DEFAULT_CONTENT_TOML, P.tree.stage, cures)
     } else {
         let text = std::fs::read_to_string(&P.tree.file).map_err(|e| format!("tree: {}: {e}", P.tree.file))?;
-        lay(&C, &text, P.tree.stage)
+        lay_with(&C, &text, P.tree.stage, cures)
     }
 }
 
