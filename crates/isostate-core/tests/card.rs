@@ -58,7 +58,7 @@ fn the_cards_facts_are_what_they_say() {
                 b.town_months += 1;
                 b.wild += (st.wage[t] > 10.0 * middle) as usize;
                 b.greatest = b.greatest.max(st.wage[t] / middle);
-                b.over_people += (st.month_stats.employment[t] > P.participation * st.pop[t] * (1.0 + 1e-9)) as usize;
+                b.over_people += (st.month_stats.employment[t] > isostate_core::who_works::hands(st, &P, t) * (1.0 + 1e-9)) as usize;
                 if month > 0 && last[t] > 0.0 {
                     b.compared += 1;
                     let r = st.wage[t] / last[t];
@@ -140,7 +140,7 @@ fn the_cards_facts_are_what_they_say() {
                 carters += v("carters") * (v("cart_works") + v("cart_trade")) / bill;
             }
         }
-        let want = carters / (r.params.participation * at("pop", y));
+        let want = carters / at("work_hands", y);
         assert!((between / want - 1.0).abs() < 1e-6, "{y}: {between} against {want}");
     }
     // the weight carried times its path cost, at the freight, is about what the carting cost less
@@ -250,7 +250,7 @@ fn each_town_month_count_counts_its_own_case() {
         facts::gather_month(&mut g, &s, month);
     }
     let before = g.months.clone();
-    let participation = s.params.participation;
+    let busy_hands = |st: &isostate_core::State, t: usize| isostate_core::who_works::hands(st, &s.params, t);
     let st = &mut s.st;
     let mut act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.pop[t] > 0.0).collect();
     act.sort_by(|&a, &b| st.wage[a].total_cmp(&st.wage[b]));
@@ -258,7 +258,7 @@ fn each_town_month_count_counts_its_own_case() {
     let (top, busy, flip, hungry) = (act[act.len() - 1], act[0], act[1], act[2]);
     let middle = st.wage[act[act.len() / 2]];
     st.wage[top] = 11.0 * middle;
-    st.month_stats.employment[busy] = 1.1 * participation * st.pop[busy];
+    st.month_stats.employment[busy] = 1.1 * busy_hands(st, busy);
     st.food_ratio[hungry] = 0.5;
     g.months.took_cells = vec![false; st.T_max];
     g.months.took_cells[hungry] = true;

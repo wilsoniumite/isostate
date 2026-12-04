@@ -82,7 +82,7 @@ fn watch(P: &Params, game: bool) -> Watch {
                 if rel < w.least.0 {
                     w.least = (rel, at());
                 }
-                w.overworked += (work[t] > 1.5 * P.participation * st.pop[t]) as usize;
+                w.overworked += (work[t] > 1.5 * who_works::hands(st, &P, t)) as usize;
             }
             last = st.wage.clone();
         }

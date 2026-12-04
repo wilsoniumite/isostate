@@ -59,17 +59,12 @@ QUICK_SKIPS = [
     'the_books_are_ready_for_the_island_made_by_water',
     'the_books_are_the_same_books_however_the_game_was_reached',
     'the_books_balance_under_the_game',
-    'the_books_balance_under_the_port',
     'the_books_change_nothing',
     'the_books_do_not_change_what_a_save_is_checked_by',
     'the_books_follow_what_a_player_does_between_years',
     'the_books_keep_up_with_the_mines_and_the_canals',
     'the_books_repeat_and_go_into_the_run_file_and_the_live_view',
 
-    # ages
-    'a_run_is_the_same_with_the_ages_watched_or_not',
-    'off_under_the_port_and_on_in_the_game',
-    'the_groups_sum_to_every_towns_people_at_every_years_end',
 
     # births: islands played to 1790, 1880 and 1950 (4 December 2026)
     'births_are_the_formula_in_every_town_of_a_year_on_the_settled_island',
@@ -148,9 +143,6 @@ QUICK_SKIPS = [
     'families_conserve_money_and_runs_are_deterministic',
     'the_first_decision_waits_for_the_player',
 
-    # far_cost: two years from each start, the whole state hashed every month (added with it on 4 December 2026)
-    'the_far_cost_moves_nothing_at_landfall',
-    'the_far_cost_moves_nothing_on_the_settled_island',
 
     # gauges
     'runs_identical_with_the_gauges_on_and_off',
@@ -158,21 +150,12 @@ QUICK_SKIPS = [
     'the_reckoning_adds_up',
     'without_the_books_the_gauges_do_nothing',
 
-    # golden
-    'seed_7_under_the_port_is_unchanged',
-    'seed_7_with_six_families_is_unchanged',
 
     # golden_game: the settled island, and landfall (one town in a corner)
     'seed_7_under_the_games_rules_is_unchanged',
     'landfall_seed_7_under_the_games_rules_is_unchanged',
 
-    # ground
-    'after_1900_no_cell_joins_beyond_reach_and_a_belt_of_one_holds',
-    'before_1901_the_island_is_the_island_without_it',
 
-    # hands_by_age: two islands to 1930 and 1950 twice, with and without the half (4 December 2026)
-    'with_the_people_played_the_half_is_read_nowhere_on_the_settled_island',
-    'with_the_people_played_the_half_is_read_nowhere_from_landfall',
 
     # hands
     'a_town_short_of_hands_shares_out_the_hands_it_has',
@@ -206,7 +189,6 @@ QUICK_SKIPS = [
     # land
     'a_lake_is_not_the_sea_and_a_tideway_s_mouth_is_a_harbour',
     'a_run_on_the_new_land_conserves_money_and_is_deterministic',
-    'off_by_default_and_the_port_s_island_has_no_landform',
     'one_island_rivers_that_end_where_they_say_and_lakes_behind_their_lips',
     'rivers_reach_the_sea_by_their_estuaries',
     'the_same_seed_makes_the_same_island_and_another_seed_another',
@@ -228,7 +210,8 @@ QUICK_SKIPS = [
     'the_facts',
     'the_freight_waits_for_its_year',
 
-    # lorry (its island_7_to_1935 shares tending's name, below)
+    # lorry
+    'island_7_to_1955',
     'the_hauliers_till_island_7_to_2050',
 
     # machines
@@ -255,7 +238,6 @@ QUICK_SKIPS = [
     # new_good
     'a_good_of_1950_leaves_island_7_as_it_was_to_1949',
     'idle_goods_leave_island_2_as_it_was_to_2050_under_the_game',
-    'idle_goods_leave_island_7_as_it_was_under_the_port',
 
     # owners
     'island_7_to_1850_holds_its_works_by_shares_that_add_up',
@@ -336,7 +318,7 @@ QUICK_SKIPS = [
     # tasks
     'computing_off_is_off_and_on_stays_in_reach',
     'island_7_to_1925',
-    'island_7_to_1925_on_the_land',
+    'island_7_to_1945_on_the_land',
     'machines_work_once_they_stand',
     'models_off_is_off_and_held_from_the_first_month',
     'no_station_no_drive',
@@ -353,14 +335,12 @@ QUICK_SKIPS = [
     'a_new_town_is_reckoned_at_its_donors_wage',
     'a_town_keeps_its_ground_and_grows_from_it',
     'kept_ground_conserves_money_and_is_deterministic',
-    'off_is_the_port_and_on_is_the_game',
     'the_record_and_the_live_view_carry_the_three_layers',
 
     # traffic
     'the_traffic_record_changes_nothing_played_and_is_the_roads_own_walk',
 
     # transition
-    'island_7_keeps_a_sound_measure_in_every_town',
     'off_is_the_game_without_it',
 
     # tree
@@ -377,7 +357,6 @@ QUICK_SKIPS = [
 
     # who_works
     'nobody_is_counted_twice',
-    'off_is_off_and_to_1900_nothing_moves',
 
     # woods
     'it_is_found_after_its_year_spreads_and_grows_the_woods_back_faster',

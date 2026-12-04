@@ -15,7 +15,7 @@ The facts added for the scorecard (docs/rules/scorecard.md) are checked in
 part: the tools facts, most twenty-year means, a few names by place and the
 median town's worst year.
 
-Not checked here, because the files do not hold what they need: growth_capped_*,
+Not checked here, because the files do not hold what they need:
 works_top_1pct_capacity_share, works_utilisation and the area_* facts. Those
 are worked out a second way in tests/sweep.rs.
 """

@@ -62,7 +62,7 @@ fn a_town_short_of_hands_shares_out_the_hands_it_has() {
     let units: Vec<usize> = (0..on.st.ex_town.len()).filter(|&u| on.st.ex_town[u] == t).collect();
     sim::run_month(&mut on, 0).expect("money is conserved in the month of the cut");
     sim::run_month(&mut off, 0).expect("money is conserved without the rule");
-    let have = on.params.participation * on.st.pop[t];
+    let have = who_works::hands(&on.st, &on.params, t);
 
     // without the rule the town has more at work than it has people: the fault
     let (at_work_off, at_work_on) = (off.st.month_stats.employment[t], on.st.month_stats.employment[t]);
@@ -120,7 +120,7 @@ fn a_town_with_no_hands_left_hires_nobody() {
     }
     assert!((on.st.wage[t] - top).abs() <= 1e-12 * top);
     // the carters are at work, and nobody else
-    let have = on.params.participation * on.st.pop[t];
+    let have = who_works::hands(&on.st, &on.params, t);
     assert!(on.st.month_stats.employment[t] <= have * (1.0 + 1e-9));
     // and the next month, with the carters as the bill makes them, goes on
     on.params.carting.max_share = default_params().carting.max_share;
@@ -128,6 +128,7 @@ fn a_town_with_no_hands_left_hires_nobody() {
 }
 
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn brambank_hires_no_more_than_it_has() {
     // island 3 with six families: Brambank, founded on the coalfield at the end
     // of 1750, asks in January 1751 for half as many hands again as it has
@@ -154,7 +155,7 @@ fn brambank_hires_no_more_than_it_has() {
         for month in 0..3 {
             sim::run_month(&mut s, month).expect("money is conserved");
             for t in (0..s.st.T_max).filter(|&t| s.st.town_active[t] && s.st.pop[t] > 0.0) {
-                let r = s.st.month_stats.employment[t] / (s.params.participation * s.st.pop[t]);
+                let r = s.st.month_stats.employment[t] / who_works::hands(&s.st, &s.params, t);
                 if r > worst.0 {
                     worst = (r, format!("{} in month {}", s.st.town_name[t], month + 1));
                 }

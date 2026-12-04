@@ -2084,7 +2084,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
             crate::chart::spawn(col, f, images, &c, side, side);
         });
     }
-    // ages (docs/rules/ages.md): the people by age in the year on the clock, reckoned
+    // ages (docs/rules/played.md): the people by age in the year on the clock
     crate::ages_chart::spawn(p, f, images, r, k);
     // state (docs/rules/state.md): the rate on pay, schools and pensions, from 1900
     crate::purse_chart::spawn(p, f, images, r, k);
