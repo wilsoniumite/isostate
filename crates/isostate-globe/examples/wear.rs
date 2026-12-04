@@ -711,11 +711,24 @@ fn main() {
                     let (lat, lon) = (a.lat.to_degrees(), a.lon.to_degrees());
                     side_by_side(&left, &format!("seed {seed}: {title}, {span:.0} km across at {lat:.0},{lon:.0}: worn with no ice"), &right, "with the ice ages and the sea's fall").save(&o.join(format!("{name}-{tag}.png"))).unwrap();
                 };
-                // the glaciated range: round the land the ice carved most, by the sum within a few km
+                // the glaciated range: round the land the ice carved most, with
+                // no ice of today within 20 km (where today's caps hide it)
                 if want("range") && !w.carved_m.is_empty() {
-                    if let Some(c) = (0..g.cells()).filter(|&c| w.is_land(c) && !w.is_ice(c)).max_by(|&x, &y| w.carved_m[x].total_cmp(&w.carved_m[y])) {
-                        pair("range", g.centre(c), 90.0, "the range the ice carved most, free of ice today", false);
-                        pair("range-rock", g.centre(c), 90.0, "the range the ice carved most, its rock", true);
+                    let bare = |c: usize| {
+                        let p = g.centre(c);
+                        let (e, n) = (unit(cross([0.0, 0.0, 1.0], p)), cross(p, unit(cross([0.0, 0.0, 1.0], p))));
+                        (0..16).all(|k| {
+                            let a = k as f64 * std::f64::consts::PI / 8.0;
+                            let r = if k % 2 == 0 { 20.0 } else { 10.0 } / rk;
+                            let q = unit([p[0] + r * (a.cos() * e[0] + a.sin() * n[0]), p[1] + r * (a.cos() * e[1] + a.sin() * n[1]), p[2] + r * (a.cos() * e[2] + a.sin() * n[2])]);
+                            !w.is_ice(g.cell_of(q))
+                        })
+                    };
+                    let mut cand: Vec<usize> = (0..g.cells()).filter(|&c| w.is_land(c) && !w.is_ice(c) && w.carved_m[c] > 100.0).collect();
+                    cand.sort_by(|&x, &y| w.carved_m[y].total_cmp(&w.carved_m[x]).then(x.cmp(&y)));
+                    if let Some(&c) = cand.iter().take(5000).find(|&&c| bare(c)).or(cand.first()) {
+                        pair("range", g.centre(c), 90.0, "the range the ice carved most", false);
+                        pair("range-rock", g.centre(c), 90.0, "its rock", true);
                     }
                 }
                 if want("fjord") {

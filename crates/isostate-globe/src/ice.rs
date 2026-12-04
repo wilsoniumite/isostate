@@ -10,9 +10,12 @@
 //!   surface; melt comes from the months above, by positive degree-days.
 //! - **The flux and the thickness.** The balance is summed down the ice's own
 //!   surface (the wear's priority flood, run on the ice's grid, the plates'
-//!   of 2 km), and the thickness follows from the flux and the surface's slope
-//!   by Glen's law, H = (q / (c S³))^(1/5). A few rounds of this let an ice
-//!   sheet flow over the bed's divides rather than along its valleys.
+//!   of 2 km), spread over every way down by its fall; the thickness follows
+//!   from the flux by Glen's law, H = (q / (c S³))^(1/5), read as the slope
+//!   the flux needs, S = (q / (c H⁵))^(1/3), and marched in from the ice's edge
+//!   lowest surface first, so that the ice thickens inward and buries the
+//!   bed's knolls. A few rounds of this let a sheet grow over the bed's
+//!   divides rather than lie thin along its valleys.
 //! - **On the fine grid** the ice's surface is read smoothly and the ice fills
 //!   the ground up to it: thick in the valleys, thin on the spurs, none on the
 //!   peaks that stand above it.

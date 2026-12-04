@@ -1264,7 +1264,6 @@ fn end_phase(lv: &mut Level, ph: &Phase, is: &crate::ice::Ice) {
     }
 }
 
-/// Cells under the ice or downstream of it along the water's ways.
 /// The waves cut back the land along the sea of the moment, `km_myr` km a
 /// Myr for rock of erodibility 1: each coastal cell free of ice is lowered by
 /// the share of its width the cliff retreats in `dt`, down to 2 m below the
@@ -1327,6 +1326,7 @@ fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64) {
     }
 }
 
+/// Cells under the ice or downstream of it along the water's ways.
 fn melt_paths(r: &Routing, h: &[f32], sea: &[bool]) -> Vec<bool> {
     let mut m: Vec<bool> = h.iter().map(|&v| v > 0.0).collect();
     for &c in r.order.iter().rev() {
