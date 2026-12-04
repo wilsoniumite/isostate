@@ -1,8 +1,8 @@
 # Medicine as three ideas
 
-Switches: `people.played` ([played.md](played.md)), off in `default_params()`
-and fixed at the start of a run; beneath it `people.medicine`, on, which acts
-only while the people are played and may be thrown in a running island. Code:
+Switch: `people.medicine`, on in the game's rules, acting wherever the people
+are kept by age (`people.enabled`, [played.md](played.md)); it may be thrown in
+a running island. Code:
 `ages::medicine` and `ages::hazards` in `src/ages.rs`; the three ideas in
 `data/content.toml`, each with its `medicine` line; `tree::content` lays them;
 `tech::discovery` and `abroad::sea` seek them. Test: `tests/medicine.rs`. Built
@@ -11,14 +11,9 @@ core (people kept by town and age).
 
 ## What it is for
 
-With the people played, each year of age dies at a hazard that falls with
-food and with medicine ([played.md](played.md), "Deaths"). Until this piece
-medicine was known by the calendar: three waves (`ages::MEDICINE`), each with
-the year half the island knows it, the years it takes to spread and how far
-it lowers the hazard of children, the working ages and the old. So from 1900
-every island's deaths fell on the same dates, whatever it had made or learned.
-
-Here medicine is three ideas of the tree, found as the tree finds every idea
+With the people kept by age, each year of age dies at a hazard that falls
+with food and with medicine ([played.md](played.md), "What it does").
+Medicine is three ideas of the tree, found as the tree finds every idea
 (on what the island has made since 1750, [tree.md](tree.md)) and spread from
 town to town as every idea spreads. A town's hazards read what that town
 knows. A poorer island, or one slow to make the good an idea is found on,
@@ -175,31 +170,27 @@ whatever the island knows, or it would fall as medicine spreads and births
 with it. The rows made at the start are the stationary people of the same
 hazards.
 
-## Laid only while played
+## Laid only while the people are kept by age
 
 The three ideas are written in `data/content.toml` at stage 6, each with its
 `medicine` line, and `tree::content` lays an entry with a `medicine` line only
-when the people are played. With `people.played` off (the game's rules)
-neither the content nor a run's record holds them, so nothing a run makes,
-its record (`run.bin`) included, moves.
+when the people are kept by age. With the game's people off neither the
+content nor a run's record holds them.
 
-While the people are played the ideas are in the content, and:
+While the people are kept by age the ideas are in the content, and:
 
 - **they are sought only while `people.medicine` is on**, and each draws its
   numbers afresh from the seed, its name and the year (`rng::idea_stream`), as
   the tending ideas and care's do, so that the tree's own stream, and every
   other idea's find, stand as they were;
-- **with it on**, a town's hazards read its knowledge of the three and
-  `ages::MEDICINE` is read nowhere;
-- **with it off**, they are not sought, come by no sea, and the hazards read
-  the calendar's medicine (`ages::MEDICINE`), as before this piece. That is
-  the calendar the tables below set against the ideas; when the move makes
-  the people played the game's (piece S6) the calendar goes, and off means no
-  medicine at all.
+- **with it on**, a town's hazards read its knowledge of the three;
+- **with it off**, they are not sought and come by no sea, and the hazards
+  read no medicine at all (`ages::medicine` gives nothing): the fed table of
+  1850 is the best a town does.
 
 **Thrown in a running island.** `people.medicine` is not fixed at the start:
-thrown off, the next year's hazards read the calendar; thrown on, the ideas
-are sought from that year and the hazards read what the towns know of them.
+thrown off, the next year's hazards read no medicine; thrown on, the ideas are
+sought from that year and the hazards read what the towns know of them.
 
 **At landfall** the colony's ships bring ideas from abroad
 ([abroad.md](abroad.md)): abroad knows each idea of medicine from the year
@@ -210,7 +201,7 @@ it learns every other idea, or finds it first on its own make.
 
 | name | value | what it is |
 |---|---|---|
-| `people.medicine` | on | the switch, acting only while played |
+| `people.medicine` | on | the switch |
 | `germ_theory` | glass, 1,000,000 units | the threshold, a date-aim for 1880 |
 | `antibiotics` | chemicals, 59,000,000 units | the threshold, a date-aim for 1940 |
 | `modern_medicine` | electricals, 15,000,000 units | the threshold, a date-aim for 1970 |
@@ -236,13 +227,13 @@ were 1867 to 1888 for the germ theory, 1933 to 1945 for antibiotics and 1967 to
 1996 for modern medicine: an island that makes few electrical goods finds it
 late.
 
-Why `people.medicine` is on by default, when every new rule is born off: as
-`people.school_cut`, it is part of the deaths `people.played` reads and acts
-only beneath it, which is off; it is written into a run's parameters only when
-off. A reader who turns the people played gets the deaths the verdict
-describes.
-
 ## What sixteen islands show
+
+*Taken before 4 December 2026's move, when the people kept by age were the
+switch `people.played` and medicine off meant a calendar of three waves
+(`ages::MEDICINE`, gone with the move: git's history keeps it), the dates every
+island's deaths fell on whatever it had made or learned. What the game does now is on [played.md](played.md),
+"What eight islands show".*
 
 ```bash
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 \
@@ -333,6 +324,8 @@ land when the ideas come.
 
 ## Under the chain
 
+*Taken as the section above, before the move.*
+
 On 4 December 2026, after the strengths above and the bare living of
 [played.md](played.md) were written and committed, four builds were played
 alike, each with its own content built in (`sweep --content` does not reach
@@ -422,10 +415,10 @@ a woman do not move under it (3.90 and 3.91 in 1900).
 - **An island that makes few electrical goods** finds modern medicine late
   (island 5 in 2018): its old die as in 1960 for half a century. The good is a
   clock of the tree's kind, not a cause.
-- **The thresholds were read on the calendar's world.** Played under the
-  ideas, the median settled island found the germ theory six years before its
-  aim (1874 for 1880) and modern medicine three after (1973): inside the
-  hazard's spread, and not read again.
+- **The thresholds were read on the calendar's world**, the older medicine of
+  dated waves. Played under the ideas, the median settled island found the
+  germ theory six years before its aim (1874 for 1880) and modern medicine
+  three after (1973): inside the hazard's spread, and not read again.
 - **Sanitary reform is drains**, which act on crowding's toll, not on the
   hazards of the fed; the uncrowded people's fall from 1850 to 1931 is the
   first idea's, whole (the chain, above).

@@ -20,7 +20,6 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
         ("longrun.freight_from", P.longrun.freight_from),
         ("haulage.handling_from", P.haulage.handling_from),
         ("haulage.wear_from", P.haulage.wear_from),
-        ("who_works.from", P.who_works.from),
         ("lorry.keep_from", P.lorry.keep_from),
         ("machines.ramp_from", P.machines.ramp_from),
         ("highways.trunk_from", P.highways.trunk_from),
@@ -36,7 +35,7 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
 /// price throughout, and 1900 under the game's rules.)
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
-    let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
+    let want = [1900, 1900, 1901, 1900, 1900, 1901, 1901, 1901, 1901, 1909, 1900, 1950];
     for (port, P) in [(true, isostate_core::params::every_rule_off(&default_params())), (false, default_params())] {
         let got = years(&P);
         let want: Vec<i64> = want.iter().enumerate().map(|(k, &y)| if port && k == 4 { 1750 } else { y }).collect();
@@ -48,8 +47,8 @@ fn every_year_is_a_setting_at_its_old_value() {
         }
     }
     assert_eq!(
-        (haulage::FROM, who_works::FROM, lorry::KEEP_FROM, machines::RAMP_FROM, highways::TRUNK_FROM, purse::book::FROM, tasks::CEILING_FROM),
-        (1901, 1901, 1901, 1901, 1909, 1900, 1950)
+        (haulage::FROM, lorry::KEEP_FROM, machines::RAMP_FROM, highways::TRUNK_FROM, purse::book::FROM, tasks::CEILING_FROM),
+        (1901, 1901, 1901, 1909, 1900, 1950)
     );
     // the switch of when is off under both sets of rules
     assert!(!default_params().lorry.from_motor && !default_params().lorry.from_motor);
@@ -61,7 +60,8 @@ fn every_year_is_a_setting_at_its_old_value() {
 /// and `highways.trunk_from` set past the run), every month to the bit; at
 /// the find both begin. Island 7, settled, under the game's rules with six
 /// families, played until a year after the find, read from the run itself
-/// (1908 on 3 December 2026). Against `main` itself the months before the
+/// (1908 on 3 December 2026; in the 1940s since the people are kept by age on
+/// the 1740s' bare living, 4 December 2026, whose first century grows slower). Against `main` itself the months before the
 /// find cannot all agree: `main` keeps made roads from 1901, and the motor
 /// vehicle is not found before 1905 (docs/rules/years.md, "Begun with the
 /// motor vehicle"). Played under every rule `default_params` has on; its case
@@ -72,7 +72,7 @@ fn every_year_is_a_setting_at_its_old_value() {
 fn the_motor_switch_reads_nothing_before_the_find() {
     let play = |motor: bool| {
         let mut P = save::params(Rules::Game, 7, 6);
-        P.end_year = Some(1940);
+        P.end_year = Some(1970);
         (P.lorry.keep, P.highways.trunk, P.tasks.lorry, P.state.enabled) = (true, true, true, true);
         if motor {
             P.lorry.from_motor = true;
@@ -82,7 +82,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         let mut s = sim::start(&P, Rules::Game.content());
         let mut found = None;
         let mut keeping = Vec::new();
-        while s.year <= 1940 && found.is_none_or(|y| s.year <= y + 1) {
+        while s.year <= 1970 && found.is_none_or(|y| s.year <= y + 1) {
             let year = s.year;
             sim::run_year(&mut s).expect("money is conserved every month");
             keeping.push((year, lorry::keeping(&s.st, &s.content, &s.params, year)));
@@ -97,7 +97,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         let b = sc.spawn(|| play(false));
         (a.join().unwrap(), b.join().unwrap())
     });
-    let found = found.expect("the motor vehicle is found on island 7 by 1940");
+    let found = found.expect("the motor vehicle is found on island 7 by 1970");
     assert_eq!(Some(found), found_off, "the find is the same island's");
     // made roads are kept from the find, and not before it
     assert!(keeping.iter().all(|&(y, k)| k == (y >= found)), "{keeping:?}");
@@ -107,7 +107,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
     let months = ((found - on.content.start_year + 1) * 12) as usize;
     for (k, (a, b)) in on.st.series.data.iter().zip(&off.st.series.data).enumerate() {
         let name = &on.st.series.names[k];
-        let months = if name.starts_with("acct_") || name.starts_with("gauge_") { months - 12 } else { months };
+        let months = if name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("ages_") { months - 12 } else { months };
         let (a, b) = (&a[..months.min(a.len())], &b[..months.min(b.len())]);
         assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "series {} differs before the find of {found}", on.st.series.names[k]);
     }

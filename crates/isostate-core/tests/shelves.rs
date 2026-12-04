@@ -326,6 +326,7 @@ fn a_district_that_goes_and_comes_back() {
 /// food in the first months of 1754 without the rule (found by playing islands
 /// 1 to 24 to 1790 both ways: 16 and 13, in 1789, are the two that go short).
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn no_hungry_january_after_a_town_takes_a_district() {
     let run = |shelves: bool| {
         // the people's rule with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026

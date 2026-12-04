@@ -28,7 +28,6 @@ fn params(care_on: bool) -> Params {
     P.end_year = Some(TO);
     P.engel.enabled = true;
     P.engel.lean = true;
-    P.ages.watch = true;
     P.accounts.enabled = true;
     P.tasks.tending = false;
     P.care = CareParams { enabled: care_on, ..CareParams::game() };

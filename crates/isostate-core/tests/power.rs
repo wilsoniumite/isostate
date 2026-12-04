@@ -105,7 +105,13 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// were stage 1) plays it. Taken there with the code of this test.
 /// Taken again on 3 December 2026 when every sum over the goods was put in one
 /// plain order (night/g-one-rules-b), which moves every island in its last digits.
-const STAGE_ONE_1900: &str = "de741becdd17d4ad";
+/// Taken again on 4 December 2026 when the people came to be kept by town and
+/// age in the game's rules (night/g-people-s6): the older rule of people, under
+/// which it was taken, went then, and cannot be turned back on here. So since
+/// then this holds stage 1's island under today's people, not stage 1's. Taken
+/// again the same day for the numbers the people were chosen again with (S6,
+/// commit 2).
+const STAGE_ONE_1900: &str = "61e4ef27e6482e81";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {

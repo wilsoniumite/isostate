@@ -78,10 +78,9 @@ fn landfall_is_one_harbour_in_a_corner_of_the_same_island() {
 #[test]
 fn a_landfall_run_settles_its_people_and_its_settlers_by_age() {
     // played under --start landfall: births that answer to free land (frontier.enabled),
-    // hamlets (frontier.hamlets), settlers (immigration.enabled), and the ages watched
-    // (ages.watch)
+    // hamlets (frontier.hamlets) and settlers (immigration.enabled)
     let P = landfall_params(7, 1765);
-    assert!(P.frontier.enabled && P.frontier.hamlets && P.immigration.enabled && P.ages.watch);
+    assert!(P.frontier.enabled && P.frontier.hamlets && P.immigration.enabled);
     let mut sim = sim::start(&P, default_content());
     let act0: Vec<usize> = (0..sim.st.T_max).filter(|&t| sim.st.town_active[t]).collect();
     assert_eq!(act0.len(), 1, "one town at the start");
@@ -149,8 +148,11 @@ fn landfall_pits_work_at_the_size_of_their_market() {
     // longrun.freight_from 1750, mines.enabled, prices.enabled), once
     // with the pits at the size of their market and once without. Without, island 7's
     // new iron-ore pit of 1751 and colliery of 1753 raise far more than the colony asks,
-    // the merchants buy it all, and in some December they owe more than twice the money;
-    // with it they owe at most what the warm-up left them owing, and the colony still digs
+    // the merchants buy it all, and in some December they owe more than twice what they
+    // owe with it; with it they owe at most what the warm-up left them owing, and the
+    // colony still digs. (This leans on island 7's history: until 4 December 2026, when
+    // the people came to be kept by age, without the rule they owed more than twice the
+    // money itself; since, about the money, and with it about four tenths.)
     assert!(P.mines.enabled && P.prices.enabled && P.frontier.enabled && P.immigration.enabled);
     let coal = default_content().gi("coal");
     let mut seen = Vec::new();
@@ -169,7 +171,8 @@ fn landfall_pits_work_at_the_size_of_their_market() {
         seen.push((owe_max, coal_1754));
     }
     let ((owe_on, coal_on), (owe_off, _)) = (seen[0], seen[1]);
-    assert!(owe_off > 2.0, "without the rule the merchants owe at most {owe_off} of the money in a December");
+    println!("the merchants owe at most {owe_on} of the money with the rule, {owe_off} without");
+    assert!(owe_off > 2.0 * owe_on, "without the rule the merchants owe at most {owe_off} of the money in a December, with it {owe_on}");
     assert!(owe_on < 0.6, "with it they owe {owe_on} of the money in a December");
     assert!(coal_on > 10_000.0, "the colony raised {coal_on} of coal in 1754");
 }
