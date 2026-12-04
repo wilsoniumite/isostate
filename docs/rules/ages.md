@@ -113,6 +113,12 @@ years later in single years, while a third of them are still counted under five 
 - `ages::town(&st, t)`: town `t`'s people under 15, aged 15 to 64 and over 64, and the working ages' mean
   years of school, as the last year's end left them (None while the watcher is off or the town is empty).
 - `st.ages.row(t)`: the seventeen groups of town `t`, as the last year's end left them.
+- `st.ages.group_at(t, age)`: the group holding one year of age, as its people and its years (the university's
+  intake reads one year's cohort through it, the fifth over five here and the year's own when played);
+  `st.ages.people(t)`, the rows' sum; `st.ages.cohorts(t)`, the rows themselves, read group by group with
+  `Cohorts::each` (each group's first age, its years, its people and what they carry).
+- With `people.played` on ([played.md](played.md)) the rows are kept at single years from before the warm-up
+  and played: every flow runs on them and a town's people are their sum. The readers above do not change.
 - `st.ages.years`: the island's year by year (`AgesYear`: people, the groups, births and deaths a thousand,
   life at birth, the three shares, the years of school, the shortfalls).
 - The series, the books' own, a year's figure in its twelve months: `ages_g00` to `ages_g16`,
