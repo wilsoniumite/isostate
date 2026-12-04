@@ -605,6 +605,77 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
 mod tests {
     use super::*;
 
+    /// A clock of the processor time this thread has had, in milliseconds
+    /// from a start of its own: what a frame costs the thread that runs it,
+    /// which a machine busy with other work moves much less than it moves
+    /// the time on the wall (the scheduler holding the thread back is not
+    /// counted, nor its sleeps, nor other threads' work).
+    ///
+    /// On Linux and macOS it is the system's own clock of a thread's
+    /// processor time (`clock_gettime(CLOCK_THREAD_CPUTIME_ID)`), counted in
+    /// nanoseconds. On Windows it is not `GetThreadTimes`, which the sweep
+    /// reads for a run's `cpu_seconds`: that counts in whole ticks of the
+    /// system's clock, 15.625 ms each on this machine (4 December 2026), well
+    /// enough for a run of seconds and not at all for a frame of one. It is
+    /// the processor's cycles spent on this thread (`QueryThreadCycleTime`,
+    /// counted to the cycle), turned into time by a rate measured once here:
+    /// the cycles counted while the thread spins for a millisecond on the
+    /// wall, the most of twenty such spins (a spin the scheduler interrupts
+    /// counts fewer, so the most is the uninterrupted rate; 4.19 billion a
+    /// second, three tries out of three, on this machine). Elsewhere it is
+    /// the wall clock.
+    fn thread_clock() -> impl Fn() -> f64 {
+        #[cfg(windows)]
+        {
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn GetCurrentThread() -> *mut std::ffi::c_void;
+                fn QueryThreadCycleTime(thread: *mut std::ffi::c_void, cycles: *mut u64) -> i32;
+            }
+            let cycles = || {
+                let mut c = 0u64;
+                // SAFETY: GetCurrentThread gives a handle to this thread that needs no closing, and
+                // the count written is ours, alive for the call
+                let ok = unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut c) };
+                assert!(ok != 0, "the thread's cycles are counted");
+                c
+            };
+            let mut per_ms = 0.0f64;
+            for _ in 0..20 {
+                let (c0, t0) = (cycles(), std::time::Instant::now());
+                while t0.elapsed().as_secs_f64() < 1e-3 {}
+                per_ms = per_ms.max((cycles() - c0) as f64 / (t0.elapsed().as_secs_f64() * 1000.0));
+            }
+            assert!((1e5..1e8).contains(&per_ms), "{per_ms} cycles a millisecond");
+            move || cycles() as f64 / per_ms
+        }
+        #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+        {
+            #[repr(C)]
+            struct Timespec {
+                secs: std::ffi::c_long,
+                nanos: std::ffi::c_long,
+            }
+            unsafe extern "C" {
+                fn clock_gettime(clock: std::ffi::c_int, at: *mut Timespec) -> std::ffi::c_int;
+            }
+            // CLOCK_THREAD_CPUTIME_ID, in each system's own headers
+            const THREAD: std::ffi::c_int = if cfg!(target_vendor = "apple") { 16 } else { 3 };
+            || {
+                let mut at = Timespec { secs: 0, nanos: 0 };
+                // SAFETY: the time written is ours, alive for the call
+                let ok = unsafe { clock_gettime(THREAD, &mut at) };
+                assert!(ok == 0, "the thread's processor time is counted");
+                at.secs as f64 * 1000.0 + at.nanos as f64 * 1e-6
+            }
+        }
+        #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_vendor = "apple")))]
+        {
+            let t0 = std::time::Instant::now();
+            move || t0.elapsed().as_secs_f64() * 1000.0
+        }
+    }
+
     #[test]
     fn carts_keep_to_their_roads_and_their_bridges_on_island_7() {
         // island 7 with six families, played to 1900 as the standard pictures play it (about half a
@@ -636,10 +707,24 @@ mod tests {
     /// the view open. They find no road's way at any of these (the ways kept
     /// by the ground's courses are only those its scenery found, off the
     /// main thread), and a frame of them with nothing handed over takes well
-    /// under a millisecond (the bar is 2 ms, for a machine shared with
-    /// builds). Until 27 November 2026 `place` found the year's rounds itself
-    /// at the turn of the year, and with them every new road's way: 28 to
-    /// 40 ms at a turn, a third of a second as a record of 2050 opened.
+    /// under a millisecond (the bar is 2 ms). Until 27 November 2026 `place`
+    /// found the year's rounds itself at the turn of the year, and with them
+    /// every new road's way: 28 to 40 ms at a turn, a third of a second as a
+    /// record of 2050 opened.
+    ///
+    /// A frame is timed by the processor time of this thread (`thread_clock`),
+    /// with the frame's systems run on it one after another, and not by the
+    /// wall clock: until 4 December 2026 it was the wall clock, and a frame
+    /// the scheduler held back for other work, on a machine busy with builds,
+    /// failed the check at about 3 ms and passed alone. Processor time counts
+    /// only the frame's own work. On a quiet machine it read 0.001 ms at most
+    /// a frame with the view shut, 0.056 ms while the ribbons were laid and
+    /// 0.004 ms after, against 0.048, 0.140 and 0.044 ms on the wall clock
+    /// with the schedule's own executor (4 December 2026), so the bar of 2 ms
+    /// stands well clear. A frame that finds a way on the main thread fails
+    /// the test twice over: one way found and kept fails the count of the
+    /// ways kept; a turn's worth of ways (some 1,060) took 9.5 ms of the
+    /// processor and fails the bar, where 200 took 0.9 ms and pass it.
     ///
     /// Island 7 under the game's rules, forty years, read back from its
     /// record, as `road_course`'s test plays it. It leans on the traffic
@@ -678,12 +763,16 @@ mod tests {
             use bevy::ecs::system::RunSystemOnce;
             w.run_system_once(crate::traffic::setup).unwrap();
         }
+        // (the frame's systems run on this thread, one after another, so that its clock of processor
+        // time counts all of them: a schedule's own executor would hand them to the pool's threads)
         let mut frame = Schedule::default();
+        frame.set_executor(bevy::ecs::schedule::SingleThreadedExecutor::new());
         frame.add_systems((place, drive, crate::traffic::lay).chain());
+        let clock = thread_clock();
         let mut run = |w: &mut World| -> f64 {
-            let t0 = std::time::Instant::now();
+            let t0 = clock();
             frame.run(w);
-            t0.elapsed().as_secs_f64() * 1000.0
+            clock() - t0
         };
         let carts = |w: &mut World| w.query::<&Cart>().iter(w).count();
         let mut longest = 0.0f64;
@@ -691,8 +780,8 @@ mod tests {
         run(&mut w);
         // the view shut, the clock in one year and then turned to another: nothing is found. (Taken
         // twice over other years, and the lesser longest kept: a cost of the turn's own shows in
-        // both, where a frame the machine held back for other work, as a test among hundreds
-        // side by side may be by some milliseconds, shows in one)
+        // both, where a frame slowed by the machine's other work, which processor time counts much
+        // less than the wall clock but still some, a core shared or a cache cleared, shows in one)
         let mut twice = [0.0f64; 2];
         for (i, years) in [[last - 10, last - 3], [last - 9, last - 4]].into_iter().enumerate() {
             for t in [years[0], years[0], years[1], years[1]] {
@@ -730,9 +819,9 @@ mod tests {
         assert!(shown(&mut w), "the ribbons were never laid");
         // and laid again, the view taken to another scale, which lays them afresh: the lesser of the
         // two longest frames is kept, as for the turns above. (A cost of the laying's own shows in
-        // both; a frame the machine held back for other work, as a test among hundreds side by side
-        // may be, shows in one: this check failed now and then in full runs on a machine of four
-        // cores at 2 to 3 ms, and passed alone.) The ribbons laid before stay on screen while the
+        // both; a frame slowed by the machine's other work shows in one: timed on the wall clock,
+        // this check failed now and then in full runs on a machine of four cores at 2 to 3 ms, and
+        // passed alone.) The ribbons laid before stay on screen while the
         // new ones are laid, so the frames are run for long enough to take the laying in, some
         // ten times the 20 ms it takes.
         w.resource_mut::<MapOverlay>().scale = Some(Scale { lo: 1.0, hi: 2000.0, log: true });
@@ -754,7 +843,7 @@ mod tests {
         let calm = calm[0].min(calm[1]);
         assert_eq!(g.courses.kept_ways(), found, "a road's way was found on the main thread");
         assert_eq!(w.resource::<Roads>().year(), Some(k));
-        eprintln!("the carts' and the Traffic view's systems on the main thread: {longest:.3} ms at most a frame with the view shut and at the turns, {handed:.1} ms the frame a year's {} carts go out, {opened:.3} ms at most a frame while the ribbons were laid off it, {calm:.3} ms a frame after; {found} ways found off it", carts(&mut w));
+        eprintln!("the carts' and the Traffic view's systems on the main thread, in its processor time: {longest:.3} ms at most a frame with the view shut and at the turns, {handed:.1} ms the frame a year's {} carts go out, {opened:.3} ms at most a frame while the ribbons were laid off it, {calm:.3} ms a frame after; {found} ways found off it", carts(&mut w));
         assert!(longest < 2.0, "a frame of the carts and the shut Traffic view took {longest} ms");
         assert!(opened < 2.0, "a frame of the carts and the Traffic view, opened, took {opened} ms");
         assert!(calm < 2.0, "a frame of the carts and the open Traffic view, laid, took {calm} ms");
