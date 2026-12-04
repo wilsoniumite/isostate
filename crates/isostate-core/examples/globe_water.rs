@@ -269,6 +269,9 @@ fn main() {
                     if d / run >= 1.0 / 8.0 {
                         steep += 1;
                         steep_m.push(d);
+                        if list && std::env::var("GLOBE_WATER_STEEP").is_ok() && rv.flow[i] >= 1.0 {
+                            println!("  steep: river {r} at ({:.2}, {:.2}) falls {d:.0} m in {run:.0} m, {:.0} m³/s", rv.x[i], rv.y[i], rv.flow[i]);
+                        }
                     }
                 }
             }
