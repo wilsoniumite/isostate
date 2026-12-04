@@ -129,6 +129,19 @@ years later in single years, while a third of them are still counted under five 
   `ages_births_k`, `ages_deaths_k`, `ages_life`, `ages_under15`, `ages_working`, `ages_over64`,
   `ages_school`.
 
+## Life at birth
+
+The year's life at birth (`AgesYear::life`, the series `ages_life`, the facts `ages_life_Y`) is the life table
+of the year's hazards: each group's deaths over the people it held as the year began, five-year groups, the
+last open. A group that held nobody has no hazard to read: no deaths among nobody is not a death rate of
+nought, and read as nought the open group of 80 and over would let everyone who reached it live for ever (a
+million years, `ages::life_at_birth` dividing by at most 1e-6). So **life at birth is not written for a year
+in which any group held nobody** (not a number, as for a year with no people at all), and the facts' nine-year
+means read the years that have one. Since 4 December 2026. A people that has every age, as both starts have
+had from their first year since that day (with the people played, landfall's 5,000 were the settlers' ages
+before it and held nobody over 64), reads the same to the digit as before. The groups are the island's,
+summed over its towns, so a group goes unread only when no town holds anybody of that age.
+
 ## Its numbers
 
 | name | game | what it is |

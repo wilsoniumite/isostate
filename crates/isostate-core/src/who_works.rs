@@ -309,6 +309,20 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
     c
 }
 
+/// The hands a head of an old country: the stationary people at a bare
+/// living (`ages::bare_shape`, the shape the first people of both starts are
+/// made at), counted by [`count`] with the years of school a bare living
+/// buys, no university and no pension. About one in two, so the settlers'
+/// pull reads like for like with the living abroad it was set against
+/// (`immigration::year`, docs/rules/immigration.md, "Like for like").
+pub fn old_country(P: &Params) -> f64 {
+    let shape = crate::ages::bare_shape(P);
+    let n = shape.len();
+    let row = crate::ages::Cohorts::from_groups(1, shape, vec![crate::ages::Carried::default(); n]).row();
+    let c = count(&P.who_works, &row, crate::ages::school_years(P.people.y_still), 0.0, 0.0, 0.0);
+    c.at_work.iter().sum::<f64>() / row.iter().sum::<f64>()
+}
+
 /// The four bands the facts and the chart read: under 15, 15 to 24, 25 to 64, 65 and over.
 pub const BANDS: [std::ops::Range<usize>; 4] = [0..3, 3..5, 5..13, 13..17];
 
