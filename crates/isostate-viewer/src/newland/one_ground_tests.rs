@@ -137,11 +137,7 @@ fn no_water_is_drawn_twice_over() {
         // it: of the water drawn, the share that also lies on the sea's side of the shore, and
         // how far into the sea, found at six spots inside each of its triangles
         let (mut all, mut over, mut deepest) = (0.0f32, 0.0f32, 0.0f32);
-        let mut mesh = o.water_mesh([0.0, 0.0, 1.0, 1.0], false);
-        let lakes = o.water_mesh([0.0, 0.0, 1.0, 1.0], true);
-        let first = mesh.pos.len() as u32;
-        mesh.pos.extend_from_slice(&lakes.pos);
-        mesh.idx.extend(lakes.idx.iter().map(|i| i + first));
+        let mesh = o.water_mesh();
         let inside = [[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.34, 0.33, 0.33], [0.45, 0.45, 0.1], [0.1, 0.45, 0.45]];
         for t in mesh.idx.chunks(3) {
             let [a, b, c] = [0, 1, 2].map(|k| Vec2::new(mesh.pos[t[k] as usize][0], mesh.pos[t[k] as usize][2]));

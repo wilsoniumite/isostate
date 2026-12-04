@@ -108,10 +108,18 @@ fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Me
                 let p = one.verts[v as usize];
                 [crate::world::flood_at(g, p.x, p.z), marsh(p.x, p.z)]
             }).collect();
+            // (and a second pair, for the beds and the banks the ground paints, terrain.wesl
+            // `beds_and_banks`: the distance from the rivers' and lakes' edge, the depth under
+            // their water)
+            let water: Vec<[f32; 2]> = used.iter().map(|&v| {
+                let v = v as usize;
+                [one.inland[v], (one.level[v] + crate::newland::one_ground::EDGE - one.verts[v].y).max(0.0)]
+            }).collect();
             let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
             m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
             m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
             m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+            m.insert_attribute(Mesh::ATTRIBUTE_UV_1, water);
             m.insert_indices(Indices::U32(idx));
             out.push(m);
         }
@@ -324,6 +332,9 @@ pub struct SeaParams {
     /// 1 for the sea of the new land, whose shore is drawn smooth from `shore`: none of it on the
     /// land's side, and the foam along it; 0 for a lake, and for the sea of the old kind of island
     pub shore: f32,
+    /// 1 for the one ground's water (`newland::one_ground`), which carries the depth its colour
+    /// reads and its span at every vertex (UV_0), and is not read from `heights`; 0 for the rest
+    pub own_depth: f32,
 }
 
 /// How much deeper a lake's water reads than the ground draws it: four metres of lake are drawn
@@ -360,7 +371,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             ..default()
         },
         extension: Sea {
-            params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0), shore: smooth_shore(g) },
+            params: SeaParams { grid_w: g.gw as f32, grid_h: g.gh as f32, res: VRES as f32, season: 0.5, depth_scale: 1.0, tint: Vec4::new(1.0, 1.0, 1.0, 0.0), shore: smooth_shore(g), own_depth: 0.0 },
             heights: heights.clone(),
             paint: look.sea.uniform(),
             shore,
@@ -371,13 +382,21 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
     // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
     // the shore and their deep as the sea's (Lexi 95: "in big enough bits of water (like lakes and
     // around the coastline) add stylised white froth")
-    // (on the one ground the lakes are its own water, cut to their smooth shores: newland::one_ground)
+    // (on the one ground the rivers, the lakes and their joins with the sea are its own water,
+    // one mesh in the sea's material: `one_water`)
+    if let Some(one) = &g.one {
+        let mut water = seas.get(&mat).cloned().expect("the sea's water was just made");
+        water.extension.params.own_depth = 1.0;
+        water.extension.params.tint = Vec4::new(1.0, 1.0, 1.0, 1.0);
+        water.extension.params.shore = 0.0;
+        let water = seas.add(water);
+        commands.spawn((Mesh3d(meshes.add(one_water(one))), MeshMaterial3d(water.clone()), bevy::light::NotShadowCaster));
+        commands.insert_resource(LakeWater(water));
+        return;
+    }
     if let Some(laid) = g.laid.as_ref() {
         let mut b = crate::meshkit::Builder::default();
-        match &g.one {
-            Some(one) => b = one.water_mesh(*look.water.river, true),
-            None => laid.sheets(&mut b, *look.water.river),
-        }
+        laid.sheets(&mut b, *look.water.river);
         if !b.is_empty() {
             let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
             lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
@@ -389,6 +408,18 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             commands.insert_resource(LakeWater(lake));
         }
     }
+}
+
+/// The one ground's water as a mesh for the sea's material (`OneGround::water_mesh`): facing up,
+/// each vertex with the depth its colour reads and its span (UV_0, sea.wesl `own_depth`).
+fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
+    let w = one.water_mesh();
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; w.pos.len()]);
+    m.insert_attribute(Mesh::ATTRIBUTE_POSITION, w.pos);
+    m.insert_attribute(Mesh::ATTRIBUTE_UV_0, w.uv);
+    m.insert_indices(Indices::U32(w.idx));
+    m
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
@@ -411,7 +442,31 @@ pub fn shore_image(g: &Ground) -> Image {
         _ => (1, 1, vec![255, 0]),
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
+    if let (Some(one), true) = (&g.one, w > 1) {
+        return one_shore_image(one, size, data);
+    }
     let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::linear();
+    img
+}
+
+/// The sea's shore drawn smooth as `shore_image` gives it, on the one ground (`newland::one_ground`)
+/// with a third byte: how near the rivers' and lakes' water is, so that the sea's foam is not ruled
+/// across a river's mouth (sea.wesl, `mouth_at`). The byte is nought an eighth of a cell (250 m)
+/// or more from their water and rises to 255 an eighth of a cell inside it, read between texels;
+/// the fourth is 255.
+fn one_shore_image(one: &crate::newland::one_ground::OneGround, size: Extent3d, rg: Vec<u8>) -> Image {
+    use rayon::prelude::*;
+    let (w, per) = (size.width as usize, crate::newland::shore::PER_CELL as f32);
+    let near: Vec<u8> = (0..rg.len() / 2)
+        .into_par_iter()
+        .map(|i| {
+            let (x, z) = (((i % w) as f32 + 0.5) / per, ((i / w) as f32 + 0.5) / per);
+            (((0.125 - one.water.at(x, z).inland) / 0.25).clamp(0.0, 1.0) * 255.0).round() as u8
+        })
+        .collect();
+    let data: Vec<u8> = rg.chunks(2).zip(near).flat_map(|(c, n)| [c[0], c[1], n, 255]).collect();
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }
@@ -468,6 +523,9 @@ pub fn river_far(g: &Ground) -> Image {
     use rayon::prelude::*;
     const RES: usize = 16;
     let (tw, th) = (g.w * RES, g.h * RES);
+    if let Some(one) = &g.one {
+        return one_river_far(one, tw, th, RES);
+    }
     let data: Vec<u8> = (0..tw * th)
         .into_par_iter()
         .flat_map_iter(|i| {
@@ -478,6 +536,26 @@ pub fn river_far(g: &Ground) -> Image {
         .collect();
     let size = Extent3d { width: tw as u32, height: th as u32, depth_or_array_layers: 1 };
     let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::linear();
+    img
+}
+
+/// The rivers as the far view draws them on the one ground (`newland::one_ground`), as `river_far`
+/// does but from the water drawn (`OneGround::far_river`): a river carried into a lake, and a
+/// mouth's funnel, as the near water has them. The half width is to 0.15 of a cell (a mouth's
+/// funnel at its widest), and the third byte, 255, tells the shader that the thread takes over
+/// from the near water where a river comes to be too narrow to draw (terrain.wesl `one_thread`).
+fn one_river_far(one: &crate::newland::one_ground::OneGround, tw: usize, th: usize, res: usize) -> Image {
+    use rayon::prelude::*;
+    let data: Vec<u8> = (0..tw * th)
+        .into_par_iter()
+        .flat_map_iter(|i| {
+            let (d, half) = one.far_river(((i % tw) as f32 + 0.5) / res as f32, ((i / tw) as f32 + 0.5) / res as f32);
+            [((d / 0.25).clamp(0.0, 1.0) * 255.0) as u8, ((half / 0.15).clamp(0.0, 1.0) * 255.0).round() as u8, 255, 255]
+        })
+        .collect();
+    let size = Extent3d { width: tw as u32, height: th as u32, depth_or_array_layers: 1 };
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }

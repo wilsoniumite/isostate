@@ -1071,9 +1071,10 @@ impl Waters {
 /// (terrain.rs, `spawn_sea`; Lexi 95), and go to steel in the depth of winter
 /// with the rivers that feed them (main.rs, `seasons`).
 pub fn rivers(g: &Ground, lk: &Look) -> Builder {
-    // (on the one ground, its own water: the rivers, the lakes and their joins as one mesh)
+    // (on the one ground the water is its own, drawn in the sea's material with the lakes:
+    // terrain.rs `spawn_sea`; only the falls are drawn here, on that water)
     if let Some(one) = &g.one {
-        return one.water_mesh(*lk.water.river, false);
+        return crate::rivers::falls_on(&g.rivers, &|p| one.water(p.x, p.y).map(|(level, _)| level));
     }
     crate::rivers::ribbons(&g.rivers, lk)
 }

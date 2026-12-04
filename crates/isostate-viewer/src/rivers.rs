@@ -869,7 +869,7 @@ pub fn ribbons(rivers: &[River], lk: &Look) -> Builder {
             let ww: Vec<f32> = (s..e).map(|i| 2.0 * rv.half[i]).collect();
             b.ribbon_var(&banks, &wb, bank);
             b.ribbon_var(&wet, &ww, water);
-            waterfalls(&mut b, rv, s, e);
+            waterfalls(&mut b, rv, s, e, &|j| rv.level[j].max(0.0) + 0.009);
         }
     }
     b
@@ -909,10 +909,24 @@ pub fn falls(rv: &River, s: usize, e: usize) -> Vec<(usize, usize)> {
     out
 }
 
+/// The waterfalls of the rivers alone, each laid on the water as it is drawn where it falls
+/// (`water`, the water's surface at a point of the river's line, the river's own level failing
+/// it): the one ground's water is its own mesh (newland/one_ground.rs), and the falls are drawn on
+/// it as they are on the ribbons.
+pub fn falls_on(rivers: &[River], water: &dyn Fn(Vec2) -> Option<f32>) -> Builder {
+    let mut b = Builder::default();
+    for rv in rivers {
+        let surface = |j: usize| water(rv.pts[j]).unwrap_or(0.0).max(rv.level[j].max(0.0) + crate::newland::one_ground::LIFT);
+        waterfalls(&mut b, rv, 0, rv.pts.len(), &surface);
+    }
+    b
+}
+
 /// Waterfalls along a run of a river's water: each fall is drawn white, just
-/// over the ribbon, and a patch of foam lies on the pool at its foot.
-fn waterfalls(b: &mut Builder, rv: &River, s: usize, e: usize) {
-    let at = |j: usize, lift: f32| Vec3::new(rv.pts[j].x, rv.level[j].max(0.0) + lift, rv.pts[j].y);
+/// over the water's surface there (`surface`, at each point of the line), and a
+/// patch of foam lies on the pool at its foot.
+fn waterfalls(b: &mut Builder, rv: &River, s: usize, e: usize, surface: &dyn Fn(usize) -> f32) {
+    let at = |j: usize, lift: f32| Vec3::new(rv.pts[j].x, surface(j) + lift - 0.009, rv.pts[j].y);
     for (top, foot) in falls(rv, s, e) {
         let pts: Vec<Vec3> = (top..=foot).map(|j| at(j, 0.012)).collect();
         let ww: Vec<f32> = (top..=foot).map(|j| 2.0 * rv.half[j] * 1.05).collect();

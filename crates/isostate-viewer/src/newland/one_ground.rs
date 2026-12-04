@@ -34,11 +34,11 @@
 use std::collections::HashMap;
 
 use bevy::math::{Vec2, Vec3};
+use rayon::prelude::*;
 
 use super::shore::Shore;
 use super::{Laid, NewLand};
 use crate::fields::smoothstep;
-use crate::meshkit::Builder;
 use crate::rivers::River;
 use crate::world::VRES;
 
@@ -71,6 +71,25 @@ pub const DEPTH: f32 = 0.004;
 pub const FLOOR: f32 = 0.0002;
 /// How far over its level the water is drawn (a lake's sheet was drawn so).
 pub const LIFT: f32 = 0.0006;
+/// How much deeper than a river's channel a lake is at its middle, in the drawn height (some 8 m),
+/// and how far in from its shore it comes to that, in cells (500 m).
+pub const LAKE_DEEP: f32 = 0.012;
+pub const LAKE_REACH: f32 = 0.25;
+/// How many times deeper the inland water's colour reads than its depth drawn: as the lakes' was
+/// (terrain.rs `LAKE_DEPTH_SCALE`), since four metres of fresh water are drawn some twenty times
+/// shallower than four metres of sea, and its shallows and its deep go by the sea's depths.
+pub const COLOUR_DEPTH: f32 = 20.0;
+/// The depth a river's water reads, across all its width, going over to its own depth read as a
+/// lake's across a join with one: a river narrower than a square has no vertex in its middle (the
+/// square is cut along its two edges only), so its own depth is nought from bank to bank and would
+/// read as the pale shallows of a beach. This is the shelf's blue going on to the deep, near the
+/// blue the rivers were drawn in before; a wider river reads a little deeper (`RIVER_TONE_WIDE`
+/// for each cell of its half width).
+pub const RIVER_TONE: f32 = 0.26;
+pub const RIVER_TONE_WIDE: f32 = 1.5;
+/// What a lake's water carries for its width (`water_mesh`): wider than any river, so it is still
+/// water, with foam and froth, and never fades into a thread.
+pub const LAKE_SPAN: f32 = 1.0;
 /// How much wider a river that reaches the sea is drawn where it meets it, and over how far
 /// from the sea's shore that widening fades, in cells: a funnel, not a ribbon that stops.
 pub const FLARE: f32 = 1.5;
@@ -107,6 +126,18 @@ pub struct Sample {
     pub half: f32,
     /// how much of the spot is the rivers' and lakes', not the sea's: 1 away from the sea
     pub inland_share: f32,
+    /// the nearest lake's smooth shore's distance alone (under nought in a lake)
+    pub lake: f32,
+    /// the nearest river's edge's distance alone
+    pub river: f32,
+}
+
+impl Sample {
+    /// The water's span at a spot (`OneGround::span`): the nearest river's half width, going over
+    /// to `LAKE_SPAN` across a join with a lake as the smooth minimum rounds it.
+    pub fn span(&self) -> f32 {
+        lerp(self.half, LAKE_SPAN, smoothstep(-K, K, self.river - self.lake))
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -462,7 +493,7 @@ impl Water {
         let sum = er + el + es;
         let level = (er * lr + el * ll) / sum;
         let kind = if dr <= dl && dr <= ds { Kind::River } else if dl <= ds { Kind::Lake } else { Kind::Sea };
-        Sample { w, inland, sea: ds, level, kind, half, inland_share: (er + el) / sum }
+        Sample { w, inland, sea: ds, level, kind, half, inland_share: (er + el) / sum, lake: dl, river: dr }
     }
 
     /// The one ground's height at a spot, from the field there (`s`) and the ground as laid.
@@ -482,7 +513,9 @@ impl Water {
             // a channel under the water: from the edge down to the bed, as wide as the water is
             let hw = if s.kind == Kind::River { s.half } else { 0.02 };
             let sm = smoothstep(0.0, hw.max(0.004), -s.w);
-            let prof = l + EDGE - (EDGE + DEPTH) * sm;
+            // (a lake deepens toward its middle, so that it reads as deep water and not as a
+            // sheet over the fields: stage 1)
+            let prof = l + EDGE - (EDGE + DEPTH) * sm - LAKE_DEEP * smoothstep(0.0, LAKE_REACH, -s.lake);
             let channel = lerp(prof, prof.min(b), sm);
             // the sea's own ground as today's shore has it, a join between the two blended
             lerp(b, channel, s.inland_share).min(prof)
@@ -517,6 +550,12 @@ pub struct OneGround {
     pub verts: Vec<Vec3>,
     /// the water's level at each vertex (drawn height)
     pub level: Vec<f32>,
+    /// at each vertex, the distance from the rivers' and lakes' edge (the field's `inland`, in
+    /// cells, under nought in their water), for the paint of the beds and the banks (terrain.wesl)
+    pub inland: Vec<f32>,
+    /// at each vertex, the half width of the river nearest (as drawn, flared at a mouth), or
+    /// `LAKE_SPAN` where a lake is nearest: whether the water there is a river's or still
+    pub span: Vec<f32>,
     pub tris: Vec<[u32; 3]>,
     pub lies: Vec<Lies>,
     /// per square of the grid, where its triangles begin in `tris` (and one past the last)
@@ -552,7 +591,6 @@ impl OneGround {
     /// The one ground of the new land `l`, from the rivers as drawn today, the lakes' sheets and
     /// the sea's shore of `laid`, and `base`, the ground as laid with no river's bed cut.
     pub fn build(l: &NewLand, rivers: &[River], laid: &Laid, base: Vec<f32>) -> OneGround {
-        use rayon::prelude::*;
         let t0 = std::time::Instant::now();
         let (gw, gh) = (l.w * VRES + 1, l.h * VRES + 1);
         let water = Water::new(l, rivers, laid, base);
@@ -645,17 +683,18 @@ impl OneGround {
         }
         start.push(tris.len() as u32);
         // every vertex at the one function's height, with its water's level
-        let (heights, levels): (Vec<f32>, Vec<f32>) = verts
+        let at: Vec<[f32; 4]> = verts
             .par_iter()
             .map(|v| {
                 let s = water.at(v.x, v.z);
-                (water.ground(v.x, v.z, &s), s.level)
+                [water.ground(v.x, v.z, &s), s.level, s.inland, s.span()]
             })
-            .unzip();
-        for (v, h) in verts.iter_mut().zip(heights) {
-            v.y = h;
+            .collect();
+        for (v, a) in verts.iter_mut().zip(&at) {
+            v.y = a[0];
         }
-        OneGround { gw, gh, verts, level: levels, tris, lies, start, water, cut_squares, loops, fans, ms: t0.elapsed().as_secs_f64() * 1e3 }
+        let (level, inland, span) = (at.iter().map(|a| a[1]).collect(), at.iter().map(|a| a[2]).collect(), at.iter().map(|a| a[3]).collect());
+        OneGround { gw, gh, verts, level, inland, span, tris, lies, start, water, cut_squares, loops, fans, ms: t0.elapsed().as_secs_f64() * 1e3 }
     }
 
     /// The squares whose triangles do not cover them once, each with how much of it they cover
@@ -790,45 +829,67 @@ impl OneGround {
         (used, idx)
     }
 
-    /// The water the one ground draws, every triangle of it at its level: the rivers, the lakes
-    /// and their joins, as one mesh, cut where the sea's shore runs, the sea's side left to the sea.
-    /// Deeper water is drawn a little darker. `lakes`: the lakes' water alone (drawn in the sea's
-    /// material, as the lakes' sheets were, terrain.rs), or all but the lakes' (the rivers' and
-    /// their joins with the sea, drawn as the ribbons were).
-    pub fn water_mesh(&self, colour: [f32; 4], lakes: bool) -> Builder {
-        let mut b = Builder::default();
-        let sea: Vec<f32> = self.verts.iter().map(|v| self.water.sea_at(v.x, v.z)).collect();
-        let put = |b: &mut Builder, p: Vec3, level: f32| {
-            let depth = (level - p.y).max(0.0);
-            let k = 1.0 - 0.25 * smoothstep(0.0, 0.03, depth);
-            b.pos.push([p.x, level + LIFT, p.z]);
-            b.nrm.push([0.0, 1.0, 0.0]);
-            b.col.push([colour[0] * k, colour[1] * k, colour[2] * k, colour[3]]);
-            (b.pos.len() - 1) as u32
-        };
-        // a corner of the water: where it is, its level, and the sea's shore's distance there
-        type Corner = (Vec3, f32, f32);
+    /// The ground as laid on the regular grid's vertices and read between them as the sea's
+    /// shader reads its heights (bilinear): the ground the sea's colour is read from.
+    fn grid_height(&self, x: f32, z: f32) -> f32 {
+        let res = VRES as f32;
+        let (fx, fz) = ((x * res).clamp(0.0, (self.gw - 1) as f32 - 0.001), (z * res).clamp(0.0, (self.gh - 1) as f32 - 0.001));
+        let (i, j) = (fx as usize, fz as usize);
+        let (tx, tz) = (fx - i as f32, fz - j as f32);
+        let k = j * self.gw + i;
+        let v = |k: usize| self.verts[k].y;
+        lerp(lerp(v(k), v(k + 1), tx), lerp(v(k + self.gw), v(k + self.gw + 1), tx), tz)
+    }
+
+    /// The depth the water's colour is read from at a spot of it (sea.wesl, `own_depth`): in a
+    /// lake its own depth over the ground drawn, `COLOUR_DEPTH` times, as a lake's was, from nought
+    /// at its edge (where the ground stands `EDGE` over its level); in a river `RIVER_TONE` (or its
+    /// own depth so read, where that is deeper), the two going over into each other across a join
+    /// as the span does; and toward the sea's shore, over a funnel's reach, the depth the sea's
+    /// shader reads there, so that a river comes into the sea in the sea's colour and the two have
+    /// no seam.
+    fn colour_depth(&self, p: Vec3, level: f32, sea: f32, span: f32) -> f32 {
+        let lake = (level + EDGE - p.y).max(0.0) * COLOUR_DEPTH;
+        let river = lake.max(RIVER_TONE + RIVER_TONE_WIDE * span.min(0.15));
+        let own = lerp(river, lake, smoothstep(0.15, LAKE_SPAN, span));
+        let sea_reads = (-self.grid_height(p.x, p.z)).max(0.0);
+        lerp(sea_reads, own, smoothstep(0.0, FLARE_REACH, sea.max(0.0)))
+    }
+
+    /// The water the one ground draws, the rivers, the lakes and their joins as one mesh in the
+    /// sea's own material (terrain.rs `spawn_sea`), every triangle of it at its level and cut where
+    /// the sea's shore runs, the sea's side left to the sea. Each vertex carries (`uv`) the depth
+    /// its colour reads (`colour_depth`) and the water's span there (`span`), from which the
+    /// shader tells a river from still water and how near it is to fading into its thread.
+    pub fn water_mesh(&self) -> WaterMesh {
+        let mut m = WaterMesh::default();
+        let sea: Vec<f32> = self.verts.par_iter().map(|v| self.water.sea_at(v.x, v.z)).collect();
+        // a corner of the water: where it is, its level, the sea's shore's distance there, and
+        // what it carries (the depth its colour reads, its span)
+        type Corner = (Vec3, f32, f32, Vec2);
         for (t, tri) in self.tris.iter().enumerate() {
             if self.lies[t] != Lies::Water {
                 continue;
             }
-            let mid = (self.verts[tri[0] as usize] + self.verts[tri[1] as usize] + self.verts[tri[2] as usize]) / 3.0;
-            // (a lake's water is all that lies inside its shore, a river carried into it too)
-            if (self.water.lake(mid.x, mid.z).0 < 0.0) != lakes {
-                continue;
-            }
-            let c: [Corner; 3] = tri.map(|v| (self.verts[v as usize], self.level[v as usize], sea[v as usize]));
+            let c: [Corner; 3] = tri.map(|v| {
+                let v = v as usize;
+                (self.verts[v], self.level[v], sea[v], Vec2::new(self.colour_depth(self.verts[v], self.level[v], sea[v], self.span[v]), by_sea(self.span[v], sea[v])))
+            });
             let long = (0..3).map(|e| Vec2::new(c[e].0.x - c[(e + 1) % 3].0.x, c[e].0.z - c[(e + 1) % 3].0.z).length()).fold(0.0, f32::max);
             // near the sea's shore the triangle is cut into pieces about 30 m across first, so
             // that the shore, which bends between the corners, is followed (`n` to a side)
             let n = if c.iter().any(|k| k.2 < long + 0.01) { ((long / 0.015).ceil() as usize).clamp(1, 8) } else { 1 };
             let at = |i: usize, j: usize| -> Corner {
+                if n == 1 {
+                    return c[if i == 1 { 1 } else if j == 1 { 2 } else { 0 }];
+                }
                 let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
                 let w0 = 1.0 - u - v;
                 let p = c[0].0 * w0 + c[1].0 * u + c[2].0 * v;
                 let level = c[0].1 * w0 + c[1].1 * u + c[2].1 * v;
-                let s = if n == 1 { [c[0].2, c[1].2, c[2].2][if i == 1 { 1 } else if j == 1 { 2 } else { 0 }] } else { self.water.sea_at(p.x, p.z) };
-                (p, level, s)
+                let s = self.water.sea_at(p.x, p.z);
+                let span = c[0].3.y * w0 + c[1].3.y * u + c[2].3.y * v;
+                (p, level, s, Vec2::new(self.colour_depth(p, level, s, span), by_sea(span, s)))
             };
             for j in 0..n {
                 for i in 0..n - j {
@@ -838,31 +899,62 @@ impl OneGround {
                     }
                     for piece in pieces {
                         // the part of it on the land's side of the sea's shore, in turn round it
-                        let mut keep: Vec<(Vec3, f32)> = Vec::with_capacity(5);
+                        let mut keep: Vec<(Vec3, f32, Vec2)> = Vec::with_capacity(5);
                         for e in 0..3 {
                             let (a, d) = (piece[e], piece[(e + 1) % 3]);
                             if a.2 >= 0.0 {
-                                keep.push((a.0, a.1));
+                                keep.push((a.0, a.1, a.3));
                             }
                             if (a.2 < 0.0) != (d.2 < 0.0) {
                                 let f = a.2 / (a.2 - d.2);
-                                keep.push((a.0.lerp(d.0, f), lerp(a.1, d.1, f)));
+                                keep.push((a.0.lerp(d.0, f), lerp(a.1, d.1, f), a.3.lerp(d.3, f)));
                             }
                         }
                         if keep.len() < 3 {
                             continue;
                         }
-                        let ids: Vec<u32> = keep.iter().map(|&(p, level)| put(&mut b, p, level)).collect();
-                        for k in 1..ids.len() - 1 {
+                        let first = m.pos.len() as u32;
+                        for &(p, level, uv) in &keep {
+                            m.pos.push([p.x, level + LIFT, p.z]);
+                            m.uv.push(uv.to_array());
+                        }
+                        for k in 1..keep.len() as u32 - 1 {
                             // (wound as the ground's triangles are, which face up)
-                            b.idx.extend_from_slice(&[ids[0], ids[k], ids[k + 1]]);
+                            m.idx.extend_from_slice(&[first, first + k, first + k + 1]);
                         }
                     }
                 }
             }
         }
-        b
+        m
     }
+
+    /// The river nearest a spot as the far view draws it (terrain.rs `river_far`): how far the
+    /// spot is from its middle and its half width, in cells. A river carried into a lake's water
+    /// is the lake's there, which is drawn as water however far off.
+    pub fn far_river(&self, x: f32, z: f32) -> (f32, f32) {
+        if self.water.in_lake(x, z) {
+            return (FAR, 0.0);
+        }
+        let (d, _, half) = self.water.river(Vec2::new(x, z));
+        (d + half, half)
+    }
+}
+
+/// The one ground's water as a mesh: each vertex where it is, the depth its colour reads and its
+/// span (`OneGround::water_mesh`), and its triangles.
+#[derive(Default)]
+pub struct WaterMesh {
+    pub pos: Vec<[f32; 3]>,
+    pub uv: Vec<[f32; 2]>,
+    pub idx: Vec<u32>,
+}
+
+/// The span the water's shader is given (`water_mesh`), from the span at a spot and the sea's
+/// shore's distance there: going over to `LAKE_SPAN` over a funnel's reach as a river comes into
+/// the sea, so that by the shore its water froths and rolls as the sea's does beside it.
+fn by_sea(span: f32, sea: f32) -> f32 {
+    lerp(LAKE_SPAN, span, smoothstep(0.0, FLARE_REACH, sea.max(0.0)))
 }
 
 /// What a spot is under, from its field.
