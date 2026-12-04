@@ -516,6 +516,17 @@ fn compare_grounds(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame:
 /// stands about its outlet.
 fn lake_report(w: &Worn, f: &Flat) {
     let wt = &w.water;
+    // the planet's lakes in the frame that no node holds, and their cells
+    let mut absent: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    for c in 0..wt.lake.len() {
+        let gl = wt.lake[c];
+        if gl != NONE && !w.sea[c] && f.holds_point(w.grid.centre(c)) && !f.lakes.iter().any(|l| l.globe == gl) {
+            *absent.entry(gl).or_default() += 1;
+        }
+    }
+    for (gl, cells) in &absent {
+        println!("    the planet's lake {gl}: {cells} cells in the frame, held by no node (level {:.2} m)", wt.lakes[*gl as usize].level_m);
+    }
     for (i, l) in f.lakes.iter().enumerate() {
         let gk = &wt.lakes[l.globe as usize];
         let pieces = f.lakes.iter().filter(|o| o.globe == l.globe).count();
