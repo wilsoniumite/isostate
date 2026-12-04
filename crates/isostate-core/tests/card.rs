@@ -177,9 +177,9 @@ fn the_cards_facts_are_what_they_say() {
     assert!(get("town_price_index_vs_city_least_1750_1790") > 0.1 && get("town_price_index_vs_city_greatest_1750_1790") < 10.0);
     // a good that is not carted between towns counts at a town's own price only where somebody
     // there makes it; where nobody does, its quote is no price paid (building work in a hamlet,
-    // the births study's piece 1) and the good is read at the city's. Read again with the good
-    // of the most weight in the basket that works make (this island has no tree, so no building
-    // work), marked not carted: with the year's works making it taken out of the record in every
+    // traced by examples/births_faults.rs) and the good is read at the city's. Read again with
+    // the good of the most weight in the basket that works make (this island has no tree, so no
+    // building work), marked not carted: with the year's works making it taken out of the record in every
     // town but the city, a thousand times its price in those towns reads as no change at all;
     // with the works left in, the same quote is paid and the dearest town reads far over its city
     {

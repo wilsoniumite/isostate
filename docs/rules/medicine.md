@@ -351,7 +351,8 @@ isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfa
   are now those of "both";
 - **the bare living**: England about 1681, the old strengths;
 - **both**: the build of this piece, England about 1681 with the chain: the
-  reading the game did not take.
+  reading the game did not take that day, and has played since the evening,
+  under births' newer rule.
 
 64 runs, none failed. With the people not played the gate's two sweeps are
 `main`'s (none of 1,261 facts settled and none of 1,243 at landfall differ).
@@ -390,15 +391,22 @@ The chain alone makes it some three and a half years worse, as it must: the
 germ theory now carries the whole fall from Farr's 49 to the table of 1930-32,
 and an island knows it by about 1890. The lower bare living takes most of that
 back; both together are half a year past before. England lived 45.9 years in
-1900 and the fed island of both lives 54.5. The game, on the chain's bare
-living, keeps the chain's larger overshoot (played.md gives its life at birth
-56.9 in 1900). It is step 4's (the chain's costs, above).
+1900 and the fed island of both lives 54.5. Until the evening of 4 December
+2026 the game, on the chain's bare living, kept the chain's larger overshoot
+(life at birth 56.9 in 1900, [played.md](played.md)). Since then it plays the
+hazards of both under births' newer rule, and lives 55.9 years in 1900
+([births.md](births.md)). The overshoot is step 4's (the chain's costs,
+above).
 
 **After 1950** the chain lifts the late century: life in 2000 is 78.9 under it
-against England's 77.8, and 80.6 in 2050. Under both mends it is lower, 74.1 in
-2000 and 75.8 in 2050, because the islands of the lower bare living are poorer
-and the ideas act only as far as a town is fed (`strength x know x food`); see
-[births.md](births.md) for why (under births' older rule, which compared income with a fixed bare living; since the evening of 4 December 2026 the game plays the still people's reading under births' newer rule, and life in 2000 is 73.9).
+against England's 77.8, and 80.6 in 2050. Under both mends it was lower, 74.1 in
+2000 and 75.8 in 2050, because the islands of the lower bare living were poorer
+and the ideas act only as far as a town is fed (`strength x know x food`): under
+births' older rule, which compared income with a fixed bare living, the still
+people's reading ran away to 7.8 times 1750 by 1900 and stayed poor after. Under
+births' newer rule, the game's since that evening, it does not run away, and
+life in 2000 is 73.9 for another reason: the tree's ideas come later on a
+smaller island ([births.md](births.md), "The price, until step 4").
 
 **People**, settled, over 1750 and in 2050 over 1900 (the mean of islands 1 to
 8; the bands are [standing.md](standing.md)'s):

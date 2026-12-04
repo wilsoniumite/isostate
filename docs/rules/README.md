@@ -392,7 +392,9 @@ before the start, more than 10,000 seeds, a `DIR` that cannot be made.
 A setting that has been retired is refused by what it became, the same way
 from `--set`, from a `--params` file and from the readers in code
 (`params::RETIRED`; stage 5 of the pass over the rules made sixteen settings
-that moved nothing into constants, and folded two pairs that were one number):
+that moved nothing into constants, and folded two pairs that were one number;
+on 4 December 2026 `people.growth_floor` and `people.ease` went with the rules
+they served):
 
 ```text
 --set canals.max_projects: canals.max_projects is no longer a setting: it is the constant canals::MAX_PROJECTS, 12 canals digging at once
@@ -402,7 +404,10 @@ The `params.json` of a game's run made before stage 5 names them too (a
 mechanism that is on is written out whole), so given back with `--params` it
 is refused in the same words. Take out the lines it names (setting
 `canals.hurdle` or `mines.open_at` as the refusal says, where `induced` was not
-1 or `payback` was not 4) and the run is the one it was.
+1 or `payback` was not 4) and the run is the one it was. Not so for the two of
+4 December 2026, whose rules went with them: a `params.json` from before then
+that names either (every game's names `people.ease`) plays today's rules with
+the line taken out, not the ones it was made under.
 
 It writes into `DIR`, replacing a sweep that is already there (so the same
 command makes a baseline again):

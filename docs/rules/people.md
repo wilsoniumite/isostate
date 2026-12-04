@@ -49,10 +49,10 @@ town, those who took ship leave, the settlers come, the year's births are read
 from its women of 15 to 44 and its deaths from each age's hazard, and everyone
 left is a year older ([played.md](played.md)). What each part stands for:
 
-- **Income.** Births rise with how well the town lives, from what a people at
-  a bare living has (`y_still`, 1.3 times bare subsistence) toward a quarter
-  more, as people marry younger; schooling cuts them, and free land lifts them
-  ([births.md](births.md)). Food lowers each age's deaths, from a bare
+- **Income.** Births answer how well the young live against the living they
+  grew up in: where they live better, up to two fifths more, as people marry
+  younger and more; where they live worse, fewer. Schooling cuts them, and
+  free land lifts them ([births.md](births.md)). Food lowers each age's deaths, from a bare
   living's toward a well-fed people's, and what the island knows of medicine
   lowers them again ([medicine.md](medicine.md)). So a town's fortunes show in
   its cradles and its graves, and a good decade leaves more children than a

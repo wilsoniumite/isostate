@@ -31,9 +31,9 @@ memory, not from the repository:
 - Colonial crude birth rates were about 45 to 55 a thousand, and deaths 15
   to 25.
 
-Without a rule for free land a town's births answer to its living against the living its young grew up in, and to their
-schooling alone ([births.md](births.md)), the same on a full island and an
-empty one.
+Without a rule for free land a town's births answer to its living against
+the living its young grew up in, and to their schooling alone
+([births.md](births.md)), the same on a full island and an empty one.
 
 ## What it does
 
@@ -59,10 +59,11 @@ lift are reckoned (`frontier::year`), and each age's births are lifted by
   its works. `farmers` is a judgement, not a measurement.
 
 So a woman of an empty island's farm families has 1.4 times the children of
-one on a full island at the same income and schooling: about seven against
-five, the colonies' against an old country's. At a bare living (`y_still`)
-with no free land births still just balance deaths, and schooling cuts the
-lifted births as it cuts the rest.
+one on a full island at the same income, upbringing and schooling: about
+seven against five, the colonies' against an old country's. With no free land,
+a people at a bare living (`y_still`) that grew up at one still just balances
+its deaths with its births; one fallen to a bare living from a better one has
+fewer. Schooling cuts the lifted births as it cuts the rest.
 
 **Hamlets.** Where a district that might become a town has half its land
 free or more (the same measure, over the district's cells), it may be made a

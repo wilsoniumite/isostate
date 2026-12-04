@@ -11,8 +11,9 @@
 //!   nothing known of medicine, computed from the hazards (`r0`);
 //! - `y` the town's baskets a head this year, after house rent and the rate
 //!   on pay, and `raised_a` the living the women of that age grew up in: the
-//!   town's ten-year mean of `y` (`ybar`) in the year their cohort turned
-//!   fifteen, carried for life (`Carried::raised`). A people living as it grew
+//!   town's running mean of `y` (`ybar`, a tenth of the way to each year's,
+//!   so mostly their childhood) in the year their cohort turned fifteen,
+//!   carried for life (`Carried::raised`). A people living as it grew
 //!   up has `R0` children a woman in the old way and `TFR_LOW` in the
 //!   schooled way; living better, more, by at most `RISE`; living worse, fewer;
 //! - `lift = 1 + frontier.births x` the town's share of free land, weighed by
@@ -21,9 +22,12 @@
 //!   years of school, have gone from the old way of having children to the new
 //!   (`people.school_cut`; off, `k_a` is nought).
 //!
-//! Every number is written with its source in docs/rules/births.md, each read
-//! once before any island was played under it. The study that chose this rule
-//! over a comparison with a fixed bare living is docs/designs/births-compare.md.
+//! Every number is written with its source in docs/rules/births.md, which
+//! says how each was come by: read before any island was played under births,
+//! tuned, a judgement, or borrowed from schooling (the ten years of `ybar` and
+//! the age of fifteen, which have no source of their own). The study that
+//! chose this rule over a comparison with a fixed bare living is
+//! docs/designs/births-compare.md.
 
 use std::ops::Range;
 

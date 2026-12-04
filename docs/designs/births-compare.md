@@ -9,8 +9,10 @@ form: a standard that moves, no floor, no number of its own. The same day it bec
 game's rule ([births.md](../rules/births.md)), and `today`, `needs`, the setting
 `births.compare`, `births.rise`, `people.ease`, the 1740s' reading and the file
 `still.toml` named below all went; the study's code is in git's history (5393be8). The page
-is kept as it was written, with five corrections the study's skeptics found, each marked
-"corrected" where it stands, and a last section, "What the islands showed", added after.
+is kept as it was written, with five corrections the study's skeptics found and two the
+review before landing found, each marked "corrected" where it stands, and a last section,
+"What the islands showed", added after. Where it points to a section of births.md, that is
+births.md as it stood when the page was written, in git's history (27114c0).
 
 The study of the same day ("what births compare a wage to") had four readers (the code,
 England before 1870, England after 1945, the rulers) and three designers, each drawing a
@@ -53,7 +55,7 @@ both readings.
 | reading | `ages.hazard` | `ages.food` | `RISE` under `today` | `R0` | source |
 |---|---|---|---|---|---|
 | the 1740s (the game's) | 0.0308, 0.0201, 0.1023 | 0.65, 0.47, 0.26 | 0.25 | 3.82, computed | Coale and Demeny's West tables, both sexes, at life 35, England in the 1740s ([births.md](../rules/births.md), [played.md](../rules/played.md)) |
-| the still people's | 0.0349, 0.0222, 0.1095 | 0.77, 0.57, 0.32 | 0.40 | 4.15, computed | the West tables at life 32, England about 1681, a people that stood still (E. A. Wrigley, "Population growth: England, 1680-1820", *ReFRESH* 1, 1985); `RISE` from the GRR's rise of 2.05 to 2.95 from 1681 to the 1810s, nine tenths of it marriage: 0.9 x 0.44 ([births.md](../rules/births.md), "The still people") |
+| the still people's | 0.0349, 0.0222, 0.1095 | 0.77, 0.57, 0.32 | 0.40 | 4.15, computed | the West tables at life 32, England about 1681, a people that stood still (E. A. Wrigley, "Population growth: England, 1680-1820", *ReFRESH* 1, 1985); `RISE` from the rise of the gross reproduction rate (GRR, the daughters a woman would bear at the year's rates) of 2.05 to 2.95 from 1681 to the 1810s, nine tenths of it marriage: 0.9 x 0.44 ([births.md](../rules/births.md), "The still people"; *corrected* under `relative` below: the source's words are "a little over 2.0" and "almost 3.0") |
 
 The still people's reading is a parameters file, `still.toml`, laid over the game's rules
 (`--params still.toml`): the two `ages` settings and `births.rise` 0.40. `R0` is not written
@@ -72,7 +74,10 @@ In words: if the young live as they grew up, a woman has `R0` children in the ol
 `RISE_R`; if worse, both fall. There is no fixed bare living in it, no floor and no year.
 The lag comes from the ages: a woman of age `a` carries the town's ten-year mean income of
 `a - 15` years ago, so over the ages 15 to 44 births compare this year's living with that
-of about a generation before.
+of about a generation before. (*Corrected:* `ybar` is not a mean of ten years but a running
+mean that moves a tenth of the way to each year's income, so its weight lies on average nine
+years back, and a cohort of fifteen carries mostly its childhood's living; the ten and the
+fifteen are schooling's, borrowed, with no source of their own: [births.md](../rules/births.md).)
 
 | name | value | source |
 |---|---|---|
@@ -170,7 +175,7 @@ England's 37 to 40), and the rise to 1816 was mostly a shift of marriage at the 
 ## What each design predicted, before any island
 
 Set by the designers in the study, before this build, for islands 1 to 8, the settled start,
-on the still people's reading. Read against the played islands in the study's notes.
+on the still people's reading. Read against the played islands below.
 
 **`relative`**, its predictions: people over 1750 of 1.12 to 1.32 in 1800, 1.7 to 2.3 in
 1850 and 3.3 to 4.8 in 1900; children a woman peaking at 4.5 to 5.0 between 1790 and 1820,
@@ -218,8 +223,9 @@ failed. The study set each rule against `today` on its own reading; set against 
 - **The fall `relative` gives after 1800** (4.65 children a woman in 1800 to 4.32 in the
   1830s) is the end of the island's own farm surge, three quarters of it before 1816, while
   England's births were rising. On England's own wages the same rule gets the fall after
-  1816 wrong, misses it, or gives a fifth of it. It gives no baby boom or bust, and a tenth
-  of England's fall after 2010.
+  1816 wrong, misses it, or gives a fifth of it. It gives no baby boom or bust, and about a
+  twelfth of England's fall after 2010: 0.03 children a woman from 2010 to 2020 (1.71 to
+  1.68, the means of the five years round each) against England's 0.36 (1.94 to 1.58).
 - **Against the game it is worse on most rulers**: fewer people from 1850, two rows fewer
   on the written check, life at birth 73.9 in 2000, and industry about 12 years later, most
   of it one path through the tree, whose ideas are found on the island's total output.
@@ -229,24 +235,54 @@ failed. The study set each rule against `today` on its own reading; set against 
 
 ## Sources
 
-Published sources only; each named where it is used above.
+Published sources only; each named where it is used above or on
+[births.md](../rules/births.md).
 
+- Aksoy, C. G. (2016), "Short-term effects of house prices on birth rates", EBRD Working
+  Paper 192.
 - Boyer, G. R. (1989), "Malthus was right after all: poor relief and birth rates in
-  southeastern England", *Journal of Political Economy* 97(1).
+  southeastern England", *Journal of Political Economy* 97(1), 93-114.
+- Clark, G. (2002), "Shelter from the storm: housing and the industrial revolution,
+  1550-1909", *Journal of Economic History* 62(2), 489-511.
+- Clark, G. and M. E. Page (2019), "Welfare reform, 1834: did the New Poor Law in England
+  produce significant economic gains?", *Cliometrica* 13(2), 221-244.
 - Corlett, A. and L. Judge (2017), *Home affront: housing across the generations*,
   Resolution Foundation.
-- Crafts, N. F. R. and T. C. Mills (2020), on the preventive check in England, 1541 to 1850:
-  Table 1 (earlier estimates collected, -0.07 to 0.51, 1539 to 1870) and Table 3 (0.54 for
-  1761 to 1850).
-- Easterlin, R. A. (1987), *Birth and Fortune*, 2nd edition; via Macunovich (2011).
+- Crafts, N. F. R. and T. C. Mills (2020), "The race between population and technology: real
+  wages in the first industrial revolution", Warwick Economics Research Paper 1298 (CAGE
+  Working Paper 502): Table 1 (earlier estimates of the preventive check collected, -0.07 to
+  0.51, 1539 to 1870) and Table 3 (0.54 for 1761 to 1850).
+- Easterlin, R. A. (1987), *Birth and Fortune*, 2nd edition, University of Chicago Press;
+  read as quoted in Macunovich (2011).
+- Goldstone, J. A. (1986), "The demographic revolution in England: a re-examination",
+  *Population Studies* 40(1), 5-33.
+- Kelly, M. and C. Ó Gráda (2012), "The preventive check in medieval and preindustrial
+  England", *Journal of Economic History* 72(4), 1015-1035.
 - Kleven, H., C. Landais, J. Posch, A. Steinhauer and J. Zweimüller (2019), "Child penalties
   across countries: evidence and explanations", *AEA Papers and Proceedings* 109,
   pp. 122-126; NBER Working Paper 25524.
+- Lee, R. and M. Anderson (2002), "Malthus in state space: macro economic-demographic
+  relations in English history, 1540 to 1870", *Journal of Population Economics* 15,
+  195-220.
+- Macunovich, D. J. (2011), "Re-visiting the Easterlin hypothesis: U.S. fertility
+  1968-2010", IZA Discussion Paper 5885.
+- Møller, N. F. and P. Sharp (2014), "Malthus in cointegration space", *Journal of Economic
+  Growth* 19; read in its working paper, University of Copenhagen Discussion Paper 08-16
+  (2008).
 - Nicolini, E. A. (2007), "Was Malthus right? A VAR analysis of economic and demographic
-  interactions in pre-industrial England", *European Review of Economic History* 11.
+  interactions in pre-industrial England", *European Review of Economic History* 11(1),
+  99-121.
+- Office for National Statistics (2013), *Births in England and Wales: 2012*; (2021),
+  *Births in England and Wales: 2020*; (2023), *Childbearing for women born in different
+  years, England and Wales: 2021 and 2022*; (2024a), *How is the fertility rate changing in
+  England and Wales?*, 28 October 2024.
 - Olney, M. L. (1983), "Fertility and the standard of living in early modern England: in
-  consideration of Wrigley and Schofield", *Journal of Economic History* 43(1).
+  consideration of Wrigley and Schofield", *Journal of Economic History* 43(1), 71-77.
+- Stripe, N. (2019), "Whatever happened to 2 point 4 children?", Office for National
+  Statistics blog, 2 August 2019.
 - Wrigley, E. A. (1985), "Population growth: England, 1680-1820", *ReFRESH* 1, Economic
   History Society.
 - Wrigley, E. A. and R. S. Schofield (1981), *The Population History of England,
   1541-1871*.
+- Wrigley, E. A. and R. Smith (2020), "Malthus and the poor law", *Historical Journal*
+  63(1), 33-62.
