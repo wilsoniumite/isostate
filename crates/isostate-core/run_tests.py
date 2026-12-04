@@ -71,6 +71,11 @@ QUICK_SKIPS = [
     'off_under_the_port_and_on_in_the_game',
     'the_groups_sum_to_every_towns_people_at_every_years_end',
 
+    # births: islands played to 1790, 1880 and 1950 (4 December 2026)
+    'births_are_the_formula_in_every_town_of_a_year_on_the_settled_island',
+    'births_are_the_formula_in_every_town_of_a_year_from_landfall',
+    'without_the_cut_children_a_woman_never_fall_below_r0',
+
     # canals
     'a_canal_is_surveyed_then_dug_then_copied',
     'boats_carry_what_goes_far_and_the_railway_takes_it',
