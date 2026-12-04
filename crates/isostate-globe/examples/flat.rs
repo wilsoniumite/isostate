@@ -27,8 +27,10 @@
 //! Other options: `--n N` (the plates' grid), `--fine N` (`wear.n_fine`),
 //! `--set name=value,...` as `globe` takes them, `--quiet` (the line a seed
 //! only), `--compare-cuts` (stage 5a's cuts and 5a2's side by side),
-//! `--zoom X0,Y0,X1,Y1` (with `--out`: those cells close up at 4 pixels a node,
-//! by 5a's cuts and by 5a2's, `zoom-NN-before.png` and `-after.png`), and
+//! `--zoom X0,Y0,X1,Y1` or `--zoom auto` (with `--out`: those cells, or 36
+//! about 5a's deepest cut, close up at 4 pixels a node, by 5a's cuts and by
+//! 5a2's, nodes lowered tinted red and raised blue, `zoom-NN-before.png` and
+//! `-after.png`), and
 //! `--atlas NAME` (with `--out`: every seed's relief and rivers on one sheet).
 
 use std::path::PathBuf;
@@ -82,10 +84,7 @@ fn main() {
     let frame = if opt("--frame").as_deref() == Some("core") { Frame::CORE } else { Frame::CORE_GLOBE };
     let compare_cuts = has("--compare-cuts");
     let river_q: f32 = opt("--river-q").map_or(0.3, |v| v.parse().unwrap());
-    let zoom: Option<(usize, usize, usize, usize)> = opt("--zoom").map(|v| {
-        let n: Vec<usize> = v.split(',').map(|x| x.parse().unwrap()).collect();
-        (n[0], n[1], n[2], n[3])
-    });
+    let zoom = opt("--zoom");
     let atlas = opt("--atlas");
     let mut atlas_panels: Vec<(u64, Image)> = Vec::new();
     {
@@ -276,9 +275,21 @@ fn main() {
             && pictures.as_ref().is_none_or(|v| v.contains(&seed))
         {
             sheet(&f, &rivers, river_q, seed).save(&o.join(format!("flat-{seed:02}.png"))).unwrap();
-            if let Some((x0, y0, x1, y1)) = zoom {
-                // a close view, 4 pixels a node, by stage 5a's cuts and by these
+            if let Some(z) = &zoom {
+                // a close view, 4 pixels a node, by stage 5a's cuts and by these:
+                // nodes lowered 10 m or more tinted red, raised 10 m or more blue
                 let before = flat::hand_over_with(&p, &w, &ar, &frame, Cuts::STAGE_5A);
+                let (x0, y0, x1, y1) = if z == "auto" {
+                    // 36 cells square about stage 5a's deepest cut
+                    let k = (0..before.cut_m.len()).max_by(|&a, &b| before.cut_m[a].total_cmp(&before.cut_m[b])).unwrap();
+                    let (ci, cj) = (k % before.fw / frame.fine, k / before.fw / frame.fine);
+                    let (x0, y0) = (ci.saturating_sub(18).min(frame.w - 36), cj.saturating_sub(18).min(frame.h - 36));
+                    (x0, y0, x0 + 36, y0 + 36)
+                } else {
+                    let n: Vec<usize> = z.split(',').map(|x| x.parse().unwrap()).collect();
+                    (n[0], n[1], n[2], n[3])
+                };
+                println!("  close view: cells {x0}-{x1} across, {y0}-{y1} down");
                 for (name, ff) in [("before", &before), ("after", &f)] {
                     let rv = ff.rivers_at(river_q, &p.settings.wear);
                     let im = panel(ff, Panel::Relief, &rv, 4);
@@ -286,17 +297,29 @@ fn main() {
                     let mut c = Image::new((x1 - x0) * s, (y1 - y0) * s + 30, [255, 255, 255]);
                     for y in 0..(y1 - y0) * s {
                         for x in 0..(x1 - x0) * s {
-                            c.set(x, y + 30, im.get(x0 * s + x, y0 * s + y));
+                            let (px, py) = (x0 * s + x, y0 * s + y);
+                            let k = (py / 4) * ff.fw + px / 4;
+                            let mut col = im.get(px, py).map(|v| v as f64);
+                            let low = (ff.cut_m[k] + ff.reread_m[k]) as f64;
+                            let up = if ff.sea[k] || ff.lake[k] != NONE { 0.0 } else { ff.surface_m[k] - w.water.surface[ff.cell[k] as usize] };
+                            for (m, tint) in [(low, [230.0, 30.0, 30.0]), (up, [30.0, 60.0, 230.0])] {
+                                if m >= 10.0 {
+                                    let t = 0.35 + 0.6 * (m / 200.0).min(1.0);
+                                    col = [col[0] * (1.0 - t) + tint[0] * t, col[1] * (1.0 - t) + tint[1] * t, col[2] * (1.0 - t) + tint[2] * t];
+                                }
+                            }
+                            c.set(x, y + 30, col.map(|v| v.clamp(0.0, 255.0) as u8));
                         }
                     }
                     let cuts = if name == "before" { "stage 5a's cuts" } else { "stage 5a2's cuts" };
-                    c.text(6, 6, &format!("seed {seed}, cells {x0}-{x1} across, {y0}-{y1} down, {cuts}"), 2, [0, 0, 0]);
+                    c.text(6, 6, &format!("seed {seed}, cells {x0}-{x1} across, {y0}-{y1} down, {cuts}: red lowered, blue raised"), 2, [0, 0, 0]);
                     c.save(&o.join(format!("zoom-{seed:02}-{name}.png"))).unwrap();
                 }
             }
-            if atlas.is_some() {
-                atlas_panels.push((seed, panel(&f, Panel::Relief, &rivers, 1)));
-            }
+        }
+        // the atlas takes every seed run, not only those with full pictures
+        if out.is_some() && atlas.is_some() {
+            atlas_panels.push((seed, panel(&f, Panel::Relief, &rivers, 1)));
         }
     }
     if let (Some(o), Some(name)) = (&out, &atlas) {
