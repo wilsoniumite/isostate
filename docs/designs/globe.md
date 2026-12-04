@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first three stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate) and 3 (rock) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first three stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock) and 4a (water and wear at 500 m) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -84,7 +84,7 @@ The default is n 256. Nearly the same planet comes out at 256, 512 and 1,100, th
 - **Ancient ocean floor survives.** Floor from before the record can sit unsubducted through all ten eras (the dark blue basins of the age map), where Earth's oldest is about 180 Myr. Nothing pulls an old, cold plate down; slab pull would.
 - **Sampling artefacts in the ocean floor.** Where a plate turns past a boundary, the nearest-cell tracing leaves ladders and straight-edged patches of age (the age map's right side), and faint lines where old trenches stood show in the film. They are a cell or two wide and do not touch the land.
 - **The relief is smooth and blobby.** No erosion yet (stage 4); a belt is a smooth swell 3 to 4.6 km high, and continents' interiors stand 300 to 1,000 m above the sea, higher than Earth's.
-- **A seam at the cube's edges.** `Grid::sample` is off by up to a fifth of a cell's step near a face's edge (the next face's cells are not quite where the weights assume); inside a face, a twentieth. Not visible at the plates' scale; worth mending before stage 4 reads 500 m fields across edges.
+- **A seam at the cube's edges.** `Grid::sample` is off by up to a fifth of a cell's step near a face's edge (the next face's cells are not quite where the weights assume); inside a face, a twentieth. Not visible at the plates' scale; worth mending before stage 4 reads 500 m fields across edges. *Mended in stage 4a.*
 - **Island arcs rarely become land.** Arc crust is 0 to 1 per cent of the surface today: ocean seldom thickens past 20 km before it is carried off, so the island arcs show as shallows more than islands.
 
 ## Stage 2: climate
@@ -292,15 +292,15 @@ How much coal or ore a cell gives should come from the rich's amount within reac
 ### What looks wrong (stage 3)
 
 - **Too much sandstone and red beds, too little shale and limestone** (40 and 5 per cent of the land against Earth's 16 and 14, roughly). Land deposits are what the youngest eras leave on top, and our land is mostly dry (group B is 37 per cent of today's land); the marine shales and limestones lie under them, and the epicontinental seas that spread limestone over Earth's cratons need a sea level that rises and falls, where ours holds the land at 30 per cent in every era.
-- **Walls between columns.** Each cell's column is its own, so a cross-section shows granite as vertical bars and steps between neighbours where Earth's layers run on and fold smoothly; the pictures at 2 km cells are blocky. Stage 4 at 500 m should read the columns smoothly across cells.
+- **Walls between columns.** Each cell's column is its own, so a cross-section shows granite as vertical bars and steps between neighbours where Earth's layers run on and fold smoothly; the pictures at 2 km cells are blocky. Stage 4 at 500 m should read the columns smoothly across cells. *Stage 4a reads them smoothly (below), and the walls are gone where neighbouring columns share an era's layers; where they do not, a wandering line still parts them.*
 - **Iron almost everywhere coal is.** Banded iron is wide in the oldest shields, so 88 to 98 per cent of the land near coal has iron within 20 km; on Earth coal and iron together were rarer and that was the point. The share of shield that carries banded iron could be cut by half.
 - **A last era's blanket.** Large low continents (seed 1's polar one) lie under the youngest era's sediment from coast to coast.
-- **Islands stand straight out of deep water** with steep edges and flat tops at 2.5 km, and island arcs near a continent can run in one long ridge; stage 4's wear should round them.
+- **Islands stand straight out of deep water** with steep edges and flat tops at 2.5 km, and island arcs near a continent can run in one long ridge; stage 4's wear should round them. *Stage 4a's does (below).*
 - **The neighbourhood is read from today's neighbours.** Crust that a ridge has since parted is read as if it lay together in an era before.
 
 ## Knobs for players
 
-Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): seventeen, twelve from stages 1 and 2 and five from stage 3, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
+Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): nineteen, twelve from stages 1 and 2, five from stage 3 and two from stage 4a, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
 
 Two settings are new, for knobs the sky did not have: `Sky::warmth_c`, today's world against Earth's at the equator (twice it at the poles), which every era's warmth and the glacial maximum's are read against; and `Sky::rain`, which multiplies every month's rain. At their defaults, 0 and 1, they change nothing.
 
@@ -324,7 +324,9 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Coal, times | `rock.coal`: how much of the swamps of the wet tropics lay coal, and how rich | 1 | 0 to 3 | 0: no coal at all. 3: coal under every wet tropical lowland and foreland of the past |
 | Ore, times | `rock.riches`: how much of the noise's range lays iron, copper, gold, lead, zinc and tin, and how rich | 1 | 0 to 3 | 0: no metal ore. 3: ore through most old shields, granites and belts |
 | Oil, times | `rock.oil`: which black shales give oil, and how many layers up it rises | 1 | 0 to 3 | 0: no oil or gas. 3: every black shale gives it, risen up to seven layers |
-| Wear, times | `rock.wear` (0.3 at 1) and `rock.strip` together | 1 | 0 to 3 | 0: nothing worn, young sediment over everything. 3: the old basement and the belts' roots bared |
+| Wear, times | how long the rivers have worked (`wear.myr_coarse`, `wear.myr_mid`, `wear.myr_fine`, 12, 3 and 1 Myr at 1; stage 4a), with `rock.wear` (0.3 at 1) and `rock.strip` | 1 | 0 to 3 | 0: the plates' land as they left it, smooth and high, young sediment over everything. 3: deep valleys, lower land, the old basement and the belts' roots bared |
+| Young ranges, times | `wear.uplift` and `wear.uplift_max` together (10 m a Myr for each km of crust the last era added, at most 120, at 1; stage 4a) | 1 | 0 to 3 | 0: every range worn down where it stands. 3: young ranges lifted into high, sharp walls |
+| River load, times | `wear.deposit`: how much of what rivers carry they drop where they slow (stage 4a) | 1 | 0 to 3 | 0: rivers carry everything to the sea and cut bare rock. 3: broad plains of alluvium along the rivers, lakes filled |
 
 Three more were tried and dropped, since a player could not see them move the planet: how much of a collision piles up (`belt_keep`; the belts are held to 65 km of crust, so the highest peak moved from 3.8 to 4.3 km), the monsoons' strength (`climate.monsoon`, 0 to 5: the groups moved by a point) and the ice ages' depth (`climate.glacial_c`, 0 to 15: the ice today moved from 7.5 to 7.7 per cent, since the glacial ice lingers only where today's summers stay below 3 °C).
 

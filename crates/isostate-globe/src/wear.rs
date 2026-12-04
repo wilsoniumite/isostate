@@ -43,7 +43,7 @@ use serde::{Deserialize, Serialize};
 use crate::climate::{self, Climate, thornthwaite};
 use crate::grid::{Grid, V3};
 use crate::noise::{fbm, stream};
-use crate::plates::{Planet, What};
+use crate::plates::{Kind, Planet, What};
 use crate::rock::{Layer, Rich, Rock};
 
 /// No cell.
@@ -759,8 +759,9 @@ fn per_second(grid: &Grid, mm: &[f32]) -> Vec<f32> {
 }
 
 /// Uplift on the plates' grid, m a Myr: the crust the last three eras added,
-/// the last era's whole, the one before half and the one before that a quarter;
-/// less where a rift stretched the crust in the last two eras, which sinks.
+/// the last era's whole, the one before half and the one before that a quarter,
+/// on continental crust only; less where a rift stretched the crust in the
+/// last two eras, which sinks.
 fn uplift(p: &Planet, ws: &Wear) -> Vec<f32> {
     let e = p.eras();
     (0..p.grid.cells())
@@ -776,7 +777,10 @@ fn uplift(p: &Planet, ws: &Wear) -> Vec<f32> {
                     rift = rift.max(w);
                 }
             }
-            ((ws.uplift * g).min(ws.uplift_max) - ws.subside * rift) as f32
+            // a volcanic island of the ocean floor does not rise: its pile is
+            // already in its height, and the sea wears it
+            let up = if p.kind[c] == Kind::Continent { (ws.uplift * g).min(ws.uplift_max) } else { 0.0 };
+            (up - ws.subside * rift) as f32
         })
         .collect()
 }
