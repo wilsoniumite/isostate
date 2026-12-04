@@ -545,8 +545,12 @@ pub fn switch_words(s: isostate_core::save::Switches) -> Vec<&'static str> {
 /// and numbers. Nothing for the usual island. The start page's list of saved
 /// games and the card of a game gone on with say these.
 pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
-    (0..isostate_core::island::SETTINGS.len())
-        .filter_map(|i| island.get(i).map(|v| format!("{} {}", crate::start_page::ON_PAGE[i].label.to_lowercase(), crate::start_page::setting_words(i, v))))
+    // (a piece of a globe first, with its knobs by their names)
+    let globe = island.globe.then(|| "piece of a globe".to_string()).into_iter();
+    let knobs = isostate_core::globeland::KNOBS.iter().filter_map(|k| island.knobs.get(k.key).map(|v| format!("{} {v}", k.name.to_lowercase())));
+    globe
+        .chain(knobs)
+        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}", crate::start_page::ON_PAGE[i].label.to_lowercase(), crate::start_page::setting_words(i, v)))))
         .collect()
 }
 

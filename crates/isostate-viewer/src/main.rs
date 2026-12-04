@@ -1158,6 +1158,10 @@ static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
 fn main() {
     let t_start = std::time::Instant::now();
+    // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+        isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
+    }
     // nothing on the command line: the start page, which starts the program again with what is chosen
     match start_page::asked() {
         Ok(Some(asked)) => std::process::exit(start_page::run(asked, t_start)),

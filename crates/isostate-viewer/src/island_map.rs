@@ -13,6 +13,13 @@
 //!
 //! Everything here but the threads is plain arithmetic on the core's `World`,
 //! so the tests can draw a map without a window.
+//!
+//! A piece of a globe (`globe=1`, docs/rules/land.md, "Stage 5b: a piece of a
+//! globe") is drawn north up at one scale, 84 cells across and 120 down, at the
+//! map's left, with the whole planet small at its right and the area outlined
+//! on it. Its sketch is the whole area once the planet is kept on disk; until
+//! then there is no sketch, and the whole map's thread makes the planet (about
+//! a minute), the page saying how far it has gone (`making`).
 
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
@@ -25,6 +32,10 @@ use isostate_core::world::World;
 /// The map's size in pixels: three to a 2 km cell of the 120 by 84 island.
 pub const MAP_W: usize = 360;
 pub const MAP_H: usize = 252;
+/// Where a piece of a globe leaves the map bare, the page's own grey-green.
+const BARE: Rgb = [0.86, 0.88, 0.84];
+/// The planet's small map's width at the map's right, pixels.
+const PLANET_W: usize = 172;
 /// A cell's area, km² (a cell is 2 km square).
 pub const CELL_KM2: f64 = 4.0;
 
@@ -56,6 +67,8 @@ pub struct MapPicture {
     pub took: f32,
     /// what could not be made, said plainly; the picture is then empty sea
     pub fault: Option<String>,
+    /// on a piece of a globe, where the area lies on its planet, in words
+    pub place: Option<String>,
 }
 
 impl MapPicture {
@@ -81,13 +94,18 @@ pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
 /// The island's land, and the cells of its towns at the start: the sketch, or
 /// the whole of it. The old island has no sketch and is always whole.
 pub fn land_of(p: &Params, whole: bool) -> (World, Vec<usize>) {
-    let mut world = if !p.land.enabled {
+    let world = if !p.land.enabled {
         isostate_core::world::generate_world(&mut isostate_core::rng::make_rngs(p.seed).world, p.W, p.H, p.n_towns, 0.58)
     } else if whole {
         isostate_core::landcells::generate_land(p.seed, p.W, p.H, p.n_towns, &p.land)
     } else {
         isostate_core::landcells::sketch_land_towns(p.seed, p.W, p.H, p.n_towns, &p.land)
     };
+    sited(p, world)
+}
+
+/// The land with the towns of the start: landfall's one harbour, or the first towns.
+fn sited(p: &Params, mut world: World) -> (World, Vec<usize>) {
     if p.start.landfall {
         world.town_sites = isostate_core::landfall::site(&world).into_iter().collect();
     }
@@ -95,18 +113,48 @@ pub fn land_of(p: &Params, whole: bool) -> (World, Vec<usize>) {
     (world, sites)
 }
 
-/// Make the map for `ask`, on whatever thread calls it.
+/// Make the map for `ask`, on whatever thread calls it. A piece of a globe is
+/// always whole: its planet is read, or made and kept.
 pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     let t0 = Instant::now();
-    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault) };
+    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None };
     let p = match params_for(ask) {
         Ok(p) => p,
         Err(e) => return empty(e),
     };
-    let (world, sites) = land_of(&p, whole || !p.land.enabled);
-    let rgba = draw(&world, &sites);
+    let globe = p.land.enabled && p.land.globe.enabled;
+    let (world, sites, rgba, place) = if globe {
+        let area = match isostate_core::globeland::area(p.seed, &p.land.globe) {
+            Ok(a) => a,
+            Err(e) => return empty(e),
+        };
+        let (world, sites) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
+        let rgba = draw_globe(&world, &sites, &area);
+        (world, sites, rgba, Some(place_words(&area)))
+    } else {
+        let (world, sites) = land_of(&p, whole || !p.land.enabled);
+        let rgba = draw(&world, &sites);
+        (world, sites, rgba, None)
+    };
     let land = world.land.iter().filter(|&&l| l).count() as f64 * CELL_KM2;
-    MapPicture { turn, whole: whole || !p.land.enabled, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None }
+    MapPicture { turn, whole: whole || !p.land.enabled || globe, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place }
+}
+
+/// Whether the map of `ask` waits for its planet to be made: a piece of a
+/// globe whose planet is not kept on disk yet.
+pub fn waits(ask: &MapAsk) -> bool {
+    params_for(ask).is_ok_and(|p| p.land.enabled && p.land.globe.enabled && !isostate_core::globeland::cached(p.seed, &p.land.globe))
+}
+
+/// How far the planet being made has gone, in words ("the plates, era 3 of 5").
+pub fn making() -> String {
+    isostate_core::globeland::progress::now()
+}
+
+/// Where a piece of a globe lies: "41° N, 12° E, on a planet 350 km across".
+pub fn place_words(a: &isostate_core::globeland::Area) -> String {
+    let (ns, ew) = (if a.lat_deg < 0.0 { "S" } else { "N" }, if a.lon_deg < 0.0 { "W" } else { "E" });
+    format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}, on a planet of {} km radius", a.lat_deg.abs(), a.lon_deg.abs(), a.radius_km.round())
 }
 
 // ------------------------------------------------------------------ the drawing
@@ -154,15 +202,56 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
 
 /// The map of `world` with its towns at `sites`, MAP_W by MAP_H, RGBA.
 pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
+    to_rgba(&draw_land(world, sites))
+}
+
+/// The map of a piece of a globe: the area at the left at one scale, north
+/// up, and the whole planet small at the right with the area outlined.
+pub fn draw_globe(world: &World, sites: &[usize], a: &isostate_core::globeland::Area) -> Vec<u8> {
+    let mut rgb = draw_land(world, sites);
+    let (pw, ph) = (PLANET_W, PLANET_W * a.map_h / a.map_w.max(1));
+    let (x0, y0) = (MAP_W - pw, 0);
+    // (the planet's pixels, the nearest of its map's)
+    for y in 0..ph.min(MAP_H) {
+        for x in 0..pw {
+            let (mx, my) = ((x * a.map_w / pw).min(a.map_w - 1), (y * a.map_h / ph).min(a.map_h - 1));
+            let k = (my * a.map_w + mx) * 3;
+            rgb[(y0 + y) * MAP_W + x0 + x] = [a.map_rgb[k] as f32 / 255.0, a.map_rgb[k + 1] as f32 / 255.0, a.map_rgb[k + 2] as f32 / 255.0];
+        }
+    }
+    let mut canvas = Canvas { rgb, sx: pw as f32, sy: ph as f32, ox: x0 as f32, oy: y0 as f32, w: MAP_W, h: ph.min(MAP_H) };
+    // the area's outline, in fractions of the map, a dark line under a light one; a
+    // step across the map's seam (longitude 180) is not drawn
+    for (w, col) in [(2.6, [0.12, 0.10, 0.08]), (1.2, [1.0, 0.86, 0.30])] {
+        for s in a.outline.windows(2) {
+            if (s[0].0 - s[1].0).abs() < 0.5 {
+                canvas.line_any(s[0], s[1], w, col, 1.0);
+            }
+        }
+    }
+    to_rgba(&canvas.rgb)
+}
+
+fn to_rgba(rgb: &[Rgb]) -> Vec<u8> {
+    rgb.iter().flat_map(|c| [to_u8(c[0]), to_u8(c[1]), to_u8(c[2]), 255]).collect()
+}
+
+/// The land drawn at one scale for both ways, from the map's top left: the
+/// island fills the map, a piece of a globe stands at its left, and what it
+/// leaves is bare.
+fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
     let (cols, rows) = (world.W, world.H);
-    let (sx, sy) = (MAP_W as f32 / cols as f32, MAP_H as f32 / rows as f32);
+    let s = (MAP_W as f32 / cols as f32).min(MAP_H as f32 / rows as f32);
+    let (sx, sy) = (s, s);
+    // the pixels the land covers
+    let (fw, fh) = (((cols as f32 * s).round() as usize).min(MAP_W), ((rows as f32 * s).round() as usize).min(MAP_H));
     let cell_of = |px: usize, py: usize| ((((py as f32 + 0.5) / sy) as usize).min(rows - 1)) * cols + (((px as f32 + 0.5) / sx) as usize).min(cols - 1);
     let lf = world.landform.as_deref();
     // the height of every pixel, metres (below 0 at sea), and whether it is under a lake
     let mut z = vec![0f32; MAP_W * MAP_H];
     let mut lake = vec![false; MAP_W * MAP_H];
-    for py in 0..MAP_H {
-        for px in 0..MAP_W {
+    for py in 0..fh {
+        for px in 0..fw {
             let i = py * MAP_W + px;
             let (xc, yc) = ((px as f32 + 0.5) / sx, (py as f32 + 0.5) / sy);
             match lf {
@@ -184,11 +273,11 @@ pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
         }
     }
     let wet = |i: usize| z[i] <= 0.0 && !lake[i];
-    let mut rgb = vec![[0f32; 3]; MAP_W * MAP_H];
+    let mut rgb = vec![BARE; MAP_W * MAP_H];
     // the metres a pixel spans, and the relief shown three times over, so that a small map reads
     let span = 2000.0 / sx;
-    for py in 0..MAP_H {
-        for px in 0..MAP_W {
+    for py in 0..fh {
+        for px in 0..fw {
             let i = py * MAP_W + px;
             if lake[i] {
                 rgb[i] = LAKE;
@@ -203,15 +292,15 @@ pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
             col = mix(col, WOODS, 0.28 * world.forest_pot.get(c).copied().unwrap_or(0.0) as f32 * (1.0 - (z[i] / 900.0).clamp(0.0, 1.0)));
             // light from the north-west
             let zl = z[py * MAP_W + px.saturating_sub(1)].max(0.0);
-            let zr = z[py * MAP_W + (px + 1).min(MAP_W - 1)].max(0.0);
+            let zr = z[py * MAP_W + (px + 1).min(fw - 1)].max(0.0);
             let zu = z[py.saturating_sub(1) * MAP_W + px].max(0.0);
-            let zd = z[(py + 1).min(MAP_H - 1) * MAP_W + px].max(0.0);
+            let zd = z[(py + 1).min(fh - 1) * MAP_W + px].max(0.0);
             let (nx, ny) = (-3.0 * (zr - zl) / (2.0 * span), -3.0 * (zd - zu) / (2.0 * span));
             let lambert = (-0.55 * nx - 0.55 * ny + 0.63) / (nx * nx + ny * ny + 1.0).sqrt();
             let shade = (1.0 + 1.3 * (lambert - 0.63)).clamp(0.62, 1.22);
             col = [col[0] * shade, col[1] * shade, col[2] * shade];
             // the coast, a darker line
-            let near_sea = [(px.wrapping_sub(1), py), (px + 1, py), (px, py.wrapping_sub(1)), (px, py + 1)].iter().any(|&(x, y)| x < MAP_W && y < MAP_H && wet(y * MAP_W + x));
+            let near_sea = [(px.wrapping_sub(1), py), (px + 1, py), (px, py.wrapping_sub(1)), (px, py + 1)].iter().any(|&(x, y)| x < fw && y < fh && wet(y * MAP_W + x));
             if near_sea {
                 col = [col[0] * 0.72, col[1] * 0.72, col[2] * 0.72];
             }
@@ -219,7 +308,7 @@ pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
         }
     }
     // rivers: the lines of the land, or on the old island each river cell to the next
-    let mut canvas = Canvas { rgb, sx, sy };
+    let mut canvas = Canvas { rgb, sx, sy, ox: 0.0, oy: 0.0, w: fw, h: fh };
     match lf {
         Some(lf) => {
             for r in &lf.rivers {
@@ -259,25 +348,32 @@ pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
         canvas.dot(at, 4.0, [0.98, 0.96, 0.90], 1.0);
         canvas.dot(at, 2.8, TOWN, 1.0);
     }
-    canvas.rgb.iter().flat_map(|c| [to_u8(c[0]), to_u8(c[1]), to_u8(c[2]), 255]).collect()
+    canvas.rgb
 }
 
 fn to_u8(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
+/// MAP_W by MAP_H pixels, drawn on within `w` by `h` from (`ox`, `oy`), a unit
+/// `sx` by `sy` pixels.
 struct Canvas {
     rgb: Vec<Rgb>,
     sx: f32,
     sy: f32,
+    ox: f32,
+    oy: f32,
+    w: usize,
+    h: usize,
 }
 
 impl Canvas {
     /// A round mark of radius `r` pixels at `at` (cell units), its edge soft.
     fn dot(&mut self, at: (f32, f32), r: f32, col: Rgb, alpha: f32) {
-        let (cx, cy) = (at.0 * self.sx, at.1 * self.sy);
-        let (x0, x1) = ((cx - r - 1.0).floor().max(0.0) as usize, ((cx + r + 1.0).ceil() as usize).min(MAP_W - 1));
-        let (y0, y1) = ((cy - r - 1.0).floor().max(0.0) as usize, ((cy + r + 1.0).ceil() as usize).min(MAP_H - 1));
+        let (cx, cy) = (self.ox + at.0 * self.sx, self.oy + at.1 * self.sy);
+        let (left, top) = (self.ox as usize, self.oy as usize);
+        let (x0, x1) = ((cx - r - 1.0).floor().max(left as f32) as usize, ((cx + r + 1.0).ceil() as usize).min(left + self.w - 1));
+        let (y0, y1) = ((cy - r - 1.0).floor().max(top as f32) as usize, ((cy + r + 1.0).ceil() as usize).min(top + self.h - 1));
         for y in y0..=y1 {
             for x in x0..=x1 {
                 let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
@@ -290,12 +386,23 @@ impl Canvas {
         }
     }
 
-    /// A line from `a` to `b` (cell units), `w` pixels across.
+    /// A line from `a` to `b` (cell units), `w` pixels across, drawn where it
+    /// makes a pixel bluer (a river over the land).
     fn line(&mut self, a: (f32, f32), b: (f32, f32), w: f32, col: Rgb, alpha: f32) {
-        let (ax, ay, bx, by) = (a.0 * self.sx, a.1 * self.sy, b.0 * self.sx, b.1 * self.sy);
+        self.stroke(a, b, w, col, alpha, true);
+    }
+
+    /// A line drawn over whatever is there.
+    fn line_any(&mut self, a: (f32, f32), b: (f32, f32), w: f32, col: Rgb, alpha: f32) {
+        self.stroke(a, b, w, col, alpha, false);
+    }
+
+    fn stroke(&mut self, a: (f32, f32), b: (f32, f32), w: f32, col: Rgb, alpha: f32, bluer: bool) {
+        let (ax, ay, bx, by) = (self.ox + a.0 * self.sx, self.oy + a.1 * self.sy, self.ox + b.0 * self.sx, self.oy + b.1 * self.sy);
         let r = w * 0.5;
-        let (x0, x1) = ((ax.min(bx) - r - 1.0).floor().max(0.0) as usize, ((ax.max(bx) + r + 1.0).ceil() as usize).min(MAP_W - 1));
-        let (y0, y1) = ((ay.min(by) - r - 1.0).floor().max(0.0) as usize, ((ay.max(by) + r + 1.0).ceil() as usize).min(MAP_H - 1));
+        let (left, top) = (self.ox as usize, self.oy as usize);
+        let (x0, x1) = ((ax.min(bx) - r - 1.0).floor().max(left as f32) as usize, ((ax.max(bx) + r + 1.0).ceil() as usize).min(left + self.w - 1));
+        let (y0, y1) = ((ay.min(by) - r - 1.0).floor().max(top as f32) as usize, ((ay.max(by) + r + 1.0).ceil() as usize).min(top + self.h - 1));
         let (dx, dy) = (bx - ax, by - ay);
         let len2 = (dx * dx + dy * dy).max(1e-6);
         for y in y0..=y1 {
@@ -308,7 +415,7 @@ impl Canvas {
                     let p = &mut self.rgb[y * MAP_W + x];
                     // (segments meet: a pixel already as blue as this one is not made bluer)
                     let m = mix(*p, col, a);
-                    if (m[2] - m[0]) > (p[2] - p[0]) {
+                    if !bluer || (m[2] - m[0]) > (p[2] - p[0]) {
                         *p = m;
                     }
                 }
@@ -357,8 +464,9 @@ impl Maker {
                 while let Ok(j) = rx.try_recv() {
                     job = j;
                 }
-                // (the old island has one map, which the sketch's thread makes)
-                if whole && job.1.old_land {
+                // (the old island has one map, which the sketch's thread makes; a piece of a
+                // globe has no sketch while its planet is being made, which the whole's thread does)
+                if (whole && job.1.old_land) || (!whole && waits(&job.1)) {
                     continue;
                 }
                 if done_tx.send(make(&job.1, job.0, whole)).is_err() {
@@ -494,6 +602,35 @@ mod tests {
             let off: Vec<f64> = w.iter().map(|&a| s.iter().map(|&b| ((a % ww.W) as f64 - (b % ws.W) as f64).hypot((a / ww.W) as f64 - (b / ws.W) as f64)).fold(f64::INFINITY, f64::min)).collect();
             println!("island {seed}: the whole island's {} towns stand {:?} cells from the sketch's nearest", w.len(), off.iter().map(|d| (d * 10.0).round() / 10.0).collect::<Vec<_>>());
         }
+    }
+
+    /// A piece of a globe, its planet the globe's tests' small one kept in the
+    /// full one's place: drawn whole, its sketch too, at one scale at the map's
+    /// left, the planet at its right, the land between bare, where it lies said.
+    #[test]
+    fn a_piece_of_a_globe_is_drawn_with_its_planet() {
+        let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
+        isostate_core::globeland::set_cache_dir(dir.clone());
+        let ask = MapAsk { seed: 1, old_land: false, landfall: false, island: Island::parse("globe=1").unwrap() };
+        let p = params_for(&ask).unwrap();
+        assert!(waits(&ask), "no planet is kept in a new folder");
+        let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
+        isostate_core::globeland::keep(1, &p.land.globe, &a).unwrap();
+        assert!(!waits(&ask));
+        let m = make(&ask, 1, false);
+        assert!(m.fault.is_none() && m.whole && m.towns == 6, "{:?}", m.fault);
+        assert!(m.place.as_deref().is_some_and(|w| w.ends_with("on a planet of 350 km radius")), "{:?}", m.place);
+        let px = |x: usize, y: usize| m.rgba[(y * MAP_W + x) * 4..(y * MAP_W + x) * 4 + 3].to_vec();
+        // 84 cells at 2.1 pixels: the area ends at 176; the bare strip, and under the planet
+        let bare = BARE.iter().map(|&v| to_u8(v)).collect::<Vec<_>>();
+        assert_eq!(px(180, 10), bare);
+        assert_eq!(px(MAP_W - 1, MAP_H - 1), bare);
+        assert_ne!(px(100, 100), bare);
+        assert_ne!(px(MAP_W - 10, 20), bare, "the planet");
+        // landfall's harbour on it
+        let lf = make(&MapAsk { landfall: true, ..ask }, 2, true);
+        assert_eq!((lf.towns, lf.people), (1, 5_000.0));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
