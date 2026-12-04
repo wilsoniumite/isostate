@@ -48,7 +48,7 @@ use crate::climate::{Group, Koppen, thornthwaite};
 use crate::grid::{V3, angle, cross, dot, from_lat_lon, unit};
 use crate::plates::Planet;
 use crate::rock::{DRILL_M, NEAR_M, Rich, Rock};
-use crate::wear::{NONE, Strat, Worn, water_mm};
+use crate::wear::{NONE, Strat, Wear, Worn, water_mm};
 
 const YEAR_S: f64 = 365.25 * 86400.0;
 
@@ -64,8 +64,13 @@ pub struct Frame {
 
 impl Frame {
     /// The core's: `params::default_params()`'s W 120 and H 84, `landform::CELL_M`
-    /// 2,000 m, `LandParams::fine` 4.
+    /// 2,000 m, `LandParams::fine` 4. Landscape: the area is laid on it turned
+    /// a quarter, its north to the left (stage 5a).
     pub const CORE: Frame = Frame { w: 120, h: 84, cell_m: 2000.0, fine: 4 };
+    /// The hand-over's own (stage 5a2): the core's cells and nodes, the frame
+    /// stood on its side, 84 cells across by 120 down, so that the area lies
+    /// on it north up. The core's W and H are settings; the globe sets them so.
+    pub const CORE_GLOBE: Frame = Frame { w: 84, h: 120, cell_m: 2000.0, fine: 4 };
 
     pub fn nodes_w(&self) -> usize {
         self.w * self.fine
@@ -121,6 +126,49 @@ pub struct River {
     /// The water's surface, m against the sea: it never rises downstream.
     pub level_m: Vec<f32>,
     pub end: RiverEnd,
+}
+
+/// What a node of the frame's edge is: the sea, a lake, or land.
+pub const EDGE_SEA: u8 = 0;
+pub const EDGE_LAKE: u8 = 1;
+pub const EDGE_LAND: u8 = 2;
+
+/// Water crossing the frame's edge.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crossing {
+    /// The node where it comes in (where the planet's cell it runs into lies,
+    /// a node or three in from the edge) or goes out (a node of the edge).
+    pub node: u32,
+    /// The nearest node of the edge, by its place in `Frontier::nodes`.
+    pub edge: u32,
+    /// Its mean discharge, m³/s.
+    pub q: f32,
+    /// The river line it runs in or out along, if it is one (`Flat::rivers`).
+    pub river: Option<usize>,
+}
+
+/// The frame's edge, where the played area meets the rest of the planet: a
+/// frontier the game does not go past, as von Thünen's isolated state was a
+/// plain ringed by wilderness (stage 5a2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frontier {
+    /// The nodes of the edge, once each, clockwise from the top-left corner.
+    pub nodes: Vec<u32>,
+    /// What each is: `EDGE_SEA`, `EDGE_LAKE` or `EDGE_LAND`.
+    pub kind: Vec<u8>,
+    /// Water that runs in from beyond the edge, by node (the planet's
+    /// discharge of the cells outside that drain to cells inside).
+    pub inflow: Vec<Crossing>,
+    /// Water that runs out across the edge: each node of the edge whose water
+    /// leaves the area (`END_EDGE`), with what it carries.
+    pub outflow: Vec<Crossing>,
+}
+
+impl Frontier {
+    /// The share of the edge's length that is land (lakes counted as land).
+    pub fn land_share(&self) -> f64 {
+        self.kind.iter().filter(|&&k| k != EDGE_SEA).count() as f64 / self.kind.len().max(1) as f64
+    }
 }
 
 /// A lake on the flat grid.
@@ -198,6 +246,8 @@ pub struct Flat {
     pub rivers: Vec<River>,
     /// The least discharge of a river, m³/s (`Wear::river_q`).
     pub river_q: f32,
+    /// The frame's edge and the water that crosses it.
+    pub frontier: Frontier,
     /// Cell: each month's mean temperature, °C, and rain, mm, at the cell's
     /// mean ground; the runoff, mm (rain less Thornthwaite's evaporation,
     /// where more); the Köppen class.
@@ -212,6 +262,11 @@ pub struct Flat {
     pub raised: (usize, f64),
     /// Node: how deep the planet's ways cut it, m.
     pub cut_m: Vec<f32>,
+    /// Dry nodes on the planet's ways read at another of the planet's cells
+    /// under them, lower than the one under their middle (`Cuts::reread`):
+    /// how many, and the most one was lowered, m; and each node's, m.
+    pub reread: (usize, f64),
+    pub reread_m: Vec<f32>,
     /// The planet's cells read by the riches' points, sorted, and each one's
     /// riches (for the checks, `kept`).
     pub globe_cells: Vec<u32>,
@@ -281,8 +336,67 @@ fn cell_riches(strat: &Strat, w: &Worn, c: usize) -> [u8; 9] {
     out
 }
 
+impl Default for Frame {
+    fn default() -> Frame {
+        Frame::CORE_GLOBE
+    }
+}
+
+/// The played area's size, km north to south and east to west: the core's
+/// map of 120 by 84 cells of 2 km.
+pub const AREA_NS_KM: f64 = 240.0;
+pub const AREA_EW_KM: f64 = 168.0;
+
+/// The played area of a worn planet, as the game should choose it: the area
+/// search (`area::best`) run on the worn land, the ice on it, and the climate
+/// the wear ran on that land, so that the climates it promises are those the
+/// hand-over lays flat. Stage 5a chose it on the planet before the wear, whose
+/// lowland jungle the wear then moved (seed 7: 6.7 per cent promised, 0.5 there).
+pub fn played(p: &Planet, w: &Worn) -> Option<(Area, Holds)> {
+    let height = |q: V3| {
+        let c = w.grid.cell_of(q);
+        w.height_m[c] + w.ice(c)
+    };
+    crate::area::best(&w.climate, &height, p.settings.climate.lapse_c_km, AREA_NS_KM, AREA_EW_KM)
+}
+
+/// How the planet's ways are cut into the flat grid where a step of its water
+/// runs between two cells that no two neighbouring nodes join (stage 5a2).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cuts {
+    /// How far the water's path from one cell to the next may stray from the
+    /// straight line between their middles, in nodes. 0 is stage 5a's rule:
+    /// the nodes on the line, each the water could not step past cut to the
+    /// upper cell's water.
+    pub stray: f64,
+    /// Whether a node on the path may be read at another of the planet's cells
+    /// that lies under it (one of its sixteen points, as the riches read them)
+    /// before it is cut: the highest that lets the water pass, else the lowest.
+    pub reread: bool,
+    /// The deepest a node is cut, m: where the water's path needs more, its
+    /// nodes are cut this far and the flood fills the hollow left behind them
+    /// to the spill (`Flat::raised`). Infinite in stage 5a's rule.
+    pub deepest_m: f64,
+}
+
+impl Cuts {
+    /// Stage 5a's rule, kept to draw what it did.
+    pub const STAGE_5A: Cuts = Cuts { stray: 0.0, reread: false, deepest_m: f64::INFINITY };
+    /// Stage 5a2's: from each cell a node is read at to the next such cell
+    /// down the planet's chain, the path within a node and a half of the
+    /// chain that needs the shallowest cut; each node on it read at a lower
+    /// cell of the planet under it where one lets the water pass, else cut;
+    /// no node lowered by more than 50 m in all.
+    pub const DEFAULT: Cuts = Cuts { stray: 1.5, reread: true, deepest_m: 50.0 };
+}
+
 /// Lays the area `a` of the worn planet `w` (of the planet `p`) flat onto `frame`.
 pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
+    hand_over_with(p, w, a, frame, Cuts::DEFAULT)
+}
+
+/// `hand_over`, with the planet's ways cut in by the rule `cuts`.
+pub fn hand_over_with(p: &Planet, w: &Worn, a: &Area, frame: &Frame, cuts: Cuts) -> Flat {
     let t0 = std::time::Instant::now();
     let mut times = Vec::new();
     let lay = Lay::new(a, frame);
@@ -313,13 +427,8 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
 
     // each node's middle and the planet's cell it lies in
     let pts: Vec<V3> = (0..n).into_par_iter().map(|k| point(((k % fw) as f64 + 0.5) * dx_km, ((k / fw) as f64 + 0.5) * dx_km)).collect();
-    let cell: Vec<u32> = pts.par_iter().map(|&q| g.cell_of(q) as u32).collect();
+    let mut cell: Vec<u32> = pts.par_iter().map(|&q| g.cell_of(q) as u32).collect();
     let sea: Vec<bool> = cell.iter().map(|&c| w.sea[c as usize]).collect();
-    let ground_m: Vec<f32> = cell.iter().map(|&c| w.height_m[c as usize] + w.ice(c as usize)).collect();
-    let ice_m: Vec<f32> = cell.iter().map(|&c| w.ice(c as usize)).collect();
-    let laid_m: Vec<f32> = cell.iter().map(|&c| w.laid_m[c as usize].max(0.0)).collect();
-    let rock: Vec<u8> = cell.iter().map(|&c| w.rock[c as usize]).collect();
-    let core_rock: Vec<u8> = rock.iter().map(|&r| Rock::ALL.get(r as usize).map_or(255, |k| k.core_rock())).collect();
     times.push(("nodes".to_string(), t0.elapsed().as_secs_f64()));
 
     // the riches: sixteen points to a node, each reading its cell's column
@@ -355,7 +464,6 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
             sum.map(|v| v / (S * S) as f32)
         })
         .collect();
-    drop(sub);
     times.push(("riches".to_string(), tr.elapsed().as_secs_f64()));
 
     // the water: a priority flood on the flat grid
@@ -369,21 +477,22 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
         })
         .collect();
     // the planet's ways down cut into the flat grid: each step of the
-    // planet's water, from a cell to the next, is laid on the frame as a line,
-    // and every node it crosses is cut down to the upper cell's water, if it
-    // stands higher. Without it, a valley running across the frame's grid on
-    // the planet's diagonal, a cell wide, was dammed where the two cells it
-    // passes between touch only at a corner and a higher cell's node sits
-    // there on the flat grid: the flood then filled it, tens of metres deep.
+    // planet's water, from a cell to the next, is laid on the frame as a line.
+    // Without it, a valley running across the frame's grid on the planet's
+    // diagonal, a cell wide, was dammed where the two cells it passes between
+    // touch only at a corner and a higher cell's node sits there on the flat
+    // grid: the flood then filled it, tens of metres deep (stage 5a).
     let mut z = z;
     let mut cut = (0usize, 0.0f64);
     let mut cut_m = vec![0f32; n];
+    let mut reread = (0usize, 0.0f64);
+    let mut reread_m = vec![0f32; n];
     {
         let to_frame = |q: V3| {
             let (ax, ay) = a.flat(q);
             lay.to_frame(ax, ay)
         };
-        let lines: Vec<(f64, (f64, f64), (f64, f64))> = globe_cells
+        let lines: Vec<(f64, u32, u32, (f64, f64), (f64, f64))> = globe_cells
             .iter()
             .filter_map(|&c| {
                 let cu = c as usize;
@@ -391,47 +500,259 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
                 if w.sea[cu] || r == NONE {
                     return None;
                 }
-                Some((wt.surface[cu], to_frame(g.centre(cu)), to_frame(g.centre(r as usize))))
+                Some((wt.surface[cu], c, r, to_frame(g.centre(cu)), to_frame(g.centre(r as usize))))
             })
             .collect();
         let touch = |a: usize, b: usize| (a % fw).abs_diff(b % fw) <= 1 && (a / fw).abs_diff(b / fw) <= 1;
-        let mut path: Vec<usize> = Vec::new();
-        for (top, (x0, y0), (x1, y1)) in lines {
-            // the nodes the line crosses, in order
-            path.clear();
-            let steps = (((x1 - x0).abs().max((y1 - y0).abs()) / dx_km * 3.0).ceil() as usize).max(1);
-            for s in 0..=steps {
-                let t = s as f64 / steps as f64;
-                let (fx, fy) = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
-                if fx < 0.0 || fy < 0.0 || fx >= lay.w_km || fy >= lay.h_km {
-                    continue;
+        let node_at = |fx: f64, fy: f64| -> Option<usize> {
+            if fx < 0.0 || fy < 0.0 || fx >= lay.w_km || fy >= lay.h_km {
+                return None;
+            }
+            Some(((fy / dx_km) as usize).min(fh - 1) * fw + ((fx / dx_km) as usize).min(fw - 1))
+        };
+        if cuts.stray <= 0.0 {
+            // stage 5a's rule: every node on the line the water could not step
+            // past, a node to its eight neighbours, cut to the upper cell's water
+            let mut path: Vec<usize> = Vec::new();
+            for &(top, _, _, (x0, y0), (x1, y1)) in &lines {
+                path.clear();
+                let steps = (((x1 - x0).abs().max((y1 - y0).abs()) / dx_km * 3.0).ceil() as usize).max(1);
+                for s in 0..=steps {
+                    let t = s as f64 / steps as f64;
+                    if let Some(k) = node_at(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+                        && path.last() != Some(&k)
+                    {
+                        path.push(k);
+                    }
                 }
-                let k = ((fy / dx_km) as usize).min(fh - 1) * fw + ((fx / dx_km) as usize).min(fw - 1);
-                if path.last() != Some(&k) {
-                    path.push(k);
+                let mut last = match path.first() {
+                    Some(&k) => k,
+                    None => continue,
+                };
+                for i in 1..path.len() {
+                    let k = path[i];
+                    if i + 1 < path.len() && touch(last, path[i + 1]) {
+                        continue;
+                    }
+                    if !sea[k] && wt.lake[cell[k] as usize] == NONE && z[k] > top {
+                        cut.0 += 1;
+                        cut.1 = cut.1.max(z[k] - top);
+                        cut_m[k] += (z[k] - top) as f32;
+                        z[k] = top;
+                    }
+                    last = k;
                 }
             }
-            // only those the water could not step past, a node to its eight
-            // neighbours, are cut
-            let mut last = match path.first() {
-                Some(&k) => k,
-                None => continue,
+        } else {
+            // stage 5a2's: the water's path from a node of the upper cell to a
+            // node of the lower, within `stray` nodes of the line between their
+            // middles, that needs the shallowest cut, then the least lowering
+            // in all, then the fewest steps. A node on it may first be read at
+            // another of the planet's cells under it (`reread`): the highest
+            // whose water lets the water pass, else the lowest; what is left
+            // is cut.
+            let dry = |d: usize| !w.sea[d] && wt.lake[d] == NONE;
+            let z_orig = z.clone();
+            // what node k takes to pass water at `top`: the cut left, the
+            // lowering in all, and the cell it is read at instead (or NONE)
+            let need = |k: usize, top: f64, z: &[f64], cell: &[u32]| -> (f64, f64, u32) {
+                if sea[k] || z[k] <= top {
+                    return (0.0, 0.0, NONE);
+                }
+                if wt.lake[cell[k] as usize] != NONE {
+                    return (f64::INFINITY, f64::INFINITY, NONE);
+                }
+                if cuts.reread {
+                    let (mut under, mut low) = ((f64::NEG_INFINITY, NONE), (f64::INFINITY, NONE));
+                    for &d in &sub[k] {
+                        let du = d as usize;
+                        if d == cell[k] || !dry(du) {
+                            continue;
+                        }
+                        let s = wt.surface[du];
+                        // never lowered by more than the deepest cut in all
+                        if z_orig[k] - s > cuts.deepest_m {
+                            continue;
+                        }
+                        if s <= top && (s > under.0 || (s == under.0 && d < under.1)) {
+                            under = (s, d);
+                        }
+                        if s < low.0 || (s == low.0 && d < low.1) {
+                            low = (s, d);
+                        }
+                    }
+                    if under.1 != NONE {
+                        return (0.0, z[k] - under.0, under.1);
+                    }
+                    if low.1 != NONE && low.0 < z[k] {
+                        return (low.0 - top, z[k] - top, low.1);
+                    }
+                }
+                (z[k] - top, z[k] - top, NONE)
             };
-            for i in 1..path.len() {
-                let k = path[i];
-                if i + 1 < path.len() && touch(last, path[i + 1]) {
+            let r2 = cuts.stray * cuts.stray;
+            // the planet's cells some node is read at: a way is laid from one
+            // such cell to the next such down the planet's chain, over the
+            // cells between that no node holds
+            let mut held: Vec<u32> = cell.clone();
+            held.par_sort_unstable();
+            held.dedup();
+            let is_held = |c: u32| held.binary_search(&c).is_ok();
+            let mut local: Vec<usize> = Vec::new();
+            let mut at_local: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+            let mut poly: Vec<(f64, f64)> = Vec::new();
+            for &(top, c, r0, (x0, y0), _) in &lines {
+                if !is_held(c) {
                     continue;
                 }
-                if !sea[k] && wt.lake[cell[k] as usize] == NONE && z[k] > top {
-                    cut.0 += 1;
-                    cut.1 = cut.1.max(z[k] - top);
-                    cut_m[k] += (z[k] - top) as f32;
-                    z[k] = top;
+                // down the chain to the next held cell, or the sea
+                poly.clear();
+                poly.push((x0 / dx_km, y0 / dx_km));
+                let mut r = r0;
+                let mut ok = false;
+                for _ in 0..8 {
+                    let (fx, fy) = to_frame(g.centre(r as usize));
+                    if node_at(fx, fy).is_none() {
+                        break;
+                    }
+                    poly.push((fx / dx_km, fy / dx_km));
+                    if w.sea[r as usize] || is_held(r) {
+                        ok = true;
+                        break;
+                    }
+                    let nx = wt.rcv[r as usize];
+                    if nx == NONE {
+                        break;
+                    }
+                    r = nx;
                 }
-                last = k;
+                if !ok {
+                    continue;
+                }
+                let to_sea = w.sea[r as usize];
+                let goal = |k: usize, cell: &[u32]| cell[k] == r || (to_sea && sea[k]);
+                let start = |k: usize, cell: &[u32]| cell[k] == c;
+                // the corridor: nodes whose middles lie within `stray` of the chain
+                let (mut bx0, mut by0, mut bx1, mut by1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+                for &(x, y) in &poly {
+                    (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
+                }
+                let (i0, i1) = ((bx0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((bx1 + cuts.stray + 1.0).ceil() as usize).min(fw - 1));
+                let (j0, j1) = ((by0 - cuts.stray - 1.0).floor().max(0.0) as usize, ((by1 + cuts.stray + 1.0).ceil() as usize).min(fh - 1));
+                local.clear();
+                at_local.clear();
+                for j in j0..=j1 {
+                    for i in i0..=i1 {
+                        let k = j * fw + i;
+                        let (px, py) = (i as f64 + 0.5, j as f64 + 0.5);
+                        let near = poly.windows(2).any(|s| {
+                            let ((ax, ay), (bx, by)) = (s[0], s[1]);
+                            let (vx, vy) = (bx - ax, by - ay);
+                            let t = (((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy).max(1e-12)).clamp(0.0, 1.0);
+                            let (ex, ey) = (px - ax - t * vx, py - ay - t * vy);
+                            ex * ex + ey * ey <= r2
+                        });
+                        if near || start(k, &cell) || (goal(k, &cell) && !to_sea) {
+                            at_local.insert(k, local.len());
+                            local.push(k);
+                        }
+                    }
+                }
+                // nothing to do where a node of the upper cell already touches
+                // one of the lower
+                if local.iter().any(|&k| start(k, &cell) && local.iter().any(|&d| goal(d, &cell) && touch(k, d))) {
+                    continue;
+                }
+                let goal = |k: usize| goal(k, &cell);
+                let start = |k: usize| start(k, &cell);
+                let m = local.len();
+                let mut best: Vec<(u64, u64, u32)> = vec![(u64::MAX, u64::MAX, u32::MAX); m];
+                let mut val: Vec<(f64, f64)> = vec![(0.0, 0.0); m];
+                let mut from = vec![usize::MAX; m];
+                let mut heap: BinaryHeap<Reverse<(u64, u64, u32, usize)>> = BinaryHeap::new();
+                for (li, &k) in local.iter().enumerate() {
+                    if start(k) {
+                        let (ck, lk, _) = need(k, top, &z, &cell);
+                        if ck.is_finite() {
+                            best[li] = (key(ck), key(lk), 0);
+                            val[li] = (ck, lk);
+                            heap.push(Reverse((key(ck), key(lk), 0, li)));
+                        }
+                    }
+                }
+                let mut found = None;
+                while let Some(Reverse((mc, sl, st, li))) = heap.pop() {
+                    if (mc, sl, st) > best[li] {
+                        continue;
+                    }
+                    let k = local[li];
+                    if goal(k) {
+                        found = Some(li);
+                        break;
+                    }
+                    let (ki, kj) = ((k % fw) as isize, (k / fw) as isize);
+                    for dj in -1..=1isize {
+                        for di in -1..=1isize {
+                            let (x, y) = (ki + di, kj + dj);
+                            if (di == 0 && dj == 0) || x < 0 || y < 0 || x as usize >= fw || y as usize >= fh {
+                                continue;
+                            }
+                            let Some(&ld) = at_local.get(&(y as usize * fw + x as usize)) else { continue };
+                            let (cd, lowd, _) = need(local[ld], top, &z, &cell);
+                            if !cd.is_finite() {
+                                continue;
+                            }
+                            let v = (val[li].0.max(cd), val[li].1 + lowd);
+                            let cand = (key(v.0), key(v.1), st + 1);
+                            if cand < best[ld] {
+                                best[ld] = cand;
+                                val[ld] = v;
+                                from[ld] = li;
+                                heap.push(Reverse((cand.0, cand.1, cand.2, ld)));
+                            }
+                        }
+                    }
+                }
+                // along the path found, each node read again or cut as it needs
+                let Some(mut li) = found else { continue };
+                loop {
+                    let k = local[li];
+                    let (ck, _, d) = need(k, top, &z, &cell);
+                    if d != NONE {
+                        let s = wt.surface[d as usize];
+                        reread.0 += 1;
+                        reread.1 = reread.1.max(z[k] - s);
+                        reread_m[k] += (z[k] - s) as f32;
+                        cell[k] = d;
+                        z[k] = s;
+                    }
+                    if ck > 0.0 && z[k] > top {
+                        // what a node has been cut by every way through it counts
+                        let by = (z[k] - top).min((cuts.deepest_m - (z_orig[k] - z[k])).max(0.0));
+                        if by > 0.0 {
+                            if cut_m[k] == 0.0 {
+                                cut.0 += 1;
+                            }
+                            cut_m[k] += by as f32;
+                            cut.1 = cut.1.max(cut_m[k] as f64);
+                            z[k] -= by;
+                        }
+                    }
+                    if from[li] == usize::MAX {
+                        break;
+                    }
+                    li = from[li];
+                }
             }
         }
     }
+    drop(sub);
+    // each node's ground, ice, cover and rock: those of the planet's cell it is read at
+    let ground_m: Vec<f32> = cell.iter().map(|&c| w.height_m[c as usize] + w.ice(c as usize)).collect();
+    let ice_m: Vec<f32> = cell.iter().map(|&c| w.ice(c as usize)).collect();
+    let laid_m: Vec<f32> = cell.iter().map(|&c| w.laid_m[c as usize].max(0.0)).collect();
+    let rock: Vec<u8> = cell.iter().map(|&c| w.rock[c as usize]).collect();
+    let core_rock: Vec<u8> = rock.iter().map(|&r| Rock::ALL.get(r as usize).map_or(255, |k| k.core_rock())).collect();
     let mut rcv = vec![NONE; n];
     let mut end = vec![END_NONE; n];
     let mut seed = vec![false; n];
@@ -759,6 +1080,7 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
     let mut ring: Vec<u32> = near_edge.iter().flat_map(|&c| g.neighbours(c as usize).all().to_vec()).chain(near_edge.iter().copied()).collect();
     ring.sort_unstable();
     ring.dedup();
+    let mut came_in: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
     for &c in &ring {
         let cu = c as usize;
         let Some(k) = node_of(g.centre(cu)) else { continue };
@@ -766,6 +1088,7 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
             let du = d as usize;
             if wt.rcv[du] == c && !w.sea[du] && !inside(g.centre(du)) {
                 qf[k] += wt.q[du] as f64;
+                *came_in.entry(k).or_insert(0.0) += wt.q[du] as f64;
             }
         }
     }
@@ -794,80 +1117,36 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
     // the rivers as lines, as the core traces its own
     let tv = std::time::Instant::now();
     let river_q = w.river_q;
-    let ws = &p.settings.wear;
-    let is_river = |k: usize| !sea[k] && lake[k] == NONE && q[k] >= river_q;
-    let mut main_up = vec![NONE; n];
-    for &k in &order {
-        let k = k as usize;
-        let r = rcv[k];
-        if r != NONE && is_river(k) && is_river(r as usize) {
-            let ru = r as usize;
-            if main_up[ru] == NONE || (q[k], Reverse(k)) > (q[main_up[ru] as usize], Reverse(main_up[ru] as usize)) {
-                main_up[ru] = k as u32;
-            }
-        }
-    }
-    let mut owner = vec![NONE; n];
-    let mut traced: Vec<(Vec<usize>, RiverEnd, usize)> = Vec::new();
-    for &k in order.iter().rev() {
-        let k = k as usize;
-        if !is_river(k) || main_up[k] != NONE {
-            continue;
-        }
-        let id = traced.len() as u32;
-        let mut nodes = vec![k];
-        owner[k] = id;
-        let mut cur = k;
-        let (e, on) = loop {
-            let r = rcv[cur];
-            if r == NONE {
-                break (if end[cur] == END_EDGE { RiverEnd::Edge } else { RiverEnd::Basin }, cur);
-            }
-            let r = r as usize;
-            if sea[r] {
-                break (RiverEnd::Sea, r);
-            }
-            if lake[r] != NONE {
-                break (RiverEnd::Lake(lake[r] as usize), r);
-            }
-            if main_up[r] as usize != cur {
-                break (RiverEnd::River(usize::MAX), r);
-            }
-            nodes.push(r);
-            owner[r] = id;
-            cur = r;
-        };
-        traced.push((nodes, e, on));
-    }
-    let fine = frame.fine as f32;
-    let xy = |k: usize| (((k % fw) as f32 + 0.5) / fine, ((k / fw) as f32 + 0.5) / fine);
-    let mut rivers = Vec::with_capacity(traced.len());
-    for (nodes, e, on) in &traced {
-        let e = match e {
-            RiverEnd::River(_) => RiverEnd::River(owner[*on] as usize),
-            other => *other,
-        };
-        let mut rv = River { x: Vec::new(), y: Vec::new(), q: Vec::new(), width_m: Vec::new(), depth_m: Vec::new(), level_m: Vec::new(), end: e };
-        let mut push = |k: usize, lev: f64, qq: f32| {
-            let (x, y) = xy(k);
-            rv.x.push(x);
-            rv.y.push(y);
-            rv.q.push(qq);
-            rv.width_m.push((ws.width_a * (qq as f64).powf(ws.width_b)) as f32);
-            rv.depth_m.push((ws.depth_c * (qq as f64).powf(ws.depth_f)) as f32);
-            rv.level_m.push(lev as f32);
-        };
-        for &k in nodes {
-            push(k, fill[k], q[k]);
-        }
-        let last = *nodes.last().unwrap();
-        if *on != last {
-            let lev = if sea[*on] { 0.0f64.min(fill[last]) } else { fill[*on].min(fill[last]) };
-            push(*on, lev, q[last]);
-        }
-        rivers.push(rv);
-    }
+    let (rivers, owner) = trace(fw, frame.fine, &sea, &lake, &q, &order, &rcv, &end, &fill, river_q, &p.settings.wear);
     times.push(("rivers".to_string(), tv.elapsed().as_secs_f64()));
+
+    // the frontier: the frame's edge, and the water that crosses it
+    let frontier = {
+        let mut nodes: Vec<u32> = Vec::with_capacity(2 * (fw + fh));
+        nodes.extend((0..fw).map(|i| i as u32));
+        nodes.extend((1..fh).map(|j| (j * fw + fw - 1) as u32));
+        nodes.extend((0..fw - 1).rev().map(|i| ((fh - 1) * fw + i) as u32));
+        nodes.extend((1..fh - 1).rev().map(|j| (j * fw) as u32));
+        let kind: Vec<u8> = nodes.iter().map(|&k| if sea[k as usize] { EDGE_SEA } else if lake[k as usize] != NONE { EDGE_LAKE } else { EDGE_LAND }).collect();
+        let mut inflow: Vec<(u32, f64)> = Vec::new();
+        for (&k, &v) in &came_in {
+            if v > 0.0 {
+                inflow.push((k as u32, v));
+            }
+        }
+        inflow.sort_unstable_by_key(|v| v.0);
+        let place = |k: usize| -> u32 {
+            // the nearest node of the edge, by its place along it
+            let (i, j) = (k % fw, k / fw);
+            let (di, dj) = (i.min(fw - 1 - i), j.min(fh - 1 - j));
+            let e = if di <= dj { if i <= fw - 1 - i { j * fw } else { j * fw + fw - 1 } } else if j <= fh - 1 - j { i } else { (fh - 1) * fw + i };
+            nodes.iter().position(|&n| n as usize == e).unwrap_or(0) as u32
+        };
+        let line = |k: usize| if owner[k] == NONE { None } else { Some(owner[k] as usize) };
+        let inflow: Vec<Crossing> = inflow.iter().map(|&(k, v)| Crossing { node: k, edge: place(k as usize), q: v as f32, river: line(k as usize) }).collect();
+        let outflow: Vec<Crossing> = (0..n).filter(|&k| !sea[k] && end[k] == END_EDGE && rcv[k] == NONE && q[k] > 0.0).map(|k| Crossing { node: k as u32, edge: place(k), q: q[k], river: line(k) }).collect();
+        Frontier { nodes, kind, inflow, outflow }
+    };
 
     // each cell's climate, at its mean ground
     let tc = std::time::Instant::now();
@@ -926,6 +1205,7 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
         lakes,
         rivers,
         river_q,
+        frontier,
         temp_c: cl.iter().map(|v| v.0).collect(),
         rain_mm: cl.iter().map(|v| v.1).collect(),
         runoff_mm: cl.iter().map(|v| v.2).collect(),
@@ -933,10 +1213,95 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
         cut,
         raised,
         cut_m,
+        reread,
+        reread_m,
         globe_cells,
         globe_riches,
         times,
     }
+}
+
+/// The rivers as lines, as the core traces its own (`landwater::make_water`):
+/// every node of at least `q_min` m³/s off the sea and the lakes is a river;
+/// each line runs from a source down the largest donor's way, and ends at the
+/// sea, a lake, a bigger river, a closed basin or the frame's edge. Gives the
+/// lines and each node's line (or `NONE`).
+#[allow(clippy::too_many_arguments)]
+fn trace(fw: usize, fine: usize, sea: &[bool], lake: &[u32], q: &[f32], order: &[u32], rcv: &[u32], end: &[u8], fill: &[f64], q_min: f32, ws: &Wear) -> (Vec<River>, Vec<u32>) {
+    let n = sea.len();
+    let is_river = |k: usize| !sea[k] && lake[k] == NONE && q[k] >= q_min;
+    let mut main_up = vec![NONE; n];
+    for &k in order {
+        let k = k as usize;
+        let r = rcv[k];
+        if r != NONE && is_river(k) && is_river(r as usize) {
+            let ru = r as usize;
+            if main_up[ru] == NONE || (q[k], Reverse(k)) > (q[main_up[ru] as usize], Reverse(main_up[ru] as usize)) {
+                main_up[ru] = k as u32;
+            }
+        }
+    }
+    let mut owner = vec![NONE; n];
+    let mut traced: Vec<(Vec<usize>, RiverEnd, usize)> = Vec::new();
+    for &k in order.iter().rev() {
+        let k = k as usize;
+        if !is_river(k) || main_up[k] != NONE {
+            continue;
+        }
+        let id = traced.len() as u32;
+        let mut nodes = vec![k];
+        owner[k] = id;
+        let mut cur = k;
+        let (e, on) = loop {
+            let r = rcv[cur];
+            if r == NONE {
+                break (if end[cur] == END_EDGE { RiverEnd::Edge } else { RiverEnd::Basin }, cur);
+            }
+            let r = r as usize;
+            if sea[r] {
+                break (RiverEnd::Sea, r);
+            }
+            if lake[r] != NONE {
+                break (RiverEnd::Lake(lake[r] as usize), r);
+            }
+            if main_up[r] as usize != cur {
+                break (RiverEnd::River(usize::MAX), r);
+            }
+            nodes.push(r);
+            owner[r] = id;
+            cur = r;
+        };
+        traced.push((nodes, e, on));
+    }
+    let fine = fine as f32;
+    let xy = |k: usize| (((k % fw) as f32 + 0.5) / fine, ((k / fw) as f32 + 0.5) / fine);
+    let mut rivers = Vec::with_capacity(traced.len());
+    for (nodes, e, on) in &traced {
+        let e = match e {
+            RiverEnd::River(_) => RiverEnd::River(owner[*on] as usize),
+            other => *other,
+        };
+        let mut rv = River { x: Vec::new(), y: Vec::new(), q: Vec::new(), width_m: Vec::new(), depth_m: Vec::new(), level_m: Vec::new(), end: e };
+        let mut push = |k: usize, lev: f64, qq: f32| {
+            let (x, y) = xy(k);
+            rv.x.push(x);
+            rv.y.push(y);
+            rv.q.push(qq);
+            rv.width_m.push((ws.width_a * (qq as f64).powf(ws.width_b)) as f32);
+            rv.depth_m.push((ws.depth_c * (qq as f64).powf(ws.depth_f)) as f32);
+            rv.level_m.push(lev as f32);
+        };
+        for &k in nodes {
+            push(k, fill[k], q[k]);
+        }
+        let last = *nodes.last().unwrap();
+        if *on != last {
+            let lev = if sea[*on] { 0.0f64.min(fill[last]) } else { fill[*on].min(fill[last]) };
+            push(*on, lev, q[last]);
+        }
+        rivers.push(rv);
+    }
+    (rivers, owner)
 }
 
 /// What the hand-over kept of the planet's area, for the checks (`kept`).
@@ -990,6 +1355,13 @@ impl Flat {
     pub fn point(&self, fx: f64, fy: f64) -> V3 {
         let (ax, ay) = self.lay().to_area(fx, fy);
         self.area.point(ax, ay)
+    }
+
+    /// The rivers traced again from `q_min` m³/s, as the core would trace
+    /// them at its own threshold (`LandParams::stream_flow`, 0.3), with the
+    /// planet's hydraulic geometry `wear`.
+    pub fn rivers_at(&self, q_min: f32, wear: &Wear) -> Vec<River> {
+        trace(self.fw, self.frame.fine, &self.sea, &self.lake, &self.q, &self.order, &self.rcv, &self.end, &self.surface_m, q_min, wear).0
     }
 
     pub fn is_land(&self, k: usize) -> bool {
@@ -1178,6 +1550,7 @@ impl Flat {
             eat(&self.ice_m[k].to_bits().to_le_bytes());
             eat(&self.laid_m[k].to_bits().to_le_bytes());
             eat(&self.cut_m[k].to_bits().to_le_bytes());
+            eat(&self.reread_m[k].to_bits().to_le_bytes());
             eat(&self.surface_m[k].to_bits().to_le_bytes());
             eat(&self.q[k].to_bits().to_le_bytes());
             eat(&self.area_km2[k].to_bits().to_le_bytes());
@@ -1205,6 +1578,14 @@ impl Flat {
                 }
             }
             eat(format!("{:?}", r.end).as_bytes());
+        }
+        let fr = &self.frontier;
+        eat(&fr.kind);
+        for x in fr.inflow.iter().chain(&fr.outflow) {
+            eat(&x.node.to_le_bytes());
+            eat(&x.edge.to_le_bytes());
+            eat(&x.q.to_bits().to_le_bytes());
+            eat(&x.river.map_or(u64::MAX, |v| v as u64).to_le_bytes());
         }
         for c in 0..self.frame.w * self.frame.h {
             for m in 0..12 {

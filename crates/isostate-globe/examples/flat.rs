@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use isostate_globe::area;
-use isostate_globe::flat::{self, Flat, Frame, RiverEnd, abc};
+use isostate_globe::flat::{self, Cuts, Flat, Frame, RiverEnd, abc};
 use isostate_globe::grid::V3;
 use isostate_globe::picture::{Image, height_colour};
 use isostate_globe::rock::Rich;
@@ -68,9 +68,17 @@ fn main() {
         }
     }
     let quiet = has("--quiet");
-    let frame = Frame::CORE;
-    if quiet {
-        println!("seed | hand-over s, one thread s | faults | land flat, planet | coast km flat, planet | coal flat/planet, iron flat/planet | lost cells | rivers within 10%, 25%, follow | lakes flat, planet, moved | promised A B C | flat A B C");
+    let frame = if opt("--frame").as_deref() == Some("core") { Frame::CORE } else { Frame::CORE_GLOBE };
+    let compare_cuts = has("--compare-cuts");
+    let river_q: f32 = opt("--river-q").map_or(0.3, |v| v.parse().unwrap());
+    let zoom: Option<(usize, usize, usize, usize)> = opt("--zoom").map(|v| {
+        let n: Vec<usize> = v.split(',').map(|x| x.parse().unwrap()).collect();
+        (n[0], n[1], n[2], n[3])
+    });
+    let atlas = opt("--atlas");
+    let mut atlas_panels: Vec<(u64, Image)> = Vec::new();
+    {
+        println!("seed | lowered | raised | area moved | edge land | hand-over s, one thread s | faults | land flat, planet | coast km flat, planet | coal flat/planet, iron flat/planet | lost cells | rivers within 10%, 25%, follow | lakes flat, planet, moved | promised A B C % | flat A B C %");
     }
     for &seed in &seeds {
         let t = Instant::now();
@@ -81,10 +89,19 @@ fn main() {
         let tw = t.elapsed().as_secs_f64();
         let lapse = p.settings.climate.lapse_c_km;
         let hf = |q: V3| p.height_at(q);
-        let Some((ar, promised)) = area::best(&p.climate, &hf, lapse, 240.0, 168.0) else {
+        // the area the search finds on the planet before the wear (stage 5a's),
+        // and on the worn land (`flat::played`, the game's)
+        let before = area::best(&p.climate, &hf, lapse, flat::AREA_NS_KM, flat::AREA_EW_KM);
+        let t = Instant::now();
+        let Some((ar, promised)) = flat::played(&p, &w) else {
             println!("seed {seed}: no played area");
             continue;
         };
+        let ts = t.elapsed().as_secs_f64();
+        let moved_km = before.as_ref().map_or(f64::NAN, |(b, _)| isostate_globe::grid::angle(isostate_globe::grid::from_lat_lon(b.lat, b.lon), isostate_globe::grid::from_lat_lon(ar.lat, ar.lon)) * ar.radius_km);
+        if compare_cuts {
+            compare(&p, &w, &ar, &frame, seed);
+        }
         let t = Instant::now();
         let f = flat::hand_over(&p, &w, &ar, &frame);
         let th = t.elapsed().as_secs_f64();
@@ -100,9 +117,13 @@ fn main() {
         let (pa, pb, pc) = abc(&promised);
         let (fa, fb, fc) = abc(&h);
         let ratio = |r: usize| if k.riches[r].1 > 0.0 { k.riches[r].0 / k.riches[r].1 } else { f64::NAN };
-        if quiet {
+        {
+            let all: Vec<f32> = f.cut_m.iter().zip(&f.reread_m).map(|(a, b)| a + b).collect();
+            let (l0, l1, l2) = spread(&all);
+            print!("{seed} | lowered {l0}, over 50 m {l1}, most {l2:.1} | raised {}, most {:.1} | area moved {moved_km:.0} km | edge land {:.3} | ", f.raised.0, f.raised.1, f.frontier.land_share());
+            let (pa, pb, pc, fa, fb, fc) = (pa * 100.0, pb * 100.0, pc * 100.0, fa * 100.0, fb * 100.0, fc * 100.0);
             println!(
-                "{seed} | {th:.2}, {t1:.2} | {} | {:.3}, {:.3} | {:.0}, {:.0} | {:.4}, {:.4} | {} of {} | {:.2}, {:.2}, {:.3} | {}, {}, {} | {:.2} {:.2} {:.2} | {:.2} {:.2} {:.2}",
+                "{th:.2}, {t1:.2} | {} | {:.3}, {:.3} | {:.0}, {:.0} | {:.4}, {:.4} | {} of {} | {:.3}, {:.3}, {:.3} | {}, {}, {} | {:.1} {:.1} {:.1} | {:.1} {:.1} {:.1}",
                 if bad.is_empty() { "none".to_string() } else { bad.join("; ") },
                 k.land.0,
                 k.land.1,
@@ -125,8 +146,13 @@ fn main() {
                 fb,
                 fc
             );
-        } else {
-            println!("seed {seed}: planet {tm:.1} s, wear {tw:.1} s; area at {:.1},{:.1} (lat, lon), turned with north {:?}", ar.lat.to_degrees(), ar.lon.to_degrees(), f.north);
+        }
+        if !quiet {
+            println!("seed {seed}: planet {tm:.1} s, wear {tw:.1} s; area at {:.1},{:.1} (lat, lon), north {:?}", ar.lat.to_degrees(), ar.lon.to_degrees(), f.north);
+            if let Some((b, bh)) = &before {
+                let (ba, bb, bc) = abc(bh);
+                println!("  area chosen on the worn land in {ts:.1} s, {moved_km:.0} km from the one chosen before the wear (at {:.1},{:.1}, promising A {ba:.3}, B {bb:.3}, C {bc:.3})", b.lat.to_degrees(), b.lon.to_degrees());
+            }
             println!("  hand-over {th:.2} s on the clock ({}), {t1:.2} s on one thread", f.times.iter().map(|(n, v)| format!("{n} {v:.2}")).collect::<Vec<_>>().join(", "));
             println!("  water: {}", if bad.is_empty() { "nothing wrong".to_string() } else { bad.join("; ") });
             println!("  cuts along the planet's ways: {} (at most {:.2} m); dry nodes raised to the water's surface: {} (at most {:.2} m)", f.cut.0, f.cut.1, f.raised.0, f.raised.1);
@@ -217,10 +243,112 @@ fn main() {
             println!("    worn:     {}", shares(&worn));
             println!("    flat:     {}", shares(&h));
         }
+        let rivers = f.rivers_at(river_q, &p.settings.wear);
+        if !quiet {
+            let fr = &f.frontier;
+            let big = |v: &[flat::Crossing]| (v.iter().filter(|c| c.q >= 0.3).count(), v.iter().filter(|c| c.river.is_some()).count(), v.iter().map(|c| c.q as f64).sum::<f64>(), v.iter().map(|c| c.q).fold(0.0, f32::max));
+            let (i0, i1, i2, i3) = big(&fr.inflow);
+            let (o0, o1, o2, o3) = big(&fr.outflow);
+            println!(
+                "  the frontier: {} nodes, land {:.3}, lake {}; water in at {} nodes ({i0} of 0.3 m3/s or more, {i1} on a river line), {i2:.1} m3/s, the most {i3:.1}; out at {} nodes ({o0} of 0.3 or more, {o1} on a river line), {o2:.1} m3/s, the most {o3:.1}",
+                fr.nodes.len(),
+                fr.land_share(),
+                fr.kind.iter().filter(|&&k| k == flat::EDGE_LAKE).count(),
+                fr.inflow.len(),
+                fr.outflow.len()
+            );
+            println!("  river lines from {river_q} m3/s: {}", rivers.len());
+        }
         if let Some(o) = &out
             && pictures.as_ref().is_none_or(|v| v.contains(&seed))
         {
-            sheet(&w, &f, seed).save(&o.join(format!("flat-{seed:02}.png"))).unwrap();
+            sheet(&f, &rivers, river_q, seed).save(&o.join(format!("flat-{seed:02}.png"))).unwrap();
+            if let Some((x0, y0, x1, y1)) = zoom {
+                // a close view, 4 pixels a node, by stage 5a's cuts and by these
+                let before = flat::hand_over_with(&p, &w, &ar, &frame, Cuts::STAGE_5A);
+                for (name, ff) in [("before", &before), ("after", &f)] {
+                    let rv = ff.rivers_at(river_q, &p.settings.wear);
+                    let im = panel(ff, Panel::Relief, &rv, 4);
+                    let s = 4 * frame.fine;
+                    let mut c = Image::new((x1 - x0) * s, (y1 - y0) * s + 30, [255, 255, 255]);
+                    for y in 0..(y1 - y0) * s {
+                        for x in 0..(x1 - x0) * s {
+                            c.set(x, y + 30, im.get(x0 * s + x, y0 * s + y));
+                        }
+                    }
+                    let cuts = if name == "before" { "stage 5a's cuts" } else { "stage 5a2's cuts" };
+                    c.text(6, 6, &format!("seed {seed}, cells {x0}-{x1} across, {y0}-{y1} down, {cuts}"), 2, [0, 0, 0]);
+                    c.save(&o.join(format!("zoom-{seed:02}-{name}.png"))).unwrap();
+                }
+            }
+            if atlas.is_some() {
+                atlas_panels.push((seed, panel(&f, Panel::Relief, &rivers, 1)));
+            }
+        }
+    }
+    if let (Some(o), Some(name)) = (&out, &atlas) {
+        if atlas_panels.is_empty() {
+            return;
+        }
+        let (pw, ph) = (atlas_panels[0].1.w, atlas_panels[0].1.h);
+        let cols = 4;
+        let rows = atlas_panels.len().div_ceil(cols);
+        let mut img = Image::new(cols * (pw + 12) + 12, rows * (ph + 30) + 40, [255, 255, 255]);
+        img.text(12, 8, &format!("the played areas, north up, {} by {} km, relief and rivers from {river_q} m3/s, the frontier dark", frame.w_km(), frame.h_km()), 2, [0, 0, 0]);
+        for (i, (seed, im)) in atlas_panels.iter().enumerate() {
+            let (x, y) = (12 + (i % cols) * (pw + 12), 40 + (i / cols) * (ph + 30));
+            img.text(x, y, &format!("seed {seed}"), 2, [0, 0, 0]);
+            img.blit(im, x, y + 20);
+        }
+        img.save(&o.join(name)).unwrap();
+    }
+}
+
+/// How many of a field's nodes are above 0, above 50 m, and the most.
+fn spread(v: &[f32]) -> (usize, usize, f32) {
+    let on: Vec<f32> = v.iter().copied().filter(|&x| x > 0.0).collect();
+    (on.len(), on.iter().filter(|&&x| x > 50.0).count(), on.iter().copied().fold(0.0, f32::max))
+}
+
+/// The rules for cutting the planet's ways in, side by side on one area.
+fn compare(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame: &Frame, seed: u64) {
+    let rules = [
+        ("5a: the line", Cuts::STAGE_5A),
+        ("the chain, any depth", Cuts { reread: false, deepest_m: f64::INFINITY, ..Cuts::DEFAULT }),
+        ("the chain, read again, any depth", Cuts { reread: true, deepest_m: f64::INFINITY, ..Cuts::DEFAULT }),
+        ("the chain, 50 m at most", Cuts { reread: false, ..Cuts::DEFAULT }),
+        ("the chain, read again, 50 m at most (5a2)", Cuts::DEFAULT),
+    ];
+    println!("seed {seed}: rule | s | faults | cut nodes, over 50 m, deepest | read again, over 50 m, most | lowered in all, over 50 m, most | raised, most | rivers within 10%, follow");
+    for (name, c) in rules {
+        let t = Instant::now();
+        let f = flat::hand_over_with(p, w, ar, frame, c);
+        let s = t.elapsed().as_secs_f64();
+        let k = flat::kept(w, &f);
+        let all: Vec<f32> = f.cut_m.iter().zip(&f.reread_m).map(|(a, b)| a + b).collect();
+        let (c0, c1, c2) = spread(&f.cut_m);
+        let (r0, r1, r2) = spread(&f.reread_m);
+        let (a0, a1, a2) = spread(&all);
+        println!(
+            "  {name} | {s:.2} | {} | {c0}, {c1}, {c2:.0} | {r0}, {r1}, {r2:.0} | {a0}, {a1}, {a2:.0} | {}, {:.1} | {:.3}, {:.3}",
+            f.faults().len(),
+            f.raised.0,
+            f.raised.1,
+            k.rivers.1,
+            k.follows
+        );
+        // the deepest: how the planet stands about the cell under the node's middle
+        let mut deep: Vec<(f32, usize)> = all.iter().enumerate().filter(|v| *v.1 > 50.0).map(|(i, &v)| (v, i)).collect();
+        deep.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for &(v, kk) in deep.iter().take(3) {
+            let dx = f.frame.dx_m() / 1000.0;
+            let a = w.grid.cell_of(f.point(((kk % f.fw) as f64 + 0.5) * dx, ((kk / f.fw) as f64 + 0.5) * dx));
+            let s = w.water.surface[a];
+            let low = w.grid.neighbours(a).all().iter().map(|&d| w.water.surface[d as usize]).fold(f64::INFINITY, f64::min);
+            println!("    node ({}, {}) lowered {v:.0} m: its cell's water {s:.0} m, the lowest of its eight neighbours' {low:.0} m (a fall of {:.0} m in one cell)", kk % f.fw, kk / f.fw, s - low);
+        }
+        for (nodes, most, bbox, edge) in raised_pieces(w, &f).iter().take(2) {
+            println!("    raised: a piece of {nodes} nodes, up to {most:.1} m, nodes {bbox:?}{}", if *edge { ", at the frame's edge" } else { "" });
         }
     }
 }
@@ -307,9 +435,19 @@ enum Panel {
     Climate,
 }
 
-/// One panel of the area as the core would see it.
-fn panel(f: &Flat, show: Panel) -> Image {
-    let (wpx, hpx) = (f.fw * PX, f.fh * PX);
+/// A Köppen class's colour: the usual (Beck and others 2018), but savanna
+/// (Aw), which is near alike the continental Dfb there, in violet.
+fn koppen_colour(k: isostate_globe::Koppen) -> [u8; 3] {
+    if k == isostate_globe::Koppen::Aw { [120, 60, 200] } else { k.colour() }
+}
+
+/// The frontier's colour on land: the wilderness the game does not enter.
+const FRONTIER: [u8; 3] = [96, 72, 52];
+
+/// One panel of the area as the core would see it, its rivers `rivers`, at
+/// `px` pixels a node.
+fn panel(f: &Flat, show: Panel, rivers: &[flat::River], px: usize) -> Image {
+    let (wpx, hpx) = (f.fw * px, f.fh * px);
     let mut img = Image::new(wpx, hpx, [0, 0, 0]);
     let dx = f.frame.dx_m();
     let shade = |k: usize| -> f64 {
@@ -354,13 +492,13 @@ fn panel(f: &Flat, show: Panel) -> Image {
                 }
                 Panel::Climate => {
                     let c = (j / f.frame.fine) * f.frame.w + i / f.frame.fine;
-                    f.koppen[c].colour().map(|v| (v as f64 * (0.8 + 0.2 * s)).clamp(0.0, 255.0) as u8)
+                    koppen_colour(f.koppen[c]).map(|v| (v as f64 * (0.8 + 0.2 * s)).clamp(0.0, 255.0) as u8)
                 }
             }
         };
-        for dy in 0..PX {
-            for dx in 0..PX {
-                img.set(i * PX + dx, j * PX + dy, col);
+        for dy in 0..px {
+            for dx in 0..px {
+                img.set(i * px + dx, j * px + dy, col);
             }
         }
     }
@@ -368,34 +506,80 @@ fn panel(f: &Flat, show: Panel) -> Image {
         // rivers, at the core's drawing width (11 Q^0.5 m, 2.75 times the
         // planet's 4 Q^0.5), smallest first
         let mut segs: Vec<(f64, f64, f64, f64, f64, f32)> = Vec::new();
-        for r in &f.rivers {
+        for r in rivers {
             for i in 1..r.x.len() {
                 segs.push((r.x[i - 1] as f64, r.y[i - 1] as f64, r.x[i] as f64, r.y[i] as f64, r.q[i - 1] as f64, r.width_m[i - 1]));
             }
         }
         segs.sort_by(|a, b| a.4.total_cmp(&b.4));
-        let cpx = (f.frame.fine * PX) as f64;
+        let cpx = (f.frame.fine * px) as f64;
         let m_px = f.frame.cell_m / cpx;
         for (x0, y0, x1, y1, q, wm) in segs {
-            let px = (wm as f64 * 2.75 / m_px).round().clamp(1.0, 7.0) as usize;
+            let wpx = (wm as f64 * 2.75 / m_px).round().clamp(1.0, 7.0 * px as f64 / PX as f64) as usize;
             let col = if show == Panel::Rock { [40, 70, 160] } else { river_colour(q) };
-            img.line(x0 * cpx, y0 * cpx, x1 * cpx, y1 * cpx, px, col);
+            img.line(x0 * cpx, y0 * cpx, x1 * cpx, y1 * cpx, wpx, col);
         }
     }
+    frontier(f, &mut img, px);
     img
 }
 
+/// The frontier drawn over a panel: a dark band along the edge where it is
+/// land, and a mark where water runs in (green) or out (red), sized by what it
+/// carries; only what carries 0.3 m³/s or more, the core's least stream.
+fn frontier(f: &Flat, img: &mut Image, px: usize) {
+    let fr = &f.frontier;
+    let band = (2 * px).max(2);
+    for (e, &k) in fr.nodes.iter().enumerate() {
+        if fr.kind[e] != flat::EDGE_LAND {
+            continue;
+        }
+        let (i, j) = (k as usize % f.fw, k as usize / f.fw);
+        // the band lies along the edge the node is on, dashed every 4 nodes
+        if (i + j) / 4 % 2 == 1 {
+            continue;
+        }
+        let (x0, y0) = (i * px, j * px);
+        for dy in 0..px {
+            for dx in 0..px {
+                let (x, y) = (x0 + dx, y0 + dy);
+                for t in 0..band {
+                    let (xx, yy) = if j == 0 { (x, t) } else if j + 1 == f.fh { (x, img.h - 1 - t) } else if i == 0 { (t, y) } else { (img.w - 1 - t, y) };
+                    img.set(xx.min(img.w - 1), yy.min(img.h - 1), FRONTIER);
+                }
+            }
+        }
+    }
+    let mark = |img: &mut Image, c: &flat::Crossing, col: [u8; 3]| {
+        if c.q < 0.3 {
+            return;
+        }
+        let e = fr.nodes[c.edge as usize] as usize;
+        let (i, j) = (e % f.fw, e / f.fw);
+        let s = ((3.0 + 3.0 * (c.q as f64).log10().max(0.0)) * px as f64) as usize;
+        let (cx, cy) = (i * px + px / 2, j * px + px / 2);
+        img.rect(cx as isize - s as isize / 2, cy as isize - s as isize / 2, s, s, [255, 255, 255]);
+        img.rect(cx as isize - s as isize / 2 + 1, cy as isize - s as isize / 2 + 1, s.saturating_sub(2), s.saturating_sub(2), col);
+    };
+    for c in &fr.inflow {
+        mark(img, c, [40, 160, 70]);
+    }
+    for c in &fr.outflow {
+        mark(img, c, [200, 50, 40]);
+    }
+}
+
 /// The four panels of one seed's area, with titles and keys.
-fn sheet(_w: &Worn, f: &Flat, seed: u64) -> Image {
+fn sheet(f: &Flat, rivers: &[flat::River], river_q: f32, seed: u64) -> Image {
     let panels = [(Panel::Relief, "relief, rivers and lakes"), (Panel::Rock, "the core's seven rocks"), (Panel::Riches, "coal (black) and iron (red) within 300 m"), (Panel::Climate, "koppen classes by cell")];
-    let imgs: Vec<Image> = panels.iter().map(|&(p, _)| panel(f, p)).collect();
+    let imgs: Vec<Image> = panels.iter().map(|&(p, _)| panel(f, p, rivers, PX)).collect();
     let (pw, ph) = (imgs[0].w, imgs[0].h);
     let head = 64;
     let key = 40;
     let mut img = Image::new(2 * pw + 30, 2 * (ph + head + key) + 50, [255, 255, 255]);
     let north = if f.north.0 < 0.0 { "north to the left" } else { "north up" };
-    img.text(10, 8, &format!("seed {seed}: the played area as the core would see it, 120 by 84 cells of 2 km, nodes of 500 m, {north}"), 3, [0, 0, 0]);
-    img.text(10, 32, &format!("area at {:.1},{:.1}. 8 pixels a cell, as the core's land_picture", f.area.lat.to_degrees(), f.area.lon.to_degrees()), 2, [60, 60, 60]);
+    img.text(10, 8, &format!("seed {seed}: the played area as the core would see it, {} by {} cells of 2 km, {north}", f.frame.w, f.frame.h), 3, [0, 0, 0]);
+    img.text(10, 32, &format!("area at {:.1},{:.1}. 8 pixels a cell. rivers from {river_q} m3/s", f.area.lat.to_degrees(), f.area.lon.to_degrees()), 2, [60, 60, 60]);
     for (n, im) in imgs.iter().enumerate() {
         let (x, y) = ((n % 2) * (pw + 10) + 10, 50 + (n / 2) * (ph + head + key));
         img.text(x, y + 30, panels[n].1, 3, [0, 0, 0]);
@@ -403,6 +587,14 @@ fn sheet(_w: &Worn, f: &Flat, seed: u64) -> Image {
         // a key under the panel
         let ky = y + head + ph + 8;
         match panels[n].0 {
+            Panel::Relief => {
+                img.rect(x as isize, ky as isize, 18, 18, FRONTIER);
+                img.text(x + 22, ky + 3, "frontier", 2, [0, 0, 0]);
+                img.rect(x as isize + 110, ky as isize, 18, 18, [40, 160, 70]);
+                img.text(x + 132, ky + 3, "water in", 2, [0, 0, 0]);
+                img.rect(x as isize + 220, ky as isize, 18, 18, [200, 50, 40]);
+                img.text(x + 242, ky + 3, "water out", 2, [0, 0, 0]);
+            }
             Panel::Rock => {
                 let mut kx = x;
                 for (i, c) in ROCKS.iter().enumerate() {
@@ -423,7 +615,7 @@ fn sheet(_w: &Worn, f: &Flat, seed: u64) -> Image {
                 seen.sort_by_key(|k| *k as u8);
                 let mut kx = x;
                 for k in seen {
-                    img.rect(kx as isize, ky as isize, 18, 18, k.colour());
+                    img.rect(kx as isize, ky as isize, 18, 18, koppen_colour(k));
                     img.text(kx + 22, ky + 3, k.name(), 2, [0, 0, 0]);
                     kx += 22 + k.name().len() * 8 + 14;
                 }
