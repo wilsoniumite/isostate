@@ -1435,3 +1435,44 @@ In `.claude/night/shots/go/globe-5c1/`: `globe-1.png` to `globe-8.png` (the eigh
 ### For 5c2
 
 The globe the default, and the checks and the gate moved onto globe areas: the gate's areas chosen by what they cover, the golden hashes of both starts taken again on them, the written check's bands read on them. With that: the coal scale looked at, now that coal runs 1.6 times the island's; the planet's relief inside a cell looked at before hills are half the land; and the catalogue of living things reading `globeland::season`.
+
+## The globe's water in the game
+
+Tried in the game on the one ground (the water and ground's stage 1), the globe's water had four faults: round pools of sea in the land, many waterfalls, rivers stopping short of the map's edge, and rivers drawn as beads from the middle distance. Each was measured on planets 1 to 8 (the game's settings, `globe=1`) beside islands 7, 2 and 3, by two probes: `cargo run --profile work -p isostate-core --example globe_water -- 1-8` (the core's water) and the viewer's ignored test `globe_water` (newland/globe_water_tests.rs; the white water as drawn). Every change in the core is on the globe's path only: the island's path is the same to the bit.
+
+### Pools of sea
+
+- **The fault.** Pieces of the drawing's sea that reach no open water: 1, 8, 0, 2, 4, 5, 0 and 4 on planets 1 to 8, of 32, 250, 0, 4, 11, 29, 0 and 1,540 nodes; planet 8's largest 1,115 nodes (279 km²). Every node of them was the planet's own sea; none was land under the tide.
+- **The cause.** The planet's `Worn::sea` is every node at or under sea level when it is sampled up, joined to the ocean or not. A hollow of the planet's ground below sea level is kept as sea, and the drawing fills it at sea level, a round pit of salt water in the land.
+- **The mend** (`globeland::Mended`, `pockets`). The area's sea is flooded from the map's edge, corner to corner, as the drawing's is; what the flood does not reach is a closed lake at the height of the ground round it (the lowest of its dry neighbours, never under the sea), its own outlet none and its water fresh. 0 pools are left on every planet, and 1, 8, 0, 2, 4, 5, 0 and 4 lakes are made of them. Planet 8's are a pond of a node at 5.7 m, 55 m deep; one of two nodes at 2.9 m; and two big lakes, 105 km² at 0 m (134 m deep) and 279 km² at 0.1 m.
+- **The drawing.** A lake in a deep pit was drawn as a dry pit with a small pond at its bottom: the one ground put a lake's smooth shore halfway between a lake node and the dry node beside it, and with 55 m between them that was halfway up the pit's side. A lake's shore now stands where the ground between the two nodes meets the lake's level (one_ground.rs `shore_reach`), so the pit is filled to its rim. The islands' lakes move out to their rims by a few metres (`i7/lake-before.png` and `lake-after.png`).
+
+### Waterfalls
+
+- **The fault.** The viewer drew 27, 58, 36, 16, 25, 131, 3 and 101 falls on planets 1 to 8, against 4 on island 7, 4 on island 2 and 4 on island 3; 15, 27, 12, 6, 24, 31, 3 and 32 of them at a river's mouth.
+- **The causes.** Two, one in each place.
+  - In the viewer, white water was judged in the drawn heights. The drawing stretches the first metre and a half above the sea (`units`), so a river's last half metre into the sea was steep there and drawn as a fall: island 7's three falls at its mouths were drops of 0.2 to 1.1 m, island 3's four all under a metre. White water is now judged in metres (rivers.rs `drop_and_run`): 4 m or more, falling more than one in eight.
+  - In the core, a river's last point on the land stood at its node's fill while the sea's point is at 0: rivers met the sea from up to 21, 29, 1, 38, 3, 5, 2 and 4 m. The last 2 km of a river that reaches the sea are now eased down to the sea's level (`globeland::to_the_sea`, the ground cut under them): no river stands more than 2.5 m above the sea within 250 m of its mouth on any planet, and a river joining another is eased to the main's lowered level.
+- **Rapids.** A stretch falling more gently than one in three is drawn as rapids, short broken patches of white down the water, and only a steeper one as a waterfall's sheet (rivers.rs `rapids`, `sheer`). The planet's highland streams are steep: what was a white streak across a river in the middle of a slope is broken water down it.
+- **After.** White water on planets 1 to 8: 12, 31, 24, 10, 1, 101, 0 and 70, of them falls 0, 0, 1, 0, 0, 5, 0 and 6 and the rest rapids; at a mouth none but one on planet 8. Island 7 keeps 1, its 62 m fall over 161 m (39 per cent); island 2 keeps its 3 (206 to 270 m); island 3 has none. Island 7's other three were the shore's stretch, not falls. The core's steps of 4 m or more between neighbouring points are as many as before (1,279 against 1,296 on planet 1, 7,228 against 7,244 on planet 8): the planet's ground is steep, and they are its slopes, not faults of the hand-over. Steps flat for a kilometre either side, the mark of a hand-over fault, are 1, 3, 0, 0, 0, 4, 0 and 2: too few to mend where the levels are laid, and left.
+
+### Rivers to the map's edge
+
+- **The fault.** Every river that runs out across the frontier stopped 250 m short of the map's edge, and those coming in began 250 to 750 m inside it: a river leaving the map ended in a dark round pool with a mud rim.
+- **The cause.** The core's line of a river that ends on the land ends at its last node's middle, and one coming in starts at its first.
+- **The mend** (`globeland::to_the_edge`). A river whose last node lies where the planet's water leaves the map gets a last point on the map's edge, its level falling on as its last 500 m fell; one whose first node takes the planet's inflow gets a first point on the edge, its level rising as its first 500 m rose. Out and in: 14 and 8, 11 and 14, 17 and 6, 28 and 8, 9 and 10, 26 and 17, 10 and 8, 21 and 6 rivers, every one now 0 m from the edge. Their water and their far thread run to the edge with them, and beyond it is the sea's sheet, so the water reads as going on. No skirt was needed.
+
+### Banks from the middle distance
+
+The reeds along a river are drawn as clumps a few tens of metres across; from the middle distance on they were a string of pale beads either side of a narrow river. They now fade out as their band narrows to a few pixels (terrain.wesl `beds_and_banks`), and the bank there is the mud's even line (`i7/confluence-mid-before.png`, `-after.png`).
+
+### Checks
+
+`tests/globeland.rs` on the small planet: no node of sea that does not reach the open sea; every river that runs out across the frontier or comes in over it at the map's edge; no point of a river within 250 m of the sea more than 3 m above it. With the globe off nothing changes: the core's tests, both gate sweeps 0 facts differing, the golden hashes unmoved.
+
+### What is left
+
+- **The walls by Halsea.** The sea's narrow inlets by Halsea seemed to stand above the ground beside them. They are sea joined to the open sea, at its level; what reads as a wall is the inlet's steep underwater side seen through the clear sea from a low view (from above it is a band of shallows). The planet's sea floor drops tens of metres within a node of the shore. Not mended: the sea's water could be read as deeper, or a narrow inlet's floor laid gentler.
+- A river carried to the edge turns at its last node straight for the nearest edge, an elbow of up to 250 m.
+- A lake made of a pocket has no outlet: the planet's water that filled it goes nowhere on the map.
+- The one ground's water leans more than a metre across a triangle at 9,819 of planet 8's 128,530 (the steep mountain streams, and a few at mouths): listed by the ignored test `leaning_water`.
