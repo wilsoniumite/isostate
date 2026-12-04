@@ -38,6 +38,7 @@ use rayon::prelude::*;
 
 use crate::Settings;
 use crate::climate::{self, Climate, Glacial, Past};
+use crate::rock::{self, Columns};
 use crate::grid::{Grid, V3, add, angle, cross, dot, norm, scale, unit};
 use crate::noise::{Stream, fbm, stream, warp};
 
@@ -117,7 +118,7 @@ impl What {
     }
 }
 
-/// One era of a cell's past: four bytes.
+/// One era of a cell's past: five bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(C)]
 pub struct Era {
@@ -131,9 +132,15 @@ pub struct Era {
     /// Köppen group, a dry mark, ice, and whether it lay under the sea. Crust
     /// not made yet has the open sea's at the latitude it was made at.
     pub climate: Past,
+    /// Crust the era added here, by arcs, collisions and hotspots, in quarter
+    /// km (at most 63.75 km): how much an era's mark weighs (stage 3).
+    pub gain_qkm: u8,
 }
 
 pub const UNSET: i8 = i8::MIN;
+
+/// A record not written yet.
+const BLANK: Era = Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET, gain_qkm: 0 };
 
 /// What kind of boundary a cell stands on today, by the plates' motions there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -197,6 +204,8 @@ struct Crust {
     thick: Vec<f32>,
     /// What has happened to it so far this era.
     what: Vec<What>,
+    /// Crust added so far this era by arcs, collisions and hotspots, km.
+    gain: Vec<f32>,
     /// Where the crust was made or stood at the start: the noise that roughens
     /// the land is read there, so that it moves with the crust.
     origin: Vec<[f32; 3]>,
@@ -233,6 +242,8 @@ pub struct Planet {
     pub climate: Climate,
     /// The glacial maximum's climate and ice, on the same grid.
     pub glacial: Glacial,
+    /// Every cell's column of rock, laid era by era (stage 3).
+    pub rock: Columns,
 }
 
 /// A rotation as a matrix: by angle `t * |w|` about `w`.
@@ -373,6 +384,8 @@ struct World<'a> {
     trench_cells: Vec<u32>,
     trench_plate: Vec<u16>,
     arc_now: Vec<f32>,
+    /// The volcanoes' peaks the last heights left out, m (empty at `volcano` 0).
+    peaks: Vec<f32>,
     noise_seed: u64,
     split_seed: u64,
     log: Vec<EraLog>,
@@ -495,8 +508,9 @@ impl<'a> World<'a> {
             born: (0..n).into_par_iter().map(|c| old.born[pick(c)]).collect(),
             thick: (0..n).into_par_iter().map(|c| old.thick[pick(c)]).collect(),
             what: (0..n).into_par_iter().map(|c| old.what[pick(c)]).collect(),
+            gain: (0..n).into_par_iter().map(|c| old.gain[pick(c)]).collect(),
             origin: (0..n).into_par_iter().map(|c| old.origin[pick(c)]).collect(),
-            past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }; n * e],
+            past: vec![BLANK; n * e],
         };
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
@@ -600,6 +614,7 @@ impl<'a> World<'a> {
                         new.born[gu] = new.born[tu];
                         new.thick[gu] = th;
                         new.what[gu] = new.what[tu].over(What::Rift);
+                        new.gain[gu] = new.gain[tu];
                         new.origin[gu] = new.origin[tu];
                         let (src, dst) = (tu * e, gu * e);
                         new.past.copy_within(src..src + e, dst);
@@ -612,12 +627,13 @@ impl<'a> World<'a> {
                         new.born[gu] = t_now as f32;
                         new.thick[gu] = 7.0;
                         new.what[gu] = What::Ridge;
+                        new.gain[gu] = 0.0;
                         new.origin[gu] = f3(p);
                         for k in 0..e {
                             new.past[gu * e + k] = if k < era {
-                                Era { lat, what: What::Unmade, height_hm: -40, climate: self.sea_climate[k][(lat as i32 + 90).clamp(0, 180) as usize] }
+                                Era { lat, what: What::Unmade, height_hm: -40, climate: self.sea_climate[k][(lat as i32 + 90).clamp(0, 180) as usize], gain_qkm: 0 }
                             } else {
-                                Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }
+                                BLANK
                             };
                         }
                         log.new_ocean_km2 += a;
@@ -670,7 +686,9 @@ impl<'a> World<'a> {
                 let s = self.reach.from[cu] as usize;
                 let w = bw(self.reach.dist[cu]);
                 let add = belt_vol[s] * w / wsum[s].max(1e-9);
-                self.crust.thick[cu] = (self.crust.thick[cu] + add as f32).min(65.0);
+                let was = self.crust.thick[cu];
+                self.crust.thick[cu] = (was + add as f32).min(65.0);
+                self.crust.gain[cu] += (self.crust.thick[cu] - was).max(0.0);
                 if w > 0.3 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Collision);
                 }
@@ -696,7 +714,9 @@ impl<'a> World<'a> {
                 let w = aw(d);
                 let add = (trench_area[s] * self.s.arc_yield_km * w / wsum[s].max(1e-9)) as f32;
                 let cap: f32 = if self.crust.kind[cu] == Kind::Ocean { 28.0 } else { 70.0 };
-                self.crust.thick[cu] = (self.crust.thick[cu] + add).min(cap.max(self.crust.thick[cu]));
+                let was = self.crust.thick[cu];
+                self.crust.thick[cu] = (was + add).min(cap.max(was));
+                self.crust.gain[cu] += self.crust.thick[cu] - was;
                 self.arc_now[cu] = self.arc_now[cu].max(w as f32);
                 if w > 0.5 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Arc);
@@ -723,6 +743,7 @@ impl<'a> World<'a> {
                 let t = self.crust.thick[cu];
                 if t < cap {
                     self.crust.thick[cu] = (t + (self.s.hotspot_km_per_era * dt * w) as f32).min(cap);
+                    self.crust.gain[cu] += self.crust.thick[cu] - t;
                 }
                 if w > 0.3 {
                     self.crust.what[cu] = self.crust.what[cu].over(What::Hotspot);
@@ -879,6 +900,30 @@ impl<'a> World<'a> {
             }
         }
         let smooth = blur(&self.grid, &raw, 12.0);
+        // volcanoes on the ocean floor: the smoothing spreads a pile of
+        // volcanic crust (a hotspot's chain, an island arc) into a low swell;
+        // `volcano` gives it back its peaks (`peaks`), clumped by noise that
+        // moves with the crust, so that a chain stands up as islands with gaps
+        self.peaks = if self.s.volcano > 0.0 {
+            let c = &self.crust;
+            let pile: Vec<f32> = (0..n).into_par_iter().map(|i| if c.kind[i] == Kind::Continent { 0.0 } else { (c.thick[i] - 7.0).clamp(0.0, 21.0) * 350.0 }).collect();
+            let spread = blur(&self.grid, &pile, 12.0);
+            let (rk, seed, volcano) = (self.s.radius_km, self.noise_seed, self.s.volcano);
+            let origin = &c.origin;
+            (0..n)
+                .into_par_iter()
+                .map(|i| {
+                    let sharp = (pile[i] - spread[i]).clamp(0.0, PEAK_M);
+                    if sharp <= 0.0 {
+                        return 0.0;
+                    }
+                    let clump = 0.5 + 0.5 * fbm(d3(origin[i]), rk, 45.0, seed ^ 0x5EA, 3, 0.5);
+                    (volcano * 2.0 * smoothstep(0.35, 0.75, clump)) as f32 * sharp
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let rk = self.s.radius_km;
         let seed = self.noise_seed;
         let swell = self.s.swell_m;
@@ -895,6 +940,22 @@ impl<'a> World<'a> {
             .collect()
     }
 
+    /// The sea's level for this era's heights, set before the volcanoes'
+    /// peaks are put on, and the heights with the peaks put on the sea floor:
+    /// the islands stand up out of the sea and the continents keep their
+    /// coasts, so the land is a little more than `land_share`.
+    fn sea_and_peaks(&self, h: &mut [f32]) -> f32 {
+        let sea = sea_level(&self.grid, h, self.s.land_share);
+        if !self.peaks.is_empty() {
+            h.par_iter_mut().zip(self.peaks.par_iter()).for_each(|(v, &p)| {
+                if *v < sea {
+                    *v = (*v + p).min(sea + ISLAND_TOP_M);
+                }
+            });
+        }
+        sea
+    }
+
     fn frame(&self, fg: &Grid, h: &[f32], sea: f32) -> Frame {
         let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
         let (height_m, plate) = if fg.n == self.grid.n {
@@ -906,6 +967,17 @@ impl<'a> World<'a> {
         };
         Frame { height_m, plate }
     }
+}
+
+/// The most a volcano's peak stands above the smoothed sea floor, m (before the
+/// clumping, which may double it), and the highest an island so made stands
+/// above the sea.
+const PEAK_M: f32 = 3000.0;
+const ISLAND_TOP_M: f32 = 2500.0;
+
+fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// The sea's level that leaves `share` of the surface dry.
@@ -1050,8 +1122,9 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             .map(|c| if score[c] < cut { (34.0 + 5.0 * fbm(grid.centre(c), rk, 250.0, tseed ^ 2, 3, 0.5)) as f32 } else { 7.0 })
             .collect(),
         what: vec![What::Nothing; n],
+        gain: vec![0.0; n],
         origin: (0..n).map(|c| f3(grid.centre(c))).collect(),
-        past: vec![Era { lat: UNSET, what: What::Nothing, height_hm: 0, climate: Past::UNSET }; n * e],
+        past: vec![BLANK; n * e],
     };
 
     // the motions: mostly away from the supercontinent the plate is nearest
@@ -1074,6 +1147,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         trench_cells: Vec::new(),
         trench_plate: Vec::new(),
         arc_now: vec![0.0; n],
+        peaks: Vec::new(),
         noise_seed,
         split_seed,
         log: vec![EraLog::default(); e],
@@ -1094,8 +1168,8 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let fg = Grid::new(s.n.min(256), rk);
     let mut frames = Vec::new();
     {
-        let h = w.heights(0.0);
-        let sea = sea_level(&w.grid, &h, s.land_share);
+        let mut h = w.heights(0.0);
+        let sea = w.sea_and_peaks(&mut h);
         frames.push(w.frame(&fg, &h, sea));
     }
 
@@ -1164,8 +1238,8 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         w.log[era].floating_share = w.continent_areas().iter().sum::<f64>() / w.grid.total_area_km2();
         // the end of an era: write it into every cell's past
         let t_end = (era + 1) as f64 * s.era_myr;
-        let h = w.heights(t_end);
-        let sea = sea_level(&w.grid, &h, s.land_share);
+        let mut h = w.heights(t_end);
+        let sea = w.sea_and_peaks(&mut h);
         w.log[era].sea_m = sea as f64;
         let last = era + 1 == e;
         let (cg, map) = if last { (&today_grid, &to_today) } else { (&era_grid, &to_era) };
@@ -1176,6 +1250,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             let grid = &w.grid;
             let crust = &mut w.crust;
             let whats = &crust.what;
+            let gains = &crust.gain;
             let kinds = &crust.kind;
             let clim = &clim;
             crust.past.par_chunks_mut(e).enumerate().for_each(|(c, past)| {
@@ -1187,9 +1262,11 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let p = grid.centre(c);
                 let k = map[c] as usize;
                 let climate = Past::new(clim.koppen[k], clim.ice[k] && rel > 0.0, rel <= 0.0);
-                past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate };
+                let gain_qkm = (gains[c] * 4.0).round().clamp(0.0, 255.0) as u8;
+                past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate, gain_qkm };
             });
             crust.what.iter_mut().for_each(|v| *v = What::Nothing);
+            crust.gain.iter_mut().for_each(|v| *v = 0.0);
         }
         frames.push(w.frame(&fg, &h, sea));
         era_climates.push(EraClimate::of(&clim));
@@ -1222,6 +1299,10 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let height_m: Vec<f32> = h_today.iter().map(|&v| v - sea_today).collect();
     let boundary = boundaries(&w);
     let age_myr: Vec<f32> = w.crust.born.iter().map(|&b| total_myr as f32 - b).collect();
+    // the rock, laid era by era from every cell's past
+    let warmth_c: Vec<f32> = warmth.iter().map(|&v| (v + s.climate.warmth_c) as f32).collect();
+    let rock_seed = stream(seed, 8).seed();
+    let rock = rock::columns(&grid, &w.crust.past, e, &w.crust.kind, &w.crust.born, &w.crust.origin, &height_m, &warmth_c, s.era_myr, rock_seed, &s.rock);
     Planet {
         seed,
         settings: s.clone(),
@@ -1242,6 +1323,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         era_climates,
         climate,
         glacial,
+        rock,
     }
 }
 
@@ -1478,7 +1560,24 @@ impl Planet {
         self.grid.sample(&self.height_m, p)
     }
 
-    /// A fingerprint of everything the planet holds, to tell two planets apart.
+    /// A fingerprint of stage 3: the crust each era added, and every column.
+    pub fn rock_fingerprint(&self) -> u64 {
+        let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+        let mut eat = |bytes: &[u8]| {
+            for &b in bytes {
+                h ^= b as u64;
+                h = h.wrapping_mul(0x0100_0000_01B3);
+            }
+        };
+        for r in &self.past {
+            eat(&[r.gain_qkm]);
+        }
+        self.rock.eat(&mut eat);
+        h
+    }
+
+    /// A fingerprint of everything stages 1 and 2 hold, to tell two planets
+    /// apart (`rock_fingerprint` holds stage 3's).
     pub fn fingerprint(&self) -> u64 {
         let mut h: u64 = 0xCBF2_9CE4_8422_2325;
         let mut eat = |bytes: &[u8]| {

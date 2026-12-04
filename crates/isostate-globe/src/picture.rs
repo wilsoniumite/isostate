@@ -581,3 +581,68 @@ pub fn koppen_map(p: &Planet, c: &Climate, w: usize, h: usize) -> Image {
     }
     img
 }
+
+/// Earth's colours for its geological periods (the International Commission
+/// on Stratigraphy's), by the age the rock was laid, Myr ago.
+pub fn age_colour(myr: f64) -> [u8; 3] {
+    const T: [(f64, [u8; 3]); 13] = [
+        (2.6, [249, 249, 127]),
+        (23.0, [255, 230, 25]),
+        (66.0, [253, 154, 82]),
+        (145.0, [127, 198, 78]),
+        (201.0, [52, 178, 201]),
+        (252.0, [129, 43, 146]),
+        (299.0, [240, 64, 40]),
+        (359.0, [103, 165, 153]),
+        (419.0, [203, 140, 55]),
+        (444.0, [179, 225, 182]),
+        (485.0, [0, 146, 112]),
+        (539.0, [127, 160, 86]),
+        (f64::INFINITY, [247, 53, 99]),
+    ];
+    T.iter().find(|v| myr < v.0).map_or([247, 53, 99], |v| v.1)
+}
+
+/// A layer's colour on a geological map: sediment by the age it was laid, in
+/// Earth's colours for the same age (an era of the record ending today is
+/// the same number of Myr ago as on Earth), a little darker for coal
+/// measures, paler for evaporite, greyer for tillite, bluer for limestone and
+/// chalk; igneous and metamorphic rock by kind.
+pub fn geology_colour(l: &crate::rock::Layer, eras: usize, era_myr: f64) -> [u8; 3] {
+    use crate::rock::Rock::*;
+    let mix = |a: [u8; 3], b: [f64; 3], t: f64| -> [u8; 3] { to_u8([a[0] as f64 * (1.0 - t) + b[0] * t, a[1] as f64 * (1.0 - t) + b[1] * t, a[2] as f64 * (1.0 - t) + b[2] * t]) };
+    let age = if l.era == 0 { 1.0e9 } else { (eras as f64 - l.era as f64 + 0.5) * era_myr };
+    let base = age_colour(age);
+    match l.rock {
+        Gneiss => [214, 128, 150],
+        Granite => [232, 64, 78],
+        Basalt => [150, 84, 70],
+        Andesite => [236, 140, 70],
+        Slate => [140, 140, 172],
+        Schist => [168, 112, 182],
+        Marble => [208, 196, 228],
+        Quartzite => [196, 176, 150],
+        Alluvium => [252, 250, 190],
+        CoalMeasures => mix(base, [30.0, 30.0, 30.0], 0.35),
+        Evaporite => mix(base, [255.0, 255.0, 255.0], 0.55),
+        Tillite => mix(base, [128.0, 128.0, 128.0], 0.5),
+        Limestone | Chalk => mix(base, [150.0, 200.0, 240.0], 0.3),
+        Sandstone | Shale | RedBeds => base,
+    }
+}
+
+/// A rich's colour on the map of riches.
+pub fn riches_colour(r: crate::rock::Rich) -> [u8; 3] {
+    use crate::rock::Rich::*;
+    match r {
+        None => [214, 210, 196],
+        Coal => [28, 28, 28],
+        Iron => [190, 70, 30],
+        Copper => [30, 170, 160],
+        Gold => [230, 190, 30],
+        LeadZinc => [90, 110, 150],
+        Tin => [150, 150, 165],
+        Salt => [240, 120, 210],
+        Oil | Gas => [110, 40, 170],
+    }
+}

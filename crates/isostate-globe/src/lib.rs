@@ -24,6 +24,7 @@ pub mod knobs;
 pub mod noise;
 pub mod picture;
 pub mod plates;
+pub mod rock;
 
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +32,7 @@ pub use grid::Grid;
 pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
 pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
+pub use rock::{Columns, Fold, Layer, Rich, Rock, Strata};
 
 /// The planet's settings. Lengths are in kilometres, times in millions of
 /// years (Myr), speeds in kilometres an era.
@@ -105,8 +107,16 @@ pub struct Settings {
     /// Crust a hotspot adds at its middle, km an era, and its half-width.
     pub hotspot_km_per_era: f64,
     pub hotspot_width_km: f64,
+    /// How much of a volcanic pile's peaks on the ocean floor (hotspot chains
+    /// and island arcs) stand above the smoothing of the heights, at its most
+    /// (twice this where the noise that clumps them is highest): 0 lets the
+    /// smoothing take them, as stages 1 and 2 had it, and few reached the
+    /// surface.
+    pub volcano: f64,
     /// The climate's settings (`climate::Sky`).
     pub climate: Sky,
+    /// The rock's settings (`rock::Strata`).
+    pub rock: Strata,
 }
 
 impl Default for Settings {
@@ -138,7 +148,9 @@ impl Default for Settings {
             swell_m: 500.0,
             hotspot_km_per_era: 30.0,
             hotspot_width_km: 20.0,
+            volcano: 1.0,
             climate: Sky::default(),
+            rock: Strata::default(),
         }
     }
 }
@@ -187,6 +199,7 @@ impl Settings {
             "swell_m" => swell_m,
             "hotspot_km_per_era" => hotspot_km_per_era,
             "hotspot_width_km" => hotspot_width_km,
+            "volcano" => volcano,
             "climate.n" => climate.n,
             "climate.era_n" => climate.era_n,
             "climate.tilt_deg" => climate.tilt_deg,
