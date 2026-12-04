@@ -205,7 +205,7 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Planet size, km | `radius_km`; below 350 km also `n`, the plates' grid, in proportion (256 at 350 km), and the land's share up to its least | 350 | 150 to 1,500 | 150: half the ball is land (the least it keeps, below), an area spans 90 degrees, a fifth of the land under ice. 1,500: many small continents, and an area crosses only 9 degrees, so one climate to a game |
 | Land, share | `land_share` (the sea's level), at least 150,000 km² | 0.30 | 0.10 to 0.90 | 0.1: scattered continents in a world ocean, more of it tropical (A 26 per cent). 0.9: the sea sinks to the old ocean floor, the land stands up to 10 km, and half of it is under ice |
 | Continents, share | `continental_share` | 0.36 | 0.05 to 0.85 | 0.05: the old continents stand as high icy plateaus among raised ocean floor. 0.85: low, flat continents and narrow seas |
-| Plates | `plates` | 7 | 2 to 30 | 2: one long continent, dry at heart (B 47). 30: many small high blocks, three fifths of the land polar |
+| Plates | `plates` | 7 | 2 to 20 | 2: one long continent, dry at heart (B 47). 20: many small high blocks, much of the land polar (at 30, three fifths) |
 | Plate speed, times | `speed_min_km` and `speed_max_km` together (50 and 140 km an era at 1) | 1 | 0.2 to 3 | 0.2: the first continents barely part. 3: they cross the ball and pile into high belts, two thirds of the land polar |
 | Age, eras of 50 Myr | `eras` | 10 | 1 to 12 | 1: the first supercontinent just broken into rafts. 12: gathered and broken again |
 | Hotspots | `hotspots` | 4 | 0 to 40 | a subtle knob: more hotspots thicken the crust they pass and shift the coasts a little |
@@ -229,6 +229,7 @@ None panicked or made a field that was not a number. What failed, and the mends:
 - **A small planet was slow,** 1.9 to 2.6 times the default: the plates' rules are in km, and on cells of 0.86 km a belt spans more than twice as many cells. Below 350 km the plates' grid shrinks with the planet, so its cells stay about 2 km (`knobs::plates_n`); a planet of 150 km is now made in 7 to 9 s.
 - **No squeeze was slow:** with Earth's distances the climate's tracers ran their cap of 400 steps a month. They now go at most once round the planet in January and half round in later months; at the default they need 159 and 76 steps of 256 and 128, so the default planet is the same to the bit.
 - **Many eras beside no squeeze** were 3.1 times the default in processor time (15 eras with every costly knob at its end). The eras end at 12: the costliest corner is then 2.6 times.
+- **Many plates beside the fastest speed** made little use of the processor's threads: 30 plates at 3 times the speed, with 12 eras and nine tenths land, took 54 s by the clock against the default's 17 (seed 12), though less processor time than the default. The plates end at 20: the same planet then takes 24 s.
 
 The shared machine stalls now and then for minutes, so a run read as slow by the clock was timed again on its own, and the costliest corners were measured by processor time. Every knob at its default leaves the settings as they were, and the default planet's fingerprint on seeds 1 to 4 is the same as before the knobs, to the bit.
 

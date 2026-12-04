@@ -187,9 +187,12 @@ pub const KNOBS: [Knob; 12] = [
         unit: "",
         low: 2.0,
         default: 7.0,
-        high: 30.0,
+        // 30 plates beside the fastest speed took 3.2 times the default's
+        // wall clock (54 s against 17, seed 12, little of it in parallel);
+        // 20 there 1.45 times
+        high: 20.0,
         whole: true,
-        ends: "2: one long continent, dry at heart; 30: many small high blocks, three fifths of the land polar",
+        ends: "2: one long continent, dry at heart; 20: many small high blocks, much of the land polar",
         read: |s| s.plates as f64,
         write: |s, v| s.plates = v as usize,
     },
