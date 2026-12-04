@@ -293,11 +293,18 @@ pub struct CourseBook {
 
 /// What finding the courses of one kind took: the links sought, the levels
 /// the builder's search carried from its squares, and the seconds on the clock.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// Its print leaves the seconds out, so two plays of one island print alike.
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Searched {
     pub links: usize,
     pub states: u64,
     pub secs: f64,
+}
+
+impl std::fmt::Debug for Searched {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Searched").field("links", &self.links).field("states", &self.states).finish()
+    }
 }
 
 /// A trunk road's course found and billed before it is built.
