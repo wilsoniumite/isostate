@@ -111,7 +111,7 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// then this holds stage 1's island under today's people, not stage 1's. Taken
 /// again the same day for the numbers the people were chosen again with (S6,
 /// commit 2).
-const STAGE_ONE_1900: &str = "61e4ef27e6482e81";
+const STAGE_ONE_1900: &str = "5ef1051b60a7716a";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {
@@ -142,6 +142,8 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // (who works by age, docs/rules/who-works.md, came after too and was played off
     // here until 4 December 2026; since, its hands are counted from 1750 with the people
     // kept by age, and its series are in the fingerprint as taken again then)
+    // (births, docs/rules/births.md, answer the living the young grew up in since 4 December
+    // 2026, which moves the people from 1750: the fingerprint was taken again then)
     // and with the lorry off (docs/rules/lorry.md), which came after: its series is in the
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;

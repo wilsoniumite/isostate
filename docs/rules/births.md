@@ -174,7 +174,9 @@ Read by nothing, for the tests by place that the study could not read
 (Boyer's richer parishes, Aksoy's dearer homes):
 
 - the series `births_y_raised`: the island's women of 15 to 44, their mean
-  `y / raised`;
+  `y / raised`, the year's figure in its twelve months; it only watches, so
+  like the ages' series it is left out of a run's fingerprint
+  (`accounts::own_series`) and a live game is sent it with the year's figures;
 - in the record (`run.bin`), a number a town a year: `town_births`, the year's
   births; `town_rent`, house rent a head in baskets, the year's mean of the
   month's rent bill over the town's people and the cost of the basket a head

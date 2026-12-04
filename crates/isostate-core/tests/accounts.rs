@@ -351,6 +351,9 @@ fn the_books_follow_what_a_player_does_between_years() {
             }
         }
         let Some(f) = founded else { continue };
+        // the same island played on through the year without the land bought, to set beside it
+        let mut without = s.clone();
+        sim::run_year(&mut without).expect("money is conserved every month");
         let mut bought = 0;
         for c in 0..s.st.N {
             if bought < 3 && s.st.catch[c] == seat as i64 && may_buy_land(&s.st, 0, c).is_ok() && buy_land(&mut s.st, &C, &s.params, 0, c).is_ok() {
@@ -358,9 +361,9 @@ fn the_books_follow_what_a_player_does_between_years() {
             }
         }
         assert!(bought > 0, "the player can buy some land around its seat");
-        done = Some((s.year, f, s.st.acct.years.last().unwrap().to_families[0].rents));
+        done = Some((s.year, f, without.st.acct.years.last().unwrap().to_families[0].rents));
     }
-    let (year, f, rents_before) = done.expect("the player could found some works at its seat in twenty years");
+    let (year, f, rents_without) = done.expect("the player could found some works at its seat in twenty years");
     let st = &s.st;
     for y in &st.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
@@ -369,7 +372,11 @@ fn the_books_follow_what_a_player_does_between_years() {
     assert_eq!(wb.years.first().map(|y| (y.year, y.owner)), Some((year, Some(0))), "it has books from its first year, in the player's name");
     assert!(wb.years.iter().any(|y| y.invest > 0.0), "and they show it being built");
     let k = (year - 1750) as usize;
-    assert!(st.acct.years[k].to_families[0].rents > rents_before, "the land's rent reaches the family in the books");
+    // against the same year without it (until 4 December 2026 against the year before, which
+    // fails where the family's other rents fall, as they did on this island in 1751 once
+    // births answered the living the young grew up in)
+    let rents = st.acct.years[k].to_families[0].rents;
+    assert!(rents > rents_without, "the land's rent reaches the family in the books: {rents} in {year}, {rents_without} without the land");
 }
 
 #[test]

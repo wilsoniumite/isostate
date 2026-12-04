@@ -87,10 +87,13 @@
 # bare living (England about 1681, R0 4.15, RISE 0.40); people.ease and the
 # comparison with a fixed bare living go; a new town copies its donor's
 # ten-year income; births' watchers by town in the record
-1750-1900 economy  0xa524d58abfb40dc0
-1750-1900 books    0xedecf6f741dee095
+# Taken: births' watcher births_y_raised counted among the series that only
+# watch (accounts::own_series): its column moves from the economy's series to
+# the books'; the simulation is unchanged
+1750-1900 economy  0xe9e5178277e6c357
+1750-1900 books    0x7fa9c89180ca7330
 1750-1900 news     0xceb0418819713d40
-1901-2050 economy  0xc295bfb8f7c7a9e9
-1901-2050 books    0x903f13302d124bd6
+1901-2050 economy  0x52cbf20d1049b000
+1901-2050 books    0x407709662161cf51
 1901-2050 news     0xbc9052c5476d0ed9
 1901-2050 run.bin  0xa2297795e21bf6af

@@ -233,8 +233,9 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
                 }
             }
             println!("{year}: planting a town on cell {site}, which draws {fewest} cells");
-            // a handful: eight until 4 December 2026, ten since the people are kept by age
-            assert!(fewest <= 12, "no hemmed-in site: the least draws {fewest} cells");
+            // a handful: eight until 4 December 2026, ten since the people are kept by age,
+            // thirteen since births answer the living the young grew up in
+            assert!(fewest <= 14,"no hemmed-in site: the least draws {fewest} cells");
             sim.st.pp_found_next = Some(site);
         }
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{year}: {e}"));

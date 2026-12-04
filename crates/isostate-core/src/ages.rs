@@ -753,9 +753,9 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("ages_children", "Children a woman", "ages", "children", n_months);
 }
 
-/// How many series of the ages the record keeps: the seventeen groups and
-/// eight more.
-pub const N_SERIES: usize = GROUPS + 8;
+/// How many series of the ages the record keeps: the seventeen groups, eight
+/// more and births' watcher (`births::add_series`, registered last).
+pub const N_SERIES: usize = GROUPS + 9;
 
 /// `ages_g00` to `ages_g16`: the series of the island's people in group `a`.
 pub fn group_name(a: usize) -> String {
@@ -818,12 +818,14 @@ fn figures(st: &mut State, C: &Content, year: i64) {
 }
 
 /// The year's figures of the rule's series, by their places, for a live
-/// game's year (`live::LiveYear::year_series`); none while it is off.
+/// game's year (`live::LiveYear::year_series`), births' watcher with them
+/// though it stands last of all the series; none while it is off.
 pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let Some(&last) = st.series.index.get("ages_children") else { return Vec::new() };
     let t = ((year - C.start_year) * 12).max(0) as usize;
     let first = st.series.index["ages_g00"];
-    (first..=last).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
+    let watcher = st.series.index.get("births_y_raised").copied();
+    (first..=last).chain(watcher).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
 }
 
 /// The years the facts are read at, with the run's last.
