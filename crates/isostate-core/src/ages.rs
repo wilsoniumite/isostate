@@ -8,10 +8,11 @@
 //! year's end, so that a pension, a school or a hand can be counted by age:
 //!
 //! - **Deaths** by group come from yearly hazards by age that fall with food
-//!   (the town's baskets a head) and with medicine. The content has no
-//!   inventions of medicine yet, so medicine is a stand-in: known by the year,
-//!   as history found it, and reached by a town as far as its food is full
-//!   (`MEDICINE`). Crowding's deaths are the played rule's, shared out by
+//!   (the town's baskets a head) and with medicine. For the watcher medicine
+//!   is a stand-in: known by the year, as history found it, and reached by a
+//!   town as far as its food is full (`MEDICINE`). With the people played it is
+//!   three ideas of the tree, each town reading what it knows of them
+//!   (`medicine`, docs/rules/medicine.md). Crowding's deaths are the played rule's, shared out by
 //!   `toll`; a dearth's are the played rule's, twice as heavy under five and
 //!   over 64.
 //! - **A fifth of each group moves up** a year; the last group is open.

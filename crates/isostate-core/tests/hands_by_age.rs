@@ -6,7 +6,8 @@
 //! to 1900, as without the rows.
 //!
 //! The runs are played on island 7 under the game's rules with six families,
-//! with `people.played` and `who_works.keep_seam` set by name. They lean on
+//! with `people.played`, `who_works.keep_seam` and `people.medicine` (off,
+//! the calendar's) set by name. They lean on
 //! no island's history: whatever the island does, a number that is never read
 //! cannot change it.
 #![allow(non_snake_case)]
@@ -21,6 +22,10 @@ fn params(start: &str, end_year: i64) -> Params {
     landfall::set_start(&mut P, start).unwrap();
     P.people.played = true;
     P.who_works.keep_seam = false;
+    // played with the calendar's medicine (docs/rules/medicine.md): the last
+    // assertion of `read_nowhere` leans on the island having a pension by its last
+    // year, which it has on the island as played before medicine came as ideas
+    P.people.medicine = false;
     P
 }
 
@@ -64,7 +69,9 @@ fn with_the_people_played_the_half_is_read_nowhere_on_the_settled_island() {
 
 #[test]
 fn with_the_people_played_the_half_is_read_nowhere_from_landfall() {
-    read_nowhere("landfall", 1930);
+    // to 1950: with births by cohort (S1b) the colony of island 7 has no pension
+    // until the 1940s (none in 1940, 98,764 pensioners in 1950)
+    read_nowhere("landfall", 1950);
 }
 
 #[test]
