@@ -918,6 +918,23 @@ pub fn sketch_land(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams
     }
 }
 
+/// Where a piece of a globe lies on its planet: its middle, degrees north and
+/// east, and the planet's radius, km.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub radius_km: f64,
+}
+
+static PLACE: Mutex<Option<Place>> = Mutex::new(None);
+
+/// Where the piece of a globe this program last built a world on lies, if
+/// it has built one (the viewer's card says it in a game).
+pub fn place() -> Option<Place> {
+    PLACE.lock().ok().and_then(|p| *p)
+}
+
 /// How the planet's coal and iron (0 to 255, the grade within 300 m) become
 /// the core's fields (0 to 1, a seam or body worth working from 0.18 and 0.15):
 /// a cell's mean grade over its dry nodes, over 255, times these, times the
@@ -1034,5 +1051,8 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
         }
     }
     lf.climate = Some(Box::new(a.months.clone()));
+    if let Ok(mut p) = PLACE.lock() {
+        *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });
+    }
     world
 }

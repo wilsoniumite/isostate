@@ -296,3 +296,9 @@ name = "Method"
 says = "One way to make one good, with its own materials and equipment."
 also = ["methods"]
 see = ["technology", "firm"]
+
+[term.frontier]
+name = "Frontier"
+says = "The wild land at the edge of a piece of a globe. No town, farm, road or works stands on the frontier. Rivers cross the frontier, and trade with the world goes by sea."
+see = ["wild_land", "abroad"]
+wiki = ["Frontier"]
