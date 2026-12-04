@@ -876,6 +876,14 @@ its reason in its page: the watchers (`chronicle.enabled`,
 shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
 `towns.donor_wage`).
 
+**The gauge of elegance.** Since 4 December 2026 `isostate-core elegance`
+counts the switches, the numbers in settings and the named numbers in the
+rules' code, reading the source of any commit as text, and prints the count
+at the foot of `docs/core.md` with every item in `docs/gauge.txt`. A piece
+that adds a switch or a number raises it, and says why; `isostate-core
+elegance --against main` prints, item by item, what a branch adds and takes
+away.
+
 - **prices**: merchants mark prices with the stock they hold and stop buying
   into a glut, which ends the false cycles in iron and on the farms.
   [prices.md](prices.md), `prices.enabled`.

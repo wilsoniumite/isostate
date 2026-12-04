@@ -744,3 +744,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - [people-s3] people.medicine off means the calendar's medicine until S6, not no medicine. (from night/g-batch-people-s2s3, 2026-12-04)
 - [people-s3] Germ theory's median year under the ideas is 1874 against its aim of 1880; the thresholds were read once and not read again. (from night/g-batch-people-s2s3, 2026-12-04)
 - [people-s3] people.medicine is born on and written out only when off; it acts only beneath people.played, which is off. (from night/g-batch-people-s2s3, 2026-12-04)
+- docs/core.md's ablation table is from 20 Nov (253d3c7) and does not list the people's newer switches; seen reading the page (from night/g-gauge, 2026-12-04)
+- island::SETTINGS counts 22 slider bounds as rules' numbers, and landform's perlin gradients count 16; seen in docs/gauge.txt (from night/g-gauge, 2026-12-04)
+- 129 of the 596 counted items have no doc comment; counted from docs/gauge.txt (from night/g-gauge, 2026-12-04)
+- who_works::FROM 1901 (a constant) stands beside the setting who_works.from; seen as two items in docs/gauge.txt (from night/g-gauge, 2026-12-04)
