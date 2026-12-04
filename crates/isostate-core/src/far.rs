@@ -45,9 +45,24 @@ pub struct FarState {
     /// (N): `c` on every land square worked from a town at the last year's
     /// turn; nothing on the sea and on land no town reaches.
     pub c: Vec<f64>,
+    /// (T): what a journey costs from each town, a unit of weight over a unit
+    /// of path (`journey_rate`), at the last turn.
+    pub journey: Vec<f64>,
+    /// (G): the goods a household (or a tradesman) makes a journey for,
+    /// `JOURNEYS`.
+    pub by_journey: Vec<bool>,
     /// The year whose turn `c` was reckoned at.
     pub year: i64,
 }
+
+/// The goods that are not carted to a square but had by a journey: services
+/// (the inn, the shop, the church, the smith's and the doctor's trades), which
+/// the household goes to town for; building work, whose builders walk or ride
+/// out to the square; and care, people going to the hospital. Town gas and
+/// electricity, which are not carried between towns either, reach a square by
+/// their pipes and wires, not by anybody's journey, and are carted as the
+/// rest.
+pub const JOURNEYS: [&str; 3] = ["services", "building", "care"];
 
 /// The month's spending by need, each town's, added to the year's (nothing
 /// while the switch is off). Called from the households' month in
@@ -81,7 +96,7 @@ pub fn note_month(st: &mut State, P: &Params, q: &Mat, unit: &Mat) {
 /// square at `pbar`, the town prices of last year (with a new town's those
 /// `towns::new_town_year` gave it). Called in `sim::yearly` once the land has
 /// been shared out for the year.
-pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat) {
+pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar: &[f64]) {
     if !P.people.far_cost {
         return;
     }
@@ -90,9 +105,33 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat) {
     st.far.shares = shares_of(&acc, C, T, S);
     st.far.need_acc = Mat::zeros(T, S);
     st.far.prices = pbar.clone();
+    st.far.journey = (0..T).map(|t| journey_rate(st, P, t, wbar.get(t).copied().unwrap_or(0.0))).collect();
+    st.far.by_journey = C.good_name.iter().map(|n| JOURNEYS.contains(&n.as_str())).collect();
     st.far.unit = town_units(C, P, pbar);
     st.far.c = reckon(st, C, P);
     st.far.year = year;
+}
+
+/// What a journey from town `t` costs, a unit of weight over a unit of path:
+/// the hands a load takes over a unit of path by hand (`carriage.hands`, the
+/// core's measure of how long carriage takes, read whether or not carriage is
+/// paid in hands), at the town's wage `w` (last year's mean), times the part of
+/// the carting's cost that is still hands' time where the motor carries it
+/// (`h / kappa`: the hands an hour of the town's carting takes, over its cost
+/// an hour over the wage, `tasks::cart_hands` and `cart_cost`; 1 by hand,
+/// before the motor vehicle). The path itself is the year's, which the lorry
+/// has already made shorter on made roads by `kappa` (`lorry::road_mult`), so
+/// on a made road the journey's time is the hands' part of a lorry's: the
+/// motor's speed, as the core knows it. Nothing where the town has no wage.
+pub fn journey_rate(st: &State, P: &Params, t: usize, w: f64) -> f64 {
+    if !(w > 0.0 && w.is_finite()) {
+        return 0.0;
+    }
+    let h = st.tasks.cart_hands.get(t).copied().unwrap_or(1.0);
+    let m = st.tasks.cart_cost.get(t).copied().unwrap_or(0.0);
+    let wt = st.wage.get(t).copied().unwrap_or(0.0);
+    let motor = if h > 0.0 && m > 0.0 && wt > 0.0 && (m / wt).is_finite() { h / (h + m / wt) } else { 1.0 };
+    P.carriage.hands * w * motor
 }
 
 /// Each town's budget shares by need from its spending; a town that spent
@@ -227,9 +266,9 @@ pub fn at(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> f64 {
 
 #[allow(clippy::too_many_arguments)]
 fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[f64], serve: &[Vec<(usize, f64)>], sv: &mut Vec<f64>, sh: &mut Vec<f64>) -> f64 {
-    let (t, d) = (st.catch[cell] as usize, st.dcatch[cell]);
-    let carry = crate::carriage::freight_at(st, P, t) * d;
-    let price = |g: usize| st.far.prices[(t, g)] + if y[g] { 0.0 } else { carry * C.weight[g] };
+    let t = st.catch[cell] as usize;
+    let price = square_prices(st, C, P, cell, y);
+    let town = |g: usize| st.far.prices[(t, g)];
     let (mut sum, mut w) = (0.0, 0.0);
     for s in 0..C.S {
         let ut = st.far.unit[(t, s)];
@@ -237,24 +276,85 @@ fn c_of(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], widths: &[
         if !(ut > 0.0 && ut.is_finite()) || !(b > 0.0) {
             continue;
         }
-        let us = unit_of(&serve[s], widths[s], &price, sv, sh);
-        if us.is_finite() {
-            sum += b * us / ut;
+        let de = rise(&serve[s], widths[s], &town, &|g| price[g], sv, sh);
+        if de.is_finite() {
+            sum += b * de / ut;
             w += b;
         }
     }
-    if w > 0.0 { (sum / w - 1.0).max(0.0) } else { 0.0 }
+    if w > 0.0 { sum / w } else { 0.0 }
 }
 
-/// `c` on one square taken apart, before it is held at nothing: for each
-/// good (G), the carting the household pays on what it buys of it at the
-/// square (its share of each need there times the rise in its price), as a
-/// share of the basket's cost in town; and, apart, the re-mix: what moving
-/// each need's spending among its goods adds, valued at the town's prices (of
-/// either sign: the square's own goods, turned to, may be dear ones in town).
-/// The goods' parts and the re-mix sum to `c` wherever `c` is above nothing;
-/// all nothing where `c` is not reckoned. `y` is what the square yields
-/// (`yields`, or a square as the tables ask it, wooded or open).
+/// What a unit of a need costs more at the prices `at` than at the town's
+/// prices `town`, by the logit's own cost: its log-sum,
+/// `e(v) = -mu ln sum exp(-v / mu)` over the goods that serve the need, `v`
+/// each good's price a unit of the need, at the town's scale
+/// `mu = theta x (the cheapest v in town)`, which is the scale the
+/// households' logit has in town (`econ::service_mix_widths`). `e` rises in
+/// every price (its slope in each is that good's share), so with every price at
+/// or above the town's the rise is at or above nothing. Only the change is
+/// used: the log-sum's level carries a constant the change does not. Written
+/// into `sv` and `share` beside each good: its price a unit of the need at
+/// `at`, and its share of the need there at the town's scale. Infinite where no
+/// good serves the need at a finite price at `at`; nothing where none does in
+/// town (the need is then not read).
+fn rise(serve: &[(usize, f64)], theta: f64, town: &dyn Fn(usize) -> f64, at: &dyn Fn(usize) -> f64, sv: &mut Vec<f64>, share: &mut Vec<f64>) -> f64 {
+    sv.clear();
+    share.clear();
+    let finite = |v: f64| if v.is_finite() { v } else { f64::INFINITY };
+    let mut tmin = f64::INFINITY;
+    let mut smin = f64::INFINITY;
+    for &(g, p) in serve {
+        tmin = tmin.min(finite(town(g) / p));
+        let v = finite(at(g) / p);
+        sv.push(v);
+        smin = smin.min(v);
+    }
+    if !tmin.is_finite() || !(tmin > 0.0) {
+        share.resize(serve.len(), 0.0);
+        return 0.0;
+    }
+    if !smin.is_finite() {
+        share.resize(serve.len(), 0.0);
+        return f64::INFINITY;
+    }
+    let mu = theta * tmin;
+    // ln Z in town, every exponent at or below nothing
+    let zt: f64 = serve.iter().map(|&(g, p)| finite(town(g) / p)).filter(|v| v.is_finite()).map(|v| (-(v - tmin) / mu).exp()).sum();
+    // ln Z at the square, shifted by its own cheapest good so that nothing underflows to nothing
+    let mut zs = 0.0;
+    for &v in sv.iter() {
+        let z = if v.is_finite() { (-(v - smin) / mu).exp() } else { 0.0 };
+        share.push(z);
+        zs += z;
+    }
+    share.iter_mut().for_each(|z| *z /= zs);
+    // de = mu (ln Z_town - ln Z_square), with ln Z_square = -(smin - tmin) / mu + ln zs
+    (smin - tmin) + mu * (zt.ln() - zs.ln())
+}
+
+/// The price of every good (G) on square `cell` as its household meets it:
+/// the town's, and for a good the square does not yield (`y`) the carting of
+/// it out to the square, or for a good had by a journey (`JOURNEYS`) the
+/// journey's time at the wage (`journey_rate`), in both by the good's weight.
+fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> Vec<f64> {
+    let (t, d) = (st.catch[cell] as usize, st.dcatch[cell]);
+    let carry = crate::carriage::freight_at(st, P, t) * d;
+    let go = st.far.journey.get(t).copied().unwrap_or(0.0) * d;
+    let by = |g: usize| st.far.by_journey.get(g).copied().unwrap_or(false);
+    (0..C.G).map(|g| st.far.prices[(t, g)] + if y[g] { 0.0 } else if by(g) { go * C.weight[g] } else { carry * C.weight[g] }).collect()
+}
+
+/// `c` on one square taken apart: for each good (G), the carting the
+/// household pays on what it buys of it at the square (its share of each need
+/// there, at the town's scale, times the rise in its price), as a share of the
+/// basket's cost in town; and, apart, the re-mix: the rest of the log-sum's
+/// rise, never below nothing (the log-sum is concave in the prices, so its rise
+/// is at least the carting at the square's mix): what being pushed off the mix
+/// it would choose in town costs the household beyond the carting. The goods'
+/// parts and the re-mix sum to `c`; all nothing where `c` is not reckoned. `y`
+/// is what the square yields (`yields`, or a square as the tables ask it,
+/// wooded or open).
 pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (Vec<f64>, f64) {
     let mut out = vec![0.0; C.G];
     let mut remix = 0.0;
@@ -263,11 +363,10 @@ pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (V
     }
     let widths = crate::tree::widths(C, P);
     let serve = servers(C);
-    let (t, d) = (st.catch[cell] as usize, st.dcatch[cell]);
-    let carry = crate::carriage::freight_at(st, P, t) * d;
-    let price = |g: usize| st.far.prices[(t, g)] + if y[g] { 0.0 } else { carry * C.weight[g] };
+    let t = st.catch[cell] as usize;
+    let price = square_prices(st, C, P, cell, y);
     let town = |g: usize| st.far.prices[(t, g)];
-    let (mut sv, mut sh, mut sv0, mut sh0) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut sv, mut sh) = (Vec::new(), Vec::new());
     let mut w = 0.0;
     for s in 0..C.S {
         let ut = st.far.unit[(t, s)];
@@ -275,20 +374,23 @@ pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (V
         if !(ut > 0.0 && ut.is_finite()) || !(b > 0.0) {
             continue;
         }
-        let us = unit_of(&serve[s], widths[s], &price, &mut sv, &mut sh);
-        if !us.is_finite() {
+        let de = rise(&serve[s], widths[s], &town, &|g| price[g], &mut sv, &mut sh);
+        if !de.is_finite() {
             continue;
         }
-        unit_of(&serve[s], widths[s], &town, &mut sv0, &mut sh0);
         w += b;
-        for (k, &(g, _)) in serve[s].iter().enumerate() {
+        let mut carts = 0.0;
+        for (k, &(g, p)) in serve[s].iter().enumerate() {
+            let v0 = town(g) / p;
             // a good dear past any number at the town is bought by neither
-            if !(sv[k].is_finite() && sv0[k].is_finite()) {
+            if !(sv[k].is_finite() && v0.is_finite()) {
                 continue;
             }
-            out[g] += b * sh[k] * (sv[k] - sv0[k]) / ut;
-            remix += b * (sh[k] - sh0[k]) * sv0[k] / ut;
+            let part = b * sh[k] * (sv[k] - v0) / ut;
+            out[g] += part;
+            carts += part;
         }
+        remix += b * de / ut - carts;
     }
     if w > 0.0 {
         out.iter_mut().for_each(|v| *v /= w);
