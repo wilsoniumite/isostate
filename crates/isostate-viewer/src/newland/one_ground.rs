@@ -226,9 +226,10 @@ impl LakeShore {
         let (x0, z0) = ((lo.x * per) as usize, (lo.y * per) as usize);
         let (w, h) = ((hi.x * per) as usize - x0 + 1, (hi.y * per) as usize - z0 + 1);
         // the field straight across from node to node
+        let level = l.lakes.get(id as usize - 1).map_or(0.0, |lk| lk.level);
         let node = |i: isize, j: isize| -> f32 {
             let (i, j) = (i.clamp(0, l.fw as isize - 1) as usize, j.clamp(0, l.fh as isize - 1) as usize);
-            if l.lake[j * l.fw + i] == id { -1.0 } else { 1.0 }
+            if l.lake[j * l.fw + i] == id { -1.0 } else { shore_reach(l, id, level, i, j) }
         };
         let mut f: Vec<f32> = (0..w * h)
             .map(|k| {
@@ -251,8 +252,20 @@ impl LakeShore {
                 std::mem::swap(&mut f, &mut g);
             }
         }
+        // (where a dry node reads under 1, `shore_reach`, the field near it is held on its own side
+        // of nought, so the node itself stays dry)
+        let deep = nodes.iter().any(|&n| {
+            let (i, j) = ((n % l.fw) as isize, (n / l.fw) as isize);
+            [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)].iter().any(|&(di, dj)| {
+                let (x, y) = (i + di, j + dj);
+                x >= 0 && y >= 0 && (x as usize) < l.fw && (y as usize) < l.fh && l.lake[y as usize * l.fw + x as usize] != id && shore_reach(l, id, level, x as usize, y as usize) < 1.0
+            })
+        });
         for (f, r) in f.iter_mut().zip(&raw) {
             *f = f.clamp(r - 0.5, r + 0.5);
+            if deep && *r > 0.0 {
+                *f = f.max(0.5 * r.min(0.1));
+            }
         }
         // each spot's distance from where the field is nought: seeded beside the line where it
         // changes sign, then carried on by a chamfer both ways
@@ -326,6 +339,38 @@ impl LakeShore {
         let s = &self.sd;
         (s[k] * (1.0 - tx) + s[k + 1] * tx) * (1.0 - tz) + (s[k + self.w] * (1.0 - tx) + s[k + self.w + 1] * tx) * tz
     }
+}
+
+/// What a dry node `(i, j)` beside lake `id` (its water at `level` m) reads in the lake's field: 1,
+/// so that the shore runs halfway between it and the lake's nodes, unless the ground falls from it
+/// to the lake's bed so far that it crosses the water's level nearer to it than halfway; then the
+/// ground's share of that fall over the water, so that the shore runs about where the ground meets
+/// the water (never under a twentieth, so that the node itself stays dry). A deep pit with a low
+/// rim, as the planet's sea in a hollow kept as a lake is (55 m deep in one node with its rim at
+/// 5.7 m), was drawn as a small round lake in a dry pit below its own water; a lake of the islands,
+/// its bed a few metres down and its shore rising more than that, reads 1 as before. A node lower
+/// than the water is where the lake's river leaves it: 1, so the water does not follow it down.
+fn shore_reach(l: &NewLand, id: u8, level: f32, i: usize, j: usize) -> f32 {
+    let h = l.height[j * l.fw + i];
+    if h < level {
+        return 1.0;
+    }
+    let mut bed = f32::MAX;
+    for dj in -1..=1isize {
+        for di in -1..=1isize {
+            let (x, y) = (i as isize + di, j as isize + dj);
+            if x >= 0 && y >= 0 && (x as usize) < l.fw && (y as usize) < l.fh {
+                let n = y as usize * l.fw + x as usize;
+                if l.lake[n] == id {
+                    bed = bed.min(l.height[n]);
+                }
+            }
+        }
+    }
+    if bed >= level {
+        return 1.0;
+    }
+    ((h - level) / (level - bed)).clamp(0.05, 1.0)
 }
 
 /// A box blur of radius `r` spots along one axis, from `from` into `to` (as shore.rs's).

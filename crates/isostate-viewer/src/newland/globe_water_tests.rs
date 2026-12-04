@@ -103,6 +103,9 @@ fn globe_water() {
                 Vec::new()
             };
             let sheer = f.sheer.iter().filter(|&&s| s).count();
+            // each lake's depth under its level at its deepest node, metres
+            let deep: Vec<f32> = (1..=l.lakes.len()).map(|id| (0..l.lake.len()).filter(|&n| l.lake[n] as usize == id).map(|n| l.lakes[id - 1].level - l.height[n]).fold(0.0, f32::max)).collect();
+            let list = format!("; lakes {} deep m {}{}", l.lakes.len(), spread(&deep), list.join(""));
             format!(
                 "{} {seed}: rivers drawn {} ({mouths} to the sea), white water {} (falls {sheer}, rapids {}; at a mouth {}), drop m least/median/most {}, length m {}, grade {}; 4 m or more {}, of them flat a km either side {flat_both}, grade over 0.2 {}, over 0.33 {}{}",
                 if globe { "planet" } else { "island" },
@@ -116,7 +119,7 @@ fn globe_water() {
                 steep_cut(0.0),
                 steep_cut(0.2),
                 steep_cut(0.33),
-                list.join("")
+                list
             )
         })
         .collect();

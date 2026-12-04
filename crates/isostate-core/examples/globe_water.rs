@@ -207,6 +207,18 @@ fn main() {
             }
         }
         let high = mouth.iter().filter(|&&v| v > 2.0).count();
+        if list {
+            // the five biggest rivers that reach the sea, and the lakes, for pointing a camera at
+            let mut big: Vec<&isostate_core::landwater::River> = lf.rivers.iter().filter(|r| r.end == RiverEnd::Sea && r.x.len() >= 2).collect();
+            big.sort_by(|a, b| b.flow.last().unwrap().total_cmp(a.flow.last().unwrap()));
+            for r in big.iter().take(5) {
+                let m = r.x.len();
+                println!("  a mouth at ({:.2}, {:.2}), {:.0} m³/s, its last point on the land at {:.1} m", r.x[m - 1], r.y[m - 1], r.flow[m - 1], r.level[m - 2]);
+            }
+            for l in &lf.lakes {
+                println!("  a lake at ({:.2}, {:.2}), {:.1} m, {:.2} km², {:.0} m deep", l.x, l.y, l.level, l.area_km2, l.depth);
+            }
+        }
         println!(
             "        rivers {}; out at the edge {} (from it, m, least/median/most {}); in at the edge {} ({}); mouths {} (over 2 m above the sea {high}; levels {}; the highest within 250 m of the sea {near_mouth:.1} m); drops of 4 m or more {drops} (m {}), steep {steep} ({})",
             lf.rivers.len(),
