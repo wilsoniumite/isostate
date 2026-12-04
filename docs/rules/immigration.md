@@ -24,6 +24,24 @@ births and deaths are set:
   the town's baskets a head (its income over the cost of a bare living, the
   number the people's rule reads). It is nothing where the living is no
   better than abroad and full where it is twice as good.
+- **Like for like, with the hands counted by age.** `abroad`'s 1.5 was set
+  when every town's hands were half its people, so a living a head stood for
+  a living a hand on both sides. With the people played and the hands counted
+  by age from the start (`who_works::from_start`, [who-works.md](who-works.md),
+  "From 1750, with the people played"), a young colony has fewer hands a head
+  than that (0.41 to 0.43 in its first fifty years), and its income a head
+  falls with its children while a hand there earns more. A family at home
+  deciding whether to sail does not take on the colony's children. So the
+  pull then reads the port's baskets a hand times the hands a head of an old
+  country: `y × old / (hands / people)`, where `old` is the stationary people
+  at a bare living, the shape the first people of both starts are made at
+  (`ages::bare_shape`), counted by the rule of who works with the school a
+  bare living buys, no university and no pension
+  (`who_works::old_country`). It is computed, not written: about one hand in
+  two, so `abroad` keeps the meaning it was set with. Where the hands are half
+  the people (the people not played, or `who_works.keep_seam`), the pull
+  reads `y` as before. The door abroad, a later rule by which people go as
+  well as come by the gap in living, is to replace this pull.
 - **The living abroad** is `abroad`, 1.5 baskets a head, until `abroad_from`
   (1820), and grows `abroad_growth`, 1 per cent a year, after it.
 - **The settlers** a port takes in the year are its pull times `ships` (400
