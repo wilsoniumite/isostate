@@ -1261,7 +1261,7 @@ Built on 4 December 2026, behind a switch born off: `land.globe`, turned on by t
 - **Water that goes no further**: a closed lake or basin, or the frontier's own water, drains to itself, and the river that ends there ends `RiverEnd::Land`. Rivers from beyond the frontier come in with the planet's discharge.
 - **The frontier** is the map's outer ring of cells: land that keeps its woods and nothing else, which no way may enter, so no town's market reaches it. The open sea is flooded from every water cell of the map's edge, every piece of land is kept, and water the flood misses is sea if three cells or more. The first towns and landfall's harbour already keep three cells off the edge.
 - **Coal and iron** from the planet's rock columns (`Flat::riches`), a cell's mean over its dry nodes, times 4 (`COAL_SCALE`, `IRON_SCALE`), cut at the island's 0.18 and 0.15. Not calibrated beyond a look: see the numbers.
-- **The climate carried**: `Landform::climate`, a `globeland::Months` (temperature, rain and runoff by month, Köppen class, latitude, for every cell), kept out of saves and run files. For a catalogue of climates: for cell `c`, `isostate_globe::Climate::of(m.lat_deg[c] as f64, &m.temp_c[c], &m.rain_mm[c])` with `m = world.landform.climate`.
+- **The climate carried**: `Landform::climate`, a `globeland::Months` (temperature, rain and runoff by month, Köppen class, latitude, for every cell), kept out of saves and run files. For a catalogue of climates: for cell `c`, `m.season(c, tilt_deg)` with `m = world.landform.climate` (`globeland::season`, since stage 5c1; this line named `isostate_globe::Climate::of` until then, which is the catalogue's own and not the globe crate's).
 - **The cache**: the area a planet hands over, kept as `planet-<island>-<hash>.bin`, 9.5 to 9.7 MB, the hash of the format, the version, the island and every setting the knobs make. The viewer keeps it in `<saves>/planets`; elsewhere `ISOSTATE_GLOBE_CACHE` or the temporary folder. Read back in 0.01 s, the same land to the bit; a saved game is played again from it, and made again if it is gone. One planet at a time in a program.
 - **The wait**: a planet took 63 to 74 s by the clock on seeds 1 to 8 (the work build, a busy machine). The planet crate is built at full speed in the viewer's dev build too (`[profile.dev.package.isostate-globe]`). Its progress is a line of its own (`isostate_globe::progress`): "the plates, era 3 of 5", "the rivers' wear, grid 2 of 3".
 - **The start page**: World (Island, or Piece of a globe) heads the Land group. On the globe nine knobs take the place of the island's hills, rain, meanders, lakes and coal: planet size, land, warmth, rain, young ranges, deep time, stiff crust and wandering rivers, and the planet's coal under Riches. Each has steps inside its range, a number can be typed, and its tooltip says what it does in three short sentences, its range, the planet's own value and its name in `--island`. Every other knob is reachable by name on the command line (`globe=1,tilt=40`) and kept with the page's choices. The small map draws the area north up at one scale (2.1 pixels a cell) at the left, the whole planet at the top right with the area outlined, and a line under it: where the area lies ("27° N, 160° E, on a planet of 350 km radius"), or while the planet is made, how far that has gone. Begin waits on the page until the planet is kept, saying so at the foot; Escape lets it go. The map's thread makes the planet, so it is not made twice.
@@ -1337,3 +1337,101 @@ In `.claude/night/shots/go/globe-5b/`: `start-globe-3.png` (the start page with 
 ### For 5c
 
 The economy to read the climate and the slope (fertility, woods, the mountains' cost), then the globe the default with the gate's areas chosen by what they cover, as the plan for 5c says; the iron scale looked at again after; the planets' folder kept to the newest few.
+
+## Stage 5c1: the land read by its climate and its slope
+
+Built on 4 December 2026, behind the same switch (`land.globe`), so nothing off it moves: the island's path through `landcells::make_world` is the same to the bit (`make_world` is now `make_world_in(.., None)`), the golden hashes of both starts did not move, and the gate's two sweeps find no fact differing. docs/rules/land.md, "Stage 5c1", gives the rule; this section says what it was for and what it found.
+
+### Why
+
+5b showed that the game plays on a piece of a globe, and that the core read its land wrongly. The core's land rules read height in metres tuned to an island whose land stands about 100 m on average: mountains above 380 m, fertility falling from 150 to 560 m, woods from 380 to 760 m. A piece of a globe stands 374 to 793 m on average, so 47 to 76 per cent of it was mountains and it had 6 to 53 per cent as many fertile cells. On the island those height rules stand for two things, the cold (the growing season shortens with height) and the roughness (steep land is hard to plough and to cross). On the globe both are known directly, from the cell's months and its slope.
+
+### The rule
+
+- **One function for a place's year**: `globeland::season(latitude, temperatures, rain, tilt)`, and `Months::season(c, tilt)` for a cell. It gives the four numbers the catalogue of living things asks of a place (the coldest month's mean, the warmest's, the degree-days over 5 °C, and the year's wetness, its rain over Thornthwaite's evaporation, as the catalogue defines it), with the year's rain, its evaporation and the water the plants use beside them. The evaporation is the globe crate's own (`isostate_globe::climate::thornthwaite`), on the planet's tilt. The catalogue can call it when it reads the globe.
+- **Corn land**: the island's fall with height and its rain term give way to the year's growth against the island's: Lieth and Box's Thornthwaite Memorial model (1972), a year's growth from the water the plants use and give back (month by month the lesser of the rain and the evaporation), over the same of England's year (Central England's months, 1961 to 1990, 9.5 °C, and 800 mm), times how far the corn ripens (none below 600 degree-days over 5 °C, all from 1,100; barley and oats want about 1,000). A cell with the island's year keeps the island's corn land; the soil and its pattern, the slope's limit on the plough, the flood plain's silt and the marsh are the island's. The brief leaned to Lieth's Miami model, the lesser of a temperature term and a rain term. Its rain term reads the year's rain alone, so that 800 mm at 25 °C (a savanna) counts as wet as 800 mm in England. The areas lie at 19 to 27 degrees and a fifth to two thirds of their land is dry by Köppen, so the Memorial model, which reads warmth and water together through what the plants can use, is the better simple reading here. Nothing was fitted.
+- **Dry land by a river**: the share of a cell on its river's flood plain uses all the water its warmth would take up, whatever the rain, so the Nile's valley is corn land in a desert.
+- **The island's limits in rain** (sodden land from 1,000 to 2,200 mm, grass from 650 to 1,500, woods from 550 to 1,200) are read on the rain that would be as wet at England's evaporation: the cell's wetness times England's 626 mm.
+- **Mountains** (what the core reads the flag for: no people, no new town, no farm land, the dearest ground to cross and to build on, no canal) where the relief inside the cell is over 260 m, as on the island, or the ground's mean slope is over 0.2, where the island's plough gives up, or the warmest month is under 10 °C, the tree line, where no corn ripens. Hills where the relief is over 50 m, as on the island. Height above the sea is not read. (A slope for hills, 0.05, was tried: it added a handful of cells to the relief's.) Every reader keeps to the flag; no way's cost reads slope here.
+- **Woods** where trees grow (the warmest month from 9 to 11 °C, the year not arid: none under a wetness of 0.2, all from 0.65) and more where corn does not pay (steep or poor), in place of the island's band of height.
+- **Grass**, which read height too, reads the warmest month at England's 6.5 °C a km for the island's cool uplands and bare tops, and none grows in a desert.
+
+### Numbers: eight areas again
+
+The land first (`examples/globe_land`, seeds 1 to 8), 5c1 / 5b / the island:
+
+| seed | mountains | hills | fertile cells (over 0.5) | woods (over 0.5) |
+|---|---|---|---|---|
+| 1 | 783 / 3,951 / 631 | 3,946 / 1,334 / 1,466 | 2,626 / 647 / 4,221 | 3,809 / 2,527 / 5,589 |
+| 2 | 1,437 / 3,416 / 573 | 3,224 / 1,665 / 1,673 | 1,713 / 838 / 4,164 | 3,780 / 2,802 / 5,668 |
+| 3 | 926 / 4,773 / 575 | 3,750 / 1,323 / 1,409 | 2,155 / 1,239 / 4,283 | 3,174 / 2,738 / 5,628 |
+| 4 | 784 / 4,708 / 603 | 5,167 / 3,337 / 1,543 | 2,301 / 2,211 / 4,162 | 3,478 / 4,809 / 5,656 |
+| 5 | 755 / 3,286 / 637 | 4,027 / 1,878 / 1,472 | 1,656 / 885 / 4,202 | 3,197 / 2,954 / 5,615 |
+| 6 | 1,838 / 3,145 / 610 | 2,674 / 1,693 / 1,182 | 1,818 / 1,047 / 4,368 | 4,018 / 2,997 / 5,650 |
+| 7 | 189 / 2,909 / 636 | 3,268 / 2,436 / 1,464 | 2,260 / 1,890 / 4,180 | 1,785 / 3,825 / 5,641 |
+| 8 | 1,803 / 3,950 / 606 | 2,942 / 1,221 / 1,609 | 876 / 257 / 4,128 | 2,931 / 2,371 / 5,584 |
+
+Mountains are now 3 to 35 per cent of the land (5b 47 to 76, the island 10 to 11): most on seeds 6 and 8, whose land has more than 260 m of relief inside a cell on a third of it. Hills are 51 to 75 per cent (the island 20 to 29): the planet's land is rougher inside a 2 km cell than the island's. Fertile cells are 1.0 to 4.1 times 5b's and 21 to 62 per cent of the island's. The year's corn climate on the land has its median at 0.49 to 1.18 of England's, lowest on the dry seeds 4 and 7 (a median wetness of 0.37 to 0.39), and the slope cuts the rest. The warmest month is under 10 °C on 0 to 3.4 per cent of the land.
+
+Then the sixteen runs to 2050 (`sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --island globe=1 --end-year 2050 --standing`), 5c1 / 5b / the island. No run failed.
+
+The settled start:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 169k / 142k / 171k | 616k / 359k / 586k | 1,248k / 619k / 1,240k | 969k / 427k / 957k | 17 / 9 / 15 | 3.73 / 3.22 / 2.94 | 9.43 / 9.58 / 7.84 | 17.1 / 10.1 / 9.8 | 34.3 / 25.8 / 20.7 | 1,897k / 706k / 867k | 30,279 / 12,659 / 28,068 |
+| 2 | 171k / 166k / 180k | 551k / 504k / 602k | 1,128k / 1,118k / 1,239k | 896k / 881k / 947k | 13 / 7 / 22 | 3.46 / 2.98 / 3.23 | 3.70 / 7.49 / 4.28 | 10.8 / 9.8 / 10.9 | 9.9 / 19.6 / 12.4 | 1,213k / 1,040k / 902k | 33,466 / 23,652 / 43,846 |
+| 3 | 162k / 158k / 166k | 559k / 484k / 584k | 978k / 910k / 1,115k | 810k / 606k / 900k | 17 / 12 / 13 | 3.28 / 4.41 / 2.98 | 5.36 / 10.10 / 7.83 | 11.2 / 12.0 / 9.9 | 15.9 / 24.3 / 20.5 | 1,719k / 900k / 703k | 49,681 / 26,718 / 36,119 |
+| 4 | 171k / 166k / 167k | 601k / 489k / 523k | 1,153k / 878k / 978k | 900k / 729k / 810k | 18 / 11 / 16 | 3.52 / 4.28 / 3.16 | 5.82 / 12.60 / 8.92 | 10.7 / 13.0 / 9.3 | 14.4 / 29.1 / 19.8 | 1,247k / 933k / 751k | 49,752 / 29,089 / 29,491 |
+| 5 | 161k / 151k / 167k | 555k / 394k / 535k | 1,055k / 752k / 907k | 825k / 588k / 710k | 12 / 10 / 12 | 3.05 / 3.19 / 3.33 | 8.33 / 11.66 / 10.58 | 10.6 / 10.9 / 10.5 | 23.2 / 30.6 / 27.6 | 763k / 597k / 871k | 28,470 / 15,509 / 40,218 |
+| 6 | 174k / 164k / 179k | 650k / 566k / 648k | 1,263k / 1,111k / 1,260k | 1,004k / 877k / 998k | 23 / 15 / 22 | 3.29 / 3.86 / 3.18 | 5.49 / 4.25 / 4.00 | 11.3 / 12.5 / 10.7 | 16.0 / 11.1 / 10.9 | 1,651k / 1,311k / 1,037k | 45,963 / 45,214 / 46,893 |
+| 7 | 168k / 165k / 168k | 587k / 567k / 597k | 1,125k / 1,134k / 1,240k | 917k / 907k / 988k | 23 / 19 / 20 | 2.97 / 4.17 / 3.11 | 6.68 / 7.14 / 5.45 | 11.5 / 14.4 / 9.3 | 19.5 / 20.2 / 13.4 | 1,920k / 1,733k / 862k | 36,636 / 45,943 / 44,911 |
+| 8 | 156k / 103k / 173k | 444k / 218k / 557k | 757k / 247k / 1,162k | 582k / 147k / 901k | 11 / 13 / 17 | 3.02 / 3.47 / 2.84 | 10.22 / 10.58 / 6.63 | 8.7 / 14.9 / 9.9 | 25.0 / 35.5 / 18.2 | 548k / 220k / 831k | 17,823 / 6,761 / 27,972 |
+
+Landfall:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 30k / 42k / 45k | 341k / 341k / 504k | 1,219k / 1,617k / 2,058k | 1,082k / 1,619k / 1,845k | 20 / 14 / 20 | 1.43 / 1.80 / 1.11 | 2.17 / 2.46 / 1.25 | 7.9 / 8.5 / 8.8 | 9.7 / 9.5 / 7.8 | 867k / 864k / 1,009k | 14,317 / 20,050 / 38,038 |
+| 2 | 61k / 43k / 52k | 819k / 505k / 571k | 3,988k / 2,754k / 3,073k | 2,664k / 2,088k / 2,754k | 9 / 9 / 13 | 1.07 / 1.33 / 1.22 | 0.56 / 0.48 / 1.03 | 7.6 / 7.4 / 8.4 | 4.1 / 2.5 / 6.4 | 1,864k / 1,244k / 1,025k | 62,402 / 32,967 / 37,308 |
+| 3 | 49k / 24k / 61k | 504k / 206k / 749k | 2,102k / 796k / 3,757k | 1,872k / 769k / 2,902k | 17 / 18 / 14 | 1.28 / 1.60 / 1.12 | 0.80 / 2.22 / 0.42 | 8.3 / 6.6 / 8.5 | 4.2 / 7.4 / 2.9 | 1,414k / 246k / 956k | 32,432 / 9,654 / 43,906 |
+| 4 | 43k / 29k / 59k | 425k / 256k / 598k | 1,034k / 1,133k / 2,455k | 764k / 980k / 2,224k | 20 / 20 / 16 | 1.35 / 1.86 / 1.17 | 0.68 / 1.02 / 1.27 | 5.0 / 7.6 / 9.1 | 2.1 / 3.2 / 8.1 | 1,091k / 490k / 942k | 33,088 / 16,730 / 39,062 |
+| 5 | 48k / 35k / 51k | 660k / 372k / 621k | 2,527k / 1,818k / 2,947k | 1,825k / 1,453k / 2,421k | 15 / 18 / 18 | 1.02 / 1.46 / 1.09 | 0.53 / 0.63 / 0.88 | 7.6 / 8.0 / 7.8 | 3.9 / 3.2 / 5.4 | 1,114k / 511k / 957k | 41,684 / 18,647 / 44,579 |
+| 6 | 58k / 46k / 54k | 695k / 542k / 525k | 2,862k / 3,087k / 2,208k | 2,626k / 2,455k / 2,156k | 16 / 13 / 14 | 1.30 / 1.57 / 1.29 | 1.49 / 0.65 / 1.54 | 9.6 / 8.5 / 9.5 | 9.1 / 3.0 / 9.2 | 1,989k / 1,549k / 1,097k | 39,132 / 38,395 / 37,080 |
+| 7 | 61k / 50k / 53k | 804k / 528k / 545k | 3,380k / 2,709k / 2,276k | 2,738k / 2,745k / 2,085k | 13 / 13 / 16 | 0.88 / 1.55 / 1.32 | 1.15 / 1.53 / 1.73 | 5.7 / 8.7 / 9.0 | 6.4 / 7.0 / 9.3 | 2,614k / 1,814k / 1,137k | 60,882 / 29,483 / 34,870 |
+| 8 | 47k / 17k / 64k | 401k / 104k / 729k | 1,473k / 374k / 3,587k | 1,196k / 384k / 3,115k | 13 / 16 / 14 | 1.30 / 1.67 / 1.15 | 1.86 / 3.23 / 0.97 | 8.4 / 6.4 / 8.6 | 10.0 / 10.1 / 5.5 | 590k / 98k / 1,429k | 19,793 / 2,955 / 51,316 |
+
+### What the numbers say
+
+These are rulers, not gates; what follows is the model's own answer.
+
+- **The land holds people as an island's does.** On the settled start every area holds 80 to 115 per cent of its island's people in 1900 (5b: 39 to 95). Seed 8, 5b's worst, holds 444,000 in 1900 and 582,000 in 2050, where 5b's held 218,000 and 147,000; its island holds 557,000 and 901,000. At landfall the colony in 1900 is 341,000 to 819,000 (5b: 104,000 to 542,000; the islands 504,000 to 749,000), larger than its island on four seeds of eight.
+- **Fewer fertile cells, as many people.** The globe has a fifth to three fifths of the island's fertile cells and feeds as many: its corn land is spread thinner over more ground (5,155 to 8,672 land cells against about 5,800), and a hill is not a mountain, so it is farmed. The real wage in 1900 on the settled start is within a tenth of the island's on seven seeds of eight (seed 1, with its coal, 27 per cent above).
+- **5b's lead in the wage and in output a head is mostly gone**: 5b's fewer people each had more land. Output a head in 1900 is above the island's on six seeds, about the same on seed 2 and below on seed 8.
+- **The written check** (`--standing`): the settled start meets 15 of 29 (5b 15, the island 17), landfall 13 of 25 (5b 12, the island 12), the colony's 24 15 (5b 15, the island 14). Landfall's people in 1900 average 581,000, above the colony's band of 100,000 to 500,000, as the island's own 605,000 is.
+- **The settled start's 135,000 people.** They are laid on any area whatever its land. Should they follow its yield? In principle yes, as the island's are shared among its towns by the farmland round each. But with the land read rightly every area carries them and grows, to 156,000 to 174,000 by 1800 (the islands 166,000 to 180,000), where 5b's seed 8 shrank to 103,000. So the model's answer is that the number fits every area. I would not tie it to the yield until an area is found where it does not fit; then it should scale with the area's corn land over the island's (fertility summed over the land below the mountains), not with its land.
+
+### Iron, looked at again
+
+5b found iron ore in 1900 at two thirds of the island's on the mean, and asked for a second look once the land was mended. On the settled start iron ore in 1900 now averages 36,500 a year against the island's 37,200 (17,800 to 49,800 against 28,000 to 46,900); at landfall 38,000 against 40,800. The shortfall was the land's, fewer people and so fewer works, not the scale, so `IRON_SCALE` stays at 4. Coal at the same scale now comes out higher: 1,370,000 a year in 1900 on the mean against 853,000 (548,000 to 1,920,000). Coal was not asked about here; its scale is for 5c2.
+
+### The small map, the planets kept, the line in the game
+
+- **The small map by climate.** A piece of a globe's land is coloured by its climate: each cell the colour of the biome the globe draws its Köppen class as (`globeland::biome_colour`, the globe crate's `Biome::colour`), blended between cells, shaded as before, and white where the planet has ice. The island's map is as it was. Seed 3's white spine is now drawn as what it is, a cold desert (`globe-3.png`).
+- **The planets kept.** The viewer's folder of planets keeps the four last made or played (`globeland::PLANETS_KEPT`), about 38 MB: a game's planet and three tried beside it on the start page. Every turn of a knob makes a new planet of 9.6 MB, so eight are 77 MB on a tight drive, and one pruned is made again in a minute when it is asked for. Reading a kept planet marks it played. A folder the environment names (`ISOSTATE_GLOBE_CACHE`, as the sweeps and the gate use) is never pruned, so a sweep over eight seeds keeps all eight.
+- **A line in the game.** In a game on a piece of a globe the card's name at the top left has a tooltip: "Piece of a globe", where the area lies ("19° S, 86° E"), the planet's radius, and that the edge of the map is the frontier, a new term of the glossary (`data/words.toml`).
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5c1/`: `globe-1.png` to `globe-8.png` (the eight small maps by climate, each with its planet), `start-globe-3.png` (the start page on seed 3, its spine a desert), `open-globe-8.png` (seed 8's opening view: Halsea among farms by its lakes) and `town-globe-8-1900.png` (the same in 1899, with its railway), `before/land-8-fertility.png` and `after/land-8-fertility.png` (seed 8's corn land under 5b's reading and this one's: the wet north and the plateau farmed, the dry south pale).
+
+### What looks wrong (stage 5c1)
+
+- Hills are half to three quarters of every area's land: the relief inside a 2 km cell is more than the island's everywhere, and a hill costs 1.7 times lowland to cross. It is the planet's ground as laid down at 500 m; whether its relief at that scale is the planet's or the hand-over's has not been looked at.
+- Wet tropical lowland reads at up to twice England's corn land (the Memorial model's growth at 2,500 mm and 27 °C), cut off at a fertility of 1. Leached tropical soils are not in the model: the soil is the rock's.
+- Seed 1's coal makes its output a head in 1900 nearly twice the island's.
+- The tooltip is on the card's name only, and no picture of it was taken: a picture with nobody at the window cannot hover.
+
+### For 5c2
+
+The globe the default, and the checks and the gate moved onto globe areas: the gate's areas chosen by what they cover, the golden hashes of both starts taken again on them, the written check's bands read on them. With that: the coal scale looked at, now that coal runs 1.6 times the island's; the planet's relief inside a cell looked at before hills are half the land; and the catalogue of living things reading `globeland::season`.

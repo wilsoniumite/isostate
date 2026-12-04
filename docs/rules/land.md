@@ -1303,19 +1303,23 @@ for coal, 0.15 for ore), times the island's `ore` setting. The island's
 `coal` setting is the globe's `coal` knob on the globe; its `hills`,
 `rain`, `wander` and `lakes` do nothing there and are refused.
 
-**The climate** is carried, not used: `Landform::climate` holds the
+**The climate** is carried: `Landform::climate` holds the
 planet's months for every cell (`globeland::Months`: °C, rain and runoff in
 mm, by month; the Köppen class; the latitude). It is never written to a
 save or a run's files. A rule that reads climate reads it from there, for
-cell `c`, as `isostate_globe::Climate::of(lat_deg[c], &temp_c[c], &rain_mm[c])`.
+cell `c`, as `months.season(c, tilt_deg)` (`globeland::season`, since stage
+5c1, below; this page said `isostate_globe::Climate::of` until then, which
+the globe crate does not have: that function is the catalogue's, on another
+branch). Since stage 5c1 the land is read by it.
 
 **The cache.** A planet takes a minute on all threads, so its area is kept
 as `planet-<island>-<hash>.bin` (9 to 10 MB), the hash of the format, the
 game's version, the island and every setting of the planet. Where: the
 folder the viewer sets (`<saves>/planets`), else `ISOSTATE_GLOBE_CACHE`,
 else `isostate-globe` in the machine's temporary folder. A file read back
-gives the same land to the bit; a bad or old one is made again. Nothing
-prunes the folder yet. One planet is made at a time in a program; a second
+gives the same land to the bit; a bad or old one is made again. The
+viewer's folder keeps the four last made or played (since stage 5c1,
+below). One planet is made at a time in a program; a second
 ask waits and reads what the first kept.
 
 **Measured** (seeds 1 to 8, the game's rules, six families, settled and
@@ -1335,6 +1339,92 @@ full one's place lines its water up, keeps its frontier wild through five
 years of the game, at the settled start and at landfall, and a game on it
 is saved and played again on the same land. `examples/globe_land.rs` sets a
 piece of a globe beside the island of the same number, cell by cell.
+
+## Stage 5c1: a piece of a globe read by its climate and its slope
+
+Since 4 December 2026 a piece of a globe's land is read from what each cell
+has, its year and its slope, not from its height above the sea
+(docs/designs/globe.md, "Stage 5c1", has why and the numbers). It is the
+globe's, behind `land.globe`: the island's path is the same to the bit
+(`landcells::make_world` is `make_world_in(.., None)`; the globe's
+`globeland::build` gives it the planet's months).
+
+**A place's year.** `globeland::season(latitude, temperatures, rain, tilt)`
+(for a cell, `Months::season(c, tilt)`) works out from twelve months' mean
+temperature and rain: the coldest month's mean and the warmest's, °C; the
+degree-days over 5 °C; the wetness, the year's rain over its evaporation by
+Thornthwaite's rule (the globe crate's own, on the planet's tilt; at most 10);
+the year's rain and evaporation, mm; and the water the plants use, month by
+month the lesser of the month's rain and its evaporation. The first four
+are what the catalogue of living things asks of a place, worked out as the
+catalogue works them out. The island's own year is England's
+(`ISLAND_TEMP_C`, Central England's months of 1961 to 1990, 9.5 °C;
+`ISLAND_RAIN_MM`, 800 mm spread as England's falls; at 52.5° N): 1,732
+degree-days, a wetness of 1.28, 626 mm of evaporation and 486 mm used.
+
+**Corn land.** The island's `low` (the fall from 150 to 560 m) and its
+`weather` (too wet, too dry) give way to `globeland::corn_climate`: the
+year's growth by Lieth and Box's Thornthwaite Memorial model,
+3000 (1 - exp(-0.0009695 (E - 20))) g a square metre with E the water used,
+over the island's year's, times `ripens` (none under 600 degree-days, all
+from 1,100). On the flood plain a river's water is used where the rain
+falls short: the share of the cell on its plain uses all the water its
+warmth would take up. The island's sodden term (half off from 1,000 to 2,200
+mm) stays, read on the cell's wetness times England's 626 mm, the rain
+that would be as wet at the island's warmth; its dry term goes, since the
+growth reads drought. The rest is the island's: 0.06 + 0.82 × climate ×
+level × sodden × soil × grain + 0.2 × silt, less the marsh. A cell with the
+island's year has the island's corn land.
+
+**Terrain** (`globeland::terrain`): mountains where the relief inside the
+cell is over 260 m, the mean slope over 0.2 (`MOUNTAIN_SLOPE`, where the
+island's plough factor `level` reaches nothing), or the warmest month under
+10 °C (above the tree line); hills where the relief is over 50 m; else
+lowland, however high. What reads the flag reads it as before: no people,
+no new town and no farm land on mountains (people.rs, peopling.rs,
+frontier.rs), the first towns and landfall's harbour off them, carting at
+3.2 times lowland and hills at 1.7 (`transport::TERRAIN_COST`), roads,
+rails and the ways' building costs by it, no canal over it. No way reads
+slope.
+
+**Woods** (`forest_pot`): the island's 0.56, more with the rain (on the
+rain as wet at England's warmth, 550 to 1,200 mm), and 0.14 more where corn
+does not pay (1 less the corn climate times level, at most 1) in place of
+more on higher ground; all times `trees_grow` (the warmest month from 9 to
+11 °C, the wetness from 0.2 to 0.65, the semi-arid and humid limits); the
+marsh's 0.3 off; the island's grain and `woods` setting on it.
+
+**Grass** (`pasture`): the island's, its cool uplands (+0.24 from 50 to 280
+m) and bare tops (-0.5 from 420 to 800 m) read on the warmest month at
+England's 6.5 °C a km from its 16.1 °C July (+0.24 below 15.8 to 14.3 °C,
+-0.5 below 13.4 to 10.9 °C), its rain on the rain as wet at England's
+warmth, and all of it times a wetness from 0.03 to 0.2: no grass in a
+desert.
+
+**The planets kept.** The folder `set_cache_dir` names (the viewer's,
+beside the saved games) keeps the four planets last made or played
+(`PLANETS_KEPT`; `prune`), about 38 MB; one pruned is made again when asked
+for. A folder `ISOSTATE_GLOBE_CACHE` names is never pruned.
+
+**Measured** (seeds 1 to 8, the game's rules, six families, both starts to
+2050): mountains are 3 to 35 per cent of the land (they were 47 to 76),
+fertile cells 1.0 to 4.1 times as many as under the height rule, and the
+settled start holds 80 to 115 per cent of its island's people in 1900 (39 to
+95 before). No run failed.
+
+**For the second half of 5c.** The globe the default and the checks moved
+onto it: the gate's areas chosen, both starts' golden hashes taken again on
+them, and the bands of the written check read there. Then the coal scale
+(coal runs 1.6 times the island's), the planet's relief inside a cell
+(hills are half to three quarters of the land), and the catalogue reading
+`season`.
+
+**Tests.** `tests/globeland.rs`: a high, flat, wet plateau (Addis Ababa's
+months, 9° N) is corn land as good as the island's or better and is not a
+mountain; the island's own year gives the island's corn land to the last
+digit; a flat top with a 7 °C July is a mountain with no corn and no trees;
+a desert grows corn only where its river waters it; the planets folder
+keeps the newest four.
 
 ## What worries me
 

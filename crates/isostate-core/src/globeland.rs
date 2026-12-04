@@ -141,7 +141,9 @@ pub struct AreaLake {
 /// ground: what a plant or a farmer asks of a place. `Landform::climate`.
 ///
 /// For the catalogue of living things (the viewer's `living.rs`, on another
-/// branch): a cell's `Climate::of(lat_deg[c], &temp_c[c], &rain_mm[c])`.
+/// branch, which works out its own `Climate::of` from the same twelve
+/// months): a cell's `season(c, tilt_deg)`, the four numbers a plant asks
+/// of a place, worked out as the land reads them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Months {
     pub w: usize,
