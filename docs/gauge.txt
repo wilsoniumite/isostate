@@ -1,5 +1,5 @@
-# The gauge of elegance at fd84976f, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
-# 93 switches, 359 numbers in settings, 272 named numbers in the rules' code: the gauge is 724.
+# The gauge of elegance at 9724b428, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# 93 switches, 358 numbers in settings, 272 named numbers in the rules' code: the gauge is 723.
 # Measured and not counted: 1978 numbers written inline in the rules' code, 1443 numbers in the content's data files.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
 # kind	name	count	where	value	note	doc
@@ -35,8 +35,8 @@ switch	haulage.handling	1	crates/isostate-core/src/haulage.rs:41	bool		From `han
 switch	haulage.wear	1	crates/isostate-core/src/haulage.rs:43	bool		From `wear_from` a road is worn by the weight that goes over it by road alone.
 switch	highways.bypass	1	crates/isostate-core/src/highways.rs:76	bool		The treasury bypasses a town a trunk road passes through, or widens its high street, where what it saves pays.
 switch	highways.trunk	1	crates/isostate-core/src/highways.rs:73	bool		From `trunk_from` the treasury betters the ways between the large towns into trunk roads, where the traffic pays for them.
-switch	immigration.enabled	1	crates/isostate-core/src/immigration.rs:51	bool		Settlers come by ship.
-switch	immigration.shun_hungry	1	crates/isostate-core/src/immigration.rs:77	bool		No settlers to a hungry port: a port whose people went hungry in a year (its worst month's food under the famine line, `facts::FAMINE_LIN...
+switch	immigration.enabled	1	crates/isostate-core/src/immigration.rs:52	bool		Settlers come by ship.
+switch	immigration.shun_hungry	1	crates/isostate-core/src/immigration.rs:78	bool		No settlers to a hungry port: a port whose people went hungry in a year (its worst month's food under the famine line, `facts::FAMINE_LIN...
 switch	land.enabled	1	crates/isostate-core/src/landform.rs:35	bool		The island is made by uplift and erosion, with its water, instead of from noise.
 switch	linked.enabled	1	crates/isostate-core/src/linked.rs:50	bool		The observer keeps the linked cost of living, the real wage on it and what is made, and the slump clock reads what is made.
 switch	longrun.enabled	1	crates/isostate-core/src/longrun.rs:63	bool		The bounds on prices and the wage, and the freight, ride on the anchor and the wage scale.
@@ -54,12 +54,12 @@ switch	money.true_total	1	crates/isostate-core/src/money.rs:33	bool		The month's
 switch	owners.enabled	1	crates/isostate-core/src/owners.rs:59	bool		Whoever put money into a works holds a share of it and is paid by it.
 switch	pace.enabled	1	crates/isostate-core/src/pace.rs:43	bool		Works ask for their plant over `months` from the year `from` on.
 switch	pay.watch	1	crates/isostate-core/src/pay.rs:66	bool		Reckon each class's pay from 1900 and keep it as series and facts.
-switch	people.carry_hands	1	crates/isostate-core/src/peopling.rs:97	bool		In the first month after a town takes in a district, the hands its land and its works carry into the month count as hands for hire: its s...
+switch	people.carry_hands	1	crates/isostate-core/src/peopling.rs:94	bool		In the first month after a town takes in a district, the hands its land and its works carry into the month count as hands for hire: its s...
 switch	people.enabled	1	crates/isostate-core/src/peopling.rs:34	bool		The game's population rule, founding rule and resettling are in force.
-switch	people.far_cost	1	crates/isostate-core/src/peopling.rs:104	bool		Once a year, how much dearer the household's basket is on each land square than in its town (`far::year`), every good the square does not...
-switch	people.medicine	1	crates/isostate-core/src/peopling.rs:113	bool		Medicine is three ideas of the tree, and each town's deaths read what it knows of them (docs/rules/medicine.md).
-switch	people.school_cut	1	crates/isostate-core/src/peopling.rs:108	bool		Births fall as the women's own schooling rises (docs/rules/births.md).
-switch	people.shelves_go	1	crates/isostate-core/src/peopling.rs:88	bool		When a district changes market, its merchants' stock, their cash above nothing and their measure of sales go with it to whichever town ta...
+switch	people.far_cost	1	crates/isostate-core/src/peopling.rs:101	bool		Once a year, how much dearer the household's basket is on each land square than in its town (`far::year`), every good the square does not...
+switch	people.medicine	1	crates/isostate-core/src/peopling.rs:110	bool		Medicine is three ideas of the tree, and each town's deaths read what it knows of them (docs/rules/medicine.md).
+switch	people.school_cut	1	crates/isostate-core/src/peopling.rs:105	bool		Births fall as the women's own schooling rises (docs/rules/births.md).
+switch	people.shelves_go	1	crates/isostate-core/src/peopling.rs:85	bool		When a district changes market, its merchants' stock, their cash above nothing and their measure of sales go with it to whichever town ta...
 switch	prices.enabled	1	crates/isostate-core/src/prices.rs:49	bool		Merchants mark prices with their stock and stop buying into a glut.
 switch	prices.exports_ask	1	crates/isostate-core/src/prices.rs:79	bool		What merchants carried out of a town this month is counted among what is asked of its market, in the flow term of the price rule ([`asked...
 switch	prices.no_spoil_markup	1	crates/isostate-core/src/prices.rs:67	bool		A good that spoils (more than [`SPOILS`] of a stock lost each month) carries no stock markup: its price is its anchor.
@@ -247,13 +247,13 @@ setting	heat_theta	1	crates/isostate-core/src/params.rs:138	f64
 setting	highways.trunk_from	1	crates/isostate-core/src/highways.rs:79	i64		The first year at whose end a trunk road may be put in hand (not read under `lorry.from_motor`, when it is the motor vehicle's find).
 setting	hurdle	1	crates/isostate-core/src/params.rs:167	f64		
 setting	husbandry_boost	1	crates/isostate-core/src/params.rs:183	f64		
-setting	immigration.abroad	1	crates/isostate-core/src/immigration.rs:55	f64		The living abroad in 1750, in baskets a head: 1.5, what the settled island lives on in 1750, as if the country the settlers leave were th...
-setting	immigration.abroad_from	1	crates/isostate-core/src/immigration.rs:63	i64		The year the living abroad begins to grow: 1820.
-setting	immigration.abroad_growth	1	crates/isostate-core/src/immigration.rs:59	f64		How fast the living abroad grows, a year, from `abroad_from`: 0.01, western Europe's income a head after 1820 in Maddison's tables, about...
-setting	immigration.max_share	1	crates/isostate-core/src/immigration.rs:72	f64		The most settlers a port takes in a year, as a share of its people.
-setting	immigration.rate	1	crates/isostate-core/src/immigration.rs:70	f64		Settlers a year at full pull, as a share of a port's people: 0.015, the United States' immigration in its heaviest decades (the 1850s and...
-setting	immigration.ships	1	crates/isostate-core/src/immigration.rs:66	f64		Settlers a year at full pull whatever the colony's size: a ship or two a year of some two hundred souls.
-setting	immigration.shun_years	1	crates/isostate-core/src/immigration.rs:82	i64		The years the ships stay away from a port that went hungry, the hungry year counted: 5.
+setting	immigration.abroad	1	crates/isostate-core/src/immigration.rs:56	f64		The living abroad in 1750, in baskets a head: 1.5, what the settled island lives on in 1750, as if the country the settlers leave were th...
+setting	immigration.abroad_from	1	crates/isostate-core/src/immigration.rs:64	i64		The year the living abroad begins to grow: 1820.
+setting	immigration.abroad_growth	1	crates/isostate-core/src/immigration.rs:60	f64		How fast the living abroad grows, a year, from `abroad_from`: 0.01, western Europe's income a head after 1820 in Maddison's tables, about...
+setting	immigration.max_share	1	crates/isostate-core/src/immigration.rs:73	f64		The most settlers a port takes in a year, as a share of its people.
+setting	immigration.rate	1	crates/isostate-core/src/immigration.rs:71	f64		Settlers a year at full pull, as a share of a port's people: 0.015, the United States' immigration in its heaviest decades (the 1850s and...
+setting	immigration.ships	1	crates/isostate-core/src/immigration.rs:67	f64		Settlers a year at full pull whatever the colony's size: a ship or two a year of some two hundred souls.
+setting	immigration.shun_years	1	crates/isostate-core/src/immigration.rs:83	i64		The years the ships stay away from a port that went hungry, the hungry year counted: 5.
 setting	invest_frac_hh	1	crates/isostate-core/src/params.rs:168	f64		
 setting	invest_frac_lord	1	crates/isostate-core/src/params.rs:169	f64		
 setting	labor_adjust_ex	1	crates/isostate-core/src/params.rs:141	f64		
@@ -332,23 +332,22 @@ setting	pace.from	1	crates/isostate-core/src/pace.rs:49	i64		The first year whos
 setting	pace.months	1	crates/isostate-core/src/pace.rs:46	f64		Over how many months a works asks for its plant: each month it asks for one part in `months` of what is still to come.
 setting	pay.bend	1	crates/isostate-core/src/pay.rs:70	f64		How far demand for a class bends to its pay: the island hires its one-wage hands of a class times pay to the power of minus this.
 setting	pay.follow_years	1	crates/isostate-core/src/pay.rs:73	f64		Years hands take to follow the work: each year a class's hands move one part in this many of the way to where the work is.
-setting	people.arrivals_max	1	crates/isostate-core/src/peopling.rs:67	f64		Migrants a town can take in a year, as a share of its own people.
-setting	people.clean_from	1	crates/isostate-core/src/peopling.rs:57	f64		Baskets a head at which drains and clean water begin...
-setting	people.clean_span	1	crates/isostate-core/src/peopling.rs:60	f64		...and how many more baskets a head make them complete, when a crowded town costs no more lives than the country.
-setting	people.dearth	1	crates/isostate-core/src/peopling.rs:55	f64		Deaths a year, per head, in a complete dearth.
-setting	people.dearth_from	1	crates/isostate-core/src/peopling.rs:51	f64		Dearth begins when the worst month's food falls below this share of need...
-setting	people.dearth_full	1	crates/isostate-core/src/peopling.rs:53	f64		...and is complete at this share.
-setting	people.donor_max	1	crates/isostate-core/src/peopling.rs:80	f64		No town gives up more than this share of its people to a founding.
-setting	people.donor_rest	1	crates/isostate-core/src/peopling.rs:82	i64		Years a town that gave people to a founding is left alone.
-setting	people.ease	1	crates/isostate-core/src/peopling.rs:45	f64		How quickly income lifts births toward their most: the gap shrinks as `(y_still / y)^ease`.
-setting	people.emigration	1	crates/isostate-core/src/peopling.rs:63	f64		Share of a town's people who leave the island in a complete dearth, if a port can be reached.
-setting	people.found_cells	1	crates/isostate-core/src/peopling.rs:74	usize		The district must hold at least this many cells...
-setting	people.found_people	1	crates/isostate-core/src/peopling.rs:76	f64		...and this many people.
-setting	people.found_saving	1	crates/isostate-core/src/peopling.rs:72	f64		A new market is founded where the carting it would save in a year is at least this share of the year's wages earned in the district it wo...
-setting	people.found_spacing	1	crates/isostate-core/src/peopling.rs:78	f64		Least distance in cells from the new town to any other.
-setting	people.town_deaths	1	crates/isostate-core/src/peopling.rs:47	f64		Extra deaths a year per head of those living on town ground in a great town.
-setting	people.town_size	1	crates/isostate-core/src/peopling.rs:49	f64		Townsfolk at which a town is half way to being a great one.
-setting	people.y_still	1	crates/isostate-core/src/peopling.rs:41	f64		A bare living: the baskets a head at which a people's births balance its deaths, so that food lowers no hazard and income lifts no births.
+setting	people.arrivals_max	1	crates/isostate-core/src/peopling.rs:64	f64		Migrants a town can take in a year, as a share of its own people.
+setting	people.clean_from	1	crates/isostate-core/src/peopling.rs:54	f64		Baskets a head at which drains and clean water begin...
+setting	people.clean_span	1	crates/isostate-core/src/peopling.rs:57	f64		...and how many more baskets a head make them complete, when a crowded town costs no more lives than the country.
+setting	people.dearth	1	crates/isostate-core/src/peopling.rs:52	f64		Deaths a year, per head, in a complete dearth.
+setting	people.dearth_from	1	crates/isostate-core/src/peopling.rs:48	f64		Dearth begins when the worst month's food falls below this share of need...
+setting	people.dearth_full	1	crates/isostate-core/src/peopling.rs:50	f64		...and is complete at this share.
+setting	people.donor_max	1	crates/isostate-core/src/peopling.rs:77	f64		No town gives up more than this share of its people to a founding.
+setting	people.donor_rest	1	crates/isostate-core/src/peopling.rs:79	i64		Years a town that gave people to a founding is left alone.
+setting	people.emigration	1	crates/isostate-core/src/peopling.rs:60	f64		Share of a town's people who leave the island in a complete dearth, if a port can be reached.
+setting	people.found_cells	1	crates/isostate-core/src/peopling.rs:71	usize		The district must hold at least this many cells...
+setting	people.found_people	1	crates/isostate-core/src/peopling.rs:73	f64		...and this many people.
+setting	people.found_saving	1	crates/isostate-core/src/peopling.rs:69	f64		A new market is founded where the carting it would save in a year is at least this share of the year's wages earned in the district it wo...
+setting	people.found_spacing	1	crates/isostate-core/src/peopling.rs:75	f64		Least distance in cells from the new town to any other.
+setting	people.town_deaths	1	crates/isostate-core/src/peopling.rs:44	f64		Extra deaths a year per head of those living on town ground in a great town.
+setting	people.town_size	1	crates/isostate-core/src/peopling.rs:46	f64		Townsfolk at which a town is half way to being a great one.
+setting	people.y_still	1	crates/isostate-core/src/peopling.rs:42	f64		A bare living: the baskets a head at which food lowers no hazard, where the births that replace a people (`R0`) are read, and the living ...
 setting	pop0	1	crates/isostate-core/src/params.rs:120	i64		
 setting	price_ceiling	1	crates/isostate-core/src/params.rs:148	f64		
 setting	price_floor	1	crates/isostate-core/src/params.rs:144	f64		
@@ -451,10 +450,10 @@ constant	abroad::FOUND	1	crates/isostate-core/src/abroad.rs:52	0.25		The know a 
 constant	abroad::USE	1	crates/isostate-core/src/abroad.rs:49	0.02		The know at which an idea counts as found on the island when it came by sea: 0.02, the know at which a works may first take a method (`fi...
 constant	ages::PROFILE	17	crates/isostate-core/src/ages.rs:77	[2.4, 0.3, 0.3, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 1.6, 1.6, 1.6, 1.6, 0.6, 0.9, 1.5, 2.6]	17 numbers	Each group's hazard over its broad group's (children, working ages, the old): the first five years and the last are the dangerous ones, a...
 constant	ages::SCHOOL_YEARS_BACK	1	crates/isostate-core/src/ages.rs:121	10.0		The years over which a town's income is averaged for its children's school.
-constant	ages::births::LINE	4	crates/isostate-core/src/ages/births.rs:55	[(3.0, 2.0), (8.0, 5.0)]	4 numbers	The families' schooling, a line in the log of income through two points, `(baskets a head, years of school)`: 2 years at 3 baskets and 5 ...
-constant	ages::births::RAMP	2	crates/isostate-core/src/ages/births.rs:47	(3.0, 9.0)	2 numbers	The years of a woman's schooling over which births go from the old way to the new: below about 3 nearly every country has many children, ...
-constant	ages::births::RISE	1	crates/isostate-core/src/ages/births.rs:36	0.25		How far living well lifts births at plenty, through earlier and more marriage: England's children a woman rose about a third from the 174...
-constant	ages::births::TFR_LOW	1	crates/isostate-core/src/ages/births.rs:41	1.7		Children a woman where limiting births is complete: the middle of the rich countries' 1.5 to 1.9 from 1975 to 2020 (OECD; the World Bank'...
+constant	ages::births::LINE	4	crates/isostate-core/src/ages/births.rs:61	[(3.0, 2.0), (8.0, 5.0)]	4 numbers	The families' schooling, a line in the log of income through two points, `(baskets a head, years of school)`: 2 years at 3 baskets and 5 ...
+constant	ages::births::RAMP	2	crates/isostate-core/src/ages/births.rs:53	(3.0, 9.0)	2 numbers	The years of a woman's schooling over which births go from the old way to the new: below about 3 nearly every country has many children, ...
+constant	ages::births::RISE	1	crates/isostate-core/src/ages/births.rs:41	0.40		How far living better than one grew up lifts births, through earlier and more marriage, and the most it can: England's gross reproduction...
+constant	ages::births::TFR_LOW	1	crates/isostate-core/src/ages/births.rs:47	1.7		Children a woman of a schooled people living as it grew up: the middle of the rich countries' 1.5 to 1.9 from 1975 to 2020 (OECD; the Wor...
 constant	canals::BRANCH_GAP	1	crates/isostate-core/src/canals.rs:154	3.0		A district is looked at only this many cells or more from a canal, a town or a navigable river...
 constant	canals::COOL_YEARS	1	crates/isostate-core/src/canals.rs:158	5		Years a refused branch is left alone.
 constant	canals::DISTRICT_SPACING	1	crates/isostate-core/src/canals.rs:156	6.0		...and this far from the other districts looked at that year.
@@ -515,7 +514,7 @@ constant	highways::SURFACE	1	crates/isostate-core/src/highways.rs:107	360.0		Han
 constant	highways::TRUNK_MULT	1	crates/isostate-core/src/highways.rs:101	0.2		What a square of trunk road costs to pass, against 0.3 for a turnpike: a wider, graded, surfaced road with its fords bridged.
 constant	highways::WAGES	1	crates/isostate-core/src/highways.rs:109	2.0		Wages paid on every shilling of stone: road-making is mostly labour.
 constant	highways::WORKS_SHARE	1	crates/isostate-core/src/highways.rs:113	0.01		The most of last year's pay the treasury puts into works in hand.
-constant	immigration::AGES	17	crates/isostate-core/src/immigration.rs:45	[0.09, 0.06, 0.05, 0.14, 0.22, 0.17, 0.10, 0.06, 0.04, 0.03, 0.02, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0]	17 numbers	The settlers' ages, one in all, by five-year group (0 to 4, 5 to 9, ...): two in three between 15 and 34, a fifth children who came with ...
+constant	immigration::AGES	17	crates/isostate-core/src/immigration.rs:46	[0.09, 0.06, 0.05, 0.14, 0.22, 0.17, 0.10, 0.06, 0.04, 0.03, 0.02, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0]	17 numbers	The settlers' ages, one in all, by five-year group (0 to 4, 5 to 9, ...): two in three between 15 and 34, a fifth children who came with ...
 constant	island::LANDFALL_PEOPLE	3	crates/isostate-core/src/island.rs:81	(5_000.0, 2_000.0, 20_000.0)	3 numbers	The people at landfall: as the start comes, and the range tried.
 constant	island::SETTINGS	33	crates/isostate-core/src/island.rs:66	[Setting{name:"..", part:Part::Land, term:"..", unit:"..", default:1000.0, least:500.0, most:1600.0, does:".."}, Sett...	33 numbers	The settings, in the order they are written.
 constant	landcells::SITES_APART	1	crates/isostate-core/src/landcells.rs:759	17.0		How far apart the first towns stand, in cells, where there are six or fewer.
@@ -701,15 +700,15 @@ left	accounts::W_WAGES	0	crates/isostate-core/src/accounts.rs:288	12	a code, a s
 left	accounts::note_month::ML	0	crates/isostate-core/src/accounts.rs:967	5	a code, a size, an index or a step	
 left	ages::GROUPS	0	crates/isostate-core/src/ages.rs:51	17	a code, a size, an index or a step	Five-year groups: 0 to 4, ..., 75 to 79, and 80 and over.
 left	ages::INTAKE_AGE	0	crates/isostate-core/src/ages.rs:124	18	a code, a size, an index or a step	The age the university takes its students at: one year's cohort.
-left	ages::MARKS	0	crates/isostate-core/src/ages.rs:772	[1800, 1850, 1900, 1950, 2000]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
+left	ages::MARKS	0	crates/isostate-core/src/ages.rs:832	[1800, 1850, 1900, 1950, 2000]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
 left	ages::MOVERS	0	crates/isostate-core/src/ages.rs:62	3..7	a code, a size, an index or a step	The groups movers are drawn from more heavily: 15 to 34.
 left	ages::NOTHING	0	crates/isostate-core/src/ages.rs:97	&[]	computed, a sentinel, or empty	Nothing known of medicine, for `R0`, the rows made at the start, and every town while `people.medicine` is off.
-left	ages::N_SERIES	0	crates/isostate-core/src/ages.rs:701	GROUPS+8	a code, a size, an index or a step	How many series of the ages the record keeps: the seventeen groups and eight more.
+left	ages::N_SERIES	0	crates/isostate-core/src/ages.rs:758	GROUPS+9	a code, a size, an index or a step	How many series of the ages the record keeps: the seventeen groups, eight more and births' watcher (`births::add_series`, registered last).
 left	ages::OLD	0	crates/isostate-core/src/ages.rs:59	13..17	a code, a size, an index or a step	
 left	ages::WIDTH	0	crates/isostate-core/src/ages.rs:54	5	a code, a size, an index or a step	The years of age in a group of the watched rows: five, as `GROUPS`.
 left	ages::WORKING	0	crates/isostate-core/src/ages.rs:58	3..13	a code, a size, an index or a step	
 left	ages::YOUNG	0	crates/isostate-core/src/ages.rs:57	0..3	a code, a size, an index or a step	Under fifteen; fifteen to 64; 65 and over (as places in a row).
-left	ages::births::MOTHERS	0	crates/isostate-core/src/ages/births.rs:28	15..45	a code, a size, an index or a step	The ages births are read from: 15 to 44.
+left	ages::births::MOTHERS	0	crates/isostate-core/src/ages/births.rs:33	15..45	a code, a size, an index or a step	The ages births are read from: 15 to 44.
 left	ages::cohorts::OPEN	0	crates/isostate-core/src/ages/cohorts.rs:33	80	a code, a size, an index or a step	The first age of the open last group: 80 and over.
 left	ages::cohorts::SCHOOLED_AT	0	crates/isostate-core/src/ages/cohorts.rs:37	15	a code, a size, an index or a step	The age a cohort takes its schooling at.
 left	atlas::PAGE	0	crates/isostate-core/src/atlas.rs:1486	include_str!("..")	a tool's or a reader's	
@@ -751,7 +750,7 @@ left	crossings::MARK	0	crates/isostate-core/src/crossings.rs:385	16	a code, a si
 left	crossings::NOT_BUILT	0	crates/isostate-core/src/crossings.rs:71	i32::MAX	computed, a sentinel, or empty	No bridge stands on a link.
 left	crossings::TRY	0	crates/isostate-core/src/crossings.rs:371	13	a code, a size, an index or a step	Spots tried along each side of a cell.
 left	crossings::WET_MARSH	0	crates/isostate-core/src/crossings.rs:389	2	a code, a size, an index or a step	`landwater::WET_MARSH`.
-left	econ::MERCHANT_TERMS	0	crates/isostate-core/src/econ.rs:1776	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	The columns of `State::month_merchants`, which a probe asks for by setting `State::watch_merchants` (examples/century_probe.rs).
+left	econ::MERCHANT_TERMS	0	crates/isostate-core/src/econ.rs:1779	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	The columns of `State::month_merchants`, which a probe asks for by setting `State::watch_merchants` (examples/century_probe.rs).
 left	econ::ROOT_MARGIN	0	crates/isostate-core/src/econ.rs:236	1e-11	a tolerance of the arithmetic	Midpoints this close to the root of excess demand are evaluated, not predicted.
 left	econ::month_ledger::LAND_TASKS	0	crates/isostate-core/src/econ.rs:1151	[(Buyer::LandTasks, Trade::Day), (Buyer::LandTasks, Trade::Plant)]	not a number	
 left	econ::month_ledger::LORRIES	0	crates/isostate-core/src/econ.rs:1152	[(Buyer::Lorries, Trade::Day), (Buyer::Lorries, Trade::Plant)]	not a number	
@@ -776,26 +775,26 @@ left	elegance::READERS	0	crates/isostate-core/src/elegance.rs:86	["..", "..", ".
 left	elegance::SRC	0	crates/isostate-core/src/elegance.rs:75	".."	a tool's or a reader's	The core's source, from the repository's root.
 left	elegance::USAGE	0	crates/isostate-core/src/elegance.rs:72	".."	a tool's or a reader's	
 left	facts::AFTER_1900_SHARES	0	crates/isostate-core/src/facts.rs:104	[("..", ".."), ("..", "..")]	a tool's or a reader's	Methods of the content after 1900 whose share of their good is a fact at every mark from 1900 (`NAME_share_GOOD_Y`), with the good they m...
-left	facts::CLOSING_AGES	0	crates/isostate-core/src/facts.rs:641	[(0, 2, ".."), (3, 5, ".."), (6, 9, ".."), (10, 14, ".."), (15, 24, ".."), (25, 49, ".."), (50, i64::MAX, "..")]	a tool's or a reader's	The ages at which the chance of a works closing is read, in years, both ends in (`examples/trace_works.rs`).
+left	facts::CLOSING_AGES	0	crates/isostate-core/src/facts.rs:646	[(0, 2, ".."), (3, 5, ".."), (6, 9, ".."), (10, 14, ".."), (15, 24, ".."), (25, 49, ".."), (50, i64::MAX, "..")]	a tool's or a reader's	The ages at which the chance of a works closing is read, in years, both ends in (`examples/trace_works.rs`).
 left	facts::CROW_BASE	0	crates/isostate-core/src/facts.rs:141	1760	a tool's or a reader's	
 left	facts::CROW_YEAR	0	crates/isostate-core/src/facts.rs:140	1800	a tool's or a reader's	The written check's hands a ton-cell (`carters_per_1000_weight_cells_Y`) are read in `CROW_YEAR` over the first year and over `CROW_BASE`...
-left	facts::DECADES_FROM	0	crates/isostate-core/src/facts.rs:449	1900	a tool's or a reader's	The year from which `marks` are a decade apart instead of fifty years.
-left	facts::FAMINE_LINE	0	crates/isostate-core/src/facts.rs:283	0.82	a tool's or a reader's	The famine line of `people::growth`: a town that got under this share of the food it needs in a month went hungry that month.
+left	facts::DECADES_FROM	0	crates/isostate-core/src/facts.rs:454	1900	a tool's or a reader's	The year from which `marks` are a decade apart instead of fifty years.
+left	facts::FAMINE_LINE	0	crates/isostate-core/src/facts.rs:289	0.82	a tool's or a reader's	The famine line of `people::growth`: a town that got under this share of the food it needs in a month went hungry that month.
 left	facts::GROUPS	0	crates/isostate-core/src/facts.rs:77	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ]	a tool's or a reader's	The headings, in the order they are printed.
 left	facts::METHOD_SHARES	0	crates/isostate-core/src/facts.rs:99	[("..", 1800), ("..", 1830), ("..", 1880), ("..", 1850), ("..", 1890)]	a tool's or a reader's	PLAN.md 1.3: a method's share of all its good's output in a given year.
 left	facts::NEWS	0	crates/isostate-core/src/facts.rs:93	GROUPS[7]	a tool's or a reader's	The two headings the sweep needs by name: it adds the news facts itself, and leaves the speed out when it counts what changed between two...
 left	facts::PRICE_FROM	0	crates/isostate-core/src/facts.rs:113	1760	a tool's or a reader's	The first ten years are left out of the price swings: prices are still settling.
 left	facts::PRICE_GOODS	0	crates/isostate-core/src/facts.rs:107	["..", "..", "..", ".."]	a tool's or a reader's	Goods whose price swings are measured.
 left	facts::PRICE_SPANS	0	crates/isostate-core/src/facts.rs:145	[(1750, 1900), (1901, 2050)]	a tool's or a reader's	The spans of the written check's price facts (`standing::WRITTEN`): the played century and the one after it, each cut to the run.
-left	facts::RAIL_YEAR	0	crates/isostate-core/src/facts.rs:245	1870	a tool's or a reader's	Besides the fifty-year marks, the railway's length is taken in this year (PLAN.md 1.3: rail km by 1870).
-left	facts::SPAN	0	crates/isostate-core/src/facts.rs:473	20	a tool's or a reader's	How many years a mean over years spans (R11 in the backlog's sweep of findings).
+left	facts::RAIL_YEAR	0	crates/isostate-core/src/facts.rs:251	1870	a tool's or a reader's	Besides the fifty-year marks, the railway's length is taken in this year (PLAN.md 1.3: rail km by 1870).
+left	facts::SPAN	0	crates/isostate-core/src/facts.rs:478	20	a tool's or a reader's	How many years a mean over years spans (R11 in the backlog's sweep of findings).
 left	facts::SPEED	0	crates/isostate-core/src/facts.rs:94	GROUPS[8]	a tool's or a reader's	
 left	facts::TIMBER	0	crates/isostate-core/src/facts.rs:118	".."	a tool's or a reader's	Timber, whose swing is the building cycle's (docs/probes/tr-cycles.md), and the year its second swing is read from: the pass over the rul...
 left	facts::TIMBER_FROM	0	crates/isostate-core/src/facts.rs:119	1800	a tool's or a reader's	
 left	facts::TOOLS	0	crates/isostate-core/src/facts.rs:110	".."	a tool's or a reader's	The good whose dearest year is set against its middling one (a famine of tools).
 left	facts::TOOLS_WINDOW	0	crates/isostate-core/src/facts.rs:123	25	a tool's or a reader's	The years about each year that its tools' price is set against (aim 11): itself and twelve on either side, fewer at the run's ends.
-left	facts::WEATHER_LAGS	0	crates/isostate-core/src/facts.rs:559	4	a tool's or a reader's	How many years before a year's own harvest still count as its weather in `farm_zigzag_beyond_weather`.
-left	facts::WILD_WAGE	0	crates/isostate-core/src/facts.rs:287	10.0	a tool's or a reader's	A town paying more than this many times the middle town's wage is a wage gone wild (docs/designs/rules-pass.md, aim 13; `examples/wage_wa...
+left	facts::WEATHER_LAGS	0	crates/isostate-core/src/facts.rs:564	4	a tool's or a reader's	How many years before a year's own harvest still count as its weather in `farm_zigzag_beyond_weather`.
+left	facts::WILD_WAGE	0	crates/isostate-core/src/facts.rs:293	10.0	a tool's or a reader's	A town paying more than this many times the middle town's wage is a wage gone wild (docs/designs/rules-pass.md, aim 13; `examples/wage_wa...
 left	families::FULL_FAMILY	0	crates/isostate-core/src/families.rs:131	10	a code, a size, an index or a step	Families stop having children at this many living members.
 left	families::Group::ALL	0	crates/isostate-core/src/families.rs:50	[Group::Iron, Group::Textiles, Group::CoalMining, Group::Engineering, Group::Building, Group::Estates]	not a number	
 left	families::N_GROUPS	0	crates/isostate-core/src/families.rs:47	6	a code, a size, an index or a step	
@@ -894,7 +893,7 @@ left	params::FAMILY_SEAT_BONUS	0	crates/isostate-core/src/params.rs:481	0.12	the
 left	params::FAMILY_START_CASH	0	crates/isostate-core/src/params.rs:477	0.004	the default of a setting, counted as the setting	
 left	params::FAMILY_START_SHARE	0	crates/isostate-core/src/params.rs:476	0.03	the default of a setting, counted as the setting	
 left	params::LAND_RENT_FLOOR	0	crates/isostate-core/src/params.rs:475	0.5	the default of a setting, counted as the setting	
-left	params::RETIRED	0	crates/isostate-core/src/params.rs:799	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
+left	params::RETIRED	0	crates/isostate-core/src/params.rs:800	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
 left	params::UNIVERSITY_GAIN	0	crates/isostate-core/src/params.rs:484	0.25	the default of a setting, counted as the setting	
 left	params::YEARS_PURCHASE	0	crates/isostate-core/src/params.rs:474	25.0	the default of a setting, counted as the setting	
 left	pay::CLASSES	0	crates/isostate-core/src/pay.rs:49	["..", "..", "..", ".."]	not a number	The classes reckoned, in the order every table here keeps them.
@@ -902,7 +901,7 @@ left	pay::KINDS	0	crates/isostate-core/src/pay.rs:53	["..", ".."]	not a number	T
 left	pay::KIND_OF	0	crates/isostate-core/src/pay.rs:54	[&[0, 1], &[2, 3]]	a code, a size, an index or a step	
 left	pay::MARKS	0	crates/isostate-core/src/pay.rs:264	[1950, 1970, 2000, 2050]	a reading's: used only where a finished run is read	The years the facts are read at.
 left	pay::SETTLE_YEARS	0	crates/isostate-core/src/pay.rs:120	5	a code, a size, an index or a step	The years whose work the demand at equal pay is the mean of: the year and the four before it, from 1900.
-left	peopling::district_kind::NAMES	0	crates/isostate-core/src/peopling.rs:357	["..", "..", "..", ".."]	not a number	
+left	peopling::district_kind::NAMES	0	crates/isostate-core/src/peopling.rs:353	["..", "..", "..", ".."]	not a number	
 left	prices::CRUMB	0	crates/isostate-core/src/prices.rs:378	0.01	the default of a setting, counted as the setting	The game's crumb (`PriceParams::crumb`): a stock smaller than a hundredth of a month of the works' make at full time is no glut.
 left	purse::GROWTH_YEARS	0	crates/isostate-core/src/purse.rs:155	10	a code, a size, an index or a step	The years over which the budget reckons how fast pay grows.
 left	purse::MARKS	0	crates/isostate-core/src/purse.rs:817	[1925, 1950, 1975, 2000, 2025]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
@@ -914,7 +913,7 @@ left	record::HANDS_FLOOR	0	crates/isostate-core/src/record.rs:69	1.0/1024.0	a to
 left	record::HANDS_STEPS	0	crates/isostate-core/src/record.rs:71	10.0	a tool's or a reader's	Steps of the `hands` byte to a doubling.
 left	record::LAYERS	0	crates/isostate-core/src/record.rs:17	["..", "..", "..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	
 left	record::RES_UNIT	0	crates/isostate-core/src/record.rs:114	8.0	a tool's or a reader's	People to one step of `res` in a record of the first layout (to 1900).
-left	record::STATIC_FIELDS	0	crates/isostate-core/src/record.rs:677	["..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	The resource fields stored once per run, 0 to 255 per cell.
+left	record::STATIC_FIELDS	0	crates/isostate-core/src/record.rs:696	["..", "..", "..", "..", "..", "..", ".."]	a tool's or a reader's	The resource fields stored once per run, 0 to 255 per cell.
 left	record::TOWN_LAYERS	0	crates/isostate-core/src/record.rs:29	["..", "..", ".."]	a tool's or a reader's	towns: three more layers, kept only by a run with `towns.enabled` (a port run's file has none of them).
 left	record::TownBytes::FIRST	0	crates/isostate-core/src/record.rs:135	TownBytes{version:1}	a tool's or a reader's	
 left	record::TownBytes::SECOND	0	crates/isostate-core/src/record.rs:136	TownBytes{version:2}	a tool's or a reader's	
@@ -987,7 +986,7 @@ left	transport::BY_GROUND	0	crates/isostate-core/src/transport.rs:278	0	a code, 
 left	transport::BY_TRAIN	0	crates/isostate-core/src/transport.rs:280	2	a code, a size, an index or a step	
 left	tree.file	0	crates/isostate-core/src/tree.rs:53	String	words	A file whose stages 1 and on are laid in place of those of the one built in (`data/content.toml`), for trying numbers without building ag...
 left	tree::GAME_STAGE	0	crates/isostate-core/src/tree.rs:40	6	the default of a setting, counted as the setting	The highest stage the overlay has that runs soundly (docs/rules/tree.md).
-left	tree::PORT_GOODS	0	crates/isostate-core/src/tree.rs:639	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	The port's sixteen goods, in the order of its two tables of the goods (`P.decay`, and the opening stocks a head in `sim::start`).
+left	tree::PORT_GOODS	0	crates/isostate-core/src/tree.rs:640	["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ".."]	not a number	The port's sixteen goods, in the order of its two tables of the goods (`P.decay`, and the opening stocks a head in `sim::start`).
 left	university::MARKS	0	crates/isostate-core/src/university.rs:687	[1925, 1950, 2000, 2025]	a reading's: used only where a finished run is read	The marks the facts are read at, with the run's last year.
 left	util::fmt_g6::P	0	crates/isostate-core/src/util.rs:189	6	a tool's or a reader's	
 left	ways::CANAL	0	crates/isostate-core/src/ways.rs:55	2	a code, a size, an index or a step	`Project::way` of the canals (`canals.rs`).

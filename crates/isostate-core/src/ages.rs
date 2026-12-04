@@ -8,8 +8,9 @@
 //!
 //! - **Those who took ship** leave, drawn `movers` times as heavily from ages
 //!   15 to 34, and **settlers** from abroad come at their own ages.
-//! - **Births** are read from the women of 15 to 44 and the schooling each of
-//!   their cohorts carries (`births`, docs/rules/births.md).
+//! - **Births** are read from the women of 15 to 44, their living now against
+//!   the living each of their cohorts grew up in, and the schooling each
+//!   carries (`births`, docs/rules/births.md).
 //! - **Deaths**: each year of age dies at a yearly hazard that falls with food
 //!   (the town's baskets a head) and with the medicine the town knows, three
 //!   ideas of the tree (`medicine`, docs/rules/medicine.md), plus crowding's
@@ -17,7 +18,8 @@
 //!   five and over 64.
 //! - **Everyone left is a year older**, and those turning fifteen take the
 //!   years of school their families give at the town's income, or that the
-//!   treasury paid for, and never fewer than their parents had.
+//!   treasury paid for, and never fewer than their parents had, and carry the
+//!   town's `ybar` as the living they grew up in.
 //! - **People who move take their ages and schooling**: migrants between
 //!   towns, students, a district that changes market (whole, as it is) and a
 //!   new town's first people (drawn as movers are).
@@ -26,10 +28,10 @@
 //! (`bare_shape`), made before the warm-up (`make`).
 //!
 //! A town's row is one value, a `Cohorts` (`ages/cohorts.rs`): its years,
-//! what each carries (today its years of school), and every way people come,
-//! go, age and die as a method on it. Readers see a town's ages in fifths
-//! through `AgesState::row`, or by `Cohorts::each`. Its series are counted
-//! among the books' own (`accounts::own_series`).
+//! what each carries (its years of school and the living it grew up in), and
+//! every way people come, go, age and die as a method on it. Readers see a
+//! town's ages in fifths through `AgesState::row`, or by `Cohorts::each`. Its
+//! series are counted among the books' own (`accounts::own_series`).
 
 use std::ops::Range;
 
@@ -117,7 +119,10 @@ pub fn medicine(st: &State, C: &Content, P: &Params, t: usize) -> Known {
     (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| (C.tech_medicine[k], st.know[(t, k)])).collect()
 }
 
-/// The years over which a town's income is averaged for its children's school.
+/// The years over which a town's income is averaged for its children's school:
+/// `ybar` moves a tenth of the way to each year's income, so its weight lies on
+/// average nine years back. Births borrow it for the living a cohort grew up in
+/// (docs/rules/births.md). A judgement, with no source of its own.
 pub const SCHOOL_YEARS_BACK: f64 = 10.0;
 
 /// The age the university takes its students at: one year's cohort.
@@ -156,10 +161,11 @@ pub struct AgesParams {
 
 impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
-    /// life 35 (England in the 1740s, people-1's reading; docs/rules/played.md,
-    /// "The bare living").
+    /// life 32 (England about 1681, a people that stood still: the still
+    /// people's reading, the game's since births compare the living with the
+    /// living the young grew up in; docs/rules/played.md, "The bare living").
     fn default() -> AgesParams {
-        AgesParams { hazard: [0.0308, 0.0201, 0.1023], food: [0.65, 0.47, 0.26], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
+        AgesParams { hazard: [0.0349, 0.0222, 0.1095], food: [0.77, 0.57, 0.32], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
     }
 }
 
@@ -184,6 +190,10 @@ pub struct YearSums {
     pub came: f64,
     /// The women of 15 to 44 the births were read from.
     pub women: f64,
+    /// The watcher of births, read by nothing: the women of 15 to 44 who carry
+    /// a living raised in, and what they hold between them of `y / raised`.
+    pub raised_women: f64,
+    pub raised_held: f64,
     /// The island's people after the year's step.
     pub after: f64,
 }
@@ -224,6 +234,20 @@ pub struct AgesState {
     /// the years of school they bring.
     pub came: Vec<f64>,
     pub came_school: f64,
+    /// The living abroad the year's settlers grew up in, which those past
+    /// fifteen bring as their `raised`.
+    pub came_raised: f64,
+    /// Each town's sum over the year's months of house rent a head in baskets
+    /// (the month's rent bill over its people and the basket's cost there),
+    /// and the months summed (`rent_month`): for the watcher `town_rent`.
+    pub rent_acc: Vec<f64>,
+    pub acc_months: f64,
+    /// The watchers by town, the last year's, which the record keeps and
+    /// nothing reads: the year's births, house rent a head in baskets (the
+    /// year's mean), and the women's mean `y / raised`.
+    pub town_births: Vec<f64>,
+    pub town_rent: Vec<f64>,
+    pub town_y_raised: Vec<f64>,
     /// The year in hand.
     pub now: Option<YearSums>,
     pub years: Vec<AgesYear>,
@@ -309,7 +333,10 @@ pub fn make(st: &mut State, P: &Params, year: i64) {
     let y_still = P.people.y_still;
     let shape = bare_shape(P);
     let bought = if P.start.landfall { crate::immigration::abroad(P, year) } else { y_still };
-    let schooled = Carried { school: births::school_line(bought) };
+    // the living they grew up in is the one their schooling was bought with: on the
+    // settled island a bare living, which puts the first women at about 1.12 times
+    // what they grew up in and lifts births a little until about 1780 (docs/rules/births.md)
+    let schooled = Carried { school: births::school_line(bought), raised: bought };
     let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { schooled } else { Carried::default() }).collect();
     let mut rows = vec![Cohorts::empty(1); T];
     for t in 0..T {
@@ -404,6 +431,25 @@ pub fn start(st: &mut State, P: &Params, y: &[f64]) {
     let a = &mut st.ages;
     a.ybar = (0..T).map(|t| y.get(t).copied().unwrap_or(0.0)).collect();
     a.left = vec![0.0; T];
+    // the watcher of house rent, begun afresh with the first year
+    a.rent_acc = vec![0.0; T];
+    a.acc_months = 0.0;
+}
+
+/// Each month, for the watcher of house rent by town (read by nothing): the
+/// month's rent bill over the town's people and over the cost of the basket a
+/// head at its prices, house rent a head in baskets, as `y` is counted, added
+/// to the year's sum. (Townsfolk pay it and country folk do not, so it is a
+/// head of the whole town.)
+pub fn rent_month(st: &mut State, P: &Params, subcost: &[f64], rent_bill: &[f64]) {
+    if !played(P) || st.ages.rent_acc.len() != st.T_max {
+        return;
+    }
+    for t in 0..st.T_max {
+        let (n, p) = (st.pop[t], subcost.get(t).copied().unwrap_or(0.0));
+        st.ages.rent_acc[t] += if n > 0.0 && p > 0.0 { rent_bill[t] / n / p } else { 0.0 };
+    }
+    st.ages.acc_months += 1.0;
 }
 
 /// The rows taken up again where they are not the town's people: in a run
@@ -428,7 +474,7 @@ fn take_up(st: &mut State, P: &Params) {
             st.ages.rows[t].held_to(n)
         } else if n > 0.0 {
             let s = shape.get_or_insert_with(|| bare_shape(P));
-            let schooled = Carried { school: births::school_line(P.people.y_still) };
+            let schooled = Carried { school: births::school_line(P.people.y_still), raised: P.people.y_still };
             let carried = (0..s.len()).map(|a| if a >= SCHOOLED_AT { schooled } else { Carried::default() }).collect();
             Cohorts::from_groups(1, s.iter().map(|v| v * n).collect(), carried)
         } else {
@@ -452,6 +498,7 @@ pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
     if played(P) {
         st.ages.came = came.to_vec();
         st.ages.came_school = births::school_line(abroad_y);
+        st.ages.came_raised = abroad_y;
     }
 }
 
@@ -460,15 +507,21 @@ pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
 /// hazard (the bare living's hazards, food, the medicine the town knows
 /// (`medicine`), crowding's toll) and a dearth's deaths fall on the frail,
 /// everyone left is a year older, and the year's births, read from the women
-/// of 15 to 44 and their schooling (`births`, docs/rules/births.md), are put
-/// in at nought. Then the people are written from the rows, and each town's
+/// of 15 to 44, their living against the living they grew up in, and their
+/// schooling (`births`, docs/rules/births.md), are put in at nought. Then the people are written from the rows, and each town's
 /// rate of increase from them. `y` is each town's baskets a head.
 ///
 /// Those turning fifteen take the years of school their families give at the
 /// town's income (the log line), or that the treasury paid for, whichever is
-/// more, and the university's; and never fewer than their parents had.
+/// more, and the university's; and never fewer than their parents had. They
+/// carry the town's `ybar` as the living they grew up in, for life.
 pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     if !played(P) {
+        // the people thrown off in a running island: the watchers by town hold nothing
+        // (the record writes no births and no number), not the last played year's
+        st.ages.town_births.clear();
+        st.ages.town_rent.clear();
+        st.ages.town_y_raised.clear();
         return;
     }
     take_up(st, P);
@@ -478,6 +531,13 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     let left_now = std::mem::take(&mut st.ages.left);
     let came_now = std::mem::take(&mut st.ages.came);
     let came_school = st.ages.came_school;
+    let came_raised = st.ages.came_raised;
+    // the watchers by town: the year's mean of house rent a head, begun afresh
+    let months = std::mem::take(&mut st.ages.acc_months);
+    st.ages.town_rent = (0..T).map(|t| st.ages.rent_acc.get(t).map_or(f64::NAN, |v| if months > 0.0 { v / months } else { f64::NAN })).collect();
+    st.ages.rent_acc.iter_mut().for_each(|v| *v = 0.0);
+    st.ages.town_births = vec![0.0; T];
+    st.ages.town_y_raised = vec![f64::NAN; T];
     // the children a woman that replace a people at a bare living, from the hazards there
     // with nothing known of medicine, whatever the island knows (docs/rules/medicine.md)
     let r0 = births::r0(&hazards(ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
@@ -504,16 +564,22 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         }
         let came = came_now.get(t).copied().unwrap_or(0.0).max(0.0);
         if came > 0.0 {
-            c.settle(came, &crate::immigration::AGES, Carried { school: came_school });
+            c.settle(came, &crate::immigration::AGES, Carried { school: came_school, raised: came_raised });
             sums.came += came;
         }
         // the year's births, from the women as the year begins; free land lifts them
         // only where the start gives the frontier its rule (`frontier.enabled`, a seam
         // the start sets: docs/rules/frontier.md)
         let lifted = if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 };
-        let f = births::Fertility { r0, inc: births::inc(P.people.y_still, P.people.ease, yt), lift: 1.0 + P.frontier.births * lifted, cut: P.people.school_cut };
+        // the young's living now against the living each age's women grew up in
+        let f = births::Fertility { r0, y: yt, lift: 1.0 + P.frontier.births * lifted, cut: P.people.school_cut };
         let (b, women) = births::births(&c, &f);
         sums.women += women;
+        let (w, held) = births::women_raised(&c, yt);
+        sums.raised_women += w;
+        sums.raised_held += held;
+        st.ages.town_y_raised[t] = if w > 0.0 { held / w } else { f64::NAN };
+        st.ages.town_births[t] = b;
         let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t));
         let mut dead = c.deaths(&h);
         let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
@@ -525,7 +591,9 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         // passes over a town with nobody of the parents' ages)
         let own = births::school_line(st.ages.ybar[t]).max(crate::purse::cohort_years(st)) + crate::university::cohort_years(st, P);
         let sch = own.max(births::parents(&c));
-        let mut new = c.aged(&dead, Carried { school: sch });
+        // and the living they grew up in, the town's of the last ten years or so, which
+        // their births are read against for life
+        let mut new = c.aged(&dead, Carried { school: sch, raised: st.ages.ybar[t] });
         new.born(b);
         sums.births += b;
         let dead = c.in_fifths(&dead);
@@ -696,9 +764,9 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("ages_children", "Children a woman", "ages", "children", n_months);
 }
 
-/// How many series of the ages the record keeps: the seventeen groups and
-/// eight more.
-pub const N_SERIES: usize = GROUPS + 8;
+/// How many series of the ages the record keeps: the seventeen groups, eight
+/// more and births' watcher (`births::add_series`, registered last).
+pub const N_SERIES: usize = GROUPS + 9;
 
 /// `ages_g00` to `ages_g16`: the series of the island's people in group `a`.
 pub fn group_name(a: usize) -> String {
@@ -756,16 +824,19 @@ fn figures(st: &mut State, C: &Content, year: i64) {
             st.series.set("ages_children", t, row.children);
         }
     }
+    births::write_series(st, C, year, &sums);
     st.ages.years.push(row);
 }
 
 /// The year's figures of the rule's series, by their places, for a live
-/// game's year (`live::LiveYear::year_series`); none while it is off.
+/// game's year (`live::LiveYear::year_series`), births' watcher with them
+/// though it stands last of all the series; none while it is off.
 pub fn year_series(st: &State, C: &Content, year: i64) -> Vec<(usize, f64)> {
     let Some(&last) = st.series.index.get("ages_children") else { return Vec::new() };
     let t = ((year - C.start_year) * 12).max(0) as usize;
     let first = st.series.index["ages_g00"];
-    (first..=last).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
+    let watcher = st.series.index.get("births_y_raised").copied();
+    (first..=last).chain(watcher).filter_map(|i| st.series.data[i].get(t).map(|&v| (i, v))).collect()
 }
 
 /// The years the facts are read at, with the run's last.
@@ -831,10 +902,9 @@ mod tests {
         for (a, (x, y)) in next.each().map(|(_, _, p, _)| p).zip(&n).enumerate() {
             assert!((x - y).abs() < 1e-14, "age {a}: {x} {y}");
         }
-        // and the life it gives is England's in the 1740s, about 35 years (35.2
-        // counted at the year's start, as the rows are; 34.7 with the half year
-        // of the year one dies in, as the life table counts it)
-        assert!((1.0 / deaths - 35.2).abs() < 0.1, "life at birth {}", 1.0 / deaths);
+        // and the life it gives is England's about 1681, a people that stood
+        // still, about 32 years (32.3 counted at the year's start, as the rows are)
+        assert!((1.0 / deaths - 32.3).abs() < 0.1, "life at birth {}", 1.0 / deaths);
     }
 
     #[test]

@@ -794,7 +794,8 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
 /// (`docs/designs/rules-pass.md`, section 4.5) made sixteen numbers that the
 /// sweeps found to move nothing into constants of their modules, with the
 /// values they had, and folded two pairs of settings that were one number
-/// under two names. A file or a `--set` that still names one is refused with
+/// under two names. Two more went with the rule they served
+/// (`people.growth_floor`, `people.ease`). A file or a `--set` that still names one is refused with
 /// this, rather than as a name nobody has heard of.
 pub const RETIRED: &[(&str, &str)] = &[
     ("railways.max_projects", "it is the constant railways::MAX_PROJECTS, 40 lines building at once"),
@@ -815,6 +816,7 @@ pub const RETIRED: &[(&str, &str)] = &[
     ),
     ("mines.cell_limit", "it is the constant mines::CELL_LIMIT, half a cell"),
     ("people.growth_floor", "it went with the yearly rate of increase it bounded: the people are kept by age, and births and deaths are counted (docs/rules/people.md)"),
+    ("people.ease", "it went with births compared against a fixed bare living: since 4 December 2026 births compare the young's living now with the living they grew up in, and need no number of their own for it (docs/rules/births.md)"),
     ("towns.decline_years", "it is the constant towns::DECLINE_YEARS, 15 years"),
     ("towns.back_span", "it is the constant towns::BACK_SPAN, 40 years"),
     ("prices.glut_floor", "it is the constant prices::GLUT_FLOOR, nothing: in the worst glut merchants take none of a works' make"),
@@ -828,7 +830,7 @@ pub const RETIRED: &[(&str, &str)] = &[
 pub fn retired(doc: &serde_json::Value) -> Option<String> {
     RETIRED.iter().find_map(|(key, became)| {
         let named = key.split('.').try_fold(doc, |at, part| at.get(part)).is_some();
-        named.then(|| format!("{key} is no longer a setting since stage 5 of the pass over the rules (docs/designs/rules-pass.md, section 4.5): {became}"))
+        named.then(|| format!("{key} is no longer a setting: {became}"))
     })
 }
 

@@ -5,9 +5,10 @@
 //! A `Cohorts` holds a width of group (5 for the watched rows of today, which
 //! keep five-year groups; 1 for single years of age), the people in each group
 //! from nought to 79, with one open group of 80 and over, and for each group
-//! what its people carry: today one column, their mean years of school
-//! (`Carried`). A second column later is one more field of `Carried` and one
-//! more line in each of its three sums; no flow and no reader changes.
+//! what its people carry (`Carried`): two columns, their mean years of school
+//! and the living they grew up in (`raised`, docs/rules/births.md). A third
+//! column later is one more field of `Carried` and one more line in each of its
+//! three sums; no flow and no reader changes.
 //!
 //! Nothing outside this file touches the counts or the carried column: the
 //! fields are private here, so the compiler refuses it.
@@ -41,21 +42,26 @@ pub const SCHOOLED_AT: usize = 15;
 pub struct Carried {
     /// Mean years of school.
     pub school: f64,
+    /// The living the cohort grew up in: its town's running mean of baskets a
+    /// head (`ybar`, a tenth of the way to each year's, so mostly its childhood
+    /// years) in the year it turned fifteen, which its births are read against
+    /// for life (docs/rules/births.md).
+    pub raised: f64,
 }
 
 impl Carried {
     /// Each column times `w` people: what they hold between them.
     fn times(self, w: f64) -> Carried {
-        Carried { school: self.school * w }
+        Carried { school: self.school * w, raised: self.raised * w }
     }
 
     fn plus(self, o: Carried) -> Carried {
-        Carried { school: self.school + o.school }
+        Carried { school: self.school + o.school, raised: self.raised + o.raised }
     }
 
     /// What `n` people hold between them, as a mean again.
     fn over(self, n: f64) -> Carried {
-        Carried { school: self.school / n }
+        Carried { school: self.school / n, raised: self.raised / n }
     }
 }
 
@@ -364,7 +370,7 @@ mod tests {
     /// A row of fifths that is not flat, with schooling from fifteen.
     fn uneven() -> ([f64; GROUPS], [Carried; GROUPS]) {
         let p = std::array::from_fn(|f| 1000.0 * (1.0 + 0.3 * (f as f64 * 1.7).sin()) * (0.96f64).powi(f as i32));
-        let c = std::array::from_fn(|f| Carried { school: if 5 * f >= SCHOOLED_AT { 2.0 + 0.1 * f as f64 } else { 0.0 } });
+        let c = std::array::from_fn(|f| Carried { school: if 5 * f >= SCHOOLED_AT { 2.0 + 0.1 * f as f64 } else { 0.0 }, raised: 0.0 });
         (p, c)
     }
 
@@ -409,7 +415,7 @@ mod tests {
         let (p, c) = uneven();
         let h = hazards();
         let (mut five, mut one) = (Cohorts::from_fifths(5, &p, &c), Cohorts::from_fifths(1, &p, &c));
-        let sch = Carried { school: 4.0 };
+        let sch = Carried { school: 4.0, raised: 0.0 };
         five = five.aged(&five.deaths(&h), sch);
         one = one.aged(&one.deaths(&h), sch);
         assert!(close(&one.row(), &five.row(), 1e-12), "{:?}\n{:?}", one.row(), five.row());
@@ -466,7 +472,7 @@ mod tests {
             let (p, c) = uneven();
             let mut here = Cohorts::from_fifths(width, &p, &c);
             let (q, d) = uneven();
-            let there = Cohorts::from_fifths(width, &q.map(|v| 0.3 * v), &d.map(|x| Carried { school: x.school + 3.0 }));
+            let there = Cohorts::from_fifths(width, &q.map(|v| 0.3 * v), &d.map(|x| Carried { school: x.school + 3.0, raised: 0.0 }));
             let movers = there.draw(400.0, 3.0, |a| MOVING.contains(&a));
             let before: f64 = here.schooled().iter().sum::<f64>() + movers.schooled().iter().sum::<f64>();
             let (n_here, n_movers) = (here.people(), movers.people());
@@ -482,7 +488,7 @@ mod tests {
             }
             // and the settlers bring theirs from fifteen, the children nothing
             let mut s = Cohorts::empty(width);
-            s.settle(100.0, &[1.0 / GROUPS as f64; GROUPS], Carried { school: 5.0 });
+            s.settle(100.0, &[1.0 / GROUPS as f64; GROUPS], Carried { school: 5.0, raised: 0.0 });
             assert!((s.people() - 100.0).abs() < 1e-12);
             assert!((s.school_of(15..200) - 5.0).abs() < 1e-12 && s.school_of(0..15) == 0.0);
         }
@@ -495,7 +501,7 @@ mod tests {
             c.born(100.0);
             let none = [0.0; GROUPS];
             for _ in 0..20 {
-                c = c.aged(&c.deaths(&none), Carried { school: 6.0 });
+                c = c.aged(&c.deaths(&none), Carried { school: 6.0, raised: 0.0 });
             }
             assert!((c.school_of(15..200) - 6.0).abs() < 1e-12, "width {width}: {}", c.school_of(15..200));
             // (at width 1 nobody is under fifteen any more, and their mean is not a number)

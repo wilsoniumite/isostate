@@ -19,7 +19,9 @@ fn an_old_save_with_the_deleted_orders_loads_with_them_refused_and_counted() {
     let saved = a.save(0);
     // the settings that went: the share of the people in work, the transition's
     // switch, who works' switch, year and seam, the switch of the people played
-    // and of the ages watched, the old rate's ceiling and the frontier's reach
+    // and of the ages watched, the old rate's ceiling and the frontier's reach; and
+    // births' ease, which went the same evening with births compared against a fixed
+    // bare living (docs/rules/births.md)
     let gone = [
         ("participation", json!(0.6)),
         ("transition.enabled", json!(false)),
@@ -30,6 +32,7 @@ fn an_old_save_with_the_deleted_orders_loads_with_them_refused_and_counted() {
         ("ages.watch", json!(false)),
         ("people.growth_top", json!(0.02)),
         ("frontier.reach", json!(3.0)),
+        ("people.ease", json!(0.5)),
     ];
     let mut old = saved.clone();
     for (k, (name, value)) in gone.iter().enumerate() {
