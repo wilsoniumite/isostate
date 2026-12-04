@@ -943,9 +943,13 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   living on the settled island, the settlers at their ages at landfall),
   dying by hazards re-read from a life table, and every flow (sailings,
   settlers, migrants, districts, students, an edit by hand) run on the rows;
-  a town's people are the rows' sum. Off, and fixed at the start; until
-  births are reckoned by cohort they are what the played rate implies, so the
-  island follows today's path. [played.md](played.md), `people.played`.
+  a town's people are the rows' sum. Off, and fixed at the start.
+  [played.md](played.md), `people.played`. Beneath it, **births by cohort**:
+  the women of 15 to 44 have children at the rate that replaces a people at a
+  bare living, raised by income and free land and cut as each cohort's own
+  schooling passes 3 to 9 years; the families' schooling rises on a line in the
+  log of income, never below the parents'. [births.md](births.md),
+  `people.school_cut` (on, acting only while played).
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and

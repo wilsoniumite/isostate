@@ -56,18 +56,15 @@ The warm-up moves nobody, so the rows stand as made until the first year.
    the played rule's, shared by `ages.toll`; a dearth's deaths are the played
    rule's, twice as heavy under five and over 64.
 4. **Everyone left is a year older.** Those turning fifteen take their
-   schooling, as the watcher gives it.
-5. **Births**, at nought. Until births are reckoned by cohort (S1b) they are
-   what today's rule implies: the town's births less deaths a head this year
-   by the played rule (`natural`: income, crowding and dearth, with the
-   transition's share and the floor, before the sailings) times its people as
-   the year began, plus the rows' own deaths of the year. So the rows end the
-   year at `people x (1 + natural) - sailed + settled`, the played total, to
-   rounding. Where that would ask for fewer than no births (a town so poor
-   that the rule takes more than the hazards kill), nobody is born and the lack
-   is counted (`ages_short_town_years`, `ages_short_people`); it is not taken
-   as more deaths, since the rows die by their hazards, and such a town keeps
-   more people than today's rule would.
+   schooling: since S1b the families' log line in income, or the treasury's,
+   and the university's, and never fewer years than their parents had
+   ([births.md](births.md)).
+5. **Births**, at nought, read from the women of 15 to 44 and each cohort's
+   schooling, how well the town lives and its free land
+   ([births.md](births.md), since piece S1b). Before S1b they were what
+   today's rule implied: the town's births less deaths a head by the played
+   rule times its people, plus the rows' own deaths, so that the island
+   followed today's path; the measurements below are of that first form.
 
 **The other flows**, each on the rows and then the people written from them:
 
@@ -193,11 +190,11 @@ of 1835 (its islands range over thirty years either way).
 
 ## What worries me
 
-- **Births are today's rule in disguise** until S1b. The rows make the people,
-  but the number born is still read off the played rate, so the island cannot
-  yet grow or shrink for a reason of its own ages.
-- **The poorest towns keep more people** than today's rule where it would ask
-  for births below nothing: their deaths are their hazards'.
+- **Births were today's rule in disguise** until S1b, which reads them from
+  the rows ([births.md](births.md)).
+- **The poorest towns kept more people** than today's rule, before S1b,
+  where it would ask for births below nothing: their deaths are their
+  hazards'. Since S1b births are never below nothing and nothing is short.
 - **The first shape is a bare living's** on the settled island, where the
   island of 1750 stands at about 1.5 baskets a head, a little above it; the
   warm-up does not age the rows, so the first year begins from a people a

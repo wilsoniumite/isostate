@@ -111,6 +111,18 @@ pub struct PeopleParams {
     /// off, so that the game's parameters read as they did.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub played: bool,
+    /// While the people are played, births fall as the women's own schooling
+    /// rises (docs/rules/births.md): off, the women of every schooling have
+    /// children as at a bare living, lifted by income and free land. On by
+    /// default, since it is part of the births `played` reads, and it acts
+    /// only beneath `played`, which is off; written out only when off, so that
+    /// the game's parameters read as they did.
+    #[serde(skip_serializing_if = "is_true")]
+    pub school_cut: bool,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Default for PeopleParams {
@@ -138,6 +150,7 @@ impl Default for PeopleParams {
             carry_hands: false,
             far_cost: false,
             played: false,
+            school_cut: true,
         }
     }
 }
@@ -210,11 +223,12 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
     st.pp_income_term = vec![0.0; T];
     // who sailed this year: from each town, and through each port
     let (mut left, mut sailed) = (vec![0.0; T], vec![0.0; T]);
-    // played (docs/rules/played.md): each town's births less deaths a head, before the sailings
-    let mut natural = vec![0.0; T];
+    // played (docs/rules/births.md): the rows make the year's births and deaths, so no
+    // rate is reckoned here, and the transition's slow measure is neither moved nor read
+    let played = crate::ages::played(P);
     // transition (docs/rules/transition.md): each town's share of its income term kept
     // and how far its drains have come, None while the rule is off
-    let fs = crate::transition::year(st, P, y, year);
+    let fs = if played { None } else { crate::transition::year(st, P, y, year) };
     // frontier (docs/rules/frontier.md): each town's share of free land within its reach, None while off
     let free = crate::frontier::year(st, P);
     for t in 0..T {
@@ -228,13 +242,15 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
         let depth = dearth_depth(pp, st.food_min_acc[t]);
         // whatever the numbers are set to, no town loses more than half its people in a
         // year (a town with nobody in it is not something the markets can price)
-        let mut rate = if let Some(fs) = &fs {
+        // (played: no rate, so the sailings below stop only at half the people)
+        let mut rate = if played {
+            0.0
+        } else if let Some(fs) = &fs {
             let (f, s) = fs[t];
             (inc * f - crowding_term(pp, st.urban_pop[t], st.pop[t]) * (1.0 - s) - pp.dearth * depth).max(GROWTH_FLOOR).max(WORST_YEAR)
         } else {
             (inc - crowding_term(pp, st.urban_pop[t], st.pop[t]) - pp.dearth * depth).max(GROWTH_FLOOR).max(WORST_YEAR)
         };
-        natural[t] = rate;
         if depth > 0.0 && pp.emigration > 0.0 {
             let port = ports.iter().copied().filter(|&j| st.town_cost[(t, j)].is_finite()).min_by(|&a, &b| st.town_cost[(t, a)].total_cmp(&st.town_cost[(t, b)]));
             if let Some(j) = port {
@@ -256,7 +272,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
     crate::immigration::year(st, P, y, year, &mut g, events);
     st.pp_growth = g.clone();
     // ages (docs/rules/ages.md): who took ship from each town, for the reckoning of ages
-    crate::ages::sailed(st, P, &left, &natural);
+    crate::ages::sailed(st, P, &left);
     // news when a thousandth of the island takes ship in one year
     let gone = pairwise_sum(&left);
     let island = pairwise_sum(&st.pop);
