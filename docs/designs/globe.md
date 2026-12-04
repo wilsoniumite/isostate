@@ -1248,3 +1248,92 @@ The shared machine stalls now and then for minutes, so a run read as slow by the
 `strange.png` holds four of the twelve random planets. The strangest is the fourth (seed 10): a planet of 1,500 km, nine tenths land, 8 °C warmer than Earth and with a wet sky, whose land is four fifths polar and two thirds under ice. Turning the land up lowers the sea to the old ocean floor, so the continents stand 5 to 10 km above it and their tops are cold whatever the warmth; only the valleys between them are tropical or desert. The others: a hot desert of raised ocean floor with the old continents as ice-capped tables (seed 1); a small planet lying on its side at -20 °C, whose ice is on its uplands while the tilted sun keeps lowland summers above freezing (seed 5); and a hothouse on its side, one young continent round a single inland sea, banded with cold-wintered continental climates (seed 8).
 
 What surprised me: more land, more plates and faster plates all make the planet colder, through the height of the land; the tilt at 90 degrees takes the ice away almost everywhere (each pole has a summer under a high sun); and a large planet is quicker to make than the default, as its cells are coarser.
+
+
+## Stage 5b: the game on a piece of a globe
+
+Built on 4 December 2026, behind a switch born off: `land.globe`, turned on by the island's settings' `globe=1` (docs/rules/land.md, "Stage 5b: a piece of a globe", says the rule). Off, nothing moves: the core's tests pass, the gate's two sweeps against main's (`merged-game-f6-m` and `merged-landfall-f6-m`, main at c5f7c09c3) find 0 of 1,282 and 0 of 1,269 facts differing, and the golden hashes are as they were. On, a game is played on the area of planet N where island N would have been, north up, 84 cells by 120, its outer ring a frontier.
+
+### What was built, against the plan above
+
+- **The switch and the adapter**, as planned (`crates/isostate-core/src/globeland.rs`). The planet is the island's number, so island 3 is planet 3: there is no seed of its own to choose. The knobs ride in the island's settings text, `globe=1,rain=1.5,land=0.4`; with `globe=1`, a name the knobs and the island share (rain, coal) is the knob's. The island's hills, rain, meanders and lakes are refused on the globe, in words; its ore, stone, clay, woods, people and towns still act.
+- **`make_water` split** at the height above the water: its second half is `landwater::draw_water`, the island's path the same to the bit.
+- **Water that goes no further**: a closed lake or basin, or the frontier's own water, drains to itself, and the river that ends there ends `RiverEnd::Land`. Rivers from beyond the frontier come in with the planet's discharge.
+- **The frontier** is the map's outer ring of cells: land that keeps its woods and nothing else, which no way may enter, so no town's market reaches it. The open sea is flooded from every water cell of the map's edge, every piece of land is kept, and water the flood misses is sea if three cells or more. The first towns and landfall's harbour already keep three cells off the edge.
+- **Coal and iron** from the planet's rock columns (`Flat::riches`), a cell's mean over its dry nodes, times 4 (`COAL_SCALE`, `IRON_SCALE`), cut at the island's 0.18 and 0.15. Not calibrated beyond a look: see the numbers.
+- **The climate carried**: `Landform::climate`, a `globeland::Months` (temperature, rain and runoff by month, Köppen class, latitude, for every cell), kept out of saves and run files. For a catalogue of climates: for cell `c`, `isostate_globe::Climate::of(m.lat_deg[c] as f64, &m.temp_c[c], &m.rain_mm[c])` with `m = world.landform.climate`.
+- **The cache**: the area a planet hands over, kept as `planet-<island>-<hash>.bin`, 9.5 to 9.7 MB, the hash of the format, the version, the island and every setting the knobs make. The viewer keeps it in `<saves>/planets`; elsewhere `ISOSTATE_GLOBE_CACHE` or the temporary folder. Read back in 0.01 s, the same land to the bit; a saved game is played again from it, and made again if it is gone. One planet at a time in a program.
+- **The wait**: a planet took 63 to 74 s by the clock on seeds 1 to 8 (the work build, a busy machine). The planet crate is built at full speed in the viewer's dev build too (`[profile.dev.package.isostate-globe]`). Its progress is a line of its own (`isostate_globe::progress`): "the plates, era 3 of 5", "the rivers' wear, grid 2 of 3".
+- **The start page**: World (Island, or Piece of a globe) heads the Land group. On the globe nine knobs take the place of the island's hills, rain, meanders, lakes and coal: planet size, land, warmth, rain, young ranges, deep time, stiff crust and wandering rivers, and the planet's coal under Riches. Each has steps inside its range, a number can be typed, and its tooltip says what it does in three short sentences, its range, the planet's own value and its name in `--island`. Every other knob is reachable by name on the command line (`globe=1,tilt=40`) and kept with the page's choices. The small map draws the area north up at one scale (2.1 pixels a cell) at the left, the whole planet at the top right with the area outlined, and a line under it: where the area lies ("27° N, 160° E, on a planet of 350 km radius"), or while the planet is made, how far that has gone. Begin waits on the page until the planet is kept, saying so at the foot; Escape lets it go. The map's thread makes the planet, so it is not made twice.
+
+### Numbers: eight areas played
+
+Seeds 1 to 8 at the defaults, the game's rules, six families, the settled start and landfall, 1750 to 2050 (`sweep --island globe=1 --end-year 2050 --standing`), beside today's islands under the same (`reports/go/globe-5b/globe` and `island`). No run failed its money check or panicked; a run took 100 to 110 s, as an island's does.
+
+First the land, before any run (`examples/globe_land.rs`): land cells, the share that is mountains by the core's rule, fertile cells (over 0.5), the mean height of the land, coal and ore cells, river lines (those ending on the land), and the area's place.
+
+| seed | where | land | mountains | fertile | mean height | coal, ore cells | rivers (on land) |
+|---|---|---|---|---|---|---|---|
+| 1 | 25° N, 74° E | 5,435 / 5,783 | 73% / 11% | 647 / 4,221 | 547 / 107 m | 882, 248 / 526, 688 | 157 (14) / 215 |
+| 2 | 27° S, 136° E | 5,155 / 5,852 | 66% / 10% | 838 / 4,164 | 604 / 110 m | 297, 116 / 378, 538 | 224 (11) / 239 |
+| 3 | 27° N, 160° E | 6,626 / 5,847 | 72% / 10% | 1,239 / 4,283 | 793 / 103 m | 513, 216 / 269, 437 | 208 (18) / 242 |
+| 4 | 25° S, 106° W | 8,672 / 5,845 | 54% / 10% | 2,211 / 4,162 | 614 / 106 m | 371, 367 / 370, 526 | 204 (28) / 226 |
+| 5 | 25° N, 46° W | 5,384 / 5,807 | 61% / 11% | 885 / 4,202 | 643 / 110 m | 184, 105 / 457, 641 | 181 (9) / 226 |
+| 6 | 23° N, 14° W | 5,206 / 5,815 | 60% / 10% | 1,047 / 4,368 | 578 / 95 m | 905, 253 / 492, 662 | 313 (26) / 238 |
+| 7 | 19° S, 3° E | 6,167 / 5,824 | 47% / 11% | 1,890 / 4,180 | 374 / 108 m | 968, 605 / 439, 642 | 88 (10) / 236 |
+| 8 | 19° S, 86° E | 5,185 / 5,793 | 76% / 10% | 257 / 4,128 | 668 / 112 m | 270, 505 / 427, 567 | 247 (21) / 227 |
+
+(globe / island; the planet's Köppen groups on its land are 13 to 33 per cent A, 22 to 67 B, 16 to 41 C, under 10 D, under 4 E; no ice on any area.)
+
+Then the runs, globe / island:
+
+The settled start:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 142k / 171k | 359k / 586k | 619k / 1,240k | 427k / 957k | 9 / 15 | 3.22 / 2.94 | 9.58 / 7.84 | 10.1 / 9.8 | 25.8 / 20.7 | 706k / 867k | 12,659 / 28,068 |
+| 2 | 166k / 180k | 504k / 602k | 1,118k / 1,239k | 881k / 947k | 7 / 22 | 2.98 / 3.23 | 7.49 / 4.28 | 9.8 / 10.9 | 19.6 / 12.4 | 1,040k / 902k | 23,652 / 43,846 |
+| 3 | 158k / 166k | 484k / 584k | 910k / 1,115k | 606k / 900k | 12 / 13 | 4.41 / 2.98 | 10.10 / 7.83 | 12.0 / 9.9 | 24.3 / 20.5 | 900k / 703k | 26,718 / 36,119 |
+| 4 | 166k / 167k | 489k / 523k | 878k / 978k | 729k / 810k | 11 / 16 | 4.28 / 3.16 | 12.60 / 8.92 | 13.0 / 9.3 | 29.1 / 19.8 | 933k / 751k | 29,089 / 29,491 |
+| 5 | 151k / 167k | 394k / 535k | 752k / 907k | 588k / 710k | 10 / 12 | 3.19 / 3.33 | 11.66 / 10.58 | 10.9 / 10.5 | 30.6 / 27.6 | 597k / 871k | 15,509 / 40,218 |
+| 6 | 164k / 179k | 566k / 648k | 1,111k / 1,260k | 877k / 998k | 15 / 22 | 3.86 / 3.18 | 4.25 / 4.00 | 12.5 / 10.7 | 11.1 / 10.9 | 1,311k / 1,037k | 45,214 / 46,893 |
+| 7 | 165k / 168k | 567k / 597k | 1,134k / 1,240k | 907k / 988k | 19 / 20 | 4.17 / 3.11 | 7.14 / 5.45 | 14.4 / 9.3 | 20.2 / 13.4 | 1,733k / 862k | 45,943 / 44,911 |
+| 8 | 103k / 173k | 218k / 557k | 247k / 1,162k | 147k / 901k | 13 / 17 | 3.47 / 2.84 | 10.58 / 6.63 | 14.9 / 9.9 | 35.5 / 18.2 | 220k / 831k | 6,761 / 27,972 |
+
+Landfall:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 42k / 45k | 341k / 504k | 1,617k / 2,058k | 1,619k / 1,845k | 14 / 20 | 1.80 / 1.11 | 2.46 / 1.25 | 8.5 / 8.8 | 9.5 / 7.8 | 864k / 1,009k | 20,050 / 38,038 |
+| 2 | 43k / 52k | 505k / 571k | 2,754k / 3,073k | 2,088k / 2,754k | 9 / 13 | 1.33 / 1.22 | 0.48 / 1.03 | 7.4 / 8.4 | 2.5 / 6.4 | 1,244k / 1,025k | 32,967 / 37,308 |
+| 3 | 24k / 61k | 206k / 749k | 796k / 3,757k | 769k / 2,902k | 18 / 14 | 1.60 / 1.12 | 2.22 / 0.42 | 6.6 / 8.5 | 7.4 / 2.9 | 246k / 956k | 9,654 / 43,906 |
+| 4 | 29k / 59k | 256k / 598k | 1,133k / 2,455k | 980k / 2,224k | 20 / 16 | 1.86 / 1.17 | 1.02 / 1.27 | 7.6 / 9.1 | 3.2 / 8.1 | 490k / 942k | 16,730 / 39,062 |
+| 5 | 35k / 51k | 372k / 621k | 1,818k / 2,947k | 1,453k / 2,421k | 18 / 18 | 1.46 / 1.09 | 0.63 / 0.88 | 8.0 / 7.8 | 3.2 / 5.4 | 511k / 957k | 18,647 / 44,579 |
+| 6 | 46k / 54k | 542k / 525k | 3,087k / 2,208k | 2,455k / 2,156k | 13 / 14 | 1.57 / 1.29 | 0.65 / 1.54 | 8.5 / 9.5 | 3.0 / 9.2 | 1,549k / 1,097k | 38,395 / 37,080 |
+| 7 | 50k / 53k | 528k / 545k | 2,709k / 2,276k | 2,745k / 2,085k | 13 / 16 | 1.55 / 1.32 | 1.53 / 1.73 | 8.7 / 9.0 | 7.0 / 9.3 | 1,814k / 1,137k | 29,483 / 34,870 |
+| 8 | 17k / 64k | 104k / 729k | 374k / 3,587k | 384k / 3,115k | 16 / 14 | 1.67 / 1.15 | 3.23 / 0.97 | 6.4 / 8.6 | 10.1 / 5.5 | 98k / 1,429k | 2,955 / 51,316 |
+
+Towns founded after the start, settled (`run` on each seed): 1 to 14 a seed, none on the frontier; the nearest stands two cells from it (seed 7, 1917). The first towns stand on dry upland as well as the coast: the opening view of seed 3 shows Nordale amid farms and a colliery town, Bramhope, founded in its first November.
+
+### What the numbers say
+
+- **It plays.** Sixteen runs to 2050 on eight planets, nothing failed, towns founded, coal and iron worked from the planet's own seams, the wage and output a head rising through the nineteenth century on every seed. On the settled start the globe holds 61 to 95 per cent of the island's people in 1900 (seed 8 39), and on six seeds of eight a higher real wage and output a head: fewer people on less good land, each better off. At landfall the colony is smaller in 1900 on seven seeds, larger on one; by 2050 seeds 6 and 7 hold more people than their islands.
+- **The land is the trouble, and it is the core's reading of it, not the planet.** The core reads height in metres tuned to an island whose land stands 95 to 112 m on average, mountains above 380 m or 260 m of relief, fertility falling from 150 to 560 m, woods from 380 to 760 m. A piece of a globe stands 374 to 793 m on average, like Spain or Mexico, so 47 to 76 per cent of it is mountains by that rule (the island 10), and 6 to 53 per cent as many cells are fertile. Seed 8 (76 per cent mountains, 257 fertile cells) is where it shows: 218,000 people in 1900 against 557,000, and only 147,000 in 2050. A high plateau with rain is farmed on Earth; the rule should read the climate the cell has (`Landform::climate`: its growing season and its rain) and its slope, not its height above the sea. That is 5c's, before the globe is the default; no rule was added here to bring the numbers in line.
+- **Coal and iron**: at 4 times the planet's grades, coal comes out within a factor of two of the island's (1900: 220k to 1,733k a year against 703k to 1,037k), and iron ore lower, two thirds of the island's on the mean (6,761 to 45,943 against 27,972 to 46,893). Iron's scale could be doubled; not done, since the core's iron is also the coal measures' ironstone, which the planet does not lay, and the measure wants the land's fault mended first.
+- **Rivers**: 88 to 313 lines against the island's 215 to 242, 9 to 28 of them ending on the land in a closed basin or the frontier; navigable cells far fewer (17 to 128 against 101 to 194), since a river on high ground is steep.
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5b/`: `start-globe-3.png` (the start page with the knobs, the small map and the planet beside it), `globe-1.png` to `globe-8.png` (the small maps of the eight areas three times as large, each with its planet and the area outlined; the viewer's ignored test `globe_maps` writes them), `open-globe-3.png` and `open-globe-8.png` (the opening views: Nordale among farms, Easthaven by an inlet), `town-globe-3-1900.png` and `town-globe-3-2000.png` (Nordale in 1899 with its railway, 476,000 people on the area, and in 1999 with towers, 916,000).
+
+### What looks wrong (stage 5b)
+
+- The height reading above, the worst.
+- The small map shaded everything above 1,300 m white, as it does the island's tops, which on a piece of a globe was a third of the land on some seeds and read as ice where there is none (`start-globe-3.png`). Its colours are now spread two and a half times as high on the globe, which mends most seeds, but seed 3's spine, 2,500 m and more, is still drawn white (`start-globe-3.png`, `globe-3.png`). The map should colour a cell by its climate, as the planet's own picture does, not by its height; the planet's ice is not drawn on the area.
+- The planets kept are never pruned: each new knob setting adds 9.6 MB to `<saves>/planets`.
+- The settled start's 135,000 people are laid on any area whatever its land; on seed 8 they shrink to 103,000 by 1800.
+- Nothing in the game yet says where the area lies or what the frontier is, but the start page's line under the map.
+
+### For 5c
+
+The economy to read the climate and the slope (fertility, woods, the mountains' cost), then the globe the default with the gate's areas chosen by what they cover, as the plan for 5c says; the iron scale looked at again after; the planets' folder kept to the newest few.
