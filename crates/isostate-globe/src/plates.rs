@@ -27,9 +27,10 @@
 //! drift a little, and now and then the plate with the most continent splits
 //! along a rift; tiny plates are taken in by a neighbour.
 //!
-//! Each cell keeps its crust's past (`Era`, three bytes an era): the latitude
-//! the crust sat at, what happened to it, and how high it stood against that
-//! era's sea. Stage 3 lays down rock from it.
+//! Each cell keeps its crust's past (`Era`, five bytes an era): the latitude
+//! the crust sat at, what happened to it, how high it stood against that
+//! era's sea, its climate (stage 2) and how much crust the era added there
+//! (stage 3). Stage 3 lays down rock from it (`rock`).
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};

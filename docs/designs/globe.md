@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first two stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates) and 2 (climate) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first three stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate) and 3 (rock) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -40,7 +40,7 @@ Everything moves with the crust, so a cell today carries its own crust's story:
 - its **kind** (ocean, continent, arc crust), its **age** in Myr, and its **thickness** in km;
 - for **each era** three bytes (`Era`): the **latitude** it sat at by the era's end, in whole degrees; **what was happening** there in the era, the most telling of nothing, rift, ridge, shelf (continent under less than 600 m of sea at the era's end), trench (within 40 km of the trench's edge on the plate that stays up), arc, collision, hotspot; and its **height** against that era's sea, in hundreds of metres. Crust made in a later era has the eras before it marked "unmade", at the latitude where it was made. Stage 2 adds a fourth byte, the climate (below).
 
-Stage 1 kept 30 bytes of past for each of the 393,216 cells of a planet at the default grid (11.8 MB); with the climate, 40. Stage 3 will read the rock's latitude, whether it was land, shelf or deep sea, and whether it was in a rift, an arc or a belt, era by era.
+Stage 1 kept 30 bytes of past for each of the 393,216 cells of a planet at the default grid (11.8 MB); with the climate, 40; with the crust each era added (stage 3), 50. Stage 3 will read the rock's latitude, whether it was land, shelf or deep sea, and whether it was in a rift, an arc or a belt, era by era.
 
 The film's frames (the start and each era's end, heights and plates) are kept on a grid of at most 256 a side.
 
@@ -192,9 +192,115 @@ Where ours differs, mostly the land is to blame, not the sky. Our tropical land 
 - **Most of today's land has been dry in some era** (0.79 to 0.95), as plates drift through the subtropics: stage 3 should lay salt only where a dry era met a basin or a rift, not wherever the mark is.
 - **The monsoon's reach is set by the share of land,** not by the land's heating; a large, flat, low continent and a small, high one pull the same.
 
+## Stage 3: rock by era
+
+Built on 4 December 2026, in `src/rock.rs`, with a byte more of past in `src/plates.rs` and the islands there. `cargo run --profile work -p isostate-globe --example rock -- --seeds 1-8 --out DIR` makes each planet, prints its rock's numbers and draws its geology, its riches, two cross-sections and its played area's rock (the example's head lists what it writes; `--islands` counts and draws the islands before and after, `--gains` prints how much crust the eras added under each mark). Like the climate, it is a toy built from parts that each make sense, not a model of sedimentation.
+
+### Weighing the marks
+
+Stage 1 marked an era's crust as in an arc, a belt or over a hotspot whenever the bell of that happening reached it, so that 74 to 90 per cent of today's land carries an arc mark in some era and 41 to 72 per cent a belt mark. Each era's record now keeps a fifth byte, `Era::gain_qkm`: the crust the era added there, by belts, arcs and hotspots, in quarter km (what the thickness really rose, after its caps). It moves with the crust like the rest. The rock weighs each mark by it. On the eight seeds (`--gains`), the most an arc added to today's land in one era is a median 0 to 0.2 km, and only 2.4 to 8.7 per cent of the land had 2 km or more; collisions added a median 1.5 to 4.2 km and 8 km or more on 10 to 30 per cent; hotspots marked 1.4 to 6.8 per cent with a median of 5 to 10 km. So a collision tilts what lies in its path under 1.5 km, folds it from 1.5, bakes shale to slate from 3 and bakes hard from 8 km (schist, marble, quartzite); an arc does nothing under 2 km. Salt asks for a dry sky and a basin or a rift, not the dry mark alone (that mark is on 79 to 95 per cent of the land).
+
+### The column
+
+Each cell keeps a column: a stack of layers from the basement up, at most 16 (`MAX_LAYERS`), ten bytes a layer (`Layer`): its rock, its thickness in m, the era it was laid in, how it lies (flat, tilted or folded), a mark if its top was worn away (an unconformity above it), and up to two riches with an amount each, 1 to 255. A land column keeps 4 to 7 layers on average. Like layers lying together merge, thin layers with no riches (under 15 m) go into the one below, and past 16 the thinnest merge first. The planet's columns take about 30 MB at the default grid (2.7 million layers on seed 1, the ocean floor's among them).
+
+Seventeen rocks: gneiss (the old basement), granite (intruded in an era), basalt, andesite, sandstone, shale, limestone, chalk, coal measures, evaporite (salt), red beds, tillite, slate, schist, marble, quartzite and alluvium.
+
+The column is laid era by era from each cell's record (`rock::lay`, a function of one cell's past, so that tests feed it made-up pasts), and from three things round it read off today's neighbours' records for that era (crust that lies together today mostly lay together then): the share of land within about 60 km, the crust collisions added within about 100 km, and how far the cell lay below the mean height within about 120 km (a basin). Two numbers of noise read where the crust was made (so they move with it) place plutons, swamps and ore as blobs.
+
+- **The basement.** Continental crust stands on 12 km of gneiss, with banded iron where the shield is 1,200 to 1,900 Myr older than the record and the noise is high. Ocean floor and the arc crust grown from it stand on basalt laid in the era it was made.
+- **What happened** comes first in an era. A collision folds and bakes by the crust it added (above), and where it added 4 to 12 km and more, granite with tin intrudes 2 km down in up to half the cells. An arc that added 2 km or more piles 150 m of andesite for each km (copper and gold in it where the ore's noise is high) and, in up to 0.6 of the cells, intrudes granite with copper and gold 800 m down. A hotspot pours 150 m of basalt for each km; a rift 100 m and more. Lead and zinc go into the limestone of a belt's foreland, where a belt near by added much and this cell little.
+- **Sediment** where there was room (for an era of 50 Myr): 1,500 m in a rift (red beds and salt under a dry sky, black shale in the wet tropics, sand and shale otherwise); up to 1,500 m in a foreland basin beside a belt (coal measures if wet and tropical, else shale under sandstone or red beds); 300 m of shale in deep water over a continent; 60 m of chalk or red clay on the deep ocean floor; 500 m on a shelf under 0 to 600 m of sea: salt over limestone where a sea above 18 °C was shut in by land (65 per cent of the land round it) under a dry sky, black shale where it was shut in or muddy (60 per cent) under a wet one, limestone where it was warm and open (chalk on the deeper shelf of an era 4 °C warmer than today), sandstone near the shore and shale deeper where it was cool. On land, 200 m at the shore falling to none at 250 m up (red beds if dry, coal measures in the swamps of the wet tropics and now and then of a wet temperate lowland, tillite under ice, river sands and muds otherwise), except in a basin, which gathers as much as the shore if it lies 250 m below the land round it. A cool sea shut in by land lays black shale too, as the Black Sea does.
+- **Wear.** Land standing proud above 500 m loses 0.3 of its height over that in an era, and the top layer left is marked worn.
+- **Heights against the era's own land.** The plates' land has not been worn and stands about twice as high as Earth's (a median of about 900 m against Earth's 450), so every height of land is read times Earth's median land height over that era's own: low ground is low against its era's land, as Earth's is against Earth's. Without this, try 1 gathered almost no sediment on land and wore most of it bare: gneiss lay at the surface of 46 to 81 per cent of the land.
+- **Oil and gas** at the end: black shale buried 1.5 to 4 km (at its deepest, layers since worn away counted) gives oil, 4 to 6.5 km gas, which rises into the first sandstone, limestone or chalk within three layers above, if a layer still lies on that one to seal it. A shale baked to slate or more gives none.
+- **Today** leaves 20 m of alluvium on wet land under 150 m.
+
+### What lies at the surface: the rough stripping
+
+Stage 4 will wear the land and bare what is below. Until then `Columns::strip_m` takes off, for the pictures and the numbers: a fifth of the (scaled) height of ground standing proud, 0.3 of its height over 500 m, and 40 m for each era it stood that high; a belt of the last three eras that baked its rock loses its cover down to the first schist, marble, quartzite, granite or basement, up to 2.5 km. Basins and lowland keep their young sediment. On the eight seeds it cuts a median of 83 to 95 m of the land, 221 to 276 m on average, 532 to 717 m at the ninetieth percentile and 2.5 km at most. `Columns::surface` is the layer at the stripped surface, `Columns::within(c, rich, m)` the most of a rich in a layer that reaches within m of it, and `Columns::near` whether a rich is near enough to be won: within 300 m, or oil and gas within 2,000 m, as a well of the early 1900s reached.
+
+### Islands
+
+Stage 1's island arcs and hotspot chains seldom reached the surface: the heights are smoothed over 12 km, which spreads a volcanic pile 20 to 30 km wide into a low swell. `Settings::volcano` (1 at the default, the players' knob "Islands") gives a pile on non-continental crust back its peaks: (crust - 7 km, at most 21) x 350 m less its own smoothing, at most 3 km, times 2 x `volcano` x a smoothstep of noise about 45 km across read at the crust's origin, so a chain breaks into islands with gaps; an island stands at most 2.5 km above the sea. The sea's level is set before the peaks go on, and they go only on cells under that sea, so every continent keeps its coast to the cell: the land is the share asked for plus the islands (0.301 to 0.305 of the planet on seeds 1 to 4; 0.303 to 0.310 with the knob at 2). The first try put the peaks on before setting the sea: 18 to 39 islands a seed, but the sea rose and drowned continental lowland (seed 8's second continent split into five pieces). At `volcano` 0 the planet is the one before stage 3 to the bit: the fingerprints of seeds 1 to 8 at the default grid are those taken before any change, and `tests/same.rs` holds the small planet's fingerprint as the crate before stage 3 made it.
+
+Islands of 50 to 5,000 km², and the land that changed: below.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example rock -- --gains --seeds 1-8 --out DIR` and `-- --islands --seeds 1-8`, the defaults, 4 December 2026; the night's notes (`build.md` in its report folder) have each command and its whole output. Shares are of today's land, per cent; "near" is within 300 m of the surface after the rough stripping (oil or gas within 2,000 m); the area is stage 2's played area (240 by 168 km).
+
+| seed | sedimentary at the surface | gneiss at the surface | near coal | near iron | near copper | near salt | oil or gas within 2 km | stripping m: mean, median, p90 | islands 50 to 5,000 km², before to after | land changed by the islands | area's middle | area's land near coal, near iron | land near coal that is near iron: in the cell, within 20 km |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 68.8 | 11.8 | 3.0 | 2.5 | 0.9 | 1.3 | 1.7 | 276, 91, 693 | 2 to 7 | 0.3 | 29 N | 3.5, 4.9 | 27.7, 91.3 |
+| 2 | 59.1 | 25.6 | 2.4 | 4.3 | 0.3 | 1.0 | 0.4 | 225, 89, 572 | 0 to 17 | 1.2 | 23 S | 5.6, 1.8 | 26.5, 87.7 |
+| 3 | 50.5 | 25.6 | 6.0 | 5.2 | 0.7 | 0.7 | 1.6 | 256, 88, 621 | 2 to 21 | 1.7 | 29 N | 7.4, 16.2 | 36.4, 98.0 |
+| 4 | 55.4 | 28.4 | 4.4 | 8.7 | 0.3 | 0.7 | 0.8 | 223, 89, 540 | 1 to 19 | 1.7 | 29 N | 1.1, 8.6 | 27.7, 96.1 |
+| 5 | 50.0 | 37.9 | 3.4 | 2.1 | 0.7 | 1.1 | 0.4 | 221, 93, 532 | 2 to 15 | 1.2 | 15 N | 6.7, 2.2 | 35.5, 94.5 |
+| 6 | 53.5 | 15.1 | 3.2 | 2.7 | 0.6 | 1.3 | 1.0 | 260, 95, 565 | 1 to 24 | 1.6 | 25 S | 0.3, 0.3 | 25.6, 93.0 |
+| 7 | 70.0 | 12.0 | 4.1 | 6.7 | 0.8 | 1.1 | 2.6 | 276, 83, 717 | 2 to 22 | 3.0 | 27 N | 0.0, 13.0 | 38.4, 96.1 |
+| 8 | 57.0 | 30.5 | 5.2 | 6.2 | 0.6 | 0.8 | 0.2 | 243, 95, 575 | 0 to 16 | 2.8 | 21 N | 0.8, 0.2 | 41.2, 96.4 |
+
+Every land cell has a column on every seed. Every seed has land near coal, iron, copper and salt. The played area holds both coal and iron within 300 m on seven seeds of eight; seed 7's area, the driest (79 per cent of its land group B in stage 2), has iron and no coal. Where there is coal, iron lies in the same cell a quarter to two fifths of the time (ironstone in the coal measures) and within 20 km nine times in ten, mostly because the old shields' banded iron is wide. The islands moved the played areas of seeds 2 and 4 (25 S to 23 S, 19 N to 29 N); the other six kept theirs. They move the shares of the land in Köppen's groups by at most a point on any seed (`globe -- --seed 1 --seeds 1-8` against stage 2's table), and the ice today by at most 0.1 of a point.
+
+The shares of the surface, the eight seeds' mean (range), beside Earth's exposed rock (roughly, from memory of Blatt and Jones's survey: about two thirds of the land is sedimentary rock, and of that about half shale, a quarter sandstone and a fifth limestone and dolomite):
+
+| | ours | Earth, about |
+|---|---|---|
+| sedimentary | 58 (50 to 70) | 66 |
+| of it: shale (with coal measures and tillite) | 13 | 33 |
+| of it: sandstone, red beds and alluvium | 40 | 16 |
+| of it: limestone, chalk and evaporite | 5 | 14 |
+| gneiss (the bared shields) | 23 (12 to 38) | 18 to 20 |
+| schist, slate, marble, quartzite | 11 (6 to 24) | a few, much counted with the shields |
+| granite, basalt, andesite | 8 (5 to 13) | about 10 |
+
+Land near each rich, the mean (range): coal 4.0 (2.4 to 6.0), iron 4.8 (2.1 to 8.7), copper 0.6 (0.3 to 0.9), gold 0.3, lead and zinc 1.1, tin 1.8, salt 1.0 (0.7 to 1.3), oil or gas within 2 km 1.1 (0.2 to 2.6).
+
+**Times:** the rock alone takes 0.8 s on all threads of the shared machine and 2.6 s on one; a whole planet on one thread took 29.0 and 29.9 s against 25.5 s for the crate before stage 3 (seed 1; the islands' extra smoothing at each era's end is the rest). So stage 3 adds about 4 s of processor time to a planet.
+
+### The core's seven rocks
+
+The core reads seven rocks (`landform::ROCK_NAMES`) and, in `landcells.rs`, gives each cell stone, clay and soil from the rock at its surface, coal from coal measures worn down near the seam, and ore from ore bodies in the belt's old rocks and from ironstone in the coal measures. Stage 5, which runs the economy on a played area, reads ours as in this table (`Rock::core_rock`). The stone, clay and soil are the core's own numbers for the core rock; the bulk goods are ours (`Rock::bulk`).
+
+| our rock | the core's rock | stone, clay, soil (the core's) | our building stone, clay, limestone | coal and ore |
+|---|---|---|---|---|
+| gneiss | basement | 0.3, 0.05, 0.6 | 0.5, 0, 0 | ore: banded iron |
+| granite | basement | 0.3, 0.05, 0.6 | 1, 0.1, 0 | ore: tin (belts), copper and gold (arcs) |
+| schist | basement | 0.3, 0.05, 0.6 | 0.3, 0, 0 | |
+| andesite | basement | 0.3, 0.05, 0.6 | 0.5, 0, 0 | ore: copper and gold |
+| basalt | cap | 0.3, 0.05, 0.55 | 0.6, 0, 0 | |
+| quartzite | cap | 0.3, 0.05, 0.55 | 0.7, 0, 0 | |
+| marble | cap | 0.3, 0.05, 0.55 | 1, 0, 0.8 | ore: lead and zinc |
+| sandstone | band | 0.2, 0.12, 0.65 | 0.9, 0.1, 0 | oil and gas held |
+| limestone | band | 0.2, 0.12, 0.65 | 0.8, 0, 1 | ore: lead and zinc; oil and gas held |
+| slate | band | 0.2, 0.12, 0.65 | 0.8, 0.1, 0 | |
+| chalk | soft | 0.02, 0.5, 0.8 | 0.2, 0.1, 0.9 | oil and gas held |
+| red beds | soft | 0.02, 0.5, 0.8 | 0.6, 0.4, 0 | |
+| evaporite | soft | 0.02, 0.5, 0.8 | 0, 0.1, 0.1 | salt |
+| shale | vale | 0.02, 0.55, 0.85 | 0.1, 0.9, 0 | ore: ironstone |
+| tillite | vale | 0.02, 0.55, 0.85 | 0.3, 0.4, 0 | |
+| coal measures | coal measures | 0.1, 0.35, 0.6 | 0.4, 0.6, 0 | coal; ore: ironstone |
+| alluvium | alluvium | 0, 0.65, 1 | 0, 0.8, 0 | |
+
+How much coal or ore a cell gives should come from the rich's amount within reach of a mine, not from the rock alone: the core's coal field is 0 to 1 by cell, so an amount of 255 within 300 m would read as 1, falling with the depth of the layer's top. Salt, copper, tin, gold, lead, zinc and oil are not goods of the core yet; Lexi asked for oil and copper in the ground from the start, before they are used (her note 13), and here they are.
+
+### The same planet every time
+
+`tests/same.rs` compares, at one, five and sixteen threads, a second fingerprint (`Planet::rock_fingerprint`): every era's added crust, every column and its riches, and the stripping; the first fingerprint keeps stages 1 and 2's fields alone, so that it can say they did not move. `tests/rock.rs` feeds `rock::lay` made-up pasts whose answers are known in kind: a warm open shelf lays limestone and a collision that adds 12 km bakes it to marble and folds it (the basement not); half a km of collision only tilts; an era at 3 km wears away more than 500 m and marks the top; a tropical swamp lays coal (none with the coal knob at 0), a dry shut-in sea salt; a strong arc intrudes granite with copper and a weak one nothing; black shale buried past 1.5 km gives oil to the sandstone above (none with the oil knob at 0); ocean floor stands on basalt of the era it was made; forty busy eras keep at most 16 layers; and every land cell of a small planet has a column, with coal and iron somewhere, no riches but salt with the three rich knobs at 0, and stages 1 and 2 unmoved by those knobs.
+
+### What looks wrong (stage 3)
+
+- **Too much sandstone and red beds, too little shale and limestone** (40 and 5 per cent of the land against Earth's 16 and 14, roughly). Land deposits are what the youngest eras leave on top, and our land is mostly dry (group B is 37 per cent of today's land); the marine shales and limestones lie under them, and the epicontinental seas that spread limestone over Earth's cratons need a sea level that rises and falls, where ours holds the land at 30 per cent in every era.
+- **Walls between columns.** Each cell's column is its own, so a cross-section shows granite as vertical bars and steps between neighbours where Earth's layers run on and fold smoothly; the pictures at 2 km cells are blocky. Stage 4 at 500 m should read the columns smoothly across cells.
+- **Iron almost everywhere coal is.** Banded iron is wide in the oldest shields, so 88 to 98 per cent of the land near coal has iron within 20 km; on Earth coal and iron together were rarer and that was the point. The share of shield that carries banded iron could be cut by half.
+- **A last era's blanket.** Large low continents (seed 1's polar one) lie under the youngest era's sediment from coast to coast.
+- **Islands stand straight out of deep water** with steep edges and flat tops at 2.5 km, and island arcs near a continent can run in one long ridge; stage 4's wear should round them.
+- **The neighbourhood is read from today's neighbours.** Crust that a ridge has since parted is read as if it lay together in an era before.
+
 ## Knobs for players
 
-Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twelve, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
+Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): seventeen, twelve from stages 1 and 2 and five from stage 3, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
 
 Two settings are new, for knobs the sky did not have: `Sky::warmth_c`, today's world against Earth's at the equator (twice it at the poles), which every era's warmth and the glacial maximum's are read against; and `Sky::rain`, which multiplies every month's rain. At their defaults, 0 and 1, they change nothing.
 
@@ -214,6 +320,11 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Warmth, °C | `climate.warmth_c` (new), and with it every era's and the glacial maximum's | 0 | -20 to +20 | -20: a snowball, every scrap of land polar and four fifths under ice. +20: a hothouse desert (B 75), no ice, and the best area near 60 degrees |
 | Rain, times | `climate.rain` (new) | 1 | 0.1 to 4 | 0.1: four fifths desert, the rest polar. 4: the deserts gone (B 4), forest and wet tropics |
 | Sky squeeze | `climate.squeeze` | 1 | 0 to 1.5 | 0: Earth's distances on the small ball, every coast maritime, almost no D and more tundra. 1.5: even small lands dry at heart |
+| Islands, times | `volcano` (stage 3) | 1 | 0 to 2 | 0: hardly an island, the planet of stages 1 and 2 to the bit. 2: long chains of high volcanic islands off the trenches and over the hotspots |
+| Coal, times | `rock.coal`: how much of the swamps of the wet tropics lay coal, and how rich | 1 | 0 to 3 | 0: no coal at all. 3: coal under every wet tropical lowland and foreland of the past |
+| Ore, times | `rock.riches`: how much of the noise's range lays iron, copper, gold, lead, zinc and tin, and how rich | 1 | 0 to 3 | 0: no metal ore. 3: ore through most old shields, granites and belts |
+| Oil, times | `rock.oil`: which black shales give oil, and how many layers up it rises | 1 | 0 to 3 | 0: no oil or gas. 3: every black shale gives it, risen up to seven layers |
+| Wear, times | `rock.wear` (0.3 at 1) and `rock.strip` together | 1 | 0 to 3 | 0: nothing worn, young sediment over everything. 3: the old basement and the belts' roots bared |
 
 Three more were tried and dropped, since a player could not see them move the planet: how much of a collision piles up (`belt_keep`; the belts are held to 65 km of crust, so the highest peak moved from 3.8 to 4.3 km), the monsoons' strength (`climate.monsoon`, 0 to 5: the groups moved by a point) and the ice ages' depth (`climate.glacial_c`, 0 to 15: the ice today moved from 7.5 to 7.7 per cent, since the glacial ice lingers only where today's summers stay below 3 °C).
 

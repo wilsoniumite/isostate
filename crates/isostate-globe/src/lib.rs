@@ -5,7 +5,9 @@
 //! Stage 1 made the ball and its grid (`grid`), the plates through the eras
 //! (`plates`), and pictures of both (`picture`); stage 2 the climate, today's,
 //! the glacial maximum's and each era's (`climate`), and the search for a
-//! played area that crosses the most climates (`area`). It depends on no crate of ours,
+//! played area that crosses the most climates (`area`); stage 3 the rock,
+//! a column for every cell laid era by era from its past, with its riches,
+//! and chains of volcanic islands (`rock`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run

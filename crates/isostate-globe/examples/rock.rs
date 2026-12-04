@@ -165,12 +165,14 @@ fn report(p: &Planet, secs: f64, rock_secs: f64) -> (String, bool) {
     let (isl, isl_km2) = islands(p);
     let (cb_here, cb_near) = coal_by_iron(p);
     let mut s = format!(
-        "seed {:>2} | {:.1} s, rock {:.2} s | land {:.0} km2, columns empty {} | layers on land mean {:.1} max {} | strip m mean {:.0} median {:.0} p90 {:.0} max {:.0} | sedimentary at surface {} | islands 50-5000 km2 {} ({:.0} km2) | coal with iron in the cell {}, within 20 km {}",
+        "seed {:>2} | {:.1} s, rock {:.2} s | land {:.0} km2, columns empty {}, layers kept {} ({:.1} MB) | layers on land mean {:.1} max {} | strip m mean {:.0} median {:.0} p90 {:.0} max {:.0} | sedimentary at surface {} | islands 50-5000 km2 {} ({:.0} km2) | coal with iron in the cell {}, within 20 km {}",
         p.seed,
         secs,
         rock_secs,
         all,
         empty,
+        rk.layers.len(),
+        (rk.layers.len() * std::mem::size_of::<isostate_globe::rock::Layer>() + rk.start.len() * 4 + rk.strip_m.len() * 4) as f64 / 1e6,
         layers.iter().sum::<usize>() as f64 / layers.len() as f64,
         layers.iter().max().unwrap_or(&0),
         mean_strip,
