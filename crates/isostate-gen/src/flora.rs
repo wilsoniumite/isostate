@@ -1,9 +1,11 @@
 //! The wild plants of other climates: the rainforest's giants, palms, the
 //! savanna's flat-topped acacias, cacti and the low grey shrubs of the
 //! deserts, the olive and the cypress of the Mediterranean, spruce, larch and
-//! birch of the boreal forest, and the dwarf shrubs of the tundra. The woods'
-//! own broadleaf and conifer (`trees::tree`) stand for the temperate forest's
-//! oak and pine.
+//! birch of the boreal forest, and the dwarf shrubs of the tundra; and the
+//! trees of the Swedish High Coast at Örnsköldsvik, the first real place given
+//! its own (Lexi, 4 December 2026): the Scots pine, the aspen, the grey alder,
+//! the rowan and the juniper, beside the spruce and the birch. The woods' own
+//! broadleaf (`trees::tree`) stands for the temperate forest's oak.
 //!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
@@ -53,10 +55,20 @@ pub enum Form {
     Birch,
     /// the dwarf willow and birch of the tundra, in low mats
     DwarfShrub,
+    /// the Scots pine: a tall bare stem, orange above, under a high flat crown
+    ScotsPine,
+    /// the aspen: a slim pale stem and a narrow crown high on it, bare in winter
+    Aspen,
+    /// the grey alder of shores and streams: a few grey stems and a dark round crown
+    GreyAlder,
+    /// the rowan: a small tree with a light crown and bunches of red berries
+    Rowan,
+    /// the juniper: a dark upright bush of the dry pine heaths and the shore's rocks
+    Juniper,
 }
 
 impl Form {
-    pub const ALL: [Form; 13] = [
+    pub const ALL: [Form; 18] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -70,6 +82,11 @@ impl Form {
         Form::Larch,
         Form::Birch,
         Form::DwarfShrub,
+        Form::ScotsPine,
+        Form::Aspen,
+        Form::GreyAlder,
+        Form::Rowan,
+        Form::Juniper,
     ];
 
     /// The name the catalogue knows it by.
@@ -88,6 +105,11 @@ impl Form {
             Form::Larch => "larch",
             Form::Birch => "birch",
             Form::DwarfShrub => "dwarf shrub",
+            Form::ScotsPine => "scots pine",
+            Form::Aspen => "aspen",
+            Form::GreyAlder => "grey alder",
+            Form::Rowan => "rowan",
+            Form::Juniper => "juniper",
         }
     }
 
@@ -97,7 +119,7 @@ impl Form {
 
     /// Whether it sheds its leaves in winter (its crown in `leaves`, its limbs in `bare`).
     pub fn sheds(self) -> bool {
-        matches!(self, Form::Oak | Form::Larch | Form::Birch)
+        matches!(self, Form::Oak | Form::Larch | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan)
     }
 }
 
@@ -223,6 +245,56 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 b.ball(at + Vec3::Y * 0.003 * s, 0.011 * s, 0.004 * s, 5, 2, shade(c, 0.92 + 0.08 * i as f32), t);
             }
         }
+        Form::ScotsPine => {
+            let b = &mut green.evergreen;
+            // the stem grey-brown low down and orange where the bark thins, bare to the crown
+            b.frustum(p, 0.0065 * s, 0.0045 * s, 0.05 * s, 4, *f.scots_pine_bark, None);
+            b.frustum(p + Vec3::Y * 0.05 * s, 0.0045 * s, 0.0025 * s, 0.05 * s, 4, shade(*f.scots_pine_bark, 1.25), None);
+            // the crown: flat, uneven clumps on the top third, one leaning off to a side
+            let c = var(*f.scots_pine, 5.3);
+            let side = Vec3::new(-sin, 0.0, cos);
+            b.ball(p + Vec3::Y * 0.102 * s + lean * 0.004 * s, 0.021 * s, 0.0075 * s, 6, 2, c, t);
+            b.ball(p + Vec3::Y * 0.09 * s + lean * 0.015 * s + side * 0.005 * s, 0.014 * s, 0.006 * s, 6, 2, shade(c, 0.9), t + 1.3);
+            b.ball(p + Vec3::Y * 0.082 * s - lean * 0.011 * s - side * 0.007 * s, 0.011 * s, 0.005 * s, 5, 2, shade(c, 0.95), t + 2.1);
+        }
+        Form::Aspen => {
+            green.evergreen.frustum(p, 0.0048 * s, 0.002 * s, 0.105 * s, 4, *f.aspen_bark, None);
+            green.leaves.ball(p + Vec3::Y * 0.08 * s + lean * 0.002 * s, 0.017 * s, 0.03 * s, 6, 3, var(*f.aspen, 4.9), t);
+            limbs(&mut green.bare, p, s * 0.85, t, *f.aspen_bark);
+        }
+        Form::GreyAlder => {
+            // two or three stems from one root, each leaning a little out
+            let bark = *f.alder_bark;
+            let stems = 2 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..stems {
+                let a = t + i as f32 * std::f32::consts::TAU / stems as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                green.evergreen.beam(p, p + Vec3::Y * 0.05 * s + out * 0.008 * s, 0.006 * s, bark);
+            }
+            let c = var(*f.alder, 3.9);
+            green.leaves.ball(p + Vec3::Y * 0.056 * s, 0.025 * s, 0.026 * s, 6, 3, c, t);
+            green.leaves.ball(p + Vec3::Y * 0.066 * s + lean * 0.011 * s, 0.016 * s, 0.016 * s, 5, 2, shade(c, 1.07), t + 1.7);
+            limbs(&mut green.bare, p, s * 0.7, t, bark);
+        }
+        Form::Rowan => {
+            green.evergreen.frustum(p, 0.004 * s, 0.0025 * s, 0.036 * s, 4, *f.rowan_bark, None);
+            let crown = p + Vec3::Y * 0.052 * s;
+            green.leaves.ball(crown, 0.024 * s, 0.02 * s, 6, 3, var(*f.rowan, 6.3), t);
+            // bunches of berries on the crown's outside, which go with its leaves
+            for i in 0..5 {
+                let a = t + i as f32 * 1.26;
+                let up = 0.004 * s * (i % 3) as f32;
+                let at = crown + Vec3::new(a.cos() * 0.02 * s, up - 0.004 * s, a.sin() * 0.02 * s);
+                green.leaves.ball(at, 0.0045 * s, 0.0035 * s, 4, 2, *f.rowan_berries, t + i as f32);
+            }
+            limbs(&mut green.bare, p, s * 0.6, t, *f.rowan_bark);
+        }
+        Form::Juniper => {
+            let b = &mut green.evergreen;
+            let c = var(*f.juniper, 2.7);
+            b.frustum(p, 0.0095 * s, 0.0022 * s, 0.042 * s, 5, c, None);
+            b.frustum(p + lean * 0.008 * s, 0.0065 * s, 0.0018 * s, 0.028 * s, 5, shade(c, 1.1), None);
+        }
     }
 }
 
@@ -258,6 +330,7 @@ mod tests {
             match form {
                 Form::DryShrub | Form::DwarfShrub => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
+                Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 _ => assert!((0.06..0.2).contains(&tall), "{} is {tall} tall", form.name()),
             }
         }

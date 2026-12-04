@@ -21,6 +21,13 @@ island is set below, in nodes (x across, y down), with what it is for:
   the land of biomes (g)     BIOMES, an island of its own south of the bay, level ground that
                              showcase/biomes.rs sets out in a district for each of the globe's
                              biomes, with a beach round it
+  Örnsköldsvik               ORNSKOLDSVIK, an island of its own east of the land of biomes: the
+                             Swedish High Coast in miniature, wooded hills down to the sea with a
+                             fjord reaching into them, a river down its valley to the fjord's
+                             head, a lake and a stream, a mire, cliffs on the south-west and
+                             islands off the coast. Its mark names it after the place of the
+                             catalogue of living things (living.toml) whose plants it grows, each
+                             on its kind of ground (showcase/wilds.rs); higher hills HC_HEIGHTS
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -63,6 +70,22 @@ ROCK = (80, 156)
 # four cells a side, showcase/biomes.rs), with a beach a node wide round it (no wider: a cell that is
 # half beach is land, and would be farmed)
 BIOMES = (24, 192, 104, 224)
+# Örnsköldsvik: the island's body (middle, half-widths, how ragged its coast); the fjord, a line of
+# points from the sea to its head; the river, from its far end to the fjord's head; the lake
+# (middle, squares of its half-widths) and the stream from it to the sea; the mire (middle,
+# half-widths); the islands off the coast (middle, half-widths); and where its mark stands
+ORNSKOLDSVIK = dict(cx=161, cy=197, rx=41, ry=32, ragged=0.12)
+FJORD = [(203, 221), (192, 216), (182, 210), (172, 204), (164, 199)]
+VALLEY = [(132, 176), (139, 182), (146, 188), (153, 194), (159, 197), (164, 199)]
+HC_LAKE = dict(cx=180, cy=180, rx2=36, ry2=9)
+HC_STREAM = [(187, 181), (193, 183), (199, 184)]
+MIRE = dict(cx=145, cy=176, rx=6, ry=3.5)
+SKERRIES = [dict(cx=196, cy=231, rx=4, ry=2), dict(cx=206, cy=213, rx=1.5, ry=1.5)]
+HC_MARK = (166, 186)
+# its higher hills, the High Coast's (middle, half-widths): one over the cliffs in the south-west,
+# as Skuleberget stands, one each side of the fjord, one in the north (220 to 480 m, `m`: well
+# under the snow that lies all summer)
+HC_HEIGHTS = [dict(cx=137, cy=213, rx=8, ry=6), dict(cx=178, cy=196, rx=9, ry=4), dict(cx=168, cy=216, rx=9, ry=5), dict(cx=160, cy=172, rx=7, ry=4)]
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -85,6 +108,8 @@ NAMES = [
     ("H", "A lagoon behind a beach"),
     ("I", "An island off the coast"),
     ("J", "A rock: an island of one node"),
+    # (a place of the catalogue of living things: its island grows that place's plants)
+    ("K", "Örnsköldsvik"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -103,6 +128,10 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #                                            is set out on it)
 #   g the land of biomes: level ground, set out in a district for each of
 #     the globe's biomes (showcase/biomes.rs)
+#
+# A mark whose name is a place of the catalogue of living things
+# (living.toml), as K's is, gives the island it stands on that place's
+# plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
 # stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
@@ -274,10 +303,68 @@ def make():
     bx0, by0, bx1, by1 = BIOMES
     rect((bx0 - 1, by0 - 1, bx1 + 1, by1 + 1), "b")
     rect(BIOMES, "g")
+    # Örnsköldsvik, the High Coast in miniature: wooded hills to the sea
+    o = ORNSKOLDSVIK
+    for y in range(H):
+        for x in range(W):
+            d = math.hypot((x - o["cx"]) / o["rx"], (y - o["cy"]) / o["ry"])
+            if d < 1.0 + o["ragged"] * noise(x, y, 6.1) and g[y][x] == "o" and x > BIOMES[2] + 8:
+                g[y][x] = "h"
+
+    def line(points, c, width=0, on=None, wide=False):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            steps = max(abs(x1 - x0), abs(y1 - y0))
+            for i in range(steps + 1):
+                x, y = round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps)
+                for dy in range(-width, width + 1):
+                    for dx in range(-width, width + 1 + (1 if wide else 0)):
+                        if 0 <= x + dx < W and 0 <= y + dy < H and (on is None or g[y + dy][x + dx] in on):
+                            g[y + dy][x + dx] = c
+
+    for hh in HC_HEIGHTS:
+        for y in range(H):
+            for x in range(W):
+                if math.hypot((x - hh["cx"]) / hh["rx"], (y - hh["cy"]) / hh["ry"]) + 0.15 * noise(x, y, 8.4) < 1.0 and g[y][x] == "h":
+                    g[y][x] = "m"
+    # its valley: lowland along the river, the river down it to the fjord's head
+    line(VALLEY, "w", 2, on="h")
+    # cliffs where the hills come down to the sea on the south-west
+    for y in range(H):
+        for x in range(W):
+            if g[y][x] == "h" and y > o["cy"] + 4 and x < o["cx"] - 4:
+                if any(g[y + dy][x + dx] == "o" for dy in (-1, 0, 1) for dx in (-1, 0, 1) if 0 <= y + dy < H and 0 <= x + dx < W):
+                    g[y][x] = "c"
+    # the fjord, two nodes wide but at its head, and the river down the valley into it
+    line(FJORD[:-1], "o", 0, wide=True)
+    line(FJORD[-2:], "o", 0)
+    line(VALLEY, "r", 0, on="hwc")
+    # the lake in the hills to the north-east, and the stream from it to the sea
+    hl = HC_LAKE
+    for y in range(H):
+        for x in range(W):
+            if (x - hl["cx"]) ** 2 / hl["rx2"] + (y - hl["cy"]) ** 2 / hl["ry2"] < 1 and g[y][x] == "h":
+                g[y][x] = "~"
+    line(HC_STREAM, "r", 0)
+    for x in range(HC_STREAM[-1][0], W):
+        if g[HC_STREAM[-1][1]][x] == "o":
+            break
+        put(x, HC_STREAM[-1][1], "r")
+    # a mire inland, by the river's upper course
+    mr = MIRE
+    for y in range(H):
+        for x in range(W):
+            if ((x - mr["cx"]) / mr["rx"]) ** 2 + ((y - mr["cy"]) / mr["ry"]) ** 2 < 1 + 0.15 * noise(x, y, 3.3) and g[y][x] in "hw":
+                g[y][x] = "f"
+    # islands off the coast
+    for sk in SKERRIES:
+        for y in range(H):
+            for x in range(W):
+                if ((x - sk["cx"]) / sk["rx"]) ** 2 + ((y - sk["cy"]) / sk["ry"]) ** 2 < 1 and g[y][x] == "o":
+                    g[y][x] = "h"
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
-             (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1)]
+             (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1), HC_MARK]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

@@ -585,8 +585,9 @@ tint_autumn = [1.83, 0.93, 0.77]
 
 [flora]
 # The wild plants of other climates (isostate-gen's flora.rs), which the
-# showcase's land of biomes grows by each district's climate (living.toml).
-# The temperate forest's oak and pine are the woods' own trees, in [foliage].
+# showcase's land of biomes grows by each district's climate (living.toml),
+# and its Örnsköldsvik by the lie of the land. The temperate forest's oak is
+# the woods' own broadleaf, in [foliage].
 # a rainforest tree's crown, over a pale trunk
 rainforest = "#2f7a3a"
 rainforest_bark = "#9c8f78"
@@ -609,6 +610,21 @@ birch = "#86b55a"
 birch_bark = "#e6e1d6"
 # the dwarf willow and birch of the tundra
 dwarf_shrub = "#7a7d45"
+# The High Coast's trees at Örnsköldsvik, beside the spruce and the birch:
+# the Scots pine's crown is a darker, bluer green than the spruce's, over a
+# stem that is orange where the bark thins
+scots_pine = "#3b5a40"
+scots_pine_bark = "#8a5a3c"
+# the aspen's leaves tremble grey-green, over a pale greenish stem
+aspen = "#8fb06a"
+aspen_bark = "#b9bba6"
+# the grey alder of shores and streams: dark green, grey stems
+alder = "#4d6e3a"
+alder_bark = "#8d8c84"
+rowan = "#7ea551"
+rowan_bark = "#6f6658"
+rowan_berries = "#c8371f"
+juniper = "#3f5a44"
 
 [water]
 river = "#5d9fc4"

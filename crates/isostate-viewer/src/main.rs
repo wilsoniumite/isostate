@@ -41,6 +41,7 @@ mod island_map;
 mod lab;
 mod live;
 mod living;
+mod sites;
 mod look;
 mod meshkit;
 mod network;
@@ -1256,7 +1257,8 @@ fn main() {
             eprintln!("showcase: the fair reaches {:.1} cells past the map's D ground", fair.overflow());
         }
         let r = showcase::replay(&map, &fair);
-        let names = map.names.iter().map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
+        // (the places of the water bay: a real place's mark names its land, which has a label of its own)
+        let names = map.names.iter().filter(|(_, name)| !fair.wilds.iter().any(|w| &w.name == name)).map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
         let mut show = showcase::stage::Showcase::new(Arc::new(fair), names, from);
         if let Some(season) = args.season {
             show.season = season.rem_euclid(1.0);
@@ -1300,6 +1302,8 @@ fn main() {
         g.squares = show.fair.squares();
         // and the land of biomes painted by each district's climate
         g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
+        // and a real place's land under its own months
+        showcase::wilds::paint(&show.fair.wilds, living::Catalogue::standard(), &mut g.biomes);
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {

@@ -172,6 +172,11 @@ pub struct BiomeLand {
     /// its districts across and down, each one's side in cells, and how many there are (a side of
     /// nought for none)
     pub grid: Vec4,
+    /// a real place's land (`showcase::wilds`): the box round it, in cells
+    pub wild_area: Vec4,
+    /// its district here, whose months are the place's (x), how far its ground is toned toward
+    /// its biome's (y), and 1 if there is one (z)
+    pub wild: Vec4,
     /// each district's months: mean temperature, °C, and rain, mm, four months to a vector
     /// (district d's month m at `[d * 3 + m / 4][m % 4]`)
     pub temperature: [Vec4; BIOME_DISTRICTS * 3],
@@ -182,7 +187,7 @@ pub struct BiomeLand {
 
 impl Default for BiomeLand {
     fn default() -> BiomeLand {
-        BiomeLand { area: Vec4::ZERO, grid: Vec4::ZERO, temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3], rain: [Vec4::ZERO; BIOME_DISTRICTS * 3], biome: [Vec4::ZERO; BIOME_DISTRICTS / 4] }
+        BiomeLand { area: Vec4::ZERO, grid: Vec4::ZERO, wild_area: Vec4::ZERO, wild: Vec4::ZERO, temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3], rain: [Vec4::ZERO; BIOME_DISTRICTS * 3], biome: [Vec4::ZERO; BIOME_DISTRICTS / 4] }
     }
 }
 

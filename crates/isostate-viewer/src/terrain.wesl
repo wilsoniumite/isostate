@@ -221,6 +221,11 @@ struct BiomeLand {
     area: vec4<f32>,
     // its districts across and down, each one's side, and how many there are
     grid: vec4<f32>,
+    // a real place's land (showcase/wilds.rs): the box round it, in cells; its
+    // district here, whose months are the place's (x), how far its ground is
+    // toned toward its biome's (y), and 1 if there is one (z)
+    wild_area: vec4<f32>,
+    wild: vec4<f32>,
     // each district's months: mean temperature, °C, and rain, mm (district d's
     // month m at [d * 3 + m / 4][m % 4])
     temperature: array<vec4<f32>, 36>,
@@ -1424,6 +1429,14 @@ fn biome_pair(b: u32) -> BiomePair {
 // has fallen since the last month above it (a dry cold place lies bare, as
 // Kashgar does; a cold one keeps all its winter's snow, as Yakutsk does).
 fn biome_ground(d: i32, sp: Spot) -> vec3<f32> {
+    let look = biome_look(d, sp);
+    return mix(look.rgb, paint.snow.rgb, look.a);
+}
+
+// A district's ground in the month the season is at, before its snow (rgb),
+// and how much snow covers it (a): biome_ground's, in two parts, so that a
+// real place's land can lay its own snow over the ground it has.
+fn biome_look(d: i32, sp: Spot) -> vec4<f32> {
     let b = u32(round(biomes.biome[d / 4][d % 4]));
     let mp = fract(sp.ph + 0.976) * 12.0 - 0.5;
     let f = floor(mp);
@@ -1449,7 +1462,25 @@ fn biome_ground(d: i32, sp: Spot) -> vec3<f32> {
     }
     let snow = smoothstep(1.0, -3.0, temp) * smoothstep(4.0, 24.0, fallen);
     let cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
-    return mix(col, paint.snow.rgb, cover);
+    return vec4<f32>(col, cover);
+}
+
+// The district whose months are a real place's, where a spot is on its land
+// (showcase/wilds.rs), or -1.
+fn wild_district(p: vec2<f32>) -> i32 {
+    if (biomes.wild.z <= 0.0 || p.x < biomes.wild_area.x || p.y < biomes.wild_area.y || p.x >= biomes.wild_area.z || p.y >= biomes.wild_area.w) {
+        return -1;
+    }
+    return i32(biomes.wild.x);
+}
+
+// A real place's land: the ground of its own class (the woods' floor, its
+// glades and rides), toned toward its biome's ground in the month the season
+// is at, and under the place's own snow in the months it lies.
+fn place_ground(d: i32, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
+    let look = biome_look(d, sp);
+    let c = mix(lc, look.rgb, biomes.wild.y);
+    return mix(c, paint.snow.rgb, look.a);
 }
 
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
@@ -1919,6 +1950,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 lc = biome_ground(bd, sp);
             } else {
                 lc = class_colour(cls, sp);
+                // (and on a real place's land, its own months over it)
+                let wd = wild_district(p);
+                if (wd >= 0) {
+                    lc = place_ground(wd, lc, sp);
+                }
             }
             top = mix(top, lc, landk);
         }

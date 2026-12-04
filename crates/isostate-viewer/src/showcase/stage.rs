@@ -104,7 +104,7 @@ const MAKING_AT_ONCE: usize = 6;
 pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -208,6 +208,40 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
     let at = Vec2::new((land.lo.x + land.hi.x) * 0.5, land.lo.y - 1.5);
     label(&mut commands, &font.0, "The land of biomes", Vec3::new(at.x, 0.0, at.y), Kind::District, 18.0);
     eprintln!("showcase: the land of biomes grew {grown} plants in {} districts in {:.2} s", land.districts.len(), started.elapsed().as_secs_f32());
+}
+
+/// A real place's land's plants, grown once the trees' materials are made: each on its kind of
+/// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
+/// what its ground is and what grows there.
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut meshes: ResMut<Assets<Mesh>>, mut done: Local<bool>) {
+    let Some(mats) = mats else { return };
+    if *done {
+        return;
+    }
+    *done = true;
+    let cat = crate::living::Catalogue::standard();
+    for w in &show.fair.wilds {
+        let started = std::time::Instant::now();
+        let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
+        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
+        let (model, counts, sites) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
+        let green = model.green;
+        if !green.evergreen.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
+        }
+        if !green.leaves.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)));
+        }
+        if !green.bare.is_empty() {
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)));
+        }
+        let land: usize = sites.iter().sum();
+        let words = format!("{}\nthe ground: {}\n{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"));
+        label(&mut commands, &font.0, &words, Vec3::new(w.mark.x, ground_y(&data, w.mark), w.mark.y), Kind::Place, 13.0);
+        let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);
+        label(&mut commands, &font.0, &w.name, Vec3::new(top.x, 0.0, top.y), Kind::District, 18.0);
+        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), started.elapsed().as_secs_f32());
+    }
 }
 
 /// A label over the map, placed every frame (`place_labels`).

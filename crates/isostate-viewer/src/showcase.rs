@@ -36,6 +36,9 @@
 //!   district for each of the globe's biomes, its ground and its plants by the
 //!   climate of a real place (biomes.rs, and the catalogue of living things,
 //!   `living.rs`);
+//! - a real place's own land: an island whose mark names a place of that
+//!   catalogue (the map's Örnsköldsvik), which grows the place's plants, each
+//!   on its kind of ground by the lie of the land (wilds.rs, and `sites.rs`);
 //! - drawing it all, the labels and the card: stage.rs.
 //!
 //! A new thing to show (city parks, say) is a sheet in `isostate-gen`'s
@@ -53,6 +56,7 @@ pub mod biomes;
 pub mod fair;
 pub mod find;
 pub mod stage;
+pub mod wilds;
 
 /// A part of the game's own interface that the showcase has no use for (the
 /// clock, the tabs, the side panel, the timeline, the map views, What's new):
@@ -595,7 +599,10 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
             continue;
         }
         let odd = (c % w + c / w) % 2 == 1;
+        // (a real place's land is the woods' floor: its own plants are grown on it, wilds.rs)
+        let wild = fair.wilds.iter().any(|wl| wl.has_cell(c, w));
         let (a, b, s) = match kind[c] {
+            _ if wild => (WOOD, WOOD, 255),
             'w' => (WOOD, WOOD, 255),
             'T' => (URBAN, URBAN, 255),
             'D' | 'g' => (PASTURE, PASTURE, 255),

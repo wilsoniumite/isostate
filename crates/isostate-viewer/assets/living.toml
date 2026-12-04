@@ -23,21 +23,38 @@
 #   dry_months  how many months are dry: rain (mm) under twice the mean (°C)
 #
 # A plant is at home inside its limits and thins out over a soft edge beyond
-# each, rather than stopping at a line (living.rs, `EDGES`). `cover` is the share of the ground's
-# slots the plant takes where it is at home, and the plants are tried in the
-# order they are listed, each on what the ones before have left: list the
-# tallest first, so that the canopy shades out what would grow under it.
+# each, rather than stopping at a line (living.rs, `EDGES`). `cover` is the
+# share of the ground's slots the plant takes where it is at home, on ordinary
+# ground; `sites` says what it takes instead on other kinds of ground, where
+# that differs. The kinds are the lie of the land's (living.rs `Site`, read
+# from the ground's shape by sites.rs): rock (summits, crags, the rock the
+# waves washed clean), dry (steep slopes, crests, gravel), fresh (ordinary
+# ground), moist (hollows, the foot of a slope, beside streams), wet (mire and
+# fen) and shore. So of one climate the Scots pine holds the dry rock and the
+# spruce the fresh slopes below it, as they do at Örnsköldsvik. The plants are
+# tried in the order they are listed, each on what the ones before have left:
+# list the tallest first, so that the canopy shades out what would grow under
+# it.
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
-# larch, birch, dwarf shrub). `size` is the least and the most, 1 being the
-# woods' trees.
+# larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper).
+# `size` is the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
 # trees' coldest month of 15.5 °C, the temperate broadleaves' -17 to 15.5 and
-# 1,200 degree-days, the boreal evergreens' -32.5 to -2 and 600, the boreal
-# deciduous trees' 350. The rest are rounded from what each plant is known
-# for.
+# 1,200 degree-days (where the oak and beech end: they are at home from 1,400,
+# so that at Örnsköldsvik's 1,130 there are none, as there are not), the
+# boreal evergreens' -32.5 to -2 and 600, the boreal deciduous trees' 350. The
+# rest are rounded from what each plant is known for.
+#
+# The covers on each kind of ground of the High Coast's trees (the Scots
+# pine, spruce, birch, aspen, grey alder, rowan and juniper) are set so that
+# Örnsköldsvik's land comes out as its forests are: pine and spruce about even
+# (Skogsstyrelsen, 2023: their shares are more even in Västernorrland than
+# elsewhere in the north), birch most of the rest, the pine on the dry ground
+# and the rock and the spruce on the fresh and moist, the grey alder along
+# the shores.
 
 [[plant]]
 name = "rainforest giant"
@@ -54,14 +71,15 @@ form = "oak"
 cover = 0.85
 size = [0.85, 1.2]
 coldest = [-17, 15.5]
-growing = [1200, 99999]
+growing = [1400, 99999]
 wetness = [0.55, 99]
 dry_months = [0, 1]
 
 [[plant]]
 name = "spruce"
 form = "spruce"
-cover = 0.75
+cover = 0.55
+sites = { rock = 0, dry = 0.15, moist = 0.75, wet = 0.12, shore = 0.4 }
 size = [0.85, 1.25]
 coldest = [-32.5, -2]
 growing = [350, 99999]
@@ -78,8 +96,9 @@ wetness = [0.3, 99]
 
 [[plant]]
 name = "pine"
-form = "pine"
+form = "scots pine"
 cover = 0.25
+sites = { rock = 0.3, dry = 0.75, wet = 0.3, shore = 0.3 }
 size = [0.8, 1.15]
 coldest = [-30, 10]
 growing = [600, 99999]
@@ -90,9 +109,54 @@ dry_months = [0, 4]
 name = "birch"
 form = "birch"
 cover = 0.25
+sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
 size = [0.7, 1.0]
 coldest = [-50, 0]
 growing = [250, 99999]
+wetness = [0.4, 99]
+
+# The aspen, from Spain to Kamchatka: in the conifers, most where a fire or a
+# felling has opened them.
+[[plant]]
+name = "aspen"
+form = "aspen"
+cover = 0.05
+sites = { rock = 0, dry = 0.03, wet = 0 }
+size = [0.85, 1.15]
+coldest = [-40, 4]
+growing = [400, 99999]
+wetness = [0.45, 99]
+
+# The grey alder, of the north's shores and streams.
+[[plant]]
+name = "grey alder"
+form = "grey alder"
+cover = 0.02
+sites = { rock = 0, dry = 0, moist = 0.12, wet = 0.08, shore = 0.5 }
+size = [0.8, 1.1]
+coldest = [-30, 2]
+growing = [400, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "rowan"
+form = "rowan"
+cover = 0.04
+sites = { rock = 0.02, wet = 0.01 }
+size = [0.75, 1.05]
+coldest = [-35, 6]
+growing = [300, 99999]
+wetness = [0.45, 99]
+
+# The juniper: in the open pine woods on dry ground, and on the shore's rocks.
+[[plant]]
+name = "juniper"
+form = "juniper"
+cover = 0.02
+sites = { rock = 0.12, dry = 0.08, moist = 0.01, wet = 0, shore = 0.08 }
+size = [0.8, 1.3]
+coldest = [-45, 10]
+growing = [400, 99999]
 wetness = [0.4, 99]
 
 [[plant]]
@@ -156,6 +220,18 @@ cover = 0.5
 size = [0.8, 1.3]
 warmest = [2, 12]
 
+# The low shrubs of the north's open mires: dwarf birch, heather, bog
+# rosemary; on wet ground only.
+[[plant]]
+name = "bog shrubs"
+form = "dwarf shrub"
+cover = 0
+sites = { wet = 0.35 }
+size = [0.8, 1.2]
+coldest = [-40, 3]
+warmest = [8, 22]
+wetness = [0.8, 99]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -165,6 +241,15 @@ warmest = [2, 12]
 # normals (Bamako, Kashgar from WorldClim 2.1 1970-2000, Astrakhan,
 # Utqiagvik and Summit Camp from 1991-2020 where found, the rest rounded),
 # good to a degree or so and a few millimetres.
+#
+# Örnsköldsvik stands for no biome of the land of biomes (the boreal forest's
+# is Yakutsk's): it is the first real place the showcase shows as itself, on
+# an island of its own (showcase/wilds.rs), and it is the boreal forest of the
+# Swedish High Coast, by the globe's rule (three months reach 10 °C, so a
+# short summer: Dfc). Its months are SMHI's own records (opendata, the
+# corrected archive) averaged over 1991-2020: the temperature at Örnsköldsvik
+# airport (station 138240, 107 m, 63.41 N; kept for 13 to 15 of those years,
+# 1991-92 and 2008-20), the rain in the town (station 138180, 30 years).
 
 [[place]]
 name = "Singapore"
@@ -235,3 +320,10 @@ biome = "ice"
 latitude = 72.6
 temperature = [-39.1, -39.2, -38.4, -31.6, -21.0, -13.5, -10.5, -13.5, -21.5, -30.0, -35.5, -38.0]
 rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+
+[[place]]
+name = "Örnsköldsvik"
+biome = "boreal forest"
+latitude = 63.3
+temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
+rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]

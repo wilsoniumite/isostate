@@ -275,6 +275,8 @@ pub struct Fair {
     pub ground: (Vec2, Vec2),
     /// the land of biomes, on the map's `g` ground (biomes.rs)
     pub biomes: super::biomes::Biomes,
+    /// the real places' lands: each island the map names after a place of the catalogue (wilds.rs)
+    pub wilds: Vec<super::wilds::Wild>,
 }
 
 /// The sheets shown, by their places in `SHEETS`.
@@ -334,6 +336,7 @@ pub fn lay_block(cells: &[Vec<Cell>]) -> (Vec<Slot>, Vec2) {
 /// Lay the fair out on the map's `D` ground.
 pub fn plan(m: &Map, palette: &Palette) -> Fair {
     let biomes = super::biomes::plan(m, crate::living::Catalogue::standard());
+    let wilds = super::wilds::plan(m, crate::living::Catalogue::standard());
     // the D ground's box, in cells
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
     for (k, &c) in m.at.iter().enumerate() {
@@ -344,7 +347,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
         }
     }
     if lo.x > hi.x {
-        return Fair { biomes, ..Fair::default() };
+        return Fair { biomes, wilds, ..Fair::default() };
     }
     // the swatches along the top, a cell in from the ground's west edge so that the fair's own
     // ground is round them, and the depot beside them
@@ -404,7 +407,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
             blocks.push(Block { source: sheet, district: districts.len() - 1, lo: blo, hi: bhi, slots });
         }
     }
-    Fair { districts, blocks, swatches, depot, ground: (lo, hi), biomes }
+    Fair { districts, blocks, swatches, depot, ground: (lo, hi), biomes, wilds }
 }
 
 /// Set a thing of `size` where it comes nearest the top under the line `reach` (spans across, each
@@ -489,11 +492,12 @@ impl Fair {
     }
 
     /// Whether the island's own scenery is kept off a spot: anywhere on the fair's ground but the
-    /// swatches, round any block or the depot, and on the land of biomes, which grows its own.
+    /// swatches, round any block or the depot, and on the land of biomes and a real place's land,
+    /// which grow their own.
     pub fn keeps_off(&self, x: f32, z: f32, _w: usize) -> bool {
         let (lo, hi) = self.ground;
         let on_ground = x >= lo.x && x <= hi.x && z >= lo.y && z <= hi.y;
-        (on_ground && self.swatch_at(x, z).is_none()) || self.covers(x, z) || self.biomes.covers(x, z)
+        (on_ground && self.swatch_at(x, z).is_none()) || self.covers(x, z) || self.biomes.covers(x, z) || self.wilds.iter().any(|w| w.covers(x, z))
     }
 }
 

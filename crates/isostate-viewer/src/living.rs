@@ -85,14 +85,58 @@ impl Biome {
     }
 }
 
+/// The kind of ground a spot is, by the lie of the land: what a plant of the same climate grows
+/// on or not (the Scots pine on the dry rock where the spruce cannot; the grey alder on the
+/// shore). The ground is read from the land's shape (sites.rs); a district of the land of biomes
+/// is all `Fresh`, the ordinary ground a climate's plants are told by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Site {
+    /// bare rock and thin soil: summits, crags, the rock the waves washed clean
+    Rock,
+    /// dry ground: steep slopes, crests, gravel and sand
+    Dry,
+    /// ordinary ground, neither dry nor wet: most of a slope's moraine
+    Fresh,
+    /// moist ground: hollows, the foot of a slope, beside streams
+    Moist,
+    /// wet ground: mire and fen, peat
+    Wet,
+    /// the shore of the sea, a lake or a river
+    Shore,
+}
+
+impl Site {
+    pub const ALL: [Site; 6] = [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Site::Rock => "rock",
+            Site::Dry => "dry",
+            Site::Fresh => "fresh",
+            Site::Moist => "moist",
+            Site::Wet => "wet",
+            Site::Shore => "shore",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Site> {
+        Site::ALL.into_iter().find(|s| s.name() == name)
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
 /// A plant of the catalogue.
 #[derive(Clone, Debug)]
 pub struct Plant {
     pub name: String,
     /// the model it is drawn as
     pub form: Form,
-    /// the share of the ground's slots it takes where it is at home
-    pub cover: f32,
+    /// the share of the ground's slots it takes where it is at home, on each kind of ground
+    /// (`Site`, in its order): its `cover`, but where its `sites` say otherwise
+    pub cover: [f32; 6],
     /// its least and most size, 1 the woods' trees
     pub size: [f32; 2],
     /// what it asks of the climate, each the least and the most (`Climate`'s fields)
@@ -143,6 +187,8 @@ struct PlantRow {
     name: String,
     form: String,
     cover: f32,
+    #[serde(default)]
+    sites: std::collections::BTreeMap<String, f32>,
     size: [f32; 2],
     coldest: Option<[f32; 2]>,
     warmest: Option<[f32; 2]>,
@@ -168,10 +214,15 @@ impl Catalogue {
         let mut plants = Vec::new();
         for p in file.plant {
             let form = Form::named(&p.form).ok_or_else(|| format!("the plant \"{}\" is drawn as \"{}\", which is no form of flora.rs", p.name, p.form))?;
-            if !(0.0..=1.0).contains(&p.cover) {
-                return Err(format!("the plant \"{}\" has a cover of {}: it is a share, 0 to 1", p.name, p.cover));
+            let mut cover = [p.cover; 6];
+            for (site, &c) in &p.sites {
+                let s = Site::named(site).ok_or_else(|| format!("the plant \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", p.name))?;
+                cover[s.index()] = c;
             }
-            plants.push(Plant { name: p.name, form, cover: p.cover, size: p.size, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
+            if let Some(c) = cover.iter().find(|c| !(0.0..=1.0).contains(*c)) {
+                return Err(format!("the plant \"{}\" has a cover of {c}: it is a share, 0 to 1", p.name));
+            }
+            plants.push(Plant { name: p.name, form, cover, size: p.size, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
         }
         let mut places = Vec::new();
         for p in file.place {
@@ -193,10 +244,26 @@ impl Catalogue {
         self.places.iter().find(|p| p.biome == b)
     }
 
-    /// For each plant, in order, the chance that it takes a slot of the ground the plants
+    /// For each plant, in order, the chance that it takes a slot of ordinary ground the plants
     /// before it have left, in a climate: how well the climate suits it, times its cover.
     pub fn living(&self, c: &Climate) -> Vec<f32> {
-        self.plants.iter().map(|p| p.suits(c) * p.cover).collect()
+        self.living_on(c, Site::Fresh)
+    }
+
+    /// The same on a kind of ground: how well the climate suits each plant, times its cover there.
+    pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
+        self.plants.iter().map(|p| p.suits(c) * p.cover[site.index()]).collect()
+    }
+
+    /// The chances on each kind of ground in turn, in `Site`'s order.
+    pub fn living_on_each(&self, c: &Climate) -> [Vec<f32>; 6] {
+        Site::ALL.map(|s| self.living_on(c, s))
+    }
+
+    /// The place of the catalogue of this name, if there is one.
+    #[cfg(test)]
+    pub fn place(&self, name: &str) -> Option<&Place> {
+        self.places.iter().find(|p| p.name == name)
     }
 
     /// What stands on a slot: each plant in turn takes it with its chance (`living`), by a
@@ -209,8 +276,14 @@ impl Catalogue {
     /// ones before it have taken theirs.
     #[allow(dead_code)]
     pub fn shares(&self, c: &Climate) -> Vec<f32> {
+        self.shares_on(c, Site::Fresh)
+    }
+
+    /// The same on a kind of ground.
+    #[allow(dead_code)]
+    pub fn shares_on(&self, c: &Climate, site: Site) -> Vec<f32> {
         let mut left = 1.0;
-        self.living(c)
+        self.living_on(c, site)
             .into_iter()
             .map(|ch| {
                 let s = left * ch;
@@ -436,6 +509,44 @@ mod tests {
         assert!(s.iter().filter(|(n, _)| n != "dwarf willow and birch").all(|x| x.1 == 0.0), "no trees on the tundra: {s:?}");
         let s = shares_at("Summit Camp");
         assert!(s.iter().all(|x| x.1 == 0.0), "nothing on the ice: {s:?}");
+    }
+
+    #[test]
+    fn at_ornskoldsvik_the_pine_holds_the_dry_ground_and_the_spruce_the_fresh() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Örnsköldsvik").expect("Örnsköldsvik is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, true), Biome::BorealForest);
+        let c = place.climate();
+        assert!((1000.0..1300.0).contains(&c.growing), "degree-days {}", c.growing);
+        assert!(c.wetness > 1.0 && c.dry_months == 0.0, "{c:?}");
+        let on = |site: Site| -> Vec<(String, f32)> { cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares_on(&c, site)).collect() };
+        let (rock, dry, fresh, moist, wet, shore) = (on(Site::Rock), on(Site::Dry), on(Site::Fresh), on(Site::Moist), on(Site::Wet), on(Site::Shore));
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            // no oak this far north (its line is at the Dalälven, three degrees south), no larch
+            // (Siberia's), nothing of other climates
+            for gone in ["oak and beech", "larch", "rainforest giant", "olive and holm oak", "cypress", "acacia", "palm", "cactus", "saltbush and creosote", "dwarf willow and birch"] {
+                assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
+            }
+        }
+        assert!(share(&fresh, "spruce") > 0.45 && share(&fresh, "pine") < share(&fresh, "spruce") / 3.0, "{fresh:?}");
+        assert!(share(&moist, "spruce") > 0.6 && share(&moist, "grey alder") > 0.0, "{moist:?}");
+        assert!(share(&dry, "pine") > 0.5 && share(&dry, "spruce") < 0.2, "{dry:?}");
+        assert!(share(&rock, "pine") > 0.2 && share(&rock, "spruce") == 0.0 && share(&rock, "juniper") > 0.0, "{rock:?}");
+        assert!(rock.iter().map(|x| x.1).sum::<f32>() < 0.5, "the rock mostly bare: {rock:?}");
+        assert!(share(&wet, "bog shrubs") > 0.1 && share(&fresh, "bog shrubs") == 0.0, "{wet:?}");
+        assert!(share(&shore, "grey alder") > 0.1 && share(&dry, "grey alder") == 0.0, "{shore:?}");
+        for s in [&dry, &fresh, &moist] {
+            assert!(share(s, "birch") > 0.02 && share(s, "aspen") > 0.0 && share(s, "rowan") > 0.0, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
+        let row = "[[plant]]\nname = \"x\"\nform = \"spruce\"\ncover = 0.5\nsize = [1, 1]\n";
+        let cat = Catalogue::read(&format!("{row}sites = {{ rock = 0, wet = 0.2 }}\n")).unwrap();
+        assert_eq!(cat.plants[0].cover, [0.0, 0.5, 0.5, 0.5, 0.2, 0.5]);
+        assert!(Catalogue::read(&format!("{row}sites = {{ swamp = 0.2 }}\n")).unwrap_err().contains("swamp"));
+        assert!(Catalogue::read(&format!("{row}sites = {{ wet = 2 }}\n")).unwrap_err().contains("share"));
     }
 
     #[test]

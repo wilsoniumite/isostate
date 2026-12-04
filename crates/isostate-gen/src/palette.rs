@@ -224,6 +224,16 @@ pub struct Flora {
     pub birch: Colour,
     pub birch_bark: Colour,
     pub dwarf_shrub: Colour,
+    pub scots_pine: Colour,
+    pub scots_pine_bark: Colour,
+    pub aspen: Colour,
+    pub aspen_bark: Colour,
+    pub alder: Colour,
+    pub alder_bark: Colour,
+    pub rowan: Colour,
+    pub rowan_bark: Colour,
+    pub rowan_berries: Colour,
+    pub juniper: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]
