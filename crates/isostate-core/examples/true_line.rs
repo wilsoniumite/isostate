@@ -124,8 +124,8 @@ fn main() {
                     sim::run_year(&mut s).expect("money is conserved");
                     if years.contains(&year) {
                         if hills > 0 {
-                            eprintln!("island {seed} {start} {year} rule={}: the cells whose drawn courses have the most corners on ground steeper than 1 in 12: {}", most_corners(&s.st, hills, true), RULES[on]);
-                            eprintln!("island {seed} {start} {year} rule={}: every cell's corners: {}", most_corners(&s.st, usize::MAX, false), RULES[on]);
+                            eprintln!("island {seed} {start} {year} rule={}: the cells whose drawn courses have the most corners on ground steeper than 1 in 12: {}", RULES[on], most_corners(&s.st, hills, true));
+                            eprintln!("island {seed} {start} {year} rule={}: every cell's corners: {}", RULES[on], most_corners(&s.st, usize::MAX, false));
                         }
                         let probe = courses::probe(&mut s.st);
                         mine.push(Row { seed, start, on, year, probe, dropped: s.st.wc.dropped, edge: s.st.wc.edge, lifted: s.st.wc.lifted.1, secs: 0.0 });
