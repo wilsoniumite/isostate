@@ -133,7 +133,7 @@ What it says:
 
 ## The builder's way
 
-**The game's since 4 December 2026** (the ways' planned move, below). Stage 3 of One cost of ground. Built behind a switch, `ways.builders`, the same day; the switch went with the move.
+**The game's since 4 December 2026** (the ways' planned move, below). Stage 3 of One cost of ground. Built behind a switch, `ways.builders`, the same day; the switch went with the move. Its search and its grader were changed in stage 4b (the level in the search, below): what follows is the way as it was built.
 
 **The fault.** A turnpike and a trunk road priced a metre climbed at a number of metres of level road of their own (20 and 10), and far more beyond their ruling grade (60 and 30): numbers that say nothing of what a climb costs to build, or of how much traffic the road carries. And a road that rose a level kept the lane's course for ever, so a trunk road ran on the zigzags of the carts that wore it.
 
@@ -197,6 +197,28 @@ What it says:
 - **Its time.** On the probe's twelve threads on a shared machine, wall clock, island 7 settled to 2050: 824 s against the carter's way's 778 s and off's 1,014 s; the runs' times are as noisy as each other.
 
 **The pictures** (island 7, settled; the same place under the carter's way and the builder's): over the hill at 65.0, 59.0 in 1850, a lane zigzags up the hill where the built road crosses the hillside straight; at 78.5, 38.5 in 2050, the carter's way has many winding roads over the hill and the builder's way long straight ones, with a few zigzags left on its lanes. The link (66, 38) slot 2, a lane in 1977 and a trunk road from 1978 (at 67.0, 39.0 in 1977 and 1980): under the carter's way the trunk road keeps the lane's kinks, under the builder's it runs one straight line down the slope to the junction. The game draws every course on the natural ground, so no cutting or bank is seen yet.
+
+## The level in the search
+
+**Built 4 December 2026 on its own branch**, stage 4b of One cost of ground. It added no number.
+
+**The fault.** The builder's search priced each step's earth on its own (what the step climbed beyond the ruling over its own length), and a grader then laid the formation over the whole course. So a course that climbed at the ruling in every step but met a ridge paid the cutting only in the bill: the two ranked courses differently in 3 per cent of those found, the median found course billed 1.06 times its sum and one in a hundred over 80 times (the table above), and the earth kept was far too much.
+
+**What it does.**
+
+- **One rule prices a straight piece of built way** (`carry`), for the search, its taut pull, its corners and the bill alike. The piece is read at its two ends and at equal spaces between, in as many gaps as leave none longer than half a knight's step of the search (140 m), and never fewer than two: so a step of the search is read at its two ends and its middle, the points of the lattice of half squares the search already read. Each sample's depth below the ground (or height above it, a bank) costs the formation's width times the depth and the side slopes' two triangles, for half the gap on each side of it, at p. From sample to sample the formation's level changes by no more than the ruling grade allows over the gap, on the grid of 25 cm. Over standing water there is no earth and no grade. Its length's price is as before.
+- **The search runs over squares and levels.** Each square of the box keeps, for each level, the least cost of reaching its middle at that level. The square whose cost has bettered least, with what no way on from it can undercut (the length's price of the straight distance to the far place, and its own sample's earth for the least half gap it pays on the way on), is taken next, and all its bettered levels are carried together to its sixteen neighbours. It starts at the near place at the ground's level and ends at the far place at the ground's level.
+- **No level is carried straight back over the step it came by.** Without that, on ground steeper than the grade, a course could lose height by going to and fro over one step, paying its length and no earth, and its formation would lie over itself.
+- **The bound** is the straight line's bill, or the bill of the course the link kept before (a lane's, or a turnpike's where a trunk road is sought), graded the same way, where that is less. A level whose cost and the price of the distance left reach the bound is dropped, and so is a level further from the far place's than the grade can climb over the distance left. Where no way over the squares comes under the bound, the straight line is handed back, and the course kept before is kept where it bills less.
+- **Steep ends** as before: where no way climbs from one place to the other at the ruling grade and the straight line cannot either, the search runs again at the least grade at which the straight line climbs it.
+- **The taut pull and the corners** price each straight piece by the same rule, its two ends at the levels the search carried. So a course keeps its levels at its corners.
+- **The bill is read back.** The kept course's formation is laid piece by piece between its corners, at the levels the search carried to them (`grade` with `pins`), and its bill is the length's price and the earth of that formation: the search's sum, but for the order of the adding. The grader no longer finds levels of its own for a course the search found; it still grades the straight line and the course kept before, with their corners free.
+- **The guard stays, as the bound.** The course found, the straight line and the course kept before are graded and the least bill kept. The search's courses run through the squares' middles and the course kept before need not, so the course kept before can bill less than anything the search can find; and binding the search by it is what makes the search cheap enough to run (below).
+- **The grader reads the levels the box allows** (no lower than the sea, no further than the ground's least and most in the box), as the search does. A course is graded again over its own formation, each of its samples first, so a spot where a hairpin's other leg passes near reads its own level.
+- **Lanes** are untouched: the carter's way as before.
+- **Deleted:** the step's own excess earth (`excess_earth`), the search's sum along a course (`sum_along`), the grader's samples every quarter square and its exact prism between them (the bill is now the trapezoids' sum the grader minimised), and the grader's own levels for a found course. No number in, none of the four of stage 3 out.
+
+What it measured is in the notes of its branch (`night/g-level-search`) and below, when it lands.
 
 ## The trunk road's bill
 
