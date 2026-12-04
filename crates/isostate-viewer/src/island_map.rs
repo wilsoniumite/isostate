@@ -34,6 +34,8 @@ pub const MAP_W: usize = 360;
 pub const MAP_H: usize = 252;
 /// Where a piece of a globe leaves the map bare, the page's own grey-green.
 const BARE: Rgb = [0.86, 0.88, 0.84];
+/// The planet's ice on a piece of a globe, as the planet's own map draws it.
+const ICE: Rgb = [0.925, 0.941, 0.957];
 /// The planet's small map's width at the map's right, pixels.
 const PLANET_W: usize = 172;
 /// A cell's area, km² (a cell is 2 km square).
@@ -202,13 +204,13 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
 
 /// The map of `world` with its towns at `sites`, MAP_W by MAP_H, RGBA.
 pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
-    to_rgba(&draw_land(world, sites))
+    to_rgba(&draw_land(world, sites, None))
 }
 
 /// The map of a piece of a globe: the area at the left at one scale, north
 /// up, and the whole planet small at the right with the area outlined.
 pub fn draw_globe(world: &World, sites: &[usize], a: &isostate_core::globeland::Area) -> Vec<u8> {
-    let mut rgb = draw_land(world, sites);
+    let mut rgb = draw_land(world, sites, Some(a));
     let (pw, ph) = (PLANET_W, PLANET_W * a.map_h / a.map_w.max(1));
     let (x0, y0) = (MAP_W - pw, 0);
     // (the planet's pixels, the nearest of its map's)
@@ -238,8 +240,10 @@ fn to_rgba(rgb: &[Rgb]) -> Vec<u8> {
 
 /// The land drawn at one scale for both ways, from the map's top left: the
 /// island fills the map, a piece of a globe stands at its left, and what it
-/// leaves is bare.
-fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
+/// leaves is bare. The island's land is coloured by its height; a piece of a
+/// globe's (`globe`) by its climate, each cell the colour of its biome as the
+/// globe draws it, and white where the planet has ice.
+fn draw_land(world: &World, sites: &[usize], globe: Option<&isostate_core::globeland::Area>) -> Vec<Rgb> {
     let (cols, rows) = (world.W, world.H);
     let s = (MAP_W as f32 / cols as f32).min(MAP_H as f32 / rows as f32);
     let (sx, sy) = (s, s);
@@ -247,9 +251,10 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
     let (fw, fh) = (((cols as f32 * s).round() as usize).min(MAP_W), ((rows as f32 * s).round() as usize).min(MAP_H));
     let cell_of = |px: usize, py: usize| ((((py as f32 + 0.5) / sy) as usize).min(rows - 1)) * cols + (((px as f32 + 0.5) / sx) as usize).min(cols - 1);
     let lf = world.landform.as_deref();
-    // the height of every pixel, metres (below 0 at sea), and whether it is under a lake
+    // the height of every pixel, metres (below 0 at sea), whether it is under a lake, and under ice
     let mut z = vec![0f32; MAP_W * MAP_H];
     let mut lake = vec![false; MAP_W * MAP_H];
+    let mut ice = vec![false; MAP_W * MAP_H];
     for py in 0..fh {
         for px in 0..fw {
             let i = py * MAP_W + px;
@@ -263,7 +268,9 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
                     let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
                     let at = |x: usize, y: usize| lf.height[y * lf.fw + x];
                     z[i] = (at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx) * (1.0 - ty) + (at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx) * ty;
-                    lake[i] = lf.lake_id[(fy.round() as usize).min(lf.fh - 1) * lf.fw + (fx.round() as usize).min(lf.fw - 1)] > 0;
+                    let near = (fy.round() as usize).min(lf.fh - 1) * lf.fw + (fx.round() as usize).min(lf.fw - 1);
+                    lake[i] = lf.lake_id[near] > 0;
+                    ice[i] = globe.is_some_and(|a| a.ice_m.get(near).is_some_and(|&m| m > 1.0));
                 }
                 None => {
                     let c = cell_of(px, py);
@@ -276,9 +283,30 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
     let mut rgb = vec![BARE; MAP_W * MAP_H];
     // the metres a pixel spans, and the relief shown three times over, so that a small map reads
     let span = 2000.0 / sx;
-    // (a piece of a globe stands several hundred metres higher than the island: its colours
-    // are spread two and a half times as high, so that its uplands are not drawn as snow)
-    let stretch = if lf.is_some_and(|l| !l.wild.is_empty()) { 2.5 } else { 1.0 };
+    // a piece of a globe's colour at a pixel: its cells' biomes, blended between the
+    // middles of the four land cells nearest
+    let by_climate = |a: &isostate_core::globeland::Area, px: usize, py: usize| -> Rgb {
+        let (xc, yc) = ((px as f32 + 0.5) / sx - 0.5, (py as f32 + 0.5) / sy - 0.5);
+        let (x0, y0) = (xc.floor().clamp(0.0, (cols - 1) as f32) as usize, yc.floor().clamp(0.0, (rows - 1) as f32) as usize);
+        let (tx, ty) = ((xc - x0 as f32).clamp(0.0, 1.0), (yc - y0 as f32).clamp(0.0, 1.0));
+        let (mut sum, mut wsum) = ([0f32; 3], 0f32);
+        for (dx, dy, w) in [(0, 0, (1.0 - tx) * (1.0 - ty)), (1, 0, tx * (1.0 - ty)), (0, 1, (1.0 - tx) * ty), (1, 1, tx * ty)] {
+            let c = (y0 + dy).min(rows - 1) * cols + (x0 + dx).min(cols - 1);
+            if world.land[c] && w > 0.0 {
+                let k = isostate_core::globeland::biome_colour(a.months.koppen[c]);
+                for j in 0..3 {
+                    sum[j] += w * k[j] as f32 / 255.0;
+                }
+                wsum += w;
+            }
+        }
+        if wsum > 0.0 {
+            [sum[0] / wsum, sum[1] / wsum, sum[2] / wsum]
+        } else {
+            let k = isostate_core::globeland::biome_colour(a.months.koppen[cell_of(px, py)]);
+            [k[0] as f32 / 255.0, k[1] as f32 / 255.0, k[2] as f32 / 255.0]
+        }
+    };
     for py in 0..fh {
         for px in 0..fw {
             let i = py * MAP_W + px;
@@ -291,8 +319,12 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
                 continue;
             }
             let c = cell_of(px, py);
-            let mut col = by_height(z[i] / stretch);
-            col = mix(col, WOODS, 0.28 * world.forest_pot.get(c).copied().unwrap_or(0.0) as f32 * (1.0 - (z[i] / 900.0).clamp(0.0, 1.0)));
+            let mut col = match globe {
+                Some(_) if ice[i] => ICE,
+                // (the woods by the land's own reading, not faded with height)
+                Some(a) => mix(by_climate(a, px, py), WOODS, 0.2 * world.forest_pot.get(c).copied().unwrap_or(0.0) as f32),
+                None => mix(by_height(z[i]), WOODS, 0.28 * world.forest_pot.get(c).copied().unwrap_or(0.0) as f32 * (1.0 - (z[i] / 900.0).clamp(0.0, 1.0))),
+            };
             // light from the north-west
             let zl = z[py * MAP_W + px.saturating_sub(1)].max(0.0);
             let zr = z[py * MAP_W + (px + 1).min(fw - 1)].max(0.0);

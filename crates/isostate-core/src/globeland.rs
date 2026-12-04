@@ -187,6 +187,29 @@ impl Months {
     }
 }
 
+/// The colour a map draws a land cell of Köppen class `k` (`Months::koppen`)
+/// in: the colour of the biome the globe draws that class as
+/// (`isostate_globe::Biome::colour`; the class's biome by the globe's own
+/// rule, which the globe keeps to itself, said again here), RGB. Ice is the
+/// caller's, from `Area::ice_m`.
+pub fn biome_colour(k: u8) -> [u8; 3] {
+    use isostate_globe::{Biome, Koppen::*};
+    let Some(&class) = isostate_globe::Koppen::ALL.get(k as usize) else { return Biome::Tundra.colour() };
+    match class {
+        Af | Am => Biome::Rainforest,
+        Aw => Biome::Savanna,
+        BWh => Biome::HotDesert,
+        BWk => Biome::ColdDesert,
+        BSh | BSk => Biome::Steppe,
+        Csa | Csb | Csc | Dsa | Dsb => Biome::MediterraneanScrub,
+        Cwa | Cwb | Cwc | Cfa | Cfb | Cfc | Dwa | Dwb | Dfa | Dfb => Biome::TemperateForest,
+        Dsc | Dsd | Dwc | Dwd | Dfc | Dfd => Biome::BorealForest,
+        ET => Biome::Tundra,
+        EF => Biome::Ice,
+    }
+    .colour()
+}
+
 // ------------------------------------------------------------------ the year a place has
 
 /// What a plant, a crop or a farmer asks of a place's twelve months: the
@@ -500,7 +523,17 @@ pub fn cache_dir() -> PathBuf {
     }
 }
 
-/// Keep made planets' areas in `dir` from now on.
+/// How many planets the folder `set_cache_dir` names keeps (the viewer's,
+/// beside the saved games): the four last made or played. Each is 9 to 10 MB
+/// and every new knob setting makes one, so eight are about 77 MB; four is
+/// a game's planet and three tried beside it, and one pruned is made again
+/// in a minute when it is asked for. A folder named by `ISOSTATE_GLOBE_CACHE`
+/// or the temporary folder is never pruned, so that a sweep over eight
+/// islands keeps all eight.
+pub const PLANETS_KEPT: usize = 4;
+
+/// Keep made planets' areas in `dir` from now on, the last `PLANETS_KEPT` made
+/// or played and no more.
 pub fn set_cache_dir(dir: PathBuf) {
     if let Ok(mut d) = CACHE_DIR.lock() {
         *d = Some(dir);
@@ -534,7 +567,11 @@ pub fn cached(seed: u64, g: &GlobeParams) -> bool {
 /// kept, else made (about a minute on all threads) and kept.
 pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     let path = cache_path(seed, g)?;
+    let pruned = CACHE_DIR.lock().ok().is_some_and(|d| d.is_some());
     if let Some(a) = read(&path) {
+        if pruned {
+            played(&path);
+        }
         return Ok(a);
     }
     // one planet made at a time in a program: a second ask waits, and reads what the first kept
@@ -545,7 +582,32 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     let a = make(seed, &g.settings()?)?;
     // a folder that cannot be written to costs only the time: the area is made again next time
     let _ = write(&path, &a);
+    if pruned && let Some(dir) = path.parent() {
+        prune(dir, PLANETS_KEPT);
+    }
     Ok(a)
+}
+
+/// Mark a kept planet as played now, so that pruning keeps it.
+fn played(path: &Path) {
+    if let Ok(f) = std::fs::File::options().append(true).open(path) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Keep the `n` planets in `dir` last made or played (`planet-*.bin`, by the
+/// time each was last written or played) and delete the rest. Returns how
+/// many were deleted. Nothing else in the folder is touched.
+pub fn prune(dir: &Path, n: usize) -> usize {
+    let Ok(list) = std::fs::read_dir(dir) else { return 0 };
+    let mut kept: Vec<(std::time::SystemTime, PathBuf)> = list
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.starts_with("planet-") && f.ends_with(".bin")))
+        .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
+        .collect();
+    kept.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    kept.iter().skip(n).filter(|(_, p)| std::fs::remove_file(p).is_ok()).count()
 }
 
 /// Keep `a` on disk as the area for island `seed` under the knobs `g` (a test

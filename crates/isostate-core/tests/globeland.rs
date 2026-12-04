@@ -191,3 +191,23 @@ fn a_high_flat_wet_cell_is_fertile_and_no_mountain() {
     assert!(globeland::corn_climate(&desert, 1.0) > 1.5, "{desert:?}");
     assert_eq!(globeland::trees_grow(&desert), 0.0);
 }
+
+/// The viewer's folder of planets keeps the last few made or played
+/// (`globeland::PLANETS_KEPT`): the oldest are deleted, nothing else is.
+#[test]
+fn the_planets_kept_are_the_newest_few() {
+    let dir = std::env::temp_dir().join(format!("isostate-globeland-prune-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let t0 = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for k in 0..6u64 {
+        let p = dir.join(format!("planet-{k}-0000.bin"));
+        std::fs::write(&p, b"x").unwrap();
+        std::fs::File::options().append(true).open(&p).unwrap().set_modified(t0 + std::time::Duration::from_secs(60 * k)).unwrap();
+    }
+    std::fs::write(dir.join("notes.txt"), b"kept").unwrap();
+    assert_eq!(globeland::prune(&dir, globeland::PLANETS_KEPT), 6 - globeland::PLANETS_KEPT);
+    let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    left.sort();
+    assert_eq!(left, ["notes.txt", "planet-2-0000.bin", "planet-3-0000.bin", "planet-4-0000.bin", "planet-5-0000.bin"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
