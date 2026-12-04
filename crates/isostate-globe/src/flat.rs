@@ -20,7 +20,11 @@
 //!   the sea, the closed lakes and basins, and the frame's edge where the
 //!   planet's water leaves it; each node's way down is the planet's own where
 //!   one of its neighbours lies on the planet's way down from its cell, so the
-//!   rivers keep their courses. The discharge is the planet's runoff gathered
+//!   rivers keep their courses. Before the flood, each of the planet's steps
+//!   down between two cells in the frame is burned in as a line, and a node on
+//!   it the water could not step past is cut to the upper cell's water
+//!   (`Flat::cut_m`): a planet cell's way down can run corner to corner across
+//!   the turned grid, and without the cut its neighbours dam it. The discharge is the planet's runoff gathered
 //!   again down those ways, with what flows in across the frame's edge, so no
 //!   water is lost or counted twice.
 //! - **Riches** are each node's mean over sixteen points spread across it, each
@@ -135,7 +139,10 @@ pub struct Lake {
     /// Its middle, cell units.
     pub x: f32,
     pub y: f32,
-    /// The node it spills through, or `NONE` for a closed lake.
+    /// The node it spills through, or `NONE` for a closed lake and for a lake
+    /// whose water leaves across the frame's edge (its node there `END_EDGE`).
+    /// Dry land, but the sea or another lake where the planet's dry outlet
+    /// fell between the turned grid's nodes.
     pub outlet: u32,
     /// What flows out, m³/s (0 for a closed lake).
     pub outflow: f64,
@@ -198,10 +205,13 @@ pub struct Flat {
     pub rain_mm: Vec<[f32; 12]>,
     pub runoff_mm: Vec<[f32; 12]>,
     pub koppen: Vec<Koppen>,
-    /// What the hand-over changed to make the water line up: dry nodes raised
-    /// to the water's surface (how many, the most, m), and lakes whose level
-    /// on the flat grid is not the planet's.
+    /// What the hand-over changed to make the water line up: dry nodes the
+    /// planet's ways cut down (how many cuts, the deepest, m), and dry nodes
+    /// raised to the water's surface by the flood (how many, the most, m).
+    pub cut: (usize, f64),
     pub raised: (usize, f64),
+    /// Node: how deep the planet's ways cut it, m.
+    pub cut_m: Vec<f32>,
     /// The planet's cells read by the riches' points, sorted, and each one's
     /// riches (for the checks, `kept`).
     pub globe_cells: Vec<u32>,
@@ -358,6 +368,70 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
             if sea[k] { w.height_m[c] as f64 } else { wt.surface[c] }
         })
         .collect();
+    // the planet's ways down cut into the flat grid: each step of the
+    // planet's water, from a cell to the next, is laid on the frame as a line,
+    // and every node it crosses is cut down to the upper cell's water, if it
+    // stands higher. Without it, a valley running across the frame's grid on
+    // the planet's diagonal, a cell wide, was dammed where the two cells it
+    // passes between touch only at a corner and a higher cell's node sits
+    // there on the flat grid: the flood then filled it, tens of metres deep.
+    let mut z = z;
+    let mut cut = (0usize, 0.0f64);
+    let mut cut_m = vec![0f32; n];
+    {
+        let to_frame = |q: V3| {
+            let (ax, ay) = a.flat(q);
+            lay.to_frame(ax, ay)
+        };
+        let lines: Vec<(f64, (f64, f64), (f64, f64))> = globe_cells
+            .iter()
+            .filter_map(|&c| {
+                let cu = c as usize;
+                let r = wt.rcv[cu];
+                if w.sea[cu] || r == NONE {
+                    return None;
+                }
+                Some((wt.surface[cu], to_frame(g.centre(cu)), to_frame(g.centre(r as usize))))
+            })
+            .collect();
+        let touch = |a: usize, b: usize| (a % fw).abs_diff(b % fw) <= 1 && (a / fw).abs_diff(b / fw) <= 1;
+        let mut path: Vec<usize> = Vec::new();
+        for (top, (x0, y0), (x1, y1)) in lines {
+            // the nodes the line crosses, in order
+            path.clear();
+            let steps = (((x1 - x0).abs().max((y1 - y0).abs()) / dx_km * 3.0).ceil() as usize).max(1);
+            for s in 0..=steps {
+                let t = s as f64 / steps as f64;
+                let (fx, fy) = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+                if fx < 0.0 || fy < 0.0 || fx >= lay.w_km || fy >= lay.h_km {
+                    continue;
+                }
+                let k = ((fy / dx_km) as usize).min(fh - 1) * fw + ((fx / dx_km) as usize).min(fw - 1);
+                if path.last() != Some(&k) {
+                    path.push(k);
+                }
+            }
+            // only those the water could not step past, a node to its eight
+            // neighbours, are cut
+            let mut last = match path.first() {
+                Some(&k) => k,
+                None => continue,
+            };
+            for i in 1..path.len() {
+                let k = path[i];
+                if i + 1 < path.len() && touch(last, path[i + 1]) {
+                    continue;
+                }
+                if !sea[k] && wt.lake[cell[k] as usize] == NONE && z[k] > top {
+                    cut.0 += 1;
+                    cut.1 = cut.1.max(z[k] - top);
+                    cut_m[k] += (z[k] - top) as f32;
+                    z[k] = top;
+                }
+                last = k;
+            }
+        }
+    }
     let mut rcv = vec![NONE; n];
     let mut end = vec![END_NONE; n];
     let mut seed = vec![false; n];
@@ -515,9 +589,10 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
                 sy += (k / fw) as f64 + 0.5;
                 deep = deep.max(level - w.height_m[cell[k] as usize] as f64);
             }
-            // the rim: the nodes beside it that are not of it
+            // the rim: the nodes beside it that are not of it; the first the
+            // flood reached of its dry land, and of any kind
             let mut rim_low = f64::INFINITY;
-            let mut first: Option<usize> = None;
+            let (mut first_dry, mut first): (Option<usize>, Option<usize>) = (None, None);
             for &k in &part {
                 let m = nb8(k, &mut nb);
                 for &d in &nb[..m] {
@@ -526,6 +601,9 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
                     }
                     if !sea[d] {
                         rim_low = rim_low.min(fill[d]);
+                        if wt.lake[cell[d] as usize] == NONE && first_dry.is_none_or(|f| popped[d] < popped[f]) {
+                            first_dry = Some(d);
+                        }
                     }
                     if first.is_none_or(|f| popped[d] < popped[f]) {
                         first = Some(d);
@@ -534,22 +612,42 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
             }
             let is_closed = gk.outlet == NONE;
             let mut outlet = NONE;
-            if !is_closed && let Some(o) = first {
-                if popped[o] < part.iter().map(|&k| popped[k]).min().unwrap() {
-                    outlet = o as u32;
-                    // across the lake from the outlet, nearest first
-                    let mut sorted = part.clone();
-                    sorted.sort_unstable();
-                    let mut dist = vec![u32::MAX; sorted.len()];
-                    let mut q: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
-                    for (pi, &k) in sorted.iter().enumerate() {
-                        let m = nb8(k, &mut nb);
-                        if nb[..m].contains(&o) {
-                            dist[pi] = 0;
-                            rcv[k] = o as u32;
-                            q.push_back(pi);
+            if !is_closed {
+                let top = part.iter().map(|&k| popped[k]).min().unwrap();
+                // it spills over dry land where the flood came in over its
+                // rim, else straight into the sea or a lake beside it (its dry
+                // outlet on the planet lost between the turned grid's nodes);
+                // a piece the flood came into from within holds a node where
+                // the water leaves the frame, and its water is led there
+                let o = first_dry.filter(|&o| popped[o] < top).or(first.filter(|&o| popped[o] < top));
+                let mut sorted = part.clone();
+                sorted.sort_unstable();
+                let mut dist = vec![u32::MAX; sorted.len()];
+                let mut q: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+                for (pi, &k) in sorted.iter().enumerate() {
+                    match o {
+                        Some(o) => {
+                            let m = nb8(k, &mut nb);
+                            if nb[..m].contains(&o) {
+                                dist[pi] = 0;
+                                rcv[k] = o as u32;
+                                end[k] = END_NONE;
+                                q.push_back(pi);
+                            }
+                        }
+                        None => {
+                            if seed[k] {
+                                dist[pi] = 0;
+                                q.push_back(pi);
+                            }
                         }
                     }
+                }
+                if let Some(o) = o {
+                    outlet = o as u32;
+                }
+                // across the lake from the outlet, nearest first
+                {
                     while let Some(pi) = q.pop_front() {
                         let k = sorted[pi];
                         let m = nb8(k, &mut nb);
@@ -561,6 +659,7 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
                             if dist[pd] == u32::MAX {
                                 dist[pd] = dist[pi] + 1;
                                 rcv[d] = k as u32;
+                                end[d] = END_NONE;
                                 q.push_back(pd);
                             }
                         }
@@ -588,14 +687,23 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
     }
     // the ground is the water's surface wherever there is no lake: a dry node
     // the flood raised is filled to it, as the planet's flats are
+    // (and a node the planet's ways cut is cut, its ice first)
     let mut raised = (0usize, 0.0f64);
     let mut ground_m = ground_m;
+    let mut ice_m = ice_m;
     for k in 0..n {
-        if !sea[k] && lake[k] == NONE && fill[k] > z[k] {
+        if sea[k] || lake[k] != NONE {
+            continue;
+        }
+        if fill[k] > z[k] {
             raised.0 += 1;
             raised.1 = raised.1.max(fill[k] - z[k]);
-            ground_m[k] = fill[k] as f32;
         }
+        let fall = ground_m[k] - fill[k] as f32;
+        if fall > 0.0 {
+            ice_m[k] = (ice_m[k] - fall).max(0.0);
+        }
+        ground_m[k] = fill[k] as f32;
     }
     // the order: each land node after the node its water goes to
     let mut donors_n = vec![0u32; n + 1];
@@ -822,7 +930,9 @@ pub fn hand_over(p: &Planet, w: &Worn, a: &Area, frame: &Frame) -> Flat {
         rain_mm: cl.iter().map(|v| v.1).collect(),
         runoff_mm: cl.iter().map(|v| v.2).collect(),
         koppen: cl.iter().map(|v| v.3).collect(),
+        cut,
         raised,
+        cut_m,
         globe_cells,
         globe_riches,
         times,
@@ -937,8 +1047,9 @@ impl Flat {
         if stuck > 0 {
             out.push(format!("{stuck} land nodes end their water where there is no closed lake, basin or edge"));
         }
-        // a lake that spills has one outlet, the lowest point of its rim, on
-        // dry land; a closed lake has none
+        // a lake that spills has one outlet, the lowest point of its rim; a
+        // closed lake, or one whose water leaves across the frame's edge, has
+        // none and sends no water out
         let nl = self.lakes.len();
         let mut wrong = vec![0u32; nl];
         let mut exits = vec![0u32; nl];
@@ -966,8 +1077,10 @@ impl Flat {
             if wrong[l] > 0 {
                 many += 1;
             }
+            // dry land, or the sea or a lake beside it where the planet's dry
+            // outlet fell between the turned grid's nodes; never its own water
             let o = lk.outlet as usize;
-            if !self.is_land(o) || self.is_lake(o) {
+            if self.lake[o] == l as u32 {
                 bad_outlet += 1;
             }
             if lk.rim_m.is_finite() && self.surface_m[o] > lk.rim_m + 0.01 {
@@ -978,7 +1091,7 @@ impl Flat {
             out.push(format!("{many} lakes spill through more than their one outlet"));
         }
         if bad_outlet > 0 {
-            out.push(format!("{bad_outlet} lakes spill through a node that is not dry land"));
+            out.push(format!("{bad_outlet} lakes spill through a node of their own"));
         }
         if bad_rim > 0 {
             out.push(format!("{bad_rim} lakes spill above the lowest point of their rim"));
@@ -1064,6 +1177,7 @@ impl Flat {
             eat(&self.ground_m[k].to_bits().to_le_bytes());
             eat(&self.ice_m[k].to_bits().to_le_bytes());
             eat(&self.laid_m[k].to_bits().to_le_bytes());
+            eat(&self.cut_m[k].to_bits().to_le_bytes());
             eat(&self.surface_m[k].to_bits().to_le_bytes());
             eat(&self.q[k].to_bits().to_le_bytes());
             eat(&self.area_km2[k].to_bits().to_le_bytes());

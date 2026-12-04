@@ -129,7 +129,13 @@ fn main() {
             println!("seed {seed}: planet {tm:.1} s, wear {tw:.1} s; area at {:.1},{:.1} (lat, lon), turned with north {:?}", ar.lat.to_degrees(), ar.lon.to_degrees(), f.north);
             println!("  hand-over {th:.2} s on the clock ({}), {t1:.2} s on one thread", f.times.iter().map(|(n, v)| format!("{n} {v:.2}")).collect::<Vec<_>>().join(", "));
             println!("  water: {}", if bad.is_empty() { "nothing wrong".to_string() } else { bad.join("; ") });
-            println!("  dry nodes raised to the water's surface: {} (at most {:.2} m)", f.raised.0, f.raised.1);
+            println!("  cuts along the planet's ways: {} (at most {:.2} m); dry nodes raised to the water's surface: {} (at most {:.2} m)", f.cut.0, f.cut.1, f.raised.0, f.raised.1);
+            let cuts: Vec<f32> = f.cut_m.iter().copied().filter(|&v| v > 0.0).collect();
+            let over = |m: f32| cuts.iter().filter(|&&v| v > m).count();
+            println!("    nodes cut {}: over 1 m {}, 10 m {}, 50 m {}, 200 m {}", cuts.len(), over(1.0), over(10.0), over(50.0), over(200.0));
+            for (nodes, most, bbox, edge) in raised_pieces(&w, &f).iter().take(4) {
+                println!("    a piece of {nodes} nodes raised up to {most:.2} m, nodes {bbox:?} (i0, j0, i1, j1){}", if *edge { ", at the frame's edge" } else { "" });
+            }
             println!("  land {:.4} flat, {:.4} planet; coast {:.0} km flat, {:.0} km planet ({:.3})", k.land.0, k.land.1, k.coast_km.0, k.coast_km.1, k.coast_km.0 / k.coast_km.1);
             println!("  the planet's cells in the frame: {}; read by no point: {}", k.lost.1, k.lost.0);
             for (r, rich) in Rich::ALL.iter().enumerate() {
@@ -154,11 +160,62 @@ fn main() {
                 ends(|e| matches!(e, RiverEnd::Basin)),
                 ends(|e| matches!(e, RiverEnd::Edge))
             );
+            // what the core's meanders would take: its rule (`landwater::mobile`)
+            // lets a reach wander where it carries 1 m3/s or more and falls less
+            // than 4 in 1,000, read over two points either side along the line
+            let (mut all_km, mut mobile_km) = (0.0f64, 0.0f64);
+            let step_km = f.frame.cell_m / 1000.0;
+            for r in &f.rivers {
+                let m = r.x.len();
+                for i in 1..m {
+                    let seg = ((r.x[i] - r.x[i - 1]) as f64).hypot((r.y[i] - r.y[i - 1]) as f64) * step_km;
+                    all_km += seg;
+                    let (lo, hi) = (i.saturating_sub(2), (i + 2).min(m - 1));
+                    let mut len = 0.0;
+                    for j in lo + 1..=hi {
+                        len += ((r.x[j] - r.x[j - 1]) as f64).hypot((r.y[j] - r.y[j - 1]) as f64) * step_km * 1000.0;
+                    }
+                    let fall = if len > 0.0 { (r.level_m[lo] - r.level_m[hi]) as f64 / len } else { 0.0 };
+                    if r.q[i] >= 1.0 && fall < 0.004 {
+                        mobile_km += seg;
+                    }
+                }
+            }
+            println!("  river lines {all_km:.0} km, of them {mobile_km:.0} km ({:.2}) where the core's meanders would move them", mobile_km / all_km.max(1e-9));
             println!("  water in across the edge {:.1} m3/s; out to the sea {:.1}, across the edge {:.1}, into closed lakes and basins {:.1}", k.inflow, k.outflow.0, k.outflow.1, k.outflow.2);
             println!("  lakes: {} on the flat grid, {} of the planet's in the frame, {} moved more than 1 cm (at most {:.2} m)", k.lakes.0, k.lakes.1, k.lakes.2, k.lakes.3);
+            let (mut to_sea, mut to_lake, mut to_edge) = (0, 0, 0);
+            for (i, l) in f.lakes.iter().enumerate() {
+                if l.outlet == NONE {
+                    let edge = (0..f.lake.len()).any(|k| f.lake[k] == i as u32 && f.end[k] == flat::END_EDGE);
+                    to_edge += edge as usize;
+                } else if f.sea[l.outlet as usize] {
+                    to_sea += 1;
+                } else if f.lake[l.outlet as usize] != NONE {
+                    to_lake += 1;
+                }
+            }
+            println!("    lakes spilling straight into the sea {to_sea}, into another lake {to_lake}, across the frame's edge {to_edge}");
             let border_land = border_land(&f);
             println!("  the frame's edge: {:.3} of it is land", border_land);
             println!("  climates: promised lowland A {pa:.3}, B {pb:.3}, lowland C {pc:.3}; on the flat grid {fa:.3}, {fb:.3}, {fc:.3}; classes over 2% of the land {} promised, {} flat", promised.count(0.02), h.count(0.02));
+            let shares = |hs: &area::Holds| {
+                let mut v: Vec<(usize, f64)> = hs.classes.iter().copied().enumerate().filter(|&(_, s)| s >= 0.02).collect();
+                v.sort_by(|a, b| b.1.total_cmp(&a.1));
+                v.iter().map(|&(k, s)| format!("{} {s:.3}", isostate_globe::climate::Koppen::ALL[k].name())).collect::<Vec<_>>().join(", ")
+            };
+            // the search's own reading of the same area on the worn land and the
+            // climate run on it: what the wear moved, apart from the hand-over
+            let wh = |q: V3| {
+                let c = w.grid.cell_of(q);
+                w.height_m[c] + w.ice(c)
+            };
+            let worn = area::holds(&ar, &w.climate, &wh, lapse, 2.0);
+            let (wa, wb, wc) = abc(&worn);
+            println!("    the search's rule on the worn land: A {wa:.3}, B {wb:.3}, C {wc:.3}, {} classes over 2%", worn.count(0.02));
+            println!("    promised: {}", shares(&promised));
+            println!("    worn:     {}", shares(&worn));
+            println!("    flat:     {}", shares(&h));
         }
         if let Some(o) = &out
             && pictures.as_ref().is_none_or(|v| v.contains(&seed))
@@ -166,6 +223,46 @@ fn main() {
             sheet(&w, &f, seed).save(&o.join(format!("flat-{seed:02}.png"))).unwrap();
         }
     }
+}
+
+/// The pieces of dry land the hand-over raised above the planet's water
+/// surface, the largest first: nodes, the most raised, m, the box they lie
+/// in, and whether it touches the frame's edge.
+fn raised_pieces(w: &Worn, f: &Flat) -> Vec<(usize, f64, (usize, usize, usize, usize), bool)> {
+    let n = f.fw * f.fh;
+    let up: Vec<f64> = (0..n).map(|k| if f.sea[k] || f.lake[k] != NONE { 0.0 } else { f.surface_m[k] - w.water.surface[f.cell[k] as usize] }).collect();
+    let mut seen = vec![false; n];
+    let mut out = Vec::new();
+    for s in 0..n {
+        if seen[s] || up[s] <= 0.01 {
+            continue;
+        }
+        let mut stack = vec![s];
+        seen[s] = true;
+        let (mut cnt, mut most, mut bb, mut edge) = (0, 0.0f64, (usize::MAX, usize::MAX, 0, 0), false);
+        while let Some(k) = stack.pop() {
+            cnt += 1;
+            most = most.max(up[k]);
+            let (i, j) = (k % f.fw, k / f.fw);
+            bb = (bb.0.min(i), bb.1.min(j), bb.2.max(i), bb.3.max(j));
+            edge |= i == 0 || j == 0 || i + 1 == f.fw || j + 1 == f.fh;
+            for dj in -1..=1isize {
+                for di in -1..=1isize {
+                    let (x, y) = (i as isize + di, j as isize + dj);
+                    if x >= 0 && y >= 0 && (x as usize) < f.fw && (y as usize) < f.fh {
+                        let d = y as usize * f.fw + x as usize;
+                        if !seen[d] && up[d] > 0.01 {
+                            seen[d] = true;
+                            stack.push(d);
+                        }
+                    }
+                }
+            }
+        }
+        out.push((cnt, most, bb, edge));
+    }
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out
 }
 
 /// The share of the frame's edge that is land.
