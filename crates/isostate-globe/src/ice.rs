@@ -112,6 +112,13 @@ pub struct Ice {
     /// 4b's reading, gated by the sheet's own thickness.
     pub fine: bool,
     pub channel: f64,
+    /// Stage 4c: the waves break on a shallow foreshore. A coast is cut at
+    /// the share of `wave_km` that the depth of the water before it, against
+    /// this depth, m, allows (all of it in this depth or more): so a coast
+    /// behind its own cut platform or the estuaries' mud slows, as a shore
+    /// platform's widening slows a cliff. 0: stage 4b's waves, which cut a
+    /// coast behind two metres of water as fast as one behind fifty.
+    pub wave_base_m: f64,
     /// Stage 4c: one climate through the wear. Each phase's climate, the
     /// interglacials' as well as the glacial ones', is run again on the land
     /// as it stands at the phase's start. Off: the interglacials keep the
@@ -145,6 +152,7 @@ impl Default for Ice {
             loess_km: 30.0,
             fine: true,
             channel: 3.0,
+            wave_base_m: 10.0,
             one_climate: true,
         }
     }

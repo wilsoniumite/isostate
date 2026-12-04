@@ -322,6 +322,7 @@ impl Settings {
             "ice.loess_km" => ice.loess_km,
             "ice.fine" => ice.fine,
             "ice.channel" => ice.channel,
+            "ice.wave_base_m" => ice.wave_base_m,
             "ice.one_climate" => ice.one_climate,
         );
         Ok(())

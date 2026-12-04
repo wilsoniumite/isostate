@@ -1330,7 +1330,11 @@ fn end_phase(lv: &mut Level, ph: &Phase, is: &crate::ice::Ice) {
 /// the share of its width the cliff retreats in `dt`, down to 2 m below the
 /// sea at most, so that soft rock is cut into bays while hard rock stands out
 /// as headlands. What the waves take goes out to sea.
-fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64) {
+///
+/// With `base_m` above 0 (stage 4c) the waves break on a shallow foreshore:
+/// the cut is taken by the depth of the deepest sea beside the cell over
+/// `base_m`, at most 1.
+fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64, base_m: f64) {
     let n = lv.z.len();
     let cell_m = lv.grid.cell_km() * 1000.0;
     let cut: Vec<f64> = (0..n)
@@ -1339,10 +1343,12 @@ fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64) {
             if lv.sea[c] || lv.iced(c) || lv.z[c] <= 0.0 {
                 return 0.0;
             }
-            if !lv.grid.neighbours(c).sides().iter().any(|&d| lv.sea[d as usize]) {
+            let front = lv.grid.neighbours(c).sides().iter().filter(|&&d| lv.sea[d as usize]).map(|&d| -lv.z[d as usize]).fold(f64::NEG_INFINITY, f64::max);
+            if front == f64::NEG_INFINITY {
                 return 0.0;
             }
-            let f = (km_myr * 1000.0 * dt * erod[c] as f64 / cell_m).min(1.0);
+            let reach = if base_m > 0.0 { (front / base_m).clamp(0.0, 1.0) } else { 1.0 };
+            let f = (km_myr * 1000.0 * dt * erod[c] as f64 * reach / cell_m).min(1.0);
             (lv.z[c] + 2.0) * f
         })
         .collect();
@@ -1639,8 +1645,8 @@ pub fn wear(p: &Planet) -> Worn {
         let one = iced && is.one_climate;
         // today's climate run again on the land as it stands: its runoff and
         // evaporation on this grid, and its air on the ice's grid
+        let to_cg = if iced { blocks(&cur.grid, cg) } else { Vec::new() };
         let today_on = |lv: &Level| {
-            let to_cg = blocks(&lv.grid, cg);
             let h: Vec<f32> = mean_by(&to_cg, cg.cells(), |c| lv.z[c], |k| p.climate.height_m[k] as f64).iter().map(|&v| v as f32).collect();
             let cl = climate::run(cg, &h, &s.climate, s.climate.warmth_c);
             let (r, e) = water_mm(&cl, s.climate.tilt_deg);
@@ -1659,7 +1665,6 @@ pub fn wear(p: &Planet) -> Worn {
                     // into an ice age: the colder world run on the land as it
                     // stands, and the sea lower by its fall
                     let was_land: Vec<bool> = cur.sea.iter().map(|&v| !v).collect();
-                    let to_cg = blocks(&cur.grid, cg);
                     let h: Vec<f32> = mean_by(&to_cg, cg.cells(), |c| cur.z[c], |k| p.climate.height_m[k] as f64).iter().map(|&v| v as f32).collect();
                     let gl = climate::glacial(cg, &h, &s.climate);
                     let (gr, ge) = water_mm(&gl.climate, s.climate.tilt_deg);
@@ -1769,7 +1774,7 @@ pub fn wear(p: &Planet) -> Worn {
             }
             cur.ice = hf;
             if steps > 0 && dt > 0.0 && is.wave_km > 0.0 {
-                waves(&mut cur, &erod, is.wave_km, dt);
+                waves(&mut cur, &erod, is.wave_km, dt, is.wave_base_m);
             }
             // loess: silt blown off the bare outwash in a glacial world, more where it is dry
             if glacial && dt > 0.0 && is.loess_m > 0.0 {
