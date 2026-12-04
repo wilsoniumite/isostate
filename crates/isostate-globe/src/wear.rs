@@ -1223,6 +1223,8 @@ struct Phase {
     h: Vec<f32>,
     u: Vec<f32>,
     carved: Vec<f32>,
+    /// Land when the phase began, at today's sea.
+    land: Vec<bool>,
 }
 
 /// The ice leaves at the end of a glacial phase: till on the ground it
@@ -1408,6 +1410,7 @@ pub fn wear(p: &Planet) -> Worn {
                 if g {
                     // into an ice age: the colder world run on the land as it
                     // stands, and the sea lower by its fall
+                    let was_land: Vec<bool> = cur.sea.iter().map(|&v| !v).collect();
                     let to_cg = blocks(&cur.grid, cg);
                     let h: Vec<f32> = mean_by(&to_cg, cg.cells(), |c| cur.z[c], |k| p.climate.height_m[k] as f64).iter().map(|&v| v as f32).collect();
                     let gl = climate::glacial(cg, &h, &s.climate);
@@ -1421,7 +1424,7 @@ pub fn wear(p: &Planet) -> Worn {
                             cur.sea[c] = false;
                         }
                     }
-                    phase = Some(Phase { h: vec![0.0; nc], u: vec![0.0; nc], carved: vec![0.0; nc] });
+                    phase = Some(Phase { h: vec![0.0; nc], u: vec![0.0; nc], carved: vec![0.0; nc], land: was_land });
                     glacial_phases += 1;
                 } else {
                     // out of it: what the ice leaves, and the sea back where it was
@@ -1432,6 +1435,21 @@ pub fn wear(p: &Planet) -> Worn {
                     for c in 0..nc {
                         cur.z[c] -= fall;
                         cur.ice[c] = 0.0;
+                    }
+                    // the sea rises into the valleys the rivers cut to its
+                    // lower level; the mud of the estuaries and marshes fills
+                    // back what it drowns shallowly, so the deep valleys stay
+                    // drowned (rias) and the plains between them come back
+                    if is.fill_m > 0.0 {
+                        let mut wet = cur.sea.clone();
+                        drown(&cur.grid, &cur.z, &[], &mut wet);
+                        for c in 0..nc {
+                            if wet[c] && !cur.sea[c] && ph.land[c] && cur.z[c] > -is.fill_m && cur.gice[c] <= 0.0 {
+                                let m = 1.0 - cur.z[c];
+                                cur.z[c] += m;
+                                cur.lay(c, m, Rock::Alluvium);
+                            }
+                        }
                     }
                     cur.runoff = per_second(&cur.grid, &read(cg, &run_mm, &cur.grid));
                     cur.evap = per_second(&cur.grid, &read(cg, &ev_mm, &cur.grid));
@@ -1484,6 +1502,19 @@ pub fn wear(p: &Planet) -> Worn {
                         reached_sea = true;
                     }
                 }
+            }
+            if std::env::var_os("ISOSTATE_ICE_DEBUG").is_some() {
+                let iced_c: Vec<usize> = (0..pg.cells()).filter(|&k| sh.h[k] > 0.0).collect();
+                let k = iced_c.len().max(1) as f64;
+                let mean_h = iced_c.iter().map(|&k| sh.h[k] as f64).sum::<f64>() / k;
+                let mean_u = iced_c.iter().map(|&k| sh.u[k] as f64).sum::<f64>() / k;
+                let max_u = iced_c.iter().map(|&k| sh.u[k]).fold(0.0f32, f32::max);
+                let warm = iced_c.iter().map(|&k| sh.warm[k] as f64).sum::<f64>() / k;
+                let nf = (0..nc).filter(|&c| hf[c] > 0.0).count();
+                let ub: Vec<f32> = (0..nc).filter(|&c| hf[c] > 0.0).map(|c| rows[c].1).collect();
+                let mean_ub = ub.iter().map(|&v| v as f64).sum::<f64>() / ub.len().max(1) as f64;
+                let carved_step: f64 = debris.iter().sum::<f64>() / (1.0 - is.till) / 1e9;
+                eprintln!("n {n} glacial {glacial}: sheet {} cells, mean h {mean_h:.0} m, u {mean_u:.0} (most {max_u:.0}) m/yr, warm {warm:.2}; fine {nf} cells, sliding mean {mean_ub:.1} m/yr; carved {carved_step:.0} km3", iced_c.len());
             }
             ice_s += ti.elapsed().as_secs_f64();
             // the water runs over the ice's surface and leaves from its snouts
@@ -1551,9 +1582,19 @@ pub fn wear(p: &Planet) -> Worn {
         let sh = ice::sheet(pg, &pcentre, &bed, &psea, &ice::air(&climate, pg), &sheet_h, is, lapse);
         let mut h: Vec<f32> = ice_on_fine(pg, &sh, &lv, is).iter().map(|v| v.0).collect();
         let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + h[c] as f64).collect();
+        // a hollow that holds any ice is the ice's, all of it: it flows into
+        // the dips between its tongues rather than leaving a lake there
         let fl = flood(&lv.grid, &lv.centre, &ze, &lv.sea);
+        let ids = fl.hollow.iter().filter(|&&v| v != NONE).map(|&v| v as usize + 1).max().unwrap_or(0);
+        let mut icy = vec![false; ids];
         for c in 0..n {
-            if h[c] > 0.0 && fl.fill[c] > ze[c] {
+            if h[c] > 0.0 && fl.hollow[c] != NONE {
+                icy[fl.hollow[c] as usize] = true;
+            }
+        }
+        for c in 0..n {
+            let in_icy = fl.hollow[c] != NONE && icy[fl.hollow[c] as usize] && fl.fill[c] - ze[c] >= 0.5 * ws.lake_min_m;
+            if (h[c] > 0.0 || in_icy) && fl.fill[c] > ze[c] {
                 h[c] += (fl.fill[c] - ze[c] + ws.lake_min_m) as f32;
             }
         }
@@ -1575,6 +1616,13 @@ pub fn wear(p: &Planet) -> Worn {
         let ze: Vec<f64> = (0..lv.z.len()).map(|c| lv.z[c] + ice_m[c] as f64).collect();
         route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
     };
+    if std::env::var_os("ISOSTATE_ICE_DEBUG").is_some() && !ice_m.is_empty() {
+        let bad: Vec<usize> = (0..lv.z.len()).filter(|&c| water.lake[c] != NONE && ice_m[c] > 0.0).collect();
+        eprintln!("lake cells on ice after the route: {}", bad.len());
+        for &c in bad.iter().take(8) {
+            eprintln!("  cell {c}: z {:.1} ice {:.1} surface {:.1} sea {} nb ice {:?}", lv.z[c], ice_m[c], water.surface[c], lv.sea[c], lv.grid.neighbours(c).all().iter().map(|&d| (ice_m[d as usize] as i32, (lv.z[d as usize]) as i32, water.lake[d as usize] != NONE)).collect::<Vec<_>>());
+        }
+    }
     // flats and the dry hollows of closed basins are filled to their water's
     // surface, as their sediment would: so the ground is the water's surface
     // wherever there is no lake (on the ice, the ice's surface is raised)

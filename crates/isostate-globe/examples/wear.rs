@@ -391,6 +391,165 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
     Numbers { line: if quiet { line } else { out }, area_coal_iron: area_ok }
 }
 
+/// The coast's length, km, traced along the sides of the cells of the worn
+/// grid (500 m), and along those of the plates' grid (2 km) with each cell
+/// land or sea as the worn grid has it at its middle.
+fn coast_km(w: &Worn, pg: &isostate_globe::Grid) -> (f64, f64) {
+    let g = &w.grid;
+    let count = |grid: &isostate_globe::Grid, land: &(dyn Fn(usize) -> bool + Sync)| -> f64 {
+        let n = grid.cells();
+        let edges: usize = (0..n).into_par_iter().map(|c| if land(c) { grid.neighbours(c).sides().iter().filter(|&&d| !land(d as usize)).count() } else { 0 }).sum();
+        edges as f64 * grid.cell_km()
+    };
+    let fine = count(g, &|c| w.is_land(c));
+    let coarse_land: Vec<bool> = (0..pg.cells()).into_par_iter().map(|k| w.is_land(g.cell_of(pg.centre(k)))).collect();
+    let coarse = count(pg, &|c| coarse_land[c]);
+    (fine, coarse)
+}
+
+/// Groups of cells, joined by their sides, that `keep` marks: each group's cells.
+fn groups(g: &isostate_globe::Grid, keep: &[bool]) -> Vec<Vec<usize>> {
+    let mut seen = vec![false; keep.len()];
+    let mut out = Vec::new();
+    for s in 0..keep.len() {
+        if !keep[s] || seen[s] {
+            continue;
+        }
+        seen[s] = true;
+        let mut part = vec![s];
+        let mut k = 0;
+        while k < part.len() {
+            let c = part[k];
+            for &d in g.neighbours(c).sides() {
+                let du = d as usize;
+                if keep[du] && !seen[du] {
+                    seen[du] = true;
+                    part.push(du);
+                }
+            }
+            k += 1;
+        }
+        out.push(part);
+    }
+    out
+}
+
+/// Fjords: sea today where the ice carved more than 10 m (it carved there
+/// when it was land under the ice), in groups of three cells or more.
+fn fjords(w: &Worn) -> Vec<Vec<usize>> {
+    if w.carved_m.is_empty() {
+        return Vec::new();
+    }
+    let keep: Vec<bool> = (0..w.grid.cells()).map(|c| !w.is_land(c) && w.carved_m[c] > 10.0).collect();
+    groups(&w.grid, &keep).into_iter().filter(|g| g.len() >= 3).collect()
+}
+
+/// Drowned valleys: sea today that was land on the planet worn with no ice
+/// (`before`) and that no ice ever covered, in groups of three cells or more.
+fn drowned(w: &Worn, before: &Worn) -> Vec<Vec<usize>> {
+    let keep: Vec<bool> = (0..w.grid.cells()).map(|c| !w.is_land(c) && before.is_land(c) && !w.ever_ice.get(c).copied().unwrap_or(false)).collect();
+    groups(&w.grid, &keep).into_iter().filter(|g| g.len() >= 3).collect()
+}
+
+/// Stage 4b's numbers: the ice today and at the glacial maximum, what it
+/// carved, its lakes, fjords, drowned valleys, what it left, and the coast.
+fn ice_numbers(p: &Planet, w: &Worn, before: Option<&Worn>) -> String {
+    let g = &w.grid;
+    let n = g.cells();
+    let mut out = String::new();
+    let land_km2 = |w: &Worn| (0..n).filter(|&c| w.is_land(c)).map(|c| g.area_km2(c)).sum::<f64>();
+    let la = land_km2(w);
+    let (cf, cc) = coast_km(w, &p.grid);
+    if w.ice_m.is_empty() {
+        out += &format!("ice: off; coast {:.0} km traced at 500 m, {:.0} at 2 km, ratio {:.3}\n", cf, cc, cf / cc);
+        return out;
+    }
+    let share = |f: &dyn Fn(usize) -> bool| -> f64 { 100.0 * (0..n).filter(|&c| w.is_land(c) && f(c)).map(|c| g.area_km2(c)).sum::<f64>() / la };
+    let ice_today = share(&|c| w.is_ice(c));
+    let gland: f64 = (0..n).filter(|&c| !w.glacial_sea[c]).map(|c| g.area_km2(c)).sum();
+    let gice: f64 = (0..n).filter(|&c| !w.glacial_sea[c] && w.glacial_ice_m[c] > 0.0).map(|c| g.area_km2(c)).sum();
+    let ever = share(&|c| w.ever_ice[c]);
+    let mut carved: Vec<f64> = (0..n).filter(|&c| w.carved_m[c] > 1.0).map(|c| w.carved_m[c] as f64).collect();
+    carved.sort_by(f64::total_cmp);
+    let cq = |q: f64| if carved.is_empty() { 0.0 } else { carved[((carved.len() - 1) as f64 * q) as usize] };
+    // lakes, and those in hollows the ice scoured
+    let nl = w.water.lakes.len();
+    let (mut cells, mut scoured) = (vec![0usize; nl], vec![0usize; nl]);
+    let (mut lake_a, mut scour_a, mut on_ice) = (0.0, 0.0, 0);
+    for c in 0..n {
+        let l = w.water.lake[c];
+        if l == NONE {
+            continue;
+        }
+        cells[l as usize] += 1;
+        lake_a += g.area_km2(c);
+        if w.carved_m[c] > 5.0 {
+            scoured[l as usize] += 1;
+            scour_a += g.area_km2(c);
+        }
+        if w.is_ice(c) {
+            on_ice += 1;
+        }
+    }
+    let scoured_lakes = (0..nl).filter(|&l| cells[l] > 0 && 2 * scoured[l] >= cells[l]).count();
+    let fj = fjords(w);
+    let fj_km2: f64 = fj.iter().flatten().map(|&c| g.area_km2(c)).sum();
+    let cover = |r: Rock| share(&|c| !w.is_lake(c) && w.rock[c] == r as u8);
+    out += &format!(
+        "ice: today {:.1}% of the land (mean {:.0} m thick where it lies), at the last glacial maximum {:.1}% of that phase's land ({} glacial phases, reached the sea: {}); ever under ice {:.1}%; carved where over 1 m: median {:.0} m, p90 {:.0}, most {:.0}\n",
+        ice_today,
+        (0..n).filter(|&c| w.is_ice(c)).map(|c| w.ice_m[c] as f64).sum::<f64>() / (0..n).filter(|&c| w.is_ice(c)).count().max(1) as f64,
+        100.0 * gice / gland.max(1.0),
+        w.glacial_phases,
+        w.ice_reached_sea,
+        ever,
+        cq(0.5),
+        cq(0.9),
+        cq(1.0)
+    );
+    out += &format!(
+        "lakes {:.2}% of the land, {:.2}% in hollows the ice scoured ({} lakes mostly there); lake cells on today's ice {}; fjords {} ({:.0} km2)\n",
+        100.0 * lake_a / la,
+        100.0 * scour_a / la,
+        scoured_lakes,
+        on_ice,
+        fj.len(),
+        fj_km2
+    );
+    out += &format!(
+        "what the ice left at the surface, % of dry land: till {:.2}, moraine {:.2}, outwash {:.2}, loess {:.2}\n",
+        cover(Rock::Till),
+        cover(Rock::Moraine),
+        cover(Rock::Outwash),
+        cover(Rock::Loess)
+    );
+    if let Some(b) = before {
+        let (bf, bc) = coast_km(b, &p.grid);
+        let lb = land_km2(b);
+        let dr = drowned(w, b);
+        let dr_km2: f64 = dr.iter().flatten().map(|&c| g.area_km2(c)).sum();
+        let blake: f64 = (0..n).filter(|&c| b.is_lake(c)).map(|c| g.area_km2(c)).sum();
+        out += &format!(
+            "against the wear with no ice: land {:.0} km2 -> {:.0}; lakes {:.2}% -> {:.2}%; drowned valleys {} ({:.0} km2); coast traced at 500 m {:.0} -> {:.0} km, at 2 km {:.0} -> {:.0}, ratio {:.3} -> {:.3}\n",
+            lb,
+            la,
+            100.0 * blake / lb,
+            100.0 * lake_a / la,
+            dr.len(),
+            dr_km2,
+            bf,
+            cf,
+            bc,
+            cc,
+            bf / bc,
+            cf / cc
+        );
+    } else {
+        out += &format!("coast traced at 500 m {:.0} km, at 2 km {:.0}, ratio {:.3}\n", cf, cc, cf / cc);
+    }
+    out
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let opt = |name: &str| a.iter().position(|x| x == name).and_then(|i| a.get(i + 1)).cloned();
@@ -463,6 +622,18 @@ fn main() {
         if quiet {
             println!();
         }
+        // stage 4b: the same planet worn with no ice, to set beside it
+        let before = if has("--before") && s.ice.on {
+            let mut p0 = p.clone();
+            p0.settings.ice.on = false;
+            let t0 = Instant::now();
+            let b = wear(&p0);
+            println!("  (worn again with no ice in {:.1} s)", t0.elapsed().as_secs_f64());
+            Some(b)
+        } else {
+            None
+        };
+        print!("{}", ice_numbers(&p, &w, before.as_ref()));
         if let Some(o) = &out {
             let tag = format!("{seed:02}");
             let rk = w.grid.radius_km;
@@ -472,6 +643,9 @@ fn main() {
                     img.save(&o.join(format!("planet-{tag}.png"))).unwrap();
                 }
                 sheet.push((seed, img.shrink(2)));
+            }
+            if want("glacial") && !w.glacial_sea.is_empty() {
+                planet_map(&p, &w, 2200, 1100, Show::Glacial).save(&o.join(format!("glacial-{tag}.png"))).unwrap();
             }
             if want("geology") {
                 planet_map(&p, &w, 2200, 1100, Show::Geology).save(&o.join(format!("geology-worn-{tag}.png"))).unwrap();
@@ -509,6 +683,46 @@ fn main() {
                     outline(&w, &a, km, &mut relief, mid);
                     outline(&w, &a, km, &mut geo, mid);
                     side_by_side(&relief, &format!("seed {seed}: the largest closed basin, {a_km2:.0} km2 ({span:.0} km across)"), &geo, "its rock").save(&o.join(format!("basin-{tag}.png"))).unwrap();
+                }
+            }
+            // stage 4b: before (worn with no ice) and after, where the ice and the sea worked most
+            if let Some(b) = &before {
+                let g = &w.grid;
+                let mid_of = |cells: &[usize]| -> V3 {
+                    let mut m = [0.0; 3];
+                    for &c in cells {
+                        let q = g.centre(c);
+                        m = [m[0] + q[0], m[1] + q[1], m[2] + q[2]];
+                    }
+                    unit(m)
+                };
+                let pair = |name: &str, mid: V3, span: f64, title: &str, geo: bool| {
+                    let a = area_about(mid, span, span, rk);
+                    let km = span / 700.0;
+                    let show = if geo { Show::Geology } else { Show::Worn };
+                    let left = area_map(&p, b, &a, km, show, 1.0);
+                    let right = area_map(&p, &w, &a, km, show, 1.0);
+                    let (lat, lon) = (a.lat.to_degrees(), a.lon.to_degrees());
+                    side_by_side(&left, &format!("seed {seed}: {title}, {span:.0} km across at {lat:.0},{lon:.0}: worn with no ice"), &right, "with the ice ages and the sea's fall").save(&o.join(format!("{name}-{tag}.png"))).unwrap();
+                };
+                // the glaciated range: round the land the ice carved most, by the sum within a few km
+                if want("range") && !w.carved_m.is_empty() {
+                    if let Some(c) = (0..g.cells()).filter(|&c| w.is_land(c)).max_by(|&x, &y| w.carved_m[x].total_cmp(&w.carved_m[y])) {
+                        pair("range", g.centre(c), 90.0, "the range the ice carved most", false);
+                        pair("range-rock", g.centre(c), 90.0, "the range the ice carved most, its rock", true);
+                    }
+                }
+                if want("fjord") {
+                    let fj = fjords(&w);
+                    if let Some(big) = fj.iter().max_by_key(|v| v.len()) {
+                        pair("fjord", mid_of(big), 70.0, "the largest fjord", false);
+                    }
+                }
+                if want("ria") {
+                    let dr = drowned(&w, b);
+                    if let Some(big) = dr.iter().max_by_key(|v| v.len()) {
+                        pair("ria", mid_of(big), 60.0, "the largest drowned valley", false);
+                    }
                 }
             }
         }
@@ -555,7 +769,12 @@ enum Show {
     Worn,
     /// The rock at the worn surface, lightly shaded, with lakes and rivers.
     Geology,
+    /// The last glacial maximum: its ice and its land at the lower sea, with
+    /// today's coast drawn over it.
+    Glacial,
 }
+
+const ICE: [f64; 3] = [236.0, 242.0, 250.0];
 
 /// The colour of the rock at a cell's worn surface.
 fn rock_colour(p: &Planet, w: &Worn, c: usize) -> [u8; 3] {
@@ -578,6 +797,10 @@ fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> 
     let height = |c: usize| -> f64 {
         if show == Show::Before {
             w.before_m[c] as f64
+        } else if show == Show::Glacial {
+            w.height_m[c] as f64 + p.settings.climate.glacial_sea_m + w.glacial_ice_m.get(c).copied().unwrap_or(0.0) as f64
+        } else if w.is_ice(c) {
+            w.height_m[c] as f64 + w.ice(c) as f64
         } else if w.is_lake(c) {
             w.water.surface[c]
         } else {
@@ -594,21 +817,32 @@ fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> 
             let (x, y) = (k % wpx, k / wpx);
             let c = cells[k];
             let h = height(c);
-            let land = if show == Show::Before { w.before_m[c] > 0.0 } else { w.is_land(c) };
+            let land = match show {
+                Show::Before => w.before_m[c] > 0.0,
+                Show::Glacial => !w.glacial_sea.get(c).copied().unwrap_or(!w.is_land(c)),
+                _ => w.is_land(c),
+            };
             if !land {
                 let hs = if show == Show::Before { h } else { (w.before_m[c] as f64).min(h) };
                 return height_colour(hs.min(-1.0)).map(|v| v.clamp(0.0, 255.0) as u8);
             }
-            if show != Show::Before && w.is_lake(c) {
+            if show != Show::Before && show != Show::Glacial && w.is_lake(c) {
                 return if w.water.lakes[w.water.lake[c] as usize].salt { SALT } else { LAKE };
             }
+            let iced = if show == Show::Glacial { w.glacial_ice_m.get(c).is_some_and(|&v| v > 0.0) } else { show != Show::Before && w.is_ice(c) };
             let xe = (x + 1).min(wpx - 1);
             let yn = y.saturating_sub(1);
             let he = smooth[y * wpx + xe];
             let hn = smooth[yn * wpx + x];
             let m = km_px(y) * 1000.0;
             let s = light((he - smooth[k]) / m * 3.0, (hn - smooth[k]) / m * 3.0);
-            let col: [f64; 3] = if show == Show::Geology { rock_colour(p, w, c).map(|v| v as f64 * (0.7 + 0.3 * s)) } else { height_colour(h.max(1.0)).map(|v| v * s) };
+            let col: [f64; 3] = if iced {
+                ICE.map(|v| v * (0.55 + 0.45 * s).min(1.05))
+            } else if show == Show::Geology {
+                rock_colour(p, w, c).map(|v| v as f64 * (0.7 + 0.3 * s))
+            } else {
+                height_colour(h.max(1.0)).map(|v| v * s)
+            };
             col.map(|v| v.clamp(0.0, 255.0) as u8)
         })
         .collect();
@@ -617,6 +851,17 @@ fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> 
         img.set(k % wpx, k / wpx, rgb[k]);
     }
     if show == Show::Before {
+        return img;
+    }
+    if show == Show::Glacial {
+        // today's coast over the glacial maximum's land
+        for k in 0..wpx * hpx {
+            let (x, y) = (k % wpx, k / wpx);
+            let here = w.is_land(cells[k]);
+            if (x + 1 < wpx && w.is_land(cells[k + 1]) != here) || (y + 1 < hpx && w.is_land(cells[k + wpx]) != here) {
+                img.set(x, y, [150, 20, 20]);
+            }
+        }
         return img;
     }
     // rivers: a line from each river cell to the next, smallest first

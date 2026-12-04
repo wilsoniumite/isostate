@@ -60,10 +60,10 @@ pub struct Ice {
     pub glen: f64,
     /// Rounds of flux and thickness in each step.
     pub rounds: usize,
-    /// The thickest the ice stands, m, and the gentlest slope its surface is
-    /// read at.
+    /// The thickest the ice stands, m, and the thickness its slope is read at
+    /// where it is thinner (at its edge, where Glen's law would make a cliff).
     pub max_m: f64,
-    pub min_slope: f64,
+    pub min_m: f64,
     /// Rock carved, m, for each metre the ice slides over it.
     pub carve: f64,
     /// The share of the ice's balance speed that is sliding, where its base
@@ -75,6 +75,10 @@ pub struct Ice {
     /// at most `till_max_m` in a phase; the rest goes to its meltwater rivers.
     pub till: f64,
     pub till_max_m: f64,
+    /// Ground the sea drowns at a glacial phase's end less deeply than this, m,
+    /// is filled back to its level by the mud of the estuaries and marshes;
+    /// the deeper drowned valleys stay the sea's.
+    pub fill_m: f64,
     /// The highest moraine ridge laid along the ice's furthest line in a
     /// phase, m, where fast ice brought most.
     pub moraine_m: f64,
@@ -97,12 +101,13 @@ impl Default for Ice {
             glen: 2.2e-5,
             rounds: 4,
             max_m: 4000.0,
-            min_slope: 0.0005,
-            carve: 2.0e-6,
+            min_m: 20.0,
+            carve: 2.0e-5,
             slide: 0.5,
             floor_m: -1200.0,
             till: 0.3,
             till_max_m: 20.0,
+            fill_m: 40.0,
             moraine_m: 30.0,
             loess_m: 20.0,
             loess_km: 30.0,
@@ -245,35 +250,55 @@ pub fn sheet(grid: &Grid, centre: &[[f32; 3]], bed: &[f64], sea: &[bool], air: &
     for _ in 0..ice.rounds.max(1) {
         surf = (0..n).map(|c| if sea[c] { bed[c].min(0.0) } else { bed[c] + h[c] }).collect();
         let fl = crate::wear::flood_of(grid, centre, &surf, sea);
+        let fill = &fl.fill;
+        let level = |d: usize| if sea[d] { 0.0 } else { fill[d] };
+        let dist = |a: usize, d: usize| {
+            let (p, o) = (centre[a], centre[d]);
+            (((p[0] - o[0]) as f64).powi(2) + ((p[1] - o[1]) as f64).powi(2) + ((p[2] - o[2]) as f64).powi(2)).sqrt() * rk * 1000.0
+        };
         let b: Vec<f64> = (0..n).into_par_iter().map(|c| if sea[c] { 0.0 } else { balance(air, c, surf[c], ice, lapse_c_km) * grid.area_km2(c) * 1e6 }).collect();
+        // the flux, spread over every way down by its fall, as a sheet of ice
+        // spreads (the rivers' one way down would gather it into lines); what
+        // reaches the sea calves
         q.iter_mut().for_each(|v| *v = 0.0);
         for &c in fl.order.iter().rev() {
             let c = c as usize;
             q[c] = (q[c] + b[c]).max(0.0);
-            let r = fl.rcv[c];
-            if r != crate::wear::NONE && !sea[r as usize] {
-                q[r as usize] += q[c];
+            if q[c] <= 0.0 {
+                continue;
+            }
+            let nb = grid.neighbours(c);
+            let mut wsum = 0.0;
+            for &d in nb.all() {
+                let du = d as usize;
+                if level(du) < fill[c] {
+                    wsum += (fill[c] - level(du)) / dist(c, du);
+                }
+            }
+            if wsum <= 0.0 {
+                continue;
+            }
+            for &d in nb.all() {
+                let du = d as usize;
+                if !sea[du] && level(du) < fill[c] {
+                    q[du] += q[c] * (fill[c] - level(du)) / dist(c, du) / wsum;
+                }
             }
         }
-        let fill = &fl.fill;
-        let new: Vec<f64> = (0..n)
-            .into_par_iter()
-            .map(|c| {
-                if sea[c] || q[c] <= 0.0 {
-                    return 0.0;
-                }
-                let mut s = ice.min_slope;
-                for &d in grid.neighbours(c).all() {
-                    let du = d as usize;
-                    let fd = if sea[du] { 0.0 } else { fill[du] };
-                    let p = centre[c];
-                    let o = centre[du];
-                    let dist = (((p[0] - o[0]) as f64).powi(2) + ((p[1] - o[1]) as f64).powi(2) + ((p[2] - o[2]) as f64).powi(2)).sqrt() * rk * 1000.0;
-                    s = s.max((fill[c] - fd) / dist);
-                }
-                ((q[c] / width_m) / (ice.glen * s * s * s)).powf(0.2).min(ice.max_m)
-            })
-            .collect();
+        // the thickness that carries the flux, marched in from the ice's edge
+        let new = march(grid, bed, sea, &q, width_m, &dist, ice);
+        if std::env::var_os("ISOSTATE_ICE_DEBUG2").is_some() {
+            let iced: Vec<usize> = (0..n).filter(|&c| new[c] > 0.0).collect();
+            let k = iced.len().max(1) as f64;
+            let mb = iced.iter().map(|&c| b[c] / (grid.area_km2(c) * 1e6)).sum::<f64>() / k;
+            let mq = iced.iter().map(|&c| q[c] / width_m).sum::<f64>() / k;
+            let qpos = (0..n).filter(|&c| !sea[c] && q[c] > 0.0).count();
+            let edge = (0..n).filter(|&c| !sea[c] && q[c] > 0.0 && grid.neighbours(c).sides().iter().any(|&d| !sea[d as usize] && q[d as usize] <= 0.0)).count();
+            let mut hs: Vec<f64> = iced.iter().map(|&c| new[c]).collect();
+            hs.sort_by(|a, b| a.total_cmp(b));
+            let pc = |f: f64| hs.get(((hs.len() as f64 * f) as usize).min(hs.len().saturating_sub(1))).copied().unwrap_or(0.0);
+            eprintln!("  round: {} iced ({} with flux, {} at a land edge); mean balance {mb:.3} m/yr, q {mq:.0} m2/yr, new h {:.0}, p50 {:.0} p90 {:.0} max {:.0}", iced.len(), qpos, edge, iced.iter().map(|&c| new[c]).sum::<f64>() / k, pc(0.5), pc(0.9), pc(0.999));
+        }
         // half way to the new thickness, then spread a little over the ice
         // round it, as a sheet of ice spreads
         let mid: Vec<f64> = (0..n).map(|c| if new[c] > 0.0 { 0.5 * (h[c] + new[c]) } else { 0.0 }).collect();
@@ -302,6 +327,78 @@ pub fn sheet(grid: &Grid, centre: &[[f32; 3]], bed: &[f64], sea: &[bool], air: &
         })
         .collect();
     Sheet { h: h.iter().map(|&v| v as f32).collect(), s, q: q.iter().map(|&v| v as f32).collect(), u, warm }
+}
+
+/// A cell waiting in the march, lowest surface first, then by its index.
+#[derive(PartialEq)]
+struct Front(f64, u32);
+impl Eq for Front {}
+impl PartialOrd for Front {
+    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Front {
+    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+        o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
+    }
+}
+
+/// The thickness of the ice that carries the flux `q` (m³ a year through a
+/// cell `width_m` wide), by Glen's law H⁵ S³ = q / c read as a slope, S =
+/// (q / (c H⁵))^(1/3), and marched inward from the ice's edge (the cells with
+/// no flux, and the sea) lowest surface first, as Dijkstra's paths: each cell's
+/// surface is the lowest its neighbours' allow, a step of the slope the mean
+/// of the two thicknesses gives (found by halving), and never below its bed.
+/// The thickness so grows inward as a real sheet's does, about as the 3/8th
+/// power of the distance from its edge on a flat bed, and a sheet buries the
+/// bed's knolls rather than lying thin on every slope of them.
+fn march(grid: &Grid, bed: &[f64], sea: &[bool], q: &[f64], width_m: f64, dist: &dyn Fn(usize, usize) -> f64, ice: &Ice) -> Vec<f64> {
+    let n = grid.cells();
+    let iced = |c: usize| !sea[c] && q[c] > 0.0;
+    let mut s = vec![f64::INFINITY; n];
+    let mut done = vec![false; n];
+    let mut heap = std::collections::BinaryHeap::new();
+    for c in 0..n {
+        if !iced(c) {
+            s[c] = if sea[c] { 0.0 } else { bed[c] };
+            heap.push(Front(s[c], c as u32));
+        }
+    }
+    let thick = |s: f64, b: f64| (s - b).max(0.0);
+    let slope = |qw: f64, hm: f64| (qw / (ice.glen * hm.max(ice.min_m).powi(5))).cbrt();
+    while let Some(Front(sc, c)) = heap.pop() {
+        let c = c as usize;
+        if done[c] || sc > s[c] {
+            continue;
+        }
+        done[c] = true;
+        let hd = if iced(c) { thick(sc, bed[c]) } else { 0.0 };
+        for &d in grid.neighbours(c).all() {
+            let du = d as usize;
+            if done[du] || !iced(du) {
+                continue;
+            }
+            let qw = 0.5 * (q[du] + q[c].max(0.0)) / width_m;
+            let l = dist(c, du);
+            // the lowest surface at du whose slope from c carries the flux
+            let (mut lo, mut hi) = (sc, sc + l * slope(qw, 0.5 * hd));
+            for _ in 0..24 {
+                let m = 0.5 * (lo + hi);
+                if m - sc >= l * slope(qw, 0.5 * (hd + thick(m, bed[du]))) {
+                    hi = m;
+                } else {
+                    lo = m;
+                }
+            }
+            let cand = hi.max(bed[du]).min(bed[du] + ice.max_m);
+            if cand < s[du] {
+                s[du] = cand;
+                heap.push(Front(cand, d));
+            }
+        }
+    }
+    (0..n).map(|c| if iced(c) { thick(s[c], bed[c]) } else { 0.0 }).collect()
 }
 
 /// The ice's grid read at a point of a finer one: its surface, its thickness,
