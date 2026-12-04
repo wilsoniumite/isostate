@@ -45,6 +45,8 @@ pub mod content;
 pub mod crossings;
 pub mod econ;
 pub mod edits;
+// the gauge of elegance: the switches and named numbers, counted from the source (docs/core.md)
+pub mod elegance;
 pub mod engel;
 pub mod facts;
 pub mod families;
