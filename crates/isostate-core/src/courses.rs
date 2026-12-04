@@ -435,7 +435,7 @@ impl Field {
     /// are read on the line itself (`climb_along`); without, between the
     /// middles of the squares it passes, a climb each time it enters another
     /// square, judged steep over the length since it entered the last.
-    fn line(&self, on: Option<&OnLand>, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+    fn line<L: Fine + ?Sized>(&self, on: Option<&L>, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
         let f = FINE as f32;
         let dist = (q.0 - p.0).hypot(q.1 - p.1);
         let k = ((dist * f * 2.0).ceil() as usize).max(1);
@@ -1246,4 +1246,137 @@ pub fn probe(st: &mut State) -> LineProbe {
         out.droppable += droppable(st, l);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A land that is one tilted plane, `gx` and `gy` metres a metre east and
+    /// south, 1,000 m high at the corner, nodes 500 m apart as the core's are,
+    /// on a map of 12 by 12 cells, with no water.
+    struct Plane {
+        height: Vec<f32>,
+    }
+
+    const NODES: usize = 4;
+    const SIDE: usize = 12;
+
+    impl Plane {
+        fn new(gx: f32, gy: f32) -> Plane {
+            let n = NODES * SIDE;
+            let at = |i: usize| (i as f32 + 0.5) / NODES as f32 * CELL_M;
+            Plane { height: (0..n * n).map(|k| 1000.0 + gx * at(k % n) + gy * at(k / n)).collect() }
+        }
+    }
+
+    impl Fine for Plane {
+        fn cells(&self) -> (usize, usize) {
+            (SIDE, SIDE)
+        }
+        fn grid(&self) -> (usize, usize, usize) {
+            (NODES, NODES * SIDE, NODES * SIDE)
+        }
+        fn height(&self) -> &[f32] {
+            &self.height
+        }
+        fn lake(&self, _: usize) -> u8 {
+            0
+        }
+        fn wet(&self, _: usize) -> u8 {
+            0
+        }
+        fn lake_level(&self, _: u8) -> f32 {
+            0.0
+        }
+        fn rivers(&self) -> usize {
+            0
+        }
+        fn points(&self, _: usize) -> usize {
+            0
+        }
+        fn point(&self, _: usize, _: usize) -> (f32, f32) {
+            (0.0, 0.0)
+        }
+        fn width(&self, _: usize) -> &[f32] {
+            &[]
+        }
+        fn level(&self, _: usize) -> &[f32] {
+            &[]
+        }
+        fn flow(&self, _: usize) -> &[f32] {
+            &[]
+        }
+    }
+
+    /// The box `Field::new` lays round `a` and `b` for a road of `kind`, on
+    /// the plane, with its ground at the squares' middles and nothing dear.
+    fn field(l: &Plane, a: (f32, f32), b: (f32, f32), kind: u8) -> Field {
+        let pr = price(kind);
+        let f = FINE as f32;
+        let fw = (SIDE * FINE) as isize;
+        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fw - 1));
+        let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+        let ground = (0..nx * ny).map(|i| crossings::metres_at(l, ((x0 + (i % nx) as isize) as f32 + 0.5) / f, ((y0 + (i / nx) as isize) as f32 + 0.5) / f)).collect();
+        let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+        Field { x0, y0, x1, y1, nx, ny, ground, dear: vec![0.0; nx * ny], river: vec![false; nx * ny], rise, steep, ruling }
+    }
+
+    #[test]
+    fn on_a_tilted_plane_a_line_along_the_contour_costs_its_length_and_nothing_more() {
+        // 1 in 15 falling to the south-east: the contours run south-west to north-east
+        let l = Plane::new(1.0 / 15.0 / 2f32.sqrt(), 1.0 / 15.0 / 2f32.sqrt());
+        let (a, b): ((f32, f32), (f32, f32)) = ((4.13, 7.71), (7.38, 4.46));
+        let dist = (b.0 - a.0).hypot(b.1 - a.1);
+        for kind in [LANE, TURNPIKE, TRUNK] {
+            let fd = field(&l, a, b, kind);
+            let on = fd.line(Some(&l), a, b).unwrap();
+            assert!((on - dist).abs() < 1e-4 * dist, "kind {kind}: the true line costs {on} for a length of {dist}");
+            // read at the squares' middles it was charged a climb each time it clipped a higher square
+            let off = fd.line(None::<&Plane>, a, b).unwrap();            assert!(off > dist * 1.5, "kind {kind}: the squares' middles charged only {off} for {dist}");
+        }
+        // and a cell's place reads the same line the same way
+        let pr = price(LANE);
+        let k = ((dist * FINE as f32).ceil() as usize).max(1);
+        // (what is left is the rounding of metres near 2,000 m in 32 bits: under a millimetre a step)
+        let climb = climb_along(&l, (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling), a, b, k);
+        assert!(climb.abs() < 1e-4 * dist, "a lane's place pays {climb} for its climbs along the contour");
+    }
+
+    #[test]
+    fn a_line_at_the_ruling_grade_pays_no_steep_term() {
+        for kind in [LANE, TURNPIKE, TRUNK] {
+            let pr = price(kind);
+            let (a, b): ((f32, f32), (f32, f32)) = ((4.2, 5.1), (7.9, 5.1));
+            let dist = b.0 - a.0;
+            let climb = dist * CELL_M / pr.ruling;
+            let k = ((dist * FINE as f32 * 2.0).ceil() as usize).max(1);
+            let (rise, steep, ruling) = (pr.rise / CELL_M, pr.steep / CELL_M, CELL_M / pr.ruling);
+            // at the ruling grade: its climb at the price of a metre climbed, and no more
+            let at = climb_along(&Plane::new(1.0 / pr.ruling, 0.0), (rise, steep, ruling), a, b, k);
+            assert!((at - rise * climb).abs() < 1e-4 * rise * climb, "kind {kind}: {at} against {}", rise * climb);
+            // a tenth steeper: the tenth beyond pays the steep term
+            let over = climb_along(&Plane::new(1.1 / pr.ruling, 0.0), (rise, steep, ruling), a, b, k);
+            let want = 1.1 * rise * climb + steep * 0.1 * climb;
+            assert!((over - want).abs() < 1e-3 * want, "kind {kind}: {over} against {want}");
+        }
+    }
+
+    #[test]
+    fn a_corner_is_dropped_where_the_line_past_it_costs_less() {
+        // priced by length alone, every corner of a zigzag goes
+        let length = |p: (f32, f32), q: (f32, f32)| Some((q.0 - p.0).hypot(q.1 - p.1));
+        let mut zig = vec![(0.0, 0.0), (0.1, 0.05), (0.2, -0.04), (0.3, 0.06), (0.4, 0.0)];
+        assert_eq!(drop_corners(&mut zig, length), 3);
+        assert_eq!(zig, vec![(0.0, 0.0), (0.4, 0.0)]);
+        // a lake on the straight line: the corner round it stays
+        let wet = |p: (f32, f32), q: (f32, f32)| {
+            let crosses = (p.1 < 0.01 && q.1 < 0.01) && p.0.min(q.0) < 0.2 && p.0.max(q.0) > 0.2;
+            Some((q.0 - p.0).hypot(q.1 - p.1) + if crosses { 40.0 } else { 0.0 })
+        };
+        let mut round = vec![(0.0, 0.0), (0.2, 0.3), (0.4, 0.0)];
+        assert_eq!(drop_corners(&mut round, wet), 0);
+        assert_eq!(round.len(), 3);
+    }
 }
