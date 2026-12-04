@@ -47,10 +47,11 @@ The warm-up moves nobody, so the rows stand as made until the first year.
 3. **Deaths.** Each year of age dies at its five-year group's hazard. The
    hazards are re-read from a life table (Coale and Demeny's model tables,
    West, both sexes): at a bare living with nothing known of medicine those of
-   England in the 1740s, life at birth 35 years; fully fed, those of Farr's
-   healthy districts of 1849 to 1853, life at birth 49 years
-   (`ages::READ_HAZARD`, 0.0308, 0.0201 and 0.1023 for children, the working
-   ages and the old; `ages::READ_FOOD`, 0.65, 0.47 and 0.26). Food is full at
+   England about 1681, a people that stood still, life at birth 32 years;
+   fully fed, those of Farr's healthy districts of 1849 to 1853, life at birth
+   49 years (`ages::READ_HAZARD`, 0.0349, 0.0222 and 0.1095 for children, the
+   working ages and the old; `ages::READ_FOOD`, 0.77, 0.57 and 0.32; "The bare
+   living", below). Food is full at
    six times the resting income, as for the watcher; medicine is what the
    town knows of three ideas of the tree, since piece S3
    ([medicine.md](medicine.md), `people.medicine`; off, the calendar's,
@@ -96,14 +97,68 @@ warm-up in fifths, as before, and both of the game's golden files hold.
 | name | value | what it is |
 |---|---|---|
 | `people.played` | off | the switch |
-| `ages::READ_HAZARD` | 0.0308, 0.0201, 0.1023 | the yearly hazard of children, the working ages and the old at a bare living with no medicine (West, both sexes, at life 35) |
-| `ages::READ_FOOD` | 0.65, 0.47, 0.26 | how far full food lowers each, as `exp(-food x this)` (the log of the table at life 35 over the table at life 49) |
+| `ages::READ_HAZARD` | 0.0349, 0.0222, 0.1095 | the yearly hazard of children, the working ages and the old at a bare living with no medicine (West, both sexes, at life 32: England about 1681) |
+| `ages::READ_FOOD` | 0.77, 0.57, 0.32 | how far full food lowers each, as `exp(-food x this)` (the log of the table at life 32 over the table at life 49) |
 | `ages::INTAKE_AGE` | 18 | the age the university takes its students at |
 
 The two arrays are constants and not settings: when the rows are the game's
 (S6) they become the watcher's own numbers (`ages.hazard`, `ages.food`) and the
 constants go. `ages.food_full` (6) is the one number of the hazards with no
-source; it is kept.
+source; it is kept, chosen by hand with its reason: no life table carries an
+income.
+
+### The bare living
+
+`y_still` is the income at which a people neither grows nor shrinks, so the
+hazards of a bare living are read at a people whose births equalled its
+deaths, by that test alone. Piece people-1 read them at England in the 1740s
+(life 35), a people growing 0.3 to 0.5 per cent a year whose own births stood
+6 to 13 per cent above the `R0` its deaths give; piece "the hazards read
+again" (4 December 2026) read them again at a people that stood still.
+
+**The people:** England about 1681, the fifteen years centred on 1681. The
+source is E. A. Wrigley, "Population growth: England, 1680-1820", ReFRESH 1
+(the Economic History Society, autumn 1985), the reconstruction's first author
+summarising Wrigley and Schofield's *The Population History of England
+1541-1871* (1981) and Wrigley (1983, Past and Present 98). In the early
+decades of 1680 to 1820 England's people were "almost stationary": in 1731
+they were only 7 per cent more than in 1681, births only 1.3 a thousand a year
+above deaths over the fifty years, and until about 1710 the gap between the
+two rates was "minor". In the fifteen years centred on 1681 life at birth was
+about 32 years and the GRR slightly over 2.0. (The 1981 book's own tables were
+not to hand; its first author's summary of them is the source used.)
+
+**The reading:** Coale and Demeny's West, both sexes, at life 32 (level 6.16),
+read with people-1's group arithmetic (the deaths of each broad group in the
+table's stationary people kept, `PROFILE`'s shape within it), against Farr's
+healthy districts at life 49 (level 13.19), as before.
+
+| | children | working ages | the old | life at birth, single years | `R0` |
+|---|---|---|---|---|---|
+| bare living, `READ_HAZARD` | 0.0349 | 0.0222 | 0.1095 | 31.8 | 4.15 |
+| full food (Farr's 49) | 0.0161 | 0.0125 | 0.0792 | 48.3 | |
+| `READ_FOOD`, the log of the two | 0.77 | 0.57 | 0.32 | | |
+
+**The test:** `R0`, computed from `READ_HAZARD`, must lie within the still
+people's own children a woman: a GRR of 2.0 to 2.1 is 4.10 to 4.31 children at
+105 boys born to 100 girls. It is 4.15 ([births.md](births.md)).
+
+**What it costs, named.** Food now carries 17 years of life at birth (32 to
+49), where it carried 14: a hungry town dies more, a fed one as before (the fed
+table is the same). England of 1681 was not at a bare living in money (several
+of the game's baskets a head, as the 1740s were about four by people-1's
+reading of Maddison): the mismatch of units people-1 named, not a thing to
+fit. The bare table, like the 1740s', holds London's and the towns' crowding,
+which the game adds again in its towns, so it is if anything a little high.
+
+**What it did, played** (4 December 2026, after the above was committed; the
+tables are in [births.md](births.md), "On the still people's base", and
+[medicine.md](medicine.md), "Under the chain"): life at birth on the settled
+island is 32.6 in 1750 and 38.0 in 1800 (before, 35.2 and 40.0), people over
+1750 come into their bands in 1800 and 1850, and
+1900 is far past its band (8.1 against 4.5 to 5.5), the island growing poor
+after. That is `RISE`'s more than the bare living's; it is a ruler, and nothing
+here was changed after it.
 
 ## What eight islands show
 
@@ -155,7 +210,8 @@ longer when fed (food lowers their hazard by `exp(-0.26)` against
 `exp(-0.05)`), so life at birth is a year and a half to three years longer
 after 1950, and the over-64s are a fifth more of the people in 2000 (19 to 20
 per cent of them against 16 to 17). Before 1850 life is about a year shorter:
-the settled start is a bare living's stationary people (35 years at birth),
+the settled start is a bare living's stationary people (35 years at birth
+then, 32 since the bare living was read again),
 older and dying more than the watcher's start, a growing people's shape at
 the island's income. Island 7, settled, side by side
 (`isostate-core run --seed 7 --families 6 --end-year 2050`, with and without
