@@ -31,7 +31,7 @@ memory, not from the repository:
 - Colonial crude birth rates were about 45 to 55 a thousand, and deaths 15
   to 25.
 
-Without a rule for free land a town's births answer to its income and its
+Without a rule for free land a town's births answer to its living against the living its young grew up in, and to their
 schooling alone ([births.md](births.md)), the same on a full island and an
 empty one.
 

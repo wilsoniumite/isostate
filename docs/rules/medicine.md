@@ -117,7 +117,7 @@ thousand to about 4). In years of life the old's fall counts for more.
 
 **The steps they give.** At full food, with no crowding, a town that knows
 none, one, two or all three of the ideas lives (single years of age, as the
-rows are played; the game's settings, the 1740s' bare living, as rounded):
+rows are played; the game's settings, as rounded; full food is the same table on either reading of the bare living):
 
 | known | life at birth | the table's | the gap |
 |---|---|---|---|
@@ -343,11 +343,12 @@ isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfa
 
 - **before**: the build before this piece (the calendar's first wave cut, the
   bare living of the 1740s);
-- **the chain**: the strengths above, the 1740s' bare living. It is the
-  game's since the move of the same day (S6), which took it over "both"
-  after both had been played ([played.md](played.md), "Why the 1740s and not
-  a people that stood still"), though the game itself differs from this row
-  by the move's other changes;
+- **the chain**: the strengths above, the 1740s' bare living. It was the
+  game's from the move of the same day (S6), which took it over "both"
+  after both had been played, until the evening, when the still people's
+  reading came into the game with births' newer rule ([played.md](played.md),
+  "Why a people that stood still, and why not at first"), so the game's hazards
+  are now those of "both";
 - **the bare living**: England about 1681, the old strengths;
 - **both**: the build of this piece, England about 1681 with the chain: the
   reading the game did not take.
@@ -397,7 +398,7 @@ living, keeps the chain's larger overshoot (played.md gives its life at birth
 against England's 77.8, and 80.6 in 2050. Under both mends it is lower, 74.1 in
 2000 and 75.8 in 2050, because the islands of the lower bare living are poorer
 and the ideas act only as far as a town is fed (`strength x know x food`); see
-[births.md](births.md) for why.
+[births.md](births.md) for why (under births' older rule, which compared income with a fixed bare living; since the evening of 4 December 2026 the game plays the still people's reading under births' newer rule, and life in 2000 is 73.9).
 
 **People**, settled, over 1750 and in 2050 over 1900 (the mean of islands 1 to
 8; the bands are [standing.md](standing.md)'s):

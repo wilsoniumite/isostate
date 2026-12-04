@@ -1,10 +1,16 @@
 # What births compare a wage to: two rules, played beside today's
 
 A study page, written on 4 December 2026 before any island was played under either rule.
-It is a study's prototype: the two rules sit behind one study setting, `births.compare`,
-whose default (`today`) is the game as it stands, to the bit. Nothing here is the game's
-rule. The study's tables, read after the islands were played, say which rule, if any, the
-game should take.
+It was a study's prototype: the two rules sat behind one study setting, `births.compare`,
+whose default (`today`) was the game as it stood, to the bit.
+
+**What became of it.** The study chose `relative` on the still people's reading, for its
+form: a standard that moves, no floor, no number of its own. The same day it became the
+game's rule ([births.md](../rules/births.md)), and `today`, `needs`, the setting
+`births.compare`, `births.rise`, `people.ease`, the 1740s' reading and the file
+`still.toml` named below all went; the study's code is in git's history (5393be8). The page
+is kept as it was written, with five corrections the study's skeptics found, each marked
+"corrected" where it stands, and a last section, "What the islands showed", added after.
 
 The study of the same day ("what births compare a wage to") had four readers (the code,
 England before 1870, England after 1945, the rulers) and three designers, each drawing a
@@ -70,7 +76,7 @@ of about a generation before.
 
 | name | value | source |
 |---|---|---|
-| `RISE_R` | 0.40 on both readings | the whole range England's marriage moved, 1681 to the 1810s: GRR 2.05 to 2.95, nine tenths of it marriage (Wrigley 1985). With this shape it is also the elasticity of births to the young's living where they live as they grew up. A check, not a source: the published elasticities of English births to the real wage are 0.12 (Lee and Anderson 2002), 0.21 to 0.32 (Møller and Sharp 2014), 0.23 to 0.51 (Kelly and Ó Gráda 2012), 0.54 for 1761 to 1850 (Crafts and Mills 2020) and 0.44 across parishes in 1826-30 (Boyer 1989) |
+| `RISE_R` | 0.40 on both readings | the whole range England's marriage moved, 1681 to the 1810s: GRR 2.05 to 2.95, nine tenths of it marriage (Wrigley 1985). With this shape it is also the elasticity of births to the young's living where they live as they grew up. A check, not a source: the published elasticities of English births to the real wage are 0.12 (Lee and Anderson 2002), 0.21 to 0.32 (Møller and Sharp 2014), 0.23 to 0.51 (Kelly and Ó Gráda 2012), 0.54 for 1761 to 1850 (Crafts and Mills 2020) and 0.44 across parishes in 1826-30 (Boyer 1989). *Corrected:* the source measures a shift of marriage over 130 years, much of it not an answer to the wage (Crafts and Mills 2020), and its words ("a little over 2.0" to "almost 3.0", 0.9 x 0.44) allow 0.40 to 0.45; 0.40 is read at their low end. Here it serves as a slope and as the ceiling of the factor, 1.4 |
 | `y` | this year's baskets a head, after house rent and the rate on pay | the game's `y`, which births read today |
 | `raised_a` | the town's `ybar` in the year the cohort turned fifteen, carried for life | Easterlin's yardstick, the parents' income when the young were in their teens (R. A. Easterlin, *Birth and Fortune*, 2nd edition 1987, as quoted in D. J. Macunovich, 2011). `ybar` is the game's ten-year mean, the one each cohort's school is bought with |
 | the first rows | `y_still` on the settled start; the living abroad (`immigration::abroad`) at landfall | set where their schooling is set today: the first people are made at a bare living, at landfall from abroad |
@@ -85,8 +91,11 @@ living) only delays the runaway, and moved its lag into the anchor: births answe
 against a standard that follows it about 16 years late (M. L. Olney, "Fertility and the
 standard of living in early modern England", *Journal of Economic History* 43, 1983). Its
 designer called that relative income's twin at the scale of the town. The evidence for both
-is the same: Easterlin's; Olney's lag; and the critics' finding that the preventive check
-fades once England's wage starts to rise (N. F. R. Crafts and T. C. Mills, 2020), read as an anchor that moves. The cohort's form
+is the same: Easterlin's; Olney's lag; and the finding that the preventive check fades once
+England's wage starts to rise, read as an anchor that moves. *Corrected:* that fading is
+Nicolini's (2007: -0.07 for 1741 to 1840). Crafts and Mills (2020) find the reverse: a
+level answer that lasted (0.54 for 1761 to 1850, their Table 3), plus a shift of the
+schedule. Reading either as a standard that moves is ours, not theirs. The cohort's form
 adds no number, since its lag comes from the ages. The town's form adds two: an answer to
 the wage picked from a range of 0.21 to 0.80, and Olney's 16 years read into another form.
 So the two are built once, in the cohort's form.
@@ -121,7 +130,7 @@ dearer. Because the mother's time is priced at the wage, a child grows no cheape
 | `r` | house rent a head: the town's rent bill over its people, the year's mean | the game's; townsfolk pay it, country folk do not; pegged to the wage before 1901 and clearing the room after ([ground.md](../rules/ground.md)) |
 | `w` | the town's wage, `wbar`, after the rate on pay | the game's |
 | `tau` | 0.2 | the child penalty: in the United Kingdom mothers' earnings fall 44 per cent against fathers' after a first child, the mean of years 5 to 10 after it, and the estimate includes the effects of later children (H. Kleven, C. Landais, J. Posch, A. Steinhauer and J. Zweimüller, "Child penalties across countries: evidence and explanations", *AEA Papers and Proceedings* 109, 2019, pp. 122-126; read in its working paper, NBER w25524, February 2019, Figure 2 and section 3). Over about two children (completed families of 1.89 to 1.95 for women born 1958 to 1979, ONS) that is 0.22 a child, read as a fifth. Checked in the source on 4 December 2026, before any island: it gives 44 per cent |
-| `e` | 0.5 | the elasticity of births to the real wage collected in Crafts and Mills 2020, Table 1: 0.03 to 0.54 over 1646 to 1850; Boyer 1989's cross-section of parishes, 0.44 (G. R. Boyer, "Malthus was right after all", *Journal of Political Economy* 97, 1989). Near a bare living the rule answers the wage at `e` times bread's share of a child's cost, about two thirds, so 0.5 gives 0.33 there. The half is a judgement inside the range |
+| `e` | 0.5 | the elasticity of births to the real wage collected in Crafts and Mills 2020, Table 1: 0.03 to 0.54 over 1646 to 1850 (*corrected:* their Table 1 collects earlier estimates from -0.07 to 0.51, over 1539 to 1870); Boyer 1989's cross-section of parishes, 0.44 (G. R. Boyer, "Malthus was right after all", *Journal of Political Economy* 97, 1989). Near a bare living the rule answers the wage at `e` times bread's share of a child's cost, about two thirds, so 0.5 gives 0.33 there. The half is a judgement inside the range |
 | `C_ref` | 0.30 | a child's cost in the rich countries of 1975 to 2020, where `TFR_LOW` was read, from the rule's own three parts. Bread about 0.02 (a basket a head about $400 of 1990 a year, against a British wage of about $20,000 of 1990: a judgement to two figures). Home about 0.07: housing took 0.12 to 0.18 of British families' income (A. Corlett and L. Judge, *Home affront*, Resolution Foundation, 2017), times income a head over a wage, about a half. Time 0.2. The sum is 0.29 to 0.31 |
 | `C_still` | computed: `1 / x_still + tau`, with `x_still` = `y_still` over the old country's hands a head (`who_works::old_country`) | a child's cost at the bare living, where `R0` is read: no towns, so no rent. About 0.583 on the 1740s' hazards; computed again from the still people's |
 | `TFR_LOW`, `RAMP`, `LINE`, `frontier.births` | as today | [births.md](../rules/births.md) |
@@ -168,7 +177,8 @@ on the still people's reading. Read against the played islands in the study's no
 then falling 8 to 18 per cent to a low between 1825 and 1850; no year after 1945 above 2.1;
 the mean from 1970 to 2024 between 1.6 and 1.9; the people's peak between 1955 and 1990. Its
 tests: births and the women's `y / raised` move the same way from decade to decade, 1760 to
-1900, on at least six of eight islands; no island above 6 times 1750 in 1900, and income a
+1900, on at least six of eight islands (*corrected:* this cannot fail if the code is right,
+since the formula makes births follow `y / raised`; it tests the plumbing, not the idea); no island above 6 times 1750 in 1900, and income a
 head in 2000 above half of today's on every island; after 1960 children a woman differ by at
 least 0.1 between their highest and lowest decade on every island; where `y` falls five
 years or more after 1950, children a woman fall over the same years.
@@ -182,7 +192,40 @@ within -0.05 to -0.25 a unit of log.
 **The lagged wage**, its tests, read against `relative`'s islands: children a woman falling
 at least 4 per cent over the twenty years after the island's wage stops growing, and not
 before; the island not past 4 times 1750 by 1900, and its real wage in 2000 above its wage of
-1900; children a woman not sitting within 0.02 of 1.70 from 1960 to 2050.
+1900; children a woman not sitting within 0.02 of 1.70 from 1960 to 2050. (*Corrected:* the
+study's build printed the first as met on 8 of 8 islands; scored with both its clauses it
+held on 6 of 8, and on 4 of 8 with the stall where its design put it, about 1805.)
+
+## What the islands showed
+
+Added after the study, 4 December 2026. 48 runs a reading, both starts, to 2050, none
+failed. The study set each rule against `today` on its own reading; set against the game
+(`today` on the 1740s' reading), the mean of the settled islands 1 to 8:
+
+| | the game | `relative`, still | `needs`, still | `today`, still |
+|---|---|---|---|---|
+| people over 1750, 1850 / 1900 / 2000 | 2.12 / 4.29 / 8.46 | 1.89 / 3.58 / 6.59 | 2.31 / 5.70 / 16.52 | 2.92 / 7.83 / 22.21 |
+| the peak, over 1750 | 8.71 | 6.83 | 16.70 | 22.85 |
+| children a woman, decade means from 1960 | 1.70 to 1.71 | 1.67 to 1.81 | 1.60 to 1.67 | 1.70 to 1.71 |
+| life at birth, 1750 / 2000 | 35.0 / 77.7 | 32.4 / 73.9 | 32.4 / 79.2 | 32.4 / 74.7 |
+| income a head in 2000, baskets | 17.1 | 18.8 | 12.7 | 9.2 |
+| written check, rows met of 29 | 17 | 15 | 15 | 15 |
+
+- **The runaway on the still base is gone under `relative`, by its form,** and not under
+  `needs`. `relative`'s own three tests (no island past 6 times 1750 in 1900; income a head
+  in 2000 above half of the game's on every island; at least 0.1 between the highest and
+  lowest decade after 1960 on every island) held.
+- **The fall `relative` gives after 1800** (4.65 children a woman in 1800 to 4.32 in the
+  1830s) is the end of the island's own farm surge, three quarters of it before 1816, while
+  England's births were rising. On England's own wages the same rule gets the fall after
+  1816 wrong, misses it, or gives a fifth of it. It gives no baby boom or bust, and a tenth
+  of England's fall after 2010.
+- **Against the game it is worse on most rulers**: fewer people from 1850, two rows fewer
+  on the written check, life at birth 73.9 in 2000, and industry about 12 years later, most
+  of it one path through the tree, whose ideas are found on the island's total output.
+- `relative` on the 1740s' reading was worse than on the still reading on nearly every row,
+  so the rule and the reading were taken together. The game took them the same evening
+  ([births.md](../rules/births.md), with its sixteen islands against `main`).
 
 ## Sources
 
@@ -192,12 +235,15 @@ Published sources only; each named where it is used above.
   southeastern England", *Journal of Political Economy* 97(1).
 - Corlett, A. and L. Judge (2017), *Home affront: housing across the generations*,
   Resolution Foundation.
-- Crafts, N. F. R. and T. C. Mills (2020), on the preventive check in England, 1541 to 1850,
-  Table 1 (the elasticities collected).
+- Crafts, N. F. R. and T. C. Mills (2020), on the preventive check in England, 1541 to 1850:
+  Table 1 (earlier estimates collected, -0.07 to 0.51, 1539 to 1870) and Table 3 (0.54 for
+  1761 to 1850).
 - Easterlin, R. A. (1987), *Birth and Fortune*, 2nd edition; via Macunovich (2011).
 - Kleven, H., C. Landais, J. Posch, A. Steinhauer and J. Zweimüller (2019), "Child penalties
   across countries: evidence and explanations", *AEA Papers and Proceedings* 109,
   pp. 122-126; NBER Working Paper 25524.
+- Nicolini, E. A. (2007), "Was Malthus right? A VAR analysis of economic and demographic
+  interactions in pre-industrial England", *European Review of Economic History* 11.
 - Olney, M. L. (1983), "Fertility and the standard of living in early modern England: in
   consideration of Wrigley and Schofield", *Journal of Economic History* 43(1).
 - Wrigley, E. A. (1985), "Population growth: England, 1680-1820", *ReFRESH* 1, Economic

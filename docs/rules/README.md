@@ -947,14 +947,14 @@ away.
 - **the people kept by town and age**: wherever the people are on, each
   town's people held by single years of age, made before the warm-up (the
   stationary people at a bare living, on both starts), dying by hazards read
-  from a life table of England in the 1740s, and every flow (sailings,
+  from a life table of England about 1681, a people that stood still, and every flow (sailings,
   settlers, migrants, districts, students, an edit by hand) run on the rows;
   a town's people are the rows' sum, and its hands are counted on them
   (**who works**, below). [played.md](played.md), [ages.md](ages.md), under
   `people.enabled`. With it, **births by cohort**: the women of 15 to 44 have
-  children at the rate that replaces a people at a bare living, raised by
-  income and free land and cut as each cohort's own schooling passes 3 to 9
-  years; the families' schooling rises on a line in the log of income, never
+  children at the rate that replaces a people at a bare living, raised or
+  lowered as the young live better or worse than they grew up, lifted by free
+  land, and cut as each cohort's own schooling passes 3 to 9 years; the families' schooling rises on a line in the log of income, never
   below the parents'. [births.md](births.md), `people.school_cut`. And
   **medicine as three ideas**: the germ theory, antibiotics and modern
   medicine, found on glass, chemicals and electrical goods made and spread as
