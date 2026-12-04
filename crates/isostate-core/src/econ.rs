@@ -482,6 +482,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     } else {
         les(&pc, &unit, &C.subsistence, &C.shares)
     };
+    // the far cost (docs/rules/far-cost.md): the month's spending by need, each town's (nothing while off)
+    crate::far::note_month(st, P, &q_hh, &unit);
     let mut d_hh = goods_from_services(&q_hh, &share, &C.props);
     for t in 0..T {
         for v in d_hh.row_mut(t) {

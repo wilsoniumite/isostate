@@ -527,6 +527,8 @@ macro_rules! state_parts {
                 sq: Default::default(),
                 // courses (docs/rules/courses.md): carried across as the roads are
                 wc: Default::default(),
+                // the far cost (docs/rules/far-cost.md): carried across as the roads are
+                far: Default::default(),
             }
         }
 
@@ -666,6 +668,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.care = carry.care.clone();
     st.sq = carry.sq.clone();
     st.wc = carry.wc.clone();
+    st.far = carry.far.clone();
     let rngs = get_rngs(&mut r);
     let events = Bin::get(&mut r);
     let rec = Bin::get(&mut r);
