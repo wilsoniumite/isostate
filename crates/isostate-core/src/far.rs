@@ -56,8 +56,10 @@ pub struct FarState {
     pub go: Vec<f64>,
     pub walk: Vec<f64>,
     /// (G): the goods a household (or a tradesman) makes a journey for,
-    /// `JOURNEYS`.
+    /// `JOURNEYS`, and what a unit of each weighs as a journey
+    /// (`journey_weight`).
     pub by_journey: Vec<bool>,
+    pub journey_weight: Vec<f64>,
     /// The farm's share of land (`alpha`), at the last turn: the frontier's
     /// free land is weighed by the farm's hiring factor (`free_weight`).
     pub farm_alpha: f64,
@@ -133,6 +135,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar
     st.far.go = go;
     st.far.walk = walk;
     st.far.by_journey = C.good_name.iter().map(|n| JOURNEYS.contains(&n.as_str())).collect();
+    st.far.journey_weight = (0..C.G).map(|g| journey_weight(C, g)).collect();
     st.far.farm_alpha = C.sector_name.iter().position(|n| n == "farm").map_or(C.sector_alpha[0], |s| C.sector_alpha[s]);
     st.far.unit = town_units(C, P, pbar);
     st.far.c = reckon(st, C, P);
@@ -533,7 +536,8 @@ fn square_prices(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -
     let path = st.far.go.get(cell).copied().filter(|v| v.is_finite()).unwrap_or(d);
     let go = st.far.journey.get(t).copied().unwrap_or(0.0) * path;
     let by = |g: usize| st.far.by_journey.get(g).copied().unwrap_or(false);
-    (0..C.G).map(|g| st.far.prices[(t, g)] + if y[g] { 0.0 } else if by(g) { go * journey_weight(C, g) } else { carry * C.weight[g] }).collect()
+    let jw = |g: usize| st.far.journey_weight.get(g).copied().unwrap_or_else(|| journey_weight(C, g));
+    (0..C.G).map(|g| st.far.prices[(t, g)] + if y[g] { 0.0 } else if by(g) { go * jw(g) } else { carry * C.weight[g] }).collect()
 }
 
 /// `c` on one square taken apart: for each good (G), the carting the
