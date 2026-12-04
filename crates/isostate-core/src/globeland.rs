@@ -41,7 +41,10 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use isostate_globe::flat::{self, Flat, Frame};
-use isostate_globe::{KNOBS, Settings, Worn};
+use isostate_globe::{Settings, Worn};
+/// The globe's knobs, what a knob is, and the planet's progress line, for the
+/// viewer, which reads the globe through the core.
+pub use isostate_globe::{KNOBS, knobs::Knob, progress};
 
 use crate::landform::{Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
@@ -350,6 +353,7 @@ impl Area {
 // ------------------------------------------------------------------ the cache
 
 static CACHE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+static MAKING: Mutex<()> = Mutex::new(());
 
 /// Where made planets' areas are kept: the folder set by `set_cache_dir` (the
 /// viewer sets one beside its saved games), else `ISOSTATE_GLOBE_CACHE` from
@@ -402,10 +406,29 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     if let Some(a) = read(&path) {
         return Ok(a);
     }
+    // one planet made at a time in a program: a second ask waits, and reads what the first kept
+    let _making = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(a) = read(&path) {
+        return Ok(a);
+    }
     let a = make(seed, &g.settings()?)?;
     // a folder that cannot be written to costs only the time: the area is made again next time
     let _ = write(&path, &a);
     Ok(a)
+}
+
+/// Keep `a` on disk as the area for island `seed` under the knobs `g` (a test
+/// keeps a small planet so in place of the full one).
+pub fn keep(seed: u64, g: &GlobeParams, a: &Area) -> Result<(), String> {
+    let path = cache_path(seed, g)?;
+    write(&path, a).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The small planet of the globe's own tests (the plates on 48 cells a side,
+/// the wear on 48, 72 and 96: seconds where the full planet takes a minute),
+/// for the core's and the viewer's tests to make and `keep` in the full one's place.
+pub fn small_planet() -> Settings {
+    Settings { n: 48, eras: 5, steps: 4, wear: isostate_globe::Wear { n_mid: 72, n_fine: 96, steps_coarse: 10, steps_mid: 4, steps_fine: 2, ..Default::default() }, ..Settings::default() }
 }
 
 /// Make the planet, wear it, find its played area and lay it flat.

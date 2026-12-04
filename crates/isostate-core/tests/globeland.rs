@@ -1,0 +1,146 @@
+//! A piece of a globe in place of the island (docs/rules/land.md, "Stage 5b:
+//! a piece of a globe"; `globeland.rs`).
+//!
+//! Off, the switch is nothing: the game's parameters do not name it, and the
+//! island is the island. On, a small planet's area (the plates on 48 cells a
+//! side, the wear on 48, 72 and 96, as the globe's own tests make it, kept on
+//! disk in place of the full planet) becomes the land: its water lines up as the
+//! core holds it, its frontier holds no town, road, rail, farm or works, and a
+//! game runs a few years on it with the books balanced. Played under the game's
+//! rules with six families and `globe=1`.
+#![allow(non_snake_case)]
+
+use isostate_core::globeland::{self, GlobeParams};
+use isostate_core::island::Island;
+use isostate_core::landwater::RiverEnd;
+use isostate_core::*;
+use isostate_globe::Settings;
+
+/// The game's rules on island `seed` with `globe=1`, its planet the small one,
+/// kept where the game looks for it.
+fn on_small_globe(seed: u64, landfall: bool) -> Params {
+    let dir = std::env::temp_dir().join(format!("isostate-globeland-test-{}", std::process::id()));
+    globeland::set_cache_dir(dir);
+    let mut P = default_params();
+    P.seed = seed;
+    P.n_families = 6;
+    if landfall {
+        landfall::set_start(&mut P, "landfall").unwrap();
+    }
+    Island::parse("globe=1").unwrap().set(&mut P).unwrap();
+    if !globeland::cached(seed, &P.land.globe) {
+        let a = globeland::make(seed, &globeland::small_planet()).expect("a played area on the small planet");
+        globeland::keep(seed, &P.land.globe, &a).unwrap();
+    }
+    P
+}
+
+#[test]
+fn off_the_switch_is_nothing() {
+    let P = default_params();
+    assert!(!P.land.globe.enabled && P.land.globe.off());
+    assert!(!serde_json::to_string(&P).unwrap().contains("globe"), "the switch is written out while it is off");
+    assert!(P.check().is_ok());
+    // on, it asks for the globe's map; the island's settings set both
+    let mut Q = default_params();
+    Q.land.globe.enabled = true;
+    assert!(Q.check().unwrap_err().contains("W=84 and H=120"));
+    let mut R = default_params();
+    let said = Island::parse("globe=1,rain=1.5,radius=500,people=60000").unwrap();
+    let read = said.set(&mut R).unwrap();
+    assert!(R.land.globe.enabled && (R.W, R.H) == (84, 120) && R.check().is_ok());
+    assert_eq!(R.land.globe.knobs.get("rain"), Some(&1.5));
+    assert_eq!(read, said);
+    assert_eq!(read.words(), "globe=1,radius=500,rain=1.5,people=60000");
+    assert_eq!(Island::parse(&read.words()).unwrap(), said);
+    // a knob without the globe, a knob out of its range, the island's hills on the globe: refused in words
+    assert!(Island::parse("radius=500").unwrap_err().contains("say globe=1"));
+    assert!(Island::parse("globe=1,radius=5000").unwrap().set(&mut default_params()).unwrap_err().contains("outside its range"));
+    assert!(Island::parse("globe=1,hills=1200").unwrap().set(&mut default_params()).unwrap_err().contains("does nothing on a piece of a globe"));
+    // every knob reachable by name, at its default the planet's settings as they come
+    for k in isostate_globe::KNOBS.iter() {
+        let g = GlobeParams { enabled: true, knobs: [(k.key.to_string(), k.default)].into_iter().collect() };
+        assert_eq!(g.settings().unwrap(), Settings::default(), "the knob {} at its default", k.key);
+    }
+}
+
+#[test]
+fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
+    for (seed, landfall) in [(1, false), (3, true)] {
+        let P = on_small_globe(seed, landfall);
+        let g = &P.land.globe;
+        // the area kept on disk reads back to the bit
+        let a = globeland::area(seed, g).unwrap();
+        assert_eq!(globeland::from_bytes(&globeland::to_bytes(&a)).as_ref(), Some(&a));
+        assert!(a.faults.is_empty(), "seed {seed}: the hand-over's water: {}", a.faults.join("; "));
+        let world = landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land);
+        let lf = world.landform.as_deref().unwrap();
+        let (W, H, N) = (world.W, world.H, world.W * world.H);
+        assert_eq!((W, H), (84, 120));
+        // the water lines up: every river falls to its end, and ends in the sea, a
+        // lake, a bigger river, or on the land where the planet's water goes no further
+        let node = |x: f32, y: f32| ((y * lf.fine as f32) as usize).min(lf.fh - 1) * lf.fw + ((x * lf.fine as f32) as usize).min(lf.fw - 1);
+        let mut on_land = 0;
+        for (k, r) in lf.rivers.iter().enumerate() {
+            for i in 1..r.level.len() {
+                assert!(r.level[i] <= r.level[i - 1] + 1e-3, "seed {seed}: river {k} rises at point {i}");
+            }
+            let (x, y) = (*r.x.last().unwrap(), *r.y.last().unwrap());
+            match r.end {
+                RiverEnd::Sea => assert!(lf.height[node(x, y)] <= 0.0 || lf.lake_id[node(x, y)] == 0, "seed {seed}: river {k} ends off the sea"),
+                RiverEnd::Lake(l) => assert!(l < lf.lakes.len()),
+                RiverEnd::River(m) => assert!(m < lf.rivers.len() && m != k),
+                RiverEnd::Land => on_land += 1,
+            }
+            let (mut cur, mut hops) = (k, 0);
+            while let RiverEnd::River(m) = lf.rivers[cur].end {
+                cur = m;
+                hops += 1;
+                assert!(hops <= lf.rivers.len(), "seed {seed}: the rivers below river {k} join in a ring");
+            }
+        }
+        // the cells' water runs downhill to the sea, a lake or an end, with no ring
+        for c in 0..N {
+            let (mut cur, mut hops) = (c, 0);
+            while world.land[cur] && world.down[cur] >= 0 {
+                cur = world.down[cur] as usize;
+                hops += 1;
+                assert!(hops <= N, "seed {seed}: the cells below {c} run in a ring");
+            }
+        }
+        // the frontier: the map's outermost ring, and nobody's
+        assert_eq!(lf.wild.len(), N);
+        for c in 0..N {
+            let edge = c % W == 0 || c / W == 0 || c % W == W - 1 || c / W == H - 1;
+            assert_eq!(lf.is_wild(c), edge);
+            if edge && world.land[c] {
+                assert!(world.fertility[c] == 0.0 && world.coal[c] == 0.0 && world.ore[c] == 0.0);
+            }
+        }
+        assert!(world.town_sites.iter().all(|&c| !lf.is_wild(c)));
+        assert!(lf.climate.as_ref().is_some_and(|m| m.temp_c.len() == N && (0..N).all(|c| m.coldest_c(c) <= m.warmest_c(c))));
+        eprintln!("seed {seed}: {} land cells, {} towns, {} river lines ({on_land} end on the land), {} lakes", world.land.iter().filter(|&&l| l).count(), world.town_sites.len(), lf.rivers.len(), lf.lakes.len());
+
+        // a few years of the game on it, the money checked every month
+        let mut P = P.clone();
+        P.end_year = Some(1754);
+        let mut sim = sim::start(&P, default_content());
+        assert!(sim.st.town_active.iter().any(|&a| a), "seed {seed}: no town at the start");
+        while sim.year <= sim.end_year {
+            sim::run_year(&mut sim).expect("the money check holds");
+        }
+        let st = &sim.st;
+        let lf = st.world.landform.as_deref().unwrap();
+        for c in (0..N).filter(|&c| lf.is_wild(c) && st.world.land[c]) {
+            assert!(st.road[c] == 0 && st.rail[c] == 0, "seed {seed}: a road or rail on the frontier at {c}");
+            assert_eq!(st.catch[c], -1, "seed {seed}: the frontier's cell {c} is in a town's market");
+            assert_eq!(st.land_use[c], land::USE_WILD, "seed {seed}: the frontier's cell {c} is used");
+        }
+        for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+            assert!(!lf.is_wild(st.town_node[t]), "seed {seed}: town {t} on the frontier");
+        }
+        for f in (0..st.F_count).filter(|&f| st.f_alive[f]) {
+            assert!(!lf.is_wild(st.f_cell[f]), "seed {seed}: works {f} on the frontier");
+        }
+    }
+}
