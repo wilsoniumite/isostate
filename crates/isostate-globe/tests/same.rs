@@ -84,5 +84,7 @@ fn no_islands_is_the_planet_before_them() {
 }
 
 /// Seed 1 of `small()`, made by the crate as it was before stage 3 (commit
-/// 8cbd81d, built on its own).
-const BEFORE_ISLANDS: u64 = 0x03d4_a7c6_fd21_4652;
+/// 8cbd81d, built on its own) with stage 4a's mended `grid.rs` put in it: the
+/// mend moves every reading near the cube's edges, and so every planet (the
+/// crate before the mend gave 0x03d4_a7c6_fd21_4652).
+const BEFORE_ISLANDS: u64 = 0x550a_7db9_4c3b_b8b0;
