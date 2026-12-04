@@ -331,6 +331,85 @@ and so did the peak. At landfall the colony's peak hardly moves (2002 to 2015
 under the ideas, 1998 to 2013 under the calendar): it is still filling its
 land when the ideas come.
 
+## Under the chain
+
+On 4 December 2026, after the strengths above and the bare living of
+[played.md](played.md) were written and committed, four builds were played
+alike, each with its own content built in (`sweep --content` does not reach
+the ideas of medicine, which `tree::content` lays from the built-in file):
+
+```bash
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 \
+    --standing --set people.played=true --set people.far_cost=true --out runs/chain
+```
+
+- **before**: the build before this piece (the calendar's first wave cut, the
+  bare living of the 1740s);
+- **the chain**: the strengths above, the old bare living;
+- **the bare living**: England about 1681, the old strengths;
+- **both**: this build.
+
+64 runs, none failed. With the people not played the gate's two sweeps are
+`main`'s (none of 1,261 facts settled and none of 1,243 at landfall differ).
+
+**Life at birth**, settled (years, the mean of the nine years round each year,
+the mean of islands 1 to 8), against England and Wales' period tables (the
+ONS's, both sexes, from 1841):
+
+| | 1750 | 1800 | 1850 | 1880 | 1900 | 1910 | 1930 | 1950 | 1970 | 2000 | 2020 | 2050 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 35.2 | 40.0 | 40.8 | 48.9 | 54.0 | 54.8 | 56.7 | 61.1 | 67.7 | 77.5 | 77.6 | 79.1 |
+| the chain | 35.2 | 40.0 | 40.8 | 50.7 | 58.1 | 59.1 | 61.4 | 63.9 | 68.6 | 78.9 | 79.1 | 80.6 |
+| the bare living | 32.6 | 38.0 | 39.2 | 46.9 | 50.9 | 51.5 | 56.2 | 62.5 | 69.7 | 75.0 | 73.9 | 76.0 |
+| both | 32.6 | 38.0 | 39.2 | 48.8 | 54.5 | 55.3 | 58.6 | 63.8 | 72.3 | 74.1 | 75.4 | 75.8 |
+| England and Wales | | | 40.5 | 43.8 | 45.9 | 52.0 | 59.3 | 67.9 | 71.7 | 77.8 | 80.8 | |
+
+**The plateau at 55 is gone.** Before, seven of the eight settled islands
+stood at 55.0 years (the median of 1915 to 1935), within half a year of it for
+24 to 50 years each between 1890 and 1960: the germ theory's step, known whole
+and fully fed. Under the chain the step is 59 to 63 and no island stands within
+half a year of 55 for more than a year. Under both mends the median is 56 to
+62, and the islands stand near 55 for 4 to 22 years, because they are poorer
+(below) and their food not full.
+
+**The overshoot of 1880 to 1910, measured.** Life at birth less England and
+Wales' own, the mean over the years 1880 to 1910:
+
+| | settled, mean [least..most island] | its largest single year | landfall, mean | its largest |
+|---|---|---|---|---|
+| before | 6.1 [3.8..7.7] | 9.5 | 2.9 | 6.6 |
+| the chain | 9.7 [5.6..11.8] | 13.7 | 4.7 | 10.6 |
+| the bare living | 3.4 [0.3..4.7] | 6.6 | 2.2 | 6.7 |
+| both | 6.7 [2.0..8.2] | 10.3 | 4.7 | 10.7 |
+
+The chain alone makes it some three and a half years worse, as it must: the
+germ theory now carries the whole fall from Farr's 49 to the table of 1930-32,
+and an island knows it by about 1890. The lower bare living takes most of that
+back; both together are half a year past before. England lived 45.9 years in
+1900 and the fed island of both lives 54.5. It is step 4's (the chain's costs,
+above).
+
+**After 1950** the chain lifts the late century: life in 2000 is 78.9 under it
+against England's 77.8, and 80.6 in 2050. Under both mends it is lower, 74.1 in
+2000 and 75.8 in 2050, because the islands of the lower bare living are poorer
+and the ideas act only as far as a town is fed (`strength x know x food`); see
+[births.md](births.md) for why.
+
+**People**, settled, over 1750 and in 2050 over 1900 (the mean of islands 1 to
+8; the bands are [standing.md](standing.md)'s):
+
+| | 1800 | 1850 | 1900 | peak | 2050 over 1900 |
+|---|---|---|---|---|---|
+| band | 1.35 to 1.60 | 2.5 to 3.1 | 4.5 to 5.5 | | 1.5 to 2.3 |
+| before | 1.27 | 2.10 | 4.21 | 1980, 1.05 million | 1.37 |
+| the chain | 1.27 | 2.10 | 4.37 | 1992, 1.21 million | 1.57 |
+| the bare living | 1.43 | 2.93 | 7.76 | 1990, 2.79 million | 1.87 |
+| both | 1.43 | 2.93 | 8.06 | 1988, 3.13 million | 2.01 |
+
+The chain moves nothing before the germ theory, then keeps more people: the
+peak comes twelve years later and 2050 over 1900 comes into its band. Children
+a woman do not move under it (3.90 and 3.91 in 1900).
+
 ## What worries me
 
 - **Three steps, not a slope.** History's life at birth rose steadily through

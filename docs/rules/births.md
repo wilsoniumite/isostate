@@ -201,6 +201,44 @@ or sailings and no parents' rule:
 The tables in full, island by island, the commands and a chart of island 7
 are in the notes of the piece (not in the repository).
 
+## On the still people's base
+
+On 4 December 2026, after `R0` 4.15 and `RISE` 0.40 were written and
+committed, the islands were played with `people.played` and `people.far_cost`
+on, under the old base and the new, each with the medicine of the chain and
+without (the command and the four builds are in [medicine.md](medicine.md),
+"Under the chain"). 64 runs, none failed. Settled, the mean of islands 1 to 8:
+
+| | over 1750, 1800 | 1850 | 1900 | children a woman 1800 / 1850 / 1900 | income a head 1900 / 1950 / 2000 |
+|---|---|---|---|---|---|
+| band | 1.35 to 1.60 | 2.5 to 3.1 | 4.5 to 5.5 | | |
+| the 1740s' base, the chain | 1.27 | 2.10 | 4.37 | 4.62 / 4.68 / 3.91 | 10.4 / 13.7 / 15.6 |
+| the still people, the chain (this build) | 1.43 | 2.93 | 8.06 | 5.50 / 5.62 / 4.98 | 8.2 / 8.9 / 3.4 |
+
+- **1800 and 1850 come into their bands, on all eight islands and six of
+  eight.** The first century now grows as England's censuses did.
+- **1900 is far past its band**: 8.1 times 1750 against 4.5 to 5.5. Children
+  a woman stay at 5.5 to 5.7 until the 1860s, where England's fell from near
+  six about 1816 to under five by the 1840s (Wrigley and Schofield 1981, from
+  memory and rounded). The rule has no such fall: its rise
+  rides income, which keeps rising, and its only fall is schooling, from the
+  1860s. `RISE` read over 1681 to the 1810s puts all of England's peak into
+  income's rise, and the island holds the peak for fifty years that England
+  held for ten.
+- **The island grows poor.** The people peak at 2.7 to 3.6 million in 1976 to
+  1995 (1.0 to 1.4 million on the old base), and income a head in 2000 is
+  about a fifth of the old base's (the real wage 1.0 against 5.6), a year of
+  dearth comes back to two islands before 1900, and
+  life at birth in 2000 is 74 where England's was 78, as the ideas of medicine
+  act only as far as a town is fed.
+- **As a ruler, not mended here.** With `RISE` at the old 0.25 and all else as
+  this build (played once, for information, nothing taken from it), people
+  over 1750 are 1.32, 2.38 and 5.47 in 1800, 1850 and 1900, and income a head
+  in 2000 is 12.0: the excess is mostly `RISE`'s. What the island lacks is
+  England's fall in births from 1816 to the 1840s, a fall with a cause (later
+  and fewer marriages, by Wrigley and Schofield's reading), not a smaller
+  number.
+
 ## What worries me
 
 - **The book's acts still finish the fall.** At the islands' incomes the

@@ -151,6 +151,15 @@ reading of Maddison): the mismatch of units people-1 named, not a thing to
 fit. The bare table, like the 1740s', holds London's and the towns' crowding,
 which the game adds again in its towns, so it is if anything a little high.
 
+**What it did, played** (4 December 2026, after the above was committed; the
+tables are in [births.md](births.md), "On the still people's base", and
+[medicine.md](medicine.md), "Under the chain"): life at birth on the settled
+island is 32.6 in 1750 and 38.0 in 1800 (before, 35.2 and 40.0), people over
+1750 come into their bands in 1800 and 1850, and
+1900 is far past its band (8.1 against 4.5 to 5.5), the island growing poor
+after. That is `RISE`'s more than the bare living's; it is a ruler, and nothing
+here was changed after it.
+
 ## What eight islands show
 
 ```bash
