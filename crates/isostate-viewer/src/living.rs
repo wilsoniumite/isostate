@@ -12,6 +12,12 @@
 //! slots it takes there. The showcase's land of biomes is its first reader
 //! (showcase/biomes.rs); reading the globe is handing it a spot's months.
 //!
+//! The wild animals are kept the same way (Lexi, 4 December 2026: "Add foxes, moose, and deer"):
+//! each says what climate it lives in, as a plant does, how many live to a square kilometre
+//! where they are most at home, which kinds of ground are their home in summer and in winter,
+//! and how many keep together. The showcase's Örnsköldsvik is their first reader
+//! (showcase/wilds.rs `animals`).
+//!
 //! The biome of a place is worked out by the globe's own rule
 //! (`biome_of`, the same as `isostate_globe::climate::classify` and
 //! `Biome::of`), kept here so that the viewer needs nothing of that crate
@@ -147,6 +153,58 @@ pub struct Plant {
     pub dry_months: Option<[f32; 2]>,
 }
 
+/// A wild animal of the catalogue.
+#[derive(Clone, Debug)]
+pub struct Animal {
+    pub name: String,
+    /// the model it is drawn as
+    pub form: isostate_gen::fauna::Form,
+    /// how many live to a square kilometre where they are most at home, the year's young with them
+    pub density: f32,
+    /// how far each kind of ground (`Site`, in its order) is its home, 0 to 1, in summer and in
+    /// winter (the place's winter: `Place::winter_at`)
+    pub summer: [f32; 6],
+    pub winter: [f32; 6],
+    /// in winter, the share of them left for each degree a spot is colder than the place's months
+    /// (sites.rs `cold_at`): the snow lies deeper on the heights and drives the deer and the moose
+    /// down to the valleys; 1 for those it does not
+    pub winter_cold: f32,
+    /// how many keep together, the least and the most, in summer and in winter
+    pub group: [u32; 2],
+    pub winter_group: [u32; 2],
+    /// in summer, a mother's young with her, at this size (1 grown), or none where they are not
+    /// drawn apart
+    pub young: Option<f32>,
+    /// what it asks of the climate, as a plant does (`Plant`)
+    pub coldest: Option<[f32; 2]>,
+    pub warmest: Option<[f32; 2]>,
+    pub growing: Option<[f32; 2]>,
+    pub wetness: Option<[f32; 2]>,
+    pub dry_months: Option<[f32; 2]>,
+}
+
+/// One drawn animal stands for this many that live there: drawn larger than the game's horses
+/// (showcase/wilds.rs `SHOWN`), as many as live would crowd the land.
+pub const DRAWN: f32 = 10.0;
+
+impl Animal {
+    /// How well a climate suits it, 0 to 1, as a plant's (`Plant::suits`).
+    pub fn suits(&self, c: &Climate) -> f32 {
+        within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
+    }
+
+    /// How far a kind of ground is its home in summer or in winter.
+    pub fn home(&self, site: Site, winter: bool) -> f32 {
+        if winter { self.winter[site.index()] } else { self.summer[site.index()] }
+    }
+
+    /// How many there are to a group, on the mean.
+    pub fn mean_group(&self, winter: bool) -> f32 {
+        let [a, b] = if winter { self.winter_group } else { self.group };
+        (a + b) as f32 * 0.5
+    }
+}
+
 /// A place: a climate, and the biome it stands for.
 #[derive(Clone, Debug)]
 pub struct Place {
@@ -162,9 +220,20 @@ pub struct Place {
     pub height: f32,
 }
 
+/// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
+/// winter coats and on their winter ground. At Örnsköldsvik from about the end of October to the
+/// start of April, as its snow lies on the low ground (terrain.wesl `biome_state`) give or take
+/// a fortnight: the deer and the fox change their coats ahead of the snow.
+pub const WINTER_BELOW: f32 = 2.0;
+
 impl Place {
     pub fn climate(&self) -> Climate {
         Climate::of(self.latitude, &self.temperature, &self.rain)
+    }
+
+    /// Whether the place is in its winter at a phase of the year (`WINTER_BELOW`).
+    pub fn winter_at(&self, phase: f32) -> bool {
+        self.temperature_at(phase) < WINTER_BELOW
     }
 
     /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
@@ -244,6 +313,7 @@ impl Leafing {
 pub struct Catalogue {
     pub plants: Vec<Plant>,
     pub places: Vec<Place>,
+    pub animals: Vec<Animal>,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +323,32 @@ struct File {
     plant: Vec<PlantRow>,
     #[serde(default)]
     place: Vec<PlaceRow>,
+    #[serde(default)]
+    animal: Vec<AnimalRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimalRow {
+    name: String,
+    form: String,
+    density: f32,
+    summer: std::collections::BTreeMap<String, f32>,
+    winter: std::collections::BTreeMap<String, f32>,
+    #[serde(default = "one")]
+    winter_cold: f32,
+    group: [u32; 2],
+    winter_group: [u32; 2],
+    young: Option<f32>,
+    coldest: Option<[f32; 2]>,
+    warmest: Option<[f32; 2]>,
+    growing: Option<[f32; 2]>,
+    wetness: Option<[f32; 2]>,
+    dry_months: Option<[f32; 2]>,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 #[derive(Deserialize)]
@@ -305,7 +401,44 @@ impl Catalogue {
             let biome = Biome::named(&p.biome).ok_or_else(|| format!("the place \"{}\" stands for \"{}\", which is none of the globe's biomes", p.name, p.biome))?;
             places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height });
         }
-        Ok(Catalogue { plants, places })
+        let mut animals = Vec::new();
+        for a in file.animal {
+            let form = isostate_gen::fauna::Form::named(&a.form).ok_or_else(|| format!("the animal \"{}\" is drawn as \"{}\", which is no form of fauna.rs", a.name, a.form))?;
+            let homes = |map: &std::collections::BTreeMap<String, f32>| -> Result<[f32; 6], String> {
+                let mut h = [0.0; 6];
+                for (site, &v) in map {
+                    let s = Site::named(site).ok_or_else(|| format!("the animal \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", a.name))?;
+                    if !(0.0..=1.0).contains(&v) {
+                        return Err(format!("the animal \"{}\" is at home on {site} by {v}: it is a share, 0 to 1", a.name));
+                    }
+                    h[s.index()] = v;
+                }
+                Ok(h)
+            };
+            let (summer, winter) = (homes(&a.summer)?, homes(&a.winter)?);
+            for (what, [lo, hi]) in [("group", a.group), ("winter_group", a.winter_group)] {
+                if lo == 0 || hi < lo {
+                    return Err(format!("the animal \"{}\" keeps in a {what} of {lo} to {hi}: at least one, and the least first", a.name));
+                }
+            }
+            animals.push(Animal {
+                name: a.name,
+                form,
+                density: a.density,
+                summer,
+                winter,
+                winter_cold: a.winter_cold,
+                group: a.group,
+                winter_group: a.winter_group,
+                young: a.young,
+                coldest: a.coldest,
+                warmest: a.warmest,
+                growing: a.growing,
+                wetness: a.wetness,
+                dry_months: a.dry_months,
+            });
+        }
+        Ok(Catalogue { plants, places, animals })
     }
 
     /// The catalogue the game has built in.
@@ -377,17 +510,20 @@ pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge.
     pub fn suits(&self, c: &Climate) -> f32 {
-        let limit = |range: Option<[f32; 2]>, v: f32, edge: f32| -> f32 {
-            let Some([lo, hi]) = range else { return 1.0 };
-            let ease = |d: f32| (d / edge + 1.0).clamp(0.0, 1.0);
-            ease(v - lo).min(ease(hi - v))
-        };
-        limit(self.coldest, c.coldest, EDGES.coldest)
-            * limit(self.warmest, c.warmest, EDGES.warmest)
-            * limit(self.growing, c.growing, EDGES.growing)
-            * limit(self.wetness, c.wetness, EDGES.wetness)
-            * limit(self.dry_months, c.dry_months, EDGES.dry_months)
+        within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
     }
+}
+
+/// How well a climate suits limits (coldest, warmest, growing, wetness and dry months, each the
+/// least and the most or none), 0 to 1: each limit eased over its edge (`EDGES`).
+fn within(limits: [Option<[f32; 2]>; 5], c: &Climate) -> f32 {
+    let limit = |range: Option<[f32; 2]>, v: f32, edge: f32| -> f32 {
+        let Some([lo, hi]) = range else { return 1.0 };
+        let ease = |d: f32| (d / edge + 1.0).clamp(0.0, 1.0);
+        ease(v - lo).min(ease(hi - v))
+    };
+    let [coldest, warmest, growing, wetness, dry_months] = limits;
+    limit(coldest, c.coldest, EDGES.coldest) * limit(warmest, c.warmest, EDGES.warmest) * limit(growing, c.growing, EDGES.growing) * limit(wetness, c.wetness, EDGES.wetness) * limit(dry_months, c.dry_months, EDGES.dry_months)
 }
 
 /// What a plant asks of a climate, worked out from its twelve months.

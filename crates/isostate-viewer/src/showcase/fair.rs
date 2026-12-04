@@ -44,7 +44,7 @@ pub const DISTRICTS: &[(&str, &[&str])] = &[
     ("Houses", &["cottages", "cottages-eras", "townhouses", "townhouses-eras", "terraces", "terraces-slope", "villas", "house-backs", "house-levels", "roofs"]),
     ("Streets and market places", &["street", "street-play", "street-far", "streets-", "market", "market-play"]),
     ("Landmarks, railway, bridges and fences", &["landmarks", "railway", "bridges", "fences"]),
-    ("Farms, pits, trees and heath", &["farmsteads", "pits", "trees", "woods", "heath", "flora"]),
+    ("Farms, pits, trees and heath", &["farmsteads", "pits", "trees", "woods", "heath", "flora", "fauna"]),
     ("What a seed changes", &["seeds-"]),
     ("The new forms after 1900", &["forms", "forms-"]),
     ("Works", &["works-"]),

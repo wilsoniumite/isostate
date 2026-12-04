@@ -645,6 +645,27 @@ rowan_bark = "#6f6658"
 rowan_berries = "#c8371f"
 juniper = "#3f5a44"
 
+[fauna]
+# The wild animals (isostate-gen's fauna.rs), which the showcase's
+# Örnsköldsvik keeps by its ground and its months (living.toml).
+# the moose: near black-brown, on long pale grey legs; a little greyer in
+# its thick winter coat; the bull's antlers bleached bone
+moose = "#3d2f24"
+moose_winter = "#4a3d33"
+moose_legs = "#9a9184"
+antler = "#c9b48f"
+# the roe deer: foxy red in summer, grey-brown in winter, and the pale
+# patch of its rump
+roe_deer = "#a5562e"
+roe_deer_winter = "#7d6a58"
+roe_rump = "#e8dcc4"
+# the red fox, a little paler and fuller in winter, its chest and the tip
+# of its brush white, its legs and the backs of its ears dark
+fox = "#c4622a"
+fox_winter = "#c97a45"
+fox_white = "#efe6d8"
+fox_dark = "#2b221c"
+
 [water]
 river = "#5d9fc4"
 # the wet bank either side of a river

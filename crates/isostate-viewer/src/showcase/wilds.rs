@@ -186,6 +186,105 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
     (model, counts, sites)
 }
 
+/// How far apart the spots are that a group of animals may stand on, in cells: half a cell, a
+/// square kilometre.
+pub const SPOT: f32 = 0.5;
+
+/// How much larger a real place's animals are drawn than the lab draws them (fauna.rs, the size of
+/// the game's horses): the trees among them are drawn far larger than life, and at the lab's size a
+/// moose was lost among the pines.
+pub const SHOWN: f32 = 1.5;
+
+/// A real place's animals at one time of year.
+#[derive(Default)]
+pub struct Herd {
+    /// all of them, built and standing on the ground
+    pub model: Model,
+    /// how many of each of the catalogue's animals are drawn, in its order
+    pub counts: Vec<usize>,
+    /// where each stands: which animal of the catalogue, and the spot
+    pub at: Vec<(usize, Vec2)>,
+}
+
+/// The wild animals of a real place's land, for its summer (the first) and its winter
+/// (`Place::winter_at`). Each spot of the land (`SPOT` apart, a little
+/// out of line) is given a group of each animal or none, by how many live to a square kilometre
+/// (`density`), how far its kind of ground is their home at that time of year, how far the climate
+/// suits them, and in winter how much colder the spot is than the place's months (`cold`, for the
+/// snow); one drawn for `DRAWN` that live. The groups stand together, all turned about the same
+/// way: in summer a mother and her young, smaller, or one alone, a male with antlers or a female;
+/// in winter the grown ones in their winter coats, the antlers shed. By numbers of the spot's own,
+/// so the same land keeps the same animals.
+pub fn animals(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, ground: &dyn Fn(f32, f32) -> f32, cold: &dyn Fn(f32, f32, Site) -> f32) -> [Herd; 2] {
+    use isostate_gen::fauna::{animal, Animal, Form};
+    let climate = cat.places[w.place].climate();
+    let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
+    let (nx, nz) = (((w.hi.x.ceil() - x0) / SPOT) as usize, ((w.hi.y.ceil() - z0) / SPOT) as usize);
+    let km2 = crate::island_map::CELL_KM2 as f32 * SPOT * SPOT;
+    [false, true].map(|winter| {
+        let mut herd = Herd { counts: vec![0; cat.animals.len()], ..Default::default() };
+        for (k, a) in cat.animals.iter().enumerate() {
+            let suits = a.suits(&climate);
+            if suits <= 0.0 {
+                continue;
+            }
+            let seed = 900 + w.place as i32 * 7 + k as i32 * 31 + if winter { 500 } else { 0 };
+            for j in 0..nz {
+                for i in 0..nx {
+                    let id = (j * nx + i) as i32;
+                    let coin = |q: i32| crate::world::hash2(id, q, seed);
+                    let x = x0 + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) * SPOT;
+                    let z = z0 + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) * SPOT;
+                    if !w.covers(x, z) {
+                        continue;
+                    }
+                    let Some(s) = site(x, z) else { continue };
+                    let snow = if winter { a.winter_cold.powf(cold(x, z, s).max(0.0)) } else { 1.0 };
+                    let groups = a.density * km2 * a.home(s, winter) * suits * snow / crate::living::DRAWN / a.mean_group(winter);
+                    if coin(3) >= groups {
+                        continue;
+                    }
+                    let [lo, hi] = if winter { a.winter_group } else { a.group };
+                    let n = (lo + (coin(4) * (hi - lo + 1) as f32) as u32).min(hi);
+                    let heading = coin(5) * std::f32::consts::TAU;
+                    // alone in summer, a male with his antlers half the time; with others, a mother
+                    let male = !winter && n == 1 && coin(6) < 0.5 && a.form != Form::Fox;
+                    for m in 0..n {
+                        let c = |q: i32| coin(100 + m as i32 * 10 + q);
+                        let (r, around) = if m == 0 { (0.0, 0.0) } else { (SHOWN * a.form.length() * (1.0 + 0.8 * c(1)), c(2) * std::f32::consts::TAU) };
+                        let (mx, mz) = (x + r * around.cos(), z + r * around.sin());
+                        if site(mx, mz).is_none() {
+                            continue;
+                        }
+                        let young = if winter || m == 0 { None } else { a.young };
+                        let size = SHOWN * young.unwrap_or(1.0) * (0.9 + 0.2 * c(3));
+                        let one = Animal { form: a.form, size, turn: heading + (c(4) - 0.5) * 1.2, head: if c(5) < 0.45 { 1.0 } else { 0.0 }, coat: if winter { 1.0 } else { 0.0 }, antlers: male, tint: c(6) };
+                        animal(&mut herd.model.solid, &Stand::level(Vec3::new(mx, ground(mx, mz), mz), 0.0), &one, pal);
+                        herd.counts[k] += 1;
+                        herd.at.push((k, Vec2::new(mx, mz)));
+                    }
+                }
+            }
+        }
+        herd
+    })
+}
+
+/// What lives on a real place's land, for its label: a line to each animal drawn there, how many
+/// in summer and in winter, after a line saying what one drawn stands for.
+pub fn what_lives(cat: &Catalogue, summer: &[usize], winter: &[usize]) -> Vec<String> {
+    let mut out = vec![format!("animals, one drawn for {}:", crate::living::DRAWN)];
+    for (i, a) in cat.animals.iter().enumerate() {
+        if summer[i] + winter[i] > 0 {
+            out.push(format!("{} {} in summer, {} in winter", a.name, summer[i], winter[i]));
+        }
+    }
+    if out.len() == 1 {
+        return Vec::new();
+    }
+    out
+}
+
 /// What a real place's land is, for its label: each kind of ground and its share of the land, the
 /// most first ("fresh 41%"), in a line.
 pub fn kinds_of_ground(sites: &[usize; 6]) -> String {
@@ -255,6 +354,64 @@ mod tests {
         }
         for name in ["oak and beech", "larch", "olive and holm oak", "palm"] {
             assert_eq!(n(name), 0, "{name}: {said:?}");
+        }
+    }
+
+    #[test]
+    fn ornskoldsvik_keeps_its_moose_deer_and_foxes_by_ground_and_season() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let w = &fair.wilds[0];
+        let place = &cat.places[w.place];
+        let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.height);
+        let [summer, winter] = animals(w, cat, &look.palette, &site, &ground, &cold);
+        let (_, _, sites) = plants(w, cat, &look.palette, &site, &ground);
+        let km2 = sites.iter().sum::<usize>() as f32 / (SLOTS * SLOTS) as f32 * crate::island_map::CELL_KM2 as f32;
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
+        let said = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
+        for h in [&summer, &winter] {
+            for name in ["moose", "roe deer", "fox"] {
+                // each as many as its density and the land say, give or take what of the land is
+                // less its home, and the drawn ones stand on land
+                let a = &cat.animals[k(name)];
+                let full = a.density * km2 / crate::living::DRAWN;
+                let n = h.counts[k(name)] as f32;
+                assert!(n > 0.25 * full && n < 1.1 * full, "{name}: {n} drawn, {full} at most: {}", said(h));
+            }
+            assert!(h.at.iter().all(|&(_, p)| site(p.x, p.y).is_some()));
+            assert_eq!(h.at.len(), h.counts.iter().sum::<usize>());
+        }
+        // the share of an animal's drawn ones on kinds of ground, and their mean cold
+        let on = |h: &Herd, name: &str, kinds: &[Site]| {
+            let mine: Vec<Vec2> = h.at.iter().filter(|&&(i, _)| i == k(name)).map(|&(_, p)| p).collect();
+            mine.iter().filter(|p| site(p.x, p.y).is_some_and(|s| kinds.contains(&s))).count() as f32 / mine.len() as f32
+        };
+        // the share of them on the heights, the land a degree and more colder than the town's
+        // months (150 m and more above it: a tenth of Örnsköldsvik's land)
+        let high = |h: &Herd, name: &str| {
+            let mine: Vec<f32> = h.at.iter().filter(|&&(i, _)| i == k(name)).map(|&(_, p)| cold(p.x, p.y, Site::Fresh)).collect();
+            mine.iter().filter(|&&c| c > 1.0).count() as f32 / mine.len() as f32
+        };
+        // the moose in the moist ground and the mires in summer, on the dry pine ground in winter
+        assert!(on(&summer, "moose", &[Site::Moist, Site::Wet]) > on(&winter, "moose", &[Site::Moist, Site::Wet]) + 0.04);
+        assert!(on(&winter, "moose", &[Site::Dry]) > on(&summer, "moose", &[Site::Dry]) + 0.04);
+        // and down off the heights in winter, where the snow lies deepest
+        for name in ["moose", "roe deer"] {
+            assert!(high(&winter, name) < 0.6 * high(&summer, name), "{name}: {} on the heights in winter, {} in summer", high(&winter, name), high(&summer, name));
+        }
+        assert_eq!(on(&winter, "roe deer", &[Site::Rock, Site::Wet]), 0.0);
+        // in summer some keep in groups, mothers with their young; the foxes alone
+        assert!(summer.counts[k("moose")] > summer.at.iter().filter(|&&(i, _)| i == k("moose")).count() / 2);
+        // a few to look at
+        for (name, h) in [("summer", &summer), ("winter", &winter)] {
+            let firsts: Vec<String> = cat.animals.iter().enumerate().filter_map(|(i, a)| h.at.iter().find(|&&(j, _)| j == i).map(|&(_, p)| format!("{} at {:.2},{:.2}", a.name, p.x, p.y))).collect();
+            eprintln!("{name}: {} on {km2:.0} km²; {}", said(h), firsts.join("; "));
         }
     }
 }

@@ -16,6 +16,7 @@ pub mod bridge;
 pub mod colour;
 pub mod farm;
 pub mod fence;
+pub mod fauna;
 pub mod flora;
 pub mod forms;
 pub mod hash;

@@ -38,6 +38,8 @@ pub enum Class {
     Structure,
     /// grown: held only to the grain of its level
     Plant,
+    /// alive and about (the wild animals): held only to the grain of its level, as a plant is
+    Animal,
 }
 
 /// One thing a generator made, for measuring and for the `scale` sheet.
@@ -343,6 +345,20 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
+/// The wild animals (fauna.rs): each grown, in summer with antlers and in winter without, and
+/// a moose calf.
+fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    use crate::fauna::{animal, Animal, Form};
+    let mut out = Vec::new();
+    for form in Form::ALL {
+        for (i, (size, coat, antlers)) in [(1.0, 0.0, true), (1.15, 1.0, false)].into_iter().enumerate() {
+            out.push(specimen(format!("{}, size {size}", form.name()), move |m, site| animal(&mut m.solid, site, &Animal { form, size, turn: i as f32, head: i as f32, coat, antlers, tint: 0.5 }, pal)));
+        }
+    }
+    out.push(specimen("moose calf", |m, site| animal(&mut m.solid, site, &Animal { form: Form::Moose, size: 0.65, turn: 0.4, head: 0.0, coat: 0.0, antlers: false, tint: 0.3 }, pal)));
+    out
+}
+
 fn pits(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     let mut out = Vec::new();
     for (kind, name) in [(PitKind::Coal, "colliery"), (PitKind::Ironstone, "iron mine"), (PitKind::Stone, "quarry"), (PitKind::Clay, "clay pit")] {
@@ -414,6 +430,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "hedgerow tree", class: Class::Plant, covers: &["trees::hedge_tree"], build: hedge_trees, levels: false },
     Entry { name: "bush", class: Class::Plant, covers: &["trees::bush"], build: bushes, levels: false },
     Entry { name: "wild plant", class: Class::Plant, covers: &["flora::plant"], build: wild_plants, levels: false },
+    Entry { name: "wild animal", class: Class::Animal, covers: &["fauna::animal"], build: wild_animals, levels: false },
     // the building forms after 1900 (forms::FORMS from its fifth line: the first four are the houses above)
     Entry { name: "form: semis 1919", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<4>, levels: true },
     Entry { name: "form: council pair", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<5>, levels: true },

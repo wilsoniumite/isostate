@@ -236,6 +236,23 @@ pub struct Flora {
     pub juniper: Colour,
 }
 
+/// The wild animals' coats (fauna.rs).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Fauna {
+    pub moose: Colour,
+    pub moose_winter: Colour,
+    pub moose_legs: Colour,
+    pub antler: Colour,
+    pub roe_deer: Colour,
+    pub roe_deer_winter: Colour,
+    pub roe_rump: Colour,
+    pub fox: Colour,
+    pub fox_winter: Colour,
+    pub fox_white: Colour,
+    pub fox_dark: Colour,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Foliage {
@@ -422,6 +439,7 @@ pub struct Palette {
     pub goods: Goods,
     pub foliage: Foliage,
     pub flora: Flora,
+    pub fauna: Fauna,
     pub water: Water,
     pub smoke: Smoke,
     pub rail: Rail,
@@ -438,7 +456,7 @@ const LOOK_FILE: &str = include_str!("../../isostate-viewer/assets/look.toml");
 impl Palette {
     /// The tables of the look file that are the palette's.
     pub const TABLES: &'static [&'static str] =
-        &["ground", "walls", "roofs", "thatch", "slate", "timber", "stone", "brick", "glass", "iron", "goods", "foliage", "flora", "water", "smoke", "rail", "bridges", "vehicles", "marks", "modern"];
+        &["ground", "walls", "roofs", "thatch", "slate", "timber", "stone", "brick", "glass", "iron", "goods", "foliage", "flora", "fauna", "water", "smoke", "rail", "bridges", "vehicles", "marks", "modern"];
 
     /// The walls of a shed in a works yard: brick of one sort or another, or stone.
     pub fn yard_shed_wall(&self, v: f32) -> Rgba {

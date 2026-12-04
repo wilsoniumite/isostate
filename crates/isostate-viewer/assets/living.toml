@@ -334,3 +334,82 @@ latitude = 63.3
 height = 107
 temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
 rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
+
+# ---- The wild animals ----
+#
+# Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
+# climate it lives in as a plant does (the same limits, above), and:
+#
+#   density       how many live to a square kilometre where they are most at
+#                 home, the year's young with them
+#   summer        how far each kind of ground is its home in summer, 0 to 1
+#                 (the kinds are the plants': rock, dry, fresh, moist, wet and
+#                 shore); a kind left out is none of its home
+#   winter        and in the place's winter (its months under 2 °C: living.rs
+#                 `WINTER_BELOW`)
+#   winter_cold   in winter, the share of them left for each degree a spot is
+#                 colder than the place's months: the higher the land, the
+#                 deeper and longer its snow (1 if it is left out)
+#   group         how many keep together in summer, the least and the most
+#   winter_group  and in winter
+#   young         in summer a mother's young go with her, at this size (1
+#                 grown); left out where they are not drawn
+#
+# `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
+# deer, fox). One drawn animal stands for ten that live there (living.rs
+# `DRAWN`): they are drawn larger than the game's horses, so as to be seen
+# among the trees, and as many as live would crowd the land.
+#
+# The densities are round numbers for the forests of central Norrland, from
+# what is generally written of them and not from a count read for this: about
+# a moose to the square kilometre once the year's calves are born (the stock
+# left after the autumn's hunt is a little under), fewer roe deer than in the
+# south of Sweden, as the snow lies long here, and a fox to two or three
+# square kilometres. Where they keep: the moose browses the birch, the willow
+# and the aspen of the moist ground in summer and wades into the mires and the
+# lakes' edges, and in winter eats the young Scots pines on the dry ground and
+# shelters under the spruce, down out of the deep snow; the roe deer keeps to
+# the edges, the meadows and the coast, where the snow lies least, and its
+# does and fawns of the summer gather into small herds in winter; the fox
+# hunts everywhere, along the shore most of all, and over the frozen mires for
+# voles in winter.
+
+[[animal]]
+name = "moose"
+form = "moose"
+density = 1.2
+summer = { rock = 0.2, dry = 0.5, fresh = 0.9, moist = 1.0, wet = 0.8, shore = 0.5 }
+winter = { rock = 0.1, dry = 0.8, fresh = 1.0, moist = 0.6, wet = 0.3, shore = 0.2 }
+winter_cold = 0.35
+# a cow and her calf or two; a bull keeps alone
+group = [1, 3]
+winter_group = [1, 4]
+young = 0.65
+coldest = [-35, 1]
+warmest = [10, 20]
+
+[[animal]]
+name = "roe deer"
+form = "roe deer"
+density = 1.5
+summer = { rock = 0.1, dry = 0.4, fresh = 0.8, moist = 0.7, wet = 0.2, shore = 1.0 }
+winter = { dry = 0.5, fresh = 0.8, moist = 0.4, shore = 1.0 }
+winter_cold = 0.3
+# a doe and her fawn or two
+group = [1, 3]
+winter_group = [2, 6]
+young = 0.6
+coldest = [-12, 10]
+warmest = [12, 26]
+
+[[animal]]
+name = "fox"
+form = "fox"
+density = 0.4
+summer = { rock = 0.5, dry = 0.8, fresh = 0.8, moist = 0.7, wet = 0.5, shore = 1.0 }
+winter = { rock = 0.4, dry = 0.8, fresh = 0.8, moist = 0.8, wet = 0.8, shore = 1.0 }
+# alone: its cubs keep to the den
+group = [1, 1]
+winter_group = [1, 1]
+coldest = [-40, 25]
+warmest = [4, 32]
