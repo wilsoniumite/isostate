@@ -192,7 +192,12 @@ cover, the lorries' share of the hauling, and last year's prices and spending.
 (the least of 20 tries at each of 13 islands and years, on a machine shared
 with three other builds; the means 2.2 to 3.5 ms). It is about 25 goods' worth
 of logit a square, one exponential each, so no tabulation by town, path and
-yield was needed. The month's hook is a sum over towns and needs.
+yield was needed. The month's hook is a sum over towns and needs. With the
+journey at the motor's speed `far::reckon` costs what it did (settled island 7
+in 1900, 1950 and 2000: least of 20, 6.4 to 6.9 ms against main's 6.5 to 6.7
+on the same busy machine); the journey's paths (`far::journey_paths`) are one
+pass over each town's tree of paths a year, as the year's traffic makes, and
+were not timed apart.
 
 ## Where it is read (S4b)
 
