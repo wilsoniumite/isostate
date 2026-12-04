@@ -1,7 +1,9 @@
 //! The far cost (docs/rules/far-cost.md) square by square, for the tables on
 //! its page: one run under the game's rules with six families and
 //! `people.far_cost` on, and at the turn of each year asked for a line for
-//! every land square a town works.
+//! every land square a town works. Since S4b the rule is read with the switch
+//! on, so the island is the one played with the far cost, and the bids and the
+//! wild's are those the land rule shared the year's land by.
 //!
 //!     cargo run --profile work -p isostate-core --example far_table -- SEED OUT.csv
 //!         --years 1760,1800 [--start settled|landfall] [--set key=value]...
@@ -119,7 +121,7 @@ fn main() {
             for s in 0..NS {
                 line += &format!(",{:.6e}", st.bids[(s, c)]);
             }
-            line += &format!(",{:.6e}", Pr.land_fixed_cost * st.wbar[t].max(1e-6));
+            line += &format!(",{:.6e}", Pr.land_fixed_cost * st.wbar[t].max(1e-6) * (1.0 + st.far.c[c]));
             for s in 0..=NS {
                 line += &format!(",{:.4}", st.lam[(s, c)]);
             }

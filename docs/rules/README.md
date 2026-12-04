@@ -932,9 +932,12 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   "The hands that come with a district", `people.carry_hands`.
 - **the far cost**: once a year, how much dearer the household's basket is on
   each land square than in its town, every good the square does not yield
-  carted out to it. Off; a reading that nothing reads yet. At Landfall in 1760
-  it would thin the hands 40 to 80 km out by about a third and turn no square
-  wild. [far-cost.md](far-cost.md), `people.far_cost`.
+  carted out to it and services, building work and care gone for at the wage;
+  a hand there does `1/(1 + c)` of a hand's work in the hiring, the land's bids,
+  the wild's and the pits', and the frontier's free land is weighed by it in
+  place of a radius. Off. In the colony it is too small to shape the band; after
+  1900 it is large close to the towns, since the core knows nothing of the motor
+  car. [far-cost.md](far-cost.md), `people.far_cost`.
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
