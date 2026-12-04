@@ -259,6 +259,8 @@ fn joins(g: &Ground, l: &NewLand, rb: &Ribbons, of_line: &[usize]) {
             }
             End::Lake(_) => at.push((1, total)),
             End::River(_) => at.push((3, total)),
+            // a river that ends on the land has no join to measure
+            End::Land => {}
         }
         // a river that leaves a lake begins at its outlet
         if l.lakes.iter().any(|lk| Vec2::new(lk.outlet.0, lk.outlet.1).distance(rv.pts[0]) < 0.15) {
