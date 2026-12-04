@@ -1,15 +1,13 @@
-//! The far cost (docs/rules/far-cost.md), read: with `people.far_cost` on, a
-//! hand on a land square does `1/(1 + c)` of a hand's work there, the money
-//! check holds every month, `frontier.reach` is read nowhere, and `c` is
-//! reckoned at or above nothing and taken apart by good sums to it. With it
-//! off its state stays empty.
+//! The far cost (docs/rules/far-cost.md), read: with `people.far_cost` on, as
+//! it is in the game's rules since 4 December 2026, a hand on a land square
+//! does `1/(1 + c)` of a hand's work there, the money check holds every month,
+//! and `c` is reckoned at or above nothing and taken apart by good sums to it.
+//! With it off its state stays empty.
 //!
 //! The runs are played under the game's rules with six families, with the
 //! switch set by name, and seed 3. The tests lean on no island's history:
 //! each sets one island against itself, or a reading against its own sum.
 #![allow(non_snake_case)]
-
-use std::fmt::Write as _;
 
 use isostate_core::*;
 
@@ -23,37 +21,6 @@ fn params(seed: u64, start: &str, on: bool) -> Params {
     P
 }
 
-/// 64-bit FNV-1a over what is written to it.
-struct Fnv(u64);
-
-impl std::fmt::Write for Fnv {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        for b in s.bytes() {
-            self.0 ^= b as u64;
-            self.0 = self.0.wrapping_mul(0x100000001b3);
-        }
-        Ok(())
-    }
-}
-
-/// Every array of the state, hashed as `Debug` writes it (every number to the
-/// digit that tells it from its neighbours). The series are hashed by their
-/// names and numbers in the order they were added, since their index is a map
-/// whose order `Debug` does not keep; and the books' note of the seconds spent
-/// keeping them, a reading of the clock, is left out.
-fn hash(st: &mut state::State) -> u64 {
-    let series = std::mem::take(&mut st.series);
-    let seconds = std::mem::take(&mut st.acct.seconds);
-    let mut h = Fnv(0xcbf29ce484222325);
-    write!(h, "{st:?}").unwrap();
-    for (name, data) in series.names.iter().zip(&series.data) {
-        write!(h, "{name}{data:?}").unwrap();
-    }
-    st.series = series;
-    st.acct.seconds = seconds;
-    h.0
-}
-
 /// A year played a month at a time, the money checked every month.
 fn play_year(sim: &mut sim::Sim) {
     assert!(sim.check_money);
@@ -64,19 +31,15 @@ fn play_year(sim: &mut sim::Sim) {
 }
 
 #[test]
-fn the_switch_is_off_and_unnamed_in_the_games_rules() {
+fn the_switch_is_on_in_the_games_rules_on_both_starts() {
     let P = default_params();
-    assert!(!P.people.far_cost);
+    assert!(P.people.far_cost);
     let mut L = default_params();
     landfall::set_start(&mut L, "landfall").unwrap();
-    assert!(!L.people.far_cost, "landfall leaves it off");
-    for p in [&P, &L] {
-        let j = serde_json::to_string(p).unwrap();
-        assert!(!j.contains("far_cost"), "the parameters name the switch while it is off");
-    }
-    let on = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("true")).unwrap();
-    assert!(on.people.far_cost);
-    assert!(serde_json::to_string(&on).unwrap().contains("\"far_cost\":true"));
+    assert!(L.people.far_cost, "landfall leaves it on");
+    let off = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("false")).unwrap();
+    assert!(!off.people.far_cost);
+    assert!(serde_json::to_string(&off).unwrap().contains("\"far_cost\":false"));
 }
 
 /// The month's hiring, read: from one state, a month with `c` as reckoned and
@@ -125,25 +88,6 @@ fn a_hand_does_one_over_one_plus_c_of_a_hands_work_at_landfall() {
     a_hand_does_less_work("landfall");
 }
 
-/// With the rule on, the frontier's radius is read nowhere: an island with
-/// `frontier.reach` set to no number plays as the island with it at 20. (At
-/// landfall, where the frontier's rule is on; with the far cost off the same
-/// change moves the island, which shows the test can see it.)
-#[test]
-fn the_frontiers_reach_is_read_nowhere_with_the_far_cost_on() {
-    let run = |on: bool, reach: f64| {
-        let mut P = params(3, "landfall", on);
-        P.frontier.reach = reach;
-        let mut sim = sim::start(&P, default_content());
-        while sim.year <= sim.end_year {
-            play_year(&mut sim);
-        }
-        hash(&mut sim.st)
-    };
-    assert_eq!(run(true, 20.0), run(true, f64::NAN), "the far cost read the frontier's reach");
-    assert_ne!(run(false, 20.0), run(false, 3.0), "the frontier's reach moves nothing even with the far cost off");
-}
-
 /// `c`, read: reckoned on the land the towns work, never below nothing, and
 /// its parts sum to it; the money check holds every month of three years.
 fn the_reading(start: &str) {
@@ -177,6 +121,21 @@ fn the_reading(start: &str) {
         assert!((sum - want).abs() <= 1e-9 * want.max(1.0), "{start}: square {c}: parts {sum} for c {want}");
         assert_eq!(far::at(st, C, P, c, &y).to_bits(), want.to_bits());
     }
+
+    // the facts: the far cost at 20 path units, taken apart by good, sums to its
+    // mean; the far hands' share is a share, and none of the switch off
+    let y = st.far.year;
+    let r = sim::finish(on.clone());
+    let facts = far::facts(&r);
+    let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2);
+    let c20 = get(&format!("far_cost_20_{y}")).unwrap_or_else(|| panic!("{start}: no far_cost_20_{y}"));
+    let parts: f64 = facts.iter().filter(|f| f.0 != format!("far_cost_20_{y}")).map(|f| f.2).sum();
+    assert!(c20 > 0.0 && (parts - c20).abs() <= 1e-9 * c20.max(1.0), "{start}: parts {parts} for {c20}");
+    let k = r.state.series.index["far_hands_share"];
+    let xs = &r.state.series.data[k];
+    assert!(xs.iter().all(|&x| (0.0..=1.0).contains(&x)), "{start}: far hands' share out of bounds");
+    let off = sim::finish(off);
+    assert!(far::facts(&off).is_empty() && !off.state.series.index.contains_key("far_hands_share"));
 }
 
 #[test]

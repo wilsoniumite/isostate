@@ -83,16 +83,10 @@ pub const FIXED_AT_START: &[&str] = &[
     "linked",
     // (its series are made with the record; its dials may be turned)
     "pay.watch",
-    // (the people's ages: their series are made with the record, and their rows at the start)
-    "ages.watch",
     // (the state's purse: its treasury and its book are kept from the start; its chips may be set)
     "state.enabled",
     // (the start, settled or landfall: the island's towns are placed when it is made)
     "start",
-    // (the people kept by age: their rows are made before the warm-up, docs/rules/played.md)
-    "people.played",
-    // (with the people played, who works counts the hands by age from the start, or keeps the seam)
-    "who_works.keep_seam",
 ];
 
 /// Every rule's own switch, by the dotted name `--set` takes: `enabled` where
@@ -118,12 +112,10 @@ pub const SWITCHES: &[&str] = &[
     "accounts.enabled",
     "roads.enabled",
     "longrun.enabled",
-    "transition.enabled",
     "gauges.enabled",
     "owners.enabled",
     "tasks.enabled",
     "woods.enabled",
-    "who_works.enabled",
     "pace.enabled",
     "frontier.enabled",
     "immigration.enabled",
@@ -150,10 +142,11 @@ pub const SWITCHES: &[&str] = &[
 /// tried a third time from 1905, after island 7 finds its first machine.
 /// The woods' rule (`woods.enabled`, docs/rules/woods.md) joined both on
 /// night/g-woods-managed and came through as they did. Who works by age
-/// (`who_works.enabled`, docs/rules/who-works.md) joined both on
-/// night/g-who-works: it acts only from 1901, so the trial to 1790 throws it
-/// where it does nothing; thrown on after 1900 it counts from the next year's
-/// end, and thrown off the hands are half the people from the next month.
+/// (`who_works.enabled`) joined both on night/g-who-works and left them on
+/// 4 December 2026, when the hands came to be counted by age from 1750
+/// wherever the game's people are on (docs/rules/who-works.md); so did the
+/// transition (`transition.enabled`), whose rule went. Since then
+/// `people.enabled` thrown on takes the rows up again (docs/rules/played.md).
 /// Pace (`pace.enabled`, docs/rules/pace.md) joined both on night/g-timber-check,
 /// when it was switched on: it too acts only from 1901, and thrown either way
 /// after it only changes the share of the plant still to come that the works
@@ -179,12 +172,10 @@ pub const SWITCHABLE: &[&str] = &[
     "canals.enabled",
     "roads.enabled",
     "longrun.enabled",
-    "transition.enabled",
     "gauges.enabled",
     "owners.enabled",
     "tasks.enabled",
     "woods.enabled",
-    "who_works.enabled",
     "pace.enabled",
     "frontier.enabled",
     "immigration.enabled",

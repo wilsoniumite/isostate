@@ -10,8 +10,9 @@
 //! `haulage.wear`), the crossings and the state's purse, all as the game has
 //! them on 26 November 2026. What it checks holds on any island's history
 //! (a run against another run, the books, the money, what a works leaves),
-//! but for one thing: that island 7 has a trunk road open by 1935 (it has
-//! 148 km in 1930 under these rules).
+//! but for one thing: that island 7 has a trunk road open by 1965 (it had
+//! 148 km in 1930 under these rules on 26 November 2026, and its first in the
+//! 1940s once the people were kept by age, 4 December 2026).
 #![allow(non_snake_case)]
 
 use isostate_core::highways::{self, HighwayParams, NOT};
@@ -38,7 +39,9 @@ fn island(on: bool, end: i64) -> Sim {
 /// The switches are on under the game's rules, and, off, left out of the
 /// parameters' file. Island 7 to the end of 1909 is the same island with
 /// them on and off, to the bit (the first trunk road is put in hand at the end
-/// of 1909 at the soonest). On from there to 1935: money is conserved every
+/// of 1909 at the soonest). On from there to 1965 (1935 until 4 December 2026,
+/// when the people came to be kept by age on the 1740s' bare living and island
+/// 7's first trunk road came later): money is conserved every
 /// month and the books balance every year; a trunk road is open; every square
 /// of one is land with a made road or better; no link of a trunk road between
 /// two of its squares fords or ferries; a works that opened has given back its
@@ -55,7 +58,7 @@ fn island_7_stands_to_1909_and_the_state_builds_after() {
     assert_eq!(highways::TRUNK_FROM, 1909);
     let (mut on, off) = std::thread::scope(|s| {
         let a = s.spawn(|| {
-            let mut sim = island(true, 1935);
+            let mut sim = island(true, 1965);
             while sim.year <= 1909 {
                 sim::run_year(&mut sim).expect("money is conserved every month");
             }
@@ -92,10 +95,10 @@ fn island_7_stands_to_1909_and_the_state_builds_after() {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
     }
     let open: Vec<usize> = (0..st.N).filter(|&c| st.hw.trunk[c] != NOT).collect();
-    assert!(!open.is_empty(), "island 7 has a trunk road by 1935");
+    assert!(!open.is_empty(), "island 7 has a trunk road by 1965");
     for &c in &open {
         assert!(st.world.land[c] && st.road[c] >= 2, "square {c}: a trunk road on {} with road {}", if st.world.land[c] { "land" } else { "water" }, st.road[c]);
-        assert!(st.hw.trunk[c] >= 1909 && st.hw.trunk[c] <= 1935);
+        assert!(st.hw.trunk[c] >= 1909 && st.hw.trunk[c] <= 1965);
     }
     let W = st.world.W;
     for r in &st.hw.routes {

@@ -96,7 +96,7 @@ fn main() {
             let towns: Vec<String> = act.iter().map(|&t| format!("{:.2}/{:.0}/{:.0}", st.wage[t], st.pop[t] / 1e3, st.hh_cash[t] / 1e3)).collect();
             println!("        wage/people/cash: {}", towns.join(" "));
             for &t in &act {
-                let (work, have) = (st.month_stats.employment[t], P.participation * st.pop[t]);
+                let (work, have) = (st.month_stats.employment[t], who_works::hands(st, &P, t));
                 if work > 1.2 * have {
                     let mut hands = vec![0.0; C.NS];
                     for u in (0..st.ex_cell.len()).filter(|&u| st.ex_town[u] == t) {

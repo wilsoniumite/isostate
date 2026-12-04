@@ -23,6 +23,11 @@ use isostate_core::*;
 
 const END: i64 = 1925;
 
+/// The end of the runs that wait for the hoist on the land: 1945. (1925, as the
+/// rest, until 4 December 2026, when the people came to be kept by age on the
+/// 1740s' bare living and island 7's first century grew slower.)
+const LAND_END: i64 = 1945;
+
 fn params(on: bool) -> Params {
     let mut P = default_params();
     P.seed = 7;
@@ -292,7 +297,7 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
     })
 }
 
-/// The land ("On the land"), on island 7 to 1925 with `tasks.enabled` on and
+/// The land ("On the land"), on island 7 to 1945 (`LAND_END`) with `tasks.enabled` on and
 /// `tasks.land` set by name. With no use reaching any land sector (every
 /// use's sectors cleared in code) the run is the run with `tasks.land` off,
 /// to the last digit; with the hoist at the pits it is not. In the run with
@@ -303,9 +308,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
 /// machine (with the content after 1900 the cutter takes the pits from it in
 /// the 1920s and the tractor the fields: tests/land_century.rs).
 #[test]
-fn island_7_to_1925_on_the_land() {
+fn island_7_to_1945_on_the_land() {
     let land = |on: bool| {
         let mut P = params(true);
+        P.end_year = Some(LAND_END);
         P.tasks.land = on;
         P.tree.stage = 1;
         P
@@ -332,7 +338,7 @@ fn island_7_to_1925_on_the_land() {
                 }
             }
         }
-        assert!(most > 0.0, "no pit came to hold any of its hauling by {END}");
+        assert!(most > 0.0, "no pit came to hold any of its hauling by {LAND_END}");
         save::check(&s)
     });
     let P = land(true);
@@ -435,6 +441,7 @@ fn no_station_no_drive() {
 /// game's rules switched on on 26 November 2026: with the station's charge from
 /// 1901 the old island 7 goes down another path and does not find both by then.
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn machines_work_once_they_stand() {
     let mut P = params(true);
     P.land = Default::default();
@@ -500,6 +507,7 @@ fn machines_work_once_they_stand() {
 #[test]
 fn starved_of_plant_nothing_is_held() {
     let mut P = params(true);
+    P.end_year = Some(LAND_END);
     P.tree.stage = 1;
     let mut s = sim::start(&P, content(&P));
     let (mut most_auto, mut most_land): (f64, f64) = (0.0, 0.0);
@@ -588,6 +596,7 @@ fn computing_stands_behind_its_switch() {
 /// a later rule that stopped island 7 finding it by then breaks the test, and
 /// the test says so.
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn computing_off_is_off_and_on_stays_in_reach() {
     const TO: i64 = 1975;
     // played with the office machines off (`tasks.office_machines`, found from
