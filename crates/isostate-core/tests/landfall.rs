@@ -93,7 +93,7 @@ fn a_landfall_run_settles_its_people_and_its_settlers_by_age() {
         let st = &sim.st;
         // the ages are reckoned with the settlers in them, and add up to the people
         let people: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.pop[t]).sum();
-        let rows: f64 = st.ages.rows.iter().map(|r| r.iter().sum::<f64>()).sum();
+        let rows: f64 = (0..st.ages.len()).map(|t| st.ages.row(t).unwrap().iter().sum::<f64>()).sum();
         assert!((rows - people).abs() < 1e-6 * people, "{}: the ages hold {rows}, the towns {people}", sim.year - 1);
         assert!(st.frontier.free.iter().chain(&st.frontier.lifted).all(|&f| (0.0..=1.0).contains(&f)));
     }
