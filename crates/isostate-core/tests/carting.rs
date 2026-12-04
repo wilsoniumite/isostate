@@ -160,3 +160,38 @@ fn carters_taken_on_by_degrees_do_not_set_the_wage_flipping() {
     assert!(now < 0.15 * was, "{now:.4} of town-months have the wage move by half or more, against {was:.4} at once");
     assert!(now <= port + 0.005, "{now:.4} with carters against {port:.4} without");
 }
+
+#[test]
+fn with_the_games_people_off_the_carters_are_a_share_of_an_old_countrys_hands() {
+    // With the game's people off no ages are kept and no hands are counted by age
+    // (no `work_hands` series): a town's hands are an old country's share of its
+    // people (`who_works::hands`), and the carters' two shares of the hands are
+    // read over those. Played under the game's rules with `people.enabled` off by
+    // name, carting and the books on (the books for the carters between towns);
+    // island 3 to 1760. The case leans on no island's history: only that carters
+    // and books are kept.
+    let mut P = params(true, CartingParams::game().labor, 1760);
+    P.people.enabled = false;
+    assert!(P.accounts.enabled);
+    let mut s = sim::start(&P, default_content());
+    let mut g = isostate_core::facts::Gathered::default();
+    while s.year <= s.end_year {
+        isostate_core::facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");
+    }
+    let r = sim::finish(s);
+    assert!(!r.state.series.index.contains_key("work_hands"), "no hands are counted by age with the people off");
+    let f = isostate_core::facts::stylised_facts(&r, &g, 0.0);
+    let old = isostate_core::who_works::old_country(&P);
+    let y0 = r.content.start_year;
+    let warm = P.warmup_years.max(0) as usize;
+    for y in [1750, 1760] {
+        let share = f.get(&format!("carters_share_of_hands_{y}")).unwrap_or_else(|| panic!("{y}: the carters' share of hands is a number"));
+        let carters = r.state.cart_years[warm + (y - y0) as usize].1 / 12.0;
+        let want = carters / (old * annual(series(&r, "pop"), y0, y));
+        println!("{y}: carters {share:.4} of an old country's hands");
+        assert!(share > 0.0 && share < 1.0, "{y}: {share}");
+        assert!((share / want - 1.0).abs() < 1e-12, "{y}: {share} against {want}");
+        let between = f.get(&format!("carters_between_towns_share_of_hands_{y}")).unwrap_or_else(|| panic!("{y}: the carters between towns are a number"));
+        assert!(between > 0.0 && between < share, "{y}: between towns {between}, all {share}");
+    }
+}

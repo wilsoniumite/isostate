@@ -695,8 +695,9 @@ or under the port, and are left as measured.
 
 ## Tests
 
-`tests/people.rs`: the rate's shape (zero at `y_still`, rising, flattening,
-under its ceiling, a doubling of income worth less than a third of a point);
+`tests/people.rs`: how far income lifts births (`births::inc`: nothing at
+`y_still`, below nothing under it, rising with income, by less each time,
+never to one);
 crowding and dearth; the probe's district of four cells and 363 people
 refused; sixty years with six families run twice, with money conserved every
 month, the two runs the same bit for bit, every founding on a district of

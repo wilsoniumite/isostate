@@ -83,9 +83,17 @@ series `ages_children` and the facts `ages_children_Y` at 1800, 1850, 1900,
 ## Its numbers
 
 Each was read once from its source by piece people-1 (3 December 2026),
-before any island was played under the rule, and chosen again with its source
-for the game on 4 December 2026 (S6), written here before any island was
-played under them.
+before any island was played under the rule. The bare living (`R0` 3.82 and
+the hazards) and `RISE` 0.25 were then played: in people-1's sweep and others
+on 3 and 4 December, and as "the chain" of [medicine.md](medicine.md), "Under
+the chain". On 4 December 2026 the piece "the hazards read again" read both
+again at England about 1681 ("The still people", below), and that reading was
+played too. The game's move (S6) took the 1740s' reading for the game after
+both had been played, because under the still people's reading births had no
+answer to the real wage and the island grew far past its bands after 1816
+([played.md](played.md), "Why the 1740s and not a people that stood still").
+So the reading is a source's, not fitted to a band; the choice between the two
+readings was made after seeing both played.
 
 | name | value | source |
 |---|---|---|
@@ -204,7 +212,7 @@ without (the command and the four builds are in [medicine.md](medicine.md),
 |---|---|---|---|---|---|
 | band | 1.35 to 1.60 | 2.5 to 3.1 | 4.5 to 5.5 | | |
 | the 1740s' base, the chain | 1.27 | 2.10 | 4.37 | 4.62 / 4.68 / 3.91 | 10.4 / 13.7 / 15.6 |
-| the still people, the chain (this build) | 1.43 | 2.93 | 8.06 | 5.50 / 5.62 / 4.98 | 8.2 / 8.9 / 3.4 |
+| the still people, the chain (the piece's build, not taken) | 1.43 | 2.93 | 8.06 | 5.50 / 5.62 / 4.98 | 8.2 / 8.9 / 3.4 |
 
 - **1800 and 1850 come into their bands, on all eight islands and six of
   eight.** The first century now grows as England's censuses did.
@@ -222,8 +230,8 @@ without (the command and the four builds are in [medicine.md](medicine.md),
   dearth comes back to two islands before 1900, and
   life at birth in 2000 is 74 where England's was 78, as the ideas of medicine
   act only as far as a town is fed.
-- **As a ruler, not mended here.** With `RISE` at the old 0.25 and all else as
-  this build (played once, for information, nothing taken from it), people
+- **As a ruler, not mended here.** With `RISE` at 0.25 (the game's) and all else as
+  the still people's build (played once, for information, nothing taken from it), people
   over 1750 are 1.32, 2.38 and 5.47 in 1800, 1850 and 1900, and income a head
   in 2000 is 12.0: the excess is mostly `RISE`'s. What the island lacks is
   England's fall in births from 1816 to the 1840s, a fall with a cause (later

@@ -316,9 +316,9 @@ pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize],
 /// (`frontier::free_shares`), where the rule is read: the farm's hiring factor
 /// there, `(1 + c)^(-1/alpha)`, the hands a farm would put on the square
 /// against one in town where a hand does `1/(1 + c)` of a hand's work (the
-/// land's bid over the wild's falls by the same factor). It takes the place of
-/// the frontier's radius (`frontier.reach`), which is then read nowhere. None
-/// where the rule is not read.
+/// land's bid over the wild's falls by the same factor). It took the place of
+/// the frontier's radius, a setting that went on 4 December 2026. None where
+/// the rule is not read.
 pub fn free_weight(st: &State, P: &Params, cell: usize) -> Option<f64> {
     let c = read(st, P)?;
     let a = if st.far.farm_alpha > 0.0 { st.far.farm_alpha } else { return Some(1.0) };
@@ -607,8 +607,9 @@ pub fn parts_away(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool], 
 pub const FAR: f64 = 20.0;
 
 /// The rule's series while the switch is on: the share of the land's hands
-/// (each square's hands of the month, town ground left out) working beyond
-/// `FAR` path units of their market.
+/// (each square's land hands as the year's turn set them, `cell_labor`, so one
+/// figure for all twelve months; town ground left out) working beyond `FAR`
+/// path units of their market.
 pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
     if P.people.far_cost {
         reg.add("far_hands_share", "Land hands beyond 20 path units of their market", "people", "share", n_months);

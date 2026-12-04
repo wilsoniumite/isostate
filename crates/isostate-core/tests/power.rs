@@ -139,9 +139,9 @@ fn at_stage_one_the_island_is_the_island_as_it_was() {
     // and with the state's purse off (docs/rules/state.md), which came after: its series
     // are in the fingerprint, though they are nothing to 1900
     P.state = Default::default();
-    // and with who works by age off (docs/rules/who-works.md), which came after: its
-    // series are in the fingerprint, though they are nothing to 1900
-    P.who_works = Default::default();
+    // (who works by age, docs/rules/who-works.md, came after too and was played off
+    // here until 4 December 2026; since, its hands are counted from 1750 with the people
+    // kept by age, and its series are in the fingerprint as taken again then)
     // and with the lorry off (docs/rules/lorry.md), which came after: its series is in the
     // fingerprint, though it is nothing to 1900
     P.tasks.lorry = false;

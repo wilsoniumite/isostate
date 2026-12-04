@@ -308,7 +308,7 @@ fn main() {
     let at = |o: &Out, y: i64| o.island.iter().find(|r| r.year == y).cloned().unwrap();
 
     if part == "a" || part == "all" {
-        println!("\n(a) where the island's hands work, as shares of the labour force (participation x people), after the year's step");
+        println!("\n(a) where the island's hands work, as shares of the labour force (the hands as who works counts them), after the year's step");
         print!("{:44}", "");
         for y in &marks {
             print!("{y:>24}");

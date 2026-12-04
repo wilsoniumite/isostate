@@ -1,11 +1,12 @@
-//! Births by cohort (docs/rules/births.md), with the people played
-//! (`people.played`): a year's births in every town are the formula's, read
+//! Births by cohort (docs/rules/births.md), with the people kept by age
+//! (`people.enabled`, the game's): a year's births in every town are the formula's, read
 //! from its women of 15 to 44 and their schooling, to rounding; and with
 //! `people.school_cut` off, children a woman never fall below `R0`, the
 //! number that replaces a people at a bare living.
 //!
 //! The runs are played on island 7 under the game's rules with six families,
-//! with `people.played` and `people.school_cut` set by name. The first test
+//! with the people kept by age as the game has them and `people.school_cut`
+//! set by name. The first test
 //! leans on no island's history: whatever the island has become, its births
 //! must be the formula's. The second leans on one: that the island's income
 //! stays above a bare living (1.3 baskets a head) from 1750 to 1950, where it
