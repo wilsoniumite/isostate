@@ -25,7 +25,12 @@
 //!
 //! - `--knob uplift=2` and `--set wear.k=3000`: knobs and settings, as `globe` takes them;
 //! - `--n N`: the plates' grid; `--fine N`: the finest grid (`wear.n_fine`);
-//! - `--quiet`: the numbers on one line a seed.
+//! - `--quiet`: the numbers on one line a seed;
+//! - `--knob-ends`: every knob (or `--only KEY,KEY`) at its two ends on each
+//!   seed, made and worn, with the wear's time against the default's of its
+//!   seed and anything wrong (`knobs::faults` and `knobs::worn_faults`);
+//! - `--knob-sheet`: `knobs-wear.png`, the wear's three knobs at low, default
+//!   and high on the first seed, each frame the largest continent worn.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -335,6 +340,7 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
             }
         }
     }
+    let isl = islands(w);
     let kb = p.climate.land_groups();
     let ka = w.climate.land_groups();
     let sed_share = 100.0 * (0..17).filter(|&k| matches!(Rock::ALL[k].class(), isostate_globe::rock::Class::Sedimentary)).map(|k| rocks[k]).sum::<f64>() / 100.0;
@@ -371,6 +377,10 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
     say(&mut out, format!(
         "Koppen groups A B C D E, % of land: before {:.0} {:.0} {:.0} {:.0} {:.0}; after {:.0} {:.0} {:.0} {:.0} {:.0}; ice {:.1} -> {:.1}",
         100.0 * kb[0], 100.0 * kb[1], 100.0 * kb[2], 100.0 * kb[3], 100.0 * kb[4], 100.0 * ka[0], 100.0 * ka[1], 100.0 * ka[2], 100.0 * ka[3], 100.0 * ka[4], 100.0 * p.climate.ice_share(), 100.0 * w.climate.ice_share()
+    ));
+    say(&mut out, format!(
+        "islands of 50 to 5,000 km2: {}; their highest point, mean {:.0} m before and {:.0} after; their land within 100 m of its island's top {:.1}% before, {:.1}% after; above 1,500 m {:.1}% before, {:.1}% after",
+        isl.0, isl.1, isl.2, isl.3, isl.4, isl.5, isl.6
     ));
     let line = format!(
         "faults {} | mean {:.0}->{:.0} m | relief {:.0} | worn {:.0} | closed {:.1}% | lakes {:.2}% ({} salt) | longest {:.0} km | sed {:.0}% | coal {:.1} iron {:.1} copper {:.1} salt {:.1} | area coal {:.1} iron {:.1} | A-E {:.0} {:.0} {:.0} {:.0} {:.0} -> {:.0} {:.0} {:.0} {:.0} {:.0}",
@@ -409,6 +419,14 @@ fn main() {
         }
     }
     let quiet = has("--quiet");
+    if has("--knob-ends") {
+        knob_ends(&s, &seeds, opt("--only"));
+        return;
+    }
+    if has("--knob-sheet") {
+        knob_sheet(&s, seeds[0], out.as_ref().expect("--out"));
+        return;
+    }
     let pictures: Option<String> = opt("--pictures");
     let want = |name: &str| out.is_some() && pictures.as_deref().is_none_or(|p| p.split(',').any(|x| x == name));
     let mut sheet: Vec<(u64, Image)> = Vec::new();
@@ -418,6 +436,7 @@ fn main() {
         let (c0, m0) = (sys::cpu_s(), sys::peak_mb());
         let p = make(seed, &s);
         let tm = t.elapsed().as_secs_f64();
+        let m_plates = sys::peak_mb();
         let tw = Instant::now();
         let c1 = sys::cpu_s();
         let w = wear(&p);
@@ -425,13 +444,14 @@ fn main() {
         let cwear = sys::cpu_s() - c1;
         let times: Vec<String> = w.times.iter().map(|(k, v)| format!("{k} {v:.1}")).collect();
         println!(
-            "seed {seed} n {} levels {:?}: plates {tm:.1} s, wear {twear:.1} s ({}); processor {:.0} s for the wear, {:.0} s for both; peak memory {:.0} MB (before this seed {:.0})",
+            "seed {seed} n {} levels {:?}: plates {tm:.1} s, wear {twear:.1} s ({}); processor {:.0} s for the wear, {:.0} s for both; peak memory {:.0} MB (after the plates {:.0}, before this seed {:.0})",
             s.n,
             w.levels,
             times.join(", "),
             cwear,
             sys::cpu_s() - c0,
             sys::peak_mb(),
+            m_plates,
             m0
         );
         let nums = numbers(&p, &w, quiet);
@@ -880,4 +900,142 @@ fn outline(w: &Worn, a: &Area, km_px: f64, img: &mut Image, _mid: V3) {
             }
         }
     }
+}
+
+/// Every knob at its two ends on each seed, made and worn.
+fn knob_ends(base: &Settings, seeds: &[u64], only: Option<String>) {
+    use isostate_globe::knobs::{KNOBS, faults, worn_faults};
+    for &seed in seeds {
+        let t = Instant::now();
+        let c = sys::cpu_s();
+        let p = make(seed, base);
+        let (tw, cw) = (Instant::now(), sys::cpu_s());
+        let w = wear(&p);
+        let (dw, dcw) = (tw.elapsed().as_secs_f64(), sys::cpu_s() - cw);
+        println!("seed {seed} default: made and worn {:.1} s ({:.0} s processor), the wear {dw:.1} s ({dcw:.0} s processor), faults {}", t.elapsed().as_secs_f64(), sys::cpu_s() - c, w.faults().len());
+        for k in KNOBS.iter() {
+            if only.as_ref().is_some_and(|o| !o.split(',').any(|x| x == k.key)) {
+                continue;
+            }
+            for v in [k.low, k.high] {
+                let mut s = base.clone();
+                k.set(&mut s, v);
+                let (t, c) = (Instant::now(), sys::cpu_s());
+                let got = std::panic::catch_unwind(|| {
+                    let p = make(seed, &s);
+                    let (tw, cw) = (Instant::now(), sys::cpu_s());
+                    let w = wear(&p);
+                    let (a, b) = (tw.elapsed().as_secs_f64(), sys::cpu_s() - cw);
+                    let mut bad = faults(&p);
+                    bad.extend(worn_faults(&w));
+                    let land = (0..w.grid.cells()).filter(|&c| w.is_land(c)).map(|c| w.grid.area_km2(c)).sum::<f64>();
+                    let mean = (0..w.grid.cells()).filter(|&c| w.is_land(c)).map(|c| w.grid.area_km2(c) * w.height_m[c] as f64).sum::<f64>() / land.max(1.0);
+                    let high = (0..w.grid.cells()).map(|c| w.height_m[c]).fold(0.0f32, f32::max);
+                    let lakes = (0..w.grid.cells()).filter(|&c| w.is_lake(c)).map(|c| w.grid.area_km2(c)).sum::<f64>() / land.max(1.0);
+                    let worn = (0..w.grid.cells()).filter(|&c| w.is_land(c)).map(|c| w.grid.area_km2(c) * w.worn_m[c] as f64).sum::<f64>() / land.max(1.0);
+                    (a, b, bad, mean, high, lakes, worn, w.grid.n)
+                });
+                match got {
+                    Ok((a, b, bad, mean, high, lakes, worn, n)) => println!(
+                        "seed {seed} {:>16} {:>7}: wear {a:5.1} s ({:.2} of the default), processor {b:4.0} s ({:.2}), made and worn {:.1} s; n {n}; land mean {mean:.0} m, highest {high:.0}, worn {worn:.0} m, lakes {:.2}%; {}",
+                        k.key,
+                        v,
+                        a / dw,
+                        b / dcw.max(0.1),
+                        t.elapsed().as_secs_f64(),
+                        100.0 * lakes,
+                        if bad.is_empty() { "nothing wrong".to_string() } else { bad.join("; ") }
+                    ),
+                    Err(_) => println!("seed {seed} {:>16} {:>7}: PANICKED after {:.1} s ({:.0} s processor)", k.key, v, t.elapsed().as_secs_f64(), sys::cpu_s() - c),
+                }
+            }
+        }
+    }
+}
+
+/// The wear's knobs at low, default and high: the largest continent worn.
+fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path) {
+    let keys = ["wear", "uplift", "load"];
+    let fw = 520usize;
+    let mut img = Image::new(fw * 3 + 20, (fw + 30) * keys.len() + 10, [255, 255, 255]);
+    let p0 = make(seed, base);
+    let (mid, reach) = largest_continent(&p0);
+    let span = (2.0 * reach).clamp(100.0, 700.0);
+    for (row, key) in keys.iter().enumerate() {
+        let k = isostate_globe::knobs::knob(key).unwrap();
+        for (col, v) in [k.low, k.default, k.high].into_iter().enumerate() {
+            let mut s = base.clone();
+            k.set(&mut s, v);
+            let p = make(seed, &s);
+            let w = wear(&p);
+            let a = area_about(mid, span, span, w.grid.radius_km);
+            let frame = area_map(&p, &w, &a, span / fw as f64, Show::Worn, 2.0);
+            let (x, y) = (col * (fw + 10), row * (fw + 30));
+            img.text(x + 4, y + 8, &format!("{} {}", k.name, v), 2, [0, 0, 0]);
+            img.blit(&frame, x, y + 30);
+        }
+    }
+    img.save(&out.join("knobs-wear.png")).unwrap();
+}
+
+/// The islands of 50 to 5,000 km² on the worn land: how many, the mean of
+/// their highest points before and after, the share of their land within
+/// 100 m of its island's top (a flat top) before and after, and above 1,500 m.
+fn islands(w: &Worn) -> (usize, f64, f64, f64, f64, f64, f64) {
+    let g = &w.grid;
+    let n = g.cells();
+    let mut seen = vec![false; n];
+    let (mut count, mut top_b, mut top_a) = (0usize, 0.0, 0.0);
+    let (mut all, mut flat_b, mut flat_a, mut hi_b, mut hi_a) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for s in 0..n {
+        if seen[s] || !w.is_land(s) {
+            continue;
+        }
+        seen[s] = true;
+        let mut part = vec![s];
+        let mut k = 0;
+        let mut area = 0.0;
+        while k < part.len() {
+            let c = part[k];
+            area += g.area_km2(c);
+            if area > 5000.0 {
+                // a continent: not counted, but its cells marked
+            }
+            for &d in g.neighbours(c).sides() {
+                let du = d as usize;
+                if !seen[du] && w.is_land(du) {
+                    seen[du] = true;
+                    part.push(du);
+                }
+            }
+            k += 1;
+        }
+        if !(50.0..=5000.0).contains(&area) {
+            continue;
+        }
+        count += 1;
+        let mb = part.iter().map(|&c| w.before_m[c]).fold(0.0f32, f32::max) as f64;
+        let ma = part.iter().map(|&c| w.height_m[c]).fold(0.0f32, f32::max) as f64;
+        top_b += mb;
+        top_a += ma;
+        for &c in &part {
+            let a = g.area_km2(c);
+            all += a;
+            if (w.before_m[c] as f64) > mb - 100.0 {
+                flat_b += a;
+            }
+            if (w.height_m[c] as f64) > ma - 100.0 {
+                flat_a += a;
+            }
+            if w.before_m[c] > 1500.0 {
+                hi_b += a;
+            }
+            if w.height_m[c] > 1500.0 {
+                hi_a += a;
+            }
+        }
+    }
+    let k = count.max(1) as f64;
+    let all = all.max(1e-9);
+    (count, top_b / k, top_a / k, 100.0 * flat_b / all, 100.0 * flat_a / all, 100.0 * hi_b / all, 100.0 * hi_a / all)
 }

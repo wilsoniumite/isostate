@@ -1019,6 +1019,25 @@ fn roughen(grid: &Grid, centre: &[[f32; 3]], z: &mut [f64], sea: &[bool], ws: &W
     }
 }
 
+/// Land that has sunk to the sea's level or below (a rift's floor) and
+/// touches the sea, or touches such land, is the sea's.
+fn drown(grid: &Grid, z: &[f64], sea: &mut [bool]) {
+    let mut front: Vec<u32> = (0..z.len()).filter(|&c| !sea[c] && z[c] <= 0.0 && grid.neighbours(c).all().iter().any(|&d| sea[d as usize])).map(|c| c as u32).collect();
+    while let Some(c) = front.pop() {
+        let c = c as usize;
+        if sea[c] {
+            continue;
+        }
+        sea[c] = true;
+        for &d in grid.neighbours(c).all() {
+            let du = d as usize;
+            if !sea[du] && z[du] <= 0.0 {
+                front.push(d);
+            }
+        }
+    }
+}
+
 /// The planet worn: its land at the finest grid, its water, and its climate
 /// run again on the worn land.
 #[derive(Clone, Debug)]
@@ -1102,6 +1121,7 @@ pub fn wear(p: &Planet) -> Worn {
         let mut r = None;
         let mut erod = Vec::new();
         for _ in 0..steps.max(1) {
+            drown(&cur.grid, &cur.z, &mut cur.sea);
             erod = erodibility(&cur, &strat);
             let rr = route(&cur.grid, &cur.centre, &cur.z, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
             if steps > 0 && dt > 0.0 {
@@ -1126,6 +1146,7 @@ pub fn wear(p: &Planet) -> Worn {
     let (run2, ev2) = water_mm(&climate, s.climate.tilt_deg);
     lv.runoff = per_second(&lv.grid, &read(cg, &run2, &lv.grid));
     lv.evap = per_second(&lv.grid, &read(cg, &ev2, &lv.grid));
+    drown(&lv.grid, &lv.z, &mut lv.sea);
     let mut water = route(&lv.grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m);
     // flats and the dry hollows of closed basins are filled to their water's
     // surface, as their sediment would: so the ground is the water's surface
@@ -1138,6 +1159,23 @@ pub fn wear(p: &Planet) -> Worn {
                 lv.sed[c] += lay as f32;
             }
             water.surface[c] = lv.z[c];
+        }
+    }
+    // the floods' small steps can leave a cell a few mm below the one its
+    // water goes to (a closed hollow's floor, flooded from its lake, may
+    // stand a hair above the rim's ground outside it): raised to it, down the
+    // drainage from the sea up, so that no surface rises downstream
+    for k in 0..water.order.len() {
+        let c = water.order[k] as usize;
+        let r = water.rcv[c];
+        if water.lake[c] != NONE || r == NONE || lv.sea[r as usize] {
+            continue;
+        }
+        let below = water.surface[r as usize];
+        if below > water.surface[c] {
+            lv.sed[c] += (below - lv.z[c]) as f32;
+            lv.z[c] = below;
+            water.surface[c] = below;
         }
     }
     times.push(("water".into(), tw.elapsed().as_secs_f64()));
