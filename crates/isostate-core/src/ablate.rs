@@ -1567,7 +1567,7 @@ pub fn again(o: &Options, print: bool) -> Result<(), String> {
     put(dir, "again/core.md", &md)?;
     put(dir, "again/core.svg", &svg)?;
     if let Some(p) = &o.page {
-        std::fs::write(p, &md).map_err(|e| format!("--page {}: {e}", p.display()))?;
+        std::fs::write(p, crate::elegance::kept(p, &md)).map_err(|e| format!("--page {}: {e}", p.display()))?;
         let svg_path = p.with_file_name("core.svg");
         std::fs::write(&svg_path, &svg).map_err(|e| format!("--page: {}: {e}", svg_path.display()))?;
     }
@@ -1699,7 +1699,7 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
     );
     put(&o.out, "README.txt", &readme)?;
     if let Some(p) = &o.page {
-        std::fs::write(p, &md).map_err(|e| format!("--page {}: {e}", p.display()))?;
+        std::fs::write(p, crate::elegance::kept(p, &md)).map_err(|e| format!("--page {}: {e}", p.display()))?;
         let svg_path = p.with_file_name("core.svg");
         std::fs::write(&svg_path, &svg).map_err(|e| format!("--page: {}: {e}", svg_path.display()))?;
     }

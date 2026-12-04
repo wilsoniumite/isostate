@@ -1,0 +1,6 @@
+# Content for the gauge's test: 3 numbers are values, 12 in this comment are not.
+
+[[good]]
+name = "grain 2"
+weight = 1.5
+years = [1750, 1800]

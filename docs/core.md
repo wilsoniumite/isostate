@@ -317,3 +317,53 @@ The kinds, by those numbers alone: **leaned on**, a run fails with the rule off 
 Rules cover for each other: two that mend one behaviour each look idle alone. So **the second pass** turns every idle rule off together. If that arm is idle too, the island is the same island with fewer rules. If not, the set is halved until the smallest groups that must not go off together are found; one of each group is kept on, and the rest are tried again.
 
 Nothing here switches a rule off under the game's rules. What is switched off is decided after the table is read, and the rule's page then says since when and why.
+
+<!-- the gauge of elegance: written by `isostate-core elegance --page`, kept by `ablate --page` -->
+## The gauge of elegance
+
+Counted by `isostate-core elegance` from the code at `884f681`, set against the code at `29778b8`. Nothing in this section is written by hand: to count it again, run
+
+```text
+isostate-core elegance --at 884f681 --against 29778b8 --items docs/gauge.txt --page docs/core.md
+```
+
+The gauge is the switches and the numbers chosen by hand in the core, added. Every step toward a stable core should lower it, and a piece that raises it says why (docs/BACKLOG.md, "The order of work toward a stable core"). It reads the source as text and builds nothing, so it counts any commit by the same rule.
+
+| the code at | switches | numbers in settings | named numbers in the rules' code | the gauge |
+|---|---:|---:|---:|---:|
+| `29778b8` | 93 | 368 | 278 | 739 |
+| `884f681` | 98 | 368 | 294 | 760 |
+| the difference | +5 | 0 | +16 | **+21** |
+
+Every item counted, and every item a rule left out with that rule, is listed with where it stands in [gauge.txt](gauge.txt), written by the same command (`--items`).
+
+### What is counted
+
+- **A switch** is a true-or-false setting: a `bool` field of `Params`, or of a struct of settings one of its fields names, and so on down.
+- **A number in settings** is a field of a number reached the same way: an `f64` or an integer, or an `Option` of one, is one; an array `[f64; 3]` is three; a `Vec` of numbers is one, since its length is not in its type. A choice among kinds (an enum such as `rent_regime`) is listed and not counted.
+- **A named number in the rules' code** is a `const` or `static` in a module of `crates/isostate-core/src`, counted as many times as its value has numbers (`[0.65, 0.47, 0.26]` is three, `0.015 / 4.49` is one, `("hay", 0.5)` is one: words are not numbers).
+- **Left out, each by a rule:** test code; the command line's tools (a module with a command of its own, `main.rs`, `cli.rs`, `lib.rs`); the modules that read a finished run and write nothing into one (`facts`, `standing`, `rulebook`, `inspect`, `record`, `save`, `live`, `atlas_ideas`, `island_ideas`, `names`, `edits`) and those of plumbing (`heaps`, `rng`, `mat`, `ndimage`, `util`), the two lists kept by hand, since no rule found tells them apart (every module reaches every other, and some rules' modules never take the state to change it); a constant used only where a finished run is read (in a function that takes a `RunResult`, as the years a rule's facts are reported at); a constant that is not a number; a code, a size, an index or a step (its type holds `u8`, `usize` or `isize`); a pattern of bits (written in hex); a value computed from another name, or a sentinel (`i32::MAX`); a tolerance (one number written with an exponent, under a thousandth); a unit or a scale (a whole number of 100 or more whose name ends in `_M`, `_M2` or `_S` or is `METRES`, or a power of two of 256 or more); and the default of a setting, used nowhere but in a struct of settings' impl or in `params.rs`, which is counted once, as the setting.
+
+### Item by item, from `29778b8` to `884f681`
+
+**Gone:** none.
+
+**New (+21: 16 named numbers, 5 switches):** `ages::READ_FOOD` [0.65, 0.47, 0.26] (ages.rs); `ages::READ_HAZARD` [0.0308, 0.0201, 0.1023] (ages.rs); `ages::births::FRONTIER` 0.4 (births.rs); `ages::births::LINE` [(3.0, 2.0), (8.0, 5.0)] (births.rs); `ages::births::RAMP` (3.0, 9.0) (births.rs); `ages::births::RISE` 0.25 (births.rs); `ages::births::TFR_LOW` 1.7 (births.rs); `far::MOTOR` 0.127 (far.rs); `people.far_cost` (bool, peopling.rs); `people.medicine` (bool, peopling.rs); `people.played` (bool, peopling.rs); `people.school_cut` (bool, peopling.rs); `who_works.keep_seam` (bool, who_works.rs).
+
+**Counted otherwise:** none.
+
+**Chosen again** (the same item with another value, which moves no count): none.
+
+### What the gauge cannot see
+
+- **Whether a number was chosen by hand.** A number read from a source (a survey, a census, a life table), one fitted to the island's facts and one chosen by hand are counted alike; so is a number another number fixes. The doc comment beside each item in gauge.txt often says which, in words the gauge does not read.
+- **Numbers written inline in code**, as `if year >= 1901` or a `0.083` in the middle of a sum: 1951 at `884f681`, not counting 0, 1, 2, 0.5, 12 and 100, nor the tools' and readers' code. A rough figure, measured and not counted: a number named is a number the gauge can follow, and naming one raises the gauge by one.
+- **Numbers in the content's data** (`data/*.toml`, the words left out): 1443 at `884f681`, the goods, the methods, the tasks and the trade abroad. A rule that moves a number from code into content lowers the gauge and adds to this.
+- **A year for reading that is not read in a reading.** A year that gates a rule (`FROM: 1901`) is counted, and the years a rule's facts are reported at are not, but only where they are used in a function that reads a finished run; the news's thresholds and a sentinel written as a plain number (`-9999`) are counted as rules' numbers.
+- **Named numbers that are not the rules'** and that no rule above tells apart are counted all the same: the noise's table of gradients in `landform`, the least and most of the island page's sliders beside their defaults (`island::SETTINGS`), the versions of a written format and the scale of a byte (`squares::LOG_READS`, `traffic::BYTE_HI`), the thresholds of the news. They move seldom, so the difference between two commits is truer than either count.
+- **The viewer, the generators and the globe**, whose numbers are outside the core; and a rule's code itself, which the ablation table above weighs and the gauge does not.
+
+### A tag that would tell a number chosen by hand, proposed and not built
+
+The doc comment of each item would begin with its kind when it is not chosen by hand: `[source: ...]` for a number read from a source, named (the far cost's 0.127 from the National Travel Survey for England, 2015); `[fitted: ...]` for one raised or lowered until facts held, with the facts; `[derived]` for one another number fixes. An item with no tag is chosen by hand. The gauge would read the tag (it reads the doc comments already) and print the numbers by kind, the gauge itself being those chosen by hand and those fitted, since a fitted number is free until the fit is done again; a test would ask every new item for its tag. The cost is one reading of each of the 596 items counted at `884f681`, most of which stay untagged, at a minute or two each: two to four hours, once, and a line of doc comment for every number added after.
+<!-- the end of the gauge of elegance -->
