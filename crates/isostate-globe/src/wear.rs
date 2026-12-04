@@ -42,6 +42,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::climate::{self, Climate, thornthwaite};
 use crate::grid::{Grid, V3};
+use crate::ice;
 use crate::noise::{fbm, stream};
 use crate::plates::{Kind, Planet, What};
 use crate::rock::{Layer, Rich, Rock};
@@ -160,6 +161,10 @@ impl Rock {
             Marble => 0.6,
             Quartzite => 0.35,
             Alluvium => 2.5,
+            Till => 1.5,
+            Moraine => 2.0,
+            Outwash => 2.5,
+            Loess => 3.0,
         }
     }
 }
@@ -339,12 +344,17 @@ fn dist_m(centre: &[[f32; 3]], a: usize, b: usize, radius_km: f64) -> f64 {
 /// among the cells already reached; inside a hollow only to the same hollow or
 /// its outlet), the order cells were reached in, and the hollows: cells the
 /// flood raised, each hollow with the cell it was entered from (its outlet).
-struct Flood {
-    fill: Vec<f64>,
-    rcv: Vec<u32>,
-    order: Vec<u32>,
+pub(crate) struct Flood {
+    pub(crate) fill: Vec<f64>,
+    pub(crate) rcv: Vec<u32>,
+    pub(crate) order: Vec<u32>,
     hollow: Vec<u32>,
     outlet: Vec<u32>,
+}
+
+/// The priority flood, for the ice (`ice::sheet`).
+pub(crate) fn flood_of(grid: &Grid, centre: &[[f32; 3]], z: &[f64], sea: &[bool]) -> Flood {
+    flood(grid, centre, z, sea)
 }
 
 /// The rise the flood gives each cell it raises over the one it came from, m:
@@ -747,6 +757,76 @@ struct Level {
     evap: Vec<f32>,
     /// The load that reached each cell in the step before, m³.
     load: Vec<f64>,
+    /// The loose cover (`sed` m of it): its top rock (`Rock as u8`), how
+    /// thick that is, m, and the rock of the cover under it (stage 4b; all
+    /// alluvium when there is no ice).
+    kind: Vec<u8>,
+    top: Vec<f32>,
+    below: Vec<u8>,
+    /// Stage 4b, empty with the ice off: the ice's thickness in the step
+    /// just worn, m; the rock it has carved in all, m; whether it ever lay
+    /// here; and the last glacial phase's ice at its furthest, m, and its sea.
+    ice: Vec<f32>,
+    carved: Vec<f32>,
+    ever: Vec<bool>,
+    gice: Vec<f32>,
+    gsea: Vec<bool>,
+}
+
+impl Level {
+    /// Takes a change of height into the books: a fall wears the loose cover
+    /// first, its top rock first, and then the rock; a rise lays `kind`.
+    fn book(&mut self, c: usize, change: f64, kind: Rock) {
+        if change < 0.0 {
+            let take = (self.sed[c] as f64).min(-change);
+            self.sed[c] -= take as f32;
+            self.ero[c] += (-change - take) as f32;
+            self.top[c] -= take as f32;
+            if self.top[c] <= 0.0 {
+                self.kind[c] = self.below[c];
+                self.top[c] = self.sed[c];
+            }
+        } else {
+            self.lay(c, change, kind);
+        }
+    }
+
+    /// Lays `m` metres of `kind` on the loose cover.
+    fn lay(&mut self, c: usize, m: f64, kind: Rock) {
+        self.sed[c] += m as f32;
+        let k = kind as u8;
+        if self.kind[c] == k || self.top[c] <= 0.0 {
+            self.kind[c] = k;
+            self.top[c] += m as f32;
+        } else {
+            self.below[c] = self.kind[c];
+            self.kind[c] = k;
+            self.top[c] = m as f32;
+        }
+    }
+
+    /// The rock of the loose cover that shows, where more than a metre lies.
+    fn cover(&self, c: usize) -> Option<Rock> {
+        if self.sed[c] > 1.0 {
+            Some(Rock::ALL[if self.top[c] >= 1.0 { self.kind[c] } else { self.below[c] } as usize])
+        } else {
+            None
+        }
+    }
+
+    fn iced(&self, c: usize) -> bool {
+        self.ice.get(c).is_some_and(|&h| h > 0.0)
+    }
+}
+
+/// The ice in one step of the wear, as the rivers see it (stage 4b).
+struct Step<'a> {
+    /// The ice's thickness on each cell, m.
+    h: &'a [f32],
+    /// What the ice carved on each cell this step and gives its meltwater, m³.
+    debris: &'a [f64],
+    /// Cells under the ice or downstream of it: their rivers lay outwash.
+    melt: &'a [bool],
 }
 
 /// Every cell's middle, as `route` takes them.
@@ -799,8 +879,8 @@ fn erodibility(lv: &Level, strat: &Strat) -> Vec<f32> {
             if lv.sea[c] {
                 return 1.0;
             }
-            if lv.sed[c] > 1.0 {
-                return Rock::Alluvium.erodibility();
+            if let Some(r) = lv.cover(c) {
+                return r.erodibility();
             }
             let p = lv.centre[c].map(|v| v as f64);
             let st = strat.stack(p);
@@ -809,22 +889,13 @@ fn erodibility(lv: &Level, strat: &Strat) -> Vec<f32> {
         .collect()
 }
 
-/// Takes a change of height into the books: a fall wears the alluvium first
-/// and then the rock, a rise lays alluvium.
-fn book(ero: &mut f32, sed: &mut f32, change: f64) {
-    if change < 0.0 {
-        let take = (*sed as f64).min(-change);
-        *sed -= take as f32;
-        *ero += (-change - take) as f32;
-    } else {
-        *sed += change as f32;
-    }
-}
-
-/// One step of wear over `dt` Myr on the routing `r` of the land as it stands.
-fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
+/// One step of wear over `dt` Myr on the routing `r` of the land as it
+/// stands; with ice (stage 4b), its rivers do not cut under it, its carving
+/// goes to its meltwater, and what that meltwater drops is outwash.
+fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Option<&Step>) {
     let n = lv.z.len();
     let rk = lv.grid.radius_km;
+    let iced = |c: usize| ice.is_some_and(|i| i.h[c] > 0.0);
     let mut vol = vec![0.0f64; n];
     for &c in &r.order {
         let c = c as usize;
@@ -832,14 +903,18 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
         let lifted = lv.z[c] + lv.up[c] as f64 * dt;
         let rc = r.rcv[c];
         let mut zn = lifted;
-        if r.lake[c] == NONE && rc != NONE {
+        let mut kind = Rock::Alluvium;
+        if r.lake[c] == NONE && rc != NONE && !iced(c) {
             let rc = rc as usize;
             let base = if lv.sea[rc] {
                 0.0
             } else if r.lake[rc] != NONE {
                 r.lakes[r.lake[rc] as usize].level_m
             } else {
-                lv.z[rc]
+                match ice {
+                    Some(i) => lv.z[rc] + i.h[rc] as f64,
+                    None => lv.z[rc],
+                }
             };
             let d = dist_m(&lv.centre, c, rc, rk);
             let f = ws.k * erod[c] as f64 * dt * (r.q[c].max(0.0) as f64).powf(ws.m) / d;
@@ -858,11 +933,19 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
             if zn > steepest && lifted > base {
                 zn = steepest;
             }
+            if ice.is_some_and(|i| i.melt[c]) {
+                kind = Rock::Outwash;
+            }
         }
         lv.z[c] = zn;
         let change = zn - lifted;
-        book(&mut lv.ero[c], &mut lv.sed[c], change);
+        lv.book(c, change, kind);
         vol[c] = -change * a_m2;
+    }
+    if let Some(i) = ice {
+        for c in 0..n {
+            vol[c] += i.debris[c];
+        }
     }
     // the load for the next step: what was worn upstream, caught by lakes
     // and dropped in the sea's first cell
@@ -879,10 +962,13 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
             // a playa's lowest cell keeps what reaches it, up to the height of
             // its lowest neighbour (the rest is blown away as dust): laid all
             // in one cell, a large dry basin's load built a spire of 20 km
+            if iced(c) {
+                continue;
+            }
             let low = lv.grid.neighbours(c).all().iter().filter(|&&d| !lv.sea[d as usize]).map(|&d| lv.z[d as usize]).fold(f64::INFINITY, f64::min);
             let lay = (vol[c].max(0.0) / (lv.grid.area_km2(c) * 1e6)).min(if low.is_finite() { (low - lv.z[c]).max(0.0) } else { 0.0 });
             lv.z[c] += lay;
-            lv.sed[c] += lay as f32;
+            lv.lay(c, lay, Rock::Alluvium);
             continue;
         }
         let rc = rc as usize;
@@ -898,21 +984,21 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
         let mut floor = vec![0.0f64; r.lakes.len()];
         for c in 0..n {
             let l = r.lake[c];
-            if l != NONE {
+            if l != NONE && !iced(c) {
                 floor[l as usize] += lv.grid.area_km2(c) * 1e6;
             }
         }
         for c in 0..n {
             let l = r.lake[c];
-            if l != NONE && floor[l as usize] > 0.0 {
+            if l != NONE && !iced(c) && floor[l as usize] > 0.0 {
                 let lk = &r.lakes[l as usize];
                 let lay = (into_lake[l as usize] / floor[l as usize]).min((lk.level_m - 0.01 - lv.z[c]).max(0.0));
                 lv.z[c] += lay;
-                lv.sed[c] += lay as f32;
+                lv.lay(c, lay, Rock::Alluvium);
             }
         }
     }
-    // soil creeps on the hillsides (not in the channels or under lakes)
+    // soil creeps on the hillsides (not in the channels, under lakes or under ice)
     if ws.creep > 0.0 && dt > 0.0 {
         let z0 = &lv.z;
         let grid = &lv.grid;
@@ -921,7 +1007,7 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
         let dz: Vec<f64> = (0..n)
             .into_par_iter()
             .map(|c| {
-                if sea[c] || r.lake[c] != NONE || r.area_km2[c] as f64 > 4.0 * grid.area_km2(c) {
+                if sea[c] || r.lake[c] != NONE || r.area_km2[c] as f64 > 4.0 * grid.area_km2(c) || iced(c) {
                     return 0.0;
                 }
                 let nb = grid.neighbours(c);
@@ -938,7 +1024,7 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64) {
         for c in 0..n {
             if dz[c] != 0.0 {
                 lv.z[c] += dz[c];
-                book(&mut lv.ero[c], &mut lv.sed[c], dz[c]);
+                lv.book(c, dz[c], Rock::Alluvium);
             }
         }
     }
@@ -960,7 +1046,8 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
             nb.all().iter().filter(|&&d| !prev.sea[d as usize]).map(|&d| (z32[d as usize] - z32[c]).abs()).fold(0.0f32, f32::max).min(500.0)
         })
         .collect();
-    let lakef: Vec<f32> = (0..n0).map(|c| if r.lake[c] != NONE { 1.0 } else { 0.0 }).collect();
+    // lakes keep their hollows, and so does ground under the ice
+    let lakef: Vec<f32> = (0..n0).map(|c| if r.lake[c] != NONE || prev.iced(c) { 1.0 } else { 0.0 }).collect();
     let g0 = &prev.grid;
     let centre = centres(&grid);
     let rk = grid.radius_km;
@@ -984,7 +1071,12 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
         })
         .collect();
     let mut z: Vec<f64> = fields.iter().map(|v| v.0).collect();
-    let sea: Vec<bool> = z.iter().map(|&v| v <= 0.0).collect();
+    // the nearest cell of the coarser grid, for what is not read smoothly
+    let near: Vec<u32> = (0..n).into_par_iter().map(|c| g0.cell_of(grid.centre(c)) as u32).collect();
+    let with_ice = !prev.ice.is_empty();
+    // with the ice, a hollow it scoured below the sea's level inland stays
+    // land (a lake), as it was on the coarser grid
+    let sea: Vec<bool> = if with_ice { (0..n).map(|c| z[c] <= 0.0 && prev.sea[near[c] as usize]).collect() } else { z.iter().map(|&v| v <= 0.0).collect() };
     // the noise makes no hollow of its own
     let fl = flood(&grid, &centre, &z, &sea);
     for c in 0..n {
@@ -992,6 +1084,9 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
             z[c] = fl.fill[c];
         }
     }
+    let pick = |v: &Vec<u8>| -> Vec<u8> { near.iter().map(|&k| v[k as usize]).collect() };
+    let pick_b = |v: &Vec<bool>| -> Vec<bool> { if v.is_empty() { Vec::new() } else { near.iter().map(|&k| v[k as usize]).collect() } };
+    let smooth = |v: &Vec<f32>| -> Vec<f32> { if v.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| g0.sample(v, grid.centre(c)).max(0.0)).collect() } };
     Level {
         centre,
         z,
@@ -1002,6 +1097,14 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
         runoff: Vec::new(),
         evap: Vec::new(),
         load: vec![0.0; n],
+        kind: pick(&prev.kind),
+        top: (0..n).into_par_iter().map(|c| g0.sample(&prev.top, grid.centre(c)).max(0.0)).collect(),
+        below: pick(&prev.below),
+        ice: if with_ice { vec![0.0; n] } else { Vec::new() },
+        carved: smooth(&prev.carved),
+        ever: pick_b(&prev.ever),
+        gice: smooth(&prev.gice),
+        gsea: pick_b(&prev.gsea),
         grid,
     }
 }
@@ -1033,9 +1136,11 @@ fn roughen(grid: &Grid, centre: &[[f32; 3]], z: &mut [f64], sea: &[bool], ws: &W
 }
 
 /// Land that has sunk to the sea's level or below (a rift's floor) and
-/// touches the sea, or touches such land, is the sea's.
-fn drown(grid: &Grid, z: &[f64], sea: &mut [bool]) {
-    let mut front: Vec<u32> = (0..z.len()).filter(|&c| !sea[c] && z[c] <= 0.0 && grid.neighbours(c).all().iter().any(|&d| sea[d as usize])).map(|c| c as u32).collect();
+/// touches the sea, or touches such land, is the sea's; but not while ice
+/// stands on it above the sea (`ice`, m, or empty for none).
+fn drown(grid: &Grid, z: &[f64], ice: &[f32], sea: &mut [bool]) {
+    let low = |c: usize| if ice.is_empty() { z[c] <= 0.0 } else { z[c] + ice[c] as f64 <= 0.0 };
+    let mut front: Vec<u32> = (0..z.len()).filter(|&c| !sea[c] && low(c) && grid.neighbours(c).all().iter().any(|&d| sea[d as usize])).map(|c| c as u32).collect();
     while let Some(c) = front.pop() {
         let c = c as usize;
         if sea[c] {
@@ -1044,7 +1149,7 @@ fn drown(grid: &Grid, z: &[f64], sea: &mut [bool]) {
         sea[c] = true;
         for &d in grid.neighbours(c).all() {
             let du = d as usize;
-            if !sea[du] && z[du] <= 0.0 {
+            if !sea[du] && low(du) {
                 front.push(d);
             }
         }
@@ -1077,6 +1182,124 @@ pub struct Worn {
     pub river_q: f32,
     width: (f64, f64),
     depth: (f64, f64),
+    /// Stage 4b, each empty with the ice off (`Ice::on`). Today's ice, m
+    /// thick, on the ground (`height_m` is the ground under it).
+    pub ice_m: Vec<f32>,
+    /// The rock the ice carved, m in all, and whether ice ever lay here.
+    pub carved_m: Vec<f32>,
+    pub ever_ice: Vec<bool>,
+    /// The last glacial phase's ice at its furthest, m thick, and its sea.
+    pub glacial_ice_m: Vec<f32>,
+    pub glacial_sea: Vec<bool>,
+    /// The loose cover's top rock (`Rock as u8`) and its thickness, m, and the
+    /// rock of the cover under it; `laid_m` is the whole cover.
+    pub cover_rock: Vec<u8>,
+    pub cover_top_m: Vec<f32>,
+    pub cover_below: Vec<u8>,
+    /// Whether glacial ice reached the sea, and how many glacial phases there were.
+    pub ice_reached_sea: bool,
+    pub glacial_phases: usize,
+}
+
+/// Each cell of a fine grid's cell on a coarser one.
+fn blocks(fine: &Grid, coarse: &Grid) -> Vec<u32> {
+    (0..fine.cells()).into_par_iter().map(|c| coarse.cell_of(fine.centre(c)) as u32).collect()
+}
+
+/// A field of a fine grid averaged over each cell of a coarser one (`blocks`),
+/// each fine cell alike; a coarse cell with none gets `empty`.
+fn mean_by(map: &[u32], coarse_cells: usize, field: impl Fn(usize) -> f64, empty: impl Fn(usize) -> f64) -> Vec<f64> {
+    let mut sum = vec![0.0f64; coarse_cells];
+    let mut count = vec![0u32; coarse_cells];
+    for (c, &k) in map.iter().enumerate() {
+        sum[k as usize] += field(c);
+        count[k as usize] += 1;
+    }
+    (0..coarse_cells).map(|k| if count[k] > 0 { sum[k] / count[k] as f64 } else { empty(k) }).collect()
+}
+
+/// A glacial phase's furthest ice, m, the most it slid, m a year, and what it carved, m.
+struct Phase {
+    h: Vec<f32>,
+    u: Vec<f32>,
+    carved: Vec<f32>,
+}
+
+/// The ice leaves at the end of a glacial phase: till on the ground it
+/// covered, a share of what it carved there, and a moraine ridge along its
+/// furthest line, higher where fast ice brought more.
+fn end_phase(lv: &mut Level, ph: &Phase, is: &crate::ice::Ice) {
+    let n = lv.z.len();
+    for c in 0..n {
+        if !lv.sea[c] && ph.h[c] > 0.0 {
+            let t = (is.till * ph.carved[c] as f64).min(is.till_max_m);
+            if t > 0.01 {
+                lv.z[c] += t;
+                lv.lay(c, t, Rock::Till);
+            }
+        }
+    }
+    let grid = &lv.grid;
+    let sea = &lv.sea;
+    let ridge: Vec<f64> = (0..n)
+        .into_par_iter()
+        .map(|c| {
+            if sea[c] || ph.h[c] > 0.0 {
+                return 0.0;
+            }
+            let u = grid.neighbours(c).all().iter().filter(|&&d| ph.h[d as usize] > 0.0).map(|&d| ph.u[d as usize]).fold(-1.0f32, f32::max);
+            if u <= 0.0 {
+                return 0.0;
+            }
+            is.moraine_m * (u as f64 / 100.0).clamp(0.15, 1.0)
+        })
+        .collect();
+    for c in 0..n {
+        if ridge[c] > 0.0 {
+            lv.z[c] += ridge[c];
+            lv.lay(c, ridge[c], Rock::Moraine);
+        }
+    }
+}
+
+/// Cells under the ice or downstream of it along the water's ways.
+fn melt_paths(r: &Routing, h: &[f32], sea: &[bool]) -> Vec<bool> {
+    let mut m: Vec<bool> = h.iter().map(|&v| v > 0.0).collect();
+    for &c in r.order.iter().rev() {
+        let c = c as usize;
+        if m[c] {
+            let rc = r.rcv[c];
+            if rc != NONE && !sea[rc as usize] {
+                m[rc as usize] = true;
+            }
+        }
+    }
+    m
+}
+
+/// The ice on a fine grid from the ice's own (`ice::sheet`): it fills the
+/// ground up to the sheet's surface read smoothly, where the sheet lies.
+/// Each cell's thickness, m, and its sliding speed, m a year.
+fn ice_on_fine(pg: &Grid, sh: &crate::ice::Sheet, lv: &Level, is: &crate::ice::Ice) -> Vec<(f32, f32)> {
+    (0..lv.z.len())
+        .into_par_iter()
+        .map(|c| {
+            if lv.sea[c] {
+                return (0.0, 0.0);
+            }
+            let (sf, hc, u, warm) = crate::ice::read(pg, sh, lv.grid.centre(c));
+            if hc < 2.0 {
+                return (0.0, 0.0);
+            }
+            let hf = (sf as f64 - lv.z[c]).clamp(0.0, is.max_m);
+            if hf <= 0.0 {
+                return (0.0, 0.0);
+            }
+            // the balance speed spread across the glacier's width by its depth
+            let ub = is.slide * warm as f64 * u as f64 * (hf / (hc as f64).max(10.0)).powi(2).min(4.0);
+            (hf as f32, ub as f32)
+        })
+        .collect()
 }
 
 /// Wears a planet's land (`Settings::wear`).
@@ -1103,6 +1326,19 @@ pub fn wear(p: &Planet) -> Worn {
             last.2 += myr;
         }
     }
+    // stage 4b: the ice, worked out on the plates' grid; the sea's fall in a
+    // glacial phase; today's air for the interglacials
+    let is = &s.ice;
+    let fall = if is.on { s.climate.glacial_sea_m.max(0.0) } else { 0.0 };
+    let lapse = s.climate.lapse_c_km;
+    let pg = &p.grid;
+    let cg = &p.climate.grid;
+    let pcentre = if is.on { centres(pg) } else { Vec::new() };
+    let today_air = if is.on { ice::air(&p.climate, pg) } else { ice::Air { t: Vec::new(), p: Vec::new(), ground: Vec::new(), aridity: Vec::new(), wind: Vec::new() } };
+    let mut sheet_h = vec![0.0f32; if is.on { pg.cells() } else { 0 }];
+    let mut reached_sea = false;
+    let mut glacial_phases = 0;
+    let mut ice_s = 0.0;
     let mut noise = stream(p.seed, 9);
     let mut lv: Option<Level> = None;
     let mut last: Option<(Routing, Vec<f32>)> = None;
@@ -1127,6 +1363,14 @@ pub fn wear(p: &Planet) -> Worn {
                     runoff: Vec::new(),
                     evap: Vec::new(),
                     load: vec![0.0; nn],
+                    kind: vec![Rock::Alluvium as u8; nn],
+                    top: vec![0.0; nn],
+                    below: vec![Rock::Alluvium as u8; nn],
+                    ice: Vec::new(),
+                    carved: Vec::new(),
+                    ever: Vec::new(),
+                    gice: Vec::new(),
+                    gsea: Vec::new(),
                     grid,
                 }
             }
@@ -1137,12 +1381,137 @@ pub fn wear(p: &Planet) -> Worn {
         let dt = if steps > 0 { myr / steps as f64 } else { 0.0 };
         let mut r = None;
         let mut erod = Vec::new();
-        for _ in 0..steps.max(1) {
-            drown(&cur.grid, &cur.z, &mut cur.sea);
+        // stage 4b: ice on the grids after the first (or on the only one)
+        let iced = is.on && (li > 0 || plan.len() == 1);
+        let nc = cur.z.len();
+        if iced && cur.ice.is_empty() {
+            cur.ice = vec![0.0; nc];
+            cur.carved = vec![0.0; nc];
+            cur.ever = vec![false; nc];
+            cur.gice = vec![0.0; nc];
+            cur.gsea = cur.sea.clone();
+        }
+        let cycles = if !iced {
+            0
+        } else if plan.len() == 3 {
+            if li == 1 { is.cycles.div_ceil(2) } else { is.cycles / 2 }
+        } else {
+            is.cycles
+        };
+        let sched = ice::schedule(steps.max(1), cycles, is.glacial_share);
+        let to_pg = if iced { blocks(&cur.grid, pg) } else { Vec::new() };
+        let mut glacial = false;
+        let mut gair: Option<ice::Air> = None;
+        let mut phase: Option<Phase> = None;
+        for &g in sched.iter() {
+            if g != glacial {
+                if g {
+                    // into an ice age: the colder world run on the land as it
+                    // stands, and the sea lower by its fall
+                    let to_cg = blocks(&cur.grid, cg);
+                    let h: Vec<f32> = mean_by(&to_cg, cg.cells(), |c| cur.z[c], |k| p.climate.height_m[k] as f64).iter().map(|&v| v as f32).collect();
+                    let gl = climate::glacial(cg, &h, &s.climate);
+                    let (gr, ge) = water_mm(&gl.climate, s.climate.tilt_deg);
+                    cur.runoff = per_second(&cur.grid, &read(cg, &gr, &cur.grid));
+                    cur.evap = per_second(&cur.grid, &read(cg, &ge, &cur.grid));
+                    gair = Some(ice::air(&gl.climate, pg));
+                    for c in 0..nc {
+                        cur.z[c] += fall;
+                        if cur.sea[c] && cur.z[c] > 0.0 {
+                            cur.sea[c] = false;
+                        }
+                    }
+                    phase = Some(Phase { h: vec![0.0; nc], u: vec![0.0; nc], carved: vec![0.0; nc] });
+                    glacial_phases += 1;
+                } else {
+                    // out of it: what the ice leaves, and the sea back where it was
+                    let ph = phase.take().unwrap();
+                    end_phase(&mut cur, &ph, is);
+                    cur.gice = ph.h;
+                    cur.gsea = cur.sea.clone();
+                    for c in 0..nc {
+                        cur.z[c] -= fall;
+                        cur.ice[c] = 0.0;
+                    }
+                    cur.runoff = per_second(&cur.grid, &read(cg, &run_mm, &cur.grid));
+                    cur.evap = per_second(&cur.grid, &read(cg, &ev_mm, &cur.grid));
+                }
+                glacial = g;
+            }
+            drown(&cur.grid, &cur.z, &cur.ice, &mut cur.sea);
             erod = erodibility(&cur, &strat);
-            let rr = route(&cur.grid, &cur.centre, &cur.z, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
+            if !iced {
+                let rr = route(&cur.grid, &cur.centre, &cur.z, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
+                if steps > 0 && dt > 0.0 {
+                    erode(&mut cur, &rr, &erod, ws, dt, None);
+                }
+                r = Some(rr);
+                continue;
+            }
+            // the ice on its own grid, from the ground's mean and the sea
+            let ti = Instant::now();
+            let air = if glacial { gair.as_ref().unwrap() } else { &today_air };
+            let bed = mean_by(&to_pg, pg.cells(), |c| cur.z[c], |k| p.height_m[k] as f64 + if glacial { fall } else { 0.0 });
+            let seaf = mean_by(&to_pg, pg.cells(), |c| cur.sea[c] as u8 as f64, |k| (p.height_m[k] <= 0.0) as u8 as f64);
+            let psea: Vec<bool> = seaf.iter().map(|&v| v > 0.5).collect();
+            let sh = ice::sheet(pg, &pcentre, &bed, &psea, air, &sheet_h, is, lapse);
+            sheet_h.clone_from(&sh.h);
+            // on this grid: the ice fills the ground up to its surface, and
+            // carves as it slides, no deeper than the floor
+            let rows = ice_on_fine(pg, &sh, &cur, is);
+            let floor = is.floor_m + if glacial { fall } else { 0.0 };
+            let yr = dt * 1e6;
+            let mut hf: Vec<f32> = rows.iter().map(|v| v.0).collect();
+            let mut debris = vec![0.0f64; nc];
+            for c in 0..nc {
+                if hf[c] <= 0.0 {
+                    continue;
+                }
+                let e = (is.carve * rows[c].1 as f64 * yr).min((cur.z[c] - floor).max(0.0));
+                if e > 0.0 {
+                    cur.z[c] -= e;
+                    cur.book(c, -e, Rock::Alluvium);
+                    cur.carved[c] += e as f32;
+                    debris[c] = (1.0 - is.till) * e * cur.grid.area_km2(c) * 1e6;
+                    hf[c] += e as f32;
+                }
+                cur.ever[c] = true;
+                if let Some(ph) = phase.as_mut() {
+                    ph.h[c] = ph.h[c].max(hf[c]);
+                    ph.u[c] = ph.u[c].max(rows[c].1);
+                    ph.carved[c] += e.max(0.0) as f32;
+                    if !reached_sea && cur.grid.neighbours(c).all().iter().any(|&d| cur.sea[d as usize]) {
+                        reached_sea = true;
+                    }
+                }
+            }
+            ice_s += ti.elapsed().as_secs_f64();
+            // the water runs over the ice's surface and leaves from its snouts
+            let ze: Vec<f64> = (0..nc).map(|c| cur.z[c] + hf[c] as f64).collect();
+            let rr = route(&cur.grid, &cur.centre, &ze, &cur.sea, &cur.runoff, &cur.evap, ws.lake_min_m);
+            drop(ze);
+            let melt = melt_paths(&rr, &hf, &cur.sea);
             if steps > 0 && dt > 0.0 {
-                erode(&mut cur, &rr, &erod, ws, dt);
+                erode(&mut cur, &rr, &erod, ws, dt, Some(&Step { h: &hf, debris: &debris, melt: &melt }));
+            }
+            cur.ice = hf;
+            // loess: silt blown off the bare outwash in a glacial world, more where it is dry
+            if glacial && dt > 0.0 && is.loess_m > 0.0 {
+                let t_loess = Instant::now();
+                let src0 = mean_by(&to_pg, pg.cells(), |c| (!cur.sea[c] && cur.ice[c] <= 0.0 && cur.kind[c] == Rock::Outwash as u8 && cur.top[c] >= 0.5) as u8 as f64, |_| 0.0);
+                let src: Vec<f32> = (0..pg.cells()).map(|k| (src0[k] * (0.3 + 0.7 * (1.2 - air.aridity[k] as f64).clamp(0.0, 1.0))) as f32).collect();
+                let dust = ice::dust(pg, &src, air, is);
+                let lay: Vec<f64> = (0..nc)
+                    .into_par_iter()
+                    .map(|c| if cur.sea[c] || cur.ice[c] > 0.0 || rr.lake[c] != NONE { 0.0 } else { is.loess_m * dt * pg.sample(&dust, cur.grid.centre(c)) as f64 })
+                    .collect();
+                for c in 0..nc {
+                    if lay[c] > 1e-3 {
+                        cur.z[c] += lay[c];
+                        cur.lay(c, lay[c], Rock::Loess);
+                    }
+                }
+                ice_s += t_loess.elapsed().as_secs_f64();
             }
             r = Some(rr);
         }
@@ -1150,10 +1519,12 @@ pub fn wear(p: &Planet) -> Worn {
         last = Some((r.unwrap(), erod));
         lv = Some(cur);
     }
+    if is.on {
+        times.push(("the ice, within the wear".into(), ice_s));
+    }
     let mut lv = lv.unwrap();
     // the climate again, on the worn land
     let tc = Instant::now();
-    let cg = &p.climate.grid;
     let h32: Vec<f32> = lv.z.iter().map(|&v| v as f32).collect();
     let mean = block_mean(&lv.grid, &h32, cg);
     let mut climate = climate::run(cg, &mean, &s.climate, s.climate.warmth_c);
@@ -1166,17 +1537,62 @@ pub fn wear(p: &Planet) -> Worn {
     let (run2, ev2) = water_mm(&climate, s.climate.tilt_deg);
     lv.runoff = per_second(&lv.grid, &read(cg, &run2, &lv.grid));
     lv.evap = per_second(&lv.grid, &read(cg, &ev2, &lv.grid));
-    drown(&lv.grid, &lv.z, &mut lv.sea);
-    let mut water = route(&lv.grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m);
+    // today's ice caps, with their thickness on the ground, from today's
+    // climate on the worn land: they fill the hollows of their own surface,
+    // so that no lake lies on them, and their meltwater leaves from their snouts
+    let ice_m: Vec<f32> = if is.on {
+        let ti = Instant::now();
+        let n = lv.z.len();
+        drown(&lv.grid, &lv.z, &[], &mut lv.sea);
+        let to_pg = blocks(&lv.grid, pg);
+        let bed = mean_by(&to_pg, pg.cells(), |c| lv.z[c], |k| p.height_m[k] as f64);
+        let seaf = mean_by(&to_pg, pg.cells(), |c| lv.sea[c] as u8 as f64, |k| (p.height_m[k] <= 0.0) as u8 as f64);
+        let psea: Vec<bool> = seaf.iter().map(|&v| v > 0.5).collect();
+        let sh = ice::sheet(pg, &pcentre, &bed, &psea, &ice::air(&climate, pg), &sheet_h, is, lapse);
+        let mut h: Vec<f32> = ice_on_fine(pg, &sh, &lv, is).iter().map(|v| v.0).collect();
+        let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + h[c] as f64).collect();
+        let fl = flood(&lv.grid, &lv.centre, &ze, &lv.sea);
+        for c in 0..n {
+            if h[c] > 0.0 && fl.fill[c] > ze[c] {
+                h[c] += (fl.fill[c] - ze[c] + ws.lake_min_m) as f32;
+            }
+        }
+        for c in 0..n {
+            if h[c] > 0.0 {
+                lv.ever[c] = true;
+            }
+        }
+        times.push(("today's ice".into(), ti.elapsed().as_secs_f64()));
+        h
+    } else {
+        Vec::new()
+    };
+    let mut ice_m = ice_m;
+    drown(&lv.grid, &lv.z, &ice_m, &mut lv.sea);
+    let mut water = if ice_m.is_empty() {
+        route(&lv.grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
+    } else {
+        let ze: Vec<f64> = (0..lv.z.len()).map(|c| lv.z[c] + ice_m[c] as f64).collect();
+        route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
+    };
     // flats and the dry hollows of closed basins are filled to their water's
     // surface, as their sediment would: so the ground is the water's surface
-    // wherever there is no lake
+    // wherever there is no lake (on the ice, the ice's surface is raised)
     for c in 0..lv.z.len() {
         if !lv.sea[c] && water.lake[c] == NONE {
+            let on_ice = !ice_m.is_empty() && ice_m[c] > 0.0;
+            if on_ice {
+                let top = lv.z[c] + ice_m[c] as f64;
+                if water.surface[c] > top {
+                    ice_m[c] += (water.surface[c] - top) as f32;
+                }
+                water.surface[c] = lv.z[c] + ice_m[c] as f64;
+                continue;
+            }
             if water.surface[c] > lv.z[c] {
                 let lay = water.surface[c] - lv.z[c];
                 lv.z[c] = water.surface[c];
-                lv.sed[c] += lay as f32;
+                lv.lay(c, lay, Rock::Alluvium);
             }
             water.surface[c] = lv.z[c];
         }
@@ -1193,8 +1609,13 @@ pub fn wear(p: &Planet) -> Worn {
         }
         let below = water.surface[r as usize];
         if below > water.surface[c] {
-            lv.sed[c] += (below - lv.z[c]) as f32;
-            lv.z[c] = below;
+            if !ice_m.is_empty() && ice_m[c] > 0.0 {
+                ice_m[c] = (below - lv.z[c]) as f32;
+            } else {
+                let lay = below - lv.z[c];
+                lv.lay(c, lay, Rock::Alluvium);
+                lv.z[c] = below;
+            }
             water.surface[c] = below;
         }
     }
@@ -1206,8 +1627,8 @@ pub fn wear(p: &Planet) -> Worn {
             if lv.sea[c] {
                 return 255;
             }
-            if lv.sed[c] > 1.0 {
-                return Rock::Alluvium as u8;
+            if let Some(r) = lv.cover(c) {
+                return r as u8;
             }
             let st = strat.stack(lv.centre[c].map(|v| v as f64));
             st.at(lv.ero[c]).map_or(255, |k| st.layer[k].rock as u8)
@@ -1216,7 +1637,18 @@ pub fn wear(p: &Planet) -> Worn {
     let before_m = read(&p.grid, &p.height_m, &lv.grid);
     times.push(("rock at the surface".into(), tr.elapsed().as_secs_f64()));
     times.push(("all".into(), t.elapsed().as_secs_f64()));
+    let (cover_rock, cover_top_m, cover_below) = if is.on { (std::mem::take(&mut lv.kind), std::mem::take(&mut lv.top), std::mem::take(&mut lv.below)) } else { (Vec::new(), Vec::new(), Vec::new()) };
     Worn {
+        ice_m,
+        carved_m: std::mem::take(&mut lv.carved),
+        ever_ice: std::mem::take(&mut lv.ever),
+        glacial_ice_m: std::mem::take(&mut lv.gice),
+        glacial_sea: std::mem::take(&mut lv.gsea),
+        cover_rock,
+        cover_top_m,
+        cover_below,
+        ice_reached_sea: reached_sea,
+        glacial_phases,
         height_m: lv.z.iter().map(|&v| v as f32).collect(),
         before_m,
         worn_m: lv.ero,
@@ -1344,7 +1776,28 @@ impl Worn {
             eat(&[l.salt as u8, l.playa as u8]);
         }
         self.climate.eat(&mut eat);
+        // stage 4b's fields, only with the ice on, so that with it off the
+        // fingerprint is stage 4a's
+        if !self.ice_m.is_empty() {
+            for c in 0..self.grid.cells() {
+                eat(&self.ice_m[c].to_bits().to_le_bytes());
+                eat(&self.carved_m[c].to_bits().to_le_bytes());
+                eat(&self.glacial_ice_m[c].to_bits().to_le_bytes());
+                eat(&self.cover_top_m[c].to_bits().to_le_bytes());
+                eat(&[self.ever_ice[c] as u8, self.glacial_sea[c] as u8, self.cover_rock[c], self.cover_below[c]]);
+            }
+            eat(&[self.ice_reached_sea as u8, self.glacial_phases as u8]);
+        }
         h
+    }
+
+    /// Today's ice on a cell, m thick.
+    pub fn ice(&self, c: usize) -> f32 {
+        self.ice_m.get(c).copied().unwrap_or(0.0)
+    }
+
+    pub fn is_ice(&self, c: usize) -> bool {
+        self.ice(c) > 0.0
     }
 
     /// What is wrong with the water, by the rules every planet's water is to
@@ -1456,7 +1909,7 @@ impl Worn {
             if !self.is_land(c) {
                 continue;
             }
-            if !self.is_lake(c) && (w.surface[c] - self.height_m[c] as f64).abs() > 0.01 {
+            if !self.is_lake(c) && (w.surface[c] - self.height_m[c] as f64 - self.ice(c) as f64).abs() > 0.01 {
                 hidden += 1;
             }
             let r = w.rcv[c];

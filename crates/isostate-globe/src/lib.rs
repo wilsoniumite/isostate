@@ -8,7 +8,9 @@
 //! played area that crosses the most climates (`area`); stage 3 the rock,
 //! a column for every cell laid era by era from its past, with its riches,
 //! and chains of volcanic islands (`rock`); stage 4a the land worn at 500 m
-//! by the rain, with its rivers and lakes (`wear`). It depends on no crate of ours,
+//! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
+//! that wear, the ice flowing and carving and the sea falling and rising (`ice`).
+//! It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -23,6 +25,7 @@
 pub mod area;
 pub mod climate;
 pub mod grid;
+pub mod ice;
 pub mod knobs;
 pub mod noise;
 pub mod picture;
@@ -33,6 +36,7 @@ pub mod wear;
 use serde::{Deserialize, Serialize};
 
 pub use grid::Grid;
+pub use ice::Ice;
 pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
 pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
@@ -124,6 +128,8 @@ pub struct Settings {
     pub rock: Strata,
     /// The wear's settings (`wear::Wear`): `wear::wear` reads them, `make` does not.
     pub wear: Wear,
+    /// The ice's settings (`ice::Ice`, stage 4b), read by `wear::wear`.
+    pub ice: Ice,
 }
 
 impl Default for Settings {
@@ -159,6 +165,7 @@ impl Default for Settings {
             climate: Sky::default(),
             rock: Strata::default(),
             wear: Wear::default(),
+            ice: Ice::default(),
         }
     }
 }
@@ -289,6 +296,24 @@ impl Settings {
             "wear.width_b" => wear.width_b,
             "wear.depth_c" => wear.depth_c,
             "wear.depth_f" => wear.depth_f,
+            "ice.on" => ice.on,
+            "ice.cycles" => ice.cycles,
+            "ice.glacial_share" => ice.glacial_share,
+            "ice.melt_mm" => ice.melt_mm,
+            "ice.days_c" => ice.days_c,
+            "ice.snow_c" => ice.snow_c,
+            "ice.glen" => ice.glen,
+            "ice.rounds" => ice.rounds,
+            "ice.max_m" => ice.max_m,
+            "ice.min_slope" => ice.min_slope,
+            "ice.carve" => ice.carve,
+            "ice.slide" => ice.slide,
+            "ice.floor_m" => ice.floor_m,
+            "ice.till" => ice.till,
+            "ice.till_max_m" => ice.till_max_m,
+            "ice.moraine_m" => ice.moraine_m,
+            "ice.loess_m" => ice.loess_m,
+            "ice.loess_km" => ice.loess_km,
         );
         Ok(())
     }

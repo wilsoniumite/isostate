@@ -290,13 +290,13 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
     let bs = basins(w, &up);
     // rock and riches at the surface
     let rich_list = [Rich::Coal, Rich::Iron, Rich::Copper, Rich::Salt];
-    let per: Vec<(f64, [f64; 17], [bool; 4])> = (0..n)
+    let per: Vec<(f64, [f64; Rock::COUNT], [bool; 4])> = (0..n)
         .into_par_iter()
         .filter(|&c| w.is_land(c) && !w.is_lake(c))
         .map(|c| {
             let a = g.area_km2(c);
-            let mut rk = [0.0; 17];
-            if (w.rock[c] as usize) < 17 {
+            let mut rk = [0.0; Rock::COUNT];
+            if (w.rock[c] as usize) < Rock::COUNT {
                 rk[w.rock[c] as usize] = a;
             }
             let mut near = [false; 4];
@@ -307,10 +307,10 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
         })
         .collect();
     let dry: f64 = per.iter().map(|v| v.0).sum();
-    let mut rocks = [0.0; 17];
+    let mut rocks = [0.0; Rock::COUNT];
     let mut riches = [0.0; 4];
     for (a, rk, near) in &per {
-        for k in 0..17 {
+        for k in 0..Rock::COUNT {
             rocks[k] += rk[k];
         }
         for k in 0..4 {
@@ -344,7 +344,7 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
     let isl = islands(w);
     let kb = p.climate.land_groups();
     let ka = w.climate.land_groups();
-    let sed_share = 100.0 * (0..17).filter(|&k| matches!(Rock::ALL[k].class(), isostate_globe::rock::Class::Sedimentary)).map(|k| rocks[k]).sum::<f64>() / 100.0;
+    let sed_share = 100.0 * (0..Rock::COUNT).filter(|&k| matches!(Rock::ALL[k].class(), isostate_globe::rock::Class::Sedimentary)).map(|k| rocks[k]).sum::<f64>() / 100.0;
     say(&mut out, format!("faults of the water: {}", if faults.is_empty() { "none".to_string() } else { faults.join("; ") }));
     say(&mut out, format!(
         "land mean height {:.0} m before, {:.0} m after; median {:.0} -> {:.0}; p90 {:.0} -> {:.0}; highest {:.0} -> {:.0}; local relief in 2 km cells {:.0} m; land {:.0} km2 before, {:.0} after",
@@ -363,7 +363,7 @@ fn numbers(p: &Planet, w: &Worn, quiet: bool) -> Numbers {
         ));
     }
     let longest = bs.iter().map(|b| b.length_km).fold(0.0, f64::max);
-    let named: Vec<String> = (0..17).filter(|&k| rocks[k] >= 0.5).map(|k| format!("{} {:.1}", Rock::ALL[k].name(), rocks[k])).collect();
+    let named: Vec<String> = (0..Rock::COUNT).filter(|&k| rocks[k] >= 0.5).map(|k| format!("{} {:.1}", Rock::ALL[k].name(), rocks[k])).collect();
     say(&mut out, format!("rock at the surface, % of dry land: sedimentary {:.1}; {}", sed_share, named.join(", ")));
     say(&mut out, format!("land within 300 m of coal {:.1}%, iron {:.1}%, copper {:.1}%, salt {:.1}%", riches[0], riches[1], riches[2], riches[3]));
     let area_ok = a_coal > 0.0 && a_iron > 0.0;

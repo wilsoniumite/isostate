@@ -90,10 +90,13 @@ fn no_islands_is_the_planet_before_them() {
 const BEFORE_ISLANDS: u64 = 0x550a_7db9_4c3b_b8b0;
 
 /// Stage 4a: the worn heights, the water's ways, its discharge, the lakes and
-/// the climate run again are the same in one, five and sixteen threads.
+/// the climate run again are the same in one, five and sixteen threads; and
+/// stage 4b's too (the fingerprint eats today's ice, what the ice carved,
+/// where it ever lay, the last glacial phase's ice and sea, and the loose
+/// cover's rocks), with two cycles on the middle grid and two on the finest.
 #[test]
 fn the_same_wear_whatever_the_threads() {
-    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, ..Wear::default() }, ..small() };
+    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
     let worn = |threads: usize, seed: u64| {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
         pool.install(|| wear(&make(seed, &s)).fingerprint())
@@ -104,4 +107,17 @@ fn the_same_wear_whatever_the_threads() {
         assert_eq!(one, worn(16, seed), "seed {seed}: one thread and sixteen differ");
     }
     assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
+}
+
+/// Stage 4b with the ice off (`Ice::on`) is stage 4a to the bit: these
+/// fingerprints were taken from the branch of stage 4a (1414d33), built on its
+/// own, with the same settings.
+#[test]
+fn no_ice_is_stage_4a() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, ..Wear::default() }, ..small() };
+    s.ice.on = false;
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");
+    s.ice.on = true;
+    assert_ne!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice moved nothing");
 }
