@@ -61,9 +61,9 @@ fn has_rich(p: &Planet, c: usize, r: Rich) -> bool {
 }
 
 /// Shares of today's land under each rock at the surface, and within 300 m of each rich.
-fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64, f64, f64) {
+fn shares(p: &Planet) -> ([f64; Rock::COUNT], [f64; 10], f64, f64, f64) {
     let rk = &p.rock;
-    let (mut rocks, mut riches, mut all, mut drill, mut anywhere) = ([0.0; 17], [0.0; 10], 0.0, 0.0, 0.0);
+    let (mut rocks, mut riches, mut all, mut drill, mut anywhere) = ([0.0; Rock::COUNT], [0.0; 10], 0.0, 0.0, 0.0);
     for c in 0..p.grid.cells() {
         if !p.is_land(c) {
             continue;
