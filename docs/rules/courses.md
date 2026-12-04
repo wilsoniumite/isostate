@@ -74,6 +74,63 @@ What it says:
 - The corners that could still be dropped with the true line on (24 to 718) are on courses found in earlier years whose boxes a town has since grown into: priced with the towns of the year each was found, none has one.
 - A run takes the same time either way (the 32 runs of the table, side by side on a shared machine: 403 s off and 407 s on for the settled island, 655 and 653 s at landfall, wall clock, the mean of eight).
 
+## The carter's way
+
+**Off under the game's rules (`ways.carters`), to be turned on by the planned move of stage 4 of One cost of ground (docs/BACKLOG.md).** It is stage 2 of that work. Built 4 December 2026.
+
+**The fault.** A lane paid a price of its own for each metre it climbed or fell (20 metres of level way), far more beyond a ruling grade of 1 in 12 (60), for each cell it strayed off the straight line between its places, and for wet ground by kind (standing water 40, ground under 1.8 m 3, marsh 1.5, a valley's floor 0.3, a river's band 16). Nothing made ground that was already a way cheaper to follow, so two lanes over one hill each found their own line and ran side by side, and the net did not branch. The ground study (27 November) found that hauling alone, over ground that wears, does what those prices were reaching for.
+
+**Its four numbers, each with its source, written before any course was read.** A carter pays for the pull: a share of the load, the ground's rolling resistance r, for each metre of length, and the load itself for each metre climbed. So a metre of length on ground of resistance r costs r / r_way metres of worn way, and a metre climbed costs 1 / r_way.
+
+| number | value | source |
+|---|---|---|
+| r_way, a worn way | 1/20 of the load (100 lb a short ton) | the middle of the earth road "in ordinary condition", 50 to 200 lb a ton, in Table I ("Resistance to traction") of A. T. Byrne, *Modern Road Construction* (American Technical Society, 1917), read directly; the ground study's history report gives an earth road 1/10 to 1/25 from memory |
+| r_open, ground no cart has worn | 1/10 (200 lb a ton) | the worst end of the same table's earth road, and of its sand (100 to 200 lb a ton): unworn ground is taken at the range's end |
+| r_wet, marsh, ground under 1.8 m above the tide, and a river's band | 1/5 (400 lb a ton) | twice open ground: I. O. Baker (*A Treatise on Roads and Pavements*, 1903), as a search's summary quotes him and not read directly, has a horse pull 1,000 lb on a muddy level road against 2,000 on a spongy earth road. The weakest of the four sources |
+| the cart's limit | 15 per cent (1 in 6.7) | Byrne (1917), on grades: a horse "on a level is as strong as five men, on a grade of 15 per cent, it is less strong than three". The study had 1 in 6 from memory, and the history report a lane's grades of 1 in 6 to 1 in 10, also from memory; this is the end a source gives. The army handbook of 1884, as a history blog quotes it, puts light carriages at 33 per cent: an outer bound for a cart with no load |
+
+Standing water (the sea and the lakes) is no ground for a cart at all: it is refused, not priced.
+
+**What it does.** With `ways.carters` on:
+
+- **A lane is the carter's way.** Each step of its search over the squares, and each straight line of its taut pull and of a cell's place, costs its length times r(square) / r_way, read square by square (a worn way 1, open ground 2, wet ground 4), and its rise and fall at 1 / r_way a metre, halved: a link is hauled both ways, so each metre between the ends is climbed once in the two journeys. The climbs are read on the line, as the true line reads them (a step of the search at its two ends and its middle). A step or a line steeper anywhere than the cart's limit is refused.
+- **A square on a kept course is worn** (r_way), from the moment the course is found: every square whose middle lies within half a square of its straight lengths (below).
+- **The heaviest link first.** The links of a year are found in the order of the weight carted over them that year, the heaviest first, so that a small lane finds the main one worn and joins it.
+- **Turnpikes and trunk roads** pay the same r(square) / r_way for their length and keep their own rise, ruling and steep price until stage 3 (the builder's way) puts earth in their place; they pay nothing more for wet ground or for straying.
+- **A cell's place** is the spot where the lanes that meet there run cheapest by the same prices, half a cell of way for each cell of distance from the meeting place, and not in water, on a river's band, under 1.8 m above the tide, or on ground steeper than the cart's limit. (Its straight lines read the cart's limit as no refusal: a straight line is not the course.)
+- **The taut pull takes no slack**, and the corners are dropped as the true line drops them. The true line's reading is on wherever the carter's way is.
+- **Where no way keeps to the refusals** within the box round the two places, the way is sought again over ground steeper than the cart takes, and if there is still none, across the water, crossing as little of it as it can (a ferry: each square of water costs `FERRY`, 1,000 cells of worn way, which is no price but a number large enough that no way over the land of a box costs as much). Such courses are counted (`CourseBook::lifted`).
+- **Deleted, where it is on:** the lane's rise, ruling, steep, off-line and wet prices; the turnpike's and the trunk road's off-line and wet; standing water 40, low ground 3, marsh 1.5, a valley's floor 0.3, a river's band 16 and the slack of 3 per cent; and a cell's place's 0.1, 0.083 and cap of 4 for steepness and its 1 in 8. Nineteen numbers out, four in, and `FERRY`, which stands for "the least water first" and is no price. Kept: a town's ground 6, the box 0.4 cell round the two places, and the place's lean to the meeting place.
+
+A spot is on a worn way where it lies within half a square (62.5 m) of a kept course's line: a square is worn where its middle does, and a straight line reads each of its samples so. Read square by square alone, a lane that followed a kept course had to step through the middles of the squares the course crossed, and kept the steps.
+
+**What it measured.** Islands 1 to 8 under the game's rules with six families, played to 2050 with both ways off, the true line alone, and the carter's way (`cargo run --profile work -p isostate-core --example true_line -- --seeds 1-8 --start settled,landfall --years 1850,1900,2050 --jobs 16 --rules off,line,carters`), the courses drawn in each year, summed over the eight islands. "Shared" is the length further than a square from a course's own ends that lies within a quarter of a square (31 m) of another drawn course; "beside" is the rest of that length within a square (125 m).
+
+| start | year | rule | km | corners a km | corners a km of ground steeper than the kind's ruling | shared | beside | courses that share | ferries | km over standing water |
+|---|---|---|---|---|---|---|---|---|---|---|
+| settled | 1850 | off | 28,872 | 1.04 | 3.83 | 0.015 | 0.037 | 872 | 0 | 57.3 |
+| settled | 1850 | true line | 28,716 | 0.49 | 2.31 | 0.014 | 0.039 | 794 | 0 | 55.6 |
+| settled | 1850 | carter's way | 29,114 | 0.51 | 1.63 | 0.181 | 0.068 | 4,539 | 212 | 48.9 |
+| settled | 2050 | off | 47,586 | 1.14 | 3.80 | 0.024 | 0.051 | 1,939 | 0 | 88.7 |
+| settled | 2050 | true line | 47,289 | 0.55 | 2.35 | 0.023 | 0.050 | 1,784 | 0 | 85.1 |
+| settled | 2050 | carter's way | 50,498 | 0.72 | 1.91 | 0.251 | 0.105 | 10,000 | 499 | 76.9 |
+| landfall | 1850 | off | 19,392 | 1.22 | 3.85 | 0.009 | 0.021 | 308 | 0 | 54.9 |
+| landfall | 1850 | true line | 19,259 | 0.63 | 2.34 | 0.009 | 0.020 | 289 | 0 | 52.4 |
+| landfall | 1850 | carter's way | 18,913 | 0.51 | 1.73 | 0.083 | 0.033 | 1,700 | 138 | 49.4 |
+| landfall | 2050 | off | 68,423 | 0.92 | 3.80 | 0.020 | 0.049 | 2,426 | 0 | 138.0 |
+| landfall | 2050 | true line | 68,080 | 0.41 | 2.38 | 0.019 | 0.048 | 2,188 | 0 | 131.8 |
+| landfall | 2050 | carter's way | 73,528 | 0.65 | 1.95 | 0.269 | 0.113 | 15,088 | 536 | 123.0 |
+
+What it says:
+
+- **Lanes join.** Ten times as much of the courses' length is shared with another course (a quarter of it by 2050, against 2 per cent), and five to six times as many courses share some of their way, on both starts. A small lane runs into the main one and along it, and the net branches (the pictures of island 7 in 1850).
+- **Fewer zigzags on steep ground**: about half the corners a km of such ground of the old prices, and a fifth to three tenths fewer than the true line alone, since the lane's ruling of 1 in 12 and its price of 60 a metre beyond are gone. On gentle ground the carter's way has more corners than the true line alone (0.51 to 0.72 a km against 0.37 to 0.63): the bends where a lane turns onto a worn way and off it again.
+- **What is left:** on ground steeper than the cart's limit a lane winds in short zigzags, since nothing prices a corner and every zigzag within the limit costs the same (a test on a plane at 1 in 4, and the steepest side of a bare hill on island 7). And roads beside one another: the length 31 to 125 m from another course doubles (0.05 to 0.11 by 2050), partly the last few hundred metres before two lanes meet, partly lanes that follow one worn way up to half a square apart, which the game draws as two roads.
+- The courses are up to 7 per cent longer by 2050 (they go round to a worn way), and 2.5 per cent shorter at landfall in 1850.
+- **Standing water** is crossed only by ferries: the links whose two places lie across water with no way round in their box, 1.5 to 2 per cent of the courses found, which cross as little as they can (11 to 13 per cent less water than off by 2050).
+- **The box.** Without the price for straying, about a tenth of the courses found touch the edge of their box (1,669 by 2050 on the settled islands, against 379 off). Played with a box twice as wide on island 7, 223 such courses became 19, and the island's length, corners and sharing moved by under 1 per cent: the box binds, and little rides on it.
+- The run takes the same time (island 1, settled, to 2050: 323 s against 320, side by side on a shared machine); the economy, the books and the news are the same to the byte.
+
 ## The squares read it
 
 With the courses on, a square's way (`squares::frame`) is no longer the cell's eight half-links: it is every kept course that comes within half a cell of the cell, and the cell's place where no course does. A course whose link the carts no longer wear still counts: a town draws such a road as its own street. Each square keeps, as before, the bearing from its middle to the nearest point of a way when it is taken (`Table::face`), and a works or working the heading of the way at its first square (`Holding::along`).
@@ -103,6 +160,7 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
 | `ways.true_line` | false | false | a straight line of a course is priced on the ground read on the line itself, and a corner that costs more than the line past it is dropped ("The true line"); its own group, `WaysParams`, which the later stages of One cost of ground join |
+| `ways.carters` | false | false | a lane is found by hauling alone over ground that wears, the heaviest link first ("The carter's way"); `R_WAY`, `R_OPEN`, `R_WET` and `CART_LIMIT` in `courses.rs` |
 
 The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are in the code, at `courses::price` and the constants beside it.
 
@@ -135,4 +193,4 @@ What it says. The courses leave the lattice: a third of their length lies within
 - **Two rules of wear.** Since 27 November 2026 the game draws the links this log says are drawn, and the course kept for each, eased through its corners (the viewer's README, "Roads on the simulation's courses"); its own rule of wear (`network::wear_through`) is left for a record made before, and a test still holds the two to the link on island 7 for forty years.
 - **A town that grew where a way had passed.** A cell's place is chosen once, the year a way first reaches it; a town's cell keeps its meeting place only if it was a town's then. A town that grows later in a cell whose place was chosen out in the fields has its market at the meeting place and its ways meeting elsewhere (on island 7, 1 of 10 towns' cells, 900 m apart), and its streets, which the game lays along the straight lines between meeting places, do not run along the roads drawn.
 - **Bridges.** The crossings' table (`crossings.rs`) prices a link's fords and bridges where the straight line between meeting places crosses a river; a course may cross it elsewhere, or a link whose straight line crosses none may have a course that does. Nothing in the economy reads the courses, so the books are not wrong; the picture would put the bridge where the course crosses.
-- **Zigzags.** On a steep valley side a lane's course climbs in short hairpins, as the prices say a carter would; drawn as it is kept it looks nervous. The game should ease it when it draws it, and not keep the easing. Half the corners came from reading the ground at the squares' middles, which the true line mends (above); the hairpins on ground steeper than a lane's 1 in 12 stay until the lane's ruling goes (stage 2).
+- **Zigzags.** On a steep valley side a lane's course climbs in short hairpins, as the prices say a carter would; drawn as it is kept it looks nervous. The game should ease it when it draws it, and not keep the easing. Half the corners came from reading the ground at the squares' middles, which the true line mends (above); the hairpins on ground steeper than a lane's 1 in 12 stay until the lane's ruling goes (stage 2). With the carter's way they are fewer, and what is left is on ground steeper than the cart's limit, where a lane winds in short zigzags because nothing prices a corner ("The carter's way"). The ground study says not to price a hairpin unless the builder's way (stage 3) still shows them.
