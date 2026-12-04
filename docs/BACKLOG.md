@@ -42,7 +42,8 @@ What is out in the night of 3 to 4 December 2026. Every piece of the table of 26
 | People kept by town and age, pieces 1 and 1b: the births' cause, and the wage against rent, measured on sixteen islands | toward a stable core, 2 | `night/g-people-1`, `-1b` | measured 3 Dec; nothing of them lands |
 | A globe of our own, stage 1: the planet and its plates through the eras, as pictures | beside the order: a line of its own, switched off | `night/g-globe-1` | built 3 Dec (3f9b322, passed); lands with stage 2 |
 | A globe of our own, stage 2: climate by month, ice, the past's climates, a played area with climographs | beside the order: on stage 1's branch | `night/g-globe-2` | built 3 Dec (d2d8d9c, passed); lands with stage 1 and the knobs |
-| A globe of our own: knobs for players, swept at the ends of their ranges and drawn | beside the order: on stage 2's branch | `night/g-globe-knobs` | building; land this branch, which holds stages 1 and 2 |
+| A globe of our own: knobs for players, swept at the ends of their ranges and drawn | beside the order: on stage 2's branch | `night/g-globe-knobs` | built 4 Dec (8cbd81d, passed); land this branch, which holds stages 1 and 2 |
+| A globe of our own, stage 3: rock by era (a column of layers in every cell, riches in it, the marks weighed, archipelagos) | beside the order: on the knobs' branch | `night/g-globe-3` | building (brief `.claude/night/briefs/globe-3.md`); the knobs' branch may land before it |
 
 Written and waiting, in this order: a recipe's numbers by hand (the atlas, from the Making panel's card); an ablation pass over the week's new rules (the simple core); a university as a campus (the look); why a new good with nothing making it moves the run from 1764 (the ways: it blocks the car, which needs cars as a good); then the car.
 
@@ -611,6 +612,13 @@ Her notes are at the foot. Stage 1 is building; nothing of it is on `main`.
   - For stage 3: most of today's land has been in a dry belt in some era (0.79 to 0.95), so salt goes only where a dry era met a basin or a rift. Land once wet and tropical is 0.15 to 0.26.
   - A square patch of tundra on high ground in seed 3's area is not chased yet.
   - Land `night/g-globe-knobs` when it is built; it holds stages 1 and 2.
+- **Knobs built** on 4 December (8cbd81d on `night/g-globe-knobs`, every check passed):
+  - twelve knobs in `src/knobs.rs`: planet size, land, continents, plates, plate speed, age, hotspots, supercontinents, axial tilt, warmth, rain and sky squeeze;
+  - each has a player's name and a range it clamps to, and at its default it leaves the planet as it was, to the bit;
+  - each was tried at both ends of its range on four seeds, and all twelve at random on 24 planets: nothing broke. A strange planet takes at most about one and a half times the default's time.
+  - Dropped, since a player could not see them: the mountains' pile-up, the monsoons' strength and the ice ages' depth.
+  - The table is in `docs/designs/globe.md`, and stage 6 is to turn the knobs on `Settings::default()`.
+  - **This is the branch to land:** it holds stages 1 and 2, and it touches no file of the core or the viewer.
   - After stage 2, a short piece on the same branch (`night/g-globe-knobs`, brief `.claude/night/briefs/globe-knobs.md`) goes through every knob of stages 1 and 2 at the ends of its range, makes each one safe, and draws one sheet with each knob at low, default and high.
 - **Left from stage 1, for later stages:** `Grid::sample` is off by up to a fifth of a step at the cube's edges, to be mended before stage 4 reads 500 m fields. 74 to 90 per cent of today's land carries an arc mark and 42 to 72 per cent a collision mark, so stage 3 should weigh rock by the crust an era added. Island arcs and hotspot chains seldom reach the surface (arc crust is 0 to 1 per cent), so there are few archipelagos. My view: stage 3 should mend that, since islands make good played areas.
 
