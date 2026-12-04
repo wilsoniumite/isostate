@@ -17,7 +17,8 @@
 //! 500 m wear bares it as before (`Deep::rock` lays it from the wear's record
 //! instead, the study's way, off until part B).
 //!
-//! `Deep::on` false gives the planet of stage 4c, to the bit.
+//! It is on by default; `Deep::on` false gives the planet of stage 4c, to the
+//! bit.
 
 use serde::{Deserialize, Serialize};
 
@@ -84,7 +85,7 @@ pub struct Deep {
 impl Default for Deep {
     fn default() -> Deep {
         Deep {
-            on: false,
+            on: true,
             time: 1.0,
             stretches: 1,
             steps: 10,

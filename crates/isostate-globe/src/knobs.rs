@@ -510,7 +510,7 @@ pub const KNOBS: [Knob; 25] = [
         moves: "deep.on and deep.time: how long the rivers wear every era of the plates, a share of each era's 50 Myr; 0 wears only the last 16 Myr, at 500 m (deep time A)",
         unit: "",
         low: 0.0,
-        default: 0.0,
+        default: 1.0,
         high: 2.0,
         whole: false,
         ends: "0: the plates' land as they leave it, worn only at 500 m: high, smooth, old belts standing above the shields; 2: every era worn twice as long, low land, worn-down old ranges and sharp young ones",

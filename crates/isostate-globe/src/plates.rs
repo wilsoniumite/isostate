@@ -254,7 +254,7 @@ pub struct Planet {
     pub glacial: Glacial,
     /// Every cell's column of rock, laid era by era (stage 3).
     pub rock: Columns,
-    /// Deep time (`deep`, a study), each empty with it off: for each cell and
+    /// Deep time (`deep`, part A), each empty with it off: for each cell and
     /// era, the rock worn off and laid on, m (cell c's are
     /// `deep[c * eras..(c + 1) * eras]`); each stretch's report; and each
     /// era's heights after the plates moved and before the rivers wore it,

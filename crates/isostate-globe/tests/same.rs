@@ -77,10 +77,12 @@ fn the_same_climate_on_coarser_grids() {
 /// the default's islands move them.
 #[test]
 fn no_islands_is_the_planet_before_them() {
-    let s = Settings { volcano: 0.0, ..small() };
+    let mut s = Settings { volcano: 0.0, ..small() };
+    s.deep.on = false;
     let p = make(1, &s);
     assert_eq!(p.fingerprint(), BEFORE_ISLANDS, "volcano 0 moved stages 1 and 2: {:016x}", p.fingerprint());
-    assert_ne!(make(1, &small()).fingerprint(), BEFORE_ISLANDS, "the islands moved nothing");
+    s.volcano = small().volcano;
+    assert_ne!(make(1, &s).fingerprint(), BEFORE_ISLANDS, "the islands moved nothing");
 }
 
 /// Seed 1 of `small()`, made by the crate as it was before stage 3 (commit
@@ -117,6 +119,7 @@ fn the_same_wear_whatever_the_threads() {
 fn no_ice_is_stage_4a() {
     let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
     s.ice.on = false;
+    s.deep.on = false;
     assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
     assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");
     s.ice.on = true;
@@ -134,6 +137,7 @@ fn stage_4c_off_is_stage_4b() {
     s.ice.fine = false;
     s.ice.one_climate = false;
     s.ice.wave_base_m = 0.0;
+    s.deep.on = false;
     assert_eq!(wear(&make(2, &s)).fingerprint(), 0xf95d_3ffa_c532_f8e9, "stage 4c's mends off moved the wear of seed 2");
     assert_eq!(wear(&make(6, &s)).fingerprint(), 0x9b88_2852_12fc_2ac1, "stage 4c's mends off moved the wear of seed 6");
     let p = make(2, &s);

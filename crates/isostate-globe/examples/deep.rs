@@ -506,6 +506,7 @@ fn main() {
     }
     let seeds = parse_seeds(&opt("--seeds").unwrap_or_else(|| "1".into()));
     let mut base = Settings::default();
+    base.deep.on = false;
     if let Some(list) = opt("--base") {
         for kv in list.split(',') {
             let (k, v) = kv.split_once('=').expect("--base name=value,...");
