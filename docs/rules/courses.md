@@ -74,6 +74,33 @@ What it says:
 - The corners that could still be dropped with the true line on (24 to 718) are on courses found in earlier years whose boxes a town has since grown into: priced with the towns of the year each was found, none has one.
 - A run takes the same time either way (the 32 runs of the table, side by side on a shared machine: 403 s off and 407 s on for the settled island, 655 and 653 s at landfall, wall clock, the mean of eight).
 
+## The carter's way
+
+**Off under the game's rules (`ways.carters`), to be turned on by the planned move of stage 4 of One cost of ground (docs/BACKLOG.md).** It is stage 2 of that work. Built 4 December 2026.
+
+**The fault.** A lane paid a price of its own for each metre it climbed or fell (20 metres of level way), far more beyond a ruling grade of 1 in 12 (60), for each cell it strayed off the straight line between its places, and for wet ground by kind (standing water 40, ground under 1.8 m 3, marsh 1.5, a valley's floor 0.3, a river's band 16). Nothing made ground that was already a way cheaper to follow, so two lanes over one hill each found their own line and ran side by side, and the net did not branch. The ground study (27 November) found that hauling alone, over ground that wears, does what those prices were reaching for.
+
+**Its four numbers, each with its source, written before any course was read.** A carter pays for the pull: a share of the load, the ground's rolling resistance r, for each metre of length, and the load itself for each metre climbed. So a metre of length on ground of resistance r costs r / r_way metres of worn way, and a metre climbed costs 1 / r_way.
+
+| number | value | source |
+|---|---|---|
+| r_way, a worn way | 1/20 of the load (100 lb a short ton) | the middle of the earth road "in ordinary condition", 50 to 200 lb a ton, in Table I ("Resistance to traction") of A. T. Byrne, *Modern Road Construction* (American Technical Society, 1917), read directly; the ground study's history report gives an earth road 1/10 to 1/25 from memory |
+| r_open, ground no cart has worn | 1/10 (200 lb a ton) | the worst end of the same table's earth road, and of its sand (100 to 200 lb a ton): unworn ground is taken at the range's end |
+| r_wet, marsh, ground under 1.8 m above the tide, and a river's band | 1/5 (400 lb a ton) | twice open ground: I. O. Baker (*A Treatise on Roads and Pavements*, 1903), as a search's summary quotes him and not read directly, has a horse pull 1,000 lb on a muddy level road against 2,000 on a spongy earth road. The weakest of the four sources |
+| the cart's limit | 15 per cent (1 in 6.7) | Byrne (1917), on grades: a horse "on a level is as strong as five men, on a grade of 15 per cent, it is less strong than three". The study had 1 in 6 from memory, and the history report a lane's grades of 1 in 6 to 1 in 10, also from memory; this is the end a source gives. The army handbook of 1884, as a history blog quotes it, puts light carriages at 33 per cent: an outer bound for a cart with no load |
+
+Standing water (the sea and the lakes) is no ground for a cart at all: it is refused, not priced.
+
+**What it does.** With `ways.carters` on:
+
+- **A lane is the carter's way.** Each step of its search over the squares, and each straight line of its taut pull and of a cell's place, costs its length times r(square) / r_way, read square by square (a worn way 1, open ground 2, wet ground 4), and its rise and fall at 1 / r_way a metre, halved: a link is hauled both ways, so each metre between the ends is climbed once in the two journeys. The climbs are read on the line, as the true line reads them (a step of the search at its two ends and its middle). A step or a line steeper anywhere than the cart's limit is refused.
+- **A square on a kept course is worn** (r_way), from the moment the course is found: every square its straight lengths pass through.
+- **The heaviest link first.** The links of a year are found in the order of the weight carted over them that year, the heaviest first, so that a small lane finds the main one worn and joins it.
+- **Turnpikes and trunk roads** pay the same r(square) / r_way for their length and keep their own rise, ruling and steep price until stage 3 (the builder's way) puts earth in their place; they pay nothing more for wet ground or for straying.
+- **A cell's place** is the spot where the lanes that meet there run cheapest by the same prices, half a cell of way for each cell of distance from the meeting place, and not in water, on a river's band, under 1.8 m above the tide, or on ground steeper than the cart's limit. (Its straight lines read the cart's limit as no refusal: a straight line is not the course.)
+- **The taut pull takes no slack**, and the corners are dropped as the true line drops them. The true line's reading is on wherever the carter's way is.
+- **Deleted, where it is on:** the lane's rise, ruling, steep, off-line and wet prices; the turnpike's and the trunk road's off-line and wet; standing water 40, low ground 3, marsh 1.5, a valley's floor 0.3, a river's band 16 and the slack of 3 per cent; and a cell's place's 0.1, 0.083 and cap of 4 for steepness and its 1 in 8. Nineteen numbers out, four in. Kept: a town's ground 6, the box 0.4 cell round the two places, and the place's lean to the meeting place.
+
 ## The squares read it
 
 With the courses on, a square's way (`squares::frame`) is no longer the cell's eight half-links: it is every kept course that comes within half a cell of the cell, and the cell's place where no course does. A course whose link the carts no longer wear still counts: a town draws such a road as its own street. Each square keeps, as before, the bearing from its middle to the nearest point of a way when it is taken (`Table::face`), and a works or working the heading of the way at its first square (`Holding::along`).
