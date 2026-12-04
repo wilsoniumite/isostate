@@ -1,7 +1,7 @@
 # Who is paid for what they put up
 
 `crates/isostate-core/src/owners.rs`, switched by
-`owners.enabled`: off under the port's rules, on under the game's. It is the
+`owners.enabled`: on under the game's rules. It is the
 fourth stage of the run to 2050, and the first step of a rule for who owns
 the works. **This step pays the landlords for the money they put into works;
 it does nothing else.** There is still one kind of household, there is no
@@ -109,9 +109,9 @@ each holder is paid follows from what each put in.
 
 All under the game's rules with six families.
 
-**1. Nothing moves with the switch off.** The port's golden test passes,
-and the game's passes on its four hashes from before the rule with the
-switch off in `game_params()`. A sweep of islands 1 to 4 to 1900 with `--set
+**1. Nothing moves with the switch off.** The port's golden test passed,
+and the game's passed on its four hashes from before the rule with the
+switch off in the game's parameters (then `game_params()`). A sweep of islands 1 to 4 to 1900 with `--set
 owners.enabled=false`, set beside the same sweep made before this stage
 (`--compare`): of the 819 facts the two share, the seconds aside, 0 differ.
 

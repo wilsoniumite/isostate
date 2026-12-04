@@ -2,8 +2,8 @@
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
-//! The port's rules are in `people.rs` and stay as they are. With the switch off
-//! nothing here runs. With it on:
+//! The model's first rules for people are in `people.rs` and stay as they
+//! are. With the switch off nothing here runs. With it on:
 //!
 //! - `growth` sets each town's yearly rate in place of the capped rule;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;

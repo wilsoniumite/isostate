@@ -6,9 +6,9 @@
 //!         [MECHANISM.NAME=VALUE]...
 //!
 //! The defaults are the game's rules under the landlords, six families and
-//! seeds 1 to 16. `port` runs the port's rules, `commons` the other regime,
-//! and `mines.enabled=false` takes a mechanism out (or, over the port, puts
-//! one in).
+//! seeds 1 to 16. `commons` runs the other regime, and `mines.enabled=false`
+//! takes a mechanism out. The word `port` is still taken and changes nothing
+//! but the first line printed: the port's rules went on 3 December 2026.
 //!
 //! The port's labour market looks for each town's wage between half and twice
 //! last month's. When even twice last month's wage leaves more hands wanted

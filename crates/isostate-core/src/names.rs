@@ -135,8 +135,8 @@ pub fn firm_name(rng: &mut Rng, method_name: &str, town: &str) -> String {
 /// How many works have borne `base` as their name or as the first part of a
 /// numbered one ("Ashby Mill", "Ashby Mill No. 2"), closed works among them, so
 /// that the next takes the number after and no name is given twice in a run.
-/// The port's count, which `firms::spawn_sister` keeps under the port's rules,
-/// takes every name that starts with the base, and so numbers "Ashby Mill" on
+/// The port's count, which `firms::spawn_sister` keeps with the works' rule
+/// off, takes every name that starts with the base, and so numbers "Ashby Mill" on
 /// from the town's "Ashby Mills" too.
 pub fn works_of_name(names: &[String], base: &str) -> usize {
     names.iter().filter(|n| n.strip_prefix(base).is_some_and(|rest| rest.is_empty() || rest.starts_with(" No. "))).count()

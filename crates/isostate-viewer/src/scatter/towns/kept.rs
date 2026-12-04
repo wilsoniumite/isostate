@@ -35,8 +35,8 @@
 //!   works on it. So frontages join before they rise, and nothing tall
 //!   stands alone.
 //!
-//! A run under the port's rules has no such record and is laid out as before
-//! (`houses_port`).
+//! A run whose towns keep no ground (an older record, or the towns' rule off)
+//! has no such record and is laid out as before (`houses_port`).
 //!
 //! The rules, each with its reason where it is named:
 //!

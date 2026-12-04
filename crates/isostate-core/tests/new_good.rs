@@ -91,7 +91,7 @@ story = \"{who} opens a test works at {town}.\"
 
 /// The game's content with the test goods (and the test method) laid with the tree.
 fn game_with(lines: &str, method: bool) -> Content {
-    let mut over = with_goods(tree::GAME_OVERLAY_TOML, lines);
+    let mut over = with_goods(DEFAULT_CONTENT_TOML, lines);
     if method {
         over.push_str(TEST_METHOD);
     }
@@ -262,7 +262,7 @@ fn a_good_that_begins_with_an_idea_begins_when_it_is_found() {
     found[t] = 1953;
     assert!(!c.good_begun(g, 1952, &found) && c.good_begun(g, 1953, &found));
     // an idea the content does not have is refused
-    let over = with_goods(tree::GAME_OVERLAY_TOML, &good_lines(1, "\"no_such_idea\""));
+    let over = with_goods(DEFAULT_CONTENT_TOML, &good_lines(1, "\"no_such_idea\""));
     let e = tree::lay(&default_content(), &over, default_params().tree.stage).unwrap_err();
     assert!(e.contains("no_such_idea"), "{e}");
 }

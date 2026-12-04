@@ -32,8 +32,8 @@
 //! candidate's whole run is written there as a file of its own, with the run's
 //! `run.bin` and a table by year, for measuring what they come to compressed.
 //!
-//! `--hash` adds two runs of seed 7 to 1900 under the port's rules (no families,
-//! and six), as the golden test makes them, and prints an FNV-1a hash of every
+//! `--hash` adds two runs of seed 7 to 1900 under the game's rules (no families,
+//! and six), as a golden test makes them, and prints an FNV-1a hash of every
 //! array of the packed record and of its header without the date: what a test
 //! that holds the record would hold, and what it would cost.
 #![allow(non_snake_case)]

@@ -9,7 +9,7 @@ both acting only from 1901:
 | `haulage.handling` | from the cost graph made at the close of 1901 the railway is a layer of its own over the squares, as a canal is: a load is on the ground or on a train, and pays the wharf's charge (0.4) to be put on a train and again to be taken off | `haulage.rs`, `transport::build_graph_trains`, `transport::dijkstra_layers`, `distances_layers` |
 | `haulage.wear` | from 1901 a road is worn by the weight that goes over it by road, not by the trains, boats and ships that pass the same squares | `haulage::wear`, `sim::update_roads` |
 
-Both are off under the port's rules and left out of its file, and both are **on under the game's rules**.
+Both are **on under the game's rules**, and, off, left out of the parameters' file.
 Nothing of either acts before 1901, so the played century stands by construction, and it was proved:
 with both on, island 7 is the same island to the end of 1900 to the bit (`tests/haulage.rs`), the game's
 golden test held its first era, and of the 7,824 facts named by a year to 1900 on islands 1 to 8 the only

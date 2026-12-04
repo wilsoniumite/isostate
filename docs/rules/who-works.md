@@ -1,7 +1,7 @@
 # Who works, by age: school, the university and the pension take hands out of work
 
 Added on 25 November 2026. `crates/isostate-core/src/who_works.rs`, switched by
-`who_works.enabled`: off under the port's rules, on under the game's. It acts from 1901 and comes in over
+`who_works.enabled`: on under the game's rules. It acts from 1901 and comes in over
 ten years; to 1900 every town's hands are half its people, as they have always been, and nothing of the
 played century moves.
 

@@ -9,7 +9,8 @@ use isostate_core::econ::{service_mix, service_mix_widths};
 use isostate_core::families::Group;
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
-use isostate_core::tree::{self, GAME_OVERLAY_TOML, TreeParams};
+use isostate_core::content::DEFAULT_CONTENT_TOML;
+use isostate_core::tree::{self, TreeParams};
 use isostate_core::{Content, Params, default_content, default_params, observer};
 
 /// The content without its one table that has no order of its own.
@@ -106,7 +107,7 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     let mut P = P;
     P.tree.stage = 1;
     assert_eq!(printed(&tree::content(&P, C.clone()).unwrap()), printed(&C));
-    assert_eq!(printed(&tree::lay(&C, GAME_OVERLAY_TOML, 1).unwrap()), printed(&C));
+    assert_eq!(printed(&tree::lay(&C, DEFAULT_CONTENT_TOML, 1).unwrap()), printed(&C));
 }
 
 /// A small overlay with a good and a method at each of two stages.
@@ -275,7 +276,8 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
 
 #[test]
 fn the_tree_alone_runs_under_the_ports_rules() {
-    // `--rules port --set tree.stage=1`: the overlay over the port's content, no other mechanism
+    // the tree at stage 1 over stage 0 under the game's rules (until 3 December 2026 this
+    // was `--rules port --set tree.stage=1`, the tree with no other mechanism)
     let mut P = default_params();
     P.seed = 2;
     P.end_year = Some(1775);
