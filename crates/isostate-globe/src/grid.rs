@@ -237,6 +237,13 @@ impl Grid {
     }
 
     pub fn neighbours(&self, c: usize) -> Neighbours {
+        let n = self.n;
+        let (i, j) = (c % n, (c % (n * n)) / n);
+        if i >= 1 && j >= 1 && i + 1 < n && j + 1 < n {
+            // inside a face: the same cells in the same order as the steps below give
+            let (c, w) = (c as u32, n as u32);
+            return Neighbours { cells: [c + 1, c - 1, c + w, c - w, c + w + 1, c - w + 1, c + w - 1, c - w - 1], len: 8, sides: 4 };
+        }
         let mut out = Neighbours { cells: [u32::MAX; 8], len: 0, sides: 0 };
         for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             if let Some(d) = self.step(c, di, dj) {
@@ -262,12 +269,18 @@ impl Grid {
         angle(self.centre(a), self.centre(b)) * self.radius_km
     }
 
-    /// A field read at any point of the sphere: bilinear between the four cell
-    /// middles round the point, in the face's angles. Across a face's edge the
-    /// cells of the next face stand in for the missing ones, so the reading runs
-    /// on with no seam larger than a small part of a cell's step; at a cube's
-    /// corner the one missing cell is left out and the weights made up again.
-    pub fn sample(&self, field: &[f32], p: V3) -> f32 {
+    /// The four cells round a point and their weights, as `sample` and
+    /// `stencil` read them. Inside a face: bilinear between the four cell
+    /// middles in the face's angles. Where one of the four lies over the next
+    /// face (or is missing, at a cube's corner), the face's angles no longer
+    /// say where it is: the next face's cells stand up to a fifth of a step
+    /// away from where a regular lattice would put them. There the middles
+    /// and the point are laid on the plane touching the ball at the point
+    /// (straight lines on it are great circles) and the weights are the
+    /// bilinear ones of that true quadrilateral, or a triangle's at a corner.
+    /// The plane depends on the point alone, so a reading near an edge is the
+    /// same whichever face's lattice chose the four cells: no seam.
+    fn corners(&self, p: V3) -> ([Option<usize>; 4], [f64; 4], usize) {
         let (f, a, b) = Grid::face_angles(p);
         let n = self.n as f64;
         let fi = (a + FRAC_PI_4) / FRAC_PI_2 * n - 0.5;
@@ -275,19 +288,169 @@ impl Grid {
         let (i0, j0) = (fi.floor(), fj.floor());
         let (t, s) = (fi - i0, fj - j0);
         let (i0, j0) = (i0 as i64, j0 as i64);
+        let (cells, base, off) = self.quad(f, i0, j0);
+        if !off {
+            return (cells, [(1.0 - t) * (1.0 - s), t * (1.0 - s), (1.0 - t) * s, t * s], base);
+        }
+        // the lattice chose these four, but the point may lie in the next
+        // quadrilateral over once the cells stand where they truly are
+        let nn = self.n as i64;
+        let mut best: Option<([Option<usize>; 4], [f64; 4], usize, f64)> = None;
+        let (mut qi, mut qj) = (i0, j0);
+        for _ in 0..3 {
+            let (cells, base, _) = self.quad(f, qi, qj);
+            let Some((w, outside, du, dv)) = self.true_weights(p, &cells) else { break };
+            if best.as_ref().is_none_or(|b| outside < b.3) {
+                best = Some((cells, w, base, outside));
+            }
+            let (ni, nj) = (qi + du, qj + dv);
+            if outside <= 1e-9 || (du == 0 && dv == 0) || ni < -1 || nj < -1 || ni > nn - 1 || nj > nn - 1 {
+                break;
+            }
+            (qi, qj) = (ni, nj);
+        }
+        // near a cube's corner, where three cells meet, look round about
+        if best.as_ref().is_some_and(|b| b.3 > 1e-9) {
+            for di in -1..=1 {
+                for dj in -1..=1 {
+                    let (qi, qj) = (i0 + di, j0 + dj);
+                    if (di, dj) == (0, 0) || qi < -1 || qj < -1 || qi > nn - 1 || qj > nn - 1 {
+                        continue;
+                    }
+                    let (cells, base, _) = self.quad(f, qi, qj);
+                    if let Some((w, outside, _, _)) = self.true_weights(p, &cells) {
+                        if best.as_ref().is_none_or(|b| outside < b.3) {
+                            best = Some((cells, w, base, outside));
+                        }
+                    }
+                }
+            }
+        }
+        match best {
+            Some((cells, w, base, _)) => (cells, w, base),
+            None => (cells, [(1.0 - t) * (1.0 - s), t * (1.0 - s), (1.0 - t) * s, t * s], base),
+        }
+    }
+
+    /// The four cells of the lattice's quadrilateral whose lower corner is
+    /// (i0, j0) on face f (which may be one step off the face), the cell its
+    /// corner falls in on the face, and whether any of the four is off the
+    /// face or missing.
+    fn quad(&self, f: usize, i0: i64, j0: i64) -> ([Option<usize>; 4], usize, bool) {
         let nn = self.n as i64;
         // the cell (i0, j0) itself may lie off the face, one step out
         let ci = i0.clamp(0, nn - 1);
         let cj = j0.clamp(0, nn - 1);
         let base = self.cell(f, ci as usize, cj as usize);
+        let mut cells = [None; 4];
+        let mut off = false;
+        for (k, (di, dj)) in [(0, 0), (1, 0), (0, 1), (1, 1)].into_iter().enumerate() {
+            cells[k] = self.step(base, i0 + di - ci, j0 + dj - cj);
+            match cells[k] {
+                Some(c) if c / (self.n * self.n) == f => {}
+                _ => off = true,
+            }
+        }
+        (cells, base, off)
+    }
+
+    /// The weights of a point among up to four cells laid on the plane that
+    /// touches the ball at the point: bilinear in the quadrilateral of four,
+    /// barycentric in the triangle of three. Also how far the point lies
+    /// outside the shape (0 inside), and which way along the lattice (-1, 0
+    /// or 1 in i and j) the quadrilateral that holds it lies. None if the
+    /// shape is degenerate.
+    fn true_weights(&self, p: V3, cells: &[Option<usize>; 4]) -> Option<([f64; 4], f64, i64, i64)> {
+        let e1 = {
+            let c = cross(p, [0.0, 0.0, 1.0]);
+            if norm(c) > 1e-6 { unit(c) } else { unit(cross(p, [1.0, 0.0, 0.0])) }
+        };
+        let e2 = cross(p, e1);
+        let at = |c: usize| -> [f64; 2] {
+            let q = self.centre(c);
+            let d = dot(q, p);
+            let v = [q[0] / d - p[0], q[1] / d - p[1], q[2] / d - p[2]];
+            [dot(v, e1), dot(v, e2)]
+        };
+        let cr = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
+        let sub = |a: [f64; 2], b: [f64; 2]| [a[0] - b[0], a[1] - b[1]];
+        let have = cells.iter().filter(|c| c.is_some()).count();
+        if have == 4 {
+            let q: Vec<[f64; 2]> = cells.iter().map(|c| at(c.unwrap())).collect();
+            // inverse bilinear: the point (the origin) = (1-u)(1-v) q0 + u(1-v) q1 + (1-u)v q2 + uv q3
+            let e = sub(q[1], q[0]);
+            let ff = sub(q[2], q[0]);
+            let g = [q[0][0] - q[1][0] - q[2][0] + q[3][0], q[0][1] - q[1][1] - q[2][1] + q[3][1]];
+            let h = [-q[0][0], -q[0][1]];
+            let k2 = cr(g, ff);
+            let k1 = cr(e, ff) + cr(h, g);
+            let k0 = cr(h, e);
+            let scale = cr(e, ff).abs().max(1e-300);
+            let v = if k2.abs() < 1e-9 * scale {
+                if k1.abs() < 1e-300 {
+                    return None;
+                }
+                -k0 / k1
+            } else {
+                let disc = k1 * k1 - 4.0 * k0 * k2;
+                if disc < 0.0 {
+                    return None;
+                }
+                let r = disc.sqrt();
+                let (v1, v2) = ((-k1 - r) / (2.0 * k2), (-k1 + r) / (2.0 * k2));
+                if (v1 - 0.5).abs() <= (v2 - 0.5).abs() { v1 } else { v2 }
+            };
+            let dx = e[0] + g[0] * v;
+            let dy = e[1] + g[1] * v;
+            let u = if dx.abs() >= dy.abs() { (h[0] - ff[0] * v) / dx } else { (h[1] - ff[1] * v) / dy };
+            if !u.is_finite() || !v.is_finite() {
+                return None;
+            }
+            let outside = (-u).max(u - 1.0).max(-v).max(v - 1.0).max(0.0);
+            let dir = |x: f64| if x < -1e-9 { -1 } else if x > 1.0 + 1e-9 { 1 } else { 0 };
+            let (du, dv) = (dir(u), dir(v));
+            let (u, v) = (u.clamp(0.0, 1.0), v.clamp(0.0, 1.0));
+            Some(([(1.0 - u) * (1.0 - v), u * (1.0 - v), (1.0 - u) * v, u * v], outside, du, dv))
+        } else if have == 3 {
+            let ks: Vec<usize> = (0..4).filter(|&k| cells[k].is_some()).collect();
+            let q: Vec<[f64; 2]> = ks.iter().map(|&k| at(cells[k].unwrap())).collect();
+            let area = cr(sub(q[1], q[0]), sub(q[2], q[0]));
+            if area.abs() < 1e-300 {
+                return None;
+            }
+            let o = [0.0, 0.0];
+            let mut bw = [cr(sub(q[1], o), sub(q[2], o)) / area, cr(sub(q[2], o), sub(q[0], o)) / area, cr(sub(q[0], o), sub(q[1], o)) / area];
+            let outside = bw.iter().fold(0.0f64, |m, &x| m.max(-x));
+            for x in &mut bw {
+                *x = x.max(0.0);
+            }
+            let sum: f64 = bw.iter().sum();
+            if sum <= 0.0 {
+                return None;
+            }
+            let mut w = [0.0; 4];
+            for (j, &k) in ks.iter().enumerate() {
+                w[k] = bw[j] / sum;
+            }
+            Some((w, outside, 0, 0))
+        } else {
+            None
+        }
+    }
+
+    /// A field read at any point of the sphere: bilinear between the four cell
+    /// middles round the point (`corners`), smooth across the cube's edges
+    /// and corners too.
+    pub fn sample(&self, field: &[f32], p: V3) -> f32 {
+        let (cells, ws, _) = self.corners(p);
         let mut sum = 0.0f64;
         let mut wsum = 0.0f64;
-        for (di, dj, w) in [(0, 0, (1.0 - t) * (1.0 - s)), (1, 0, t * (1.0 - s)), (0, 1, (1.0 - t) * s), (1, 1, t * s)] {
+        for k in 0..4 {
+            let w = ws[k];
             if w <= 0.0 {
                 continue;
             }
-            let c = self.step(base, i0 + di - ci, j0 + dj - cj);
-            if let Some(c) = c {
+            if let Some(c) = cells[k] {
                 sum += w * field[c] as f64;
                 wsum += w;
             }
@@ -299,25 +462,16 @@ impl Grid {
     /// read there many times over without working them out again: up to four
     /// cells, the weights summing to one (a cell of weight 0 is a filler).
     pub fn stencil(&self, p: V3) -> ([u32; 4], [f32; 4]) {
-        let (f, a, b) = Grid::face_angles(p);
-        let n = self.n as f64;
-        let fi = (a + FRAC_PI_4) / FRAC_PI_2 * n - 0.5;
-        let fj = (b + FRAC_PI_4) / FRAC_PI_2 * n - 0.5;
-        let (i0, j0) = (fi.floor(), fj.floor());
-        let (t, s) = (fi - i0, fj - j0);
-        let (i0, j0) = (i0 as i64, j0 as i64);
-        let nn = self.n as i64;
-        let ci = i0.clamp(0, nn - 1);
-        let cj = j0.clamp(0, nn - 1);
-        let base = self.cell(f, ci as usize, cj as usize);
+        let (cs, ws, base) = self.corners(p);
         let mut cells = [base as u32; 4];
         let mut wts = [0.0f32; 4];
         let mut wsum = 0.0f64;
-        for (k, (di, dj, w)) in [(0, 0, (1.0 - t) * (1.0 - s)), (1, 0, t * (1.0 - s)), (0, 1, (1.0 - t) * s), (1, 1, t * s)].into_iter().enumerate() {
+        for k in 0..4 {
+            let w = ws[k];
             if w <= 0.0 {
                 continue;
             }
-            if let Some(c) = self.step(base, i0 + di - ci, j0 + dj - cj) {
+            if let Some(c) = cs[k] {
                 cells[k] = c as u32;
                 wts[k] = w as f32;
                 wsum += w;
