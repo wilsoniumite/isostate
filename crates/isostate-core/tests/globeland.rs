@@ -160,3 +160,34 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
         }
     }
 }
+
+/// Stage 5c1 (docs/rules/land.md): on a piece of a globe the land is read by
+/// its year and its slope, not its height. A high, flat, wet plateau (the
+/// months of Addis Ababa's, 2,355 m up at 9° N) grows corn as well as the
+/// island or better and is no mountain; the island's own year is the
+/// island's corn land to the last digit; a cold top and a desert are not
+/// corn land, and the top is a mountain however flat. No run of the game.
+#[test]
+fn a_high_flat_wet_cell_is_fertile_and_no_mountain() {
+    use isostate_core::world::{HILLS, LOWLAND, MOUNTAINS};
+    let island = globeland::island_season();
+    assert!((globeland::corn_climate(&island, 0.0) - 1.0).abs() < 1e-12);
+    assert!((island.growing_dd - 1732.0).abs() < 5.0 && island.wetness > 1.0 && island.wetness < 1.5, "{island:?}");
+    let plateau = globeland::season(9.0, &[16.0, 17.0, 18.0, 18.4, 18.6, 17.6, 15.9, 15.9, 16.3, 15.9, 15.3, 15.1], &[13.0, 38.0, 67.0, 89.0, 86.0, 123.0, 250.0, 260.0, 170.0, 30.0, 8.0, 7.0], 23.4);
+    assert!(plateau.wetness > 1.0 && plateau.warmest_c > 10.0, "{plateau:?}");
+    assert!(globeland::corn_climate(&plateau, 0.0) >= 1.0, "{plateau:?}");
+    assert_eq!(globeland::terrain(30.0, 0.01, &plateau), LOWLAND);
+    assert_eq!(globeland::terrain(120.0, 0.06, &plateau), HILLS);
+    assert_eq!(globeland::terrain(300.0, 0.1, &plateau), MOUNTAINS);
+    assert_eq!(globeland::terrain(30.0, 0.25, &plateau), MOUNTAINS);
+    // a flat top whose warmest month is 7 °C: above the tree line, no corn ripens
+    let top = globeland::season(45.0, &[-12.0, -11.0, -8.0, -4.0, 0.0, 4.0, 7.0, 6.5, 3.0, -2.0, -7.0, -10.0], &[60.0; 12], 23.4);
+    assert_eq!(globeland::terrain(30.0, 0.01, &top), MOUNTAINS);
+    assert_eq!(globeland::corn_climate(&top, 0.0), 0.0);
+    assert_eq!(globeland::trees_grow(&top), 0.0);
+    // a hot desert grows little, unless its river waters it (the Nile's valley)
+    let desert = globeland::season(25.0, &[15.0, 17.0, 20.0, 25.0, 29.0, 31.0, 31.0, 31.0, 29.0, 25.0, 20.0, 16.0], &[0.5; 12], 23.4);
+    assert!(desert.wetness < 0.01 && globeland::corn_climate(&desert, 0.0) < 0.01, "{desert:?}");
+    assert!(globeland::corn_climate(&desert, 1.0) > 1.5, "{desert:?}");
+    assert_eq!(globeland::trees_grow(&desert), 0.0);
+}
