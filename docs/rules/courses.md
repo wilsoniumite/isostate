@@ -99,7 +99,8 @@ Standing water (the sea and the lakes) is no ground for a cart at all: it is ref
 - **Turnpikes and trunk roads** pay the same r(square) / r_way for their length and keep their own rise, ruling and steep price until stage 3 (the builder's way) puts earth in their place; they pay nothing more for wet ground or for straying.
 - **A cell's place** is the spot where the lanes that meet there run cheapest by the same prices, half a cell of way for each cell of distance from the meeting place, and not in water, on a river's band, under 1.8 m above the tide, or on ground steeper than the cart's limit. (Its straight lines read the cart's limit as no refusal: a straight line is not the course.)
 - **The taut pull takes no slack**, and the corners are dropped as the true line drops them. The true line's reading is on wherever the carter's way is.
-- **Deleted, where it is on:** the lane's rise, ruling, steep, off-line and wet prices; the turnpike's and the trunk road's off-line and wet; standing water 40, low ground 3, marsh 1.5, a valley's floor 0.3, a river's band 16 and the slack of 3 per cent; and a cell's place's 0.1, 0.083 and cap of 4 for steepness and its 1 in 8. Nineteen numbers out, four in. Kept: a town's ground 6, the box 0.4 cell round the two places, and the place's lean to the meeting place.
+- **Where no way keeps to the refusals** within the box round the two places, the way is sought again over ground steeper than the cart takes, and if there is still none, across the water, crossing as little of it as it can (a ferry: each square of water costs `FERRY`, 1,000 cells of worn way, which is no price but a number large enough that no way over the land of a box costs as much). Such courses are counted (`CourseBook::lifted`).
+- **Deleted, where it is on:** the lane's rise, ruling, steep, off-line and wet prices; the turnpike's and the trunk road's off-line and wet; standing water 40, low ground 3, marsh 1.5, a valley's floor 0.3, a river's band 16 and the slack of 3 per cent; and a cell's place's 0.1, 0.083 and cap of 4 for steepness and its 1 in 8. Nineteen numbers out, four in, and `FERRY`, which stands for "the least water first" and is no price. Kept: a town's ground 6, the box 0.4 cell round the two places, and the place's lean to the meeting place.
 
 ## The squares read it
 
@@ -130,6 +131,7 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
 | `ways.true_line` | false | false | a straight line of a course is priced on the ground read on the line itself, and a corner that costs more than the line past it is dropped ("The true line"); its own group, `WaysParams`, which the later stages of One cost of ground join |
+| `ways.carters` | false | false | a lane is found by hauling alone over ground that wears, the heaviest link first ("The carter's way"); `R_WAY`, `R_OPEN`, `R_WET` and `CART_LIMIT` in `courses.rs` |
 
 The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are in the code, at `courses::price` and the constants beside it.
 
