@@ -178,8 +178,17 @@ Life at birth and children a woman, the year's own, the mean of the islands
 - **The people turn.** Children a woman fall from the 1860s as the young women
   pass three years of school, to 2.1 by 1950 and 1.7 from 1960. The settled
   island peaks about 1980, as its deaths pass its births
-  (`ages_deaths_pass_births`); by 2050 it has 901,000 people, 1.55 times 1900.
-  The colony peaks about 2009, as its deaths pass its births.
+  (`ages_deaths_pass_births`, 1980, 1972 to 1994 across the islands); by 2050
+  it has 901,000 people, 1.55 times 1900. The colony's deaths pass its births
+  in 2004 (1996 to 2011), and it peaks about 2009.
+- **The far hands** (`far_hands_share_Y`, [far-cost.md](far-cost.md)) are 2.5
+  per cent of the land's hands in 1750 on the settled island and 30 per cent
+  at Landfall, under half a per cent by 1800 on the one and 3.5 per cent on
+  the other, and none anywhere from 1900: the towns come to the land. A square
+  that lay 20 path units out in 2050 would pay 0.78 of the basket's cost in
+  town for its distance on the settled island and 0.87 at Landfall
+  (`far_cost_20_2050`), the most of it services, building, care and the
+  re-mix.
 - **The colony is many more people** from 1900: 1.8 times `main`'s in 2000 and
   2.7 times the settled island in 2050, where the colony's check asks at most
   one and a half. Its births fall with schooling alone, which comes to it late.
