@@ -229,6 +229,40 @@ on three islands of eight. The colony alone, `--set immigration.enabled=false
 --set abroad.ideas=false`, is the isolated people: its railway in 1889, 12.6
 in grain in 1900, 684k people in 2050. No run failed.
 
+### The founders at the stationary shape, with the people played
+
+4 December 2026, islands 1 to 8 to 2050, with the people played and the far
+cost on (`--set people.played=true --set people.far_cost=true`), the mean of
+the islands. "Before" is the founders at the settlers' ages; "after" lays them
+at the stationary shape, and reads the settlers' pull like for like
+([immigration.md](immigration.md), "Like for like"):
+
+| | before | the founders alone | with the pull like for like |
+|---|---|---|---|
+| births a thousand, 1750 | 77.7 | 49.6 | 49.6 |
+| the same, 1755 / 1760 / 1765 / 1770 | 58.5 / 49.0 / 42.8 / 43.7 | 48.4 / 46.6 / 44.6 / 44.7 | 48.5 / 47.3 / 45.4 / 45.5 |
+| the highest of any island, 1750-1770 | 78.2 | 49.9 | 49.9 |
+| births less deaths, per cent a year, 1751-1800 | 2.50 | 2.25 | 2.27 |
+| settlers, 1750-1799, thousands | 17.8 | 20.0 | 23.0 |
+| settlers' share of the growth, 1750-1770 (islands in 0.5 to 0.9) | 0.453 (1 of 8) | 0.594 (8 of 8) | 0.624 (8 of 8) |
+| people in 1800 / 1850 / 1900, thousands | 48 / 192 / 528 | 49 / 195 / 545 | 54 / 211 / 584 |
+| people in 2050, thousands | 1,841 | 1,922 | 2,221 |
+| life at birth, 1750 / 1770, years | not a life / 39.3 | 40.7 / 39.5 | 40.7 / 39.2 |
+
+With no ships at all the old founders bore 75.9 a thousand in 1750: the
+cause was the start, not the ships. Laid at the stationary shape the colony
+bears 48 to 50 a thousand in its first ten years, among the young colonies on
+record (45 to 55, from memory), and every age holds people from the first
+year, so life at birth is read from 1750. Births less deaths over its first
+fifty years, 2.27 per cent a year, now lies a little under the colony's band
+(2.3 to 3.0), read as a ruler and not fitted: the old shape met it by bearing
+too many in the first ten years. The colony's check meets 14 of its 24 rows
+against 15: the settlers' share of 1750-1770 comes into its band, and births
+less deaths of 1751-1800 (2.27) and of 1851-1880 (1.45 against 1.50 at least)
+fall out of theirs. The settled island, with the people played, is the same
+to the last digit in all 746,480 values of its yearly table and all 41,320 of
+its facts. No run failed (32 runs).
+
 ## The trap
 
 The trial held the land beyond 20 km of the town empty through the warm-up
