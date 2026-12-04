@@ -51,6 +51,9 @@ pub struct FarState {
     /// (G): the goods a household (or a tradesman) makes a journey for,
     /// `JOURNEYS`.
     pub by_journey: Vec<bool>,
+    /// The farm's share of land (`alpha`), at the last turn: the frontier's
+    /// free land is weighed by the farm's hiring factor (`free_weight`).
+    pub farm_alpha: f64,
     /// The year whose turn `c` was reckoned at.
     pub year: i64,
 }
@@ -107,6 +110,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wbar
     st.far.prices = pbar.clone();
     st.far.journey = (0..T).map(|t| journey_rate(st, P, t, wbar.get(t).copied().unwrap_or(0.0))).collect();
     st.far.by_journey = C.good_name.iter().map(|n| JOURNEYS.contains(&n.as_str())).collect();
+    st.far.farm_alpha = C.sector_name.iter().position(|n| n == "farm").map_or(C.sector_alpha[0], |s| C.sector_alpha[s]);
     st.far.unit = town_units(C, P, pbar);
     st.far.c = reckon(st, C, P);
     st.far.year = year;
@@ -132,6 +136,77 @@ pub fn journey_rate(st: &State, P: &Params, t: usize, w: f64) -> f64 {
     let wt = st.wage.get(t).copied().unwrap_or(0.0);
     let motor = if h > 0.0 && m > 0.0 && wt > 0.0 && (m / wt).is_finite() { h / (h + m / wt) } else { 1.0 };
     P.carriage.hands * w * motor
+}
+
+/// `c` on every square, where the rule is read: the switch on and a year's
+/// turn reckoned (`c` is empty until the first). None otherwise, and every
+/// reader then does what it did before.
+pub fn read<'a>(st: &'a State, P: &Params) -> Option<&'a [f64]> {
+    if P.people.far_cost && st.far.c.len() == st.N { Some(&st.far.c) } else { None }
+}
+
+/// `1 + c` on square `cell` where the rule is read, 1 elsewhere.
+pub fn one_plus(c: Option<&[f64]>, cell: usize) -> f64 {
+    1.0 + c.and_then(|c| c.get(cell)).copied().unwrap_or(0.0)
+}
+
+/// The cost of an hour of a land sector's work on a square whose hands each do
+/// `1/far` of a hand's work: the hands' part of it (`hw`, hands an hour times
+/// the wage) times `far`, and the machines' part `m` as it is. With no
+/// machine it is the wage times `far`.
+pub fn work_cost(hw: f64, m: f64, far: f64) -> f64 {
+    hw * far + m
+}
+
+/// The far cost in the month's hiring on the land (`econ::month_ledger`).
+pub struct Hiring {
+    /// By unit: `1 + c` on its square; its work is its hands over this.
+    pub far: Vec<f64>,
+    /// By unit: what its hands wanted at a wage are multiplied by. A unit
+    /// wants work `lam (Cc / cL')^(1/alpha)` at the cost of an hour of work
+    /// `cL' = hands x w x (1 + c) + cost` (`work_cost`), and `(1 + c)` hands
+    /// for each hand's worth of work it wants, so against the month's rule
+    /// (work `lam (Cc / cL)^(1/alpha)` and a hand for each) its hands are
+    /// `(1 + c) (cL / cL')^(1/alpha)` times as many: `(1 + c)^(1 - 1/alpha)`
+    /// where no machine holds any of the work. Where machines do, the factor
+    /// is fixed at last month's wage, so that the month's search for the wage
+    /// keeps its one sum for each town and sector.
+    pub hands: Vec<f64>,
+}
+
+/// The month's factors for the land units (None while the rule is not read):
+/// `ex`, `et`, `sec` and `alpha` each unit's square, town, sector and share of
+/// land; `lt` the land's month, whose mixture of hands and machines a unit's
+/// cost of an hour of work is.
+pub fn hiring(st: &State, P: &Params, ex: &[usize], et: &[usize], sec: &[usize], alpha: &[f64], lt: Option<&crate::tasks::LandMonth>, NS: usize) -> Option<Hiring> {
+    let c = read(st, P)?;
+    let n = ex.len();
+    let (mut far, mut hands) = (vec![1.0; n], vec![1.0; n]);
+    for u in 0..n {
+        let f = one_plus(Some(c), ex[u]);
+        let mix = lt.and_then(|l| l.mix_of(et[u], sec[u], NS)).map(|m| (m.hands, m.cost));
+        let w = st.wage.get(et[u]).copied().unwrap_or(0.0);
+        let ratio = match mix {
+            Some((h, m)) if m > 0.0 && h * w > 0.0 => (h * w + m) / work_cost(h * w, m, f),
+            _ => 1.0 / f,
+        };
+        far[u] = f;
+        hands[u] = f * ratio.powf(1.0 / alpha[u]);
+    }
+    Some(Hiring { far, hands })
+}
+
+/// How much a square's free land counts toward its town's frontier
+/// (`frontier::free_shares`), where the rule is read: the farm's hiring factor
+/// there, `(1 + c)^(-1/alpha)`, the hands a farm would put on the square
+/// against one in town where a hand does `1/(1 + c)` of a hand's work (the
+/// land's bid over the wild's falls by the same factor). It takes the place of
+/// the frontier's radius (`frontier.reach`), which is then read nowhere. None
+/// where the rule is not read.
+pub fn free_weight(st: &State, P: &Params, cell: usize) -> Option<f64> {
+    let c = read(st, P)?;
+    let a = if st.far.farm_alpha > 0.0 { st.far.farm_alpha } else { return Some(1.0) };
+    Some(one_plus(Some(c), cell).powf(-1.0 / a))
 }
 
 /// Each town's budget shares by need from its spending; a town that spent
