@@ -209,6 +209,18 @@ shader_paint! {
         tundra_rest,
         ice,
         ice_rest,
+        boreal_rock,
+        boreal_rock_rest,
+        boreal_dry,
+        boreal_dry_rest,
+        boreal_fresh,
+        boreal_fresh_rest,
+        boreal_moist,
+        boreal_moist_rest,
+        boreal_mire,
+        boreal_mire_rest,
+        boreal_shore,
+        boreal_shore_rest,
     }
 }
 

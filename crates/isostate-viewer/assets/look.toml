@@ -213,6 +213,25 @@ tundra = "#8a8f57"
 tundra_rest = "#8c7d5f"
 ice = "#eef3f7"
 ice_rest = "#cfe0ea"
+# A real place's land of the boreal forest (the showcase's Örnsköldsvik:
+# showcase/wilds.rs) is painted by its kinds of ground (sites.rs), each with
+# its green and its resting colour as above: the bare granite of the crests,
+# the pale lichen and heather of the dry pine heaths, the moss and bilberry
+# under the spruce on fresh ground, the ferns and dark moss of the moist
+# hollows, the mire's sedge and sphagnum (orange-brown out of the summer), and
+# the shore's meadow.
+boreal_rock = "#7e7b73"
+boreal_rock_rest = "#78746c"
+boreal_dry = "#8a9066"
+boreal_dry_rest = "#88795a"
+boreal_fresh = "#4e6a38"
+boreal_fresh_rest = "#6a5b40"
+boreal_moist = "#3e6233"
+boreal_moist_rest = "#5a5839"
+boreal_mire = "#9a9658"
+boreal_mire_rest = "#a06f45"
+boreal_shore = "#7b9450"
+boreal_shore_rest = "#8f8a62"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).

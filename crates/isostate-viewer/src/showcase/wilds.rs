@@ -122,10 +122,9 @@ impl Wild {
     }
 }
 
-/// How far a real place's ground is toned toward its biome's ground (the land of biomes'), from
-/// the woods' floor it has: enough to be the boreal forest's darker floor at Örnsköldsvik, and
-/// to keep the woods' glades and rides.
-pub const TONED: f32 = 0.7;
+/// How far a real place's ground is its own kinds of ground (terrain.wesl `place_ground`), from the
+/// woods' floor it has: nearly all, keeping a little of the woods' glades and rides.
+pub const TONED: f32 = 0.85;
 
 /// The real places' lands as the ground's shader reads them, laid into the land of biomes' (whose
 /// districts it uses up to): the first, its months in the district after the land of biomes'.
@@ -140,6 +139,16 @@ pub fn paint(wilds: &[Wild], cat: &Catalogue, land: &mut crate::terrain::BiomeLa
     land.biome[d / 4][d % 4] = place.biome.index() as f32;
     land.wild_area = bevy::math::Vec4::new(w.lo.x - 0.5, w.lo.y - 0.5, w.hi.x + 0.5, w.hi.y + 0.5);
     land.wild = bevy::math::Vec4::new(d as f32, TONED, 1.0, 0.0);
+}
+
+/// The kinds of ground over the first real place's land, for the ground's shader (`paint` gives
+/// it its months and box): over the same box, as cold as each spot is against the place's months.
+pub fn kinds_of_ground_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> crate::sites::SiteGrid {
+    let Some(w) = wilds.first() else { return Default::default() };
+    let started = std::time::Instant::now();
+    let grid = crate::sites::SiteGrid::over(g, [w.lo.x - 0.5, w.lo.y - 0.5], [w.hi.x + 0.5, w.hi.y + 0.5], cat.places[w.place].height);
+    eprintln!("showcase: {}'s kinds of ground, {} by {}, in {:.2} s", w.name, grid.w, grid.h, started.elapsed().as_secs_f32());
+    grid
 }
 
 /// What grows on a real place's land: its plants built, standing on the ground, how many of each

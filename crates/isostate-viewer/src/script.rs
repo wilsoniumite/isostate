@@ -166,6 +166,8 @@ enum Step {
     Look(f32, f32, f32),
     /// the water held at a moment of its clock, or following the game's
     Time(Option<f32>),
+    /// the season held at a phase of the year (0 midwinter, 0.5 midsummer)
+    Season(f32),
     /// at the showcase, the camera on a thing by its name
     Go(String),
     Scroll(f32),
@@ -364,6 +366,10 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "time" => match arg.trim().parse::<f32>() {
                 Ok(t) if t.is_finite() && t >= 0.0 => Step::Time(Some(t)),
                 _ => return Err(format!("{part}: time takes the seconds of the water's clock, nought or more, or off")),
+            },
+            "season" => match arg.trim().parse::<f32>() {
+                Ok(s) if (0.0..=1.0).contains(&s) => Step::Season(s),
+                _ => return Err(format!("{part}: season takes a phase of the year from 0 to 1: 0 midwinter, 0.25 spring, 0.5 midsummer, 0.75 autumn")),
             },
             "go" if !arg.trim().is_empty() => Step::Go(arg.trim().to_string()),
             "go" => return Err(format!("{part}: go takes the name of a thing at the showcase, as go:a flat beach")),
@@ -1231,6 +1237,16 @@ fn step(world: &mut World, sc: &mut Script) {
                     Some(t) => println!("script: time: the water held at {t} seconds"),
                     None => println!("script: time: the water follows the game's clock"),
                 }
+                frame = true;
+            }
+            Step::Season(s) => {
+                // at the showcase its card holds the season (and sets the materials' by it)
+                if let Some(mut show) = world.get_resource_mut::<crate::showcase::stage::Showcase>() {
+                    show.season = s;
+                } else if let Some(mut sm) = world.get_resource_mut::<crate::SeasonMats>() {
+                    sm.forced = Some(s);
+                }
+                println!("script: season: held at {s}");
                 frame = true;
             }
             Step::Go(words) => {

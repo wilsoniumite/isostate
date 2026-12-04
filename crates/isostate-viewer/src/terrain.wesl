@@ -260,9 +260,28 @@ struct BiomeGround {
     tundra_rest: vec4<f32>,
     ice: vec4<f32>,
     ice_rest: vec4<f32>,
+    boreal_rock: vec4<f32>,
+    boreal_rock_rest: vec4<f32>,
+    boreal_dry: vec4<f32>,
+    boreal_dry_rest: vec4<f32>,
+    boreal_fresh: vec4<f32>,
+    boreal_fresh_rest: vec4<f32>,
+    boreal_moist: vec4<f32>,
+    boreal_moist_rest: vec4<f32>,
+    boreal_mire: vec4<f32>,
+    boreal_mire_rest: vec4<f32>,
+    boreal_shore: vec4<f32>,
+    boreal_shore_rest: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(114) var<uniform> biome_paint: BiomeGround;
+
+// A real place's kinds of ground over the box of its land (`biomes.wild_area`;
+// sites.rs `SiteGrid`, eight texels to a cell, read between them): how dry
+// (fresh 0, dry a half, rock 1), how moist, how much the shore, and how many
+// degrees colder than the place's months.
+@group(constants::MATERIAL_BIND_GROUP) @binding(115) var sites_tex: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(116) var sites_sampler: sampler;
 
 // The sea's colours (look.rs Sea, sea.wesl SeaPaint), for the water the ground paints.
 struct SeaPaint {
@@ -1438,31 +1457,51 @@ fn biome_ground(d: i32, sp: Spot) -> vec3<f32> {
 // real place's land can lay its own snow over the ground it has.
 fn biome_look(d: i32, sp: Spot) -> vec4<f32> {
     let b = u32(round(biomes.biome[d / 4][d % 4]));
+    let state = biome_state(d, sp, 0.0);
+    let pair = biome_pair(b);
+    let p = sp.p;
+    let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
+    let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
+    var col = mix(pair.rest, pair.lush, clamp(state.x + 0.3 * n, 0.0, 1.0));
+    col *= 1.0 + 0.07 * n + 0.06 * fine * detail(9.0, sp.foot);
+    return vec4<f32>(col, state.y);
+}
+
+// Where a district's month is, at a spot `cold` degrees colder than its place's
+// months (higher up, or in a hollow): how much it is a month to grow in (x),
+// how much snow covers the ground (y), and the temperature (z). The snow is
+// as deep as has fallen since the last month above freezing, and lies where
+// the month is below it: so up the hills it comes sooner and stays longer.
+// In spring a deep winter's snow takes a while to melt: it lies until the
+// month is a few degrees above freezing (four, for some 250 mm of water in
+// it, as a Swedish coast's winter has), and the month the thaw is in still
+// counts the winter's snow before it.
+fn biome_state(d: i32, sp: Spot, cold: f32) -> vec3<f32> {
     let mp = fract(sp.ph + 0.976) * 12.0 - 0.5;
     let f = floor(mp);
     let t = mp - f;
     let a = (i32(f) + 12) % 12;
     let c = (a + 1) % 12;
-    let temp = mix(biome_month(d, a, false), biome_month(d, c, false), t);
+    let temp = mix(biome_month(d, a, false), biome_month(d, c, false), t) - cold;
     let rain = mix(biome_month(d, a, true), biome_month(d, c, true), t);
     let grow = smoothstep(0.5, 1.2, rain / max(2.0 * temp, 1.0)) * smoothstep(-2.0, 8.0, temp);
-    let pair = biome_pair(b);
     let p = sp.p;
-    let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
-    let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
-    var col = mix(pair.rest, pair.lush, clamp(grow + 0.3 * n, 0.0, 1.0));
-    col *= 1.0 + 0.07 * n + 0.06 * fine * detail(9.0, sp.foot);
+    let thawing = biome_month(d, c, false) > biome_month(d, a, false);
     var fallen = rain;
     for (var k = 0; k < 12; k++) {
         let m = (a - k + 12) % 12;
-        if (biome_month(d, m, false) >= 0.0) {
+        if (biome_month(d, m, false) - cold >= 0.0) {
+            if (k == 0 && thawing) {
+                continue;
+            }
             break;
         }
         fallen += biome_month(d, m, true);
     }
-    let snow = smoothstep(1.0, -3.0, temp) * smoothstep(4.0, 24.0, fallen);
+    let melt = select(0.0, clamp(0.25 * sqrt(fallen), 0.0, 4.0), thawing);
+    let snow = smoothstep(1.0 + melt, -3.0 + melt, temp) * smoothstep(4.0, 24.0, fallen);
     let cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
-    return vec4<f32>(col, cover);
+    return vec3<f32>(grow, cover, temp);
 }
 
 // The district whose months are a real place's, where a spot is on its land
@@ -1474,13 +1513,49 @@ fn wild_district(p: vec2<f32>) -> i32 {
     return i32(biomes.wild.x);
 }
 
-// A real place's land: the ground of its own class (the woods' floor, its
-// glades and rides), toned toward its biome's ground in the month the season
-// is at, and under the place's own snow in the months it lies.
+// A real place's land: each kind of ground its own (sites.rs), its green or
+// its resting colour by the month as cold as the spot is (the bare granite of
+// the crests; the pale lichen and heather of the dry pine heaths; the moss and
+// bilberry under the spruce; the ferns of the hollows; the mire's sedge and
+// sphagnum, orange in autumn; the shore's meadow), over a little of the
+// ground of its own class (the woods' floor's glades and rides), and under
+// the place's snow where the month is below freezing at that height: the
+// crests and the hollows white first and longest, the bare rock blown clear.
 fn place_ground(d: i32, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
-    let look = biome_look(d, sp);
-    let c = mix(lc, look.rgb, biomes.wild.y);
-    return mix(c, paint.snow.rgb, look.a);
+    let p = sp.p;
+    let box = biomes.wild_area;
+    let k = textureSampleLevel(sites_tex, sites_sampler, (p - box.xy) / (box.zw - box.xy), 0.0);
+    let cold = k.a;
+    let state = biome_state(d, sp, cold);
+    let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
+    let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
+    let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
+    let g = clamp(state.x + 0.3 * (n - 0.5), 0.0, 1.0);
+    let b = u32(round(biomes.biome[d / 4][d % 4]));
+    var c: vec3<f32>;
+    if (b == 7u) {
+        let fresh = mix(biome_paint.boreal_fresh_rest.rgb, biome_paint.boreal_fresh.rgb, g);
+        let dry = mix(biome_paint.boreal_dry_rest.rgb, biome_paint.boreal_dry.rgb, g);
+        let rock = mix(biome_paint.boreal_rock_rest.rgb, biome_paint.boreal_rock.rgb, g);
+        let moist = mix(biome_paint.boreal_moist_rest.rgb, biome_paint.boreal_moist.rgb, g);
+        let mire = mix(biome_paint.boreal_mire_rest.rgb, biome_paint.boreal_mire.rgb, g);
+        let shore = mix(biome_paint.boreal_shore_rest.rgb, biome_paint.boreal_shore.rgb, g);
+        // fresh into dry into rock, with the rock coming through in slabs
+        let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+        c = mix(fresh, dry, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+        c = mix(c, rock, smoothstep(0.62, 0.8, slabs));
+        c = mix(c, moist, smoothstep(0.2, 0.7, k.g));
+        c = mix(c, shore, smoothstep(0.3, 0.8, k.b));
+        c = mix(c, mire, smoothstep(0.25, 0.6, sp.marsh));
+        c *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
+    } else {
+        let pair = biome_pair(b);
+        c = mix(pair.rest, pair.lush, g);
+    }
+    c = mix(lc, c, biomes.wild.y);
+    // the snow, a little less on the crests' bare rock, which the wind sweeps
+    let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, k.r + 0.3 * (fine - 0.5));
+    return mix(c, paint.snow.rgb, state.y * swept);
 }
 
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {

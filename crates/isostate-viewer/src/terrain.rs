@@ -157,6 +157,11 @@ pub struct Patchwork {
     /// its ground's colours, from the look
     #[uniform(114)]
     pub biome_paint: crate::look::BiomeGroundUniform,
+    /// a real place's kinds of ground over the box of its land (`BiomeLand::wild_area`,
+    /// `sites_image`)
+    #[texture(115)]
+    #[sampler(116)]
+    pub sites: Handle<Image>,
 }
 
 /// How many districts the land of biomes can have: the shader's arrays are this long.
@@ -408,6 +413,20 @@ pub fn shore_image(g: &Ground) -> Image {
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
     let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::linear();
+    img
+}
+
+/// A real place's kinds of ground as the ground's shader reads them (`sites::SiteGrid`), read
+/// between texels; one texel of fresh ground where there is none.
+pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
+    let (w, h, data) = if grid.texels.is_empty() {
+        (1, 1, vec![0; 8])
+    } else {
+        (grid.w, grid.h, grid.texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect())
+    };
+    let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }

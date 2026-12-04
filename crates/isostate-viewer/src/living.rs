@@ -157,11 +157,85 @@ pub struct Place {
     pub temperature: [f32; 12],
     /// each month's rain, mm
     pub rain: [f32; 12],
+    /// how high its months were kept, metres above the sea (nought where the catalogue does not
+    /// say): the land round it above that is colder (sites.rs `cold_at`)
+    pub height: f32,
 }
 
 impl Place {
     pub fn climate(&self) -> Climate {
         Climate::of(self.latitude, &self.temperature, &self.rain)
+    }
+
+    /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
+    /// months' middles as the ground's shader reads it (terrain.wesl `biome_look`).
+    pub fn temperature_at(&self, phase: f32) -> f32 {
+        let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
+        let f = mp.floor();
+        let a = (f as i32).rem_euclid(12) as usize;
+        let t = mp - f;
+        self.temperature[a] + (self.temperature[(a + 1) % 12] - self.temperature[a]) * t
+    }
+
+    /// When the broadleaf trees come into leaf here, turn, are gold and are bare, from its
+    /// months (`Leafing`), or none where they do not go through the year so (no month warm
+    /// enough to leaf in, or none cold enough to shed in).
+    pub fn leafing(&self) -> Option<Leafing> {
+        const STEPS: usize = 1460;
+        let at = |k: usize| self.temperature_at(k as f32 / STEPS as f32);
+        // the first step after `from` (round the year) where the temperature passes `t`, going up or down
+        let passes = |from: usize, t: f32, up: bool| {
+            (1..=STEPS).map(|d| (from + d) % STEPS).find(|&k| {
+                let (a, b) = (at((k + STEPS - 1) % STEPS), at(k));
+                if up { a < t && b >= t } else { a > t && b <= t }
+            })
+        };
+        let out = passes(0, Leafing::OUT, true)?;
+        let turn = passes(out, Leafing::TURN, false)?;
+        let gold = passes(turn, Leafing::GOLD, false)?;
+        let bare = passes(gold, Leafing::BARE, false)?;
+        let ph = |k: usize| k as f32 / STEPS as f32;
+        // in order round the year from the leaves coming out
+        let unwrap = |k: usize| if k < out { ph(k) + 1.0 } else { ph(k) };
+        Some(Leafing { out: ph(out), turn: unwrap(turn), gold: unwrap(gold), bare: unwrap(bare) })
+    }
+}
+
+/// A place's year of the broadleaf trees, as phases of the year (0 midwinter, 0.5 midsummer; past
+/// 1 for the next year's): the leaves come out when the mean temperature rises past `OUT` in
+/// spring, hold their summer green until it falls past `TURN`, are at their gold at `GOLD` and down
+/// at `BARE`. At Örnsköldsvik that is about 20 May, 14 and 28 September and 14 October, as its
+/// birches do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Leafing {
+    pub out: f32,
+    pub turn: f32,
+    pub gold: f32,
+    pub bare: f32,
+}
+
+impl Leafing {
+    pub const OUT: f32 = 9.0;
+    pub const TURN: f32 = 10.0;
+    pub const GOLD: f32 = 7.0;
+    pub const BARE: f32 = 4.0;
+    /// The same moments in the island's own year of the leaves (isostate-gen's `trees::in_leaf`
+    /// and the foliage's `tint`): out, summer's end, gold, bare.
+    pub const ISLAND: [f32; 4] = [0.19, 0.66, 0.78, 0.84];
+
+    /// The phase of the island's own year at which its broadleaves look as this place's do at a
+    /// phase of the year: so that the trees of a real place's land, drawn by the island's leaves,
+    /// come out, turn and fall when the place's do.
+    pub fn island_phase(&self, phase: f32) -> f32 {
+        let mine = [self.out, self.turn, self.gold, self.bare, self.out + 1.0];
+        let theirs = [Self::ISLAND[0], Self::ISLAND[1], Self::ISLAND[2], Self::ISLAND[3], Self::ISLAND[0] + 1.0];
+        let mut p = phase.rem_euclid(1.0);
+        if p < self.out {
+            p += 1.0;
+        }
+        let i = (0..4).find(|&i| p < mine[i + 1]).unwrap_or(3);
+        let t = (p - mine[i]) / (mine[i + 1] - mine[i]).max(1e-6);
+        (theirs[i] + (theirs[i + 1] - theirs[i]) * t).rem_euclid(1.0)
     }
 }
 
@@ -205,6 +279,8 @@ struct PlaceRow {
     latitude: f32,
     temperature: [f32; 12],
     rain: [f32; 12],
+    #[serde(default)]
+    height: f32,
 }
 
 impl Catalogue {
@@ -227,7 +303,7 @@ impl Catalogue {
         let mut places = Vec::new();
         for p in file.place {
             let biome = Biome::named(&p.biome).ok_or_else(|| format!("the place \"{}\" stands for \"{}\", which is none of the globe's biomes", p.name, p.biome))?;
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height });
         }
         Ok(Catalogue { plants, places })
     }
@@ -449,6 +525,43 @@ mod tests {
         s.iter().find(|(n, _)| n == plant).unwrap_or_else(|| panic!("no plant {plant}")).1
     }
 
+    /// The phase of the year of a day of it (0 the winter's solstice, 21 December).
+    fn day(month: usize, d: f32) -> f32 {
+        let before: f32 = [31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0][..month - 1].iter().sum();
+        ((10.0 + before + d) / 365.0).rem_euclid(1.0)
+    }
+
+    #[test]
+    fn at_ornskoldsvik_the_birches_come_out_in_late_may_and_are_bare_by_late_october() {
+        let cat = Catalogue::standard();
+        let place = cat.places.iter().find(|p| p.name == "Örnsköldsvik").unwrap();
+        // its months, read between their middles: January's at the middle of January
+        assert!((place.temperature_at(day(1, 15.0)) - place.temperature[0]).abs() < 0.2);
+        assert!((place.temperature_at(day(7, 16.0)) - place.temperature[6]).abs() < 0.2);
+        let l = place.leafing().unwrap();
+        assert!(l.out > day(5, 10.0) && l.out < day(5, 31.0), "{l:?}: out {:.0} days on", l.out * 365.0);
+        assert!(l.turn > day(9, 1.0) && l.turn < day(9, 25.0), "{l:?}");
+        assert!(l.bare > day(10, 5.0) && l.bare < day(10, 25.0), "{l:?}");
+        // and the island's trees are drawn as its: in leaf from then till then, gold in between
+        let leafy = |d: f32| isostate_gen::trees::in_leaf(l.island_phase(d), 0);
+        assert!(!leafy(day(5, 1.0)) && !leafy(day(4, 15.0)) && !leafy(day(1, 1.0)) && !leafy(day(11, 1.0)));
+        assert!(leafy(day(6, 1.0)) && leafy(day(8, 1.0)) && leafy(day(9, 25.0)));
+        let gold = l.island_phase(l.gold);
+        assert!((gold - Leafing::ISLAND[2]).abs() < 1e-4, "{gold}");
+        // round the year without a jump backwards, but at the year's end
+        let mut last = l.island_phase(l.out);
+        for k in 1..365 {
+            let now = l.island_phase(l.out + k as f32 / 365.0);
+            assert!(now >= last - 1e-5 || last > 0.9 && now < 0.3, "{last} then {now} on day {k}");
+            last = now;
+        }
+        // where the year never warms enough to leaf in, nor cools enough to shed in, there is none
+        for name in ["Singapore", "Summit Camp"] {
+            let p = cat.places.iter().find(|p| p.name == name).unwrap();
+            assert!(p.leafing().is_none(), "{name}");
+        }
+    }
+
     #[test]
     fn the_catalogue_reads_and_each_place_is_the_biome_it_stands_for() {
         let cat = Catalogue::standard();
@@ -531,8 +644,8 @@ mod tests {
         assert!(share(&fresh, "spruce") > 0.45 && share(&fresh, "pine") < share(&fresh, "spruce") / 3.0, "{fresh:?}");
         assert!(share(&moist, "spruce") > 0.6 && share(&moist, "grey alder") > 0.0, "{moist:?}");
         assert!(share(&dry, "pine") > 0.5 && share(&dry, "spruce") < 0.2, "{dry:?}");
-        assert!(share(&rock, "pine") > 0.2 && share(&rock, "spruce") == 0.0 && share(&rock, "juniper") > 0.0, "{rock:?}");
-        assert!(rock.iter().map(|x| x.1).sum::<f32>() < 0.5, "the rock mostly bare: {rock:?}");
+        assert!(share(&rock, "pine") > 0.15 && share(&rock, "spruce") == 0.0 && share(&rock, "juniper") > 0.0, "{rock:?}");
+        assert!(rock.iter().map(|x| x.1).sum::<f32>() < 0.4, "the rock mostly bare: {rock:?}");
         assert!(share(&wet, "bog shrubs") > 0.1 && share(&fresh, "bog shrubs") == 0.0, "{wet:?}");
         assert!(share(&shore, "grey alder") > 0.1 && share(&dry, "grey alder") == 0.0, "{shore:?}");
         for s in [&dry, &fresh, &moist] {

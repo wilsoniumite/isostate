@@ -1008,6 +1008,12 @@ struct BareLimbs(usize);
 #[derive(Component, Clone)]
 struct Evergreen;
 
+/// Leaves or bare limbs that go by a real place's year and not the island's (the showcase's
+/// Örnsköldsvik: `showcase::wilds`): they show as the island's do at `Leafing::island_phase`, and
+/// the leaves have a material of their own, tinted so (`showcase::stage::place_leaves`).
+#[derive(Component, Clone)]
+struct OwnYear(living::Leafing);
+
 /// Materials that change with the seasons.
 #[derive(Resource)]
 struct SeasonMats {
@@ -1304,6 +1310,7 @@ fn main() {
         g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
         // and a real place's land under its own months
         showcase::wilds::paint(&show.fair.wilds, living::Catalogue::standard(), &mut g.biomes);
+        g.sites = showcase::wilds::kinds_of_ground_grid(&show.fair.wilds, living::Catalogue::standard(), &g);
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
@@ -1906,6 +1913,7 @@ fn setup_world(
             surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
             biomes: g.biomes,
             biome_paint: lk.biome_ground.uniform(),
+            sites: images.add(terrain::sites_image(&g.sites)),
         },
     });
     for chunk in terrain::terrain_chunks(g) {
@@ -2316,17 +2324,19 @@ fn show_trees(
     sm: Option<Res<SeasonMats>>,
     ov: Res<overlay::MapOverlay>,
     debug: Res<GroundDebug>,
-    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
+    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
     // `--ground-debug` shows the ground alone
     let aside = ov.kind.is_some() || debug.0;
-    for (leaves, bare, mut vis) in &mut trees {
+    for (leaves, bare, own, mut vis) in &mut trees {
         let part = match (leaves, bare) {
             (Some(l), _) => TreePart::Leaves(l.0),
             (None, Some(b)) => TreePart::BareLimbs(b.0),
             (None, None) => TreePart::Evergreen,
         };
+        // (a real place's trees by its own year)
+        let ph = own.map_or(ph, |o| o.0.island_phase(ph));
         vis.set_if_neq(if tree_part_shown(part, ph, aside) { Visibility::Inherited } else { Visibility::Hidden });
     }
 }

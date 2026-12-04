@@ -104,7 +104,7 @@ const MAKING_AT_ONCE: usize = 6;
 pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -213,7 +213,8 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
 /// A real place's land's plants, grown once the trees' materials are made: each on its kind of
 /// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
 /// what its ground is and what grows there.
-fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut meshes: ResMut<Assets<Mesh>>, mut done: Local<bool>) {
+#[allow(clippy::too_many_arguments)]
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
@@ -229,11 +230,24 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         if !green.evergreen.is_empty() {
             commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
         }
+        // the broadleaves by the place's own year, where it has one: their leaves under a
+        // material of their own, tinted for it (`place_leaves`)
+        let year = cat.places[w.place].leafing();
+        let leaves_mat = match (year, tree_mats.get(&mats.leaves).cloned()) {
+            (Some(_), Some(m)) => tree_mats.add(m),
+            _ => mats.leaves.clone(),
+        };
         if !green.leaves.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)));
+            let mut e = commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(leaves_mat), crate::Leaves(0)));
+            if let Some(y) = year {
+                e.insert(crate::OwnYear(y));
+            }
         }
         if !green.bare.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)));
+            let mut e = commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)));
+            if let Some(y) = year {
+                e.insert(crate::OwnYear(y));
+            }
         }
         let land: usize = sites.iter().sum();
         let words = format!("{}\nthe ground: {}\n{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"));
@@ -241,6 +255,23 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);
         label(&mut commands, &font.0, &w.name, Vec3::new(top.x, 0.0, top.y), Kind::District, 18.0);
         eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), started.elapsed().as_secs_f32());
+    }
+}
+
+/// The leaves of a real place's broadleaves tinted for its own year (`crate::OwnYear`): gold when
+/// its trees are, not when the island's are. Their showing and hiding is `crate::show_trees`'s.
+fn place_leaves(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, look: Res<TheLook>, own: Query<(&crate::OwnYear, &MeshMaterial3d<crate::tree_fade::TreeMaterial>), With<crate::Leaves>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut last: Local<Option<i32>>) {
+    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    // only when the season moves, as `crate::seasons` does
+    let step = (ph * 192.0).floor() as i32;
+    if *last == Some(step) || own.is_empty() {
+        return;
+    }
+    *last = Some(step);
+    for (year, m) in &own {
+        if let Some(mut mat) = tree_mats.get_mut(&m.0) {
+            mat.base.base_color = crate::leaf_tint(&look.0, year.0.island_phase(ph));
+        }
     }
 }
 

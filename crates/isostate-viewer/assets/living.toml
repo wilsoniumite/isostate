@@ -35,6 +35,10 @@
 # tried in the order they are listed, each on what the ones before have left:
 # list the tallest first, so that the canopy shades out what would grow under
 # it.
+#
+# A place may say `height`, the metres up its months were kept (nought if it
+# does not): a real place's land on the showcase is colder above it (sites.rs).
+#
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper).
@@ -98,7 +102,7 @@ wetness = [0.3, 99]
 name = "pine"
 form = "scots pine"
 cover = 0.25
-sites = { rock = 0.3, dry = 0.75, wet = 0.3, shore = 0.3 }
+sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
 size = [0.8, 1.15]
 coldest = [-30, 10]
 growing = [600, 99999]
@@ -325,5 +329,8 @@ rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
 name = "Örnsköldsvik"
 biome = "boreal forest"
 latitude = 63.3
+# the airport's height, where the temperatures were kept: the land above it is
+# colder by 6.5 degrees a kilometre, and its snow lies longer (sites.rs)
+height = 107
 temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
 rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]

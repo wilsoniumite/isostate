@@ -119,6 +119,8 @@ pub struct Ground {
     /// The showcase's land of biomes, as the ground's shader paints it (`showcase::biomes`);
     /// none in a game.
     pub biomes: crate::terrain::BiomeLand,
+    /// the showcase's real place's kinds of ground (`sites::SiteGrid`), none elsewhere
+    pub sites: crate::sites::SiteGrid,
 }
 
 /// A row of squares of ground, each of one kind to its straight edges: what a spot in one is
@@ -390,7 +392,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), biomes: Default::default() }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), biomes: Default::default(), sites: Default::default() }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.
