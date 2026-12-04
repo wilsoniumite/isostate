@@ -100,6 +100,30 @@ its own. The trial of 26 November ran one town of 5,000 to 2050 on three
 islands with no run failing; fewer would leave the founding rule's districts
 and the works' table too thin to say anything.
 
+### Their ages, with the people played
+
+With the people kept by town and age (`people.played`, [played.md](played.md))
+the 5,000 are laid at the same shape as the settled island's people: the
+stationary people at a bare living, in which each year of age holds what a
+year's births leave at the hazards of a people living at `people.y_still`
+with nothing known of medicine (`ages::bare_shape`). Those of fifteen and over
+carry the schooling a living abroad buys (two years in 1750), since they came
+from abroad; on the settled island they carry what a bare living buys. One
+shape for both starts, so `ages::make` has no branch for landfall's ages; the
+settlers' ages (`immigration::AGES`) are kept for the ships that come after.
+
+Until 4 December 2026 the founders were laid at the settlers' ages, as the
+plan for people kept by age had first decided. That is reversed, for the
+reason the start itself gives: the 5,000 are a colony some years after its
+first ships, a people already having children, and not those stepping ashore.
+Laid at the ages of a ship's passengers, 73 per cent of them aged 15 to 44 and
+nobody over 64, the colony bore more births a thousand in its first year than
+any people on record, and did so with no ships coming at all (the figures are
+under "What the runs showed", below); and with nobody over 64 its life at
+birth could not be read for sixteen years ([ages.md](ages.md), "Life at
+birth"). The shape of a people some years on is not known for any one colony,
+and the stationary shape is the one the game already has: no number is added.
+
 ## What the runs showed
 
 Islands 1 to 8, the game's rules with six families, to 2050, with

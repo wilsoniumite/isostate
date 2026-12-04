@@ -28,14 +28,17 @@ closely as the rows allow, so that what S1b changes can be read against it.
 **At the start**, where the island's people are first set and before the
 warm-up (`sim::init_before_firms`), each town's rows are made:
 
-- on the settled island, the stationary people at a bare living: each year of
-  age holds what the hazards of a people at `y_still`, with nothing known of
-  medicine and no crowding, leave of one year's births, so that births equal
-  deaths by construction and no rate of growth is solved. Those of fifteen and
-  over carry the two years of school a bare living buys;
-- at landfall, the settlers they are, at the settlers' ages
-  (`immigration::AGES`, spread evenly over each fifth's years), carrying the
-  schooling a living abroad buys (two years in 1750).
+- on both starts, the stationary people at a bare living
+  (`ages::bare_shape`): each year of age holds what the hazards of a people at
+  `y_still`, with nothing known of medicine and no crowding, leave of one
+  year's births, so that births equal deaths by construction and no rate of
+  growth is solved;
+- on the settled island those of fifteen and over carry the two years of
+  school a bare living buys; at landfall the schooling a living abroad buys
+  (two years in 1750), since they came from abroad. Until 4 December 2026
+  landfall's founders were laid at the settlers' ages (`immigration::AGES`);
+  [landfall.md](landfall.md), "Their ages, with the people played", says why
+  that went.
 
 The warm-up moves nobody, so the rows stand as made until the first year.
 

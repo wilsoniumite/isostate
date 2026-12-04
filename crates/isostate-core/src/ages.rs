@@ -360,35 +360,40 @@ pub fn stationary(h: &[f64; GROUPS]) -> Vec<f64> {
     n.iter().map(|v| v / s).collect()
 }
 
+/// The stationary people at a bare living, by single years, one in all: the
+/// shape the first people of both starts are made at (`make`), and the old
+/// country whose hands a head the settlers' pull reads
+/// (`who_works::old_country`).
+pub fn bare_shape(P: &Params) -> Vec<f64> {
+    let y_still = P.people.y_still;
+    stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, NOTHING))
+}
+
 /// Every town's rows played, made where the island's people are first set
 /// (`sim::init_before_firms`, before the warm-up), and the people written
-/// from them. On the settled island each town's row is the stationary shape
-/// at a bare living (births equal deaths by construction, so no rate is
-/// solved), with the two years of school a bare living buys from fifteen; at
-/// landfall the first people are the settlers they are, at their ages
-/// (`immigration::AGES`), with what a living abroad buys. Nothing unless the
-/// people are played.
+/// from them. On both starts each town's row is the stationary shape at a
+/// bare living (births equal deaths by construction, so no rate is solved).
+/// From fifteen they carry the two years of school a bare living buys on the
+/// settled island, and at landfall, whose 5,000 came from abroad, what a
+/// living abroad buys (docs/rules/landfall.md, "Their ages, with the people
+/// played"). Nothing unless the people are played.
 pub fn make(st: &mut State, P: &Params, year: i64) {
     if !played(P) {
         return;
     }
     let T = st.T_max;
     let y_still = P.people.y_still;
-    let shape = stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, NOTHING));
-    let home = Carried { school: births::school_line(y_still) };
-    let landed = Carried { school: births::school_line(crate::immigration::abroad(P, year)) };
-    let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { home } else { Carried::default() }).collect();
+    let shape = bare_shape(P);
+    let bought = if P.start.landfall { crate::immigration::abroad(P, year) } else { y_still };
+    let schooled = Carried { school: births::school_line(bought) };
+    let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { schooled } else { Carried::default() }).collect();
     let mut rows = vec![Cohorts::empty(1); T];
     for t in 0..T {
         let n = if st.town_active[t] { st.pop[t].max(0.0) } else { 0.0 };
         if n <= 0.0 {
             continue;
         }
-        if P.start.landfall {
-            rows[t].settle(n, &crate::immigration::AGES, landed);
-        } else {
-            rows[t] = Cohorts::from_groups(1, shape.iter().map(|v| v * n).collect(), carried.clone());
-        }
+        rows[t] = Cohorts::from_groups(1, shape.iter().map(|v| v * n).collect(), carried.clone());
     }
     st.ages.rows = rows;
     // the income a town's schooling is bought with, from the start (who works
