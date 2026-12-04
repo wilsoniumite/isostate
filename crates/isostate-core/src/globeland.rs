@@ -46,7 +46,7 @@ use isostate_globe::{Settings, Worn};
 /// viewer, which reads the globe through the core.
 pub use isostate_globe::{KNOBS, knobs::Knob, progress};
 
-use crate::landform::{Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
+use crate::landform::{CELL_M, Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
 use crate::params::Params;
 use crate::rng::land_stream;
@@ -975,12 +975,15 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
         shore: 0.0,
     };
     let z: Vec<f64> = a.ground_m.iter().map(|&v| v as f64).collect();
+    // the planet's sea is its sea only where it reaches the map's edge: a pocket of it
+    // closed in by land on the map is a lake at its own level (`pockets`)
+    let m = Mended::of(a);
     let relief = Relief {
         k: g.k,
         w: g.w,
         h: g.h,
         z: z.clone(),
-        sed: (0..n).map(|k| if a.sea[k] { 0.0 } else { a.laid_m[k].max(0.0) as f64 }).collect(),
+        sed: (0..n).map(|k| if m.sea[k] { 0.0 } else { a.laid_m[k].max(0.0) as f64 }).collect(),
         worn: vec![0.0; n],
         rock: a.rock.iter().map(|&r| if r == 255 { ROCK_SOFT } else { r }).collect(),
         khard: vec![1.0; n],
@@ -989,10 +992,10 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     let node_km2 = g.dx() * g.dx() / 1e6;
     // a node whose water goes no further on the map drains to itself (`landwater::draw_water`)
     let rcv: Vec<u32> = (0..n).map(|k| if a.rcv[k] == none { k as u32 } else { a.rcv[k] }).collect();
-    let rt = Routing::given(a.surface_m.clone(), rcv, a.order.clone(), a.area_km2.iter().map(|&v| (v as f64 / node_km2).max(1.0)).collect());
-    let lake_id: Vec<u16> = a.lake.iter().map(|&l| if l == none { 0 } else { (l + 1).min(u16::MAX as u32) as u16 }).collect();
+    let rt = Routing::given(m.surface_m.clone(), rcv, m.order.clone(), a.area_km2.iter().map(|&v| (v as f64 / node_km2).max(1.0)).collect());
+    let lake_id: Vec<u16> = m.lake.iter().map(|&l| if l == none { 0 } else { (l + 1).min(u16::MAX as u32) as u16 }).collect();
     let at = |k: u32| (((k as usize % g.w) as f32 + 0.5) / g.k as f32, ((k as usize / g.w) as f32 + 0.5) / g.k as f32);
-    let lakes: Vec<Lake> = a
+    let lakes: Vec<Lake> = m
         .lakes
         .iter()
         .map(|l| Lake {
@@ -1006,8 +1009,8 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
             outflow: l.outflow as f32,
         })
         .collect();
-    let lake_level: Vec<f64> = a.lakes.iter().map(|l| l.level_m).collect();
-    let flow: Vec<f64> = (0..n).map(|k| if a.sea[k] { 0.0 } else { a.q[k] as f64 }).collect();
+    let lake_level: Vec<f64> = m.lakes.iter().map(|l| l.level_m).collect();
+    let flow: Vec<f64> = (0..n).map(|k| if m.sea[k] { 0.0 } else { a.q[k] as f64 }).collect();
     let rain: Vec<f64> = (0..N).map(|c| a.months.rain_mm[c].iter().map(|&v| v as f64).sum()).collect();
     let mut runoff = vec![0.0f32; 12 * N];
     for c in 0..N {
@@ -1015,15 +1018,20 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
             runoff[m * N + c] = a.months.runoff_mm[c][m];
         }
     }
-    let mut wt = Water { k: g.k, w: g.w, h: g.h, z, sea: a.sea.clone(), rt, lake_id, lakes, flow, hand: Vec::new(), wet: Vec::new(), owner: Vec::new(), rivers: Vec::new(), oxbows: Vec::new(), rain, runoff, drowned: 0.0 };
+    let mut wt = Water { k: g.k, w: g.w, h: g.h, z, sea: m.sea.clone(), rt, lake_id, lakes, flow, hand: Vec::new(), wet: Vec::new(), owner: Vec::new(), rivers: Vec::new(), oxbows: Vec::new(), rain, runoff, drowned: 0.0 };
     draw_water(&d, P, &relief, &mut wt, &lake_level, &vec![false; n]);
+    // the rivers carried to the map's edge where they leave it or come in across it, and
+    // each river's last reach brought down to the sea's level (or to its river's, where
+    // that has been brought down) and the ground under it with it
+    to_the_edge(&mut wt, &a.end, &a.inflow, W, H);
+    to_the_sea(&mut wt, &lake_level);
     // the land read by each cell's year and its slope, not its height (docs/rules/land.md, "Stage 5c1")
     let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, Some(&a.months));
 
     // coal and ore: the planet's coal and iron within a mine's reach
     let (mut coal, mut iron, mut dry) = (vec![0.0f64; N], vec![0.0f64; N], vec![0usize; N]);
     for k in 0..n {
-        if !a.sea[k] && a.lake[k] == none {
+        if !m.sea[k] && m.lake[k] == none {
             let c = g.cell(k);
             coal[c] += a.coal[k] as f64;
             iron[c] += a.iron[k] as f64;
@@ -1057,4 +1065,302 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
         *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });
     }
     world
+}
+
+// ------------------------------------------------------------------ the water mended
+
+/// The area's sea, lakes, water surface and order of draining, with the planet's
+/// sea that does not reach the map's edge made lakes (`pockets`).
+pub struct Mended {
+    pub sea: Vec<bool>,
+    pub lake: Vec<u32>,
+    pub surface_m: Vec<f64>,
+    pub order: Vec<u32>,
+    pub lakes: Vec<AreaLake>,
+    /// How many of `lakes` were the planet's sea, the last of them.
+    pub from_sea: usize,
+}
+
+/// The pieces of the planet's sea that do not reach the map's edge, each its nodes.
+///
+/// The planet calls sea every cell at or below the sea's level when its land was
+/// sampled up to its finest grid (`Worn::sea`), joined to the ocean or not, so a
+/// hollow below the sea's level inland is sea to it. On the map such a pocket was
+/// drawn as the sea's water at the sea's level among fields standing metres over
+/// it, and the economy took it for sea where it was three cells or more. Sea is
+/// the sea where it is joined to the map's edge, side to side or corner to corner
+/// (a ship's way, as the open sea is flooded on the cells): across the edge lies
+/// the rest of the planet's ocean.
+pub fn pockets(a: &Area) -> Vec<Vec<usize>> {
+    let (fw, fh) = (a.fw(), a.fh());
+    let n = fw * fh;
+    let near = |k: usize, f: &mut dyn FnMut(usize)| {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        for dj in -1..=1isize {
+            for di in -1..=1isize {
+                let (x, y) = (i + di, j + dj);
+                if (di, dj) != (0, 0) && x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
+                    f(y as usize * fw + x as usize);
+                }
+            }
+        }
+    };
+    let mut seen = vec![false; n];
+    let mut stack: Vec<usize> = (0..n).filter(|&k| a.sea[k] && (k % fw == 0 || k / fw == 0 || k % fw == fw - 1 || k / fw == fh - 1)).collect();
+    for &k in &stack {
+        seen[k] = true;
+    }
+    while let Some(k) = stack.pop() {
+        near(k, &mut |m| {
+            if a.sea[m] && !seen[m] {
+                seen[m] = true;
+                stack.push(m);
+            }
+        });
+    }
+    let mut out = Vec::new();
+    for s in 0..n {
+        if !a.sea[s] || seen[s] {
+            continue;
+        }
+        seen[s] = true;
+        let (mut nodes, mut stack) = (Vec::new(), vec![s]);
+        while let Some(k) = stack.pop() {
+            nodes.push(k);
+            near(k, &mut |m| {
+                if a.sea[m] && !seen[m] {
+                    seen[m] = true;
+                    stack.push(m);
+                }
+            });
+        }
+        nodes.sort_unstable();
+        out.push(nodes);
+    }
+    out
+}
+
+impl Mended {
+    /// Each pocket of the planet's sea (`pockets`) a closed lake: its water at the
+    /// height of the lowest ground round it, so that the ground round it meets its
+    /// water and none of that ground stands under it. The water that ran into it
+    /// as into the sea ends in it. What it holds is not reckoned against the rain
+    /// and the warmth: a lake filled to its rim and spilling over, or one lower and
+    /// salt, is the planet's routing to say (docs/designs/globe.md, "The globe's
+    /// water in the game").
+    pub fn of(a: &Area) -> Mended {
+        let none = isostate_globe::wear::NONE;
+        let (fw, fh, fine) = (a.fw(), a.fh(), a.fine as f32);
+        let node_km2 = (2.0 / a.fine as f64).powi(2);
+        let mut m = Mended { sea: a.sea.clone(), lake: a.lake.clone(), surface_m: a.surface_m.clone(), order: Vec::new(), lakes: a.lakes.clone(), from_sea: 0 };
+        let mut first = Vec::new();
+        for nodes in pockets(a) {
+            let mut rim = f64::INFINITY;
+            for &k in &nodes {
+                let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+                for dj in -1..=1isize {
+                    for di in -1..=1isize {
+                        let (x, y) = (i + di, j + dj);
+                        if x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
+                            let q = y as usize * fw + x as usize;
+                            if !a.sea[q] {
+                                rim = rim.min(a.surface_m[q]);
+                            }
+                        }
+                    }
+                }
+            }
+            let bed = nodes.iter().map(|&k| a.ground_m[k] as f64).fold(f64::INFINITY, f64::min);
+            // (never under its own deepest bed, nor under the sea's level it stood at)
+            let level = if rim.is_finite() { rim.max(0.0).max(bed) } else { 0.0f64.max(bed) };
+            let id = m.lakes.len() as u32;
+            let (sx, sy) = nodes.iter().fold((0.0f32, 0.0f32), |(x, y), &k| (x + (k % fw) as f32 + 0.5, y + (k / fw) as f32 + 0.5));
+            let count = nodes.len() as f32;
+            for &k in &nodes {
+                m.sea[k] = false;
+                m.lake[k] = id;
+                m.surface_m[k] = level;
+                first.push(k as u32);
+            }
+            m.lakes.push(AreaLake { level_m: level, area_km2: nodes.len() as f64 * node_km2, depth_m: level - bed, x: sx / count / fine, y: sy / count / fine, outlet: none, outflow: 0.0, salt: false });
+            m.from_sea += 1;
+        }
+        // (a pocket's nodes drain nowhere, as they did as sea: they come first)
+        m.order = first.into_iter().chain(a.order.iter().copied()).collect();
+        m
+    }
+}
+
+/// How far up a river's last reach is brought down to the water it ends in,
+/// metres, and the least it may fall there (rise over run): over the last 2 km
+/// the step at its end is taken away little by little, and nowhere in them does
+/// the water stand more than 1 in 100 over its end.
+pub const EASE_M: f64 = 2000.0;
+pub const EASE_GRADE: f64 = 0.01;
+/// How far up from its mouth a river's step down to the sea is looked for: a
+/// node's spacing, where the planet's last node on the land stands over the sea.
+pub const STEP_M: f64 = 500.0;
+
+/// Each river's water brought down to the sea's level at its mouth. The planet's
+/// nodes are 500 m apart, and a river's last node on the land stood where the
+/// ground stood, as much as 38 m over the sea, with the sea's level at the next
+/// point: drawn, the river stood over the sea and fell into it as a ramp. Over
+/// the last `EASE_M` of the line the step is taken away little by little, and the
+/// water held within `EASE_GRADE` of its end; a river that flows into one so
+/// brought down is brought down to it in the same way. The ground under the
+/// water is cut to it (as `draw_water` cuts it under every course), not a lake's
+/// shore under the lake's level.
+pub fn to_the_sea(wt: &mut Water, lake_level: &[f64]) {
+    use crate::landwater::RiverEnd;
+    let nr = wt.rivers.len();
+    // the rivers, each after the river it flows into
+    let depth = |r: usize| {
+        let (mut cur, mut d) = (r, 0usize);
+        while let RiverEnd::River(m) = wt.rivers[cur].end {
+            cur = m;
+            d += 1;
+            if d > nr {
+                break;
+            }
+        }
+        d
+    };
+    let mut order: Vec<usize> = (0..nr).collect();
+    order.sort_by_key(|&r| (depth(r), r));
+    // how far each river's water was brought down at each point, metres
+    let mut lowered: Vec<Vec<f32>> = wt.rivers.iter().map(|r| vec![0.0; r.level.len()]).collect();
+    for r in order {
+        let m = wt.rivers[r].level.len();
+        if m < 2 {
+            continue;
+        }
+        let (ex, ey) = (wt.rivers[r].x[m - 1], wt.rivers[r].y[m - 1]);
+        // the step at its end, and the level of the water it ends in: at the sea, how far its
+        // water stands over the gentlest fall within its last node or so (`STEP_M`)
+        let (step, base) = match wt.rivers[r].end {
+            RiverEnd::Sea => {
+                let rv = &wt.rivers[r];
+                let (mut s, mut most) = (0.0f64, 0.0f64);
+                for i in (0..m - 1).rev() {
+                    s += ((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
+                    // (the last point on the land whatever its distance: a line of one node has two points)
+                    if s > STEP_M && i + 2 < m {
+                        break;
+                    }
+                    most = most.max(rv.level[i] as f64 - s * EASE_GRADE);
+                }
+                (most, 0.0f64)
+            }
+            RiverEnd::River(into) => {
+                let o = &wt.rivers[into];
+                let j = (0..o.x.len()).min_by(|&p, &q| ((o.x[p] - ex).hypot(o.y[p] - ey)).total_cmp(&(o.x[q] - ex).hypot(o.y[q] - ey))).unwrap_or(0);
+                (lowered[into].get(j).copied().unwrap_or(0.0) as f64, o.level[j] as f64)
+            }
+            _ => (0.0, 0.0),
+        };
+        if step <= 0.0 {
+            continue;
+        }
+        let rv = &mut wt.rivers[r];
+        let mut s = 0.0f64;
+        for i in (0..m).rev() {
+            if i + 1 < m {
+                s += ((rv.x[i + 1] - rv.x[i]) as f64).hypot((rv.y[i + 1] - rv.y[i]) as f64) * CELL_M;
+            }
+            if s > EASE_M {
+                break;
+            }
+            let l = rv.level[i] as f64;
+            // (the step taken away whole at the end, less and less of it up the reach)
+            let eased = l.min((base + s * EASE_GRADE).max(l - step * (1.0 - (s / EASE_M).powi(2))));
+            if eased < l {
+                lowered[r][i] = (l - eased) as f32;
+                rv.level[i] = eased as f32;
+            }
+        }
+    }
+    // the ground under the water cut to it, but not a lake's shore under its level
+    let g = wt.grid();
+    let off = g.offsets();
+    for (r, rv) in wt.rivers.iter().enumerate() {
+        for i in (0..rv.x.len()).filter(|&i| lowered[r][i] > 0.0) {
+            let (fi, fj) = ((rv.x[i] as f64 * g.k as f64) as usize, (rv.y[i] as f64 * g.k as f64) as usize);
+            if fi >= g.w || fj >= g.h {
+                continue;
+            }
+            let c = fj * g.w + fi;
+            if wt.sea[c] || wt.lake_id[c] != 0 || wt.z[c] <= rv.level[i] as f64 {
+                continue;
+            }
+            let rim = fi == 0 || fj == 0 || fi + 1 == g.w || fj + 1 == g.h;
+            let shore = if rim { f64::NEG_INFINITY } else { off.iter().map(|&o| wt.lake_id[(c as isize + o) as usize]).filter(|&id| id > 0).map(|id| lake_level[id as usize - 1]).fold(f64::NEG_INFINITY, f64::max) };
+            wt.z[c] = wt.z[c].min((rv.level[i] as f64).max(shore));
+        }
+    }
+}
+
+/// Each river that leaves the map across its edge carried to the edge, and each
+/// that comes in across it begun there. The core's line ends and begins at a
+/// node's middle, 250 m in from the edge or more (up to three nodes in, where
+/// the planet's water comes in), so a river leaving the map was drawn as a pool
+/// stopping short of it, and one coming in began inside. The point added lies on
+/// the nearest edge, straight out from the line's end; its water as wide and as
+/// full as the end's, its level going on as the line's last 500 m fall (up as
+/// its first 500 m rise, for one coming in).
+pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, H: usize) {
+    use crate::landwater::RiverEnd;
+    let (wc, hc) = (W as f32, H as f32);
+    let k = wt.k as f32;
+    let (fw, fh) = (wt.w, wt.h);
+    // (a line's end is at the edge if it lies within three nodes of it)
+    let reach = 3.0 / k;
+    let edge_of = |x: f32, y: f32| -> Option<(f32, f32)> {
+        let d = [(x, (0.0, y)), (wc - x, (wc, y)), (y, (x, 0.0)), (hc - y, (x, hc))];
+        d.iter().filter(|e| e.0 <= reach).min_by(|a, b| a.0.total_cmp(&b.0)).map(|e| e.1)
+    };
+    let comes_in: std::collections::BTreeSet<u32> = inflow.iter().map(|&(nd, _)| nd).collect();
+    let node_of = |x: f32, y: f32| ((y * k) as usize).min(fh - 1) * fw + ((x * k) as usize).min(fw - 1);
+    // the fall over the first or last 500 m of a line, rise over run
+    let fall = |rv: &crate::landwater::River, head: bool| {
+        let m = rv.x.len();
+        let (mut s, mut i) = (0.0f32, 0usize);
+        while i + 1 < m && s < 500.0 {
+            let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
+            s += (rv.x[a] - rv.x[b]).hypot(rv.y[a] - rv.y[b]) * CELL_M as f32;
+            i += 1;
+        }
+        let (a, b) = if head { (0, i) } else { (m - 1 - i, m - 1) };
+        if s > 0.0 { ((rv.level[a] - rv.level[b]) / s).max(0.0) } else { 0.0 }
+    };
+    for rv in wt.rivers.iter_mut() {
+        let m = rv.x.len();
+        if m < 2 {
+            continue;
+        }
+        // (one that runs out across the frontier, not one that dries away in a basin by it)
+        if rv.end == RiverEnd::Land && end.get(node_of(rv.x[m - 1], rv.y[m - 1])) == Some(&flat::END_EDGE) {
+            if let Some((x, y)) = edge_of(rv.x[m - 1], rv.y[m - 1]) {
+                let d = (x - rv.x[m - 1]).hypot(y - rv.y[m - 1]) * CELL_M as f32;
+                let level = (rv.level[m - 1] - fall(rv, false) * d).max(0.0).min(rv.level[m - 1]);
+                rv.x.push(x);
+                rv.y.push(y);
+                rv.width.push(rv.width[m - 1]);
+                rv.level.push(level);
+                rv.flow.push(rv.flow[m - 1]);
+                rv.braided.push(rv.braided[m - 1]);
+            }
+        }
+        if comes_in.contains(&(node_of(rv.x[0], rv.y[0]) as u32)) {
+            if let Some((x, y)) = edge_of(rv.x[0], rv.y[0]) {
+                let d = (x - rv.x[0]).hypot(y - rv.y[0]) * CELL_M as f32;
+                let level = rv.level[0] + fall(rv, true) * d;
+                rv.x.insert(0, x);
+                rv.y.insert(0, y);
+                rv.width.insert(0, rv.width[0]);
+                rv.level.insert(0, level);
+                rv.flow.insert(0, rv.flow[0]);
+                rv.braided.insert(0, rv.braided[0]);
+            }
+        }
+    }
 }
