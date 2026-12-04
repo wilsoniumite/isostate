@@ -36,6 +36,8 @@ The pictures are in the night's folder (`shots/go/water-ground/`), on island 7 i
 
 (A river widening into a lake shows a step of hundreds of metres in both: that is the lake itself, not a seam.)
 
+On island 2 the same: into the sea (30 mouths) 18 with a gap, 5,780 m of gap and 672 m drawn twice over today, none of either on the one ground; into its lake 204 m drawn twice over today, none on the one ground. The worst mouth today, at 95.2, 49.6, is a river that stops 300 m short of its estuary over dry ground; on the one ground it runs on into it (`pics-2-today/mouth-close.png` and `pics-2-one/mouth-close.png`).
+
 **The bed.** Across each river every 200 m above the tide (6,545 places), the trench is the ground drawn more than half a metre below the ground as laid through the nodes:
 
 | | today | the one ground |
@@ -45,6 +47,8 @@ The pictures are in the night's folder (`shots/go/water-ground/`), on island 7 i
 | trench over the river's own width, 90% | 41.8 times | 9.3 times |
 | how far it reaches past the water's edge each side, 90% | 488 m | 60 m |
 | its stray (90th less 10th percentile) | 488 m | 60 m |
+
+Island 2 (6,924 places): the trench across, 90%, 684 m today and 200 m on the one ground; past the water's edge, 90%, 512 m and 76 m. In the section across its great river (`section-0.png` of each) today's trench is a flat floor some 500 m wide with the water standing on it as a block; the one ground's is a channel at the river's width with banks rising from it.
 
 At half the places neither lowers the ground at all: there the river already runs at the level of the land. Where the one ground still lowers it by more, it is a bank coming down from high land to the water, as wide as the height asks at a slope of one in twelve (`SLOPE`).
 
@@ -57,7 +61,7 @@ At half the places neither lowers the ground at all: there the river already run
 | the carters' rounds (50,249), today | 0.05, 0.67, 5.51, 14.2 m | 12.6% |
 | all of them, the one ground | 0, 0, 0, 0 | 0% |
 
-Nought on the one ground by construction: the ground asked is the mesh drawn. Today's gap is the bilinear surface that is asked against the two triangles a square that are drawn, the lake's depth told under its sheet, and the trench. The roads' own vertices (draped every 160 m and lifted) sink under the ground drawn at 1.21% of them today and 0.65% on the one ground; the rest are chords between drape points and the road's cross slope, which section 6 (ways as features) mends. The railway's: 0.08% and 0.02%. The yards' and lanes': 0.11% and 0. The carts' points stray from the ground under them by 4.47 m at the 99th percentile today and 0.23 m on the one ground.
+Nought on the one ground by construction: the ground asked is the mesh drawn. Today's gap is the bilinear surface that is asked against the two triangles a square that are drawn, the lake's depth told under its sheet, and the trench. The roads' own vertices (draped every 160 m and lifted) sink under the ground drawn at 1.21% of them today and 0.65% on the one ground; the rest are chords between drape points and the road's cross slope, which section 6 (ways as features) mends. The railway's: 0.08% and 0.02%. The yards' and lanes': 0.11% and 0. The carts' points stray from the ground under them by 4.47 m at the 99th percentile today and 0.23 m on the one ground. Island 2 tells the same: 11.2%, 12.6% and 18.0% of the heights asked more than half a metre off today, none on the one ground; the roads' vertices under the ground 1.29% and 0.66%.
 
 **The ground's cost** (a dev build, as the viewer is run, island 7): today's ground takes 618 ms in all (the land laid 124 ms, the rivers and their bed 132 ms, the lakes 31 ms) and has 646,753 vertices and 1,290,240 triangles. The one ground adds 300 to 430 ms (352 ms in the last run) and has 801,837 vertices (+24%) and 1,600,408 triangles (+24%). It is built where the ground is built, off the frame, so the view does not wait for it. The frame time is in section 9.
 
@@ -185,7 +189,7 @@ Nothing in the prototype has to be undone for this: the field takes one more ter
 | stage | what | files | hours | what the player sees |
 |---|---|---|---|---|
 | 0 | this probe: pictures, measures, the design, the prototype behind its setting | viewer: `newland/one_ground.rs`, `one_ground_tests.rs`, `water_measure.rs`; small hooks in `world.rs`, `terrain.rs`, `network.rs`, `newland/ground.rs`, `main.rs` | done | nothing, the setting is off |
-| 1 | the viewer's one ground finished and switched on: one water material with depth for rivers, lakes and the sea's join (today the river water is a flat colour against the sea's shaded water); the sea's shore a cut of the mesh; waterfalls; the banks painted; the far thread meeting the near water; the last squares not covered once; the eight islands' pictures and tests | viewer only | 10 to 14 | rivers at their own width, joined to the sea and the lakes without seams; no trench; lakes with smooth shores; every road, house and cart on the ground drawn |
+| 1 | the viewer's one ground finished and switched on: one water material with depth for rivers, lakes and the sea's join (in the prototype the lakes are drawn in the sea's material as their sheets were, and the rivers in the ribbons' flat colour, so where a river meets the sea or a lake the outline is one and the colour still changes); the sea's shore a cut of the mesh; waterfalls; the banks painted; the far thread meeting the near water; the last squares not covered once; the eight islands' pictures and tests | viewer only | 10 to 14 | rivers at their own width, joined to the sea and the lakes without seams; no trench; lakes with smooth shores; every road, house and cart on the ground drawn |
 | 2 | the core's one function, behind a switch born off: `ground.rs`; crossings, courses and squares read it | core: `ground.rs`, `crossings.rs`, `courses.rs`, `squares.rs`, `params.rs`, `lib.rs`; viewer: `one_ground.rs` samples it | 12 to 16 | at first nothing; switched on, the roads' courses and bridges are priced on the water drawn: a road no longer pays for a crossing the drawing does not show |
 | 3 | the core owns the drawn line: bends damped in the core, `damp_bends`, `keep_crossings` and `join_mouths` gone, the coast's smooth shore made in the core | core: `landwater.rs`, `shore` moved in; viewer: `newland/ground.rs` loses three functions | 6 to 8 | every ford and bridge stands on drawn water, every mill on its river |
 | 4 | the land honours its rivers: nodes carved along the rivers | core: `landwater.rs`, `landform.rs` | 6 to 10 | valleys that come down to their rivers; low banks; no hillside cut to reach the water |
@@ -194,7 +198,15 @@ Nothing in the prototype has to be undone for this: the field takes one more ter
 
 ## 9. The frame time
 
-See the night's notes for the runs; set beside each other with the setting off and on, at the same camera, with no window (`--script`, `sample`). The extra triangles are 24% of the ground's, drawn in the same chunks, and the river water is one mesh instead of the ribbons and sheets.
+Island 7, a dev build with no window (`--script`, `sample:10` at the great river's bend and over the lake by Sandmere), the frames' work:
+
+| | at the bend: middle, 99th in a hundred | over the lake: middle, 99th |
+|---|---|---|
+| today | 3.7 ms, 21.6 ms | 3.7 ms, 6.2 ms |
+| the one ground, first run | 3.9 ms, 7.2 ms | 2.8 ms, 12.4 ms |
+| the one ground, again | 3.2 ms, 6.5 ms | 4.0 ms, 7.0 ms |
+
+The same within the noise of the machine: the extra triangles are 24% of the ground's, drawn in the same chunks, and the water is two meshes instead of the ribbons and the sheets. A frame-time test with a window, on a quiet machine, belongs to stage 1 before the setting is turned on.
 
 ## 10. Risks
 

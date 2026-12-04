@@ -1070,7 +1070,7 @@ impl Waters {
 pub fn rivers(g: &Ground, lk: &Look) -> Builder {
     // (on the one ground, its own water: the rivers, the lakes and their joins as one mesh)
     if let Some(one) = &g.one {
-        return one.water_mesh(*lk.water.river);
+        return one.water_mesh(*lk.water.river, false);
     }
     crate::rivers::ribbons(&g.rivers, lk)
 }

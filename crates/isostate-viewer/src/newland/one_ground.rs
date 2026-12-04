@@ -759,8 +759,10 @@ impl OneGround {
 
     /// The water the one ground draws, every triangle of it at its level: the rivers, the lakes
     /// and their joins, as one mesh, cut where the sea's shore runs, the sea's side left to the sea.
-    /// Deeper water is drawn a little darker.
-    pub fn water_mesh(&self, colour: [f32; 4]) -> Builder {
+    /// Deeper water is drawn a little darker. `lakes`: the lakes' water alone (drawn in the sea's
+    /// material, as the lakes' sheets were, terrain.rs), or all but the lakes' (the rivers' and
+    /// their joins with the sea, drawn as the ribbons were).
+    pub fn water_mesh(&self, colour: [f32; 4], lakes: bool) -> Builder {
         let mut b = Builder::default();
         let sea: Vec<f32> = self.verts.iter().map(|v| self.water.sea_at(v.x, v.z)).collect();
         let put = |b: &mut Builder, p: Vec3, level: f32| {
@@ -775,6 +777,11 @@ impl OneGround {
         type Corner = (Vec3, f32, f32);
         for (t, tri) in self.tris.iter().enumerate() {
             if self.lies[t] != Lies::Water {
+                continue;
+            }
+            let mid = (self.verts[tri[0] as usize] + self.verts[tri[1] as usize] + self.verts[tri[2] as usize]) / 3.0;
+            // (a lake's water is all that lies inside its shore, a river carried into it too)
+            if (self.water.lake(mid.x, mid.z).0 < 0.0) != lakes {
                 continue;
             }
             let c: [Corner; 3] = tri.map(|v| (self.verts[v as usize], self.level[v as usize], sea[v as usize]));

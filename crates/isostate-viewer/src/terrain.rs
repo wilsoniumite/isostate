@@ -371,10 +371,13 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
     // the lakes, each a sheet at its level, in the sea's water: their shallows, their froth along
     // the shore and their deep as the sea's (Lexi 95: "in big enough bits of water (like lakes and
     // around the coastline) add stylised white froth")
-    // (on the one ground the lakes are its own water, drawn with the rivers: newland::one_ground)
-    if let Some(laid) = g.laid.as_ref().filter(|_| g.one.is_none()) {
+    // (on the one ground the lakes are its own water, cut to their smooth shores: newland::one_ground)
+    if let Some(laid) = g.laid.as_ref() {
         let mut b = crate::meshkit::Builder::default();
-        laid.sheets(&mut b, *look.water.river);
+        match &g.one {
+            Some(one) => b = one.water_mesh(*look.water.river, true),
+            None => laid.sheets(&mut b, *look.water.river),
+        }
         if !b.is_empty() {
             let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
             lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
