@@ -337,7 +337,7 @@ pub const GLOBE_ON_PAGE: [KnobOnPage; 9] = [
         key: "land",
         part: Part::Land,
         steps: &[0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9],
-        says: "How much of the planet is land. Little land makes scattered continents in a wide ocean. Much land stands high and dry, much of it under ice.",
+        says: "How much of the planet is land. Little land makes scattered continents in a wide ocean. Much land rises high and dry, with ice on its heights.",
     },
     KnobOnPage {
         key: "warmth",
@@ -494,7 +494,7 @@ impl Field {
             Field::View => "The map view the game opens on. M steps through the views in the game.",
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
-            Field::Ground => "An island is made on its own, from the settings below. A piece of a globe is cut from a whole planet the island's number makes. The first time, a planet takes about a minute to make.",
+            Field::Ground => "An island is made on its own, from the settings below. A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes about a minute to make.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
         }
     }
@@ -808,7 +808,7 @@ impl Choices {
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
-            Field::Ground => if self.island.globe { "Cut from the planet the island's number makes.".into() } else { "An island of its own.".into() },
+            Field::Ground => if self.island.globe { "Cut from the planet of the same number.".into() } else { "An island of its own.".into() },
         }
     }
 

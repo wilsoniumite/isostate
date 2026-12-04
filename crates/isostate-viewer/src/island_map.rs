@@ -276,6 +276,9 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
     let mut rgb = vec![BARE; MAP_W * MAP_H];
     // the metres a pixel spans, and the relief shown three times over, so that a small map reads
     let span = 2000.0 / sx;
+    // (a piece of a globe stands several hundred metres higher than the island: its colours
+    // are spread two and a half times as high, so that its uplands are not drawn as snow)
+    let stretch = if lf.is_some_and(|l| !l.wild.is_empty()) { 2.5 } else { 1.0 };
     for py in 0..fh {
         for px in 0..fw {
             let i = py * MAP_W + px;
@@ -288,7 +291,7 @@ fn draw_land(world: &World, sites: &[usize]) -> Vec<Rgb> {
                 continue;
             }
             let c = cell_of(px, py);
-            let mut col = by_height(z[i]);
+            let mut col = by_height(z[i] / stretch);
             col = mix(col, WOODS, 0.28 * world.forest_pot.get(c).copied().unwrap_or(0.0) as f32 * (1.0 - (z[i] / 900.0).clamp(0.0, 1.0)));
             // light from the north-west
             let zl = z[py * MAP_W + px.saturating_sub(1)].max(0.0);
@@ -572,20 +575,47 @@ mod tests {
                 }
             }
             if let Some(dir) = &out {
-                std::fs::create_dir_all(dir).unwrap();
                 for (pic, which) in [(&sketch, "sketch"), (&whole, "whole")] {
-                    let k = 3;
-                    let mut big = vec![0u8; MAP_W * k * MAP_H * k * 4];
-                    for y in 0..MAP_H * k {
-                        for x in 0..MAP_W * k {
-                            let (s, d) = (((y / k) * MAP_W + x / k) * 4, (y * MAP_W * k + x) * 4);
-                            big[d..d + 4].copy_from_slice(&pic.rgba[s..s + 4]);
-                        }
-                    }
-                    let extent = bevy::render::render_resource::Extent3d { width: (MAP_W * k) as u32, height: (MAP_H * k) as u32, depth_or_array_layers: 1 };
-                    let img = bevy::image::Image::new(extent, bevy::render::render_resource::TextureDimension::D2, big, bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::default());
-                    img.try_into_dynamic().unwrap().save(dir.join(format!("{name}-{which}.png"))).unwrap();
+                    write_big(pic, &dir.join(format!("{name}-{which}.png")));
                 }
+            }
+        }
+    }
+
+    /// A map written three times as large.
+    fn write_big(pic: &MapPicture, path: &std::path::Path) {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let k = 3;
+        let mut big = vec![0u8; MAP_W * k * MAP_H * k * 4];
+        for y in 0..MAP_H * k {
+            for x in 0..MAP_W * k {
+                let (s, d) = (((y / k) * MAP_W + x / k) * 4, (y * MAP_W * k + x) * 4);
+                big[d..d + 4].copy_from_slice(&pic.rgba[s..s + 4]);
+            }
+        }
+        let extent = bevy::render::render_resource::Extent3d { width: (MAP_W * k) as u32, height: (MAP_H * k) as u32, depth_or_array_layers: 1 };
+        let img = bevy::image::Image::new(extent, bevy::render::render_resource::TextureDimension::D2, big, bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb, bevy::asset::RenderAssetUsages::default());
+        img.try_into_dynamic().unwrap().save(path).unwrap();
+    }
+
+    /// The maps of the pieces of a globe 1 to 8 at the planet's own knobs,
+    /// from the planets kept in `ISOSTATE_GLOBE_CACHE` (made where not, a
+    /// minute each), each timed and written three times as large to
+    /// `ISOSTATE_MAP_OUT` (a folder):
+    ///
+    ///     ISOSTATE_GLOBE_CACHE=planets ISOSTATE_MAP_OUT=out/maps cargo test -p isostate-viewer --bin isostate-viewer -- globe_maps --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn globe_maps() {
+        let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
+        for seed in 1..=8 {
+            let ask = MapAsk { seed, old_land: false, landfall: false, island: Island::parse("globe=1").unwrap() };
+            let m = make(&ask, 1, true);
+            println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
+            if let Some(dir) = &out {
+                write_big(&m, &dir.join(format!("globe-{seed}.png")));
             }
         }
     }
