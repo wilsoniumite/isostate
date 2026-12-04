@@ -545,8 +545,9 @@ pub fn switch_words(s: isostate_core::save::Switches) -> Vec<&'static str> {
 /// and numbers. Nothing for the usual island. The start page's list of saved
 /// games and the card of a game gone on with say these.
 pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
-    // (a piece of a globe first, with its knobs by their names)
-    let globe = island.globe.then(|| "piece of a globe".to_string()).into_iter();
+    // (the island maker's land first, since a piece of a globe is the land as it comes;
+    // then the globe's knobs by their names)
+    let globe = (!island.on_globe()).then(|| "island".to_string()).into_iter();
     let knobs = isostate_core::globeland::KNOBS.iter().filter_map(|k| island.knobs.get(k.key).map(|v| format!("{} {v}", k.name.to_lowercase())));
     globe
         .chain(knobs)
@@ -657,7 +658,8 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                     old_land: !s.land,
                     landfall: s.landfall,
                     switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea },
-                    island: s.island,
+                    // (a save made before the globe was the land is on the island maker's)
+                    island: s.island_as_made(),
                     when,
                     started: s.started,
                     name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), if place == Place::Sandbox { "" } else { &s.family }, s.seed),

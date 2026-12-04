@@ -764,7 +764,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if !a.island.plain() {
         let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, a.families);
         if a.old_land {
-            p.land = isostate_core::landform::LandParams::default();
+            isostate_core::params::old_land(&mut p);
         }
         if a.landfall {
             isostate_core::landfall::landfall(&mut p);
@@ -1725,7 +1725,7 @@ impl Begun {
     fn from_save(s: &isostate_core::save::Save) -> Begun {
         // (a save that does not say its last year is a game to 1900)
         let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
-        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
+        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island_as_made(), to: Some(s.to.unwrap_or(1900)) }
     }
 
     /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
@@ -3940,10 +3940,11 @@ mod tests {
         assert!(args("--settlers off --load mine.json").err().unwrap().starts_with("--settlers and --ideas-by-sea begin a new game, and --load goes on with one"));
         // the island's settings (isostate_core::island) make a new game, are tried on the start
         // asked for before an island is made, and are refused beside --load
-        let a = args("--island rain=600,coal=2 --island hills=1400").unwrap();
+        // (the island maker's settings, so `globe=0`: on a piece of a globe rain and coal are knobs)
+        let a = args("--island globe=0,rain=600,coal=2 --island hills=1400").unwrap();
         assert!(a.new && a.fresh);
-        assert_eq!(a.island.words(), "hills=1400,rain=600,coal=2");
-        assert!(args("--island rain=600 --load mine.json").err().unwrap().starts_with("--island makes a new island, and --load goes on with one"));
+        assert_eq!(a.island.words(), "globe=0,hills=1400,rain=600,coal=2");
+        assert!(args("--island globe=0,rain=600 --load mine.json").err().unwrap().starts_with("--island makes a new island, and --load goes on with one"));
         assert!(args("--island rain=60").err().unwrap().contains("outside its range"));
         assert!(args("--island towns=3 --landfall").err().unwrap().contains("landfall begins with one town"));
         assert!(args("--island coal=2 --old-land").err().unwrap().contains("new land only"));
@@ -4151,9 +4152,10 @@ mod tests {
     /// command line as given, and read back from it the same.
     #[test]
     fn a_game_begun_says_how_and_begins_again_the_same() {
-        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950").unwrap();
+        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island globe=0,rain=600,lakes=0 --to 1950").unwrap();
         let b = begun(&a, 39, 4).unwrap();
         assert_eq!(b.words(), "from landfall, no settlers, lakes=0,rain=600, played to 1950".replace("lakes=0,rain=600", &b.island.words()));
+        assert!(b.island.words().starts_with("globe=0,"), "{}", b.island.words());
         let again = b.command(true);
         assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --settlers off --island "), "{again}");
         // the command read as a command line begins the same game

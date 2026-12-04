@@ -139,9 +139,9 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "still" => pic.still = true,
                         "slow" => pic.slow = true,
                         w if w.starts_with("island:") => {
-                            // (a globe's knob after island:globe=1 is the globe's)
+                            // (a name after island:globe=0 is the island's, not the globe's knob)
                             let said = &w["island:".len()..];
-                            let said = if pic.sets.globe && !said.starts_with("globe") { format!("globe=1,{said}") } else { said.to_string() };
+                            let said = if !pic.sets.on_globe() && !said.starts_with("globe") { format!("globe=0,{said}") } else { said.to_string() };
                             pic.sets = pic.sets.and(&Island::parse(&said).map_err(|e| format!("--page-shot: {e}"))?);
                             pic.island = true;
                         }
@@ -400,6 +400,17 @@ pub fn knob_words(k: usize, v: f64) -> String {
     }
 }
 
+/// The World row's chip that is lit: 0, a piece of a globe, which the land is
+/// as it comes (stage 5c2), or 1, the island maker's island (`globe=0`).
+fn world_chip(island: &Island) -> usize {
+    !island.on_globe() as usize
+}
+
+/// What the World row's chip `i` says in the island's settings.
+fn world_of_chip(i: usize) -> Option<bool> {
+    if i == 1 { Some(false) } else { None }
+}
+
 /// Whether the island's setting `i` stands aside on a piece of a globe: the
 /// land's, which the planet makes, and the coal, which the globe's coal is.
 fn globe_hides(i: usize) -> bool {
@@ -494,7 +505,7 @@ impl Field {
             Field::View => "The map view the game opens on. M steps through the views in the game.",
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
-            Field::Ground => "An island is made on its own, from the settings below. A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes about a minute to make.",
+            Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes about a minute to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
         }
     }
@@ -514,11 +525,11 @@ impl Field {
             Field::Abroad => c.landfall(),
             // (a piece of a globe is the new land's; on it the globe's knobs stand in the island's land)
             Field::Ground => !c.old_land,
-            Field::Knob(_) => !c.old_land && c.island.globe,
+            Field::Knob(_) => !c.old_land && c.island.on_globe(),
             Field::Isle(i) => match SETTINGS[i].part {
                 Part::People if SETTINGS[i].name == "towns" => !c.landfall() && !c.old_land,
                 Part::People => true,
-                _ => !c.old_land && !(c.island.globe && globe_hides(i)),
+                _ => !c.old_land && !(c.island.on_globe() && globe_hides(i)),
             },
             _ => true,
         }
@@ -568,7 +579,8 @@ impl Choices {
             Field::Abroad => (vec!["Settlers".into(), "Technology".into()], 0),
             Field::Land => (vec!["New land".into(), "Old island".into()], self.old_land as usize),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
-            Field::Ground => (vec!["Island".into(), "Piece of a globe".into()], self.island.globe as usize),
+            // (the globe first, and chosen as the page comes: stage 5c2)
+            Field::Ground => (vec!["Piece of a globe".into(), "Island".into()], world_chip(&self.island)),
             _ => (vec![self.value(f)], 0),
         }
     }
@@ -601,14 +613,16 @@ impl Choices {
                 *out.slot(i) = Some(v);
             }
         }
-        // the globe, on the new land, with each knob inside its range that is not as the planet has it
-        if self.island.globe && !self.old_land {
-            out.globe = true;
+        // the globe, on the new land, with each knob inside its range that is not as the planet has it;
+        // the island maker's land is said (`globe=0`), since the globe is the land as it comes
+        if self.island.on_globe() && !self.old_land {
             for (key, &v) in &self.island.knobs {
                 if isostate_core::globeland::KNOBS.iter().any(|k| k.key == key && v != k.default && (k.low..=k.high).contains(&v)) {
                     out.knobs.insert(key.clone(), v);
                 }
             }
+        } else if !self.old_land {
+            out.globe = Some(false);
         }
         out
     }
@@ -655,7 +669,7 @@ impl Choices {
             Field::Abroad => self.ideas = !self.ideas,
             Field::Land => self.old_land = i == 1,
             Field::Season => self.season = i.min(SEASONS.len() - 1),
-            Field::Ground => self.island.globe = i == 1,
+            Field::Ground => self.island.globe = world_of_chip(i),
             _ => {}
         }
     }
@@ -808,7 +822,7 @@ impl Choices {
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
-            Field::Ground => if self.island.globe { "Cut from the planet of the same number.".into() } else { "An island of its own.".into() },
+            Field::Ground => if self.island.on_globe() { "Cut from the planet of the same number.".into() } else { "An island of its own.".into() },
         }
     }
 
@@ -2274,7 +2288,7 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     // the old map stays, dimmed, until the new one is ready
     let waiting = map.shown.is_none_or(|(turn, _)| turn < map.turn);
     // on a piece of a globe, where it lies, or while its planet is made how far that has gone
-    let globe = map.asked.as_ref().is_some_and(|a| a.island.globe && !a.old_land);
+    let globe = map.asked.as_ref().is_some_and(|a| a.island.on_globe() && !a.old_land);
     let line = match (globe, waiting) {
         (false, _) => None,
         (true, true) if map.asked.as_ref().is_some_and(island_map::waits) => Some(format!("Making the planet, about a minute: {}.", island_map::making())),
@@ -2691,19 +2705,24 @@ mod tests {
             // (the settled island has neither: a choice left off under Landfall says nothing there)
             ("Settled island after Landfall alone", Box::new(|c| { c.set(Field::Start, 1); c.set(Field::Abroad, 0); c.set(Field::Abroad, 1); c.set(Field::Start, 0); }), "--sandbox --new", |a| !a.landfall && a.switches.plain()),
             // the island's settings, a row each (and every step of each below)
-            ("Hills: 1,150 m", Box::new(|c| c.step(Field::Isle(0), 1)), "--sandbox --new --island hills=1150", |a| a.island == Island::parse("hills=1150").unwrap()),
-            ("Rain: 750 mm/yr", Box::new(|c| c.step(Field::Isle(1), -1)), "--sandbox --new --island rain=750", |a| a.island == Island::parse("rain=750").unwrap()),
-            ("Meanders: ×0", Box::new(|c| c.island.wander = Some(0.0)), "--sandbox --new --island wander=0", |a| a.island.wander == Some(0.0)),
-            ("Lakes: ×3", Box::new(|c| c.island.lakes = Some(3.0)), "--sandbox --new --island lakes=3", |a| a.island.lakes == Some(3.0)),
-            ("Coal: ×2.5", Box::new(|c| c.island.coal = Some(2.5)), "--sandbox --new --island coal=2.5", |a| a.island.coal == Some(2.5)),
+            // (the land's and the coal's are the island maker's: on the World row's second chip, which says `globe=0`)
+            ("Island", Box::new(|c| c.set(Field::Ground, 1)), "--sandbox --new --island globe=0", |a| !a.island.on_globe() && a.island == Island::parse("globe=0").unwrap()),
+            ("Island and back to the piece of a globe", Box::new(|c| { c.set(Field::Ground, 1); c.set(Field::Ground, 0); }), "--sandbox --new", |a| a.island.plain()),
+            ("Hills: 1,150 m", Box::new(|c| { c.set(Field::Ground, 1); c.step(Field::Isle(0), 1); }), "--sandbox --new --island globe=0,hills=1150", |a| a.island == Island::parse("globe=0,hills=1150").unwrap()),
+            ("Rain: 750 mm/yr", Box::new(|c| { c.set(Field::Ground, 1); c.step(Field::Isle(1), -1); }), "--sandbox --new --island globe=0,rain=750", |a| a.island == Island::parse("globe=0,rain=750").unwrap()),
+            ("Meanders: ×0", Box::new(|c| { c.set(Field::Ground, 1); c.island.wander = Some(0.0); }), "--sandbox --new --island globe=0,wander=0", |a| a.island.wander == Some(0.0)),
+            ("Lakes: ×3", Box::new(|c| { c.set(Field::Ground, 1); c.island.lakes = Some(3.0); }), "--sandbox --new --island globe=0,lakes=3", |a| a.island.lakes == Some(3.0)),
+            ("Coal: ×2.5", Box::new(|c| { c.set(Field::Ground, 1); c.island.coal = Some(2.5); }), "--sandbox --new --island globe=0,coal=2.5", |a| a.island.coal == Some(2.5)),
+            // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
+            ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--sandbox --new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--sandbox --new --island ore=0.25", |a| a.island.ore == Some(0.25)),
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--sandbox --new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--sandbox --new --island clay=0.75", |a| a.island.clay == Some(0.75)),
             ("Woodland: ×2", Box::new(|c| c.island.woods = Some(2.0)), "--sandbox --new --island woods=2", |a| a.island.woods == Some(2.0)),
             ("Population: 200,000", Box::new(|c| c.step(Field::Isle(9), 1)), "--sandbox --new --island people=200000", |a| a.island.people == Some(200_000.0) && !a.landfall),
             ("Market towns: 12", Box::new(|c| c.island.towns = Some(12.0)), "--sandbox --new --island towns=12", |a| a.island.towns == Some(12.0)),
-            ("Two settings, family", Box::new(|c| { c.set(Field::Kind, 1); c.island.hills = Some(1600.0); c.island.rain = Some(1800.0); }), "--family --new --island hills=1600,rain=1800", |a| !a.sandbox && a.island == Island::parse("hills=1600,rain=1800").unwrap()),
-            ("Hills up a step and down again", Box::new(|c| { c.step(Field::Isle(0), 1); c.step(Field::Isle(0), -1); }), "--sandbox --new", |a| a.island.plain()),
+            ("Two settings, family", Box::new(|c| { c.set(Field::Kind, 1); c.set(Field::Ground, 1); c.island.hills = Some(1600.0); c.island.rain = Some(1800.0); }), "--family --new --island globe=0,hills=1600,rain=1800", |a| !a.sandbox && a.island == Island::parse("globe=0,hills=1600,rain=1800").unwrap()),
+            ("Hills up a step and down again", Box::new(|c| { c.set(Field::Ground, 1); c.step(Field::Isle(0), 1); c.step(Field::Isle(0), -1); }), "--sandbox --new --island globe=0", |a| a.island == Island::parse("globe=0").unwrap()),
             ("Landfall, Population: 7,000", Box::new(|c| { c.set(Field::Start, 1); c.step(Field::Isle(9), 1); }), "--sandbox --new --landfall --island people=7000", |a| a.landfall && a.island.people == Some(7_000.0)),
             // (landfall has one town; another start begins with its own people)
             ("Landfall after Market towns: 8 and Population: 270,000", Box::new(|c| { c.island.towns = Some(8.0); c.island.people = Some(270_000.0); c.set(Field::Start, 1); }), "--sandbox --new --landfall", |a| a.landfall && a.island.plain()),
@@ -2725,9 +2744,13 @@ mod tests {
         // argument begins: the command line's reader takes it, inside the setting's range, and
         // the setting the game is made with is the one the page shows
         let mut tried = 0;
-        for (start, old_land) in [(0, false), (1, false), (0, true), (1, true)] {
+        // (on a piece of a globe, on the island maker's island and on the old island)
+        for (start, old_land, isle) in [(0, false, false), (1, false, false), (0, false, true), (1, false, true), (0, true, false), (1, true, false)] {
             for i in 0..SETTINGS.len() {
-                let base = Choices { start, old_land, ..Choices::default() };
+                let mut base = Choices { start, old_land, ..Choices::default() };
+                if isle {
+                    base.set(Field::Ground, 1);
+                }
                 if !Field::Isle(i).shown(&base) {
                     continue;
                 }
@@ -2805,11 +2828,11 @@ mod tests {
         c.set(Field::Abroad, 1);
         assert_eq!(Choices::from_text(&c.to_text()), c);
         // the island's settings, those the start says and those it does not (the towns at landfall)
-        c.island = Island::parse("hills=1450,coal=0.5,people=7000,towns=9").unwrap();
+        c.island = Island::parse("globe=0,hills=1450,coal=0.5,people=7000,towns=9").unwrap();
         assert_eq!(Choices::from_text(&c.to_text()), c);
-        assert!(c.to_text().contains("island: hills=1450,coal=0.5,people=7000,towns=9\n"));
+        assert!(c.to_text().contains("island: globe=0,hills=1450,coal=0.5,people=7000,towns=9\n"));
         // a setting out of every range is the usual island's
-        assert_eq!(Choices::from_text("island: rain=10,hills=1450\n").island, Island::parse("hills=1450").unwrap());
+        assert_eq!(Choices::from_text("island: globe=0,rain=10,hills=1450\n").island, Island::parse("globe=0,hills=1450").unwrap());
         assert!(Choices::from_text("island: usual\n").island.plain());
         // a file kept before the two switches were on the page has both on, as landfall has them
         let before = "kind: sandbox\nstart: landfall\nseed: 7\n";
@@ -2930,7 +2953,7 @@ mod tests {
             }
             assert_eq!(crate::words::label_fault(&setting_words(i, SETTINGS[i].most)), None);
         }
-        assert_eq!(saves::island_words(&Island::parse("rain=600,coal=2,people=270000").unwrap()), ["rain 600 mm/yr", "coal \u{00d7}2", "population 270,000"]);
+        assert_eq!(saves::island_words(&Island::parse("globe=0,rain=600,coal=2,people=270000").unwrap()), ["island", "rain 600 mm/yr", "coal \u{00d7}2", "population 270,000"]);
         for (name, text) in says {
             assert_eq!(crate::words::label_fault(name), None);
             let s = crate::words::sentences(text);
@@ -2954,9 +2977,10 @@ mod tests {
 
     #[test]
     fn a_piece_of_a_globe_and_its_knobs_are_a_command_line() {
+        // the globe is the page's world as it comes, chosen and first, and says nothing on the command line
         let mut c = Choices::default();
-        c.set(Field::Ground, 1);
-        assert_eq!(c.args().join(" "), "--sandbox --new --island globe=1");
+        assert_eq!(c.options(Field::Ground), (vec!["Piece of a globe".to_string(), "Island".to_string()], 0));
+        assert_eq!(c.args().join(" "), "--sandbox --new");
         // the island's land and coal stand aside, the knobs come in
         assert!(Field::Knob(0).shown(&c) && !Field::Isle(0).shown(&c) && !Field::Isle(4).shown(&c) && Field::Isle(5).shown(&c));
         c.step(Field::Knob(1), 1);
@@ -2964,9 +2988,9 @@ mod tests {
         // (a setting of the island's hidden is not said)
         c.island.hills = Some(1200.0);
         let args = c.args();
-        assert_eq!(args.join(" "), "--sandbox --new --island globe=1,land=0.4,warmth=-3");
+        assert_eq!(args.join(" "), "--sandbox --new --island land=0.4,warmth=-3");
         let a = crate::parse(&args).unwrap();
-        assert!(a.island.globe && a.island.knobs.get("land") == Some(&0.4));
+        assert!(a.island.on_globe() && a.island.knobs.get("land") == Some(&0.4));
         assert_eq!((c.value(Field::Knob(1)).as_str(), c.value(Field::Knob(2)).as_str()), ("40%", "-3 \u{00b0}C"));
         // a typed number is brought inside the knob's range
         assert!(c.type_in(Field::Knob(0), "5000").unwrap().is_some());
@@ -2975,7 +2999,15 @@ mod tests {
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
         let mut page = Page { choices: c.clone(), saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
         act(&mut page, Press::Reset);
-        assert_eq!(page.choices.args().join(" "), "--sandbox --new --island globe=1");
+        assert_eq!(page.choices.args().join(" "), "--sandbox --new");
+        // the island maker's island is the other chip: its settings come back, the knobs stand aside, and it is said
+        let mut i = Choices::default();
+        i.set(Field::Ground, 1);
+        assert_eq!(i.args().join(" "), "--sandbox --new --island globe=0");
+        assert!(!Field::Knob(0).shown(&i) && Field::Isle(0).shown(&i) && Field::Isle(4).shown(&i));
+        i.island.hills = Some(1200.0);
+        assert_eq!(i.args().join(" "), "--sandbox --new --island globe=0,hills=1200");
+        assert_eq!(Choices::from_text(&i.to_text()).island_said(), i.island_said());
         // the old island has no globe
         c.set(Field::Land, 1);
         assert!(!c.args().iter().any(|a| a.contains("globe")));

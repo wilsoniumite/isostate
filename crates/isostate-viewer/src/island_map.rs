@@ -84,7 +84,7 @@ impl MapPicture {
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
     let mut p = isostate_core::save::params(Rules::Game, ask.seed, crate::start_page::FAMILIES);
     if ask.old_land {
-        p.land = isostate_core::landform::LandParams::default();
+        isostate_core::params::old_land(&mut p);
     }
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
@@ -632,7 +632,8 @@ mod tests {
         img.try_into_dynamic().unwrap().save(path).unwrap();
     }
 
-    /// The maps of the pieces of a globe 1 to 8 at the planet's own knobs,
+    /// The maps of the gate's eight pieces of a globe
+    /// (`globeland::GATE_AREAS`, each with the knobs it is made with),
     /// from the planets kept in `ISOSTATE_GLOBE_CACHE` (made where not, a
     /// minute each), each timed and written three times as large to
     /// `ISOSTATE_MAP_OUT` (a folder):
@@ -642,8 +643,8 @@ mod tests {
     #[ignore]
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
-        for seed in 1..=8 {
-            let ask = MapAsk { seed, old_land: false, landfall: false, island: Island::parse("globe=1").unwrap() };
+        for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
+            let ask = MapAsk { seed, old_land: false, landfall: false, island: Island::parse(knobs).unwrap() };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
