@@ -1,6 +1,6 @@
 # The water and the ground as one
 
-4 December 2026. A probe: pictures and measures of how the water and the ground meet today, three whole designs weighed and one chosen, and a prototype of the chosen design's heart in the viewer, behind a setting that is off (`ISOSTATE_ONE_GROUND=1`). Nothing here changes the game with the setting off, and nothing in the core has changed. What lands, and when, is decided after the pictures have been seen.
+4 December 2026. A probe: pictures and measures of how the water and the ground meet today, three whole designs weighed and one chosen, and a prototype of the chosen design's heart in the viewer, behind a setting that is off (`ISOSTATE_ONE_GROUND=1`). Nothing here changes the game with the setting off, and nothing in the core has changed. What lands, and when, is decided after the pictures have been seen. Stage 1 was built the same night and is on (section 12): `ISOSTATE_ONE_GROUND=0` draws the ground as it was.
 
 The question, as it was put: rivers do not quite work. There is a seam between the thin rivers and the wide water, and the wide rivers are hamstrung by the grid. Asked to start this probe, the answer was to think outside the box, to do it well even if it takes time or more changes to the core, and that the road worry (that roads, houses and carts ask the grid how high the ground is and, beside a bank cut to fit the water, would disagree with the ground drawn) was a worry there too. So the drawn ground and the ground every rule reads must agree, and a measure must show it.
 
@@ -228,3 +228,38 @@ The same within the noise of the machine: the extra triangles are 24% of the gro
 - **That the mesh be cut along each feature's own edge.** It is cut along the contours of one joined field instead, so edges cannot cross and joins are round without a rule for each kind of join.
 - **That a lake's shore be the ground's contour at its level.** Tried, it wandered and stood back from the outlet; a lake's shore is an outline of the core's lake, smoothed as the sea's.
 - **That the trench be mended in the drawing alone.** The trench is the land not honouring its rivers; the honest mend is in the core's land (stage 4), and the one ground's banks are the drawing's half of it.
+
+## 12. Stage 1, built
+
+Built the same night on its own branch, in the viewer alone; the core is untouched, so no sweep or golden hash can move (the sweeps of eight seeds under both starts: every fact the same). The setting is now on unless `ISOSTATE_ONE_GROUND=0` (or `off`); the viewer's tests pass both ways. The pictures, today's and stage 1's at the same cameras, are in the night's folder (`shots/go/water-ground-1/`: `today-N` against `s1d-N`, and `s1e-7` taken with the setting left unset).
+
+What was done:
+
+- **One water.** The rivers, the lakes and their joins with the sea are one mesh (`OneGround::water_mesh`), drawn in a clone of the sea's material with a new switch (`own_depth`): each vertex carries the depth its colour reads and the water's span (a river's half width, or 1 for a lake), so `sea.wesl` reads them in place of its heights texture. A river narrower than a square has no vertex in its middle, so its depth is nought from bank to bank and would read as the beach's pale shallows; a river therefore reads a set depth (`RIVER_TONE`, a little more as it widens), near the ribbons' blue, and a lake its own depth twenty times over, as the lakes' sheets did; across a join the span goes from one to the other by the smooth minimum's reach. At the sea's shore the colour's depth goes over, across a mouth's 500 m, to the depth the sea reads there, and the span to 1, so the line between the two meshes has one colour, and the mouth froths as the sea beside it. The sea's line of foam along its shore is not drawn across a mouth (a third byte of the shore texture: how near the inland water is). Rivers have no foam, surf or whitecaps; lakes keep the sea's.
+- **Lakes as lakes.** They deepen to their middles (some 8 m more than a river's channel, over 500 m in from the shore; the one ground still only cuts), and the ground under all inland water is painted as a bed by depth, so no field shows through a lake.
+- **Banks.** From the water's edge, wet earth for 6 to 10 m, then reeds and sedge in clumps to some 20 to 55 m, fewer on steep banks and none on built ground (`beds_and_banks` in `terrain.wesl`, read from a second UV channel of the one ground's chunks: the distance from the inland water and the depth under it). The colours are the fen's from the look file (`marsh_reed`, `marsh_sedge`, `heath_brown`, `mud`); the look's `water.river_bank` is not in the ground's paint, and adding it would touch `look.rs`.
+- **Waterfalls.** Found as before (`rivers::falls`) and drawn as before, laid on the water drawn there (`rivers::falls_on`): the level field steps where the river's line steps, so the island 3 confluence with its 8 m step has its fall.
+- **The far thread.** Its texture is made from the one ground's field (rivers carried into lakes, the mouths' funnels), as wide as the river or as wide as before, whichever is wider; both shaders compute the same ratio of a pixel to the river's width, so the water fades out exactly as the thread fades in, between 1.4 and 0.7 pixels across. No gap and no doubling, by construction; inside a lake there is no thread.
+- **Squares covered once.** Every square not covered once was a sliver of 0.2 to 0.4 m² turned over where three cut lines meet (a crossing two squares share is placed by the first). Slivers under a square metre are left out as the mesh is built and named (`OneGround::slivers`). On the eight islands, before: one such square on seven islands and three on island 5; after: none, with 1, 2, 4, 5, 4, 4, 1 and 1 slivers left out. Their neighbour lies over that square metre, and a height asked at the sliver's corner reads up to 5 cm off. The test now asks for none.
+
+The frame time, with a window, island 7 in 1850, a dev build with no vsync, the clock paused, ten seconds at each camera; today and the one ground in turn, twice. The time from one picture to the next, middle and 99th in a hundred, in ms:
+
+| | calm (the opening view) | at the great river's bend (24.0, 46.5) | over the lake by Sandmere (28.5, 57.0) |
+|---|---|---|---|
+| today, first | 6.7, 9.3 | 6.0, 8.7 | 5.3, 6.6 |
+| the one ground, first | 4.9, 6.2 | 5.0, 6.9 | 5.2, 6.9 |
+| today, second | 6.9, 9.0 | 6.8, 8.7 | 7.1, 8.3 |
+| the one ground, second | 7.0, 9.0 | 6.6, 8.8 | 6.1, 7.9 |
+
+The machine was not quiet (other runs of the core were going), and the calm view alone moves by 40% between rounds, more than any difference between the two grounds: the same within the noise, and nothing to mend. The one ground is built as the game is prepared, before the first frame (some 300 to 450 ms on island 7), never in one.
+
+What still looks wrong:
+
+- At a mouth the colour still changes: the river's blue goes over to the sea's pale shallows. No step and no line now, but across the funnel's 500 m (island 2's mouth, `s1d-2/mouth-close.png`).
+- Narrow rivers have one tone across their width: no vertex in their middle, so no deeper middle. A finer mesh near the camera (stage 6) gives them one.
+- The banks are the fen's colours, not the look's `river_bank`; the reeds can read as a grey-green blotch on a field beside a lake (by the Sandmere outlet).
+- A fall is a ramp of water under its white ribbon: the level steps at the mesh's vertices, so the step is spread over the triangle it lies in.
+- The trench is still the land's (stage 4): where a river's line runs over land lower than its water, the water's edge stands a little over the ground beside it.
+- 19 small closed loops (a pool or an islet under 16 m) are still left out on island 7.
+
+A river entering at the map's edge (the globe's areas, 40 to 80 m³/s) is not tried. Nothing in the cutting should break: the field's buckets are clamped to the map, a river's line can begin anywhere, and its width is the core's strength as now. What would look wrong: the channel is cut to the map's edge, so the land's side shows a notch with the water's sheet ending in the air over it, and the far thread stops at the edge; a river whose first point lies within 600 m of a lake would be carried into it from that end; and the mouth's funnel and the shore texture know only the island's own sea, so a river leaving the area at its edge into land beyond would be drawn as ending, not going on.

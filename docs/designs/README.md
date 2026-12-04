@@ -45,8 +45,9 @@ partly. Each says at its head what it is for and where it stands.
   worry (every height asked set against the ground drawn) seen and measured;
   who asks the ground and who shapes the water, in the core and the viewer;
   three whole designs weighed and the core's one function chosen; six stages
-  with hours, how roads and the globe fit, and the risks. Its prototype is in
-  the viewer behind `ISOSTATE_ONE_GROUND=1`, off.
+  with hours, how roads and the globe fit, and the risks. Its first stage is
+  built and on in the viewer (`ISOSTATE_ONE_GROUND=0` draws the ground as it
+  was): one water, banks, beds, falls and the far thread, with frame times.
 - `words.md`: the rules for the words on the screen, agreed with Stella on
   26 November 2026: three registers (a label, a tooltip, the news), how long a
   label and a tooltip's sentences may be, the three kinds of link, the words
