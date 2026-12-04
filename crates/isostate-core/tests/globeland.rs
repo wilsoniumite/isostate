@@ -65,6 +65,22 @@ fn off_the_switch_is_nothing() {
 }
 
 #[test]
+fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
+    let P = on_small_globe(3, false);
+    let island = Island::read(&P);
+    assert!(island.globe);
+    let mut g = save::Game::begin_with(Rules::Game, 3, 6, 0, 2050, true, false, save::Switches::default(), &island).unwrap();
+    assert!(g.on_land() && g.island() == island && g.sim.params.land.globe.enabled);
+    g.year().unwrap();
+    let text = g.save(0).to_text();
+    assert!(text.contains("\"island\": {\"globe\":true"), "the save says its land is a piece of a globe");
+    let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    assert!(!back.drifted && back.refused.is_empty());
+    assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
+    assert_eq!(save::check(&back.game.sim), save::check(&g.sim));
+}
+
+#[test]
 fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
     for (seed, landfall) in [(1, false), (3, true)] {
         let P = on_small_globe(seed, landfall);

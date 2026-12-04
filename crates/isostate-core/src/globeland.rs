@@ -140,7 +140,7 @@ pub struct AreaLake {
 /// Each cell's climate, month by month (January first), at the cell's mean
 /// ground: what a plant or a farmer asks of a place. `Landform::climate`.
 ///
-/// For the catalogue of living things (the viewer's `living.rs`, on Lexi's
+/// For the catalogue of living things (the viewer's `living.rs`, on another
 /// branch): a cell's `Climate::of(lat_deg[c], &temp_c[c], &rain_mm[c])`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Months {
