@@ -31,8 +31,9 @@
 //!   time), pays its road's upkeep (stone and hands, a standing project), and
 //!   pays what is left to its lenders.
 //! - **A bridge is costed by the width of what it crosses.** Where a road is
-//!   first made over a river (`crossings`), the maker pays `bridge_stone` a metre
-//!   of river on top: the parish for a made road, the trust for a turnpike.
+//!   first made over a river (`crossings`), the maker pays the crossings'
+//!   `bridge_stone` a metre of river on top: the parish for a made road, the
+//!   trust for a turnpike.
 //!
 //! Every flow of money is between purses `econ::money_total` counts: the
 //! projects' cash is counted there already, and the trusts keep none.
@@ -74,8 +75,6 @@ pub struct RoadParams {
     /// lowland; hills and mountains take their carting cost's multiple (1.7, 3.2).
     pub road_stone: f64,
     pub turnpike_stone: f64,
-    /// Stone a metre of river for a bridge, where a road is first made across one.
-    pub bridge_stone: f64,
     /// Stone a year to keep a cell of turnpike, on lowland.
     pub upkeep_stone: f64,
     /// Wages paid on every shilling of stone: road making is mostly labour.
@@ -106,7 +105,6 @@ impl Default for RoadParams {
             toll: 0.05,
             road_stone: 50.0,
             turnpike_stone: 110.0,
-            bridge_stone: 8.0,
             upkeep_stone: 15.0,
             wages: 2.0,
             months: 12.0,
@@ -414,7 +412,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
             let budget = if lords { R.rate * st.lord_cash[t] } else { 0.25 * R.rate * st.hh_cash[t].max(0.0) };
             let (mut stone, mut cells) = (0.0, Vec::new());
             for c in cand {
-                let s = R.road_stone * terrain(&st.world, c) + if st.rd.bridged[c] { 0.0 } else { R.bridge_stone * width[c] };
+                let s = R.road_stone * terrain(&st.world, c) + if st.rd.bridged[c] { 0.0 } else { P.crossings.bridge_stone * width[c] };
                 if (stone + s) * p <= budget {
                     stone += s;
                     cells.push(c);
@@ -444,7 +442,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
                 let k = terrain(&st.world, c);
                 let mut s = R.turnpike_stone * k + if st.road[c] < 2 { R.road_stone * k } else { 0.0 };
                 if !st.rd.bridged[c] {
-                    s += R.bridge_stone * width[c];
+                    s += P.crossings.bridge_stone * width[c];
                 }
                 let net = R.toll * crate::longrun::freight(st, P) * st.traffic[c] - R.upkeep_stone * k * p;
                 if net >= R.hurdle * s * p {

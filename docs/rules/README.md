@@ -1206,11 +1206,11 @@ away.
 - **courses** (read by no rule): the simulation keeps which links between cells the carts wore, by the
   viewer's own rule and numbers; each cell's place, where its ways pass, chosen once by the ground the
   year the first way reaches it (a town's cell keeps its market); and each link's course over the ground
-  between its two places, found once the year it is first drawn and kept for ever. The squares face the
-  kept courses and take the frontage first, and the record and a live game carry a log of them.
-  [courses.md](courses.md), `courses.enabled`. Off until its planned move: the true line, a course's
-  straight lines priced on the ground read on the line itself rather than at the squares' middles, which
-  halves the corners a km ([courses.md](courses.md), "The true line", `ways.true_line`).
+  between its two places, found the year it is first drawn and again when its road rises a kind: a lane
+  by what hauling over it costs a carter, a turnpike or trunk road by what building it and hauling over it
+  cost, its formation graded; a trunk road the treasury paid for runs on the course it paid for. The
+  squares face the kept courses and take the frontage first, and the record and a live game carry a log
+  of them. [courses.md](courses.md), `courses.enabled`.
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,

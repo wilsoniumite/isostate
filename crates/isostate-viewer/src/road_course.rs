@@ -105,8 +105,9 @@ struct Known {
 #[derive(Default)]
 pub struct Courses {
     known: std::sync::Mutex<Known>,
-    /// each link's way, and whether it is the simulation's course
-    ways: std::sync::Mutex<HashMap<(u32, u32), (Way, bool)>>,
+    /// each link's way (by its two cells and the course it is drawn on,
+    /// `course_key`), and whether it is the simulation's course
+    ways: std::sync::Mutex<HashMap<(u32, u32, u64), (Way, bool)>>,
     /// what the carters' rounds keep from one year to the next (`trains::year_rounds`), which
     /// is read from these courses and so forgotten with them
     pub(crate) carts: std::sync::Mutex<Option<crate::trains::RoadMemo>>,
@@ -173,13 +174,14 @@ impl Courses {
         } else {
             self.fixed(r, g, cen, 0, 0, k);
         }
+        let links: Vec<(usize, usize, u64)> = network::drawn_links(r, &g.worn, k).into_iter().map(|(c, m, _)| (c.min(m), c.max(m), course_key(r, g, k, c, m))).collect();
         let todo: Vec<(usize, usize)> = {
             let known = self.known.lock().unwrap();
             let ways = self.ways.lock().unwrap();
-            network::drawn_links(r, &g.worn, k)
+            links
                 .into_iter()
-                .map(|(c, m, _)| (c.min(m), c.max(m)))
-                .filter(|&(c, m)| !ways.contains_key(&key(c, m)) && (from_sim || known.ends.get(&key(c, m)).is_some_and(|f| f.bend.is_some())))
+                .filter(|&(c, m, ck)| !ways.contains_key(&way_key(c, m, ck)) && (from_sim || known.ends.get(&key(c, m)).is_some_and(|f| f.bend.is_some())))
+                .map(|(c, m, _)| (c, m))
                 .collect()
         };
         todo.par_iter().for_each(|&(c, m)| {
@@ -218,17 +220,21 @@ impl Courses {
     /// drawn, is drawn straight between the two places, as before.
     pub fn way_found(&self, r: &Replay, g: &Ground, cen: &[(f32, f32)], c: usize, m: usize, k: usize) -> (Way, bool) {
         let (lo, hi) = (c.min(m), c.max(m));
-        let kept_way = || self.ways.lock().ok().and_then(|w| w.get(&key(lo, hi)).cloned());
+        // (a link is drawn on the course it has in year k: a road that rose a kind and
+        // was found a new course is drawn on the new one, and on the old in the years before)
+        let course = if kept(r) { g.worn.course(r, k.min(r.filled.min(r.ny).saturating_sub(1)), lo, hi) } else { None };
+        let wk = way_key(lo, hi, course.as_deref().map_or(0, fingerprint));
+        let kept_way = || self.ways.lock().ok().and_then(|w| w.get(&wk).cloned());
         let keep = |found: (Way, bool)| match self.ways.lock() {
             // (the first drawn is the one kept; drawn twice at once, the two are the same)
-            Ok(mut w) => w.entry(key(lo, hi)).or_insert(found).clone(),
+            Ok(mut w) => w.entry(wk).or_insert(found).clone(),
             Err(_) => found,
         };
         let (way, found) = if kept(r) {
             let last = r.filled.min(r.ny).saturating_sub(1);
             match kept_way() {
                 Some(w) => w,
-                None => match g.worn.course(r, k.min(last), lo, hi) {
+                None => match course {
                     Some(pts) => keep((network::kept_way(g, eased(&pts)), true)),
                     None => (network::route(g, network::ways_meet(r, g, cen, k.min(last), lo), network::ways_meet(r, g, cen, k.min(last), hi), r.round()), false),
                 },
@@ -317,6 +323,33 @@ fn along(taut: &[Vec2]) -> Vec<Vec2> {
 
 fn key(c: usize, m: usize) -> (u32, u32) {
     (c.min(m) as u32, c.max(m) as u32)
+}
+
+/// A link's way's key: its two cells and the course it is drawn on.
+fn way_key(c: usize, m: usize, course: u64) -> (u32, u32, u64) {
+    (c.min(m) as u32, c.max(m) as u32, course)
+}
+
+/// Which course the simulation keeps for the link between `c` and `m` in
+/// year `k` (`fingerprint`), or 0 where the run keeps none or the viewer
+/// draws its own: a road is drawn anew when its course is found anew.
+fn course_key(r: &Replay, g: &Ground, k: usize, c: usize, m: usize) -> u64 {
+    if !kept(r) {
+        return 0;
+    }
+    let last = r.filled.min(r.ny).saturating_sub(1);
+    g.worn.course(r, k.min(last), c.min(m), c.max(m)).as_deref().map_or(0, fingerprint)
+}
+
+/// A course's points as one number (FNV-1a over their bits), never 0.
+fn fingerprint(pts: &[Vec2]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for p in pts {
+        for b in p.x.to_bits().to_le_bytes().into_iter().chain(p.y.to_bits().to_le_bytes()) {
+            h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+        }
+    }
+    h.max(1)
 }
 
 fn reversed(mut way: Way) -> Way {
@@ -727,18 +760,20 @@ pub fn shape(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Shape {
 }
 
 /// Every point of every road drawn in the years `ks` (in order), against
-/// the same road's points in the first of those years it was drawn: how
-/// many links were drawn again with a point moved, and the furthest a
-/// point moved (none and nought, if no road's line ever moves).
+/// the same road's points in the first of those years it was drawn on the
+/// same course of the simulation's: how many links were drawn again with a
+/// point moved, and the furthest a point moved (none and nought, if no
+/// road's line moves but where the simulation found its link a new course).
 pub fn moved(r: &Replay, g: &Ground, cen: &[(f32, f32)], ks: impl IntoIterator<Item = usize>) -> (usize, f32) {
-    let mut first: HashMap<(u32, u32), Vec<Vec2>> = HashMap::new();
+    let mut first: HashMap<(u32, u32, u64), Vec<Vec2>> = HashMap::new();
     let (mut moved, mut most) = (0, 0.0f32);
     for k in ks {
         for (c, m, _) in network::drawn_links(r, &g.worn, k) {
             let pts = network::course(r, g, cen, c, m, k).pts;
-            match first.get(&key(c, m)) {
+            let wk = way_key(c, m, course_key(r, g, k, c, m));
+            match first.get(&wk) {
                 None => {
-                    first.insert(key(c, m), pts);
+                    first.insert(wk, pts);
                 }
                 Some(was) => {
                     let by = if was.len() != pts.len() { f32::INFINITY } else { was.iter().zip(&pts).map(|(p, q)| p.distance(*q)).fold(0.0, f32::max) };
@@ -791,7 +826,8 @@ mod tests {
     /// keeps, and keeps within a fiftieth of a cell (40 m) of the course's
     /// line all along (its easing through the course's corners); with the
     /// curves off it is the course's points and nothing else. No point of any
-    /// road moves from the year it is first drawn to the last, every link
+    /// road moves from the year it is first drawn on a course to the last
+    /// (a road that rises a kind is drawn anew on its new course), every link
     /// drawn has its course, and the simulation's places of most town cells
     /// are the meeting places the viewer draws their markets at (a town that
     /// grew where a way had passed before keeps the way's place). Read as a
