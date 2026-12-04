@@ -340,9 +340,6 @@ QUICK_SKIPS = [
     # traffic
     'the_traffic_record_changes_nothing_played_and_is_the_roads_own_walk',
 
-    # transition
-    'off_is_the_game_without_it',
-
     # tree
     'money_is_conserved_and_runs_are_deterministic_with_the_tree_laid',
     'plant_waits_and_the_bricklayers_are_served',
