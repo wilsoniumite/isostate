@@ -205,6 +205,10 @@ Lexi asked how much dearer her branch is to run than `main`, and for ideas to ma
 116. Mountains get spots of green and purple during some season?
 117. Bridges in water don't seem to grab an actual bridge model (does one exist? if not, make one when you resolve this note)
 
+### The seventeenth batch (4 December 2026)
+
+118. Give the showcase island menu a minimise option in the top left (close) and write out the keybind for the Labels toggle like you did for F5
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
