@@ -71,6 +71,22 @@ fn line(name: &str, w: &World) {
         share(&|z| (380.0..760.0).contains(&z)),
         share(&|z| z >= 760.0)
     );
+    // the lie of the land by slope (a cell's mean steepest fall from a node), and the fields' means on the land
+    let sl: Vec<f64> = (0..n).filter(|&c| w.land[c]).map(|c| lf.slope[c] as f64).collect();
+    let sshare = |a: f64, b: f64| 100.0 * sl.iter().filter(|&&s| s >= a && s < b).count() as f64 / sl.len().max(1) as f64;
+    let on_land = |f: &[f64]| (0..n).filter(|&c| w.land[c]).map(|c| f[c]).sum::<f64>() / land.max(1) as f64;
+    println!(
+        "        slope under 0.025 {:.1}%, 0.025-0.05 {:.1}%, 0.05-0.1 {:.1}%, 0.1-0.2 {:.1}%, over 0.2 {:.1}%; means on the land: fertility {:.3} pasture {:.3} woods {:.3}; fertile cells off the mountains {}",
+        sshare(0.0, 0.025),
+        sshare(0.025, 0.05),
+        sshare(0.05, 0.1),
+        sshare(0.1, 0.2),
+        sshare(0.2, f64::INFINITY),
+        on_land(&w.fertility),
+        on_land(&w.pasture),
+        on_land(&w.forest_pot),
+        count(&|c| w.land[c] && w.terrain[c] != MOUNTAINS && w.fertility[c] > 0.5),
+    );
 }
 
 fn main() {
@@ -128,5 +144,31 @@ fn main() {
             area.faults.len()
         );
         let _ = fine;
+        // each cell's year (`globeland::season`), on the land: the four numbers' ranges and the corn's climate
+        let tilt = P.land.globe.settings().unwrap().climate.tilt_deg;
+        let ss: Vec<globeland::Season> = (0..g.land.len()).filter(|&c| g.land[c] && !g.landform.as_deref().unwrap().is_wild(c)).map(|c| m.season(c, tilt)).collect();
+        let q = |f: &dyn Fn(&globeland::Season) -> f64| {
+            let mut v: Vec<f64> = ss.iter().map(f).collect();
+            v.sort_by(f64::total_cmp);
+            let at = |p: f64| v[((v.len() - 1) as f64 * p) as usize];
+            format!("{:.2}/{:.2}/{:.2}", at(0.1), at(0.5), at(0.9))
+        };
+        let corn = |s: &globeland::Season| globeland::corn_climate(s, 0.0);
+        let isl = globeland::island_season();
+        println!(
+            "        the year (tenth/median/ninth tenth): coldest {} warmest {} GDD5 {} wetness {} rain {} used {} corn climate {}; warmest under 10 °C {:.1}%; the island's year: GDD5 {:.0} wetness {:.2} evaporation {:.0} used {:.0} mm",
+            q(&|s| s.coldest_c as f64),
+            q(&|s| s.warmest_c as f64),
+            q(&|s| s.growing_dd as f64),
+            q(&|s| s.wetness as f64),
+            q(&|s| s.rain_mm as f64),
+            q(&|s| s.used_mm as f64),
+            q(&corn),
+            100.0 * ss.iter().filter(|s| s.warmest_c < 10.0).count() as f64 / ss.len().max(1) as f64,
+            isl.growing_dd,
+            isl.wetness,
+            isl.evaporation_mm,
+            isl.used_mm
+        );
     }
 }

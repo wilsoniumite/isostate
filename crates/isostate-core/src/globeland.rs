@@ -180,7 +180,138 @@ impl Months {
     pub fn koppen_name(&self, c: usize) -> &'static str {
         isostate_globe::Koppen::ALL.get(self.koppen[c] as usize).map_or("", |k| k.name())
     }
+    /// What a plant or a farmer asks of cell `c`'s year (`season`), on a planet
+    /// whose axis is tilted `tilt_deg`.
+    pub fn season(&self, c: usize, tilt_deg: f64) -> Season {
+        season(self.lat_deg[c], &self.temp_c[c], &self.rain_mm[c], tilt_deg)
+    }
 }
+
+// ------------------------------------------------------------------ the year a place has
+
+/// What a plant, a crop or a farmer asks of a place's twelve months: the
+/// four numbers the catalogue of living things reads (the coldest month, the
+/// warmest, the warmth of the growing season, how wet the year is) and the
+/// water a year's plants can use, which the land's corn reads (`growth`).
+/// One function, `season`, works them all out, so that the land and the
+/// catalogue read a place alike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Season {
+    /// The coldest and the warmest month's mean, °C.
+    pub coldest_c: f32,
+    pub warmest_c: f32,
+    /// Degree-days above 5 °C, from the months' means.
+    pub growing_dd: f32,
+    /// The year's rain over its evaporation (Thornthwaite's): under 0.2 arid,
+    /// 0.2 to 0.5 semi-arid, over 0.65 humid; 10 where nothing evaporates, and
+    /// never more.
+    pub wetness: f32,
+    /// The year's rain and the water the warmth would take up (Thornthwaite's
+    /// evaporation), mm.
+    pub rain_mm: f32,
+    pub evaporation_mm: f32,
+    /// The water the plants use and give back, mm: month by month the lesser
+    /// of the month's rain and its evaporation (no water kept in the soil
+    /// from month to month).
+    pub used_mm: f32,
+}
+
+/// The year a place has, from its latitude (degrees north) and its twelve
+/// months' mean temperature (°C) and rain (mm), January first, on a planet
+/// whose axis is tilted `tilt_deg` (Earth's 23.4). The evaporation is the
+/// globe's own (`isostate_globe::climate::thornthwaite`), as its runoff is.
+pub fn season(lat_deg: f32, temp_c: &[f32; 12], rain_mm: &[f32; 12], tilt_deg: f64) -> Season {
+    const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
+    let evap = isostate_globe::climate::thornthwaite(temp_c, (lat_deg as f64).to_radians(), tilt_deg.to_radians());
+    let rain: f64 = rain_mm.iter().map(|&v| v as f64).sum();
+    let ev: f64 = evap.iter().sum();
+    let used: f64 = (0..12).map(|m| (rain_mm[m] as f64).min(evap[m])).sum();
+    Season {
+        coldest_c: temp_c.iter().copied().fold(f32::INFINITY, f32::min),
+        warmest_c: temp_c.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+        growing_dd: temp_c.iter().zip(DAYS).map(|(&t, d)| (t - 5.0).max(0.0) * d).sum(),
+        wetness: if ev > 1.0 { (rain / ev).min(10.0) as f32 } else { 10.0 },
+        rain_mm: rain as f32,
+        evaporation_mm: ev as f32,
+        used_mm: used as f32,
+    }
+}
+
+/// The island's own climate, England's: the mean of each month at Central
+/// England's stations, 1961 to 1990 (9.5 °C the year), and 800 mm of rain
+/// spread over the months as England's falls, at 52.5° N. A piece of a globe's
+/// land is read against it, so that a cell with the island's climate keeps
+/// the island's corn land.
+pub const ISLAND_LAT_DEG: f32 = 52.5;
+pub const ISLAND_TEMP_C: [f32; 12] = [3.8, 3.8, 5.7, 7.9, 11.2, 14.2, 16.1, 15.8, 13.6, 10.6, 6.5, 4.7];
+pub const ISLAND_RAIN_MM: [f32; 12] = [78.0, 57.0, 61.0, 55.0, 56.0, 58.0, 56.0, 70.0, 68.0, 78.0, 80.0, 83.0];
+/// Earth's tilt, degrees, for the island's year.
+pub const EARTH_TILT_DEG: f64 = 23.4;
+
+/// The island's year (`season` of `ISLAND_TEMP_C` and `ISLAND_RAIN_MM`).
+pub fn island_season() -> Season {
+    season(ISLAND_LAT_DEG, &ISLAND_TEMP_C, &ISLAND_RAIN_MM, EARTH_TILT_DEG)
+}
+
+/// A year's growth of plants from the water they use and give back, g of dry
+/// matter a square metre: Lieth and Box's Thornthwaite Memorial model (1972),
+/// `3000 (1 - exp(-0.0009695 (E - 20)))` with E the water used, mm. It reads
+/// warmth and water together, since a month's evaporation is its warmth and
+/// what it uses of it is its rain; where the year is warm and dry it gives
+/// less than Lieth's Miami model, which reads the year's rain alone.
+pub fn growth(used_mm: f64) -> f64 {
+    3000.0 * (1.0 - (-0.0009695 * (used_mm - 20.0)).exp()).max(0.0)
+}
+
+/// How much of the corn's need for warmth a year meets: none below 600
+/// degree-days over 5 °C, all from 1,100, smoothly between. Barley and oats,
+/// the hardiest corn, want about 1,000 to ripen; England's year has 1,750.
+pub fn ripens(growing_dd: f64) -> f64 {
+    crate::landform::smoothstep(600.0, 1100.0, growing_dd)
+}
+
+/// How a cell of a piece of a globe is read for its corn, against the island:
+/// its year's growth over the island's year's, times how far its corn
+/// ripens. `river` is the share of the cell that a river's water reaches (its
+/// flood plain), where the plants use all the water the warmth would take up,
+/// whatever the rain (the Nile's valley). 1 for the island's own year.
+pub fn corn_climate(s: &Season, river: f64) -> f64 {
+    let used = s.used_mm as f64 + river.clamp(0.0, 1.0) * (s.evaporation_mm - s.used_mm).max(0.0) as f64;
+    growth(used) / growth(island_season().used_mm as f64) * ripens(s.growing_dd as f64)
+}
+
+/// The tree line: trees stand where the warmest month's mean reaches 10 °C
+/// (smoothly from 9 to 11), and where the year is not arid (none under a
+/// wetness of 0.2, all from the humid 0.65).
+pub fn trees_grow(s: &Season) -> f64 {
+    use crate::landform::smoothstep;
+    smoothstep(9.0, 11.0, s.warmest_c as f64) * smoothstep(0.2, 0.65, s.wetness as f64)
+}
+
+/// The terrain of a cell of a piece of a globe, from its roughness and its
+/// cold, not from its height above the sea: mountains where the relief inside
+/// the cell is over 260 m, the ground's mean slope is over 0.2 (where the
+/// island's plough gives up), or the warmest month stays under 10 °C (above
+/// the tree line, where no corn ripens); hills where the relief is over 50 m,
+/// as the island's; else lowland, however high the plateau stands.
+pub fn terrain(relief_m: f64, slope: f64, s: &Season) -> u8 {
+    use crate::world::{HILLS, LOWLAND, MOUNTAINS};
+    if relief_m > MOUNTAIN_RELIEF_M || slope > MOUNTAIN_SLOPE || s.warmest_c < 10.0 {
+        MOUNTAINS
+    } else if relief_m > HILL_RELIEF_M {
+        HILLS
+    } else {
+        LOWLAND
+    }
+}
+
+/// The island's relief limits, m, kept on the globe; and the slope (the
+/// steepest fall from a node of 500 m to a neighbour, a cell's mean) that
+/// makes a mountain there. (A slope for hills, 0.05, was tried: it added
+/// 5 to 13 cells an area to the relief's, so the relief alone says it.)
+pub const MOUNTAIN_RELIEF_M: f64 = 260.0;
+pub const HILL_RELIEF_M: f64 = 50.0;
+pub const MOUNTAIN_SLOPE: f64 = 0.2;
 
 /// What the core keeps of the played area of a planet, and builds the land
 /// from: the `Flat` less what only the globe's checks read.
@@ -805,7 +936,8 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     }
     let mut wt = Water { k: g.k, w: g.w, h: g.h, z, sea: a.sea.clone(), rt, lake_id, lakes, flow, hand: Vec::new(), wet: Vec::new(), owner: Vec::new(), rivers: Vec::new(), oxbows: Vec::new(), rain, runoff, drowned: 0.0 };
     draw_water(&d, P, &relief, &mut wt, &lake_level, &vec![false; n]);
-    let mut world = crate::landcells::make_world(&d, P, &relief, &wt, &mut rng, n_towns);
+    // the land read by each cell's year and its slope, not its height (docs/rules/land.md, "Stage 5c1")
+    let mut world = crate::landcells::make_world_in(&d, P, &relief, &wt, &mut rng, n_towns, Some(&a.months));
 
     // coal and ore: the planet's coal and iron within a mine's reach
     let (mut coal, mut iron, mut dry) = (vec![0.0f64; N], vec![0.0f64; N], vec![0usize; N]);

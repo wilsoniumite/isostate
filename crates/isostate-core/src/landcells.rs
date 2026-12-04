@@ -254,6 +254,14 @@ fn stream_fall(g: Grid, rt: &crate::landform::Routing, sea: &[bool], m: usize) -
 
 /// Reduce the fine land and its water to cells.
 pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: &mut Rng, n_towns: usize) -> World {
+    make_world_in(d, P, relief, wt, rng, n_towns, None)
+}
+
+/// Reduce the fine land and its water to cells, the land read by its months
+/// where `months` are given (a piece of a globe, `globeland::build`: corn land,
+/// grass, woods and the terrain from each cell's year and its slope, not from
+/// its height above the sea), else as the island's.
+pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: &mut Rng, n_towns: usize, months: Option<&crate::globeland::Months>) -> World {
     let (W, H) = (d.W, d.H);
     let N = W * H;
     let g = Grid { w: wt.w, h: wt.h, k: wt.k };
@@ -416,6 +424,11 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
 
     let mut h = vec![0.0f64; N];
     let mut terrain = vec![SEA; N];
+    // a piece of a globe's: each cell's year, on its planet's tilt
+    let seasons: Option<Vec<crate::globeland::Season>> = months.map(|m| {
+        let tilt = P.globe.settings().map_or(crate::globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg);
+        (0..N).map(|c| m.season(c, tilt)).collect()
+    });
     let mut lf = Landform {
         fine: g.k,
         fw: g.w,
@@ -458,7 +471,9 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
             let zc = zsum[c] / nd;
             let rel = if zmax[c] > zmin[c] { zmax[c] - zmin[c] } else { 0.0 };
             h[c] = (zc / h_ref).clamp(0.0, 1.0);
-            terrain[c] = if zc > 380.0 || rel > 260.0 {
+            terrain[c] = if let Some(ss) = &seasons {
+                crate::globeland::terrain(rel, slope[c] / nd, &ss[c])
+            } else if zc > 380.0 || rel > 260.0 {
                 MOUNTAINS
             } else if zc > 90.0 || rel > 50.0 {
                 HILLS
@@ -714,23 +729,52 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
         let (x, y) = ((c % W) as f64 + 0.5, (c / W) as f64 + 0.5);
         // corn land: low, level, neither sodden nor parched, on a kindly soil;
         // best of all on the flood plain's silt, where it is not marsh
-        let low = 1.0 - smoothstep(150.0, 560.0, zc);
         let level = 1.0 - smoothstep(0.025, 0.2, sl);
-        let weather = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, rain) - 0.2 * (1.0 - smoothstep(420.0, 600.0, rain));
         let silt = (0.5 * (sed[c] / nd / 3.0).min(1.0) + 0.5 * fp) * (1.0 - ma);
-        let f = (0.06 + 0.82 * low * level * weather * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
-        world.fertility[c] = f.clamp(0.0, 1.0);
-        // grass: where it is wet, cool or steep, and on the water meadows; thin on the tops
-        let p = 0.4 + 0.2 * smoothstep(650.0, 1500.0, rain) + 0.24 * smoothstep(50.0, 280.0, zc) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
-            - 0.5 * smoothstep(420.0, 800.0, zc)
-            - 0.2 * ma;
-        world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
-        // woodland: rain and height, thinning from 380 m to none at the tree
-        // line, 760 m; little in the fens
-        // (each of the five riches with the island's setting laid on it, `LandParams::riches`:
-        // a factor of 1 as the land comes, applied last, so that at 1 the field is the same to the bit)
-        let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, rain) + 0.14 * smoothstep(40.0, 250.0, zc)) * (1.0 - smoothstep(380.0, 760.0, zc)) - 0.3 * ma;
-        world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        if let Some(ss) = &seasons {
+            // a piece of a globe: the cell's year in place of its height
+            // (docs/rules/land.md, "Stage 5c1"). Its rain is read as the rain
+            // that would be as wet at the island's evaporation, so the
+            // island's limits in rain stand as they are
+            let s = &ss[c];
+            let wet_rain = s.wetness as f64 * crate::globeland::island_season().evaporation_mm as f64;
+            let warm = s.warmest_c as f64;
+            // corn: the year's growth against the island's, and how far the
+            // corn ripens (the flood plain watered by its river); sodden as the island's
+            let grow = crate::globeland::corn_climate(s, fp);
+            let sodden = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, wet_rain);
+            let f = (0.06 + 0.82 * grow * level * sodden * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
+            world.fertility[c] = f.clamp(0.0, 1.0);
+            // grass: the island's cool uplands and bare tops read by the
+            // warmest month, at England's 6.5 °C a km from its 16.1 °C July
+            // (50 to 280 m is 15.8 to 14.3 °C, 420 to 800 m is 13.4 to 10.9 °C); none in a desert
+            let p = (0.4 + 0.2 * smoothstep(650.0, 1500.0, wet_rain) + 0.24 * (1.0 - smoothstep(14.3, 15.8, warm)) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
+                - 0.5 * (1.0 - smoothstep(10.9, 13.4, warm))
+                - 0.2 * ma)
+                * smoothstep(0.03, 0.2, s.wetness as f64);
+            world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
+            // woodland where trees grow, more where it is wet and where corn
+            // does not pay (steep or poor); little in the fens
+            let farm = (grow * level).min(1.0);
+            let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, wet_rain) + 0.14 * (1.0 - farm)) * crate::globeland::trees_grow(s) - 0.3 * ma;
+            world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        } else {
+            let low = 1.0 - smoothstep(150.0, 560.0, zc);
+            let weather = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, rain) - 0.2 * (1.0 - smoothstep(420.0, 600.0, rain));
+            let f = (0.06 + 0.82 * low * level * weather * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
+            world.fertility[c] = f.clamp(0.0, 1.0);
+            // grass: where it is wet, cool or steep, and on the water meadows; thin on the tops
+            let p = 0.4 + 0.2 * smoothstep(650.0, 1500.0, rain) + 0.24 * smoothstep(50.0, 280.0, zc) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
+                - 0.5 * smoothstep(420.0, 800.0, zc)
+                - 0.2 * ma;
+            world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
+            // woodland: rain and height, thinning from 380 m to none at the tree
+            // line, 760 m; little in the fens
+            // (each of the five riches with the island's setting laid on it, `LandParams::riches`:
+            // a factor of 1 as the land comes, applied last, so that at 1 the field is the same to the bit)
+            let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, rain) + 0.14 * smoothstep(40.0, 250.0, zc)) * (1.0 - smoothstep(380.0, 760.0, zc)) - 0.3 * ma;
+            world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        }
         world.rock[c] = (2.2 * stone[c] / nd * grain(c, 4) * rich.stone).clamp(0.0, 1.0);
         world.clay[c] = (0.95 * clay[c] / nd * grain(c, 5) * rich.clay).clamp(0.0, 1.0);
         let co = 2.8 * coal[c] / nd * rich.coal;
