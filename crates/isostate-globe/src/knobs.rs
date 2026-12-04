@@ -130,6 +130,33 @@ pub fn faults(p: &crate::Planet) -> Vec<String> {
     out
 }
 
+/// What is wrong with a worn planet: a field that is not a finite number,
+/// discharge below nothing, and what is wrong with its water
+/// (`Worn::faults`). Empty when all is well.
+pub fn worn_faults(w: &crate::Worn) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut finite = |name: &str, v: &mut dyn Iterator<Item = f32>| {
+        let bad = v.filter(|x| !x.is_finite()).count();
+        if bad > 0 {
+            out.push(format!("{name}: {bad} values not finite"));
+        }
+    };
+    finite("worn.height_m", &mut w.height_m.iter().copied());
+    finite("worn.worn_m", &mut w.worn_m.iter().copied());
+    finite("worn.laid_m", &mut w.laid_m.iter().copied());
+    finite("worn.q", &mut w.water.q.iter().copied());
+    finite("worn.climate.t_ann", &mut w.climate.t_ann.iter().copied());
+    finite("worn.climate.rain_ann", &mut w.climate.rain_ann.iter().copied());
+    if w.water.q.iter().any(|&q| q < 0.0) {
+        out.push("worn.q below nothing".to_string());
+    }
+    if !(0..w.grid.cells()).any(|c| w.is_land(c)) {
+        out.push("no land after the wear".to_string());
+    }
+    out.extend(w.faults());
+    out
+}
+
 /// The default plates' speeds, which the speed knob multiplies.
 const SPEED_MIN_KM: f64 = 50.0;
 const SPEED_MAX_KM: f64 = 140.0;
@@ -153,7 +180,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 17] = [
+pub const KNOBS: [Knob; 23] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -380,20 +407,112 @@ pub const KNOBS: [Knob; 17] = [
     Knob {
         name: "Wear",
         key: "wear",
-        moves: "rock.wear (0.3 at 1) and rock.strip together: how deep each era and the rough stripping wear high ground",
+        moves: "how long the rivers have worked (wear.myr_coarse, wear.myr_mid and wear.myr_fine, 12, 3 and 1 Myr at 1; the young ranges rise no higher for it, wear.lift_myr), with rock.wear (0.3 at 1) and rock.strip: each era's wear, and the rough stripping of a planet not worn",
         unit: "times",
         low: 0.0,
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "0: nothing worn, young sediment over everything; 3: the old basement and the belts' roots bared",
+        ends: "0: the plates' land as they left it, smooth and high, young sediment over everything; 3: deep valleys, low land, the old basement and the belts' roots bared",
         read: |s| s.rock.strip,
         write: |s, v| {
             s.rock.wear = WEAR * v;
             s.rock.strip = v;
+            s.wear.myr_coarse = MYR[0] * v;
+            s.wear.myr_mid = MYR[1] * v;
+            s.wear.myr_fine = MYR[2] * v;
         },
+    },
+    Knob {
+        name: "Young ranges",
+        key: "uplift",
+        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: every range worn down where it stands, no peak higher than the plates left it; 3: young ranges lifted into sharp, high walls, the highest near 10 km",
+        read: |s| s.wear.uplift / UPLIFT[0],
+        write: |s, v| {
+            s.wear.uplift = UPLIFT[0] * v;
+            s.wear.uplift_max = UPLIFT[1] * v;
+        },
+    },
+    Knob {
+        name: "River load",
+        key: "load",
+        moves: "wear.deposit: how much of what rivers carry they drop where they slow, on plains, in basins and lakes",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: rivers carry everything to the sea, valleys cut in bare rock; 3: broad plains of alluvium along every river and lakes filled",
+        read: |s| s.wear.deposit,
+        write: |s, v| s.wear.deposit = v,
+    },
+    Knob {
+        name: "Ice ages",
+        key: "ice_ages",
+        moves: "climate.glacial_c: how much colder an ice age is at the equator (twice it at the poles), for the glacial maximum's climate and every glacial phase of the wear",
+        unit: "°C",
+        low: 0.0,
+        default: 6.0,
+        high: 15.0,
+        whole: false,
+        ends: "0: no colder phases, ice only where it lies today, though the sea still falls; 15: ice sheets down into the mid-latitudes and on the high tropical ranges, fjords on most cold coasts",
+        read: |s| s.climate.glacial_c,
+        write: |s, v| s.climate.glacial_c = v,
+    },
+    Knob {
+        name: "Sea's fall",
+        key: "sea_fall",
+        moves: "climate.glacial_sea_m: how far the sea falls in an ice age, m; the rivers cut down to it and the sea drowns their valleys when it rises",
+        unit: "m",
+        low: 0.0,
+        default: 120.0,
+        high: 300.0,
+        whole: false,
+        ends: "0: the sea at one level, smooth coasts; 300: the shelves bared in every ice age, deep drowned valleys and ragged coasts",
+        read: |s| s.climate.glacial_sea_m,
+        write: |s, v| s.climate.glacial_sea_m = v,
+    },
+    Knob {
+        name: "Ice-age cycles",
+        key: "ice_cycles",
+        moves: "ice.cycles: glacial and interglacial phases in turn over the wear's last two grids, the last ending today",
+        unit: "",
+        low: 0.0,
+        default: 4.0,
+        high: 8.0,
+        whole: true,
+        ends: "0: today's climate and sea throughout, only today's ice; 8: a glacial phase in nearly every other step, the troughs and lakes carved deepest",
+        read: |s| s.ice.cycles as f64,
+        write: |s, v| s.ice.cycles = v as usize,
+    },
+    Knob {
+        name: "Wandering rivers",
+        key: "wander",
+        moves: "wear.wander: how the water picks its way down among the lower neighbours, each weighed by its slope to the power 1 / this (stage 4c)",
+        unit: "",
+        low: 0.0,
+        default: 1.0,
+        high: 4.0,
+        whole: false,
+        ends: "0: every stream takes the steepest way, straight valleys in rows down every slope; 4: streams wander almost at random downhill and gather into fewer, more crooked rivers",
+        read: |s| s.wear.wander,
+        write: |s, v| s.wear.wander = v,
     },
 ];
 
 /// The eras' wear at the default, which the wear knob multiplies.
 const WEAR: f64 = 0.3;
+
+/// The true wear's millions of years on each grid at the default (`wear::Wear`),
+/// which the wear knob multiplies.
+const MYR: [f64; 3] = [12.0, 3.0, 1.0];
+
+/// The uplift for each km of crust the last era added, and its most, m a Myr, at
+/// the default, which the young ranges' knob multiplies.
+const UPLIFT: [f64; 2] = [10.0, 120.0];

@@ -152,6 +152,78 @@ the rule off are half the people. The first city is `townsfolk_largest_Y`.)
   0.304 of the townsfolk in 2050 against 0.275: with fewer hands a works' hands bring more townsfolk, and the
   largest town's works are many. The island's share in towns hardly moves (0.541 against 0.540 in 2050).
 
+## From 1750, with the people played
+
+Added on 4 December 2026, as piece S2 of step 2 of the order of work toward a stable core (people kept by town
+and age). It acts only with the people played (`people.played`, off; [played.md](played.md)), which keeps each
+town's people by single years of age from before the warm-up.
+
+**What changes.** With the people played and this rule on, the hands are counted by age from the first month of
+the warm-up, by the table above, the same in 1750 as in 2050: there is no half to 1900 and no ten years of
+coming in. Each town is counted three times at the start, each time for the months to come: where its rows are
+made, before the warm-up (the first hands of the land and the works are read from it); again as the first year
+opens, on the warm-up's incomes; and then at every year's end, as before. A town's share in work is its count,
+whole. What changes the share over the three centuries is what the table reads: the ages of the people, the
+years of school, the university and the pensions. The income a town's schooling is bought with (`ybar`) is set
+where the rows are made, at a bare living, so that the schooling the count reads exists from the start.
+
+With it, these are read nowhere: `participation` (the half), `from`, the blend, and the part of the students the
+university held out of the hands (`university::take_hands` holds none, since the count has them out of work
+already, and hires its staff as it does after 1910). The townsfolk read the counted hands as they did from 1910,
+and so do the first city's pull of opened jobs (`city::pull`) and three facts that divided by half the people
+(`carters_share_of_hands_Y`, `carters_between_towns_share_of_hands_Y`, the check of more at work than people).
+`tests/hands_by_age.rs` plays islands 7, settled and from Landfall, to 1930 with `participation` set to NaN
+(not a number) and finds every series of every month the same to the bit.
+
+**Leaving it out.** `who_works.keep_seam` (off; fixed at the start; not written out while off) keeps the half to
+1900 and the blend after it with the people played, so that a measure of the step can leave this piece out and
+keep the rows.
+
+**What eight islands show.** Islands 1 to 8, both starts, to 2050, with the people played and not:
+
+```bash
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050 \
+    --set people.played=false,true --out runs/played
+```
+
+32 runs, none failed. The share of the people in work (`work_share`, the year's mean; with the people not played
+it is the half to 1900), the mean of the islands with the least and greatest:
+
+| | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|---|
+| settled, not played | 0.500 | 0.500 | 0.500 | 0.500 | 0.482 | 0.442 | 0.416 |
+| settled, played | 0.501 | 0.459 (0.458-0.462) | 0.464 (0.463-0.465) | 0.486 (0.473-0.494) | 0.486 | 0.425 | 0.411 (0.407-0.415) |
+| Landfall, not played | 0.500 | 0.500 | 0.500 | 0.500 | 0.500 | 0.458 | 0.413 |
+| Landfall, played | 0.577 | 0.421 (0.415-0.427) | 0.454 (0.448-0.458) | 0.486 (0.482-0.487) | 0.502 | 0.445 | 0.401 (0.396-0.403) |
+
+and the people in work, in thousands:
+
+| | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|---|
+| settled, not played | 67.5 | 99.9 | 179.3 | 336.0 | 491.5 | 509.8 | 528.4 |
+| settled, played | 67.6 | 89.7 | 160.3 | 311.8 | 487.8 | 474.1 | 494.5 |
+| Landfall, not played | 2.5 | 28.0 | 108.9 | 277.7 | 531.9 | 719.6 | 743.1 |
+| Landfall, played | 2.9 | 21.8 | 93.2 | 253.1 | 524.4 | 677.0 | 695.9 |
+
+- **The first century has fewer hands than half the people.** On the settled island the share falls from 0.50
+  in 1750 to 0.46 by 1800 and stays there to 1870: the stationary people the rows begin as become a growing
+  people with more children, who work from ten at a quarter. It then climbs to 0.49 by 1900 as births slow
+  and the working ages fill (on island 7 those under 15 are 37 in a hundred in 1800 and 31 in 1900,
+  [played.md](played.md)). So the share is 7 to 8 per cent below
+  the half from 1790 to 1870, and with the people fewer too (4 per cent fewer by 1900: 642,000 against
+  672,000, since fewer hands make less), the island has 10 per cent fewer hands in 1800 and 1850, and 7 per
+  cent fewer in 1900. At Landfall the settlers are mostly of working age, so the
+  first year's share is 0.58; their children bring it to 0.42 by 1800, and it climbs as at the settled island.
+- **The seam at 1901 is gone; a pension's step is not.** Year on year, the share moves by about a thousandth
+  around 1900 on every island. What is left at 1901 is the book's first pension, at 70, which takes the old it
+  reaches out of work in one year (`state.md`): on islands 2, 3, 4 and 7 of the settled island it is met at the
+  end of 1900, and the share falls by 0.014 to 0.015 in 1901, as large as the steps of the later acts (0.012 to
+  0.015 at the pension from 65 and the schools acts); on 3, 4 and 7 it is the largest step of the run, by a
+  thousandth or two. On the others, and at Landfall, where the old pass 5.5 in a hundred later, the step comes
+  with the act, in its year. With no pension (`state.pension_share=0`, the same sweep to 1912, settled), no
+  island's step at 1901 is above 0.0013, and the largest of any year is 0.0027. So the step is the book's,
+  which acts from 1900 by a date (`state.book_from`), not this rule's.
+
 ## In the viewer
 
 Under the people by age, at the foot of the island half of the Markets panel, a chart **Who works**: the share
@@ -186,3 +258,7 @@ back, is all that would work.
 - **The jobs a town opens** are still weighed against half its people where the first city's rule pulls
   movers (`city::pull`), and a few facts (`carters_share_of_hands_Y`, the check of more at work than people)
   still divide by half the people. None of them is played except the pull, and the brief named three places.
+  With the people played they read the count ("From 1750, with the people played").
+- **`working` was fitted to the seam.** Its 0.705 makes the island's count in 1900 the half it played; counted
+  from 1750 there is no half to meet, and the design's 0.70 would serve. It is left as it is until the rows
+  are the game's.

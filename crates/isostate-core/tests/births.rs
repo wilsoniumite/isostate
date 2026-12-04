@@ -31,9 +31,9 @@ fn params(start: &str, cut: bool, end_year: i64) -> Params {
 /// table: one birth's survivors to each age, each single year of age dying at
 /// its five-year group's hazard; the women of 15 to 44 (half of them) must
 /// have one birth among them over their thirty years.
-fn r0(P: &Params, year: i64) -> f64 {
+fn r0(P: &Params) -> f64 {
     let ap = AgesParams { hazard: ages::READ_HAZARD, food: ages::READ_FOOD, ..P.ages.clone() };
-    let h = ages::hazards(&ap, P.people.y_still, P.people.y_still, 0.0, year);
+    let h = ages::hazards(&ap, P.people.y_still, P.people.y_still, 0.0, ages::NOTHING);
     let mut l = 1.0;
     let mut mothers = 0.0;
     for a in 0..45 {
@@ -80,8 +80,8 @@ fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) 
     let y: Vec<f64> = st.y_ratio.iter().map(|v| v * scale).collect();
     let was: Vec<Option<Cohorts>> = (0..st.T_max).map(|t| st.ages.cohorts(t).cloned()).collect();
     let lifted: Vec<f64> = (0..st.T_max).map(|t| if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 }).collect();
-    ages::year(&mut st, &P, &y, year);
-    let R0 = r0(&P, year);
+    ages::year(&mut st, &sim.content, &P, &y, year);
+    let R0 = r0(&P);
     let (mut towns, mut ramped, mut free) = (0, 0, 0);
     for t in 0..st.T_max {
         let Some(c) = &was[t] else { continue };
@@ -126,7 +126,7 @@ fn without_the_cut_children_a_woman_never_fall_below_r0() {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
     let P = sim.params.clone();
-    let R0 = r0(&P, 1750);
+    let R0 = r0(&P);
     let mut schooled = 0.0;
     for v in &sim.st.ages.years {
         assert!(v.children >= R0 - 1e-12, "{}: {} children a woman, under R0 {R0}", v.year, v.children);
@@ -138,8 +138,8 @@ fn without_the_cut_children_a_woman_never_fall_below_r0() {
     let mut on = sim.st.clone();
     let mut off = sim.st.clone();
     let y = sim.st.y_ratio.clone();
-    ages::year(&mut off, &P, &y, 1951);
-    ages::year(&mut on, &Params { people: isostate_core::peopling::PeopleParams { school_cut: true, ..P.people.clone() }, ..P.clone() }, &y, 1951);
+    ages::year(&mut off, &sim.content, &P, &y, 1951);
+    ages::year(&mut on, &sim.content, &Params { people: isostate_core::peopling::PeopleParams { school_cut: true, ..P.people.clone() }, ..P.clone() }, &y, 1951);
     let born = |st: &state::State| (0..st.T_max).filter_map(|t| st.ages.cohorts(t)).map(|c| c.group_at(0).0).sum::<f64>();
     assert!(born(&on) < 0.8 * born(&off), "with the cut {} born, without {}", born(&on), born(&off));
     // and no remainder is reckoned while the people are played

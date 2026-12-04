@@ -117,6 +117,11 @@ pub struct Content {
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
     /// Nothing in the port's content says it.
     pub tech_after: Vec<i64>,
+    /// How far an idea of medicine lowers the yearly hazard of children, the
+    /// working ages and the old where a town knows it whole and its food is
+    /// full (the overlay's `medicine`; nought for every other idea). Laid only
+    /// while the people are played (`tree::content`, docs/rules/medicine.md).
+    pub tech_medicine: Vec<[f64; 3]>,
     /// Square metres of ground a hand of the method's plant takes, as the books
     /// reckon it (`works::land_take`, docs/rules/works.md, "The ground a works
     /// takes"); 0 where the content does not say, and then `works.hands_per_cell`
@@ -304,6 +309,9 @@ pub(crate) struct RawMethod {
     pub(crate) seed: bool,
     pub(crate) target: Option<i64>,
     pub(crate) found_after: Option<i64>,
+    // medicine (docs/rules/medicine.md)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) medicine: Option<[f64; 3]>,
     // works' ground (docs/rules/works.md, "The ground a works takes")
     pub(crate) ground: Option<f64>,
     pub(crate) ground_history: Option<f64>,
@@ -482,6 +490,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
+        tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),

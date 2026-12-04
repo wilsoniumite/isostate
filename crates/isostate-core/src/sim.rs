@@ -86,6 +86,8 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
     crate::ages::make(&mut st, P, C.start_year);
+    // who works (docs/rules/who-works.md): with the people played, hands counted by age from here
+    crate::who_works::start(&mut st, P, C.start_year - P.warmup_years);
 
     // cells
     st.land_use = world.land.iter().map(|&l| if l { land::USE_WILD } else { land::USE_SEA }).collect();
@@ -182,8 +184,16 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     st.imp_pc = vec![0.006; T];
     st.urban_rent = vec![0.0; T];
     st.urban_pop = pop.iter().map(|p| 0.1 * p).collect();
-    st.ag_labor = pop.iter().map(|p| 0.7 * P.participation * p).collect();
-    st.ind_labor = pop.iter().map(|p| 0.08 * P.participation * p).collect();
+    if crate::who_works::from_start(P) {
+        // who works (docs/rules/who-works.md): with the people played, the hands
+        // counted by age on the rows just made, not half the people
+        let hands: Vec<f64> = (0..T).map(|t| crate::who_works::hands(&st, P, t)).collect();
+        st.ag_labor = hands.iter().map(|h| 0.7 * h).collect();
+        st.ind_labor = hands.iter().map(|h| 0.08 * h).collect();
+    } else {
+        st.ag_labor = pop.iter().map(|p| 0.7 * P.participation * p).collect();
+        st.ind_labor = pop.iter().map(|p| 0.08 * P.participation * p).collect();
+    }
     st.y_ratio = vec![1.0; T];
     st.subcost = vec![0.0; T];
     st.food_ratio = vec![0.0; T];
@@ -675,6 +685,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     // ages (docs/rules/ages.md): each town's row the stable shape of its first year
     let y_start = st.y_ratio.clone();
     crate::ages::start(&mut st, P, &y_start, y0);
+    // who works: with the people played, the first year counted on the warm-up's incomes
+    crate::who_works::start(&mut st, P, y0);
     let n_years = (y1 - y0 + 1) as usize;
     observer::init(&mut st, &C, P, n_years * 12);
     let rec = record::init(&st, &C, P, n_years);

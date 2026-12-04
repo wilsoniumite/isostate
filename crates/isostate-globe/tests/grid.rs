@@ -81,9 +81,10 @@ fn a_field_is_read_smoothly_anywhere() {
     let mut r = stream(2, 99);
     let step = std::f64::consts::FRAC_PI_2 / 40.0;
     // inside a face, bilinear over a smooth field is off by a small part of a
-    // cell's step; near a face's edge the next face's cells stand at slightly
-    // other places than the weights assume, and the reading can be off by up
-    // to a fifth of a step (docs/designs/globe.md, "What looks wrong")
+    // cell's step; near a face's edge, where the next face's cells stand at
+    // other places than a regular lattice, the weights are taken from the
+    // cells' true places (stage 4a's mend: before it the reading was off by up
+    // to a fifth of a step there)
     let (mut inside, mut edge) = (0.0f64, 0.0f64);
     for _ in 0..50_000 {
         let p = r.on_sphere();
@@ -95,7 +96,7 @@ fn a_field_is_read_smoothly_anywhere() {
         if off > 2.0 * step { inside = inside.max(err) } else { edge = edge.max(err) }
     }
     assert!(inside < 0.05 * step, "inside a face: off by {inside} against a step of {step}");
-    assert!(edge < 0.25 * step, "near an edge: off by {edge} against a step of {step}");
+    assert!(edge < 0.02 * step, "near an edge: off by {edge} against a step of {step}");
     // and onto a finer grid
     let fine = Grid::new(97, 350.0);
     let up = g.resample(&field, &fine);
@@ -103,4 +104,39 @@ fn a_field_is_read_smoothly_anywhere() {
         assert!((up[c] as f64 - fine.centre(c)[2]).abs() < 0.25 * step);
     }
     let _ = unit([1.0, 0.0, 0.0]);
+}
+
+/// A field smooth across the cube's edges reads smoothly across them: walked
+/// in small steps along great circles that cross edges and pass near
+/// corners, the reading never jumps by more than the field itself changes
+/// plus a hair: 0.0028 of a step's worth, where the face's own bilinear hands
+/// over to the true quadrilateral's one cell from the edge (before stage 4a's
+/// mend it was off by up to a fifth of a step at an edge).
+#[test]
+fn a_field_reads_smoothly_across_the_edges() {
+    let g = Grid::new(24, 350.0);
+    let f = |p: [f64; 3]| 0.6 * p[0] - 0.3 * p[1] + 0.75 * p[2];
+    let field: Vec<f32> = (0..g.cells()).map(|c| f(g.centre(c)) as f32).collect();
+    let step = std::f64::consts::FRAC_PI_2 / 24.0;
+    let mut r = stream(5, 99);
+    let mut worst = 0.0f64;
+    for _ in 0..60 {
+        let a = r.on_sphere();
+        let b = r.on_sphere();
+        // the great circle through a and b, walked a thousandth of a step at a time
+        let axis = unit(isostate_globe::grid::cross(a, b));
+        let e = unit(isostate_globe::grid::cross(axis, a));
+        let ds = step / 1000.0;
+        let mut last: Option<(f64, f64)> = None;
+        for k in 0..(std::f64::consts::TAU / ds) as usize {
+            let th = k as f64 * ds;
+            let p = unit([a[0] * th.cos() + e[0] * th.sin(), a[1] * th.cos() + e[1] * th.sin(), a[2] * th.cos() + e[2] * th.sin()]);
+            let (got, want) = (g.sample(&field, p) as f64, f(p));
+            if let Some((g0, w0)) = last {
+                worst = worst.max(((got - g0).abs() - (want - w0).abs()) / step);
+            }
+            last = Some((got, want));
+        }
+    }
+    assert!(worst < 0.005, "a jump of {worst} of a step's worth where the field changes less");
 }

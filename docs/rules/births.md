@@ -198,8 +198,10 @@ are in the notes of the piece (not in the repository).
   (from 1900, a generation apart), take it the rest. They are a named
   stand-in until the political mode enacts them.
 - **From 1900 deaths read only the calendar's medicine** (`ages::MEDICINE`),
-  so life at birth is nearly the same on every island; S3 brings medicine as
-  ideas.
+  so life at birth is nearly the same on every island. Since piece S3 they
+  read three ideas of medicine the island finds ([medicine.md](medicine.md),
+  `people.medicine`); this page's tables were taken before, under the
+  calendar.
 - **The settled island's first century grows too slowly** against England's
   censuses: people over 1750 are 1.29 in 1800, 2.20 in 1850 and 4.49 in 1900
   (the bands 1.35 to 1.60, 2.50 to 3.10 and 4.50 to 5.50; with S1a alone, 1.48,

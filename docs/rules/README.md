@@ -876,6 +876,14 @@ its reason in its page: the watchers (`chronicle.enabled`,
 shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
 `towns.donor_wage`).
 
+**The gauge of elegance.** Since 4 December 2026 `isostate-core elegance`
+counts the switches, the numbers in settings and the named numbers in the
+rules' code, reading the source of any commit as text, and prints the count
+at the foot of `docs/core.md` with every item in `docs/gauge.txt`. A piece
+that adds a switch or a number raises it, and says why; `isostate-core
+elegance --against main` prints, item by item, what a branch adds and takes
+away.
+
 - **prices**: merchants mark prices with the stock they hold and stop buying
   into a glut, which ends the false cycles in iron and on the farms.
   [prices.md](prices.md), `prices.enabled`.
@@ -949,7 +957,12 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   bare living, raised by income and free land and cut as each cohort's own
   schooling passes 3 to 9 years; the families' schooling rises on a line in the
   log of income, never below the parents'. [births.md](births.md),
-  `people.school_cut` (on, acting only while played).
+  `people.school_cut` (on, acting only while played). And **medicine as
+  three ideas**: the germ theory, antibiotics and modern medicine, laid in the
+  content only while played, found on glass, chemicals and electrical goods
+  made and spread as every idea is; each town's hazards read what it knows of
+  them in place of the calendar's waves. [medicine.md](medicine.md),
+  `people.medicine` (on, acting only while played; off, the calendar's).
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
@@ -1195,7 +1208,9 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   year the first way reaches it (a town's cell keeps its market); and each link's course over the ground
   between its two places, found once the year it is first drawn and kept for ever. The squares face the
   kept courses and take the frontage first, and the record and a live game carry a log of them.
-  [courses.md](courses.md), `courses.enabled`.
+  [courses.md](courses.md), `courses.enabled`. Off until its planned move: the true line, a course's
+  straight lines priced on the ground read on the line itself rather than at the squares' middles, which
+  halves the corners a km ([courses.md](courses.md), "The true line", `ways.true_line`).
 
 **Off under the game's rules, on with the landfall start.** The start itself is a choice, not a rule:
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,

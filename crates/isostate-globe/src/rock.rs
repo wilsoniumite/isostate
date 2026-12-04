@@ -43,7 +43,7 @@ use crate::grid::{Grid, V3};
 use crate::noise::fbm;
 use crate::plates::{Era, Kind, What};
 
-/// The rocks. Sixteen kinds and alluvium.
+/// The rocks. Sixteen kinds, alluvium, and the four that ice leaves (stage 4b).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum Rock {
@@ -77,6 +77,14 @@ pub enum Rock {
     Quartzite = 15,
     /// Today's river and coastal sands and muds.
     Alluvium = 16,
+    /// Boulder clay that ice laid under itself (stage 4b).
+    Till = 17,
+    /// Boulders and gravel piled in a ridge along the ice's furthest line.
+    Moraine = 18,
+    /// Sand and gravel the meltwater rivers spread below the ice.
+    Outwash = 19,
+    /// Silt the wind blew off the outwash in the cold dry belts: light and very fertile.
+    Loess = 20,
 }
 
 /// What kind of rock, for the map's colours.
@@ -90,16 +98,19 @@ pub enum Class {
 }
 
 impl Rock {
-    pub const ALL: [Rock; 17] = [
+    pub const ALL: [Rock; 21] = [
         Rock::Gneiss, Rock::Granite, Rock::Basalt, Rock::Andesite, Rock::Sandstone, Rock::Shale, Rock::Limestone, Rock::Chalk,
         Rock::CoalMeasures, Rock::Evaporite, Rock::RedBeds, Rock::Tillite, Rock::Slate, Rock::Schist, Rock::Marble, Rock::Quartzite,
-        Rock::Alluvium,
+        Rock::Alluvium, Rock::Till, Rock::Moraine, Rock::Outwash, Rock::Loess,
     ];
 
+    /// How many rocks there are.
+    pub const COUNT: usize = 21;
+
     pub fn name(self) -> &'static str {
-        const N: [&str; 17] = [
+        const N: [&str; 21] = [
             "gneiss", "granite", "basalt", "andesite", "sandstone", "shale", "limestone", "chalk", "coal measures", "evaporite", "red beds",
-            "tillite", "slate", "schist", "marble", "quartzite", "alluvium",
+            "tillite", "slate", "schist", "marble", "quartzite", "alluvium", "till", "moraine", "outwash", "loess",
         ];
         N[self as usize]
     }
@@ -137,6 +148,10 @@ impl Rock {
             Marble => [1.0, 0.0, 0.8],
             Quartzite => [0.7, 0.0, 0.0],
             Alluvium => [0.0, 0.8, 0.0],
+            Till => [0.2, 0.5, 0.0],
+            Moraine => [0.4, 0.1, 0.0],
+            Outwash => [0.3, 0.1, 0.0],
+            Loess => [0.0, 0.6, 0.1],
         }
     }
 
@@ -150,9 +165,10 @@ impl Rock {
             Basalt | Quartzite | Marble => 1,
             Chalk | RedBeds | Evaporite => 2,
             Sandstone | Limestone | Slate => 3,
-            Shale | Tillite => 4,
+            Shale | Tillite | Till => 4,
             CoalMeasures => 5,
-            Alluvium => 6,
+            Alluvium | Loess => 6,
+            Moraine | Outwash => 3,
         }
     }
 }
