@@ -1,4 +1,4 @@
-//! The observer: turns smooth series into announced events. Python: `observer.py`.
+//! The observer: turns smooth series into announced events.
 //!
 //! The simulation never reads anything written here. Monthly series go into a
 //! registry; once a year the detectors look for

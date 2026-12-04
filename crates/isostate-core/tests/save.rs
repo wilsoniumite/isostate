@@ -1,4 +1,4 @@
-//! Saved games (not in the Python): a game played for thirty years with orders
+//! Saved games: a game played for thirty years with orders
 //! of every kind, saved, and loaded comes back the same to the last digit, and
 //! goes on the same; a save the rules no longer agree with loads anyway, and
 //! says what it could not repeat.
@@ -231,13 +231,12 @@ fn a_save_the_rules_no_longer_agree_with_says_so() {
     assert_eq!(saved.rules, save::rules_id(Rules::Game));
     assert_eq!(save::rules_id(Rules::Game), save::rules_id(Rules::Game));
     assert_eq!(saved.played_under(), Rules::Game);
-    // a save that names the port is played again under the port
-    let mut port = Game::under(Rules::Port, 7, 3, 5);
-    play(&mut port, 2);
-    let port_saved = port.save(0);
-    assert_eq!(port_saved.rules.name, "port");
-    let d = save::load(&port_saved, |_| {}).unwrap();
-    assert_eq!((d.game.rules, d.drifted, d.refused.len()), (Rules::Port, false, 0));
+    // a save that names the port (whose rules went on 3 December 2026) is
+    // played again under the game's, and its rules are not today's
+    let mut port_saved = saved.clone();
+    port_saved.rules.name = "port".into();
+    assert_eq!(port_saved.played_under(), Rules::Game);
+    assert!(!port_saved.same_rules());
     // rules this version has never heard of are taken for the game's, and are not today's
     let mut odd_rules = saved.clone();
     odd_rules.rules.name = "house".into();
@@ -625,10 +624,10 @@ fn every_save_says_its_land_and_is_played_again_on_it() {
     assert!(!struck.land);
     let played = save::load(&struck, |_| {}).unwrap();
     assert!(!played.game.on_land() && played.drifted);
-    // and under the port's rules a game is on the port's island unless begun on the new land
-    let port = Game::under(params::Rules::Port, 7, 2, 0);
-    assert!(!port.on_land() && !port.save(0).land);
-    assert!(Game::on_new_land(params::Rules::Port, 7, 2, 0).save(0).land);
+    // a game begun on the old island says so in its save, and one on the new land says that
+    let old = Game::on_old_land(params::Rules::Game, 7, 2, 0);
+    assert!(!old.on_land() && !old.save(0).land);
+    assert!(Game::on_new_land(params::Rules::Game, 7, 2, 0).save(0).land);
 }
 
 /// A save made before the game's rules took the new land, by main's own build
@@ -741,13 +740,10 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
     };
     assert_eq!(said(2051, "game"), "not a saved game the game wrote: it says it is played to 2051, and a game is played to a year from 1900 to 2050, not 2051");
     assert!(said(1899, "game").ends_with("not 1899"));
-    assert!(said(1950, "port").contains("a game under the port rules ends in 1900"), "{}", said(1950, "port"));
     assert_eq!(Save { to: Some(1900), ..good.clone() }.sound(), Ok(()));
     // and so is a game begun with one
-    assert!(Game::under_to(params::Rules::Port, 7, 3, 5, 2050).unwrap_err().starts_with("a game under the port rules ends in 1900"));
     assert!(Game::under_to(params::Rules::Game, 7, 3, 5, 2100).is_err());
-    assert!(Game::on_new_land_to(params::Rules::Port, 7, 3, 5, 1901).is_err());
-    assert_eq!(save::last_year_allowed(params::Rules::Port, 1900), Ok(()));
+    assert_eq!(save::last_year_allowed(params::Rules::Game, 1900), Ok(()));
     assert_eq!(save::LATEST_YEAR, 2050);
 }
 

@@ -1,43 +1,24 @@
 //! Random streams and the handful of numpy `Generator` methods the simulation uses.
 //!
-//! The Python sim draws from seven independent PCG64 streams spawned from one
-//! `SeedSequence` (`sim.make_rngs`). Here each stream is a `rand_pcg::Pcg64` whose
-//! 256-bit seed is derived from (seed, stream index) by SplitMix64. The streams are
-//! not bit-compatible with numpy; the sampling algorithms below follow numpy's so
-//! that the distributions are the same.
-
-use std::collections::VecDeque;
+//! A run draws from independent PCG64 streams, one for each part of the
+//! simulation. Each stream is a `rand_pcg::Pcg64` whose 256-bit seed is derived
+//! from (seed, stream index) by SplitMix64; the sampling algorithms below follow
+//! numpy's.
 
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 
-/// One random stream: a PCG64 generator, or in parity tests a recorded sequence
-/// of the draws numpy made (`parity/dump_state.py`), replayed in order so a Rust
-/// function can be checked against the Python one draw for draw.
+/// One random stream: a PCG64 generator. (Until 3 December 2026 it could also
+/// replay a recorded list of draws, for the tests that held the port's draws;
+/// they went with the port.)
 #[derive(Clone, Debug)]
 pub struct Rng {
     pcg: Pcg64,
-    replay: Option<VecDeque<f64>>,
 }
 
 impl Rng {
     pub fn from_seed(seed: [u8; 32]) -> Rng {
-        Rng { pcg: Pcg64::from_seed(seed), replay: None }
-    }
-
-    /// A stream that returns the recorded draws: each `random` the next value,
-    /// each `integers` the next value as an integer.
-    pub fn replaying(draws: Vec<f64>) -> Rng {
-        Rng { pcg: Pcg64::from_seed([0; 32]), replay: Some(draws.into()) }
-    }
-
-    /// Recorded draws not used yet (None for a generator).
-    pub fn replay_left(&self) -> Option<usize> {
-        self.replay.as_ref().map(|q| q.len())
-    }
-
-    fn next_replayed(&mut self) -> Option<f64> {
-        self.replay.as_mut().map(|q| q.pop_front().expect("replayed draws exhausted"))
+        Rng { pcg: Pcg64::from_seed(seed) }
     }
 }
 
@@ -53,7 +34,7 @@ pub struct Rngs {
     pub people: Rng,
     pub rail: Rng,
     pub misc: Rng,
-    /// The weather (`harvest`; not in the Python, stream 7).
+    /// The weather (`harvest`, stream 7).
     pub harvest: Rng,
 }
 
@@ -87,7 +68,7 @@ pub fn make_rngs(seed: u64) -> Rngs {
     }
 }
 
-/// Stream 8, for `peopling` (not in the Python): made from the seed and its own
+/// Stream 8, for `peopling`: made from the seed and its own
 /// number exactly as the seven above are, so it disturbs none of them.
 pub fn people_stream(seed: u64) -> Rng {
     let mut x = seed ^ 9u64.wrapping_mul(0xD1B5_4A32_D192_ED03);
@@ -98,7 +79,7 @@ pub fn people_stream(seed: u64) -> Rng {
     Rng::from_seed(bytes)
 }
 
-/// Stream 9, for `canals` (not in the Python): made as the others are, so it
+/// Stream 9, for `canals`: made as the others are, so it
 /// disturbs none of them.
 pub fn canal_stream(seed: u64) -> Rng {
     let mut x = seed ^ 10u64.wrapping_mul(0xD1B5_4A32_D192_ED03);
@@ -109,7 +90,7 @@ pub fn canal_stream(seed: u64) -> Rng {
     Rng::from_seed(bytes)
 }
 
-/// Stream 11, for `landform` (not in the Python): the island made by water draws
+/// Stream 11, for `landform`: the island made by water draws
 /// every number it needs from here, made from the seed and its own number as the
 /// others are, so the port's world stream is never touched.
 pub fn land_stream(seed: u64) -> Rng {
@@ -122,7 +103,7 @@ pub fn land_stream(seed: u64) -> Rng {
 }
 
 /// The draws of one year's search for one idea that a machine for tasks waits
-/// on (`tasks::Use::idea`, docs/rules/tending.md; not in the Python): made
+/// on (`tasks::Use::idea`, docs/rules/tending.md): made
 /// afresh from the seed, the idea's name and the year, so that they keep no
 /// state to save and take nothing from the tree's own stream, whose draws for
 /// every other idea stand as they were.
@@ -140,10 +121,7 @@ pub fn idea_stream(seed: u64, idea: &str, year: i64) -> Rng {
 
 /// `rng.random()`: uniform on [0, 1) with 53 random bits, as numpy.
 pub fn random(rng: &mut Rng) -> f64 {
-    match rng.next_replayed() {
-        Some(v) => v,
-        None => rng.pcg.random::<f64>(),
-    }
+    rng.pcg.random::<f64>()
 }
 
 /// `rng.random(n)`.
@@ -159,13 +137,7 @@ pub fn uniform(rng: &mut Rng, lo: f64, hi: f64) -> f64 {
 /// `rng.integers(0, n)`: uniform on 0..n.
 pub fn integers(rng: &mut Rng, n: usize) -> usize {
     assert!(n > 0, "integers(0, 0)");
-    match rng.next_replayed() {
-        Some(v) => {
-            assert!(v >= 0.0 && (v as usize) < n, "replayed integer {v} not in 0..{n}");
-            v as usize
-        }
-        None => rng.pcg.random_range(0..n),
-    }
+    rng.pcg.random_range(0..n)
 }
 
 /// `rng.choice(seq)` for a sequence of length n: numpy draws `integers(0, n)`.

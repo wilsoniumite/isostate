@@ -1,4 +1,4 @@
-//! Canals: a canal age before the railways. Not in the Python
+//! Canals: a canal age before the railways
 //! (`docs/rules/canals.md`).
 //!
 //! A canal is dug where the carting it would save pays for it: from a coalfield
@@ -823,7 +823,8 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     out.push(("canal_first_year".into(), Kind::Year, first.floor()));
     let begun = book.lines.iter().map(|l| l.start as f64).fold(f64::NAN, f64::min);
     out.push(("canal_first_begun".into(), Kind::Year, begun));
-    for y in (1760..=1890).step_by(10).chain([y1]).filter(|&y| y >= y0 && y <= y1) {
+    // (the last year once, where it is also one of the tens)
+    for y in (1760..=1890).step_by(10).chain([y1].into_iter().filter(|&y| y > 1890 || y % 10 != 0)).filter(|&y| y >= y0 && y <= y1) {
         out.push((format!("canal_km_{y}"), Kind::Count, km_at(y)));
     }
     // the last year a canal was promoted that was dug, and whether the first

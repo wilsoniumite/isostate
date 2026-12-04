@@ -38,7 +38,7 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
     assert_eq!(RETIRED.len(), 18, "sixteen constants and two folded pairs");
     for (n, &(key, became)) in RETIRED.iter().enumerate() {
         // the sweep's --set, over either set of rules (a mechanism left at its default is started from there)
-        for P in [game_params(), default_params()] {
+        for P in [default_params(), default_params()] {
             let err = sweep::set_field(&P, key, &json!(1)).expect_err(key);
             assert!(err.starts_with(&format!("--set {key}: ")), "{err}");
             says_retired(&err, key, became);
@@ -51,8 +51,8 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
         // a settings file, in TOML and in JSON, laid over the game's rules or read on its own
         let (toml, json) = as_files(key);
         for err in [
-            game_params().with_toml_overrides(&toml).expect_err(key),
-            game_params().with_json_overrides(&json).expect_err(key),
+            default_params().with_toml_overrides(&toml).expect_err(key),
+            default_params().with_json_overrides(&json).expect_err(key),
             Params::from_toml_str(&toml).expect_err(key),
             Params::from_json_str(&json).expect_err(key),
         ] {
@@ -62,7 +62,7 @@ fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
         // and from a file on disk, which names the file; every other one a JSON file
         let file = scratch(&format!("{n}.{}", if n % 2 == 0 { "toml" } else { "json" }));
         std::fs::write(&file, if n % 2 == 0 { &toml } else { &json }).unwrap();
-        let err = game_params().load_over(&file).expect_err(key);
+        let err = default_params().load_over(&file).expect_err(key);
         let _ = std::fs::remove_file(&file);
         assert!(err.contains(&file.display().to_string()), "{err}");
         says_retired(&err, key, became);
@@ -89,7 +89,7 @@ fn the_command_lines_refuse_a_retired_setting_before_anything_runs() {
 /// as a setting while the list still refused it could never be set.
 #[test]
 fn no_retired_name_is_a_setting_again() {
-    for P in [game_params(), default_params()] {
+    for P in [default_params(), default_params()] {
         let doc = serde_json::to_value(&P).unwrap();
         for &(key, _) in RETIRED {
             let (group, name) = key.split_once('.').unwrap();
@@ -99,7 +99,7 @@ fn no_retired_name_is_a_setting_again() {
     }
     // the settings that stay beside them are still settings (the critic's three wait for stage 6)
     for key in ["people.found_cells", "people.found_spacing", "carting.max_share", "canals.hurdle", "mines.sink", "mines.open_at", "railways.districts"] {
-        sweep::set_field(&game_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
+        sweep::set_field(&default_params(), key, &json!(2)).unwrap_or_else(|e| panic!("{key}: {e}"));
     }
 }
 
@@ -119,7 +119,7 @@ fn the_constants_are_the_values_the_settings_had() {
     let m = mines::MineParams::game();
     assert_eq!((m.sink, m.open_at.to_bits()), (40.0, (40.0f64 / 4.0).to_bits()));
 
-    let (C, P, st) = (game_content(), game_params(), State::default());
+    let (C, P, st) = (default_content(), default_params(), State::default());
     let w = railways::way(&st, &C, &P);
     assert_eq!(w.max_projects, railways::MAX_PROJECTS);
     // the railway keeps the port's two numbers that are one (docs/rules/railways.md)

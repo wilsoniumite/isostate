@@ -1,6 +1,6 @@
 # Woods
 
-Managed woodland, and the woods' cover recorded. Not in the Python. The
+Managed woodland, and the woods' cover recorded. The
 switch is `woods.enabled`; `woods.record` keeps the two new series. Both are
 off under the port and on under the game's rules. The code is `woods.rs`,
 with hooks marked "woods" in `land.rs` (where the woods grow back),

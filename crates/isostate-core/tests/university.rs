@@ -1,4 +1,4 @@
-//! The university (not in the Python; docs/rules/state.md, "The university"):
+//! The university (docs/rules/state.md, "The university"):
 //! founded by the book in the island's seat five years after the first schools
 //! act, with students who move to it and are townsfolk there, staff and rooms
 //! the treasury pays for, the books still balancing and no money lost; and one
@@ -17,7 +17,7 @@ use isostate_core::purse::Book;
 use isostate_core::*;
 
 fn params(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);

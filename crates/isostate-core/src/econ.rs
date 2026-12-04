@@ -1,5 +1,4 @@
 //! The monthly economy: wages, production, consumption, markets, trade, money.
-//! Python: `econ.py`.
 //!
 //! Every payment is a transfer between two accounts (households, landlords,
 //! merchants, firms, the land fund, rail projects), so total money only changes
@@ -161,7 +160,7 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
     let mut a = Mat::zeros(n, G);
     let mut h = vec![0.0; n];
     let mut l = vec![0.0; n];
-    // care (docs/rules/care.md; not in the Python): a nurse's hours a patient are
+    // care (docs/rules/care.md): a nurse's hours a patient are
     // the recipe's in a ward of four beds or of four hundred, and in a village or
     // the first city, so its hands a unit do not fall with its works' size or its
     // productivity (None, and every works as the port has it, without care)

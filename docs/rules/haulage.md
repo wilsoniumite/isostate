@@ -1,6 +1,6 @@
 # Haulage: the railway pays for its handling, and a road is worn by what runs on it
 
-Not in the Python. A mend between the ways' third and fourth stages ([../designs/ways.md](../designs/ways.md),
+A mend between the ways' third and fourth stages ([../designs/ways.md](../designs/ways.md),
 parts 3, 6 and 8), so that the lorry takes the short hauls. Two rules, each behind a switch of its own,
 both acting only from 1901:
 
@@ -14,6 +14,10 @@ Nothing of either acts before 1901, so the played century stands by construction
 with both on, island 7 is the same island to the end of 1900 to the bit (`tests/haulage.rs`), the game's
 golden test held its first era, and of the 7,824 facts named by a year to 1900 on islands 1 to 8 the only
 ones that differ are reckoned over windows or whole runs that reach past 1900 (below).
+
+**The years are settings** (since 3 December 2026, [years.md](years.md)): `haulage.handling_from` and
+`haulage.wear_from`, each 1901 under both sets of rules (`haulage::FROM`), so that either can be set back
+apart, `--set haulage.wear_from=1750`. Under carriage in hands `handling_from` is not read, as the year was not.
 
 ## Why
 

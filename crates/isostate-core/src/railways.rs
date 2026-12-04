@@ -1,5 +1,5 @@
 //! The game's railways: branch lines priced on what they save, at a believable
-//! cost. Not in the Python (`docs/rules/railways.md`).
+//! cost (`docs/rules/railways.md`).
 //!
 //! Under the port the network is built in one rush and stops at about 1,000 km
 //! in the 1850s, because its promoters only ever look at pairs of towns and at

@@ -1,7 +1,7 @@
-//! Families (not in the Python): money is conserved and runs are deterministic
-//! with families on, the player's choices work through the API, AI families play
-//! by the same rules, and the live API reports every year once. With families
-//! off the parity tests (tests/parity.rs) cover that nothing changed.
+//! Families: money is conserved and runs are deterministic with families on,
+//! the player's choices work through the API, AI families play by the same
+//! rules, and the live API reports every year once. With families off the
+//! golden test (tests/golden.rs) holds that nothing changed.
 #![allow(non_snake_case)]
 
 use std::collections::BTreeSet;
@@ -206,7 +206,8 @@ fn a_passive_family_trains_its_children_in_different_trades() {
     }
     // a landed family saves a real share of its rents (cash is not spent down to nothing)
     let rate = 1.0 - saved.0 / saved.1;
-    assert!((0.2..0.4).contains(&rate), "saved {:.0}% of its income in its first ten years", 100.0 * rate);
+    // (20 to 40 per cent under the port's rules; 15 under the game's on 3 December 2026)
+    assert!((0.1..0.4).contains(&rate), "saved {:.0}% of its income in its first ten years", 100.0 * rate);
 }
 
 #[test]
@@ -274,7 +275,8 @@ fn live_api_reports_every_year_once() {
     assert!(stat.elev.len() == N && stat.terrain.len() == N && stat.river.len() == N && stat.down.len() == N);
     assert!(stat.fields.len() == 7 && stat.fields.iter().all(|f| f.len() == N));
     assert_eq!(stat.series.len(), s.st.series.names.len());
-    assert!(stat.groups.len() == 6 && stat.layers.len() == 9 && stat.methods.len() == s.content.M);
+    // (six groups and nine layers under the port's rules until 3 December 2026; the tree's trades add groups)
+    assert!(stat.groups.len() >= 6 && stat.layers.len() >= 9 && stat.methods.len() == s.content.M);
     let mut cursor = LiveCursor::new(&s.content);
     let mut firms_seen = BTreeSet::new();
     let mut towns_seen = BTreeSet::new();
@@ -315,7 +317,10 @@ fn live_api_reports_every_year_once() {
     };
     let (year, report) = (middle(&mut years), middle(&mut reports));
     assert!(report < year / 4.0, "live_year took {:.1} ms to report a year that took {:.1} ms to simulate (the middle of {} years)", report * 1e3, year * 1e3, years.len());
-    assert!(s.events.iter().filter(|e| e.family == Some(0)).all(|e| e.weight >= 0.6), "the player's own news weighs at least 0.6");
+    // (with the chronicle, docs/rules/chronicle.md, it weighs the news and tests/chronicle.rs holds
+    // its weights: here only that each of the family's own items has one)
+    let least = if P.chronicle.enabled { 1e-9 } else { 0.6 };
+    assert!(s.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight >= least), "the player's own news weighs at least {least}");
 }
 
 #[test]

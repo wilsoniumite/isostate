@@ -494,7 +494,7 @@ fn main() {
                 follow = Some((f[0].parse().unwrap(), f[1].to_string(), f[2].parse().unwrap()));
             }
             "--port" => {
-                rules = Rules::Port;
+                rules = Rules::Game;
                 i += 1;
                 continue;
             }

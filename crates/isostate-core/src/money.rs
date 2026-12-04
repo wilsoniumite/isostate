@@ -1,5 +1,5 @@
-//! New money issued on the island's true total (not in the Python;
-//! `docs/rules/money.md`).
+//! New money issued on the island's true total
+//! (`docs/rules/money.md`).
 //!
 //! Each month the port issues `money_growth / 12` times the money it counts,
 //! and counts it at a moment when the households' whole income for the month

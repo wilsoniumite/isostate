@@ -1,6 +1,6 @@
 //! The two starts (`docs/rules/landfall.md`), births that answer to free land
 //! and hamlets (`docs/rules/frontier.md`), and settlers from abroad
-//! (`docs/rules/immigration.md`), none of them in the Python.
+//! (`docs/rules/immigration.md`).
 //!
 //! The settled island is what every run had before: none of the three is on
 //! under the game's rules, and the word "settled" changes nothing. Landfall is
@@ -13,7 +13,7 @@ use isostate_core::*;
 
 /// The game's rules with six families on island `seed` to `end_year`, at landfall.
 fn landfall_params(seed: u64, end_year: i64) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
     P.end_year = Some(end_year);
@@ -24,7 +24,7 @@ fn landfall_params(seed: u64, end_year: i64) -> Params {
 #[test]
 fn the_settled_island_is_the_game_as_it_was() {
     // none of the three rules is on under the game's rules or the port's
-    for P in [game_params(), default_params()] {
+    for P in [default_params(), default_params()] {
         assert!(!P.start.landfall && !P.frontier.enabled && !P.frontier.hamlets && !P.immigration.enabled);
         assert_eq!(P.hands.short_rise, 2.0);
         let json = serde_json::to_string(&P).unwrap();
@@ -33,15 +33,15 @@ fn the_settled_island_is_the_game_as_it_was() {
         }
     }
     // and the word "settled" changes nothing; a word that is not a start is refused
-    let mut P = game_params();
+    let mut P = default_params();
     landfall::set_start(&mut P, "settled").unwrap();
-    assert_eq!(P, game_params());
+    assert_eq!(P, default_params());
     assert!(landfall::set_start(&mut P, "colony").unwrap_err().contains("the starts are settled and landfall"));
     // the hands' rule is one for both starts: landfall's guard of 1.06 went once carriage
     // and pits were mended (docs/rules/landfall.md, "The trap")
-    let mut L = game_params();
+    let mut L = default_params();
     landfall::set_start(&mut L, "landfall").unwrap();
-    assert_eq!(L.hands, game_params().hands);
+    assert_eq!(L.hands, default_params().hands);
     // with hamlets off the founding asks what the people's rule asks
     assert_eq!(frontier::founding_needs(&P, 1.0), (P.people.found_people, P.people.donor_max));
 }
@@ -49,7 +49,7 @@ fn the_settled_island_is_the_game_as_it_was() {
 #[test]
 fn landfall_is_one_harbour_in_a_corner_of_the_same_island() {
     for seed in [1, 4, 7] {
-        let mut P = game_params();
+        let mut P = default_params();
         P.seed = seed;
         let settled = landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
         let mut world = settled.clone();
@@ -82,7 +82,7 @@ fn a_landfall_run_settles_its_people_and_its_settlers_by_age() {
     // (ages.watch)
     let P = landfall_params(7, 1765);
     assert!(P.frontier.enabled && P.frontier.hamlets && P.immigration.enabled && P.ages.watch);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let act0: Vec<usize> = (0..sim.st.T_max).filter(|&t| sim.st.town_active[t]).collect();
     assert_eq!(act0.len(), 1, "one town at the start");
     assert!((sim.st.pop[act0[0]] - P.start.people).abs() < 1e-6 * P.start.people);
@@ -113,7 +113,7 @@ fn a_landfall_run_settles_its_people_and_its_settlers_by_age() {
 fn landfall_carts_at_prices_from_1750() {
     // the setting comes with the start, and only with it; the sweep's word puts it back
     let mut P = landfall_params(7, 1770);
-    assert_eq!((P.longrun.freight_from, game_params().longrun.freight_from), (1750, 1900));
+    assert_eq!((P.longrun.freight_from, default_params().longrun.freight_from), (1750, 1900));
     assert_eq!(sweep::set_field(&P, "longrun.freight_from", &sweep::parse_value("1900")).unwrap().longrun.freight_from, 1900);
     // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
     // longrun.enabled), once with the freight on prices from 1750 and
@@ -124,7 +124,7 @@ fn landfall_carts_at_prices_from_1750() {
     let mut seen = Vec::new();
     for from in [1750, 1900] {
         P.longrun.freight_from = from;
-        let mut sim = sim::start(&P, game_content());
+        let mut sim = sim::start(&P, default_content());
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("the money check holds");
         }
@@ -143,7 +143,7 @@ fn landfall_carts_at_prices_from_1750() {
 fn landfall_pits_work_at_the_size_of_their_market() {
     // the switch comes with the start, and only with it; the sweep's word puts it back
     let mut P = landfall_params(7, 1754);
-    assert!(P.mines.glut && !game_params().mines.glut && !default_params().mines.glut);
+    assert!(P.mines.glut && !default_params().mines.glut && !default_params().mines.glut);
     assert!(!sweep::set_field(&P, "mines.glut", &sweep::parse_value("false")).unwrap().mines.glut);
     // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,
     // longrun.freight_from 1750, mines.enabled, prices.enabled), once
@@ -152,11 +152,11 @@ fn landfall_pits_work_at_the_size_of_their_market() {
     // the merchants buy it all, and in some December they owe more than twice the money;
     // with it they owe at most what the warm-up left them owing, and the colony still digs
     assert!(P.mines.enabled && P.prices.enabled && P.frontier.enabled && P.immigration.enabled);
-    let coal = game_content().gi("coal");
+    let coal = default_content().gi("coal");
     let mut seen = Vec::new();
     for glut in [true, false] {
         P.mines.glut = glut;
-        let mut sim = sim::start(&P, game_content());
+        let mut sim = sim::start(&P, default_content());
         let (mut owe_max, mut coal_1754) = (0.0f64, 0.0);
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("the money check holds");
@@ -179,7 +179,7 @@ fn with_immigration_off_nobody_comes() {
     // landfall with immigration.enabled off: the same start, nobody arrives
     let mut P = landfall_params(7, 1754);
     P.immigration.enabled = false;
-    let r = sim::run_with(&P, game_content(), false, true).unwrap();
+    let r = sim::run_with(&P, default_content(), false, true).unwrap();
     assert_eq!(r.state.immigration.total, 0.0);
     assert!(r.state.immigration.years.is_empty());
     assert!(!r.events.iter().any(|e| e.kind == "settlers"));
@@ -191,7 +191,7 @@ fn land_once_taken_stays_taken_until_it_goes_wild() {
     // on the island as it stands in 1750: the first town's land is given hands by hand
     let P = landfall_params(7, 1750);
     assert!(P.frontier.enabled && P.frontier.claimed);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let st = &mut sim.st;
     let t0 = (0..st.T_max).find(|&t| st.town_active[t]).unwrap();
     let land: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == t0 as i64).collect();
@@ -232,7 +232,7 @@ fn no_settlers_to_a_hungry_port() {
     // port, given a living twice abroad's, in years set by hand
     let P = landfall_params(7, 1750);
     assert!(P.immigration.enabled && P.immigration.shun_hungry);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let st = &mut sim.st;
     let T = st.T_max;
     let port = (0..T).find(|&t| st.town_active[t]).unwrap();
@@ -261,7 +261,7 @@ fn no_settlers_to_a_hungry_port() {
 
 #[test]
 fn the_living_abroad_stands_still_and_then_grows() {
-    let mut P = game_params();
+    let mut P = default_params();
     P.immigration = immigration::ImmigrationParams::game();
     assert_eq!(immigration::abroad(&P, 1750), P.immigration.abroad);
     assert_eq!(immigration::abroad(&P, P.immigration.abroad_from), P.immigration.abroad);

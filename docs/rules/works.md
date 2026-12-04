@@ -1,7 +1,7 @@
 # A life cycle for works
 
 `works.enabled`, in `crates/isostate-core/src/works.rs`. Off under the port,
-on under the game's rules. None of it is in the Python.
+on under the game's rules.
 
 Under the port the island ends the century with four and a half thousand
 works, seven thousand with six families, nearly all of them small, standing on

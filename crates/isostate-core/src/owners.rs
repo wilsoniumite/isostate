@@ -1,4 +1,4 @@
-//! Who is paid for what they put up into a works. Not in the Python
+//! Who is paid for what they put up into a works
 //! (`docs/rules/owners.md`).
 //!
 //! Under the port a works no family owns is paid for out of its town's pool,

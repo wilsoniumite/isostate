@@ -1,8 +1,8 @@
-//! Set up a world and run it. Python: `sim.py`.
+//! Set up a world and run it.
 //!
 //! `run(params)` is the whole history in one call. The same loop is also split
 //! into `start` (world, warm-up and the 1750 baselines), `run_month`, `run_year`
-//! and `finish`, so a game loop or a Python binding can step through it.
+//! and `finish`, so a game loop can step through it.
 
 use crate::content::{Content, default_content, tech_index};
 use crate::econ;
@@ -29,11 +29,7 @@ use crate::world::{World, generate_world, site_context};
 
 /// The initial state: world, towns, the first land allocation and the first firms.
 pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
-    init_state_with(P, C, make_rngs(P.seed))
-}
-
-/// `init_state` with the random streams given (the parity tests replay numpy's draws).
-pub fn init_state_with(P: &Params, C: &Content, mut rng: Rngs) -> (State, Rngs) {
+    let mut rng = make_rngs(P.seed);
     // land: an island made by water, from its own stream, in place of the port's
     let mut world = if P.land.enabled {
         crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land)
@@ -381,7 +377,7 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
 }
 
 /// Traffic wears tracks; busy tracks become roads, roads become turnpikes.
-pub fn update_roads(st: &mut State, _C: &Content, P: &Params, year: i64) {
+pub fn update_roads(st: &mut State, C: &Content, P: &Params, year: i64) {
     let N = st.N;
     let mut traffic = vec![0.0; N];
     for i in 0..st.T_max {
@@ -427,6 +423,7 @@ pub fn update_roads(st: &mut State, _C: &Content, P: &Params, year: i64) {
     // roads (docs/probes/dx-roads.md): from 1750 only a track is worn for nothing;
     // a made road is the parish's and a turnpike a trust's (`roads::yearly`)
     let free = if P.roads.enabled && !st.rd.cell_trust.is_empty() { 1 } else { 3 };
+    let keeping = crate::lorry::keeping(st, C, P, year);
     for c in 0..N {
         let lvl = ((worn[c] >= t1) as u8 + (worn[c] >= t2) as u8 + (worn[c] >= t3) as u8).min(free);
         if lvl > st.road[c] {
@@ -434,8 +431,9 @@ pub fn update_roads(st: &mut State, _C: &Content, P: &Params, year: i64) {
         }
         let quiet = st.road[c] > 0 && worn[c] < 0.2 * thr[st.road[c] as usize];
         st.road_quiet[c] = if quiet { st.road_quiet[c] + 1 } else { 0 };
-        // the lorry (docs/rules/lorry.md): from 1901 a made road or a turnpike is kept
-        if st.road_quiet[c] >= 6 && !crate::lorry::kept(P, year, st.road[c]) {
+        // the lorry (docs/rules/lorry.md): from 1901 (`lorry.keep_from`), or from the
+        // motor vehicle's find (`lorry.from_motor`), a made road or a turnpike is kept
+        if st.road_quiet[c] >= 6 && !crate::lorry::kept(keeping, st.road[c]) {
             st.road[c] -= 1;
             st.road_quiet[c] = 0;
         }
@@ -547,7 +545,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         crate::canals::plan(st, C, P, year, &pbar, events);
         notable_closures(st, C, P, &closed, year, events);
         // the families (if any) act last, on the year's prices; they draw from the
-        // misc stream, which the Python never uses
+        // misc stream, which nothing else uses
         families::yearly(st, C, P, &mut rng.misc, year, events);
     }
 }

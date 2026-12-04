@@ -1,4 +1,4 @@
-//! People (docs/rules/people.md; not in the Python): the population rule has the
+//! People (docs/rules/people.md): the population rule has the
 //! shape its page says, money is conserved and runs are deterministic with the
 //! rules on, no town is founded on a district too small to keep a market, and a
 //! town whose market area is a handful of cells all the same does not run away.
@@ -33,9 +33,9 @@ fn apart(st: &State, a: usize, b: usize) -> f64 {
 }
 
 #[test]
-fn off_by_default_and_on_in_the_game() {
-    assert!(!default_params().people.enabled);
-    assert!(game_params().people.enabled);
+fn on_in_the_game() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert!(default_params().people.enabled && !PeopleParams::default().enabled);
     assert_eq!(PeopleParams::game(), PeopleParams { enabled: true, shelves_go: true, ..PeopleParams::default() });
 }
 
@@ -140,13 +140,13 @@ fn people_conserve_money_and_runs_are_deterministic() {
 
 #[test]
 fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
-    // the same seed to 1765, three ways
-    let mut off = default_params();
+    // the same seed to 1765, three ways, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut off = isostate_core::params::every_rule_off(&default_params());
     off.end_year = Some(1765);
     let mut off_other_numbers = off.clone();
     off_other_numbers.people.growth_top = 0.03;
     off_other_numbers.people.found_saving = 0.001;
-    let on = params(1765);
+    let on = Params { people: params(1765).people, ..off.clone() };
     let run = |P: &Params| sim::run_with(P, default_content(), false, true).unwrap();
     let (a, b, c) = std::thread::scope(|s| {
         let (hb, hc) = (s.spawn(|| run(&off_other_numbers)), s.spawn(|| run(&on)));
@@ -177,7 +177,9 @@ fn with_the_rules_on_the_run_differs_and_with_them_off_it_does_not() {
 /// wage for the year averaging 15.6 times the middle town's.
 #[test]
 fn a_district_that_changes_market_does_not_set_off_the_wage() {
-    let mut P = params(1756);
+    // on the old island, where Kelrigg is, with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let mut P = isostate_core::params::every_rule_off(&params(1756));
+    P.people = params(1756).people;
     P.seed = 7;
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
@@ -225,7 +227,8 @@ fn a_district_that_changes_market_does_not_set_off_the_wage() {
 #[test]
 fn a_town_with_a_tiny_market_area_does_not_run_away() {
     const PLANTED: [i64; 6] = [1770, 1775, 1780, 1785, 1790, 1795];
-    let P = params(1840);
+    // played with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let P = Params { people: params(1840).people, ..isostate_core::params::every_rule_off(&params(1840)) };
     let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     // (town, year planted, cells and people a year ago)
@@ -299,11 +302,11 @@ fn a_town_with_a_tiny_market_area_does_not_run_away() {
 /// district brings (`prices::anchor_follows`), neither happens.
 #[test]
 fn in_company_no_wage_runs_away_or_flips() {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 4;
     P.n_families = 6;
     P.end_year = Some(1800);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     sim.check_money = true;
     let T = sim.st.T_max;
     let (mut flips, mut months) = (0usize, 0usize);

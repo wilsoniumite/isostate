@@ -1,5 +1,5 @@
-//! The hand: edits made to a running island from outside. Not in the Python;
-//! see `docs/designs/sandbox.md`, sections 2 and 6.1.
+//! The hand: edits made to a running island from outside.
+//! See `docs/designs/sandbox.md`, sections 2 and 6.1.
 //!
 //! The sandbox lets whoever is at the window change what the simulation holds
 //! (the money in a town's purses, its people, the rest of a year's crop) and

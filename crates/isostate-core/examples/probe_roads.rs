@@ -10,7 +10,7 @@
 //! - the railway's and the canal's fares, and what tolls would come to;
 //! - with `roads.enabled`, the trusts, the parishes' works and the purses.
 //!
-//!     cargo run --release -p isostate-core --example probe_roads -- [--seeds 1-8] [--rules port|game]
+//!     cargo run --release -p isostate-core --example probe_roads -- [--seeds 1-8] [--rules game]
 //!         [--families N] [--land] [--set NAME=VALUE]...
 //!
 //! The rules default to the game's with six families, which is what the sweep
@@ -208,7 +208,7 @@ fn main() {
     while i < args.len() {
         match args[i].as_str() {
             "--rules" => {
-                rules = Rules::parse(&args[i + 1]).expect("--rules port|game");
+                rules = Rules::parse(&args[i + 1]).expect("--rules game");
                 i += 1;
             }
             "--families" => {

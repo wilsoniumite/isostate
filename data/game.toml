@@ -1,6 +1,6 @@
 # Isolated State: the game's production tree, as an overlay on data/content.toml.
 #
-# content.toml is the Python's file and stays as it is. A game loads it and then lays this file over
+# content.toml holds the first sixteen goods and methods, the content as the Python model had it. A game loads it and then lays this file over
 # it (crates/isostate-core/src/tree.rs; docs/rules/tree.md says what a run of it showed):
 #   - an entry ([[method]], [[sector]], [[tech]], a good, a row of [services.props]) whose name the
 #     content already has changes it key by key: only the keys written here change, and a table
@@ -41,7 +41,7 @@
 # was changed after the tree was first run, the comment says "RUN:" and why.
 #
 # The thresholds (`discover`) are the exception: they are plain numbers of units, right for one
-# island and one set of rules, and they are not set by hand. crates/isostate-core/parity/tree_fit.py
+# island and one set of rules, and they are not set by hand. crates/isostate-core/tools/tree_fit.py
 # fits them to a sweep so that each invention is found, on average, in the year its `target` says
 # (docs/rules/tree.md, "The fitter"). These were fitted in three passes after the mines were merged,
 # which made ore a third cheaper and brought everything on iron and steel some ten years early, and

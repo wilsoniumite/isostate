@@ -1,5 +1,5 @@
 //! Population: growth from living standards, migration toward better wages,
-//! and new towns where work appears far from any market. Python: `people.py`.
+//! and new towns where work appears far from any market.
 
 use crate::content::Content;
 use crate::mat::Mat;

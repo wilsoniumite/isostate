@@ -3,7 +3,7 @@
 Gauges read off the books: what share of the island's income and of its
 spending goes to work, what the plant worn out does to that share, a floor
 under it, the labour inside a machine, what a wage buys of made goods and of
-the land's, and who owns the works and the land. Not in the Python. The
+the land's, and who owns the works and the land. The
 switch is `gauges.enabled`, which needs `accounts.enabled`; the code is
 `gauges.rs`, one marked call each in `sim.rs` (to make ready and at the
 year's end), `observer.rs`, `facts.rs`, `record.rs` and `live.rs`, and one

@@ -1,4 +1,4 @@
-//! The life cycle for works (`docs/rules/works.md`, not in the Python): switched
+//! The life cycle for works (`docs/rules/works.md`): switched
 //! off it is the port (tests/golden.rs holds that to the byte); switched on,
 //! money is conserved, a run is deterministic, works grow where they stand
 //! instead of multiplying, no cell holds more works than it has ground for, a
@@ -40,17 +40,15 @@ fn method(C: &Content, name: &str) -> usize {
 }
 
 #[test]
-fn off_is_the_port_and_on_is_the_game() {
-    assert_eq!(default_params().works, WorksParams::default());
-    assert!(!default_params().works.enabled, "the port has no life cycle");
-    assert!(game_params().works.enabled, "the game has");
+fn on_in_the_game_and_nothing_kept_when_off() {
+    // (until 3 December 2026 this was the port's run, under which it was off)
+    assert!(default_params().works.enabled, "the game has a life cycle");
     // the numbers are the same either way, so --set works.enabled=true measures the game's
     // life cycle; the two mends G and H, the ground by method (I) and the works in
     // the blocks (J) are switches of their own, on in the game alone
     assert_eq!(WorksParams { enabled: false, spread_first: false, keep_order: false, by_method: false, in_blocks: false, ..WorksParams::game() }, WorksParams::default());
-    assert!(game_params().works.spread_first && game_params().works.keep_order && game_params().works.by_method && game_params().works.in_blocks);
-    assert!(!default_params().works.spread_first && !default_params().works.keep_order && !default_params().works.by_method && !default_params().works.in_blocks);
-    // and a port run never fills the state's tables
+    assert!(default_params().works.spread_first && default_params().works.keep_order && default_params().works.by_method && default_params().works.in_blocks);
+    // and a run with it off never fills the state's tables
     let r = sim::run_with(&port(3, 0, 1752), default_content(), false, true).expect("money is conserved");
     assert_eq!(r.state.works_added.rows, 0);
     assert!(r.state.works_lease.is_empty());
@@ -266,7 +264,7 @@ fn the_ground_a_works_takes_is_by_its_method() {
     on.works.by_method = true;
     let mut off = on.clone();
     off.works.by_method = false;
-    let C = tree::content(&game_params(), game_content()).expect("the game's content");
+    let C = tree::content(&default_params(), default_content()).expect("the game's content");
     let (offices, mill) = (method(&C, "offices"), method(&C, "textile_mill"));
     let K = 3.0 * C.m_K0[offices];
 
@@ -333,7 +331,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
     on.works.in_blocks = true;
     let mut off = on.clone();
     off.works.in_blocks = false;
-    let C = tree::content(&game_params(), game_content()).expect("the game's content");
+    let C = tree::content(&default_params(), default_content()).expect("the game's content");
     // by cause: floor work (history's ground a hand at most 65 m²) that is sold where it is made
     let named = |names: &[&str]| names.iter().map(|n| method(&C, n)).collect::<Vec<_>>();
     for m in named(&["services", "emporium", "offices", "care_homes", "steel_frame", "masons", "carpenters", "bricklayers", "contract_builders"]) {
@@ -388,7 +386,7 @@ fn the_works_of_a_street_let_floor_in_the_blocks() {
 #[test]
 fn the_floor_of_a_block_is_let_by_eighths() {
     use isostate_core::squares::{floor_targets, town_split};
-    let P = game_params();
+    let P = default_params();
     // each use its ground in eighths of a square, kept while its ground stays at squares.keep of it
     assert_eq!(floor_targets(&[0.0, 3.4, 16.0, 0.0, 0.6], &[0; 5], &P), [0, 3, 16, 0, 1]);
     assert_eq!(floor_targets(&[0.0, 0.0, 15.0, 0.0, 0.0], &[0, 0, 16, 0, 0], &P), [0, 0, 16, 0, 0], "fifteen of sixteen is kept");
@@ -595,8 +593,13 @@ fn a_family_extends_the_works_it_has() {
         let own: Vec<usize> = alive(st).into_iter().filter(|&f| st.f_owner[f] >= 0).collect();
         (own.len(), own.iter().map(|&f| st.f_K[f]).sum::<f64>())
     };
-    let old = sim::run_with(&port(7, 6, 1799), default_content(), false, true).expect("money is conserved");
-    let new = sim::run_with(&params(7, 6, 1799), default_content(), false, true).expect("money is conserved");
+    // played with the chronicle off, which puts the extensions in the year's summary
+    let quiet = |mut P: Params| {
+        P.chronicle = Default::default();
+        P
+    };
+    let old = sim::run_with(&quiet(port(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
+    let new = sim::run_with(&quiet(params(7, 6, 1799)), default_content(), false, true).expect("money is conserved");
     let ((n_old, _), (n_new, K_new)) = (count(&old.state), count(&new.state));
     assert!(n_new > 0 && K_new > 0.0, "families have works");
     assert!(3 * n_new < n_old, "and far fewer of them: {n_new} against the port's {n_old}");
@@ -663,7 +666,7 @@ fn a_works_is_numbered_among_the_works_of_its_own_name() {
     let f1 = (0..s.st.F_count).rev().find(|&f| s.st.f_name[f] == first).unwrap();
     s.st.f_alive[f1] = false;
     assert_eq!(found(&mut s, cells[2]), format!("{first} No. 2"));
-    // and the port's count, which is the Python's, takes the other in
+    // and the port's count takes the other in
     let both = [format!("{first}s"), first.clone()];
     assert_eq!((names::works_of_name(&both, &first), both.iter().filter(|n| n.starts_with(&first)).count()), (1, 2));
 }
@@ -688,9 +691,9 @@ fn the_works_of_1749_stand_on_cells_of_their_own() {
     // G. Played under the game's rules on islands 1, 4 and 7 as `init_state` makes
     // them: the world and the works of 1749, before the warm-up. Only
     // works.spread_first is moved; no other rule of the game acts before the warm-up.
-    let C = game_content();
+    let C = default_content();
     for seed in [1, 4, 7] {
-        let mut P = game_params();
+        let mut P = default_params();
         P.seed = seed;
         P.works.spread_first = true;
         let (on, _) = init_state(&P, &C);
@@ -713,12 +716,12 @@ fn the_works_of_1749_stand_on_cells_of_their_own() {
 fn a_works_pays_for_its_order_before_its_owners() {
     // H. Played under the game's rules on island 7 with no families, in the first
     // month of 1750, on two copies of one island that differ only in works.keep_order.
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 0;
     P.end_year = Some(1750);
     P.works.keep_order = true;
-    let mut on = sim::start(&P, game_content());
+    let mut on = sim::start(&P, default_content());
     let C = on.content.clone();
     let f = (0..on.st.F_count)
         .find(|&f| on.st.f_alive[f] && on.st.f_K[f] > 0.0 && on.st.f_order_K[f] == 0.0 && on.st.f_owner.get(f).is_none_or(|&o| o < 0))

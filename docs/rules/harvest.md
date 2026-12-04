@@ -5,8 +5,7 @@ moves all the same, but only because the price rule has a swing of its own
 (`docs/probes/dx-cycles.md`), and once that is cured (`prices.md`) grain goes
 flat: its price changes by under three per cent a year and a downturn comes
 twice in a century and a half. With `harvest.enabled` the land gives a little
-more or less each year than anyone planned for, the way it does. None of it is
-in the Python.
+more or less each year than anyone planned for, the way it does.
 
 Everything is off by default. With `harvest.enabled = false` nothing is drawn,
 kept, told or written, and a run is byte for byte the port's

@@ -1,5 +1,5 @@
-//! An island that can last three centuries (not in the Python;
-//! `docs/rules/longrun.md`).
+//! An island that can last three centuries
+//! (`docs/rules/longrun.md`).
 //!
 //! A handful of the port's constants are sums of money fixed in 1750's prices:
 //! the price ceiling and floor of every good (40 and 0.05 times its base
@@ -271,7 +271,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params) {
     }
     let p: Vec<f64> = lr.acc_p.iter().map(|v| v / 12.0).collect();
     let q: Vec<f64> = lr.acc_q.iter().map(|v| v / 12.0).collect();
-    lr.chain *= crate::engel::fisher_from(C.G_base, &lr.base_p, &lr.base_q, &p, &q);
+    lr.chain *= crate::engel::fisher(&lr.base_p, &lr.base_q, &p, &q);
     lr.base_p = p;
     lr.base_q = q;
     let w = lr.acc_w / 12.0 / lr.wage0.max(1e-12);

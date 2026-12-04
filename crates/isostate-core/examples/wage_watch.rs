@@ -40,7 +40,7 @@ struct Watch {
 }
 
 fn watch(P: &Params, game: bool) -> Watch {
-    let mut sim = sim::start(P, if game { game_content() } else { default_content() });
+    let mut sim = sim::start(P, if game { default_content() } else { default_content() });
     sim.check_money = true;
     let T = sim.st.T_max;
     let mut w = Watch { least: (f64::INFINITY, String::new()), ..Watch::default() };
@@ -109,7 +109,7 @@ fn main() {
     let on = plain.get(1).map(|s| s.as_str() != "off").unwrap_or(true);
     let first: u64 = plain.get(2).map(|s| s.parse().expect("the first seed")).unwrap_or(1);
     let last: u64 = plain.get(3).map(|s| s.parse().expect("the last seed")).unwrap_or(16);
-    let mut base = if game { game_params() } else { default_params() };
+    let mut base = if game { default_params() } else { default_params() };
     base.n_families = families;
     base.people.enabled = on;
     // a bare NAME is one of people's numbers; MECHANISM.NAME is another mechanism's

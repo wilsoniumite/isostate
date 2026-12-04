@@ -72,7 +72,7 @@ fn snap(st: &state::State, C: &content::Content, t: usize) -> serde_json::Value 
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = a[0].parse().unwrap();
     P.n_families = 6;
     P.end_year = Some(2050);
@@ -104,7 +104,7 @@ fn main() {
     let mut fy = std::fs::File::create(format!("{out}.years.jsonl")).unwrap();
     let mut fr = std::fs::File::create(format!("{out}.rises.jsonl")).unwrap();
     let t0 = std::time::Instant::now();
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let mut g = facts::Gathered::default();
     let T = sim.st.T_max;
     let grain = sim.content.gi("grain");

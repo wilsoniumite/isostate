@@ -1,4 +1,4 @@
-//! The traffic record (not in the Python; see docs/rules/traffic.md): what
+//! The traffic record (see docs/rules/traffic.md): what
 //! each way carries, kept a year at a time. It only watches.
 //!
 //! Each year `sim::update_roads` lays the year's carting on the cheapest paths

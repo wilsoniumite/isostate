@@ -1,14 +1,22 @@
 # Goods that begin later: a new good that leaves the played century alone
 
-Not in the Python, and not a mechanism with a switch: a rule of the content, and of how a sum over the
-goods is taken, that holds under both sets of rules. Since 26 November 2026 a good may say when it
-begins, a year or the idea it comes with, and a good that says so moves nothing of a run while
-nothing of it is made, bought or held. It is what the car and care wait on: the next goods are goods
-after 1900, and until now any new good rewrote the century every golden hash, standing fact and
-calibration stands on. The code is `content.rs` (`Begins`, `G_base`, `sum_goods`), `util.rs`
-(`pairwise_sum_from`) and the sums named below; the proof is `tests/new_good.rs`.
+Not a mechanism with a switch: a rule of the content, and of how a sum over the
+goods is taken. Since 26 November 2026 a good may say when it begins, a year or the idea it comes
+with, and a good that says so moves nothing of a run while nothing of it is made, bought or held. It
+is what the car and care wait on: the next goods are goods after 1900, and until then any new good
+rewrote the century every golden hash, standing fact and calibration stands on. The code is
+`content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`) and the sums named below; the proof
+is `tests/new_good.rs`.
 
-With today's content nothing moves: both golden files hold untouched.
+**Since 3 December 2026: one plain order.** The sums below were mended on 26 November by keeping the
+goods of the start in numpy's pairwise order, as the port had always added them, and adding each later
+good after them (`G_base`, `M_base`, `pairwise_sum_from`). When the port's rules went (the clean-out's
+piece b), that order went with them: every sum over the goods and over the methods is now taken in the
+goods' or the methods' own order, one term at a time (`util::sum_in_order`). A term that is nothing
+leaves such a sum as it was wherever it stands, so a good added later moves no sum while it is nothing,
+with no list of the goods of the start to keep; the families' typical good is still the median of the
+goods with no `begins`, as it was. The goods and methods stand in the file's order. The change
+moved every golden hash once, on purpose. What follows is the account of 26 November.
 
 ## What was wrong
 
@@ -61,11 +69,11 @@ nothing added after it.
 
 ## How to add a good after 1900
 
-A good is listed in `data/game.toml` with `begins`, a year or the name of the method or invention it
+A good is listed in `data/content.toml` with `begins`, a year or the name of the method or invention it
 comes with, and a method that makes it:
 
 ```toml
-  { name = "motor_vehicles", label = "Motor vehicles", weight = 1.0, price = 40.0, color = "#7a3b2e", decay = 0.003, stock0 = 0.0, opens_dear = true, begins = "motor_works", stage = 6 },
+  { name = "motor_vehicles", label = "Motor vehicles", weight = 1.0, price = 40.0, color = "#7a3b2e", decay = 0.003, stock0 = 0.0, opens_dear = true, begins = "motor_works" },
 
 [[method]]
 name = "motor_works"
@@ -74,9 +82,8 @@ found_after = 1905
 # ... inputs, labor, capital, K0, discover, as for any method of the tree
 ```
 
-That is all. A good with `begins` goes after every good without it, whatever the file's order, and its
-methods after the other methods; it is counted out of `G_base`, so nothing sums it among the goods of
-the start. Care, which no method of the start makes, is the same with `begins = 1901` or the idea that
+That is all. Since 3 December 2026 the good and its methods may stand anywhere in the file: no sum is
+moved by a term that is nothing, and the families' median reads only the goods with no `begins`. Care, which no method of the start makes, is the same with `begins = 1901` or the idea that
 brings it. What the good does once it has begun is the builder's to show, as for any rule: its
 households' props, its uses, its sweep and its page.
 

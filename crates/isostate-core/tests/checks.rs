@@ -4,19 +4,19 @@
 //! drift is too large" lets it through. Each case here plants one where a check
 //! looks and sees the check refuse it, saying where it was.
 //!
-//! Played under the port's rules, with the books switched on where they are read:
-//! the checks are the same under either set of rules, and nothing here depends on
-//! an island's history beyond its first year.
+//! Played under the game's rules, with the books switched on only where they
+//! are read: nothing here depends on an island's history beyond its first year.
+//! (Played under the port's rules until 3 December 2026.)
 #![allow(non_snake_case)]
 
 use isostate_core::*;
 
 fn started(books: bool) -> sim::Sim {
-    let mut P = Rules::Port.params();
+    let mut P = Rules::Game.params();
     P.seed = 3;
     P.end_year = Some(1751);
     P.accounts.enabled = books;
-    sim::start(&P, Rules::Port.content())
+    sim::start(&P, Rules::Game.content())
 }
 
 /// A town that is on the map in 1750.

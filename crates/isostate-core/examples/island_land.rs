@@ -17,7 +17,7 @@
 #![allow(non_snake_case)]
 use isostate_core::island::{Island, SETTINGS};
 use isostate_core::landcells::{generate_land, land_alone, sketch_land};
-use isostate_core::params::game_params;
+use isostate_core::params::default_params;
 use isostate_core::world::MOUNTAINS;
 
 fn timed<T>(f: impl FnOnce() -> T) -> (T, f64, f64) {
@@ -40,7 +40,7 @@ fn main() {
     }
     println!("island {seed}: settings | alone s (cpu) | sketch s (cpu) | land mountains rivers navigable lakes coal fertile towns | sketch: same land/sea, rivers kept");
     for words in &asked {
-        let mut P = game_params();
+        let mut P = default_params();
         P.seed = seed;
         Island::parse(words).and_then(|i| i.set(&mut P)).unwrap();
         let L = P.land.clone();

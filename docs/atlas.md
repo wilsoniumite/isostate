@@ -19,7 +19,7 @@ the page's own drawing code in `crates/isostate-core/src/atlas_page.html`;
 ## The first plate: the making
 
 ```text
-isostate-core atlas making --out DIR [--seeds 1-8] [--rules port|game] [--families N] [--end-year Y]
+isostate-core atlas making --out DIR [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
                            [--set NAME=VALUE]... [--step 10] [--no-towns] [--jobs N] [--quiet]
 isostate-core atlas making --from DIR [--out DIR2]
 ```
@@ -216,7 +216,7 @@ and 640 lines.
 ## The third plate: the ideas
 
 ```text
-isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules port|game] [--families N] [--end-year Y]
+isostate-core atlas ideas --out DIR [--seeds 1-16] [--rules game] [--families N] [--end-year Y]
                           [--set NAME=VALUE]... [--pin NAME@YEAR]... [--hold NAME@YEAR]... [--edits FILE.json]
                           [--against DIR0] [--jobs N] [--quiet]
 isostate-core atlas ideas --from DIR [--out DIR2] [--against DIR0]

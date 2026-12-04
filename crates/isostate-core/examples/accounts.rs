@@ -2,7 +2,7 @@
 //! income shares at the fifty-year marks, the books' own checks, what they cost
 //! in time, and one town's books for one good as a worked example.
 //!
-//!     cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules port|game]
+//!     cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules game]
 //!         [--families N] [--end-year Y] [--good iron] [--year 1850] [--town NAME_OR_INDEX]
 //!         [--works] [--island] [--years] [--no-works-books]
 //!
@@ -24,7 +24,7 @@ fn run(P: &Params, rules: Rules) -> (RunResult, f64) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (mut seeds, mut rules, mut families, mut end_year) = (vec![1u64, 2, 3, 4, 5, 6, 7, 8], Rules::Port, 6usize, None);
+    let (mut seeds, mut rules, mut families, mut end_year) = (vec![1u64, 2, 3, 4, 5, 6, 7, 8], Rules::Game, 6usize, None);
     let (mut good, mut year, mut town, mut show_works, mut show_island, mut show_years) = (String::from("iron"), 1850i64, None::<String>, false, false, false);
     let mut i = 0;
     while i < args.len() {

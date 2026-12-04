@@ -1,7 +1,7 @@
 # Town ground that is kept
 
 `towns.enabled`, in `crates/isostate-core/src/towns.rs`. Off under the port,
-on under the game's rules. None of it is in the Python. It builds on the life
+on under the game's rules. It builds on the life
 cycle for works ([works.md](works.md)) and is measured here with that on.
 
 Under the port a town has no ground of its own. Every year it is given as

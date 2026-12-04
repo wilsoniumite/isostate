@@ -117,18 +117,20 @@ fn a_good_that_spoils_carries_no_markup() {
     assert!(P.prices.no_spoil_markup, "the game's merchants");
     let s = run_to(&P, 1751);
     let C = &s.content;
+    // each good's loss a month, the content's where it says (the tree's goods) and P.decay's
+    let decay = isostate_core::tree::decay(C, &P);
     let t = 0;
     let mark = |P: &Params, g: usize, gap: f64| -> (f64, f64) {
         let mut st = s.st.clone();
         st.price_anchor[(t, g)] = 6.0;
         st.price[(t, g)] = 6.0;
         let (lo, hi) = (P.price_floor * C.base_price[g], P.price_ceiling * C.base_price[g]);
-        prices::mark(&mut st, P, t, g, gap, 0.0, lo, hi, P.decay[g]);
+        prices::mark(&mut st, P, t, g, gap, 0.0, lo, hi, decay[g]);
         (st.price_anchor[(t, g)], st.price[(t, g)])
     };
-    // which goods spoil, under the game's content: services alone
-    let spoil: Vec<&str> = (0..C.G).filter(|&g| P.decay[g] > prices::SPOILS).map(|g| C.good_name[g].as_str()).collect();
-    assert_eq!(spoil, ["services"]);
+    // which goods spoil, under the game's content: services among them, iron not
+    let spoil: Vec<&str> = (0..C.G).filter(|&g| decay[g] > prices::SPOILS).map(|g| C.good_name[g].as_str()).collect();
+    assert!(spoil.contains(&"services") && !spoil.contains(&"iron"), "{spoil:?}");
     let (services, iron) = (C.gi("services"), C.gi("iron"));
     // (gaps small enough that the month's step of at most 12 per cent does not bind)
     for gap in [0.2, -0.2] {
@@ -148,7 +150,8 @@ fn a_good_that_spoils_carries_no_markup() {
 
 #[test]
 fn a_new_town_takes_its_mother_towns_anchors() {
-    let P = params(3, 1752, PriceParams::game());
+    // the merchants' prices with every other rule off (`params::every_rule_off`), as under the port's rules until 3 December 2026
+    let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1752, PriceParams::game())); P.prices = PriceParams::game(); P };
     let s = run_to(&P, 1750);
     let (C, mut st) = (s.content.clone(), s.st);
     let n = (0..st.T_max).find(|&t| !st.town_active[t]).expect("room for a town");
@@ -168,7 +171,7 @@ fn a_new_town_takes_its_mother_towns_anchors() {
     prices::found_town(&mut st, &C, &P, n, 0, site);
     assert!((0..G).all(|g| st.price_anchor[(n, g)] == st.price_anchor[(0, g)]));
     for g in 0..G {
-        let net = st.pexp[(0, g)] - P.freight * C.weight[g] * st.dcatch[site];
+        let net = st.pexp[(0, g)] - isostate_core::longrun::freight(&st, &P) * C.weight[g] * st.dcatch[site];
         assert_eq!(st.pexp[(n, g)], net.max(P.price_floor * C.base_price[g]), "{}", C.good_name[g]);
         assert!(st.pexp[(n, g)] > 0.0);
     }
@@ -188,7 +191,10 @@ fn a_new_town_takes_its_mother_towns_anchors() {
 /// goods' base prices, as every empty slot's is from the first month.
 #[test]
 fn a_town_founded_in_a_run_starts_from_another_towns_anchors() {
-    let P = params(3, 1770, PriceParams::game());
+    // the merchants' prices alone, every other rule off (`params::every_rule_off`, the
+    // port's rules until 3 December 2026): the towns founded here go by the founding
+    // rule that reads `prices::found_town`
+    let P = { let mut P = isostate_core::params::every_rule_off(&params(3, 1770, PriceParams::game())); P.prices = PriceParams::game(); P };
     let mut s = sim::start(&P, default_content());
     let G = s.st.price.cols;
     loop {
@@ -314,7 +320,7 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
 /// the game's.
 #[test]
 fn the_brake_moves_with_the_two_numbers_it_leans_on() {
-    let game = isostate_core::game_params();
+    let game = isostate_core::default_params();
     // the game's brake is full on well above both
     assert!((prices::brake_floor(&game) - 1.0 / 0.3).abs() < 1e-12, "the floor is 1 / trade_cap at the game's numbers");
     assert!(game.prices.glut_stop_months > prices::brake_floor(&game));
@@ -339,7 +345,9 @@ fn the_brake_moves_with_the_two_numbers_it_leans_on() {
     assert!(moved.prices.glut_stop_months > prices::brake_floor(&moved));
     // with the brake off, or the merchants' prices off, there is nothing to hold
     game.with_json_overrides(r#"{"trade_cap": 0.125, "prices": {"glut_months": 0}}"#).expect("no brake");
-    default_params().with_json_overrides(r#"{"trade_cap": 0.125}"#).expect("the port has no brake");
+    let mut off = default_params();
+    off.prices = PriceParams::default();
+    off.with_json_overrides(r#"{"trade_cap": 0.125}"#).expect("with the merchants' prices off there is no brake");
     // a file says which file it was
     let dir = std::env::temp_dir().join(format!("isostate-prices-brake-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

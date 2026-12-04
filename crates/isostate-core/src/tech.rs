@@ -1,5 +1,4 @@
 //! Knowledge: discovery from use, diffusion between towns, learning by doing.
-//! Python: `tech.py`.
 //!
 //! Nothing is unlocked by a tree. A method becomes discoverable once the economy
 //! has handled enough of the goods it combines (Weitzman-style recombination),
@@ -27,7 +26,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             continue;
         }
         // an idea a machine for tasks waits on (the tending machines,
-        // docs/rules/tending.md; not in the Python) is sought only while a use
+        // docs/rules/tending.md) is sought only while a use
         // that names it may be found, and draws its year's numbers afresh from
         // the seed, its name and the year, so that the tree's own stream, and
         // every other idea's find, stand as they were
@@ -35,7 +34,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if own && !crate::tasks::idea_sought(C, P, t) {
             continue;
         }
-        // care's method (docs/rules/care.md; not in the Python) likewise: sought
+        // care's method (docs/rules/care.md) likewise: sought
         // only while its rule is on, with draws of its own
         let care = crate::care::is_idea(C, t);
         if care && !crate::care::sought(P) {
@@ -49,9 +48,9 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         } else {
             &mut *tech_rng
         };
-        // a pin by hand (edits::Pin; not in the Python): held back, or found in
+        // a pin by hand (edits::Pin): held back, or found in
         // its year with no draw of its own. A run with no edits has no pins,
-        // and then this is the Python's loop, draw for draw
+        // and then this is the port's loop, draw for draw
         let pinned = if st.by_hand.pins.is_empty() { Pinned::Free } else { crate::edits::pin_says(st, crate::edits::Idea::Tech(t), year) };
         // nothing is sought before the year the content says (the overlay's
         // `found_after`; never in the port's content), and managed woodland only
@@ -122,10 +121,10 @@ pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
     diffusion_with(st, C, P, None);
 }
 
-/// The spreading of ideas with what the sea brings (abroad, docs/rules/abroad.md;
-/// not in the Python): each port has abroad as one more neighbour, its weight
-/// shared out with the towns' own, and an idea abroad knows counts as found.
-/// With no sea it is the Python's spreading, to the bit.
+/// The spreading of ideas with what the sea brings (abroad, docs/rules/abroad.md):
+/// each port has abroad as one more neighbour, its weight shared out with the
+/// towns' own, and an idea abroad knows counts as found. With no sea it is the
+/// spreading without abroad, to the bit.
 pub fn diffusion_with(st: &mut State, C: &Content, P: &Params, sea: Option<&crate::abroad::Sea>) {
     let T = st.T_max;
     let act = &st.town_active;

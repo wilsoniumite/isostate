@@ -1,15 +1,15 @@
-//! Command line: run a scenario and save it. Python: `cli.py`.
+//! Command line: run a scenario and save it.
 //!
 //! ```text
 //! isostate-core run --seed 7 --regime landlords --out runs/landlords [--end-year 1800] [--lite]
 //! ```
 //!
-//! writes run.bin, series_monthly.csv, events.json and params.json like
-//! `python -m isostate run`. Embedding runs into the HTML viewer stays in Python:
-//! `python3 -m isostate html runs/landlords --out dist/x.html` reads the run.bin.
+//! writes run.bin, series_monthly.csv, events.json and params.json; the viewer
+//! plays run.bin back (`cargo run -p isostate-viewer -- runs/landlords/run.bin`).
 //!
-//! `--rules port` (the default) runs the port of the Python; `--rules game` runs
-//! the rules a live game is played under (`params::game_params`).
+//! A run is played under the game's rules (`params::default_params`), the
+//! only rules since 3 December 2026; `--rules game` is still taken and changes
+//! nothing.
 //!
 //! `--edits FILE` plays the run with a list of edits by hand, each carried out
 //! before its month (`edits::run_with`; docs/designs/sandbox.md, section 6.3),
@@ -46,7 +46,7 @@ pub fn python_json_pretty(v: &serde_json::Value) -> String {
     ensure_ascii(&String::from_utf8(buf).expect("utf8"))
 }
 
-/// The monthly series as Python's csv writer leaves them (CRLF line ends, `%.6g`).
+/// The monthly series with CRLF line ends and numbers as `%.6g` writes them.
 pub fn series_csv(result: &RunResult) -> String {
     let s = &result.state.series;
     let y0 = result.content.start_year;
@@ -92,7 +92,7 @@ pub fn run_scenario(P: &Params, content: Content, out: &Path, progress: bool, li
     Ok(result)
 }
 
-const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules port|game] [--regime landlords|commons] [--end-year Y]
+const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game] [--regime landlords|commons] [--end-year Y]
                          [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
                          [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
                          (the island's settings: hills, rain, wander, lakes, coal, ore, stone, clay, woods, people,
@@ -115,9 +115,14 @@ pub fn read_edits(path: &Path) -> Result<Vec<crate::edits::Dated>, String> {
     serde_json::from_str(&text).map_err(|e| format!("--edits {}: not a list of edits: {e}", path.display()))
 }
 
-/// `--rules port|game`.
+/// `--rules game`: the only rules, so the option changes nothing. The port's
+/// rules, the Python model's that the game was laid over, went on 3 December
+/// 2026, and asking for them is refused in a sentence that says so.
 pub fn parse_rules(v: &str) -> Result<Rules, String> {
-    Rules::parse(v).ok_or_else(|| format!("--rules: {v:?} is not port or game"))
+    match v {
+        "port" => Err("--rules: the port's rules are gone since 3 December 2026; the game's are the only rules, and a rule is turned off with --set".to_string()),
+        _ => Rules::parse(v).ok_or_else(|| format!("--rules: {v:?} is not game, the only rules")),
+    }
 }
 
 /// A run that ends before it starts has no years in it: `sim::start` would ask
@@ -149,7 +154,7 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
         }
     }
     let mut seed: Option<u64> = None;
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut regime: Option<RentRegime> = None;
     let mut out: Option<PathBuf> = None;
     let mut end_year: Option<i64> = None;

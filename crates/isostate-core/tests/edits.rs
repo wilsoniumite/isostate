@@ -1,4 +1,4 @@
-//! Edits by hand (not in the Python; docs/designs/sandbox.md, section 6.1).
+//! Edits by hand (docs/designs/sandbox.md, section 6.1).
 //! An edit is one more order in a game's log, carried out between two months:
 //! a session with edits saved and loaded comes back the same to the last digit;
 //! money made by hand is booked where the money check reads it; a failed
@@ -200,14 +200,15 @@ fn a_refused_edit_leaves_no_trace() {
             assert_eq!(g.sim.events.len(), news);
         }
     }
-    // a harvest under rules with no weather
-    let mut port = Game::under(Rules::Port, 7, 6, 0);
-    let check = save::check(&port.sim);
-    let why = port.give(by_hand(Edit::Harvest { town: None, factor: 0.9 })).unwrap_err();
-    eprintln!("under the port's rules: {why}");
+    // a harvest with the weather switched off (until 3 December 2026, under the port's rules)
+    let mut dry = Game::under(Rules::Game, 7, 6, 0);
+    dry.sim.params.harvest = Default::default();
+    let check = save::check(&dry.sim);
+    let why = dry.give(by_hand(Edit::Harvest { town: None, factor: 0.9 })).unwrap_err();
+    eprintln!("with no weather: {why}");
     assert!(why.contains("no weather"));
-    assert_eq!(save::check(&port.sim), check);
-    assert!(port.orders.is_empty());
+    assert_eq!(save::check(&dry.sim), check);
+    assert!(dry.orders.is_empty());
 }
 
 #[test]
@@ -449,14 +450,16 @@ fn a_new_edit_refused_leaves_no_trace() {
             assert_eq!(g.sim.st.pp_found_next, next);
         }
     }
-    // a town by hand under rules with no founding rule of the game's
-    let mut port = Game::under(Rules::Port, 7, 6, 0);
-    let st = &port.sim.st;
+    // a town by hand with the people's founding rule switched off (until 3
+    // December 2026, under the port's rules)
+    let mut still = Game::under(Rules::Game, 7, 6, 0);
+    still.sim.params.people.enabled = false;
+    let st = &still.sim.st;
     let cell = (0..st.N).find(|&c| st.world.land[c] && st.catch[c] >= 0 && !st.town_node.contains(&c)).unwrap();
-    let why = port.give(by_hand(Edit::FoundTown { cell })).unwrap_err();
-    eprintln!("under the port's rules: {why}");
+    let why = still.give(by_hand(Edit::FoundTown { cell })).unwrap_err();
+    eprintln!("with the people's rule off: {why}");
     assert!(why.contains("people.enabled"));
-    assert!(port.orders.is_empty());
+    assert!(still.orders.is_empty());
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! The railway's handling, and a road worn by its own traffic. Not in the
-//! Python (`docs/rules/haulage.md`).
+//! The railway's handling, and a road worn by its own traffic
+//! (`docs/rules/haulage.md`).
 //!
 //! Two mends of the ways after 1900, so that the lorry can take the short
 //! hauls, each behind a switch of its own:
@@ -35,29 +35,37 @@ use crate::transport as tr;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HaulageParams {
-    /// From `FROM` the railway is a layer of its own in the cost graph, and a
-    /// load pays `station` to be put on a train and again to be taken off.
+    /// From `handling_from` the railway is a layer of its own in the cost
+    /// graph, and a load pays `station` to be put on a train and again to be
+    /// taken off.
     pub handling: bool,
-    /// From `FROM` a road is worn by the weight that goes over it by road alone.
+    /// From `wear_from` a road is worn by the weight that goes over it by road alone.
     pub wear: bool,
+    /// The first year at whose close the cost graph has the station (not read
+    /// under carriage in hands, which lays the charge on a train's edges alone).
+    pub handling_from: i64,
+    /// The first year at whose close the roads are worn by their own traffic.
+    pub wear_from: i64,
 }
 
 impl Default for HaulageParams {
     /// Off: what the port runs with.
     fn default() -> HaulageParams {
-        HaulageParams { handling: false, wear: false }
+        HaulageParams { handling: false, wear: false, handling_from: FROM, wear_from: FROM }
     }
 }
 
 impl HaulageParams {
     /// The game's: both on.
     pub fn game() -> HaulageParams {
-        HaulageParams { handling: true, wear: true }
+        HaulageParams { handling: true, wear: true, ..HaulageParams::default() }
     }
 }
 
-/// The first year at whose close the cost graph has the station and the roads
-/// are worn by their own traffic.
+/// The year both begin in unless set otherwise (`handling_from`, `wear_from`):
+/// the first year at whose close the cost graph has the station and the roads
+/// are worn by their own traffic, so that 1750 to 1900 stood as it was while
+/// the run to 2050 was built (docs/rules/haulage.md, "The years").
 pub const FROM: i64 = 1901;
 
 /// What it costs, in the cost graph's units, to put a load on a train, and
@@ -87,7 +95,7 @@ pub fn year(st: &mut State, year: i64) {
 pub fn on(st: &State, P: &Params) -> bool {
     // carriage in hands (docs/rules/carriage.md): the charge is laid only on a
     // train's edges, so it needs no year of its own
-    P.haulage.handling && (P.carriage.in_hands || st.hl.year >= FROM)
+    P.haulage.handling && (P.carriage.in_hands || st.hl.year >= P.haulage.handling_from)
 }
 
 /// The year's cost graph (`land::update_transport`): the port's, or from 1901
@@ -214,7 +222,7 @@ pub(crate) fn step(st: &State, water: &mut Water, rails: &mut Rails, i: usize, p
 /// same. None when the roads are worn by `traffic` as they always were.
 pub fn wear(st: &State, P: &Params, year: i64, traffic: &mut [f64]) -> Option<Vec<f64>> {
     let trains = st.graph.has_train() && !st.hl.by.is_empty();
-    let worn = P.haulage.wear && year >= FROM;
+    let worn = P.haulage.wear && year >= P.haulage.wear_from;
     if !trains && !worn {
         return None;
     }

@@ -2,7 +2,7 @@
 
 **On under the game's rules since 27 November 2026; off under the port's. Read by no rule: the economy, the books and the news are the same to the bit with it on or off.** What moves with it is where the squares stand ([squares.md](squares.md)), which now face the kept courses, and the record, which carries a log of the ways and of the order each works took its squares in.
 
-The code is `courses.rs`, with two hooks in `sim.rs` marked "courses": `courses::open` as the run opens (in `start_from`, just before `squares::open`) and `courses::close_year` at each year's end (in `end_year`, just before `squares::close_year`). The state is `State::wc`. The record keeps the log in `record.rs` (`courses_snapshot`; the arrays `way_first` and `way_log`), the live year in `live.rs` (`LiveYear::ways`). Not in the Python.
+The code is `courses.rs`, with two hooks in `sim.rs` marked "courses": `courses::open` as the run opens (in `start_from`, just before `squares::open`) and `courses::close_year` at each year's end (in `end_year`, just before `squares::close_year`). The state is `State::wc`. The record keeps the log in `record.rs` (`courses_snapshot`; the arrays `way_first` and `way_log`), the live year in `live.rs` (`LiveYear::ways`).
 
 ## Why
 

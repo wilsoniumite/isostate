@@ -1,5 +1,5 @@
 //! The hands that come with a district (`people.carry_hands`; docs/rules/people.md,
-//! "The hands that come with a district"; not in the Python). In the first month
+//! "The hands that come with a district"). In the first month
 //! after the year's turn a town that took a district counts as hands for hire at
 //! least the hands its land and its works carry into the month. These tests hold
 //! that the switch is off on both starts and not written out, that the rule
@@ -15,15 +15,15 @@ use isostate_core::*;
 #[test]
 fn off_on_both_starts_and_not_written_out() {
     assert!(!default_params().people.carry_hands);
-    assert!(!game_params().people.carry_hands);
-    let mut P = game_params();
+    assert!(!default_params().people.carry_hands);
+    let mut P = default_params();
     landfall::set_start(&mut P, "landfall").unwrap();
     assert!(!P.people.carry_hands, "landfall leaves the year's turn as it was");
-    for P in [default_params(), game_params()] {
+    for P in [default_params(), default_params()] {
         let j = serde_json::to_string(&P).unwrap();
         assert!(!j.contains("carry_hands"), "the parameters name the switch while it is off");
     }
-    let mut P = game_params();
+    let mut P = default_params();
     P.people.carry_hands = true;
     assert!(serde_json::to_string(&P).unwrap().contains("\"carry_hands\":true"));
 }
@@ -45,12 +45,12 @@ fn carried(st: &State) -> Vec<f64> {
 /// The island of seed 3 played to the end of 1760 under the game's rules with
 /// six families (`people.carry_hands` as given), ready for 1761's January.
 fn island(carry: bool) -> sim::Sim {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1801);
     P.people.carry_hands = carry;
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     while sim.year <= 1760 {
         for m in 0..12 {
             sim::run_month(&mut sim, m).expect("the month runs");

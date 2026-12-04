@@ -1,5 +1,5 @@
 //! Fewer children as a town's townsfolk live better, and less crowding once
-//! drains come with income (not in the Python; docs/rules/transition.md). With
+//! drains come with income (docs/rules/transition.md). With
 //! the switch off the golden test (tests/golden.rs) covers that the port did
 //! not move.
 //!
@@ -15,7 +15,7 @@ use isostate_core::transition::{self, TransitionParams};
 use isostate_core::*;
 
 fn params(seed: u64, on: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = seed;
     P.n_families = 0;
     P.people.enabled = true;
@@ -24,14 +24,16 @@ fn params(seed: u64, on: bool) -> Params {
 }
 
 #[test]
-fn the_switch_is_off_under_the_port_and_on_in_the_game() {
-    let (port, game) = (default_params(), game_params());
-    assert_eq!(port.transition, TransitionParams::default());
+fn the_switch_is_on_in_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    let game = default_params();
+    let mut port = default_params();
+    port.transition = TransitionParams::default();
     assert!(!port.transition.enabled && game.transition.enabled);
     let t = &game.transition;
     assert_eq!((t.lag_years, t.z_half, t.z_power, t.floor, t.clean_from, t.clean_span), (25.0, 4.5, 4.0, 0.04, 4.0, 6.0));
     assert_eq!(TransitionParams::default().z_half, 4.0);
-    // a port run's params.json does not mention it
+    // off, params.json does not mention it
     assert!(!serde_json::to_string(&port).unwrap().contains("\"transition\""));
 }
 
@@ -117,7 +119,7 @@ fn a_district_brings_its_measure_and_a_new_town_is_what_came() {
 fn island_7_keeps_a_sound_measure_in_every_town() {
     let mut P = params(7, true);
     P.end_year = Some(1820);
-    let mut sim = sim::start(&P, game_content());
+    let mut sim = sim::start(&P, default_content());
     let mut most_y: f64 = 0.0;
     let mut years = 0;
     while sim.year <= sim.end_year {
@@ -151,7 +153,7 @@ fn island_7_keeps_a_sound_measure_in_every_town() {
 
 /// A run's facts, gathered as the sweep gathers them.
 fn facts_of(P: &Params) -> facts::Facts {
-    let mut s = sim::start(P, game_content());
+    let mut s = sim::start(P, default_content());
     let mut g = facts::Gathered::default();
     while s.year <= s.end_year {
         facts::run_year_noting(&mut s, &mut g).expect("money is conserved every month");
@@ -177,7 +179,7 @@ fn off_is_the_game_without_it() {
     let mut b = a.clone();
     b.transition = TransitionParams { enabled: false, lag_years: 2.0, z_half: 0.5, z_power: 1.0, floor: 0.9, clean_from: 0.0, clean_span: 0.1 };
     let play = |P: &Params| {
-        let mut sim = sim::start(P, game_content());
+        let mut sim = sim::start(P, default_content());
         while sim.year <= sim.end_year {
             sim::run_year(&mut sim).expect("money is conserved every month");
         }

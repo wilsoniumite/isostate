@@ -1,6 +1,6 @@
 # The people's ages, reckoned beneath the played totals
 
-Added on 20 November 2026. Not in the Python. The rule `ages` (`src/ages.rs`) only watches: nothing in the
+Added on 20 November 2026. The rule `ages` (`src/ages.rs`) only watches: nothing in the
 economy reads it. On islands 1 to 8 run to 2050, every one of the 3,890 facts the island had before gives
 what it gave before, and the game's golden test holds the economy and the news in both eras.
 

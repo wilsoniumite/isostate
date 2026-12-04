@@ -1,6 +1,6 @@
 # isostate-viewer
 
-The game, and a 3D viewer for Isolated State runs, in Bevy 0.20. It draws the island as a small diorama and plays it from 1750 to 1900 on a clock that tells the month; the map itself is redrawn once a year. It either runs the simulation live, with you playing one of the island's great families, or plays back a `run.bin` written by the Python package or by the Rust core.
+The game, and a 3D viewer for Isolated State runs, in Bevy 0.20. It draws the island as a small diorama and plays it from 1750 to 2050 on a clock that tells the month; the map itself is redrawn once a year. It either runs the simulation live, with you playing one of the island's great families, or plays back a `run.bin` written by the core.
 
 ![Melbourne, the home town of a game on island 7, in the summer of 1860](../../docs/shots/melbourne-1860.jpg)
 
@@ -14,7 +14,7 @@ cargo run -p isostate-viewer --release -- --family --new                  # a ne
 cargo run -p isostate-viewer --release -- --seed 11 --families 4          # another island, fewer families
 cargo run -p isostate-viewer --release -- --new --to 1900                 # a new game that ends in 1900, as every game did before
 cargo run -p isostate-viewer --release -- --old-land                      # a new game on the old island, as every game was before 19 November 2026 (see The new land)
-cargo run -p isostate-core --release -- run --seed 7 --out runs/rust7     # record a run (or use the Python package)
+cargo run -p isostate-core --release -- run --seed 7 --out runs/rust7     # record a run
 cargo run -p isostate-viewer --release -- runs/rust7/run.bin              # and watch it
 ```
 
@@ -287,7 +287,7 @@ Refused before anything is played, each in one sentence:
 - `--load` or `--save` with nothing after it, or with another option after it;
 - `--families` outside 1 to 30;
 - `--to` outside 1900 to 2050;
-- a file to load that is not a saved game, is a folder, is not text, is from a later version, is over 64 megabytes, or says what no game could have written (a year outside 1750 to the game's last year, a last year outside 1900 to 2050 or past 1900 under the port's rules, families outside 1 to 30, more than eleven months played, an order dated more than twelve months into a year);
+- a file to load that is not a saved game, is a folder, is not text, is from a later version, is over 64 megabytes, or says what no game could have written (a year outside 1750 to the game's last year, a last year outside 1900 to 2050, families outside 1 to 30, more than eleven months played, an order dated more than twelve months into a year);
 - a `--save` place that is a folder, holds something that is not a saved game, or cannot be written.
 
 A value that is missing, or that is the next option (`--shot --new`), is refused in the same way for `--shot`, `--look`, `--view` and `--shots-note` as it is for `--load` and `--save`, and a map view naming a good the game does not have (`price:cole`) is refused before the island is made, under the option it came from.
@@ -316,7 +316,7 @@ cargo run -p isostate-viewer -- --old-land --seed 3 --save runs/old3.json       
 cargo run -p isostate-viewer -- --old-land --shots runs/old-shots                 # the standard shots of it
 ```
 
-`--old-land` starts a new game under the game's rules with the land switched off (`isostate_core::save::Game::on_old_land`), and `--shots`, `--land-shots`, `--view`, `--shot`, `--script`, `--describe` and `--advance` all work with it. `--new-land`, which started a game on the new land before the switch, is taken and does nothing. A run recorded on the new land (`isostate-core run --rules game`; under the port's rules a `--params FILE` that says `land = { enabled = true }`) plays back as any run does, and so does one on the old island (a `--params FILE` that says `land = { enabled = false }`). The viewer keeps its own plain copy of the land beside the run (`src/newland.rs`, `Replay::land`): the heights, rock, lakes, wet ground and flow at every node of the core's fine grid (500 m apart), the river lines with their widths, levels and flows, the oxbows and the lakes. A recorded run's land is read all or nothing, and an array that is short is refused by name. A lite pack of such a run has no map layers and is refused as ever, with a word that the land is not in it either; a run that speaks of the land and does not carry its arrays is drawn as the old kind of island and says so.
+`--old-land` starts a new game under the game's rules with the land switched off (`isostate_core::save::Game::on_old_land`), and `--shots`, `--land-shots`, `--view`, `--shot`, `--script`, `--describe` and `--advance` all work with it. `--new-land`, which started a game on the new land before the switch, is taken and does nothing. A run recorded on the new land (`isostate-core run`) plays back as any run does, and so does one on the old island (a `--params FILE` that says `land = { enabled = false }`). The viewer keeps its own plain copy of the land beside the run (`src/newland.rs`, `Replay::land`): the heights, rock, lakes, wet ground and flow at every node of the core's fine grid (500 m apart), the river lines with their widths, levels and flows, the oxbows and the lakes. A recorded run's land is read all or nothing, and an array that is short is refused by name. A lite pack of such a run has no map layers and is refused as ever, with a word that the land is not in it either; a run that speaks of the land and does not carry its arrays is drawn as the old kind of island and says so.
 
 `--landfall` starts a new game at landfall: one town of 5,000 settlers at a harbour in a corner of the island, nothing else on it, its people's births answering to the free land round each town, hamlets founded where land is free, and settlers coming by sea (`isostate_core::save::Game::landfall_to`; `docs/rules/landfall.md`). It goes with `--old-land`, `--advance`, `--view` and the rest as a plain new game does, and its save says its start, so `--load` plays it again from landfall without being told. The card of a family game gone on with has **New game from landfall** beside **New game**, which begins on the settled island whatever the game on the table began from.
 

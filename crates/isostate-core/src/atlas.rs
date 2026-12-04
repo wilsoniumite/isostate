@@ -1,9 +1,9 @@
-//! The atlas: plates that draw the island whole, for the eye. Not in the
-//! Python; a tool, not a rule, so it has no switch and changes nothing a run
+//! The atlas: plates that draw the island whole, for the eye.
+//! A tool, not a rule, so it has no switch and changes nothing a run
 //! does. `docs/atlas.md` is its page.
 //!
 //! ```text
-//! isostate-core atlas making --out DIR [--seeds 1-8] [--rules port|game] [--families N] [--end-year Y]
+//! isostate-core atlas making --out DIR [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
 //!                            [--set NAME=VALUE]... [--step 10] [--no-towns] [--jobs N] [--quiet]
 //! isostate-core atlas making --from DIR [--out DIR2]
 //! ```
@@ -50,7 +50,7 @@ use crate::params::{Params, Rules};
 use crate::sim::RunResult;
 use crate::sweep;
 
-pub const USAGE: &str = "usage: isostate-core atlas making --out DIR [--seeds 1-8] [--rules port|game] [--families N] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core atlas making --out DIR [--seeds 1-8] [--rules game] [--families N] [--end-year Y]
                                   [--set NAME=VALUE]... [--step 10] [--no-towns] [--jobs N] [--quiet]
        isostate-core atlas making --from DIR [--out DIR2]   (draw the page again from DIR/making.json)";
 

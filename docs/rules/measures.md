@@ -1,6 +1,6 @@
 # Measures of what a wage buys and of what is made
 
-Added on 20 November 2026. Not in the Python. The rule `linked` (`src/linked.rs`) only watches: nothing in the
+Added on 20 November 2026. The rule `linked` (`src/linked.rs`) only watches: nothing in the
 economy reads it. With it off under the game's rules, eight islands to 2050 give every one of their 3,700
 facts as main does, the news among them.
 

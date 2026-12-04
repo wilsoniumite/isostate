@@ -33,7 +33,7 @@ fn main() {
     let families: usize = plain.get(1).map(|s| s.parse().expect("the number of families")).unwrap_or(0);
     let end: i64 = plain.get(2).map(|s| s.parse().expect("the end year")).unwrap_or(1900);
     let port = has("port");
-    let mut P = if port { default_params() } else { game_params() };
+    let mut P = default_params();
     let mut from = i64::MIN;
     for kv in &sets {
         let (k, v) = kv.split_once('=').unwrap();
@@ -49,7 +49,7 @@ fn main() {
     P.n_families = families;
     P.end_year = Some(end);
     P.rent_regime = if has("landlords") { RentRegime::Landlords } else { RentRegime::Commons };
-    let mut sim = sim::start(&P, if port { default_content() } else { game_content() });
+    let mut sim = sim::start(&P, if port { default_content() } else { default_content() });
     sim.check_money = false;
     let C = sim.content.clone();
     let (mut least, mut deepest, mut months, mut stopped) = ((f64::INFINITY, String::new()), 0.0f64, 0, String::new());

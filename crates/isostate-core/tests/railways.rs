@@ -1,4 +1,4 @@
-//! Railways under the game's rules (not in the Python; docs/rules/railways.md):
+//! Railways under the game's rules (docs/rules/railways.md):
 //! the promoters of `ways.rs` build branches where the port's stop, no cell of
 //! line is paid for twice, the news stays readable, money is conserved and a
 //! run is deterministic. With the switch off the golden test (tests/golden.rs)
@@ -102,7 +102,8 @@ fn a_line_opens_only_onto_track_that_is_there() {
     while s.year <= 1850 {
         let before = s.st.projects.clone();
         sim::run_year(&mut s).expect("money is conserved every month");
-        for pr in before.iter().filter(|pr| !s.st.projects.iter().any(|q| q.new == pr.new)) {
+        // (railways only: the canals and the state's roads are projects too)
+        for pr in before.iter().filter(|pr| pr.way == isostate_core::ways::RAILWAY || pr.way == isostate_core::ways::PORT).filter(|pr| !s.st.projects.iter().any(|q| q.new == pr.new)) {
             opened += 1;
             assert!(pr.cells.iter().all(|&c| s.st.rail[c] > 0), "a line begun in {} opened in {} onto a line still building", pr.start, s.year - 1);
         }

@@ -63,7 +63,7 @@ fn main() {
 }
 
 fn island(P: &Params, from: i64, every: i64) -> String {
-    let C = tree::content(P, game_content()).expect("the game's tree lays");
+    let C = tree::content(P, default_content()).expect("the game's tree lays");
     let mut s = sim::start(P, C);
     let mut out = format!("island {} (tree.stage {})\n", P.seed, P.tree.stage);
     while s.year <= s.end_year {

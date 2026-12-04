@@ -1,10 +1,10 @@
 //! The island as a laboratory: the same islands played with and without a
-//! list of edits, side by side. Not in the Python; a tool, not a rule, so it
+//! list of edits, side by side. A tool, not a rule, so it
 //! has no switch and changes nothing a run does. `docs/lab.md` is its page.
 //!
 //! ```text
 //! isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json] [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-//!                   [--seeds 1-8] [--rules port|game] [--set NAME=VALUE]... [--families N] [--end-year Y]
+//!                   [--seeds 1-8] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
 //!                   [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]
 //! ```
 //!
@@ -79,7 +79,7 @@ use crate::sim;
 use crate::sweep::{self, Done, Run, Setting, Side, Sweep};
 
 pub const USAGE: &str = "usage: isostate-core lab --out DIR [--rule NAME=V1[,V2...]@YEAR]... [--edits FILE.json] [--pin NAME@YEAR]... [--hold NAME@YEAR]...
-                         [--seeds 1-8] [--rules port|game] [--set NAME=VALUE]... [--families N] [--end-year Y]
+                         [--seeds 1-8] [--rules game] [--set NAME=VALUE]... [--families N] [--end-year Y]
                          [--years 1850,1900,1950,2000,2050] [--facts NAME,...] [--jobs N] [--quiet]";
 
 /// The years the facts are read in, unless `--years` says otherwise (those of

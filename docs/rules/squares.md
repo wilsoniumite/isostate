@@ -2,7 +2,7 @@
 
 **On under the game's rules since 26 November 2026; off under the port's. A shadow: kept from 1750, read by no rule, so the economy, the books and the news are the same to the bit with it on or off.** It is stage 6 of leaving the grid (the judge's design of 26 November, `study-offgrid`), in two pieces: the first keeps the squares, the second writes them into the record and hands them to a live game, as a log of what changed (below, "In the record").
 
-The code is `squares.rs`, with two hooks in `sim.rs` marked "squares": `squares::open` as the run opens (in `start_from`, after the families) and `squares::close_year` at each year's end (in `end_year`, after every rule that changes the books). The state is `State::sq`. The record keeps the log in `record.rs` (`squares_snapshot`, `squares_log`), the live year in `live.rs` (`LiveYear::squares`), and the viewer reads it in its `replay.rs` (`Squares`). Not in the Python.
+The code is `squares.rs`, with two hooks in `sim.rs` marked "squares": `squares::open` as the run opens (in `start_from`, after the families) and `squares::close_year` at each year's end (in `end_year`, after every rule that changes the books). The state is `State::sq`. The record keeps the log in `record.rs` (`squares_snapshot`, `squares_log`), the live year in `live.rs` (`LiveYear::squares`), and the viewer reads it in its `replay.rs` (`Squares`).
 
 ## Why
 

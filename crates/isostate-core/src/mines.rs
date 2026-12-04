@@ -1,5 +1,5 @@
-//! Mines and pits that take little of the surface (not in the Python;
-//! `docs/rules/mines.md`).
+//! Mines and pits that take little of the surface
+//! (`docs/rules/mines.md`).
 //!
 //! Under the port a quarry, a clay pit, an iron mine and a colliery are land
 //! uses like a farm: each bids for a share of its cell's surface, its output is

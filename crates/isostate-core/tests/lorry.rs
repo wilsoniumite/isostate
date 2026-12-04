@@ -1,4 +1,4 @@
-//! The lorry (not in the Python; docs/rules/lorry.md): a use of `data/tasks.toml`
+//! The lorry (docs/rules/lorry.md): a use of `data/tasks.toml`
 //! on the carting behind `tasks.lorry`, waiting on the motor vehicle, an idea of
 //! the tree (`data/game.toml`); the lorry's saving had by the road under it
 //! (`lorry.roads`); and from 1901 no made road unmade for want of traffic
@@ -25,19 +25,19 @@ use isostate_core::*;
 const TO: i64 = 1935;
 
 fn params(lorry: bool) -> Params {
-    let mut P = game_params();
+    let mut P = default_params();
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
     P.carting.enabled = true;
     P.tasks = TasksParams { enabled: true, land: true, tending: false, lorry, ..TasksParams::game() };
-    P.lorry = LorryParams { roads: true, keep: true, till: true };
+    P.lorry = LorryParams { roads: true, keep: true, till: true, ..LorryParams::default() };
     P
 }
 
 /// The game's content as a run under `P` plays it (with the tree laid).
 fn content(P: &Params) -> Content {
-    isostate_core::tree::content(P, game_content()).expect("the game's tree lays")
+    isostate_core::tree::content(P, default_content()).expect("the game's tree lays")
 }
 
 /// The switches are off under the port's rules and left out of its file. The
@@ -49,11 +49,13 @@ fn content(P: &Params) -> Content {
 /// before 1901 or a track at any time.
 #[test]
 fn the_lorry_stands_behind_its_switches() {
-    let port = default_params();
-    assert!(!port.tasks.lorry && port.lorry == LorryParams::default());
+    // (until 3 December 2026 the port's rules had them off)
+    let mut port = default_params();
+    port.tasks.lorry = false;
+    port.lorry = LorryParams::default();
     assert!(!port.lorry.roads && !port.lorry.keep && !port.lorry.till);
-    assert!(game_params().lorry.till, "the hauliers' till is on under the game's rules");
-    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "the port's file says nothing of the lorry");
+    assert!(default_params().lorry.till, "the hauliers' till is on under the game's rules");
+    assert!(!serde_json::to_string(&port).unwrap().contains("lorry"), "with them off the file says nothing of the lorry");
     let (on, off) = (params(true), params(false));
     assert!(serde_json::to_string(&on).unwrap().contains("\"lorry\":true"));
     assert!(tasks::USE_SWITCHES.contains(&"lorry"));
@@ -73,8 +75,13 @@ fn the_lorry_stands_behind_its_switches() {
     // the cost graph and the roads, before anything is carted by lorry
     let s = sim::start(&on, C.clone());
     assert_eq!(lorry::road_mult(&s.st, &on), ROAD_MULT, "no lorry has carted anything: the port's multipliers");
-    assert!(!lorry::kept(&on, 1900, 3) && lorry::kept(&on, 1901, 2) && lorry::kept(&on, 1901, 3) && !lorry::kept(&on, 1950, 1));
-    assert!(!lorry::kept(&port, 1950, 3));
+    assert!(!lorry::keeping(&s.st, &C, &on, 1900) && lorry::keeping(&s.st, &C, &on, 1901) && lorry::keeping(&s.st, &C, &on, 1950));
+    assert!(lorry::kept(true, 2) && lorry::kept(true, 3) && !lorry::kept(true, 1) && !lorry::kept(false, 3));
+    assert!(!lorry::keeping(&s.st, &C, &port, 1950));
+    // begun with the motor vehicle (`lorry.from_motor`): not kept before the find, whatever the year
+    let motor = LorryParams { from_motor: true, ..on.lorry.clone() };
+    let by_find = Params { lorry: motor, ..on.clone() };
+    assert!(!lorry::motor_found(&s.st, &C, 1950) && !lorry::keeping(&s.st, &C, &by_find, 1950));
     // without the content after 1900 neither the lorry nor its idea is laid
     let mut one = on.clone();
     one.tree.stage = 1;

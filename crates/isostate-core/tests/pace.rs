@@ -10,24 +10,27 @@ use isostate_core::sim;
 use isostate_core::*;
 
 #[test]
-fn the_rule_is_off_under_the_port_and_on_under_the_game() {
-    assert_eq!(default_params().pace, PaceParams::default());
-    assert_eq!(game_params().pace, PaceParams::on());
+fn the_rule_is_on_under_the_game_and_unwritten_when_off() {
+    // (until 3 December 2026 the port's rules had it off)
+    assert_eq!(default_params().pace, PaceParams::on());
     let off = PaceParams::default();
     assert!(!off.enabled && off.months == 12.0 && off.from == 1901);
     assert!(PaceParams::on().enabled && PaceParams::on().months == 12.0 && PaceParams::on().from == 1901);
-    // the port's params.json does not name it; the game's does
-    assert!(serde_json::to_value(default_params()).unwrap().get("pace").is_none());
-    assert!(serde_json::to_value(game_params()).unwrap().get("pace").is_some());
+    // off, params.json does not name it; on, it does
+    let mut off = default_params();
+    off.pace = PaceParams::default();
+    assert!(serde_json::to_value(off).unwrap().get("pace").is_none());
+    assert!(serde_json::to_value(default_params()).unwrap().get("pace").is_some());
 }
 
 #[test]
 fn a_works_asks_for_a_quarter_until_the_rule_acts_and_a_twelfth_after() {
     let mut P = default_params();
+    P.pace = PaceParams::default();
     let mut st = State::default();
     st.engel.year_now = 1950;
     assert_eq!(pace::share(&st, &P), PORT_SHARE);
-    P = game_params();
+    P = default_params();
     st.engel.year_now = 1900;
     assert_eq!(pace::share(&st, &P), PORT_SHARE);
     st.engel.year_now = 1901;
@@ -39,7 +42,7 @@ fn a_works_asks_for_a_quarter_until_the_rule_acts_and_a_twelfth_after() {
 /// Island 3 under the game's rules with six families, played to 1775 with the
 /// rule switched on from 1765 (`from` moved early, so that a short run sees it)
 /// and off: the same island to the last digit until 1765, then another, with
-/// the money checked every month. Played under every rule `game_params` has
+/// the money checked every month. Played under every rule `default_params` has
 /// on today; it leans on no history but its own.
 #[test]
 fn on_from_a_year_the_island_parts_there_and_keeps_its_money() {

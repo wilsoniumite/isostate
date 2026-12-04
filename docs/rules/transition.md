@@ -1,6 +1,6 @@
 # Fewer children as towns live better
 
-Not in the Python. `crates/isostate-core/src/transition.rs`, switched by
+`crates/isostate-core/src/transition.rs`, switched by
 `transition.enabled`: off under the port's rules, on under the game's. It is
 the second stage of the run to 2050, and the first step of a fall in births.
 **On an island that has stopped growing richer it slows the people and does

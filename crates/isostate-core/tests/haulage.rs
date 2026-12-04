@@ -1,4 +1,4 @@
-//! Haulage (not in the Python; docs/rules/haulage.md): from 1901 the railway a
+//! Haulage (docs/rules/haulage.md): from 1901 the railway a
 //! layer of its own in the cost graph, a load paying the wharf's charge to be
 //! put on a train and again to be taken off (`haulage.handling`); and a road
 //! worn by its own traffic, not the railway's (`haulage.wear`).
@@ -100,7 +100,7 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
     P.n_families = 6;
     P.end_year = Some(end);
     P.traffic.enabled = true;
-    P.haulage = HaulageParams { handling, wear };
+    P.haulage = HaulageParams { handling, wear, ..HaulageParams::default() };
     let mut sim = sim::start(&P, rules.content());
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).expect("money is conserved every month");
@@ -120,9 +120,11 @@ fn island(handling: bool, wear: bool, end: i64) -> Sim {
 /// passes laid in both).
 #[test]
 fn island_7_stands_to_1900_and_the_station_acts_after() {
-    let port = default_params();
-    assert!(port.haulage == HaulageParams::default() && !port.haulage.handling && !port.haulage.wear);
-    assert!(!serde_json::to_string(&port).unwrap().contains("haulage"), "the port's file says nothing of haulage");
+    // (until 3 December 2026 the port's rules had it off)
+    let mut port = default_params();
+    port.haulage = HaulageParams::default();
+    assert!(!port.haulage.handling && !port.haulage.wear && default_params().haulage == HaulageParams::game());
+    assert!(!serde_json::to_string(&port).unwrap().contains("haulage"), "off, the file says nothing of haulage");
     assert_eq!(haulage::FROM, 1901);
     let (mut on, off) = std::thread::scope(|s| {
         let a = s.spawn(|| island(true, true, 1906));

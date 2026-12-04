@@ -1,4 +1,4 @@
-//! Merchants who mark prices with the stock they hold. Not in the Python;
+//! Merchants who mark prices with the stock they hold.
 //! `docs/rules/prices.md` has the account, the numbers and what a sweep showed.
 //!
 //! In the port a town's price of a good moves each month by how far the
@@ -437,7 +437,7 @@ mod tests {
     #[test]
     fn an_anchor_follows_a_price_set_from_outside() {
         let C = crate::default_content();
-        let P = crate::game_params();
+        let P = crate::default_params();
         let base = C.base_price[0];
         let mut st = State { price: crate::mat::Mat::filled(2, C.G, base), price_anchor: crate::mat::Mat::filled(2, C.G, 1.25 * base), ..State::default() };
         // town 1's price of good 0 is set a fifth lower by a district that came over
@@ -453,7 +453,9 @@ mod tests {
         assert_eq!(st.price_anchor[(1, 0)], P.price_ceiling * base);
         // and with the merchants' prices off there is no anchor to move
         let mut off = State { price: crate::mat::Mat::filled(2, C.G, base), ..State::default() };
-        anchor_follows(&mut off, &C, &crate::default_params(), 1, 0, 2.0 * base);
+        let mut Poff = crate::default_params();
+        Poff.prices = PriceParams::default();
+        anchor_follows(&mut off, &C, &Poff, 1, 0, 2.0 * base);
         assert_eq!(off.price_anchor.rows, 0);
     }
 
@@ -461,7 +463,7 @@ mod tests {
     /// naming it; sense, the edges included, is read as written.
     #[test]
     fn nonsense_settings_are_refused_where_they_are_read() {
-        let read = |text: &str| crate::game_params().with_toml_overrides(text);
+        let read = |text: &str| crate::default_params().with_toml_overrides(text);
         for (text, name) in [
             ("prices = { markup = -0.5 }", "prices.markup is -0.5"),
             ("prices = { glut_months = -1.0 }", "prices.glut_months is -1"),
@@ -481,7 +483,7 @@ mod tests {
         let err = crate::Params::from_toml_str("[prices]\nglut_stop_months = inf\n").expect_err("a brake that never stops");
         assert!(err.contains("prices.glut_stop_months is inf, and it has to be an ordinary number"), "{err}");
         // the sweep's own reader meets the same refusal
-        let err = crate::sweep::set_field(&crate::game_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
+        let err = crate::sweep::set_field(&crate::default_params(), "prices.markup", &serde_json::json!(-1.0)).expect_err("a negative markup by --set");
         assert!(err.contains("prices.markup is -1"), "{err}");
         // the edges are sense: no markup, a brake that is off, a cliff at the start
         for text in ["prices = { markup = 0.0 }", "prices = { glut_months = 0.0, glut_stop_months = 0.0 }", "prices = { glut_stop_months = 4.0 }"] {
@@ -490,8 +492,10 @@ mod tests {
         // and what is written is what is read, with the rest the game's
         let p = read("prices = { markup = 0.8 }").unwrap().prices;
         assert_eq!(p, PriceParams { markup: 0.8, ..PriceParams::game() });
-        // the port's and the game's numbers go out and come back unchanged
-        for P in [crate::default_params(), crate::game_params()] {
+        // the numbers, off and on, go out and come back unchanged
+        let mut Poff = crate::default_params();
+        Poff.prices = PriceParams::default();
+        for P in [Poff, crate::default_params()] {
             let back: crate::Params = serde_json::from_value(serde_json::to_value(&P).unwrap()).unwrap();
             assert_eq!(back.prices, P.prices);
         }
@@ -508,17 +512,20 @@ mod tests {
         assert_eq!(markup_for(&on, 0.002), on.markup);
         let off = PriceParams { no_spoil_markup: false, ..on };
         assert_eq!(markup_for(&off, 0.5), off.markup);
-        // a file that does not name the switch has it off; one that does is read
-        let read = |text: &str| crate::default_params().with_toml_overrides(text).unwrap().prices;
+        // over the rule switched off, a file that does not name the switch has it
+        // off; one that does is read
+        let mut base = crate::default_params();
+        base.prices = PriceParams::default();
+        let read = |text: &str| base.with_toml_overrides(text).unwrap().prices;
         assert!(!read("prices = { enabled = true }").no_spoil_markup);
         assert!(read("prices = { no_spoil_markup = true }").no_spoil_markup);
     }
 
     #[test]
-    fn off_by_default_and_on_in_the_game() {
+    fn off_at_its_default_and_on_in_the_game() {
         assert!(!PriceParams::default().enabled);
         assert!(PriceParams::game().enabled);
-        assert!(!crate::default_params().prices.enabled);
-        assert!(crate::game_params().prices.enabled);
+        // (until 3 December 2026 the port's rules had it off)
+        assert!(crate::default_params().prices.enabled);
     }
 }

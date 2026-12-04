@@ -2,7 +2,7 @@
 //! mechanism does (`docs/rules/mines.md`): how many workings there are, how much
 //! of the surface they take, how many hands they have and where they stand.
 //!
-//!     cargo run -p isostate-core --release --example mines_census -- [--rules port|game]
+//!     cargo run -p isostate-core --release --example mines_census -- [--rules game]
 //!         [--families N] [--set JSON] [--map SECTOR] [SEED ...]
 //!
 //! `--set` takes a JSON object of parameter overrides, laid over the chosen
@@ -213,7 +213,7 @@ fn census(P: &Params, C: Content, map_sector: Option<usize>) -> BTreeMap<i64, Ma
 }
 
 fn main() {
-    let mut rules = Rules::Port;
+    let mut rules = Rules::Game;
     let mut families = 0usize;
     let mut set: Option<String> = None;
     let mut map: Option<String> = None;
@@ -222,7 +222,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--rules" => rules = Rules::parse(&args.next().expect("--rules port|game")).expect("--rules port|game"),
+            "--rules" => rules = Rules::parse(&args.next().expect("--rules game")).expect("--rules game"),
             "--families" => families = args.next().and_then(|v| v.parse().ok()).expect("--families N"),
             "--set" => set = Some(args.next().expect("--set JSON")),
             "--map" => map = Some(args.next().expect("--map SECTOR")),

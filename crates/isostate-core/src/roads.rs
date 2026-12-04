@@ -1,4 +1,4 @@
-//! Roads and bridges that somebody pays for. Not in the Python; a probe
+//! Roads and bridges that somebody pays for. A probe
 //! (`docs/probes/dx-roads.md`), behind `roads.enabled`, which is off under both
 //! sets of rules.
 //!

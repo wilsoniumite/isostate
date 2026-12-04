@@ -1,5 +1,5 @@
 //! Promoters of ways: who proposes a line, what it is reckoned to be worth, who
-//! pays for it and when it opens. Not in the Python (`docs/rules/railways.md`).
+//! pays for it and when it opens (`docs/rules/railways.md`).
 //!
 //! The port's promoters (`rail.rs`) look at pairs of towns and at the 25 busiest
 //! cells of the map, and by the 1850s they have nothing left to look at. These
@@ -1429,6 +1429,7 @@ mod tests {
     fn a_canal_being_dug_is_on_the_railway_promoters_graph() {
         let (mut st, railway) = island();
         let (mut P, C) = (default_params(), default_content());
+        P.canals.enabled = false;
         let canal = crate::canals::way(&st, &C, &P);
         let path = a_line(&st, &railway);
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();

@@ -1,7 +1,7 @@
 # An Engel curve, and an honest price index
 
 `P.engel`, in `crates/isostate-core/src/engel.rs`. Off under the port, on under
-the game's rules. Not in the Python.
+the game's rules.
 
 ## What was wrong
 
@@ -98,7 +98,7 @@ shares_rich = [0.05, 0.06, 0.24, 0.22, 0.07, 0.36]   # marginal shares far above
 
 It must have one share for each need, none negative, adding up to what `shares`
 adds up to; anything else is refused when the file is read. `data/content.toml`
-is the Python's file and has no such line, so for it, and for any file that has
+is the port's file and has no such line, so for it, and for any file that has
 none, the mechanism supplies its own set by the needs' names
 (`engel::RICH_SHARES`, the line above). A need the table does not know keeps the
 content's share, and the named ones are scaled to make room for it, so a new
@@ -740,7 +740,7 @@ little differently, the carters against everyone of working age and the
 mines' hands in December alone, so they only add up to the remainder roughly.
 
 These are not in the table of facts in this folder's `README.md` yet, and
-`crates/isostate-core/parity/check_facts.py` does not work them out a second
+`crates/isostate-core/tools/check_facts.py` does not work them out a second
 time (it lists them as not checked).
 
 ## What worries me

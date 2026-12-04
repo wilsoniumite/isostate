@@ -22,7 +22,7 @@ fn island(on: bool, end: i64) -> Sim {
 
 #[test]
 fn the_traffic_record_changes_nothing_played_and_is_the_roads_own_walk() {
-    assert!(!default_params().traffic.enabled && game_params().traffic.enabled);
+    assert!(default_params().traffic.enabled);
     let (on, off) = std::thread::scope(|s| {
         let a = s.spawn(|| island(true, 1775));
         let b = s.spawn(|| island(false, 1775));
