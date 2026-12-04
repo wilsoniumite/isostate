@@ -1057,8 +1057,9 @@ pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
 
             let t1 = std::time::Instant::now();
             let rivers = rivers(l, terrain);
-            let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
-            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
+            let white: Vec<bool> = rivers.iter().flat_map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).into_iter().map(move |(t, f)| crate::rivers::sheer(rv, t, f))).collect();
+            let falls = white.iter().filter(|&&s| s).count();
+            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls, {} rapids", rivers.len(), BEND_AMPLITUDE * 100.0, white.len() - falls);
             // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
             if !one {
                 bed(&rivers, &mut hgt, gw, gh);

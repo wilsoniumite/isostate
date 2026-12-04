@@ -18,6 +18,8 @@
 //! meeting place on dry and level ground (`middles`).
 
 mod ground;
+#[cfg(test)]
+mod globe_water_tests;
 pub mod marsh;
 mod middles;
 pub mod one_ground;

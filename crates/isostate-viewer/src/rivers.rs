@@ -875,22 +875,41 @@ pub fn ribbons(rivers: &[River], lk: &Look) -> Builder {
     b
 }
 
-/// The fall of the water, in the map's heights a cell along it, from which a
-/// river's step is drawn as a waterfall: about a fall of one in eight, 250 m
-/// in 2 km on the new land's scale (Lexi: "if the height difference is enough:
-/// make waterfalls").
-const FALL_STEEP: f32 = 0.38;
-/// The least drop that is drawn as one, in the map's heights (about 4 m).
-const FALL_LEAST: f32 = 0.006;
+/// The fall of the water, rise over run in metres, from which a river's step is
+/// drawn as white water: one in eight, 250 m in 2 km (Lexi: "if the height
+/// difference is enough: make waterfalls"). It was 0.38 of the map's heights a
+/// cell, the same over the first few metres above the tide; it is read in metres
+/// (`newland::metres`) since the stretch of the shore's first metre and a half
+/// (`newland::ground::units`) made a river's last half metre into the sea a fall
+/// of the map's heights: three of island 7's four falls, and 15 to 32 of each piece
+/// of a globe's, were each under a metre at a mouth.
+const FALL_STEEP: f32 = 0.38 / crate::newland::RELIEF;
+/// The least drop that is drawn as white water, metres.
+const FALL_LEAST: f32 = 4.0;
+/// The steepest that is drawn as rapids, rise over run: a steep stretch falling more
+/// steeply than one in three over its whole length is a waterfall (island 2's three by
+/// its tablelands, 37 to 45 in a hundred, and island 7's one, 39), and one falling
+/// more gently a mountain river's rapids (most of a piece of a globe's, 13 to 30 in a
+/// hundred over half a kilometre to seven), broken white water down the stretch.
+const FALL_SHEER: f32 = 1.0 / 3.0;
 /// White water, and the foam at a fall's foot.
 const FALL_WHITE: [f32; 4] = [0.93, 0.96, 0.98, 1.0];
 const FALL_FOAM: [f32; 4] = [0.84, 0.91, 0.95, 1.0];
 
-/// The waterfalls on a run of a river's water, from `s` to `e`: each a
-/// stretch where the water falls steeply, from its top to its foot, that
-/// falls more than `FALL_LEAST` in all.
+/// How far a river falls from point `a` to point `b` of it, metres, and how far that is along it.
+fn drop_and_run(rv: &River, a: usize, b: usize) -> (f32, f32) {
+    let run: f32 = rv.pts[a..=b].windows(2).map(|p| p[0].distance(p[1])).sum::<f32>() * crate::newland::CELL_M;
+    (crate::newland::metres(rv.level[a]) - crate::newland::metres(rv.level[b]), run)
+}
+
+/// The white water on a run of a river's water, from `s` to `e`: each a stretch
+/// where the water falls steeply, from its top to its foot, that falls more
+/// than `FALL_LEAST` in all.
 pub fn falls(rv: &River, s: usize, e: usize) -> Vec<(usize, usize)> {
-    let steep = |j: usize| (rv.level[j] - rv.level[j + 1]) / rv.pts[j].distance(rv.pts[j + 1]).max(1e-4) >= FALL_STEEP;
+    let steep = |j: usize| {
+        let (d, run) = drop_and_run(rv, j, j + 1);
+        d / run.max(0.01) >= FALL_STEEP
+    };
     let mut out = Vec::new();
     let mut i = s;
     while i + 1 < e.min(rv.pts.len()) {
@@ -902,11 +921,17 @@ pub fn falls(rv: &River, s: usize, e: usize) -> Vec<(usize, usize)> {
         while i + 1 < e.min(rv.pts.len()) && steep(i) {
             i += 1;
         }
-        if rv.level[top] - rv.level[i] >= FALL_LEAST {
+        if drop_and_run(rv, top, i).0 >= FALL_LEAST {
             out.push((top, i));
         }
     }
     out
+}
+
+/// Whether the white water from `top` to `foot` is a waterfall (`FALL_SHEER`) and not rapids.
+pub fn sheer(rv: &River, top: usize, foot: usize) -> bool {
+    let (d, run) = drop_and_run(rv, top, foot);
+    d / run.max(0.01) >= FALL_SHEER
 }
 
 /// The waterfalls of the rivers alone, each laid on the water as it is drawn where it falls
@@ -922,12 +947,50 @@ pub fn falls_on(rivers: &[River], water: &dyn Fn(Vec2) -> Option<f32>) -> Builde
     b
 }
 
+/// Rapids from `top` to `foot`: broken white water down the stretch, a short white
+/// patch across most of the river every few widths, each a little to one side of
+/// the last, and the river's own water between them (`at`: a point of the line lifted
+/// over the water's surface there).
+fn rapids(b: &mut Builder, rv: &River, top: usize, foot: usize, at: &dyn Fn(usize, f32) -> Vec3) {
+    let mut s = vec![0.0f32; foot - top + 1];
+    for i in top + 1..=foot {
+        s[i - top] = s[i - top - 1] + rv.pts[i].distance(rv.pts[i - 1]);
+    }
+    let len = s[foot - top];
+    // a spot `d` along the stretch: where it is, lifted, and the river's half width there
+    let spot = |d: f32| {
+        let k = s.partition_point(|&v| v <= d).clamp(1, s.len() - 1);
+        let t = ((d - s[k - 1]) / (s[k] - s[k - 1]).max(1e-6)).clamp(0.0, 1.0);
+        let (p, q) = (at(top + k - 1, 0.012), at(top + k, 0.012));
+        (p.lerp(q, t), rv.half[top + k - 1] + (rv.half[top + k] - rv.half[top + k - 1]) * t, (q - p).normalize_or_zero())
+    };
+    let half = rv.half[top..=foot].iter().copied().fold(0.0f32, f32::max).max(0.006);
+    let (long, gap) = (2.4 * half, 3.2 * half);
+    let mut d = 0.5 * gap;
+    let mut side = 1.0f32;
+    while d + long <= len {
+        let (a, ha, dir) = spot(d);
+        let (c, hc, _) = spot(d + long);
+        let m = spot(d + 0.5 * long);
+        let off = Vec3::new(-dir.z, 0.0, dir.x) * (0.18 * half * side);
+        let pts = [a + off, m.0 + off * 1.3, c + off];
+        let ww = [1.3 * ha, 1.6 * m.1, 1.1 * hc];
+        b.ribbon_var(&pts, &ww, if side > 0.0 { FALL_WHITE } else { FALL_FOAM });
+        side = -side;
+        d += long + gap;
+    }
+}
+
 /// Waterfalls along a run of a river's water: each fall is drawn white, just
 /// over the water's surface there (`surface`, at each point of the line), and a
 /// patch of foam lies on the pool at its foot.
 fn waterfalls(b: &mut Builder, rv: &River, s: usize, e: usize, surface: &dyn Fn(usize) -> f32) {
     let at = |j: usize, lift: f32| Vec3::new(rv.pts[j].x, surface(j) + lift - 0.009, rv.pts[j].y);
     for (top, foot) in falls(rv, s, e) {
+        if !sheer(rv, top, foot) {
+            rapids(b, rv, top, foot, &at);
+            continue;
+        }
         let pts: Vec<Vec3> = (top..=foot).map(|j| at(j, 0.012)).collect();
         let ww: Vec<f32> = (top..=foot).map(|j| 2.0 * rv.half[j] * 1.05).collect();
         b.ribbon_var(&pts, &ww, FALL_WHITE);
