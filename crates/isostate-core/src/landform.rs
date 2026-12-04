@@ -91,6 +91,11 @@ pub struct LandParams {
     /// How rich the ground is in each of its five riches.
     #[serde(skip_serializing_if = "Riches::plain")]
     pub riches: Riches,
+    /// The land a piece of a globe in place of the island (globeland.rs,
+    /// docs/rules/land.md, "Stage 5b: a piece of a globe"). Born off: the
+    /// island as it comes, and not written to a run's parameters.
+    #[serde(skip_serializing_if = "crate::globeland::GlobeParams::off")]
+    pub globe: crate::globeland::GlobeParams,
 }
 
 /// How rich the island is in what is dug and cut, each a factor on its field
@@ -153,6 +158,7 @@ impl Default for LandParams {
             wander: 1.0,
             lakes: 1.0,
             riches: Riches::default(),
+            globe: Default::default(),
         }
     }
 }
@@ -474,7 +480,7 @@ impl Design {
     }
 }
 
-fn seed_of(rng: &mut Rng) -> u64 {
+pub(crate) fn seed_of(rng: &mut Rng) -> u64 {
     (random(rng) * (1u64 << 53) as f64) as u64
 }
 
@@ -796,6 +802,11 @@ pub struct Routing {
 const EPS: f64 = 2e-4;
 
 impl Routing {
+    /// A routing made elsewhere: the globe's, laid flat by the planet (globeland.rs).
+    pub fn given(fill: Vec<f64>, rcv: Vec<u32>, order: Vec<u32>, area: Vec<f64>) -> Routing {
+        Routing { fill, rcv, order, area, done: Vec::new(), heap: BinaryHeap::new() }
+    }
+
     /// Route water over `z`. `sea` nodes are the base level; `shore` lists the
     /// sea nodes that touch land. A priority flood from the shore inwards (Barnes
     /// and others, 2014), then steepest descent on the filled surface.

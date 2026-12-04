@@ -130,6 +130,7 @@ fn water_runs_downhill_to_the_sea() {
                 RiverEnd::Sea => assert!(*r.level.last().unwrap() <= 0.01, "seed {seed}: river {k} meets the sea above it"),
                 RiverEnd::Lake(l) => assert!(l < lf.lakes.len()),
                 RiverEnd::River(m) => assert!(m < lf.rivers.len() && m != k),
+                RiverEnd::Land => panic!("seed {seed}: river {k} ends on the land, as only the globe's do"),
             }
         }
         // lakes lie above the sea, water runs out of each, and every lake node is under a listed lake
@@ -178,6 +179,7 @@ fn one_island_rivers_that_end_where_they_say_and_lakes_behind_their_lips() {
                     assert!(lf.height[n] <= 0.0 && lf.lake_id[n] == 0, "seed {seed}: river {r} ends on dry ground, not in the sea");
                 }
                 RiverEnd::Lake(l) => assert_eq!(lf.lake_id[node(x, y)] as usize, l + 1, "seed {seed}: river {r} ends beside its lake, not in it"),
+                RiverEnd::Land => panic!("seed {seed}: river {r} ends on the land, as only the globe's do"),
                 RiverEnd::River(m) => {
                     let on = lf.rivers[m].x.iter().zip(&lf.rivers[m].y).any(|(&a, &b)| (a - x).abs() < 1e-4 && (b - y).abs() < 1e-4);
                     assert!(on, "seed {seed}: river {r} ends off the line of river {m}, which it joins");

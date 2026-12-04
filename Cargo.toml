@@ -18,6 +18,11 @@ opt-level = 3
 [profile.dev.package.isostate-core]
 opt-level = 3
 
+# A game on a piece of a globe (stage 5b) makes its planet inside the viewer: about a minute on
+# all threads optimised, many times that at the dev profile's level 1.
+[profile.dev.package.isostate-globe]
+opt-level = 3
+
 # The viewer keeps its full debugging information. `debug = "line-tables-only"` for it alone was
 # tried on 4 December 2026 to make its rebuilds quicker, and made them slower: after a one-line
 # change to it, 271 and 312 s of processor time (45 and 51 s by the clock) where the full

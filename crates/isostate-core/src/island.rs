@@ -26,6 +26,8 @@
 //! and keeps its own words (`--start landfall`, `--landfall`, a save's
 //! `"landfall": true`), which came first.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::params::Params;
@@ -82,7 +84,14 @@ pub const LANDFALL_PEOPLE: (f64, f64, f64) = (5_000.0, 2_000.0, 20_000.0);
 
 /// The settings an island is made with, each None where it is as the island
 /// comes. Written to a record or a save with only those that are not None.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+///
+/// `globe=1` makes the land a piece of a globe (globeland.rs, docs/rules/land.md,
+/// "Stage 5b: a piece of a globe"): the planet is made from the island's number,
+/// and the globe's knobs (`isostate_globe::KNOBS`, by key) are said beside it,
+/// `globe=1,rain=1.5,land=0.4`. On the globe a knob's key is the knob, where an
+/// island's setting has the same name (`rain`, `wander`, `coal`); the island's
+/// hills, rain, meanders and lakes do nothing there and are refused.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Island {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +116,12 @@ pub struct Island {
     pub people: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub towns: Option<f64>,
+    /// The land a piece of a globe.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub globe: bool,
+    /// The globe's knobs turned, by key, each its value.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub knobs: BTreeMap<String, f64>,
 }
 
 /// The setting by its name.
@@ -178,15 +193,36 @@ impl Island {
     /// settings are laid on the rules (`set`), which know the start.
     pub fn parse(text: &str) -> Result<Island, String> {
         let mut out = Island::default();
-        for pair in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let pairs: Vec<&str> = text.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
+        // the globe first, wherever it is said, since it decides what the other names mean
+        let globe = pairs.iter().any(|p| p.split_once('=').is_some_and(|(n, v)| n.trim() == "globe" && v.trim() != "0"));
+        for pair in pairs {
             let Some((name, value)) = pair.split_once('=') else {
                 return Err(format!("--island {text}: write each setting as NAME=VALUE, with commas between them ({})", names()));
             };
             let (name, value) = (name.trim(), value.trim());
-            let Some((i, _)) = setting(name) else {
-                return Err(format!("--island: there is no setting called {name:?}; the settings are {}", names()));
-            };
+            let known = name == "globe" || setting(name).is_some() || isostate_globe::knobs::knob(name).is_some();
+            if !known {
+                return Err(format!("--island: there is no setting called {name:?}; the settings are {}, globe, and with globe=1 the globe's knobs {}", names(), crate::globeland::knob_names()));
+            }
             let v: f64 = value.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("--island {name}={value}: {value} is not a number"))?;
+            if name == "globe" {
+                if v != 0.0 && v != 1.0 {
+                    return Err(format!("--island globe={value}: 1 for a piece of a globe, 0 for the island"));
+                }
+                out.globe = v == 1.0;
+                continue;
+            }
+            if isostate_globe::knobs::knob(name).is_some() && (globe || setting(name).is_none()) {
+                if !globe {
+                    return Err(format!("--island: {name} is a knob of the globe's; say globe=1 with it"));
+                }
+                if out.knobs.insert(name.to_string(), v).is_some() {
+                    return Err(format!("--island: {name} is given twice"));
+                }
+                continue;
+            }
+            let Some((i, _)) = setting(name) else { unreachable!() };
             if out.get(i).is_some() {
                 return Err(format!("--island: {name} is given twice"));
             }
@@ -202,13 +238,24 @@ impl Island {
                 *self.slot(i) = Some(v);
             }
         }
+        self.globe |= over.globe;
+        for (k, &v) in &over.knobs {
+            self.knobs.insert(k.clone(), v);
+        }
         self
     }
 
     /// The settings as the command line says them: `hills=1400,rain=600`, in
     /// the order of `SETTINGS`; empty when every one is as the island comes.
     pub fn words(&self) -> String {
-        (0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))).collect::<Vec<_>>().join(",")
+        let mut out: Vec<String> = Vec::new();
+        if self.globe {
+            // the globe and its knobs first, in the knobs' order
+            out.push("globe=1".to_string());
+            out.extend(isostate_globe::KNOBS.iter().filter_map(|k| self.knobs.get(k.key).map(|v| format!("{}={v}", k.key))));
+        }
+        out.extend((0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))));
+        out.join(",")
     }
 
     /// The settings `P` is made with, each None where it is as the island
@@ -218,6 +265,10 @@ impl Island {
     pub fn read(P: &Params) -> Island {
         let landfall = P.start.landfall;
         let mut out = Island::default();
+        if P.land.enabled && P.land.globe.enabled {
+            out.globe = true;
+            out.knobs = P.land.globe.knobs.clone();
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let v = match s.name {
                 _ if s.part != Part::People && !P.land.enabled => continue,
@@ -247,6 +298,20 @@ impl Island {
     /// that names the setting.
     pub fn check(&self, P: &Params) -> Result<(), String> {
         let landfall = P.start.landfall;
+        if self.globe && !P.land.enabled {
+            return Err("the island's globe: a piece of a globe is the new land's, and this island is the old one".to_string());
+        }
+        for (key, &v) in &self.knobs {
+            let Some(k) = isostate_globe::knobs::knob(key) else {
+                return Err(format!("the globe has no knob called {key:?}; its knobs are {}", crate::globeland::knob_names()));
+            };
+            if !self.globe {
+                return Err(format!("the globe's {key}: a knob of the globe's, said without globe=1"));
+            }
+            if !(k.low..=k.high).contains(&v) {
+                return Err(format!("the globe's {key}: {v} is outside its range, {} to {} {}", k.low, k.high, k.unit));
+            }
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = self.get(i) else { continue };
             let (least, most) = range_of(i, landfall);
@@ -256,6 +321,9 @@ impl Island {
             }
             if s.part != Part::People && !P.land.enabled {
                 return Err(format!("the island's {}: it acts on the new land only, and this island is the old one", s.name));
+            }
+            if s.part == Part::Land && (self.globe || P.land.globe.enabled) {
+                return Err(format!("the island's {}: it does nothing on a piece of a globe, whose land the planet makes", s.name));
             }
             if s.name == "towns" {
                 if v.fract() != 0.0 {
@@ -278,6 +346,19 @@ impl Island {
     /// it was, where `check` refuses.
     pub fn set(&self, P: &mut Params) -> Result<Island, String> {
         self.check(P)?;
+        if self.globe {
+            // the planet's area is laid on a map stood on its side, north up
+            P.land.globe.enabled = true;
+            for (key, &v) in &self.knobs {
+                let k = isostate_globe::knobs::knob(key).expect("checked");
+                if v == k.default {
+                    P.land.globe.knobs.remove(key);
+                } else {
+                    P.land.globe.knobs.insert(key.clone(), v);
+                }
+            }
+            (P.W, P.H) = (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H);
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = self.get(i) else { continue };
             match s.name {

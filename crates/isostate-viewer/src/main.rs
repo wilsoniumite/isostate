@@ -857,7 +857,7 @@ fn opening(a: &Args) -> live::Opening {
         old_land: a.old_land,
         landfall: a.landfall,
         switches: a.switches,
-        island: a.island,
+        island: a.island.clone(),
         sandbox: a.sandbox,
         // every new game runs to 2050 unless --to says otherwise (and --shots plays to 1900)
         to: Some(a.to.unwrap_or(isostate_core::save::LATEST_YEAR)),
@@ -1704,7 +1704,7 @@ struct Begun {
 /// cannot be read.
 fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
     if args.new {
-        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island, to: args.to });
+        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island.clone(), to: args.to });
     }
     let path = match opening(args).keeping() {
         live::Keeping::Named(p) => p,
@@ -1721,7 +1721,7 @@ impl Begun {
     fn from_save(s: &isostate_core::save::Save) -> Begun {
         // (a save that does not say its last year is a game to 1900)
         let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
-        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island, to: Some(s.to.unwrap_or(1900)) }
+        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island.clone(), to: Some(s.to.unwrap_or(1900)) }
     }
 
     /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".

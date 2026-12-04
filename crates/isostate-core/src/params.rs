@@ -879,7 +879,8 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
-        crate::prices::check(self).map_err(|e| format!("params: {e}"))
+        crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
+        crate::globeland::check(self).map_err(|e| format!("params: {e}"))
     }
 
     fn checked(self) -> Result<Params, String> {
