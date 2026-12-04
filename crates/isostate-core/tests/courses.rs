@@ -3,7 +3,8 @@
 //! the book stays empty; switched on, nothing in the economy, the books or the
 //! news moves with them; a live game is handed what the record keeps, year by
 //! year, for the ways and for the order the works took their squares in; a
-//! place, once chosen, and a course, once found, never move; and a course runs
+//! place, once chosen, never moves, and a course, once found, moves only when
+//! its road rises a kind; and a course runs
 //! from the place of one of its cells to the place of the other.
 //!
 //! The cases are played under the game's rules with six families, with the
@@ -66,121 +67,36 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     assert!(!on.rec.way_log.is_empty() && off.rec.way_first.is_empty());
 }
 
-/// The true line (docs/rules/courses.md, "The true line"; `ways.true_line`),
-/// played with the three switches above set by name and the true line set by
-/// name on and off: off it is left out of the parameters; on, the economy,
-/// the books and the news are the same, the courses are found anew, and no
-/// course found in the run's last year has a corner that could be dropped
-/// for a lower price on the true line.
+/// The carter's way and the builder's way (docs/rules/courses.md): island 5
+/// played to 1790 twice. Without the courses the economy, the books and the
+/// news are the same; the same run twice finds the same places, courses and
+/// bills; every built course kept bills no more than the straight line
+/// between its places or the lane's course it replaced, regraded; graded again
+/// onto its own levels it moves no earth; and a reader of the log holds its
+/// levels.
 #[test]
-fn the_true_line_moves_only_the_courses_and_leaves_no_corner_to_drop() {
-    assert!(!default_params().ways.true_line, "the true line waits for its planned move");
-    assert!(!serde_json::to_string(&default_params()).unwrap().contains("\"ways\""), "params.json does not mention it while it is off");
-    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
-        let hs: Vec<_> = [true, false]
-            .into_iter()
-            .map(|on| {
-                sc.spawn(move || {
-                    let mut P = params(5, 1790);
-                    P.ways.true_line = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
-                })
-            })
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
-    let (off, on) = (runs.pop().unwrap(), runs.pop().unwrap());
-    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the true line");
-    assert!(events_json(&on) == events_json(&off), "the news moved with the true line");
-    assert!(on.state.wc.courses != off.state.wc.courses, "the courses were found as before");
-    assert!(on.state.wc.dropped > 0 && off.state.wc.dropped == 0);
-    // played year by year, each year's courses priced again with that year's towns
-    let mut P = params(5, 1770);
-    P.ways.true_line = true;
-    let mut s = sim::start(&P, default_content());
-    let mut checked = 0;
-    let mut check = |st: &mut State, year: i16| {
-        let found: Vec<u32> = st.wc.courses.iter().filter(|(_, c)| c.year == year && c.pts.len() > 2).map(|(&l, _)| l).collect();
-        for l in found {
-            assert_eq!(courses::droppable(st, l), 0, "link {l}'s course, found in {year}, has a corner that could be dropped");
-            checked += 1;
-        }
-    };
-    // the opening's roads, dated the year before the first
-    check(&mut s.st, s.year as i16 - 1);
-    while s.year <= s.end_year {
-        let year = s.year as i16;
-        sim::run_year(&mut s).expect("money is conserved");
-        check(&mut s.st, year);
-    }
-    assert!(checked >= 20, "only {checked} courses with corners were looked at");
-}
-
-/// The carter's way (docs/rules/courses.md, "The carter's way";
-/// `ways.carters`), played with the three switches above set by name and the
-/// carter's way set by name on (twice) and off: it waits for its planned move;
-/// on, the economy, the books and the news are the same as off; the same run
-/// twice finds the same places and courses; and the courses share far more of
-/// their length with one another, and cross less standing water, than off.
-#[test]
-fn the_carters_way_moves_only_the_courses_finds_them_alike_twice_and_joins_them() {
-    assert!(!default_params().ways.carters, "the carter's way waits for its planned move");
+fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_the_line_or_the_lane() {
     let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
         let hs: Vec<_> = [true, true, false]
             .into_iter()
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
-                    P.ways.carters = on;
+                    P.courses.enabled = on;
                     sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
             })
             .collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
     });
-    let (mut off, mut again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
-    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the carter's way");
-    assert!(events_json(&on) == events_json(&off), "the news moved with the carter's way");
-    assert!(on.state.wc.courses != off.state.wc.courses, "the courses were found as before");
+    let (off, mut again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
+    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the courses");
+    assert!(events_json(&on) == events_json(&off), "the news moved with the courses");
     assert!(on.state.wc.courses == again.state.wc.courses && on.state.wc.place == again.state.wc.place, "the same run twice found other courses");
-    assert!(on.rec.way_log == again.rec.way_log);
-    let (p_on, p_again, p_off) = (courses::probe(&mut on.state), courses::probe(&mut again.state), courses::probe(&mut off.state));
-    assert_eq!(p_on, p_again);
-    let shared = |p: &courses::LineProbe| p.mid_shared_km / p.mid_km;
-    assert!(shared(&p_on) > 2.0 * shared(&p_off), "shared away from their ends: {} on against {} off", shared(&p_on), shared(&p_off));
-    assert!(p_on.water_km <= p_off.water_km, "over standing water: {} km on against {} off", p_on.water_km, p_off.water_km);
-}
-
-/// The builder's way (`ways.builders`, docs/rules/courses.md, "The builder's
-/// way"): island 5 played to 1790 with it set by name on (twice) and off. It
-/// waits for its planned move; on, the economy, the books and the news are
-/// the same as off; the same run twice finds the same courses and bills; every
-/// built course kept bills no more than the straight line between its places
-/// or the lane's course it replaced, regraded; graded again onto its own
-/// levels it moves no earth; and a reader of the log holds its levels.
-#[test]
-fn the_builders_way_moves_only_the_courses_and_bills_no_more_than_the_line_or_the_lane() {
-    assert!(!default_params().ways.builders, "the builder's way waits for its planned move");
-    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
-        let hs: Vec<_> = [true, true, false]
-            .into_iter()
-            .map(|on| {
-                sc.spawn(move || {
-                    let mut P = params(5, 1790);
-                    P.ways.builders = on;
-                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
-                })
-            })
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
-    let (off, again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
-    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the builder's way");
-    assert!(events_json(&on) == events_json(&off), "the news moved with the builder's way");
-    assert!(on.state.wc.courses == again.state.wc.courses, "the same run twice found other courses");
     // (read as text, since a bill not reckoned is NaN, which equals nothing)
     assert!(format!("{:?}", on.state.wc.bills) == format!("{:?}", again.state.wc.bills), "the same run twice billed its courses otherwise");
     assert!(on.rec.way_log == again.rec.way_log);
+    assert_eq!(courses::probe(&mut on.state), courses::probe(&mut again.state));
     let bills = &on.state.wc.bills;
     assert!(bills.len() > 50, "built courses graded: {}", bills.len());
     for b in bills {
@@ -223,7 +139,7 @@ impl Ways {
         }
         for (l, drawn, course) in &y.links {
             if let Some(c) = course {
-                assert!(self.courses.insert(*l, c.clone()).is_none_or(|was| was == *c), "link {l}'s course moved");
+                assert!(self.courses.insert(*l, c.clone()).is_none_or(|was| was == *c || c.kind > was.kind), "link {l}'s course moved and its road did not rise");
             }
             if *drawn {
                 self.drawn.insert(*l);
@@ -376,9 +292,9 @@ fn a_cursor_that_missed_a_year_is_sent_every_way_and_holding() {
 }
 
 #[test]
-fn a_place_never_moves_and_a_kept_course_keeps_its_points() {
+fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
     // Island 7 to 1820: every place where it was chosen, every course with the points
-    // it was found with, in every later year; each course runs from the place of its
+    // it was found with, in every later year till its road rises a kind; each course runs from the place of its
     // own cell to its neighbour's, and every link drawn has a course
     let P = params(7, 1820);
     let mut s = sim::start(&P, default_content());
@@ -396,7 +312,9 @@ fn a_place_never_moves_and_a_kept_course_keeps_its_points() {
         }
         assert!(places.keys().all(|&c| b.placed[c] != 0), "{year}: a place was forgotten");
         for (&l, c) in &b.courses {
-            assert_eq!(found.entry(l).or_insert_with(|| c.clone()), c, "{year}: link {l}'s course moved");
+            let was = found.entry(l).or_insert_with(|| c.clone());
+            assert!(was == c || c.kind > was.kind, "{year}: link {l}'s course moved and its road did not rise");
+            *was = c.clone();
             let m = traffic::other_end(W, H, l as usize / 4, l as usize % 4).unwrap();
             assert_eq!((c.pts[0], *c.pts.last().unwrap()), (b.place[l as usize / 4], b.place[m]), "{year}: link {l}'s course does not run between its places");
             // a course keeps near its two cells: no point further than a cell and a half from both their middles
@@ -412,22 +330,17 @@ fn a_place_never_moves_and_a_kept_course_keeps_its_points() {
     assert!(places.len() > 800 && found.len() > 1000, "{} places, {} courses", places.len(), found.len());
 }
 
-/// The trunk road's bill (`ways.bill`, with the builder's way): every trunk
+/// The trunk road's bill (docs/rules/courses.md, "The trunk road's bill"): every trunk
 /// road the treasury put in hand was reckoned at the bills of its links'
 /// courses, at the month's wage, its bridges besides; and each billed link
 /// that opened was laid on the course it was billed for, at that bill.
 /// Island 5 to 1930 (its first trunk road was put in hand in 1913 under the
-/// game's rules of 4 December 2026), with `highways`, `state` and the ways'
-/// switches set by name.
+/// game's rules of 4 December 2026), with `highways` and `state` set by name.
 #[test]
 fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
     let mut P = params(5, 1930);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;
-    P.ways.true_line = true;
-    P.ways.carters = true;
-    P.ways.builders = true;
-    P.ways.bill = true;
     let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
     let routes = &on.state.hw.routes;
     assert!(!routes.is_empty(), "no trunk road was put in hand");

@@ -25,23 +25,29 @@ takes the cheapest way over the ground (no trains, no boats) in the year's cost 
 towns (those holding a twenty-fifth of all townsfolk or more, the ten largest at most), and prices bettering the
 part of it that is not a trunk road yet:
 
-- *what it costs*: 60 men's years at the town's wage a square of lowland (hills and mountains their carting
-  cost's multiple), a third of it stone and two thirds wages (`WORK_YEARS`), and a bridge, at the parishes'
-  stone a metre, on every link of it that fords or ferries;
+- *what it costs*: the bill of the course each of its links would run on. For every link that the works would
+  make a trunk road's, the courses find the course a trunk road would take that year, over the ground between the
+  two squares' places (the builder's way, [courses.md](courses.md)), and bill it: its surface for its length,
+  360 hand-months a km (`SURFACE`), and the earth its cuttings and banks move to hold a grade of 1 in 25, at a
+  hand-month for 110 cubic metres. The hand-months are paid at the month's wage of the town that buys for the
+  link's squares, a third of the money stone and two thirds wages. A bridge, at the parishes' stone a metre, is
+  added on every link that fords or ferries. So a trunk road over a hill costs what cutting through it or going
+  round it costs, whichever the course takes, and one across a plain costs its surface;
 - *what it saves a year*: each square's weight by road that year (what wore the roads, `sim::update_roads`) times
   what a trunk road takes off the square's cost, and the fords' or the ferry's charge on the links it bridges.
 
-*With the trunk road's bill* (`ways.bill`, off under the game's rules until the ways' planned move;
-[courses.md](courses.md), "The trunk road's bill"), what it costs is instead the bill of the course the builder's
-way finds for each of its links as a trunk road, its surface and its earth, at the month's wage, and the bridges as
-before; each link is laid on the course it was priced by.
+The course priced is kept, and each link is laid on it when the road opens, so the money put in hand is the bill
+of the courses the road runs on ([courses.md](courses.md), "The trunk road's bill"). A way whose surface alone on
+the straight lines, with its bridges, would not save its hurdle is not priced further. (Until 4 December 2026 a
+trunk road cost 60 men's years a square of lowland, `WORK_YEARS`, hills and mountains their carting cost's
+multiple, whatever course it took.)
 
 A route is reckoned whole, and built where it saves a twentieth of its cost a year or more (`HURDLE`), the best
 first, as far as the year's budget goes. Reckoned square by square the trunk roads would be stubs round each large
 town, where its own district's carts are; reckoned whole they run between the towns.
 
-A trunk road is bettered in place, on the old road's squares, and its fords are bridged with it, so **no trunk
-road fords a river**. It runs into the two towns' own middles, as an arterial road, but **not through a third
+A trunk road is bettered on the old road's squares, on a course of its own between their places, and its fords
+are bridged with it, so **no trunk road fords a river**. It runs into the two towns' own middles, as an arterial road, but **not through a third
 town's ground**: there the old road is that town's high street, with houses along it, and it is left as it is.
 
 A trunk road's square costs a turnpike's (0.3 on lowland, cheapened by the lorry as every made surface is,
@@ -54,12 +60,12 @@ square.
 passes through, the state prices two cures for the town's stretch of it:
 
 - *a way round*, over the cheapest squares outside every town's ground in the year's cost graph, from the trunk
-  road where it meets the town's ground to where it leaves it, at its men's years and the land it takes (a
+  road where it meets the town's ground to where it leaves it, at its courses' bills and the land it takes (a
   fiftieth of each square's value, `LAND_TAKEN`). It saves the through traffic (the trade between two other
   towns, by road, over the town's squares of the trunk road) what crossing the town costs over going round on a
   trunk road. Being the cheapest way round, it lies on the side the traffic passes, as one arc.
 - *widening the high street* into a trunk road where it runs, at three twentieths of the value of the houses
-  along it (`FRONTAGE`) and half the men's years. It saves every load over those squares what a trunk road takes
+  along it (`FRONTAGE`) and half its courses' bills. It saves every load over those squares what a trunk road takes
   off a square.
 
 It builds the better of the two where it saves a twentieth of its cost a year. No town gets one without the
@@ -82,7 +88,7 @@ later piece's.
 | `highways.bypass` | on | a bypass, or a high street widened, where the through traffic pays |
 | `highways.trunk_from` | 1909 | the first year at whose end a trunk road is put in hand (`TRUNK_FROM`; a setting since 3 December 2026, [years.md](years.md)); under `lorry.from_motor` the trunk roads begin with the motor vehicle's find instead. Bypasses had a year too, 1920; it never bound and was taken out the same day: a bypass waits for a trunk road through its town |
 | `TRUNK_MULT` | 0.2 | a trunk road's square where every load goes by motor, against a turnpike's 0.3 |
-| `WORK_YEARS` | 60 | men's years a square of lowland, a third stone and two thirds wages |
+| `SURFACE` | 360 | hand-months to surface a km of trunk road, a third stone and two thirds wages; the earth of its course is billed besides ([courses.md](courses.md)) |
 | `WAGES` | 2 | shillings of wages on every shilling of stone |
 | `HURDLE` | 0.05 | what a way must save a year over its cost |
 | `WORKS_SHARE` | 0.01 | the most of last year's pay put in hand at once |
@@ -153,7 +159,7 @@ islands 1 to 8, both switches on (off in brackets where it differs):
 
 - **Roads are cheap here.** The played century's roads and bridges cost a hundredth of what they cost in
   history (the crossings' page: a parish bridges nearly every ford for 0.23 parts in 10,000 of output). The
-  state's are priced in men's years to make its share of the purse honest, so a trunk road is far dearer than a
+  state's are priced in hand-months to make its share of the purse honest, so a trunk road is far dearer than a
   parish's made road over the same square, and even so the works come to a few parts in ten thousand of income.
 - **Through traffic is the trade between towns only.** A district's own carts never pass a third town, so the
   sum for a bypass reads less traffic than a town's high street carried; the car's journeys, when they come,
