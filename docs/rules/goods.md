@@ -5,8 +5,8 @@ goods is taken. Since 26 November 2026 a good may say when it begins, a year or 
 with, and a good that says so moves nothing of a run while nothing of it is made, bought or held. It
 is what the car and care wait on: the next goods are goods after 1900, and until then any new good
 rewrote the century every golden hash, standing fact and calibration stands on. The code is
-`content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`) and the sums named below; the proof
-is `tests/new_good.rs`.
+`content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`), `tree.rs` (`PORT_GOODS`) and the
+sums named below; the proof is `tests/new_good.rs`.
 
 **Since 3 December 2026: one plain order.** The sums below were mended on 26 November by keeping the
 goods of the start in numpy's pairwise order, as the port had always added them, and adding each later
@@ -17,6 +17,38 @@ leaves such a sum as it was wherever it stands, so a good added later moves no s
 with no list of the goods of the start to keep; the families' typical good is still the median of the
 goods with no `begins`, as it was. The goods and methods stand in the file's order. The change
 moved every golden hash once, on purpose. What follows is the account of 26 November.
+
+**Measured again on 4 December 2026: one good, wherever it is written.** Nobody had looked since the
+order changed, and the lorry's plant, the tractor's, the combine's and the car all waited on it. One
+test good that nothing makes and nothing needs (`begins = 1750`, so it is listed and priced from the
+first month), played against main on islands 1 to 8 to 1900 with six families from both starts, every
+fact the sweep takes and every yearly mean of every series compared bit for bit
+(`one_good_against_main` in `tests/new_good.rs`):
+
+| where it is written | settled | landfall |
+|---|---|---|
+| at the end, after care (stage 6) | 0 of 379,752 differ | 0 of 379,784 |
+| in the middle of the tree's goods, before beer (stage 1) | 0 | 0 |
+| the same, with a method that could make it written in the middle of the methods and never found | 0 | 0 |
+| as the car would be: in the middle, beginning with its method's idea, the method never found | 0 | 0 |
+| among the sixteen goods of the start, before steel (stage 0) | 10,045 differ, from 1750 | 9,787 |
+| the same, after the mend below | 0 | 0 |
+
+The same five cases to 2050 on islands 2 and 7, both starts (the one of the start's goods with the mend):
+none differs, of 193,306 numbers a case settled and 193,312 at landfall. So the blocker of 26 November is
+gone: a new good of the tree, at the end or in the middle, with or without a method that waits, moves
+nothing until it is made. The one place it still moved was among the goods of the start, for another
+reason than the sums: the port's two tables of the goods, the rate of decay (`P.decay`) and the opening
+stock a head (in `sim::start`), were read by the good's place, and a good of the start has neither in
+the content. A good written before steel gave steel the tools' rates, the tools the cloth's, and so on
+to services, whose half a month went to rails. Mended: the tables are read by the good's name
+(`tree::PORT_GOODS`); with the shipped content that is the same row for every good, and no hash moved.
+`one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands` holds all four places on both
+starts.
+
+A good with no `begins` still moves the run (4,616 numbers settled, 7,743 at landfall, to 1900), by
+the families' typical good, wherever it stands: that is a good of the start, meant to rewrite the
+century, as "What worries me" says.
 
 ## What was wrong
 
@@ -141,7 +173,8 @@ All with `--profile work`, on the shared machine.
 
 - **A good without `begins` still moves the century**, by both leaks. That is meant (a good of the
   start is part of 1750), but a builder who forgets the key gets a run that parts in 1764 and a first
-  era that moves; the golden test says so.
+  era that moves; the golden test says so. (Since 3 December only the typical good's leak is left:
+  on 4 December island 2 parted at the end of 1849, a works' order for plant.)
 - **The typical good never counts a later good**, even once it is made in every town. It is a
   measure of what is dear among the goods of the island the families know; a car will not weigh in
   it. Change it when a good after 1900 is meant to be among them, and take the hashes then.

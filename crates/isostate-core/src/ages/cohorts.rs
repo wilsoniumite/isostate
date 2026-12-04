@@ -117,6 +117,14 @@ impl Cohorts {
         c
     }
 
+    /// People given group by group at `width` (81 single years, or the
+    /// seventeen fifths), each group carrying its column.
+    pub fn from_groups(width: usize, people: Vec<f64>, carried: Vec<Carried>) -> Cohorts {
+        let c = Cohorts::empty(width);
+        assert!(people.len() == c.groups() && carried.len() == c.groups(), "{} groups at width {width}, not {}", c.groups(), people.len());
+        Cohorts { width, people, carried }
+    }
+
     /// Years of age in a group.
     pub fn width(&self) -> usize {
         self.width
@@ -176,6 +184,22 @@ impl Cohorts {
     pub fn schooled(&self) -> [f64; GROUPS] {
         let v: Vec<f64> = (0..self.groups()).map(|g| self.people[g] * self.carried[g].school).collect();
         self.in_fifths(&v)
+    }
+
+    /// The group that holds year of age `age` (below the open group): its
+    /// people and its years, so that one year's people are the one over the
+    /// other (the year's own at width 1).
+    pub fn group_at(&self, age: usize) -> (f64, f64) {
+        let g = (age / self.width).min(self.groups() - 1);
+        (self.people[g], self.width as f64)
+    }
+
+    /// Each group as `(its first year of age, its years, its people, what
+    /// they carry)`, youngest first: the read a rule over ages takes (births
+    /// from the women of 15 to 44 and their schooling, say). The open group
+    /// says one year.
+    pub fn each(&self) -> impl Iterator<Item = (usize, usize, f64, Carried)> + '_ {
+        (0..self.groups()).map(move |g| (self.age(g), if g + 1 == self.groups() { 1 } else { self.width }, self.people[g], self.carried[g]))
     }
 
     /// The mean years of school of those whose group begins in `ages`; not a

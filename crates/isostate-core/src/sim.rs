@@ -84,6 +84,8 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     for (k, &w) in wts.iter().enumerate() {
         st.pop[k] = crate::landfall::people(P) * w / wsum;
     }
+    // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
+    crate::ages::make(&mut st, P, C.start_year);
 
     // cells
     st.land_use = world.land.iter().map(|&l| if l { land::USE_WILD } else { land::USE_SEA }).collect();
@@ -530,7 +532,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     land::update_land_use(st, C, P, year, &pbar, &wbar, false);
     land::delta_fields(st, C, P);
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
-    crate::far::year(st, C, P, year, &pbar);
+    crate::far::year(st, C, P, year, &pbar, &wbar);
     st.new_firms_year.clear();
     st.closed_year.clear();
     let closed = firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar);

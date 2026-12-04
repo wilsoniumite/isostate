@@ -615,15 +615,28 @@ pub fn game_content_at(stage: u32) -> Content {
 
 // ---------------------------------------------------------------- what the engine reads
 
+/// The port's sixteen goods, in the order of its two tables of the goods
+/// (`P.decay`, and the opening stocks a head in `sim::start`). A good finds its
+/// row in them by its name, so that a good written among these in the content
+/// moves no other good's row (until 4 December 2026 the row was the good's
+/// place, and a good added before steel gave steel the tools' rates).
+pub const PORT_GOODS: [&str; 16] =
+    ["grain", "wool", "timber", "stone", "clay", "iron_ore", "coal", "charcoal", "iron", "steel", "tools", "cloth", "bricks", "machinery", "rails", "services"];
+
+/// Good `g`'s row in the port's tables, if it is one of the port's goods.
+fn port_row(C: &Content, g: usize) -> Option<usize> {
+    PORT_GOODS.iter().position(|n| *n == C.good_name[g])
+}
+
 /// Monthly loss of stock of each good: the content's where it says, the
 /// port's table for the port's goods, and nothing for a good neither names.
 pub fn decay(C: &Content, P: &Params) -> Vec<f64> {
-    (0..C.G).map(|g| C.decay.get(g).copied().flatten().unwrap_or_else(|| P.decay.get(g).copied().unwrap_or(0.0))).collect()
+    (0..C.G).map(|g| decay_of(C, P, g)).collect()
 }
 
 /// Good `g`'s monthly loss of stock, as [`decay`] gives it.
 fn decay_of(C: &Content, P: &Params, g: usize) -> f64 {
-    C.decay.get(g).copied().flatten().unwrap_or_else(|| P.decay.get(g).copied().unwrap_or(0.0))
+    C.decay.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| P.decay.get(r)).copied().unwrap_or(0.0))
 }
 
 /// What is lost of each good's stock left at a month's end, once the month's
@@ -690,9 +703,10 @@ pub fn opening_price(st: &crate::state::State, C: &Content, P: &Params, g: usize
 }
 
 /// Opening stock a head of good `g`: the content's where it says, else the
-/// port's table (`port`, in the order of the port's goods).
+/// port's table (`port`, in the order of [`PORT_GOODS`]) for a good of the
+/// port's, found by its name, and nothing for a good neither names.
 pub fn stock0(C: &Content, g: usize, port: &[f64]) -> f64 {
-    C.stock0.get(g).copied().flatten().unwrap_or_else(|| port.get(g).copied().unwrap_or(0.0))
+    C.stock0.get(g).copied().flatten().unwrap_or_else(|| port_row(C, g).and_then(|r| port.get(r)).copied().unwrap_or(0.0))
 }
 
 /// The logit's width within each need: the content's, or the port's one

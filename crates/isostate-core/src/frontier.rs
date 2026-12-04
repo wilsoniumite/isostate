@@ -172,21 +172,29 @@ fn counts(st: &State, c: usize) -> bool {
 
 /// Each town's share of free land within `reach` of its market place, in its
 /// own market area, weighed by fertility; 0 for a town with no such land.
+///
+/// With the far cost read (`people.far_cost`, docs/rules/far-cost.md) there is
+/// no radius: every cell of the market area counts, weighed by the farm's
+/// hiring factor there (`far::free_weight`), and `reach` is read nowhere.
 pub fn free_shares(st: &State, P: &Params) -> Vec<f64> {
     let (T, W) = (st.T_max, st.world.W);
     let (mut free, mut all) = (vec![0.0; T], vec![0.0; T]);
-    let r = P.frontier.reach;
+    let far = crate::far::read(st, P).is_some();
     for c in 0..st.N {
         let t = st.catch.get(c).copied().unwrap_or(-1);
         if t < 0 || !counts(st, c) {
             continue;
         }
         let t = t as usize;
-        let node = st.town_node[t];
-        if ((c / W) as f64 - (node / W) as f64).hypot((c % W) as f64 - (node % W) as f64) > r {
-            continue;
+        let mut f = st.world.fertility[c];
+        if far {
+            f *= crate::far::free_weight(st, P, c).unwrap_or(1.0);
+        } else {
+            let node = st.town_node[t];
+            if ((c / W) as f64 - (node / W) as f64).hypot((c % W) as f64 - (node % W) as f64) > P.frontier.reach {
+                continue;
+            }
         }
-        let f = st.world.fertility[c];
         all[t] += f;
         free[t] += f * free_cell(P, taken(st, P, c));
     }
