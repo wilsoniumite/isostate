@@ -974,10 +974,12 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
         band_len: 1.0,
         shore: 0.0,
     };
-    let z: Vec<f64> = a.ground_m.iter().map(|&v| v as f64).collect();
+    let mut z: Vec<f64> = a.ground_m.iter().map(|&v| v as f64).collect();
     // the planet's sea is its sea only where it reaches the map's edge: a pocket of it
     // closed in by land on the map is a lake at its own level (`pockets`)
-    let m = Mended::of(a);
+    let m = Mended::of(a, P.globe.settings().map_or(EARTH_TILT_DEG, |s| s.climate.tilt_deg));
+    // the sea's floor by the coast a shelf the waves and the rivers' silt lay (`shelf`)
+    shelf(&mut z, &m.sea, &m.q, g.w, g.h, g.k);
     let relief = Relief {
         k: g.k,
         w: g.w,
@@ -991,7 +993,7 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     };
     let node_km2 = g.dx() * g.dx() / 1e6;
     // a node whose water goes no further on the map drains to itself (`landwater::draw_water`)
-    let rcv: Vec<u32> = (0..n).map(|k| if a.rcv[k] == none { k as u32 } else { a.rcv[k] }).collect();
+    let rcv: Vec<u32> = (0..n).map(|k| if m.rcv[k] == none { k as u32 } else { m.rcv[k] }).collect();
     let rt = Routing::given(m.surface_m.clone(), rcv, m.order.clone(), a.area_km2.iter().map(|&v| (v as f64 / node_km2).max(1.0)).collect());
     let lake_id: Vec<u16> = m.lake.iter().map(|&l| if l == none { 0 } else { (l + 1).min(u16::MAX as u32) as u16 }).collect();
     let at = |k: u32| (((k as usize % g.w) as f32 + 0.5) / g.k as f32, ((k as usize / g.w) as f32 + 0.5) / g.k as f32);
@@ -1010,7 +1012,7 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
         })
         .collect();
     let lake_level: Vec<f64> = m.lakes.iter().map(|l| l.level_m).collect();
-    let flow: Vec<f64> = (0..n).map(|k| if m.sea[k] { 0.0 } else { a.q[k] as f64 }).collect();
+    let flow: Vec<f64> = (0..n).map(|k| if m.sea[k] { 0.0 } else { m.q[k] as f64 }).collect();
     let rain: Vec<f64> = (0..N).map(|c| a.months.rain_mm[c].iter().map(|&v| v as f64).sum()).collect();
     let mut runoff = vec![0.0f32; 12 * N];
     for c in 0..N {
@@ -1069,17 +1071,53 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
 
 // ------------------------------------------------------------------ the water mended
 
-/// The area's sea, lakes, water surface and order of draining, with the planet's
-/// sea that does not reach the map's edge made lakes (`pockets`).
+/// The area's sea, lakes, water surface, ways and order of draining, with the
+/// planet's sea that does not reach the map's edge made lakes (`pockets`).
 pub struct Mended {
     pub sea: Vec<bool>,
     pub lake: Vec<u32>,
     pub surface_m: Vec<f64>,
+    /// Where each node's water goes (`NONE`: nowhere on the map), and its mean flow, m³/s.
+    pub rcv: Vec<u32>,
+    pub q: Vec<f32>,
     pub order: Vec<u32>,
     pub lakes: Vec<AreaLake>,
     /// How many of `lakes` were the planet's sea, the last of them.
     pub from_sea: usize,
+    /// What each of those lakes gets and loses, in the same order.
+    pub pockets: Vec<Pocket>,
 }
+
+/// What a lake made of a pocket of the planet's sea gets and loses (`Mended::of`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pocket {
+    /// The pocket's own nodes, and the lake's at its level.
+    pub nodes: usize,
+    pub lake_nodes: usize,
+    /// The water running into it, m³/s: the flow of the land draining to it.
+    pub inflow: f64,
+    /// The rain on it and what the warmth would take up from it, mm a year (`Season`).
+    pub rain_mm: f64,
+    pub evaporation_mm: f64,
+    /// The height it would spill at, m, and the area it would have there, km².
+    pub sill_m: f64,
+    pub sill_km2: f64,
+    /// Its level, m, and whether it spills there.
+    pub level_m: f64,
+    pub spills: bool,
+    /// The level its water would stand at by what it gets and loses, m: under
+    /// nought where that is below the sea's level (it is drawn at nought).
+    pub balance_m: f64,
+    /// What leaves by its outlet, m³/s, and what goes to the air, m³/s.
+    pub outflow: f64,
+    pub to_air: f64,
+}
+
+/// Seconds in a year, for a flow against a year's rain and evaporation.
+const YEAR_S: f64 = 365.25 * 86400.0;
+/// The most nodes a lake made of a pocket may fill to find its sill: a quarter
+/// of the globe's map. Beyond it, it stands as its water allows below.
+const POCKET_MOST: usize = 336 * 480 / 4;
 
 /// The pieces of the planet's sea that do not reach the map's edge, each its nodes.
 ///
@@ -1141,53 +1179,303 @@ pub fn pockets(a: &Area) -> Vec<Vec<usize>> {
 }
 
 impl Mended {
-    /// Each pocket of the planet's sea (`pockets`) a closed lake: its water at the
-    /// height of the lowest ground round it, so that the ground round it meets its
-    /// water and none of that ground stands under it. The water that ran into it
-    /// as into the sea ends in it. What it holds is not reckoned against the rain
-    /// and the warmth: a lake filled to its rim and spilling over, or one lower and
-    /// salt, is the planet's routing to say (docs/designs/globe.md, "The globe's
-    /// water in the game").
-    pub fn of(a: &Area) -> Mended {
+    /// Each pocket of the planet's sea (`pockets`) a lake, decided by the water
+    /// it gets against what its surface loses. The planet took it for sea, so
+    /// the land round it drains into it: its inflow is the flow of every node
+    /// whose water goes into it, and its loss the year's evaporation over its
+    /// area (`Season`, Thornthwaite's) less the rain on it, in the cell at its
+    /// middle. Its sill is found as the `Flat`'s lakes are filled: flooding up
+    /// from the pocket, lowest first, until the water reaches a node whose
+    /// water goes elsewhere (the sea, the map's edge, another lake or basin).
+    /// Where the inflow is at least the loss at the sill, it fills to the sill,
+    /// drowning the land below it, and spills there, its outflow carried down
+    /// the outlet's way; where it is less, it is a closed lake, salt, standing
+    /// where its area loses what it gets (the Caspian, the Dead Sea), and never
+    /// under the sea's level, where the drawing would take it for the sea.
+    /// `tilt_deg` is the planet's axis's tilt.
+    pub fn of(a: &Area, tilt_deg: f64) -> Mended {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
         let none = isostate_globe::wear::NONE;
         let (fw, fh, fine) = (a.fw(), a.fh(), a.fine as f32);
+        let n = fw * fh;
         let node_km2 = (2.0 / a.fine as f64).powi(2);
-        let mut m = Mended { sea: a.sea.clone(), lake: a.lake.clone(), surface_m: a.surface_m.clone(), order: Vec::new(), lakes: a.lakes.clone(), from_sea: 0 };
-        let mut first = Vec::new();
-        for nodes in pockets(a) {
-            let mut rim = f64::INFINITY;
-            for &k in &nodes {
-                let (i, j) = ((k % fw) as isize, (k / fw) as isize);
-                for dj in -1..=1isize {
-                    for di in -1..=1isize {
-                        let (x, y) = (i + di, j + dj);
-                        if x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
-                            let q = y as usize * fw + x as usize;
-                            if !a.sea[q] {
-                                rim = rim.min(a.surface_m[q]);
-                            }
-                        }
+        let mut m = Mended { sea: a.sea.clone(), lake: a.lake.clone(), surface_m: a.surface_m.clone(), rcv: a.rcv.clone(), q: a.q.clone(), order: Vec::new(), lakes: a.lakes.clone(), from_sea: 0, pockets: Vec::new() };
+        let pieces = pockets(a);
+        if pieces.is_empty() {
+            m.order = a.order.clone();
+            return m;
+        }
+        let near = |k: usize, f: &mut dyn FnMut(usize)| {
+            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+            for dj in -1..=1isize {
+                for di in -1..=1isize {
+                    let (x, y) = (i + di, j + dj);
+                    if (di, dj) != (0, 0) && x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
+                        f(y as usize * fw + x as usize);
                     }
                 }
             }
-            let bed = nodes.iter().map(|&k| a.ground_m[k] as f64).fold(f64::INFINITY, f64::min);
-            // (never under its own deepest bed, nor under the sea's level it stood at)
-            let level = if rim.is_finite() { rim.max(0.0).max(bed) } else { 0.0f64.max(bed) };
-            let id = m.lakes.len() as u32;
+        };
+        // the pocket each node's water ends in, if any (the land's order puts each node after
+        // the node its water goes to; a pocket's nodes are the planet's sea, in no order)
+        let mut piece = vec![u32::MAX; n];
+        for (p, nodes) in pieces.iter().enumerate() {
+            for &k in nodes {
+                piece[k] = p as u32;
+            }
+        }
+        let mut ends_in = piece.clone();
+        for &k in &a.order {
+            let (k, r) = (k as usize, a.rcv[k as usize]);
+            if r != none {
+                ends_in[k] = ends_in[r as usize];
+            }
+        }
+        for (p, nodes) in pieces.iter().enumerate() {
+            let p = p as u32;
+            let inflow: f64 = (0..n).filter(|&k| piece[k] == u32::MAX && a.rcv[k] != none && piece[a.rcv[k] as usize] == p).map(|k| a.q[k] as f64).sum();
             let (sx, sy) = nodes.iter().fold((0.0f32, 0.0f32), |(x, y), &k| (x + (k % fw) as f32 + 0.5, y + (k / fw) as f32 + 0.5));
             let count = nodes.len() as f32;
-            for &k in &nodes {
+            let (cx, cy) = (sx / count / fine, sy / count / fine);
+            let cell = (cy as usize).min(a.h - 1) * a.w + (cx as usize).min(a.w - 1);
+            let year = a.months.season(cell, tilt_deg);
+            let (rain_mm, evaporation_mm) = (year.rain_mm as f64, year.evaporation_mm as f64);
+            // the water lost from each node of it, m³/s (less than nought where the rain is more)
+            let loss_node = (evaporation_mm - rain_mm) / 1000.0 * node_km2 * 1e6 / YEAR_S;
+            // flooding up from the pocket, lowest first, to the first node whose water goes elsewhere
+            let height = |k: usize| if piece[k] == p { a.ground_m[k] as f64 } else { a.surface_m[k] };
+            let key = |k: usize| (height(k).clamp(-1e6, 1e6) * 1000.0) as i64;
+            let mut seen = vec![false; n];
+            let mut heap = BinaryHeap::new();
+            for &k in nodes {
+                seen[k] = true;
+                heap.push(Reverse((key(k), k, usize::MAX)));
+            }
+            let (mut flooded, mut level, mut spill): (Vec<(f64, usize)>, f64, Option<(usize, usize, f64)>) = (Vec::new(), f64::NEG_INFINITY, None);
+            while let Some(Reverse((_, k, from))) = heap.pop() {
+                let h = height(k);
+                let mine = piece[k] == p || (!a.sea[k] && ends_in[k] == p && a.lake[k] == none);
+                if !mine {
+                    spill = Some((k, from, h));
+                    break;
+                }
+                level = level.max(h);
+                flooded.push((h, k));
+                if flooded.len() > POCKET_MOST {
+                    break;
+                }
+                near(k, &mut |q| {
+                    if !seen[q] {
+                        seen[q] = true;
+                        heap.push(Reverse((key(q), q, k)));
+                    }
+                });
+            }
+            let sill = match spill {
+                Some((_, _, h)) => level.max(h),
+                None => level,
+            };
+            // the lake at a level: the pocket's own nodes, and the flooded nodes under it or at it (its
+            // water's edge; spilling, the sill's own nodes, beside the outlet)
+            let under = |l: f64| -> Vec<usize> { flooded.iter().filter(|&&(h, k)| piece[k] == p || h <= l).map(|&(_, k)| k).collect() };
+            let at_sill = under(sill);
+            let spills = spill.is_some() && (loss_node <= 0.0 || inflow >= loss_node * at_sill.len() as f64);
+            let (lev, balance, lake_nodes) = if spills {
+                (sill, sill, at_sill.clone())
+            } else {
+                // the area that loses what comes in, and the level that holds it
+                let want = if loss_node > 0.0 { inflow / loss_node } else { f64::INFINITY };
+                let mut hs: Vec<f64> = flooded.iter().map(|&(h, _)| h).collect();
+                hs.sort_by(f64::total_cmp);
+                let balance = if want >= hs.len() as f64 { sill } else { hs[want.floor() as usize] };
+                let bed = nodes.iter().map(|&k| a.ground_m[k] as f64).fold(f64::INFINITY, f64::min);
+                let lev = balance.min(sill).max(0.0).max(bed);
+                (lev, balance, under(lev))
+            };
+            let id = m.lakes.len() as u32;
+            let mut out = none;
+            if spills {
+                // the outlet: the first node beyond the sill whose water goes elsewhere, beside the
+                // node of the lake the flood reached it from
+                if let Some((k, _, _)) = spill {
+                    out = k as u32;
+                }
+            }
+            for &k in &lake_nodes {
                 m.sea[k] = false;
                 m.lake[k] = id;
-                m.surface_m[k] = level;
-                first.push(k as u32);
+                m.surface_m[k] = lev;
+                m.rcv[k] = none;
+                m.q[k] = 0.0;
             }
-            m.lakes.push(AreaLake { level_m: level, area_km2: nodes.len() as f64 * node_km2, depth_m: level - bed, x: sx / count / fine, y: sy / count / fine, outlet: none, outflow: 0.0, salt: false });
+            let (mut outflow, mut to_air) = (0.0, inflow);
+            if out != none {
+                // the lake's nodes drain to the outlet, nearest first
+                let o = out as usize;
+                let mut queue = std::collections::VecDeque::new();
+                let mut first = Vec::new();
+                near(o, &mut |q| first.push(q));
+                for q in first {
+                    if m.lake[q] == id && m.rcv[q] == none {
+                        m.rcv[q] = out;
+                        queue.push_back(q);
+                    }
+                }
+                while let Some(k) = queue.pop_front() {
+                    let mut next = Vec::new();
+                    near(k, &mut |q| next.push(q));
+                    for q in next {
+                        if m.lake[q] == id && m.rcv[q] == none {
+                            m.rcv[q] = k as u32;
+                            queue.push_back(q);
+                        }
+                    }
+                }
+                // what leaves, carried down the outlet's way
+                let lost = loss_node * lake_nodes.len() as f64;
+                to_air = lost.max(0.0);
+                outflow = (inflow - lost).max(0.0);
+                let (mut cur, mut hops) = (o, 0usize);
+                loop {
+                    m.q[cur] += outflow as f32;
+                    let r = m.rcv[cur];
+                    hops += 1;
+                    if r == none || m.sea[r as usize] || m.lake[r as usize] != none || hops > n {
+                        break;
+                    }
+                    cur = r as usize;
+                }
+            }
+            let bed = lake_nodes.iter().map(|&k| a.ground_m[k] as f64).fold(f64::INFINITY, f64::min);
+            m.lakes.push(AreaLake { level_m: lev, area_km2: lake_nodes.len() as f64 * node_km2, depth_m: lev - bed, x: cx, y: cy, outlet: out, outflow, salt: out == none });
+            m.pockets.push(Pocket {
+                nodes: nodes.len(),
+                lake_nodes: lake_nodes.len(),
+                inflow,
+                rain_mm,
+                evaporation_mm,
+                sill_m: sill,
+                sill_km2: at_sill.len() as f64 * node_km2,
+                level_m: lev,
+                spills: out != none,
+                balance_m: balance,
+                outflow,
+                to_air,
+            });
             m.from_sea += 1;
         }
-        // (a pocket's nodes drain nowhere, as they did as sea: they come first)
-        m.order = first.into_iter().chain(a.order.iter().copied()).collect();
+        m.order = drain_order(&m.sea, &m.rcv);
         m
+    }
+}
+
+/// The land's nodes, each after the node its water goes to (and the nodes
+/// whose water goes nowhere on the map first): from the ends up.
+pub fn drain_order(sea: &[bool], rcv: &[u32]) -> Vec<u32> {
+    let none = isostate_globe::wear::NONE;
+    let n = sea.len();
+    let mut kids: Vec<Vec<u32>> = vec![Vec::new(); n];
+    let mut order: Vec<u32> = Vec::with_capacity(n);
+    for k in (0..n).filter(|&k| !sea[k]) {
+        let r = rcv[k];
+        if r == none || sea[r as usize] {
+            order.push(k as u32);
+        } else {
+            kids[r as usize].push(k as u32);
+        }
+    }
+    let mut i = 0;
+    while i < order.len() {
+        let k = order[i] as usize;
+        order.extend(kids[k].iter().copied());
+        i += 1;
+    }
+    order
+}
+
+/// The shelf the waves lay along a coast: depth `A` times the distance from
+/// the shore to the two thirds (Dean's equilibrium profile of a beach, h = A
+/// x^⅔, A in m^⅓ by the grain: 0.10 for sand of 0.2 mm, 0.063 for silt of
+/// 0.1 mm), down to the depth the waves stop moving the bed (the closure
+/// depth, some 10 m on an open coast), and beyond it the wedge's front falling
+/// one in twenty to the planet's floor. Within `SILT_M` of a river's mouth the
+/// bed is the river's silt, finer and so gentler.
+pub const SHELF_SAND_A: f64 = 0.10;
+pub const SHELF_SILT_A: f64 = 0.063;
+pub const SHELF_CLOSURE_M: f64 = 10.0;
+pub const SHELF_FRONT: f64 = 1.0 / 100.0;
+pub const SILT_M: f64 = 1000.0;
+/// The least mean flow of a river whose silt lays a shelf, m³/s: the least the viewer draws.
+pub const SILT_Q: f32 = 1.0;
+
+/// The depth of the shelf `x` metres from the shore, in metres, on a bed whose
+/// profile is `a` (`SHELF_SAND_A`, `SHELF_SILT_A`).
+pub fn shelf_depth(x: f64, a: f64) -> f64 {
+    let xc = (SHELF_CLOSURE_M / a).powf(1.5);
+    if x <= xc { a * x.max(0.0).powf(2.0 / 3.0) } else { SHELF_CLOSURE_M + (x - xc) * SHELF_FRONT }
+}
+
+/// The sea's floor by the coast made a shelf (`shelf_depth`) where the planet's
+/// is deeper. The planet's floor is its coarse ground sampled up: it falls
+/// 37 to 69 m one node (500 m) off the shore and 90 to 135 m two off, where the
+/// island's sea, laid by its own shore, is 1.3 to 1.7 m and 3.6 to 4.5 m deep
+/// (`examples/coast_floor.rs`, the medians). A coast so steep would be a cliff
+/// into deep water everywhere; a real one, sand or silt, is filled by the waves
+/// to their profile. Where the planet's floor is shallower than the shelf it is
+/// kept. `sea` is the map's sea (`Mended`), `q` the mean flow at each node.
+pub fn shelf(z: &mut [f64], sea: &[bool], q: &[f32], fw: usize, fh: usize, fine: usize) {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let n = fw * fh;
+    let node_m = CELL_M / fine as f64;
+    // the distance through the sea, in nodes, from the given nodes (side 1, corner √2)
+    let flood = |from: &mut dyn Iterator<Item = usize>| -> Vec<f64> {
+        let mut d = vec![f64::INFINITY; n];
+        let mut heap = BinaryHeap::new();
+        for k in from {
+            d[k] = 0.0;
+            heap.push(Reverse((0u64, k)));
+        }
+        while let Some(Reverse((dk, k))) = heap.pop() {
+            let dk = f64::from_bits(dk);
+            if dk > d[k] {
+                continue;
+            }
+            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+            for dj in -1..=1isize {
+                for di in -1..=1isize {
+                    let (x, y) = (i + di, j + dj);
+                    if (di, dj) == (0, 0) || x < 0 || y < 0 || x >= fw as isize || y >= fh as isize {
+                        continue;
+                    }
+                    let m = y as usize * fw + x as usize;
+                    let e = dk + if di != 0 && dj != 0 { std::f64::consts::SQRT_2 } else { 1.0 };
+                    if sea[m] && e < d[m] {
+                        d[m] = e;
+                        heap.push(Reverse((e.to_bits(), m)));
+                    }
+                }
+            }
+        }
+        d
+    };
+    let shore = flood(&mut (0..n).filter(|&k| !sea[k]));
+    // a mouth: a node on the land beside the sea whose water carries silt
+    let near_sea = |k: usize| {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        (-1..=1isize).any(|dj| (-1..=1isize).any(|di| {
+            let (x, y) = (i + di, j + dj);
+            x >= 0 && y >= 0 && x < fw as isize && y < fh as isize && sea[y as usize * fw + x as usize]
+        }))
+    };
+    let mouth = flood(&mut (0..n).filter(|&k| !sea[k] && q[k] >= SILT_Q && near_sea(k)));
+    for k in (0..n).filter(|&k| sea[k] && shore[k].is_finite()) {
+        // (the shore lies between the last node on the land and the first in the sea)
+        let x = (shore[k] - 0.5) * node_m;
+        let silt = (-(mouth[k] * node_m) / SILT_M).exp();
+        let a = SHELF_SAND_A + (SHELF_SILT_A - SHELF_SAND_A) * silt;
+        z[k] = z[k].max(-shelf_depth(x, a));
     }
 }
 
@@ -1299,14 +1587,145 @@ pub fn to_the_sea(wt: &mut Water, lake_level: &[f64]) {
     }
 }
 
+/// How a river carried to the map's edge (`to_the_edge`) goes on: in steps of
+/// `CARRY_STEP_M`, straight along its own way where that reaches the edge within
+/// `CARRY_STRAIGHT_M`, and otherwise turning toward the nearest edge no more
+/// sharply than the line's own bends (`most_turn` over `BEND_M`, or
+/// `BEND_LEAST_DEG` where the line is straighter than that) nor than
+/// `CARRY_TURN_DEG` a step; if it has not reached the edge in `CARRY_MOST_M`,
+/// straight out to it from there. A line shorter than `HEADING_M` has no way of
+/// its own and goes straight out to the nearest edge.
+pub const CARRY_STEP_M: f32 = 125.0;
+pub const CARRY_STRAIGHT_M: f32 = 3000.0;
+pub const CARRY_TURN_DEG: f32 = 10.0;
+pub const CARRY_MOST_M: f32 = 4000.0;
+/// How far back from a line's end its own way is read, and the stretch over
+/// which its bends are measured, metres.
+pub const HEADING_M: f32 = 500.0;
+pub const BEND_M: f32 = 500.0;
+pub const BEND_LEAST_DEG: f32 = 10.0;
+
+/// The most a line turns within any `window` metres of it, between its points
+/// `from` and `to`, in degrees: the greatest angle between the ways of two of
+/// its steps (of a metre or more) no more than `window` apart.
+pub fn most_turn(x: &[f32], y: &[f32], from: usize, to: usize, window: f32) -> f32 {
+    use std::f32::consts::PI;
+    let mut steps: Vec<(f32, f32, f32)> = Vec::new(); // the way, and where it starts and ends along the line, m
+    let mut s = 0.0f32;
+    for i in from..to.min(x.len().saturating_sub(1)) {
+        let (dx, dy) = (x[i + 1] - x[i], y[i + 1] - y[i]);
+        let l = dx.hypot(dy) * CELL_M as f32;
+        if l > 1.0 {
+            steps.push((dy.atan2(dx), s, s + l));
+        }
+        s += l;
+    }
+    let mut most = 0.0f32;
+    for i in 0..steps.len() {
+        for j in i + 1..steps.len() {
+            if steps[j].1 - steps[i].2 > window {
+                break;
+            }
+            let d = (steps[j].0 - steps[i].0).abs();
+            most = most.max(if d > PI { 2.0 * PI - d } else { d }.to_degrees());
+        }
+    }
+    most
+}
+
+/// The point of a line `metres` along it from its end (or from its head).
+pub fn back_from(x: &[f32], y: &[f32], metres: f32, head: bool) -> usize {
+    let m = x.len();
+    let mut s = 0.0;
+    for i in 0..m.saturating_sub(1) {
+        let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
+        s += (x[a] - x[b]).hypot(y[a] - y[b]) * CELL_M as f32;
+        if s >= metres {
+            return b;
+        }
+    }
+    if head { m.saturating_sub(1) } else { 0 }
+}
+
+/// The points that carry a line on from `(x, y)` along the way `(hx, hy)` (a
+/// unit vector, in cells) to the edge of a map `wc` by `hc` cells, turning no
+/// more than `turn_deg` a step, the last point on the edge; none if `(x, y)` is
+/// not within `reach` cells of an edge.
+pub fn carry(x: f32, y: f32, hx: f32, hy: f32, turn_deg: f32, wc: f32, hc: f32, reach: f32) -> Vec<(f32, f32)> {
+    use std::f32::consts::PI;
+    let nearest = |x: f32, y: f32| {
+        let near = [x, wc - x, y, hc - y];
+        let side = (0..4).min_by(|&a, &b| near[a].total_cmp(&near[b])).unwrap_or(0);
+        (side, near[side])
+    };
+    if nearest(x, y).1 > reach {
+        return Vec::new();
+    }
+    let step = CARRY_STEP_M / CELL_M as f32;
+    // how far along (hx, hy) from (x, y) the map's edge is, cells
+    let to_edge = |x: f32, y: f32, hx: f32, hy: f32| {
+        let mut t = f32::INFINITY;
+        for (p, h, hi) in [(x, hx, wc), (y, hy, hc)] {
+            if h < -1e-6 {
+                t = t.min(-p / h);
+            } else if h > 1e-6 {
+                t = t.min((hi - p) / h);
+            }
+        }
+        t.max(0.0)
+    };
+    // straight on to the edge `t` cells away, a point a step or so apart
+    let straight = |out: &mut Vec<(f32, f32)>, x: f32, y: f32, hx: f32, hy: f32, t: f32| {
+        let n = (t / step).ceil().max(1.0) as usize;
+        for i in 1..=n {
+            let f = t * i as f32 / n as f32;
+            out.push(((x + hx * f).clamp(0.0, wc), (y + hy * f).clamp(0.0, hc)));
+        }
+    };
+    let (mut x, mut y, mut hx, mut hy) = (x, y, hx, hy);
+    let mut out = Vec::new();
+    let turn = turn_deg.clamp(0.0, CARRY_TURN_DEG).to_radians();
+    for _ in 0..(CARRY_MOST_M / CARRY_STEP_M) as usize {
+        let t = to_edge(x, y, hx, hy);
+        if t * CELL_M as f32 <= CARRY_STRAIGHT_M {
+            straight(&mut out, x, y, hx, hy, t);
+            return out;
+        }
+        // turning toward the way out across the nearest edge
+        let (nx, ny) = [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)][nearest(x, y).0];
+        let a = hy.atan2(hx);
+        let mut d = ny.atan2(nx) - a;
+        while d > PI {
+            d -= 2.0 * PI;
+        }
+        while d < -PI {
+            d += 2.0 * PI;
+        }
+        let a = a + d.clamp(-turn, turn);
+        (hx, hy) = (a.cos(), a.sin());
+        x = (x + hx * step).clamp(0.0, wc);
+        y = (y + hy * step).clamp(0.0, hc);
+        out.push((x, y));
+        if x <= 0.0 || y <= 0.0 || x >= wc || y >= hc {
+            return out;
+        }
+    }
+    // (not there yet: straight out across the nearest edge)
+    let (side, t) = nearest(x, y);
+    let (nx, ny) = [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)][side];
+    straight(&mut out, x, y, nx, ny, t);
+    out
+}
+
 /// Each river that leaves the map across its edge carried to the edge, and each
 /// that comes in across it begun there. The core's line ends and begins at a
 /// node's middle, 250 m in from the edge or more (up to three nodes in, where
 /// the planet's water comes in), so a river leaving the map was drawn as a pool
-/// stopping short of it, and one coming in began inside. The point added lies on
-/// the nearest edge, straight out from the line's end; its water as wide and as
-/// full as the end's, its level going on as the line's last 500 m fall (up as
-/// its first 500 m rise, for one coming in).
+/// stopping short of it, and one coming in began inside. The line goes on along
+/// its own way, as its last (or first) `HEADING_M` run, to the edge (`carry`):
+/// the `Flat` does not keep the planet's river beyond the frame, only where it
+/// crosses. Its water as wide and as full as the end's, its level going on as
+/// the line's last 500 m fall (up as its first 500 m rise, for one coming in).
 pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, H: usize) {
     use crate::landwater::RiverEnd;
     let (wc, hc) = (W as f32, H as f32);
@@ -1314,9 +1733,34 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
     let (fw, fh) = (wt.w, wt.h);
     // (a line's end is at the edge if it lies within three nodes of it)
     let reach = 3.0 / k;
-    let edge_of = |x: f32, y: f32| -> Option<(f32, f32)> {
-        let d = [(x, (0.0, y)), (wc - x, (wc, y)), (y, (x, 0.0)), (hc - y, (x, hc))];
-        d.iter().filter(|e| e.0 <= reach).min_by(|a, b| a.0.total_cmp(&b.0)).map(|e| e.1)
+    // the line's own way at its end (or out of its head), a unit vector
+    let heading = |rv: &crate::landwater::River, head: bool| -> (f32, f32) {
+        let m = rv.x.len();
+        let (mut s, mut i) = (0.0f32, 0usize);
+        while i + 1 < m && s < HEADING_M {
+            let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
+            s += (rv.x[a] - rv.x[b]).hypot(rv.y[a] - rv.y[b]) * CELL_M as f32;
+            i += 1;
+        }
+        let (from, to) = if head { (i, 0) } else { (m - 1 - i, m - 1) };
+        let (dx, dy) = (rv.x[to] - rv.x[from], rv.y[to] - rv.y[from]);
+        let l = dx.hypot(dy);
+        if l > 1e-6 { (dx / l, dy / l) } else { (1.0, 0.0) }
+    };
+    // how sharply the carried water may turn, a step: as the line's own bends away from that end
+    // (the most it turns in any `BEND_M`, over the steps of `CARRY_STEP_M` such a stretch holds)
+    let bends = |rv: &crate::landwater::River, head: bool| -> f32 {
+        let m = rv.x.len();
+        let k = back_from(&rv.x, &rv.y, 1000.0, head);
+        let own = if head && k + 2 < m { most_turn(&rv.x, &rv.y, k, m - 1, BEND_M) } else if !head && k >= 2 { most_turn(&rv.x, &rv.y, 0, k, BEND_M) } else { most_turn(&rv.x, &rv.y, 0, m - 1, BEND_M) };
+        own.max(BEND_LEAST_DEG) / (BEND_M / CARRY_STEP_M + 2.0)
+    };
+    // (a line too short to have a way of its own goes straight out to the nearest edge)
+    let length = |rv: &crate::landwater::River| (1..rv.x.len()).map(|i| (rv.x[i] - rv.x[i - 1]).hypot(rv.y[i] - rv.y[i - 1]) * CELL_M as f32).sum::<f32>();
+    let out_of = |x: f32, y: f32| -> (f32, f32) {
+        let near = [x, wc - x, y, hc - y];
+        let side = (0..4).min_by(|&a, &b| near[a].total_cmp(&near[b])).unwrap_or(0);
+        [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)][side]
     };
     let comes_in: std::collections::BTreeSet<u32> = inflow.iter().map(|&(nd, _)| nd).collect();
     let node_of = |x: f32, y: f32| ((y * k) as usize).min(fh - 1) * fw + ((x * k) as usize).min(fw - 1);
@@ -1332,6 +1776,8 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         let (a, b) = if head { (0, i) } else { (m - 1 - i, m - 1) };
         if s > 0.0 { ((rv.level[a] - rv.level[b]) / s).max(0.0) } else { 0.0 }
     };
+    // the nodes under the water carried on, and its level there
+    let mut cut: Vec<(usize, f32)> = Vec::new();
     for rv in wt.rivers.iter_mut() {
         let m = rv.x.len();
         if m < 2 {
@@ -1339,28 +1785,42 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         }
         // (one that runs out across the frontier, not one that dries away in a basin by it)
         if rv.end == RiverEnd::Land && end.get(node_of(rv.x[m - 1], rv.y[m - 1])) == Some(&flat::END_EDGE) {
-            if let Some((x, y)) = edge_of(rv.x[m - 1], rv.y[m - 1]) {
-                let d = (x - rv.x[m - 1]).hypot(y - rv.y[m - 1]) * CELL_M as f32;
-                let level = (rv.level[m - 1] - fall(rv, false) * d).max(0.0).min(rv.level[m - 1]);
+            let (hx, hy) = if length(rv) >= HEADING_M { heading(rv, false) } else { out_of(rv.x[m - 1], rv.y[m - 1]) };
+            let (x0, y0, l0, slope) = (rv.x[m - 1], rv.y[m - 1], rv.level[m - 1], fall(rv, false));
+            let (mut px, mut py, mut d) = (x0, y0, 0.0f32);
+            for (x, y) in carry(x0, y0, hx, hy, bends(rv, false), wc, hc, reach) {
+                d += (x - px).hypot(y - py) * CELL_M as f32;
+                (px, py) = (x, y);
                 rv.x.push(x);
                 rv.y.push(y);
                 rv.width.push(rv.width[m - 1]);
-                rv.level.push(level);
+                rv.level.push((l0 - slope * d).max(0.0).min(l0));
+                cut.push((node_of(x, y), (l0 - slope * d).max(0.0).min(l0)));
                 rv.flow.push(rv.flow[m - 1]);
                 rv.braided.push(rv.braided[m - 1]);
             }
         }
         if comes_in.contains(&(node_of(rv.x[0], rv.y[0]) as u32)) {
-            if let Some((x, y)) = edge_of(rv.x[0], rv.y[0]) {
-                let d = (x - rv.x[0]).hypot(y - rv.y[0]) * CELL_M as f32;
-                let level = rv.level[0] + fall(rv, true) * d;
+            let (hx, hy) = if length(rv) >= HEADING_M { heading(rv, true) } else { out_of(rv.x[0], rv.y[0]) };
+            let (x0, y0, l0, slope) = (rv.x[0], rv.y[0], rv.level[0], fall(rv, true));
+            let (mut px, mut py, mut d) = (x0, y0, 0.0f32);
+            for (x, y) in carry(x0, y0, hx, hy, bends(rv, true), wc, hc, reach) {
+                d += (x - px).hypot(y - py) * CELL_M as f32;
+                (px, py) = (x, y);
                 rv.x.insert(0, x);
                 rv.y.insert(0, y);
                 rv.width.insert(0, rv.width[0]);
-                rv.level.insert(0, level);
+                rv.level.insert(0, l0 + slope * d);
+                cut.push((node_of(x, y), l0 + slope * d));
                 rv.flow.insert(0, rv.flow[0]);
                 rv.braided.insert(0, rv.braided[0]);
             }
+        }
+    }
+    // the ground under the water carried on cut to it, as `draw_water` cuts it under every course
+    for (c, level) in cut {
+        if !wt.sea[c] && wt.lake_id[c] == 0 {
+            wt.z[c] = wt.z[c].min(level as f64);
         }
     }
 }

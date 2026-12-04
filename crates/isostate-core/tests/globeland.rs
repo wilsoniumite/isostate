@@ -170,6 +170,37 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
             }
         }
         eprintln!("seed {seed}: {out} rivers run out at the map's edge, {came} come in at it");
+        // the globe's water, a second pass: a river carried to the map's edge turns in its last
+        // kilometre (or first, coming in) no more in any 500 m than the core's own line does
+        // anywhere (`globeland::carry`), or 10 degrees where that is straighter; the core's own
+        // line is up to its last point (from its first) at a node's middle, where its lines end
+        // and begin, and one shorter than 500 m has no way of its own to judge by
+        let mid = |v: f32| ((v * lf.fine as f32 - 0.5) - (v * lf.fine as f32 - 0.5).round()).abs() < 1e-3;
+        let mut judged = 0;
+        for (k, r) in lf.rivers.iter().enumerate() {
+            let m = r.x.len();
+            if m < 2 {
+                continue;
+            }
+            let ends = [(false, r.end == RiverEnd::Land && to_edge(r.x[m - 1], r.y[m - 1]) < 1e-3), (true, r.flow[0] > 1.0 && to_edge(r.x[0], r.y[0]) < 1e-3)];
+            for (head, at) in ends {
+                if !at {
+                    continue;
+                }
+                let (j0, j1) = ((0..m).find(|&i| mid(r.x[i]) && mid(r.y[i])).unwrap_or(0), (0..m).rev().find(|&i| mid(r.x[i]) && mid(r.y[i])).unwrap_or(m - 1));
+                let own_m: f32 = (j0 + 1..=j1.max(j0)).map(|i| (r.x[i] - r.x[i - 1]).hypot(r.y[i] - r.y[i - 1]) * 2000.0).sum();
+                if own_m < 500.0 {
+                    continue;
+                }
+                let kb = globeland::back_from(&r.x, &r.y, 1000.0, head);
+                let (last, own) = if head { (globeland::most_turn(&r.x, &r.y, 0, kb, 500.0), globeland::most_turn(&r.x, &r.y, j0, m - 1, 500.0)) } else { (globeland::most_turn(&r.x, &r.y, kb, m - 1, 500.0), globeland::most_turn(&r.x, &r.y, 0, j1, 500.0)) };
+                assert!(last <= own.max(globeland::BEND_LEAST_DEG) + 0.5, "seed {seed}: river {k} turns {last:.0} degrees in its kilometre at the map's edge, its own bends {own:.0}");
+                judged += 1;
+            }
+        }
+        // and every lake made of a pocket of the planet's sea spills or loses its water to the air
+        let (pockets, spilling) = pockets_hold(seed, &a);
+        eprintln!("seed {seed}: {judged} ends at the map's edge judged by their bends; {pockets} lakes of the planet's sea, {spilling} of them spilling");
         // the cells' water runs downhill to the sea, a lake or an end, with no ring
         for c in 0..N {
             let (mut cur, mut hops) = (c, 0);
@@ -214,6 +245,111 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
             assert!(!lf.is_wild(st.f_cell[f]), "seed {seed}: works {f} on the frontier");
         }
     }
+}
+
+/// Every lake made of a pocket of the planet's sea (`globeland::Mended`) spills at
+/// its sill, its outlet's way leading away from it and never back, or is closed
+/// and salt and loses to the air what runs into it (to a node's worth), or more
+/// where it stands at the sea's level. How many lakes, and how many spill.
+fn pockets_hold(seed: u64, a: &globeland::Area) -> (usize, usize) {
+    let none = isostate_globe::wear::NONE;
+    let mended = globeland::Mended::of(a, globeland::EARTH_TILT_DEG);
+    let first = mended.lakes.len() - mended.from_sea;
+    for (i, pk) in mended.pockets.iter().enumerate() {
+        let id = (first + i) as u32;
+        let l = &mended.lakes[first + i];
+        assert_eq!(mended.lake.iter().filter(|&&v| v == id).count(), pk.lake_nodes);
+        if pk.spills {
+            assert!(l.outlet != none && mended.lake[l.outlet as usize] != id, "seed {seed}: pocket lake {i} spills by a node of its own");
+            assert!((pk.level_m - pk.sill_m).abs() < 1e-9 && pk.inflow + 1e-9 >= pk.to_air, "seed {seed}: pocket lake {i} spills below its sill or loses more than it gets");
+            let (mut cur, mut hops) = (l.outlet as usize, 0);
+            while mended.rcv[cur] != none && !mended.sea[cur] && hops < mended.rcv.len() {
+                cur = mended.rcv[cur] as usize;
+                assert!(mended.lake[cur] != id, "seed {seed}: pocket lake {i}'s outflow comes back into it");
+                hops += 1;
+            }
+            // (and every node of it drains, by way of its neighbours, to the outlet)
+            for k in (0..mended.lake.len()).filter(|&k| mended.lake[k] == id) {
+                let (mut cur, mut hops) = (k, 0);
+                while cur != l.outlet as usize {
+                    assert!(mended.rcv[cur] != none && hops < pk.lake_nodes + 1, "seed {seed}: a node of pocket lake {i} does not drain to its outlet");
+                    cur = mended.rcv[cur] as usize;
+                    hops += 1;
+                }
+            }
+        } else {
+            assert!(l.outlet == none && l.salt, "seed {seed}: closed pocket lake {i} has an outlet or is fresh");
+            let node_loss = (pk.evaporation_mm - pk.rain_mm) / 1000.0 * (l.area_km2 / pk.lake_nodes as f64) * 1e6 / (365.25 * 86400.0);
+            let loss = node_loss * pk.lake_nodes as f64;
+            assert!(loss + node_loss + 1e-9 >= pk.inflow || pk.level_m >= pk.sill_m - 1e-9, "seed {seed}: closed pocket lake {i} takes in {:.3} m³/s and loses {loss:.3}", pk.inflow);
+            assert!(pk.balance_m >= pk.level_m - 1e-9 || pk.level_m <= 1e-9, "seed {seed}: closed pocket lake {i} stands above what its water holds");
+        }
+    }
+    (mended.pockets.len(), mended.pockets.iter().filter(|p| p.spills).count())
+}
+
+/// The globe's water, a second pass (docs/designs/globe.md, "The globe's water
+/// in the game"): the small planet's areas have no pocket of sea, so two are
+/// dug in seed 1's: a pit of nine nodes 30 m under the sea where its biggest
+/// river runs, far from the sea and the edge, the land above it draining into
+/// it, and one where the least water runs, its ring a trickle and its year a
+/// desert's (no rain, the map's hottest months). The first spills, the second
+/// is closed and loses its water to the air (`pockets_hold`). No run of the game.
+#[test]
+fn a_pocket_of_sea_spills_or_dries() {
+    let P = on_small_globe(1, false);
+    let mut a = globeland::area(1, &P.land.globe).unwrap();
+    let (fw, fh) = (a.fw(), a.fh());
+    let n = fw * fh;
+    let none = isostate_globe::wear::NONE;
+    // (a node with no sea, lake or edge within four nodes)
+    let inland = |k: usize| {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        i >= 5 && j >= 5 && i + 5 < fw as isize && j + 5 < fh as isize && (-4..=4isize).all(|dj| (-4..=4isize).all(|di| {
+            let q = (j + dj) as usize * fw + (i + di) as usize;
+            !a.sea[q] && a.lake[q] == none
+        }))
+    };
+    let wet = (0..n).filter(|&k| inland(k)).max_by(|&x, &y| a.q[x].total_cmp(&a.q[y])).unwrap();
+    let dry = (0..n).filter(|&k| inland(k) && ((k % fw) as isize - (wet % fw) as isize).abs() > 12).min_by(|&x, &y| a.q[x].total_cmp(&a.q[y])).unwrap();
+    for c in [wet, dry] {
+        let (i, j) = (c % fw, c / fw);
+        let pit: Vec<usize> = (j - 1..=j + 1).flat_map(|y| (i - 1..=i + 1).map(move |x| y * fw + x)).collect();
+        for &k in &pit {
+            a.sea[k] = true;
+            a.ground_m[k] = -30.0;
+            a.rcv[k] = none;
+        }
+        // the ring round it drains into it, and what drained through the pit drains into it
+        for k in 0..n {
+            if !a.sea[k] && a.rcv[k] != none && pit.contains(&(a.rcv[k] as usize)) {
+                a.rcv[k] = c as u32;
+            }
+        }
+        for dj in -2..=2isize {
+            for di in -2..=2isize {
+                let k = (j as isize + dj) as usize * fw + (i as isize + di) as usize;
+                if !a.sea[k] {
+                    a.rcv[k] = c as u32;
+                    // (the dry one's ring a trickle)
+                    if c == dry {
+                        a.q[k] = 0.001;
+                    }
+                }
+            }
+        }
+    }
+    // the dry one under a desert's year: no rain, and the warmth of the hottest place on the map
+    let cell = (dry / fw / a.fine) * a.w + (dry % fw) / a.fine;
+    let hot = (0..a.w * a.h).max_by(|&x, &y| a.months.warmest_c(x).total_cmp(&a.months.warmest_c(y))).unwrap();
+    a.months.rain_mm[cell] = [0.0; 12];
+    a.months.temp_c[cell] = a.months.temp_c[hot];
+    // (the land's order again, each node after the node its water goes to)
+    a.order = globeland::drain_order(&a.sea, &a.rcv);
+    assert_eq!(globeland::pockets(&a).len(), 2);
+    let (pockets, spilling) = pockets_hold(1, &a);
+    eprintln!("two pits dug: {pockets} lakes, {spilling} spilling");
+    assert_eq!((pockets, spilling), (2, 1), "the wet pit spills and the dry one is closed");
 }
 
 /// Stage 5c1 (docs/rules/land.md): on a piece of a globe the land is read by
