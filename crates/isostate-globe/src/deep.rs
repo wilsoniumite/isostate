@@ -49,11 +49,15 @@ pub struct Deep {
     /// Whether thickened land still settles back by `relax_myr` (the plates'
     /// stand-in for the wear) when the wear is done for real.
     pub relax: bool,
+    /// Whether the sea keeps the water it had at the start, rather than
+    /// being set each era so that `land_share` is land: worn land may then
+    /// drown, and land thickened may rise out of it.
+    pub water: bool,
 }
 
 impl Default for Deep {
     fn default() -> Deep {
-        Deep { on: false, stretches: 1, steps: 20, soft: 1.0, rebound: 0.85, flex_km: 40.0, apart: true, shelf_km: 30.0, shelf_top_m: 20.0, relax: false }
+        Deep { on: false, stretches: 1, steps: 20, soft: 1.0, rebound: 0.85, flex_km: 40.0, apart: true, shelf_km: 30.0, shelf_top_m: 20.0, relax: false, water: false }
     }
 }
 

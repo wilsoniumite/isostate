@@ -338,6 +338,7 @@ impl Settings {
             "deep.shelf_km" => deep.shelf_km,
             "deep.shelf_top_m" => deep.shelf_top_m,
             "deep.relax" => deep.relax,
+            "deep.water" => deep.water,
         );
         Ok(())
     }

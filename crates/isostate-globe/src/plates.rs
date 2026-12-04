@@ -410,6 +410,9 @@ struct World<'a> {
     /// For each era finished so far, the open sea's climate by whole degree of
     /// latitude from -90: what crust made later is given for that era.
     sea_climate: Vec<[Past; 181]>,
+    /// Deep time with `deep.water`: the sea's water, km³, held from the first
+    /// time it is set (0 until then).
+    water_km3: f64,
 }
 
 impl<'a> World<'a> {
@@ -1011,7 +1014,20 @@ impl<'a> World<'a> {
     fn deep_heights(&mut self, t_now: f64) -> (Vec<f32>, Vec<f32>, f32) {
         let plain = self.heights(t_now);
         let mut h: Vec<f32> = plain.iter().zip(&self.crust.relief).map(|(&a, &r)| a + r).collect();
-        let sea = sea_level(&self.grid, &h, self.s.land_share);
+        let mut sea = sea_level(&self.grid, &h, self.s.land_share);
+        if self.s.deep.water {
+            // the sea holds the same water every era: worn land may drown
+            if self.water_km3 <= 0.0 {
+                self.water_km3 = water_below(&self.grid, &h, sea);
+            } else {
+                let (mut lo, mut hi) = (sea - 3000.0, sea + 3000.0);
+                for _ in 0..40 {
+                    let mid = 0.5 * (lo + hi);
+                    if water_below(&self.grid, &h, mid) < self.water_km3 { lo = mid } else { hi = mid }
+                }
+                sea = 0.5 * (lo + hi);
+            }
+        }
         if !self.peaks.is_empty() {
             for c in 0..h.len() {
                 let grow = self.peaks[c] - self.crust.baked[c];
@@ -1122,6 +1138,11 @@ const ISLAND_TOP_M: f32 = 2500.0;
 fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// The water a sea at `sea` holds over the heights `h`, km³.
+fn water_below(grid: &Grid, h: &[f32], sea: f32) -> f64 {
+    (0..h.len()).into_par_iter().map(|c| ((sea - h[c]).max(0.0) as f64) * grid.area_km2(c) * 1e-3).sum()
 }
 
 /// The sea's level that leaves `share` of the surface dry.
@@ -1301,6 +1322,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         split_seed,
         log: vec![EraLog::default(); e],
         sea_climate: Vec::new(),
+        water_km3: 0.0,
     };
     w.plates = (0..s.plates).map(|_| Plate { spin: [0.0; 3], alive: true }).collect();
     for k in 0..s.plates {
