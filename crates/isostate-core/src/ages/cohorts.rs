@@ -42,8 +42,8 @@ pub struct Carried {
     /// Mean years of school.
     pub school: f64,
     /// The living the cohort grew up in: its town's baskets a head over about
-    /// ten years (`ybar`) in the year it turned fifteen. Read only by the
-    /// study's `relative` rule of births (docs/designs/births-compare.md).
+    /// ten years (`ybar`) in the year it turned fifteen, which its births are
+    /// read against for life (docs/rules/births.md).
     pub raised: f64,
 }
 

@@ -395,7 +395,7 @@ from `--set`, from a `--params` file and from the readers in code
 that moved nothing into constants, and folded two pairs that were one number):
 
 ```text
---set canals.max_projects: canals.max_projects is no longer a setting since stage 5 of the pass over the rules (docs/designs/rules-pass.md, section 4.5): it is the constant canals::MAX_PROJECTS, 12 canals digging at once
+--set canals.max_projects: canals.max_projects is no longer a setting: it is the constant canals::MAX_PROJECTS, 12 canals digging at once
 ```
 
 The `params.json` of a game's run made before stage 5 names them too (a

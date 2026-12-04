@@ -34,15 +34,12 @@ pub struct PeopleParams {
     pub enabled: bool,
 
     // ---- births and deaths (docs/rules/births.md, docs/rules/ages.md)
-    /// A bare living: the baskets a head at which a people's births balance its
-    /// deaths, so that food lowers no hazard and income lifts no births. 1.3,
-    /// tuned under the old yearly net rate on islands 1 to 6 and kept, not
-    /// refitted (docs/rules/people.md, "The numbers").
+    /// A bare living: the baskets a head at which food lowers no hazard, where
+    /// the births that replace a people (`R0`) are read, and the living the
+    /// first people grew up in. 1.3, tuned under the old yearly net rate on
+    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "The
+    /// numbers"). Births no longer compare income with it (docs/rules/births.md).
     pub y_still: f64,
-    /// How quickly income lifts births toward their most: the gap shrinks as
-    /// `(y_still / y)^ease`. 2.1, tuned under the old net rate with no record,
-    /// kept, not refitted.
-    pub ease: f64,
     /// Extra deaths a year per head of those living on town ground in a great town.
     pub town_deaths: f64,
     /// Townsfolk at which a town is half way to being a great one.
@@ -119,7 +116,6 @@ impl Default for PeopleParams {
         PeopleParams {
             enabled: false,
             y_still: 1.3,
-            ease: 2.1,
             town_deaths: 0.012,
             town_size: 10_000.0,
             dearth_from: 1.0,
@@ -542,9 +538,10 @@ pub fn open_town(st: &mut State, C: &Content, P: &Params, cell: usize, donor: us
     }
     st.tools_mult[n] = st.tools_mult[donor];
     st.imp_pc[n] = st.imp_pc[donor];
-    // the study's `relative` (docs/designs/births-compare.md): and the living its young
-    // grew up in, else it climbs from nought a tenth a year and its births are at their most
-    if P.births.compare == crate::ages::births::Compare::Relative && donor < st.ages.ybar.len() && n < st.ages.ybar.len() {
+    // and the living its young grew up in, which its cohorts' schooling is bought with and
+    // their births are read against: else it climbs from nought a tenth a year, and its
+    // young are schooled as if poor and have births at their most (docs/rules/births.md)
+    if donor < st.ages.ybar.len() && n < st.ages.ybar.len() {
         st.ages.ybar[n] = st.ages.ybar[donor];
     }
     n

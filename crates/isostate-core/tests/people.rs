@@ -41,23 +41,6 @@ fn on_in_the_game() {
 }
 
 #[test]
-fn income_lifts_births_and_does_not_explode() {
-    // how far income lifts births (docs/rules/births.md): nothing at a bare living, less
-    // than nothing below it, rising with income all the way, by less each time, never to one
-    let pp = PeopleParams::game();
-    let inc = |y: f64| ages::births::inc(pp.y_still, pp.ease, y);
-    assert!(inc(pp.y_still).abs() < 1e-12);
-    assert!(inc(0.8 * pp.y_still) < 0.0);
-    let ys = [1.6, 2.0, 2.5, 3.0, 4.0, 6.0, 12.0, 100.0];
-    let r: Vec<f64> = ys.iter().map(|&y| inc(y)).collect();
-    for k in 1..r.len() {
-        assert!(r[k] > r[k - 1], "more income, more births: {r:?}");
-    }
-    assert!(r[2] - r[1] > r[4] - r[3], "the gain flattens: {r:?}");
-    assert!(r[7] < 1.0);
-}
-
-#[test]
 fn crowding_and_dearth_take_their_toll() {
     let pp = PeopleParams::game();
     // a village costs nothing, a great town where everyone lives on town ground nearly all of town_deaths

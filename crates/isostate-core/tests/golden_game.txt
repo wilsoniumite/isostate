@@ -387,10 +387,15 @@
 # far facts), met on one tree with the ground's planned move (the true line,
 # the carter's way, the builder's way and the trunk road's bill the game's):
 # taken again on the merged tree of the batch night/g-batch-people-s6
-1750-1900 economy  0x33922c2638ead7a3
-1750-1900 books    0xe167bb0d29359a45
-1750-1900 news     0x3a834fddba46d49c
-1901-2050 economy  0x86d2722aba3b3e80
-1901-2050 books    0x8dfe376db2195a06
-1901-2050 news     0xfb44d09a666d5ddc
-1901-2050 run.bin  0xd641e5d0260405cf
+# Taken: births compare the young's living now with the living each cohort
+# grew up in (relative income, carried from fifteen), on the still people's
+# bare living (England about 1681, R0 4.15, RISE 0.40); people.ease and the
+# comparison with a fixed bare living go; a new town copies its donor's
+# ten-year income; births' watchers by town in the record
+1750-1900 economy  0x7f0c8b3cad2153ab
+1750-1900 books    0x3011df6b83bddb4d
+1750-1900 news     0x03c9e690fbc35370
+1901-2050 economy  0xe76d011c6dbfdaf0
+1901-2050 books    0x7edb0d9f3e6112d2
+1901-2050 news     0x4fd3712943eca330
+1901-2050 run.bin  0xb845831b663d70d7

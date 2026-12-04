@@ -156,10 +156,11 @@ pub struct AgesParams {
 
 impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
-    /// life 35 (England in the 1740s, people-1's reading; docs/rules/played.md,
-    /// "The bare living").
+    /// life 32 (England about 1681, a people that stood still: the still
+    /// people's reading, the game's since births compare the living with the
+    /// living the young grew up in; docs/rules/played.md, "The bare living").
     fn default() -> AgesParams {
-        AgesParams { hazard: [0.0308, 0.0201, 0.1023], food: [0.65, 0.47, 0.26], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
+        AgesParams { hazard: [0.0349, 0.0222, 0.1095], food: [0.77, 0.57, 0.32], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
     }
 }
 
@@ -184,15 +185,10 @@ pub struct YearSums {
     pub came: f64,
     /// The women of 15 to 44 the births were read from.
     pub women: f64,
-    /// The study's watchers (docs/designs/births-compare.md), read by nothing:
-    /// under `relative` the women of 15 to 44 who carry a living raised in and
-    /// what they hold of `y / raised`; under `needs` the people the child's
-    /// cost is weighed by and what they hold of its bread and home parts.
+    /// The watcher of births, read by nothing: the women of 15 to 44 who carry
+    /// a living raised in, and what they hold between them of `y / raised`.
     pub raised_women: f64,
     pub raised_held: f64,
-    pub cost_people: f64,
-    pub cost_bread: f64,
-    pub cost_home: f64,
     /// The island's people after the year's step.
     pub after: f64,
 }
@@ -234,21 +230,19 @@ pub struct AgesState {
     pub came: Vec<f64>,
     pub came_school: f64,
     /// The living abroad the year's settlers grew up in, which those past
-    /// fifteen bring as their `raised` (the study's `relative`).
+    /// fifteen bring as their `raised`.
     pub came_raised: f64,
-    /// The study's `needs` (docs/designs/births-compare.md): each town's sums
-    /// over the year's months of the subsistence bundle's cost a head and of
-    /// house rent a head, and the months summed; empty under the other rules.
-    pub sub_acc: Vec<f64>,
+    /// Each town's sum over the year's months of house rent a head in baskets
+    /// (the month's rent bill over its people and the basket's cost there),
+    /// and the months summed (`rent_month`): for the watcher `town_rent`.
     pub rent_acc: Vec<f64>,
     pub acc_months: f64,
-    /// `needs`: a child's cost at a bare living, in wages, computed once at the start.
-    pub c_still: f64,
-    /// The study's watchers by town, the last year's: the women's mean
-    /// `y / raised` (`relative`), and a child's cost and its bread and home
-    /// parts (`needs`). Read by nothing.
+    /// The watchers by town, the last year's, which the record keeps and
+    /// nothing reads: the year's births, house rent a head in baskets (the
+    /// year's mean), and the women's mean `y / raised`.
+    pub town_births: Vec<f64>,
+    pub town_rent: Vec<f64>,
     pub town_y_raised: Vec<f64>,
-    pub town_cost: Vec<(f64, f64, f64)>,
     /// The year in hand.
     pub now: Option<YearSums>,
     pub years: Vec<AgesYear>,
@@ -334,7 +328,9 @@ pub fn make(st: &mut State, P: &Params, year: i64) {
     let y_still = P.people.y_still;
     let shape = bare_shape(P);
     let bought = if P.start.landfall { crate::immigration::abroad(P, year) } else { y_still };
-    // the living they grew up in is the one their schooling was bought with (the study's `relative`)
+    // the living they grew up in is the one their schooling was bought with: on the
+    // settled island a bare living, which puts the first women at about 1.12 times
+    // what they grew up in and lifts births a little until about 1780 (docs/rules/births.md)
     let schooled = Carried { school: births::school_line(bought), raised: bought };
     let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { schooled } else { Carried::default() }).collect();
     let mut rows = vec![Cohorts::empty(1); T];
@@ -430,27 +426,23 @@ pub fn start(st: &mut State, P: &Params, y: &[f64]) {
     let a = &mut st.ages;
     a.ybar = (0..T).map(|t| y.get(t).copied().unwrap_or(0.0)).collect();
     a.left = vec![0.0; T];
-    // the study's `needs` (docs/designs/births-compare.md): its yearly means begun
-    // afresh with the first year, and a child's cost at a bare living read once
-    if P.births.compare == births::Compare::Needs {
-        a.sub_acc = vec![0.0; T];
-        a.rent_acc = vec![0.0; T];
-        a.acc_months = 0.0;
-        a.c_still = births::c_still(P.people.y_still, crate::who_works::old_country(P));
-    }
+    // the watcher of house rent, begun afresh with the first year
+    a.rent_acc = vec![0.0; T];
+    a.acc_months = 0.0;
 }
 
-/// The study's `needs` (docs/designs/births-compare.md), each month: the cost
-/// of the subsistence bundle a head at each town's prices, and its house rent
-/// a head (the month's rent bill over its people), added to the year's sums.
-/// Nothing under the other rules.
-pub fn needs_month(st: &mut State, P: &Params, subcost: &[f64], rent_bill: &[f64]) {
-    if !played(P) || P.births.compare != births::Compare::Needs || st.ages.sub_acc.len() != st.T_max {
+/// Each month, for the watcher of house rent by town (read by nothing): the
+/// month's rent bill over the town's people and over the cost of the basket a
+/// head at its prices, house rent a head in baskets, as `y` is counted, added
+/// to the year's sum. (Townsfolk pay it and country folk do not, so it is a
+/// head of the whole town.)
+pub fn rent_month(st: &mut State, P: &Params, subcost: &[f64], rent_bill: &[f64]) {
+    if !played(P) || st.ages.rent_acc.len() != st.T_max {
         return;
     }
     for t in 0..st.T_max {
-        st.ages.sub_acc[t] += subcost[t];
-        st.ages.rent_acc[t] += if st.pop[t] > 0.0 { rent_bill[t] / st.pop[t] } else { 0.0 };
+        let (n, p) = (st.pop[t], subcost.get(t).copied().unwrap_or(0.0));
+        st.ages.rent_acc[t] += if n > 0.0 && p > 0.0 { rent_bill[t] / n / p } else { 0.0 };
     }
     st.ages.acc_months += 1.0;
 }
@@ -529,23 +521,12 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     let came_now = std::mem::take(&mut st.ages.came);
     let came_school = st.ages.came_school;
     let came_raised = st.ages.came_raised;
-    let compare = P.births.compare;
-    // the study's `needs`: the year's means of the bundle's cost and of rent a head
+    // the watchers by town: the year's mean of house rent a head, begun afresh
     let months = std::mem::take(&mut st.ages.acc_months);
-    let sub_mean: Vec<f64> = st.ages.sub_acc.iter().map(|v| if months > 0.0 { v / months } else { 0.0 }).collect();
-    let rent_mean: Vec<f64> = st.ages.rent_acc.iter().map(|v| if months > 0.0 { v / months } else { 0.0 }).collect();
-    st.ages.sub_acc.iter_mut().for_each(|v| *v = 0.0);
+    st.ages.town_rent = (0..T).map(|t| st.ages.rent_acc.get(t).map_or(f64::NAN, |v| if months > 0.0 { v / months } else { f64::NAN })).collect();
     st.ages.rent_acc.iter_mut().for_each(|v| *v = 0.0);
-    if compare == births::Compare::Needs && st.ages.c_still <= 0.0 {
-        st.ages.c_still = births::c_still(P.people.y_still, crate::who_works::old_country(P));
-    }
-    let c_still = st.ages.c_still;
-    // the rate on pay in force, which comes between the wage and what it buys
-    let kept = 1.0 - if P.state.enabled { st.purse.rate.clamp(0.0, 1.0) } else { 0.0 };
-    if compare != births::Compare::Today {
-        st.ages.town_y_raised = vec![f64::NAN; T];
-        st.ages.town_cost = vec![(f64::NAN, f64::NAN, f64::NAN); T];
-    }
+    st.ages.town_births = vec![0.0; T];
+    st.ages.town_y_raised = vec![f64::NAN; T];
     // the children a woman that replace a people at a bare living, from the hazards there
     // with nothing known of medicine, whatever the island knows (docs/rules/medicine.md)
     let r0 = births::r0(&hazards(ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
@@ -579,29 +560,15 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         // only where the start gives the frontier its rule (`frontier.enabled`, a seam
         // the start sets: docs/rules/frontier.md)
         let lifted = if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 };
-        let rule = match compare {
-            births::Compare::Today => births::Rule::Today,
-            births::Compare::Relative => {
-                let (w, held) = births::women_raised(&c, yt);
-                sums.raised_women += w;
-                sums.raised_held += held;
-                st.ages.town_y_raised[t] = if w > 0.0 { held / w } else { f64::NAN };
-                births::Rule::Relative { y: yt }
-            }
-            births::Compare::Needs => {
-                let (p, r) = (sub_mean.get(t).copied().unwrap_or(0.0), rent_mean.get(t).copied().unwrap_or(0.0));
-                let (bread, home, time) = births::cost(p, r, st.wbar.get(t).copied().unwrap_or(0.0) * kept);
-                let cost = bread + home + time;
-                sums.cost_people += n0;
-                sums.cost_bread += n0 * bread;
-                sums.cost_home += n0 * home;
-                st.ages.town_cost[t] = (cost, bread, home);
-                births::Rule::Needs { old: (c_still / cost).powf(births::E), new: (births::C_REF / cost).powf(births::E) }
-            }
-        };
-        let f = births::Fertility { r0, inc: births::inc(P.people.y_still, P.people.ease, yt), lift: 1.0 + P.frontier.births * lifted, cut: P.people.school_cut, rise: P.births.rise, rule };
+        // the young's living now against the living each age's women grew up in
+        let f = births::Fertility { r0, y: yt, lift: 1.0 + P.frontier.births * lifted, cut: P.people.school_cut };
         let (b, women) = births::births(&c, &f);
         sums.women += women;
+        let (w, held) = births::women_raised(&c, yt);
+        sums.raised_women += w;
+        sums.raised_held += held;
+        st.ages.town_y_raised[t] = if w > 0.0 { held / w } else { f64::NAN };
+        st.ages.town_births[t] = b;
         let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t));
         let mut dead = c.deaths(&h);
         let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
@@ -613,7 +580,8 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         // passes over a town with nobody of the parents' ages)
         let own = births::school_line(st.ages.ybar[t]).max(crate::purse::cohort_years(st)) + crate::university::cohort_years(st, P);
         let sch = own.max(births::parents(&c));
-        // and the living they grew up in, the town's of the last ten years or so (the study's `relative`)
+        // and the living they grew up in, the town's of the last ten years or so, which
+        // their births are read against for life
         let mut new = c.aged(&dead, Carried { school: sch, raised: st.ages.ybar[t] });
         new.born(b);
         sums.births += b;
@@ -921,10 +889,9 @@ mod tests {
         for (a, (x, y)) in next.each().map(|(_, _, p, _)| p).zip(&n).enumerate() {
             assert!((x - y).abs() < 1e-14, "age {a}: {x} {y}");
         }
-        // and the life it gives is England's in the 1740s, about 35 years (35.2
-        // counted at the year's start, as the rows are; 34.7 with the half year
-        // of the year one dies in, as the life table counts it)
-        assert!((1.0 / deaths - 35.2).abs() < 0.1, "life at birth {}", 1.0 / deaths);
+        // and the life it gives is England's about 1681, a people that stood
+        // still, about 32 years (32.3 counted at the year's start, as the rows are)
+        assert!((1.0 / deaths - 32.3).abs() < 0.1, "life at birth {}", 1.0 / deaths);
     }
 
     #[test]
