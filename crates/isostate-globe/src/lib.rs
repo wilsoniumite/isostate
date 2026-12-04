@@ -1,0 +1,265 @@
+//! A globe of our own (docs/designs/globe.md): a small planet whose land is made
+//! as Dwarf Fortress makes its world, by plates moved through the eras, so that
+//! every place has a past and the rock can be laid down from it.
+//!
+//! Stage 1 made the ball and its grid (`grid`), the plates through the eras
+//! (`plates`), and pictures of both (`picture`); stage 2 the climate, today's,
+//! the glacial maximum's and each era's (`climate`), and the search for a
+//! played area that crosses the most climates (`area`); stage 3 the rock,
+//! a column for every cell laid era by era from its past, with its riches,
+//! and chains of volcanic islands (`rock`). It depends on no crate of ours,
+//! so that the core can depend on it when an area of the globe is played.
+//!
+//! ```no_run
+//! let planet = isostate_globe::make(7, &isostate_globe::Settings::default());
+//! println!("{:.3} of it is land", planet.land_share());
+//! ```
+//!
+//! The same seed and settings give the same planet to the bit, whatever the
+//! number of threads: every parallel loop works out each cell's answer from
+//! the state before it, and every sum is taken in one order.
+
+pub mod area;
+pub mod climate;
+pub mod grid;
+pub mod knobs;
+pub mod noise;
+pub mod picture;
+pub mod plates;
+pub mod rock;
+
+use serde::{Deserialize, Serialize};
+
+pub use grid::Grid;
+pub use knobs::{KNOBS, Knob};
+pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
+pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
+pub use rock::{Columns, Fold, Layer, Rich, Rock, Strata};
+
+/// The planet's settings. Lengths are in kilometres, times in millions of
+/// years (Myr), speeds in kilometres an era.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    /// The planet's radius: 350 km, so that one area of 240 km crosses about
+    /// 40 degrees of latitude.
+    pub radius_km: f64,
+    /// Cells along a face's side of the grid the plates move on. The plates'
+    /// work is smooth, so it is coarser than the 500 m the land will be held at;
+    /// every field is read at any resolution with `Grid::sample`.
+    pub n: usize,
+    /// Plates at the start.
+    pub plates: usize,
+    /// Eras, the last being today.
+    pub eras: usize,
+    /// The length of an era: only to give the crust its age.
+    pub era_myr: f64,
+    /// Steps of motion in an era.
+    pub steps: usize,
+    /// Share of the surface that is continental crust at the start.
+    pub continental_share: f64,
+    /// Share of the surface that is land today: the sea's level is set to it,
+    /// and in each era of the past to the same share.
+    pub land_share: f64,
+    /// Supercontinents at the start, 1 or 2; 0 lets the seed choose (one, three
+    /// times in five).
+    pub supercontinents: usize,
+    /// Hotspots held still under the moving plates.
+    pub hotspots: usize,
+    /// The slowest and fastest a plate moves at its fastest point, km an era.
+    pub speed_min_km: f64,
+    pub speed_max_km: f64,
+    /// How strongly gathered continents push the plates apart at the start of
+    /// each era: the share of a plate's new heading that points away from the
+    /// continents' middle is this times their gathering (1 when all in one
+    /// place, near 0 when spread round the ball). A toy of the supercontinent
+    /// cycle: a gathered land warms the mantle beneath it, which rises and
+    /// breaks it up.
+    pub disperse: f64,
+    /// Chance that the plate with the most continent splits at the start of an
+    /// era (the first era always splits it: the supercontinent breaks).
+    pub split_chance: f64,
+    /// A collision belt's half-width: crust thickened by a collision is spread
+    /// over a bell this wide on both sides of the suture.
+    pub belt_km: f64,
+    /// Share of the continental crust pushed into a collision that thickens the
+    /// belt; the rest goes down with the plate beneath or is worn away. The
+    /// belt's crust is held to 65 km.
+    pub belt_keep: f64,
+    /// How far behind the trench the arc of volcanoes stands, and its half-width.
+    pub arc_km: f64,
+    pub arc_width_km: f64,
+    /// Crust added to the arc for each km² of ocean floor that goes down, km.
+    pub arc_yield_km: f64,
+    /// Continental crust stretched in a rift thins by e for each this many km of
+    /// opening; below 22 km it gives way to new ocean floor.
+    pub rift_km: f64,
+    /// Two plates are welded into one when this much continent has met in
+    /// collision between them, km² (a front of 250 km pushed 100 km), counting
+    /// only steps in which at least `weld_step_km2` met: the corners of plates
+    /// sliding past each other do not weld them.
+    pub weld_km2: f64,
+    pub weld_step_km2: f64,
+    /// Thickened crust settles back towards its usual thickness with this
+    /// e-folding time: old belts wear low.
+    pub relax_myr: f64,
+    /// How far the mantle's swells and basins lift and lower the ground, m
+    /// (about; noise some 300 km across, held still under the plates).
+    pub swell_m: f64,
+    /// Crust a hotspot adds at its middle, km an era, and its half-width.
+    pub hotspot_km_per_era: f64,
+    pub hotspot_width_km: f64,
+    /// How much of a volcanic pile's peaks on the ocean floor (hotspot chains
+    /// and island arcs) stand above the smoothing of the heights, at its most
+    /// (twice this where the noise that clumps them is highest): 0 lets the
+    /// smoothing take them, as stages 1 and 2 had it, and few reached the
+    /// surface.
+    pub volcano: f64,
+    /// The climate's settings (`climate::Sky`).
+    pub climate: Sky,
+    /// The rock's settings (`rock::Strata`).
+    pub rock: Strata,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings {
+            radius_km: 350.0,
+            n: 256,
+            plates: 7,
+            eras: 10,
+            era_myr: 50.0,
+            steps: 8,
+            continental_share: 0.36,
+            land_share: 0.30,
+            supercontinents: 0,
+            hotspots: 4,
+            speed_min_km: 50.0,
+            speed_max_km: 140.0,
+            split_chance: 0.5,
+            disperse: 3.0,
+            belt_km: 40.0,
+            belt_keep: 0.5,
+            arc_km: 110.0,
+            arc_width_km: 30.0,
+            arc_yield_km: 4.0,
+            rift_km: 40.0,
+            weld_km2: 25_000.0,
+            weld_step_km2: 400.0,
+            relax_myr: 250.0,
+            swell_m: 500.0,
+            hotspot_km_per_era: 30.0,
+            hotspot_width_km: 20.0,
+            volcano: 1.0,
+            climate: Sky::default(),
+            rock: Strata::default(),
+        }
+    }
+}
+
+impl Settings {
+    /// One setting by its name as the struct spells it, the sky's with
+    /// `climate.` before it (`climate.tilt_deg`) and the rock's with `rock.`,
+    /// its value read from text: for
+    /// trying settings without building again. Nothing is clamped; the
+    /// players' knobs (`knobs`) are the safe way in.
+    pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
+        fn num<T: std::str::FromStr>(name: &str, v: &str) -> Result<T, String> {
+            v.trim().parse().map_err(|_| format!("{name}: {v} is not a number of the right kind"))
+        }
+        macro_rules! fields {
+            ($($key:literal => $($f:ident).+),* $(,)?) => {
+                match name {
+                    $($key => self.$($f).+ = num(name, value)?,)*
+                    _ => return Err(format!("no setting {name}")),
+                }
+            };
+        }
+        fields!(
+            "radius_km" => radius_km,
+            "n" => n,
+            "plates" => plates,
+            "eras" => eras,
+            "era_myr" => era_myr,
+            "steps" => steps,
+            "continental_share" => continental_share,
+            "land_share" => land_share,
+            "supercontinents" => supercontinents,
+            "hotspots" => hotspots,
+            "speed_min_km" => speed_min_km,
+            "speed_max_km" => speed_max_km,
+            "disperse" => disperse,
+            "split_chance" => split_chance,
+            "belt_km" => belt_km,
+            "belt_keep" => belt_keep,
+            "arc_km" => arc_km,
+            "arc_width_km" => arc_width_km,
+            "arc_yield_km" => arc_yield_km,
+            "rift_km" => rift_km,
+            "weld_km2" => weld_km2,
+            "weld_step_km2" => weld_step_km2,
+            "relax_myr" => relax_myr,
+            "swell_m" => swell_m,
+            "hotspot_km_per_era" => hotspot_km_per_era,
+            "hotspot_width_km" => hotspot_width_km,
+            "volcano" => volcano,
+            "climate.n" => climate.n,
+            "climate.era_n" => climate.era_n,
+            "climate.tilt_deg" => climate.tilt_deg,
+            "climate.squeeze" => climate.squeeze,
+            "climate.moisture_km" => climate.moisture_km,
+            "climate.pickup_km" => climate.pickup_km,
+            "climate.inland_km" => climate.inland_km,
+            "climate.monsoon_km" => climate.monsoon_km,
+            "climate.itcz_sea_deg" => climate.itcz_sea_deg,
+            "climate.itcz_land_deg" => climate.itcz_land_deg,
+            "climate.belts_swing_deg" => climate.belts_swing_deg,
+            "climate.monsoon" => climate.monsoon,
+            "climate.maritime_c" => climate.maritime_c,
+            "climate.recycle" => climate.recycle,
+            "climate.lapse_c_km" => climate.lapse_c_km,
+            "climate.lift" => climate.lift,
+            "climate.lift_dry_m" => climate.lift_dry_m,
+            "climate.lee" => climate.lee,
+            "climate.cold_current_c" => climate.cold_current_c,
+            "climate.warm_current_c" => climate.warm_current_c,
+            "climate.current_km" => climate.current_km,
+            "climate.ice_c" => climate.ice_c,
+            "climate.ice_snow_mm" => climate.ice_snow_mm,
+            "climate.glacial_c" => climate.glacial_c,
+            "climate.glacial_sea_m" => climate.glacial_sea_m,
+            "climate.ice_spread_c" => climate.ice_spread_c,
+            "climate.ice_spread_km" => climate.ice_spread_km,
+            "climate.ice_keep_c" => climate.ice_keep_c,
+            "climate.hothouse_c" => climate.hothouse_c,
+            "climate.icehouse_c" => climate.icehouse_c,
+            "climate.warmth_c" => climate.warmth_c,
+            "climate.rain" => climate.rain,
+            "rock.shelf_m" => rock.shelf_m,
+            "rock.basin_m" => rock.basin_m,
+            "rock.rift_m" => rock.rift_m,
+            "rock.foreland_m" => rock.foreland_m,
+            "rock.low_m" => rock.low_m,
+            "rock.low_top_m" => rock.low_top_m,
+            "rock.basin_deep_m" => rock.basin_deep_m,
+            "rock.pelagic_m" => rock.pelagic_m,
+            "rock.wear" => rock.wear,
+            "rock.wear_above_m" => rock.wear_above_m,
+            "rock.fold_km" => rock.fold_km,
+            "rock.slate_km" => rock.slate_km,
+            "rock.bake_km" => rock.bake_km,
+            "rock.arc_km" => rock.arc_km,
+            "rock.lava_m_per_km" => rock.lava_m_per_km,
+            "rock.shut_in" => rock.shut_in,
+            "rock.muddy" => rock.muddy,
+            "rock.warm_sea_c" => rock.warm_sea_c,
+            "rock.chalk_c" => rock.chalk_c,
+            "rock.merge_m" => rock.merge_m,
+            "rock.coal" => rock.coal,
+            "rock.riches" => rock.riches,
+            "rock.oil" => rock.oil,
+            "rock.strip" => rock.strip,
+        );
+        Ok(())
+    }
+}
