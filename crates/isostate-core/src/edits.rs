@@ -91,6 +91,8 @@ pub const FIXED_AT_START: &[&str] = &[
     "start",
     // (the people kept by age: their rows are made before the warm-up, docs/rules/played.md)
     "people.played",
+    // (with the people played, who works counts the hands by age from the start, or keeps the seam)
+    "who_works.keep_seam",
 ];
 
 /// Every rule's own switch, by the dotted name `--set` takes: `enabled` where

@@ -52,8 +52,9 @@ people growing at the played rule's income term, scaled to its people.
 **Medicine is a stand-in.** The content has no inventions of medicine yet. Until it has, three waves are
 known by the year, as history found them: sanitary reform and vaccines (half known in 1900, spreading over
 some fifty years), antisepsis and antibiotics (1945, twenty years), modern medicine (1990, sixty years). A
-town reaches a wave as far as its food is full, so a poor town gains less of it (`MEDICINE`). When the content
-gains the inventions, the town's knowledge of each takes the place of the year.
+town reaches a wave as far as its food is full, so a poor town gains less of it (`MEDICINE`). With the people
+played the content gains three ideas of medicine, and the town's knowledge of each takes the place of the year
+([medicine.md](medicine.md), `people.medicine`); the watcher keeps the calendar.
 
 **Schooling, reckoned.** Each cohort's years of school come from its town's income when it was of school
 age: those who turn fifteen take `2 + 3 * ramp(y, 3, 8)` years, with `y` the town's baskets a head averaged

@@ -51,8 +51,10 @@ The warm-up moves nobody, so the rows stand as made until the first year.
    healthy districts of 1849 to 1853, life at birth 49 years
    (`ages::READ_HAZARD`, 0.0308, 0.0201 and 0.1023 for children, the working
    ages and the old; `ages::READ_FOOD`, 0.65, 0.47 and 0.26). Food is full at
-   six times the resting income, as for the watcher; medicine is still the
-   calendar's (`ages::MEDICINE`) until it comes as ideas; crowding's toll is
+   six times the resting income, as for the watcher; medicine is what the
+   town knows of three ideas of the tree, since piece S3
+   ([medicine.md](medicine.md), `people.medicine`; off, the calendar's,
+   `ages::MEDICINE`, under which the tables below were taken); crowding's toll is
    the played rule's, shared by `ages.toll`; a dearth's deaths are the played
    rule's, twice as heavy under five and over 64.
 4. **Everyone left is a year older.** Those turning fifteen take their
@@ -79,8 +81,11 @@ Money moves as it did: the migrants' and students' cash a head is read from
 the people before they move, and each flow writes the people only once it has
 finished reading them.
 
-**What does not change.** The hands are counted as they are (S2 counts them by
-age), and the month never reads the rows. The watcher's figures (births and
+**The hands** are counted by age on the rows from the first month of the
+warm-up, by the one rule of who works, and are no longer half the people to
+1900 ([who-works.md](who-works.md), "From 1750, with the people played";
+`who_works.keep_seam` keeps the half). The month reads the rows only through
+that count. **What does not change.** The watcher's figures (births and
 deaths a thousand, life at birth, the three shares, the years of school, the
 series `ages_g00` to `ages_g16`) are kept as before, read off the played rows.
 With the switch off, nothing here runs: the watcher's rows are made after the
@@ -182,11 +187,9 @@ of 1835 (its islands range over thirty years either way).
   which nothing yet does. "A generation schools its children at least as long
   as it was schooled" needs the parents' schooling as a cohort turns fifteen:
   `school_of` over the parents' ages gives it.
-- **Hands by age (S2)** have rows from the first month of the warm-up, as the
-  verdict asks; but `ybar`, the income a cohort's schooling is bought with, is
-  set only after the warm-up (`ages::start`), and who works reads only the
-  watcher's switch (`who_works` acts with `ages.watch`). The month still reads
-  the counted supply only from 1901.
+- **Hands by age (S2)**, built on 4 December 2026: counted on the rows from the
+  first month of the warm-up, with `ybar` set where the rows are made
+  ([who-works.md](who-works.md), "From 1750, with the people played").
 
 ## What worries me
 
