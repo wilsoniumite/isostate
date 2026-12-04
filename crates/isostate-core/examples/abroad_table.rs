@@ -36,7 +36,10 @@ fn main() {
     let runs = facts["runs"].as_array().expect("runs");
     let years = |key: &str| -> Vec<Option<i64>> { runs.iter().map(|r| r["facts"][key].as_f64().map(|y| y as i64)).collect() };
     let seeds: Vec<String> = runs.iter().map(|r| r["seed"].to_string()).collect();
-    let P = default_params();
+    // the content with every idea in it: medicine's three are laid only while the people are
+    // played (docs/rules/medicine.md)
+    let mut P = default_params();
+    P.people.played = true;
     let C = tree::content(&P, default_content()).unwrap();
     let show = |ys: &[Option<i64>]| ys.iter().map(|y| y.map_or("never".to_string(), |y| y.to_string())).collect::<Vec<_>>().join(" ");
     println!("# The year abroad knows each idea of the tree and each use of the tasks rule");

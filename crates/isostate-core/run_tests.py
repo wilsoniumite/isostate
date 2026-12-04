@@ -167,6 +167,10 @@ QUICK_SKIPS = [
     'after_1900_no_cell_joins_beyond_reach_and_a_belt_of_one_holds',
     'before_1901_the_island_is_the_island_without_it',
 
+    # hands_by_age: two islands to 1930 and 1950 twice, with and without the half (4 December 2026)
+    'with_the_people_played_the_half_is_read_nowhere_on_the_settled_island',
+    'with_the_people_played_the_half_is_read_nowhere_from_landfall',
+
     # hands
     'a_town_short_of_hands_shares_out_the_hands_it_has',
     'a_town_with_no_hands_left_hires_nobody',

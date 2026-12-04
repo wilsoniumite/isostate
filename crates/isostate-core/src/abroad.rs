@@ -167,6 +167,9 @@ fn may_come(st: &State, C: &Content, P: &Params, t: usize, year: i64) -> bool {
     if crate::care::is_idea(C, t) && !crate::care::sought(P) {
         return false;
     }
+    if crate::ages::is_cure(C, t) && !crate::ages::by_ideas(P) {
+        return false;
+    }
     if !crate::woods::sought(C, P, t) || year < C.tech_after.get(t).copied().unwrap_or(0) {
         return false;
     }
