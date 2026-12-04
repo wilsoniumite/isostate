@@ -1447,7 +1447,8 @@ pub(crate) struct DeepSpreads {
     pub(crate) shelf: crate::deep::Spread,
     pub(crate) land: crate::deep::Spread,
     pub(crate) sea: crate::deep::Spread,
-    /// With `deep.rock` and its forelands: the range's weight, borne wide.
+    /// With `deep.rock` and its forelands: a belt's root, borne wide (read
+    /// in the plates' heights).
     pub(crate) foreland: Option<crate::deep::Spread>,
 }
 
@@ -1471,8 +1472,7 @@ impl DeepSpreads {
 /// its own side of the coast. With `rough`, the plates' smooth land is given
 /// detail first, as stage 4a gives it. `rise` (m, or empty) is raised in
 /// equal parts before each step: the ranges the stretch thickened, rising
-/// while they wear (the plates' height, neither booked nor rebounded), and
-/// with the forelands the ground beside them sinking. With `cover` (m, or
+/// while they wear (the plates' height, neither booked nor rebounded). With `cover` (m, or
 /// empty: part B), the rock wears `d.cover` times faster while its cover
 /// lasts (`erod` is the basement's), loose cover laid in the wear included.
 #[allow(clippy::too_many_arguments)]

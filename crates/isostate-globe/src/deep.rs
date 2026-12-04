@@ -97,16 +97,19 @@ pub struct Deep {
     /// worn and low continents are flooded by shallow platform seas.
     pub water: bool,
     /// With `water`: the ocean's volume, times the water the first era's sea
-    /// holds at `land_share` (the players' knob "Ocean").
+    /// holds at `land_share` (a setting, not a knob: at the defaults the
+    /// knob "Land" sets the sea).
     pub ocean: f64,
     /// Part B, off: the rock is laid from each era's wear and fill (the
     /// study's `rock::lay_deep`), with no rough stripping, stage 3's rules
     /// for how thick the clastic layers are retired; and with it the two
     /// processes that keep a continent's cover (below).
     pub rock: bool,
-    /// With `rock`: a range's weight bows the crust beside it down, the
-    /// mean of the crust it added over this width less its own, times
-    /// `rebound` (the foreland basin, which the range's waste fills); 0, none.
+    /// With `rock`: a thickened belt's root is borne over this width, so the
+    /// crust beside it bows down by the mean of the thickening round it less
+    /// its own, times `rebound` (the foreland basin, which the range's waste
+    /// fills), worked out in the plates' heights from the crust as it is;
+    /// 0, none.
     pub foreland_km: f64,
     /// With `rock`: the sediment cover wears this many times faster than the
     /// basement it lies on (gneiss's 0.5 against the cover's 1.5, stage 4a's
