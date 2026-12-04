@@ -215,12 +215,19 @@ struct Crust {
     /// Deep time (`deep`, a study), each empty with it off: the worn
     /// surface's departure from the plates' height, m; the volcanoes' peaks
     /// already put into it, m; the rock worn off and laid on so far this era,
-    /// m; and `eras` records a cell of both, m.
+    /// m; and `eras` records a cell of both, m. Part B (`deep.rise`): the
+    /// thickening this era that has risen through a wear so far, km, and the
+    /// rise the last era leaves to the 500 m wear, m.
     relief: Vec<f32>,
     baked: Vec<f32>,
     worn: Vec<f32>,
     laid: Vec<f32>,
     deep: Vec<[u16; 2]>,
+    risen: Vec<f32>,
+    held: Vec<f32>,
+    /// With `deep.rock`: the sediment over the basement, m, which wears
+    /// faster than the basement does (`Deep::cover`).
+    cover: Vec<f32>,
 }
 
 #[derive(Clone, Debug)]
@@ -262,6 +269,10 @@ pub struct Planet {
     pub deep: Vec<[u16; 2]>,
     pub deep_log: Vec<crate::deep::Stretch>,
     pub deep_before: Vec<Frame>,
+    /// Part B (`deep.rise`), empty otherwise: the rise the last era's
+    /// thickening still owes the ground, m, which the 500 m wear raises
+    /// through its years; `height_m` is the land as that wear starts.
+    pub rise_m: Vec<f32>,
 }
 
 /// A rotation as a matrix: by angle `t * |w|` about `w`.
@@ -540,6 +551,9 @@ impl<'a> World<'a> {
             worn: if old.worn.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.worn[pick(c)]).collect() },
             laid: if old.laid.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.laid[pick(c)]).collect() },
             deep: if old.deep.is_empty() { Vec::new() } else { vec![[0u16; 2]; n * e] },
+            risen: if old.risen.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.risen[pick(c)]).collect() },
+            held: if old.held.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.held[pick(c)]).collect() },
+            cover: if old.cover.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.cover[pick(c)]).collect() },
         };
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
@@ -660,6 +674,13 @@ impl<'a> World<'a> {
                             new.worn[gu] = new.worn[tu];
                             new.laid[gu] = new.laid[tu];
                         }
+                        if !new.risen.is_empty() {
+                            new.risen[gu] = new.risen[tu];
+                            new.held[gu] = new.held[tu];
+                        }
+                        if !new.cover.is_empty() {
+                            new.cover[gu] = new.cover[tu];
+                        }
                         log.rift_km2 += a;
                     }
                     None => {
@@ -680,6 +701,13 @@ impl<'a> World<'a> {
                             for k in 0..e {
                                 new.deep[gu * e + k] = [0, 0];
                             }
+                        }
+                        if !new.risen.is_empty() {
+                            new.risen[gu] = 0.0;
+                            new.held[gu] = 0.0;
+                        }
+                        if !new.cover.is_empty() {
+                            new.cover[gu] = 0.0;
                         }
                         for k in 0..e {
                             new.past[gu * e + k] = if k < era {
@@ -942,6 +970,26 @@ impl<'a> World<'a> {
                 .collect()
         };
         let mut raw = raw;
+        // forelands (deep time B, with `deep.rock`): the rule above floats
+        // each column on its own; a thickened belt's root is borne more
+        // widely, as the mean of the thickening round it, so the crust
+        // beside a belt bows down by that mean less its own, times the
+        // rebound (0.85 of a metre for each metre of crust). Worked out from
+        // the crust as it is, so a basin lasts while its range stands thick
+        // and comes back up as the range wears. Only the bowing down is
+        // taken: a narrow belt held up by the plate's strength alone would
+        // stand far higher than any range does.
+        if let Some(f) = self.deep_sp.as_ref().and_then(|sp| sp.foreland.as_ref()) {
+            let c = &self.crust;
+            let m: Vec<f32> = (0..n).map(|i| if c.kind[i] == Kind::Continent { 1000.0 * (c.thick[i] - 35.0).max(0.0) } else { 0.0 }).collect();
+            let wide = f.apply(&self.grid, &[&m]).remove(0);
+            let r = self.s.deep.rebound as f32;
+            for i in 0..n {
+                if wide[i] > m[i] {
+                    raw[i] -= r * (wide[i] - m[i]);
+                }
+            }
+        }
         if !self.trench_cells.is_empty() {
             let plate = &self.crust.plate;
             let tp = &self.trench_plate;
@@ -1020,12 +1068,19 @@ impl<'a> World<'a> {
         let mut h: Vec<f32> = plain.iter().zip(&self.crust.relief).map(|(&a, &r)| a + r).collect();
         let mut sea = sea_level(&self.grid, &h, self.s.land_share);
         if self.s.deep.water {
-            // the sea holds the same water every era: worn land may drown
-            if self.water_km3 <= 0.0 {
-                self.water_km3 = water_below(&self.grid, &h, sea);
-            } else {
-                let (mut lo, mut hi) = (sea - 3000.0, sea + 3000.0);
-                for _ in 0..40 {
+            // the sea holds the same water every era: worn land may drown,
+            // and old cold ocean floor, lying deeper, draws it off the
+            // continents (with `ocean`, more or less water than the first
+            // era's sea at `land_share` holds)
+            let first = self.water_km3 <= 0.0;
+            if first {
+                self.water_km3 = water_below(&self.grid, &h, sea) * self.s.deep.ocean.max(0.0);
+            }
+            if !first || self.s.deep.ocean != 1.0 {
+                let top = h.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+                let low = h.iter().fold(f32::INFINITY, |a, &b| a.min(b));
+                let (mut lo, mut hi) = (low - 1.0, top + 1.0);
+                for _ in 0..48 {
                     let mid = 0.5 * (lo + hi);
                     if water_below(&self.grid, &h, mid) < self.water_km3 { lo = mid } else { hi = mid }
                 }
@@ -1052,9 +1107,11 @@ impl<'a> World<'a> {
     /// lay thickens it, and the worn surface's departure from the plates'
     /// heights goes into the relief. First the pits the carrying of the relief
     /// broke into the land are filled (`Deep::pit_m`). With `before`, the
-    /// heights the wear starts from are kept on the film's grid.
+    /// heights the wear starts from are kept on the film's grid. With
+    /// `Deep::rise`, the stretch's thickening rises through the wear's steps
+    /// (`share` of it; the rest is held for the 500 m wear).
     #[allow(clippy::too_many_arguments)]
-    fn deep_stretch(&mut self, era: usize, t_now: f64, myr: f64, warmth_c: f64, cg: &Grid, rough: Option<u64>, wander_seed: u64, before: Option<(&Grid, &mut Vec<Frame>)>) -> (crate::deep::Stretch, climate::Climate) {
+    fn deep_stretch(&mut self, era: usize, t_now: f64, myr: f64, warmth_c: f64, cg: &Grid, rough: Option<u64>, wander_seed: u64, before: Option<(&Grid, &mut Vec<Frame>)>, share: f64) -> (crate::deep::Stretch, climate::Climate) {
         let n = self.cells();
         let t0 = std::time::Instant::now();
         let (plain, abs, sea) = self.deep_heights(t_now);
@@ -1080,12 +1137,40 @@ impl<'a> World<'a> {
         let (run, ev) = crate::wear::water_mm(&clim, self.s.climate.tilt_deg);
         let climate_s = t0.elapsed().as_secs_f64();
         let d = &self.s.deep;
-        let erod: Vec<f32> = (0..n).map(|c| (d.soft * if self.crust.kind[c].floats() && self.crust.thick[c] > 45.0 { 0.6 } else { 1.0 }) as f32).collect();
+        // with the cover (part B) the basement wears as gneiss does, 0.5 of
+        // sandstone's, and the cover `Deep::cover` times faster
+        let cover_on = !self.crust.cover.is_empty();
+        let base = if cover_on { 0.5 } else { 1.0 };
+        let erod: Vec<f32> = (0..n).map(|c| (base * d.soft * if self.crust.kind[c].floats() && self.crust.thick[c] > 45.0 { 0.6 } else { 1.0 }) as f32).collect();
         let steps = ((d.steps as f64 * myr / (self.s.era_myr * d.time.max(1e-9))).round() as usize).max(1);
         let wander = crate::wear::Wander { amount: self.s.wear.wander.max(0.0), seed: wander_seed };
         let t1 = std::time::Instant::now();
         let sp = self.deep_sp.as_ref().expect("deep time's spreads");
-        let out = crate::wear::deep_wear(&self.grid, z0.clone(), cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough);
+        // the ranges rise while they wear: the continents' thickening not yet
+        // risen is taken off the land the wear starts from, at the plates'
+        // own 150 m a km, and given back through its steps; what the last
+        // era's wear does not last to raise waits for the 500 m wear
+        let mut start = z0.clone();
+        let mut rise: Vec<f32> = Vec::new();
+        if d.rise && !self.crust.risen.is_empty() {
+            rise = vec![0.0; n];
+            // the continents' thickening this stretch, km
+            let pend: Vec<f32> = (0..n).map(|c| if self.crust.kind[c] == Kind::Continent { (self.crust.gain[c] - self.crust.risen[c]).max(0.0) } else { 0.0 }).collect();
+            let crust = &mut self.crust;
+            for c in 0..n {
+                crust.risen[c] = crust.risen[c].max(crust.gain[c]);
+                let g = pend[c];
+                if g <= 0.0 {
+                    continue;
+                }
+                let lift = 150.0 * g;
+                start[c] -= lift as f64;
+                rise[c] = lift * share as f32;
+                crust.held[c] += lift * (1.0 - share as f32);
+            }
+        }
+        let cover: &[f32] = &self.crust.cover;
+        let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover);
         let th = std::time::Instant::now();
         let hollow_after = crate::wear::hollow_share(&self.grid, &out.z);
         flood_s += th.elapsed().as_secs_f64();
@@ -1112,6 +1197,9 @@ impl<'a> World<'a> {
             }
             self.crust.worn[c] += out.worn[c];
             self.crust.laid[c] += out.laid[c];
+            if cover_on {
+                self.crust.cover[c] = (self.crust.cover[c] - out.worn[c]).max(0.0) + out.laid[c];
+            }
         }
         let plain2 = self.heights(t_now);
         for c in 0..n {
@@ -1131,6 +1219,8 @@ impl<'a> World<'a> {
             shelf_km3: out.shelf_km3,
             deep_km3: out.deep_km3,
             dust_km3: out.dust_km3,
+            spill_km3: out.spill_km3,
+            loess_km3: out.loess_km3,
             mean_before,
             mean_after,
             median_before,
@@ -1323,6 +1413,9 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         worn: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         laid: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         deep: if s.deep.on { vec![[0u16; 2]; n * e] } else { Vec::new() },
+        risen: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        held: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        cover: if s.deep.on && s.deep.rock && s.deep.cover > 0.0 { vec![0.0; n] } else { Vec::new() },
     };
 
     // the motions: mostly away from the supercontinent the plate is nearest
@@ -1450,7 +1543,8 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let myr = (st + 1 - from) as f64 / s.steps as f64 * span * s.deep.time.max(0.0);
                 let rough = if era == 0 && from == 0 { Some(rough_seed) } else { None };
                 let before = if from == 0 { Some((&fg, &mut deep_before)) } else { None };
-                let (log, clim) = w.deep_stretch(era, t_now, myr, warmth[era] + s.climate.warmth_c, &era_grid, rough, wander_seed ^ (era * 8 + st) as u64, before);
+                let share = if last && s.deep.leave_fine { span / s.era_myr } else { 1.0 };
+                let (log, clim) = w.deep_stretch(era, t_now, myr, warmth[era] + s.climate.warmth_c, &era_grid, rough, wander_seed ^ (era * 8 + st) as u64, before, share);
                 deep_log.push(log);
                 // the era's last stretch ends at the era's end: its climate
                 // may stand for the era's (`Deep::one_climate`)
@@ -1509,8 +1603,24 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let gain_qkm = (gains[c] * 4.0).round().clamp(0.0, 255.0) as u8;
                 past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate, gain_qkm };
             });
+            if !crust.cover.is_empty() {
+                // the cover baked by a collision, or buried by an arc's or a
+                // hotspot's lava, wears as the basement does; a rift's floor
+                // gathers its fill (stage 3's rules for which and how much)
+                let rift = s.rock.rift_m * 0.75 * s.era_myr / 50.0;
+                for c in 0..crust.cover.len() {
+                    let g = crust.gain[c] as f64;
+                    match crust.what[c] {
+                        What::Collision if g >= s.rock.slate_km => crust.cover[c] = 0.0,
+                        What::Arc | What::Hotspot if g >= s.rock.arc_km => crust.cover[c] = 0.0,
+                        What::Rift => crust.cover[c] += rift as f32,
+                        _ => {}
+                    }
+                }
+            }
             crust.what.iter_mut().for_each(|v| *v = What::Nothing);
             crust.gain.iter_mut().for_each(|v| *v = 0.0);
+            crust.risen.iter_mut().for_each(|v| *v = 0.0);
         }
         frames.push(w.frame(&fg, &h, sea));
         era_climates.push(EraClimate::of(&clim));
@@ -1574,6 +1684,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         deep: std::mem::take(&mut w.crust.deep),
         deep_log,
         deep_before,
+        rise_m: if s.deep.on && s.deep.rise { std::mem::take(&mut w.crust.held) } else { Vec::new() },
     }
 }
 
@@ -1871,6 +1982,9 @@ impl Planet {
         for r in &self.deep {
             eat(&r[0].to_le_bytes());
             eat(&r[1].to_le_bytes());
+        }
+        for v in &self.rise_m {
+            eat(&v.to_bits().to_le_bytes());
         }
         h
     }

@@ -74,12 +74,44 @@ pub struct Deep {
     /// mean over this width, km, and roughened as without deep time (0: from
     /// the worn land as it is, not roughened).
     pub hand_km: f64,
+    /// Part B: the sea floor is handed on as the land is, its mean over
+    /// `hand_km` (the shelf laid on 2 km cells showed as a stair at 500 m).
+    pub hand_sea: bool,
+    /// Part B: each stretch's thickening (the crust collisions, arcs and
+    /// hotspots added to the continents) rises through its wear's steps, at
+    /// the plates' own 150 m for each km, rather than standing whole at the
+    /// wear's start; in the last era the share the 500 m wear's years hold
+    /// is left to rise through them (`Planet::rise_m`). Off, deep time A's
+    /// lump.
+    pub rise: bool,
+    /// How fast the last era's ranges rise through the 500 m wear, times the
+    /// plates' own rate (the players' knob "Young ranges").
+    pub young: f64,
+    /// Part B: a lake that fills in a step passes on what it cannot hold,
+    /// down its outlet (stage 4a's rule, off, drops it as dust); a closed
+    /// lake fills to its rim.
+    pub spill: bool,
     /// Part B, off: the sea keeps the water it had at the first stretch,
-    /// rather than being set each era so that `land_share` is land.
+    /// rather than being set each era so that `land_share` is land: its
+    /// level comes from the water's volume and the ocean basins' depth, so
+    /// worn and low continents are flooded by shallow platform seas.
     pub water: bool,
+    /// With `water`: the ocean's volume, times the water the first era's sea
+    /// holds at `land_share` (the players' knob "Ocean").
+    pub ocean: f64,
     /// Part B, off: the rock is laid from each era's wear and fill (the
-    /// study's `rock::lay_deep`), with no rough stripping.
+    /// study's `rock::lay_deep`), with no rough stripping, stage 3's rules
+    /// for how thick the clastic layers are retired; and with it the two
+    /// processes that keep a continent's cover (below).
     pub rock: bool,
+    /// With `rock`: a range's weight bows the crust beside it down, the
+    /// mean of the crust it added over this width less its own, times
+    /// `rebound` (the foreland basin, which the range's waste fills); 0, none.
+    pub foreland_km: f64,
+    /// With `rock`: the sediment cover wears this many times faster than the
+    /// basement it lies on (gneiss's 0.5 against the cover's 1.5, stage 4a's
+    /// own erodibilities); 0 leaves deep time A's one erodibility.
+    pub cover: f64,
 }
 
 impl Default for Deep {
@@ -100,8 +132,15 @@ impl Default for Deep {
             fine_rebound: true,
             one_climate: true,
             hand_km: 6.0,
+            hand_sea: true,
+            rise: true,
+            young: 1.0,
+            spill: true,
             water: false,
+            ocean: 1.0,
             rock: false,
+            foreland_km: 100.0,
+            cover: 3.0,
         }
     }
 }
@@ -127,6 +166,11 @@ pub struct Stretch {
     pub shelf_km3: f64,
     pub deep_km3: f64,
     pub dust_km3: f64,
+    /// What full lakes passed on down their outlets, km³ (part B).
+    pub spill_km3: f64,
+    /// Dust blown off dry basins and laid on the land about them as loess,
+    /// km³ (part B; counted in `land_km3`).
+    pub loess_km3: f64,
     /// The land's mean and median height before and after the stretch's wear, m.
     pub mean_before: f64,
     pub mean_after: f64,

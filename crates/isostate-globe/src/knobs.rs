@@ -426,7 +426,7 @@ pub const KNOBS: [Knob; 25] = [
     Knob {
         name: "Young ranges",
         key: "uplift",
-        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn (stage 4a; nothing with deep time on, which takes the uplift away)",
+        moves: "with deep time, deep.young: how fast the last era's ranges rise through the 500 m wear, times the plates' own rate of thickening (deep time B); without it, wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1; stage 4a)",
         unit: "times",
         low: 0.0,
         default: 1.0,
@@ -437,6 +437,7 @@ pub const KNOBS: [Knob; 25] = [
         write: |s, v| {
             s.wear.uplift = UPLIFT[0] * v;
             s.wear.uplift_max = UPLIFT[1] * v;
+            s.deep.young = v;
         },
     },
     Knob {

@@ -345,8 +345,15 @@ impl Settings {
             "deep.fine_rebound" => deep.fine_rebound,
             "deep.one_climate" => deep.one_climate,
             "deep.hand_km" => deep.hand_km,
+            "deep.hand_sea" => deep.hand_sea,
+            "deep.rise" => deep.rise,
+            "deep.young" => deep.young,
+            "deep.spill" => deep.spill,
             "deep.water" => deep.water,
             "deep.rock" => deep.rock,
+            "deep.ocean" => deep.ocean,
+            "deep.foreland_km" => deep.foreland_km,
+            "deep.cover" => deep.cover,
         );
         Ok(())
     }

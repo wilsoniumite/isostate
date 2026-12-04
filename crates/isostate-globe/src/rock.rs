@@ -576,6 +576,12 @@ pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
             let (worn, laid) = (worn as f64, laid as f64);
             let clim = r.climate;
             let dry = clim.group() == Some(Group::B);
+            // a foreland: beside a belt of the era, not in it, where the
+            // crust bowed down and the range's waste lay thick; its swamps
+            // spread wider than a lowland's, as the coal fields of Britain
+            // and the Ruhr lay along the foot of the Variscan ranges
+            let foreland = g.belt_near[k] as f64 >= 0.5 * s.fold_km && !(r.what == What::Collision && gain >= s.fold_km) && laid >= 100.0;
+            let (tropic_swamp, temperate_swamp) = if foreland { (0.2, 0.5) } else { (0.35, 0.7) };
             if worn >= 1.0 {
                 wear(&mut col, worn);
             }
@@ -589,7 +595,7 @@ pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
                 if laid >= 1.0 {
                     if clim.ice() {
                         put(&mut col, era, 1.0, Rock::Tillite, laid);
-                    } else if (clim.wet_tropical() && n_swamp > 0.35) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > 0.7) {
+                    } else if (clim.wet_tropical() && n_swamp > tropic_swamp) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > temperate_swamp) {
                         let tropic = if clim.wet_tropical() { 1.0 } else { 0.5 };
                         if let Some(i) = put(&mut col, era, 1.0, Rock::CoalMeasures, laid) {
                             col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * tropic * smooth(20.0, 300.0, laid).max(0.3) * (0.45 + 0.55 * n_place));
@@ -625,7 +631,7 @@ pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
                     }
                     // a delta's top, filled to the sea's level in a wet warm
                     // climate: the coastal swamps of coal, over the delta's sands
-                    let swamp = (clim.wet_tropical() && n_swamp > 0.35) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > 0.7);
+                    let swamp = (clim.wet_tropical() && n_swamp > tropic_swamp) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > temperate_swamp);
                     if laid >= 50.0 && h >= -50.0 && swamp {
                         put(&mut col, era, 1.0, Rock::Sandstone, 0.6 * laid);
                         if let Some(i) = put(&mut col, era, 1.0, Rock::CoalMeasures, 0.4 * laid) {

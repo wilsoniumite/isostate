@@ -13,8 +13,10 @@ fn small() -> Settings {
 }
 
 /// What each stretch's rivers wore off equals what they laid on the land,
-/// on the shelf, lost to the deep and blew off dry basins (or carried over a
-/// full lake's rim), within 1 per cent.
+/// on the shelf and lost to the deep, within 1 per cent: a full lake passes
+/// on what it cannot hold, and the dust blown off dry basins is laid as
+/// loess (deep time B, `deep.spill`). With the spill off (deep time A),
+/// the books balance only with the dust counted, which full lakes dropped.
 #[test]
 fn the_books_balance() {
     for seed in [1, 4] {
@@ -22,12 +24,52 @@ fn the_books_balance() {
         assert_eq!(p.deep_log.len(), small().eras, "one stretch an era");
         for st in &p.deep_log {
             assert!(st.worn_km3 > 0.0, "seed {seed} era {}: nothing worn", st.era + 1);
-            let books = st.land_km3 + st.shelf_km3 + st.deep_km3 + st.dust_km3;
+            let books = st.land_km3 + st.shelf_km3 + st.deep_km3;
             let off = (books - st.worn_km3).abs() / st.worn_km3;
             assert!(off < 0.01, "seed {seed} era {}: worn {:.0} km3, laid and lost {:.0} ({:.2}% off)", st.era + 1, st.worn_km3, books, 100.0 * off);
+            assert_eq!(st.dust_km3, 0.0, "seed {seed} era {}: dust left the books", st.era + 1);
             assert!(st.shelf_km3 > 0.0, "seed {seed} era {}: nothing laid on the shelf", st.era + 1);
         }
     }
+    let mut a = small();
+    a.deep.spill = false;
+    let p = make(1, &a);
+    for st in &p.deep_log {
+        let books = st.land_km3 + st.shelf_km3 + st.deep_km3 + st.dust_km3;
+        assert!((books - st.worn_km3).abs() / st.worn_km3 < 0.01, "spill off, era {}: the books with the dust do not balance", st.era + 1);
+    }
+    assert!(p.deep_log.iter().any(|st| st.dust_km3 > 0.0), "spill off: no dust at all");
+}
+
+/// Deep time B: the ranges rise while they wear. With `deep.rise` the last
+/// era leaves a rise to the 500 m wear on continental crust only, never
+/// below nothing; the 500 m wear raises it (`deep.young`, the players'
+/// knob, moves the worn land); with it off there is none, as in deep time A.
+#[test]
+fn the_young_ranges_rise_through_the_fine_wear() {
+    let s = small();
+    let mut lifted = 0;
+    for seed in [1, 2, 3] {
+        let p = make(seed, &s);
+        assert_eq!(p.rise_m.len(), p.grid.cells());
+        for c in 0..p.grid.cells() {
+            assert!(p.rise_m[c] >= 0.0, "seed {seed}: a rise below nothing");
+            if p.rise_m[c] > 0.0 {
+                assert_eq!(p.kind[c], isostate_globe::Kind::Continent, "seed {seed}: a rise off the continents");
+            }
+        }
+        if p.rise_m.iter().any(|&v| v > 1.0) {
+            lifted += 1;
+            let a = wear(&p).fingerprint();
+            let mut q = p.clone();
+            q.settings.deep.young = 0.0;
+            assert_ne!(wear(&q).fingerprint(), a, "seed {seed}: the young ranges' rise moved nothing");
+        }
+    }
+    assert!(lifted > 0, "no seed's last era thickened a continent");
+    let mut a = small();
+    a.deep.rise = false;
+    assert!(make(1, &a).rise_m.is_empty(), "a rise with deep.rise off");
 }
 
 /// The pits the carrying broke into the land are filled before the wear:
