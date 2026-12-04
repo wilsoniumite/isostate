@@ -104,6 +104,22 @@ fn same_island(seed: u64, start: &str) {
 }
 
 #[test]
+fn the_switch_is_off_and_unnamed_in_the_games_rules() {
+    let P = default_params();
+    assert!(!P.people.far_cost);
+    let mut L = default_params();
+    landfall::set_start(&mut L, "landfall").unwrap();
+    assert!(!L.people.far_cost, "landfall leaves it off");
+    for p in [&P, &L] {
+        let j = serde_json::to_string(p).unwrap();
+        assert!(!j.contains("far_cost"), "the parameters name the switch while it is off");
+    }
+    let on = sweep::set_field(&P, "people.far_cost", &sweep::parse_value("true")).unwrap();
+    assert!(on.people.far_cost);
+    assert!(serde_json::to_string(&on).unwrap().contains("\"far_cost\":true"));
+}
+
+#[test]
 fn the_far_cost_moves_nothing_on_the_settled_island() {
     same_island(3, "settled");
 }
