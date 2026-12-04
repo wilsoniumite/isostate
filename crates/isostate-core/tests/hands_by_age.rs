@@ -105,6 +105,22 @@ fn the_hands_are_counted_from_the_first_month_of_the_warm_up() {
 }
 
 #[test]
+fn the_old_country_is_the_first_people_of_both_starts_counted() {
+    // the settlers' pull reads an old country's hands a head (docs/rules/immigration.md,
+    // "Like for like"): the stationary people at a bare living, counted by the same rule,
+    // which is what every town of both starts is where its rows are made
+    let old = who_works::old_country(&params("settled", 1750));
+    println!("the old country's hands a head: {old:.4}");
+    assert!(old > 0.45 && old < 0.55, "{old}");
+    for start in ["settled", "landfall"] {
+        let (st, _) = sim::init_state(&params(start, 1750), &default_content());
+        for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+            assert!((st.who_works.share[t] - old).abs() < 1e-12, "{start}, town {t}: {} against {old}", st.who_works.share[t]);
+        }
+    }
+}
+
+#[test]
 fn with_the_seam_kept_the_hands_are_half_the_people_to_1900() {
     let mut P = params("settled", 1752);
     P.who_works.keep_seam = true;
