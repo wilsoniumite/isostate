@@ -196,7 +196,7 @@ The island is 120 by 84 cells of 2 km. The content of the economy is one file, `
 
 ## The export format
 
-`record::pack` writes one binary container a run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The viewer reads it in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap).
+`record::pack` writes one binary container a run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The viewer reads it in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap). Every run also keeps the land hands on every land square (`hands`, since 4 December 2026: the hands at work on each square's farms, pastures, woods and diggings as the year ends, a byte a square and year on a log scale whose floor and steps the header gives as `meta.hands`; `record::HANDS_FLOOR` says how to read it, and a record without the array is from before it).
 
 A saved game is something else: the seed, the rules and a log of the player's orders, played again from 1750 when it is loaded (`crates/isostate-core/src/save.rs`).
 
@@ -224,7 +224,7 @@ crates/isostate-core/   the simulation, in Rust: a library and the isostate-core
                         observer, record, sim, cli), families and the live API (families.rs, live.rs),
                         saved games (save.rs), the sweep and its facts (sweep.rs, facts.rs), and a
                         module for each rule of the game
-  tests/                the golden tests, the port's and the game's, and tests for each rule
+  tests/                the game's golden test, from both starts, and tests for each rule
   examples/             scripted players (bots.rs), censuses of works, towns and mines, timing, probes
   tools/                two scripts in plain Python: tree_fit.py fits the production tree's thresholds,
                         check_facts.py works a sweep's facts out a second way
