@@ -122,7 +122,7 @@ On a cloud machine of four cores with no graphics card:
 - `cargo test -p isostate-viewer --test options --test saves_guard`: the program run whole, some three minutes.
 - One part, by its module's name: `icons::`, `look::`, `naming::`, `saves::`, `start_page::`, `script::`, `showcase::`, `stock::`, `trains::`, `carts::`, `newland::`, `scatter::`, `tests::` (the options), each from seconds to a minute.
 
-Timing checks keep the lesser of two tries, so that a frame the machine held back for other work, as a test among hundreds side by side may be, fails them less often (`carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`). It can still miss on a machine kept busy by the tests beside it, and pass alone: run it alone before taking a miss for a fault (`cargo test -p isostate-viewer --bin isostate-viewer carts::`).
+The timing check of a frame (`carts::tests::the_carts_and_the_traffic_view_find_no_way_on_the_main_thread`, a bar of 2 ms) reads the processor time of the test's own thread, with the frame's systems run on it one after another, and not the wall clock: a frame the scheduler holds back for other work, as a test among hundreds side by side or beside other builds may be, costs no processor time, so it no longer fails the check. On Linux and macOS that time is the system's clock of a thread's processor time; on Windows it is the thread's processor cycles over a rate measured in the test, since the system's own count of a thread's time moves in steps of 15.6 ms. On a quiet machine a frame reads well under a tenth of a millisecond either way. It still keeps the lesser of two tries, for a frame slowed by a core shared with other work.
 
 ## Playing
 
