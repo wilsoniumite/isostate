@@ -432,7 +432,7 @@ pub const KNOBS: [Knob; 25] = [
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "0: every range worn down where it stands, no peak higher than the plates left it; 3: young ranges lifted into sharp, high walls, the highest near 10 km",
+        ends: "0: the young ranges rise no further through the last 16 Myr and are worn down where they stand (seed 1's highest 5.1 km); 3: they rise three times as fast into sharp, high walls, the highest near 10 km",
         read: |s| s.wear.uplift / UPLIFT[0],
         write: |s, v| {
             s.wear.uplift = UPLIFT[0] * v;
