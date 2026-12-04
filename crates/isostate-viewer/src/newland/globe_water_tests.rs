@@ -127,3 +127,58 @@ fn globe_water() {
         println!("{t}");
     }
 }
+
+/// The one ground's water on a piece of a globe, or on an island: its triangles whose corners
+/// stand at levels more than a metre apart (a sheet of water that leans), how many and where.
+///
+///     ISOSTATE_GLOBE_CACHE=DIR GLOBE_WATER_SEED=8 cargo test -p isostate-viewer --bin isostate-viewer leaning_water -- --ignored --nocapture
+///
+/// (GLOBE_WATER_ISLAND=1 for the island of that seed)
+#[test]
+#[ignore]
+fn leaning_water() {
+    let seed: u64 = std::env::var("GLOBE_WATER_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(8);
+    let globe = std::env::var_os("GLOBE_WATER_ISLAND").is_none();
+    use isostate_core::island::Island;
+    let mut p = isostate_core::default_params();
+    p.seed = seed;
+    if globe {
+        Island::parse("globe=1").and_then(|i| i.set(&mut p)).unwrap();
+    }
+    let world = isostate_core::landcells::generate_land(seed, p.W, p.H, p.n_towns, &p.land);
+    let lf = world.landform.as_deref().unwrap();
+    let r = super::on_islands::bare_run(
+        seed,
+        world.W,
+        world.H,
+        world.terrain.clone(),
+        isostate_core::record::elev_bytes(&world),
+        isostate_core::record::river_bytes(&world),
+        world.down.iter().map(|&d| d as i32).collect(),
+        &world.town_sites,
+        Some(NewLand::from_core(lf, world.W, world.H)),
+    );
+    let g = crate::world::build_ground_as(&r, true);
+    let o = g.one.as_deref().expect("the one ground");
+    let mesh = o.water_mesh();
+    let mut lean: Vec<(f32, f32, f32, f32)> = Vec::new();
+    for t in mesh.idx.chunks(3) {
+        let m = [0, 1, 2].map(|k| metres(mesh.pos[t[k] as usize][1]));
+        let (lo, hi) = (m.iter().copied().fold(f32::MAX, f32::min), m.iter().copied().fold(f32::MIN, f32::max));
+        if hi - lo > 1.0 {
+            let x = (0..3).map(|k| mesh.pos[t[k] as usize][0]).sum::<f32>() / 3.0;
+            let z = (0..3).map(|k| mesh.pos[t[k] as usize][2]).sum::<f32>() / 3.0;
+            lean.push((x, z, lo, hi));
+        }
+    }
+    println!("{} {seed}: water triangles {}, leaning over a metre {}", if globe { "planet" } else { "island" }, mesh.idx.len() / 3, lean.len());
+    // (GLOBE_WATER_AT=x0,z0,x1,z1 keeps those in that box, in cells)
+    if let Some(b) = std::env::var("GLOBE_WATER_AT").ok().map(|s| s.split(',').map(|v| v.parse::<f32>().unwrap()).collect::<Vec<_>>()) {
+        lean.retain(|l| l.0 >= b[0] && l.1 >= b[1] && l.0 <= b[2] && l.1 <= b[3]);
+        println!("  in the box: {}", lean.len());
+    }
+    lean.sort_by(|a, b| (b.3 - b.2).total_cmp(&(a.3 - a.2)));
+    for l in lean.iter().take(40) {
+        println!("  at ({:.2}, {:.2}): from {:.1} m to {:.1} m", l.0, l.1, l.2, l.3);
+    }
+}

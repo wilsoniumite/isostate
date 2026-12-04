@@ -1599,7 +1599,10 @@ fn beds_and_banks(col: vec3<f32>, p: vec2<f32>, foot: f32, wd: vec2<f32>, ph: f3
     let sedge = mix(mix(paint.marsh_sedge.rgb, paint.heath_brown.rgb, 0.45), paint.marsh_sedge.rgb, green);
     let fringe = mix(sedge, reed, smoothstep(-0.2, 0.3, n));
     let reach = 0.018 + 0.01 * n;
-    let reeds = (1.0 - smoothstep(reach - 0.5 * soft, reach + 0.5 * soft, w)) * spots(n, -0.15, 60.0 * foot, detail(60.0, foot), 0.3);
+    // (the reeds' clumps fade out as their band narrows to a few pixels: from the middle distance
+    // on they read as beads strung along a narrow river, and the bank is the mud's even line)
+    let wide = smoothstep(3.0, 8.0, reach / soft);
+    let reeds = (1.0 - smoothstep(reach - 0.5 * soft, reach + 0.5 * soft, w)) * spots(n, -0.15, 60.0 * foot, detail(60.0, foot), 0.3) * wide;
     var c = mix(col, fringe, 0.85 * reeds * (1.0 - smoothstep(0.5, 1.2, slope)) * (1.0 - built));
     let earth = 1.0 - smoothstep(0.003 + 0.002 * n, 0.006 + 0.002 * n + soft, w);
     c = mix(c, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 185)), 0.8 * earth);
