@@ -108,6 +108,25 @@ pub fn faults(p: &crate::Planet) -> Vec<String> {
     if !p.climate.land.iter().any(|&l| l) {
         out.push("no land on the climate's grid".to_string());
     }
+    // stage 3: every land cell has a column, every column a basement and no
+    // more layers than kept, and the stripping is a number
+    let cells = p.grid.cells();
+    if p.rock.start.len() != cells + 1 {
+        out.push(format!("{} columns' starts for {} cells", p.rock.start.len(), cells + 1));
+    } else {
+        let bare = (0..cells).filter(|&c| p.is_land(c) && p.rock.count(c) == 0).count();
+        if bare > 0 {
+            out.push(format!("{bare} land cells with no column"));
+        }
+        let over = (0..cells).filter(|&c| p.rock.count(c) > crate::rock::MAX_LAYERS).count();
+        if over > 0 {
+            out.push(format!("{over} columns over {} layers", crate::rock::MAX_LAYERS));
+        }
+    }
+    let bad = p.rock.strip_m.iter().filter(|x| !x.is_finite()).count();
+    if bad > 0 {
+        out.push(format!("rock.strip_m: {bad} values not finite"));
+    }
     out
 }
 
@@ -134,7 +153,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 12] = [
+pub const KNOBS: [Knob; 17] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -306,4 +325,75 @@ pub const KNOBS: [Knob; 12] = [
         read: |s| s.climate.squeeze,
         write: |s, v| s.climate.squeeze = v,
     },
+    Knob {
+        name: "Islands",
+        key: "islands",
+        moves: "volcano",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 2.0,
+        whole: false,
+        ends: "0: hardly an island, as stages 1 and 2 had it; 2: long chains of high volcanic islands off every trench and over every hotspot",
+        read: |s| s.volcano,
+        write: |s, v| s.volcano = v,
+    },
+    Knob {
+        name: "Coal",
+        key: "coal",
+        moves: "rock.coal: how much of the swamps of the wet tropics lay coal, and how rich",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: no coal anywhere, an industry without it; 3: coal under every wet tropical lowland and foreland of the past",
+        read: |s| s.rock.coal,
+        write: |s, v| s.rock.coal = v,
+    },
+    Knob {
+        name: "Ore",
+        key: "riches",
+        moves: "rock.riches: how much of the noise's range lays iron, copper, gold, lead, zinc and tin, and how rich",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: no metal ore at all; 3: ore in most old shields, granites and belts",
+        read: |s| s.rock.riches,
+        write: |s, v| s.rock.riches = v,
+    },
+    Knob {
+        name: "Oil",
+        key: "oil",
+        moves: "rock.oil: which black shales give oil, and how many layers up it rises",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: no oil or gas; 3: every black shale gives it, risen up to seven layers",
+        read: |s| s.rock.oil,
+        write: |s, v| s.rock.oil = v,
+    },
+    Knob {
+        name: "Wear",
+        key: "wear",
+        moves: "rock.wear (0.3 at 1) and rock.strip together: how deep each era and the rough stripping wear high ground",
+        unit: "times",
+        low: 0.0,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0: nothing worn, young sediment over everything; 3: the old basement and the belts' roots bared",
+        read: |s| s.rock.strip,
+        write: |s, v| {
+            s.rock.wear = WEAR * v;
+            s.rock.strip = v;
+        },
+    },
 ];
+
+/// The eras' wear at the default, which the wear knob multiplies.
+const WEAR: f64 = 0.3;

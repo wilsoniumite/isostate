@@ -583,13 +583,15 @@ pub fn koppen_map(p: &Planet, c: &Climate, w: usize, h: usize) -> Image {
 }
 
 /// Earth's colours for its geological periods (the International Commission
-/// on Stratigraphy's), by the age the rock was laid, Myr ago.
+/// on Stratigraphy's, the Lower Cretaceous darkened so that two eras of 50 Myr
+/// in it differ), by the age the rock was laid, Myr ago.
 pub fn age_colour(myr: f64) -> [u8; 3] {
-    const T: [(f64, [u8; 3]); 13] = [
+    const T: [(f64, [u8; 3]); 14] = [
         (2.6, [249, 249, 127]),
         (23.0, [255, 230, 25]),
         (66.0, [253, 154, 82]),
-        (145.0, [127, 198, 78]),
+        (100.5, [166, 216, 74]),
+        (145.0, [100, 180, 90]),
         (201.0, [52, 178, 201]),
         (252.0, [129, 43, 146]),
         (299.0, [240, 64, 40]),
@@ -617,7 +619,7 @@ pub fn geology_colour(l: &crate::rock::Layer, eras: usize, era_myr: f64) -> [u8;
         Gneiss => [214, 128, 150],
         Granite => [232, 64, 78],
         Basalt => [150, 84, 70],
-        Andesite => [236, 140, 70],
+        Andesite => [160, 100, 40],
         Slate => [140, 140, 172],
         Schist => [168, 112, 182],
         Marble => [208, 196, 228],
@@ -645,4 +647,61 @@ pub fn riches_colour(r: crate::rock::Rich) -> [u8; 3] {
         Salt => [240, 120, 210],
         Oil | Gas => [110, 40, 170],
     }
+}
+
+/// The riches the maps show, in the order they are drawn and told.
+pub const SHOWN: [crate::rock::Rich; 5] = [crate::rock::Rich::Coal, crate::rock::Rich::Iron, crate::rock::Rich::Copper, crate::rock::Rich::Salt, crate::rock::Rich::Oil];
+
+/// A geological map of today's land after the rough stripping
+/// (`geology_colour`), lightly shaded by the relief; the sea pale by depth.
+pub fn geology_map(p: &Planet, w: usize, h: usize) -> Image {
+    let e = p.eras();
+    let shade = shading(&p.grid, &p.height_m, w, h, 3.0);
+    let rgb: Vec<[u8; 3]> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let q = map_point(i % w, i / w, w, h);
+            let hh = p.height_at(q);
+            let c = p.grid.cell_of(q);
+            if hh <= 0.0 || !p.is_land(c) {
+                let t = (hh as f64 / -6000.0).clamp(0.0, 1.0);
+                return [(222.0 - 50.0 * t) as u8, (232.0 - 40.0 * t) as u8, (238.0 - 26.0 * t) as u8];
+            }
+            let col = p.rock.surface(c).map_or([0, 0, 0], |l| geology_colour(l, e, p.settings.era_myr));
+            let k = 0.75 + 0.25 * shade[i] as f64;
+            to_u8([col[0] as f64 * k, col[1] as f64 * k, col[2] as f64 * k])
+        })
+        .collect();
+    let mut img = Image::new(w, h, [0, 0, 0]);
+    for (i, c) in rgb.iter().enumerate() {
+        img.set(i % w, i / w, *c);
+    }
+    img
+}
+
+/// The riches near enough to be won (`Columns::near`): the land pale, each
+/// rich of `SHOWN` its own colour, and where several lie together they take
+/// turns in stripes.
+pub fn riches_map(p: &Planet, w: usize, h: usize) -> Image {
+    let shade = shading(&p.grid, &p.height_m, w, h, 3.0);
+    let rgb: Vec<[u8; 3]> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let q = map_point(x, y, w, h);
+            let c = p.grid.cell_of(q);
+            if p.height_at(q) <= 0.0 || !p.is_land(c) {
+                return [226, 234, 240];
+            }
+            let here: Vec<crate::rock::Rich> = SHOWN.iter().copied().filter(|&r| p.rock.near(c, r)).collect();
+            let k = shade[i] as f64;
+            let col = if here.is_empty() { [214, 210, 196] } else { riches_colour(here[((x + y) / 4) % here.len()]) };
+            to_u8([col[0] as f64 * k, col[1] as f64 * k, col[2] as f64 * k])
+        })
+        .collect();
+    let mut img = Image::new(w, h, [0, 0, 0]);
+    for (i, c) in rgb.iter().enumerate() {
+        img.set(i % w, i / w, *c);
+    }
+    img
 }

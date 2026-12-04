@@ -1,5 +1,6 @@
 //! The same seed and settings give the same planet to the bit, whatever the
-//! number of threads; and a finished planet's past is whole.
+//! number of threads, its rock and riches too (stage 3); and a finished
+//! planet's past is whole.
 
 use isostate_globe::{Settings, make};
 
@@ -7,9 +8,14 @@ fn small() -> Settings {
     Settings { n: 48, eras: 5, steps: 4, ..Settings::default() }
 }
 
-fn in_threads(threads: usize, seed: u64, s: &Settings) -> u64 {
+/// The fingerprints of stages 1 and 2 and of the rock (the crust each era
+/// added, every column, its riches and the rough stripping).
+fn in_threads(threads: usize, seed: u64, s: &Settings) -> (u64, u64) {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
-    pool.install(|| make(seed, s).fingerprint())
+    pool.install(|| {
+        let p = make(seed, s);
+        (p.fingerprint(), p.rock_fingerprint())
+    })
 }
 
 #[test]
@@ -20,7 +26,8 @@ fn the_same_planet_whatever_the_threads() {
         assert_eq!(one, in_threads(5, seed, &s), "seed {seed}: one thread and five differ");
         assert_eq!(one, in_threads(16, seed, &s), "seed {seed}: one thread and sixteen differ");
     }
-    assert_ne!(in_threads(4, 1, &s), in_threads(4, 2, &s), "two seeds gave one planet");
+    assert_ne!(in_threads(4, 1, &s).0, in_threads(4, 2, &s).0, "two seeds gave one planet");
+    assert_ne!(in_threads(4, 1, &s).1, in_threads(4, 2, &s).1, "two seeds gave one rock");
 }
 
 #[test]
@@ -62,5 +69,20 @@ fn the_same_climate_on_coarser_grids() {
     let one = in_threads(1, 4, &s);
     assert_eq!(one, in_threads(5, 4, &s), "one thread and five differ");
     assert_eq!(one, in_threads(16, 4, &s), "one thread and sixteen differ");
-    assert_ne!(one, in_threads(4, 4, &small()), "the climate's grids changed nothing");
+    assert_ne!(one.0, in_threads(4, 4, &small()).0, "the climate's grids changed nothing");
 }
+
+/// The islands' setting at 0 leaves stages 1 and 2 as they were before it
+/// was made (this fingerprint was taken on the branch before stage 3), and
+/// the default's islands move them.
+#[test]
+fn no_islands_is_the_planet_before_them() {
+    let s = Settings { volcano: 0.0, ..small() };
+    let p = make(1, &s);
+    assert_eq!(p.fingerprint(), BEFORE_ISLANDS, "volcano 0 moved stages 1 and 2: {:016x}", p.fingerprint());
+    assert_ne!(make(1, &small()).fingerprint(), BEFORE_ISLANDS, "the islands moved nothing");
+}
+
+/// Seed 1 of `small()`, made by the crate as it was before stage 3 (commit
+/// 8cbd81d, built on its own).
+const BEFORE_ISLANDS: u64 = 0x03d4_a7c6_fd21_4652;

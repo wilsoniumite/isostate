@@ -31,7 +31,7 @@ use rayon::prelude::*;
 
 use isostate_globe::area::{self, Area};
 use isostate_globe::grid::{V3, dot, unit};
-use isostate_globe::picture::{Image, geology_colour, map_point, relief_map, riches_colour};
+use isostate_globe::picture::{Image, SHOWN, geology_colour, geology_map, relief_map, riches_colour, riches_map};
 use isostate_globe::rock::{Class, Fold, Rich, Rock};
 use isostate_globe::{Planet, Settings, What, make};
 
@@ -54,16 +54,16 @@ fn islands(p: &Planet) -> (usize, f64) {
     (m.len(), m.iter().sum())
 }
 
-/// The riches the brief asks for, in the order they are drawn and told.
-const SHOWN: [Rich; 5] = [Rich::Coal, Rich::Iron, Rich::Copper, Rich::Salt, Rich::Oil];
+const NEAR_M: f64 = isostate_globe::rock::NEAR_M;
 
-/// Within this many metres of the surface, a rich counts as near it.
-const NEAR_M: f64 = 300.0;
+fn has_rich(p: &Planet, c: usize, r: Rich) -> bool {
+    p.rock.near(c, r)
+}
 
 /// Shares of today's land under each rock at the surface, and within 300 m of each rich.
-fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64) {
+fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64, f64) {
     let rk = &p.rock;
-    let (mut rocks, mut riches, mut all) = ([0.0; 17], [0.0; 10], 0.0);
+    let (mut rocks, mut riches, mut all, mut drill) = ([0.0; 17], [0.0; 10], 0.0, 0.0);
     for c in 0..p.grid.cells() {
         if !p.is_land(c) {
             continue;
@@ -78,8 +78,11 @@ fn shares(p: &Planet) -> ([f64; 17], [f64; 10], f64) {
                 riches[r as usize] += a;
             }
         }
+        if has_rich(p, c, Rich::Oil) {
+            drill += a;
+        }
     }
-    (rocks.map(|v| v / all), riches.map(|v| v / all), all)
+    (rocks.map(|v| v / all), riches.map(|v| v / all), all, drill / all)
 }
 
 /// Cells within `rings` steps over the grid of cell c.
@@ -132,7 +135,7 @@ fn area_riches(p: &Planet, a: &Area) -> [f64; 10] {
         }
         land += 1.0;
         for r in Rich::ALL {
-            if p.rock.within(c, r, NEAR_M) > 0 {
+            if has_rich(p, c, r) {
                 out[r as usize] += 1.0;
             }
         }
@@ -147,7 +150,7 @@ fn pct(v: f64) -> String {
 /// The rock's numbers of one planet.
 fn report(p: &Planet, secs: f64, rock_secs: f64) -> (String, bool) {
     let rk = &p.rock;
-    let (rocks, riches, all) = shares(p);
+    let (rocks, riches, all, drill) = shares(p);
     let land: Vec<usize> = (0..p.grid.cells()).filter(|&c| p.is_land(c)).collect();
     let layers: Vec<usize> = land.iter().map(|&c| rk.count(c)).collect();
     let empty = layers.iter().filter(|&&v| v == 0).count();
@@ -185,12 +188,13 @@ fn report(p: &Planet, secs: f64, rock_secs: f64) -> (String, bool) {
     for r in Rich::ALL {
         s += &format!(" {} {}", r.name(), pct(riches[r as usize]));
     }
+    s += &format!(" | oil or gas within 2,000 m {}", pct(drill));
     let mut pass = SHOWN[..4].iter().all(|&r| riches[r as usize] > 0.0) && empty == 0;
     match find_area(p) {
         Some(a) => {
             let ar = area_riches(p, &a);
             let both = ar[Rich::Coal as usize] > 0.0 && ar[Rich::Iron as usize] > 0.0;
-            s += &format!("\n    area at lat {:.0} lon {:.0}: within 300 m %:", a.lat.to_degrees(), a.lon.to_degrees());
+            s += &format!("\n    area at lat {:.0} lon {:.0}: within 300 m (oil and gas 2,000 m) %:", a.lat.to_degrees(), a.lon.to_degrees());
             for r in Rich::ALL {
                 s += &format!(" {} {}", r.name(), pct(ar[r as usize]));
             }
@@ -249,42 +253,16 @@ fn gains(p: &Planet) -> String {
     s
 }
 
-/// The geological map: today's land after the rough stripping, the sea pale.
-fn geology_map(p: &Planet, w: usize, h: usize) -> Image {
-    let e = p.eras();
-    let shade = isostate_globe::picture::shading(&p.grid, &p.height_m, w, h, 3.0);
-    let rgb: Vec<[u8; 3]> = (0..w * h)
-        .into_par_iter()
-        .map(|i| {
-            let q = map_point(i % w, i / w, w, h);
-            let hh = p.height_at(q);
-            let c = p.grid.cell_of(q);
-            if hh <= 0.0 || !p.is_land(c) {
-                let t = (hh as f64 / -6000.0).clamp(0.0, 1.0);
-                return [(222.0 - 50.0 * t) as u8, (232.0 - 40.0 * t) as u8, (238.0 - 26.0 * t) as u8];
-            }
-            let col = p.rock.surface(c).map_or([0, 0, 0], |l| geology_colour(l, e, p.settings.era_myr));
-            let k = 0.75 + 0.25 * shade[i] as f64;
-            [(col[0] as f64 * k).min(255.0) as u8, (col[1] as f64 * k).min(255.0) as u8, (col[2] as f64 * k).min(255.0) as u8]
-        })
-        .collect();
-    let mut img = Image::new(w, h, [0, 0, 0]);
-    for (i, c) in rgb.iter().enumerate() {
-        img.set(i % w, i / w, *c);
-    }
-    img
-}
-
 /// The legend of the geological map: the eras' colours, and the rocks drawn by kind.
 fn geology_legend(e: usize, era_myr: f64, w: usize) -> Image {
     let mut img = Image::new(w, 150, [250, 248, 240]);
     img.text(8, 6, "SEDIMENT BY THE ERA IT WAS LAID, IN EARTH'S COLOURS FOR THE SAME AGE (MYR AGO):", 2, [30, 30, 30]);
-    let cw = (w - 16) / (e + 1).max(1);
-    for k in 0..=e {
+    let cw = (w - 16) / e.max(1);
+    for k in 1..=e {
         let l = isostate_globe::rock::Layer { thick_m: 1, rock: Rock::Shale, era: k as u8, fold: Fold::Flat, marks: 0, rich: [Rich::None; 2], amount: [0; 2] };
-        let x = 8 + k * cw;
+        let x = 8 + (k - 1) * cw;
         img.rect(x as isize, 22, cw - 6, 18, geology_colour(&l, e, era_myr));
-        let name = if k == 0 { "OLDER".to_string() } else { format!("{:.0}-{:.0}", (e - k + 1) as f64 * era_myr, (e - k) as f64 * era_myr) };
+        let name = format!("{:.0}-{:.0}", (e - k + 1) as f64 * era_myr, (e - k) as f64 * era_myr);
         img.text(x, 44, &name, 2, [30, 30, 30]);
     }
     img.text(8, 62, "OTHER ROCK BY KIND:", 2, [30, 30, 30]);
@@ -300,40 +278,13 @@ fn geology_legend(e: usize, era_myr: f64, w: usize) -> Image {
     img
 }
 
-/// The riches within 300 m: the land pale, each rich its own colour; where
-/// several lie together they take turns in stripes.
-fn riches_map(p: &Planet, w: usize, h: usize) -> Image {
-    let shade = isostate_globe::picture::shading(&p.grid, &p.height_m, w, h, 3.0);
-    let rgb: Vec<[u8; 3]> = (0..w * h)
-        .into_par_iter()
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let q = map_point(x, y, w, h);
-            let hh = p.height_at(q);
-            let c = p.grid.cell_of(q);
-            if hh <= 0.0 || !p.is_land(c) {
-                return [226, 234, 240];
-            }
-            let here: Vec<Rich> = SHOWN.iter().copied().filter(|&r| p.rock.within(c, r, NEAR_M) > 0 || (r == Rich::Oil && p.rock.within(c, Rich::Gas, NEAR_M) > 0)).collect();
-            let k = shade[i] as f64;
-            let col = if here.is_empty() { [214, 210, 196] } else { riches_colour(here[((x + y) / 4) % here.len()]) };
-            [(col[0] as f64 * k).min(255.0) as u8, (col[1] as f64 * k).min(255.0) as u8, (col[2] as f64 * k).min(255.0) as u8]
-        })
-        .collect();
-    let mut img = Image::new(w, h, [0, 0, 0]);
-    for (i, c) in rgb.iter().enumerate() {
-        img.set(i % w, i / w, *c);
-    }
-    img
-}
-
 fn riches_legend(w: usize) -> Image {
     let mut img = Image::new(w, 40, [250, 248, 240]);
     let cw = (w - 16) / (SHOWN.len() + 1);
     for (k, r) in SHOWN.iter().enumerate() {
         let x = 8 + k * cw;
         img.rect(x as isize, 8, 30, 18, riches_colour(*r));
-        img.text(x + 36, 10, if *r == Rich::Oil { "oil or gas" } else { r.name() }, 2, [30, 30, 30]);
+        img.text(x + 36, 10, if *r == Rich::Oil { "oil, gas: 2 km" } else { r.name() }, 2, [30, 30, 30]);
     }
     let x = 8 + SHOWN.len() * cw;
     img.text(x, 10, "WITHIN 300 M; STRIPES WHERE SEVERAL", 2, [30, 30, 30]);
@@ -464,7 +415,7 @@ fn section(p: &Planet, mid: V3, bearing_deg: f64, len_km: f64, vex: f64, depth_m
     let mut k = -depth_m;
     while k <= top_m {
         let y = ((top_m - k) / m_px) as usize + 20;
-        img.text(2, y.saturating_sub(4), &format!("{:.0}", k / 1000.0), 1, [60, 60, 60]);
+        img.text(2, y.saturating_sub(5), &format!("{:.0}", k / 1000.0), 2, [60, 60, 60]);
         k += 2000.0;
     }
     for y in 0..14 {
@@ -506,7 +457,7 @@ fn area_rock(p: &Planet, a: &Area) -> Image {
             let k = shade(x, y);
             let g = p.rock.surface(c).map_or([0, 0, 0], |l| geology_colour(l, e, p.settings.era_myr));
             geo.set(x, y, [(g[0] as f64 * k).min(255.0) as u8, (g[1] as f64 * k).min(255.0) as u8, (g[2] as f64 * k).min(255.0) as u8]);
-            let here: Vec<Rich> = SHOWN.iter().copied().filter(|&r| p.rock.within(c, r, NEAR_M) > 0 || (r == Rich::Oil && p.rock.within(c, Rich::Gas, NEAR_M) > 0)).collect();
+            let here: Vec<Rich> = SHOWN.iter().copied().filter(|&r| has_rich(p, c, r)).collect();
             let col = if here.is_empty() { [214, 210, 196] } else { riches_colour(here[((x + y) / 4) % here.len()]) };
             rich.set(x, y, [(col[0] as f64 * k).min(255.0) as u8, (col[1] as f64 * k).min(255.0) as u8, (col[2] as f64 * k).min(255.0) as u8]);
         }
@@ -514,8 +465,7 @@ fn area_rock(p: &Planet, a: &Area) -> Image {
     let mut sheet = Image::new(2 * w + 24, h + 60, [240, 238, 230]);
     sheet.blit(&geo, 8, 30);
     sheet.blit(&rich, w + 16, 30);
-    sheet.text(8, 8, &format!("SEED {} PLAYED AREA, 240 KM N-S BY 168 KM E-W AT LAT {:.0}: ROCK AT THE SURFACE", p.seed, a.lat.to_degrees()), 2, [30, 30, 30]);
-    sheet.text(w + 16, 20, "RICHES WITHIN 300 M", 2, [30, 30, 30]);
+    sheet.text(8, 10, &format!("SEED {} PLAYED AREA, 240 KM N-S BY 168 KM E-W AT LAT {:.0}. LEFT: ROCK AT THE SURFACE. RIGHT: RICHES WITHIN 300 M, OIL 2 KM", p.seed, a.lat.to_degrees()), 2, [30, 30, 30]);
     sheet.text(8, h + 38, "NORTH UP. COLOURS AS THE GEOLOGICAL MAP AND THE RICHES MAP", 2, [30, 30, 30]);
     sheet
 }
@@ -643,8 +593,8 @@ fn main() {
         rs.save(&o.join(format!("riches-{:02}.png", seed))).unwrap();
         let mid = largest_middle(&p);
         let (sw, len) = (1400, 500.0);
-        let s1 = section(&p, mid, 90.0, len, 20.0, 8000.0, sw, &format!("SEED {} SECTION WEST TO EAST THROUGH THE LARGEST CONTINENT'S MIDDLE", seed));
-        let s2 = section(&p, mid, 0.0, len, 20.0, 8000.0, sw, &format!("SEED {} SECTION SOUTH TO NORTH THROUGH THE SAME POINT", seed));
+        let s1 = section(&p, mid, 90.0, len, 25.0, 5000.0, sw, &format!("SEED {} SECTION WEST TO EAST THROUGH THE LARGEST CONTINENT'S MIDDLE", seed));
+        let s2 = section(&p, mid, 0.0, len, 25.0, 5000.0, sw, &format!("SEED {} SECTION SOUTH TO NORTH THROUGH THE SAME POINT", seed));
         let leg = geology_legend(p.eras(), s.era_myr, sw);
         let mut ss = Image::new(sw, s1.h + s2.h + leg.h + 8, [250, 248, 240]);
         ss.blit(&s1, 0, 0);

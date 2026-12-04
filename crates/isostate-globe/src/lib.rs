@@ -157,7 +157,8 @@ impl Default for Settings {
 
 impl Settings {
     /// One setting by its name as the struct spells it, the sky's with
-    /// `climate.` before it (`climate.tilt_deg`), its value read from text: for
+    /// `climate.` before it (`climate.tilt_deg`) and the rock's with `rock.`,
+    /// its value read from text: for
     /// trying settings without building again. Nothing is clamped; the
     /// players' knobs (`knobs`) are the safe way in.
     pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
@@ -232,6 +233,30 @@ impl Settings {
             "climate.icehouse_c" => climate.icehouse_c,
             "climate.warmth_c" => climate.warmth_c,
             "climate.rain" => climate.rain,
+            "rock.shelf_m" => rock.shelf_m,
+            "rock.basin_m" => rock.basin_m,
+            "rock.rift_m" => rock.rift_m,
+            "rock.foreland_m" => rock.foreland_m,
+            "rock.low_m" => rock.low_m,
+            "rock.low_top_m" => rock.low_top_m,
+            "rock.basin_deep_m" => rock.basin_deep_m,
+            "rock.pelagic_m" => rock.pelagic_m,
+            "rock.wear" => rock.wear,
+            "rock.wear_above_m" => rock.wear_above_m,
+            "rock.fold_km" => rock.fold_km,
+            "rock.slate_km" => rock.slate_km,
+            "rock.bake_km" => rock.bake_km,
+            "rock.arc_km" => rock.arc_km,
+            "rock.lava_m_per_km" => rock.lava_m_per_km,
+            "rock.shut_in" => rock.shut_in,
+            "rock.muddy" => rock.muddy,
+            "rock.warm_sea_c" => rock.warm_sea_c,
+            "rock.chalk_c" => rock.chalk_c,
+            "rock.merge_m" => rock.merge_m,
+            "rock.coal" => rock.coal,
+            "rock.riches" => rock.riches,
+            "rock.oil" => rock.oil,
+            "rock.strip" => rock.strip,
         );
         Ok(())
     }

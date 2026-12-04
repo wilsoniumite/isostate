@@ -250,9 +250,14 @@ pub struct Strata {
     pub basin_m: f64,
     /// In a rift, m, whatever the height.
     pub rift_m: f64,
+    /// In a foreland basin beside a belt, m, at its deepest.
+    pub foreland_m: f64,
     /// On land up to `low_top_m` high, m at the shore, falling to none there.
     pub low_m: f64,
     pub low_top_m: f64,
+    /// Land this far below the mean round it, m, is a basin that gathers as
+    /// much as the shore.
+    pub basin_deep_m: f64,
     /// On the deep ocean floor, m.
     pub pelagic_m: f64,
     /// Share of an era's height above `wear_above_m` that the era wears away.
@@ -272,6 +277,9 @@ pub struct Strata {
     /// sea is shut in (salt, black shale) and below which rivers' mud does not
     /// reach it (limestone).
     pub shut_in: f64,
+    /// The share of land round a warm sea above which rivers' mud keeps
+    /// limestone from forming, and shale is laid instead.
+    pub muddy: f64,
     /// A warm sea, °C at the surface, for limestone, salt and black shale.
     pub warm_sea_c: f64,
     /// An era this much warmer than today lays chalk on its deeper shelves.
@@ -292,18 +300,21 @@ impl Default for Strata {
             shelf_m: 500.0,
             basin_m: 300.0,
             rift_m: 1500.0,
-            low_m: 250.0,
-            low_top_m: 400.0,
+            foreland_m: 1500.0,
+            low_m: 200.0,
+            low_top_m: 250.0,
+            basin_deep_m: 250.0,
             pelagic_m: 60.0,
-            wear: 0.35,
-            wear_above_m: 300.0,
+            wear: 0.3,
+            wear_above_m: 500.0,
             fold_km: 1.5,
             slate_km: 3.0,
             bake_km: 8.0,
             arc_km: 2.0,
             lava_m_per_km: 150.0,
-            shut_in: 0.55,
-            warm_sea_c: 20.0,
+            shut_in: 0.65,
+            muddy: 0.6,
+            warm_sea_c: 18.0,
             chalk_c: 4.0,
             merge_m: 15.0,
             coal: 1.0,
@@ -314,8 +325,19 @@ impl Default for Strata {
     }
 }
 
+/// Within this many metres of the surface a rich is near enough to be won
+/// (a mine of the 1800s), and oil and gas within `DRILL_M`.
+pub const NEAR_M: f64 = 300.0;
+pub const DRILL_M: f64 = 2000.0;
+
 /// The most layers a column keeps.
 pub const MAX_LAYERS: usize = 16;
+
+/// Earth's median height of land, about, m. The plates' land has not been
+/// worn (stage 4 wears it) and stands about twice as high, so the rock reads
+/// each era's land heights scaled to it: low ground is low against that era's
+/// land, as Earth's is against Earth's.
+pub const EARTH_LAND_M: f64 = 450.0;
 
 /// The basement's thickness as a column keeps it, m: what lies below is not kept.
 pub const BASEMENT_M: f64 = 12_000.0;
@@ -332,6 +354,12 @@ pub struct Ground<'a> {
     /// crust collisions near it added (about 100 km), km.
     pub around: &'a [f32],
     pub belt_near: &'a [f32],
+    /// For each era, how far the cell lay below the mean height round it
+    /// (about 120 km), m: a basin, which gathers sediment even well above the sea.
+    pub hollow: &'a [f32],
+    /// For each era, what the land's heights are multiplied by before they
+    /// are read: Earth's median land height over that era's (`EARTH_LAND_M`).
+    pub land_scale: &'a [f32],
     /// For each era, two numbers of noise from 0 to 1, read at the crust's
     /// origin (so they move with it): where plutons and swamps stand, and
     /// where ore lies in them.
@@ -428,9 +456,10 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
         let mut b = Layer::new(Rock::Gneiss, 0, BASEMENT_M);
         // banded iron in the oldest shields (older than 1,200 Myr before the record)
         let n = g.noise.first().map_or(0.0, |v| v[1] as f64);
+        let n = if s.riches > 0.0 { 1.0 - (1.0 - n) / s.riches } else { -1.0 };
         let old = smooth(1200.0, 1900.0, -g.born_myr as f64);
-        if old > 0.0 && n > 0.55 {
-            b.enrich(Rich::Iron, 255.0 * s.riches * old * smooth(0.55, 0.8, n));
+        if old > 0.0 && n > 0.65 {
+            b.enrich(Rich::Iron, 255.0 * s.riches.min(1.5) * old * smooth(0.65, 0.85, n));
         }
         col.push(work(b));
     } else if first < e {
@@ -447,11 +476,15 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
         let sea_c = zonal_c(lat) + g.warmth_c[k] as f64 * (1.0 + lat.sin().powi(2));
         let around = g.around[k] as f64;
         let [n_place, n_ore] = g.noise[k].map(|v| v as f64);
+        // the knobs: more riches or coal lay ore and swamps over more of the
+        // noise's range (none at 0), and richer
+        let n_ore = if s.riches > 0.0 { 1.0 - (1.0 - n_ore) / s.riches } else { -1.0 };
+        let n_swamp = if s.coal > 0.0 { 1.0 - (1.0 - n_place) / s.coal } else { -1.0 };
         // 1. what happened: collisions fold and bake, arcs and hotspots build
         match r.what {
             What::Collision if gain > 0.0 => {
                 let fold = if gain >= s.fold_km { Fold::Folded } else { Fold::Tilted };
-                for w in col.iter_mut() {
+                for w in col.iter_mut().skip(1) {
                     w.l.fold = w.l.fold.max(fold);
                     if gain >= s.slate_km {
                         w.organic = 0.0;
@@ -472,7 +505,7 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
                     let mut gr = Layer::new(Rock::Granite, era, 3000.0);
                     gr.fold = Fold::Flat;
                     if n_ore > 0.5 {
-                        gr.enrich(Rich::Tin, 255.0 * s.riches * smooth(0.5, 0.9, n_ore));
+                        gr.enrich(Rich::Tin, 255.0 * s.riches.min(1.5) * smooth(0.5, 0.9, n_ore));
                     }
                     intrude(&mut col, gr, 2000.0);
                 }
@@ -482,15 +515,21 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
                 let share = 0.6 * smooth(s.arc_km, s.arc_km * 4.0, gain);
                 if n_place > 1.0 - share {
                     let mut gr = Layer::new(Rock::Granite, era, 3000.0);
-                    if n_ore > 0.45 {
-                        gr.enrich(Rich::Copper, 255.0 * s.riches * smooth(0.45, 0.85, n_ore));
+                    if n_ore > 0.35 {
+                        gr.enrich(Rich::Copper, 255.0 * s.riches.min(1.5) * smooth(0.35, 0.8, n_ore));
                     }
                     if n_ore > 0.7 {
-                        gr.enrich(Rich::Gold, 255.0 * s.riches * smooth(0.7, 0.95, n_ore));
+                        gr.enrich(Rich::Gold, 255.0 * s.riches.min(1.5) * smooth(0.7, 0.95, n_ore));
                     }
-                    intrude(&mut col, gr, 1500.0);
+                    intrude(&mut col, gr, 800.0);
                 }
-                col.push(work(Layer::new(Rock::Andesite, era, (s.lava_m_per_km * gain).min(3000.0))));
+                let mut an = Layer::new(Rock::Andesite, era, (s.lava_m_per_km * gain).min(3000.0));
+                // copper and gold in the volcanoes' own rock, from their hot springs
+                if n_ore > 0.7 {
+                    an.enrich(Rich::Copper, 160.0 * s.riches.min(1.5) * smooth(0.7, 0.95, n_ore));
+                    an.enrich(Rich::Gold, 120.0 * s.riches.min(1.5) * smooth(0.8, 1.0, n_ore));
+                }
+                col.push(work(an));
             }
             What::Hotspot if gain >= 0.5 => {
                 col.push(work(Layer::new(Rock::Basalt, era, (s.lava_m_per_km * gain).min(3000.0))));
@@ -504,11 +543,14 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
         // of the belt, where the belt itself added little here
         if g.belt_near[k] as f64 >= 0.5 * s.fold_km && !(r.what == What::Collision && gain >= s.fold_km) && n_ore > 0.6 {
             if let Some(w) = col.iter_mut().rev().find(|w| matches!(w.l.rock, Rock::Limestone | Rock::Chalk | Rock::Marble)) {
-                w.l.enrich(Rich::LeadZinc, 255.0 * s.riches * smooth(0.6, 0.9, n_ore) * smooth(0.5, 2.0, g.belt_near[k] as f64 / s.fold_km));
+                w.l.enrich(Rich::LeadZinc, 255.0 * s.riches.min(1.5) * smooth(0.6, 0.9, n_ore) * smooth(0.5, 2.0, g.belt_near[k] as f64 / s.fold_km));
             }
         }
         // 2. sediment where there was room, or wear where the land stood high
         let rift = r.what == What::Rift;
+        // a foreland: the crust beside a belt bowed down under its weight,
+        // and filled with what the belt sheds
+        let foreland = if !(r.what == What::Collision && gain >= s.fold_km) && h < 1500.0 { smooth(0.5, 2.0, g.belt_near[k] as f64 / s.fold_km) } else { 0.0 };
         let floats = g.kind == Kind::Continent || (g.kind == Kind::Arc && h > -2000.0);
         let clim = r.climate;
         let dry = clim.group() == Some(Group::B);
@@ -528,6 +570,25 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
             } else {
                 put(&mut col, era, dt, Rock::Sandstone, 0.6 * m);
                 put(&mut col, era, dt, Rock::Shale, 0.4 * m);
+            }
+        } else if foreland > 0.0 && g.kind == Kind::Continent {
+            let m = s.foreland_m * foreland;
+            if h > 0.0 && r.climate.wet_tropical() && n_swamp > 0.3 {
+                if let Some(i) = put(&mut col, era, dt, Rock::CoalMeasures, m) {
+                    col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * (0.5 + 0.5 * n_place));
+                    if n_ore > 0.65 {
+                        col[i].l.enrich(Rich::Iron, 120.0 * s.riches.min(1.5) * smooth(0.65, 0.9, n_ore));
+                    }
+                }
+            } else {
+                if h <= 0.0 && sea_c >= s.warm_sea_c {
+                    if let Some(i) = put(&mut col, era, dt, Rock::Shale, 0.4 * m) {
+                        col[i].organic = 1.0;
+                    }
+                } else {
+                    put(&mut col, era, dt, Rock::Shale, 0.4 * m);
+                }
+                put(&mut col, era, dt, if r.climate.group() == Some(Group::B) { Rock::RedBeds } else { Rock::Sandstone }, 0.6 * m);
             }
         } else if h <= -600.0 {
             if floats {
@@ -551,11 +612,13 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
                 if let Some(i) = put(&mut col, era, dt, Rock::Evaporite, 0.4 * m) {
                     col[i].l.enrich(Rich::Salt, 255.0 * smooth(0.0, 0.3, around - s.shut_in));
                 }
-            } else if warm && shut {
+            } else if warm && around >= s.muddy {
+                // a warm sea with rivers' mud in it: black shale where it was
+                // shut in, a little less rich where it was open
                 if let Some(i) = put(&mut col, era, dt, Rock::Shale, m) {
-                    col[i].organic = 1.0;
+                    col[i].organic = if shut { 1.0 } else { 0.5 };
                     if n_ore > 0.75 {
-                        col[i].l.enrich(Rich::Iron, 180.0 * s.riches * smooth(0.75, 0.95, n_ore));
+                        col[i].l.enrich(Rich::Iron, 180.0 * s.riches.min(1.5) * smooth(0.75, 0.95, n_ore));
                     }
                 }
             } else if warm {
@@ -565,25 +628,27 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
                 put(&mut col, era, dt, Rock::Sandstone, m);
             } else if let Some(i) = put(&mut col, era, dt, Rock::Shale, m) {
                 if sea_c >= 10.0 && n_ore > 0.8 {
-                    col[i].l.enrich(Rich::Iron, 150.0 * s.riches * smooth(0.8, 0.95, n_ore));
+                    col[i].l.enrich(Rich::Iron, 150.0 * s.riches.min(1.5) * smooth(0.8, 0.95, n_ore));
                 }
             }
         } else {
-            // land
-            if h > s.wear_above_m {
-                wear(&mut col, s.wear * (h - s.wear_above_m) * dt);
+            // land: low ground and basins gather; ground standing proud wears
+            let h = h * g.land_scale[k] as f64;
+            let hollow = g.hollow[k] as f64 * g.land_scale[k] as f64;
+            let room = (1.0 - smooth(0.0, s.low_top_m, h)).max(smooth(0.0, s.basin_deep_m, hollow));
+            if h > s.wear_above_m && room < 1.0 {
+                wear(&mut col, s.wear * (h - s.wear_above_m) * (1.0 - room) * dt);
             }
-            let room = 1.0 - smooth(0.0, s.low_top_m, h);
             let m = s.low_m * room;
             if clim.ice() {
                 put(&mut col, era, dt, Rock::Tillite, 60.0 * room.max(0.3));
-            } else if clim.wet_tropical() || (clim.group() == Some(Group::C) && !clim.dry() && n_place < 0.35) {
+            } else if (clim.wet_tropical() && n_swamp > 0.35) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > 0.7) {
                 // a swamp: the wet tropics, and now and then a wet temperate lowland
                 let tropic = if clim.wet_tropical() { 1.0 } else { 0.5 };
                 if let Some(i) = put(&mut col, era, dt, Rock::CoalMeasures, m) {
-                    col[i].l.enrich(Rich::Coal, 255.0 * s.coal * tropic * room * (0.45 + 0.55 * n_place));
+                    col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * tropic * room.max(0.3) * (0.45 + 0.55 * n_place));
                     if n_ore > 0.65 {
-                        col[i].l.enrich(Rich::Iron, 120.0 * s.riches * smooth(0.65, 0.9, n_ore));
+                        col[i].l.enrich(Rich::Iron, 120.0 * s.riches.min(1.5) * smooth(0.65, 0.9, n_ore));
                     }
                 }
             } else if dry {
@@ -595,7 +660,8 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
                     }
                 }
             } else {
-                put(&mut col, era, dt, Rock::Sandstone, 0.6 * m);
+                // rivers: sands in the channels, muds where the basin is deepest
+                put(&mut col, era, dt, if room > 0.6 { Rock::Shale } else { Rock::Sandstone }, 0.6 * m);
             }
         }
         // how deep each layer lies now
@@ -618,8 +684,11 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
 /// 7 km gas; it rises into the first sandstone, limestone or chalk above it
 /// within three layers, if some layer still lies on that one to seal it.
 fn oil(col: &mut [Work], s: &Strata) {
+    // the oil knob: at 1 a source of either richness, rising through three
+    // layers; at less only the richest sources; at more, further up
+    let reach = (1.0 + 2.0 * s.oil).round() as usize;
     for i in 0..col.len() {
-        if col[i].organic <= 0.0 {
+        if col[i].organic <= 0.0 || (col[i].organic as f64) * s.oil < 0.5 {
             continue;
         }
         let d = col[i].deepest_m as f64;
@@ -630,8 +699,8 @@ fn oil(col: &mut [Work], s: &Strata) {
         } else {
             continue;
         };
-        let much = 255.0 * s.oil * col[i].organic as f64 * smooth(50.0, 400.0, col[i].l.thick_m as f64);
-        for j in i + 1..(i + 4).min(col.len()) {
+        let much = 255.0 * s.oil.min(1.5) * col[i].organic as f64 * smooth(50.0, 400.0, col[i].l.thick_m as f64);
+        for j in i + 1..(i + 1 + reach).min(col.len()) {
             if matches!(col[j].l.rock, Rock::Sandstone | Rock::Limestone | Rock::Chalk) {
                 if j + 1 < col.len() {
                     col[j].l.enrich(what, much);
@@ -739,6 +808,17 @@ impl Columns {
         self.below_surface(c).take_while(|v| v.0 < depth_m).map(|v| v.2.holds(r)).max().unwrap_or(0)
     }
 
+    /// Whether a cell has this rich near enough to be won: within `NEAR_M`
+    /// of the surface, or oil and gas (either counts for both) within
+    /// `DRILL_M`, as a well of the early 1900s reached.
+    pub fn near(&self, c: usize, r: Rich) -> bool {
+        if matches!(r, Rich::Oil | Rich::Gas) {
+            self.within(c, Rich::Oil, DRILL_M) > 0 || self.within(c, Rich::Gas, DRILL_M) > 0
+        } else {
+            self.within(c, r, NEAR_M) > 0
+        }
+    }
+
     /// The number of layers in a column.
     pub fn count(&self, c: usize) -> usize {
         (self.start[c + 1] - self.start[c]) as usize
@@ -758,20 +838,23 @@ impl Columns {
     }
 }
 
-/// The rough stripping of one cell, m: high ground loses half its height over
-/// 300 m, ground that has stood high through many eras 80 m more for each such
-/// era, and a belt of the last three eras loses its cover down to the first
-/// schist, marble, quartzite, granite or basement (up to 4 km). Lowland keeps
-/// its young sediment.
-pub fn strip(col: &[Layer], past: &[Era], height_m: f32, s: &Strata) -> f32 {
+/// The rough stripping of one cell, m: ground standing proud loses a fifth of
+/// its height, 0.3 more of its height over `wear_above_m` and, if it has stood
+/// that high through many eras, 40 m more for each; a belt of the last three eras loses its cover
+/// down to the first schist, marble, quartzite, granite or basement (up to
+/// 2.5 km). Lowland and basins (`hollow`, m below the mean round them) keep
+/// their young sediment.
+pub fn strip(col: &[Layer], past: &[Era], height_m: f32, hollow: f32, land_scale: &[f32], s: &Strata) -> f32 {
     if height_m <= 0.0 || col.is_empty() {
         return 0.0;
     }
-    let h = height_m as f64;
-    let high_eras = past.iter().filter(|r| r.what != What::Unmade && r.height_hm as f64 * 100.0 > s.wear_above_m).count() as f64;
-    let mut d = s.strip * (0.5 * (h - 300.0).max(0.0) + if h > 300.0 { 80.0 * high_eras } else { 0.0 });
     let e = past.len();
-    let belt = past[e.saturating_sub(3)..].iter().any(|r| r.what == What::Collision && r.gain_qkm as f64 / 4.0 >= s.fold_km);
+    let h = height_m as f64 * land_scale[e - 1] as f64;
+    let high_eras = past.iter().zip(land_scale).filter(|(r, f)| r.what != What::Unmade && r.height_hm as f64 * 100.0 * **f as f64 > s.wear_above_m).count() as f64;
+    let proud = 1.0 - smooth(0.0, s.basin_deep_m, hollow as f64 * land_scale[e - 1] as f64);
+    let over = (h - s.wear_above_m).max(0.0);
+    let mut d = s.strip * proud * (0.2 * h + 0.3 * over + if over > 0.0 { 40.0 * high_eras } else { 0.0 });
+    let belt = past[e.saturating_sub(3)..].iter().any(|r| r.what == What::Collision && r.gain_qkm as f64 / 4.0 >= s.slate_km);
     if belt && s.strip > 0.0 {
         let mut top = 0.0;
         for l in col.iter().rev() {
@@ -780,7 +863,7 @@ pub fn strip(col: &[Layer], past: &[Era], height_m: f32, s: &Strata) -> f32 {
             }
             top += l.thick_m as f64;
         }
-        d = d.max(top.min(4000.0 * s.strip));
+        d = d.max(top.min(2500.0 * s.strip));
     }
     // never through the column's foot
     let total: f64 = col.iter().map(|l| l.thick_m as f64).sum();
@@ -798,12 +881,27 @@ pub fn columns(grid: &Grid, past: &[Era], eras: usize, kind: &[Kind], born: &[f3
     // crust that lies together today mostly lay together then
     let mut around: Vec<Vec<f32>> = Vec::with_capacity(eras);
     let mut belt: Vec<Vec<f32>> = Vec::with_capacity(eras);
+    let mut hollow: Vec<Vec<f32>> = Vec::with_capacity(eras);
     for k in 0..eras {
         let land: Vec<f32> = (0..n).into_par_iter().map(|c| { let r = past[c * eras + k]; if r.what != What::Unmade && r.height_hm > 0 { 1.0 } else { 0.0 } }).collect();
         around.push(crate::plates::blur(grid, &land, 60.0));
         let coll: Vec<f32> = (0..n).into_par_iter().map(|c| { let r = past[c * eras + k]; if r.what == What::Collision { r.gain_qkm as f32 / 4.0 } else { 0.0 } }).collect();
         belt.push(crate::plates::blur(grid, &coll, 100.0));
+        let hk: Vec<f32> = (0..n).into_par_iter().map(|c| { let r = past[c * eras + k]; if r.what == What::Unmade { -4000.0 } else { r.height_hm as f32 * 100.0 } }).collect();
+        let mean = crate::plates::blur(grid, &hk, 120.0);
+        hollow.push((0..n).into_par_iter().map(|c| mean[c] - hk[c]).collect());
     }
+    // each era's median land height, against Earth's
+    let scale: Vec<f32> = (0..eras)
+        .map(|k| {
+            let mut hs: Vec<(f32, f64)> = (0..n).filter_map(|c| { let r = past[c * eras + k]; (r.what != What::Unmade && r.height_hm > 0).then(|| (r.height_hm as f32 * 100.0, grid.area_km2(c))) }).collect();
+            hs.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let half = hs.iter().map(|v| v.1).sum::<f64>() / 2.0;
+            let mut got = 0.0;
+            let median = hs.iter().find(|v| { got += v.1; got >= half }).map_or(EARTH_LAND_M, |v| v.0 as f64);
+            (EARTH_LAND_M / median.max(100.0)).clamp(0.25, 2.0) as f32
+        })
+        .collect();
     let seeds: Vec<u64> = (0..eras as u64).map(|k| seed ^ 0x5EED_0F_0C4B ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15)).collect();
     let cols: Vec<(Vec<Layer>, f32)> = (0..n)
         .into_par_iter()
@@ -819,10 +917,11 @@ pub fn columns(grid: &Grid, past: &[Era], eras: usize, kind: &[Kind], born: &[f3
                 .collect();
             let ar: Vec<f32> = (0..eras).map(|k| around[k][c]).collect();
             let be: Vec<f32> = (0..eras).map(|k| belt[k][c]).collect();
+            let ho: Vec<f32> = (0..eras).map(|k| hollow[k][c]).collect();
             let rec = &past[c * eras..(c + 1) * eras];
-            let g = Ground { past: rec, kind: kind[c], born_myr: born[c], warmth_c, around: &ar, belt_near: &be, noise: &noise, height_m: height_m[c], era_myr };
+            let g = Ground { past: rec, kind: kind[c], born_myr: born[c], warmth_c, around: &ar, belt_near: &be, hollow: &ho, land_scale: &scale, noise: &noise, height_m: height_m[c], era_myr };
             let col = lay(&g, s);
-            let st = strip(&col, rec, height_m[c], s);
+            let st = strip(&col, rec, height_m[c], ho[eras - 1], &scale, s);
             (col, st)
         })
         .collect();

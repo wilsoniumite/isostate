@@ -17,7 +17,9 @@
 //! - `--sheet`: `knobs.png`, a row for each knob at low, default and high on
 //!   seed 1, each frame the heights with the sea above and the Köppen classes
 //!   below; the plates' knobs and the sky's also on sheets of their own,
-//!   `knobs-ground.png` and `knobs-sky.png`;
+//!   `knobs-ground.png` and `knobs-sky.png`, and the rock's on
+//!   `knobs-rock.png`, each frame its geology above and its riches below
+//!   (`--rock-only` draws that sheet alone);
 //! - `--strange "radius=150,rain=4;eras=1,land=0.9"`: `strange.png`, a frame
 //!   for each combination (`;` between them), on `--seeds`, one for each;
 //! - `--fingerprint`: the default planet's fingerprint on each of `--seeds`;
@@ -29,7 +31,7 @@ use std::time::Instant;
 use isostate_globe::area;
 use isostate_globe::grid::V3;
 use isostate_globe::knobs::{KNOBS, faults, knob};
-use isostate_globe::picture::{Image, koppen_map, relief_map};
+use isostate_globe::picture::{Image, geology_map, koppen_map, relief_map, riches_map};
 use isostate_globe::{Planet, Settings, make};
 
 fn parse_seeds(s: &str) -> Vec<u64> {
@@ -114,6 +116,20 @@ fn frame(p: &Planet, w: usize, h: usize, title: &str) -> Image {
     out
 }
 
+/// A frame of the rock: the geological map above, the riches below.
+fn rock_frame(p: &Planet, w: usize, h: usize, title: &str) -> Image {
+    let mut out = Image::new(w, 2 * h + 18, [250, 248, 240]);
+    out.text(3, 3, title, 2, [30, 30, 30]);
+    out.blit(&geology_map(p, w, h), 0, 16);
+    out.blit(&riches_map(p, w, h), 0, h + 18);
+    out
+}
+
+/// Whether a knob is the rock's, drawn on the rock's sheet.
+fn rocky(k: &isostate_globe::Knob) -> bool {
+    k.moves.starts_with("rock.")
+}
+
 fn value_text(v: f64) -> String {
     if v == v.round() && v.abs() < 1e6 { format!("{}", v as i64) } else { format!("{:.2}", v) }
 }
@@ -123,7 +139,8 @@ fn sheet(base: &Settings, seed: u64, ks: &[usize], fw: usize, fh: usize) -> Imag
     let label_w = 190;
     let row_h = 2 * fh + 18 + 10;
     let mut img = Image::new(label_w + 3 * (fw + 8) + 4, ks.len() * row_h + 36, [236, 233, 224]);
-    img.text(8, 8, &format!("SEED {}: EACH KNOB AT LOW, DEFAULT, HIGH. HEIGHTS ABOVE, KOPPEN BELOW", seed), 2, [30, 30, 30]);
+    let what = if ks.iter().all(|&k| rocky(&KNOBS[k])) { "GEOLOGY ABOVE, RICHES BELOW" } else { "HEIGHTS ABOVE, KOPPEN BELOW" };
+    img.text(8, 8, &format!("SEED {}: EACH KNOB AT LOW, DEFAULT, HIGH. {}", seed, what), 2, [30, 30, 30]);
     for (r, &k) in ks.iter().enumerate() {
         let kn = &KNOBS[k];
         let y = 32 + r * row_h;
@@ -139,6 +156,7 @@ fn sheet(base: &Settings, seed: u64, ks: &[usize], fw: usize, fh: usize) -> Imag
             let title = format!("{} {}{}", kn.key, value_text(v), if j == 1 { " DEFAULT" } else { "" });
             println!("sheet {:<16} {:>8} | {:>5.1} s | {}", kn.key, value_text(v), r.secs, r.text);
             let f = match &r.planet {
+                Some(p) if rocky(kn) => rock_frame(p, fw, fh, &title),
                 Some(p) => frame(p, fw, fh, &title),
                 None => Image::new(fw, 2 * fh + 18, [200, 60, 60]),
             };
@@ -247,10 +265,17 @@ fn main() {
         let seed = seeds[0];
         let (fw, fh) = (288, 144);
         let all: Vec<usize> = (0..KNOBS.len()).collect();
-        let ground: Vec<usize> = all.iter().copied().filter(|&k| !KNOBS[k].moves.starts_with("climate.")).collect();
+        let ground: Vec<usize> = all.iter().copied().filter(|&k| !KNOBS[k].moves.starts_with("climate.") && !rocky(&KNOBS[k])).collect();
         let sky: Vec<usize> = all.iter().copied().filter(|&k| KNOBS[k].moves.starts_with("climate.")).collect();
+        let rock: Vec<usize> = all.iter().copied().filter(|&k| rocky(&KNOBS[k])).collect();
+        if has("--rock-only") {
+            sheet(&base, seed, &rock, fw, fh).save(&out.join("knobs-rock.png")).unwrap();
+            println!("wrote {}", out.display());
+            return;
+        }
         let g = sheet(&base, seed, &ground, fw, fh);
         let s = sheet(&base, seed, &sky, fw, fh);
+        sheet(&base, seed, &rock, fw, fh).save(&out.join("knobs-rock.png")).unwrap();
         g.save(&out.join("knobs-ground.png")).unwrap();
         s.save(&out.join("knobs-sky.png")).unwrap();
         // both on one sheet
