@@ -384,6 +384,11 @@ pub struct State {
     /// What the observer keeps for the chained price index and the budget shares.
     pub engel: crate::engel::EngelState,
 
+    // ---------------- the far cost (empty while `people.far_cost` is off)
+    /// The households' budget shares by need, and `c` on every land square: a
+    /// reading nothing reads (docs/rules/far-cost.md).
+    pub far: crate::far::FarState,
+
     // ---------------- machines (empty while `machines.enabled` is off)
     /// (T, NS * machines::SLOTS): the share of each land sector in each town
     /// worked by machines now standing (of its farms or pits, each counted by

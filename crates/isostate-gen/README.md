@@ -259,7 +259,7 @@ The scenes follow the viewer's layout rules by hand (plot spacing, set-backs,
 the densities at which a plot is built). They are not what the game runs: a
 change to the layout in `scatter/towns.rs` is not seen in the lab until
 `scenes.rs` is changed to match. And they follow the older rule, by each
-cell's density, which only a run under the port's rules still uses: since
+cell's density, which only a run whose towns keep no ground still uses: since
 12 November a game's towns are laid out from the ground they keep
 (`scatter/towns/kept.rs`), in closes and turns the scenes know nothing of.
 The same goes for the patch of wood: it is
@@ -517,7 +517,7 @@ kit as a part.
 
 **The kinds of the twentieth century** (`power.rs`, `electrical.rs`,
 `chemical.rs`), drawn for the methods of the run to 2050, which are the
-game's overlay's (`data/game.toml`) and not the port's content, so the lab
+production tree's (stage 6 of `data/content.toml`) and not stage 0, which the lab reads, so the lab
 and the tests take their processes from a table of their own
 (`sheets::LATER`, which `Process::of` falls back on):
 

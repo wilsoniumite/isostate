@@ -255,9 +255,9 @@ isostate-core sweep --seeds 1-16 --rules game --families 6 --set rail_know=0.25,
 **Measured.** First, where the merchants' income comes from. `merchants_take.rs` splits it, year by year, into the spread they take on everything the land and the works sell them (`merchant_spread`, 6 per cent of its worth), the margin on what they carry between towns (what it fetches where it arrives, at that town's mean price of the year, less its worth where it left and the carting), and the rest (sales out of stock at other prices than the year's mean, goods sold that were not in store, rounding). The parts of the gain are each kind's income a head in 1750 money, its share of income times output per head from the sweep of the same runs.
 
 ```bash
-cargo run --release -p isostate-core --example merchants_take -- --rules port --families 0 --set carting.enabled=true --set rail_know=0.25 > port-rail.csv   # and rail_know=99
+cargo run --release -p isostate-core --example merchants_take -- --rules port --families 0 --set carting.enabled=true --set rail_know=0.25 > port-rail.csv   # and rail_know=99   # as run then: `--rules port` is refused since 3 December 2026
 cargo run --release -p isostate-core --example merchants_take -- --rules game --families 6 --set rail_know=0.25 > game-rail.csv                         # and rail_know=99
-isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set rail_know=0.25,99 --out c-port-base --quiet
+isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set rail_know=0.25,99 --out c-port-base --quiet   # as run then: `--rules port` is refused since 3 December 2026
 ```
 
 Then each of the game's mechanisms added alone to the port with carting (`--set prices.enabled=true`, and so for `works`, `people`, `railways`, `engel`, `machines`, `mines`, `harvest`, `canals`, and `--families 6`), and two and three taken from the game together (`--set people.enabled=false --set works.enabled=false`, and so on), eight islands each, railways against none.
@@ -406,11 +406,11 @@ From the repository's root, after `cargo build --release -p isostate-core --exam
 ./target/release/examples/crucible_late --seeds 1-16 --disc coke_furnace.coal=x12 --disc coke_furnace.iron=x10
 # (c)
 ./target/release/isostate-core sweep --seeds 1-16 --rules game --families 6 --set rail_know=0.25,99 --set people.town_deaths=0.012,0 --out DIR/c-deaths --quiet
-./target/release/isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set rail_know=0.25,99 --out DIR/c-port --quiet
-./target/release/isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set works.enabled=true --set rail_know=0.25,99 --out DIR/c-port-works --quiet   # and each other mechanism
+./target/release/isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set rail_know=0.25,99 --out DIR/c-port --quiet   # as run then: `--rules port` is refused since 3 December 2026
+./target/release/isostate-core sweep --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set accounts.enabled=true --set works.enabled=true --set rail_know=0.25,99 --out DIR/c-port-works --quiet   # and each other mechanism   # as run then: `--rules port` is refused since 3 December 2026
 ./target/release/isostate-core sweep --seeds 1-8 --rules game --families 6 --set people.enabled=false --set works.enabled=false --set rail_know=0.25,99 --out DIR/c-game-less-people-works --quiet
-./target/release/examples/merchants_take --rules port --families 0 --set carting.enabled=true --set rail_know=0.25 > DIR/port-rail.csv
-./target/release/examples/merchants_take --rules port --families 0 --set carting.enabled=true --set rail_know=99 > DIR/port-none.csv
+./target/release/examples/merchants_take --rules port --families 0 --set carting.enabled=true --set rail_know=0.25 > DIR/port-rail.csv   # as run then: `--rules port` is refused since 3 December 2026
+./target/release/examples/merchants_take --rules port --families 0 --set carting.enabled=true --set rail_know=99 > DIR/port-none.csv   # as run then: `--rules port` is refused since 3 December 2026
 ./target/release/examples/merchants_take --rules game --families 6 --set rail_know=0.25 > DIR/game-rail.csv
 ./target/release/examples/merchants_take --rules game --families 6 --set rail_know=99 > DIR/game-none.csv
 # (d)

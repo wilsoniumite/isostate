@@ -16,9 +16,9 @@ From January of `from` (1901), a works asks each month for `1 / months` of the p
 
 ## Its numbers
 
-`PaceParams`, in `pace.rs`. Off under `default_params()`; `PaceParams::on()` in `game_params()`.
+`PaceParams`, in `pace.rs`. Off at its `Default`; `PaceParams::on()` in `default_params()`.
 
-| | port | game | |
+| | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | works ask for their plant at a twelfth of what is still to come from `from` |
 | `months` | 12 | 12 | each month a works asks for one part in this many of what is still to come (the port's is a quarter, as if 4) |

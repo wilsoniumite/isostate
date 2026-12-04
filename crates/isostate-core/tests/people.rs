@@ -8,7 +8,8 @@
 use isostate_core::peopling::{self, PeopleParams};
 use isostate_core::*;
 
-/// The port's rules with people on, at the two numbers people was tuned to on
+/// The people's rule with every other rule off (the port's rules with people
+/// on, until 3 December 2026), at the two numbers people was tuned to on
 /// the port's island (`y_still` 1.5, `growth_top` 0.0165). The game's are 1.3
 /// and 0.016, set where its own island stands in 1750 (docs/rules/people.md, "In
 /// company"). The histories below (Kelrigg, the hemmed-in sites) are the port's

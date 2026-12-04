@@ -530,8 +530,8 @@ fn starved_of_plant_nothing_is_held() {
 }
 
 /// Office computing (docs/rules/computing.md) stands behind a switch of its
-/// own, `tasks.computing`: off under the port's rules and left out of their
-/// file, on under the game's; it clerks in the works, from the easiest task to
+/// own, `tasks.computing`: on under the game's rules, and, off, left out of
+/// the parameters' file; it clerks in the works, from the easiest task to
 /// the hardest; it is laid only with the content after 1900, whose goods it is
 /// made of; and a use naming a switch the rule does not have is refused.
 #[test]
@@ -703,8 +703,8 @@ fn computing_off_is_off_and_on_stays_in_reach() {
 }
 
 /// The office machines (docs/rules/tasks.md, "Office machines") stand behind a
-/// switch of their own, `tasks.office_machines`: off under the port's rules
-/// and left out of their file, on under the game's. They clerk in the works,
+/// switch of their own, `tasks.office_machines`: on under the game's rules,
+/// and, off, left out of the parameters' file. They clerk in the works,
 /// from the easiest task to a quarter of the class and no further; they are
 /// made of electrical goods and burn nothing; their find is read per head, and
 /// nothing is found before 1901; and they are laid only with the content after
@@ -834,8 +834,8 @@ fn office_machines_hold_no_more_than_a_quarter() {
 }
 
 /// Models (docs/rules/computing.md, "Models") stand behind a switch of their
-/// own, `tasks.models`: off under the port's rules and left out of their file,
-/// on under the game's. They judge, from the easiest task to the hardest, in
+/// own, `tasks.models`: on under the game's rules, and, off, left out of the
+/// parameters' file. They judge, from the easiest task to the hardest, in
 /// the works and on the seven land sectors, not the carters; they are rented:
 /// no plant, no minders, a cost that is all goods bought each month
 /// (electricity and electrical goods), so the works' table of plant goods is

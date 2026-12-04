@@ -44,10 +44,10 @@ That command builds in Cargo's dev profile, in which this workspace still optimi
 
 Everything below writes under `runs/`, which git ignores.
 
-**The simulation from the command line**, under either set of rules (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run to 1900 under the port's rules takes 15 to 20 seconds.
+**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds.
 
 ```bash
-cargo run -p isostate-core --release -- run --seed 7 --out runs/port7                             # the port's rules
+cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7                             # to 1900, no families
 cargo run -p isostate-core --release -- run --seed 7 --rules game --families 6 --end-year 2050 --out runs/game7  # what a game is played under, the whole run
 cargo run -p isostate-core --release -- run --seed 11 --regime commons --lite --out runs/seed11c # the commons scenario, without the map layers
 ```
@@ -60,16 +60,16 @@ Each writes `run.bin` (the whole run, in the format described below), `series_mo
 cargo run -p isostate-viewer -- runs/game7/run.bin
 ```
 
-Space plays and pauses, Left and Right step a year, and a click asks about a works, a town or a square, with the sums that put each works where it is. There is no family to play in a recording. `runs/port7/run.bin` shows the island under the port's rules, which is a different history of the same land.
+Space plays and pauses, Left and Right step a year, and a click asks about a works, a town or a square, with the sums that put each works where it is. There is no family to play in a recording. `runs/seed7/run.bin` is the same land to 1900 with no families, which is a different history of it.
 
 **A sweep of seeds.** `sweep` runs many islands side by side on their own threads and boils each run down to its stylised facts, some 450 of them under the game's rules: people, wages, who earns what, towns, railways, canals, works, land and the diggings, inventions, price swings and the news. With `--compare` it sets the result beside an earlier sweep, seed for seed.
 
 ```bash
-cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules port --families 6 --out runs/sweep-port
-cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --out runs/sweep-game --compare runs/sweep-port
+cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --set canals.enabled=false --out runs/sweep-no-canals
+cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --out runs/sweep-game --compare runs/sweep-no-canals
 ```
 
-Each takes about a minute for eight islands, all eight running at once. It prints a table of every fact's mean across the seeds with the least and greatest beside it, and then the comparison, of which this is a little:
+Each takes about a minute for eight islands, all eight running at once. It prints a table of every fact's mean across the seeds with the least and greatest beside it, and then the comparison, of which this is a little (from 13 November 2026, when the port's rules could still be swept and were the `then`):
 
 ```text
 now: game rules, 6 families (8 runs); then: port rules, 6 families (8 runs) in runs/sweep-port
@@ -155,9 +155,9 @@ The simulation runs under one of two sets of rules, and [docs/rules/README.md](d
 
 Four more switches stand outside the table: one only watches, one acts only under the commons scenario, and two are off. The books of account (`accounts`, on under the game's rules) keep a year's books for every town and good and for every works, and an income account for the island; they watch and never touch the economy ([accounts.md](docs/rules/accounts.md)). Under the commons scenario a common fund in debt pays no dividend until its rents repay it, and charges nobody (`commons.carry_debt`, on under the game's rules, [commons.md](docs/rules/commons.md)). A second island generator, with rivers that run downhill, lakes and relief (`land`), is merged and switched off under the game's rules: the viewer draws part of it, and a game can be played on it as a preview (`--new-land`; [land.md](docs/rules/land.md), and the viewer's README, "The new land"). And roads, turnpikes and bridges that somebody pays for are a probe's prototype, off under both sets of rules (`roads.enabled`, [dx-roads.md](docs/probes/dx-roads.md)).
 
-Families are older than this convention. They are off under both sets of rules until a run says how many there are: the viewer asks for six, and `--families 6` does it on the command line ([crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md)).
+Families are older than this convention. They are off until a run says how many there are: the viewer asks for six, and `--families 6` does it on the command line ([crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md)).
 
-What the two give, as means over islands 1 to 8 with six families. The port's column is from its sweep above as run on 12 November 2026 (its last row from the books' own example, `cargo run --release -p isostate-core --example accounts -- --rules port`, since the port's sweep keeps no books); the sweep was run again on `main` at 973396e on 13 November and gave every figure above the same, since none of the newer switches is on under the port. The game's column is from the sweep of `main` at 38425b2 on 13 November 2026, with the pass's stages 1 to 4 in, which gave the island a new history:
+What the two give, as means over islands 1 to 8 with six families. The port's column is from a sweep under the port's rules as run on 12 November 2026 (its last row from the books' own example, `cargo run --release -p isostate-core --example accounts -- --rules port`, since the port's sweep keeps no books); the sweep was run again on `main` at 973396e on 13 November and gave every figure above the same, since none of the newer switches is on under the port. The game's column is from the sweep of `main` at 38425b2 on 13 November 2026, with the pass's stages 1 to 4 in, which gave the island a new history:
 
 | | the port | the game's rules |
 |---|---|---|
@@ -192,11 +192,11 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 ![Island 7 in the summer of 1900, seen whole: woods as dark masses, the snow on the mountain, rivers running to the coast, and the names of the larger towns](docs/shots/island-1900-far-view.jpg)
 
-The island is 120 by 84 cells of 2 km. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. The game's rules add to it in code (`game_content`) and in `data/game.toml`, the production tree laid over it, never in that file, which is the port's.
+The island is 120 by 84 cells of 2 km. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
 
 ## The export format
 
-`record::pack` writes one binary container a run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The viewer reads it in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap).
+`record::pack` writes one binary container a run: a little-endian `uint32` header length (including padding), a JSON header, then typed arrays aligned to 8 bytes. The header has names, events, firm records with their reasons, towns, series names and an `arrays` table of `{name, dtype, shape, offset, nbytes}`. Map layers are stored layer-major (`[year, cell]`) so years of the same layer sit together and compress well. The viewer reads it in `crates/isostate-viewer/src/replay.rs`. A run under the game's rules adds three layers for the towns (the year each cell joined its town, its residents, and the share of each cell under works) and a table of the workings of each year (where each pit head stands, its hands, what it raised and its spoil heap). Every run also keeps the land hands on every land square (`hands`, since 4 December 2026: the hands at work on each square's farms, pastures, woods and diggings as the year ends, a byte a square and year on a log scale whose floor and steps the header gives as `meta.hands`; `record::HANDS_FLOOR` says how to read it, and a record without the array is from before it).
 
 A saved game is something else: the seed, the rules and a log of the player's orders, played again from 1750 when it is loaded (`crates/isostate-core/src/save.rs`).
 
@@ -213,7 +213,7 @@ cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --familie
 
 As run on 12 November 2026, all sixteen runs finish. The commons islands end the century with more people (833 thousand against 732 thousand), a lower wage (2.46 times 1750's against 2.60, though a commons household also has its dividend, which the wage does not count), half the railway (1,148 km against 2,248) and two thirds of the canal (600 km against 892). Famine years are the same, 0.4 a run. Nobody has yet traced why, so take these as what the model does and not as findings.
 
-One rule of the commons differs under the game's rules. When the common fund is in debt (a mine's bad year can put it there) it pays no dividend until its rents have repaid the debt. Under the port's rules it charges the debt to every household by head, and on island 3 that emptied every purse and stopped the run in 1762 (`docs/rules/mines.md`, "Under the commons").
+One rule of the commons differs under the game's rules. When the common fund is in debt (a mine's bad year can put it there) it pays no dividend until its rents have repaid the debt. Under the port's rules it charged the debt to every household by head, and on island 3 that emptied every purse and stopped the run in 1762 (`docs/rules/mines.md`, "Under the commons").
 
 ## Layout
 
@@ -224,7 +224,7 @@ crates/isostate-core/   the simulation, in Rust: a library and the isostate-core
                         observer, record, sim, cli), families and the live API (families.rs, live.rs),
                         saved games (save.rs), the sweep and its facts (sweep.rs, facts.rs), and a
                         module for each rule of the game
-  tests/                the golden tests, the port's and the game's, and tests for each rule
+  tests/                the game's golden test, from both starts, and tests for each rule
   examples/             scripted players (bots.rs), censuses of works, towns and mines, timing, probes
   tools/                two scripts in plain Python: tree_fit.py fits the production tree's thresholds,
                         check_facts.py works a sweep's facts out a second way
@@ -238,7 +238,7 @@ crates/isostate-viewer/ the game and the 3D viewer, in Bevy 0.20 (its README has
                         the interface, map views, charts, saved games, the standard shots and the lab
   assets/look.toml      every colour of the scenery, the light and the lens, in one file
 data/                   the content: goods, needs, sectors, methods, inventions and all text
-                        (content.toml), the production tree laid over it (game.toml), tasks and machines
+                        and the production tree laid over them (content.toml), tasks and machines
                         (tasks.toml), ideas known abroad (abroad.toml), the glossary (words.toml), and
                         the standing check's reference of version 0.1.0 (standing-0.1.0.csv)
 docs/                   the devlog, the backlog, the art plan, and the rules, designs and probes (below)
@@ -303,7 +303,7 @@ The work in hand is listed in the backlog: the pass's fifth stage and two mends 
 - No foreign trade and no government. Money grows at a fixed rate. Since the pass's fourth stage each month's issue is reckoned on all the money there is as the month begins (`money.true_total`, `docs/rules/money.md`), at 0.0175 a year, so money grows 1.764 per cent a year on every island, the rate the islands had when the port's count, taken while the month's incomes were between purses, gave 1.74 to 1.78 for a setting of 2; prices moved no further than chance. A run whose money goes below nothing stops and says so. Under the game's rules the merchants owed about half the island's money by 1900 on the build of 12 November. It is traced: the price rule marks up services, which spoil, and a town that brings its services in gets months of them at once and loses what rots; with no markup on services the debt is 1.4 per cent of the money and not 45 (`docs/probes/tr-loose-a.md`). That mend is being built.
 - Run past 1900, the island goes Malthusian, because there is no demographic transition and no technology after steel. On island 7 under the game's rules with six families and `--end-year 2050`, as run on 12 November, the people grow from 740 thousand in 1900 to 4.3 million, and what a wage buys falls from 2.65 times 1750's to two thirds of what it bought in 1750.
 
-**The port's rules.** These are the weaknesses of the model as it first stood. The port keeps them on purpose, and the game's rules are the answer to most. On eight islands without families (`docs/rules/README.md`, "What the port's baseline says"):
+**The port's rules.** These were the weaknesses of the model as it first stood, the port's rules, which went on 3 December 2026; the game's rules are the answer to most. As measured then, on eight islands without families (`docs/rules/README.md`, "What the port's baseline says"):
 
 - Towns do not pull people in: the share living in towns is 0.26 in 1750 and 0.24 in 1900.
 - What a wage buys rises by a third before 1800 and then stops.

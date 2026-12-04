@@ -17,11 +17,11 @@ switch. The clean-out of 26 November (docs/BACKLOG.md, "The clean-out", piece
 b) made the game's rules the only rules: the port's parameters, its golden
 test and `--rules port` went, and the sums the port added in numpy's order
 were put in one plain order. Every switch stayed: the core's table, the Rules
-tab and the sandbox turn them. The content is still two files,
-`data/content.toml` and the game's overlay `data/game.toml`, laid over it at
-the start of a run (`tree::content`): the overlay's stages are a switch
-(`tree.stage`; 0 is the content without the overlay), so one file must keep
-that dial, and that waits for a piece of its own.
+tab and the sandbox turn them. Since 4 December 2026 the content is one
+file, `data/content.toml`, in which every entry says its stage: stage 0 is
+the content as the Python model had it, and the production tree's stages
+are laid over it at the start of a run up to `tree.stage`, which stays a
+switch (0 is stage 0 alone; `tree::content`, docs/rules/tree.md).
 
 Families are the one thing older than this convention. They are off until
 `n_families` says how many there are, which is the caller's choice: the viewer
@@ -930,6 +930,11 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   newcomers' hands already count, and the rises it was built for come from
   small towns priced far below the city beside them. [people.md](people.md),
   "The hands that come with a district", `people.carry_hands`.
+- **the far cost**: once a year, how much dearer the household's basket is on
+  each land square than in its town, every good the square does not yield
+  carted out to it. Off; a reading that nothing reads yet. At Landfall in 1760
+  it would thin the hands 40 to 80 km out by about a third and turn no square
+  wild. [far-cost.md](far-cost.md), `people.far_cost`.
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
@@ -953,8 +958,8 @@ shows (`harvest.rent_as_paid`, `works.spread_first`, `works.keep_order`,
   every reach, river courses that meander and cut off, estuaries that carry
   boats to the sea, and resource fields that come from the land.
   [land.md](land.md), `land.enabled`.
-- **tree**: a deeper production tree, laid over the port's content from
-  `data/game.toml` up to a stage. Stage 1 is the building trades, sawn timber,
+- **tree**: a deeper production tree, the stages 1 and on of
+  `data/content.toml`, laid over its stage 0 up to a stage. Stage 1 is the building trades, sawn timber,
   lime, beer, pottery, town gas, soap, glass and paper, with the later
   generations of iron, tools, machinery and bricks; where a market is short,
   plant on order waits behind the day's trade. Stage 6, the game's, adds the

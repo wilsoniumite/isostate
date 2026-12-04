@@ -1,7 +1,7 @@
 //! Machines that tend (docs/rules/tending.md): the moving
 //! line, the automatic machine, the robot and the line that runs itself, four
 //! uses of `data/tasks.toml` behind `tasks.tending`, each waiting on an idea of
-//! the tree (`data/game.toml`).
+//! the tree (`data/content.toml`).
 //!
 //! The island runs are played on island 7 to 1935 under the game's rules with
 //! six families, with the switches their cases lean on set by name
@@ -48,9 +48,9 @@ fn idea_of(C: &Content, name: &str) -> usize {
     C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("no idea {name:?} in the content"))
 }
 
-/// The switch is off under the port's rules and under the game's (it stands
-/// off: docs/rules/tending.md, "Why it stands off"), and is left out of their
-/// files while off. The four uses are laid with the content after 1900, tend
+/// The switch is off under the game's rules (it stands off:
+/// docs/rules/tending.md, "Why it stands off"), and is left out of the
+/// parameters' file while off. The four uses are laid with the content after 1900, tend
 /// in the works alone from the easiest task, each to its reach, each waiting on
 /// its idea of the tree and the uses it needs; every idea is of the tree's
 /// stage 6 with a floor after 1900, so the played century cannot move; and

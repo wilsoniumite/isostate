@@ -1,7 +1,7 @@
 # The common fund that carries its debt
 
 `crates/isostate-core/src/commons.rs`, switched by
-`commons.carry_debt`: off under the port's rules, and under the game's since
+`commons.carry_debt`: off under the game's rules since
 20 November 2026 (it was on from the mines until then); kept in the code. The
 whole story, with the island that showed the fault and every sweep behind
 the rule, is in [mines.md](mines.md), "Under the commons"; this page is the

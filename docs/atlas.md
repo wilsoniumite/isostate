@@ -243,14 +243,14 @@ shared with other builds, and 77 s later that day, all sixteen at once (the
 default, half the machine's processors) with a heap for each thread.
 
 **Which ideas.** Every idea in the data the runs were played on, read when
-the command runs: the tree's methods and techniques (`data/content.toml` with
-`data/game.toml` laid over it) that are not known in 1750, and every use of
+the command runs: the tree's methods and techniques (`data/content.toml`, its stage 0 with
+the tree's stages laid over it) that are not known in 1750, and every use of
 the tasks rule (`data/tasks.toml`). Those known in 1750 are named under the
 tables, not drawn. An idea added to the data tomorrow is drawn tomorrow.
 
 **History's year** is the data's own `target`. The overlay's ideas have one;
 of the port's own, railways (1825) and farm machinery (1850) have theirs from
-the overlay since 20 November 2026 (`data/game.toml` says why each), and the
+the overlay since 20 November 2026 (`data/content.toml` says why each), and the
 rest (the coke furnace, the powered mill, the engine works, crucible steel,
 the rolling mill, improved husbandry) have none in the data, and their rows
 say "no year in the data". The uses carried their year only in comments; they

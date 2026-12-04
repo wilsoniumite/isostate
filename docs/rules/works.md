@@ -10,7 +10,7 @@ size and then hardly grows; what grows is their number. With the life cycle a
 works that earns its keep grows where it stands, year after year, until its
 cell is full, and then opens a sister works next door. In 1900 there are
 some 650 works, the median one six or seven times its trade's usual size, a
-few of them a hundred times, on about 130 cells beside the towns. Those are
+few of them a hundred times, on about 130 cells beside the towns. Those were
 the port's rules with the life cycle alone, as it was built. In the game as
 it is played now, with every other rule on and six families, there are 738
 works in 1900, the median one 6.0 usual sizes and the largest 121, on 199
@@ -329,7 +329,7 @@ times in 2050, so that a converter works held 18,000 square metres for each
 man in it.
 
 **The rule.** Each method carries its square metres a hand in the content
-(`ground` in `data/game.toml`, read into `Content::m_ground`; the table and
+(`ground` in `data/content.toml`, read into `Content::m_ground`; the table and
 its sources are at the end of that file). A works' ground is its hands at work
 times that number:
 
@@ -692,7 +692,7 @@ again.
   wages inside the spread between seeds. Left as the port has it: the works'
   books do count the spread, and its rule of thumb for how hard to run is a
   number to tune, not a sum to correct.
-- **A warm-up under the port's rules.** The warm-up decade runs under the
+- **A warm-up under the rules of the run.** The warm-up decade runs under the
   rules of the run, so 1750 opens with about 280 works, not 600 (with the
   life cycle alone; in the game as it is played now, 219, between 190 and 267
   on eight seeds). Tried the
@@ -725,7 +725,7 @@ again.
 ## Before and after
 
 The port against the port with `works.enabled=true`, without families and
-with six. These are the port's rules with the life cycle alone, as the review
+with six. These were the port's rules with the life cycle alone, as the review
 measured them; a sweep of today's game cannot give them and they were not
 measured again (the game as it stands is under "In company"). Means over
 eight seeds, with the least and greatest seed in brackets where it matters.
@@ -854,7 +854,7 @@ without farm machinery, so take this as the likely reading, not a proof.
 ### The scripted players
 
 `examples/bots.rs` on seeds 1, 2, 3 and 7, `--rules port` against `--rules
-game`, which when this was measured was the port plus the life cycle and
+game` (before 3 December 2026, when the port's rules went), which when this was measured was the port plus the life cycle and
 nothing else (it is now the whole game: see "In company"). Net worth in
 1900, the player's rank among the six families in 1775/1800/1850/1900, works
 founded and standing:
@@ -1238,8 +1238,8 @@ district has forty works and not four hundred.
 ## Measuring it
 
 ```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --out DIR/base
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --set works.enabled=true --out DIR/works --compare DIR/base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --set works.enabled=false --out DIR/base
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --out DIR/works --compare DIR/base
 cargo run --release -p isostate-core --example works_census -- --decades --families 6 --set '{"works":{"enabled":true}}' 3 7 11 21
 cargo run --release -p isostate-core --example bots -- --rules game
 cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --out DIR/game

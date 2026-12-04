@@ -1,7 +1,7 @@
 # Births that answer to free land, and hamlets
 
-Three switches, all off under the port's rules and under
-the game's, and all on with the landfall start ([landfall.md](landfall.md)):
+Three switches, all off under the game's rules
+on the settled island, and all on with the landfall start ([landfall.md](landfall.md)):
 `frontier.enabled`, births that answer to free land, `frontier.hamlets`,
 towns founded at a hamlet's size where the land is free, and
 `frontier.claimed`, land once taken stays taken. The code is `frontier.rs`,

@@ -157,7 +157,7 @@ pub fn asked(game: &Params, port: &Params) -> (Vec<String>, Vec<LeftOut>) {
                     // a lesser switch, on under both, of a rule the game switches on
                     ask.push(e.name.clone());
                 } else {
-                    leave(&mut out, e, "on under the port's rules too: it is part of the port, not a rule the game adds".to_string());
+                    leave(&mut out, e, "on with every rule off too: it is part of the model as it first stood, not a rule the game adds".to_string());
                 }
             }
             Value::Bool(false) if SWITCHED_OFF.iter().any(|(n, _)| *n == e.name) => {

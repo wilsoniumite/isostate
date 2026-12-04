@@ -2,8 +2,8 @@
 //! a population that answers to how people live, towns founded all century, and
 //! households that go with their cells when a market's area changes.
 //!
-//! The port's rules are in `people.rs` and stay as they are. With the switch off
-//! nothing here runs. With it on:
+//! The model's first rules for people are in `people.rs` and stay as they
+//! are. With the switch off nothing here runs. With it on:
 //!
 //! - `growth` sets each town's yearly rate in place of the capped rule;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;
@@ -94,6 +94,14 @@ pub struct PeopleParams {
     /// out while off, so that the game's parameters read as they did.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub carry_hands: bool,
+
+    // ---- the far cost (docs/rules/far-cost.md)
+    /// Once a year, how much dearer the household's basket is on each land
+    /// square than in its town (`far::year`), every good the square does not
+    /// yield carted out to it. A reading: nothing reads it yet. Not written out
+    /// while off, so that the game's parameters read as they did.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub far_cost: bool,
 }
 
 impl Default for PeopleParams {
@@ -119,6 +127,7 @@ impl Default for PeopleParams {
             donor_rest: 8,
             shelves_go: false,
             carry_hands: false,
+            far_cost: false,
         }
     }
 }

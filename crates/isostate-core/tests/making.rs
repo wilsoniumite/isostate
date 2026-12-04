@@ -8,7 +8,7 @@
 //! carry exactly the books' figures. Each box's worth in and out is the sum of
 //! its ribbons, no more than the budget of boxes stands by name, the columns
 //! run from the sources on the left to the sinks on the right, and every word
-//! is a word. Before a year has closed, under the port's rules (no books), and
+//! is a word. Before a year has closed, with the books switched off, and
 //! for a town that is not there, the question is refused in a sentence.
 //!
 //! The case leans on one rule's switch, `accounts.enabled` (the books the

@@ -23,7 +23,7 @@ moved every golden hash once, on purpose. What follows is the account of 26 Nove
 The lorry's builder found that a good nothing makes and nobody wants (the motor vehicle, before it
 became an idea) moved island 2 from 1764, and found it by elimination. Traced here, on islands 1 to 8
 under the game's rules with six families, to 1900 on main (78f01c7), with a scratch copy of
-`data/game.toml` given by `tree.file`:
+`data/game.toml` (then the tree's own file) given by `tree.file`:
 
 | what was added | facts of 1,231 that moved | where it first parted |
 |---|---|---|

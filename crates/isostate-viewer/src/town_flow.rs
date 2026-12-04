@@ -25,7 +25,7 @@
 //! the mean height of the boxes it trades with), and each ribbon leaving its
 //! box's right side and entering the next's left in the order of where it
 //! goes, so that a box's ribbons lie side by side. Each good has the colour the
-//! data gives it (`data/content.toml`, `data/game.toml`), which the atlas's
+//! data gives it (`data/content.toml`), which the atlas's
 //! page uses too; a pale one is darkened a little so that it shows on paper.
 //! Kinds of works the town knows the idea of and has none of are faint boxes
 //! with a dashed rule, under the others in the column the tree gives them.

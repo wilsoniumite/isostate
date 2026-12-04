@@ -52,7 +52,7 @@ pub struct Slots {
     pub trees: Vec<Slot>,
     pub houses: Vec<Slot>,
     pub farms: Vec<Slot>,
-    /// the four spots of a cell a pit stands on where the run keeps no workings (the port's rules)
+    /// the four spots of a cell a pit stands on where the run keeps no workings (an older record, or the mines' rule off)
     pub mines: Vec<Slot>,
     /// the spots a working's pit may take, sixteen a cell at random, sorted by
     /// the warped cell they lie on (`pits::ground_spots`)

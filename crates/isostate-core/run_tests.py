@@ -140,6 +140,10 @@ QUICK_SKIPS = [
     'families_conserve_money_and_runs_are_deterministic',
     'the_first_decision_waits_for_the_player',
 
+    # far_cost: two years from each start, the whole state hashed every month (added with it on 4 December 2026)
+    'the_far_cost_moves_nothing_at_landfall',
+    'the_far_cost_moves_nothing_on_the_settled_island',
+
     # gauges
     'runs_identical_with_the_gauges_on_and_off',
     'the_gauges_go_into_the_run_file_the_facts_and_the_live_view',

@@ -1,9 +1,23 @@
 //! Default parameters. Everything tunable lives here as one plain struct.
 //!
 //! The field order is the order `params.json` is written in, which
-//! `tests/golden_game.rs` holds. Overrides are partial TOML or JSON documents:
-//! any field left out keeps its default, and an unknown field is an error, so a
-//! misspelt key is never stored.
+//! `tests/golden_game.rs` holds. An unknown field is an error wherever a
+//! document is read, so a misspelt key is never stored.
+//!
+//! # Reading
+//!
+//! Two kinds of reader, for two kinds of document:
+//!
+//! - A `Params` written out (a run's `params.json`, or TOML) is read back as
+//!   it was written by [`Params::from_json_str`], [`Params::from_toml_str`]
+//!   and [`Params::load`]: what was written reads back equal. A rule that is
+//!   off is not written (below), and a rule left out of a document is read
+//!   off; a plain number left out is the game's.
+//! - A few changes to some rules (`--params`, `--set`, the Rules tab) are read
+//!   over those rules, a rule's struct merged field by field:
+//!   [`Params::with_json_overrides`], [`Params::with_toml_overrides`] and
+//!   [`Params::load_over`]. Over `default_params()`, `{"canals": {"cost": 0.2}}`
+//!   is the game's canals with a dearer carriage, still on.
 //!
 //! # One set of rules
 //!
@@ -20,7 +34,8 @@
 //! mechanism switched off, and a `game()` constructor gives the values the game
 //! is played with. `Params` gets one field for it, marked
 //! `#[serde(default, skip_serializing_if = "is_default")]`, so a mechanism that
-//! is off is not written to `params.json` (and is read back off), and
+//! is off is not written to `params.json` (and `Params::from_json_str` reads
+//! it back off), and
 //! `default_params` sets it to `game()` when it is on. Switched off, the
 //! mechanism must do nothing at all: no change to the state, no draw from a
 //! random stream another rule uses.
@@ -781,23 +796,6 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
     }
 }
 
-/// `merge_json` for TOML.
-fn merge_toml(base: &mut toml::Value, over: &toml::Value) {
-    match (base, over) {
-        (toml::Value::Table(b), toml::Value::Table(o)) => {
-            for (k, v) in o {
-                match b.get_mut(k) {
-                    Some(slot) => merge_toml(slot, v),
-                    None => {
-                        b.insert(k.clone(), v.clone());
-                    }
-                }
-            }
-        }
-        (b, o) => *b = o.clone(),
-    }
-}
-
 /// Settings that are no longer settings, by the dotted name `--set` gives them,
 /// and what each became. Stage 5 of the pass over the rules
 /// (`docs/designs/rules-pass.md`, section 4.5) made sixteen numbers that the
@@ -842,27 +840,35 @@ pub fn retired(doc: &serde_json::Value) -> Option<String> {
 }
 
 impl Params {
-    /// Defaults overridden by a partial TOML document, e.g. `seed = 3` and `land_theta = 2.5`.
+    /// A `Params` written as TOML, read back as it was written: whatever
+    /// `toml::to_string` wrote reads back equal.
     ///
-    /// Read over `default_params` field by field, so that a mechanism's
-    /// numbers left out keep the game's and not the struct's `Default` (the
-    /// mechanism off). The two are merged as TOML, which can hold a number that
-    /// is not one (`nan`, `inf`), so that such a number reaches its mechanism's
-    /// own refusal, which names it.
+    /// What the document leaves out is what the writer leaves out: a rule left
+    /// out is at its struct's `Default`, switched off (the writer does not
+    /// write a rule that is off), and a plain number left out is the game's
+    /// (`default_params`). So `seed = 3` alone is the game's plain numbers on
+    /// island 3 with every rule off. To change a few numbers of the game's
+    /// rules, a rule's numbers among them, read the document over them:
+    /// `default_params().with_toml_overrides(text)`, as `--params` does.
+    /// TOML can hold a number that is not one (`nan`, `inf`); such a number
+    /// reaches its mechanism's own refusal, which names it.
     pub fn from_toml_str(text: &str) -> Result<Params, String> {
-        let over: toml::Value = toml::from_str(text).map_err(|e| format!("params: {e}"))?;
-        if let Some(why) = serde_json::to_value(&over).ok().as_ref().and_then(retired) {
+        let doc: toml::Value = toml::from_str(text).map_err(|e| format!("params: {e}"))?;
+        if let Some(why) = serde_json::to_value(&doc).ok().as_ref().and_then(retired) {
             return Err(format!("params: {why}"));
         }
-        let mut base = toml::Value::try_from(default_params()).map_err(|e| format!("params: {e}"))?;
-        merge_toml(&mut base, &over);
-        base.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
+        doc.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
-    /// Defaults overridden by a partial JSON object, e.g. `{"seed": 3, "rent_regime": "commons"}`.
-    /// Read over `default_params`, as `from_toml_str` is.
+    /// A `Params` written as JSON (a run's `params.json`), read back as it was
+    /// written, as `from_toml_str` reads TOML: a rule left out is off, a plain
+    /// number left out is the game's.
     pub fn from_json_str(text: &str) -> Result<Params, String> {
-        default_params().with_json_overrides(text)
+        let doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("params: {e}"))?;
+        if let Some(why) = retired(&doc) {
+            return Err(format!("params: {why}"));
+        }
+        serde_json::from_value::<Params>(doc).map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
     /// Settings that cannot be run together, refused in one sentence that names
@@ -904,9 +910,16 @@ impl Params {
         serde_json::from_value(base).map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
-    /// Load overrides from a `.toml` or `.json` file on top of the defaults.
+    /// A `Params` written to a `.toml` or `.json` file (a run's `params.json`),
+    /// read back as it was written (`from_json_str`, `from_toml_str`). For a
+    /// file of a few changes to the game's rules, `default_params().load_over`.
     pub fn load(path: &std::path::Path) -> Result<Params, String> {
-        default_params().load_over(path)
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let read = match path.extension().and_then(|e| e.to_str()) {
+            Some("json") => Params::from_json_str(&text),
+            _ => Params::from_toml_str(&text),
+        };
+        read.map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// Load overrides from a `.toml` or `.json` file on top of these parameters
@@ -919,5 +932,66 @@ impl Params {
         };
         // name the file: a wrong field is found after the merge, where its line is no longer known
         read.map_err(|e| format!("{}: {e}", path.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `P` written every way a `Params` is written (JSON as `serde_json` and as
+    /// a run's params.json, and TOML) and read back by the readers of a written
+    /// document, from text and from a file: each must be `P` again.
+    fn reads_back(P: &Params, what: &str) {
+        let json = serde_json::to_string(P).unwrap();
+        let pretty = crate::cli::python_json_pretty(&serde_json::to_value(P).unwrap());
+        let toml_text = toml::to_string(P).unwrap_or_else(|e| panic!("{what}: written as TOML: {e}"));
+        assert_eq!(&Params::from_json_str(&json).unwrap(), P, "{what}: JSON");
+        assert_eq!(&Params::from_json_str(&pretty).unwrap(), P, "{what}: params.json");
+        assert_eq!(&Params::from_toml_str(&toml_text).unwrap(), P, "{what}: TOML");
+        let dir = std::env::temp_dir().join(format!("isostate-params-{}-{}", std::process::id(), what.replace(' ', "-")));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text) in [("params.json", &pretty), ("params.toml", &toml_text)] {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            assert_eq!(&Params::load(&path).unwrap(), P, "{what}: {name}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_games_rules_read_back_as_written() {
+        reads_back(&default_params(), "the game");
+    }
+
+    #[test]
+    fn every_rule_off_reads_back_off() {
+        let off = every_rule_off(&default_params());
+        // nothing of a rule is written, and every rule reads back off
+        let written = serde_json::to_value(&off).unwrap();
+        assert!(written.as_object().unwrap().values().all(|v| !v.is_object()));
+        reads_back(&off, "every rule off");
+        // until 4 December 2026 a rule left out was read back as the game has it
+        assert_ne!(Params::from_json_str(&serde_json::to_string(&off).unwrap()).unwrap().canals, default_params().canals);
+    }
+
+    #[test]
+    fn a_mix_of_rules_on_and_off_reads_back() {
+        let mut P = default_params();
+        // a rule of the game's switched off, rules the game leaves off switched on,
+        // a rule with one number changed, and plain numbers off their defaults
+        P.canals = crate::canals::CanalParams::default();
+        P.prices = crate::prices::PriceParams::default();
+        P.frontier = crate::frontier::FrontierParams::game();
+        P.immigration = crate::immigration::ImmigrationParams::game();
+        P.tree.stage = 1;
+        P.seed = 11;
+        P.n_families = 6;
+        P.end_year = Some(2050);
+        P.family_bonus *= 2.0;
+        reads_back(&P, "a mix");
+        // a few changes read over the game keep the rest of the game's rules
+        let over = default_params().with_json_overrides(r#"{"canals": {"cost": 0.2}}"#).unwrap();
+        assert!(over.canals.enabled && over.canals.cost == 0.2 && over.tree == default_params().tree);
     }
 }

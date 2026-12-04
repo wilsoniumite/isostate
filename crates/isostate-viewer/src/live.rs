@@ -2013,6 +2013,13 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             dst[k * n..(k + 1) * n].copy_from_slice(&src[..n]);
         }
     }
+    // the land hands on every cell, as a recording keeps them (`hands`)
+    if l.hands.len() == n {
+        if r.holds.hands.len() != ny * n {
+            r.holds.hands = vec![0; ny * n];
+        }
+        r.holds.hands[k * n..(k + 1) * n].copy_from_slice(&l.hands);
+    }
     // what a town's lots past 1900 are built by: four more, in a game past 1900 that builds by them
     for (dst, src) in [(&mut r.builds.dens, &l.dens), (&mut r.builds.value, &l.value), (&mut r.builds.fill, &l.fill), (&mut r.builds.park, &l.park)] {
         if let Some(src) = src {

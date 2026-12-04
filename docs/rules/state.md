@@ -1,7 +1,7 @@
 # The state's purse: a treasury that balances, a rate on pay, schools and pensions
 
 Added on 20 November 2026. `crates/isostate-core/src/purse.rs`, switched by
-`state.enabled`: off under the port's rules, on under the game's, on the default book of acts, none of which
+`state.enabled`: on under the game's rules, on the default book of acts, none of which
 can be met before 1900.
 
 **The proof.** With the purse on and nothing in it (`state.book=none`: no act, so every rate and programme
@@ -206,8 +206,8 @@ in plain words. The acts are news, under "The state".
 
 ## The university
 
-Added on 20 November 2026. `crates/isostate-core/src/university.rs`, switched by `state.university`: off under the
-port's rules, on under the game's, and acting only with the purse on. A programme of the treasury with a place.
+Added on 20 November 2026. `crates/isostate-core/src/university.rs`, switched by `state.university`: on under the
+game's rules, and acting only with the purse on. A programme of the treasury with a place.
 
 **The seat.** When the treasury's first programme begins (the first act is met, at the end of 1900 on every
 island of sixteen), the island's seat is the town with the most townsfolk that year, and it stays the seat.
