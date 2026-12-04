@@ -309,6 +309,7 @@ impl Settings {
             "ice.carve" => ice.carve,
             "ice.slide" => ice.slide,
             "ice.floor_m" => ice.floor_m,
+            "ice.deepest_m" => ice.deepest_m,
             "ice.till" => ice.till,
             "ice.till_max_m" => ice.till_max_m,
             "ice.fill_m" => ice.fill_m,

@@ -71,6 +71,10 @@ pub struct Ice {
     pub slide: f64,
     /// The deepest the ice carves, m against today's sea.
     pub floor_m: f64,
+    /// The most the ice carves from one place over all its phases, m: about
+    /// the relief of the deepest troughs on Earth (the trough that deepens
+    /// holds thicker ice that slides faster, which would otherwise run away).
+    pub deepest_m: f64,
     /// The share of what the ice carves that it leaves under itself as till,
     /// at most `till_max_m` in a phase; the rest goes to its meltwater rivers.
     pub till: f64,
@@ -105,6 +109,7 @@ impl Default for Ice {
             carve: 2.0e-5,
             slide: 0.5,
             floor_m: -1200.0,
+            deepest_m: 1500.0,
             till: 0.3,
             till_max_m: 20.0,
             fill_m: 40.0,

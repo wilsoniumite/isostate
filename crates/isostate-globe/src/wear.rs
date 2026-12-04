@@ -1485,7 +1485,7 @@ pub fn wear(p: &Planet) -> Worn {
                 if hf[c] <= 0.0 {
                     continue;
                 }
-                let e = (is.carve * rows[c].1 as f64 * yr).min((cur.z[c] - floor).max(0.0));
+                let e = (is.carve * rows[c].1 as f64 * yr).min((cur.z[c] - floor).max(0.0)).min((is.deepest_m - cur.carved[c] as f64).max(0.0));
                 if e > 0.0 {
                     cur.z[c] -= e;
                     cur.book(c, -e, Rock::Alluvium);
@@ -1616,6 +1616,33 @@ pub fn wear(p: &Planet) -> Worn {
         let ze: Vec<f64> = (0..lv.z.len()).map(|c| lv.z[c] + ice_m[c] as f64).collect();
         route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m)
     };
+    // a lake the routing still finds against the ice (dammed by tongues the
+    // hollows' filling raised) is the ice's too: it fills it and the water
+    // is routed again
+    if !ice_m.is_empty() {
+        let n = lv.z.len();
+        for _ in 0..4 {
+            let nl = water.lake.iter().filter(|&&v| v != NONE).map(|&v| v as usize + 1).max().unwrap_or(0);
+            let mut icy = vec![false; nl];
+            for c in 0..n {
+                if water.lake[c] != NONE && ice_m[c] > 0.0 {
+                    icy[water.lake[c] as usize] = true;
+                }
+            }
+            if !icy.iter().any(|&v| v) {
+                break;
+            }
+            for c in 0..n {
+                if water.lake[c] != NONE && icy[water.lake[c] as usize] {
+                    let top = water.surface[c] + ws.lake_min_m;
+                    ice_m[c] = ice_m[c].max((top - lv.z[c]) as f32);
+                    lv.ever[c] = true;
+                }
+            }
+            let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + ice_m[c] as f64).collect();
+            water = route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m);
+        }
+    }
     if std::env::var_os("ISOSTATE_ICE_DEBUG").is_some() && !ice_m.is_empty() {
         let bad: Vec<usize> = (0..lv.z.len()).filter(|&c| water.lake[c] != NONE && ice_m[c] > 0.0).collect();
         eprintln!("lake cells on ice after the route: {}", bad.len());
