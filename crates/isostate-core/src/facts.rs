@@ -756,6 +756,16 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     for (name, kind, v) in crate::ages::facts(r) {
         b.num(name, kind, v);
     }
+    // the far cost (docs/rules/far-cost.md): the land's hands beyond 20 path units of
+    // their market, and the far cost at 20 path units by good
+    if st.series.index.contains_key("far_hands_share") {
+        for &y in &marks {
+            b.num(format!("far_hands_share_{y}"), Kind::Share, at("far_hands_share", y));
+        }
+    }
+    for (name, kind, v) in crate::far::facts(r) {
+        b.num(name, kind, v);
+    }
 
     // ---- work and wages
     b.group = GROUPS[1];

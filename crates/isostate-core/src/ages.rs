@@ -117,12 +117,6 @@ pub fn medicine(st: &State, C: &Content, P: &Params, t: usize) -> Known {
     (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| (C.tech_medicine[k], st.know[(t, k)])).collect()
 }
 
-/// Years of school a child gets at `y` baskets a head: two at a bare living,
-/// five where eight baskets a head buy three more (until a state pays for schools).
-pub fn school_years(y: f64) -> f64 {
-    2.0 + 3.0 * ((y - 3.0) / 5.0).clamp(0.0, 1.0)
-}
-
 /// The years over which a town's income is averaged for its children's school.
 pub const SCHOOL_YEARS_BACK: f64 = 10.0;
 
@@ -162,9 +156,10 @@ pub struct AgesParams {
 
 impl Default for AgesParams {
     /// The game's: the hazards at a bare living read from the West table at
-    /// life 32 (England about 1681, a people that stood still, Wrigley 1985).
+    /// life 35 (England in the 1740s, people-1's reading; docs/rules/played.md,
+    /// "The bare living").
     fn default() -> AgesParams {
-        AgesParams { hazard: [0.0349, 0.0222, 0.1095], food: [0.77, 0.57, 0.32], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
+        AgesParams { hazard: [0.0308, 0.0201, 0.1023], food: [0.65, 0.47, 0.26], food_full: 6.0, toll: [1.6, 0.7, 1.0], movers: 3.0, dearth: 2.0 }
     }
 }
 
@@ -557,7 +552,7 @@ pub fn migrate(st: &mut State, P: &Params, act: &[usize], flow: &Mat) {
     }
     let n = act.len();
     let was: Vec<Cohorts> = act.iter().map(|&t| st.ages.rows[t].clone()).collect();
-    // each town's movers, by age, one in all
+    // each town's movers, by age, each destination's share held to its flow
     let mut shape = vec![Cohorts::empty(1); n];
     for k in 0..n {
         let out: f64 = (0..n).map(|j| flow[(k, j)]).sum();
@@ -565,7 +560,7 @@ pub fn migrate(st: &mut State, P: &Params, act: &[usize], flow: &Mat) {
             continue;
         }
         let took = was[k].draw(out, P.ages.movers, moving);
-        shape[k] = took.per_head();
+        shape[k] = took.clone();
         st.ages.rows[act[k]].remove(&took);
     }
     for j in 0..n {
@@ -574,7 +569,7 @@ pub fn migrate(st: &mut State, P: &Params, act: &[usize], flow: &Mat) {
             if i == j || m <= 0.0 {
                 continue;
             }
-            st.ages.rows[act[j]].put(&shape[i].times(m));
+            st.ages.rows[act[j]].put(&shape[i].held_to(m));
         }
     }
 }
@@ -808,6 +803,10 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         out.push((format!("ages_school_{y}"), Kind::Real, v.map_or(f64::NAN, |v| v.school)));
         out.push((format!("ages_children_{y}"), Kind::Real, mean(y, &|v| v.children)));
     }
+    // the first year from 1900 whose deaths are more than its births: the turn of the
+    // people, surer than the year of their peak
+    let pass = ys.iter().find(|v| v.year >= 1900 && v.deaths_k > v.births_k).map_or(f64::NAN, |v| v.year as f64);
+    out.push(("ages_deaths_pass_births".into(), Kind::Year, pass));
     out
 }
 
@@ -832,10 +831,10 @@ mod tests {
         for (a, (x, y)) in next.each().map(|(_, _, p, _)| p).zip(&n).enumerate() {
             assert!((x - y).abs() < 1e-14, "age {a}: {x} {y}");
         }
-        // and the life it gives is England's about 1681, about 32 years (32.3
-        // counted at the year's start, as the rows are; 31.8 with the half year
+        // and the life it gives is England's in the 1740s, about 35 years (35.2
+        // counted at the year's start, as the rows are; 34.7 with the half year
         // of the year one dies in, as the life table counts it)
-        assert!((1.0 / deaths - 32.3).abs() < 0.1, "life at birth {}", 1.0 / deaths);
+        assert!((1.0 / deaths - 35.2).abs() < 0.1, "life at birth {}", 1.0 / deaths);
     }
 
     #[test]

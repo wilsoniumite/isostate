@@ -100,10 +100,10 @@ its own. The trial of 26 November ran one town of 5,000 to 2050 on three
 islands with no run failing; fewer would leave the founding rule's districts
 and the works' table too thin to say anything.
 
-### Their ages, with the people played
+### Their ages
 
-With the people kept by town and age (`people.played`, [played.md](played.md))
-the 5,000 are laid at the same shape as the settled island's people: the
+With the people kept by town and age ([played.md](played.md)) the 5,000 are
+laid at the same shape as the settled island's people: the
 stationary people at a bare living, in which each year of age holds what a
 year's births leave at the hazards of a people living at `people.y_still`
 with nothing known of medicine (`ages::bare_shape`). Those of fifteen and over
@@ -125,6 +125,11 @@ birth"). The shape of a people some years on is not known for any one colony,
 and the stationary shape is the one the game already has: no number is added.
 
 ## What the runs showed
+
+*The runs to "The founders at the stationary shape" were measured under the
+people's older rule, a yearly net rate (git's history keeps it); what the
+colony does with the people kept by age is on [played.md](played.md), "What
+eight islands show".*
 
 Islands 1 to 8, the game's rules with six families, to 2050, with
 `examples/landfall.rs` (a line of JSON a year, maps every 25 years). Three
@@ -187,9 +192,9 @@ What this says:
    people (1.6 million against 1.3 in 2050), and with settlers it has four
    million, with hunger in five to fifteen years of the century after 1900.
    The free-land lift is weighed by the share of hands on the land, which
-   halved it from 2.1 million (the first runs); what is left is a poor,
-   crowded island whose births the transition does not slow, since it reads
-   how well townsfolk live.
+   halved it from 2.1 million (the first runs); what is left was a poor,
+   crowded island whose births the older rule's cut did not slow, since it
+   read how well townsfolk live.
 6. Settlers bring 20 to 28 per cent of the colony's growth to 1850, and stop
    about 1820 to 1850 as the living abroad overtakes the island's.
 7. The ages carry the settlers: the colony's children are 0.42 of its
@@ -229,9 +234,9 @@ on three islands of eight. The colony alone, `--set immigration.enabled=false
 --set abroad.ideas=false`, is the isolated people: its railway in 1889, 12.6
 in grain in 1900, 684k people in 2050. No run failed.
 
-### The founders at the stationary shape, with the people played
+### The founders at the stationary shape
 
-4 December 2026, islands 1 to 8 to 2050, with the people played and the far
+4 December 2026, before the people kept by age were the game's, islands 1 to 8 to 2050, with the people played and the far
 cost on (`--set people.played=true --set people.far_cost=true`), the mean of
 the islands. "Before" is the founders at the settlers' ages; "after" lays them
 at the stationary shape, and reads the settlers' pull like for like
@@ -259,8 +264,8 @@ fifty years, 2.27 per cent a year, now lies a little under the colony's band
 too many in the first ten years. The colony's check meets 14 of its 24 rows
 against 15: the settlers' share of 1750-1770 comes into its band, and births
 less deaths of 1751-1800 (2.27) and of 1851-1880 (1.45 against 1.50 at least)
-fall out of theirs. The settled island, with the people played, is the same
-to the last digit in all 746,480 values of its yearly table and all 41,320 of
+fall out of theirs. The settled island, with the people kept by age, was the
+same to the last digit in all 746,480 values of its yearly table and all 41,320 of
 its facts. No run failed (32 runs).
 
 ## The trap
@@ -603,8 +608,10 @@ arm C runs gave. Not tuned to.
   by 1754; pits at the size of their market (above) end that. They still
   pay the carting and buy the farms' produce whatever their cash, and the
   colony's prices now fall by a fifth or more a year in its first decade.
-- After 1900 a landfall island grows past the settled one in people and
-  stays poorer, with more hunger. That is not history's frontier, which
-  grew rich; it is the island's transition reading how well townsfolk live.
+- After 1900 a landfall island grows past the settled one in people: 2.8
+  million in 2000 against 1.1 million, and 2.7 times it in 2050, where the
+  colony's check asks at most one and a half ([played.md](played.md)). Its
+  births fall with schooling alone, and the colony's schooling passes three
+  years late.
 - One town is a single market for the whole island in 1750; every early
   number above is that market's.

@@ -10,7 +10,7 @@
 //!   abroad: `clamp(y / abroad_now - 1, 0, 1)`, nothing where it is no better,
 //!   full where it is twice as good. `abroad_now` is `abroad` until
 //!   `abroad_from`, growing `abroad_growth` a year after. With the hands
-//!   counted by age from the start (`who_works::from_start`), `y` is read
+//!   counted by age (the people kept by age, `ages::played`), `y` is read
 //!   like for like: the port's baskets a hand times an old country's hands a
 //!   head (`who_works::old_country`).
 //! - **The settlers** are the pull times `ships` a year shared among the ports

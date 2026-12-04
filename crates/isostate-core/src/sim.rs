@@ -86,7 +86,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     // played (docs/rules/played.md): each town's people by single years of age, before the warm-up
     crate::ages::make(&mut st, P, C.start_year);
-    // who works (docs/rules/who-works.md): with the people played, hands counted by age from here
+    // who works (docs/rules/who-works.md): with the people kept by age, hands counted by age from here
     crate::who_works::start(&mut st, P, C.start_year - P.warmup_years);
 
     // cells

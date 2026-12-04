@@ -28,12 +28,12 @@ use super::{Cohorts, GROUPS, SCHOOLED_AT};
 pub const MOTHERS: Range<usize> = 15..45;
 
 /// How far living well lifts births at plenty, through earlier and more
-/// marriage: from the people that stood still about 1681 (the bare living,
-/// `R0`) to the 1810s England's GRR rose from slightly over 2.0 to almost 3.0
-/// (2.05 to 2.95, 0.44), and marriage would have carried almost all of it,
-/// births out of wedlock the small rest (nine tenths): 0.9 x 0.44 (Wrigley,
-/// ReFRESH 1, 1985, on Wrigley and Schofield 1981; docs/rules/births.md).
-pub const RISE: f64 = 0.40;
+/// marriage: England's children a woman rose about a third from the 1740s to
+/// the 1810s as the age at marriage fell, and marriage carried about three
+/// quarters of the rise (Wrigley and Schofield 1981; Wrigley, Davies, Oeppen
+/// and Schofield 1997; docs/rules/births.md). Read with the bare living of the
+/// 1740s (people-1's reading, which the game keeps: docs/rules/played.md).
+pub const RISE: f64 = 0.25;
 
 /// Children a woman where limiting births is complete: the middle of the rich
 /// countries' 1.5 to 1.9 from 1975 to 2020 (OECD; the World Bank's high-income
@@ -145,11 +145,10 @@ mod tests {
         let ap = AgesParams::game();
         let h = hazards(&ap, 1.3, 1.3, 0.0, crate::ages::NOTHING);
         let r = r0(&h);
-        // 4.15 on single years; the stationarity test: within the still
-        // people's own children a woman, a GRR of 2.0 to 2.1 at 105 boys to
-        // 100 girls, 4.10 to 4.31 (England about 1681; docs/rules/births.md)
-        assert!((r - 4.15).abs() < 0.01, "{r}");
-        assert!((4.10..=4.31).contains(&r), "{r}");
+        // 3.82 on single years at England's hazards of the 1740s (people-1's
+        // reading; a growing people's own births stood 6 to 13 per cent above
+        // it, docs/rules/played.md, "The bare living")
+        assert!((r - 3.82).abs() < 0.01, "{r}");
         // the stationary people's births by the rule at a bare living are its deaths
         let n = crate::ages::stationary(&h);
         let c = Cohorts::from_groups(1, n.clone(), vec![Carried { school: 2.0 }; n.len()]);

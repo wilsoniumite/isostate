@@ -719,14 +719,14 @@ writes (the monthly CSV, the events and `run.bin`):
 Python written from this page and sharing nothing with `facts.rs`. For seeds
 3 and 7, with and without families, and for a run to 1835, every fact that
 can be had from those files agrees (107 of them for a whole run). The rest
-(`growth_capped_*`, `works_top_1pct_capacity_share`, `works_utilisation` and
-the `area_*`) are worked out a second way in `tests/sweep.rs`, from the yearly
+(`works_top_1pct_capacity_share`, `works_utilisation` and the `area_*`) are
+worked out a second way in `tests/sweep.rs`, from the yearly
 snapshot and the final state of a run to 1790. The facts the mechanisms
 added since (below the table) are in neither check.
 
 | Heading | Facts |
 |---|---|
-| People and towns | `pop_Y`; `growth_capped_years`, the share of years in which most people lived in towns whose growth was held at `growth_cap`, and `growth_capped_people`, the average share of people in such towns; `urban_share_Y`; `towns_Y`; `last_town_founded` |
+| People and towns | `pop_Y`; `urban_share_Y`; `towns_Y`; `last_town_founded` (`growth_capped_years` and `growth_capped_people`, which read the port's yearly rate of increase, went with it on 4 December 2026) |
 | Work and wages | `farm_share_Y` and `industry_share_Y` of employment; `real_wage_Y_vs_1750` and `output_per_head_Y_vs_1750`; `output_per_head_peak_year` |
 | Railways | `rail_first_year`; `rail_km_Y` for 1850, 1870 and 1900; `rail_last_growth_year`, the last year that ended with more line than the year before |
 | Works | `works_Y` standing at the year's end and `works_ex_services_Y`; `works_per_1000_people`; size as built capacity K over the method's K0, for works with something built: `works_size_median`, `_p90`, `_largest`; `works_top_1pct_capacity_share`, the share of all capacity (built and on order, at the year's capital-goods prices) held by the largest hundredth of works; `works_founded`, every works opened from the first year on, sister works included; `works_closed` and their `works_closed_median_life` in years; `works_utilisation`, the mean over works |
@@ -748,7 +748,7 @@ some 280 facts and a sweep under the game's rules some 450. In brief:
 
 | Heading | Facts added by the mechanisms |
 |---|---|
-| People and towns | how fast towns grow (`town_growth_pct_p10`, `_p50`, `_p90`, `town_growth_near_old_cap`), the towns founded late and on what (`late_towns`, `late_towns_coal` and the other kinds, `late_town_people_median`, `_largest`), `emigrants` ([people.md](people.md)) |
+| People and towns | how fast towns grow (`town_growth_pct_p10`, `_p50`, `_p90`), the people kept by age (`ages_births_k_Y`, `ages_deaths_k_Y`, `ages_life_Y`, `ages_children_Y`, the shares by age, `ages_school_Y`, `ages_deaths_pass_births`: [ages.md](ages.md)), who works (`work_share_Y` and by age: [who-works.md](who-works.md)), the far hands and the far cost at 20 path units by good (`far_hands_share_Y`, `far_cost_20_Y` and its parts: [far-cost.md](far-cost.md)), the towns founded late and on what (`late_towns`, `late_towns_coal` and the other kinds, `late_town_people_median`, `_largest`), `emigrants` ([people.md](people.md)) |
 | Work and wages | `mine_share_Y`, `grain_output_Y_vs_1750`, `real_wage_chained_Y_vs_1750`, `real_income_Y` and the budget's shares `budget_NEED_Y` ([engel.md](engel.md)); `baskets_per_head_Y`, `goods_per_head_Y`; `carting_share_of_output_Y` and `carters_share_of_hands_Y` ([carting.md](carting.md)); the island's income account, `income_share_work_Y`, `_works_Y`, `_merchants_Y`, `_land_Y`, `income_pay_share_Y`, `income_ownership_years_Y`, and the books' own checks `books_goods_worst` and `books_income_worst` ([accounts.md](accounts.md)) |
 | Railways | the length every ten years from 1830, how many decades it grew, the towns and traffic it reaches, the price of rails, what the lines cost and earned, how late they ran, and the lines by what they serve (`rail_lines_trunk`, `rail_lines_to_KIND`, `rail_km_share_branches`) ([railways.md](railways.md)) |
 | Land | the workings, by kind, and how much of a cell they hold (`workings_Y`, `workings_KIND_Y`, `workings_share_of_cell_Y`, `workings_most_of_cell_Y`), their hands (`hands_KIND_Y`), output a head and price in wages of stone, clay, ore and coal, and `royalties_share_of_output_Y` ([mines.md](mines.md)) |
@@ -922,8 +922,9 @@ away.
 - **carting**: the carting bill takes hands out of each town's labour supply,
   so cheaper carriage frees people for other work. [carting.md](carting.md),
   `carting.enabled`.
-- **people**: births and deaths that answer to income, crowding and dearth;
-  towns founded all century where a market would save the most carting; and
+- **people**: births and deaths that answer to income, schooling, crowding and
+  dearth, on each town's people kept by single years of age; towns founded all
+  century where a market would save the most carting; and
   households that go with their cells when a market's area changes, taking
   their wage and their prices with them. [people.md](people.md),
   `people.enabled`.
@@ -942,27 +943,27 @@ away.
   each land square than in its town, every good the square does not yield
   carted out to it and services, building work and care gone for at the wage;
   a hand there does `1/(1 + c)` of a hand's work in the hiring, the land's bids,
-  the wild's and the pits', and the frontier's free land is weighed by it in
-  place of a radius. Off. In the colony it is too small to shape the band; after
-  1900 it is large close to the towns, since the core knows nothing of the motor
-  car. [far-cost.md](far-cost.md), `people.far_cost`.
-- **the people kept by town and age**: each town's people held by single
-  years of age, made before the warm-up (a stationary people at a bare
-  living on the settled island, the settlers at their ages at landfall),
-  dying by hazards re-read from a life table, and every flow (sailings,
+  the wild's and the pits', and the frontier's free land is weighed by it. The
+  journey goes at the motor's speed as far as the motor has spread. On since
+  4 December 2026; it may be thrown in a running island. [far-cost.md](far-cost.md),
+  `people.far_cost`.
+- **the people kept by town and age**: wherever the people are on, each
+  town's people held by single years of age, made before the warm-up (the
+  stationary people at a bare living, on both starts), dying by hazards read
+  from a life table of England in the 1740s, and every flow (sailings,
   settlers, migrants, districts, students, an edit by hand) run on the rows;
-  a town's people are the rows' sum. Off, and fixed at the start.
-  [played.md](played.md), `people.played`. Beneath it, **births by cohort**:
-  the women of 15 to 44 have children at the rate that replaces a people at a
-  bare living, raised by income and free land and cut as each cohort's own
-  schooling passes 3 to 9 years; the families' schooling rises on a line in the
-  log of income, never below the parents'. [births.md](births.md),
-  `people.school_cut` (on, acting only while played). And **medicine as
-  three ideas**: the germ theory, antibiotics and modern medicine, laid in the
-  content only while played, found on glass, chemicals and electrical goods
-  made and spread as every idea is; each town's hazards read what it knows of
-  them in place of the calendar's waves. [medicine.md](medicine.md),
-  `people.medicine` (on, acting only while played; off, the calendar's).
+  a town's people are the rows' sum, and its hands are counted on them
+  (**who works**, below). [played.md](played.md), [ages.md](ages.md), under
+  `people.enabled`. With it, **births by cohort**: the women of 15 to 44 have
+  children at the rate that replaces a people at a bare living, raised by
+  income and free land and cut as each cohort's own schooling passes 3 to 9
+  years; the families' schooling rises on a line in the log of income, never
+  below the parents'. [births.md](births.md), `people.school_cut`. And
+  **medicine as three ideas**: the germ theory, antibiotics and modern
+  medicine, found on glass, chemicals and electrical goods made and spread as
+  every idea is; each town's hazards read what it knows of them.
+  [medicine.md](medicine.md), `people.medicine`. Each of the three switches may
+  be thrown in a running island.
 - **towns**: town ground that is kept. A town keeps the cells it builds on and
   grows outward from them along its roads, taking in the works beside it, so
   the island's town ground is some five times as wide in 1900 as in 1750 and
@@ -1056,11 +1057,6 @@ away.
   island can be run on to 2050 with no price held at a bound fixed in 1750's
   money. It does not make the island live well after 1900.
   [longrun.md](longrun.md), `longrun.enabled`.
-- **fewer children as towns live better**: each town's income term is cut
-  as its townsfolk come to live well (a generation behind), and crowding
-  costs fewer lives as drains come with income. It slows the people on an
-  island that stops growing richer, and does not level them off.
-  [transition.md](transition.md), `transition.enabled`.
 - **owners**: whoever put money into a works no family owns holds a share of
   it and is paid by it, so the landlords, who put up part of every works the
   town's pool pays for, are paid their part of its dividends and of its cash
@@ -1130,13 +1126,6 @@ away.
   room is wanted less than in proportion as it dears, so a city's burden can
   rise. Three switches, all on. [city.md](city.md), `city.follow_jobs`,
   `city.gather`, `city.dear_room`.
-- **ages** (watches only): each town's people in seventeen five-year groups
-  that sum to its played people at every year's end, with deaths by age from
-  food and a stand-in for medicine, births the remainder, movers drawn three
-  times as heavily from 15 to 34, and each cohort's years of school carried
-  with it; births and deaths a thousand, life at birth and the shares by age
-  as series and facts, and a pyramid in the viewer's island charts.
-  [ages.md](ages.md), `ages.watch`.
 - **state** (acts only from 1901 on the default book): a treasury in the money's total and the books, a
   rate on pay set each year so that the budget balances with two months of spending in hand, schools whose
   teachers the treasury hires from each town's hands, and a pension of a share of the wage over an age, under
@@ -1156,10 +1145,11 @@ away.
   Since 26 November 2026 the lorries are paid for out of a till each town's carting is paid into, never
   beyond it, so that no town's households pay for lorries with money they do not have (`lorry.till`).
   [lorry.md](lorry.md), `tasks.lorry`, `lorry.roads`, `lorry.keep`, `lorry.till`.
-- **who works** (acts only from 1901, coming in over ten years): a town's hands are counted from its
-  people by age, not half of them, so that children at school, the university's students and the old a
-  pension reaches are out of work; the working ages' rate is fitted so that the count is the half in 1900.
-  The island's share in work falls to 0.42 by 2050. [who-works.md](who-works.md), `who_works.enabled`.
+- **who works** (from 1750, wherever the people are kept by age): a town's hands are counted from its
+  people by age, so that children, those at school, the university's students and the old a pension
+  reaches are out of work. The island's share in work is 0.47 through the first century and 0.41 in 2050.
+  With the people off, a town's hands are an old country's share of its people, about one in two.
+  [who-works.md](who-works.md).
 - **pace** (acts only from 1901; on since its check of 26 November 2026): a works asks each
   month for a twelfth of the plant still to come and not a quarter, so that it comes in over a
   year on the mean, which takes three tenths off timber's swing and nearly half off bricks'
@@ -1216,8 +1206,8 @@ away.
 the settled island under both sets of rules, and landfall, one town of 5,000 at a harbour in a corner,
 where `--start landfall` asks for it ([landfall.md](landfall.md), `start.landfall`). These come with it:
 
-- **frontier**: a town's births less deaths rise by up to 1.8 points a year where the land within 40 km
-  of it is free and its hands work the land, and a district whose land is half free may be made a town
+- **frontier**: a town's births rise by up to two fifths where the land of its market is free, weighed by
+  the far cost, and its hands work the land, and a district whose land is half free may be made a town
   at 500 people; land once taken stays taken, so a farm the machines empty is not free again, and only
   land gone back to the wild is forgotten, in a generation. [frontier.md](frontier.md),
   `frontier.enabled`, `frontier.hamlets`, `frontier.claimed`.
@@ -1239,7 +1229,7 @@ where `--start landfall` asks for it ([landfall.md](landfall.md), `start.landfal
   `prices.spoils_unkept`.
 
 **The years in the rules.** Every rule above that acts only from a year of the calendar has that year as a
-setting at the year it was (`ground.from`, `who_works.from`, `haulage.wear_from` and the rest), with the two
+setting at the year it was (`ground.from`, `haulage.wear_from` and the rest), with the two
 that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).

@@ -64,10 +64,15 @@
 # move): every hash moves, since the game's default run is now main's run with
 # people.played and people.far_cost on, which it equals in the record on
 # islands 1-8 from both starts to 2050
-1750-1900 economy  0x150c9328abfe8874
-1750-1900 books    0x090bd096627b4fe5
-1750-1900 news     0xa7769c47f37df7cd
-1901-2050 economy  0x0adda6577f967edd
-1901-2050 books    0x9d11c54fadcfcfa2
-1901-2050 news     0xd905ca83b5340486
-1901-2050 run.bin  0x00622ae73d9b2f68
+# Taken: S6 commit 2, 4 December 2026: the numbers chosen again with their
+# sources (the bare living read at England in the 1740s, births::RISE 0.25,
+# who_works.working 0.70), schooling read from one line, and two new series
+# and their facts (far_hands_share, the far cost at 20 path units by good, the
+# first year deaths pass births)
+1750-1900 economy  0xf42b86092a321349
+1750-1900 books    0x0369b3d84e01be5d
+1750-1900 news     0xcd6c577214046032
+1901-2050 economy  0x6e5b5c3565ecbcd9
+1901-2050 books    0x26abb2f778f64a06
+1901-2050 news     0x7d57bd5e971125a4
+1901-2050 run.bin  0x5922619c521c778d

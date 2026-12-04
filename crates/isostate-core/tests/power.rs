@@ -108,8 +108,10 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// Taken again on 4 December 2026 when the people came to be kept by town and
 /// age in the game's rules (night/g-people-s6): the older rule of people, under
 /// which it was taken, went then, and cannot be turned back on here. So since
-/// then this holds stage 1's island under today's people, not stage 1's.
-const STAGE_ONE_1900: &str = "4c935adfbb709323";
+/// then this holds stage 1's island under today's people, not stage 1's. Taken
+/// again the same day for the numbers the people were chosen again with (S6,
+/// commit 2).
+const STAGE_ONE_1900: &str = "61e4ef27e6482e81";
 
 #[test]
 fn at_stage_one_the_island_is_the_island_as_it_was() {

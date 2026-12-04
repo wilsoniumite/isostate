@@ -60,7 +60,8 @@ fn every_year_is_a_setting_at_its_old_value() {
 /// and `highways.trunk_from` set past the run), every month to the bit; at
 /// the find both begin. Island 7, settled, under the game's rules with six
 /// families, played until a year after the find, read from the run itself
-/// (1908 on 3 December 2026). Against `main` itself the months before the
+/// (1908 on 3 December 2026; in the 1940s since the people are kept by age on
+/// the 1740s' bare living, 4 December 2026, whose first century grows slower). Against `main` itself the months before the
 /// find cannot all agree: `main` keeps made roads from 1901, and the motor
 /// vehicle is not found before 1905 (docs/rules/years.md, "Begun with the
 /// motor vehicle"). Played under every rule `default_params` has on; its case
@@ -71,7 +72,7 @@ fn every_year_is_a_setting_at_its_old_value() {
 fn the_motor_switch_reads_nothing_before_the_find() {
     let play = |motor: bool| {
         let mut P = save::params(Rules::Game, 7, 6);
-        P.end_year = Some(1940);
+        P.end_year = Some(1970);
         (P.lorry.keep, P.highways.trunk, P.tasks.lorry, P.state.enabled) = (true, true, true, true);
         if motor {
             P.lorry.from_motor = true;
@@ -81,7 +82,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         let mut s = sim::start(&P, Rules::Game.content());
         let mut found = None;
         let mut keeping = Vec::new();
-        while s.year <= 1940 && found.is_none_or(|y| s.year <= y + 1) {
+        while s.year <= 1970 && found.is_none_or(|y| s.year <= y + 1) {
             let year = s.year;
             sim::run_year(&mut s).expect("money is conserved every month");
             keeping.push((year, lorry::keeping(&s.st, &s.content, &s.params, year)));
@@ -96,7 +97,7 @@ fn the_motor_switch_reads_nothing_before_the_find() {
         let b = sc.spawn(|| play(false));
         (a.join().unwrap(), b.join().unwrap())
     });
-    let found = found.expect("the motor vehicle is found on island 7 by 1940");
+    let found = found.expect("the motor vehicle is found on island 7 by 1970");
     assert_eq!(Some(found), found_off, "the find is the same island's");
     // made roads are kept from the find, and not before it
     assert!(keeping.iter().all(|&(y, k)| k == (y >= found)), "{keeping:?}");

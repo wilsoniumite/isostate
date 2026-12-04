@@ -9,7 +9,8 @@
 //! - **Children** under ten do not work. Of those aged ten to fourteen, those
 //!   still at school do not work, and the rest work at `child`. A child is at
 //!   school from five for the years its town gives it: what the families'
-//!   income buys (`ages::school_years`) or what the treasury pays for this year
+//!   income buys (`ages::births::school_line`, the one line a cohort's schooling
+//!   is read on) or what the treasury pays for this year
 //!   (`purse`), whichever is more.
 //! - **The working ages**, fifteen to 64, work at `working`, less those still
 //!   at school past fifteen and the university's students.
@@ -57,7 +58,7 @@ pub struct WhoWorksParams {
 impl Default for WhoWorksParams {
     /// The game's (docs/rules/who-works.md, "Its numbers").
     fn default() -> WhoWorksParams {
-        WhoWorksParams { child: 0.25, working: 0.705, old: 0.55, pensioned: 0.08 }
+        WhoWorksParams { child: 0.25, working: 0.70, old: 0.55, pensioned: 0.08 }
     }
 }
 
@@ -221,7 +222,7 @@ pub fn old_country(P: &Params) -> f64 {
     let shape = crate::ages::bare_shape(P);
     let n = shape.len();
     let row = crate::ages::Cohorts::from_groups(1, shape, vec![crate::ages::Carried::default(); n]).row();
-    let c = count(&P.who_works, &row, crate::ages::school_years(P.people.y_still), 0.0, 0.0, 0.0);
+    let c = count(&P.who_works, &row, crate::ages::births::school_line(P.people.y_still), 0.0, 0.0, 0.0);
     c.at_work.iter().sum::<f64>() / row.iter().sum::<f64>()
 }
 
@@ -248,7 +249,7 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
         if !(n > 0.0) {
             continue;
         }
-        let years = crate::ages::school_years(st.ages.ybar.get(t).copied().unwrap_or(0.0)).max(level);
+        let years = crate::ages::births::school_line(st.ages.ybar.get(t).copied().unwrap_or(0.0)).max(level);
         let students = crate::university::living(st, P, t);
         let c = count(wp, &r, years, students, pension_age, reach);
         let work: f64 = c.at_work.iter().sum();

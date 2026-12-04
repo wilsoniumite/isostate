@@ -121,6 +121,21 @@ fn the_reading(start: &str) {
         assert!((sum - want).abs() <= 1e-9 * want.max(1.0), "{start}: square {c}: parts {sum} for c {want}");
         assert_eq!(far::at(st, C, P, c, &y).to_bits(), want.to_bits());
     }
+
+    // the facts: the far cost at 20 path units, taken apart by good, sums to its
+    // mean; the far hands' share is a share, and none of the switch off
+    let y = st.far.year;
+    let r = sim::finish(on.clone());
+    let facts = far::facts(&r);
+    let get = |n: &str| facts.iter().find(|f| f.0 == n).map(|f| f.2);
+    let c20 = get(&format!("far_cost_20_{y}")).unwrap_or_else(|| panic!("{start}: no far_cost_20_{y}"));
+    let parts: f64 = facts.iter().filter(|f| f.0 != format!("far_cost_20_{y}")).map(|f| f.2).sum();
+    assert!(c20 > 0.0 && (parts - c20).abs() <= 1e-9 * c20.max(1.0), "{start}: parts {parts} for {c20}");
+    let k = r.state.series.index["far_hands_share"];
+    let xs = &r.state.series.data[k];
+    assert!(xs.iter().all(|&x| (0.0..=1.0).contains(&x)), "{start}: far hands' share out of bounds");
+    let off = sim::finish(off);
+    assert!(far::facts(&off).is_empty() && !off.state.series.index.contains_key("far_hands_share"));
 }
 
 #[test]

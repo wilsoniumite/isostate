@@ -24,4 +24,4 @@ baskets a head,
 is how far they have come, and a crowded town's toll is `1 - S` of what it
 was. The two numbers are now the people's (`people.clean_from`, 4 baskets a
 head; `people.clean_span`, 6) and the toll is read on every town's rows
-([played.md](played.md), "Deaths").
+([played.md](played.md), "What it does").

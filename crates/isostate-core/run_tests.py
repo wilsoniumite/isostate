@@ -207,7 +207,8 @@ QUICK_SKIPS = [
     'the_facts',
     'the_freight_waits_for_its_year',
 
-    # lorry (its island_7_to_1935 shares tending's name, below)
+    # lorry
+    'island_7_to_1955',
     'the_hauliers_till_island_7_to_2050',
 
     # machines
@@ -314,7 +315,7 @@ QUICK_SKIPS = [
     # tasks
     'computing_off_is_off_and_on_stays_in_reach',
     'island_7_to_1925',
-    'island_7_to_1925_on_the_land',
+    'island_7_to_1945_on_the_land',
     'machines_work_once_they_stand',
     'models_off_is_off_and_held_from_the_first_month',
     'no_station_no_drive',

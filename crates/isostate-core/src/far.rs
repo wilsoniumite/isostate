@@ -593,3 +593,74 @@ pub fn parts(st: &State, C: &Content, P: &Params, cell: usize, y: &[bool]) -> (V
     }
     (out, remix)
 }
+
+/// The path units beyond which a land hand is far from its market, and about
+/// which the far cost is read by good in the facts: 20.
+pub const FAR: f64 = 20.0;
+
+/// The rule's series while the switch is on: the share of the land's hands
+/// (each square's hands of the month, town ground left out) working beyond
+/// `FAR` path units of their market.
+pub fn add_series(reg: &mut crate::observer::Series, P: &Params, n_months: usize) {
+    if P.people.far_cost {
+        reg.add("far_hands_share", "Land hands beyond 20 path units of their market", "people", "share", n_months);
+    }
+}
+
+/// The month's figure (`observer::record_month`): nothing in a run begun with
+/// the switch off, which made no series for it.
+pub fn record_month(st: &State, P: &Params, s: &mut crate::observer::Series, t: usize) {
+    if !P.people.far_cost || !s.index.contains_key("far_hands_share") {
+        return;
+    }
+    let (mut all, mut far) = (0.0, 0.0);
+    for c in 0..st.N {
+        if !reckoned(st, c) || st.urban[c] {
+            continue;
+        }
+        let h = st.cell_labor.get(c).copied().unwrap_or(0.0);
+        all += h;
+        if st.dcatch[c] > FAR {
+            far += h;
+        }
+    }
+    s.set("far_hands_share", t, if all > 0.0 { far / all } else { 0.0 });
+}
+
+/// The facts of the year `c` was last reckoned at (`facts::facts`), while the
+/// switch is on: `c` on the land squares 18 to 22 path units from their market
+/// (town ground left out), the plain mean over the squares, as
+/// `far_cost_20_Y`; and taken apart (`parts`, each square's own yields) into
+/// the re-mix, `far_cost_20_remix_Y`, and the carting of each good,
+/// `far_cost_20_<good>_Y`. Nothing where no such square is worked.
+pub fn facts(r: &crate::sim::RunResult) -> Vec<(String, crate::facts::Kind, f64)> {
+    let (st, C, P) = (&r.state, &r.content, &r.params);
+    let mut out = Vec::new();
+    if !P.people.far_cost || st.far.c.len() != st.N || st.far.unit.rows == 0 {
+        return out;
+    }
+    let y = st.far.year;
+    let (mut n, mut c_sum, mut remix_sum) = (0usize, 0.0, 0.0);
+    let mut by_good = vec![0.0; C.G];
+    for cell in 0..st.N {
+        if !reckoned(st, cell) || st.urban[cell] || (st.dcatch[cell] - FAR).abs() > 2.0 {
+            continue;
+        }
+        let (carts, remix) = parts(st, C, P, cell, &yields(st, C, cell));
+        n += 1;
+        c_sum += st.far.c[cell];
+        remix_sum += remix;
+        by_good.iter_mut().zip(&carts).for_each(|(a, v)| *a += v);
+    }
+    if n == 0 {
+        return out;
+    }
+    let k = n as f64;
+    use crate::facts::Kind::Real;
+    out.push((format!("far_cost_20_{y}"), Real, c_sum / k));
+    out.push((format!("far_cost_20_remix_{y}"), Real, remix_sum / k));
+    for (g, v) in by_good.iter().enumerate() {
+        out.push((format!("far_cost_20_{}_{y}", C.good_name[g]), Real, v / k));
+    }
+    out
+}

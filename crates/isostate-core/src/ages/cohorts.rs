@@ -221,12 +221,6 @@ impl Cohorts {
         self.with(self.people.iter().map(|v| v * k).collect())
     }
 
-    /// One in all: every group over all the people (nobody if there is nobody).
-    pub fn per_head(&self) -> Cohorts {
-        let all = self.people();
-        self.with(if all > 0.0 { self.people.iter().map(|v| v / all).collect() } else { vec![0.0; self.groups()] })
-    }
-
     /// The same shape held to `n` people (nobody if there is nobody to shape it).
     pub fn held_to(&self, n: f64) -> Cohorts {
         let all = self.people();
