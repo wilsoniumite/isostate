@@ -164,9 +164,11 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     }
     // the carting bill over output, and carters over all hands
     let warm = P.warmup_years.max(0) as usize;
+    // all hands: half the people, or the hands counted by age from the start (who works)
+    let all_hands = |y: i64| if crate::who_works::from_start(P) { at("work_hands", y) } else { P.participation * at("pop", y) };
     for &y in &marks {
         let (bill, hands) = match st.cart_years.get(warm + (y - y0) as usize) {
-            Some(&(bill, carters)) => (bill / (12.0 * at("gdp_nom", y)), carters / 12.0 / (P.participation * at("pop", y))),
+            Some(&(bill, carters)) => (bill / (12.0 * at("gdp_nom", y)), carters / 12.0 / all_hands(y)),
             None => (f64::NAN, f64::NAN),
         };
         out.push((format!("carting_share_of_output_{y}"), Kind::Share, bill));
