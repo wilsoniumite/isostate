@@ -48,6 +48,11 @@ fn the_rows_make_the_people_to_1900(start: &str) {
     assert!(island > 0.0 && st.ages.drift == 0.0, "{start}: {island} people, drift {}", st.ages.drift);
     // the year's figures are kept as the watcher keeps them, one a year
     assert_eq!(st.ages.years.len(), 151);
+    // every age holds people from the first year on both starts, so life at birth is read in
+    // every year, and is a life (docs/rules/ages.md, "Life at birth")
+    for v in &st.ages.years {
+        assert!(v.groups.iter().all(|&n| n > 0.0) && v.life > 20.0 && v.life < 90.0, "{start}, {}: life {}", v.year, v.life);
+    }
 }
 
 #[test]

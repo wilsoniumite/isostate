@@ -947,7 +947,8 @@ fn figures(st: &mut State, C: &Content, year: i64) {
         births_k: k(sums.births),
         deaths_k: k(sum(&sums.deaths)),
         children: if sums.women > 0.0 { births::MOTHERS.len() as f64 * sums.births / sums.women } else { f64::NAN },
-        life: if before > 0.0 { life_at_birth(&h) } else { f64::NAN },
+        // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/ages.md, "Life at birth")
+        life: if sums.people.iter().all(|&p| p > 0.0) { life_at_birth(&h) } else { f64::NAN },
         under15: share(YOUNG),
         working: share(WORKING),
         over64: share(OLD),
