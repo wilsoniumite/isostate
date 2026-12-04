@@ -566,7 +566,10 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
         return;
     }
     let T = supply.len();
-    let held_part = crate::who_works::students_held(st, P);
+    // who works (docs/rules/who-works.md): counted by age from the start, the
+    // students are out of work already, and none is held
+    let counted = crate::who_works::from_start(P);
+    let held_part = if counted { None } else { crate::who_works::students_held(st, P) };
     let u = &mut st.purse.uni;
     u.staff.resize(T, 0.0);
     u.held.resize(T, 0.0);
@@ -576,6 +579,14 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
         if s <= 0.0 && want <= 0.0 {
             u.staff[t] = 0.0;
             u.held[t] = 0.0;
+            continue;
+        }
+        let most = (HANDS_MOST * supply[t]).max(0.0);
+        if counted {
+            let staff = want.min(most).max(0.0);
+            supply[t] -= staff;
+            u.held[t] = 0.0;
+            u.staff[t] = staff;
             continue;
         }
         // a student would be a hand at the working ages' rate: the island's
@@ -588,7 +599,6 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
             }
             None => P.participation,
         };
-        let most = (HANDS_MOST * supply[t]).max(0.0);
         let held = (s * rate).min(most);
         // who works (docs/rules/who-works.md): the count by age has the students
         // out of work already, so only the part still reckoned as the half is held

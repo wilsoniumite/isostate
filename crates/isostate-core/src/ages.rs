@@ -353,6 +353,10 @@ pub fn make(st: &mut State, P: &Params, year: i64) {
         }
     }
     st.ages.rows = rows;
+    // the income a town's schooling is bought with, from the start (who works
+    // counts the hands on it from the warm-up's first month): a bare living,
+    // the living the rows were made at, until `start` reads the warm-up's
+    st.ages.ybar = vec![y_still; T];
     write_pop(st, P);
 }
 
