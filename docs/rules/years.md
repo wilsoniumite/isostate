@@ -24,7 +24,6 @@ the code held, and both golden tests and the gate's sweeps are what they were.
 | `longrun.freight_from` | 1900 (landfall 1750) | carriage that rides on the cost of living | [longrun.md](longrun.md) |
 | `haulage.handling_from` | 1901 | the railway a layer of its own, a station's charge at each end of a haul | [haulage.md](haulage.md) |
 | `haulage.wear_from` | 1901 | a road worn by its own traffic, not the trains' | [haulage.md](haulage.md) |
-| `who_works.from` | 1901 | hands counted by age, coming in over ten years | [who-works.md](who-works.md) |
 | `lorry.keep_from` | 1901 | a made road or a turnpike kept whatever its traffic | [lorry.md](lorry.md) |
 | `machines.ramp_from` | 1901 | the land machines' ceiling rises a tenth a year (a stand-in) | [machines.md](machines.md) |
 | `highways.trunk_from` | 1909 | the treasury puts trunk roads in hand | [highways.md](highways.md) |
@@ -32,9 +31,13 @@ the code held, and both golden tests and the gate's sweeps are what they were.
 | `tasks.ceiling_from` | 1950 | the ceiling on yield, read only while `tasks.yield_cap` is set (never, under either set of rules) | [tasks.md](tasks.md) |
 
 The first six were settings already; the rest were constants in the code, which stay as the defaults' values
-(`haulage::FROM`, `who_works::FROM`, `lorry::KEEP_FROM`, `machines::RAMP_FROM`, `highways::TRUNK_FROM`,
+(`haulage::FROM`, `lorry::KEEP_FROM`, `machines::RAMP_FROM`, `highways::TRUNK_FROM`,
 `purse::book::FROM`, `tasks::CEILING_FROM`). Each takes `--set NAME=YEAR` in a sweep or the laboratory, and the
 Rules tab lists it with its rule. `tests/years.rs` holds every default and that each name sets its year alone.
+
+A thirteenth gate, `who_works.from` (1901, hands counted by age, coming in over ten years), went on 4 December
+2026 with the people kept by town and age: the hands are counted by age from the first month of 1750
+([who-works.md](who-works.md), [played.md](played.md)).
 
 The ceiling on yield's year is not a gate on a cause: it is the ceiling's own measure, the best years before it,
 and the ceiling is a tool for sweeps that no set of rules turns on. It stays a year.
@@ -42,9 +45,9 @@ and the ceiling is a tool for sweeps that no set of rules turns on. It stays a y
 Years that are not gates, and stay as they are: the years the facts are read at (`facts.rs`, the standing
 check, every rule's `facts`); the watchers' own (`pay::FROM`, the reckoning of pay by class, which writes series
 only; `longrun::BOUND_FROM`, which counts prices at a bound); and the schedules by the calendar, which are
-progress on a schedule (the clean-out's note 4) and wait for machines that learn: the three waves of medicine
-(`ages::MEDICINE`), history's share at university (`university::book::SHARE`), and the 22 ideas and uses of the
-content that cannot be found before a year (below).
+progress on a schedule (the clean-out's note 4) and wait for machines that learn: history's share at university (`university::book::SHARE`), and the 22 ideas and uses of the
+content that cannot be found before a year (below). The three waves of medicine on the calendar (`ages::MEDICINE`)
+were one of these until 4 December 2026; medicine is now three ideas the island finds ([medicine.md](medicine.md)).
 
 ## The idle years, taken out
 
@@ -131,7 +134,7 @@ starts (16 runs an arm), set against the control (the game as it is) and read wi
 | `trunk_from` | 3 runs of 16 (1793 to 1849) | 0 / 0 | 0 / 0 | 18 / 12 | 14 | nothing: the treasury has no budget for works before its first act | cheap: nearly idle |
 | `lorry.keep_from` | 1750 to 1757 | 5 / 5 | 0 / 0 | 19 / 13 | 14 | made roads in 1900 2,580 against 2,886 (settled) | cheap |
 | `pace.from` | 1750 | 3 / 2 | 1 / 1 | 19 / 13 | 13 | towns in 1900 18.6 against 21.6; linked wage 1900 to 1970 1.58 against 1.41 per cent a year (settled) | cheap |
-| `who_works.from` | 1751 | 3 / 21 | 0 / 1 | 17 / 12 | 16 | towns in 1900 19.1 against 21.6 (settled); the colony's check up two | cheap |
+| `who_works.from` (gone since 4 December: counted from 1750) | 1751 | 3 / 21 | 0 / 1 | 17 / 12 | 16 | towns in 1900 19.1 against 21.6 (settled); the colony's check up two | cheap |
 | `haulage.handling_from` | with the first railway, 1815 to 1850 | 26 / 20 | 1 / 0 | 18 / 13 | 15 | towns in 1900 24.6 against 21.6; years of hunger after 1900 1.0 against 0.4 (settled) | cheap enough; its hunger to be read |
 | `haulage.wear_from` | 1751 to 1755 | 34 / 39 | 0 / 2 | 19 / 13 | 15 | landfall: the first railway and its km in 1900 leave the spread; years of hunger to 1900 0.8 against 0.1 | cheap enough; its hunger to be read |
 | `state.book_from` | 1751 | 75 / 86 | 2 / 2 | 18 / 14 | 17 | people 2050 over 1900 2.09 against 1.82 (settled); the colony's best arm | middling; it is the politics to come, and stays a book |
@@ -143,7 +146,8 @@ starts (16 runs an arm), set against the control (the game as it is) and read wi
 
 **Cheap** (no run fails, none or one of the twelve leaves the spread, a few tens of facts apart at most): the
 trunk roads' year, made roads kept, the pace of building, who works by age, and the railway's handling and a
-road's own wear, the last two with a little more hunger on some islands to read first. These are the gates of
+road's own wear, the last two with a little more hunger on some islands to read first. (Who works by age went
+back to 1750 with the people kept by age on 4 December 2026, and its setting with it.) These are the gates of
 move A that can go back to 1750 as they stand. **Middling**: the state's book, which lifts the colony's check
 most of any arm (17 of 24) and stays a book by the study's word. **Need a cause**: the ramp (a stand-in), the
 city, the lean, the ground and the freight, each moving a hundred facts or more on one start, or the wage in

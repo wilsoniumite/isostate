@@ -8,6 +8,8 @@ isostate-core ablate --out DIR --page docs/core.md
 
 This one was made by `isostate-core ablate --out DIR --page docs/core.md --quiet`.
 
+*A note by hand, 4 December 2026: the table was taken on 20 November 2026 under the people's older rules, and its rows still name switches that went with them on 4 December 2026 (`transition.enabled` and others: the gauge's "Gone", below); it has not been played again since.*
+
 Every rule the game switches on is turned off from 1750, one at a time, and the island is played again: islands 1, 2, 3, 4, 5, 6, 7, 8 under the game's rules with 6 families, 1750 to 2050. Each such arm is set against the control, the islands as they are, island by island. 792 runs were played, 0 failed.
 
 Of the 45 rules asked, 9 hold up the century, 23 shape the island, 13 are idle, 0 are leaned on.

@@ -319,8 +319,9 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 
 /// As [`lay`], with the ideas of medicine (an entry with a `medicine` line,
 /// docs/rules/medicine.md) laid too where `cures` says so: while the people
-/// are played. Without them the content is the content as it was, so that
-/// with the people not played nothing a run makes moves.
+/// are kept by age (`people.enabled`). Without them the content is the content
+/// without the ideas of medicine, so that with the game's people off nothing a
+/// run makes reads them.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
     if stage == 0 {
         return Ok(base.clone());

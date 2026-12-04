@@ -67,8 +67,8 @@ fn the_people_are_the_rows_sum_every_year_to_1900_from_landfall() {
 #[test]
 fn the_rows_are_made_before_the_warm_up() {
     // made where the people are first set: a stationary people at a bare
-    // living on both starts (docs/rules/landfall.md, "Their ages, with the
-    // people played"), landfall's carrying the schooling a living abroad buys
+    // living on both starts (docs/rules/landfall.md, "Their ages"),
+    // landfall's carrying the schooling a living abroad buys
     let mut P = params("settled", true, 1750);
     let (st, _) = sim::init_state(&P, &default_content());
     assert_eq!(st.ages.len(), st.T_max);

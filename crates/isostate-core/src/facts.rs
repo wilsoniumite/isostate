@@ -297,9 +297,8 @@ pub struct MonthNotes {
     pub wage_wild: usize,
     /// The greatest a town's wage ever was against the middle town's.
     pub wage_greatest_vs_middle: f64,
-    /// Town-months with more at work than the town's people of working age
-    /// (`month_stats.employment` over `participation` times the people, as
-    /// `examples/overhire.rs` counts them).
+    /// Town-months with more at work than the town's people in work
+    /// (`month_stats.employment` over `who_works::hands`).
     pub more_at_work_than_people: usize,
     /// Town-months from February to December with a wage the month before, and of
     /// them those whose wage moved by half or more (`carting.adjust`).

@@ -1760,8 +1760,8 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 
 # ====================================================================================================
 # Stage 6, medicine (docs/rules/medicine.md): three ideas, not works. Laid only while the people are
-# played (`people.played`; `tree::content` lays an entry with a `medicine` line only then), so that with
-# the people not played the content is the content as it was. Sought only while `people.medicine` is on,
+# kept by age (`people.enabled`; `tree::content` lays an entry with a `medicine` line only then), so that
+# with the game's people off the content is the content without them. Sought only while `people.medicine` is on,
 # each with draws of its own (`rng::idea_stream`), so that every other idea is found when it was. Known in
 # a town as an invention is; a town's yearly hazard of death of children, the working ages and the old is
 # lowered by `exp(-medicine x know x food)` (`ages::hazards`), so a poor town gains less of it.
@@ -1770,7 +1770,7 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # island's expected year of finding under the tree's hazard is the idea's aim (`target`). The aims are
 # dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are read as one
 # chain of life tables (docs/rules/medicine.md): each the log of the ratio of a broad group's hazard in one
-# table to the next, read as `READ_FOOD` is, from Farr's healthy districts (West at life 49, the fed table)
+# table to the next, read as `ages.food` is, from Farr's healthy districts (West at life 49, the fed table)
 # to England and Wales 1930-32, 1950-52 and 2017-19 (the ONS's 2022-based period tables, both sexes).
 # ====================================================================================================
 

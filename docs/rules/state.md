@@ -87,18 +87,19 @@ facts show them.
 **The years of school a cohort gets** are those the treasury paid for while it was at school: the cohort that
 turns fifteen this year had a year at each age from five to fourteen, each counted as far as that year's
 programme reached it (`purse::cohort_years`, from the last ten years' reach), and the years after fifteen at
-this year's reach. Where its families bought more (`ages::school_years`, the stand-in of two to five years by
-the town's income) it keeps that. So a law brought in this year gives this year's fifteen-year-olds nothing
+this year's reach. Where its families bought more (`births::school_line`, a line in the log of the town's last
+ten years' income with no cap: 2 years at 3 baskets a head, 5 at 8, [births.md](births.md)) it keeps that. So a law brought in this year gives this year's fifteen-year-olds nothing
 more; it reaches the working ages as its cohorts grow up.
 
 **Pensions.** Each person over the pension's age is paid a share of their town's wage each month, into the
 household purse of the town they live in. The pensioners are counted from the ages' rows.
 
-**What they cost in work** (since 25 November 2026, [who-works.md](who-works.md)). From 1901 a town's hands are
-counted by age (`who_works.enabled`): a child at school, a student at the university and a person the pension
-reaches are out of work. So the three programmes cost the island hands as well as money: on islands 1 to 16 in
-2050 school takes 31,400 hands, the university 16,700 and the pension 109,600, of 502,000 in work, and the rate
-on pay that balances the budget on the fewer workers is 0.164 where it was 0.142.
+**What they cost in work** (since 25 November 2026, [who-works.md](who-works.md)). A town's hands are counted by
+age, from the first month of 1750 since 4 December 2026: a child at school, a student at the university and a
+person the pension reaches are out of work. So the three programmes cost the island hands as well as money.
+Measured on 25 November 2026, when the count came in only from 1901 under the people's older rules, on islands 1
+to 16 in 2050 school took 31,400 hands, the university 16,700 and the pension 109,600, of 502,000 in work, and
+the rate on pay that balanced the budget on the fewer workers was 0.164 where it had been 0.142.
 
 **The book the game runs.** The acts the island meets by itself, the design's default book for these two
 programmes and no others. Each is checked at the end of every year from 1900 (`state.book_from`, a setting

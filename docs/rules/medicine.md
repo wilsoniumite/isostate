@@ -48,24 +48,26 @@ people was seen.
 ## How far each lowers the hazards
 
 The hazard of each broad group (children, the working ages, the old) at a bare
-living with nothing known of medicine is `ages::READ_HAZARD`, and food and
-medicine lower it:
+living with nothing known of medicine is the setting `ages.hazard`, and food
+and medicine lower it (`ages.food` is how far full food lowers it, both read
+from life tables on [played.md](played.md), "The bare living"):
 
 ```
-hazard_g = READ_HAZARD_g x exp(-(READ_FOOD_g + sum over ideas of strength_g x know)  x food)
+hazard_g = hazard_g x exp(-(food_g + sum over ideas of strength_g x know)  x fed)
            + crowding's toll_g
 ```
 
 `know` is how much the town knows of the idea, 0 to 1 (`State::know`, as the
-tree spreads it), and `food` is the town's food from nought at a bare living to
-one at six times it, as before: a town reaches an idea as far as its food is
-full, so a poor town gains less of it. That is the calendar's form with the
-year's knowledge put in the town's; the food term is kept as it was.
+tree spreads it), and `fed` is the town's food from nought at a bare living to
+one at six times it (`ages.food_full`): a town reaches an idea as far as its
+food is full, so a poor town gains less of it. The form is the one the
+calendar's waves had until this piece, with the town's own knowledge in place
+of the year.
 
 ### The strengths, read as one chain of life tables
 
 Since piece "the hazards read again" (4 December 2026) the nine strengths are
-read from life tables, as `READ_FOOD` is, and not from the calendar. Each idea's
+read from life tables, as `ages.food` is, and not from the calendar. Each idea's
 strength in a group is the log of the ratio of that group's hazard in one table
 to its hazard in the next, so that a fed town that knows an idea whole dies as
 the later table's people did. The tables form one chain, and each idea takes
@@ -73,7 +75,7 @@ the fall from where the one before left off:
 
 | link | from | to | life at birth, from and to |
 |---|---|---|---|
-| the base | | Farr's healthy districts of England and Wales, 1849 to 1853: the fed table already in the game, `READ_FOOD`'s top (Coale and Demeny's West, both sexes, at life 49; [played.md](played.md)) | 49.0 |
+| the base | | Farr's healthy districts of England and Wales, 1849 to 1853: the fed table already in the game, `ages.food`'s top (Coale and Demeny's West, both sexes, at life 49; [played.md](played.md)) | 49.0 |
 | vaccines and the germ theory | the base | England and Wales, 1930 to 1932, the last English table before the sulfonamides (Prontosil, 1935) | 49.0 to 60.3 |
 | antibiotics | 1930 to 1932 | England and Wales, 1950 to 1952 | 60.3 to 68.5 |
 | modern medicine | 1950 to 1952 | England and Wales, 2017 to 2019, the last three years before 2020 | 68.5 to 81.3 |
@@ -88,7 +90,7 @@ probabilities of dying at each age; both sexes the mean of the men's and the
 women's, as the West tables of both sexes are read. Not the West family: it
 stops at a life of about 77, and it puts the late fall on the wrong ages.
 
-**The reading** is people-1's for `READ_FOOD`. Each table's yearly probability
+**The reading** is people-1's for `ages.food`. Each table's yearly probability
 of dying is taken in the game's seventeen groups (0 to 4, ..., 75 to 79, and 80
 and over, the open group at the table's own life at 80), and each broad
 group's hazard is read so that the table's deaths in that group, in its own
@@ -115,14 +117,17 @@ thousand to about 4). In years of life the old's fall counts for more.
 
 **The steps they give.** At full food, with no crowding, a town that knows
 none, one, two or all three of the ideas lives (single years of age, as the
-rows are played; the constants as rounded):
+rows are played; the game's settings, the 1740s' bare living, as rounded):
 
 | known | life at birth | the table's | the gap |
 |---|---|---|---|
-| none | 48.3 | 49.0 | -0.7 |
-| the germ theory | 59.2 | 60.3 | -1.0 |
-| and antibiotics | 66.7 | 68.5 | -1.8 |
-| and modern medicine | 80.1 | 81.3 | -1.2 |
+| none | 48.4 | 49.0 | -0.6 |
+| the germ theory | 59.3 | 60.3 | -1.0 |
+| and antibiotics | 66.8 | 68.5 | -1.7 |
+| and modern medicine | 80.2 | 81.3 | -1.1 |
+
+(Until 4 December 2026's move these were 48.3, 59.2, 66.7 and 80.1, on England
+about 1681's bare living; the fed table's rounding is all that differs.)
 
 Each step is a year or two under its table, for one reason: `PROFILE` keeps
 one shape of deaths within each broad group, and the tables' shapes change.
@@ -132,7 +137,7 @@ evenly, the same deaths take more years of life.
 
 **Sanitary reform is drains.** The calendar's first wave was "sanitary reform
 and vaccines", and sanitary reform is in the game as crowding's toll, which
-falls as drains and clean water come with income (`transition::drains`, read
+falls as drains and clean water come with income (`peopling::drains`, read
 by `ages::crowd`). The chain does not take it from the first idea: drains act
 on the toll, which only crowded towns pay, and the chain's base is the
 uncrowded people's (Farr's healthy districts), whose deaths drains never
@@ -145,7 +150,7 @@ beside the whole wave before piece S3.
 - **Each idea takes all of a span's fall.** What income, smaller families,
   housing, the health service and every lesser cure did between two tables is
   given to one idea. England's life is then no independent ruler for the
-  steps, as it is not for `READ_FOOD`.
+  steps, as it is not for `ages.food`.
 - **The overshoot of 1880 to 1910 shows plainly.** The germ theory is found
   from 1858 to 1890 and known whole within a generation, so a fed island lives
   as England did in 1931 some decades before England did. That is step 4's to
@@ -157,8 +162,8 @@ beside the whole wave before piece S3.
   small (drains are done by then on every island), so the error is small and
   makes the later links a little weak.
 
-The calendar's waves (`ages::MEDICINE`), which these nine replace, had no
-source: they came in as a stand-in on 20 November 2026 and were reckoned to fit
+The calendar's waves (`ages::MEDICINE`, gone on 4 December 2026), which these
+nine replaced, had no source: they came in as a stand-in on 20 November 2026 and were reckoned to fit
 the game's runs to 1900 and England's rates after. The first idea's row was
 that wave cut by city shares (Cutler and Miller 2005); that reading went with
 this piece, since the cut came off deaths drains never reach.
@@ -338,9 +343,14 @@ isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfa
 
 - **before**: the build before this piece (the calendar's first wave cut, the
   bare living of the 1740s);
-- **the chain**: the strengths above, the old bare living;
+- **the chain**: the strengths above, the 1740s' bare living. It is the
+  game's since the move of the same day (S6), which took it over "both"
+  after both had been played ([played.md](played.md), "Why the 1740s and not
+  a people that stood still"), though the game itself differs from this row
+  by the move's other changes;
 - **the bare living**: England about 1681, the old strengths;
-- **both**: this build.
+- **both**: the build of this piece, England about 1681 with the chain: the
+  reading the game did not take.
 
 64 runs, none failed. With the people not played the gate's two sweeps are
 `main`'s (none of 1,261 facts settled and none of 1,243 at landfall differ).
@@ -379,8 +389,9 @@ The chain alone makes it some three and a half years worse, as it must: the
 germ theory now carries the whole fall from Farr's 49 to the table of 1930-32,
 and an island knows it by about 1890. The lower bare living takes most of that
 back; both together are half a year past before. England lived 45.9 years in
-1900 and the fed island of both lives 54.5. It is step 4's (the chain's costs,
-above).
+1900 and the fed island of both lives 54.5. The game, on the chain's bare
+living, keeps the chain's larger overshoot (played.md gives its life at birth
+56.9 in 1900). It is step 4's (the chain's costs, above).
 
 **After 1950** the chain lifts the late century: life in 2000 is 78.9 under it
 against England's 77.8, and 80.6 in 2050. Under both mends it is lower, 74.1 in

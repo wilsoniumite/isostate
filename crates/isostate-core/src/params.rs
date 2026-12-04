@@ -387,9 +387,9 @@ pub struct Params {
     /// (see docs/rules/city.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub city: crate::city::CityParams,
-    /// The people's ages, reckoned beneath the totals the island plays, with
-    /// schooling carried by cohort (it only watches; see
-    /// docs/rules/ages.md).
+    /// The people's ages: the hazards of a bare living and how far food lowers
+    /// them, read where the people are kept by town and age (see
+    /// docs/rules/ages.md and docs/rules/played.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ages: crate::ages::AgesParams,
     /// The state's purse: a treasury that balances by rule, a rate on pay,
@@ -403,8 +403,8 @@ pub struct Params {
     /// see docs/rules/traffic.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub traffic: crate::traffic::TrafficParams,
-    /// Who works, by age: from 1901 school, the university and the pension take
-    /// hands out of work, where the port's hands are half the people
+    /// Who works, by age: school, the university and the pension take hands
+    /// out of work, counted on the people kept by age from the first month
     /// (see docs/rules/who-works.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub who_works: crate::who_works::WhoWorksParams,
