@@ -1797,7 +1797,25 @@ pub fn wear(p: &Planet) -> Worn {
                 let centre = centres(&grid);
                 let mut z: Vec<f64> = p.height_m.iter().map(|&v| v as f64).collect();
                 let sea: Vec<bool> = z.iter().map(|&v| v <= 0.0).collect();
-                roughen(&grid, &centre, &mut z, &sea, ws, noise.seed());
+                // with deep time the plates' land carries the relief its
+                // rivers wore on 2 km cells; with `Deep::hand_km` only its
+                // broad shape is handed on, and the 500 m wear cuts its own
+                // valleys in it, from the noise as without deep time
+                let seed = noise.seed();
+                let hand = s.deep.on && s.deep.hand_km > 0.0;
+                if hand {
+                    let land: Vec<bool> = sea.iter().map(|&v| !v).collect();
+                    let zf: Vec<f32> = z.iter().map(|&v| v as f32).collect();
+                    let broad = crate::deep::Spread::new(&grid, s.deep.hand_km).within(&grid, &zf, &land);
+                    for c in 0..z.len() {
+                        if land[c] {
+                            z[c] = (broad[c] as f64).max(0.5);
+                        }
+                    }
+                }
+                if !s.deep.on || hand {
+                    roughen(&grid, &centre, &mut z, &sea, ws, seed);
+                }
                 let nn = grid.cells();
                 Level {
                     centre,

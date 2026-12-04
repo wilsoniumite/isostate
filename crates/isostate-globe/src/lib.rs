@@ -344,6 +344,7 @@ impl Settings {
             "deep.leave_fine" => deep.leave_fine,
             "deep.fine_rebound" => deep.fine_rebound,
             "deep.one_climate" => deep.one_climate,
+            "deep.hand_km" => deep.hand_km,
             "deep.water" => deep.water,
             "deep.rock" => deep.rock,
         );

@@ -69,6 +69,10 @@ pub struct Deep {
     /// climate an era rather than two. Off, the past's is run again on the
     /// worn land.
     pub one_climate: bool,
+    /// The 500 m wear starts from the worn land's broad shape alone, the
+    /// mean over this width, km, and roughened as without deep time (0: from
+    /// the worn land as it is, not roughened).
+    pub hand_km: f64,
     /// Part B, off: the sea keeps the water it had at the first stretch,
     /// rather than being set each era so that `land_share` is land.
     pub water: bool,
@@ -94,6 +98,7 @@ impl Default for Deep {
             leave_fine: true,
             fine_rebound: true,
             one_climate: true,
+            hand_km: 6.0,
             water: false,
             rock: false,
         }

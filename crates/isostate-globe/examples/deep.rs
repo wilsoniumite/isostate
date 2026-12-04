@@ -460,7 +460,8 @@ fn era_sheet(p: &Planet, eras: &[usize]) -> Image {
         img.blit(&after, w + 10, y);
         let ago = (p.eras() - 1 - k) as f64 * p.settings.era_myr;
         label(&mut img, 4, y + 4, &format!("era {} ({:.0}-{:.0} myr ago): before its wear", k + 1, ago + p.settings.era_myr, ago));
-        label(&mut img, w + 14, y + 4, &format!("era {}: after {:.0} myr of wear", k + 1, p.settings.era_myr));
+        let myr: f64 = p.deep_log.iter().filter(|s| s.era == k).map(|s| s.myr).sum();
+        label(&mut img, w + 14, y + 4, &format!("era {}: after {:.0} myr of wear", k + 1, myr));
     }
     img
 }
