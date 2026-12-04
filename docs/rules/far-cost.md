@@ -6,7 +6,8 @@ call in the households' month (`econ::month_ledger`) and one at the year's turn
 bids and the wild's (`land.rs`), the pits' (`mines::review`) and the frontier's
 free land (`frontier::free_shares`). Test: `tests/far_cost.rs`. Built 4 December
 2026 as pieces S4a (the reading) and S4b (the reading read) of step 2 of the order
-of work toward a stable core (people kept by town and age).
+of work toward a stable core (people kept by town and age), and the same day
+given the journey at the motor's speed ("The journey", below).
 
 ## What it is for
 
@@ -50,7 +51,9 @@ must spend more, as a share of its spending in town, to be as well off.
   `far::JOURNEYS`) is not carted but gone for: the household goes to town for
   the inn, the shop, the church and the doctor, and the builders come out to
   the square. It costs the town's price plus the journey's time at the wage,
-  `carriage.hands x w(t) x h/kappa x dcatch(s) x weight` ("The journey", below).
+  `carriage.hands x w(t) x go(s) x journey weight`, `go(s)` the journey's own
+  path: walked, and on its made roads at the motor's speed as far as the motor
+  has spread ("The journey", below).
 - **The goods the square yields** cost the town's price: the good of every land
   sector that holds a share of the square (grain on its farmland, wool on its
   pasture, timber on its woodland, stone, clay, ore or coal where it has a
@@ -99,31 +102,41 @@ square has that much wood standing (5,799 of 5,816 on Landfall island 7), so
 the tables below read every square twice, once as though wooded and once as
 though open, to show what the woods are worth.
 
-### What a service weighs
+### What a journey weighs
 
-Services (the good `services`, the need comfort: the inn, the shop, the
-church, the smith's and the doctor's trades) cannot be carted. The rule treats
-them as every other good: they cost the town's price plus freight times path
-times their weight, which is 4 in the content. The reason for this job: a unit
-of services is had by going to town for it, so its weight is the household's
-journey to the smith, the church and the doctor and home again, in the same
-unit as a cart's: a day's walk to town is paid for in the hours of the hand
-who walks it, as a cart is paid in the carter's. Four is the content's number,
-set for the cart bill, and kept: choosing another for this reading would be a
-number chosen by hand for an outcome. The same holds for the other goods that
-are not carried between towns (building work, weight 12, whose builders walk
-out to the square; town gas and electricity, 20, which reach a far square
-only by the dear road; care, 0.5, people coming to the hospital).
+Services (the inn, the shop, the church, the smith's and the doctor's trades),
+building work and care cannot be carted: they are hands' time had in person.
+Until the journey at the motor's speed (below) they were weighed by the
+content's weights, which are cargo weights set for the cart bill: services 4,
+building work 12 (so that it is not shipped between towns), care 0.5 (so that
+the hospital is not carried to the patient). As journeys those numbers mean
+nothing, and building work at 12 was a fifth to a half of `c` near the towns
+after 1900.
 
-Services are a small part of `c` (0.003 to 0.02 at 10 to 40 path units, below),
-so the reason matters more than the number.
+**A journey good weighs its base price, in units of weight a coin of grain's**
+(`far::journey_weight`; grain weighs 1 and costs 1 in the content): services 3,
+building work 2.2, care 3. No new number. The reason: the journeys a journey
+good takes go with the hands' time bought (a tradesman's day at the square, a
+visit to the doctor, an errand on market day), and its price is what measures
+that time; so a coin's worth of it takes as long to fetch as a coin's worth of
+grain, the good the cart bill was set by. As a check of size, not a setting:
+`carriage.hands` is a hand's time over a path unit of about 2 km, and at
+1750's wage (4.49 coins a month) a coin is about a week of a hand's time, so
+this is one walk to town and back, a path unit each way, for each week of
+hands' time bought: the market day, or the builder who lodges at the farm
+through the week.
 
-### The journey, by the era's speed (S4b)
+Town gas and electricity, which are not carried between towns either, reach a
+square by their pipes and wires, not by anybody's journey, and stay carted at
+the freight by their weights.
 
-A journey is priced at the hands' time it takes, at the wage:
+### The journey, at a walk and at the motor's speed
+
+A journey is priced at the hands' time it takes, at the wage, over its own
+path:
 
 ```text
-carriage.hands x w(t) x h(t) / kappa(t)   a unit of weight over a unit of path
+carriage.hands x w(t) x go(s)   a unit of journey weight
 ```
 
 - `carriage.hands` (0.015 / 4.49 hands for a month) is the core's own measure of
@@ -131,23 +144,47 @@ carriage.hands x w(t) x h(t) / kappa(t)   a unit of weight over a unit of path
   wage. It is read whether or not carriage is paid in hands.
 - `w(t)` is the town's wage, last year's mean: a journey costs the time of the
   hand who makes it.
-- `h / kappa` is the part of the carting's cost that is still hands' time where
-  the motor carries it: `h` the hands an hour of the town's carting takes
-  (`tasks::cart_hands`, 1 by hand) and `kappa = h + m / wage` its cost an hour
-  over the wage (`m` the lorries' cost an hour, `tasks::cart_cost`). Both are 1
-  before the motor vehicle, so a journey is on foot or by cart until then.
-- The path is the year's, which the lorry has already made shorter on made
-  roads and turnpikes by `kappa` (`lorry::road_mult`), so on a made road a
-  journey takes the time of a lorry's hands: the motor's speed as the core
-  knows it.
+- `go(s)` is the journey's path from the town to the square
+  (`far::journey_paths`): the carting's path of the year (`st.pred`), step by
+  step, each step over the ground re-weighed at a walk, with every road at the
+  port's multipliers and without the lorry's cut, which is freight's; and on
+  a made road or a turnpike that times `1 - s x (1 - MOTOR)`. A track and open
+  ground are walked. A step by train, boat, river or sea keeps the cost it has
+  in the path: the motor does not hasten it. Tolls, fords and a trunk road's
+  cost are scaled with the step they are on.
+- `s` is how far the motor has spread at the town: the share of its carting's
+  hauling its lorries did last month (`far::motor_share`, the `lorry_share` the
+  Traffic view shows), nothing before the motor vehicle is found. The motor car
+  is not in the core; the lorry is, and it spreads as the island takes to the
+  motor.
 
-No new number. Town gas and electricity, which are not carried between towns
-either, reach a square by their pipes and wires and stay carted at the freight.
+**`MOTOR` is 0.127: a journey by motor takes 0.127 of the time of the same
+journey on foot.** Its source is the Department for Transport's *National
+Travel Survey: England 2015* (published 8 September 2016), its key facts by
+mode: a walking trip went 0.92 miles in 18 minutes (184 miles in 200 trips a
+person a year), 3.07 miles an hour; a trip by car or van, as driver or
+passenger, 8.83 miles in 22 minutes (5,159 miles in 584 trips), 24.1 miles an
+hour; and 3.07 over 24.1 is 0.127. It was chosen because it is a survey of the
+journeys people make, timed door to door, so that the parking, the town's
+streets and the waiting are in it, which a history of the car's top speed
+(the twenty miles an hour of 1903, the thirty in towns of 1935) is not; and
+because it is of the motor fully spread (three households in four had a car),
+where the rule spreads the motor by the core's own share, `s`. The walk's
+miles count walks within other trips too, which makes the walk a little fast
+(3.07 against the usual 3 miles an hour), so the number leans to the motor
+doing less. The cart is taken at the walk's pace, as it always was here: a
+horse and cart go at a walk. The number was written down, with this source,
+before any table below was read.
+
+Before the motor the journey's path is the carting's (the test holds them
+equal on every square); the lorry's cut, a quarter of its saving on tracks
+(`lorry::SURFACE`), is freight's and is not the journey's.
 
 ### Its numbers
 
-None. It reads the content's weights, props and widths, the island's freight,
-paths, land shares and cover, and last year's prices and spending.
+One, `far::MOTOR` (above). Beyond it, it reads the content's weights, base
+prices, props and widths, the island's freight, paths, roads, land shares and
+cover, the lorries' share of the hauling, and last year's prices and spending.
 
 ## What it costs to reckon
 
@@ -155,7 +192,12 @@ paths, land shares and cover, and last year's prices and spending.
 (the least of 20 tries at each of 13 islands and years, on a machine shared
 with three other builds; the means 2.2 to 3.5 ms). It is about 25 goods' worth
 of logit a square, one exponential each, so no tabulation by town, path and
-yield was needed. The month's hook is a sum over towns and needs.
+yield was needed. The month's hook is a sum over towns and needs. With the
+journey at the motor's speed `far::reckon` costs what it did (settled island 7
+in 1900, 1950 and 2000: least of 20, 6.4 to 6.9 ms against main's 6.5 to 6.7
+on the same busy machine); the journey's paths (`far::journey_paths`) are one
+pass over each town's tree of paths a year, as the year's traffic makes, and
+were not timed apart.
 
 ## Where it is read (S4b)
 
@@ -328,7 +370,8 @@ python crates/isostate-core/tools/hands_picture.py 1800 hands.svg "far cost off=
 
 **The journey by the era's speed, read on the island played without the rule**
 (settled island 7, `c` at 5 and 10 path units, median, town ground left out;
-`far_table` by decade):
+`far_table` by decade; S4b's journey, `h / kappa` over the whole path and the
+cart weights, which the journey at the motor's speed replaced, below):
 
 | | 1850 | 1900 | 1930 | 1950 | 1960 | 1980 | 2000 | 2050 |
 |---|---|---|---|---|---|---|---|---|
@@ -403,18 +446,102 @@ per cent shorter, so road kilometres and turnpikes are not unchanged against
 off. No money moves for the far cost itself; the ways move because the land,
 the towns and the trade do.
 
+## The journey at the motor's speed: what it did
+
+From `examples/far_read.rs` and the sweep, 4 December 2026, each before (S4b's
+journey) and after (the journey walked, at the motor's speed on made roads,
+weighed by its base price):
+
+```bash
+./target/work/examples/far_read.exe 7 st7.csv --end-year 2050 --set people.far_cost=true
+./target/work/isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled --end-year 2050 --set people.far_cost=false,true --out runs/far
+./target/work/examples/far_table.exe 7 st7.csv --years 1900,1950,2000
+```
+
+**`c` near the towns, settled island 7, played with the rule** (median, town
+ground left out; the motor's share is the people-weighted `motor_share`; the
+journey over the walk is the median at 5 units):
+
+| | 1850 | 1900 | 1920 | 1940 | 1950 | 1960 | 1970 | 1980 | 2000 | 2020 | 2050 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 units, before | 0.091 | 0.148 | 0.306 | 0.599 | 0.686 | 0.713 | 0.642 | 0.534 | 0.509 | 0.405 | 0.357 |
+| 5 units, after | 0.057 | 0.111 | 0.129 | 0.159 | 0.197 | 0.249 | 0.251 | 0.266 | 0.255 | 0.227 | 0.240 |
+| 10 units, before | 0.195 | 0.271 | 0.447 | 0.967 | 1.145 | 1.158 | 1.025 | 0.950 | 0.745 | 0.752 | 0.586 |
+| 10 units, after | 0.150 | 0.207 | 0.229 | 0.363 | 0.436 | 0.491 | 0.439 | 0.452 | 0.474 | 0.410 | 0.456 |
+| the motor's share | 0 | 0 | 0 | 0.24 | 0.42 | 0.59 | 0.75 | 0.88 | 0.93 | 0.94 | 0.94 |
+| journey over walk, 5 units | 1 | 1 | 1 | 0.979 | 0.964 | 0.948 | 0.936 | 0.929 | 0.910 | 0.914 | 0.911 |
+
+Taken apart at 5 units (means): 1900, 0.112 = building work 0.032, coal 0.023,
+beer 0.018, services 0.014, re-mix 0.011; 2000, 0.259 = building work 0.079,
+grain 0.063, coal 0.032, services 0.030, beer 0.026, re-mix 0.012, care 0.010.
+
+**It no longer climbs to two thirds, and it stops rising when the motor has
+spread, but it does not fall below 1900's.** `c` at 5 units is a third of what
+it was from 1940 to 1990 and stops rising at about 0.25 to 0.27 from 1960 to
+1990, as the motor reaches nine tenths of the hauling, and eases to 0.23 by
+2020. The weight did most of that: building work as a journey weighs 2.2, not
+12. The motor itself does little, because it has little road to run on: on
+island 7 at 5 path units a journey goes about a ninth of its walk on made road
+or turnpike (its time falls by 9 per cent at full spread), half over squares
+with no road at all, and a third by train, boat or the station's charge
+(measured along the paths in 1950 and 2000). The core lays a road where
+traffic wears one, and a farm three squares off the turnpike has no lane. So
+living out of town still grows dearer as wages rise, more slowly, and the
+journeys' part (building work, services and care, 0.046 of `c` at 5 units in
+1900 and 0.12 in 2000) grows with the wage in grain.
+
+**People, settled start, mean of islands 1 to 8, millions:**
+
+| | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|
+| off | 0.200 | 0.359 | 0.672 | 1.020 | 1.154 | 1.270 |
+| on, before | 0.197 | 0.351 | 0.657 | 1.034 | 1.243 | 1.406 |
+| on, after | 0.198 | 0.356 | 0.669 | 1.030 | 1.180 | 1.301 |
+
+**The 11 per cent was the transition reading a large `c`.** The fall in births
+(`docs/rules/transition.md`) keeps a share `F` of each town's income term,
+falling as `z`, the share of its people on town ground times its baskets a
+head, rises. With `c` near two thirds round the towns, the land took more hands
+(the farm's share of hands 0.139 in 1960 against 0.119), the towns' share of
+people fell (0.545 in 1950 against 0.570) and so did income a head (real income
+12.2 against 13.8): `z` in 1950 was 6.8 against 8.1, `F` 0.37 against 0.28,
+births 16.6 a thousand against 15.5; and the crowding term, which reads the
+same share on town ground, took fewer lives (deaths 11.5 a thousand in 2000
+against 12.0). That is the transition doing what it says of a people living
+more on the land and less well, a consequence of `c` and not a fault of the far
+cost's rule, so it was not mended apart. With `c` mended, 1950's `z` is 8.0,
+`F` 0.28, the town share 0.564 and births 15.5, and 2050 ends 2.5 per cent above
+off where it ended 10.7 per cent above.
+
+**People at landfall, mean of islands 1 to 8, millions:**
+
+| | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|
+| off | 0.056 | 0.218 | 0.555 | 1.064 | 1.569 | 1.801 |
+| on, before | 0.055 | 0.214 | 0.546 | 1.074 | 1.558 | 1.778 |
+| on, after | 0.056 | 0.216 | 0.544 | 1.008 | 1.440 | 1.643 |
+
+At landfall the transition's levers stand where they stand with the rule off
+(1950: `z` 9.3 against 9.9, the town share 0.584 against 0.594, births 14.1 a
+thousand against 13.7, deaths 11.0 against 10.9), and the 9 per cent fewer
+people in 2050 is the colony's history moved: island to island the rule moves
+2050 from 27 per cent fewer (island 5, as it did before this piece) to 12 per
+cent more (islands 4 and 6), and the median island ends 8 per cent below off.
+Why the colonies come out lower more often than not after this piece was not
+chased.
+
 ## What worries me
 
-- **After 1900 `c` is large close in, and the rule should not play there yet.**
-  With the journey at the wage it is 0.5 to 0.7 at 5 path units from 1950 to
-  2000 on the settled island played with it, and over 1 at 10 units: a
-  household 10 km out paying half again for its life. The motor car and the bus
-  are not in the core (the lorry's hands a load is all it knows of the motor),
-  building work weighs 12 as a journey, a weight set for the cart bill, and the
-  re-mix (being pushed off building work onto stone and lime) is a fifth of it.
-  Played, it puts a quarter more hands on the land round the towns. Before the
-  rule is switched on in the game (S6), the speed of the motor car wants its one
-  number, read from its source.
+- **After 1900 `c` close in still rises with the wage, and the motor has
+  little road.** With the journey at the motor's speed and weighed by its price
+  it is 0.11 at 5 path units in 1900 and 0.25 to 0.27 from 1960 to 1990 (0.5
+  to 0.7 before), and 0.4 to 0.5 at 10 units. The motor is had only on made
+  roads and turnpikes, and the core's roads are where traffic wore them: at 5
+  units a ninth of a journey's walk is on one. A lane to every farm, which the
+  twentieth century had, is not in the roads; whether the motor should run on
+  tracks too is a question for the roads, not for this rule. A journey's time
+  is at the wage, which buys about twice the grain in 2000 that it did in 1900,
+  so the journeys' part of `c` doubles over the century.
 - **Coal is the colony's far cost**, because the logit keeps a household on coal
   whose warmth is cheaper in town. Whether a colonist 60 km out would
   burn carted coal at all, with woods all round, is the logit's width (0.25)
@@ -429,8 +556,15 @@ the towns and the trade do.
 - **Last year's shares, prices and land**: a square newly worked or a town newly
   founded is read a year late, and a square that changed market at the year's
   turn is read for its old town's `c` for a year.
-- **The journey's motor applies to the whole path**: `h / kappa` is the town's,
-  while the lorry carries it only on made roads and turnpikes. Close to towns,
-  where the far cost matters after 1900, nearly every path is on made road.
+- **The journey follows the carting's path**, the cheapest for a load, not for
+  a traveller: a journey that the motor would take round by the turnpike is
+  walked over the fields the cart's path crosses, and one that the cart's path
+  sends by train goes by train at the freight's cost of the ride. So the motor's
+  part is if anything understated. A second search of paths for the journeys
+  would cost as much as the year's paths again.
+- **The motor spreads as the lorry**: `s` is the lorries' share of the town's
+  hauling. Cars came to households later than lorries to hauliers (about half
+  of the households of England had a car by 1970, from memory and not looked
+  up), so the journey is hastened a little early.
 - **The hiring factor is fixed at last month's wage** where machines hold part of
   a land sector's work, so a month whose wage moves far is a little off.

@@ -119,6 +119,9 @@ years later in single years, while a third of them are still counted under five 
   `Cohorts::each` (each group's first age, its years, its people and what they carry).
 - With `people.played` on ([played.md](played.md)) the rows are kept at single years from before the warm-up
   and played: every flow runs on them and a town's people are their sum. The readers above do not change.
+  Births are then read from the women of 15 to 44 and their schooling ([births.md](births.md)), and the
+  island's children a woman are kept as `AgesYear::children`, the series `ages_children` and the facts
+  `ages_children_Y`.
 - `st.ages.years`: the island's year by year (`AgesYear`: people, the groups, births and deaths a thousand,
   life at birth, the three shares, the years of school, the shortfalls).
 - The series, the books' own, a year's figure in its twelve months: `ages_g00` to `ages_g16`,

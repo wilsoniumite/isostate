@@ -188,3 +188,57 @@ fn the_reading_on_the_settled_island() {
 fn the_reading_at_landfall() {
     the_reading("landfall");
 }
+
+/// The journey's path (`far::journey_paths`): before the motor it is the
+/// carting's path, at a walk, on every square; with the motor everywhere (each
+/// town's lorries given the whole of its hauling, here by hand and not by the
+/// rules) it is never longer than the walk nor shorter than `MOTOR` of it, and
+/// a step from a made road to a made road beside it, off river and rail, takes
+/// `MOTOR` of the walk's time to the bit, which shows the steps are read off
+/// the cost graph's own edges.
+fn the_journeys_path(start: &str) {
+    let mut sim = sim::start(&params(3, start, true), default_content());
+    play_year(&mut sim);
+    let P = sim.params.clone();
+    let st = &mut sim.st;
+    let land: Vec<usize> = (0..st.N).filter(|&c| st.world.land[c] && st.catch[c] >= 0 && st.dcatch[c].is_finite()).collect();
+    assert!(land.len() > 1000, "{start}: {} squares", land.len());
+    for &c in &land {
+        let (go, walk, d) = (st.far.go[c], st.far.walk[c], st.dcatch[c]);
+        assert!((go - d).abs() <= 1e-9 * d.max(1.0) && (walk - d).abs() <= 1e-9 * d.max(1.0), "{start}: square {c}: journey {go}, walk {walk}, path {d} before the motor");
+    }
+    st.tasks.cart_held = vec![[1.0; tasks::K]; st.T_max];
+    let (go, walk) = far::journey_paths(st, &P);
+    let W = st.world.W as isize;
+    let (mut shorter, mut exact) = (0, 0);
+    for &c in &land {
+        assert!(go[c] <= walk[c] + 1e-9 && go[c] >= far::MOTOR * walk[c] - 1e-9, "{start}: square {c}: journey {} against a walk of {}", go[c], walk[c]);
+        assert!((walk[c] - st.dcatch[c]).abs() <= 1e-9 * walk[c].max(1.0), "{start}: square {c}: the walk moved with the motor");
+        shorter += (go[c] < 0.99 * walk[c]) as usize;
+        let t = st.catch[c] as usize;
+        let p = st.pred[t][c];
+        if p < 0 {
+            continue;
+        }
+        let p = p as usize;
+        let beside = ((c as isize) / W - (p as isize) / W).abs() <= 1 && ((c as isize) % W - (p as isize) % W).abs() <= 1;
+        let made = st.road[p] >= 2 && st.road[c] >= 2 && st.rail[p] == 0 && st.rail[c] == 0;
+        let river = st.world.navigable[p] && st.world.navigable[c];
+        if beside && made && !river && st.catch[p] == t as i64 && walk[c] > walk[p] {
+            let ratio = (go[c] - go[p]) / (walk[c] - walk[p]);
+            assert!((ratio - far::MOTOR).abs() < 1e-9, "{start}: square {c} from {p} on made road: the motor's step {ratio} of the walk's");
+            exact += 1;
+        }
+    }
+    assert!(shorter > 50 && exact > 20, "{start}: {shorter} squares a journey shorter by the motor, {exact} steps on made road read");
+}
+
+#[test]
+fn the_journeys_path_on_the_settled_island() {
+    the_journeys_path("settled");
+}
+
+#[test]
+fn the_journeys_path_at_landfall() {
+    the_journeys_path("landfall");
+}

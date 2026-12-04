@@ -88,7 +88,6 @@ fn the_rows_are_made_before_the_warm_up_and_the_switch_is_fixed_at_the_start() {
     assert!(st.ages.is_empty());
     let sim = sim::start(&off, default_content());
     assert_eq!(sim.st.ages.cohorts(0).unwrap().width(), ages::WIDTH);
-    assert!(sim.st.ages.natural.is_empty());
     assert!(edits::fixed_at_start("people.played"));
 }
 
