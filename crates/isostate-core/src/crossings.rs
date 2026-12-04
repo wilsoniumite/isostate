@@ -197,6 +197,13 @@ pub struct CrossingState {
     pub begun: bool,
 }
 
+/// The stone a bridge over link `l` takes: `bridge_stone` a metre of its
+/// water. The one price of a bridge's stone, the parishes', the treasury's
+/// and a road's made over a river alike.
+pub fn bridge_stone(P: &Params, l: &Link) -> f64 {
+    P.crossings.bridge_stone * l.span as f64
+}
+
 /// Whether the rule acts in this run: it is on and the island has fine rivers.
 pub fn active(st: &State, P: &Params) -> bool {
     P.crossings.enabled && st.world.landform.is_some()
@@ -1079,7 +1086,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
         if !(p > 0.0) {
             continue;
         }
-        let stone = X.bridge_stone * l.span as f64;
+        let stone = bridge_stone(P, l);
         let saves = freight * st.xs.traffic[li] * l.charge as f64;
         if saves >= X.hurdle * stone * p {
             cand[t].push((li as u32, stone, saves / (stone * p)));

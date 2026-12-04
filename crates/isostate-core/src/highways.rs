@@ -9,10 +9,12 @@
 //! - **Trunk roads** (`highways.trunk`, from `TRUNK_FROM`). Each year the state
 //!   looks at the cheapest way over the ground between every two large towns
 //!   (`LARGE` of all townsfolk or more, the `LARGE_MOST` largest), and prices
-//!   bettering the part of it not yet a trunk road: `WORK_YEARS` men's years
-//!   at the town's wage a square of lowland (hills and mountains their carting
-//!   cost's multiple), a third of it stone and two thirds wages, and a bridge
-//!   on every link of it that fords or ferries. Through a third town's ground
+//!   bettering the part of it not yet a trunk road: each of its links at the
+//!   bill of the course the builder's way finds for it as a trunk road (its
+//!   surface, `SURFACE` a km, and its earth; `courses::price_trunk`), in
+//!   hand-months at the month's wage, a third of it stone and two thirds
+//!   wages, and a bridge on every link of it that fords or ferries; each link
+//!   is laid on the course it was priced by. Through a third town's ground
 //!   the old road is that town's high street and is left as it is. What it
 //!   saves a year is the year's weight by road over each square bettered times
 //!   what a trunk road takes off the square's cost, and the fords' charge on
@@ -20,8 +22,9 @@
 //!   third of it on the share of the hauling the lorries do (`trunk_mult`): a
 //!   horse goes no faster on a surfaced road, a motor does. It builds the ways
 //!   that save `HURDLE` a year on their cost, best first, as far as the year's
-//!   budget for works goes. A trunk road is bettered in place, on the old
-//!   road's squares, and no trunk road fords a river.
+//!   budget for works goes. A trunk road is bettered on the old road's
+//!   squares, on courses of its own between their places, and no trunk road
+//!   fords a river.
 //! - **Bypasses** (`highways.bypass`). For each town a
 //!   finished trunk road passes through, the state prices two cures for the
 //!   town's stretch of it, the high street the trunk road was not bettered
@@ -96,12 +99,12 @@ pub const TRUNK_FROM: i64 = 1909;
 /// What a square of trunk road costs to pass, against 0.3 for a turnpike: a
 /// wider, graded, surfaced road with its fords bridged.
 pub const TRUNK_MULT: f64 = 0.2;
-/// Men's years of work, at the town's wage, to better a square of lowland
-/// into a trunk road, its stone and its wages together (hills and mountains
-/// their carting cost's multiple): about thirty a kilometre, a fifth of what
-/// an arterial road of the 1920s cost on new ground, since the trunk road is
-/// the old road bettered where it runs.
-pub const WORK_YEARS: f64 = 60.0;
+/// Hand-months to surface a km of trunk road, its stone and its wages
+/// together: thirty men's years, a fifth of what an arterial road of the
+/// 1920s cost on new ground (it was 60 men's years a square of lowland, the
+/// work and the earth together, until the course's earth was billed apart:
+/// `courses::Bill::build`).
+pub const SURFACE: f64 = 360.0;
 /// Wages paid on every shilling of stone: road-making is mostly labour.
 pub const WAGES: f64 = 2.0;
 /// What a way must save a year over what it costs.
@@ -137,6 +140,19 @@ pub struct Route {
     /// What it was reckoned to save a year and to cost, money.
     pub gain: f64,
     pub cost: f64,
+    /// Its links' courses' bills, hand-months, and their money at the
+    /// month's wage (the cost less its bridges).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub bill: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub bill_money: f64,
+    /// And the links it billed (`c * 4 + slot`), each laid on the course billed when it opens.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<u32>,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// A town's bypass, or its high street widened.
@@ -237,10 +253,6 @@ fn is_state(pr: &Project) -> bool {
     pr.way == crate::ways::ROAD && matches!(pr.serves, TRUNK | BYPASS | WIDEN)
 }
 
-fn terrain(st: &State, c: usize) -> f64 {
-    tr::TERRAIN_COST[st.world.terrain[c] as usize].max(1.0)
-}
-
 /// What a square of trunk road costs to pass this year: a turnpike's
 /// (`lorry::road_mult`), less what the trunk road's surface saves a motor
 /// over a turnpike (`TRUNK_MULT` against 0.3) on the share `motor` of the
@@ -288,9 +300,71 @@ fn in_town(st: &State, c: usize) -> bool {
     st.urban[c] && st.catch[c] >= 0
 }
 
-/// What bettering square `c` into a trunk road costs, money, at town `t`'s wage.
-fn work_money(st: &State, c: usize, t: usize) -> f64 {
-    WORK_YEARS * 12.0 * st.wbar.get(t).copied().unwrap_or(0.0).max(0.0) * terrain(st, c)
+/// The links of the way `cells` (in its order) that will be a trunk road's
+/// once its squares `new` are, and are not one yet: (link, slot, the places
+/// in `new` of its new ends).
+fn way_links(st: &State, cells: &[usize], new: &[usize]) -> Vec<(usize, usize, Vec<usize>)> {
+    let W = st.world.W;
+    let at = |c: usize| new.iter().position(|&x| x == c);
+    let mut out = Vec::new();
+    for p in cells.windows(2) {
+        let (a, b) = (p[0], p[1]);
+        let (na, nb) = (at(a), at(b));
+        if na.is_none() && nb.is_none() || (na.is_none() && !is_trunk(st, a)) || (nb.is_none() && !is_trunk(st, b)) {
+            continue;
+        }
+        let Some((owner, k)) = crate::traffic::link(W, a, b) else { continue };
+        out.push((owner * 4 + k, k, [na, nb].into_iter().flatten().collect()));
+    }
+    out
+}
+
+/// A trunk road's surface on the straight link in slot `k`, hand-months:
+/// what a link pays where no course is graded (the old land, or a course
+/// refused).
+fn straight(k: usize) -> f64 {
+    SURFACE * 2.0 * crate::traffic::slot_len(k)
+}
+
+/// The least bettering the squares `new` of the way `cells` into a trunk
+/// road can cost, money (`courses::trunk_floor` for each of its links, at
+/// the month's wage of the town that buys for its new ends): a reckoning
+/// that does not pay at this is not priced further.
+fn way_floor(st: &State, P: &Params, cells: &[usize], new: &[usize], or: usize, year: i64) -> f64 {
+    let billed = crate::courses::billed(st, P);
+    let mut money = 0.0;
+    for (l, k, ends) in way_links(st, cells, new) {
+        let floor = if billed { crate::courses::trunk_floor(st, l, year) } else { straight(k) };
+        for &i in &ends {
+            money += floor / ends.len() as f64 * st.wage.get(buyer(st, new[i], or)).copied().unwrap_or(0.0).max(0.0);
+        }
+    }
+    money
+}
+
+/// What bettering the squares `new` of the way `cells` (in its order) into a
+/// trunk road costs, money: each link of the way that will be a trunk road's
+/// when they are, and is not one yet (`way_links`), at the bill of its
+/// course (`courses::price_trunk`), hand-months, at the month's wage of the
+/// town that buys for its new ends, shared evenly between them. By square of
+/// `new`, with the links' bills summed (hand-months) and the links. Where no
+/// course is kept (the old land), or a link's is not graded, the link pays
+/// its surface on the straight line.
+#[allow(clippy::type_complexity)]
+fn way_money(st: &mut State, P: &Params, cells: &[usize], new: &[usize], or: usize, year: i64) -> (Vec<f64>, f64, Vec<usize>) {
+    let billed = crate::courses::billed(st, P);
+    let mut money = vec![0.0; new.len()];
+    let (mut hm, mut links) = (0.0, Vec::new());
+    for (l, k, ends) in way_links(st, cells, new) {
+        let bill = if billed { crate::courses::price_trunk(st, l, year) } else { None }.unwrap_or(straight(k));
+        hm += bill;
+        links.push(l);
+        for &i in &ends {
+            let t = buyer(st, new[i], or);
+            money[i] += bill / ends.len() as f64 * st.wage.get(t).copied().unwrap_or(0.0).max(0.0);
+        }
+    }
+    (money, hm, links)
 }
 
 /// The year's cost graph (`haulage::build_graph`, before the canals, the tolls
@@ -466,26 +540,34 @@ fn links_held(st: &State) -> Vec<bool> {
     held
 }
 
-/// Stone bought at town `t` for squares `cells` bettered into a trunk road and
-/// `links` bridged: the squares' `work_money` less its wages, at the stone's
-/// price there, and the parishes' stone a metre of bridge.
-fn stone_of(st: &State, P: &Params, gs: usize, t: usize, cells: &[usize], links: &[u32]) -> f64 {
+/// Stone bought at town `t` for squares `cells` bettered into a trunk road
+/// (at `money` each) and `links` bridged: the squares' money less its
+/// wages, at the stone's price there, and the parishes' stone for each bridge.
+fn stone_of(st: &State, P: &Params, gs: usize, t: usize, money: &[f64], links: &[u32]) -> f64 {
     let p = st.pbar[(t, gs)];
-    let s: f64 = if p > 0.0 { cells.iter().map(|&c| work_money(st, c, t) / ((1.0 + WAGES) * p)).sum() } else { 0.0 };
-    s + links.iter().map(|&l| P.crossings.bridge_stone * st.xs.table.links[l as usize].span as f64).sum::<f64>()
+    let s: f64 = if p > 0.0 { money.iter().map(|m| m / ((1.0 + WAGES) * p)).sum() } else { 0.0 };
+    s + links.iter().map(|&l| crate::crossings::bridge_stone(P, &st.xs.table.links[l as usize])).sum::<f64>()
 }
 
-/// Put works in hand: one project a town, for its squares and links.
+/// What a bridge over ford `l` (its link, its town) costs, money: the
+/// parishes' stone for it at the stone's price there, and its wages.
+fn bridge_money(st: &State, P: &Params, gs: usize, l: &(u32, usize)) -> f64 {
+    crate::crossings::bridge_stone(P, &st.xs.table.links[l.0 as usize]) * st.pbar[(l.1, gs)] * (1.0 + WAGES)
+}
+
+/// Put works in hand: one project a town, for its squares (at `money` each,
+/// as `way_money` reckoned it) and links.
 #[allow(clippy::too_many_arguments)]
-fn put_in_hand(st: &mut State, C: &Content, P: &Params, serves: u8, cells: &[usize], links: &[(u32, usize)], or: usize, months: f64, year: i64, bypass: Option<usize>) {
+fn put_in_hand(st: &mut State, C: &Content, P: &Params, serves: u8, cells: &[usize], money: &[f64], links: &[(u32, usize)], or: usize, months: f64, year: i64, bypass: Option<usize>) {
     let gs = C.gi("stone");
     let mut towns: Vec<usize> = cells.iter().map(|&c| buyer(st, c, or)).chain(links.iter().map(|l| l.1)).collect();
     towns.sort();
     towns.dedup();
     for t in towns {
         let cs: Vec<usize> = cells.iter().copied().filter(|&c| buyer(st, c, or) == t).collect();
+        let ms: Vec<f64> = (0..cells.len()).filter(|&i| buyer(st, cells[i], or) == t).map(|i| money[i]).collect();
         let ls: Vec<u32> = links.iter().filter(|l| l.1 == t).map(|l| l.0).collect();
-        let mut stone = stone_of(st, P, gs, t, &cs, &ls);
+        let mut stone = stone_of(st, P, gs, t, &ms, &ls);
         if serves == WIDEN {
             // a street is widened on the line it runs: half the stone of a new way
             stone *= 0.5;
@@ -600,8 +682,9 @@ fn plan_trunk(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, r
         }
     }
     let held = links_held(st);
-    // (ratio, a, b, its squares, those to better, its fords, gain, cost)
-    let mut cand: Vec<(f64, usize, usize, Vec<usize>, Vec<usize>, Vec<(u32, usize)>, f64, f64)> = Vec::new();
+    // (ratio, a, b, its squares, those to better, its fords, gain, cost, and its money by square to better, its bill and its links)
+    #[allow(clippy::type_complexity)]
+    let mut cand: Vec<(f64, usize, usize, Vec<usize>, Vec<usize>, Vec<(u32, usize)>, f64, f64, (Vec<f64>, f64, Vec<usize>))> = Vec::new();
     for (x, &i) in large.iter().enumerate() {
         let src = st.town_node[i];
         let paths = tr::dijkstra(&g, &[(src, 0.0)], None);
@@ -620,20 +703,20 @@ fn plan_trunk(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, r
             }
             let mut gain: f64 = new.iter().map(|&c| freight * st.hw.wear[c] * tr::TERRAIN_COST[st.world.terrain[c] as usize] * (mult[st.road[c] as usize] - tm).max(0.0)).sum();
             gain += links.iter().map(|l| freight * st.xs.traffic.get(l.0 as usize).copied().unwrap_or(0.0) * st.xs.table.links[l.0 as usize].charge as f64).sum::<f64>();
-            let mut cost = 0.0;
-            for &c in &new {
-                cost += work_money(st, c, buyer(st, c, i));
+            let bridges: f64 = links.iter().map(|l| bridge_money(st, P, gs, l)).sum();
+            // (a way that does not pay at its least is not priced further)
+            if gain < HURDLE * (way_floor(st, P, &cells, &new, i, year) + bridges) {
+                continue;
             }
-            for l in &links {
-                cost += P.crossings.bridge_stone * st.xs.table.links[l.0 as usize].span as f64 * st.pbar[(l.1, gs)] * (1.0 + WAGES);
-            }
+            let billed = way_money(st, P, &cells, &new, i, year);
+            let cost = billed.0.iter().sum::<f64>() + bridges;
             if cost > 0.0 && gain >= HURDLE * cost {
-                cand.push((gain / cost, i, j, cells, new, links, gain, cost));
+                cand.push((gain / cost, i, j, cells, new, links, gain, cost, billed));
             }
         }
     }
     cand.sort_by(|a, b| b.0.total_cmp(&a.0).then((a.1, a.2).cmp(&(b.1, b.2))));
-    for (_, i, j, cells, new, links, gain, cost) in cand {
+    for (_, i, j, cells, new, links, gain, cost, billed) in cand {
         if new.iter().any(|&c| busy[c]) {
             continue;
         }
@@ -646,8 +729,11 @@ fn plan_trunk(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, r
         }
         *room -= cost;
         *started = true;
-        st.hw.routes.push(Route { a: i, b: j, year, cells: cells.iter().map(|&c| c as u32).collect(), new: new.len() as u32, gain, cost });
-        put_in_hand(st, C, P, TRUNK, &new, &links, i, months_for(cost, budget), year, None);
+        let (bill, bill_money) = (billed.1, billed.0.iter().sum());
+        let billed_links: Vec<u32> = billed.2.iter().map(|&l| l as u32).collect();
+        crate::courses::plan(st, &billed.2);
+        st.hw.routes.push(Route { a: i, b: j, year, cells: cells.iter().map(|&c| c as u32).collect(), new: new.len() as u32, gain, cost, bill, bill_money, links: billed_links });
+        put_in_hand(st, C, P, TRUNK, &new, &billed.0, &links, i, months_for(cost, budget), year, None);
     }
 }
 
@@ -669,10 +755,11 @@ fn plan_bypass(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, 
     }
     let held = links_held(st);
     let mut round: Option<tr::Graph> = None;
-    // (ratio, town, route, widen, squares, fords, through, gain, cost)
-    let mut cand: Vec<(f64, usize, usize, bool, Vec<usize>, Vec<(u32, usize)>, f64, f64, f64)> = Vec::new();
-    for (r, route) in st.hw.routes.iter().enumerate() {
-        let cells: Vec<usize> = route.cells.iter().map(|&c| c as usize).collect();
+    // (ratio, town, route, widen, squares, fords, through, gain, cost, its money by square and its links)
+    #[allow(clippy::type_complexity)]
+    let mut cand: Vec<(f64, usize, usize, bool, Vec<usize>, Vec<(u32, usize)>, f64, f64, f64, (Vec<f64>, Vec<usize>))> = Vec::new();
+    for r in 0..st.hw.routes.len() {
+        let cells: Vec<usize> = st.hw.routes[r].cells.iter().map(|&c| c as usize).collect();
         // a trunk road is bypassed once it is open all its length outside the towns
         if !cells.iter().all(|&c| is_trunk(st, c) || in_town(st, c)) {
             continue;
@@ -744,21 +831,33 @@ fn plan_bypass(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, 
             let save_by = freight * thru * (c_town - c_round);
             let save_wi: f64 = S.iter().map(|&c| freight * st.hw.wear[c] * (cell_cost(st, &mult, c) - tr::TERRAIN_COST[st.world.terrain[c] as usize] * tm).max(0.0)).sum();
             let links = fords(st, &way, k, &held);
+            let S = S.to_vec();
+            // the work: the courses of the way round's links and of the high street's; a
+            // cure that does not pay at its least is not priced further, and cannot be chosen
             // (the rents are a month's)
-            let mut cost_by: f64 = inner.iter().map(|&c| work_money(st, c, buyer(st, c, k)) + P.years_purchase * 12.0 * st.cell_rent[c].max(0.0) * LAND_TAKEN).sum();
-            cost_by += links.iter().map(|l| P.crossings.bridge_stone * st.xs.table.links[l.0 as usize].span as f64 * st.pbar[(l.1, gs)] * (1.0 + WAGES)).sum::<f64>();
-            let cost_wi: f64 = S.iter().map(|&c| P.years_purchase * 12.0 * st.cell_urban_rent[c].max(0.0) * FRONTAGE + 0.5 * work_money(st, c, buyer(st, c, k))).sum();
+            let land: f64 = inner.iter().map(|&c| P.years_purchase * 12.0 * st.cell_rent[c].max(0.0) * LAND_TAKEN).sum();
+            let fronts: f64 = S.iter().map(|&c| P.years_purchase * 12.0 * st.cell_urban_rent[c].max(0.0) * FRONTAGE).sum();
+            let bridges: f64 = links.iter().map(|l| bridge_money(st, P, gs, l)).sum();
+            let by_pays = save_by >= HURDLE * (way_floor(st, P, &way, &inner, k, year) + land + bridges);
+            let wi_pays = save_wi >= HURDLE * (fronts + 0.5 * way_floor(st, P, &town_way, &S, k, year));
+            if !by_pays && !wi_pays {
+                continue;
+            }
+            let by_bill = if by_pays { way_money(st, P, &way, &inner, k, year) } else { (vec![f64::INFINITY; inner.len()], 0.0, Vec::new()) };
+            let wi_bill = if wi_pays { way_money(st, P, &town_way, &S, k, year) } else { (vec![f64::INFINITY; S.len()], 0.0, Vec::new()) };
+            let cost_by = by_bill.0.iter().sum::<f64>() + land + bridges;
+            let cost_wi = fronts + 0.5 * wi_bill.0.iter().sum::<f64>();
             let r_by = if cost_by > 0.0 { save_by / cost_by } else { 0.0 };
             let r_wi = if cost_wi > 0.0 { save_wi / cost_wi } else { 0.0 };
             if r_by >= r_wi && r_by >= HURDLE {
-                cand.push((r_by, k, r, false, inner, links, thru, save_by, cost_by));
+                cand.push((r_by, k, r, false, inner, links, thru, save_by, cost_by, (by_bill.0, by_bill.2)));
             } else if r_wi > r_by && r_wi >= HURDLE {
-                cand.push((r_wi, k, r, true, S.to_vec(), Vec::new(), thru, save_wi, cost_wi));
+                cand.push((r_wi, k, r, true, S, Vec::new(), thru, save_wi, cost_wi, (wi_bill.0, wi_bill.2)));
             }
         }
     }
     cand.sort_by(|a, b| b.0.total_cmp(&a.0).then((a.1, a.2).cmp(&(b.1, b.2))));
-    for (_, k, r, widen, cells, links, thru, gain, cost) in cand {
+    for (_, k, r, widen, cells, links, thru, gain, cost, billed) in cand {
         if cells.iter().any(|&c| busy[c]) || st.hw.bypasses.iter().any(|b| b.town == k && b.route == r) {
             continue;
         }
@@ -773,7 +872,8 @@ fn plan_bypass(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, 
         *started = true;
         let b = st.hw.bypasses.len();
         st.hw.bypasses.push(Bypass { town: k, route: r, year, opened: NOT as i64, widen, cells: cells.iter().map(|&c| c as u32).collect(), through: thru, rank: rank(k), gain, cost });
-        put_in_hand(st, C, P, if widen { WIDEN } else { BYPASS }, &cells, &links, k, months_for(cost, budget), year, Some(b));
+        crate::courses::plan(st, &billed.1);
+        put_in_hand(st, C, P, if widen { WIDEN } else { BYPASS }, &cells, &billed.0, &links, k, months_for(cost, budget), year, Some(b));
     }
 }
 

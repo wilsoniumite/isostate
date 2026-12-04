@@ -60,10 +60,18 @@
 # from 1750, and with them every island.
 # Taken: the record gained a layer of land hands on every land square
 # (people-r); the simulation's hashes did not move
+# Taken: 1901-2050 all four: the ways' planned move (One cost of ground,
+# stage 4, docs/rules/courses.md): the true line, the carter's way, the
+# builder's way and the trunk road's bill are the game's, their switches gone.
+# The courses are found otherwise from 1750, which moves the ways' log and the
+# squares in run.bin; from the end of 1909 the treasury prices a trunk road, a
+# bypass and a high street widened at the bills of the courses their links run
+# on, which moves the economy, the books and the news. 1750-1900 held: the
+# courses are read by no rule
 1750-1900 economy  0xa2d98c16c754527a
 1750-1900 books    0xa82963dc31829477
 1750-1900 news     0xc7dfe65faab95220
-1901-2050 economy  0x22afdc733d9c5c5e
-1901-2050 books    0x45e69661d0487070
-1901-2050 news     0xc63d9009ed14f8f7
-1901-2050 run.bin  0x7721a2efc0720ed1
+1901-2050 economy  0xd12f35857f3efb36
+1901-2050 books    0x17dbf5aabdebcbe4
+1901-2050 news     0xea42d1ebe361566f
+1901-2050 run.bin  0xd02b7eeef9b9d6cc

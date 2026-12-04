@@ -217,7 +217,6 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
         "courses" => to_json(&P.courses),
         "abroad" => to_json(&P.abroad),
         "carriage" => to_json(&P.carriage),
-        "ways" => to_json(&P.ways),
         _ => None,
     }
 }

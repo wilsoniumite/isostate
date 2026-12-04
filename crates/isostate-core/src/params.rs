@@ -472,10 +472,6 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The ways as data, the stages of One cost of ground, each off until its
-    /// planned move (see docs/rules/courses.md, "The true line").
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub ways: crate::courses::WaysParams,
 }
 
 const FAMILY_BONUS: f64 = 0.08;
@@ -724,7 +720,6 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
-        ways: crate::courses::WaysParams::default(),
     }
 }
 
