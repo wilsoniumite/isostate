@@ -83,6 +83,10 @@ pub struct Ice {
     /// is filled back to its level by the mud of the estuaries and marshes;
     /// the deeper drowned valleys stay the sea's.
     pub fill_m: f64,
+    /// How far the waves cut a cliff back in a Myr, km, in rock of
+    /// erodibility 1 (shale 2, granite 0.4): soft rock into bays, hard rock
+    /// left as headlands.
+    pub wave_km: f64,
     /// The highest moraine ridge laid along the ice's furthest line in a
     /// phase, m, where fast ice brought most.
     pub moraine_m: f64,
@@ -113,6 +117,7 @@ impl Default for Ice {
             till: 0.3,
             till_max_m: 20.0,
             fill_m: 40.0,
+            wave_km: 1.0,
             moraine_m: 30.0,
             loess_m: 20.0,
             loess_km: 30.0,
@@ -292,18 +297,6 @@ pub fn sheet(grid: &Grid, centre: &[[f32; 3]], bed: &[f64], sea: &[bool], air: &
         }
         // the thickness that carries the flux, marched in from the ice's edge
         let new = march(grid, bed, sea, &q, width_m, &dist, ice);
-        if std::env::var_os("ISOSTATE_ICE_DEBUG2").is_some() {
-            let iced: Vec<usize> = (0..n).filter(|&c| new[c] > 0.0).collect();
-            let k = iced.len().max(1) as f64;
-            let mb = iced.iter().map(|&c| b[c] / (grid.area_km2(c) * 1e6)).sum::<f64>() / k;
-            let mq = iced.iter().map(|&c| q[c] / width_m).sum::<f64>() / k;
-            let qpos = (0..n).filter(|&c| !sea[c] && q[c] > 0.0).count();
-            let edge = (0..n).filter(|&c| !sea[c] && q[c] > 0.0 && grid.neighbours(c).sides().iter().any(|&d| !sea[d as usize] && q[d as usize] <= 0.0)).count();
-            let mut hs: Vec<f64> = iced.iter().map(|&c| new[c]).collect();
-            hs.sort_by(|a, b| a.total_cmp(b));
-            let pc = |f: f64| hs.get(((hs.len() as f64 * f) as usize).min(hs.len().saturating_sub(1))).copied().unwrap_or(0.0);
-            eprintln!("  round: {} iced ({} with flux, {} at a land edge); mean balance {mb:.3} m/yr, q {mq:.0} m2/yr, new h {:.0}, p50 {:.0} p90 {:.0} max {:.0}", iced.len(), qpos, edge, iced.iter().map(|&c| new[c]).sum::<f64>() / k, pc(0.5), pc(0.9), pc(0.999));
-        }
         // half way to the new thickness, then spread a little over the ice
         // round it, as a sheet of ice spreads
         let mid: Vec<f64> = (0..n).map(|c| if new[c] > 0.0 { 0.5 * (h[c] + new[c]) } else { 0.0 }).collect();

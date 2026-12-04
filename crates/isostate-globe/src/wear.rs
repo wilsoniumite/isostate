@@ -1265,6 +1265,68 @@ fn end_phase(lv: &mut Level, ph: &Phase, is: &crate::ice::Ice) {
 }
 
 /// Cells under the ice or downstream of it along the water's ways.
+/// The waves cut back the land along the sea of the moment, `km_myr` km a
+/// Myr for rock of erodibility 1: each coastal cell free of ice is lowered by
+/// the share of its width the cliff retreats in `dt`, down to 2 m below the
+/// sea at most, so that soft rock is cut into bays while hard rock stands out
+/// as headlands. What the waves take goes out to sea.
+fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64) {
+    let n = lv.z.len();
+    let cell_m = lv.grid.cell_km() * 1000.0;
+    let cut: Vec<f64> = (0..n)
+        .into_par_iter()
+        .map(|c| {
+            if lv.sea[c] || lv.iced(c) || lv.z[c] <= 0.0 {
+                return 0.0;
+            }
+            if !lv.grid.neighbours(c).sides().iter().any(|&d| lv.sea[d as usize]) {
+                return 0.0;
+            }
+            let f = (km_myr * 1000.0 * dt * erod[c] as f64 / cell_m).min(1.0);
+            (lv.z[c] + 2.0) * f
+        })
+        .collect();
+    for c in 0..n {
+        if cut[c] > 0.0 {
+            lv.z[c] -= cut[c];
+            lv.book(c, -cut[c], Rock::Alluvium);
+        }
+    }
+    // a stack of one cell, with the sea on six of its eight sides, is taken
+    // by the waves; an inlet of one cell, with land on six of its eight and
+    // not carved by the ice, is closed by the sand the waves drift along the
+    // shore: the coast is drawn by its bays, not by single cells
+    let around = |c: usize, sea: bool| lv.grid.neighbours(c).all().iter().filter(|&&d| lv.sea[d as usize] == sea).count();
+    let change: Vec<i8> = (0..n)
+        .into_par_iter()
+        .map(|c| {
+            if !lv.sea[c] && !lv.iced(c) && lv.z[c] > -2.0 && around(c, true) >= 6 {
+                -1
+            } else if lv.sea[c] && lv.z[c] > -10.0 && lv.carved[c] < 10.0 && around(c, false) >= 6 {
+                1
+            } else {
+                0
+            }
+        })
+        .collect();
+    for c in 0..n {
+        match change[c] {
+            -1 => {
+                let m = lv.z[c] + 2.0;
+                lv.z[c] -= m;
+                lv.book(c, -m, Rock::Alluvium);
+            }
+            1 => {
+                let m = 1.0 - lv.z[c];
+                lv.z[c] += m;
+                lv.lay(c, m, Rock::Alluvium);
+                lv.sea[c] = false;
+            }
+            _ => {}
+        }
+    }
+}
+
 fn melt_paths(r: &Routing, h: &[f32], sea: &[bool]) -> Vec<bool> {
     let mut m: Vec<bool> = h.iter().map(|&v| v > 0.0).collect();
     for &c in r.order.iter().rev() {
@@ -1503,19 +1565,6 @@ pub fn wear(p: &Planet) -> Worn {
                     }
                 }
             }
-            if std::env::var_os("ISOSTATE_ICE_DEBUG").is_some() {
-                let iced_c: Vec<usize> = (0..pg.cells()).filter(|&k| sh.h[k] > 0.0).collect();
-                let k = iced_c.len().max(1) as f64;
-                let mean_h = iced_c.iter().map(|&k| sh.h[k] as f64).sum::<f64>() / k;
-                let mean_u = iced_c.iter().map(|&k| sh.u[k] as f64).sum::<f64>() / k;
-                let max_u = iced_c.iter().map(|&k| sh.u[k]).fold(0.0f32, f32::max);
-                let warm = iced_c.iter().map(|&k| sh.warm[k] as f64).sum::<f64>() / k;
-                let nf = (0..nc).filter(|&c| hf[c] > 0.0).count();
-                let ub: Vec<f32> = (0..nc).filter(|&c| hf[c] > 0.0).map(|c| rows[c].1).collect();
-                let mean_ub = ub.iter().map(|&v| v as f64).sum::<f64>() / ub.len().max(1) as f64;
-                let carved_step: f64 = debris.iter().sum::<f64>() / (1.0 - is.till) / 1e9;
-                eprintln!("n {n} glacial {glacial}: sheet {} cells, mean h {mean_h:.0} m, u {mean_u:.0} (most {max_u:.0}) m/yr, warm {warm:.2}; fine {nf} cells, sliding mean {mean_ub:.1} m/yr; carved {carved_step:.0} km3", iced_c.len());
-            }
             ice_s += ti.elapsed().as_secs_f64();
             // the water runs over the ice's surface and leaves from its snouts
             let ze: Vec<f64> = (0..nc).map(|c| cur.z[c] + hf[c] as f64).collect();
@@ -1526,6 +1575,9 @@ pub fn wear(p: &Planet) -> Worn {
                 erode(&mut cur, &rr, &erod, ws, dt, Some(&Step { h: &hf, debris: &debris, melt: &melt }));
             }
             cur.ice = hf;
+            if steps > 0 && dt > 0.0 && is.wave_km > 0.0 {
+                waves(&mut cur, &erod, is.wave_km, dt);
+            }
             // loess: silt blown off the bare outwash in a glacial world, more where it is dry
             if glacial && dt > 0.0 && is.loess_m > 0.0 {
                 let t_loess = Instant::now();
@@ -1641,13 +1693,6 @@ pub fn wear(p: &Planet) -> Worn {
             }
             let ze: Vec<f64> = (0..n).map(|c| lv.z[c] + ice_m[c] as f64).collect();
             water = route(&lv.grid, &lv.centre, &ze, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m);
-        }
-    }
-    if std::env::var_os("ISOSTATE_ICE_DEBUG").is_some() && !ice_m.is_empty() {
-        let bad: Vec<usize> = (0..lv.z.len()).filter(|&c| water.lake[c] != NONE && ice_m[c] > 0.0).collect();
-        eprintln!("lake cells on ice after the route: {}", bad.len());
-        for &c in bad.iter().take(8) {
-            eprintln!("  cell {c}: z {:.1} ice {:.1} surface {:.1} sea {} nb ice {:?}", lv.z[c], ice_m[c], water.surface[c], lv.sea[c], lv.grid.neighbours(c).all().iter().map(|&d| (ice_m[d as usize] as i32, (lv.z[d as usize]) as i32, water.lake[d as usize] != NONE)).collect::<Vec<_>>());
         }
     }
     // flats and the dry hollows of closed basins are filled to their water's

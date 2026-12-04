@@ -180,7 +180,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 19] = [
+pub const KNOBS: [Knob; 22] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -451,6 +451,45 @@ pub const KNOBS: [Knob; 19] = [
         ends: "0: rivers carry everything to the sea, valleys cut in bare rock; 3: broad plains of alluvium along every river and lakes filled",
         read: |s| s.wear.deposit,
         write: |s, v| s.wear.deposit = v,
+    },
+    Knob {
+        name: "Ice ages",
+        key: "ice_ages",
+        moves: "climate.glacial_c: how much colder an ice age is at the equator (twice it at the poles), for the glacial maximum's climate and every glacial phase of the wear",
+        unit: "°C",
+        low: 0.0,
+        default: 6.0,
+        high: 15.0,
+        whole: false,
+        ends: "0: no colder phases, ice only where it lies today, though the sea still falls; 15: ice sheets down into the mid-latitudes and on the high tropical ranges, fjords on most cold coasts",
+        read: |s| s.climate.glacial_c,
+        write: |s, v| s.climate.glacial_c = v,
+    },
+    Knob {
+        name: "Sea's fall",
+        key: "sea_fall",
+        moves: "climate.glacial_sea_m: how far the sea falls in an ice age, m; the rivers cut down to it and the sea drowns their valleys when it rises",
+        unit: "m",
+        low: 0.0,
+        default: 120.0,
+        high: 300.0,
+        whole: false,
+        ends: "0: the sea at one level, smooth coasts; 300: the shelves bared in every ice age, deep drowned valleys and ragged coasts",
+        read: |s| s.climate.glacial_sea_m,
+        write: |s, v| s.climate.glacial_sea_m = v,
+    },
+    Knob {
+        name: "Ice-age cycles",
+        key: "ice_cycles",
+        moves: "ice.cycles: glacial and interglacial phases in turn over the wear's last two grids, the last ending today",
+        unit: "",
+        low: 0.0,
+        default: 4.0,
+        high: 8.0,
+        whole: true,
+        ends: "0: today's climate and sea throughout, only today's ice; 8: a glacial phase in nearly every other step, the troughs and lakes carved deepest",
+        read: |s| s.ice.cycles as f64,
+        write: |s, v| s.ice.cycles = v as usize,
     },
 ];
 

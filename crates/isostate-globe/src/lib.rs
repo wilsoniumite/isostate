@@ -313,6 +313,7 @@ impl Settings {
             "ice.till" => ice.till,
             "ice.till_max_m" => ice.till_max_m,
             "ice.fill_m" => ice.fill_m,
+            "ice.wave_km" => ice.wave_km,
             "ice.moraine_m" => ice.moraine_m,
             "ice.loess_m" => ice.loess_m,
             "ice.loess_km" => ice.loess_km,

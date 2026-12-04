@@ -17,7 +17,7 @@
 //!   (the plates' heights sampled up) and after;
 //! - `area-NN.png`: the played area: relief, rivers and lakes, and beside it
 //!   its geology after the wear;
-//! - `profile-NN.png`: the longest river's long profile, with the rock under it;
+//! - `profile-NN.png`: the longest river's long profile up its main stem, with the rock under it;
 //! - `basin-NN.png`: the largest closed basin with its salt lake;
 //! - `geology-worn-NN.png`: the geological map drawn again from the wear;
 //!
@@ -31,7 +31,9 @@
 //!   seed and anything wrong (`knobs::faults` and `knobs::worn_faults`);
 //! - `--knob-sheet`: `knobs-wear.png`, the wear's three knobs at low, default
 //!   and high on the first seed, each frame the largest continent worn (the
-//!   river load's as its rock, since it moves the alluvium, not the heights).
+//!   river load's as its rock, since it moves the alluvium, not the heights);
+//! - `--knob-sheet-ice`: `knobs-ice.png`, the ice's three knobs likewise, each
+//!   frame 160 km about the default's largest fjord.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -587,6 +589,10 @@ fn main() {
         knob_sheet(&s, seeds[0], out.as_ref().expect("--out"));
         return;
     }
+    if has("--knob-sheet-ice") {
+        knob_sheet_ice(&s, seeds[0], out.as_ref().expect("--out"));
+        return;
+    }
     let pictures: Option<String> = opt("--pictures");
     let want = |name: &str| out.is_some() && pictures.as_deref().is_none_or(|p| p.split(',').any(|x| x == name));
     let mut sheet: Vec<(u64, Image)> = Vec::new();
@@ -707,8 +713,8 @@ fn main() {
                 };
                 // the glaciated range: round the land the ice carved most, by the sum within a few km
                 if want("range") && !w.carved_m.is_empty() {
-                    if let Some(c) = (0..g.cells()).filter(|&c| w.is_land(c)).max_by(|&x, &y| w.carved_m[x].total_cmp(&w.carved_m[y])) {
-                        pair("range", g.centre(c), 90.0, "the range the ice carved most", false);
+                    if let Some(c) = (0..g.cells()).filter(|&c| w.is_land(c) && !w.is_ice(c)).max_by(|&x, &y| w.carved_m[x].total_cmp(&w.carved_m[y])) {
+                        pair("range", g.centre(c), 90.0, "the range the ice carved most, free of ice today", false);
                         pair("range-rock", g.centre(c), 90.0, "the range the ice carved most, its rock", true);
                     }
                 }
@@ -966,7 +972,8 @@ fn side_by_side(a: &Image, ta: &str, b: &Image, tb: &str) -> Image {
     img
 }
 
-/// The longest river from its source to its end: the cells in order.
+/// The longest river from its source to its end, up its main stem (the donor
+/// with the most water at every fork): the cells in order.
 fn longest_river(w: &Worn, up: &[f32]) -> Vec<usize> {
     let g = &w.grid;
     let n = g.cells();
@@ -986,9 +993,9 @@ fn longest_river(w: &Worn, up: &[f32]) -> Vec<usize> {
     if end == NONE as usize {
         return Vec::new();
     }
-    // walk up, always to the donor with the longest way above it
-    let mut donors: Vec<Vec<u32>> = vec![Vec::new(); 0];
-    let _ = &mut donors;
+    // walk up the main stem: always to the donor that brings the most water
+    // (the longest way up followed any side stream that reached a little
+    // farther, and so left the main river for a trickle)
     let mut path = vec![end];
     let mut c = end;
     loop {
@@ -997,7 +1004,7 @@ fn longest_river(w: &Worn, up: &[f32]) -> Vec<usize> {
         for &d in g.neighbours(c).all() {
             let du = d as usize;
             if w.water.rcv[du] == c as u32 && w.is_land(du) {
-                let v = up[du] + g.distance_km(du, c) as f32;
+                let v = w.water.q[du];
                 if v > far {
                     far = v;
                     next = du;
@@ -1228,6 +1235,44 @@ fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path) {
         }
     }
     img.save(&out.join("knobs-wear.png")).unwrap();
+}
+
+/// The ice's three knobs at low, default and high, each frame 160 km about
+/// the default's largest fjord (or the range it carved most).
+fn knob_sheet_ice(base: &Settings, seed: u64, out: &std::path::Path) {
+    let keys = ["ice_ages", "sea_fall", "ice_cycles"];
+    let fw = 520usize;
+    let span = 160.0;
+    let mut img = Image::new(fw * 3 + 20, (fw + 30) * keys.len() + 10, [255, 255, 255]);
+    let w0 = wear(&make(seed, base));
+    let g = &w0.grid;
+    let fj = fjords(&w0);
+    let mid = match fj.iter().max_by_key(|v| v.len()) {
+        Some(big) => {
+            let mut m = [0.0; 3];
+            for &c in big {
+                let q = g.centre(c);
+                m = [m[0] + q[0], m[1] + q[1], m[2] + q[2]];
+            }
+            unit(m)
+        }
+        None => g.centre((0..g.cells()).filter(|&c| w0.is_land(c)).max_by(|&x, &y| w0.carved_m[x].total_cmp(&w0.carved_m[y])).unwrap_or(0)),
+    };
+    for (row, key) in keys.iter().enumerate() {
+        let k = isostate_globe::knobs::knob(key).unwrap();
+        for (col, v) in [k.low, k.default, k.high].into_iter().enumerate() {
+            let mut s = base.clone();
+            k.set(&mut s, v);
+            let p = make(seed, &s);
+            let w = wear(&p);
+            let a = area_about(mid, span, span, w.grid.radius_km);
+            let frame = area_map(&p, &w, &a, span / fw as f64, Show::Worn, 1.0);
+            let (x, y) = (col * (fw + 10), row * (fw + 30));
+            img.text(x + 4, y + 8, &format!("{} {}", k.name, v), 2, [0, 0, 0]);
+            img.blit(&frame, x, y + 30);
+        }
+    }
+    img.save(&out.join("knobs-ice.png")).unwrap();
 }
 
 /// The islands of 50 to 5,000 km² on the worn land: how many, the mean of
