@@ -31,6 +31,11 @@ part of it that is not a trunk road yet:
 - *what it saves a year*: each square's weight by road that year (what wore the roads, `sim::update_roads`) times
   what a trunk road takes off the square's cost, and the fords' or the ferry's charge on the links it bridges.
 
+*With the trunk road's bill* (`ways.bill`, off under the game's rules until the ways' planned move;
+[courses.md](courses.md), "The trunk road's bill"), what it costs is instead the bill of the course the builder's
+way finds for each of its links as a trunk road, its surface and its earth, at the month's wage, and the bridges as
+before; each link is laid on the course it was priced by.
+
 A route is reckoned whole, and built where it saves a twentieth of its cost a year or more (`HURDLE`), the best
 first, as far as the year's budget goes. Reckoned square by square the trunk roads would be stubs round each large
 town, where its own district's carts are; reckoned whole they run between the towns.

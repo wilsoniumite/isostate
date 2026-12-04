@@ -411,3 +411,47 @@ fn a_place_never_moves_and_a_kept_course_keeps_its_points() {
     }
     assert!(places.len() > 800 && found.len() > 1000, "{} places, {} courses", places.len(), found.len());
 }
+
+/// The trunk road's bill (`ways.bill`, with the builder's way): every trunk
+/// road the treasury put in hand was reckoned at the bills of its links'
+/// courses, at the month's wage, its bridges besides; and each billed link
+/// that opened was laid on the course it was billed for, at that bill.
+/// Island 5 to 1930 (its first trunk road was put in hand in 1913 under the
+/// game's rules of 4 December 2026), with `highways`, `state` and the ways'
+/// switches set by name.
+#[test]
+fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
+    let mut P = params(5, 1930);
+    P.highways = isostate_core::highways::HighwayParams::game();
+    P.state.enabled = true;
+    P.ways.true_line = true;
+    P.ways.carters = true;
+    P.ways.builders = true;
+    P.ways.bill = true;
+    let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
+    let routes = &on.state.hw.routes;
+    assert!(!routes.is_empty(), "no trunk road was put in hand");
+    let mut laid = 0;
+    for r in routes {
+        assert!(r.bill > 0.0 && r.bill_money > 0.0 && !r.links.is_empty(), "a trunk road of {} put in hand with no bill: {r:?}", r.year);
+        // the money is the bill at a wage, and the bridges come on top
+        assert!(r.cost >= r.bill_money * (1.0 - 1e-9), "a trunk road of {} cost {} against its bill's {}", r.year, r.cost, r.bill_money);
+        let mut sum = 0.0;
+        let mut all = true;
+        for &l in &r.links {
+            let course = on.state.wc.courses.get(&l).filter(|c| c.kind == courses::TRUNK && c.year as i64 >= r.year);
+            let bill = on.state.wc.bills.iter().find(|b| b.link == l && b.kind == courses::TRUNK && b.year as i64 >= r.year);
+            match (course, bill) {
+                (Some(_), Some(b)) => {
+                    sum += b.build as f64;
+                    laid += 1;
+                }
+                _ => all = false,
+            }
+        }
+        if all {
+            assert!((sum - r.bill).abs() <= 1e-4 * r.bill, "a trunk road of {} was billed {} hand-months and laid on courses that bill {sum}", r.year, r.bill);
+        }
+    }
+    assert!(laid > 0, "no billed link opened");
+}

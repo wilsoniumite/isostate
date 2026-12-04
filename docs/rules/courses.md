@@ -198,6 +198,14 @@ What it says:
 
 **The pictures** (island 7, settled; the same place under the carter's way and the builder's): over the hill at 65.0, 59.0 in 1850, a lane zigzags up the hill where the built road crosses the hillside straight; at 78.5, 38.5 in 2050, the carter's way has many winding roads over the hill and the builder's way long straight ones, with a few zigzags left on its lanes. The link (66, 38) slot 2, a lane in 1977 and a trunk road from 1978 (at 67.0, 39.0 in 1977 and 1980): under the carter's way the trunk road keeps the lane's kinks, under the builder's it runs one straight line down the slope to the junction. The game draws every course on the natural ground, so no cutting or bank is seen yet.
 
+## The trunk road's bill
+
+**Off under the game's rules (`ways.bill`), to be turned on by the planned move of stage 4 of One cost of ground.** Built 4 December 2026. Read only with the builder's way on.
+
+The treasury priced a trunk road at `highways::WORK_YEARS`, 60 men's years a square of lowland and the carting cost's multiple on hills and mountains, whatever course the road would take. With `ways.bill` on, it prices each link of the way that its works would make a trunk road's (`highways::way_links`) by the course the builder's way finds for it as a trunk road that year (`courses::price_trunk`): what building that course costs, its surface for its length over land and its earth at p (`Bill::build`, the bill less the haul, the town's price and the ferry's, which choose a course and are not paid to build one), in hand-months, at the month's wage of the town that buys for the link's new squares. The bridges over its fords are priced as before. The course priced is kept, and a link put in hand is laid on it when it opens (`CourseBook::planned`), so the money put in hand is the bill of the courses the road runs on. A bypass and a high street widened are priced the same way (the street at half, as before). A cell of the way with no place yet is given one the year it is priced. No number is added.
+
+A course is found only where the reckoning might pay: a way whose surface alone on the straight lines between its places, with its bridges, does not save its hurdle is not priced further (`courses::trunk_floor`).
+
 ## The squares read it
 
 With the courses on, a square's way (`squares::frame`) is no longer the cell's eight half-links: it is every kept course that comes within half a cell of the cell, and the cell's place where no course does. A course whose link the carts no longer wear still counts: a town draws such a road as its own street. Each square keeps, as before, the bearing from its middle to the nearest point of a way when it is taken (`Table::face`), and a works or working the heading of the way at its first square (`Holding::along`).
@@ -229,6 +237,7 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 | `ways.true_line` | false | false | a straight line of a course is priced on the ground read on the line itself, and a corner that costs more than the line past it is dropped ("The true line"); its own group, `WaysParams`, which the later stages of One cost of ground join |
 | `ways.carters` | false | false | a lane is found by hauling alone over ground that wears, the heaviest link first ("The carter's way"); `R_WAY`, `R_OPEN`, `R_WET` and `CART_LIMIT` in `courses.rs` |
 | `ways.builders` | false | false | a turnpike or trunk road is found by its surface, its haul and the earth to hold its ruling grade, graded with a level at each corner, and sought again when its road rises a level ("The builder's way"); turns the carter's way on; `EARTH`, `SIDE` and `WIDTH` in `courses.rs` |
+| `ways.bill` | false | false | the treasury prices a trunk road, a bypass and a high street widened at the bills of the courses the builder's way finds for its links, and lays each on the course it paid for ("The trunk road's bill"); read only with `ways.builders` |
 
 The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are in the code, at `courses::price` and the constants beside it.
 
