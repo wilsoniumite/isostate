@@ -1143,7 +1143,10 @@ pub fn wear(p: &Planet) -> Worn {
     let cg = &p.climate.grid;
     let h32: Vec<f32> = lv.z.iter().map(|&v| v as f32).collect();
     let mean = block_mean(&lv.grid, &h32, cg);
-    let climate = climate::run(cg, &mean, &s.climate, s.climate.warmth_c);
+    let mut climate = climate::run(cg, &mean, &s.climate, s.climate.warmth_c);
+    // with the glacial maximum's ice that lingers, as `make` has today's
+    let glacial = climate::glacial(cg, &mean, &s.climate);
+    climate::linger(&mut climate, &glacial, &s.climate);
     times.push(("climate again".into(), tc.elapsed().as_secs_f64()));
     // the water as it now stands
     let tw = Instant::now();

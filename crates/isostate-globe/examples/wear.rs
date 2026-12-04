@@ -583,6 +583,10 @@ fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> 
             w.height_m[c] as f64
         }
     };
+    // the shading reads the heights smoothly between cells' middles, so that a
+    // map finer than the cells shows slopes, not steps
+    let field: Vec<f32> = (0..g.cells()).into_par_iter().map(|c| height(c).max(0.0) as f32).collect();
+    let smooth: Vec<f64> = (0..wpx * hpx).into_par_iter().map(|k| g.sample(&field, at(k % wpx, k / wpx)) as f64).collect();
     let rgb: Vec<[u8; 3]> = (0..wpx * hpx)
         .into_par_iter()
         .map(|k| {
@@ -599,10 +603,10 @@ fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> 
             }
             let xe = (x + 1).min(wpx - 1);
             let yn = y.saturating_sub(1);
-            let he = height(cells[y * wpx + xe]).max(0.0);
-            let hn = height(cells[yn * wpx + x]).max(0.0);
+            let he = smooth[y * wpx + xe];
+            let hn = smooth[yn * wpx + x];
             let m = km_px(y) * 1000.0;
-            let s = light((he - h) / m * 3.0, (hn - h) / m * 3.0);
+            let s = light((he - smooth[k]) / m * 3.0, (hn - smooth[k]) / m * 3.0);
             let col: [f64; 3] = if show == Show::Geology { rock_colour(p, w, c).map(|v| v as f64 * (0.7 + 0.3 * s)) } else { height_colour(h.max(1.0)).map(|v| v * s) };
             col.map(|v| v.clamp(0.0, 255.0) as u8)
         })
