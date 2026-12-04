@@ -48,6 +48,11 @@ fn the_rows_make_the_people_to_1900(start: &str) {
     assert!(island > 0.0 && st.ages.drift == 0.0, "{start}: {island} people, drift {}", st.ages.drift);
     // the year's figures are kept as the watcher keeps them, one a year
     assert_eq!(st.ages.years.len(), 151);
+    // every age holds people from the first year on both starts, so life at birth is read in
+    // every year, and is a life (docs/rules/ages.md, "Life at birth")
+    for v in &st.ages.years {
+        assert!(v.groups.iter().all(|&n| n > 0.0) && v.life > 20.0 && v.life < 90.0, "{start}, {}: life {}", v.year, v.life);
+    }
 }
 
 #[test]
@@ -63,7 +68,8 @@ fn the_people_are_the_rows_sum_every_year_to_1900_from_landfall() {
 #[test]
 fn the_rows_are_made_before_the_warm_up_and_the_switch_is_fixed_at_the_start() {
     // made where the people are first set: a stationary people at a bare
-    // living on the settled island, the settlers at their ages at landfall
+    // living on both starts (docs/rules/landfall.md, "Their ages, with the
+    // people played"), landfall's carrying the schooling a living abroad buys
     let mut P = params("settled", true, 1750);
     let (st, _) = sim::init_state(&P, &default_content());
     assert_eq!(st.ages.len(), st.T_max);
@@ -75,12 +81,21 @@ fn the_rows_are_made_before_the_warm_up_and_the_switch_is_fixed_at_the_start() {
             assert!(r[f + 1] < r[f], "town {t}, fifth {f}: {r:?}");
         }
     }
+    let settled = st.ages.row((0..st.T_max).find(|&t| st.town_active[t]).unwrap()).unwrap();
+    let settled_n: f64 = settled.iter().sum();
     landfall::set_start(&mut P, "landfall").unwrap();
     let (st, _) = sim::init_state(&P, &default_content());
     let t = (0..st.T_max).find(|&t| st.town_active[t]).unwrap();
     let r = st.ages.row(t).unwrap();
     for f in 0..ages::GROUPS {
-        assert!((r[f] / st.pop[t] - immigration::AGES[f]).abs() < 1e-12, "fifth {f}: {r:?}");
+        assert!((r[f] / st.pop[t] - settled[f] / settled_n).abs() < 1e-12, "fifth {f}: {r:?}");
+    }
+    // nobody's age group is empty, so life at birth can be read from the first year
+    assert!(r.iter().all(|&v| v > 0.0), "{r:?}");
+    let c = st.ages.cohorts(t).unwrap();
+    let abroad = ages::births::school_line(immigration::abroad(&P, 1750));
+    for (age, _, _, carried) in c.each() {
+        assert_eq!(carried.school, if age >= ages::SCHOOLED_AT { abroad } else { 0.0 }, "age {age}");
     }
     // off, nothing is kept before the warm-up, and the watcher's fifths come after it
     let off = params("settled", false, 1750);
