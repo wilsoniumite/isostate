@@ -943,7 +943,7 @@ What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CO
 - **Risks, the worst first.**
   1. *The frontier* (5a's risk 1, unchanged in kind): `make_world`'s open sea from node 0, its one island, `Grid::offsets` at the edge, `landfall::site`, and the viewer's sea round the island all assume an island. Now the `Flat` says which edge node is what, so the work is in the core: flood the open sea from the edge's sea nodes, keep every piece of land, mark the frontier's cells, keep towns and works off them.
   2. *Time* (5a's risk 2, unchanged): a planet and its wear take about a minute on all threads, and a save is replayed from its seed. Keep each made `Flat` on disk by its seed and settings; make it on a thread behind the new-game screen.
-  3. *The plugs left by the cuts* (new, smaller than 5a's slots): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
+  3. *The plugs left by the cuts* (new, smaller than 5a's slots; since stage 5a3 much smaller again, and `fine` stays 4: see "For stage 5b: the switch (what 5a3 changes)" below): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
   4. *The wind* (5a's risk 6): only the viewer's header reads `Landform::wind`; from the planet's winds at the area's middle, north up, no turning.
 - **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency), `src/lib.rs`, `src/landform.rs` (`LandParams::globe`), `src/params.rs` (W and H with the switch), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea, every piece of land, the frontier's cells), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour off the frontier), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs` (one scale), `src/start_page.rs` (the map's picture), `src/newland/on_islands.rs` (a globe island among its cases), and a look at `main.rs`'s opening view.
 - **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the frontier 2 to 3; coal and ore scaled 0.5; north up in the viewer 1.5 (the table above); the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 10.5 to 11.5 hours, the frontier the least sure. North up adds an hour and a half to 5a's plan and takes away the turning 5a's plan would have needed in the wind, the compass and every "north" (5a's risk 5, which had no hours of its own).
@@ -960,6 +960,129 @@ What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CO
 ### The same planet every time
 
 `tests/same.rs` is unchanged: `the_same_hand_over_whatever_the_threads` still finds `Flat::fingerprint` the same in one, five and sixteen threads, and the fingerprint now takes in what was read again (`reread_m`) and the frontier. The cuts are found one way of the planet after another in the planet's own order, so the threads cannot change them. `tests/flat.rs`, `the_area_handed_over_keeps_the_planet`, now lays seeds 1 and 3 of a small planet on the north-up frame from `flat::played`, and checks also that no node is lowered by more than 50 m, that lowland A, B and lowland C on the flat grid are the promised within a point, that the frontier holds every node of the edge once with its kind, and the water in and out across it as the checks count it, and that the core's landscape frame still takes the area turned. Coal and iron are held within 6 per cent there, not 3: the small planet's cells are 5.7 km, and the frame's edge cuts them.
+
+## Stage 5a3: the ground read smoothly, on deep time's land
+
+Built on 4 December 2026, in `src/flat.rs` and the example and test beside it: nothing in the core or the viewer was touched, and no run of the game moves. Since deep time A the planet's land is deep time's by default, so everything here is measured on it, beside 5a2's numbers on 4c's land. Stage 5a2 left the dry plateaus striped, two lakes standing off the planet's level and two lakes in two pieces each, and it asked whether nodes of 400 m would be worth their cost. All of it is answered here.
+
+### The ground
+
+Stages 5a and 5a2 read each node's ground from the one planet cell under its middle. The planet's cells (about 460 m) lie at an angle to the nodes (500 m), so the ground stepped from cell to cell in diagonal stripes a few nodes apart, and on slopes in a chequer.
+
+The rule now (`Ground::Smooth`, in `Rules::DEFAULT`, which `hand_over` uses):
+
+1. **Dry ground is read smoothly.** A dry node's height is the planet's water surface read bilinearly between the four cell middles round the node's middle, on the cube face's own grid (`Grid::stencil`, smooth across the cube's edges): a lake's cell gives its level, a sea cell 0 m, a dry cell its ground.
+2. **Water keeps its own cell.** A node under the sea or a lake keeps its nearest cell, so that a level stays flat; so does a node on a river's cell (the planet's 2 m³/s or more), so that the river keeps its valley's floor and its course. Without this the first runs lost the rivers: a valley's floor read a share of its walls, and the share of river nodes whose discharge is within a tenth of the planet's fell from 0.98 to 0.87 on seed 8.
+3. **Rock, cover, ice and riches** are read as before, at the nearest cell and the sixteen points.
+4. **5a2's cuts run on it**, with three changes that only smooth ground needs. The planet's ways are laid upstream first (the reverse of the planet's own order), and each way starts at the nodes where the water above came in, at their level, rather than at the cell's lowest node: on smooth ground a cell's nodes no longer stand at one height, and a way laid from the wrong node left a little dam inside its own cell. The lower end of a way is any node holding one of the cell's sixteen points, not only a node its middle lies in. And a node may be read again at its own cell, which on smooth ground is lower than the mean it stood on.
+
+5a2's rule is kept, to the bit, as `Rules::STAGE_5A2`; `hand_over_by` takes any `Rules`, and `--ground nearest` and `--compare-ground` in the example draw and count either.
+
+### The measure
+
+`Flat::speckle(&Worn, 20.0, 1.0)` takes each dry node's departure from the mean of its four side neighbours, on land the hand-over neither cut, read again nor raised, off the planet's rivers (nor beside any such node). It gives the root mean square and the share more than a metre off over all that land, and apart over the land the planet has gentle: where a node's cell and its eight neighbours are all dry and their surfaces span less than 20 m. There the planet is smooth at its own scale, so roughness at a node's scale is the reading's. Beside it, the planet's own departure on those same cells, each from its own four neighbours.
+
+On deep time's land, seeds 1 to 8: gentle land, root mean square in metres, by the nearest cell (5a2), smooth (5a3), smooth on nodes of 400 m, and the planet's own; then all the measured land, the same three.
+
+| seed | gentle: nearest | smooth | smooth, 400 m | the planet's own | all land: nearest | smooth | smooth, 400 m |
+|---|---|---|---|---|---|---|---|
+| 1 | 3.21 | 2.28 | 1.43 | 2.36 | 20.3 | 13.0 | 9.2 |
+| 2 | 2.58 | 1.55 | 1.07 | 1.52 | 25.8 | 16.0 | 11.6 |
+| 3 | 2.55 | 1.55 | 1.10 | 1.74 | 12.7 | 7.8 | 5.7 |
+| 4 | 2.89 | 1.84 | 1.27 | 2.02 | 14.2 | 8.9 | 6.4 |
+| 5 | 2.99 | 1.94 | 1.32 | 2.30 | 13.2 | 8.2 | 6.0 |
+| 6 | 2.21 | 1.43 | 0.96 | 1.52 | 14.2 | 9.3 | 6.6 |
+| 7 | 3.05 | 1.63 | 1.16 | 1.93 | 10.3 | 6.4 | 4.7 |
+| 8 | 3.88 | 2.49 | 1.62 | 2.47 | 29.5 | 19.4 | 14.2 |
+
+Read smoothly, the ground departs from its neighbours about as much as the planet does from its own (2.3 against 2.4 m on seed 1, 2.5 against 2.5 on seed 8): that is the land's own curve. Read from the nearest cell it departed by half again as much, and the excess was the stripes. The share of gentle nodes more than a metre off falls from 0.34 to 0.66 by the nearest cell to 0.24 to 0.57. In the close view of seed 3 (`zoom-03-before.png` and `zoom-03-after.png`, the same 36 cells and the same light) the stripes across the plateau are gone, and so is the chequer on the slopes below it.
+
+### The lakes
+
+5a2 left, on 4c's land, a lake on seed 2 standing 29.5 m above the planet's and one on seed 6 4.4 m above it, and two of seed 6's lakes each in two pieces. Deep time's land showed a third fault of the same family. The causes:
+
+- **Lakes raised by a plug.** In both, the lake's outlet is held by a node, but further down its way out the planet's valley is narrower than a node and falls more than 50 m; 5a2's cap cut 50 m there, the flood filled the hollow behind to its spill, and the lake rose with the hollow.
+- **Lakes in pieces.** Seed 6's two lakes narrow to a neck one cell wide across the grid's diagonal, where the nodes read the dry cells on either side, so each lake was laid as two pieces, both at the planet's level.
+- **A valley at the frame's edge.** On deep time's land seed 6 has a lake at 2.4 m in a coastal valley that runs along the frame's edge to a sea beyond it. The frame's edge let water out only where the planet's way left the frame before it reached the sea, so this valley had no way out and the flood filled it to its walls: by 5a2's rule the lake stood 191.7 m high.
+
+The mends. On smooth ground every way carries the level of the lowest lake its water has come through, and no node on it is left above that level, however deep it must be cut: below a lake the 50 m cap gives way, so a lake is never raised by a plug, and a notch is cut instead (on 4c's seed 2, one node by 54.7 m). A dry node one of whose sixteen points lies in a lake, and which touches two pieces of that lake, is read at the lake's cell, so a neck one node wide is joined (`Flat::joined`). And, by both rules, water that reaches a sea beyond the frame leaves across the edge there (`END_EDGE`).
+
+On deep time's land every lake on every seed now stands at the planet's level, to the centimetre. On 4c's land seeds 2 and 6 have none moved (5a2: 29.5 and 4.4 m). What is left: a lake whose neck is two nodes wide is still laid in pieces (seed 7 has 21 lakes on the flat grid against the planet's 19, seed 8 17 against 16, 4c's seed 6 21 against 19; by 5a2's rule 27, 18 and 21); and a lake of a cell or two that no node's middle falls in is not on the grid (4c's seed 2, a lake of one cell at 2,471 m; the example now names such lakes). Its water still runs on.
+
+### Numbers, on deep time's land
+
+Seeds 1 to 8 at the defaults, handed over by 5a3's rule. Riches: coal and iron over the area, flat against planet. Rivers: the share of river nodes whose discharge is within a tenth of the planet's cell's, and the share whose way follows the planet's. Climates: the largest gap, in points, between lowland A, B and lowland C as the search promised them and as the flat grid holds them. Lowered: nodes cut or read again (of them cut), and the most in metres; none by more than 50 m on any seed. Raised: dry nodes the flood lifts, those by more than 50 m, and the most. Lakes: on the flat grid, the planet's in the frame, and those off the planet's level. Time: the hand-over on all threads and on one, in seconds.
+
+| seed | faults, cells lost | coal, iron | land, flat and planet | coast km, flat and planet | rivers: within a tenth, follow | climates, points | lowered (cut), most | raised, over 50 m, most | lakes | time, s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0, 0 | 1.013, 1.010 | 0.528, 0.528 | 1,149, 1,111 | 0.965, 0.992 | 0.3 | 1,289 (181), 50 | 34, 0, 24 | 4, 4, 0 | 0.28, 0.78 |
+| 2 | 0, 0 | 1.008, 1.010 | 0.513, 0.512 | 2,052, 2,046 | 0.856, 0.965 | 0.2 | 1,393 (214), 50 | 81, 0, 31 | 1, 1, 0 | 0.38, 0.97 |
+| 3 | 0, 0 | 1.012, 1.016 | 0.637, 0.638 | 1,082, 1,070 | 0.928, 0.991 | 0.2 | 1,555 (203), 50 | 40, 0, 23 | 2, 2, 0 | 0.26, 0.68 |
+| 4 | 0, 0 | 1.012, 1.009 | 0.826, 0.827 | 1,407, 1,346 | 0.988, 0.995 | 0.2 | 1,946 (307), 50 | 62, 0, 13 | 6, 6, 0 | 0.31, 0.74 |
+| 5 | 0, 0 | 1.014, 1.015 | 0.674, 0.673 | 1,160, 1,130 | 0.969, 0.993 | 0.1 | 1,631 (225), 50 | 47, 0, 36 | 1, 1, 0 | 0.41, 0.86 |
+| 6 | 0, 0 | 1.009, 1.012 | 0.681, 0.681 | 2,289, 2,217 | 0.991, 0.996 | 0.2 | 1,696 (189), 50 | 37, 0, 12 | 5, 5, 0 | 0.31, 0.68 |
+| 7 | 0, 0 | 1.010, 1.008 | 0.719, 0.720 | 1,086, 1,037 | 0.947, 0.974 | 2.5 | 3,220 (227), 50 | 79, 0, 15 | 21, 19, 0 | 0.28, 0.68 |
+| 8 | 0, 0 | 1.002, 1.009 | 0.540, 0.540 | 1,486, 1,416 | 0.941, 0.995 | 0.3 | 1,277 (253), 50 | 47, 0, 43 | 17, 16, 0 | 0.40, 0.85 |
+
+Beside 5a2's numbers on 4c's land (its table above): there, 247 to 772 nodes were lowered and 74 to 332 raised, 7 to 38 of them by more than 50 m and the most 83 to 331 m; the rivers within a tenth 0.90 to 0.98 and following 0.92 to 0.99; and four seeds had a lake lost, moved or in pieces. Here more nodes are lowered (1,277 to 3,220), nearly all of them read again by a few metres, since on smooth ground a valley's node stands a little above its own cell's water; no node is raised by more than 50 m on any seed, the most 43 m; the rivers keep to the planet's as well or better (within a tenth 0.86 to 0.99, following 0.965 to 0.996); every lake is at its level. By 5a2's rule on the same land: 213 to 823 nodes lowered, raised up to 179 m (5 to 36 nodes over 50 m on six seeds), the rivers within a tenth 0.82 to 0.99 and following 0.92 to 0.99, seed 6's lake 191.7 m high (133.5 m once the edge is mended, the rest a plug's), and 27 lakes on seed 7's grid against 19. On 4c's land 5a3's rule raises at most 3 nodes a seed by more than 50 m (the most 81 m, seed 6), against 33 and 38 by 5a2's on seeds 2 and 6.
+
+The hand-over takes 0.26 to 0.41 s on all threads, a tenth of a second more than by 5a2's rule on the same land: the smooth reading, and the ways laid one at a time from where the water came in. Still nothing beside the planet's minute.
+
+Seed 7's climates are 2.5 points off what the search promised (lowland A 17.8 promised and 16.8 laid, B 58.7 and 61.2; hot desert 12 and 17 per cent of the land), and the same by 5a2's rule on this land: not the ground's doing. Not looked into; on the other seven the gap is 0.1 to 0.3 points.
+
+### Nodes of 400 m, or 500 m
+
+The example lays every seed a third way, smooth on five nodes to a cell's side (`--compare-nodes 5`; nodes of 400 m, 420 by 600). Beside the 500 m of the default (raised: nodes by more than 50 m, and the most in metres):
+
+| seed | gentle rms, 500 m and 400 m | lowered, 500 and 400 | raised, 500 and 400 | rivers within a tenth, 500 and 400 | follow, 500 and 400 | lakes, 500 and 400 | faults at 400 m |
+|---|---|---|---|---|---|---|---|
+| 1 | 2.28, 1.43 | 1,289, 1,443 | 0 (24), 0 (35) | 0.965, 0.964 | 0.992, 0.993 | 4, 4 | 0 |
+| 2 | 1.55, 1.07 | 1,393, 1,727 | 0 (31), 1 (57) | 0.856, 0.963 | 0.965, 0.991 | 1, 1 | 1 |
+| 3 | 1.55, 1.10 | 1,555, 1,712 | 0 (23), 0 (12) | 0.928, 0.917 | 0.991, 0.995 | 2, 2 | 0 |
+| 4 | 1.84, 1.27 | 1,946, 2,161 | 0 (13), 0 (18) | 0.988, 0.982 | 0.995, 0.999 | 6, 6 | 0 |
+| 5 | 1.94, 1.32 | 1,631, 1,710 | 0 (36), 0 (14) | 0.969, 0.976 | 0.993, 0.994 | 1, 1 | 0 |
+| 6 | 1.43, 0.96 | 1,696, 1,826 | 0 (12), 0 (28) | 0.991, 0.992 | 0.996, 0.998 | 5, 5 | 0 |
+| 7 | 1.63, 1.16 | 3,220, 4,038 | 0 (15), 0 (14) | 0.947, 0.914 | 0.974, 0.985 | 21, 23 | 0 |
+| 8 | 2.49, 1.62 | 1,277, 1,352 | 0 (43), 0 (45) | 0.941, 0.931 | 0.995, 0.996 | 17, 18 | 0 |
+
+At 400 m the hand-over takes 0.33 to 0.50 s and the `Flat` holds 28.0 to 28.3 MB, against 0.26 to 0.41 s and 19.3 to 19.6 MB. The fault on seed 2 is one node where the water's surface rises downstream; not looked into.
+
+What 400 m would cost the game, read in the core and the viewer on 4 December 2026, changing nothing:
+
+| place | what it assumes | what `fine` 5 needs |
+|---|---|---|
+| the core's `LandParams::fine` and `landform::build_relief_to` | "even, 2 to 8": the fineness is forced even (`P.fine.clamp(2, 8) & !1`), and the eroder's coarse grid has half of it | the rule changed to let 5 through with the globe on (the eroder is bypassed then), the island's path kept to the bit; a quarter of an hour |
+| the core's per-node arrays (`Landform`: height, rock, lake, flow, wet; about 12 bytes a node) | nothing | 161,280 nodes become 252,000, 1.9 MB become 3.0; the routing, the wet ground, the rivers and the lakes take about 1.6 times as long |
+| the viewer's `world::VRES` (8 vertices a cell, 250 m) and `newland/ground.rs` | a whole number of vertices to a node: `tide_side` and `smooth_narrow_shores` take `VRES / fine`, and 8 / 5 is 1 in whole numbers, so a node's middle vertex is misplaced | VRES 10 (a mesh 1.56 times as large, every frame) or those two rewritten in fractions; an hour or two, and the shores looked at again |
+
+**The recommendation: stay at 500 m (`fine` 4) for 5b.** The stripes were the reading, not the size of the nodes: read smoothly, nodes of 500 m depart from their neighbours no more than the planet does from its own. What 400 m adds is a third less departure on gentle land, and that is the land's curve seen over a shorter step, not detail: the planet's cells are 460 m, so nodes finer than that only interpolate between them. The rivers are no better on most seeds (on seed 2 they are, 0.96 against 0.86 within a tenth; on seeds 3, 7 and 8 a little worse), and lakes split more. Against that it costs a change in the core's rule for `fine`, the viewer's mesh or two of its shore functions, half as much memory again in the `Flat` and the core, and on seed 2 a fault and a plug over 50 m where 500 m has neither. If the game later wants finer ground than the planet has, `fine` 8 (nodes of 250 m) is the step both the core and the viewer already take, and the detail would have to come from somewhere other than the planet's cells.
+
+### For stage 5b: the switch (what 5a3 changes)
+
+5a2's plan stands, with these changes:
+
+- The hand-over reads the ground smoothly by default; the adapter needs nothing more for it, and `Flat::ground_m` is what the core's relief takes.
+- **Risk 3, the plugs, is much smaller.** On deep time's land, now the default, no node is raised by more than 50 m on any seed (the most 43 m), and no lake stands off the planet's level; on 4c's land at most 3 nodes a seed are raised by more than 50 m. Below a lake a way may be cut a little more than 50 m. The way out it named through `fine` 5 is dropped (above); `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` is still there if canyons are wanted as notches.
+- The frontier's outflow now also counts the water that runs along a valley to a sea beyond the frame (`Frontier::outflow`, `END_EDGE`): the core lets it leave there, as at every other `END_EDGE` node.
+- The hours are unchanged.
+
+### Pictures
+
+`zoom-03-before.png` and `zoom-03-after.png` (`--zoom 20,50,56,86`) show the same 36 cells of seed 3 on deep time's land, the plateau and the range below it, read from the nearest cell (5a2) and smoothly (5a3), at the same camera and light; red tints nodes lowered 10 m or more, blue those raised. `atlas-1-8.png` has every seed's area on deep time's land, north up. `flat-03.png` and `flat-08.png` are 5a2's four panels, and `side-03.png` and `side-08.png` set them beside the core's own islands of the same seeds, as before.
+
+What they show. In the close view the plateau's diagonal stripes are gone and the slopes below it are no longer chequered; the red specks are nodes read again, along the rivers and a few on the range, and one or two small blue ones are nodes raised in the range's foot. In the atlas every plateau is smooth (seeds 3 and 5 show it best, which 5a2's rule striped on this land), the rivers lie in their valleys, and seed 6's coastal valley at the frame's foot is a lake at the planet's 2.4 m running out to the edge. Seed 7's two white lakes are salt. Beside the core's islands the globe's land is still larger, drier and rougher in its ranges, and now smooth where the planet is smooth.
+
+### What looks wrong (stage 5a3)
+
+- **Lakes in pieces where the neck is two nodes wide**: seed 7 has 21 on the flat grid against 19, seed 8 17 against 16. Joining wider necks would read more dry nodes as lake; left for now, since each piece stands at its level and spills as the lake does.
+- **Many nodes read again**: 1,277 to 3,220 a seed, most by a few metres along the rivers (red in the close view). That is the smooth ground meeting the planet's water, not cutting; only 181 to 307 a seed are cut.
+- **Seed 7's climates** are 2.5 points off the promise, by either rule (above).
+- **The small test planet** (cells of 5.7 km) has river cells eleven nodes across, read flat; its gentle land is nearly all river cells, so `tests/flat.rs` measures the land only, and the gentle land is measured on the real planet.
+- **The dry areas** still look thinly watered beside the core's islands, as 5a2 said; that is the climate.
+
+### The same planet every time
+
+`Flat::fingerprint` takes in nothing new (`Flat::raised_m` and `Flat::joined` are kept out of it), so `tests/same.rs` is unchanged and still finds the hand-over the same in one, five and sixteen threads: the ways are laid in the planet's own order, the necks joined in passes over the nodes in their order, and the smooth reading is each node's own. `tests/flat.rs` now also checks that every lake on the flat grid stands at the planet's level to the centimetre, that 5a2's rule still hands over with no faults, and that the measured land departs from its neighbours less than a fifth as much as by 5a2's rule.
 
 ## Knobs for players
 
