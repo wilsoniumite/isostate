@@ -159,7 +159,44 @@ The ruling grades stay as the viewer had them (a turnpike 1 in 20, a trunk road 
 - **A road that rises a level seeks its course again:** each year's end, a drawn link whose kind is now above its kept course's (a lane become a turnpike or a trunk road, a turnpike become a trunk road) is found anew as its new kind, and its new course and levels go to the log. The old lane's squares stay worn for the carts. Lanes are found as the carter's way finds them.
 - **Deleted, where it is on:** the turnpike's and the trunk road's rise and steep prices (20 and 60, 10 and 30), and the course kept for ever when its road rises. Four numbers out, four in (p, the side slope, the two widths), and the grid of the grader's levels, which is no price.
 
-What it measured, and the pictures, are below its own heading (the probe, "What the builder's way measured").
+**What the builder's way measured.** The probe, islands 1 to 8 under the game's rules, both starts, each run three times: off, the carter's way, and the carter's way with the builder's (`cargo run --profile work -p isostate-core --example true_line -- --seeds 1-8 --start settled,landfall --years 1850,1900,2050 --rules off,carters,builders --bills PREFIX`). Summed over the islands, every drawn course, lanes among them:
+
+| start | year | rule | km | corners a km | corners a km on steep ground | length beside another course, away from its ends | of which shared (within 31 m) | courses at their box's edge so far | km over standing water |
+|---|---|---|---|---|---|---|---|---|---|
+| settled | 1850 | off | 28,872 | 1.04 | 3.83 | 0.052 | 0.015 | 132 | 57.3 |
+| settled | 1850 | carter's way | 29,114 | 0.51 | 1.63 | 0.249 | 0.181 | 295 | 48.9 |
+| settled | 1850 | builder's way | 28,217 | 0.28 | 0.76 | 0.158 | 0.101 | 196 | 57.7 |
+| settled | 2050 | off | 47,586 | 1.14 | 3.80 | 0.075 | 0.024 | 379 | 88.7 |
+| settled | 2050 | carter's way | 50,498 | 0.72 | 1.91 | 0.356 | 0.251 | 1,669 | 76.9 |
+| settled | 2050 | builder's way | 46,537 | 0.26 | 0.89 | 0.112 | 0.051 | 1,125 | 97.6 |
+| landfall | 1850 | off | 19,392 | 1.22 | 3.85 | 0.030 | 0.009 | 87 | 54.9 |
+| landfall | 1850 | carter's way | 18,913 | 0.51 | 1.73 | 0.116 | 0.083 | 114 | 49.4 |
+| landfall | 1850 | builder's way | 18,416 | 0.27 | 0.84 | 0.065 | 0.040 | 82 | 51.6 |
+| landfall | 2050 | off | 68,423 | 0.92 | 3.80 | 0.069 | 0.020 | 389 | 138.0 |
+| landfall | 2050 | carter's way | 73,528 | 0.65 | 1.95 | 0.382 | 0.269 | 1,721 | 123.0 |
+| landfall | 2050 | builder's way | 67,843 | 0.24 | 1.12 | 0.113 | 0.054 | 1,057 | 145.9 |
+
+1900 lies between (builder's way 0.31 to 0.32 corners a km). And the search's sum against the bill, for the turnpikes and trunk roads found:
+
+| start | year | built courses found so far | ranked differently by sum and bill | of them against the straight line | against the lane's course | kept the straight line or the lane's | ends further apart than the ruling climbs | earth, million m3 | earth, hand-months a km | bill, hand-months a km | found courses' bills over their sums | found courses billed over twice their sum |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| settled | 1850 | 10,181 | 353 | 64 | 305 | 641 | 542 | 3,957 | 1,566 | 2,889 | 2.42 | 1,094 |
+| settled | 2050 | 34,348 | 1,090 | 372 | 829 | 1,796 | 1,396 | 9,885 | 1,129 | 3,407 | 1.65 | 3,487 |
+| landfall | 1850 | 5,902 | 272 | 69 | 229 | 579 | 400 | 3,671 | 2,447 | 3,274 | 4.34 | 956 |
+| landfall | 2050 | 38,617 | 1,234 | 431 | 932 | 2,123 | 1,182 | 10,115 | 1,016 | 2,163 | 2.06 | 3,216 |
+
+What it says:
+
+- **The built roads run straight.** A quarter of the carter's corners a km and under half on steep ground (0.76 to 1.12, against 1.63 to 1.95, and 3.8 off); the courses 3 to 8 per cent shorter than the carter's way and 1 to 3 per cent shorter than off. A road over a hill climbs across it rather than up it in turns (the pictures).
+- **They go their own way.** The length shared with another course falls by three fifths to four fifths from the carter's way: a built road does not follow the lanes the carts wore, as a turnpike trust's surveyor did not.
+- **Where the traffic is heavy they cut; where light they barely do.** Of the trunk roads found (1,402 on the sixteen runs, 1750 to 2050), the lightest quarter by weight moves a median 108 m3 a km and the heaviest 602, and a fifth of the two heavier quarters move over 10,000 m3 a km against 6 to 8 per cent of the two lighter. Of the turnpikes (61,055) the median is the same in every quarter (about 335 m3 a km, the grid of 25 cm over rolling ground), and those moving over 10,000 m3 a km rise from 6.5 per cent of the lightest quarter to 10 per cent of the two heaviest. The straight line is kept for 1 to 3 per cent of them, the lane's course for up to 5 per cent of turnpikes and never for a trunk road.
+- **The search cannot see the level, and it shows.** The search prices each step's earth on its own (what it climbs beyond the ruling over its own length); the grader holds the grade over the whole course, so a course that climbs at the ruling in every step but meets a ridge it must cut pays the cutting only in the bill. The two rank the found course and the straight line or the lane's course differently in 3 per cent of the courses found (11 per cent of the pairs whose sums differ), far more than a handful; the median found course bills 1.06 times its sum, but one in a hundred over 80 times and the worst 3,000 times, and the mean bill a km is two to four times the sums'. The guard keeps the least bill of three, so no kept bill is above the straight line's or the lane's; but the earth it keeps is too much (10 billion m3 by 2050 on eight islands, about 1,000 hand-months a km against a surface of 4 to 22 for a turnpike). **The level must go into the search's state before stage 5** charges this bill to anyone.
+- **Zigzags.** The built roads have few (the pictures); what is left on steep ground is the lanes', which stay the carter's way, and corners on steep ground still count those. No hairpin price is added. The card's radius the verdict would take, from the ground study's history: a turnpike's 60 m (the study's card; history gives none for an English turnpike, and the Simplon road of 1805 turns in hairpins at about 1 in 13), a trunk road's 400 m (the study's card again, between a motor road's and a motorway's), and a motorway's 720 to 1,000 m at 120 km/h (history, from memory, middling sure).
+- **The box's edge.** The builder's way presses on its box a third less than the carter's way (1,057 to 1,125 courses by 2050 against 1,669 to 1,721; about 3 per cent of the courses found). Widening the box moved the carter's measures by under 1 per cent; the box is kept at 0.4 of a cell.
+- **Water.** A fifth more length over standing water by 2050 than the carter's way, 10 per cent more than off: a road that rises a level is sought again, so more links are found by the ferry's lift, and over water a built road pays no earth.
+- **Its time.** On the probe's twelve threads on a shared machine, wall clock, island 7 settled to 2050: 824 s against the carter's way's 778 s and off's 1,014 s; the runs' times are as noisy as each other.
+
+**The pictures** (island 7, settled; the same place under the carter's way and the builder's): over the hill at 65.0, 59.0 in 1850, a lane zigzags up the hill where the built road crosses the hillside straight; at 78.5, 38.5 in 2050, the carter's way has many winding roads over the hill and the builder's way long straight ones, with a few zigzags left on its lanes. The link (66, 38) slot 2, a lane in 1977 and a trunk road from 1978 (at 67.0, 39.0 in 1977 and 1980): under the carter's way the trunk road keeps the lane's kinks, under the builder's it runs one straight line down the slope to the junction. The game draws every course on the natural ground, so no cutting or bank is seen yet.
 
 ## The squares read it
 
