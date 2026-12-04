@@ -162,15 +162,16 @@ pub const INTAKE_AGE: usize = 18;
 
 /// The yearly hazard of children, the working ages and the old at a bare
 /// living with nothing known of medicine, re-read from a life table (Coale and
-/// Demeny's West, both sexes, at life 35: England in the 1740s), for the rows
-/// played (`people.played`; docs/rules/played.md). The watched rows keep
+/// Demeny's West, both sexes, at life 32: England about 1681, a people that
+/// stood still, Wrigley 1985), for the rows played (`people.played`;
+/// docs/rules/played.md, "The bare living"). The watched rows keep
 /// `AgesParams::hazard`, fitted, until the rows played are the game's.
-pub const READ_HAZARD: [f64; 3] = [0.0308, 0.0201, 0.1023];
+pub const READ_HAZARD: [f64; 3] = [0.0349, 0.0222, 0.1095];
 
 /// How far full food lowers each broad group's hazard, re-read with
 /// `READ_HAZARD`: the log of the ratio of the table at a bare living to the
 /// table at life 49 (Farr's healthy districts, 1849 to 1853).
-pub const READ_FOOD: [f64; 3] = [0.65, 0.47, 0.26];
+pub const READ_FOOD: [f64; 3] = [0.77, 0.57, 0.32];
 
 /// Whether the people are played by age (`people.played`, with the game's
 /// people on): each town's people the sum of its rows by single years.
@@ -1085,10 +1086,10 @@ mod tests {
         for (a, (x, y)) in next.each().map(|(_, _, p, _)| p).zip(&n).enumerate() {
             assert!((x - y).abs() < 1e-14, "age {a}: {x} {y}");
         }
-        // and the life it gives is England's of the 1740s, about 35 years (35.2
-        // counted at the year's start, as the rows are; 34.7 with the half year
+        // and the life it gives is England's about 1681, about 32 years (32.3
+        // counted at the year's start, as the rows are; 31.8 with the half year
         // of the year one dies in, as the life table counts it)
-        assert!((1.0 / deaths - 35.2).abs() < 0.1, "life at birth {}", 1.0 / deaths);
+        assert!((1.0 / deaths - 32.3).abs() < 0.1, "life at birth {}", 1.0 / deaths);
     }
 
     #[test]

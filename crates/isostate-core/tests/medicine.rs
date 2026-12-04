@@ -58,6 +58,38 @@ fn the_ideas_are_laid_only_while_the_people_are_played() {
     }
 }
 
+/// Life at birth of a people at single years of age living at hazards `h`
+/// (each year at its fifth's), counted as a life table counts it: its
+/// stationary people's deaths a head, less the half year of the year one dies.
+fn life(h: &[f64; ages::GROUPS]) -> f64 {
+    let n = ages::stationary(h);
+    let deaths: f64 = n.iter().enumerate().map(|(a, v)| v * h[(a / ages::WIDTH).min(ages::GROUPS - 1)]).sum();
+    1.0 / deaths - 0.5
+}
+
+#[test]
+fn at_full_food_the_ideas_step_life_near_the_chain_of_tables() {
+    // the strengths are read from one chain of life tables (docs/rules/medicine.md):
+    // Farr's healthy districts (49.0), England and Wales 1930-32 (60.3), 1950-52
+    // (68.5) and 2017-19 (81.3). A fed, uncrowded town that knows the first k
+    // ideas whole lives near the k-th table's life; PROFILE's one shape within
+    // each broad group keeps each a year or two under (the gaps are printed).
+    let P = params(true);
+    let C = tree::content(&P, default_content()).unwrap();
+    let ap = AgesParams { hazard: ages::READ_HAZARD, food: ages::READ_FOOD, ..P.ages.clone() };
+    let full = P.people.y_still * P.ages.food_full;
+    let chain = [49.0, 60.25, 68.47, 81.27];
+    let cures = cures(&C);
+    let mut last = 0.0;
+    for (k, table) in chain.iter().enumerate() {
+        let known: Vec<([f64; 3], f64)> = cures[..k].iter().map(|&t| (C.tech_medicine[t], 1.0)).collect();
+        let l = life(&ages::hazards(&ap, P.people.y_still, full, 0.0, &known));
+        println!("{k} known: life {l:.2}, the table's {table:.2}, gap {:+.2}", l - table);
+        assert!((l - table).abs() < 2.0 && l > last, "{k} known: life {l}, the table's {table}");
+        last = l;
+    }
+}
+
 #[test]
 fn the_same_knowledge_and_food_give_the_same_hazards() {
     let sim = island();
