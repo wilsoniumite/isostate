@@ -212,6 +212,15 @@ struct Crust {
     origin: Vec<[f32; 3]>,
     /// `eras` records a cell.
     past: Vec<Era>,
+    /// Deep time (`deep`, a study), each empty with it off: the worn
+    /// surface's departure from the plates' height, m; the volcanoes' peaks
+    /// already put into it, m; the rock worn off and laid on so far this era,
+    /// m; and `eras` records a cell of both, m.
+    relief: Vec<f32>,
+    baked: Vec<f32>,
+    worn: Vec<f32>,
+    laid: Vec<f32>,
+    deep: Vec<[u16; 2]>,
 }
 
 #[derive(Clone, Debug)]
@@ -245,6 +254,14 @@ pub struct Planet {
     pub glacial: Glacial,
     /// Every cell's column of rock, laid era by era (stage 3).
     pub rock: Columns,
+    /// Deep time (`deep`, a study), each empty with it off: for each cell and
+    /// era, the rock worn off and laid on, m (cell c's are
+    /// `deep[c * eras..(c + 1) * eras]`); each stretch's report; and each
+    /// era's heights after the plates moved and before the rivers wore it,
+    /// against the sea, on the film's grid.
+    pub deep: Vec<[u16; 2]>,
+    pub deep_log: Vec<crate::deep::Stretch>,
+    pub deep_before: Vec<Frame>,
 }
 
 /// A rotation as a matrix: by angle `t * |w|` about `w`.
@@ -512,11 +529,22 @@ impl<'a> World<'a> {
             gain: (0..n).into_par_iter().map(|c| old.gain[pick(c)]).collect(),
             origin: (0..n).into_par_iter().map(|c| old.origin[pick(c)]).collect(),
             past: vec![BLANK; n * e],
+            relief: if old.relief.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.relief[pick(c)]).collect() },
+            baked: if old.baked.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.baked[pick(c)]).collect() },
+            worn: if old.worn.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.worn[pick(c)]).collect() },
+            laid: if old.laid.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.laid[pick(c)]).collect() },
+            deep: if old.deep.is_empty() { Vec::new() } else { vec![[0u16; 2]; n * e] },
         };
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
             out.copy_from_slice(&old.past[s * e..(s + 1) * e]);
         });
+        if !new.deep.is_empty() {
+            new.deep.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
+                let s = pick(c);
+                out.copy_from_slice(&old.deep[s * e..(s + 1) * e]);
+            });
+        }
         // 3. where plates meet
         let mut log = std::mem::take(&mut self.log[era]);
         let mut belt_src: Vec<u32> = Vec::new();
@@ -619,6 +647,13 @@ impl<'a> World<'a> {
                         new.origin[gu] = new.origin[tu];
                         let (src, dst) = (tu * e, gu * e);
                         new.past.copy_within(src..src + e, dst);
+                        if !new.deep.is_empty() {
+                            new.deep.copy_within(src..src + e, dst);
+                            new.relief[gu] = new.relief[tu];
+                            new.baked[gu] = new.baked[tu];
+                            new.worn[gu] = new.worn[tu];
+                            new.laid[gu] = new.laid[tu];
+                        }
                         log.rift_km2 += a;
                     }
                     None => {
@@ -630,6 +665,16 @@ impl<'a> World<'a> {
                         new.what[gu] = What::Ridge;
                         new.gain[gu] = 0.0;
                         new.origin[gu] = f3(p);
+                        if !new.deep.is_empty() {
+                            // new floor: the ridge's own height, nothing worn or laid
+                            new.relief[gu] = 0.0;
+                            new.baked[gu] = 0.0;
+                            new.worn[gu] = 0.0;
+                            new.laid[gu] = 0.0;
+                            for k in 0..e {
+                                new.deep[gu * e + k] = [0, 0];
+                            }
+                        }
                         for k in 0..e {
                             new.past[gu * e + k] = if k < era {
                                 Era { lat, what: What::Unmade, height_hm: -40, climate: self.sea_climate[k][(lat as i32 + 90).clamp(0, 180) as usize], gain_qkm: 0 }
@@ -753,7 +798,9 @@ impl<'a> World<'a> {
         }
         // 8. thickened crust settles back
         let years = dt * self.s.era_myr;
-        let keep_land = (-years / self.s.relax_myr).exp() as f32;
+        // with deep time's wear the land is not let settle by rule as well
+        // (unless asked), the wear doing it
+        let keep_land = if self.s.deep.on && !self.s.deep.relax { 1.0 } else { (-years / self.s.relax_myr).exp() as f32 };
         let keep_sea = (-years / (0.5 * self.s.relax_myr)).exp() as f32;
         let crust = &mut self.crust;
         crust.thick.par_iter_mut().zip(crust.kind.par_iter()).for_each(|(t, &k)| {
@@ -957,6 +1004,102 @@ impl<'a> World<'a> {
         sea
     }
 
+    /// Deep time: the plates' heights as `heights` gives them, the same with
+    /// the worn relief on them (the volcanoes' new growth put into the relief
+    /// first, where the ground lies below the sea, as `sea_and_peaks` puts it),
+    /// and the sea's level, set on the heights with the relief.
+    fn deep_heights(&mut self, t_now: f64) -> (Vec<f32>, Vec<f32>, f32) {
+        let plain = self.heights(t_now);
+        let mut h: Vec<f32> = plain.iter().zip(&self.crust.relief).map(|(&a, &r)| a + r).collect();
+        let sea = sea_level(&self.grid, &h, self.s.land_share);
+        if !self.peaks.is_empty() {
+            for c in 0..h.len() {
+                let grow = self.peaks[c] - self.crust.baked[c];
+                if grow > 0.0 && h[c] < sea {
+                    let add = grow.min((sea + ISLAND_TOP_M - h[c]).max(0.0));
+                    self.crust.relief[c] += add;
+                    h[c] += add;
+                    self.crust.baked[c] = self.peaks[c];
+                }
+            }
+        }
+        (plain, h, sea)
+    }
+
+    /// Deep time: the rivers wear the land for `myr` of era `era` on the
+    /// plates' grid, in the climate of the land as it stands (`cg`, as warm as
+    /// the era); the rock they take off thins the floating crust and what they
+    /// lay thickens it, and the worn surface's departure from the plates'
+    /// heights goes into the relief. With `before`, the heights before the
+    /// wear are kept on the film's grid.
+    #[allow(clippy::too_many_arguments)]
+    fn deep_stretch(&mut self, era: usize, t_now: f64, myr: f64, warmth_c: f64, cg: &Grid, rough: Option<u64>, wander_seed: u64, before: Option<(&Grid, &mut Vec<Frame>)>) -> crate::deep::Stretch {
+        let d = &self.s.deep;
+        let n = self.cells();
+        let t0 = std::time::Instant::now();
+        let (plain, abs, sea) = self.deep_heights(t_now);
+        let z0: Vec<f64> = abs.iter().map(|&v| (v - sea) as f64).collect();
+        if let Some((fg, frames)) = before {
+            frames.push(self.frame(fg, &abs, sea));
+        }
+        let rel: Vec<f32> = z0.iter().map(|&v| v as f32).collect();
+        let clim = climate::run(cg, &self.grid.resample(&rel, cg), &self.s.climate, warmth_c);
+        let (run, ev) = crate::wear::water_mm(&clim, self.s.climate.tilt_deg);
+        let climate_s = t0.elapsed().as_secs_f64();
+        let erod: Vec<f32> = (0..n).map(|c| (d.soft * if self.crust.kind[c].floats() && self.crust.thick[c] > 45.0 { 0.6 } else { 1.0 }) as f32).collect();
+        let steps = ((d.steps as f64 * myr / 50.0).round() as usize).max(1);
+        let wander = crate::wear::Wander { amount: self.s.wear.wander.max(0.0), seed: wander_seed };
+        let t1 = std::time::Instant::now();
+        let hollow_before = crate::wear::hollow_share(&self.grid, &z0);
+        let out = crate::wear::deep_wear(&self.grid, z0.clone(), cg, &run, &ev, &erod, d, &self.s.wear, myr, steps, wander, rough);
+        let hollow_after = crate::wear::hollow_share(&self.grid, &out.z);
+        let wear_s = t1.elapsed().as_secs_f64();
+        let stats = |z: &[f64]| -> (f64, f64) {
+            let mut v: Vec<(f64, f64)> = (0..n).filter(|&c| z[c] > 0.0).map(|c| (z[c], self.grid.area_km2(c))).collect();
+            let total: f64 = v.iter().map(|x| x.1).sum();
+            let mean = v.iter().map(|x| x.0 * x.1).sum::<f64>() / total.max(1e-9);
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut got = 0.0;
+            let median = v.iter().find(|x| {
+                got += x.1;
+                got >= total / 2.0
+            }).map_or(0.0, |x| x.0);
+            (mean, median)
+        };
+        let (mean_before, median_before) = stats(&z0);
+        let (mean_after, median_after) = stats(&out.z);
+        // the crust: thinned by what was worn off it, thickened by what was laid
+        let t2 = std::time::Instant::now();
+        for c in 0..n {
+            if self.crust.kind[c].floats() {
+                self.crust.thick[c] = (self.crust.thick[c] + (out.laid[c] - out.worn[c]) / 1000.0).max(1.0);
+            }
+            self.crust.worn[c] += out.worn[c];
+            self.crust.laid[c] += out.laid[c];
+        }
+        let plain2 = self.heights(t_now);
+        for c in 0..n {
+            self.crust.relief[c] += (out.z[c] - z0[c]) as f32 - (plain2[c] - plain[c]);
+        }
+        let heights_s = t2.elapsed().as_secs_f64();
+        crate::deep::Stretch {
+            era,
+            climate_s,
+            wear_s,
+            heights_s,
+            worn_km3: out.worn_km3,
+            shelf_km3: out.shelf_km3,
+            deep_km3: out.deep_km3,
+            mean_before,
+            mean_after,
+            median_before,
+            median_after,
+            hollow_before,
+            hollow_after,
+            ice: clim.ice_share(),
+        }
+    }
+
     fn frame(&self, fg: &Grid, h: &[f32], sea: f32) -> Frame {
         let rel: Vec<f32> = h.iter().map(|&v| v - sea).collect();
         let (height_m, plate) = if fg.n == self.grid.n {
@@ -1126,6 +1269,11 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         gain: vec![0.0; n],
         origin: (0..n).map(|c| f3(grid.centre(c))).collect(),
         past: vec![BLANK; n * e],
+        relief: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        baked: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        worn: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        laid: if s.deep.on { vec![0.0; n] } else { Vec::new() },
+        deep: if s.deep.on { vec![[0u16; 2]; n * e] } else { Vec::new() },
     };
 
     // the motions: mostly away from the supercontinent the plate is nearest
@@ -1186,6 +1334,13 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let to_era: Vec<u32> = (0..n).into_par_iter().map(|c| era_grid.cell_of(grid.centre(c)) as u32).collect();
     let mut era_climates: Vec<EraClimate> = Vec::new();
     let mut climate_today = None;
+    // deep time: the era's stretches end after these steps of the plates
+    let stretches = s.deep.stretches.clamp(1, s.steps.max(1));
+    let ends: Vec<usize> = (1..=stretches).map(|j| ((j * s.steps) as f64 / stretches as f64).round() as usize).collect();
+    let mut deep_log: Vec<crate::deep::Stretch> = Vec::new();
+    let mut deep_before: Vec<Frame> = Vec::new();
+    let rough_seed = stream(seed, 9).seed();
+    let wander_seed = stream(seed, 12).seed();
     for era in 0..e {
         // the start of an era: motions drift, a plate may split, tiny ones go
         if era > 0 {
@@ -1230,17 +1385,40 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
             want_split = false;
         }
         w.log[era].absorbed += w.absorb_tiny();
+        let mut from = 0;
         for st in 0..s.steps {
             let t_now = (era as f64 + (st + 1) as f64 / s.steps as f64) * s.era_myr;
             w.step(era, 1.0 / s.steps as f64, t_now);
+            if s.deep.on && ends.contains(&(st + 1)) {
+                let myr = (st + 1 - from) as f64 / s.steps as f64 * s.era_myr;
+                let rough = if era == 0 && from == 0 { Some(rough_seed) } else { None };
+                let before = if from == 0 { Some((&fg, &mut deep_before)) } else { None };
+                let log = w.deep_stretch(era, t_now, myr, warmth[era] + s.climate.warmth_c, &era_grid, rough, wander_seed ^ (era * 8 + st) as u64, before);
+                deep_log.push(log);
+                from = st + 1;
+            }
         }
         w.log[era].absorbed += w.absorb_tiny();
         w.log[era].plates = w.alive();
         w.log[era].floating_share = w.continent_areas().iter().sum::<f64>() / w.grid.total_area_km2();
         // the end of an era: write it into every cell's past
         let t_end = (era + 1) as f64 * s.era_myr;
-        let mut h = w.heights(t_end);
-        let sea = w.sea_and_peaks(&mut h);
+        let (h, sea) = if s.deep.on {
+            let (_, h, sea) = w.deep_heights(t_end);
+            // the era's wear and fill go into every cell's past
+            let crust = &mut w.crust;
+            let (worn, laid) = (&mut crust.worn, &mut crust.laid);
+            crust.deep.par_chunks_mut(e).zip(worn.par_iter_mut().zip(laid.par_iter_mut())).for_each(|(rec, (wo, la))| {
+                rec[era] = [wo.round().clamp(0.0, 65535.0) as u16, la.round().clamp(0.0, 65535.0) as u16];
+                *wo = 0.0;
+                *la = 0.0;
+            });
+            (h, sea)
+        } else {
+            let mut h = w.heights(t_end);
+            let sea = w.sea_and_peaks(&mut h);
+            (h, sea)
+        };
         w.log[era].sea_m = sea as f64;
         let last = era + 1 == e;
         let (cg, map) = if last { (&today_grid, &to_today) } else { (&era_grid, &to_era) };
@@ -1303,7 +1481,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     // the rock, laid era by era from every cell's past
     let warmth_c: Vec<f32> = warmth.iter().map(|&v| (v + s.climate.warmth_c) as f32).collect();
     let rock_seed = stream(seed, 8).seed();
-    let rock = rock::columns(&grid, &w.crust.past, e, &w.crust.kind, &w.crust.born, &w.crust.origin, &height_m, &warmth_c, s.era_myr, rock_seed, &s.rock);
+    let rock = rock::columns_deep(&grid, &w.crust.past, e, &w.crust.kind, &w.crust.born, &w.crust.origin, &height_m, &warmth_c, s.era_myr, rock_seed, &s.rock, &w.crust.deep);
     Planet {
         seed,
         settings: s.clone(),
@@ -1325,6 +1503,9 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         climate,
         glacial,
         rock,
+        deep: std::mem::take(&mut w.crust.deep),
+        deep_log,
+        deep_before,
     }
 }
 

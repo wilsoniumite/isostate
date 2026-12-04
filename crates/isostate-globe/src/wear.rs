@@ -832,6 +832,10 @@ struct Level {
     ever: Vec<bool>,
     gice: Vec<f32>,
     gsea: Vec<bool>,
+    /// Deep time (`deep`, a study), empty otherwise: the load each river
+    /// brought to the sea in the step, m³, by the sea cell it reached, for
+    /// laying on the shelf rather than in the sea's first cell alone.
+    lost: Vec<f64>,
 }
 
 impl Level {
@@ -1034,6 +1038,10 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
         }
         let rc = rc as usize;
         if lv.sea[rc] {
+            if !lv.lost.is_empty() {
+                lv.lost[rc] += vol[c].max(0.0);
+                continue;
+            }
             let room = (-1.0 - lv.z[rc]).max(0.0);
             lv.z[rc] += (vol[c].max(0.0) / (lv.grid.area_km2(rc) * 1e6)).min(room);
             continue;
@@ -1166,6 +1174,7 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
         ever: pick_b(&prev.ever),
         gice: smooth(&prev.gice),
         gsea: pick_b(&prev.gsea),
+        lost: Vec::new(),
         grid,
     }
 }
@@ -1215,6 +1224,131 @@ fn drown(grid: &Grid, z: &[f64], ice: &[f32], sea: &mut [bool]) {
             }
         }
     }
+}
+
+/// The share of the land (above 0) lying in closed hollows more than 1 m deep.
+pub(crate) fn hollow_share(grid: &Grid, z: &[f64]) -> f64 {
+    let centre = centres(grid);
+    let sea: Vec<bool> = z.iter().map(|&v| v <= 0.0).collect();
+    let fl = flood(grid, &centre, z, &sea, Wander::NONE);
+    let (mut land, mut deep) = (0.0, 0.0);
+    for c in 0..z.len() {
+        if !sea[c] {
+            let a = grid.area_km2(c);
+            land += a;
+            if fl.fill[c] - z[c] > 1.0 {
+                deep += a;
+            }
+        }
+    }
+    if land > 0.0 { deep / land } else { 0.0 }
+}
+
+/// Deep time (a study, `deep`): what one stretch of an era's wear did on the
+/// plates' grid.
+pub(crate) struct DeepOut {
+    /// The surface at the end, m against the stretch's sea.
+    pub(crate) z: Vec<f64>,
+    /// Rock worn off each cell, m, and what was laid on it (rivers, lakes and
+    /// the shelf), m.
+    pub(crate) worn: Vec<f32>,
+    pub(crate) laid: Vec<f32>,
+    /// The rivers' load laid on the shelf and lost to the deep, km³.
+    pub(crate) shelf_km3: f64,
+    pub(crate) deep_km3: f64,
+    /// Rock worn off the land in all, km³.
+    pub(crate) worn_km3: f64,
+}
+
+/// Deep time (a study, `deep`): the land of one stretch of an era worn on the
+/// plates' grid for `myr` in `steps`, by stream power on the runoff and
+/// evaporation given (mm a year on `cg`), with each cell's erodibility
+/// (`erod`, against sandstone's; loose cover twice as soft). After each step
+/// the ground rebounds by `d.rebound` of the mass taken off or laid on it,
+/// spread over `d.flex_km` (isostasy, with the crust's stiffness); what the
+/// rivers bring to the sea is laid on the shelf near their mouths, spread over
+/// `d.shelf_km`, up to `d.shelf_top_m` below the sea, the rest lost to the deep.
+/// With `rough`, the plates' smooth land is given detail first, as stage 4a
+/// gives it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_mm: &[f32], erod: &[f32], d: &crate::deep::Deep, ws: &Wear, myr: f64, steps: usize, wander: Wander, rough: Option<u64>) -> DeepOut {
+    let n = grid.cells();
+    let centre = centres(grid);
+    let mut z = z;
+    let mut sea: Vec<bool> = z.iter().map(|&v| v <= 0.0).collect();
+    if let Some(seed) = rough {
+        roughen(grid, &centre, &mut z, &sea, ws, seed);
+    }
+    let mut lv = Level {
+        centre,
+        sea: sea.clone(),
+        z,
+        ero: vec![0.0; n],
+        sed: vec![0.0; n],
+        up: vec![0.0; n],
+        runoff: per_second(grid, &read(cg, run_mm, grid)),
+        evap: per_second(grid, &read(cg, ev_mm, grid)),
+        load: vec![0.0; n],
+        kind: vec![Rock::Alluvium as u8; n],
+        top: vec![0.0; n],
+        below: vec![Rock::Alluvium as u8; n],
+        ice: Vec::new(),
+        carved: Vec::new(),
+        ever: Vec::new(),
+        gice: Vec::new(),
+        gsea: Vec::new(),
+        lost: vec![0.0; n],
+        grid: grid.clone(),
+    };
+    let dt = if steps > 0 { myr / steps as f64 } else { 0.0 };
+    let (mut shelf, mut deep) = (0.0f64, 0.0f64);
+    for _ in 0..steps {
+        // the sea is wherever the ground stands below it: land that rebounds
+        // out of the sea is land again
+        for c in 0..n {
+            sea[c] = lv.z[c] <= 0.0;
+        }
+        lv.sea.clone_from(&sea);
+        let e: Vec<f32> = (0..n).map(|c| erod[c] * if lv.sed[c] > 1.0 { 2.0 } else { 1.0 }).collect();
+        let r = route(grid, &lv.centre, &lv.z, &lv.sea, &lv.runoff, &lv.evap, ws.lake_min_m, wander);
+        let before = lv.z.clone();
+        erode(&mut lv, &r, &e, ws, dt, None);
+        // the load brought to the sea, laid on the shelf about each mouth
+        let to_sea: f64 = lv.lost.iter().sum();
+        if to_sea > 0.0 {
+            let t: Vec<f32> = (0..n).map(|c| (lv.lost[c] / (grid.area_km2(c) * 1e6)) as f32).collect();
+            let spread = crate::plates::blur(grid, &t, d.shelf_km);
+            let wet: Vec<f32> = (0..n).map(|c| if lv.sea[c] { 1.0 } else { 0.0 }).collect();
+            let share = crate::plates::blur(grid, &wet, d.shelf_km);
+            let mut kept = 0.0f64;
+            for c in 0..n {
+                if !lv.sea[c] || share[c] <= 0.01 {
+                    continue;
+                }
+                let want = (spread[c] / share[c]) as f64;
+                let room = (-d.shelf_top_m - lv.z[c]).max(0.0);
+                let m = want.min(room);
+                if m > 0.0 {
+                    lv.z[c] += m;
+                    lv.lay(c, m, Rock::Alluvium);
+                    kept += m * grid.area_km2(c) * 1e6;
+                }
+            }
+            shelf += kept.min(to_sea);
+            deep += (to_sea - kept).max(0.0);
+            lv.lost.iter_mut().for_each(|v| *v = 0.0);
+        }
+        // the ground rebounds as the load comes off it, and sinks under what is laid
+        if d.rebound > 0.0 {
+            let dz: Vec<f32> = (0..n).map(|c| (lv.z[c] - before[c]) as f32).collect();
+            let spread = crate::plates::blur(grid, &dz, d.flex_km);
+            for c in 0..n {
+                lv.z[c] -= d.rebound * spread[c] as f64;
+            }
+        }
+    }
+    let worn_km3 = (0..n).map(|c| lv.ero[c] as f64 * grid.area_km2(c) * 1e-3).sum();
+    DeepOut { z: lv.z, worn: lv.ero, laid: lv.sed, shelf_km3: shelf * 1e-9, deep_km3: deep * 1e-9, worn_km3 }
 }
 
 /// The planet worn: its land at the finest grid, its water, and its climate
@@ -1607,6 +1741,7 @@ pub fn wear(p: &Planet) -> Worn {
                     ever: Vec::new(),
                     gice: Vec::new(),
                     gsea: Vec::new(),
+                    lost: Vec::new(),
                     grid,
                 }
             }

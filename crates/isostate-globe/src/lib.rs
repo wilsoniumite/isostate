@@ -26,6 +26,7 @@
 
 pub mod area;
 pub mod climate;
+pub mod deep;
 pub mod grid;
 pub mod ice;
 pub mod knobs;
@@ -132,6 +133,8 @@ pub struct Settings {
     pub wear: Wear,
     /// The ice's settings (`ice::Ice`, stage 4b), read by `wear::wear`.
     pub ice: Ice,
+    /// Deep time (`deep::Deep`, a study, off): the rivers wear every era.
+    pub deep: deep::Deep,
 }
 
 impl Default for Settings {
@@ -168,6 +171,7 @@ impl Default for Settings {
             rock: Strata::default(),
             wear: Wear::default(),
             ice: Ice::default(),
+            deep: deep::Deep::default(),
         }
     }
 }
@@ -324,6 +328,15 @@ impl Settings {
             "ice.channel" => ice.channel,
             "ice.wave_base_m" => ice.wave_base_m,
             "ice.one_climate" => ice.one_climate,
+            "deep.on" => deep.on,
+            "deep.stretches" => deep.stretches,
+            "deep.steps" => deep.steps,
+            "deep.soft" => deep.soft,
+            "deep.rebound" => deep.rebound,
+            "deep.flex_km" => deep.flex_km,
+            "deep.shelf_km" => deep.shelf_km,
+            "deep.shelf_top_m" => deep.shelf_top_m,
+            "deep.relax" => deep.relax,
         );
         Ok(())
     }
