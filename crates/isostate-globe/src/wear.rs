@@ -1339,11 +1339,25 @@ pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_
             lv.lost.iter_mut().for_each(|v| *v = 0.0);
         }
         // the ground rebounds as the load comes off it, and sinks under what is laid
-        if d.rebound > 0.0 {
+        if d.rebound > 0.0 && !d.apart {
             let dz: Vec<f32> = (0..n).map(|c| (lv.z[c] - before[c]) as f32).collect();
             let spread = crate::plates::blur(grid, &dz, d.flex_km);
             for c in 0..n {
                 lv.z[c] -= d.rebound * spread[c] as f64;
+            }
+        } else if d.rebound > 0.0 {
+            // the land's unloading and the shelf's loading each spread over
+            // their own side of the coast only
+            for wet in [false, true] {
+                let mask: Vec<f32> = (0..n).map(|c| if sea[c] == wet { 1.0 } else { 0.0 }).collect();
+                let dz: Vec<f32> = (0..n).map(|c| if sea[c] == wet { (lv.z[c] - before[c]) as f32 } else { 0.0 }).collect();
+                let spread = crate::plates::blur(grid, &dz, d.flex_km);
+                let share = crate::plates::blur(grid, &mask, d.flex_km);
+                for c in 0..n {
+                    if sea[c] == wet && share[c] > 0.05 {
+                        lv.z[c] -= d.rebound * (spread[c] / share[c]) as f64;
+                    }
+                }
             }
         }
     }

@@ -38,6 +38,10 @@ pub struct Deep {
     /// own rule (150 m of height for each km of crust).
     pub rebound: f64,
     pub flex_km: f64,
+    /// Whether the land's unloading and the shelf's loading are each spread
+    /// over their own side of the coast only (the shelf's load does not pull
+    /// the land down).
+    pub apart: bool,
     /// The rivers' load is spread over the sea about each mouth over this
     /// width, km, and laid up to this depth below the sea, m.
     pub shelf_km: f64,
@@ -49,7 +53,7 @@ pub struct Deep {
 
 impl Default for Deep {
     fn default() -> Deep {
-        Deep { on: false, stretches: 1, steps: 20, soft: 1.0, rebound: 0.85, flex_km: 40.0, shelf_km: 30.0, shelf_top_m: 20.0, relax: false }
+        Deep { on: false, stretches: 1, steps: 20, soft: 1.0, rebound: 0.85, flex_km: 40.0, apart: true, shelf_km: 30.0, shelf_top_m: 20.0, relax: false }
     }
 }
 

@@ -623,7 +623,19 @@ pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
                         let chalk = g.warmth_c[k] as f64 >= s.chalk_c && h < -150.0;
                         put(&mut col, era, dt, if chalk { Rock::Chalk } else { Rock::Limestone }, s.shelf_m);
                     }
-                    if laid >= 1.0 {
+                    // a delta's top, filled to the sea's level in a wet warm
+                    // climate: the coastal swamps of coal, over the delta's sands
+                    let swamp = (clim.wet_tropical() && n_swamp > 0.35) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > 0.7);
+                    if laid >= 50.0 && h >= -50.0 && swamp {
+                        put(&mut col, era, 1.0, Rock::Sandstone, 0.6 * laid);
+                        if let Some(i) = put(&mut col, era, 1.0, Rock::CoalMeasures, 0.4 * laid) {
+                            let tropic = if clim.wet_tropical() { 1.0 } else { 0.5 };
+                            col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * tropic * (0.45 + 0.55 * n_place));
+                            if n_ore > 0.65 {
+                                col[i].l.enrich(Rich::Iron, 120.0 * s.riches.min(1.5) * smooth(0.65, 0.9, n_ore));
+                            }
+                        }
+                    } else if laid >= 1.0 {
                         let rock = if h > -150.0 && !(warm && muddy) { Rock::Sandstone } else { Rock::Shale };
                         if let Some(i) = put(&mut col, era, 1.0, rock, laid) {
                             if rock == Rock::Shale && (warm || shut) {

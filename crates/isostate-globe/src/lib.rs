@@ -334,6 +334,7 @@ impl Settings {
             "deep.soft" => deep.soft,
             "deep.rebound" => deep.rebound,
             "deep.flex_km" => deep.flex_km,
+            "deep.apart" => deep.apart,
             "deep.shelf_km" => deep.shelf_km,
             "deep.shelf_top_m" => deep.shelf_top_m,
             "deep.relax" => deep.relax,
