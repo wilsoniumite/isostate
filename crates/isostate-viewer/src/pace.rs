@@ -340,7 +340,13 @@ mod tests {
     }
 
     /// An app whose frames come as fast as they can, held to 60 a second: in half a second it
-    /// draws about 30 frames, and never more than 31.
+    /// draws never more than 31 frames, no pause it asks for is longer than a period, and, when
+    /// the machine held the app back for less than a fifth of the half second, at least 20.
+    /// A busy machine only lowers the count, which the wall clock cannot tell from a pace that
+    /// held too long: at the gates of 4 December it read 18, 15 and 1 frames. So the low bound is
+    /// read only where the time the pace did not ask for (the frames' work and the machine's
+    /// holding) was under 100 ms (15 to 30 ms on a quiet machine), and the pace's own asks are
+    /// held to a period each.
     #[test]
     fn an_app_held_to_sixty_draws_sixty_a_second() {
         let mut app = App::new();
@@ -349,12 +355,22 @@ mod tests {
         app.world_mut().resource_mut::<Pace>().lively = true;
         app.world_mut().resource_mut::<bevy::app::MainScheduleOrder>().labels.insert(0, Pause.intern());
         app.add_systems(Pause, (touches, pause).chain());
+        let period = Duration::from_secs_f64(1.0 / 60.0);
         let t0 = Instant::now();
         let mut frames = 0;
+        let mut asked = Duration::ZERO;
         while t0.elapsed() < Duration::from_millis(500) {
+            // the pause the next frame will ask for, read a moment before it does: never shorter
+            let ask = app.world().resource::<Pace>().due.map_or(Duration::ZERO, |d| d.saturating_duration_since(Instant::now()));
+            assert!(ask <= period, "a pause of {ask:?} asked, more than a period");
+            asked += ask;
             app.update();
             frames += 1;
         }
-        assert!((20..=31).contains(&frames), "{frames} frames in half a second");
+        let held = t0.elapsed().saturating_sub(asked);
+        assert!(frames <= 31, "{frames} frames in half a second");
+        if held < Duration::from_millis(100) {
+            assert!(frames >= 20, "{frames} frames in half a second, the pace asked {asked:?} of it");
+        }
     }
 }

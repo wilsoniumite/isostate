@@ -113,6 +113,9 @@ QUICK_SKIPS = [
     'the_players_works_no_longer_flood_the_news',
     'towns_and_districts_have_stories',
 
+    # courses: island 5 to 1930, for its trunk roads (4 December 2026)
+    'a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on',
+
     # crossings
     'bridges_are_paid_for_and_money_is_conserved_on_the_new_land',
 
