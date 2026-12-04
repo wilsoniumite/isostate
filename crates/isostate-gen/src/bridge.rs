@@ -188,6 +188,7 @@ pub const APPROACH: f32 = 0.02;
 /// more than one arch the piers between them have cutwaters. `ground` gives
 /// the height of the land at a map point (x, z).
 pub fn road_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32) -> f32, pal: &Palette) {
+    crate::tally::note("road bridge", || vec![if b.main { "a main road's".into() } else { "a lane's".into() }]);
     let (level, along) = (b.level, b.along);
     let stone = if b.main { *pal.bridges.road_stone } else { *pal.bridges.lane_stone };
     let under = *pal.bridges.arch_shadow;
@@ -408,6 +409,7 @@ impl WaterBridge {
 /// end, where it meets the bank. In the causeway's own stone, a little darker
 /// than a river bridge's.
 pub fn water_bridge(solid: &mut MeshBuf, b: &WaterBridge, pal: &Palette) {
+    crate::tally::note("bridge over water", || vec![if b.main { "a main road's".into() } else { "a lane's".into() }]);
     let len = b.length();
     if b.path.len() < 2 || len < 1e-4 {
         return;
@@ -510,6 +512,7 @@ impl RoadFord {
 /// ferry, a landing of timber on each bank and the ferry's flat boat moored
 /// at one.
 pub fn road_ford(solid: &mut MeshBuf, f: &RoadFord, pal: &Palette) {
+    crate::tally::note("road ford", Vec::new);
     let side = Vec3::new(-f.along.y, 0.0, f.along.x);
     let at = |t: f32, out: f32, y: f32| {
         let p = f.point(t);

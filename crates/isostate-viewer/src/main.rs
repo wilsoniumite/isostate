@@ -19,6 +19,7 @@ mod purse_chart;
 mod boats;
 mod tree_fade;
 mod built;
+mod census;
 mod carts;
 mod chart;
 mod clock;
@@ -215,6 +216,8 @@ struct Args {
     compare: Option<(String, String, Option<String>)>,
     /// write a contact sheet of generators (or "all", or "list" to name them), then stop (lab.rs)
     lab: Option<String>,
+    /// play the census's games to 2050 and count what their scenery builds, then stop (census.rs)
+    census: Option<String>,
     /// the directory the lab's pictures go in
     out: Option<String>,
     /// the lab's pictures through the tilt-shift lens, which is otherwise off there
@@ -387,6 +390,11 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --tilt               with --lab: through the miniature focus
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
+  --census DIR         play five islands (or the one --seed names) from 1750 to 2050, build
+                       every year's scenery and count each kind of building it builds; write
+                       each game and the census of every game in DIR, and stop. The showcase
+                       paints red the bubble of a thing no game of its census built
+                       (assets/census.txt, a copy of DIR/census.txt)
 
   --version            the game's version and the commit it was built from
   --help               this";
@@ -555,6 +563,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         compare_shots: None,
         compare: None,
         lab: None,
+        census: None,
         out: None,
         lab_tilt: false,
         loupe: 1,
@@ -703,6 +712,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
                 }
             }
             "--lab" => { a.lab = Some(named(opt, next(i)?, "a sheet (or all, or list)")?); i += 1; }
+            "--census" => { a.census = Some(named(opt, next(i)?, "a directory")?); i += 1; }
             "--out" => { a.out = Some(named(opt, next(i)?, "a directory")?); i += 1; }
             "--tilt" => a.lab_tilt = true,
             "--loupe" => { a.loupe = number::<u32>(opt, &next(i)?)?.clamp(1, 8); i += 1; }
@@ -1247,6 +1257,17 @@ fn main() {
         _ => Look::standard(),
     };
     let look = Arc::new(look);
+    if let Some(dir) = args.census.clone() {
+        // no window: games played to their end, and what their scenery builds counted
+        let seeds = if args.fresh { vec![args.seed] } else { census::SEEDS.to_vec() };
+        match census::run(std::path::Path::new(&dir), &seeds) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+    }
     if let Some(sheet) = args.lab.clone() {
         // no island and no game: contact sheets of the generators
         let code = lab::run(lab::LabArgs { sheet, out: args.out.clone(), size: args.size, season: args.season, tilt: args.lab_tilt, loupe: args.loupe, turn: args.lab_turn }, look);
@@ -4150,7 +4171,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--version", "--help", "--start-page", "--page-shot"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4160,6 +4181,15 @@ mod tests {
     fn a_run_may_be_bare() {
         assert!(args("--sandbox --bare --shot a.png").unwrap().bare);
         assert!(!args("--sandbox --shot a.png").unwrap().bare);
+    }
+
+    /// Lexi, 4 December 2026: games played to 2050 and what their scenery builds counted.
+    #[test]
+    fn the_census_is_asked_for_with_its_directory() {
+        let a = args("--census out/census --seed 11").unwrap();
+        assert_eq!((a.census.as_deref(), a.seed, a.fresh), (Some("out/census"), 11, true));
+        assert!(!args("--census out/census").unwrap().fresh);
+        assert_eq!(args("--census").err().unwrap(), "--census needs a value after it");
     }
 
     /// Lexi 109: the most frames a second, for one run.

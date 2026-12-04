@@ -57,6 +57,7 @@ fn light(u: f32, y: f32, w: f32, h: f32, round: bool) -> Opening {
 /// into the walls with their panes, the stack has its head, and the drum
 /// its cheeks and the ties of its frame.
 pub fn winding_house(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("winding engine house", Vec::new);
     let yaw = site.yaw;
     let q = site.turn();
     let (far, near) = (detail == Detail::Far, detail == Detail::Near);
@@ -133,6 +134,7 @@ pub fn winding_house(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, deta
 /// is played from, its round-headed windows, the doorway and the vent.
 /// Close to the windows have their panes and the tank its straps.
 pub fn banker_shed(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("banking engine's shed", Vec::new);
     let yaw = site.yaw;
     let (far, near) = (detail == Detail::Far, detail == Detail::Near);
     let (brick, slate) = (*pal.brick.shed, *pal.slate.works);
@@ -173,6 +175,7 @@ pub fn banker_shed(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palet
 /// track, which comes to it along x from behind (the stop faces -x). From
 /// far off the beam on its posts; nearer, the stays behind them.
 pub fn buffer_stop(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("buffer stop", Vec::new);
     let q = site.turn();
     let p = site.origin;
     let timber = *pal.timber.headframe;

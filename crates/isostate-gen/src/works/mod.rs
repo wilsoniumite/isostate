@@ -301,7 +301,19 @@ fn grain(size: f32) -> f32 {
 /// the gate is on its +z side. Buildings go to `solid`, smoke to `smoke`,
 /// and the yard's ground (and any water in it) to `flat`.
 pub fn works(solid: &mut MeshBuf, smoke: &mut MeshBuf, flat: &mut MeshBuf, site: &Site, w: &Works, pal: &Palette) {
+    crate::tally::note(&format!("works: {}", w.kind.label()), || vec![size_band(w.size).into(), w.state.label().into(), if w.water { "by water".into() } else { String::new() }]);
     build(solid, smoke, flat, site, w, pal);
+}
+
+/// A works' size in the words the lab's sheets use: small (a workshop of 0.4), standard (1),
+/// large (the states' sheet's 3) and great (30), for what the generators note (`tally`).
+pub fn size_band(size: f32) -> &'static str {
+    match size {
+        s if s < 0.7 => "small",
+        s if s < 2.0 => "standard",
+        s if s < 10.0 => "large",
+        _ => "great",
+    }
 }
 
 /// Where a flag on the works would fly from: the top of its highest gable

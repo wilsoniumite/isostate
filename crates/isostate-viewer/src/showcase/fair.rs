@@ -111,6 +111,25 @@ pub struct Slot {
     /// where its label hangs: under the middle of its front
     pub label_at: Vec2,
     pub label: String,
+    /// the kinds of building its generators noted as they built it (`isostate_gen::tally`), which
+    /// the census looks for in games (`crate::census`)
+    pub kinds: Vec<String>,
+}
+
+impl Slot {
+    /// Of its kinds, those no game of the census built: its bubble is red if there are any.
+    pub fn never(&self) -> Vec<&str> {
+        crate::census::standard().never(&self.kinds)
+    }
+}
+
+impl Block {
+    /// Every thing of the block that shows a kind of building shows one no game of the census
+    /// built (and there is at least one): its title is red too.
+    pub fn never(&self) -> bool {
+        let built: Vec<_> = self.slots.iter().filter(|s| !s.kinds.is_empty()).collect();
+        !built.is_empty() && built.iter().all(|s| !s.never().is_empty())
+    }
 }
 
 /// What a block shows: a sheet of the lab's, or a kind of works at each of its looks.
@@ -324,7 +343,7 @@ pub fn lay_block(cells: &[Vec<Cell>]) -> (Vec<Slot>, Vec2) {
         for (col, (c, (lo, hi))) in cells.iter().zip(&boxes).enumerate() {
             let w = (hi.x - lo.x).max(0.01).max(crate::lab::layout_label_size(&c.label).0 / ppu) + GAP;
             let origin = Vec2::new(x + w * 0.5 - (lo.x + hi.x) * 0.5, z - lo.z);
-            slots.push(Slot { row, col, origin, lo: Vec2::new(x, z), hi: Vec2::new(x + w, z + row_deep), label_at: Vec2::new(x + w * 0.5, z + deep + 0.01), label: c.label.clone() });
+            slots.push(Slot { row, col, origin, lo: Vec2::new(x, z), hi: Vec2::new(x + w, z + row_deep), label_at: Vec2::new(x + w * 0.5, z + deep + 0.01), label: c.label.clone(), kinds: c.kinds.clone() });
             x += w;
         }
         wide = wide.max(x);
@@ -578,6 +597,35 @@ pub fn clear(fair: &Fair, slots: &mut Slots, w: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Lexi, 4 December 2026: "mark the buildings (on the test island) that never show up once,
+    /// maybe by making their bubble red?" By the census built into the game (`crate::census`).
+    #[test]
+    fn what_no_game_of_the_census_built_is_marked_and_what_they_built_is_not() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = plan(&m, &look.palette);
+        let block = |name: &str| fair.blocks.iter().find(|b| b.source.name() == name).unwrap_or_else(|| panic!("no block {name}"));
+        // the works generator the game no longer draws with: every thing of it, and its title
+        let old = block("works-kinds");
+        assert!(old.never() && old.slots.iter().all(|s| !s.never().is_empty()));
+        assert!(crate::census::never_said(&old.slots[0].never()).contains("laid out on their plots"));
+        // the game's own works on their plots, every kind of which the games built, though not
+        // each at ten times the standard size, as this block draws them (a great handloom weaver)
+        let plots = block("sites-kinds");
+        assert!(!plots.never());
+        let never: Vec<&str> = plots.slots.iter().flat_map(|s| s.never()).collect();
+        assert!(never.iter().all(|k| k.ends_with(", great")), "{never:?}");
+        assert!(never.contains(&"works on its plot: handloom weaver, great") && never.len() < plots.slots.len() / 2, "{never:?}");
+        // a block of cottages: the three-storey one alone is red
+        let cottages = block("cottages");
+        assert!(!cottages.never());
+        for s in &cottages.slots {
+            assert_eq!(s.never(), if s.kinds.iter().any(|k| k == "cottage, three storeys") { vec!["cottage, three storeys"] } else { vec![] }, "{}", s.label);
+        }
+        // a block of trees notes nothing, so nothing in it is marked
+        assert!(block("trees").slots.iter().all(|s| s.kinds.is_empty() && s.never().is_empty()) && !block("trees").never());
+    }
 
     #[test]
     fn every_sheet_has_a_district_and_the_fair_fits_its_ground() {

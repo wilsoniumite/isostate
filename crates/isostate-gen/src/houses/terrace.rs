@@ -74,6 +74,7 @@ const EXT: (f32, f32) = (0.011, 0.0105);
 /// the flags of its yards. Close to, the windows sit in the wall and the
 /// yards have their walls, privies and gates.
 pub fn terrace(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, t: &Terrace, pal: &Palette) {
+    crate::tally::note("terrace", || vec![crate::tally::storeys(t.storeys), t.era.label().into(), if t.upland { "in the hills".into() } else { String::new() }, t.roof.cover.label().into()]);
     let houses = t.houses.max(1);
     let unit = t.length / houses as f32;
     let (zf, d) = (t.depth * 0.5 - 0.002, t.depth * 0.68);

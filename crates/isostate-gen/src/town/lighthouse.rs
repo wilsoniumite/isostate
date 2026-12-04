@@ -11,6 +11,7 @@ use crate::site::Site;
 /// room; close to, the gallery's rail, the bars of the lamp room's glass, a
 /// door at its foot and a vane on its cap.
 pub fn lighthouse(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("lighthouse", Vec::new);
     let p = site.origin;
     let white = *pal.walls.lighthouse_white;
     let red = *pal.walls.lighthouse_red;

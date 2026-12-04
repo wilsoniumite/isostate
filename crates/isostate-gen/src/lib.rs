@@ -29,6 +29,7 @@ pub mod registry;
 pub mod scale;
 pub mod scenes;
 pub mod sheets;
+pub mod tally;
 pub mod site;
 pub mod town;
 pub mod trees;

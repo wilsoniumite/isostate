@@ -716,7 +716,7 @@ impl Shown {
 
 /// Build a year's scenery: the meshes `table` lists (the game's is `MESHES`).
 #[allow(clippy::too_many_arguments)]
-fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod) -> Scenery {
+pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod) -> Scenery {
     let t0 = std::time::Instant::now();
     // the ways of the roads first drawn this year, found side by side and kept, so that all that
     // follows a road, here and on the main thread, reads them (`road_course::Courses::find_year`)

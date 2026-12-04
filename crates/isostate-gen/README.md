@@ -256,6 +256,7 @@ using the kit and not by copying numbers.
 | `forms/` | the building forms of a town from 1750 to 2050 as one catalogue (`FORMS`: each form's years, storeys, lot, use, and what its builders must know, `Know`), the question a town asks of a lot (`choose`: what it knows, the year, the storeys its rent asks for, the lot and the use; always answered, and always the same), and `form`, which draws any of them: today's houses through their own generators, and the 29 forms of the three directions of 19 November (semis, detached houses, flats over shops and courtyard blocks in four ages, low flats, slab and point blocks, towers of flats, offices from a bank to a glass tower, sheds and a car park) from the kit, their colours from the look file's `[modern]` table. Nothing in the game draws them yet. Sheets: `forms` (every form at one scale), `forms-houses`, `forms-blocks`, `forms-flats`, `forms-offices`, `forms-sheds` |
 | `scenes.rs` | small scenes for the lab: a street, a market place, a patch of wood |
 | `sheets.rs` | the lab's contact sheets |
+| `tally.rs` | what the generators built, by kind: each generator of a building or a structure notes what it builds as it builds it (`tally::note`), the name its registry entry has and that name with each of the few things that change its look most ("cottage", "cottage, three storeys", "works: rolling mill, derelict"). Nothing is kept unless asked for: the viewer's census counts every note over a game's years (`start_counting`, `stop_counting`), and each cell of a sheet holds the notes made as it is built (`held`, `Cell::kinds`), so the showcase knows which of its things no game builds (Lexi, 4 December 2026) |
 
 The scenes follow the viewer's layout rules by hand (plot spacing, set-backs,
 the densities at which a plot is built). They are not what the game runs: a
@@ -851,7 +852,12 @@ lens, off in the lab), `--size WxH`, and `--look FILE` to try a palette.
    promise (three storeys are taller than two).
 3. List it in `registry::REGISTRY`: a function that builds a few specimens
    of it at a level, and a line naming the generator functions it covers.
-   Until it is listed the crate's tests fail (see "Holding the line").
+   Until it is listed the crate's tests fail (see "Holding the line"). If
+   it is a building or a structure, note it at the head of its function
+   with the registry's name and the words that change its look most
+   (`crate::tally::note("my thing", || vec![tally::storeys(p.storeys)])`), so
+   the viewer's census counts it in games and the showcase marks it red
+   if none builds it.
 4. Add a sheet for it in `sheets.rs`: a function that returns rows of cells,
    and a line in `SHEETS`.
 

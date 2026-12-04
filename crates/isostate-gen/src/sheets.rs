@@ -49,6 +49,9 @@ pub enum Land {
 pub struct Cell {
     pub label: String,
     pub model: Model,
+    /// the kinds of building it shows, as its generators note them (`tally`): what the
+    /// showcase looks for in the census of what games build
+    pub kinds: Vec<String>,
 }
 
 impl Cell {
@@ -61,8 +64,8 @@ impl Cell {
     /// A cell whose site is turned by `yaw`, to show a thing from another side.
     pub fn turned(label: impl Into<String>, yaw: f32, build: impl FnOnce(&mut Model, &Site)) -> Cell {
         let mut model = Model::default();
-        build(&mut model, &Site::level(Vec3::ZERO, yaw));
-        Cell { label: label.into(), model }
+        let ((), kinds) = crate::tally::held(|| build(&mut model, &Site::level(Vec3::ZERO, yaw)));
+        Cell { label: label.into(), model, kinds: kinds.into_iter().collect() }
     }
 
     /// A cell on ground that rises `fall` for each unit along the site's
@@ -79,8 +82,8 @@ impl Cell {
         b.quad(Vec3::new(-hw, 0.0, hd), Vec3::new(hw, 0.0, hd), top(hw, hd), top(-hw, hd), crate::colour::shade(bank, 0.86));
         b.quad(Vec3::new(hw, 0.0, -hd), Vec3::new(-hw, 0.0, -hd), top(-hw, -hd), top(hw, -hd), crate::colour::shade(bank, 0.8));
         b.quad(Vec3::new(hw, 0.0, hd), Vec3::new(hw, 0.0, -hd), top(hw, -hd), top(hw, hd), crate::colour::shade(bank, 0.9));
-        build(&mut model, &Site::on(Vec3::new(0.0, ground(0.0, 0.0), 0.0), yaw, &ground));
-        Cell { label: label.into(), model }
+        let ((), kinds) = crate::tally::held(|| build(&mut model, &Site::on(Vec3::new(0.0, ground(0.0, 0.0), 0.0), yaw, &ground)));
+        Cell { label: label.into(), model, kinds: kinds.into_iter().collect() }
     }
 }
 
@@ -436,7 +439,8 @@ fn house_levels(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                 .enumerate()
                 .map(|(i, d)| {
                     let (name, model) = &levels[i][kind];
-                    Cell { label: format!("{name}: {}\n{} triangles", d.label(), model.solid.triangles()), model: model.clone() }
+                    // (the same houses as the sheets of each kind: their kinds are looked for there)
+                    Cell { label: format!("{name}: {}\n{} triangles", d.label(), model.solid.triangles()), model: model.clone(), kinds: Vec::new() }
                 })
                 .collect()
         })
@@ -1324,7 +1328,8 @@ fn scale(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             Detail::ALL
                 .iter()
                 .map(|&d| {
-                    let s = (e.build)(d, pal).swap_remove(0);
+                    let (mut made, kinds) = crate::tally::held(|| (e.build)(d, pal));
+                    let s = made.swap_remove(0);
                     // what is built of it, or for a plant what is grown
                     let mut b = s.model.solid.clone();
                     if e.class == Class::Plant {
@@ -1334,7 +1339,7 @@ fn scale(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                     }
                     let m = crate::scale::measure(&b, &s.tally, pal);
                     Cell { label: format!("{}, {}: {} triangles
-{}", e.name, d.label(), m.triangles, crate::scale::words(&m)), model: s.model }
+{}", e.name, d.label(), m.triangles, crate::scale::words(&m)), model: s.model, kinds: kinds.into_iter().collect() }
                 })
                 .collect()
         })

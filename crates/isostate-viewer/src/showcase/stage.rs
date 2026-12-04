@@ -162,7 +162,7 @@ fn spawn_stage(
     }
     for b in &fair.blocks {
         let at = Vec2::new((b.lo.x + b.hi.x) * 0.5, b.lo.y + 0.02);
-        label(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0);
+        pill(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0, b.never());
     }
     for s in &fair.swatches {
         let at = s.lo + Vec2::splat(super::fair::SWATCH as f32 * 0.5);
@@ -314,6 +314,18 @@ fn place_leaves(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats
 
 /// A label over the map, placed every frame (`place_labels`).
 fn label(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32) {
+    pill(commands, f, words, at, kind, size, false);
+}
+
+/// The bubble of a thing (or a block) that shows a kind of building no game of the census built
+/// (Lexi, 4 December 2026: "mark the buildings (on the test island) that never show up once,
+/// maybe by making their bubble red?"), and its words.
+pub const NEVER: Color = Color::srgba(0.80, 0.20, 0.17, 0.92);
+pub const NEVER_INK: Color = Color::srgb(1.0, 0.97, 0.94);
+
+/// A label, its bubble red if it is of a thing no game built.
+#[allow(clippy::too_many_arguments)]
+fn pill(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32, never: bool) {
     commands
         .spawn((
             Node { position_type: PositionType::Absolute, width: Val::Px(LABEL_W), justify_content: JustifyContent::Center, ..default() },
@@ -326,11 +338,11 @@ fn label(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind:
             let strong = kind == Kind::District;
             slot.spawn((
                 Node { padding: UiRect::axes(Val::Px(if strong { 10.0 } else { 7.0 }), Val::Px(if strong { 3.0 } else { 1.0 }) ), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
-                BackgroundColor(Color::srgba(0.99, 0.97, 0.92, if strong { 0.92 } else { 0.85 })),
+                BackgroundColor(if never { NEVER } else { Color::srgba(0.99, 0.97, 0.92, if strong { 0.92 } else { 0.85 }) }),
                 bevy::ui::FocusPolicy::Pass,
             ))
             .with_children(|pill| {
-                pill.spawn((text(f, words, size, INK), TextLayout { justify: Justify::Center, ..default() }));
+                pill.spawn((text(f, words, size, if never { NEVER_INK } else { INK }), TextLayout { justify: Justify::Center, ..default() }));
             });
         });
 }
@@ -415,7 +427,7 @@ fn finish(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: 
         }
         if detail == Detail::Near {
             for s in &show.fair.blocks[b].slots {
-                label(&mut commands, &font.0, &s.label, Vec3::new(s.label_at.x, ground_y(&data, s.label_at), s.label_at.y), Kind::Thing(b), 11.5);
+                pill(&mut commands, &font.0, &s.label, Vec3::new(s.label_at.x, ground_y(&data, s.label_at), s.label_at.y), Kind::Thing(b), 11.5, !s.never().is_empty());
             }
         }
     }
@@ -730,7 +742,12 @@ fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut wo
         t.0 = match show.selected {
             Some((b, s)) => {
                 let block = &show.fair.blocks[b];
-                format!("{}\n{}: {}", block.slots[s].label.replace('\n', ", "), block.source.name(), block.source.about())
+                let mut said = format!("{}\n{}: {}", block.slots[s].label.replace('\n', ", "), block.source.name(), block.source.about());
+                let never = block.slots[s].never();
+                if !never.is_empty() {
+                    said.push_str(&format!("\n{}", crate::census::never_said(&never)));
+                }
+                said
             }
             None => "Click a thing at the fair to see what it is. L shows and hides the labels.".into(),
         };
