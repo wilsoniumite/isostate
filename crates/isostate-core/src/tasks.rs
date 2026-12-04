@@ -1433,6 +1433,21 @@ pub fn land_cost(st: &State, C: &Content, P: &Params, t: usize, s: usize, w: f64
     }
 }
 
+/// `land_cost` taken apart: the hands an hour of sector `s`'s work takes in
+/// town `t` and what its machine units cost an hour beside them, at prices
+/// `price`; one hand and nothing where no machine holds any part, so that
+/// `hands x w + cost` is `land_cost` at wage `w`. (The far cost charges the
+/// hands' part alone: `far::work_cost`.)
+pub fn land_work_parts(st: &State, C: &Content, P: &Params, t: usize, s: usize, price: &dyn Fn(usize) -> f64) -> (f64, f64) {
+    if !land_on(P) || !active(st, P) {
+        return (1.0, 0.0);
+    }
+    match mix_at(st, C, P, t, s, price) {
+        Some(m) => (m.hands, m.cost),
+        None => (1.0, 0.0),
+    }
+}
+
 /// The ceiling on yield is in force this year.
 fn ceiling_live(st: &State, P: &Params) -> bool {
     P.tasks.yield_cap.is_some() && st.tasks.year_now >= P.tasks.ceiling_from && !st.tasks.best.is_empty()

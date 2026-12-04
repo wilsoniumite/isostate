@@ -65,10 +65,14 @@ pub fn growth(st: &mut State, _C: &Content, P: &Params, year: i64, events: &mut 
     }
     // chronicle: the year's hunger says how short the food ran, before the measure is cleared
     crate::chronicle::famine_provenance(st, P, year, events);
-    for t in 0..T {
-        st.pop[t] = if act[t] { st.pop[t] * (1.0 + g[t]) } else { 0.0 };
+    // played (docs/rules/played.md): the rows make the people, in `ages::year`
+    if !crate::ages::played(P) {
+        for t in 0..T {
+            st.pop[t] = if act[t] { st.pop[t] * (1.0 + g[t]) } else { 0.0 };
+        }
     }
     // ages (docs/rules/ages.md): the year's ages reckoned beneath the played totals, watched only
+    // (played: the year's flows run on the rows, and the people are written from them)
     crate::ages::year(st, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
@@ -126,12 +130,17 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
             money_in[j] += flow[(i, j)] * cash_pc[i];
         }
     }
+    let played = crate::ages::played(P);
     for (k, &t) in act.iter().enumerate() {
         let outflow = pairwise_sum(flow.row(k));
-        st.pop[t] += inflow[k] - outflow;
+        if !played {
+            st.pop[t] += inflow[k] - outflow;
+        }
         let money_out = crate::util::pairwise_sum_by(n, |j| flow[(k, j)] * cash_pc[k]);
         st.hh_cash[t] += money_in[k] - money_out;
     }
+    // played (docs/rules/played.md): the migrants moved on the rows; the people written from them
+    crate::ages::write_pop(st, P);
     st.migration_flow = flow;
 }
 

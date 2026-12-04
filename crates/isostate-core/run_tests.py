@@ -249,6 +249,10 @@ QUICK_SKIPS = [
     'island_7_to_1850_holds_its_works_by_shares_that_add_up',
     'off_is_the_game_without_it',
 
+    # played: an island to 1900 from each start, the people set against the rows every year (4 December 2026)
+    'the_people_are_the_rows_sum_every_year_to_1900_on_the_settled_island',
+    'the_people_are_the_rows_sum_every_year_to_1900_from_landfall',
+
     # people
     'a_sailing_is_news_of_its_own_kind',
     'a_town_with_a_tiny_market_area_does_not_run_away',

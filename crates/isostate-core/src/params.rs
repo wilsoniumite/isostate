@@ -143,7 +143,8 @@ pub struct Params {
     pub labor_adjust_firm: f64,
     pub price_target_months: f64,
     pub price_floor: f64,
-    /// Monthly inventory decay, one rate per good.
+    /// Monthly inventory decay, one rate for each of the port's sixteen goods,
+    /// in the order of `tree::PORT_GOODS` (a good finds its rate by its name).
     pub decay: Vec<f64>,
     pub price_ceiling: f64,
     // households

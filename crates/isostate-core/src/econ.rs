@@ -574,6 +574,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // force, a unit that stood at it last month hires only the work it needs.
     // None, and the month as it was, while neither acts
     let lt = crate::tasks::land_month(st, C, P, &pe, &ex, &sec, &et, &A, &f, &lam, &alpha);
+    // the far cost (docs/rules/far-cost.md): a hand on a square far from its town
+    // does 1/(1 + c) of a hand's work. Each unit's hands wanted at a wage are
+    // multiplied by `far.hands[u]` and its work is its hands over `far.far[u]`
+    // (None, and the month as it was, while the rule is off)
+    let far = crate::far::hiring(st, P, &ex, &et, &sec, &alpha, lt.as_ref(), NS);
+    let far_of = |u: usize| far.as_ref().map_or(1.0, |h| h.far[u]);
+    let hands_of = |u: usize| far.as_ref().map_or(1.0, |h| h.hands[u]);
     // mines (docs/rules/mines.md, "G. At the size of the market"): under
     // `mines.glut` a working raises only the share s of its make at full time
     // that the merchants will take, and wants the hands for that: s^(1/(1 - alpha))
@@ -587,8 +594,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 }
                 let work = match &lt {
                     Some(l) if l.capped[u] => l.cap_work[u],
-                    Some(l) => lam[u] * (Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w))).powf(1.0 / alpha[u]),
-                    None => lam[u] * (Cc[u] / w).powf(1.0 / alpha[u]),
+                    Some(l) => lam[u] * (Cc[u] / l.mix_of(t, sec[u], NS).map_or(w, |m| m.cost_of_work(w))).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
+                    None => lam[u] * (Cc[u] / w).powf(1.0 / alpha[u]) * hands_of(u) / far_of(u),
                 };
                 A[u] * f[u] * lam[u] * (work / lam[u]).powf(1.0 - alpha[u])
             })
@@ -713,8 +720,11 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut cap_l = vec![0.0; T];
     for u in 0..NE {
         x_pow[u] = lam[u] * Cc[u].powf(inv_alpha[u]);
+        if let Some(h) = &far {
+            x_pow[u] *= h.hands[u];
+        }
         match &lt {
-            Some(l) if l.capped[u] => cap_l[et[u]] += l.hands[u] * l.cap_work[u],
+            Some(l) if l.capped[u] => cap_l[et[u]] += l.hands[u] * l.cap_work[u] * far_of(u),
             _ => sum_x[et[u] * NS + sec[u]] += x_pow[u],
         }
         sum_l[et[u]] += Lprev_ex[u];
@@ -733,16 +743,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // that times `hands`; a unit at the ceiling wants what the ceiling needs
     let land_want = |l: &crate::tasks::LandMonth, u: usize, w: f64| -> (f64, f64) {
         if l.capped[u] {
-            return (l.hands[u] * l.cap_work[u], 0.0);
+            return (l.hands[u] * l.cap_work[u] * far_of(u), 0.0);
         }
         match l.mix_of(et[u], sec[u], NS) {
             Some(m) => {
                 let cl = m.cost_of_work(w);
-                let v = m.hands * lam[u] * (Cc[u] / cl).powf(inv_alpha[u]);
+                let v = m.hands * lam[u] * (Cc[u] / cl).powf(inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v * m.hands * w / cl)
             }
             None => {
-                let v = lam[u] * (Cc[u] / w).powf(inv_alpha[u]);
+                let v = lam[u] * (Cc[u] / w).powf(inv_alpha[u]) * hands_of(u);
                 (v, inv_alpha[u] * v)
             }
         }
@@ -785,10 +795,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                     }
                     continue;
                 }
-                let Lx = Lprev_ex[u] + kx * (lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) - Lprev_ex[u]);
+                let Lx = Lprev_ex[u] + kx * (lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u) - Lprev_ex[u]);
                 d += Lx.max(0.0);
                 if Lx > 0.0 {
-                    dd -= kx * inv_alpha[u] * lam[u] * (Cc[u] / wt).powf(inv_alpha[u]);
+                    dd -= kx * inv_alpha[u] * lam[u] * (Cc[u] / wt).powf(inv_alpha[u]) * hands_of(u);
                 }
             }
         }
@@ -847,7 +857,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     if let Some(l) = &lt {
         for u in 0..NE {
             let want = if l.capped[u] {
-                l.hands[u] * l.cap_work[u]
+                l.hands[u] * l.cap_work[u] * far_of(u)
             } else if let Some(m) = l.mix_of(et[u], sec[u], NS) {
                 x_pow[u] * m.hands * m.cost_of_work(wq[et[u]]).powf(-inv_alpha[u])
             } else {
@@ -876,6 +886,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 Some(l) => Lex[u] / l.hands[u],
                 None => Lex[u],
             };
+            // the far cost: a hand there does 1/(1 + c) of a hand's work
+            let L = if far.is_some() { L / far_of(u) } else { L };
             A[u] * f[u] * (lam[u] * (L / lam[u]).powf(1.0 - alpha[u]))
         })
         .collect();
@@ -889,7 +901,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             if c.is_finite() {
                 let w = wq[et[u]];
                 let cl = l.mix_of(et[u], sec[u], NS).map_or(w, |m| m.cost_of_work(w));
-                let want = x_pow[u] * cl.powf(-inv_alpha[u]);
+                let want = x_pow[u] * cl.powf(-inv_alpha[u]) / far_of(u);
                 flag[u] = A[u] * f[u] * (lam[u] * (want / lam[u]).powf(1.0 - alpha[u])) >= c;
                 if Y[u] >= c {
                     Y[u] = c;
@@ -945,7 +957,12 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // tasks: the land's machines ask for their run goods with the day's trade,
     // and for their plant beside the works' orders, by town and sector
-    let mut lbuy = lt.as_ref().and_then(|l| crate::tasks::land_orders(st, C, l, &et, &sec, &Lex));
+    // (the far cost: the machines run for the work done, the hands over 1 + c)
+    let lwork: Vec<f64> = match &far {
+        Some(h) => (0..NE).map(|u| Lex[u] / h.far[u]).collect(),
+        None => Vec::new(),
+    };
+    let mut lbuy = lt.as_ref().and_then(|l| crate::tasks::land_orders(st, C, l, &et, &sec, if far.is_some() { &lwork } else { &Lex }));
     if let Some(b) = &mut lbuy {
         let rows = || ((0..T * NS).map(|r| r / NS).collect::<Vec<_>>(), (0..T * NS).collect::<Vec<_>>());
         let (town, who) = rows();
