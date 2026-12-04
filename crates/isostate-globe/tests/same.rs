@@ -209,3 +209,27 @@ fn the_same_deep_time_whatever_the_threads() {
         assert_eq!(one, run(16, seed), "seed {seed}: one thread and sixteen differ");
     }
 }
+
+/// Deep time B with the rock laid from its record (`deep.rock`, with the sea
+/// that keeps its water, the cover and the forelands) gives the same planet,
+/// rock and wear in one, five and sixteen threads.
+#[test]
+fn the_same_rock_from_its_history_whatever_the_threads() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = true;
+    s.deep.rock = true;
+    s.deep.water = true;
+    let run = |threads: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| {
+            let p = make(3, &s);
+            (p.fingerprint(), p.rock_fingerprint(), wear(&p).fingerprint())
+        })
+    };
+    let one = run(1);
+    assert_eq!(one, run(5), "one thread and five differ");
+    assert_eq!(one, run(16), "one thread and sixteen differ");
+    s.deep.rock = false;
+    s.deep.water = false;
+    assert_ne!(make(3, &s).rock_fingerprint(), one.1, "the rock from its history changed nothing");
+}

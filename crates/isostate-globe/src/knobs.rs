@@ -426,17 +426,18 @@ pub const KNOBS: [Knob; 25] = [
     Knob {
         name: "Young ranges",
         key: "uplift",
-        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn (stage 4a; nothing with deep time on, which takes the uplift away)",
+        moves: "with deep time, deep.young: how fast the last era's ranges rise through the 500 m wear, times the plates' own rate of thickening (deep time B); without it, wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1; stage 4a)",
         unit: "times",
         low: 0.0,
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "0: every range worn down where it stands, no peak higher than the plates left it; 3: young ranges lifted into sharp, high walls, the highest near 10 km",
+        ends: "0: the young ranges rise no further through the last 16 Myr and are worn down where they stand (seed 1's highest 5.1 km); 3: they rise three times as fast into sharp, high walls, the highest near 10 km",
         read: |s| s.wear.uplift / UPLIFT[0],
         write: |s, v| {
             s.wear.uplift = UPLIFT[0] * v;
             s.wear.uplift_max = UPLIFT[1] * v;
+            s.deep.young = v;
         },
     },
     Knob {

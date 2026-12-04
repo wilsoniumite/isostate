@@ -195,6 +195,48 @@ fn by_age(p: &Planet, grid: &Grid, h: &[f32]) -> [(f64, f64, f64, f64); 5] {
     out
 }
 
+/// The belts by the age of their last collision, on the plates' grid: the
+/// mean crust its last collision added and the crust's thickness now, km.
+fn belt_crust(p: &Planet) -> String {
+    let mut v = [(0.0f64, 0.0f64, 0.0f64); 5];
+    for c in 0..p.grid.cells() {
+        if p.height_m[c] <= 0.0 {
+            continue;
+        }
+        let a = last_collision(p, c);
+        let k = age_class(a);
+        let gain = a.map_or(0.0, |a| p.past_of(c)[p.eras() - 1 - a].gain_qkm as f64 / 4.0);
+        let w = p.grid.area_km2(c);
+        v[k].0 += w;
+        v[k].1 += w * gain;
+        v[k].2 += w * p.thickness_km[c] as f64;
+    }
+    let parts: Vec<String> = (0..5).map(|k| format!("{} added {:.1}, thick {:.1}", AGE_NAMES[k], v[k].1 / v[k].0.max(1e-9), v[k].2 / v[k].0.max(1e-9))).collect();
+    format!("belts' crust, km: {}", parts.join("; "))
+}
+
+/// Each era's land, per cent of the planet, and the shallow sea (to 200 m),
+/// and the sea's level on the plates' heights, m.
+fn land_by_era(p: &Planet) -> String {
+    let e = p.eras();
+    let total = p.grid.total_area_km2();
+    let parts: Vec<String> = (0..e)
+        .map(|k| {
+            let (mut land, mut shallow) = (0.0, 0.0);
+            for c in 0..p.grid.cells() {
+                let h = p.past_of(c)[k].height_hm as f64 * 100.0;
+                if h > 0.0 {
+                    land += p.grid.area_km2(c);
+                } else if h > -200.0 {
+                    shallow += p.grid.area_km2(c);
+                }
+            }
+            format!("{}:{:.0}/{:.0}/{:.0}", k + 1, 100.0 * land / total, 100.0 * shallow / total, p.log.get(k).map_or(0.0, |l| l.sea_m))
+        })
+        .collect();
+    format!("by era, land % / sea to 200 m % / sea's level m: {}", parts.join(" "))
+}
+
 fn age_lines(name: &str, t: &[(f64, f64, f64, f64); 5]) -> String {
     let parts: Vec<String> = (0..5).map(|k| format!("{} {:.0}%: mean {:.0} p90 {:.0} relief {:.0}", AGE_NAMES[k], t[k].0, t[k].1, t[k].2, t[k].3)).collect();
     format!("{name}: {}", parts.join("; "))
@@ -368,6 +410,7 @@ fn worn_line(p: &Planet, w: &Worn) -> (String, bool) {
         })
         .collect();
     let (mut land, mut dry, mut lakes, mut closed, mut sed, mut gneiss, mut coal, mut iron) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut granite = 0.0;
     for &(a, lake, cl, rk, co, ir) in &per {
         land += a;
         if lake {
@@ -387,6 +430,9 @@ fn worn_line(p: &Planet, w: &Worn) -> (String, bool) {
             }
             if r == Rock::Gneiss {
                 gneiss += a;
+            }
+            if r == Rock::Granite {
+                granite += a;
             }
         }
         if co {
@@ -419,12 +465,13 @@ fn worn_line(p: &Planet, w: &Worn) -> (String, bool) {
     let pc = |v: f64, t: f64| 100.0 * v / t.max(1e-9);
     (
         format!(
-            "water faults {}; lakes {:.2}% of the land, closed basins {:.1}%; sedimentary {:.1}%, gneiss {:.1}% at the surface; near coal {:.1}%, iron {:.1}%; area at {mid}: land near coal {:.1}%, iron {:.1}%{}",
+            "water faults {}; lakes {:.2}% of the land, closed basins {:.1}%; sedimentary {:.1}%, gneiss {:.1}%, granite {:.1}% at the surface; near coal {:.1}%, iron {:.1}%; area at {mid}: land near coal {:.1}%, iron {:.1}%{}",
             faults.len(),
             pc(lakes, land),
             pc(closed, land),
             pc(sed, dry),
             pc(gneiss, dry),
+            pc(granite, dry),
             pc(coal, dry),
             pc(iron, dry),
             pc(ac, al),
@@ -556,11 +603,11 @@ fn main() {
             a
         });
         println!("  the wear's parts on the clock: routing {:.1} s, stream power {:.1}, shelf {:.1}, rebound {:.1}, floods for the pits and hollows {:.1}", parts[0], parts[1], parts[2], parts[3], parts[4]);
-        println!("  era: myr, steps | worn km3 = on land + shelf + deep + dust (books off by %) | land mean m before > after, median before > after | hollows % carried > pits filled > worn | ice %");
+        println!("  era: myr, steps | worn km3 = on land + shelf + deep + dust (books off by %, and with the dust left out) [passed on by full lakes, blown as loess] | land mean m before > after, median before > after | hollows % carried > pits filled > worn | ice %");
         for s in &p.deep_log {
             let books = s.land_km3 + s.shelf_km3 + s.deep_km3 + s.dust_km3;
             println!(
-                "  {:>2}: {:>4.0} {:>3} | {:>7.0} = {:>7.0} + {:>7.0} + {:>7.0} + {:>6.0} ({:+.2}) | {:>5.0} > {:>5.0}, {:>5.0} > {:>5.0} | {:>5.2} > {:>5.2} > {:>5.2} | {:>4.1}",
+                "  {:>2}: {:>4.0} {:>3} | {:>7.0} = {:>7.0} + {:>7.0} + {:>7.0} + {:>6.0} ({:+.2}, {:+.2}) [{:.0}, {:.0}] | {:>5.0} > {:>5.0}, {:>5.0} > {:>5.0} | {:>5.2} > {:>5.2} > {:>5.2} | {:>4.1}",
                 s.era + 1,
                 s.myr,
                 s.steps,
@@ -570,6 +617,9 @@ fn main() {
                 s.deep_km3,
                 s.dust_km3,
                 100.0 * (books - s.worn_km3) / s.worn_km3.max(1e-9),
+                100.0 * (books - s.dust_km3 - s.worn_km3) / s.worn_km3.max(1e-9),
+                s.spill_km3,
+                s.loess_km3,
                 s.mean_before,
                 s.mean_after,
                 s.median_before,
@@ -585,6 +635,8 @@ fn main() {
         println!("  hypsometry, land % by height ({}), Earth: {:?}", BIN_NAMES.join(" "), EARTH);
         println!("  {}", hypso_line("with deep time", &h_on));
         println!("  {}", age_lines("by last collision, with", &by_age(&p, &p.grid, &p.height_m)));
+        println!("  {}", belt_crust(&p));
+        println!("  {}", land_by_era(&p));
         let (ta, tn) = tillite(&p);
         let (cb, cn) = coal_beside_belts(&p);
         println!("  with: tillite in the column {ta:.1}% of the land, within 300 m {tn:.2}%; near coal {cn:.1}% of the land, of it laid beside a belt {cb:.0}%");
