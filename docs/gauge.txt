@@ -1,4 +1,4 @@
-# The gauge of elegance at af7bbed6, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# The gauge of elegance at 9724b428, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
 # 93 switches, 358 numbers in settings, 272 named numbers in the rules' code: the gauge is 723.
 # Measured and not counted: 1978 numbers written inline in the rules' code, 1443 numbers in the content's data files.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
@@ -700,10 +700,10 @@ left	accounts::W_WAGES	0	crates/isostate-core/src/accounts.rs:288	12	a code, a s
 left	accounts::note_month::ML	0	crates/isostate-core/src/accounts.rs:967	5	a code, a size, an index or a step	
 left	ages::GROUPS	0	crates/isostate-core/src/ages.rs:51	17	a code, a size, an index or a step	Five-year groups: 0 to 4, ..., 75 to 79, and 80 and over.
 left	ages::INTAKE_AGE	0	crates/isostate-core/src/ages.rs:124	18	a code, a size, an index or a step	The age the university takes its students at: one year's cohort.
-left	ages::MARKS	0	crates/isostate-core/src/ages.rs:830	[1800, 1850, 1900, 1950, 2000]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
+left	ages::MARKS	0	crates/isostate-core/src/ages.rs:832	[1800, 1850, 1900, 1950, 2000]	a reading's: used only where a finished run is read	The years the facts are read at, with the run's last.
 left	ages::MOVERS	0	crates/isostate-core/src/ages.rs:62	3..7	a code, a size, an index or a step	The groups movers are drawn from more heavily: 15 to 34.
 left	ages::NOTHING	0	crates/isostate-core/src/ages.rs:97	&[]	computed, a sentinel, or empty	Nothing known of medicine, for `R0`, the rows made at the start, and every town while `people.medicine` is off.
-left	ages::N_SERIES	0	crates/isostate-core/src/ages.rs:758	GROUPS+8	a code, a size, an index or a step	How many series of the ages the record keeps: the seventeen groups and eight more.
+left	ages::N_SERIES	0	crates/isostate-core/src/ages.rs:758	GROUPS+9	a code, a size, an index or a step	How many series of the ages the record keeps: the seventeen groups, eight more and births' watcher (`births::add_series`, registered last).
 left	ages::OLD	0	crates/isostate-core/src/ages.rs:59	13..17	a code, a size, an index or a step	
 left	ages::WIDTH	0	crates/isostate-core/src/ages.rs:54	5	a code, a size, an index or a step	The years of age in a group of the watched rows: five, as `GROUPS`.
 left	ages::WORKING	0	crates/isostate-core/src/ages.rs:58	3..13	a code, a size, an index or a step	
