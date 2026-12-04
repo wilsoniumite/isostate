@@ -8,10 +8,11 @@
 //! year's end, so that a pension, a school or a hand can be counted by age:
 //!
 //! - **Deaths** by group come from yearly hazards by age that fall with food
-//!   (the town's baskets a head) and with medicine. The content has no
-//!   inventions of medicine yet, so medicine is a stand-in: known by the year,
-//!   as history found it, and reached by a town as far as its food is full
-//!   (`MEDICINE`). Crowding's deaths are the played rule's, shared out by
+//!   (the town's baskets a head) and with medicine. For the watcher medicine
+//!   is a stand-in: known by the year, as history found it, and reached by a
+//!   town as far as its food is full (`MEDICINE`). With the people played it is
+//!   three ideas of the tree, each town reading what it knows of them
+//!   (`medicine`, docs/rules/medicine.md). Crowding's deaths are the played rule's, shared out by
 //!   `toll`; a dearth's are the played rule's, twice as heavy under five and
 //!   over 64.
 //! - **A fifth of each group moves up** a year; the last group is open.
@@ -96,18 +97,55 @@ pub fn broad(a: usize) -> usize {
     }
 }
 
-/// A stand-in for medicine, until the content has its inventions: three
-/// waves, each `(the year half the island knows it, the years it takes to
-/// spread, how far it lowers the hazard of children, working ages and the old)`.
-/// Sanitary reform and vaccines; antisepsis and antibiotics; modern medicine.
-/// A town reaches a wave as far as its food is full, so a poor town gains
-/// less of it.
+/// Medicine known by the calendar, the watcher's, and the played rows' while
+/// `people.medicine` is off: three waves, each `(the year half the island
+/// knows it, the years it takes to spread, how far it lowers the hazard of
+/// children, working ages and the old)`. Sanitary reform and vaccines;
+/// antisepsis and antibiotics; modern medicine. A town reaches a wave as far
+/// as its food is full, so a poor town gains less of it. With the people
+/// played and `people.medicine` on, medicine is three ideas of the tree
+/// instead and this is read nowhere (docs/rules/medicine.md).
 pub const MEDICINE: [(f64, f64, [f64; 3]); 3] =
     [(1900.0, 50.0, [1.25, 0.45, 0.05]), (1945.0, 20.0, [1.2, 0.55, 0.15]), (1990.0, 60.0, [0.6, 0.7, 0.85])];
 
 /// How much of a wave of medicine the island knows in a year, 0 to 1.
 pub fn known(year: i64, mid: f64, width: f64) -> f64 {
     1.0 / (1.0 + (-4.0 * (year as f64 - mid) / width).exp())
+}
+
+/// Medicine as a town knows it: each wave or idea's strengths (how far it
+/// lowers the hazard of children, the working ages and the old where a town
+/// knows it whole and its food is full) with how much of it the town knows,
+/// 0 to 1.
+pub type Known = Vec<([f64; 3], f64)>;
+
+/// Nothing known of medicine, for `R0` and the rows made at the start.
+pub const NOTHING: &[([f64; 3], f64)] = &[];
+
+/// The calendar's medicine in `year` (`MEDICINE`).
+pub fn calendar(year: i64) -> Known {
+    MEDICINE.iter().map(|&(mid, width, k)| (k, known(year, mid, width))).collect()
+}
+
+/// Whether medicine is three ideas of the tree, sought and read (docs/rules/medicine.md):
+/// the people played and `people.medicine` on.
+pub fn by_ideas(P: &Params) -> bool {
+    played(P) && P.people.medicine
+}
+
+/// Whether idea `t` is one of medicine's (it has a `medicine` line in the content).
+pub fn is_cure(C: &Content, t: usize) -> bool {
+    C.tech_medicine.get(t).is_some_and(|m| m.iter().any(|&v| v != 0.0))
+}
+
+/// The medicine town `t` knows in `year`. By the ideas, each of the content's
+/// ideas of medicine with how much the town knows of it (`State::know`), and
+/// nothing of the year; otherwise the calendar's.
+pub fn medicine(st: &State, C: &Content, P: &Params, t: usize, year: i64) -> Known {
+    if !by_ideas(P) {
+        return calendar(year);
+    }
+    (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| (C.tech_medicine[k], st.know[(t, k)])).collect()
 }
 
 /// Years of school a child gets at `y` baskets a head: two at a bare living,
@@ -336,7 +374,7 @@ pub fn make(st: &mut State, P: &Params, year: i64) {
     }
     let T = st.T_max;
     let y_still = P.people.y_still;
-    let shape = stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, year));
+    let shape = stationary(&hazards(&hazard_params(P), y_still, y_still, 0.0, NOTHING));
     let home = Carried { school: births::school_line(y_still) };
     let landed = Carried { school: births::school_line(crate::immigration::abroad(P, year)) };
     let carried: Vec<Carried> = (0..shape.len()).map(|a| if a >= SCHOOLED_AT { home } else { Carried::default() }).collect();
@@ -384,12 +422,15 @@ pub fn by_hand(st: &mut State, P: &Params, t: usize, factor: f64) {
 }
 
 /// Each group's yearly hazard in a town with `y` baskets a head, played
-/// crowding deaths a head `crowd`, in `year`.
-pub fn hazards(ap: &AgesParams, y_still: f64, y: f64, crowd: f64, year: i64) -> [f64; GROUPS] {
+/// crowding deaths a head `crowd`, knowing medicine `med` (`medicine`,
+/// `calendar`, or `NOTHING`). A town reaches its medicine as far as its food
+/// is full. Nothing here reads the year: the same knowledge and food give the
+/// same hazards.
+pub fn hazards(ap: &AgesParams, y_still: f64, y: f64, crowd: f64, med: &[([f64; 3], f64)]) -> [f64; GROUPS] {
     let food = ((y.max(1e-3) / y_still).ln() / ap.food_full.max(1.0001).ln()).clamp(0.0, 1.0);
     let mut hz = [0.0; 3];
     for g in 0..3 {
-        let med: f64 = MEDICINE.iter().map(|&(mid, width, k)| k[g] * known(year, mid, width) * food).sum();
+        let med: f64 = med.iter().map(|&(k, known)| k[g] * known * food).sum();
         hz[g] = ap.hazard[g] * (-(ap.food[g] * food + med)).exp() + ap.toll[g] * crowd.max(0.0);
     }
     let mut h = [0.0; GROUPS];
@@ -463,7 +504,7 @@ pub fn start(st: &mut State, P: &Params, y: &[f64], year: i64) {
             continue;
         }
         let yt = y.get(t).copied().unwrap_or(1.0);
-        let h = hazards(&P.ages, P.people.y_still, yt, crowd(st, P, t, yt), year);
+        let h = hazards(&P.ages, P.people.y_still, yt, crowd(st, P, t, yt), &calendar(year));
         let shape = stable(&h, start_rate(P, yt));
         let sch = Carried { school: school_years(yt) };
         let carried: [Carried; GROUPS] = std::array::from_fn(|g| if g >= WORKING.start { sch } else { Carried::default() });
@@ -493,12 +534,12 @@ pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
 /// `st.pop`, before the year's food and income are cleared): the leavers,
 /// the deaths, a fifth of each group up, and the births that make the played
 /// total. `y` is each town's baskets a head.
-pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64) {
+pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], year: i64) {
     if !kept(P) {
         return;
     }
     if played(P) {
-        return year_played(st, P, y, year);
+        return year_played(st, C, P, y, year);
     }
     let T = st.T_max;
     if st.ages.rows.len() != T {
@@ -541,7 +582,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64) {
             sums.came += came;
         }
         // deaths by hazard, and the played dearth's, heavier on the frail
-        let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), year);
+        let h = hazards(ap, P.people.y_still, yt, crowd(st, P, t, yt), &calendar(year));
         let mut dead = c.deaths(&h);
         if P.people.enabled {
             let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
@@ -592,7 +633,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64) {
 /// The year played on the rows, town by town (`people::growth`, in place of
 /// the played rate on `st.pop`): those who took ship leave, the settlers come
 /// at their ages, each year of age dies at its hazard (the re-read hazards,
-/// food, the calendar's medicine, crowding's toll) and a dearth's deaths fall
+/// food, the medicine the town knows (`medicine`), crowding's toll) and a dearth's deaths fall
 /// on the frail, everyone left is a year older, and the year's births, read
 /// from the women of 15 to 44 and their schooling (`births`,
 /// docs/rules/births.md), are put in at nought. Then the people are written
@@ -601,7 +642,7 @@ pub fn year(st: &mut State, P: &Params, y: &[f64], year: i64) {
 /// Those turning fifteen take the years of school their families give at the
 /// town's income (the log line), or that the treasury paid for, whichever is
 /// more, and the university's; and never fewer than their parents had.
-fn year_played(st: &mut State, P: &Params, y: &[f64], year: i64) {
+fn year_played(st: &mut State, C: &Content, P: &Params, y: &[f64], year: i64) {
     let T = st.T_max;
     let ap = hazard_params(P);
     let mut sums = YearSums::default();
@@ -609,7 +650,8 @@ fn year_played(st: &mut State, P: &Params, y: &[f64], year: i64) {
     let came_now = std::mem::take(&mut st.ages.came);
     let came_school = st.ages.came_school;
     // the children a woman that replace a people at a bare living, from the hazards there
-    let r0 = births::r0(&hazards(&ap, P.people.y_still, P.people.y_still, 0.0, year));
+    // with nothing known of medicine, whatever the island knows (docs/rules/medicine.md)
+    let r0 = births::r0(&hazards(&ap, P.people.y_still, P.people.y_still, 0.0, NOTHING));
     let mut rate = vec![0.0; T];
     for t in 0..T {
         let yt = y.get(t).copied().unwrap_or(0.0);
@@ -641,7 +683,7 @@ fn year_played(st: &mut State, P: &Params, y: &[f64], year: i64) {
         let f = births::Fertility { r0, inc: births::inc(P.people.y_still, P.people.ease, yt), lift: 1.0 + births::FRONTIER * lifted, cut: P.people.school_cut };
         let (b, women) = births::births(&c, &f);
         sums.women += women;
-        let h = hazards(&ap, P.people.y_still, yt, crowd(st, P, t, yt), year);
+        let h = hazards(&ap, P.people.y_still, yt, crowd(st, P, t, yt), &medicine(st, C, P, t, year));
         let mut dead = c.deaths(&h);
         let x = P.people.dearth * crate::peopling::dearth_depth(&P.people, st.food_min_acc[t]) * n0;
         let more = c.more_deaths(&dead, x, ap.dearth, frail);
@@ -1007,7 +1049,7 @@ mod tests {
     fn the_stable_shape_is_its_own_next_year() {
         // a people growing one per cent a year at its stable shape is the same shape a year on
         let ap = AgesParams::game();
-        let h = hazards(&ap, 1.3, 2.0, 0.002, 1750);
+        let h = hazards(&ap, 1.3, 2.0, 0.002, &calendar(1750));
         let rate = 0.01;
         let n = stable(&h, rate);
         let mut new = [0.0; GROUPS];
@@ -1029,7 +1071,7 @@ mod tests {
     #[test]
     fn the_stationary_shape_at_single_years_is_its_own_next_year_with_births_equal_to_deaths() {
         let ap = AgesParams { hazard: READ_HAZARD, food: READ_FOOD, ..AgesParams::game() };
-        let h = hazards(&ap, 1.3, 1.3, 0.0, 1750);
+        let h = hazards(&ap, 1.3, 1.3, 0.0, NOTHING);
         let n = stationary(&h);
         assert_eq!(n.len(), 81);
         assert!((n.iter().sum::<f64>() - 1.0).abs() < 1e-12);
@@ -1052,9 +1094,9 @@ mod tests {
     #[test]
     fn plenty_and_medicine_lengthen_life() {
         let ap = AgesParams::game();
-        let poor = life_at_birth(&hazards(&ap, 1.3, 1.4, 0.0, 1750));
-        let fed = life_at_birth(&hazards(&ap, 1.3, 8.0, 0.0, 1750));
-        let cured = life_at_birth(&hazards(&ap, 1.3, 8.0, 0.0, 2050));
+        let poor = life_at_birth(&hazards(&ap, 1.3, 1.4, 0.0, &calendar(1750)));
+        let fed = life_at_birth(&hazards(&ap, 1.3, 8.0, 0.0, &calendar(1750)));
+        let cured = life_at_birth(&hazards(&ap, 1.3, 8.0, 0.0, &calendar(2050)));
         assert!(poor < fed && fed < cured, "{poor} {fed} {cured}");
         assert!(poor > 25.0 && poor < 40.0 && cured > 70.0, "{poor} {cured}");
     }

@@ -119,6 +119,14 @@ pub struct PeopleParams {
     /// the game's parameters read as they did.
     #[serde(skip_serializing_if = "is_true")]
     pub school_cut: bool,
+    /// While the people are played, medicine is three ideas of the tree, and
+    /// each town's deaths read what it knows of them (docs/rules/medicine.md):
+    /// off, the ideas are not sought and the deaths read the calendar's
+    /// medicine (`ages::MEDICINE`). On by default and written out only when
+    /// off, as `school_cut`: part of the deaths `played` reads, acting only
+    /// beneath it. May be thrown in a running island.
+    #[serde(skip_serializing_if = "is_true")]
+    pub medicine: bool,
 }
 
 fn is_true(b: &bool) -> bool {
@@ -151,6 +159,7 @@ impl Default for PeopleParams {
             far_cost: false,
             played: false,
             school_cut: true,
+            medicine: true,
         }
     }
 }

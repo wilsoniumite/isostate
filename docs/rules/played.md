@@ -51,8 +51,10 @@ The warm-up moves nobody, so the rows stand as made until the first year.
    healthy districts of 1849 to 1853, life at birth 49 years
    (`ages::READ_HAZARD`, 0.0308, 0.0201 and 0.1023 for children, the working
    ages and the old; `ages::READ_FOOD`, 0.65, 0.47 and 0.26). Food is full at
-   six times the resting income, as for the watcher; medicine is still the
-   calendar's (`ages::MEDICINE`) until it comes as ideas; crowding's toll is
+   six times the resting income, as for the watcher; medicine is what the
+   town knows of three ideas of the tree, since piece S3
+   ([medicine.md](medicine.md), `people.medicine`; off, the calendar's,
+   `ages::MEDICINE`, under which the tables below were taken); crowding's toll is
    the played rule's, shared by `ages.toll`; a dearth's deaths are the played
    rule's, twice as heavy under five and over 64.
 4. **Everyone left is a year older.** Those turning fifteen take their

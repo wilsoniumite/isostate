@@ -40,7 +40,13 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if care && !crate::care::sought(P) {
             continue;
         }
-        let own = own || care;
+        // and medicine's three ideas (docs/rules/medicine.md): in the content only
+        // while the people are played, sought only while they are read
+        let cure = crate::ages::is_cure(C, t);
+        if cure && !crate::ages::by_ideas(P) {
+            continue;
+        }
+        let own = own || care || cure;
         let mut drawn;
         let rng: &mut Rng = if own {
             drawn = crate::rng::idea_stream(P.seed, &C.tech_name[t], year);

@@ -150,7 +150,7 @@ mod tests {
     #[test]
     fn r0_is_the_replacement_at_a_bare_living_and_holds_the_stationary_people() {
         let ap = AgesParams { hazard: READ_HAZARD, food: READ_FOOD, ..AgesParams::game() };
-        let h = hazards(&ap, 1.3, 1.3, 0.0, 1750);
+        let h = hazards(&ap, 1.3, 1.3, 0.0, crate::ages::NOTHING);
         let r = r0(&h);
         // people-1 read 3.82 on single years
         assert!((r - 3.82).abs() < 0.01, "{r}");
