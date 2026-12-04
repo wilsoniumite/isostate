@@ -194,8 +194,11 @@ Life at birth and children a woman, the year's own, the mean of the islands
   to 1800 (2.28 per cent a year, the band 2.30 to 3.00) and the colony's people
   in 2050 over the settled island's fall out of their bands; growth once the
   land is full (0.32 per cent a year) and the share in towns of 1850 come in.
-- **The time a year** is about `main`'s: the rows are 81 numbers a town, and the
-  far cost a few milliseconds a year (the timing is in the notes of the piece).
+- **The time a year** is about `main`'s. Island 7, both starts to 2050, the two
+  programs side by side under one load, one run at a time each: settled 0.39 s
+  a year against `main`'s 0.44, landfall 0.30 against 0.28 (its people are
+  larger by 2000). The rows are 81 numbers a town, and the far cost a few
+  milliseconds a year.
 
 ## What worries me
 
