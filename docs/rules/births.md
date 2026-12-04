@@ -121,7 +121,74 @@ same.
 
 ## What sixteen islands show
 
-(Filled in below from the sweeps of 4 December 2026.)
+```bash
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050     --params played.toml --set people.school_cut=true,false --out runs/births
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050     --params played.toml --set state.school_years=0 --out runs/births-no-book
+```
+
+with `played.toml` saying `people = { played = true }`. On 4 December 2026,
+48 runs, none failed. Children a woman (`ages_children`, the mean of the nine
+years round each year) and people, the mean of islands 1 to 8 with the
+lowest and highest; "open loop" is piece people-1's projection of the same
+rule on `main`'s incomes, the island as one district, with no crowding, dearth
+or sailings and no parents' rule:
+
+| settled | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|---|
+| children a woman, played | 4.08 | 4.64 | 4.67 | 3.86 (3.61-4.37) | 2.06 | 1.70 | 1.70 |
+| the open loop | 4.09 | 4.63 | 4.69 | 3.74 | 2.10 | 1.70 | 1.70 |
+| played, no schools act | 4.08 | 4.64 | 4.67 | 3.86 | 3.11 | 2.67 (2.35-2.90) | 2.43 (2.12-2.67) |
+| the open loop, no schools act | 4.09 | 4.63 | 4.69 | 3.74 | 3.11 | 2.67 | 2.97 |
+| played, no cut | 4.08 | 4.64 | 4.68 | 4.76 | 4.76 | 4.68 | 4.10 |
+| people, played, thousands | 135 | 175 | 297 | 607 | 1,160 | 1,275 | 1,017 |
+| the open loop | 136 | 188 | 357 | 773 | 1,424 | 1,533 | 1,230 |
+| `main` as played (people-1's sweep) | 135 | 202 | 364 | 680 | 1,003 | 1,121 | 1,226 |
+
+| landfall | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
+|---|---|---|---|---|---|---|---|
+| children a woman, played | 6.24 | 5.83 | 5.01 | 4.18 | 2.32 | 1.70 | 1.70 |
+| played, no schools act | 6.24 | 5.83 | 5.01 | 4.18 | 3.26 | 2.88 | 2.76 |
+| people, played, thousands | 5 | 58 | 218 | 636 | 1,814 | 2,789 | 2,440 |
+| `main` as played (people-1's sweep) | 5 | 57 | 217 | 544 | 973 | 1,379 | 1,553 |
+
+- **Births rise with income in the first century and fall with schooling
+  after, on all eight settled islands**: from 4.1 children a woman in the
+  1750s to 4.6 to 4.7 by 1810 to 1850, as income lifts marriage, and down
+  from the 1860s as the young women pass three years of school, to 1.7 by
+  1960 where the schools acts take every cohort past nine years. The people
+  peak in 1984 or 1985 on all eight (people-1's open loop: 1982 or 1983) at
+  1.18 to 1.40 million, and stand at 0.93 to 1.09 million in 2050.
+- **At landfall births do not rise first**: free land lifts them to 6.2
+  children a woman in the colony's first years (the frontier's 0.4), and they
+  fall as the land fills, as they did in the colonies, to 5.0 by 1850 and 4.2
+  by 1900; then with schooling as on the settled island. The colony's people
+  are 17 per cent over `main`'s in 1900 and nearly twice them in 1950 to 2000
+  (`main`'s transition cut its births from the 1850s, on its townsfolk's
+  income); they peak between 2001 and 2017 at 2.3 to 3.6 million, where
+  `main`'s colony is 1.4 to 1.8 million in 2050 and still growing. On
+  islands 3 and 5 life at birth dips to 71 and 76 in 2000 as income a head
+  falls under the numbers.
+- **The rise after 2000 is gone.** With no schools act, people-1 found births
+  rising again after 2000 on all sixteen islands, since each new cohort's
+  schooling followed a falling income down. With the parents' rule, children
+  a woman fall on every one of the sixteen from 2000 to 2050 (settled 2.67 to
+  2.43, landfall 2.88 to 2.76), and the working ages' schooling never falls.
+- **Families alone do not finish the fall.** With no schools act the women's
+  schooling reaches 6 to 7.5 years and children a woman 2.1 to 2.9: every
+  island keeps growing to 2050 (settled 2.6 to 3.9 million, landfall 4.9 to
+  7.2), life at birth falls from 2000 to 2046 on five settled islands and all
+  eight from landfall as income a head falls under the numbers (to 56 to 67
+  years from landfall), and the schools acts are what bring the peak.
+- **Without the cut**, children a woman stay at 4.7 to 4.8 from 1880 and the
+  island grows to 14 to 18 million by 2050, life at birth falling back to
+  about 40 as income comes down to a bare living: the old check, as it should
+  be with the cut taken out.
+- **Life at birth** with the cut is the calendar's medicine's, 68.5 in 1950,
+  77 in 2000 and 81 in 2050 on every settled island; before 1900 it is a year
+  or two under the open loop's, which has no crowding.
+
+The tables in full, island by island, the commands and a chart of island 7
+are in the notes of the piece (not in the repository).
 
 ## What worries me
 
@@ -133,6 +200,10 @@ same.
 - **From 1900 deaths read only the calendar's medicine** (`ages::MEDICINE`),
   so life at birth is nearly the same on every island; S3 brings medicine as
   ideas.
+- **The colony is twice as many people** from 1950 as `main`'s: its births
+  fall only with schooling, where `main`'s fell with its townsfolk's income
+  from the 1850s, and the colony's schooling passes three years late. S5 reads
+  it with hands counted by age and medicine as ideas.
 - **The parents' cohort is an age band**, those aged 30 to 59, not the
   mothers themselves: a town that took many movers of those ages hands their
   schooling on as if they were its own parents.
