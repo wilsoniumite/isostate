@@ -466,6 +466,11 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
+    /// What births compare a wage to, a study's setting: today's rule (the
+    /// default, the game's), or one of the two rules the study plays beside it
+    /// (docs/designs/births-compare.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub births: crate::ages::births::BirthsParams,
 }
 
 const FAMILY_BONUS: f64 = 0.08;
@@ -712,6 +717,7 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
+        births: crate::ages::births::BirthsParams::default(),
     }
 }
 

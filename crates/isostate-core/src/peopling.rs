@@ -542,6 +542,11 @@ pub fn open_town(st: &mut State, C: &Content, P: &Params, cell: usize, donor: us
     }
     st.tools_mult[n] = st.tools_mult[donor];
     st.imp_pc[n] = st.imp_pc[donor];
+    // the study's `relative` (docs/designs/births-compare.md): and the living its young
+    // grew up in, else it climbs from nought a tenth a year and its births are at their most
+    if P.births.compare == crate::ages::births::Compare::Relative && donor < st.ages.ybar.len() && n < st.ages.ybar.len() {
+        st.ages.ybar[n] = st.ages.ybar[donor];
+    }
     n
 }
 

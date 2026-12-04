@@ -146,3 +146,20 @@ fn without_the_cut_children_a_woman_never_fall_below_r0() {
     assert!(facts.iter().all(|(name, ..)| !name.starts_with("ages_short")), "{facts:?}");
     assert!(facts.iter().any(|(name, _, v)| name == "ages_children_1900" && *v >= R0));
 }
+
+/// The study of what births compare a wage to (docs/designs/births-compare.md):
+/// the still people's reading is a parameters file, and `R0` computes from it
+/// to 4.15, and to 3.82 without it; it reads today's `RISE` as 0.40, and the
+/// rule as today's.
+#[test]
+fn the_still_peoples_file_gives_r0_4_15_and_the_game_3_82() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/designs/still.toml");
+    let still = default_params().load_over(&path).unwrap();
+    let game = default_params();
+    assert!((r0(&still) - 4.15).abs() < 0.005, "{}", r0(&still));
+    assert!((r0(&game) - 3.82).abs() < 0.005, "{}", r0(&game));
+    assert_eq!((still.births.rise, game.births.rise), (0.40, births::RISE));
+    assert_eq!((still.births.compare, game.births.compare), (births::Compare::Today, births::Compare::Today));
+    let relative = still.with_json_overrides(r#"{"births": {"compare": "relative"}}"#).unwrap();
+    assert_eq!((relative.births.compare, relative.births.rise), (births::Compare::Relative, 0.40));
+}

@@ -1,0 +1,12 @@
+# The still people's reading of the bare living, for the study of what births
+# compare a wage to (docs/designs/births-compare.md): laid over the game's rules
+# with --params. The West tables at life 32, England about 1681, a people that
+# stood still (Wrigley, "Population growth: England, 1680-1820", ReFRESH 1, 1985),
+# and today's RISE read over 1681 to the 1810s: 0.9 x 0.44. R0 computes to 4.15.
+
+[ages]
+hazard = [0.0349, 0.0222, 0.1095]
+food = [0.77, 0.57, 0.32]
+
+[births]
+rise = 0.40
