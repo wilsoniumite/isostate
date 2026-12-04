@@ -42,8 +42,8 @@ goes whole, as it is: its households did not move, the market's edge did. A new 
 with their districts in the year it is founded, are drawn as movers are. At each year's end every row is
 held to its town's people (`close_year`), and the largest mismatch found there before anything is put right
 is kept as a check: on islands 1 to 8 to 2050 it is under one part in a thousand million million
-(`ages_drift`, 8.9e-16 at most), which says that every way the game moves people has been followed. Under
-the port's rules, thrown on by hand, a town founded there takes its people some way the watcher does not
+(`ages_drift`, 8.9e-16 at most), which says that every way the game moves people has been followed. With
+every other rule off (`params::every_rule_off`) and this one thrown on by hand, a town founded there takes its people some way the watcher does not
 follow (`people::resettle_new_towns`), and its row is given the island's shape at the year's end.
 
 **At the start**, after the warm-up, each town's row is the stable shape of its first year's hazards for a

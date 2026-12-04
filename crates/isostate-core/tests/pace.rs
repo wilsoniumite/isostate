@@ -1,8 +1,8 @@
 //! Pace (docs/rules/pace.md): works that ask each month for a twelfth of the
 //! plant still to come, not a quarter, so that it comes in over a year on the
-//! mean. Off under the port's rules, on under the game's from 1901: the cure of
-//! the timber-and-brick cycle (docs/probes/tr-timber.md). The port's golden
-//! test holds that nothing reaches the port.
+//! mean. On under the game's rules from 1901: the cure of the timber-and-brick
+//! cycle (docs/probes/tr-timber.md). Until 3 December 2026 the port's golden
+//! test held that nothing reached the port.
 #![allow(non_snake_case)]
 
 use isostate_core::pace::{self, PaceParams, PORT_SHARE};

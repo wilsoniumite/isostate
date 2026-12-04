@@ -35,8 +35,8 @@ fn island(on: bool, end: i64) -> Sim {
     sim::start(&P, rules.content())
 }
 
-/// The switches are off under the port's rules and left out of its file, and
-/// on under the game's. Island 7 to the end of 1909 is the same island with
+/// The switches are on under the game's rules, and, off, left out of the
+/// parameters' file. Island 7 to the end of 1909 is the same island with
 /// them on and off, to the bit (the first trunk road is put in hand at the end
 /// of 1909 at the soonest). On from there to 1935: money is conserved every
 /// month and the books balance every year; a trunk road is open; every square

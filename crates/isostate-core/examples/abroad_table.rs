@@ -6,7 +6,7 @@
 //!     cargo run --profile work -p isostate-core --example abroad_table -- DIR/facts.json > data/abroad.toml
 //!
 //! An idea of the tree or a use of the tasks rule takes history's year, its
-//! `target` (`data/game.toml`, `data/tasks.toml`), where the content gives
+//! `target` (`data/content.toml`, `data/tasks.toml`), where the content gives
 //! one, and never before the content's first year for it (`found_after`).
 //! Else it takes the median of the years the sweep's islands found it
 //! (`discovered_NAME`, `use_found_year_NAME`), an island that never found it

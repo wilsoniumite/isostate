@@ -26,7 +26,7 @@ Everything is on seeds 1 to 8 under the game's rules with six families unless a 
 
 ```bash
 cargo run --release -p isostate-core --example money_trace -- --seeds 1-8 --rules game --families 6 --years
-cargo run --release -p isostate-core --example money_trace -- --seeds 1-8 --rules port --families 0
+cargo run --release -p isostate-core --example money_trace -- --seeds 1-8 --rules port --families 0   # as run then: `--rules port` is refused since 3 December 2026
 ```
 
 | | game's rules, six families | port, no families |

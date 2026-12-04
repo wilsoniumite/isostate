@@ -1,7 +1,7 @@
 # An island that can last three centuries
 
 `crates/isostate-core/src/longrun.rs`, switched by
-`longrun.enabled`: off under the port's rules, on under the game's. It is the
+`longrun.enabled`: on under the game's rules. It is the
 first stage of the run to 2050, and it promises one thing only: that the
 island can be run on to 2050 with no price or wage standing at a bound that
 was fixed in 1750's money. **It does not make the island live well after
@@ -130,8 +130,8 @@ All under the game's rules with six families, on islands 1 to 8.
 **1. Nothing moves with the switch off.** The port's golden test passes. With
 `longrun.enabled=false` a game's run is the run before this stage: on islands
 1 to 4 to 1900, none of the 624 facts the two sweeps share differs, and the
-game's golden test passes on its old four hashes with the switch off in
-`game_params()`.
+game's golden test passed on its old four hashes with the switch off in
+the game's parameters (then `game_params()`).
 
 **2. The standing check: the played century stays inside the spread of
 seeds.**
@@ -236,8 +236,8 @@ dated to the even year before it.
 ## A game past 1900
 
 A game's last year is chosen when the game is begun, and kept in its save.
-Nothing in the rules' parameters says it: `game_params()` is the same with
-or without it, so neither golden test moves.
+Nothing in the rules' parameters says it: `default_params()` is the same with
+or without it, so the golden test does not move.
 
 - A new game the viewer begins is played to 2050, or to the year `--to`
   gives (1900 to 2050). The standard pictures (`--shots`) always play a game

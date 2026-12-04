@@ -5,7 +5,7 @@ One of four traces with the books of account (piece 12 of `docs/backlog/found-al
 The example steps each island a year at a time with the books kept and prints three sections, each the mean over the islands it is given unless it says otherwise:
 
 ```bash
-cargo run --release -p isostate-core --example trace_works -- [--rules port|game] [--families N]
+cargo run --release -p isostate-core --example trace_works -- [--rules port|game] [--families N]   # as run then: `--rules port` is refused since 3 December 2026
     [--set JSON] [--only growth|life|worst] [SEED ...]
 ```
 
@@ -276,13 +276,13 @@ All from the repository's root, `cargo build --release -p isostate-core --exampl
 ./target/release/isostate-core sweep --seeds 1-16 --rules game --families 0 --set towns.donor_wage=false --set towns.rent_floor=false --out DIR/b-f0-parts --quiet
 ./target/release/isostate-core sweep --seeds 1-16 --rules game --families 6 --set towns.works_room=0.25,1.0 --out DIR/b-room --quiet
 # (c)
-./target/release/examples/trace_works --rules port --families 6 --only life 1 2 3 4 5 6 7 8
+./target/release/examples/trace_works --rules port --families 6 --only life 1 2 3 4 5 6 7 8   # as run then: `--rules port` is refused since 3 December 2026
 ./target/release/examples/trace_works --only life --set '{"works":{"built_share":0.0}}' 1 2 3 4 5 6 7 8
 ./target/release/isostate-core sweep --seeds 1-8 --rules game --families 6 --set works.built_share=0,0.01 --out DIR/c-built-low --quiet
 ./target/release/isostate-core sweep --seeds 1-8 --rules game --families 6 --set works.built_share=0.05,0.25,0.5 --out DIR/c-built --quiet
 # (c), two islands more, added by the check of this page
 ./target/release/examples/trace_works --only life 17 18
-./target/release/examples/trace_works --rules port --only life 17 18
+./target/release/examples/trace_works --rules port --only life 17 18   # as run then: `--rules port` is refused since 3 December 2026
 ./target/release/examples/trace_works --only life --set '{"works":{"built_share":0.0}}' 17 18
 # (d)
 ./target/release/examples/trace_works --only worst 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16

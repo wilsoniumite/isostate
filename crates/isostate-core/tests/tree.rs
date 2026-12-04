@@ -276,7 +276,8 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
 
 #[test]
 fn the_tree_alone_runs_under_the_ports_rules() {
-    // `--rules port --set tree.stage=1`: the overlay over the port's content, no other mechanism
+    // the tree at stage 1 over stage 0 under the game's rules (until 3 December 2026 this
+    // was `--rules port --set tree.stage=1`, the tree with no other mechanism)
     let mut P = default_params();
     P.seed = 2;
     P.end_year = Some(1775);

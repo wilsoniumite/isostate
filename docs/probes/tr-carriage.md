@@ -276,7 +276,7 @@ The example prints every table above but the gain decomposition and the redraw t
 cargo build --release -p isostate-core --example trace_carriage
 ./target/release/examples/trace_carriage --seeds 1-16 --set rail_know=0.25,99 --out DIR        # (a), (b), (c)
 ./target/release/examples/trace_carriage --seeds 1-8 --set works.enabled=false --set rail_know=0.25,99 --out DIR   # and prices, machines, people, engel, railways
-./target/release/examples/trace_carriage --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set rail_know=0.25,99 --out DIR
+./target/release/examples/trace_carriage --seeds 1-8 --rules port --families 0 --set carting.enabled=true --set rail_know=0.25,99 --out DIR   # as run then: `--rules port` is refused since 3 December 2026
 ./target/release/examples/trace_carriage --seeds 1-8 --set handling=0.03,0 --out DIR             # (b)
 ./target/release/examples/trace_carriage --seeds 1-16 --set canals.enabled=true,false --out DIR  # (c), (d)
 ./target/release/examples/trace_carriage --seeds 1-16 --set canals.enabled=false --set rail_know=99 --out DIR

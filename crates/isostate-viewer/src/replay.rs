@@ -311,7 +311,8 @@ pub struct Replay {
     /// owning family of every cell by year, `[year, cell]`, -1 for none (empty without families)
     pub owner: Vec<i8>,
     /// Town ground that is kept (docs/rules/towns.md), `[year, cell]`; all three
-    /// are empty in a run whose towns do not keep their ground (the port's rules).
+    /// are empty in a run whose towns do not keep their ground (an older record,
+    /// or the towns' or the ground's rule off).
     /// The year the cell joined its town less `BUILT_YEAR0`, in steps of
     /// `built_step` years, 1 to 255; 0 where the cell is not town ground.
     pub built: Vec<u8>,
@@ -380,8 +381,8 @@ pub const FILLED_VALUE: f32 = 1.0;
 /// year by year, and what each town knew of what builders need: what the
 /// lots of a town past 1900 are built and rebuilt by (the core's
 /// `record::GROUND_LAYERS`, and its `town_know`). Each part is empty where the
-/// run does not have it: a run to 1900, a run under the port's rules, or one
-/// recorded before these were.
+/// run does not have it: a run to 1900, a run with the towns' or the ground's
+/// rule off, or one recorded before these were.
 #[derive(Clone, Default, Debug)]
 pub struct Builds {
     /// `[year, cell]`: 0 off town ground, else 1 plus hundredths of `dens` above 1
@@ -1684,7 +1685,7 @@ mod tests {
 
     #[test]
     fn the_layers_of_kept_town_ground_are_read_where_the_run_has_them() {
-        // a run under the port's rules has none of them
+        // a run whose towns keep no ground (here, the made-up run) has none of them
         let port = parse("tiny.bin", &tiny_run()).unwrap();
         assert!(!port.kept() && port.built.is_empty() && port.joined(0, 0).is_none());
         assert_eq!((port.residents(0, 0), port.works_share(0, 1)), (0.0, 0.0));

@@ -57,7 +57,7 @@ Three sweeps of `main` at `aa9f158`, with its release build:
 ```bash
 cargo build --release -p isostate-core
 isostate-core sweep --seeds 1-16 --rules game --families 6 --out main-game --compare merged-game-f6-l --quiet --jobs 16
-isostate-core sweep --seeds 1-16 --rules port --families 6 --out main-port --quiet --jobs 16
+isostate-core sweep --seeds 1-16 --rules port --families 6 --out main-port --quiet --jobs 16   # as run then: `--rules port` is refused since 3 December 2026
 isostate-core sweep --seeds 1-16 --rules game --families 6 \
     --set harvest.island_sd=0.0499998,0.0499999,0.0500001,0.0500002 --out main-chance --quiet --jobs 16
 isostate-core scorecard main-port --spread-from main-game

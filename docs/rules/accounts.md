@@ -486,7 +486,7 @@ the works' inputs by good are not in the file.
 **From the command line.**
 
 ```bash
-cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules port|game]
+cargo run --release -p isostate-core --example accounts -- [--seeds 1-8] [--rules game]
     [--families N] [--end-year Y] [--good iron] [--year 1850] [--town NAME_OR_INDEX]
     [--works] [--island] [--years] [--no-works-books]
 ```

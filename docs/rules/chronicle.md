@@ -14,7 +14,8 @@ event has a new field, `State::chron` stays empty, and a port run's
 test). The game's rules switch it on. To see it alone:
 
 ```bash
-cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules port --families 6 --set chronicle.enabled=true --out DIR
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --set chronicle.enabled=false --out DIR-off
+cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --out DIR --compare DIR-off
 cargo run --release -p isostate-core --example chronicle            # seed 7's major feed, decade by decade
 cargo run --release -p isostate-core --example chronicle -- --why   # the same, with each item's provenance
 cargo run --release -p isostate-core --example chronicle -- --seeds 1-8   # the counts below

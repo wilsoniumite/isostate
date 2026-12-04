@@ -1324,8 +1324,8 @@ pub fn by_wear() -> bool {
 /// never carries `WORN_WEIGHT` (`WORN_FADE`). A trunk road's or a bypass's
 /// link is drawn where `road_segments`' rule draws it, as always, so that
 /// the state's roads keep their lines, and as a diagonal too where the carts
-/// wore one. A run that kept no traffic (the port's rules, or a record made
-/// before 25 November 2026) has every road drawn by `road_segments`, and so
+/// wore one. A run that kept no traffic (the traffic's rule off, or a record
+/// made before 25 November 2026) has every road drawn by `road_segments`, and so
 /// does a year past what the record holds.
 ///
 /// A town's streets are laid along every road through its ground, worn or

@@ -213,7 +213,7 @@ pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance:
 /// lose a fifth of it or more to spoiling, which is no longer a stock that can be
 /// held. Under the game's content that is services alone (half a month); grain
 /// loses 0.03 and every other good a hundredth or less. Under the production tree's
-/// content (`data/game.toml` on its branch) town gas is the other (0.15, and not
+/// content (the tree's, then on its branch) town gas is the other (0.15, and not
 /// traded between towns), and building work at exactly 0.1 is not one.
 pub const SPOILS: f64 = 0.1;
 

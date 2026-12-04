@@ -93,7 +93,7 @@ skills are (`firms::update_productivity`), from the earlier method's skill as
 it then stands: once the new method's own curve passes it, the method is on
 its own.
 
-**6. Content** (`machines_content`, applied in `game_content`):
+**6. Content** (`machines_content`, applied in `default_content`):
 
 - The converter's and the steel rail mill's plant cost `MACHINES_PLANT_SCALE`
   (0.3) of the port's. The port's converter needs 150 bricks and 2 machinery
@@ -143,7 +143,7 @@ the port's content file: `--rules game --content data/content.toml`
 ## What the sweeps showed
 
 Sixteen seeds to 1900, mean and range over seeds, from
-`cargo run --release -p isostate-core --example machines -- --seeds 1-16 --rules port|game [--families 6]`.
+`cargo run --release -p isostate-core --example machines -- --seeds 1-16 --rules port|game [--families 6]` (as it was then; since 3 December 2026 the example plays the game's rules alone).
 "Game" in this section and under "Decisions" is the game's rules as they were
 then, the port with the machines and their content and nothing else; these
 numbers are the record of how the machines were built and cannot be read

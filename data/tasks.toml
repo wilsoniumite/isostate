@@ -530,7 +530,7 @@ scale = 0.96
 # under the game's rules too (the page says why) and is turned on by hand: tending in the
 # works (feeding and minding a process, fitting, driving), the largest class of the works' hours, which
 # no machine took before them. Four uses, each found once the island has found its idea of the tree
-# (`idea`, a [[tech]] of data/game.toml, found by the tree's hazard on goods made) and the uses it
+# (`idea`, a [[tech]] of data/content.toml, found by the tree's hazard on goods made) and the uses it
 # `needs`. Each starts from the easiest task (`from = 0`), so that the cheapest holds the class from the
 # bottom and each later one, when it is found, takes a little more than the one before had reached: the
 # robot took the line's tasks as the computer took the typewriter's. Each was sized from island 7's

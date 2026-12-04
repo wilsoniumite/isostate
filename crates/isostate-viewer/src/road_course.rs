@@ -14,8 +14,9 @@
 //! viewer's: a road's width and surface, its bridges, fords and causeways
 //! where its line crosses water (`network::kept_way`), and what lines it.
 //!
-//! **Laid by the viewer.** A run that keeps no courses (the port's rules, the
-//! old island, a record made before 27 November 2026) has each link drawn
+//! **Laid by the viewer.** A run that keeps no courses (the courses' or the
+//! traffic's rule off, the old island, a record made before 27 November 2026)
+//! has each link drawn
 //! from one cell's meeting place to the next, on a curve:
 //!
 //! - **A meeting place has a line through it**, fixed in the year it first
@@ -846,7 +847,7 @@ mod tests {
         eprintln!("{links} links drawn in four years, at most {furthest} of a cell off their courses; of {towns} towns' markets, {at_market} where their ways meet");
         assert!(links > 1000 && towns > 3 && at_market * 4 >= towns * 3, "{links} links; of {towns} towns' markets, {at_market} where their ways meet");
         // and the same record read as one that keeps no courses (a record made before, the
-        // port's rules, the old island): the viewer's curves through the cells' meeting places,
+        // rule off, the old island): the viewer's curves through the cells' meeting places,
         // as before. No point of any road drawn moves; most roads are drawn on curves, and where
         // a road passes through a meeting place the line turns there less than 5 degrees at
         // most of them, where straight it did at under a quarter; no link's way crosses a river
