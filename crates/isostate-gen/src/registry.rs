@@ -345,17 +345,20 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
-/// The wild animals (fauna.rs): each grown, in summer with antlers and in winter without, and
-/// a moose calf.
+/// The wild animals (fauna.rs): each grown, in summer with antlers, in winter grazing, and in a
+/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
     for form in Form::ALL {
-        for (i, (size, coat, antlers)) in [(1.0, 0.0, true), (1.15, 1.0, false)].into_iter().enumerate() {
-            out.push(specimen(format!("{}, size {size}", form.name()), move |m, site| animal(&mut m.solid, site, &Animal { form, size, turn: i as f32, head: i as f32, coat, antlers, tint: 0.5 }, pal)));
+        let poses = [("summer", Animal { antlers: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
+        for (pose, a) in poses {
+            out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
         }
     }
-    out.push(specimen("moose calf", |m, site| animal(&mut m.solid, site, &Animal { form: Form::Moose, size: 0.65, turn: 0.4, head: 0.0, coat: 0.0, antlers: false, tint: 0.3 }, pal)));
+    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6)] {
+        out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
+    }
     out
 }
 

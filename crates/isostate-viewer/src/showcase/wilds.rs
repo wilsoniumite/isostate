@@ -157,8 +157,10 @@ pub fn kinds_of_ground_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::G
 /// land is given its kind of ground (`site`, from sites.rs), and a plant or none by the catalogue's
 /// rule from the place's climate on that ground, by numbers of the slot's own, so the same land
 /// grows the same.
-pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>, [usize; 6]) {
+pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>, [usize; 6], Thicket) {
     let mut model = Model::default();
+    let reach: Vec<f32> = cat.plants.iter().map(|p| reach(p.form, pal)).collect();
+    let mut thicket = Thicket::over(w.lo, w.hi);
     let mut counts = vec![0; cat.plants.len()];
     let mut sites = [0; 6];
     let chances = cat.living_on_each(&cat.places[w.place].climate());
@@ -180,30 +182,128 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
             let p = &cat.plants[which];
             let size = p.size[0] + (p.size[1] - p.size[0]) * coin(3);
             plant(&mut model.green, &Stand::level(Vec3::new(x, ground(x, z), z), 0.0), &Plant { form: p.form, size, tint: coin(4), turn: coin(5) * std::f32::consts::TAU }, pal);
+            thicket.add(Vec2::new(x, z), reach[which] * size);
             counts[which] += 1;
         }
     }
-    (model, counts, sites)
+    (model, counts, sites, thicket)
+}
+
+/// How high an animal's body is, for what it may not walk into: a moose's back, below its head
+/// and ears (fauna.rs).
+pub const BODY_HIGH: f32 = 0.035;
+
+/// How far round a plant (at size 1) its parts reach that are below an animal's back
+/// (`BODY_HIGH`): a spruce's skirt of boughs, a Scots pine's bare trunk, a birch's trunk and the
+/// lowest of its crown. None for what is lower than a fox's knees (the heather, the low shrubs),
+/// which they walk through.
+pub fn reach(form: isostate_gen::flora::Form, pal: &Palette) -> f32 {
+    let mut g = isostate_gen::Greenery::default();
+    plant(&mut g, &Stand::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.5, turn: 0.0 }, pal);
+    let all = || g.evergreen.pos.iter().chain(&g.leaves.pos).chain(&g.bare.pos);
+    if all().all(|p| p[1] < 0.02) {
+        return 0.0;
+    }
+    all().filter(|p| p[1] < BODY_HIGH).map(|p| p[0].hypot(p[2])).fold(0.0, f32::max)
+}
+
+/// Where a real place's plants stand, for its animals to keep out of: each plant's middle and how
+/// far its lower parts reach (`reach`), in squares of a quarter of a cell.
+#[derive(Clone, Debug, Default)]
+pub struct Thicket {
+    lo: Vec2,
+    w: usize,
+    h: usize,
+    squares: Vec<Vec<(Vec2, f32)>>,
+}
+
+/// A thicket's squares a side to a cell.
+const THICKET: f32 = 4.0;
+
+impl Thicket {
+    pub fn over(lo: Vec2, hi: Vec2) -> Thicket {
+        let lo = lo - 1.0;
+        let (w, h) = (((hi.x + 1.0 - lo.x) * THICKET).ceil() as usize, ((hi.y + 1.0 - lo.y) * THICKET).ceil() as usize);
+        Thicket { lo, w, h, squares: vec![Vec::new(); w * h] }
+    }
+
+    fn square(&self, p: Vec2) -> Option<(usize, usize)> {
+        let q = (p - self.lo) * THICKET;
+        (q.x >= 0.0 && q.y >= 0.0 && (q.x as usize) < self.w && (q.y as usize) < self.h).then_some((q.x as usize, q.y as usize))
+    }
+
+    pub fn add(&mut self, at: Vec2, reach: f32) {
+        if reach <= 0.0 {
+            return;
+        }
+        if let Some((i, j)) = self.square(at) {
+            self.squares[j * self.w + i].push((at, reach));
+        }
+    }
+
+    /// Whether a body `r` round at a spot is clear of every plant's lower parts.
+    pub fn clear(&self, p: Vec2, r: f32) -> bool {
+        let Some((i, j)) = self.square(p) else { return true };
+        for b in j.saturating_sub(1)..(j + 2).min(self.h) {
+            for a in i.saturating_sub(1)..(i + 2).min(self.w) {
+                if self.squares[b * self.w + a].iter().any(|&(at, reach)| at.distance_squared(p) < (reach + r) * (reach + r)) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Whether a body `r` round can go straight from one spot to another without touching a
+    /// plant: looked at every `r` along the way.
+    pub fn clear_way(&self, from: Vec2, to: Vec2, r: f32) -> bool {
+        let n = (from.distance(to) / r.max(1e-4)).ceil().max(1.0) as usize;
+        (1..=n).all(|k| self.clear(from.lerp(to, k as f32 / n as f32), r))
+    }
 }
 
 /// How far apart the spots are that a group of animals may stand on, in cells: half a cell, a
 /// square kilometre.
 pub const SPOT: f32 = 0.5;
 
-/// How much larger a real place's animals are drawn than the lab draws them (fauna.rs, the size of
-/// the game's horses): the trees among them are drawn far larger than life, and at the lab's size a
-/// moose was lost among the pines.
-pub const SHOWN: f32 = 1.5;
+/// One of a real place's animals as it is first set down (roam.rs walks it about from there).
+#[derive(Clone, Copy, Debug)]
+pub struct Beast {
+    /// which animal of the catalogue, by its place in it (the tests count them by it)
+    #[allow(dead_code)]
+    pub kind: usize,
+    pub form: isostate_gen::fauna::Form,
+    /// where it stands, in cells, and which way it faces (radians, fauna.rs `Animal::turn`)
+    pub at: Vec2,
+    pub heading: f32,
+    /// its size, 1 a grown one (fauna.rs), its young the catalogue's `young` and a little more
+    pub size: f32,
+    pub antlers: bool,
+    pub winter: bool,
+    /// a number of its own from 0 to 1: its shade of coat
+    pub tint: f32,
+    /// grazing when set down, its head low
+    pub grazing: bool,
+    /// the one of its group it keeps with (by its place in the herd), none for the first, and
+    /// where it keeps from it, in cells
+    pub leader: Option<usize>,
+    pub offset: Vec2,
+}
+
+impl Beast {
+    /// How far round it is, for what it may not walk into: a little less than half its length.
+    pub fn round(&self) -> f32 {
+        0.35 * self.form.length() * self.size
+    }
+}
 
 /// A real place's animals at one time of year.
 #[derive(Default)]
 pub struct Herd {
-    /// all of them, built and standing on the ground
-    pub model: Model,
+    /// each of them, the first of each group before the rest of it
+    pub beasts: Vec<Beast>,
     /// how many of each of the catalogue's animals are drawn, in its order
     pub counts: Vec<usize>,
-    /// where each stands: which animal of the catalogue, and the spot
-    pub at: Vec<(usize, Vec2)>,
 }
 
 /// The wild animals of a real place's land, for its summer (the first) and its winter
@@ -213,10 +313,11 @@ pub struct Herd {
 /// suits them, and in winter how much colder the spot is than the place's months (`cold`, for the
 /// snow); one drawn for `DRAWN` that live. The groups stand together, all turned about the same
 /// way: in summer a mother and her young, smaller, or one alone, a male with antlers or a female;
-/// in winter the grown ones in their winter coats, the antlers shed. By numbers of the spot's own,
-/// so the same land keeps the same animals.
-pub fn animals(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, ground: &dyn Fn(f32, f32) -> f32, cold: &dyn Fn(f32, f32, Site) -> f32) -> [Herd; 2] {
-    use isostate_gen::fauna::{animal, Animal, Form};
+/// in winter the grown ones in their winter coats, the antlers shed. Each on land and clear of the
+/// trees (`Thicket`), moved a little where its spot is not. By numbers of the spot's own, so the
+/// same land keeps the same animals.
+pub fn animals(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 2] {
+    use isostate_gen::fauna::Form;
     let climate = cat.places[w.place].climate();
     let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
     let (nx, nz) = (((w.hi.x.ceil() - x0) / SPOT) as usize, ((w.hi.y.ceil() - z0) / SPOT) as usize);
@@ -249,19 +350,30 @@ pub fn animals(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32)
                     let heading = coin(5) * std::f32::consts::TAU;
                     // alone in summer, a male with his antlers half the time; with others, a mother
                     let male = !winter && n == 1 && coin(6) < 0.5 && a.form != Form::Fox;
+                    let length = a.form.length();
+                    let mut first = None;
                     for m in 0..n {
                         let c = |q: i32| coin(100 + m as i32 * 10 + q);
-                        let (r, around) = if m == 0 { (0.0, 0.0) } else { (SHOWN * a.form.length() * (1.0 + 0.8 * c(1)), c(2) * std::f32::consts::TAU) };
-                        let (mx, mz) = (x + r * around.cos(), z + r * around.sin());
-                        if site(mx, mz).is_none() {
-                            continue;
-                        }
                         let young = if winter || m == 0 { None } else { a.young };
-                        let size = SHOWN * young.unwrap_or(1.0) * (0.9 + 0.2 * c(3));
-                        let one = Animal { form: a.form, size, turn: heading + (c(4) - 0.5) * 1.2, head: if c(5) < 0.45 { 1.0 } else { 0.0 }, coat: if winter { 1.0 } else { 0.0 }, antlers: male, tint: c(6) };
-                        animal(&mut herd.model.solid, &Stand::level(Vec3::new(mx, ground(mx, mz), mz), 0.0), &one, pal);
+                        // the young never smaller than the catalogue has them, nor the grown
+                        // ones than the lab draws them (the scale, isostate-gen registry.rs)
+                        let size = match young {
+                            Some(y) => y * (1.0 + 0.1 * c(3)),
+                            None => 0.9 + 0.2 * c(3),
+                        };
+                        let (r, around) = if m == 0 { (0.0, 0.0) } else { (length * (1.0 + 0.8 * c(1)), c(2) * std::f32::consts::TAU) };
+                        let want = Vec2::new(x, z) + r * Vec2::from_angle(around);
+                        let mut one = Beast { kind: k, form: a.form, at: want, heading: heading + (c(4) - 0.5) * 1.2, size, antlers: male, winter, tint: c(6), grazing: c(5) < 0.45, leader: first, offset: Vec2::ZERO };
+                        // on land and clear of the trees: where it was put, or a little off
+                        let Some(at) = (0..8).map(|t| if t == 0 { want } else { want + length * (0.6 + 0.3 * t as f32) * Vec2::from_angle(c(7) * 6.3 + t as f32 * 2.4) }).find(|p| w.covers(p.x, p.y) && site(p.x, p.y).is_some() && thicket.clear(*p, one.round())) else { continue };
+                        one.at = at;
+                        if let Some(l) = first {
+                            one.offset = at - herd.beasts[l].at;
+                        } else {
+                            first = Some(herd.beasts.len());
+                        }
                         herd.counts[k] += 1;
-                        herd.at.push((k, Vec2::new(mx, mz)));
+                        herd.beasts.push(one);
                     }
                 }
             }
@@ -336,7 +448,7 @@ mod tests {
         let w = &fair.wilds[0];
         let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
-        let (_, counts, sites) = plants(w, cat, &look.palette, &site, &ground);
+        let (_, counts, sites, _) = plants(w, cat, &look.palette, &site, &ground);
         let all: usize = sites.iter().sum();
         let share = |s: Site| sites[s.index()] as f32 / all as f32;
         let ground_said = kinds_of_ground(&sites);
@@ -370,8 +482,8 @@ mod tests {
         let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.height);
-        let [summer, winter] = animals(w, cat, &look.palette, &site, &ground, &cold);
-        let (_, _, sites) = plants(w, cat, &look.palette, &site, &ground);
+        let (_, _, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
+        let [summer, winter] = animals(w, cat, &site, &cold, &thicket);
         let km2 = sites.iter().sum::<usize>() as f32 / (SLOTS * SLOTS) as f32 * crate::island_map::CELL_KM2 as f32;
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
         let said = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
@@ -384,18 +496,36 @@ mod tests {
                 let n = h.counts[k(name)] as f32;
                 assert!(n > 0.25 * full && n < 1.1 * full, "{name}: {n} drawn, {full} at most: {}", said(h));
             }
-            assert!(h.at.iter().all(|&(_, p)| site(p.x, p.y).is_some()));
-            assert_eq!(h.at.len(), h.counts.iter().sum::<usize>());
+            // on land, clear of the trees, the young smaller than the grown ones but not smaller
+            // than the scale lets them be drawn (registry.rs), and each group's first its own
+            assert!(h.beasts.iter().all(|b| site(b.at.x, b.at.y).is_some() && thicket.clear(b.at, b.round())));
+            assert!(h.beasts.iter().all(|b| b.size >= 0.6 && b.size <= 1.1));
+            assert!(h.beasts.iter().enumerate().all(|(i, b)| b.leader.is_none_or(|l| l < i && h.beasts[l].leader.is_none() && h.beasts[l].kind == b.kind)));
+            assert_eq!(h.beasts.len(), h.counts.iter().sum::<usize>());
         }
+        // the woods are thick enough that keeping out of them says something: of the land round
+        // the animals (which stand where it is clear), one spot in twenty and more is under a
+        // tree's boughs or by its trunk
+        let (mut under, mut all) = (0, 0);
+        for b in &summer.beasts {
+            for t in 0..8 {
+                let p = b.at + 0.3 * Vec2::from_angle(t as f32 * 0.8);
+                if site(p.x, p.y).is_some() {
+                    all += 1;
+                    under += usize::from(!thicket.clear(p, 0.0));
+                }
+            }
+        }
+        assert!(under * 20 > all, "{under} of {all} spots under a tree");
         // the share of an animal's drawn ones on kinds of ground, and their mean cold
         let on = |h: &Herd, name: &str, kinds: &[Site]| {
-            let mine: Vec<Vec2> = h.at.iter().filter(|&&(i, _)| i == k(name)).map(|&(_, p)| p).collect();
+            let mine: Vec<Vec2> = h.beasts.iter().filter(|b| b.kind == k(name)).map(|b| b.at).collect();
             mine.iter().filter(|p| site(p.x, p.y).is_some_and(|s| kinds.contains(&s))).count() as f32 / mine.len() as f32
         };
         // the share of them on the heights, the land a degree and more colder than the town's
         // months (150 m and more above it: a tenth of Örnsköldsvik's land)
         let high = |h: &Herd, name: &str| {
-            let mine: Vec<f32> = h.at.iter().filter(|&&(i, _)| i == k(name)).map(|&(_, p)| cold(p.x, p.y, Site::Fresh)).collect();
+            let mine: Vec<f32> = h.beasts.iter().filter(|b| b.kind == k(name)).map(|b| cold(b.at.x, b.at.y, Site::Fresh)).collect();
             mine.iter().filter(|&&c| c > 1.0).count() as f32 / mine.len() as f32
         };
         // the moose in the moist ground and the mires in summer, on the dry pine ground in winter
@@ -407,10 +537,10 @@ mod tests {
         }
         assert_eq!(on(&winter, "roe deer", &[Site::Rock, Site::Wet]), 0.0);
         // in summer some keep in groups, mothers with their young; the foxes alone
-        assert!(summer.counts[k("moose")] > summer.at.iter().filter(|&&(i, _)| i == k("moose")).count() / 2);
+        assert!(summer.beasts.iter().filter(|b| b.kind == k("moose") && b.leader.is_some()).count() > 0);
         // a few to look at
         for (name, h) in [("summer", &summer), ("winter", &winter)] {
-            let firsts: Vec<String> = cat.animals.iter().enumerate().filter_map(|(i, a)| h.at.iter().find(|&&(j, _)| j == i).map(|&(_, p)| format!("{} at {:.2},{:.2}", a.name, p.x, p.y))).collect();
+            let firsts: Vec<String> = cat.animals.iter().enumerate().filter_map(|(i, a)| h.beasts.iter().find(|b| b.kind == i).map(|b| format!("{} at {:.2},{:.2}", a.name, b.at.x, b.at.y))).collect();
             eprintln!("{name}: {} on {km2:.0} km²; {}", said(h), firsts.join("; "));
         }
     }

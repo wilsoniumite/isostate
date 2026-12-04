@@ -103,8 +103,9 @@ const MAKING_AT_ONCE: usize = 6;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
+        .init_resource::<super::roam::Roaming>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -214,18 +215,18 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
 /// ground by the catalogue's rule from the place's climate (wilds.rs `plants`), and its label with
 /// what its ground is and what grows there.
 #[allow(clippy::too_many_arguments)]
-fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut done: Local<bool>) {
+fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: Res<Data>, look: Res<TheLook>, mats: Option<Res<crate::year::Materials>>, mut tree_mats: ResMut<Assets<crate::tree_fade::TreeMaterial>>, mut materials: ResMut<Assets<StandardMaterial>>, mut meshes: ResMut<Assets<Mesh>>, mut roaming: ResMut<super::roam::Roaming>, mut done: Local<bool>) {
     let Some(mats) = mats else { return };
     if *done {
         return;
     }
     *done = true;
     let cat = crate::living::Catalogue::standard();
-    for w in &show.fair.wilds {
+    for (wild, w) in show.fair.wilds.iter().enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
-        let (model, counts, sites) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
+        let (model, counts, sites, thicket) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
         let green = model.green;
         if !green.evergreen.is_empty() {
             commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
@@ -250,17 +251,20 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             }
         }
         // its animals, a set for its summer and one for its winter, shown by its own months
-        // (`wild_animals_by_season`), in a matt paint of their own
+        // (`wild_animals_by_season`), in a matt paint of their own, walking about among the trees
+        // (roam.rs)
         let station = cat.places[w.place].height;
         let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
-        let [summer, winter] = super::wilds::animals(w, cat, &look.0.palette, &site, &ground, &cold);
+        let [summer, winter] = super::wilds::animals(w, cat, &site, &cold, &thicket);
         let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
-        for (set, winter) in [(summer.model, false), (winter.model, true)] {
-            if !set.solid.is_empty() {
-                commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(set.solid))), MeshMaterial3d(coat.clone()), WildAnimals { place: w.place, winter }, Visibility::Hidden));
+        for (herd, winter) in [(summer, false), (winter, true)] {
+            if !herd.beasts.is_empty() {
+                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, winter })).id();
+                roaming.add(&mut commands, parent, w.place, wild, winter, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
             }
         }
+        roaming.keep_out(wild, thicket);
         let land: usize = sites.iter().sum();
         let lives = super::wilds::what_lives(cat, &in_summer, &in_winter);
         let words = format!("{}\nthe ground: {}\n{}{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"), lives.iter().map(|l| format!("\n{l}")).collect::<String>());

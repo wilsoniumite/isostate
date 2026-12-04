@@ -55,6 +55,7 @@ use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
 pub mod biomes;
 pub mod fair;
 pub mod find;
+pub mod roam;
 pub mod stage;
 pub mod wilds;
 
