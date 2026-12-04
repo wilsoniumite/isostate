@@ -213,12 +213,17 @@ What it says:
 - **Steep ends** as before: where no way climbs from one place to the other at the ruling grade and the straight line cannot either, the search runs again at the least grade at which the straight line climbs it.
 - **The taut pull and the corners** price each straight piece by the same rule, its two ends at the levels the search carried. So a course keeps its levels at its corners.
 - **The bill is read back.** The kept course's formation is laid piece by piece between its corners, at the levels the search carried to them (`grade` with `pins`), and its bill is the length's price and the earth of that formation: the search's sum, but for the order of the adding. The grader no longer finds levels of its own for a course the search found; it still grades the straight line and the course kept before, with their corners free.
-- **The guard stays, as the bound.** The course found, the straight line and the course kept before are graded and the least bill kept. The search's courses run through the squares' middles and the course kept before need not, so the course kept before can bill less than anything the search can find; and binding the search by it is what makes the search cheap enough to run (below).
+- **The guard stays, as the bound.** The course found, the straight line and the course kept before are graded and the least bill kept. The search's courses run through the squares' middles and the course kept before need not, so the course kept before can bill less than anything the search can find (on islands 1 to 8, both starts, to 2050, in 536 of 37,662 links that had one; the straight line was never kept). Binding the search by it drops the levels that cannot win, though the search stays dearer than the old one: a trunk road's search reads some 60,000 states, about 40 to 50 ms a link, a turnpike's some 12,000, about 6.5 ms, and a run to 2050 took 1.7 times as long.
 - **The grader reads the levels the box allows** (no lower than the sea, no further than the ground's least and most in the box), as the search does. A course is graded again over its own formation, each of its samples first, so a spot where a hairpin's other leg passes near reads its own level.
 - **Lanes** are untouched: the carter's way as before.
 - **Deleted:** the step's own excess earth (`excess_earth`), the search's sum along a course (`sum_along`), the grader's samples every quarter square and its exact prism between them (the bill is now the trapezoids' sum the grader minimised), and the grader's own levels for a found course. No number in, none of the four of stage 3 out.
 
-What it measured is in the notes of its branch (`night/g-level-search`) and below, when it lands.
+**What it measured** (islands 1 to 8, both starts, to 2050, against the branch's base):
+
+- Bill over sum 1 at every quantile (before: median 1.06, p90 1.9, p99 79).
+- Turnpikes' earth down some fourteen times (9.6 billion m3 to 0.7 settled, 9.7 to 1.0 landfall); trunk roads' up, 4.3 to 7.2 million and 11.6 to 14.1, most of it in decades where the treasury now lays roads it did not before (the 1970s and 2000s on the settled islands).
+- Courses 1 to 3 per cent longer; corners a km on ground steeper than the ruling from about 0.6 to 1.2 to about 2 to 2.3: the built roads go round and up hills where before they cut.
+- Island 7's link 15613, the trunk road the grader cut through a hill: 259,111 m3 to 48,792, the same straight course and levels; the grader's samples every 31 m had lost a level of reach to rounding at each.
 
 ## The trunk road's bill
 
