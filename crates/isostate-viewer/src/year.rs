@@ -266,7 +266,13 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
     drawers.0.resize(parts.len(), Vec::new());
     // (the year's meshes span the island and are never out of view, so none is ever culled,
     // and the engine need not read every corner of one to find its box in the frame it
-    // goes on screen: `bevy_camera::visibility::calculate_bounds` passes these by)
+    // goes on screen: `bevy_camera::visibility::calculate_bounds` passes these by. The trees'
+    // pieces in a game are each a square of the island (`cut_squares`), and `handover::feed` gives
+    // each the box the build found for it in place of this, by which the engine leaves out of each
+    // view what is out of it and `show_trees` what is too far off to be seen: Lexi 110. A mesh
+    // with no box must keep this: the engine's own culling on the card counts one with none as
+    // endless and, where its sums meet nothing times endless, leaves it out of the picture while
+    // its shadow stays.)
     use bevy::camera::visibility::NoFrustumCulling as Whole;
     use bevy::light::NotShadowCaster;
     for i in made_order(table).into_iter().filter(|&i| made.contains(&table[parts[i].row].made)) {
@@ -291,6 +297,63 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
 /// over the other hangs on the order their meshes were made in.
 pub fn in_pieces(drawn: Drawn) -> bool {
     matches!(drawn, Drawn::Built | Drawn::Evergreen | Drawn::Leaves | Drawn::Bare)
+}
+
+/// Whether a year's mesh drawn so is of the trees, which go in a game by squares of the island
+/// (`cut_squares`), each with its box.
+pub fn of_trees(drawn: Drawn) -> bool {
+    matches!(drawn, Drawn::Evergreen | Drawn::Leaves | Drawn::Bare)
+}
+
+/// The side of the squares the trees go to the card in, in a game, in cells (Lexi 110; Stella's
+/// plan has the scenery so, `docs/probes/dx-smooth.md`, stage 3): about forty squares with trees
+/// on an island of 120 by 84 cells, each of a group's three meshes, some 500 things for the engine
+/// to keep, each of which it can leave out where it is out of view or too far off to be seen.
+pub const TREE_SQUARE: f32 = 16.0;
+
+/// Cut a mesh buffer of whole things (a tree is one) into the squares of the island, `side` cells
+/// a side, each thing to the square its first corner stands in; and each square's piece larger
+/// than `about` bytes cut again as `cut` cuts. The squares come in order of their rows, each
+/// square's things in the order they were. Drawn together they are the buffer's triangles.
+pub fn cut_squares(b: Builder, side: f32, about: usize) -> Vec<Builder> {
+    let n = b.idx.len() / 3;
+    if b.is_empty() || n == 0 {
+        return vec![b];
+    }
+    // the lowest corner any triangle from each on reaches
+    let mut low = vec![u32::MAX; n + 1];
+    for t in (0..n).rev() {
+        low[t] = low[t + 1].min(b.idx[3 * t]).min(b.idx[3 * t + 1]).min(b.idx[3 * t + 2]);
+    }
+    let mut squares: std::collections::BTreeMap<(i32, i32), Builder> = Default::default();
+    let (mut t0, mut v0, mut high) = (0, low[0], 0u32);
+    for t in 0..n {
+        high = high.max(b.idx[3 * t]).max(b.idx[3 * t + 1]).max(b.idx[3 * t + 2]);
+        let next = t + 1;
+        // a thing ends where every triangle after reaches only corners past every one of it
+        if next == n || low[next] > high {
+            let (a, z) = (v0 as usize, high as usize + 1);
+            let first = b.pos[a];
+            let sq = squares.entry(((first[2] / side).floor() as i32, (first[0] / side).floor() as i32)).or_default();
+            let base = sq.pos.len() as u32;
+            sq.pos.extend_from_slice(&b.pos[a..z]);
+            sq.nrm.extend_from_slice(&b.nrm[a..z]);
+            sq.col.extend_from_slice(&b.col[a..z]);
+            sq.idx.extend(b.idx[3 * t0..3 * next].iter().map(|i| i - v0 + base));
+            if next < n {
+                (t0, v0) = (next, low[next]);
+            }
+        }
+    }
+    squares.into_values().flat_map(|sq| cut(sq, about)).collect()
+}
+
+/// The box round a mesh buffer's corners, none for an empty one.
+pub fn bounds(b: &Builder) -> Option<bevy::camera::primitives::Aabb> {
+    let mut it = b.pos.iter().map(|&p| Vec3::from(p));
+    let first = it.next()?;
+    let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    Some(bevy::camera::primitives::Aabb::from_min_max(lo, hi))
 }
 
 /// Cut a mesh buffer into pieces of about `about` bytes on the card, each a
@@ -398,9 +461,11 @@ pub fn queue(
                 _ => of,
             };
             let n = of.len();
+            // (the trees' pieces, each a square of the island, with their boxes)
+            let boxed = on.is_none() && of_trees(table[parts[i].row].drawn);
             let pieces: Vec<handover::Piece> = of.into_iter().enumerate().map(|(j, b)| {
                 let last = j + 1 == n;
-                piece(i, on, b, last.then_some(sum), if last { prints.map(|p| p[i]) } else { None })
+                piece(i, on, b, last.then_some(sum), if last { prints.map(|p| p[i]) } else { None }, boxed)
             }).collect();
             going.push(Some(pieces));
         } else {
@@ -537,7 +602,7 @@ pub static PRINT_YEAR_MESHES: std::sync::atomic::AtomicBool = std::sync::atomic:
 
 /// A year's mesh of one kind, or a piece of one, on its way to the renderer:
 /// under `handle` where it goes whole in place, under one of its own otherwise.
-fn piece(part: usize, handle: Option<&Handle<Mesh>>, b: meshkit::Builder, last: Option<u64>, print: Option<(usize, u64)>) -> handover::Piece {
+fn piece(part: usize, handle: Option<&Handle<Mesh>>, b: meshkit::Builder, last: Option<u64>, print: Option<(usize, u64)>, boxed: bool) -> handover::Piece {
     // what the card will hold of it: a corner is its place, its normal and its colour
     // (40 bytes), and each index four more; nothing at all is the stand-in's one triangle
     let bytes = if b.is_empty() { 3 * 40 } else { b.pos.len() * 40 + b.idx.len() * 4 };
@@ -545,7 +610,8 @@ fn piece(part: usize, handle: Option<&Handle<Mesh>>, b: meshkit::Builder, last: 
         Some(h) => handover::How::InPlace(h.clone()),
         None => handover::How::Banked,
     };
-    handover::Piece { part, how, mesh: non_empty(b), bytes, last, print }
+    let bounds = if boxed { bounds(&b) } else { None };
+    handover::Piece { part, how, mesh: non_empty(b), bytes, last, print, bounds }
 }
 
 /// A mesh buffer's corners and its fingerprint, as `non_empty` would put it on screen.
@@ -594,7 +660,12 @@ impl Scenery {
             .enumerate()
             .map(|(i, b)| {
                 let sum = quick_sum(&b);
-                (sum, if pieces && in_pieces(table[parts[i].row].drawn) { cut(b, handover::PIECE) } else { vec![b] })
+                let drawn = table[parts[i].row].drawn;
+                (sum, match (pieces && in_pieces(drawn), of_trees(drawn)) {
+                    (true, true) => cut_squares(b, TREE_SQUARE, handover::PIECE),
+                    (true, false) => cut(b, handover::PIECE),
+                    (false, _) => vec![b],
+                })
             })
             .collect();
         (self.sums, self.pieces) = done.into_iter().unzip();
@@ -1206,6 +1277,50 @@ mod tests {
             }
         }
         assert_eq!(cut(strip.clone(), 100), vec![strip]);
+    }
+
+    /// The trees by squares (Lexi 110): every thing in the square its first corner stands in,
+    /// whole, in the order it was; the squares in order of their rows; a square larger than a
+    /// piece cut again; and all of them together the same triangles as the buffer, each piece's
+    /// box round its own corners.
+    #[test]
+    fn the_trees_are_cut_by_squares_of_whole_things_that_draw_as_they_did() {
+        // a tree every 0.1 of a cell along a row 40 cells long, and the same row 20 cells on
+        let mut b = Builder::default();
+        for z in [3.0, 23.0] {
+            for i in 0..400 {
+                b.block(Vec3::new(i as f32 * 0.1 + 0.05, 0.0, z), 0.02, 0.02, 0.02, 0.0, [0.5, 0.4, 0.3, 1.0], None, 0.0);
+            }
+        }
+        let bytes = |b: &Builder| b.pos.len() * 40 + b.idx.len() * 4;
+        let pieces = cut_squares(b.clone(), 16.0, usize::MAX);
+        // three squares along each row (0 to 16, 16 to 32, 32 to 40), the nearer row first
+        assert_eq!(pieces.len(), 6);
+        let boxes: Vec<_> = pieces.iter().map(|p| bounds(p).unwrap()).collect();
+        for (k, bx) in boxes.iter().enumerate() {
+            let (lo, hi) = (Vec3::from(bx.min()), Vec3::from(bx.max()));
+            let (row, col) = (k / 3, k % 3);
+            assert!(lo.z > row as f32 * 16.0 && hi.z < row as f32 * 16.0 + 16.0, "{k}: {lo} {hi}");
+            assert!(lo.x >= col as f32 * 16.0 - 0.03 && hi.x <= col as f32 * 16.0 + 16.03, "{k}: {lo} {hi}");
+            assert!(pieces[k].idx.iter().all(|&i| (i as usize) < pieces[k].pos.len()));
+        }
+        // the same triangles, each whole, none lost or doubled
+        let tri = |b: &Builder| {
+            let mut t: Vec<_> = b.idx.chunks(3).map(|c| c.iter().map(|&i| (b.pos[i as usize].map(f32::to_bits), b.col[i as usize].map(f32::to_bits))).collect::<Vec<_>>()).collect();
+            t.sort();
+            t
+        };
+        let mut again = Builder::default();
+        for p in &pieces {
+            again.merge(p);
+        }
+        assert_eq!(tri(&again), tri(&b));
+        // a square larger than a piece is cut again, as `cut` cuts
+        let thing = bytes(&b) / 800;
+        assert!(cut_squares(b.clone(), 16.0, 30 * thing).len() > 12);
+        // an empty buffer is one piece, itself, with no box
+        assert_eq!(cut_squares(Builder::default(), 16.0, 100), vec![Builder::default()]);
+        assert!(bounds(&Builder::default()).is_none());
     }
 
     #[test]

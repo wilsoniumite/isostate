@@ -1454,6 +1454,16 @@ fn field_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     });
 }
 
+/// What a field shows (`lay_field`), in a word: it is laid again only when this changes.
+fn shown_in(field: Field, c: &Choices, typing: Option<&str>) -> String {
+    if field.laid_out() {
+        format!("{:?} {:?}", c.options(field).0, c.lit(field))
+    } else {
+        let said = matches!(field, Field::Isle(i) if c.island_said().get(i).is_some());
+        format!("{} {said} {typing:?}", c.value(field))
+    }
+}
+
 /// A field's options as chips, or its value between - and +.
 fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &Choices, typing: Option<&str>) {
     let chip = |p: &mut ChildSpawnerCommands, label: &str, on: bool, press: Press| {
@@ -1501,7 +1511,7 @@ fn lay_field(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field, c: &C
             None => {
                 // a value that takes a number is a button: pressed, a number is typed in its place
                 if Choices::typed(field) {
-                    value.insert((BorderColor::all(Color::NONE), BackgroundColor(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, Press::Type(field), tip("Type a number", "Click to type a number in. Enter or Tab puts it in, Escape lets it go.")));
+                    value.insert((BorderColor::all(Color::NONE), BackgroundColor(Color::NONE), Interaction::default(), FocusPolicy::Block, ui::Hoverable, ui::ClearAtRest, Press::Type(field), tip("Type a number", "Click to type a number in. Enter or Tab puts it in, Escape lets it go.")));
                 }
                 value.with_children(|v| {
                     v.spawn(ui::text(f, &c.value(field), size, ink));
@@ -1914,6 +1924,7 @@ fn draw(
     mut rings: Query<(&Focusable, &mut BorderColor)>,
     mut confirm: Query<&mut Node, (With<ConfirmCard>, Without<SaidText>, Without<MoreCard>, Without<FieldRow>)>,
     mut confirm_text: Query<&mut Text, (With<ConfirmText>, Without<CommandText>, Without<SaidText>, Without<MoreWord>, Without<FieldLine>)>,
+    mut laid: Local<std::collections::HashMap<Entity, String>>,
 ) {
     if !page.is_changed() {
         return;
@@ -1927,12 +1938,22 @@ fn draw(
         }
     }
     let f = &font.0;
+    // a field laid again only where what it shows has changed: laid again whenever the page
+    // changed (the pointer going from one row to the next moves the focus), every field's value
+    // under the pointer was made anew and lost its hover, and the settings flickered (Lexi 115)
     for (e, b) in &boxes {
-        commands.entity(e).despawn_children();
-        let (field, c) = (b.0, page.choices.clone());
+        let (field, c) = (b.0, &page.choices);
         let typing = page.typing.as_ref().filter(|(t, _)| *t == field).map(|(_, s)| s.clone());
+        let shows = shown_in(field, c, typing.as_deref());
+        if laid.get(&e) == Some(&shows) {
+            continue;
+        }
+        laid.insert(e, shows);
+        commands.entity(e).despawn_children();
+        let c = c.clone();
         commands.entity(e).with_children(|p| lay_field(p, f, field, &c, typing.as_deref()));
     }
+    laid.retain(|e, _| boxes.contains(*e));
     for (mut t, l) in &mut lines {
         t.0 = page.choices.line(l.0);
     }
@@ -2547,6 +2568,23 @@ mod tests {
         assert_eq!(saves::named_for("island-7-families-6.json"), Some((7, 6)));
         assert_eq!(saves::named_for("island-7-families-6.previous.json"), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Lexi 115: a field is laid out again only when what it shows changes (its value, its chips
+    /// lit, a number being typed into it), not every time the page does, as when the pointer
+    /// moves from row to row; so the value under the pointer keeps its hover, and nothing flickers.
+    #[test]
+    fn a_field_is_laid_again_only_when_what_it_shows_changes() {
+        let mut c = Choices::default();
+        for field in [Field::Seed, Field::Families, Field::Size, Field::Kind, Field::Season] {
+            let before = shown_in(field, &c, None);
+            assert_eq!(shown_in(field, &c.clone(), None), before, "{field:?} changed with nothing done");
+            if Choices::typed(field) {
+                assert_ne!(shown_in(field, &c, Some("4")), before, "{field:?} typed into");
+            }
+            c.step(field, 1);
+            assert_ne!(shown_in(field, &c, None), before, "{field:?} stepped on");
+        }
     }
 
     #[test]

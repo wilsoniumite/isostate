@@ -12,7 +12,7 @@
 
 use glam::{Vec2, Vec3};
 
-use crate::bridge::{road_bridge, road_ford, RoadBridge, RoadFord};
+use crate::bridge::{road_bridge, road_ford, water_bridge, RoadBridge, RoadFord, WaterBridge};
 use crate::farm::{farmstead, Farmstead};
 use crate::fence::fence;
 use crate::forms;
@@ -286,6 +286,20 @@ fn bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
+fn water_bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    let mut out = Vec::new();
+    for main in [true, false] {
+        for len in [0.3, 0.12, 0.04] {
+            let b = WaterBridge { path: vec![Vec2::new(-0.5 * len, 0.0), Vec2::new(0.5 * len, 0.0)], top: 0.018, level: 0.002, main, detail };
+            out.push(specimen(format!("{} bridge {} long over standing water", if main { "a main road's" } else { "a lane's" }, len), move |m, _| water_bridge(&mut m.solid, &b, pal)));
+        }
+        // and one that bends where its road does, twice
+        let b = WaterBridge { path: vec![Vec2::new(-0.15, -0.05), Vec2::new(0.0, -0.05), Vec2::new(0.1, 0.05), Vec2::new(0.1, 0.15)], top: 0.018, level: 0.002, main, detail };
+        out.push(specimen(format!("{} bridge over standing water, bending", if main { "a main road's" } else { "a lane's" }), move |m, _| water_bridge(&mut m.solid, &b, pal)));
+    }
+    out
+}
+
 fn winding_houses(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     vec![specimen("winding engine house", |m, site| rail::winding_house(&mut m.solid, &mut m.smoke, site, detail, pal))]
 }
@@ -424,6 +438,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "lighthouse", class: Class::Structure, covers: &["town/lighthouse::lighthouse"], build: lighthouses, levels: true },
     Entry { name: "pit", class: Class::Structure, covers: &["works/pit::pit"], build: pits, levels: true },
     Entry { name: "road bridge", class: Class::Structure, covers: &["bridge::road_bridge"], build: bridges, levels: true },
+    Entry { name: "bridge over water", class: Class::Structure, covers: &["bridge::water_bridge"], build: water_bridges, levels: true },
     Entry { name: "road ford", class: Class::Structure, covers: &["bridge::road_ford"], build: fords, levels: false },
     Entry { name: "winding engine house", class: Class::Building, covers: &["rail::winding_house"], build: winding_houses, levels: true },
     Entry { name: "banking engine's shed", class: Class::Building, covers: &["rail::banker_shed"], build: banker_sheds, levels: true },

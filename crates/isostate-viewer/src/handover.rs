@@ -278,6 +278,9 @@ pub struct Piece {
     /// where a scripted run asked for one (`scenery`), kept as the record of
     /// what is on screen of that mesh
     pub print: Option<(usize, u64)>,
+    /// the box round its corners, where its entity is to be left out of a view it is not in
+    /// (the trees' squares, `year::cut_squares`), none where it is never left out
+    pub bounds: Option<bevy::camera::primitives::Aabb>,
 }
 
 /// The year's meshes on their way to the renderer.
@@ -286,7 +289,7 @@ pub struct HandOver {
     queue: VecDeque<Piece>,
     /// pieces that have gone to the renderer under handles of their own, by
     /// mesh, waiting for the last of their mesh
-    arriving: HashMap<usize, Vec<Handle<Mesh>>>,
+    arriving: HashMap<usize, Vec<(Handle<Mesh>, Option<bevy::camera::primitives::Aabb>)>>,
     /// meshes whose last piece went in an earlier frame: their entities take
     /// the new pieces in this one (the mesh, its fingerprint, its print)
     ready: Vec<(usize, u64, Option<(usize, u64)>)>,
@@ -452,16 +455,29 @@ pub fn feed(
     for (part, sum, print) in std::mem::take(&mut hand.ready) {
         let new = hand.arriving.remove(&part).unwrap_or_default();
         if let Some(list) = handles.drawers.0.get_mut(part).filter(|l| !l.is_empty()) {
-            for (j, h) in new.iter().enumerate() {
-                match list.get(j) {
+            for (j, (h, bounds)) in new.iter().enumerate() {
+                let e = match list.get(j) {
                     Some(&e) => {
                         if let Ok(mut m) = drawn.get_mut(e) {
                             m.0 = h.clone();
                         }
+                        e
                     }
                     None => {
                         let twin = commands.entity(list[0]).clone_and_spawn().insert(Mesh3d(h.clone())).id();
                         list.push(twin);
+                        twin
+                    }
+                };
+                // (its box, found by the build: the engine leaves it out of a view it is not in;
+                // with none it is never left out, as `year::spawn` made it)
+                use bevy::camera::visibility::{NoAutoAabb, NoFrustumCulling};
+                match bounds {
+                    Some(b) => {
+                        commands.entity(e).insert((*b, NoAutoAabb)).remove::<NoFrustumCulling>();
+                    }
+                    None => {
+                        commands.entity(e).insert(NoFrustumCulling).remove::<bevy::camera::primitives::Aabb>();
                     }
                 }
             }
@@ -469,7 +485,7 @@ pub fn feed(
                 commands.entity(e).despawn();
             }
         }
-        hand.pieces.insert(part, new);
+        hand.pieces.insert(part, new.into_iter().map(|(h, _)| h).collect());
         hand.sums.insert(part, sum);
         if let (Some(print), Some(h)) = (print, handles.meshes.get(part)) {
             hand.on_screen.insert(h.id(), print);
@@ -500,7 +516,7 @@ pub fn feed(
                 // (under a handle of its own, so the card holds the old mesh and the new pieces
                 // side by side until the switch: the most it grows by is one mesh)
                 let h = meshes.add(piece.mesh);
-                hand.arriving.entry(piece.part).or_default().push(h);
+                hand.arriving.entry(piece.part).or_default().push((h, piece.bounds));
                 if let Some(sum) = piece.last {
                     hand.ready.push((piece.part, sum, piece.print));
                 }
@@ -678,7 +694,7 @@ mod tests {
     fn one_piece(part: usize, x: f32, last: Option<u64>) -> Piece {
         let mut b = crate::meshkit::Builder::default();
         b.tri(Vec3::new(x, 0.0, 0.0), Vec3::new(x, 0.0, 0.1), Vec3::new(x + 0.1, 0.0, 0.0), [0.5, 0.5, 0.5, 1.0]);
-        Piece { part, how: How::Banked, mesh: crate::meshkit::into_mesh(b), bytes: 132, last, print: None }
+        Piece { part, how: How::Banked, mesh: crate::meshkit::into_mesh(b), bytes: 132, last, print: None, bounds: None }
     }
 
     #[test]
@@ -760,7 +776,7 @@ mod tests {
 
     #[test]
     fn a_year_whose_own_year_arrived_after_its_build_began_is_not_counted_built() {
-        let piece = || Piece { part: 0, how: How::InPlace(Handle::default()), mesh: Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::RENDER_WORLD), bytes: 120, last: Some(0), print: None };
+        let piece = || Piece { part: 0, how: How::InPlace(Handle::default()), mesh: Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::RENDER_WORLD), bytes: 120, last: Some(0), print: None, bounds: None };
         let mut hand = HandOver::new(Pace::Budget);
         // a year queued and let go (as `feed` does), then asked about with the run as it then is
         let mut out = |k: usize, built_from: u32, run: u32, latest: usize| {

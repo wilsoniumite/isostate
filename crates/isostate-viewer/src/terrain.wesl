@@ -1133,9 +1133,16 @@ fn heath(sp: Spot) -> vec3<f32> {
     // the height of the ground and not by the square it lies in
     let hh = sp.h + 0.08 * vnoise(sp.p.x * 1.9, sp.p.y * 1.9, 445);
     var base = mix(paint.heath.rgb, paint.heath_hill.rgb, smoothstep(0.32, 0.6, hh));
-    base = mix(base, paint.heath_mountain.rgb, smoothstep(0.9, 1.45, hh));
+    let mountain = smoothstep(0.9, 1.45, hh);
+    base = mix(base, paint.heath_mountain.rgb, mountain);
+    // Up on the mountains' bare moor the heather is short and thin and hardly flowers, and no
+    // gorse grows above the hills: their clumps go with the height, which in late summer stood in
+    // purple and green spots on the grey moor (Lexi 116, "Mountains get spots of green and purple
+    // during some season?").
+    let heather_up = 1.0 - 0.85 * smoothstep(0.6, 1.1, hh);
+    let gorse_up = 1.0 - smoothstep(0.45, 0.8, hh);
     // heather flowers in late summer, gorse in spring; brown in autumn and winter
-    let bloom = smoothstep(0.52, 0.6, sp.ph) * (1.0 - smoothstep(0.72, 0.8, sp.ph));
+    let bloom = smoothstep(0.52, 0.6, sp.ph) * (1.0 - smoothstep(0.72, 0.8, sp.ph)) * (1.0 - 0.9 * smoothstep(0.75, 1.2, hh));
     let flower = bell(sp.ph, 0.34, 0.09);
     // soft drifts where heather grows thicker, a few hundred metres across
     let drift = smoothstep(-0.2, 0.6, vnoise(sp.p.x * 6.0 + 4.1, sp.p.y * 6.0 + 2.3, 19));
@@ -1153,8 +1160,8 @@ fn heath(sp: Spot) -> vec3<f32> {
     let d = detail(34.0, sp.foot);
     let heather = spots(n, 0.433, nf, d, 0.18);
     let gorse = spots(-n, 0.58, nf, d, 0.1);
-    var c = mix(base, mix(paint.heather.rgb, paint.heather_bloom.rgb, bloom), heather * mix(0.4, 0.6, bloom));
-    c = mix(c, mix(paint.gorse.rgb, paint.gorse_flower.rgb, flower), gorse * mix(0.4, 0.7, flower));
+    var c = mix(base, mix(paint.heather.rgb, paint.heather_bloom.rgb, bloom), heather * mix(0.4, 0.6, bloom) * heather_up);
+    c = mix(c, mix(paint.gorse.rgb, paint.gorse_flower.rgb, flower), gorse * mix(0.4, 0.7, flower) * gorse_up);
     return c;
 }
 

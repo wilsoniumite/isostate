@@ -61,6 +61,7 @@ mod road_course;
 mod rulebook;
 mod sandbox;
 mod saves;
+mod season_hold;
 mod scatter;
 mod script;
 mod shots;
@@ -1539,6 +1540,8 @@ fn main() {
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     pace::plugin(&mut app, args.fps, !headless);
+    // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
+    app.add_plugins(season_hold::plugin);
     // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
     pace::in_turn(&mut app);
     app.add_systems(Update, tell_pace.after(advance_time));
@@ -2317,19 +2320,28 @@ fn tree_part_shown(part: TreePart, phase: f32, aside: bool) -> bool {
 /// season and the map view both bear on it, and when each of them set the
 /// trees' visibility for itself, the season put back the leaves a map view
 /// had hidden (and the conifers and bare limbs were never hidden at all).
-/// It runs every frame over a dozen entities and writes only what changes.
+/// And the distance: a piece of the trees with a box (a square of the
+/// island, `year::cut_squares`) that is all further from the camera than
+/// the trees fade out by is left out of the drawing (Lexi 110). It runs every
+/// frame over the trees' pieces, a few hundred, and writes only what changes.
 #[allow(clippy::type_complexity)]
 fn show_trees(
     clock: Res<SeasonClock>,
     sm: Option<Res<SeasonMats>>,
     ov: Res<overlay::MapOverlay>,
     debug: Res<GroundDebug>,
-    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
+    cams: Query<(&GlobalTransform, &Projection, &Camera), With<MainCam>>,
+    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, Option<&bevy::camera::primitives::Aabb>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
     // `--ground-debug` shows the ground alone
     let aside = ov.kind.is_some() || debug.0;
-    for (leaves, bare, own, mut vis) in &mut trees {
+    // where the main camera is, and how far from it the trees have all gone
+    let reach = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
+        Projection::Perspective(p) => Some((tf.translation(), tree_fade::gone_beyond(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
+        _ => None,
+    });
+    for (leaves, bare, own, aabb, mut vis) in &mut trees {
         let part = match (leaves, bare) {
             (Some(l), _) => TreePart::Leaves(l.0),
             (None, Some(b)) => TreePart::BareLimbs(b.0),
@@ -2337,7 +2349,8 @@ fn show_trees(
         };
         // (a real place's trees by its own year)
         let ph = own.map_or(ph, |o| o.0.island_phase(ph));
-        vis.set_if_neq(if tree_part_shown(part, ph, aside) { Visibility::Inherited } else { Visibility::Hidden });
+        let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
+        vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -2568,7 +2581,9 @@ fn camera_input(
             }
         }
     }
-    let kp = o.dist * 0.8 * dt;
+    // with Shift held the view walks `WALK_FAST` times as fast (Lexi 113)
+    let fast = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) { WALK_FAST } else { 1.0 };
+    let kp = o.dist * 0.8 * dt * fast;
     let mut mv = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) { mv += fwd; }
     if keys.pressed(KeyCode::KeyS) { mv -= fwd; }
@@ -2584,6 +2599,10 @@ fn camera_input(
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
     o.target.y += (view_level(&data.g, o.target, o.dist) - o.target.y) * (1.0 - (-3.0 * dt.max(1.0 / 30.0)).exp());
 }
+
+/// How many times as fast W, A, S and D walk the view with Shift held (Lexi 113: "Holding Shift
+/// while WASDing should be faster").
+const WALK_FAST: f32 = 3.0;
 
 /// Where the view is told to be dragged at no height (Lexi 56: "it jumps up and down depending on
 /// the terrain. It should be smoother when closer to the ground and disregard the height map

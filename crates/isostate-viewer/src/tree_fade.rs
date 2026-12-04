@@ -83,6 +83,20 @@ pub fn pixel_per_cell(fov: f32, height: f32) -> f32 {
     2.0 * (0.5 * fov).tan() / height.max(1.0)
 }
 
+/// How far from a camera of this vertical field of view (radians), on a picture this many pixels
+/// high, every tree has gone (`FADE_TO`): a tree further off is never drawn, in any pass.
+pub fn gone_beyond(fov: f32, height: f32) -> f32 {
+    FADE_TO / pixel_per_cell(fov, height)
+}
+
+/// Whether trees in a box are all too far from a camera at `at` to be drawn (`gone_beyond`
+/// `gone`): its nearest point is further off. So a square of the trees far off is left out of the
+/// drawing altogether (`show_trees`), not drawn and faded to nothing in every pass (Lexi 110).
+pub fn out_of_reach(at: Vec3, aabb: &bevy::camera::primitives::Aabb, gone: f32) -> bool {
+    let nearest = at.clamp(Vec3::from(aabb.min()), Vec3::from(aabb.max()));
+    nearest.distance_squared(at) > gone * gone
+}
+
 /// The trees' materials, so the camera's place can be given to them.
 #[derive(Resource, Clone)]
 pub struct TreeMats(pub Vec<Handle<TreeMaterial>>);
@@ -135,6 +149,24 @@ mod tests {
         assert!(from > 30.0 && from < 40.0 && to > 70.0 && to < 80.0, "{from} {to}");
         // a tree 0.05 across: three pixels where it begins to go, a pixel and a bit where it is gone
         assert!(0.05 / FADE_FROM > 2.5 && 0.05 / FADE_TO < 1.5);
+    }
+
+    #[test]
+    fn a_square_of_trees_is_left_out_only_where_all_of_it_is_past_where_the_trees_have_gone() {
+        let gone = gone_beyond(30f32.to_radians(), 1000.0);
+        assert!(gone > 70.0 && gone < 80.0, "{gone}");
+        // and there, by the shader's rule, not a pixel of a tree is drawn: the fade is whole and
+        // above the most the noise asks (`faded`: f > 0.04 + 0.92)
+        assert!(FADE_TO / pixel_per_cell(30f32.to_radians(), 1000.0) <= gone + 1e-3);
+        let square = |x0: f32| bevy::camera::primitives::Aabb::from_min_max(Vec3::new(x0, 0.0, 0.0), Vec3::new(x0 + 16.0, 0.2, 16.0));
+        let at = Vec3::new(0.0, 10.0, 8.0);
+        // the square under the camera, one whose near edge is just inside the reach, and one
+        // just past it
+        assert!(!out_of_reach(at, &square(-8.0), gone));
+        assert!(!out_of_reach(at, &square(gone - 2.0), gone));
+        assert!(out_of_reach(at, &square(gone + 1.0), gone));
+        // the height counts: from high up, nothing below is near
+        assert!(out_of_reach(Vec3::new(0.0, gone + 1.0, 8.0), &square(-8.0), gone));
     }
 
     #[test]

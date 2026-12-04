@@ -45,11 +45,13 @@ pub struct Showcase {
     fly: Option<(Orbit, Orbit, f32)>,
     /// everything with a name, and where it is (find.rs): set once the towns are placed
     pub found: Vec<Found>,
+    /// the card folded to its title (Lexi 118)
+    pub folded: bool,
 }
 
 impl Showcase {
     pub fn new(fair: Arc<Fair>, names: Vec<(Vec2, String)>, from: String) -> Showcase {
-        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None, found: Vec::new() }
+        Showcase { fair, names, from, labels: true, selected: None, season: 0.55, tour: None, fly: None, found: Vec::new(), folded: false }
     }
 }
 
@@ -475,6 +477,17 @@ struct ReloadButton;
 struct ButtonWords;
 #[derive(Component)]
 struct Said;
+/// The card's button in its top left that folds it to its title and opens it again (Lexi 118).
+#[derive(Component)]
+struct FoldButton;
+/// All of the card but its title, folded away with the button.
+#[derive(Component)]
+struct CardBody;
+
+/// The words on the labels' button: whether they show, and the key (Lexi 118).
+fn labels_words(on: bool) -> &'static str {
+    if on { "Labels: on (L)" } else { "Labels: off (L)" }
+}
 
 fn spawn_card(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>) {
     let f = &font.0;
@@ -491,42 +504,51 @@ fn spawn_card(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>) {
             border_radius: BorderRadius::all(Val::Px(16.0)),
             ..default()
         }))
-        .with_children(|c| {
-            c.spawn(text(f, "Showcase island", 22.0, INK));
-            c.spawn(text(f, &format!("Everything the game draws, and no game. The map is {}.", show.from), 12.5, MUTED));
-            c.spawn((text(f, "Season", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
-            c.spawn(Node { column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
-                for (name, phase) in [("Winter", 0.0), ("Spring", 0.27), ("Summer", 0.55), ("Autumn", 0.8)] {
-                    ui::small_button(row, f, name, SeasonButton(phase));
-                }
+        .with_children(|card| {
+            // the title, with the button in the top left that folds the card away to it (Lexi 118)
+            card.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }).with_children(|top| {
+                top.spawn((Node { width: Val::Px(26.0), height: Val::Px(26.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(13.0)), ..default() }, BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, FoldButton))
+                    .with_children(|b| {
+                        b.spawn((text(f, "\u{2212}", 16.0, INK), ButtonWords));
+                    });
+                top.spawn(text(f, "Showcase island", 22.0, INK));
             });
-            // the year as a bar, midwinter at each end: a press or a drag sets the season
-            c.spawn((
-                Node { height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() },
-                BackgroundColor(BTN),
-                Interaction::default(),
-                bevy::ui::RelativeCursorPosition::default(),
-                SeasonBar,
-            ))
-            .with_children(|bar| {
-                bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(55.0), top: Val::Px(-2.0), width: Val::Px(8.0), height: Val::Px(18.0), margin: UiRect::left(Val::Px(-4.0)), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() }, BackgroundColor(INK), SeasonKnob));
-            });
-            c.spawn((text(f, "Go to", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
-            c.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(5.0), row_gap: Val::Px(5.0), ..default() }).with_children(|row| {
-                for (i, (name, _, _)) in stops.iter().enumerate() {
-                    ui::small_button(row, f, name, GoTo(i));
-                }
-            });
-            c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(4.0)), ..default() }).with_children(|row| {
-                row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, LabelsButton)).with_children(|b| {
-                    b.spawn((text(f, "Labels: on", 13.0, INK), ButtonWords));
+            card.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(7.0), ..default() }, CardBody)).with_children(|c| {
+                c.spawn(text(f, &format!("Everything the game draws, and no game. The map is {}.", show.from), 12.5, MUTED));
+                c.spawn((text(f, "Season", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
+                c.spawn(Node { column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
+                    for (name, phase) in [("Winter", 0.0), ("Spring", 0.27), ("Summer", 0.55), ("Autumn", 0.8)] {
+                        ui::small_button(row, f, name, SeasonButton(phase));
+                    }
                 });
-                row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, TourButton)).with_children(|b| {
-                    b.spawn((text(f, "Tour", 13.0, INK), ButtonWords));
+                // the year as a bar, midwinter at each end: a press or a drag sets the season
+                c.spawn((
+                    Node { height: Val::Px(14.0), border_radius: BorderRadius::all(Val::Px(7.0)), ..default() },
+                    BackgroundColor(BTN),
+                    Interaction::default(),
+                    bevy::ui::RelativeCursorPosition::default(),
+                    SeasonBar,
+                ))
+                .with_children(|bar| {
+                    bar.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(55.0), top: Val::Px(-2.0), width: Val::Px(8.0), height: Val::Px(18.0), margin: UiRect::left(Val::Px(-4.0)), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() }, BackgroundColor(INK), SeasonKnob));
                 });
-                ui::small_button(row, f, "Read again (F5)", ReloadButton);
+                c.spawn((text(f, "Go to", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
+                c.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(5.0), row_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+                    for (i, (name, _, _)) in stops.iter().enumerate() {
+                        ui::small_button(row, f, name, GoTo(i));
+                    }
+                });
+                c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(4.0)), ..default() }).with_children(|row| {
+                    row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, LabelsButton)).with_children(|b| {
+                        b.spawn((text(f, labels_words(true), 13.0, INK), ButtonWords));
+                    });
+                    row.spawn((ui::button_node(10.0, 4.0), BackgroundColor(BTN), Interaction::default(), bevy::ui::FocusPolicy::Block, ui::Hoverable, TourButton)).with_children(|b| {
+                        b.spawn((text(f, "Tour", 13.0, INK), ButtonWords));
+                    });
+                    ui::small_button(row, f, "Read again (F5)", ReloadButton);
+                });
+                c.spawn((text(f, "Click a thing at the fair to see what it is. L shows and hides the labels.", 12.5, MUTED), Said));
             });
-            c.spawn((text(f, "Click a thing at the fair to see what it is. L shows and hides the labels.", 12.5, MUTED), Said));
         });
 }
 
@@ -540,8 +562,12 @@ fn card_clicks(
     labels: Query<&Interaction, (Changed<Interaction>, With<LabelsButton>)>,
     tours: Query<&Interaction, (Changed<Interaction>, With<TourButton>)>,
     reloads: Query<&Interaction, (Changed<Interaction>, With<ReloadButton>)>,
+    folds: Query<&Interaction, (Changed<Interaction>, With<FoldButton>)>,
     mut exit: MessageWriter<AppExit>,
 ) {
+    if folds.iter().any(|i| *i == Interaction::Pressed) {
+        show.folded = !show.folded;
+    }
     for (i, s) in &seasons {
         if *i == Interaction::Pressed {
             show.season = s.0;
@@ -690,12 +716,16 @@ fn picks(mut show: ResMut<Showcase>, mut picked: ResMut<crate::Picked>, mut last
     }
 }
 
-fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, mut last: Local<Option<(Option<(usize, usize)>, bool, bool)>>) {
-    let now = (show.selected, show.labels, show.tour.is_some());
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut words: Query<(&mut Text, &ChildOf), (With<ButtonWords>, Without<Said>)>, labels: Query<(), With<LabelsButton>>, tours: Query<(), With<TourButton>>, folds: Query<(), With<FoldButton>>, mut body: Query<&mut Node, With<CardBody>>, mut last: Local<Option<(Option<(usize, usize)>, bool, bool, bool)>>) {
+    let now = (show.selected, show.labels, show.tour.is_some(), show.folded);
     if *last == Some(now) {
         return;
     }
     *last = Some(now);
+    for mut n in &mut body {
+        n.display = if show.folded { Display::None } else { Display::Flex };
+    }
     for mut t in &mut said {
         t.0 = match show.selected {
             Some((b, s)) => {
@@ -707,7 +737,9 @@ fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut wo
     }
     for (mut t, parent) in &mut words {
         if labels.get(parent.parent()).is_ok() {
-            t.0 = if show.labels { "Labels: on".into() } else { "Labels: off".into() };
+            t.0 = labels_words(show.labels).into();
+        } else if folds.get(parent.parent()).is_ok() {
+            t.0 = if show.folded { "+".into() } else { "\u{2212}".into() };
         } else if tours.get(parent.parent()).is_ok() {
             t.0 = if show.tour.is_some() { "Stop the tour".into() } else { "Tour".into() };
         }

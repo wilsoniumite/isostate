@@ -270,6 +270,209 @@ pub fn road_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32
     }
 }
 
+/// A road carried over standing water where it cannot go round (the drowned
+/// mouth of a river, a creek, and on the new land a lake or a tideway): a
+/// long, low bridge of stone from one dry bank to the other (Lexi 117,
+/// "Bridges in water don't seem to grab an actual bridge model"). Where it
+/// runs and how high is found by the viewer (`network::causeways`), which a
+/// cart on it rides too: its roadway is level, at `top`, the whole way. It
+/// may bend where the road does, at a mitre.
+#[derive(Clone, Debug)]
+pub struct WaterBridge {
+    /// the line it runs along on the map (x, z), from one end to the other: a little onto the dry
+    /// ground at each, and straight between two points
+    pub path: Vec<Vec2>,
+    /// the height of its roadway
+    pub top: f32,
+    /// the height of the water under it
+    pub level: f32,
+    /// a main road, which is wider, rather than a lane
+    pub main: bool,
+    /// how much of it to draw: from far off its faces and arches, the arches
+    /// in three flat lengths; nearer its parapets and the cutwaters of its piers
+    pub detail: Detail,
+}
+
+/// How long each bay of a bridge over water is, pier to pier, near enough
+/// (`WaterBridge::arches` makes them even), and the length of solid stone at
+/// each end, where it stands on the bank.
+pub const WATER_BAY: f32 = 0.05;
+pub const WATER_ABUTMENT: f32 = 0.012;
+/// The least length a bridge over water is cut into where its line bends (`WaterBridge::lengths`).
+const SLIVER: f32 = 0.0015;
+
+impl WaterBridge {
+    /// How long it is, end to end along its line.
+    pub fn length(&self) -> f32 {
+        self.path.windows(2).map(|w| w[0].distance(w[1])).sum()
+    }
+
+    /// How wide it is over its parapets: the width the road's causeway had.
+    pub fn width(&self) -> f32 {
+        if self.main { 0.046 } else { 0.034 }
+    }
+
+    /// How many arches carry it between its two ends: one to a bay, and none
+    /// where it is too short for one, a solid length of stone.
+    pub fn arches(&self) -> usize {
+        let open = self.length() - 2.0 * WATER_ABUTMENT;
+        if open < 0.6 * WATER_BAY { 0 } else { (open / WATER_BAY).round().max(1.0) as usize }
+    }
+
+    /// How long each bay is, pier to pier.
+    fn bay(&self) -> f32 {
+        (self.length() - 2.0 * WATER_ABUTMENT) / self.arches().max(1) as f32
+    }
+
+    /// The bridge in lengths along it, each as how far along its line it
+    /// starts and ends, the height of its underside at either end, and
+    /// whether it is the underside of an arch: an abutment at each end, then
+    /// for each arch half a pier, the arch, and half a pier. Each is cut
+    /// again where the line bends, so that every length is straight.
+    fn lengths(&self) -> Vec<(f32, f32, f32, f32, bool)> {
+        let (len, arches) = (self.length(), self.arches());
+        let foot = self.level - 0.02;
+        let mut out = Vec::new();
+        if arches == 0 {
+            out.push((0.0, foot, len, foot, false));
+        } else {
+            let spring = self.level - 0.003;
+            let rise = (self.top - 0.005 - spring).max(0.004);
+            let arc = if self.detail == Detail::Far { ARC_FAR } else { ARC };
+            let bay = self.bay();
+            let reach = 0.4 * bay;
+            out.push((0.0, foot, WATER_ABUTMENT, foot, false));
+            for a in 0..arches {
+                let mid = WATER_ABUTMENT + (a as f32 + 0.5) * bay;
+                out.push((mid - 0.5 * bay, foot, mid - reach, foot, false));
+                for k in 0..arc {
+                    let (u0, u1) = (k as f32 / arc as f32 * std::f32::consts::PI, (k + 1) as f32 / arc as f32 * std::f32::consts::PI);
+                    out.push((mid - reach * u0.cos(), spring + rise * u0.sin(), mid - reach * u1.cos(), spring + rise * u1.sin(), true));
+                }
+                out.push((mid + reach, foot, mid + 0.5 * bay, foot, false));
+            }
+            out.push((len - WATER_ABUTMENT, foot, len, foot, false));
+        }
+        // cut where the line bends, but for a bend just beside a joint already, which would leave a
+        // sliver finer than the game draws (the length crosses the bend by a hair, and is straight)
+        let bends: Vec<f32> = self.path.windows(2).scan(0.0, |s, w| { *s += w[0].distance(w[1]); Some(*s) }).collect();
+        let mut cut = Vec::new();
+        for (s0, l0, s1, l1, arch) in out {
+            let mut from = (s0, l0);
+            for &b in bends.iter().filter(|&&b| b > s0 + SLIVER && b < s1 - SLIVER) {
+                let l = l0 + (l1 - l0) * (b - s0) / (s1 - s0);
+                cut.push((from.0, from.1, b, l, arch));
+                from = (b, l);
+            }
+            cut.push((from.0, from.1, s1, l1, arch));
+        }
+        cut
+    }
+
+    /// A point of the bridge: `s` along its line from its start, `out` to its left (its side's
+    /// mitre where the line bends, so that the faces of two straight lengths meet), at a height.
+    fn at(&self, s: f32, out: f32, y: f32) -> Vec3 {
+        let p = &self.path;
+        let normal = |i: usize| {
+            let d = (p[i + 1] - p[i]).normalize_or(Vec2::X);
+            Vec2::new(-d.y, d.x)
+        };
+        // the side at a point of the line: the mitre of the two lengths that meet there
+        let mitre = |i: usize| {
+            if i == 0 {
+                return normal(0);
+            }
+            if i + 1 == p.len() {
+                return normal(i - 1);
+            }
+            let (n0, n1) = (normal(i - 1), normal(i));
+            (n0 + n1) / (1.0 + n0.dot(n1)).max(0.2)
+        };
+        let mut s = s;
+        for i in 0..p.len() - 1 {
+            let l = p[i].distance(p[i + 1]);
+            if s <= l + 1e-6 || i + 2 == p.len() {
+                let u = if l > 1e-9 { (s / l).clamp(0.0, 1.0) } else { 0.0 };
+                let q = (p[i] + mitre(i) * out).lerp(p[i + 1] + mitre(i + 1) * out, u);
+                return Vec3::new(q.x, y, q.y);
+            }
+            s -= l;
+        }
+        Vec3::new(p[0].x, y, p[0].y)
+    }
+}
+
+/// A bridge over standing water (`WaterBridge`): a level roadway between low
+/// parapets on a row of low arches, open from face to face so that the water
+/// shows through, on piers with a cutwater on each face; solid stone at each
+/// end, where it meets the bank. In the causeway's own stone, a little darker
+/// than a river bridge's.
+pub fn water_bridge(solid: &mut MeshBuf, b: &WaterBridge, pal: &Palette) {
+    let len = b.length();
+    if b.path.len() < 2 || len < 1e-4 {
+        return;
+    }
+    let at = |s: f32, out: f32, y: f32| b.at(s, out, y);
+    let stone = *pal.bridges.causeway;
+    let under = *pal.bridges.arch_shadow;
+    let roadway = if b.main { *pal.ground.road_gravel } else { *pal.ground.lane_dust };
+    let far = b.detail == Detail::Far;
+    let (edge, top) = (b.width() * 0.5, b.top);
+    let inner = if far { edge } else { edge - PARAPET.1 };
+    let crest = if far { top } else { top + PARAPET.0 };
+    // the roadway, level from end to end, and the parapets' tops and inner sides, a straight length at a time
+    let mut ends = vec![0.0];
+    ends.extend(b.path.windows(2).scan(0.0, |s, w| { *s += w[0].distance(w[1]); Some(*s) }));
+    for w in ends.windows(2) {
+        let (s0, s1) = (w[0], w[1]);
+        if s1 - s0 < 1e-6 {
+            continue;
+        }
+        solid.quad(at(s0, inner, top), at(s1, inner, top), at(s1, -inner, top), at(s0, -inner, top), roadway);
+        if !far {
+            solid.quad(at(s0, inner, crest), at(s0, edge, crest), at(s1, edge, crest), at(s1, inner, crest), shade(stone, 1.06));
+            solid.quad(at(s0, -edge, crest), at(s0, -inner, crest), at(s1, -inner, crest), at(s1, -edge, crest), shade(stone, 1.06));
+            solid.quad(at(s1, inner, top), at(s0, inner, top), at(s0, inner, crest), at(s1, inner, crest), shade(stone, 0.94));
+            solid.quad(at(s0, -inner, top), at(s1, -inner, top), at(s1, -inner, crest), at(s0, -inner, crest), stone);
+        }
+    }
+    // each face from the underside to the top of the parapet, length by length, and the underside of each arch
+    for &(s0, low0, s1, low1, arch) in &b.lengths() {
+        solid.quad(at(s0, edge, low0), at(s1, edge, low1), at(s1, edge, crest), at(s0, edge, crest), stone);
+        solid.quad(at(s1, -edge, low1), at(s0, -edge, low0), at(s0, -edge, crest), at(s1, -edge, crest), shade(stone, 0.9));
+        if arch {
+            solid.quad(at(s0, edge, low0), at(s0, -edge, low0), at(s1, -edge, low1), at(s1, edge, low1), under);
+        }
+    }
+    // the two ends, from below the water to the roadway, and the parapets' ends over it
+    let foot = b.level - 0.02;
+    solid.quad(at(0.0, -edge, foot), at(0.0, edge, foot), at(0.0, edge, top), at(0.0, -edge, top), shade(stone, 0.88));
+    solid.quad(at(len, edge, foot), at(len, -edge, foot), at(len, -edge, top), at(len, edge, top), shade(stone, 0.88));
+    if !far {
+        for (o, i) in [(edge, inner), (-inner, -edge)] {
+            solid.quad(at(0.0, i, top), at(0.0, o, top), at(0.0, o, crest), at(0.0, i, crest), shade(stone, 0.88));
+            solid.quad(at(len, o, top), at(len, i, top), at(len, i, crest), at(len, o, crest), shade(stone, 0.88));
+        }
+    }
+    // a cutwater on each face of every pier: a wedge of stone with a sloping top
+    let arches = b.arches();
+    if far || arches < 2 {
+        return;
+    }
+    let bay = b.bay();
+    let (nose, w) = (if b.main { 0.008 } else { 0.006 }, 0.085 * bay);
+    let cap = b.level + 0.5 * (top - 0.005 - b.level);
+    for a in 1..arches {
+        let s = WATER_ABUTMENT + a as f32 * bay;
+        for k in [-1.0f32, 1.0] {
+            let (l, r, tip) = (if k > 0.0 { s - w } else { s + w }, if k > 0.0 { s + w } else { s - w }, k * (edge + nose));
+            solid.quad(at(l, k * edge, foot), at(s, tip, foot), at(s, tip, cap), at(l, k * edge, cap + 0.004), stone);
+            solid.quad(at(s, tip, foot), at(r, k * edge, foot), at(r, k * edge, cap + 0.004), at(s, tip, cap), shade(stone, 0.92));
+            solid.tri(at(l, k * edge, cap + 0.004), at(s, tip, cap), at(r, k * edge, cap + 0.004), shade(stone, 1.05));
+        }
+    }
+}
+
 /// Where a road with no bridge meets a river: a ford, or the landings of a
 /// ferry where the river is too wide to ford.
 #[derive(Clone, Copy, Debug)]
@@ -382,6 +585,116 @@ mod tests {
             let (e0, e1, e2) = (edge(p[0], p[1]), edge(p[1], p[2]), edge(p[2], p[0]));
             (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) || (e0 <= 0.0 && e1 <= 0.0 && e2 <= 0.0)
         })
+    }
+
+    fn over_water(len: f32, main: bool, detail: Detail) -> (WaterBridge, MeshBuf) {
+        let b = WaterBridge { path: vec![Vec2::new(1.0, 2.0), Vec2::new(1.0 + 0.4 * len, 2.0), Vec2::new(1.0 + len, 2.0)], top: 0.016, level: 0.0, main, detail };
+        let mut m = MeshBuf::default();
+        water_bridge(&mut m, &b, &Palette::standard());
+        assert!(m.is_sound());
+        (b, m)
+    }
+
+    /// Lexi 117: a road over standing water goes on a bridge, its arches open over the water
+    /// and its piers and ends of stone, its roadway level at the height a cart rides it, and
+    /// every face looking out.
+    #[test]
+    fn a_bridge_over_water_stands_on_open_arches_with_a_level_roadway() {
+        let pal = Palette::standard();
+        for detail in [Detail::Far, Detail::Play, Detail::Near] {
+            for main in [false, true] {
+                for len in [0.03, 0.08, 0.3, 1.4] {
+                    let (b, m) = over_water(len, main, detail);
+                    let z = 2.0 + b.width() * 0.5;
+                    let arches = b.arches();
+                    assert_eq!(arches == 0, len < 0.06, "{len}");
+                    let bay = (len - 2.0 * WATER_ABUTMENT) / arches.max(1) as f32;
+                    for a in 0..arches {
+                        // the middle of each arch, a little above the water, is open; the crown over it is stone
+                        let mid = 1.0 + WATER_ABUTMENT + (a as f32 + 0.5) * bay;
+                        assert!(!face_covers(&m, z, mid, 0.004), "an arch of a bridge {len} long is filled in");
+                        assert!(face_covers(&m, z, mid, 0.013), "no crown over an arch of a bridge {len} long");
+                        // and so is each pier, and each end
+                        let pier = 1.0 + WATER_ABUTMENT + a as f32 * bay;
+                        assert!(face_covers(&m, z, pier + 0.001, 0.004), "no pier at {pier}");
+                    }
+                    assert!(face_covers(&m, z, 1.0 + len - 0.002, 0.004));
+                    // the roadway is level at the top the cart rides, from end to end
+                    let road = if main { *pal.ground.road_gravel } else { *pal.ground.lane_dust };
+                    let ys: Vec<f32> = m.pos.iter().zip(&m.col).filter(|(_, c)| **c == road).map(|(p, _)| p[1]).collect();
+                    assert!(!ys.is_empty() && ys.iter().all(|y| (y - 0.016).abs() < 1e-6));
+                    let (lo, hi) = m.bounds().unwrap();
+                    assert!((lo.x - 1.0).abs() < 1e-5 && (hi.x - 1.0 - len).abs() < 1e-5);
+                    assert!(hi.y <= 0.016 + PARAPET.0 + 1e-5);
+                    // every face looks outward
+                    for t in m.idx.chunks(3) {
+                        let (p, n) = (Vec3::from_array(m.pos[t[0] as usize]), Vec3::from_array(m.nrm[t[0] as usize]));
+                        let col = m.col[t[0] as usize];
+                        assert!((n.length() - 1.0).abs() < 1e-4);
+                        if col == road {
+                            assert!(n.y > 0.99);
+                        } else if col == *pal.bridges.arch_shadow {
+                            assert!(n.y < 0.0, "the underside of an arch looks {n}");
+                        } else if (p.z - 2.0).abs() > b.width() * 0.5 - 1e-5 && n.z.abs() > 0.5 {
+                            assert!(n.z * (p.z - 2.0) > 0.0, "a face looks inward at {p}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where the road bends over the water the bridge bends with it, its roadway whole round the
+    /// corner (to the outer corner of its mitre) and its faces looking out on each length, and its
+    /// arches go on round the bend.
+    #[test]
+    fn a_bridge_over_water_bends_with_its_road() {
+        let pal = Palette::standard();
+        let path = vec![Vec2::new(0.0, 0.0), Vec2::new(0.2, 0.0), Vec2::new(0.3, 0.1), Vec2::new(0.3, 0.3)];
+        for detail in [Detail::Far, Detail::Play] {
+            let b = WaterBridge { path: path.clone(), top: 0.016, level: 0.0, main: true, detail };
+            let mut m = MeshBuf::default();
+            water_bridge(&mut m, &b, &pal);
+            assert!(m.is_sound());
+            assert!((b.length() - (0.2 + 0.02f32.sqrt() + 0.2)).abs() < 1e-5);
+            assert_eq!(b.arches(), 10);
+            let road = *pal.ground.road_gravel;
+            let tris: Vec<[Vec3; 3]> = m.idx.chunks(3).filter(|t| m.col[t[0] as usize] == road).map(|t| [0, 1, 2].map(|k| Vec3::from_array(m.pos[t[k] as usize]))).collect();
+            let covered = |x: f32, z: f32| tris.iter().any(|t| {
+                let e = |a: Vec3, c: Vec3| (c.x - a.x) * (z - a.z) - (c.z - a.z) * (x - a.x);
+                let (e0, e1, e2) = (e(t[0], t[1]), e(t[1], t[2]), e(t[2], t[0]));
+                (e0 >= -1e-7 && e1 >= -1e-7 && e2 >= -1e-7) || (e0 <= 1e-7 && e1 <= 1e-7 && e2 <= 1e-7)
+            });
+            // along the middle line, and out to the edge of the roadway at either side of each bend
+            let mut s = 0.0;
+            while s < b.length() {
+                let p = b.at(s, 0.0, 0.0);
+                assert!(covered(p.x, p.z), "no roadway at {s} along");
+                for out in [-0.9, 0.9] {
+                    let q = b.at(s, out * (b.width() * 0.5 - PARAPET.1), 0.0);
+                    assert!(covered(q.x, q.z), "no roadway at {s} along, {out} across");
+                }
+                s += 0.0037;
+            }
+            // each face looks away from the middle line of its own length
+            for t in m.idx.chunks(3) {
+                let (p, n) = (Vec3::from_array(m.pos[t[0] as usize]), Vec3::from_array(m.nrm[t[0] as usize]));
+                if n.y.abs() > 0.3 || m.col[t[0] as usize] == *pal.bridges.arch_shadow {
+                    continue;
+                }
+                let c = Vec3::from_array(m.pos[t[1] as usize]).lerp(Vec3::from_array(m.pos[t[2] as usize]), 0.5).lerp(p, 1.0 / 3.0);
+                // the nearest point of the line to the face's middle
+                let near = path.windows(2).map(|w| {
+                    let (a, d) = (w[0], w[1] - w[0]);
+                    let u = ((Vec2::new(c.x, c.z) - a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+                    a + d * u
+                }).min_by(|x, y| x.distance(Vec2::new(c.x, c.z)).total_cmp(&y.distance(Vec2::new(c.x, c.z)))).unwrap();
+                let away = Vec2::new(c.x, c.z) - near;
+                if away.length() > b.width() * 0.5 - 1e-4 && away.length() < b.width() * 0.5 + 1e-4 {
+                    assert!(Vec2::new(n.x, n.z).dot(away) > 0.0, "a face looks inward at {c}");
+                }
+            }
+        }
     }
 
     #[test]
