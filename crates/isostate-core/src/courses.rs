@@ -424,8 +424,13 @@ fn resistance(ground: u8, worn: bool, lift: u8) -> f32 {
     }
 }
 
-/// Marks the squares a course's straight lengths pass over as worn, read
-/// every eighth of a square (`ways.carters`).
+/// How far from a kept course's line a spot is on it, in cells: half a
+/// square, so that a square is worn where its middle lies no further from
+/// the line than from its own edge (`ways.carters`).
+const ON_WAY: f32 = 0.5 / FINE as f32;
+
+/// Marks as worn the squares whose middles lie on a course's straight
+/// lengths (within `ON_WAY`; `ways.carters`).
 fn wear_course(b: &mut CourseBook, w: usize, h: usize, pts: &[[u16; 2]]) {
     let (fw, fh) = (w * FINE, h * FINE);
     if b.worn_sq.len() != fw * fh {
@@ -434,12 +439,15 @@ fn wear_course(b: &mut CourseBook, w: usize, h: usize, pts: &[[u16; 2]]) {
     let f = FINE as f32;
     for pair in pts.windows(2) {
         let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
-        let k = (((q.0 - p.0).hypot(q.1 - p.1) * f * 8.0).ceil() as usize).max(1);
-        for s in 0..=k {
-            let t = s as f32 / k as f32;
-            let (x, y) = ((p.0 + (q.0 - p.0) * t) * f, (p.1 + (q.1 - p.1) * t) * f);
-            let (sx, sy) = ((x.max(0.0) as usize).min(fw - 1), (y.max(0.0) as usize).min(fh - 1));
-            b.worn_sq[sy * fw + sx] = true;
+        let seg = [p.0, p.1, q.0, q.1];
+        let (x0, x1) = (((p.0.min(q.0) * f) as usize).saturating_sub(1), (((p.0.max(q.0) * f) as usize) + 1).min(fw - 1));
+        let (y0, y1) = (((p.1.min(q.1) * f) as usize).saturating_sub(1), (((p.1.max(q.1) * f) as usize) + 1).min(fh - 1));
+        for sy in y0..=y1 {
+            for sx in x0..=x1 {
+                if seg_dist((sx as f32 + 0.5) / f, (sy as f32 + 0.5) / f, &seg) <= ON_WAY {
+                    b.worn_sq[sy * fw + sx] = true;
+                }
+            }
         }
     }
 }
@@ -498,8 +506,13 @@ struct Field {
 
 /// The box as the carter's way prices it (`ways.carters`).
 struct Carter {
-    /// each square's rolling resistance against a worn way's (`resistance`)
+    /// each square's rolling resistance against a worn way's (`resistance`),
+    /// and the same as though no way were worn there
     rr: Vec<f32>,
+    open: Vec<f32>,
+    /// the kept courses' straight lengths about the box, in cells: a spot
+    /// within `ON_WAY` of one is on a worn way (the straight lines read it so)
+    segs: Vec<[f32; 4]>,
     /// a town's ground that is neither of the link's own cells, for each cell of length
     town: Vec<f32>,
     /// the ground's metres on the lattice of half squares over the box, `2 nx + 1`
@@ -553,10 +566,13 @@ impl Field {
             let fw = w * FINE;
             let worn = |sx: usize, sy: usize| st.wc.worn_sq.get(sy * fw + sx).copied().unwrap_or(false);
             let mut rr = vec![0.0f32; n];
+            let mut open = vec![0.0f32; n];
             let mut tw = vec![0.0f32; n];
             for i in 0..n {
                 let (sx, sy) = ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
-                rr[i] = resistance(ground_at(&st.wc, w, sx, sy), worn(sx, sy), lift);
+                let g = ground_at(&st.wc, w, sx, sy);
+                rr[i] = resistance(g, worn(sx, sy), lift);
+                open[i] = resistance(g, false, lift);
                 let c = (sy / FINE) * w + sx / FINE;
                 if !own.contains(&c) && town[c] {
                     tw[i] = TOWN;
@@ -569,7 +585,29 @@ impl Field {
             };
             for e in [sq(a), sq(b)].into_iter().flatten() {
                 rr[e] = rr[e].min(FERRY);
+                open[e] = open[e].min(FERRY);
             }
+            // the kept courses' straight lengths near the box: last year's end's (`near`)
+            // and those found since
+            let (lo, hi) = ((x0 as f32 / f - ON_WAY, y0 as f32 / f - ON_WAY), ((x1 + 1) as f32 / f + ON_WAY, (y1 + 1) as f32 / f + ON_WAY));
+            let meets = |s: &[f32; 4]| s[0].max(s[2]) >= lo.0 && s[0].min(s[2]) <= hi.0 && s[1].max(s[3]) >= lo.1 && s[1].min(s[3]) <= hi.1;
+            let mut segs: Vec<[f32; 4]> = Vec::new();
+            for cy in (y0 as usize / FINE)..=(y1 as usize / FINE) {
+                for cx in (x0 as usize / FINE)..=(x1 as usize / FINE) {
+                    segs.extend(st.wc.near.get(cy * w + cx).into_iter().flatten().filter(|s| meets(s)));
+                }
+            }
+            for l in &st.wc.new_courses {
+                for pair in st.wc.courses[l].pts.windows(2) {
+                    let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+                    let s = [p.0, p.1, q.0, q.1];
+                    if meets(&s) {
+                        segs.push(s);
+                    }
+                }
+            }
+            segs.sort_by(|x, y| x.iter().zip(y).fold(std::cmp::Ordering::Equal, |o, (a, b)| o.then(a.total_cmp(b))));
+            segs.dedup();
             let lf = st.world.landform.as_deref().expect("the new land");
             let l = OnLand { lf, w, h };
             let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
@@ -583,7 +621,7 @@ impl Field {
                     };
                 }
             }
-            Carter { rr, town: tw, h2, lane: kind == LANE, lift }
+            Carter { rr, open, segs, town: tw, h2, lane: kind == LANE, lift }
         });
         Field { x0, y0, x1, y1, nx, ny, ground, dear, river, rise, steep, ruling, carter }
     }
@@ -628,18 +666,25 @@ impl Field {
             // the carter's way: the same samples, each piece paying its length at the
             // resistance of the squares at its two ends, and its climb read on the line
             let l = on.expect("the carter's way reads the ground on the line");
-            let (mut prev, mut h, mut total) = (self.square(p)?, crossings::metres_at(l, p.0, p.1), 0.0f32);
+            // a spot's resistance: its square's, and a worn way's where it lies on a kept course
+            let r_at = |v: usize, x: f32, y: f32| {
+                let r = cw.open[v];
+                if r == R_OPEN / R_WAY && cw.segs.iter().any(|s| seg_dist(x, y, s) <= ON_WAY) { 1.0 } else { r }
+            };
+            let first = self.square(p)?;
+            let (mut prev, mut rp, mut h, mut total) = (first, r_at(first, p.0, p.1), crossings::metres_at(l, p.0, p.1), 0.0f32);
             for s in 1..=k {
                 let t = s as f32 / k as f32;
                 let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
                 let v = self.square((x, y))?;
-                let r = 0.5 * (cw.rr[prev] + cw.rr[v]);
+                let rv = r_at(v, x, y);
+                let r = 0.5 * (rp + rv);
                 if !r.is_finite() {
                     return None;
                 }
                 let m = crossings::metres_at(l, x, y);
                 total += len * (r + 0.5 * (cw.town[prev] + cw.town[v])) + self.climb(cw, m - h, len)?;
-                (prev, h) = (v, m);
+                (prev, rp, h) = (v, rv, m);
             }
             return Some(total);
         }
@@ -1655,7 +1700,7 @@ mod tests {
         let r: Vec<f32> = (0..nx * ny).map(|i| rr(fd.x0 + (i % nx) as isize, fd.y0 + (i / nx) as isize)).collect();
         let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
         let h2 = (0..hx * hy).map(|k| crossings::metres_at(l, (fd.x0 as f32 + 0.5 * (k % hx) as f32) / f, (fd.y0 as f32 + 0.5 * (k / hx) as f32) / f)).collect();
-        fd.carter = Some(Carter { rr: r, town: vec![0.0; nx * ny], h2, lane: true, lift: 0 });
+        fd.carter = Some(Carter { open: r.clone(), rr: r, segs: Vec::new(), town: vec![0.0; nx * ny], h2, lane: true, lift: 0 });
         fd
     }
 
