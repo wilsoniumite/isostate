@@ -19,6 +19,8 @@
 //!   its geology after the wear;
 //! - `profile-NN.png`: the longest river's long profile up its main stem, with the rock under it;
 //! - `basin-NN.png`: the largest closed basin with its salt lake;
+//! - `ranges-NN.png`: a range the last era raised beside one raised 3 to 6
+//!   eras before, and their rock (deep time A shows the old one worn down);
 //! - `geology-worn-NN.png`: the geological map drawn again from the wear;
 //!
 //! and `planets.png`, every seed on one sheet. Other options:
@@ -32,6 +34,7 @@
 //! - `--knob-sheet`: `knobs-wear.png`, the wear's three knobs at low, default
 //!   and high on the first seed, each frame the largest continent worn (the
 //!   river load's as its rock, since it moves the alluvium, not the heights);
+//!   with `--only KEY,KEY`, those knobs instead (`knobs-KEY-KEY.png`);
 //! - `--knob-sheet-ice`: `knobs-ice.png`, the ice's three knobs likewise, each
 //!   frame 160 km about the default's largest fjord;
 //! - `--knob-sheet-wander`: `knobs-wander.png`, the rivers' wander at low,
@@ -684,7 +687,7 @@ fn main() {
         return;
     }
     if has("--knob-sheet") {
-        knob_sheet(&s, seeds[0], out.as_ref().expect("--out"));
+        knob_sheet(&s, seeds[0], out.as_ref().expect("--out"), opt("--only"));
         return;
     }
     if has("--knob-sheet-wander") {
@@ -806,6 +809,15 @@ fn main() {
                 let up = upstream_km(&w);
                 let path = longest_river(&w, &up);
                 profile(&p, &w, &path).save(&o.join(format!("profile-{tag}.png"))).unwrap();
+            }
+            if want("ranges") {
+                if let Some((mid, span, ago)) = young_beside_old(&p) {
+                    let a = area_about(mid, span, span, rk);
+                    let km = span / 700.0;
+                    let relief = area_map(&p, &w, &a, km, Show::Worn, 1.0);
+                    let geo = area_map(&p, &w, &a, km, Show::Geology, 1.0);
+                    side_by_side(&relief, &format!("seed {seed}: the last era's range beside one {ago} eras older, {span:.0} km across"), &geo, "its rock").save(&o.join(format!("ranges-{tag}.png"))).unwrap();
+                }
             }
             if want("basin") {
                 if let Some((mid, reach, a_km2)) = closed_basin(&w) {
@@ -1099,6 +1111,42 @@ fn area_map(p: &Planet, w: &Worn, a: &Area, km_px: f64, show: Show, river_q: f32
     };
     let kp = |_y: usize| km_px;
     draw(p, w, wpx, hpx, &kp, &at, &to_px, show, river_q, 20.0)
+}
+
+/// A range the last era's collisions raised (3 km of crust added or more)
+/// nearest to one raised 3 to 6 eras before and not since, at least 60 km
+/// apart: the middle between them, a span that holds both, km, and how many
+/// eras older the old one is.
+fn young_beside_old(p: &Planet) -> Option<(V3, f64, usize)> {
+    let g = &p.grid;
+    let e = p.eras();
+    let last = |c: usize| (0..e).rev().find(|&k| { let r = p.past_of(c)[k]; r.what == isostate_globe::What::Collision && r.gain_qkm as f64 / 4.0 >= 3.0 });
+    let (mut young, mut old) = (Vec::new(), Vec::new());
+    for c in 0..g.cells() {
+        if !p.is_land(c) {
+            continue;
+        }
+        match last(c) {
+            Some(k) if k + 1 == e => young.push(c),
+            Some(k) if (3..=6).contains(&(e - 1 - k)) => old.push((c, e - 1 - k)),
+            _ => {}
+        }
+    }
+    let sy = (young.len() / 1500).max(1);
+    let so = (old.len() / 1500).max(1);
+    let mut best: Option<(f64, usize, usize, usize)> = None;
+    for &y in young.iter().step_by(sy) {
+        for &(o, ago) in old.iter().step_by(so) {
+            let d = angle(g.centre(y), g.centre(o)) * g.radius_km;
+            if d >= 60.0 && best.is_none_or(|b| d < b.0) {
+                best = Some((d, y, o, ago));
+            }
+        }
+    }
+    best.map(|(d, y, o, ago)| {
+        let (a, b) = (g.centre(y), g.centre(o));
+        (unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]), (2.4 * d).clamp(160.0, 420.0), ago)
+    })
 }
 
 /// The largest landmass of the plates' grid: its middle and how far its land reaches from it, km.
@@ -1410,8 +1458,9 @@ fn knob_ends(base: &Settings, seeds: &[u64], only: Option<String>) {
 }
 
 /// The wear's knobs at low, default and high: the largest continent worn.
-fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path) {
-    let keys = ["wear", "uplift", "load"];
+fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path, only: Option<String>) {
+    let named: Vec<String> = only.as_deref().map_or(Vec::new(), |l| l.split(',').map(String::from).collect());
+    let keys: Vec<&str> = if named.is_empty() { vec!["wear", "uplift", "load"] } else { named.iter().map(|k| k.as_str()).collect() };
     let fw = 520usize;
     let mut img = Image::new(fw * 3 + 20, (fw + 30) * keys.len() + 10, [255, 255, 255]);
     let p0 = make(seed, base);
@@ -1433,7 +1482,8 @@ fn knob_sheet(base: &Settings, seed: u64, out: &std::path::Path) {
             img.blit(&frame, x, y + 30);
         }
     }
-    img.save(&out.join("knobs-wear.png")).unwrap();
+    let name = if named.is_empty() { "knobs-wear.png".to_string() } else { format!("knobs-{}.png", keys.join("-")) };
+    img.save(&out.join(name)).unwrap();
 }
 
 /// The ice's three knobs at low, default and high, each frame 160 km about

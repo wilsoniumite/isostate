@@ -11,8 +11,11 @@
 //! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
 //! that wear, the ice flowing and carving and the sea falling and rising (`ice`);
 //! stage 4c rivers that wander among their ways down, the ice read at 500 m,
-//! and one climate run on the land as it stands through every phase.
-//! It depends on no crate of ours,
+//! and one climate run on the land as it stands through every phase; deep
+//! time's part A the rivers wearing every era of the plates, the crust
+//! rebounding as it is unloaded, so that the land's shape has a history (`deep`);
+//! stage 5a the played area laid flat on the core's grid, as plain data the
+//! core can take in (`flat`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -26,6 +29,8 @@
 
 pub mod area;
 pub mod climate;
+pub mod deep;
+pub mod flat;
 pub mod grid;
 pub mod ice;
 pub mod knobs;
@@ -132,6 +137,8 @@ pub struct Settings {
     pub wear: Wear,
     /// The ice's settings (`ice::Ice`, stage 4b), read by `wear::wear`.
     pub ice: Ice,
+    /// Deep time (`deep::Deep`, part A): the rivers wear every era.
+    pub deep: deep::Deep,
 }
 
 impl Default for Settings {
@@ -168,6 +175,7 @@ impl Default for Settings {
             rock: Strata::default(),
             wear: Wear::default(),
             ice: Ice::default(),
+            deep: deep::Deep::default(),
         }
     }
 }
@@ -324,6 +332,30 @@ impl Settings {
             "ice.channel" => ice.channel,
             "ice.wave_base_m" => ice.wave_base_m,
             "ice.one_climate" => ice.one_climate,
+            "deep.on" => deep.on,
+            "deep.time" => deep.time,
+            "deep.stretches" => deep.stretches,
+            "deep.steps" => deep.steps,
+            "deep.soft" => deep.soft,
+            "deep.rebound" => deep.rebound,
+            "deep.flex_km" => deep.flex_km,
+            "deep.flex_sea_km" => deep.flex_sea_km,
+            "deep.shelf_km" => deep.shelf_km,
+            "deep.shelf_top_m" => deep.shelf_top_m,
+            "deep.pit_m" => deep.pit_m,
+            "deep.leave_fine" => deep.leave_fine,
+            "deep.fine_rebound" => deep.fine_rebound,
+            "deep.one_climate" => deep.one_climate,
+            "deep.hand_km" => deep.hand_km,
+            "deep.hand_sea" => deep.hand_sea,
+            "deep.rise" => deep.rise,
+            "deep.young" => deep.young,
+            "deep.spill" => deep.spill,
+            "deep.water" => deep.water,
+            "deep.rock" => deep.rock,
+            "deep.ocean" => deep.ocean,
+            "deep.foreland_km" => deep.foreland_km,
+            "deep.cover" => deep.cover,
         );
         Ok(())
     }

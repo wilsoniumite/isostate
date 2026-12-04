@@ -1,6 +1,6 @@
 # A globe of our own
 
-3 December 2026. The line as agreed with Stella that day, and what its first stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock), 4a (water and wear at 500 m), 4b (ice and the sea's past) and 4c (rivers that wander, the ice read at 500 m, one climate through the wear) are built, in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
+3 December 2026. The line as agreed with Stella that day, and what its first stages built. Her words are at the foot of `docs/BACKLOG.md` ("3 December 2026, on a globe made as Dwarf Fortress makes its world") and the agreement is that file's section "A globe of our own (her notes of 3 December)". Stages 1 (the plates), 2 (climate), 3 (rock), 4a (water and wear at 500 m), 4b (ice and the sea's past) and 4c (rivers that wander, the ice read at 500 m, one climate through the wear) are built, and deep time A (the land's shape from its history, the rivers wearing every era of the plates), in the crate `crates/isostate-globe`; nothing else on this page is, and nothing of it is reached by the core or the viewer yet.
 
 ## The line, in short
 
@@ -576,9 +576,497 @@ Seed by seed, by the example's clock, the wear at 4c against the same planet wor
 
 `tests/same.rs`: `the_same_wear_whatever_the_threads` wears a small planet at the defaults, so with the four mends, in one, five and sixteen threads and finds its fingerprint the same; the wander's draws hang on the cell and the seed alone, and the fine ice's sums per sheet cell are taken in the cells' order. `no_ice_is_stage_4a` now sets the wander to 0 too. `stage_4c_off_is_stage_4b` checks that the four mends off give 4b's fingerprints of seeds 2 and 6 to the bit (taken from 4b's branch built on its own), and that each mend alone moves the planet.
 
+## Deep time A: the land's shape from its history
+
+Built on 4 December 2026, in `src/deep.rs` (the settings `Deep`, `Settings::deep`, and `Spread`, a blur folded into one pass), `src/plates.rs` (each era's wear, `deep_stretch`) and `src/wear.rs` (`deep_wear`, `fill_pits`, and what deep time changes in the 500 m wear). Her question of 4 December was what would change if the land were worn through a few cycles of plates and ice and plates again. A study the same day (its notes in the night's report folder, `globe-deep-study`) answered: rivers that wear every era of the plates give the land Earth's spread of heights, old worn ranges beside sharp young ones, and more lakes; over 500 Myr they also strip every continent to its shields and leave almost no coal, since four things that keep Earth's cover are missing (a sea that keeps its water, platform seas, forelands that sink beside ranges, and cover that wears faster than basement). So it is built in two parts: **A**, this one, the land's shape from its history, with the rock still stage 3's; **B**, later, the rock from its history. Deep time is on by default; `deep.on` false gives stage 4c's planet to the bit (a test). The example `deep` makes each planet with deep time and without, prints and draws both (its head lists what; `--worn` wears both at 500 m).
+
+### The rules, and their numbers
+
+- **The plates keep no height,** so the wear is kept in two things they carry. Rock worn off a column of floating crust thins it by as much, and rock laid on it thickens it, so the plates' own rule lowers the ground by 150 m for each km taken; and the worn surface's departure from the height the plates' rule gives is kept as `relief`, carried from cell to cell with the crust as its thickness is.
+- **Each era's wear.** At each era's end the land as the plates leave it, with its carried relief, is worn on the plates' grid (n 256, 2 km) for the era's 50 Myr in 10 steps (`deep.steps`), by stage 4a's stream power (K 2,000 m a Myr, and stage 4c's wander), in the climate run on that land at the era's warmth (n 64). Erodibility is `deep.soft` (1, sandstone's), 0.6 on crust over 45 km (a belt's hard core). The first era's land gets stage 4a's roughening first. Thickened land no longer settles back by the plates' rule (`relax_myr`): the wear does it.
+- **One climate an era** (`deep.one_climate`, on). The climate run for the era's wear is also the one written into the era's past, from which stage 3 lays its rock; only the last era's past takes today's climate on today's finer grid. The wear is laid on in one lump at the era's end, so a climate on the land before it is no less true than one on the land after it, and this takes nine of ten climate runs off deep time's cost.
+- **The shelf.** What the rivers bring to the sea is spread over 30 km of sea about each mouth (`deep.shelf_km`) and laid up to 20 m below the sea (`deep.shelf_top_m`), never more than came; what the shelf has no room for is lost to the deep.
+- **The rebound, on its own side of the coast.** After each step the land rises by 0.85 of the rock taken off it (`deep.rebound`), the mean over the land within 40 km (`deep.flex_km`), and the sea floor sinks by 0.85 of what was laid on it, the mean over the sea within 80 km (`deep.flex_sea_km`): the margin's crust is older, colder and stiffer. The study coupled the two at first, and on a planet this small, where every continent lies within a flexure's reach of its coast, the shelf's load pulled the land down as fast as the wear let it rise (today's median land 226 m against Earth's 450).
+- **The blurs folded** (`deep::Spread`). The rebound and the shelf are means over a width, masked to the land or the sea. Each is worked out once a planet: a coarse grid of that width, each fine cell's coarse cell from its column and row, and each step's masked mean taken on the coarse grid and read back once, bilinearly from its own face. The prototype's blur found every cell's coarse cell afresh, on one thread, six times a step, and cost more than the routing. A test holds the spread within 3 per cent of a field's range of the plates' blur.
+- **The carrying's pits** (`deep.pit_m`, 50 m). The plates carry the relief from cell to cell by the nearest cell, which breaks valleys into chains of pits (closed hollows deeper than a metre on 7 to 10 per cent of the land before each era's wear, on seed 1). Before each era's wear a priority flood raises each land cell toward its hollow's spill by at most 50 m, and the fill goes into the relief, so that the wear spends its steps on the land and not on mending the carrying.
+- **The last 16 Myr are worn once.** The last era's wear stops short of today by the 500 m wear's years (`deep.leave_fine`): 34 Myr at the defaults. The study wore the last 16 Myr twice, once in deep time and again at 500 m.
+- **The 500 m wear on a worn surface.** With deep time on, stage 4a's uplift of the young ranges is off: it stood in for what deep time now does (ranges held up by their rebound), and on top of it the young ranges rose to 8.4 km. The active rifts still sink by 4a's rule. The 500 m wear now rebounds as deep time does, on the land, over 40 km, after every step of every grid (`deep.fine_rebound`). That was the cause of the study's sunken land, not K or the steps: deep time's land wears 11 to 18 m a Myr and sinks only 2 to 3, since 85 per cent comes back, while the 500 m wear without a rebound lowered the land by all it wore, some 250 m in 16 Myr, and took the median from 480 m to 203–252. So the fine wear keeps stage 4a's K and steps.
+- **The broad shape handed on** (`deep.hand_km`, 6 km). The valleys deep time wears on 2 km cells are a cell or two wide, and read smoothly at 500 m they made the uplands a field of rounded knobs 4 to 8 km across, which the 500 m wear's 16 Myr followed rather than cut anew (`deep-knobs-03.png`). Stage 4a's roughening off made no difference. So the 500 m wear starts from the worn land's mean over 6 km, three cells of the plates' grid, roughened as without deep time, and cuts its own valleys. What deep time leaves is the land's broad shape: its spread of heights, its worn old ranges, its plains and shelves.
+- **The rock is stage 3's.** Its rules for each rock's kind and thickness are read from the past as before, now with deep time's heights in the record, and the 500 m wear bares it as before. The study's rock laid from the wear's own record (`rock::lay_deep`, `columns_deep`) is kept behind `deep.rock`, off, for part B; so is its sea that keeps its water (`deep.water`).
+- **How long, a knob.** `deep.time` (1) scales every era's years of wear; thickened land settles by the plates' rule for the share of the era its wear does not last.
+
+### What each cell keeps
+
+The crust carries `relief` (m, the worn surface less the plates' height) and two running sums, rock worn and laid this era (m); at each era's end the two go into the cell's past as two numbers (`Planet::deep`, m, one pair an era), for part B, and the sums start again. `Planet::deep_log` keeps each era's books (below), `Planet::deep_before` each era's land before its wear on the film's grid. Today's heights (`Planet::height_m`) are the worn ones.
+
+### The books
+
+Each era, what the rivers wore off the land equals what was laid on land, on the shelf, lost to the deep and blown off dry basins as dust, to within 0.4 to 0.7 per cent (a test holds 1 per cent on two seeds). On seed 1, of 430,000 to 650,000 km³ worn an era: 210,000 to 260,000 on the shelf, 130,000 to 330,000 to the deep, 33,000 to 63,000 dust, next to nothing left on land. The dust is a fault: stage 4a's rule drops what a full lake would pass on, and a lake that fills in a 5 Myr step passes nothing.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example deep -- --seeds 1-8 --worn --eras 2,5,8,10 --out DIR`, the defaults, 4 December 2026; "without" is stage 4c. The land's heights are today's, worn at 500 m; shares are of the land, per cent; "both" is whether the played area holds coal and iron within 300 m of the surface.
+
+| seed | mean m | median m | lakes | closed basins | sedimentary at the surface | gneiss | near coal | near iron | played area: both |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 761 to 736 | 452 to 516 | 0.17 to 0.32 | 1.4 to 1.3 | 69.1 to 73.2 | 12.4 to 7.2 | 2.0 to 3.8 | 2.5 to 2.0 | yes, yes |
+| 2 | 831 to 644 | 654 to 435 | 0.65 to 0.68 | 0.5 to 0.5 | 55.3 to 66.2 | 29.2 to 18.8 | 0.7 to 2.9 | 4.5 to 4.4 | yes, yes |
+| 3 | 858 to 684 | 612 to 461 | 0.09 to 0.09 | 0.5 to 0.4 | 48.6 to 67.2 | 28.5 to 14.0 | 3.8 to 4.8 | 4.7 to 3.1 | yes, yes |
+| 4 | 819 to 770 | 653 to 543 | 0.40 to 0.09 | 4.9 to 2.3 | 55.2 to 63.8 | 29.6 to 20.0 | 2.6 to 3.9 | 9.2 to 7.4 | yes, yes |
+| 5 | 1,063 to 685 | 953 to 510 | 0.25 to 0.25 | 1.5 to 6.1 | 44.4 to 62.3 | 43.0 to 26.7 | 1.4 to 3.0 | 1.4 to 2.2 | yes, yes |
+| 6 | 1,105 to 800 | 867 to 573 | 2.31 to 0.45 | 5.2 to 2.9 | 51.2 to 66.9 | 19.9 to 9.7 | 2.0 to 3.8 | 2.5 to 2.4 | yes, yes |
+| 7 | 728 to 656 | 387 to 426 | 0.53 to 2.20 | 3.0 to 8.1 | 73.1 to 75.1 | 10.7 to 9.3 | 3.2 to 3.3 | 5.9 to 5.7 | no coal, yes |
+| 8 | 727 to 521 | 617 to 338 | 0.27 to 0.57 | 0.3 to 3.5 | 56.2 to 70.6 | 30.9 to 17.4 | 3.2 to 4.3 | 5.9 to 5.3 | yes, yes |
+
+The rulers, beside Earth's. They are rulers, not gates, and no rule was added to come nearer them.
+
+| | 4c | deep time A | Earth, about |
+|---|---|---|---|
+| land's mean height, m (mean of seeds) | 862 | 687 | 840 |
+| land's median height, m | 649 | 475 | 450 |
+| land by height, per cent: 0-200, 200-500, 500-1k, 1-2k, 2-3k, 3-4k, 4k+ (seeds pooled) | 23 19 25 24 5 2 1 | 24 28 25 18 4 1 0 | 28 20 20 18 8 4 2 |
+| lakes' share of the land | 0.58 | 0.58 (0.09 to 2.20) | 2 |
+| land draining to closed basins | 2.2 | 3.1 (0.4 to 8.1) | 18 |
+| sedimentary rock at the surface | 56.6 | 68.2 | about 70 |
+| gneiss at the surface | 25.5 | 15.4 | |
+| land near coal, near iron (within 300 m) | 2.4, 4.6 | 3.7, 4.1 | |
+| played areas with coal and iron within 300 m | 7 of 8 | 8 of 8 | |
+
+`hypsometry-worn.png` draws the pooled spread beside Earth's: deep time takes a fifth of the land out of 1 to 2 km and puts it at 200 to 500 m, which brings the median to Earth's, but it thins the high land further, where 4c was already short (5 per cent above 2 km against Earth's 14).
+
+**The land by its last collision** (mean height, m, and local relief on the 500 m grid, the most a cell's neighbours stand above or below it, m; means of seeds 1 to 8):
+
+| last thickened | 4c: height, relief | deep time A: height, relief |
+|---|---|---|
+| the last era | 2,007, 169 | 1,177, 87 |
+| 1 or 2 eras before | 1,448, 135 | 987, 82 |
+| 3 to 5 eras before | 975, 75 | 689, 59 |
+| 6 to 9 eras before | 812, 68 | 586, 62 |
+| never | 643, 46 | 586, 55 |
+
+Without deep time the old belts stand 170 to 330 m above the land that never collided, as high as the young ones' plains; with it they have worn down to it (on seeds 4, 5 and 8 the belts 6 to 9 eras old stand below it), and the shields' relief rises a little, as they are cut by rivers in every era. But the young ranges stand lower and less rugged than in 4c: 1,177 m and 87 m of relief against 2,007 and 169. 4c's young ranges were held up by stage 4a's uplift through the 16 Myr of the fine wear, and deep time takes it away (the brief's rule, and the young ranges then rose to 8.4 km); what is left of a young range is its crust's height worn for 34 Myr on 2 km cells, handed on at 6 km and worn 16 Myr more. Before the hand-off the young ranges kept their relief (seed 1: 150 m against 4c's 156), in knobs.
+
+**Lakes and closed basins, and the pits.** On average deep time leaves as many lakes as 4c (0.58 per cent of the land, either way) and a little more land draining to closed basins (3.1 per cent against 2.2). Seed by seed they move both ways, since the land is another. With the carrying's pits left unfilled (`deep.pit_m` 0), lakes are 0.97 per cent and closed basins 3.6: the 50 m pits the fill would have mended survive the hand-off as lakes. Before the hand-off was made (the worn land handed on whole), lakes on seeds 1 to 4 were 1.18 per cent with the pits unfilled and 0.51 with them filled, against 0.30 with the hand-off and 4c's 0.33. So most of the lakes the study counted were the carrying's pits, and the rest the knobs' hollows; on the land as it is now handed on, old land gives no more lakes than 4c's.
+
+**The rock** is stage 3's, laid on the same past with deep time's heights in it, and bared by the 500 m wear as before. More of the surface is sedimentary (68 per cent against 57), less is gneiss (15 against 26): the 500 m wear, which no longer lifts young ranges, bares fewer belts' roots. Every played area holds coal and iron within 300 m (seed 7's had no coal in 4c and in 4b).
+
+What the played areas show (`area-03.png`, `area-08.png`, with deep time and without): the land is another, so each area lies elsewhere. Seed 3's, at 27 N 162 E, is a coast where a broad upland rises inland, valleys cut into its seaward edge and rolling hills with branching rivers to the south; 4c's was a green lowland with long rivers below a young icy range. Seed 8's, at 29 N 75 W, is a smooth upland between a lowland of small lakes and a wide shallow bay; 4c's was the dry plateau with its scarps. The old range beside a young one (`ranges-03.png`, `ranges-08.png`): the old land rolling, cut by branching rivers, and its rock a patchwork of the eras; the young range a smooth dome on seed 3 and worn to lowland on seed 8 (below).
+
+### Water lines up
+
+Stage 4a's rules (`Worn::faults`) hold on seeds 1 to 8 with deep time, with the pits filled and unfilled, before the hand-off and after it, and at both ends of both new knobs on seeds 1 and 3.
+
+### Time and memory
+
+Seeds 1 to 4, made one after another when the shared machine was quiet: deep time's own parts take 12.5 to 16.8 s by the clock (each era's climate 4.1 to 6.3 s in all, the wear 7.6 to 9.6, the heights worked out again 0.8 to 0.9), and the planet is made in 25.3 to 32.5 s against 15.7 to 18.1 without (seed 4's run without stalled). So deep time adds 10 to 17 s to a planet, against the brief's 20 (and its 15 for the cleaned wear alone, which three seeds of four meet). Of the wear's parts on seed 1: the routing 4.4 s, the stream power 2.0, the shelf 1.2, the rebound 1.9, the floods for the pits and the hollows 0.7. Before the blurs were folded, the shelf took 5.6 s and the rebound 9.2; before the one climate, deep time ran ten more climates and added 21 s on seed 2. In processor time it is dearer, 70 to 140 s, since each part is short and the threads wait on one another. The 500 m wear, with its rebound and the hand-off, takes no more by the clock (seed 1 57.3 s against 75.8 without, seed 3 58.7 against 56.4, in one run each) and up to 20 s more in processor time. The plates' peak memory rises from 250 MB to about 410 (the spreads, the relief, the record); a whole planet's peak, 2.3 GB in the wear, is unchanged.
+
+### Knobs
+
+Two new knobs (the table under "Knobs for players"). "Deep time" (`deep_time`, 0 to 2, default 1) sets `deep.on` and `deep.time`: 0 is stage 4c, 2 wears every era twice as long. "Stiff crust" (`stiff_crust`, 0.25 to 3, default 1) sets `deep.flex_km` and `deep.flex_sea_km` together (40 and 80 km at 1). The brief's other suggestion, how soft the world's rock is, is not a knob: in stream power a softer rock and a longer time are one number (K times t), so it would be the deep-time knob a second time; the crust's stiffness is the setting the study found to move the land most, and it is deep time's own.
+
+`--knob-ends --only deep_time,stiff_crust` on seeds 1 and 3: nothing wrong at either end, no field that is not a number, no fault of the water. No wear took more than 1.36 times the default's in processor time. By the clock deep time at 2 read 2.1 times the default on seed 1 and 5.9 on seed 3, stalls of the shared machine: seed 3 timed again alone took 60.1 s, against 61.4 with deep time at 0. Seed 1: deep time 0, land mean 761 m, lakes 0.17 per cent; at 2, 584 m and 1.30 per cent; the stiff crust at 0.25, 771 m, lakes 0.61; at 3, 703 m, 0.55. `knobs-deep_time-stiff_crust.png` (`--knob-sheet --only deep_time,stiff_crust`) draws seed 1's largest continent at low, default and high: deep time 0 is 4c's continent, high and smooth-coasted; at 1 the continent is lower, its coasts fringed with broad shallow shelves and inland seas; at 2 more of it drowned, a large lake and a salt flat in its dry heart. The stiff crust at 0.25 leaves sharper, higher ranges; at 3 smoother ones over lower land.
+
+### What looks wrong (deep time A)
+
+- **The young ranges are low and smooth.** With 4a's uplift off and the worn land handed on at 6 km, the ranges the last era raised stand 1,177 m on average against 4c's 2,007, with half its relief; seed 8's has worn to rolling lowland (`ranges-08.png`), and seed 3's is a smooth dome (`ranges-03.png`). The highest points are 3.3 to 6.3 km. Deep time wears its ranges on 2 km cells, where a range's valleys cannot be cut, and nothing lifts a young range through the last 16 Myr.
+- **Smooth undissected uplands.** Where the 500 m wear's 16 Myr do not reach, the handed-on broad shape stays as it was smoothed: domes and plateaus with valleys only at their edges (`area-08.png`, the middle). Handed on whole they were knobs instead (`deep-knobs-03.png`).
+- **Too little high land.** 5 per cent of the land above 2 km against Earth's 14, and 28 per cent at 200 to 500 m against Earth's 20.
+- **The shelf's stairs.** The shelf is laid on the 2 km grid to 20 m below the sea, so in the 500 m pictures its edge is a stair of 2 km steps (`ranges-08.png`, `area-08.png` at the top).
+- **Dust.** 7 to 14 per cent of each era's wear (seed 1) leaves the books as dust: a lake that fills in a 5 Myr step passes nothing on.
+- **The knob "Young ranges" moves nothing** with deep time on, since the uplift it scales is off: a dead knob at the defaults, until the young ranges are lifted again (below).
+
+### For part B (the rock from its history)
+
+- Lay the rock from deep time's record (`Planet::deep`, two numbers a cell an era), not from stage 3's rules, with the four things the study found missing: a sea that keeps its water (`deep.water`), platform seas, forelands that sink beside ranges, and cover that wears faster than basement; without them the study's 500 Myr stripped every continent to its shields.
+- Lift the young ranges through the last 16 Myr from the plates' own thickening rate, not 4a's rule, so that they stand sharp again, and let the knob "Young ranges" scale that lift.
+- Give the shelf's laying and the hand-off a finer grid, or wear the last era at 1 km, so that deep time can cut a valley and not only a basin.
+- Book the dust where it goes (the loess and the sea) and let a filling lake pass on what it cannot hold.
+
+### The same planet every time
+
+`tests/same.rs`: `no_deep_time_is_stage_4c` makes seeds 2 and 6 with deep time off and finds the plates', the rock's and the wear's fingerprints those of stage 4c's branch (0ce4a87) built on its own; `the_same_deep_time_whatever_the_threads` makes and wears seeds 1 and 6 with deep time in one, five and sixteen threads and finds the three fingerprints the same: every sum of its books and spreads is taken in the cells' order (the sea's water was a parallel sum and is now taken in order). The earlier stages' pinned tests now set deep time off. `tests/deep.rs`: the books within 1 per cent; the pits filled (fewer hollows after the fill than carried, none left with the cap lifted); the last era's 34 Myr; no uplift of young ranges with deep time on; and the spread against the plates' blur.
+
+## Deep time B: ranges that rise while they wear, and the rock from its history
+
+Built on 4 December 2026, in `src/plates.rs` (`deep_stretch`, `heights`, `make`), `src/wear.rs` (`deep_wear`, the lakes' spill, the hand-off, `uplift`) and `src/rock.rs` (`lay_deep`). Part A left five faults for part B: the young ranges low and smooth, the shelf's stairs, the dust in the books, a dead knob, and the rock still laid by stage 3's rules. The first four are mended and on by default. The rock laid from its history is built, with the four things the study found missing, but stays off: on seeds 1 to 8 it bares the old basement over a third to a half of the land, against Earth's fifth (below). Each new rule has its own switch; with all of them off the planet is deep time A's.
+
+### The rules, and their numbers
+
+- **The ranges rise while they wear** (`deep.rise`, on). A's wear started from the plates' full height at the era's end, so a range raised over the era was worn as if it had stood there all along, and nothing lifted it while the rivers cut it. Now the continents' thickening that has not yet risen (`Crust::gain` less `Crust::risen`, km) is taken off the land the wear starts from, at the plates' own 150 m a km, and given back in equal parts before each of the wear's steps: the range rises while the rivers cut it, at the rate the plates thickened it. The rise is the plates' height, so it is neither booked as wear nor rebounded. In the last era deep time wears only 34 Myr of the 50; the rest of the era's thickening (`Planet::rise_m`) is raised by the 500 m wear through its 16 Myr at the same rate, times `deep.young` (1), the knob "Young ranges". The 500 m wear's rebound no longer spreads that uplift (it would have taken 85 per cent of it back).
+- **The sea floor handed on smoothly** (`deep.hand_sea`, on). A handed the land on to the 500 m wear as its mean over 6 km, but the sea floor as it was on 2 km cells, so the shelf, laid flat to 20 m below the sea, reached the 500 m pictures as a stair of 2 km steps. The sea floor is now the mean over the sea's own cells within 6 km, kept at least half a metre below the sea.
+- **Full lakes pass on what they cannot hold** (`deep.spill`, on). Stage 4a's rule drops a full lake's load beyond its level as dust, and in a 5 Myr step most lakes fill, so A lost 7 to 14 per cent of each era's wear that way. Now the lakes are filled upstream first, each in even layers to its level (a closed one to its rim), and what a full open lake cannot hold goes on down its outlet into the next lake, or the sea's shelf. What a full closed lake or a dry basin cannot hold is blown, and laid again as loess over the land within the shelf's 30 km, scaled so that none is lost.
+- **The rock from its history** (`deep.rock`, off). The study's `rock::lay_deep` lays each era's column from deep time's record (`Planet::deep`, what the rivers wore off and laid on), with no rough stripping. Its clastic layers' thicknesses are the record's; stage 3's thicknesses stay only for what rivers do not carry (the shelf's limestone and chalk, the deep sea's ooze, a rift's fill and its lava). With it come four things:
+  - *A sea that keeps its water* (`deep.water`): the sea's level is set each era by the water the first era's sea held, not by `land_share`, so it rises when the ocean floor is young and shallow and floods the low continents (`deep.ocean`, 1, scales that water; it is a setting and not a knob, since with the sea set each era the knob "Land" does the same).
+  - *Platform seas*: these follow from the sea that keeps its water; a continent's lowland under a shallow warm sea lays limestone as stage 3's shelf does.
+  - *Forelands* (`deep.foreland_km`, 100 km): the plates float each column on its own; a thickened belt's root is borne more widely, so the crust beside a belt is bowed down by the mean of the thickening round it less its own, times the rebound. It is worked out in the plates' heights from the crust as it stands, so the basin lasts while its range stands thick and comes back up as the range wears. Only the bowing down is taken. A first try that kept each era's bowing in the carried relief left seed 1 with 20 per cent of the planet as land after ten eras, against 34 without forelands, since a bowing kept for ever never came back up; a second that also raised the range by as much as the foreland sank (the two in balance) built ranges 34 km high on narrow belts. In a foreland the swamps that lay coal spread wider (a wet tropical lowland's at 0.2 of the noise against 0.35, a wet temperate one's at 0.5 against 0.7), as the coal fields of Britain and the Ruhr lie along the foot of the Variscan ranges.
+  - *Cover that wears faster than its basement* (`deep.cover`, 3): each cell carries the sediment over its basement (m), which collisions that bake it, and arcs and hotspots that bury it in lava, set to none; the basement wears at gneiss's 0.5 of sandstone's, the cover three times as fast.
+
+### What each cell keeps
+
+The crust carries two more numbers: the thickening this era already risen (`risen`, km) and the rise left for the 500 m wear (`held`, m, handed on as `Planet::rise_m`); with `deep.rock`, a third, its cover (m). The books (`Planet::deep_log`) now also keep what full lakes passed on and what was laid as loess.
+
+### The books
+
+On every era of seeds 1 to 8, what the rivers wore off equals what was laid on land, on the shelf and lost to the deep within 0.35 to 0.78 per cent, with no dust (A: 33,000 to 63,000 km³ an era of dust on seed 1). What is left is a leak at the coast: the creep treats the sea's cells as standing at 0 m. `tests/deep.rs` holds the books within 1 per cent with no dust, and the spill off as A's.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example deep -- --seeds 1-8 --worn --only-deep --eras 2,5,8,10 --out DIR`, the defaults, 4 December 2026, against deep time A's run of the same. Today's land, worn at 500 m; shares of the land, per cent.
+
+| seed | mean m | median m | top m | lakes | closed basins | sedimentary at the surface | gneiss | near coal | near iron | played area: both |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 763 | 545 | 6,104 | 0.54 | 4.0 | 73.8 | 6.2 | 3.4 | 2.0 | yes |
+| 2 | 694 | 502 | 5,334 | 1.79 | 1.6 | 66.0 | 19.3 | 1.9 | 4.0 | yes |
+| 3 | 719 | 520 | 3,988 | 0.53 | 2.1 | 66.1 | 13.5 | 5.2 | 3.5 | yes |
+| 4 | 763 | 515 | 4,861 | 1.02 | 8.9 | 63.1 | 21.3 | 3.2 | 7.7 | yes |
+| 5 | 792 | 622 | 4,058 | 2.05 | 4.7 | 60.3 | 28.2 | 2.3 | 1.9 | yes |
+| 6 | 853 | 605 | 6,253 | 0.57 | 5.7 | 67.2 | 9.6 | 2.7 | 2.7 | yes |
+| 7 | 702 | 477 | 4,627 | 1.25 | 8.9 | 75.9 | 9.1 | 3.0 | 5.4 | yes |
+| 8 | 515 | 342 | 3,624 | 0.63 | 2.9 | 69.6 | 17.7 | 4.2 | 5.3 | yes |
+
+The rulers, beside A's and Earth's. They are rulers, not gates, and no rule was added to come nearer them.
+
+| | deep time A | deep time B | Earth, about |
+|---|---|---|---|
+| land's mean height, m (mean of seeds) | 687 | 725 | 840 |
+| land's median height, m | 475 | 516 | 450 |
+| land by height, per cent: 0-200, 200-500, 500-1k, 1-2k, 2-3k, 3-4k, 4k+ | 24 28 25 18 4 1 0 | 24 26 26 19 5 1 0 | 28 20 20 18 8 4 2 |
+| highest point, m (mean of seeds) | 4,697 | 4,856 | |
+| lakes' share of the land | 0.58 | 1.05 (0.53 to 2.05) | 2 |
+| land draining to closed basins | 3.1 | 4.9 (1.6 to 8.9) | 18 |
+| sedimentary rock at the surface | 68.2 | 67.8 | about 66 |
+| gneiss at the surface | 15.4 | 15.6 | with granite, about 18 to 20 |
+| land near coal, near iron (within 300 m) | 3.7, 4.1 | 3.2, 4.1 | |
+| played areas with coal and iron within 300 m | 8 of 8 | 8 of 8 | |
+| the books, off by | 0.4 to 0.7 per cent, with dust | 0.35 to 0.78 per cent, no dust | |
+
+**The land by its last collision** (mean height, m, and local relief on the 500 m grid, m; means of seeds 1 to 8):
+
+| last thickened | 4c | deep time A | deep time B |
+|---|---|---|---|
+| the last era | 2,007, 169 | 1,177, 87 | 1,380, 122 |
+| 1 or 2 eras before | 1,448, 135 | 987, 82 | 1,043, 89 |
+| 3 to 5 eras before | 975, 75 | 689, 59 | 750, 63 |
+| 6 to 9 eras before | 812, 68 | 586, 62 | 598, 61 |
+| never | 643, 46 | 586, 55 | 606, 56 |
+
+Seed by seed (the brief's pass: the young belts clearly above the old ones in height and relief on every seed, which I read as a quarter above those 3 to 5 and 6 to 9 eras old in both): relief passes on all eight, height on six. Seed 5's young belts stand 22 per cent above its belts 3 to 5 eras old (1,137 m against 932). Seed 3's stand below them (978 against 1,258) though they have more crust under them (46 km against 42): they have been worn further below the height their crust would give them, and its last era thickened least (6.2 km a cell against 8 to 12). I did not find for certain why, and added no rule for it. In A, seeds 3, 4, 5, 6 and 8 failed. Seed 1's young range now reaches 2,040 m on average (A 1,828), seed 8's 1,093 (A 937).
+
+**Lakes** come out nearly twice A's (1.05 per cent against 0.58, still half of Earth's 2), and land draining to closed basins more (4.9 against 3.1). I did not trace which of the three changes brings them; the young ranges' rise through the 500 m wear walls basins in as it lifts, which 4a's uplift also did.
+
+**The rock from its history, on and off** (`rock` example, the plates' planet before the 500 m wear, the rough stripping included where it applies; seeds 1 to 8, means):
+
+| | `deep.rock` off (stage 3's rules on deep time's past) | `deep.rock` on | Earth, about |
+|---|---|---|---|
+| sedimentary at the surface | 63.6 | 51.1 | 66 |
+| gneiss, granite at the surface | 17.7, 3.2 | 39.3, 3.8 | together 18 to 20 |
+| limestone at the surface | 12.2 | 2.2 | |
+| land near coal, near iron (300 m) | 5.2, 4.8 | 2.2, 9.7 | |
+| played areas with coal and iron within 300 m | 8 of 8 | 8 of 8 | |
+| today's land, km² | 462,000 | 361,000 (316,000 to 441,000) | |
+
+On seeds 1 to 8 one by one, gneiss with the rock on is 29.7 to 46.7 per cent. The rock from its history meets three of the brief's four conditions for the default (the played areas, the water lined up, and no more time: the planet takes as long within a second), and fails the fourth, that it look right: so it stays off. `geology-seeds.png` with it off and on, and `sections-01.png` (`rock-off`, `rock-on`), show it: with it on the continents are bare gneiss to their coasts, with only the last 50 Myr's cover in a few basins, where with it off the belts' folded layers and the platforms' cover lie over most of the land. `eras-01.png` with it on (seed 1 at eras 2, 5, 8 and 10, before and after each era's wear) shows the platform seas: broad shallow water over the edges and lowlands of the continents in eras 5 and 8, less in era 2 and today.
+
+### Time and memory
+
+Seeds 1 and 2, each made alone with deep time, A's build and B's one after the other on the shared machine: B takes 31 to 32 s by the clock against A's 22 to 27 (two runs of A), its wear 9.6 to 10.2 s against 7.2 to 8.2, and 285 to 308 s of processor time against 207 to 238. So B adds about 5 s a planet, 2 to 3 of them in the wear, where the lakes' spill and the loess's spread are new (I did not time the parts further). With `deep.rock` on the planet takes as long as with it off (32.3 s against 31.3 on seed 1, run side by side). The plates' peak memory is unchanged (285 to 306 MB). The 500 m wear was not timed apart; in the knobs' runs (below) it took 62 and 69 s by the clock on seeds 1 and 3 at the default, on a loaded machine.
+
+### Knobs
+
+No new knob. "Young ranges" (`uplift`, 0 to 3) is live again with deep time on: it sets `deep.young` with 4a's two settings, and scales the rise the 500 m wear gives the last era's ranges. `--knob-ends --only uplift` on seeds 1 and 3: nothing wrong at either end, no field that is not a number, no fault of the water. Seed 1 at 0: highest 5,107 m, mean 715, lakes 0.48 per cent; at the default 6,104, 763; at 3: 9,666 m, 856, 0.59. Seed 3 at 0: highest 3,956 m, mean 696; at 3: 6,226 m, 768. No wear took more than 1.2 times the default's processor time (by the clock up to 4.7 times on seed 3, with the machine loaded by other runs). `knobs-uplift.png` (`--knob-sheet --only uplift`, seed 1's largest continent at low, default and high): at 0 the young ranges are rounded ridges and the ice cap lies smooth; at 1 they stand sharper, snow on their crests; at 3 they are high walls of snow and rock round the ice cap, and a salt flat lies in a basin they wall in.
+
+The brief asked for a knob of the ocean's volume if the sea that keeps its water made one. It does not, while that sea stays off with the rock: with the sea set each era, the knob "Land" already sets how much of the planet is sea, and an ocean knob would be the same knob twice. `deep.ocean` is kept as a setting. The cover's softness and the forelands' width sit behind `deep.rock` as well, so knobs on them would be dead at the defaults, as "Young ranges" was in A.
+
+### What looks wrong (deep time B)
+
+- **The rock from its history bares the shields.** With `deep.rock` on, gneiss is 30 to 47 per cent of the land at the surface, against Earth's fifth with its granite, and the sedimentary share falls to 51 on average. Deep time wears the continents by about a kilometre an era almost everywhere, the shields nearly as fast as the belts, and lays little on the land (next to nothing net, in the books); the cover a platform keeps on Earth is the work of long, slow sinking and of seas far higher than any this sea's water gives (the shallow sea over the land is 3 to 9 per cent of the planet in any era here, against the Cretaceous's third of the continents). Neither the cover's softness nor the forelands moved it much on seed 1 (gneiss 46.7 per cent with both, 48.1 with no cover, 35.5 with neither and fewer drowned lowlands). A part C would need the shields to wear slower than the belts by much more than their rock's hardness gives (a stream-power rule on 2 km cells sees too little of a belt's steepness), and seas that rise and fall with the ridges' volume.
+- **The sea that keeps its water drowns land:** with it and the rock on, today's land is 316,000 to 441,000 km² against 462,000 (seeds 1 to 8). I did not trace why; the shelves the rivers build take room from the ocean, and the forelands lower the continents' edges.
+- **Seed 3's young belts stand below its old ones,** and seed 5's only a fifth above (above).
+- **The young ranges are still lower than 4c's** (1,380 m against 2,007): 4a's uplift raised a young range by 160 m for each km of crust added over the 16 Myr, the plates' own rate a third of that, and deep time's 2 km wear cuts no valleys into what rose before the 500 m wear.
+- **The forelands are only the bowing down.** The range's own share of the balance is left out (it built impossible ranges), so the forelands lower the continents a little on the whole: with the sea set each era that only moves the sea's level, and with the sea that keeps its water it drowns some land.
+
+### The same planet every time
+
+`tests/same.rs`: `the_same_rock_from_its_history_whatever_the_threads` makes and wears seed 3 with the rock from its history, the sea that keeps its water, the cover and the forelands in one, five and sixteen threads and finds the plates', the rock's and the wear's fingerprints the same. The earlier stages' pinned tests set deep time off and pass. `tests/deep.rs` adds that the young ranges rise through the fine wear (a planet with `deep.young` 0 and 1).
+
+## Stage 5a: the played area handed over
+
+Built on 4 December 2026, in `src/flat.rs`, inside the crate: nothing in the core was touched. `flat::hand_over(&Planet, &Worn, &Area, &Frame) -> Flat` lays the played area of a worn planet onto a regular grid of the core's size, `Frame::CORE`, 120 by 84 cells of 2 km with four nodes of 500 m to a cell's side (480 by 336 nodes), as plain numbers and plain structs of the crate's own: the crate still depends on no crate of ours. `Flat::faults` checks that the water lines up, `flat::kept` measures what came across, and the example `flat` prints both for any seeds and draws the area as the core would see it (`--pictures 3,8 --out DIR`).
+
+### How the area is laid down
+
+- **Turned a quarter.** The area the search finds is 240 km north to south by 168 east to west; the core's map is 240 across by 168 down. The area is laid with its north to the frame's left (`Flat::north` = (-1, 0)) rather than the core's map stood on its side, so the core's W and H, its pictures, saves and the viewer's camera stay as they are. The map from the frame to the sphere is the area's own azimuthal equidistant one (`Area::point`, and its inverse `Area::flat`, new).
+- **Ground, sea, rock, ice and cover** at a node are those of the planet's cell its middle lies in, not an average, so that a lake's water is level and the ground stands at the water's surface away from the lakes, as on the planet. A planet cell at the defaults is about 460 m across, a node 500 m, so a node is one cell, now and then a cell is read twice or skipped (below).
+- **Riches** are each node's mean over sixteen points spread across it, each point the planet's cell it lies in, and each cell's nine riches read from its smooth column at its worn depth as `Worn::within` reads them (300 m; oil and gas 2,000 m). Every planet cell in the frame is read by at least one point (none lost on any seed), and the amount over the area is kept to the edge's sampling.
+- **The water is routed again** on the flat grid by a priority flood, seeded from the sea, the closed lakes and basins, and the nodes on the frame's edge where the planet's water leaves it within 64 steps. Each node's way down is the planet's own where a neighbour popped before it lies on the planet's way down from its cell (up to eight steps on), else the steepest such neighbour. A receiver is always popped first, so no loops; the filled surface never rises in the order popped, so no river climbs. A lake is each 8-connected piece of a planet lake on the grid; its outlet is the first node of its dry rim the flood came in by, and its nodes are led across it to the outlet; a piece the flood came into from its own node on the frame's edge is led to that node.
+- **The planet's ways cut in.** A planet cell's way down often runs corner to corner across the turned grid, and on the flat grid the two nodes beside that corner then dam it: in the first try, 1,386 dry nodes of seed 3 (on a coarser planet, n 128) had to be raised to the water's surface, by up to 422 m. Now each of the planet's steps between two cells in the frame is burned in as a line before the flood, and a node on the line the water could not step past (by its eight neighbours) is cut to the upper cell's water (`Flat::cut_m`). The same then raised 13 nodes, by at most 23 m; at the defaults 2 to 35 a seed (below).
+- **Discharge** is the planet's runoff (its density, `water_mm` on the worn climate, read at each node), less a lake's evaporation, gathered again down the flat ways, plus the planet's discharge of every cell outside the frame that runs into a cell inside it, at the node holding that cell's middle. So water is kept by construction, and the planet's discharge at each river node is a check, not an input.
+- **Rivers as lines** are traced on the flat routing as the core traces its own (`landwater::make_water`: each line from a source up the largest donor, ending at the sea, a lake, another river, a closed basin, or the frame's edge), with each point's discharge, width and depth (the planet's hydraulic geometry, 4 Q^0.5 and 0.3 Q^0.4; the core draws 11 Q^0.5) and the water's level, which never rises downstream.
+- **Climate** per cell (2 km), read at the cell's middle and brought to its mean ground by the lapse rate (`area::months_here`): each month's temperature and rain, the runoff (rain less Thornthwaite's evaporation, where more: the planet's rule), and the Köppen class.
+
+### Every field the game reads, and what fills it
+
+The core makes its land in `landcells::generate_land` (from `sim.rs`, `init_state`): `landform::draw_design` (the island's plan), `build_relief` (the eroder), `landwater::make_water`, `landcells::make_world`. The game reads the `World` and its `Landform`; nothing else of the land. "Core rule" means the core's own rule, run as now on what the globe gives.
+
+| core field | type | units | made in | the globe's field that fills it |
+|---|---|---|---|---|
+| `World::land` | bool per cell | | `make_world`: half the cell's nodes dry, one island kept, inlets narrower than a cell made land | core rule over `Flat::sea` and `Flat::lake` |
+| `World::h` | f64 per cell | 0 to 1 of `h_ref` (m) | `make_world`, mean dry ground | `Flat::ground_m` / `h_ref` |
+| `World::terrain` | u8 per cell | plains, hills, mountains | `make_world`: above 380 m or relief over 260 m | core rule over `ground_m` |
+| `World::down`, `acc` | i64, f64 per cell | cell, cells | `make_world`: the way of each cell's largest stream | core rule over `Flat::rcv`, `q` |
+| `World::river`, `navigable` | bool per cell | | `make_world`, from the flow | core rule over `Flat::q` |
+| `World::coast` | bool per cell | | `make_world` | core rule over `land` |
+| `World::fertility`, `pasture`, `forest_pot` | f64 per cell | 0 to 1 | `make_world`: height, slope, year's rain, soil by rock, silt, flood plain, marsh | core rule over `ground_m`, `core_rock`, `laid_m`, the sum of `rain_mm` |
+| `World::rock`, `clay` | f64 per cell | 0 to 1 | `make_world`: by rock and slope | core rule over `core_rock` |
+| `World::coal` | f64 per cell | 0 to 1 | `make_world`: the design's coal field, its seam's depth against the wear | `Flat::riches[Coal]` (0 to 255 grade within 300 m), summed over the cell and scaled |
+| `World::ore` | f64 per cell | 0 to 1 | `make_world`: the design's ore belts, ironstone in the coal | `Flat::riches[Iron]` the same way |
+| `World::jitter`, `forest0`, `town_sites` | f64, f64, cells | | `make_world`: noise from the design's seeds; the first clearing; town sites from the fields | core rule (its seed noise kept) |
+| `Landform::height` | f32 per node | m against the sea; a lake's bed | the eroder, the lakes carved, the sea let in | `Flat::ground_m` (with `cut_m` in it) |
+| `Landform::rock` | u8 per node | `landform::ROCK_*`, seven | the design's strata, worn | `Flat::core_rock` (`Rock::core_rock`, stage 3) |
+| `Landform::lake_id`, `lakes` | u16 per node; level, area, depth, middle, outlet, outflow | m, km², m, cells, m³/s | `make_water`: hollows of 0.75 km² and more kept | `Flat::lake`, `Flat::lakes` (all of these, and `salt`) |
+| `Landform::flow` | f32 per node | m³/s | `make_water`: `runoff_months` gathered | `Flat::q` |
+| `Landform::wet` | u8 per node | dry, flood plain, marsh | `wet_ground`: height above the water drained to, the planed floors | core rule over the given routing (the floor from `laid_m`) |
+| `Landform::rivers` | lines of x, y, width, level, flow, braided, end | cells, m, m³/s | `make_water`: traced, smoothed, meandered, eased | `Flat::rivers` (x, y, q, level, end) drawn by the core (below) |
+| `Landform::oxbows` | lines | cells, m | `make_water`'s meanders | core rule |
+| `Landform::outlets` | cell, area, flow | km², m³/s | `make_world` | core rule over the routing |
+| `Landform::wind` | (x, y) | unit | the design | **lacks**: the planet's winds are in its climate, not carried in `Flat`; read only by `rainfall`, which is bypassed, and the viewer's header |
+| `Landform::drowned` | f64 | m | `drown` | **lacks** a number: the planet's sea rose through its glacial phases; for the header only |
+| `Landform::rain` | f32 per cell | mm a year | `rainfall`: the design's wind, height, the island setting `rain` | sum of `Flat::rain_mm` |
+| `Landform::runoff` | f32 per cell and month | mm | `runoff_months`: rain into a soil store | `Flat::runoff_mm` (Thornthwaite, no store: not the same rule) |
+| `Landform::lake`, `shore`, `lake_share`, `estuary`, `discharge`, `basin`, `stream`, `power`, `floodplain`, `marsh`, `wetness`, `slope`, `relief`, `site_kind`, `site` | per cell | | `make_world` | core rule over the above |
+
+What the globe has that the core does not read: each month's **temperature** and the **Köppen class** (the core has no temperature at all); **rock by depth**, the column under each cell, of which the core sees only the top; **seven riches more** than coal and iron (copper, gold, lead and zinc, tin, salt, oil, gas; `Flat::riches` carries all nine); **today's ice** (`ice_m`) and the **loose cover** by kind (loess, till, moraine, outwash: folded into the core's alluvium, vale and band); twenty-one rocks folded to seven; whether a lake is **salt**; the water that **crosses the frame's edge**; and the planet's **past** (each cell's latitude and climate through the eras).
+
+What the core makes for itself and should keep making: **meanders, oxbows, eased bends, braided reaches**, the river cut into the ground under its drawn course, **wet ground** (flood plain and marsh), estuaries and tideways, outlets, town sites, its noise for grain, and every resource field.
+
+What the core makes that the globe replaces, so that 5b bypasses it: the island's **plan** (`draw_design`), the **eroder** (`build_relief`), the **lakes carved** and the **sea let in** (`carve_lakes`, `drown`), the **planed floors**, the **rule for which lakes stay**, **rainfall** and **`runoff_months`**, and the **flow**. And the island's dials `hills`, `rain`, `wander` and `lakes` mean nothing on the globe (the riches' five multiply as before).
+
+### Water lines up
+
+`Flat::faults` holds stage 4a's rules on the flat grid: every land node's water reaches the sea, a closed lake or basin, or the frame's edge, with no loops; a lake that spills does so at one outlet, the lowest point of its rim, and a closed lake (or one cut by the frame's edge) sends no water out; the water's surface never rises downstream and stands on the ground off the lakes; every river goes on into a river, a lake or the sea, or ends where its water ends, and its level never rises. Nothing wrong on seeds 1 to 8 at the defaults.
+
+### Numbers
+
+`cargo run --profile work -p isostate-globe --example flat -- --seeds 1-8 --pictures 3,8 --out DIR`, the defaults, 4 December 2026, on a machine shared with other work. "Water" is `Flat::faults`. Coast is the length of the land's edge with the sea traced along the nodes' sides (500 m each), over the same traced along the planet's cells' sides in the frame. Coal and iron are the amount within 300 m over the area, flat over the planet's cells in the frame. A river node is "within 10%" when its discharge is within a tenth of the planet's at its cell, and "follows" when its way down leads to the planet's way down from its cell. Nodes cut and raised are the hand-over's changes to the ground (above).
+
+| seed | water | hand-over s: clock, one thread | land % flat, planet | coast flat / planet | cells lost | coal, iron flat / planet | river nodes within 10%, follow | river lines (to the edge) | lakes flat, planet | nodes cut (over 50 m), deepest m | raised, most m | edge land % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | none | 0.10, 0.60 | 50.1, 50.0 | 0.973 | 0 of 188197 | 1.0122, 1.0131 | 0.900, 0.952 | 32 (14) | 0, 0 | 1233 (71), 232 | 13, 16 | 53.0 |
+| 2 | none | 0.17, 0.77 | 50.8, 50.8 | 0.975 | 0 of 202907 | 1.0054, 1.0149 | 0.765, 0.851 | 63 (5) | 17, 19 | 2862 (485), 390 | 9, 18 | 64.0 |
+| 3 | none | 0.12, 0.65 | 64.7, 64.7 | 1.005 | 0 of 187555 | 1.0201, 1.0143 | 0.922, 0.941 | 56 (9) | 29, 30 | 1898 (74), 298 | 35, 36 | 62.3 |
+| 4 | none | 0.22, 0.70 | 71.7, 71.8 | 0.948 | 0 of 187417 | 0.9959, 1.0081 | 0.966, 0.972 | 19 (3) | 11, 12 | 1338 (201), 415 | 2, 9 | 64.4 |
+| 5 | none | 0.10, 0.63 | 50.6, 50.5 | 1.034 | 0 of 181329 | 1.0133, 1.0131 | 0.941, 0.950 | 23 (1) | 2, 2 | 1251 (141), 308 | 16, 21 | 52.8 |
+| 6 | none | 0.14, 0.65 | 53.6, 53.6 | 0.957 | 0 of 203443 | 1.0099, 1.0103 | 0.769, 0.791 | 21 (4) | 6, 6 | 2200 (140), 218 | 4, 22 | 48.1 |
+| 7 | none | 0.13, 0.60 | 68.7, 68.8 | 0.952 | 0 of 186320 | 1.0100, 1.0100 | 0.841, 0.851 | 15 (1) | 3, 2 | 1743 (38), 157 | 13, 21 | 58.5 |
+| 8 | none | 0.12, 0.64 | 77.0, 77.1 | 1.016 | 0 of 176697 | 1.0119, 1.0146 | 0.918, 0.930 | 17 (4) | 3, 3 | 1419 (95), 210 | 3, 31 | 42.3 |
+
+Every seed lines up, keeps all its land to a tenth of a point, and reads every planet cell in the frame: none lost, none doubled in the amounts (coal and iron within 0.996 to 1.020 of the planet's, the other six found within 1.00 to 1.10, the largest on a rare one of a few hundred units; no gas lies within reach anywhere). The coast is 0.95 to 1.03 of the planet's. The discharge at the river nodes matches the planet's to a tenth on 77 to 97 per cent of them, its median ratio 1.00 to 1.02; where it does not, the flat way has left the planet's at a bend the turned grid cuts across, and the river runs a node over from the cell the check compares it with. Every lake of the planet in the frame is there but two on seed 2 and one each on seeds 3 and 4 (most likely lakes of a cell or two whose cells no node's middle falls in: there are 176,697 to 203,443 planet cells in the frame and 161,280 nodes), and seed 7's two are three (one cut in two on the grid). Two lakes each on seeds 6 and 7 run out across the frame's edge.
+
+The first run found three faults, mended before these numbers: on seeds 6 and 7 a lake cut by the frame's edge sent water out with no outlet (the flood came into it from a node of its own on the edge; now its water is led to that node), and on seed 8 a lake spilled through the sea (now it spills over the first dry node of its rim the flood came in by, and into the sea or a lake beside it only where the planet's dry outlet fell between nodes: no lake on any seed needs that now).
+
+The climates, in per cent of the land: what the area search promised (the plates' climate on the land before the wear), what the search's own rule reads on the same area of the worn land with the climate the wear ran on it, and what the flat grid holds; and the share of the river lines' length that the core's meanders would move (below).
+
+| seed | lowland A: promised, worn, flat | B | lowland C | river length the core's meanders would move |
+|---|---|---|---|---|
+| 1 | 14.5, 25.2, 25.4 | 51.8, 50.5, 50.5 | 9.2, 11.0, 10.9 | 53.0% |
+| 2 | 12.8, 31.6, 31.7 | 26.5, 26.3, 26.1 | 8.8, 10.5, 10.7 | 22.0% |
+| 3 | 11.3, 13.5, 13.7 | 45.9, 46.0, 46.0 | 9.3, 10.9, 10.9 | 43.0% |
+| 4 | 8.3, 10.0, 10.0 | 66.9, 62.5, 62.6 | 7.5, 8.0, 8.2 | 55.0% |
+| 5 | 16.7, 22.6, 22.6 | 48.7, 52.6, 52.7 | 6.3, 5.3, 5.3 | 19.0% |
+| 6 | 6.1, 12.4, 12.4 | 70.2, 72.3, 72.3 | 5.5, 5.4, 5.5 | 48.0% |
+| 7 | 6.7, 0.5, 0.5 | 79.5, 88.5, 88.4 | 9.3, 10.6, 10.7 | 66.0% |
+| 8 | 9.3, 14.1, 14.1 | 60.7, 67.6, 67.7 | 7.3, 8.1, 8.0 | 56.0% |
+
+The flat grid holds what the search's rule reads on the worn land to a few tenths of a point on every seed: the hand-over keeps the climate. The gap from the promise is the wear's: a worn land is lower, so more of it is lowland, and the climate run on it is not the plates'. Lowland jungle moves most, from 6.7 per cent to 0.5 on seed 7 and from 12.8 to 31.7 on seed 2. The search should be run again on the worn land (5b, risk 4).
+
+### Whose courses the core should draw
+
+The globe's. The core should take `rcv`, `order`, `q` and the lakes as they come and only draw them: smooth the lines, wobble and meander them, cut its oxbows, ease the bends, and cut the ground under its drawn course a few metres down to the water. Four reasons. The globe's valleys were carved by those rivers through 3 Myr of wear, so a course the core routed for itself on the same ground would mostly find them, and where it did not it would run a river off its valley. The hand-over already lines the water up by the rules (no faults on any seed) and keeps the discharge (within a tenth of the planet's on 77 to 97 per cent of the river nodes). The core's own routing would have to flood the globe's closed basins and lakes again by its own rule (0.75 km² kept) and would lose the salt lakes and the inflow across the edge. And the core's meanders move only the drawn line, within a few widths (`landwater::meander`, where a reach carries 1 m³/s or more and falls less than 4 in 1,000: 19 to 66 per cent of the river lines' length on seeds 1 to 8, 43 on seed 3 and 56 on seed 8), so drawing over the globe's courses is what they already do over the eroder's.
+
+The case against, which I weighed: the core's planing of valley floors and its wet ground read its own routing, and the globe's courses on cells of 460 m keep a little of the grid's eight directions (15 per cent of their length, stage 4c). Neither changes the answer: the wet ground runs on any routing, the floor can come from the globe's alluvium (`laid_m`), and the core's smoothing and meanders take the grain out of the drawn line.
+
+### Pictures
+
+`flat-03.png` and `flat-08.png` (the example, `--pictures 3,8`) draw the area as the core would see it, 8 pixels a cell as the core's `land_picture`: relief with rivers and lakes, the seven rocks, coal and iron within 300 m, and the Köppen class of each cell. `side-03.png` and `side-08.png` set each panel beside the core's own island of the same seed at the same scale, drawn by the core's `land_picture` (relief, geology, coal, ore).
+
+What they show. Seed 3's area is a broad lowland plain around a deep bay, desert on the bay's shore (BWh) through steppe to a continental north (to the left: Dfa, the planet's 350 km radius puts 40 degrees of latitude across the area), a range with today's ice and its tarns to the south-west (bottom right) and the coal measures and iron of an old belt in the south-east (top right). The core's own island of seed 3 is ringed by sea, its one ore body and its coal in the middle of the island. Seed 8's is the dry plateau with its scarps, rias on its southern coast (right), coal in small fields along the scarp and next to no iron, and climates from a cool dry-summer coast in the north (Dsb) through desert to savanna in the south. Beside the core's islands the globe's areas have far fewer rivers drawn: the globe draws a river from 2 m³/s (`Wear::river_q`), the core from 0.3 (`LandParams::stream_flow`), and both areas are mostly dry. In 5b the core traces at its own threshold on the globe's flow, so the network will be as dense as the water allows. `zoom-03-mountains.png` shows the range at twice the scale: the rivers lie in their valleys, and a few dark grooves are the cuts (below).
+
+### For stage 5b: the switch
+
+Stage 5a2 rewrote this plan for north up, the area chosen on the worn land, the cuts mended and the frontier carried: its own section, below, is the one to follow.
+
+- **The switch.** `LandParams::globe`, born off, with the globe's `Settings` beside it (`--set land.globe=true`, then any `globe.*` name the crate's `Settings::set` knows). Off, the island is made as now, to the bit; the core's tests and sweeps say so.
+- **The adapter**, a new `crates/isostate-core/src/globeland.rs`: make the planet from the island's seed, wear it, find its area (`area::best`), `flat::hand_over`, and build from the `Flat` what `make_world` takes. A `Relief` with `z` = `ground_m`, `rock` = `core_rock`, `sed` = `laid_m`, `worn` and `coal` left at nothing; a `Design` with the frame's W and H, the seeds for the core's noise drawn from the island's seed, no ore belts and the planet's wind at the area's middle; and a `Water` built by the second half of `make_water` (below) from `sea`, `lake`, `rcv`, `order`, `q`, the lakes, and per cell the year's rain (`rain_mm` summed) and `runoff_mm`. Then `make_world` as now, and after it `World::coal` and `World::ore` from `Flat::riches` (coal and iron, each summed over a cell and scaled so that a seam the core would call good reads as its 0.18 to 1, times the island's `coal` and `ore` dials). It plugs in at `sim.rs`, `init_state`, where `generate_land` is called, and at the viewer's `island_map.rs` and `newland/on_islands.rs`, which draw islands for the new-game screen.
+- **`make_water` split in two** at "height above the water each node drains to": the first half (carve, drown, plane, keep lakes, rain, runoff, flow) stays the island's; the second (`wet_ground`, the rivers traced, smoothed, wobbled, meandered, eased, oxbows, the ground cut under the course) becomes `landwater::draw_water`, called by both. The island's path must stay the same to the bit.
+- **Steps bypassed** with the switch on: `draw_design`, `build_relief` and its eroder, `carve_lakes`, `drown`, the planing of floors, the rule for which lakes stay, `rainfall`, `runoff_months`, the flow; and in `make_world` the coal from the design's coal field and the ore from its belts.
+- **What the game notices.** A different land: not an island but a piece of a continent cut by the frame, its north to the left, with climates from jungle to desert across it, today's ice on the high ground, salt lakes in closed basins, and rivers that run in from beyond the frame and out across it. Coal and iron where the planet's rocks put them. Rain and runoff by month from a real climate, so a dry season shows in the rivers. The island's dials `hills`, `rain`, `wander` and `lakes` do nothing; the five riches' dials work as before. A new game takes the globe's time (below) before its first year.
+- **Risks, the worst first.**
+  1. *The frame's edge is land*: 42 to 64 per cent of it on seeds 1 to 8. The core assumes an island ringed by sea: `make_world`'s open sea is flooded from node 0, a corner, so where the corner is land every inlet becomes land; it keeps one island and drops the rest; the fine grid's neighbours (`Grid::offsets`) step off the frame at its edge; and `landfall::site` and the towns keep 3 cells from it. My answer: the edge is a frontier, wilderness the game does not enter, as von Thünen's isolated state was a plain ringed by wilderness and not an island. Open sea flooded from every sea node on the edge, every piece of land kept, the edge's nodes their own way out, trade by sea only. That touches `landcells.rs`, `landwater.rs` (`open_sea`, the neighbours at the edge), `landfall.rs`, and the viewer wherever it draws the sea round the island.
+  2. *Time*: a planet and its wear take about a minute on all threads of a quiet machine (80 to 150 s on tonight's shared one) and 1.65 GB at the peak, and a save is replayed from its seed (`save.rs`, `Game::begin_with` makes the land again), so loading a save would make the planet again, and the new-game screen draws several islands. Answer: keep each made `Flat` on disk by its seed and settings (a few MB), and make it on a thread behind the screen with its progress shown.
+  3. *The cuts*: the planet's ways cut slots into the flat ground, a few of them over 200 m deep (below). The core's slopes, terrain and rock fields read the cut ground; a notch would read as a gorge. Answer: before 5b, the cut taken from the next node along the line rather than from the upper cell, or the ways sampled at the node's corners.
+  4. *The climates promised*: the area search reads the planet before the wear, the hand-over the worn one, and the lowland jungle moves most (below). Answer: the search run again on the worn land in 5b, or in the wear.
+  5. *North to the left*: the viewer's compass, the wind's direction, sunlight and any text saying "north" read the frame's top as north.
+  6. *The wind*: the core's `Landform::wind` would come from the planet's winds at the area's middle; `rainfall` is bypassed, so only the viewer's header reads it.
+- **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency: our own, no new crate from outside), `src/lib.rs`, `src/landform.rs` (`LandParams::globe` and its settings), `src/params.rs` (if the switch is said there), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea and one island), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour away from the edge), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs`, `src/newland/on_islands.rs` and its compass.
+- **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the edge as a frontier 2 to 3; coal and ore scaled, 0.5; the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 9 to 10 hours, the edge the least sure.
+
+### Time and memory
+
+The hand-over takes 0.10 to 0.22 s by the clock on all threads and 0.60 to 0.77 s on one, on a machine shared with other work (riches 0.04 s, the water 0.07; seed 7's first run 1.75 s when the machine stalled): a few seconds at most, as the brief asked. The planet and its wear before it took 80 to 150 s by the clock in the runs these numbers come from, and up to 640 s in the first run when the machine was most loaded; stage 4c's quiet times put them at about a minute. A `Flat` holds about 90 bytes a node and 150 a cell, some 16 MB; the planet and its wear's peak stays 1.65 GB (stage 4c).
+
+### What looks wrong (stage 5a)
+
+- **Slots where the planet's ways are cut in.** 1,233 to 2,862 nodes a seed, 38 to 485 of them by more than 50 m, the deepest 157 to 415 m (seed 4). Where the planet's water runs corner to corner past a high node, that node is cut to the upper cell's water: a slot one node wide through a spur, which the core would read as a gorge. A better cut takes the level from the line between the two cells and widens the slot where it is deep, or reads the planet's ways at the nodes' corners. Not done: the water lines up, and 5b can read `cut_m`.
+- **The frame's edge is land,** 42 to 64 per cent of it on every seed, and 1 to 14 river lines a seed end there; 5 to 226 m³/s run in across it. The core assumes an island (5b, risk 1).
+- **The climates promised are not the climates there** (above): lowland jungle 6.7 to 0.5 per cent on seed 7. Not the hand-over's doing; the search reads the land before the wear.
+- **Dry nodes the flood still raises,** 2 to 35 a seed, by up to 36 m: hollows on the flat grid the cuts did not reach, filled flat to their spill, as the planet's own flats are.
+- **The discharge leaves the planet's** on up to a quarter of the river nodes on seeds 2 and 6 (within a tenth on 0.77 of them), where the flat ways follow the planet's on only 0.79 to 0.85: a river a node over from the cell it is compared with.
+- **Aw and Dfb are near alike in the pictures' key** (the usual colours, Beck and others 2018): on seed 8's sheet the savanna coast and a continental strip read as one.
+
+### The same planet every time
+
+`tests/same.rs`: `the_same_hand_over_whatever_the_threads` lays a small worn planet's area flat in one, five and sixteen threads and finds `Flat::fingerprint` the same (every node's cell, ground, ice, cover, cuts, rocks and riches, the water's ways, discharge and lakes, the rivers' lines, each cell's climate). `tests/flat.rs`: `the_area_handed_over_keeps_the_planet` does the checks above on seeds 1 and 3 of a small planet: no faults, no cell lost, coal and iron within 3 per cent, the land within 2 points and the coast within a quarter, the climates the search promised present, water leaving the frame.
+
+## Stage 5a2: the hand-over mended before the core reads it
+
+Built on 4 December 2026, in `src/flat.rs` and the example and test beside it: nothing in the core or the viewer was touched, and no run of the game moves. Stage 5a left four things that would cost more to mend once the core reads the hand-over: slots cut through spurs, an area chosen on land the wear then changed, north to the left, and the frame's edge said nowhere. All four are mended here.
+
+### The cuts
+
+Stage 5a laid each of the planet's steps of water, from a cell to the next, on the frame as a straight line and cut every node on it the water could not step past to the upper cell's water. That made slots a node wide through spurs: 1,233 to 2,862 nodes a seed, 38 to 485 of them deeper than 50 m, the deepest 157 to 415 m. Most of those cuts were for nothing. The planet's cells (about 460 m) are smaller than the nodes (500 m), so a sixth of them lie under no node's middle; a straight line from such a cell's middle starts on a node of some other, higher cell, and 5a cut through it though no water of its own came that way.
+
+The rule now (`Cuts::DEFAULT`, in `hand_over`):
+
+1. **Only the cells the grid holds take part.** From each planet cell some node is read at, the planet's chain is followed down to the next such cell, or the sea, or out of the frame (then any node of the frame's edge will do), past the cells between that no node holds.
+2. **The path that needs the shallowest cut.** Among the nodes within a node and a half of that chain, the path from a node of the upper cell to a node of the lower is found whose deepest cut is least, then whose lowering in all is least, then the shortest.
+3. **Read again before cutting.** A node on the path that stands too high is read at another of the planet's cells that lies under it (one of its sixteen points, as the riches read them): the highest whose water lets the water pass. That is no cut: the node's square holds part of the valley's own cell, and the node now stands on it (`Flat::reread_m`). Only what is left is cut (`Flat::cut_m`).
+4. **No node lowered by more than 50 m**, read again and cut together. Where the path needs more, it is cut 50 m, and the flood fills the hollow left behind it to its spill (`Flat::raised`), as the planet's own flats are filled.
+
+Stage 5a's rule is kept as `Cuts::STAGE_5A`, to draw what it did; `hand_over_with` takes any `Cuts`, and `--compare-cuts` in the example lays the same area by five rules side by side.
+
+What is left after the first two steps sits where the planet itself is that steep: a valley one cell wide across the grid's diagonal, its walls falling 150 to 650 m in one cell (the example prints, for the deepest, the fall from the node's cell to its lowest neighbour, and it is always a little more than the cut). On nodes of 500 m such a valley can only be a notch or a plug; with the cap it is a plug. The plugs are small, 1 to 21 nodes each, but up to 330 m deep (seed 1). The water still lines up with no faults, every cell is read, and the discharge keeps to the planet's better than in 5a, because reading again puts the rivers' nodes on the rivers' own cells.
+
+Each seed's area laid by 5a's rule and by this one (`--compare-cuts`; the same area, chosen on the worn land, north up). Lowered: the nodes cut or read again, those by more than 50 m, the most in metres. Raised: the dry nodes the flood lifts, and the most. The rivers: the share of river nodes whose discharge is within a tenth of the planet's cell's, and the share whose way follows the planet's.
+
+| seed | 5a: lowered, over 50 m, most | 5a2: lowered (of them cut), over 50 m, most | 5a: raised, most | 5a2: raised, most | rivers within a tenth, 5a and 5a2 | follow, 5a and 5a2 |
+|---|---|---|---|---|---|---|
+| 1 | 3,359, 265, 410 | 696 (106), 0, 50 | 24, 59 | 257, 332 | 0.79, 0.91 | 0.84, 0.96 |
+| 2 | 4,004, 611, 406 | 772 (191), 0, 50 | 22, 103 | 332, 189 | 0.82, 0.92 | 0.84, 0.93 |
+| 3 | 3,038, 244, 337 | 631 (84), 0, 50 | 15, 28 | 130, 127 | 0.79, 0.90 | 0.86, 0.98 |
+| 4 | 1,564, 128, 449 | 334 (49), 0, 50 | 73, 7 | 240, 109 | 0.91, 0.95 | 0.94, 0.98 |
+| 5 | 3,827, 296, 199 | 660 (108), 0, 50 | 14, 18 | 175, 83 | 0.80, 0.91 | 0.81, 0.92 |
+| 6 | 2,226, 351, 419 | 430 (107), 0, 50 | 20, 109 | 306, 180 | 0.90, 0.96 | 0.92, 0.97 |
+| 7 | 1,863, 69, 220 | 422 (23), 0, 50 | 10, 14 | 82, 170 | 0.87, 0.95 | 0.90, 0.99 |
+| 8 | 1,170, 52, 205 | 247 (17), 0, 50 | 5, 15 | 74, 97 | 0.92, 0.98 | 0.93, 0.99 |
+
+On every seed by both rules no faults in the water; by 5a2's, every planet cell in the frame read by some node or point (none lost), the hand-over 0.13 to 0.26 s by the clock. Five rules were tried on each seed: 5a's line; the chain with no cap; the chain read again with no cap (the rivers best, but nodes lowered up to 250 m); the chain capped at 50 m with no reading again (the rivers no better than 5a's); and the one chosen. Reading again is what makes the rivers follow; the cap is what keeps the land whole; the chain is what drops the cuts for nothing. The plugs are the price: 7 to 38 nodes a seed raised more than 50 m.
+
+### The area chosen on the worn land
+
+`flat::played(&Planet, &Worn) -> Option<(Area, Holds)>` runs the area search (`area::best`, unchanged) on the worn land with today's ice on it, and on the climate the wear ran on that land. 5b's adapter calls this one function. The example and the test use it; the other examples still choose on the planet before the wear, as they did.
+
+The area moves a long way: the worn land's best area is another place on every seed, 318 to 1,040 km from the one chosen before the wear. That is no fault of either search. The wear lowers the land and the climate run on the lower land is not the plates', so the place that held the most of the least of lowland jungle, desert and temperate lowland is a different place. What it promises is now what the flat grid holds, within a point on every seed (below: lowland A, B and lowland C in per cent of the land, promised and flat, and the largest gap). On seed 7, where 5a promised 6.7 per cent of lowland jungle and laid 0.5, the promise and the grid now agree.
+
+| seed | moved, km | lowland A, promised and flat | B | lowland C | the largest gap, points |
+|---|---|---|---|---|---|
+| 1 | 1,040 | 9.9, 10.2 | 70.5, 70.3 | 12.1, 12.2 | 0.3 |
+| 2 | 318 | 20.6, 20.7 | 35.4, 35.5 | 16.8, 16.9 | 0.1 |
+| 3 | 736 | 16.1, 16.0 | 56.1, 56.1 | 14.6, 14.9 | 0.3 |
+| 4 | 633 | 10.3, 10.5 | 57.3, 57.3 | 8.3, 8.4 | 0.2 |
+| 5 | 828 | 12.3, 12.3 | 52.6, 52.4 | 12.4, 12.3 | 0.2 |
+| 6 | 505 | 12.8, 12.6 | 51.0, 51.0 | 8.9, 9.0 | 0.2 |
+| 7 | 951 | 10.6, 10.6 | 67.3, 67.4 | 10.7, 10.8 | 0.1 |
+| 8 | 1,027 | 14.5, 14.6 | 62.9, 62.8 | 13.7, 13.9 | 0.2 |
+
+The gaps left are the frame's: the search reads the planet's cells within the area's rectangle, the grid reads them at nodes, and a cell on the edge counts in one and not the other. Moving 318 to 1,040 km on a planet of 350 km's radius (2,200 km round) is a seventh to nearly half of the way round: the two searches pick different coasts, not the same place nudged.
+
+### North up
+
+The hand-over's frame is now the core's map stood on its side: `Frame::CORE_GLOBE`, 84 cells across by 120 down, the same cells of 2 km and nodes of 500 m (336 by 480 nodes), and `Frame::default()`. The area lies on it as it lies on the planet, north up (`Flat::north` = (0, -1)), so the sun, the wind, the compass and every "north" in the game are right with no turning. `Frame::CORE`, the core's 120 by 84 with the area turned a quarter, still works (the test lays seed 1 on it). The core's W and H are settings already.
+
+What in the core and the viewer assumes a landscape map or 120 by 84, read on 4 December 2026 and changed nowhere:
+
+| place | what it assumes | what 5b does | hours |
+|---|---|---|---|
+| `params.rs` (W 120, H 84) | the only literal 120 and 84 in the core, the viewer and the generators | the switch sets W 84, H 120 itself, where `land.globe` is read, so a saved game (replayed from its rules and its `--set` lines, `save.rs`) gets the same frame | 0.25 |
+| the viewer's `island_map.rs` (the new-game screen's map, 360 by 252 pixels) | one scale across (360 / W) and another down (252 / H): a portrait map would be squashed to half its height | one scale, the smaller, and the map centred in the picture; `start_page.rs` sizes the picture from the same two numbers | 0.5 |
+| the opening view (`main.rs`, the land's bounds) and the standard pictures (`shots.rs`) | nothing: both frame the land's bounds, the distance the larger of its width and 1.5 times its depth | look at the pictures; perhaps a nearer start, since a portrait land opens further out (189 cells against 126) | 0.5 |
+| text that says where (`note.rs`, `pick.rs`: "km east and km south of the north-west corner", bearings), the sun's direction | north at the top of the map | nothing: right with north up (wrong had the area been turned) | 0 |
+| `landfall.rs`, the sea's floor beyond the map, the camera's bounds, `newland` | W and H as numbers | nothing for north up (the frontier is its own risk, below) | 0 |
+| tests and sweeps | `tests/atlas_ideas.rs` sets its own 48 by 36; golden tests and sweeps run the game's rules, switch off | nothing | 0 |
+| a minimap | there is none | | 0 |
+
+About an hour and a half in all, well under three: so north up is the hand-over's default and 5b's plan below is written for it, and 5a's risk 5 (north to the left) is gone.
+
+### The frontier
+
+5a found the frame's edge is land on 42 to 64 per cent of its length, and the answer for 5b stands: the edge is a frontier, wilderness the game does not enter, as von Thünen's isolated state was a plain ringed by wilderness. The `Flat` now carries what 5b needs for it, in `Flat::frontier` (`Frontier`):
+
+- `nodes`, every node of the frame's edge once, clockwise from the top-left corner, and `kind`, each `EDGE_SEA`, `EDGE_LAKE` or `EDGE_LAND` (`Frontier::land_share` counts the lakes as land);
+- `inflow`, the water that runs in from beyond the edge: each node where it comes in (the planet's discharge of every cell outside the frame that drains to a cell inside, at the node holding that cell's middle, as 5a gathered it), its nearest node of the edge, its discharge in m³/s, and the river line it starts, if any;
+- `outflow`, the water that runs out: each node of the edge whose water leaves the area (`END_EDGE`), its discharge and its river line.
+
+The pictures draw it: a dark dashed band along the edge where it is land, a green square where water of 0.3 m³/s or more runs in and a red one where it runs out, larger for more.
+
+On seeds 1 to 8 (1,628 nodes of edge on every seed; the water in and out in m³/s, with the nodes of 0.3 m³/s or more):
+
+| seed | land, per cent of the edge | lakes on it, nodes | in: m³/s, nodes of 0.3 or more, the most | out: m³/s, nodes of 0.3 or more, the most |
+|---|---|---|---|---|
+| 1 | 63.0 | 3 | 202.6, 32, 80.4 | 87.6, 11, 60.6 |
+| 2 | 62.9 | 0 | 290.4, 23, 73.9 | 15.9, 8, 3.8 |
+| 3 | 44.5 | 0 | 132.8, 18, 23.2 | 155.4, 16, 53.5 |
+| 4 | 48.8 | 0 | 104.2, 11, 43.4 | 139.1, 16, 62.0 |
+| 5 | 50.4 | 0 | 72.4, 18, 40.2 | 22.5, 9, 5.6 |
+| 6 | 45.4 | 1 | 68.6, 12, 21.4 | 61.4, 8, 32.5 |
+| 7 | 56.8 | 0 | 75.0, 10, 44.9 | 30.3, 14, 5.5 |
+| 8 | 42.4 | 0 | 35.0, 16, 14.0 | 29.2, 20, 5.5 |
+
+A river of 40 to 80 m³/s running in across the frontier, as on seeds 1, 2, 4, 5 and 7, is a large river: the core's islands have none so big. 5b should draw such a river's line from the edge and give it a name of its own.
+
+### The pictures' rivers
+
+The pictures now draw the rivers from 0.3 m³/s, the core's least stream (`LandParams::stream_flow`), so that they sit fairly beside the core's islands: `Flat::rivers_at(q, &Wear)` traces the lines again at any threshold, as the core traces its own (`Flat::rivers` stays traced at the planet's 2 m³/s, for the checks). `--river-q 2` draws as 5a did. Savanna (Aw), near alike the continental Dfb in the usual colours, is drawn violet.
+
+### Pictures
+
+`flat-03.png` and `flat-08.png` (the example, `--pictures 3,8`) draw each area north up as the core would see it, 8 pixels a cell, in the four panels of 5a, the rivers from 0.3 m³/s and the frontier over them. `side-03.png` and `side-08.png` set each panel, half size, beside the core's own island of the same seed (the core's `land_picture`: relief, geology, coal, ore). `atlas-1-8.png` (`--atlas`) has every seed's area, relief and rivers, small. `zoom-03-before.png` and `zoom-03-after.png` (`--zoom auto`) show 36 cells of seed 3 about 5a's deepest cut, by 5a's cuts and by these, the nodes lowered 10 m or more tinted red and those raised tinted blue.
+
+What they show. Seed 3 is a coast running north and south with a dry plateau inland to the south-west and a rough range below it; seed 8 lies at 19 degrees south, a long coast to the west, tropical in the north, a desert plain in the middle crossed by rivers from the wetter hills inland, temperate in the south. Beside the core's islands both are larger in land, rougher in the hills and drier, and the frontier runs down a whole side. Seed 3's close view: 5a's cuts are red specks all over the range, nodes notched through every spur; with 5a2's they are a few, most along the rivers' own lines, and a few blue plugs where a canyon was narrower than a node. The atlas shows the eight areas: every one a coast, the frontier on the land's sides; seed 2's is two shores across a sound, the land in two pieces, and seed 7's has a piece of another shore in its north-east corner, so 5b must keep every piece of land, not one island. The diagonal stripes on the dry plateaus of seeds 3 and 8 are the planet's cells read at nodes (below).
+
+### For stage 5b: the switch (rewritten)
+
+What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CORE_GLOBE` and the switch sets W 84 and H 120; the edge is a frontier read from `Flat::frontier`; the cuts need nothing more from the core; and the risk of north to the left is gone.
+
+- **The switch.** `LandParams::globe`, born off, with the globe's `Settings` beside it (`--set land.globe=true`, then any `globe.*` name the crate's `Settings::set` knows). On, it sets W 84 and H 120 in the same place. Off, the island is made as now, to the bit; the core's tests and sweeps say so.
+- **The adapter**, a new `crates/isostate-core/src/globeland.rs`: make the planet from the island's seed, wear it, `flat::played`, `flat::hand_over(.., &Frame::CORE_GLOBE)`, and build from the `Flat` what `make_world` takes, as 5a's plan says (a `Relief` from `ground_m`, `core_rock` and `laid_m`; a `Design` with the frame's W and H, the core's noise seeds, no ore belts, the planet's wind at the area's middle, which now needs no turning; a `Water` from `sea`, `lake`, `rcv`, `order`, `q`, the lakes, the year's rain and `runoff_mm`). Then `make_world`, and `World::coal` and `World::ore` from `Flat::riches`.
+- **`make_water` split in two** at "height above the water each node drains to", as 5a's plan says, the island's path the same to the bit.
+- **The frontier.** The frame's edge is wilderness: no town, road, farm or works on a cell that touches it; the open sea flooded from every sea node of the edge (`Frontier::kind`), not from node 0; every piece of land kept, not one island; an edge node's water leaves the map (`END_EDGE`) and what runs in is already in `Flat::q`. Trade with the world goes by sea, as now. The water that runs in across the frontier is a river from nowhere on the map: the viewer may draw its line from the edge. Landfall's harbour must be on the sea, at least 3 cells from the frontier.
+- **Steps bypassed** with the switch on, as 5a's plan says (`draw_design`, `build_relief`, `carve_lakes`, `drown`, the planing, the lakes' rule, `rainfall`, `runoff_months`, the flow, the design's coal and ore).
+- **What the game notices.** A piece of a continent ringed by a frontier of wilderness and by sea, north up, its climates as the search promised them (within a point), today's ice on the high ground, salt lakes, rivers that run in across the frontier and out; coal and iron where the planet's rocks put them; rain by month from a real climate. The island's dials `hills`, `rain`, `wander` and `lakes` do nothing.
+- **Risks, the worst first.**
+  1. *The frontier* (5a's risk 1, unchanged in kind): `make_world`'s open sea from node 0, its one island, `Grid::offsets` at the edge, `landfall::site`, and the viewer's sea round the island all assume an island. Now the `Flat` says which edge node is what, so the work is in the core: flood the open sea from the edge's sea nodes, keep every piece of land, mark the frontier's cells, keep towns and works off them.
+  2. *Time* (5a's risk 2, unchanged): a planet and its wear take about a minute on all threads, and a save is replayed from its seed. Keep each made `Flat` on disk by its seed and settings; make it on a thread behind the new-game screen.
+  3. *The plugs left by the cuts* (new, smaller than 5a's slots): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
+  4. *The wind* (5a's risk 6): only the viewer's header reads `Landform::wind`; from the planet's winds at the area's middle, north up, no turning.
+- **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency), `src/lib.rs`, `src/landform.rs` (`LandParams::globe`), `src/params.rs` (W and H with the switch), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea, every piece of land, the frontier's cells), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour off the frontier), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs` (one scale), `src/start_page.rs` (the map's picture), `src/newland/on_islands.rs` (a globe island among its cases), and a look at `main.rs`'s opening view.
+- **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the frontier 2 to 3; coal and ore scaled 0.5; north up in the viewer 1.5 (the table above); the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 10.5 to 11.5 hours, the frontier the least sure. North up adds an hour and a half to 5a's plan and takes away the turning 5a's plan would have needed in the wind, the compass and every "north" (5a's risk 5, which had no hours of its own).
+
+### What looks wrong (stage 5a2)
+
+- **The plugs.** Where the planet's valley is a cell wide across the grid's diagonal and its walls fall more than 50 m, the flat grid now fills the hollow behind the 50 m cut instead of cutting a slot: 7 to 38 nodes a seed are raised more than 50 m, the most 83 m (seed 5) to 331 m (seed 1). They are small pieces of 1 to 21 nodes, flat on top; the core would read a little level floor in a canyon. Risk 3 of 5b's plan says the two ways out.
+- **Small lakes are lost**: seed 1 has 10 of the planet's 13 in its area, seed 3 has 9 of 10; the other seeds have all, and seed 6 has two more than the planet (21 against 19; not looked into, likely a lake parted by a node of higher ground). On seeds 2 and 6 one lake each stands at another level than the planet's, by 29.5 m and 4.4 m; not looked into, likely the lake's outlet node read again or cut, so that the flood levels the lake at another spill. A lake of a cell or two whose cells no node's middle falls in is not on the grid (5a saw the same, a lake or two short on some seeds). Its water still runs on.
+- **The globe's dry areas still look thinly watered** beside the core's islands, even with the rivers drawn from 0.3 m³/s: most of their land is steppe and desert (B 35 to 71 per cent), where the planet's runoff is a few millimetres a year, while the core's islands are wet all over. That is the climate, not the hand-over; but a player used to the islands will notice it.
+- **Diagonal stripes on the dry plateaus** (seeds 3 and 8, the close view shows them best): each node reads the one planet cell under its middle, and the planet's cells (about 460 m, a different lattice) beat against the nodes' 500 m in stripes a few nodes apart. Only the relief shows them; the core's shading would too. A node that took the mean of its sixteen points' heights would not stripe; the cuts read single cells, so it waits for 5b.
+- **The side pictures pair the climate with the core's ore**: the core draws no climate, so the fourth row sets the globe's Köppen panel beside the core's ore.
+- **The frontier is drawn faintly** in the pictures (a dashed band two pixels wide): enough to read here, not a design for the game.
+
+### The same planet every time
+
+`tests/same.rs` is unchanged: `the_same_hand_over_whatever_the_threads` still finds `Flat::fingerprint` the same in one, five and sixteen threads, and the fingerprint now takes in what was read again (`reread_m`) and the frontier. The cuts are found one way of the planet after another in the planet's own order, so the threads cannot change them. `tests/flat.rs`, `the_area_handed_over_keeps_the_planet`, now lays seeds 1 and 3 of a small planet on the north-up frame from `flat::played`, and checks also that no node is lowered by more than 50 m, that lowland A, B and lowland C on the flat grid are the promised within a point, that the frontier holds every node of the edge once with its kind, and the water in and out across it as the checks count it, and that the core's landscape frame still takes the area turned. Coal and iron are held within 6 per cent there, not 3: the small planet's cells are 5.7 km, and the frame's edge cuts them.
+
 ## Knobs for players
 
-Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twenty-three, twelve from stages 1 and 2, five from stage 3, two from stage 4a, three from stage 4b and one from stage 4c, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
+Her note of 3 December: "make sure to identify interesting tunable parameters that players can mess around with. It's absolutely fine if extreme values or combos of values make some weird globes". The start page's globe (stage 6) is to show them. They are in `src/knobs.rs` (`KNOBS`): twenty-five, twelve from stages 1 and 2, five from stage 3, two from stage 4a, three from stage 4b, one from stage 4c and two from deep time A, each with a player's name, the settings it moves, a default and a range. `Knob::set` clamps a value into the range, rounds a whole knob, and takes a value that is not a number as the default, so a knob can make a strange planet but never a broken one. Every knob at its default leaves the settings as they were, to the bit (a test). `examples/globe.rs` takes them as `--knob radius=600,rain=2`, and any setting at all by its name as `--set climate.tilt_deg=40` (`Settings::set`, unclamped, for tuning).
 
 Two settings are new, for knobs the sky did not have: `Sky::warmth_c`, today's world against Earth's at the equator (twice it at the poles), which every era's warmth and the glacial maximum's are read against; and `Sky::rain`, which multiplies every month's rain. At their defaults, 0 and 1, they change nothing.
 
@@ -603,12 +1091,14 @@ Seed 1 at each knob's ends is drawn in `knobs.png` (the example `knobs`, `--shee
 | Ore, times | `rock.riches`: how much of the noise's range lays iron, copper, gold, lead, zinc and tin, and how rich | 1 | 0 to 3 | 0: no metal ore. 3: ore through most old shields, granites and belts |
 | Oil, times | `rock.oil`: which black shales give oil, and how many layers up it rises | 1 | 0 to 3 | 0: no oil or gas. 3: every black shale gives it, risen up to seven layers |
 | Wear, times | how long the rivers have worked (`wear.myr_coarse`, `wear.myr_mid`, `wear.myr_fine`, 12, 3 and 1 Myr at 1; stage 4a; the ranges are lifted no higher for it), with `rock.wear` (0.3 at 1) and `rock.strip` | 1 | 0 to 3 | 0: the plates' land as they left it, smooth and high (mean 884 m), young sediment over everything, lakes 1.8 per cent of the land in its hollows. 3: deep valleys, low land (mean 472 m, median 146), the old basement and the belts' roots bared |
-| Young ranges, times | `wear.uplift` and `wear.uplift_max` together (10 m a Myr for each km of crust the last era added, at most 120, at 1; stage 4a) | 1 | 0 to 3 | 0: every range worn down where it stands (highest 4.2 km, mean 589 m, no lake left). 3: young ranges lifted into high, sharp walls, the highest 9 to 10 km on seeds 1 and 3 |
+| Young ranges, times | with deep time (the default), `deep.young`: how fast the last era's ranges rise through the 500 m wear's 16 Myr, times the plates' own rate of thickening (deep time B); without it, `wear.uplift` and `wear.uplift_max` together (10 m a Myr for each km of crust the last era added, at most 120, at 1; stage 4a) | 1 | 0 to 3 | With deep time, 0: the young ranges rise no further and wear down where they stand (seed 1's highest 5.1 km, mean 715 m). 3: they rise three times as fast into sharp walls (highest 9.7 km, mean 856 m). Without it, 0: highest 4.2 km, mean 589 m, no lake left; 3: the highest 9 to 10 km on seeds 1 and 3 |
 | River load, times | `wear.deposit`: how much of what rivers carry they drop where they slow (stage 4a) | 1 | 0 to 3 | 0: rivers carry everything to the sea and cut bare rock (alluvium 1.6 per cent of the dry land). 3: broad plains of alluvium along the rivers (18.6 per cent); the heights barely move, so its row of the sheet is drawn as rock |
 | Ice ages, °C | `climate.glacial_c`: how much colder an ice age is at the equator (twice it at the poles), for the glacial maximum's climate and every glacial phase of the wear (stage 4b) | 6 | 0 to 15 | 0: no colder phases, only today's ice, though the sea still falls: no fjords, the lakes fewer than with no ice at all (0.07 per cent on seeds 1 and 3). 15: thick cold-based ice over the cold coasts, lakes 0.5 per cent of the land |
 | Sea's fall, m | `climate.glacial_sea_m`: how far the sea falls in an ice age (stage 4b) | 120 | 0 to 300 | 0: the sea at one level, the fjords kept and the drowned river mouths gone. 300: the troughs and valleys drowned deeper and further inland |
 | Ice-age cycles | `ice.cycles`: glacial and interglacial phases in turn over the wear's last two grids (stage 4b) | 4 | 0 to 8 | 0: today's climate and sea throughout, only today's ice and the waves, a coast as 4a's. 8: a glacial phase in nearly every other step, the cost 1.4 times the default's in processor time |
 | Wandering rivers | `wear.wander`: how freely each stream picks its way down among the lower neighbours, weighted by their slopes (stage 4c) | 1 | 0 to 4 | 0: every stream takes the steepest way, straight valleys in rows down every slope (the comb of stages 4a and 4b). 4: streams wander almost at random downhill and gather into fewer, more crooked rivers |
+| Deep time | `deep.on` and `deep.time`: how long the rivers wear every era of the plates, as a share of each era's 50 Myr (deep time A) | 1 | 0 to 2 | 0: stage 4c, the plates' land worn only for its last 16 Myr, high, old belts standing above the shields, no lowland shelves (mean 761 m on seed 1). 2: every era worn twice as long, low land (584 m), broad shallow shelves and inland seas, a large lake in a dry heart (lakes 1.3 per cent) |
+| Stiff crust | `deep.flex_km` and `deep.flex_sea_km` together (40 and 80 km at 1): how widely the land rises as it is worn, and the shelf sinks under its load (deep time A; nothing with deep time at 0) | 1 | 0.25 to 3 | 0.25: each range rises under its own wear and stands sharper and higher. 3: the rebound is shared across a continent, ranges wear down over lower land (mean 703 m against 771) |
 
 Three more were tried and dropped, since a player could not see them move the planet: how much of a collision piles up (`belt_keep`; the belts are held to 65 km of crust, so the highest peak moved from 3.8 to 4.3 km), the monsoons' strength (`climate.monsoon`, 0 to 5: the groups moved by a point) and the ice ages' depth (`climate.glacial_c`, 0 to 15: the ice today moved from 7.5 to 7.7 per cent, since the glacial ice lingers only where today's summers stay below 3 °C). The last came back with stage 4b, whose ice carves the land in every glacial phase: it is now the knob "Ice ages".
 
