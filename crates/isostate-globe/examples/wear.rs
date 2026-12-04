@@ -33,11 +33,11 @@ use std::time::Instant;
 use rayon::prelude::*;
 
 use isostate_globe::area::{self, Area};
-use isostate_globe::grid::{V3, dot, unit};
+use isostate_globe::grid::{V3, angle, cross, dot, from_lat_lon, unit};
 use isostate_globe::picture::{Image, geology_colour, height_colour, map_point};
 use isostate_globe::rock::{NEAR_M, Rich, Rock};
 use isostate_globe::wear::NONE;
-use isostate_globe::{Grid, Planet, Settings, Worn, make, wear};
+use isostate_globe::{Planet, Settings, Worn, make, wear};
 
 #[cfg(windows)]
 mod sys {
@@ -419,14 +419,17 @@ fn main() {
         let p = make(seed, &s);
         let tm = t.elapsed().as_secs_f64();
         let tw = Instant::now();
+        let c1 = sys::cpu_s();
         let w = wear(&p);
         let twear = tw.elapsed().as_secs_f64();
+        let cwear = sys::cpu_s() - c1;
         let times: Vec<String> = w.times.iter().map(|(k, v)| format!("{k} {v:.1}")).collect();
         println!(
-            "seed {seed} n {} levels {:?}: plates {tm:.1} s, wear {twear:.1} s ({}); processor {:.0} s for both; peak memory {:.0} MB (before this seed {:.0})",
+            "seed {seed} n {} levels {:?}: plates {tm:.1} s, wear {twear:.1} s ({}); processor {:.0} s for the wear, {:.0} s for both; peak memory {:.0} MB (before this seed {:.0})",
             s.n,
             w.levels,
             times.join(", "),
+            cwear,
             sys::cpu_s() - c0,
             sys::peak_mb(),
             m0
@@ -441,14 +444,52 @@ fn main() {
         }
         if let Some(o) = &out {
             let tag = format!("{seed:02}");
+            let rk = w.grid.radius_km;
             if want("planet") || want("sheet") {
-                let img = planet_map(&w, 2200, 1100);
+                let img = planet_map(&p, &w, 2200, 1100, Show::Worn);
                 if want("planet") {
                     img.save(&o.join(format!("planet-{tag}.png"))).unwrap();
                 }
                 sheet.push((seed, img.shrink(2)));
             }
-            let _ = &tag;
+            if want("geology") {
+                planet_map(&p, &w, 2200, 1100, Show::Geology).save(&o.join(format!("geology-worn-{tag}.png"))).unwrap();
+            }
+            if want("continent") {
+                let (mid, reach) = largest_continent(&p);
+                let span = (2.0 * reach).clamp(100.0, 900.0);
+                let a = area_about(mid, span, span, rk);
+                let km = span / 1000.0;
+                let before = area_map(&p, &w, &a, km, Show::Before, 2.0);
+                let after = area_map(&p, &w, &a, km, Show::Worn, 2.0);
+                side_by_side(&before, &format!("seed {seed}: the largest continent, before the wear ({span:.0} km across)"), &after, "after, with its rivers and lakes").save(&o.join(format!("continent-{tag}.png"))).unwrap();
+            }
+            if want("area") {
+                let lapse = p.settings.climate.lapse_c_km;
+                let hf = |q: V3| p.height_at(q);
+                if let Some((a, _)) = area::best(&p.climate, &hf, lapse, 240.0, 168.0) {
+                    let relief = area_map(&p, &w, &a, 0.25, Show::Worn, 1.0);
+                    let geo = area_map(&p, &w, &a, 0.25, Show::Geology, 1.0);
+                    side_by_side(&relief, &format!("seed {seed}: the played area, 240 by 168 km at {:.0},{:.0}", a.lat.to_degrees(), a.lon.to_degrees()), &geo, "its rock after the wear").save(&o.join(format!("area-{tag}.png"))).unwrap();
+                }
+            }
+            if want("profile") {
+                let up = upstream_km(&w);
+                let path = longest_river(&w, &up);
+                profile(&p, &w, &path).save(&o.join(format!("profile-{tag}.png"))).unwrap();
+            }
+            if want("basin") {
+                if let Some((mid, reach, a_km2)) = closed_basin(&w) {
+                    let span = (2.4 * reach).clamp(30.0, 500.0);
+                    let a = area_about(mid, span, span, rk);
+                    let km = span / 800.0;
+                    let mut relief = area_map(&p, &w, &a, km, Show::Worn, 0.5);
+                    let mut geo = area_map(&p, &w, &a, km, Show::Geology, 0.5);
+                    outline(&w, &a, km, &mut relief, mid);
+                    outline(&w, &a, km, &mut geo, mid);
+                    side_by_side(&relief, &format!("seed {seed}: the largest closed basin, {a_km2:.0} km2 ({span:.0} km across)"), &geo, "its rock").save(&o.join(format!("basin-{tag}.png"))).unwrap();
+                }
+            }
         }
     }
     println!("played areas holding coal and iron within 300 m: {both} of {}", seeds.len());
@@ -468,69 +509,375 @@ fn main() {
     }
 }
 
-/// The light on a slope from the north-west, 0 to 1.5, from heights east and north.
+/// The light on a slope from the north-west, about 1 on the flat.
 fn light(dzdx: f64, dzdy: f64) -> f64 {
     let n = unit([-dzdx, -dzdy, 1.0]);
     let l = unit([-1.0, 1.0, 1.4]);
-    (0.35 + 0.9 * dot(n, l)).clamp(0.2, 1.5)
+    (0.35 + 0.9 * dot(n, l) / dot([0.0, 0.0, 1.0], l)).clamp(0.25, 1.6)
 }
 
-/// The whole planet in an equirectangular map: shaded relief of the worn
-/// land, lakes, salt lakes and rivers at their width.
-fn planet_map(w: &Worn, wpx: usize, hpx: usize) -> Image {
+const LAKE: [u8; 3] = [70, 120, 190];
+const SALT: [u8; 3] = [238, 238, 226];
+
+/// A river's colour: deeper blue as it grows.
+fn river_colour(q: f64) -> [u8; 3] {
+    let t = ((q.log10() - 0.3) / 2.7).clamp(0.0, 1.0);
+    [(90.0 - 60.0 * t) as u8, (150.0 - 70.0 * t) as u8, (230.0 - 30.0 * t) as u8]
+}
+
+/// A view of the worn planet: what each pixel shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Show {
+    /// The plates' heights sampled up, before the wear.
+    Before,
+    /// The worn land, its lakes and rivers.
+    Worn,
+    /// The rock at the worn surface, lightly shaded, with lakes and rivers.
+    Geology,
+}
+
+/// The colour of the rock at a cell's worn surface.
+fn rock_colour(p: &Planet, w: &Worn, c: usize) -> [u8; 3] {
+    let e = p.eras();
+    if w.laid_m[c] > 1.0 {
+        let l = isostate_globe::Layer { thick_m: 1, rock: Rock::Alluvium, era: e as u8, fold: isostate_globe::Fold::Flat, marks: 0, rich: [Rich::None; 2], amount: [0; 2] };
+        return geology_colour(&l, e, p.settings.era_myr);
+    }
+    w.bedrock(p, c).map_or([0, 0, 0], |l| geology_colour(&l, e, p.settings.era_myr))
+}
+
+/// Draws a map whose pixel (x, y) shows the point `at(x, y)`, `km_px` km a
+/// pixel across (for the shading), with rivers of at least `river_q` m³/s
+/// drawn from each cell to the next at `stretch` times their width, through
+/// `to_px` (None off the map).
+#[allow(clippy::too_many_arguments)]
+fn draw(p: &Planet, w: &Worn, wpx: usize, hpx: usize, km_px: &(dyn Fn(usize) -> f64 + Sync), at: &(dyn Fn(usize, usize) -> V3 + Sync), to_px: &(dyn Fn(V3) -> Option<(f64, f64)> + Sync), show: Show, river_q: f32, stretch: f64) -> Image {
     let g = &w.grid;
-    let km_px = std::f64::consts::TAU * g.radius_km / wpx as f64;
-    let cells: Vec<usize> = (0..wpx * hpx).into_par_iter().map(|k| g.cell_of(map_point(k % wpx, k / wpx, wpx, hpx))).collect();
+    let cells: Vec<usize> = (0..wpx * hpx).into_par_iter().map(|k| g.cell_of(at(k % wpx, k / wpx))).collect();
+    let height = |c: usize| -> f64 {
+        if show == Show::Before {
+            w.before_m[c] as f64
+        } else if w.is_lake(c) {
+            w.water.surface[c]
+        } else {
+            w.height_m[c] as f64
+        }
+    };
     let rgb: Vec<[u8; 3]> = (0..wpx * hpx)
         .into_par_iter()
         .map(|k| {
             let (x, y) = (k % wpx, k / wpx);
             let c = cells[k];
-            let h = w.height_m[c] as f64;
-            if w.is_lake(c) {
-                let l = w.water.lake[c] as usize;
-                return if w.water.lakes[l].salt { [236, 236, 228] } else { [70, 120, 190] };
+            let h = height(c);
+            let land = if show == Show::Before { w.before_m[c] > 0.0 } else { w.is_land(c) };
+            if !land {
+                let hs = if show == Show::Before { h } else { (w.before_m[c] as f64).min(h) };
+                return height_colour(hs.min(-1.0)).map(|v| v.clamp(0.0, 255.0) as u8);
             }
-            let col = height_colour(if w.is_land(c) { h.max(1.0) } else { h.min(-1.0) });
-            if !w.is_land(c) {
-                return col.map(|v| v.clamp(0.0, 255.0) as u8);
+            if show != Show::Before && w.is_lake(c) {
+                return if w.water.lakes[w.water.lake[c] as usize].salt { SALT } else { LAKE };
             }
             let xe = (x + 1).min(wpx - 1);
             let yn = y.saturating_sub(1);
-            let he = w.height_m[cells[y * wpx + xe]].max(0.0) as f64;
-            let hn = w.height_m[cells[yn * wpx + x]].max(0.0) as f64;
-            let cos = (std::f64::consts::PI * (y as f64 + 0.5) / hpx as f64 - std::f64::consts::FRAC_PI_2).cos().max(0.05);
-            let s = light((he - h) / (km_px * cos * 1000.0) * 6.0, (hn - h) / (km_px * 1000.0) * 6.0);
-            col.map(|v| (v * s).clamp(0.0, 255.0) as u8)
+            let he = height(cells[y * wpx + xe]).max(0.0);
+            let hn = height(cells[yn * wpx + x]).max(0.0);
+            let m = km_px(y) * 1000.0;
+            let s = light((he - h) / m * 3.0, (hn - h) / m * 3.0);
+            let col: [f64; 3] = if show == Show::Geology { rock_colour(p, w, c).map(|v| v as f64 * (0.7 + 0.3 * s)) } else { height_colour(h.max(1.0)).map(|v| v * s) };
+            col.map(|v| v.clamp(0.0, 255.0) as u8)
         })
         .collect();
     let mut img = Image::new(wpx, hpx, [0, 0, 0]);
     for k in 0..wpx * hpx {
         img.set(k % wpx, k / wpx, rgb[k]);
     }
-    // rivers: every cell with a river, drawn as a dot as wide as the river
-    // at a hundred times (a map of a km a pixel cannot show 40 m), at least a pixel
-    for k in 0..wpx * hpx {
-        let c = cells[k];
-        if w.is_river(c) && w.water.q[c] >= 5.0 {
-            let width = (w.width_m(c) as f64 * 100.0 / (km_px * 1000.0)).clamp(1.0, 4.0);
-            let shade = (1.0 - (w.water.q[c] as f64).log10() / 4.0).clamp(0.0, 0.6);
-            let col = [(30.0 + 60.0 * shade) as u8, (80.0 + 60.0 * shade) as u8, 200];
-            let r = (width / 2.0).floor() as isize;
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    let (x, y) = ((k % wpx) as isize + dx, (k / wpx) as isize + dy);
-                    if x >= 0 && y >= 0 && (x as usize) < wpx && (y as usize) < hpx {
-                        img.set(x as usize, y as usize, col);
-                    }
-                }
-            }
+    if show == Show::Before {
+        return img;
+    }
+    // rivers: a line from each river cell to the next, smallest first
+    let mut rivers: Vec<usize> = (0..g.cells()).filter(|&c| w.is_river(c) && w.water.q[c] >= river_q).collect();
+    rivers.sort_by(|&a, &b| w.water.q[a].total_cmp(&w.water.q[b]));
+    for c in rivers {
+        let r = w.water.rcv[c];
+        if r == NONE {
+            continue;
         }
+        let (Some(a), Some(b)) = (to_px(g.centre(c)), to_px(g.centre(r as usize))) else { continue };
+        if (a.0 - b.0).abs() > wpx as f64 / 4.0 {
+            continue;
+        }
+        let px = (w.width_m(c) as f64 * stretch / (km_px(a.1.clamp(0.0, hpx as f64 - 1.0) as usize) * 1000.0)).round().clamp(1.0, 7.0) as usize;
+        img.line(a.0, a.1, b.0, b.1, px, river_colour(w.water.q[c] as f64));
     }
     img
 }
 
-#[allow(dead_code)]
-fn unused(_: &Grid, _: &Area, _: Rock, _: fn(&isostate_globe::Layer, usize, f64) -> [u8; 3]) {
-    let _ = geology_colour;
+/// The whole planet in an equirectangular map.
+fn planet_map(p: &Planet, w: &Worn, wpx: usize, hpx: usize, show: Show) -> Image {
+    let rk = w.grid.radius_km;
+    let km_y = std::f64::consts::PI * rk / hpx as f64;
+    let at = |x: usize, y: usize| map_point(x, y, wpx, hpx);
+    let to_px = |q: V3| -> Option<(f64, f64)> {
+        let lat = q[2].clamp(-1.0, 1.0).asin();
+        let lon = q[1].atan2(q[0]);
+        Some(((lon + std::f64::consts::PI) / std::f64::consts::TAU * wpx as f64 - 0.5, (std::f64::consts::FRAC_PI_2 - lat) / std::f64::consts::PI * hpx as f64 - 0.5))
+    };
+    let km_px = |_y: usize| km_y;
+    draw(p, w, wpx, hpx, &km_px, &at, &to_px, show, 5.0, 50.0)
+}
+
+/// An area laid flat about its middle (`Area::point`), `km_px` km a pixel.
+fn area_map(p: &Planet, w: &Worn, a: &Area, km_px: f64, show: Show, river_q: f32) -> Image {
+    let (wpx, hpx) = ((a.ew_km / km_px).round() as usize, (a.ns_km / km_px).round() as usize);
+    let at = |x: usize, y: usize| a.point(-a.ew_km / 2.0 + (x as f64 + 0.5) * km_px, a.ns_km / 2.0 - (y as f64 + 0.5) * km_px);
+    let mid = from_lat_lon(a.lat, a.lon);
+    let e = unit(cross([0.0, 0.0, 1.0], mid));
+    let nv = cross(mid, e);
+    let to_px = |q: V3| -> Option<(f64, f64)> {
+        let d = angle(mid, q) * a.radius_km;
+        let (u, v) = (dot(q, e), dot(q, nv));
+        let l = (u * u + v * v).sqrt().max(1e-12);
+        let (x, y) = (d * u / l, d * v / l);
+        Some(((x + a.ew_km / 2.0) / km_px - 0.5, (a.ns_km / 2.0 - y) / km_px - 0.5))
+    };
+    let kp = |_y: usize| km_px;
+    draw(p, w, wpx, hpx, &kp, &at, &to_px, show, river_q, 20.0)
+}
+
+/// The largest landmass of the plates' grid: its middle and how far its land reaches from it, km.
+fn largest_continent(p: &Planet) -> (V3, f64) {
+    let g = &p.grid;
+    let n = g.cells();
+    let mut seen = vec![false; n];
+    let mut best: Vec<usize> = Vec::new();
+    for s in 0..n {
+        if seen[s] || !p.is_land(s) {
+            continue;
+        }
+        seen[s] = true;
+        let mut part = vec![s];
+        let mut k = 0;
+        while k < part.len() {
+            let c = part[k];
+            for &d in g.neighbours(c).sides() {
+                let du = d as usize;
+                if !seen[du] && p.is_land(du) {
+                    seen[du] = true;
+                    part.push(du);
+                }
+            }
+            k += 1;
+        }
+        if part.len() > best.len() {
+            best = part;
+        }
+    }
+    let mut m = [0.0; 3];
+    for &c in &best {
+        let q = g.centre(c);
+        m = [m[0] + q[0], m[1] + q[1], m[2] + q[2]];
+    }
+    let mid = unit(m);
+    let reach = best.iter().map(|&c| angle(mid, g.centre(c)) * g.radius_km).fold(0.0, f64::max);
+    (mid, reach)
+}
+
+fn area_about(mid: V3, ns_km: f64, ew_km: f64, rk: f64) -> Area {
+    Area { lat: mid[2].clamp(-1.0, 1.0).asin(), lon: mid[1].atan2(mid[0]), ns_km, ew_km, radius_km: rk }
+}
+
+/// Two images side by side with a title over each.
+fn side_by_side(a: &Image, ta: &str, b: &Image, tb: &str) -> Image {
+    let mut img = Image::new(a.w + b.w + 10, a.h.max(b.h) + 30, [255, 255, 255]);
+    img.text(6, 6, ta, 2, [0, 0, 0]);
+    img.text(a.w + 16, 6, tb, 2, [0, 0, 0]);
+    img.blit(a, 0, 30);
+    img.blit(b, a.w + 10, 30);
+    img
+}
+
+/// The longest river from its source to its end: the cells in order.
+fn longest_river(w: &Worn, up: &[f32]) -> Vec<usize> {
+    let g = &w.grid;
+    let n = g.cells();
+    // the end with the longest way up
+    let mut end = NONE as usize;
+    let mut best = -1.0f32;
+    for c in 0..n {
+        if !w.is_land(c) || w.is_lake(c) {
+            continue;
+        }
+        let r = w.water.rcv[c];
+        if (r == NONE || !w.is_land(r as usize)) && up[c] > best {
+            best = up[c];
+            end = c;
+        }
+    }
+    if end == NONE as usize {
+        return Vec::new();
+    }
+    // walk up, always to the donor with the longest way above it
+    let mut donors: Vec<Vec<u32>> = vec![Vec::new(); 0];
+    let _ = &mut donors;
+    let mut path = vec![end];
+    let mut c = end;
+    loop {
+        let mut next = NONE as usize;
+        let mut far = -1.0f32;
+        for &d in g.neighbours(c).all() {
+            let du = d as usize;
+            if w.water.rcv[du] == c as u32 && w.is_land(du) {
+                let v = up[du] + g.distance_km(du, c) as f32;
+                if v > far {
+                    far = v;
+                    next = du;
+                }
+            }
+        }
+        if next == NONE as usize {
+            break;
+        }
+        path.push(next);
+        c = next;
+    }
+    path.reverse();
+    path
+}
+
+/// The long profile of a river: its height from source to end, with the rock
+/// under it to 600 m down in its colours, and the water's discharge below.
+fn profile(p: &Planet, w: &Worn, path: &[usize]) -> Image {
+    let g = &w.grid;
+    let (wpx, hpx) = (1400usize, 620usize);
+    let mut img = Image::new(wpx, hpx, [255, 255, 255]);
+    if path.len() < 2 {
+        return img;
+    }
+    let mut along = vec![0.0f64];
+    for k in 1..path.len() {
+        along.push(along[k - 1] + g.distance_km(path[k - 1], path[k]));
+    }
+    let total = *along.last().unwrap();
+    let top = path.iter().map(|&c| w.water.surface[c]).fold(0.0f64, f64::max).max(100.0);
+    let below = 600.0;
+    let (x0, y0, pw, ph) = (60.0, 50.0, wpx as f64 - 90.0, 440.0);
+    let yof = |h: f64| y0 + (top - h) / (top + below) * ph;
+    for (k, &c) in path.iter().enumerate() {
+        let x = x0 + along[k] / total * pw;
+        let x1 = if k + 1 < path.len() { x0 + along[k + 1] / total * pw } else { x + 1.0 };
+        let (st, d) = w.stack(p, c);
+        let surf = w.water.surface[c];
+        // the rock column under this reach
+        let mut yy = yof(surf).round() as isize;
+        let bottom = yof(-below).round() as isize;
+        while yy < bottom {
+            let h = top - (yy as f64 - y0) / ph * (top + below);
+            let depth = (surf - h) as f32;
+            let col = if depth < w.laid_m[c] {
+                rock_colour_layer(p, Rock::Alluvium)
+            } else {
+                st.at(d + depth - w.laid_m[c]).map_or([200, 200, 200], |k| geology_colour(&st.layer[k], p.eras(), p.settings.era_myr))
+            };
+            img.rect(x.floor() as isize, yy, (x1.ceil() - x.floor()).max(1.0) as usize, 1, col);
+            yy += 1;
+        }
+        if w.is_lake(c) {
+            img.rect(x.floor() as isize, yof(surf).round() as isize - 2, (x1 - x).ceil().max(1.0) as usize, 3, LAKE);
+        }
+    }
+    // the water's surface
+    for k in 1..path.len() {
+        let (xa, xb) = (x0 + along[k - 1] / total * pw, x0 + along[k] / total * pw);
+        img.line(xa, yof(w.water.surface[path[k - 1]]), xb, yof(w.water.surface[path[k]]), 2, [20, 40, 160]);
+    }
+    // the sea's level and a scale
+    img.line(x0, yof(0.0), x0 + pw, yof(0.0), 1, [60, 120, 200]);
+    let mut h = 0.0;
+    while h <= top {
+        img.text(4, yof(h) as usize - 4, &format!("{:.0}", h), 1, [0, 0, 0]);
+        img.line(x0 - 6.0, yof(h), x0, yof(h), 1, [0, 0, 0]);
+        h += if top > 2500.0 { 1000.0 } else { 500.0 };
+    }
+    // discharge along it
+    let qmax = path.iter().map(|&c| w.water.q[c] as f64).fold(1.0, f64::max);
+    let (qy0, qh) = (y0 + ph + 30.0, 80.0);
+    for k in 1..path.len() {
+        let (xa, xb) = (x0 + along[k - 1] / total * pw, x0 + along[k] / total * pw);
+        img.line(xa, qy0 + qh - w.water.q[path[k - 1]] as f64 / qmax * qh, xb, qy0 + qh - w.water.q[path[k]] as f64 / qmax * qh, 1, [20, 40, 160]);
+    }
+    img.text(x0 as usize, 8, &format!("the longest river: {:.0} km from source to end, {:.0} m3/s at its end (most {:.0}); rock down to {:.0} m below the sea, height stretched {:.0} times", total, w.water.q[*path.last().unwrap()], qmax, below, total * 1000.0 / pw / ((top + below) / ph)), 2, [0, 0, 0]);
+    img.text(x0 as usize, (qy0 - 14.0) as usize, "discharge, m3/s", 1, [0, 0, 0]);
+    img
+}
+
+fn rock_colour_layer(p: &Planet, r: Rock) -> [u8; 3] {
+    let l = isostate_globe::Layer { thick_m: 1, rock: r, era: p.eras() as u8, fold: isostate_globe::Fold::Flat, marks: 0, rich: [Rich::None; 2], amount: [0; 2] };
+    geology_colour(&l, p.eras(), p.settings.era_myr)
+}
+
+/// The largest closed basin (draining to a salt lake or a playa): its middle
+/// and how far it reaches, km.
+fn closed_basin(w: &Worn) -> Option<(V3, f64, f64)> {
+    let g = &w.grid;
+    let end = ends(w);
+    let mut area: std::collections::BTreeMap<u32, f64> = std::collections::BTreeMap::new();
+    for c in 0..g.cells() {
+        if w.is_land(c) && end[c] != SEA && end[c] != NONE {
+            // a closed lake of many cells is one basin
+            let key = if w.water.lake[end[c] as usize] != NONE { u32::MAX - 2 - w.water.lake[end[c] as usize] } else { end[c] };
+            *area.entry(key).or_default() += g.area_km2(c);
+        }
+    }
+    let (&key, &a) = area.iter().max_by(|x, y| x.1.total_cmp(y.1))?;
+    let inb = |c: usize| {
+        let e = end[c];
+        if e == SEA || e == NONE {
+            return false;
+        }
+        let k = if w.water.lake[e as usize] != NONE { u32::MAX - 2 - w.water.lake[e as usize] } else { e };
+        k == key
+    };
+    let mut m = [0.0; 3];
+    for c in 0..g.cells() {
+        if w.is_land(c) && inb(c) {
+            let q = g.centre(c);
+            m = [m[0] + q[0], m[1] + q[1], m[2] + q[2]];
+        }
+    }
+    let mid = unit(m);
+    let reach = (0..g.cells()).filter(|&c| w.is_land(c) && inb(c)).map(|c| angle(mid, g.centre(c)) * g.radius_km).fold(0.0, f64::max);
+    Some((mid, reach, a))
+}
+
+/// Draws the edge of the closed basin that holds the point `mid` (the cells
+/// whose water ends where `mid`'s nearest closed lake or playa is).
+fn outline(w: &Worn, a: &Area, km_px: f64, img: &mut Image, _mid: V3) {
+    let end = ends(w);
+    // the basin: the largest by area among the closed ends in view
+    let (wpx, hpx) = (img.w, img.h);
+    let cells: Vec<usize> = (0..wpx * hpx).into_par_iter().map(|k| w.grid.cell_of(a.point(-a.ew_km / 2.0 + ((k % wpx) as f64 + 0.5) * km_px, a.ns_km / 2.0 - ((k / wpx) as f64 + 0.5) * km_px))).collect();
+    let key = |c: usize| -> u32 {
+        let e = end[c];
+        if e == SEA || e == NONE || !w.is_land(c) {
+            return NONE;
+        }
+        if w.water.lake[e as usize] != NONE { u32::MAX - 2 - w.water.lake[e as usize] } else { e }
+    };
+    let mut count: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    for &c in &cells {
+        let k = key(c);
+        if k != NONE {
+            *count.entry(k).or_default() += 1;
+        }
+    }
+    let Some((&want, _)) = count.iter().max_by_key(|x| *x.1) else { return };
+    let inside: Vec<bool> = cells.iter().map(|&c| key(c) == want).collect();
+    for y in 1..hpx - 1 {
+        for x in 1..wpx - 1 {
+            let k = y * wpx + x;
+            if inside[k] && (!inside[k - 1] || !inside[k + 1] || !inside[k - wpx] || !inside[k + wpx]) {
+                img.rect(x as isize - 1, y as isize - 1, 3, 3, [150, 30, 30]);
+            }
+        }
+    }
 }

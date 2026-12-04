@@ -201,22 +201,42 @@ impl Stack {
 /// one of that era, counted from the top) in the four columns round the
 /// point, its own where a column has none of that era. So strata dip from
 /// one column to the next and outcrop in bands, where stage 3's columns stood
-/// as walls 2 km wide. The top layer starts at the surface.
+/// as walls 2 km wide. The top layer starts at the surface. Which column
+/// is the nearest is read at the point pushed aside by noise of half a
+/// column's width, so that where two columns' stacks differ the line
+/// between them wanders as a geological boundary does, not a cell's edge.
 pub struct Strat<'a> {
     pub planet: &'a Planet,
+    seed: u64,
 }
 
-impl Strat<'_> {
+impl<'a> Strat<'a> {
+    pub fn new(planet: &'a Planet) -> Strat<'a> {
+        Strat { planet, seed: stream(planet.seed, 10).seed() }
+    }
+
     pub fn stack(&self, p: V3) -> Stack {
         let grid = &self.planet.grid;
         let cols = &self.planet.rock;
         let (cells, w) = grid.stencil(p);
-        let mut k_near = 0;
-        for k in 1..4 {
-            if w[k] > w[k_near] {
-                k_near = k;
+        let ck = grid.cell_km();
+        let rk = grid.radius_km;
+        let jog = [fbm(p, rk, 2.0 * ck, self.seed, 2, 0.5), fbm(p, rk, 2.0 * ck, self.seed ^ 0x5A5A, 2, 0.5), fbm(p, rk, 2.0 * ck, self.seed ^ 0xA5A5_0000, 2, 0.5)];
+        let a = 0.8 * ck / rk;
+        let q = crate::grid::unit([p[0] + a * jog[0], p[1] + a * jog[1], p[2] + a * jog[2]]);
+        let near_cell = grid.cell_of(q) as u32;
+        let k_near = match cells.iter().position(|&c| c == near_cell) {
+            Some(k) if w[k] > 0.0 => k,
+            _ => {
+                let mut k_near = 0;
+                for k in 1..4 {
+                    if w[k] > w[k_near] {
+                        k_near = k;
+                    }
+                }
+                k_near
             }
-        }
+        };
         let near = cols.of(cells[k_near] as usize);
         let mut out = Stack { len: near.len().min(16), top: [0.0; 16], layer: [BLANK_LAYER; 16] };
         if out.len == 0 {
@@ -1031,7 +1051,7 @@ pub struct Worn {
 pub fn wear(p: &Planet) -> Worn {
     let s = &p.settings;
     let ws = &s.wear;
-    let strat = Strat { planet: p };
+    let strat = Strat::new(p);
     let mut times = Vec::new();
     let t = Instant::now();
     let (run_mm, ev_mm) = water_mm(&p.climate, s.climate.tilt_deg);
@@ -1200,7 +1220,7 @@ impl Worn {
     /// The layers under a cell, read smoothly, and how deep the worn surface
     /// stands in them, m.
     pub fn stack(&self, p: &Planet, c: usize) -> (Stack, f32) {
-        (Strat { planet: p }.stack(self.grid.centre(c)), self.worn_m[c])
+        (Strat::new(p).stack(self.grid.centre(c)), self.worn_m[c])
     }
 
     /// The most of a rich within `reach_m` of the surface (under any alluvium).
