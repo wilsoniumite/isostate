@@ -32,6 +32,33 @@ fn list(s: &str) -> Vec<u64> {
     out
 }
 
+/// The `n` cells whose drawn courses have the most corners on ground steeper
+/// than 1 in 12 (a lane's ruling), with their counts: where to point a
+/// picture (`--hills N`, printed for the runs with the true line off).
+fn most_corners(st: &State, n: usize, steep_only: bool) -> String {
+    let w = st.world.W;
+    let lf = st.world.landform.as_deref().unwrap();
+    let land = crossings::OnLand { lf, w, h: st.world.H };
+    let d = 0.5 / 16.0;
+    let m = |x: f32, y: f32| crossings::metres_at(&land, x, y);
+    let mut by: std::collections::BTreeMap<usize, usize> = Default::default();
+    for (&l, c) in &st.wc.courses {
+        if !st.wc.drawn[l as usize] {
+            continue;
+        }
+        for &p in &c.pts[1..c.pts.len().saturating_sub(1).max(1)] {
+            let (x, y) = courses::CourseBook::at(p);
+            let grade = (m(x + d, y) - m(x - d, y)).hypot(m(x, y + d) - m(x, y - d)) / 125.0;
+            if !steep_only || grade > 1.0 / 12.0 {
+                *by.entry(y as usize * w + x as usize).or_default() += 1;
+            }
+        }
+    }
+    let mut v: Vec<(usize, usize)> = by.into_iter().collect();
+    v.sort_by_key(|&(c, k)| (std::cmp::Reverse(k), c));
+    v.iter().take(n).map(|&(c, k)| format!("({}.5,{}.5) {k}", c % w, c / w)).collect::<Vec<_>>().join(", ")
+}
+
 struct Row {
     seed: u64,
     start: &'static str,
@@ -51,6 +78,7 @@ fn main() {
     let years: Vec<i64> = list(&arg("--years").unwrap_or("1900,2050".into())).into_iter().map(|y| y as i64).collect();
     let starts: Vec<&'static str> = arg("--start").unwrap_or("settled,landfall".into()).split(',').map(|s| if s == "landfall" { "landfall" } else { "settled" }).collect();
     let jobs_n: usize = arg("--jobs").map(|s| s.parse().unwrap()).unwrap_or(8);
+    let hills: usize = arg("--hills").map(|s| s.parse().unwrap()).unwrap_or(0);
     let to = *years.iter().max().unwrap();
     let mut jobs = Vec::new();
     for &start in &starts {
@@ -82,6 +110,10 @@ fn main() {
                     let year = s.year;
                     sim::run_year(&mut s).expect("money is conserved");
                     if years.contains(&year) {
+                        if hills > 0 {
+                            eprintln!("island {seed} {start} {year} true_line={on}: the cells whose drawn courses have the most corners on ground steeper than 1 in 12: {}", most_corners(&s.st, hills, true));
+                            eprintln!("island {seed} {start} {year} true_line={on}: every cell's corners: {}", most_corners(&s.st, usize::MAX, false));
+                        }
                         let probe = courses::probe(&mut s.st);
                         mine.push(Row { seed, start, on, year, probe, dropped: s.st.wc.dropped, secs: 0.0 });
                     }
