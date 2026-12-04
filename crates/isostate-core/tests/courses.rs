@@ -116,6 +116,41 @@ fn the_true_line_moves_only_the_courses_and_leaves_no_corner_to_drop() {
     assert!(checked >= 20, "only {checked} courses with corners were looked at");
 }
 
+/// The carter's way (docs/rules/courses.md, "The carter's way";
+/// `ways.carters`), played with the three switches above set by name and the
+/// carter's way set by name on (twice) and off: it waits for its planned move;
+/// on, the economy, the books and the news are the same as off; the same run
+/// twice finds the same places and courses; and the courses share far more of
+/// their length with one another, and cross less standing water, than off.
+#[test]
+fn the_carters_way_moves_only_the_courses_finds_them_alike_twice_and_joins_them() {
+    assert!(!default_params().ways.carters, "the carter's way waits for its planned move");
+    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, true, false]
+            .into_iter()
+            .map(|on| {
+                sc.spawn(move || {
+                    let mut P = params(5, 1790);
+                    P.ways.carters = on;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (mut off, mut again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
+    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the carter's way");
+    assert!(events_json(&on) == events_json(&off), "the news moved with the carter's way");
+    assert!(on.state.wc.courses != off.state.wc.courses, "the courses were found as before");
+    assert!(on.state.wc.courses == again.state.wc.courses && on.state.wc.place == again.state.wc.place, "the same run twice found other courses");
+    assert!(on.rec.way_log == again.rec.way_log);
+    let (p_on, p_again, p_off) = (courses::probe(&mut on.state), courses::probe(&mut again.state), courses::probe(&mut off.state));
+    assert_eq!(p_on, p_again);
+    let shared = |p: &courses::LineProbe| p.mid_shared_km / p.mid_km;
+    assert!(shared(&p_on) > 2.0 * shared(&p_off), "shared away from their ends: {} on against {} off", shared(&p_on), shared(&p_off));
+    assert!(p_on.water_km <= p_off.water_km, "over standing water: {} km on against {} off", p_on.water_km, p_off.water_km);
+}
+
 /// What a reader of the ways' log holds: each cell's place, each link's course, the links drawn.
 #[derive(Default, PartialEq, Debug)]
 struct Ways {
