@@ -70,10 +70,11 @@ fn nothing_in_the_economy_moves_with_the_switch() {
 /// The carter's way and the builder's way (docs/rules/courses.md): island 5
 /// played to 1790 twice. Without the courses the economy, the books and the
 /// news are the same; the same run twice finds the same places, courses and
-/// bills; every built course kept bills no more than the straight line
-/// between its places or the lane's course it replaced, regraded; graded again
-/// onto its own levels it moves no earth; and a reader of the log holds its
-/// levels.
+/// bills; the builder's search sums the bill of the course it found, read
+/// back at the levels it carried; every built course kept bills no more than
+/// the straight line between its places or the course it replaced, regraded;
+/// graded again onto its own levels it moves no earth; and a reader of the
+/// log holds its levels.
 #[test]
 fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_the_line_or_the_lane() {
     let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
@@ -100,6 +101,8 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
     let bills = &on.state.wc.bills;
     assert!(bills.len() > 50, "built courses graded: {}", bills.len());
     for b in bills {
+        // the search's sum is the bill of the course it found, read back at its levels
+        assert!(b.kept != 0 || (b.sum[0] - b.bill[0]).abs() <= 1e-4 * b.bill[0].abs().max(1.0), "link {} in {}: the search's sum is not its bill: {b:?}", b.link, b.year);
         let kept = b.bill[b.kept as usize];
         for other in [b.bill[1], b.bill[2]] {
             assert!(!other.is_finite() || kept <= other * (1.0 + 1e-6), "link {} in {}: kept at {kept} against {other}: {b:?}", b.link, b.year);
