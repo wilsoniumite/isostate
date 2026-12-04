@@ -733,7 +733,7 @@ part (dial 1):
 |---|---|---|---|---|---|---|---|---|
 | this part | 6.27 | 8.79 | 5.21 | 0.48 % | 0.245 | 0.239 | 0.340 | 1.94 M |
 | `machines.quality_cap` 12 (the pass over the rules' stage 8) | 7.41 | 12.7 | 11.2 | 0.77 % | 0.222 | 0.206 | 0.296 | 0.94 M |
-| `transition.z_half` 4.0 (the design's first value; the game has 4.5) | 5.91 | 9.35 | 7.01 | 0.66 % | 0.245 | 0.228 | 0.294 | 1.30 M |
+| `transition.z_half` 4.0 (the design's first value; the game then had 4.5, a setting gone since 4 December 2026) | 5.91 | 9.35 | 7.01 | 0.66 % | 0.245 | 0.228 | 0.294 | 1.30 M |
 | both | 6.88 | 13.0 | 12.0 | 0.91 % | 0.226 | 0.197 | 0.259 | 0.84 M |
 
 The machines' ceiling of 4 on farm machinery, pumps and the quarries' engines

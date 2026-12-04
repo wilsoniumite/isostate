@@ -11,7 +11,7 @@ use isostate_core::*;
 /// The people's rule with every other rule off (the port's rules with people
 /// on, until 3 December 2026), at the bare living people was tuned to on the
 /// port's island (`y_still` 1.5; the game's is 1.3, set where its own island
-/// stands in 1750, docs/rules/people.md, "Its numbers"). The histories below
+/// stands in 1750, docs/rules/people.md, "The numbers"). The histories below
 /// (Kelrigg, the hemmed-in sites) are the port's island's under it, so they
 /// are kept on it, and on the shelves as they were when the histories were
 /// written (docs/rules/shelves.md has its own tests, in tests/shelves.rs).

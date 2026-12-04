@@ -37,7 +37,7 @@ pub struct PeopleParams {
     /// A bare living: the baskets a head at which a people's births balance its
     /// deaths, so that food lowers no hazard and income lifts no births. 1.3,
     /// tuned under the old yearly net rate on islands 1 to 6 and kept, not
-    /// refitted (docs/rules/people.md, "Its numbers").
+    /// refitted (docs/rules/people.md, "The numbers").
     pub y_still: f64,
     /// How quickly income lifts births toward their most: the gap shrinks as
     /// `(y_still / y)^ease`. 2.1, tuned under the old net rate with no record,

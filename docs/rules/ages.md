@@ -75,7 +75,10 @@ and its last year: `ages_births_k_Y`, `ages_deaths_k_Y`, `ages_life_Y` and
 `ages_deaths_pass_births`, the first year from 1900 in which the island's
 deaths are more than its births, which marks the turn of the people more
 surely than the year of their peak, whose two humps can lie decades apart on
-islands alike in all else.
+islands alike in all else. That peak is kept too, whatever the rules
+(`facts.rs`): `people_peak`, the most people the island had in a year (the
+year's mean), and `people_peak_year`, its year (the run's last where the people
+never fell).
 
 ## Life at birth
 

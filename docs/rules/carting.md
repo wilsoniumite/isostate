@@ -24,7 +24,11 @@ farms and works the month after:
 
     needed[t]  = labor * bill[t] / wage[t]      (at most max_share of the town's hands)
     carters[t] = carters[t] + adjust * (needed[t] - carters[t])
-    supply[t]  = participation * pop[t] - carters[t]
+    supply[t]  = hands[t] - carters[t]
+
+where `hands[t]` is the town's people in work as who works counts them by age
+(`who_works::supply`, [who-works.md](who-works.md)), or an old country's share
+of its people with the game's people off.
 
 Carters are taken on and laid off by degrees, a quarter of the way each
 month to the number last month's bill would pay, as the farms' and the

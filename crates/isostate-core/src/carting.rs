@@ -164,8 +164,11 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     }
     // the carting bill over output, and carters over all hands
     let warm = P.warmup_years.max(0) as usize;
-    // all hands: the hands counted by age (who works)
-    let all_hands = |y: i64| at("work_hands", y);
+    // all hands: the hands counted by age (who works), or with the game's people
+    // off, which keeps no count, an old country's share of the people (`who_works::hands`)
+    let counted = st.series.index.contains_key("work_hands");
+    let old = crate::who_works::old_country(P);
+    let all_hands = |y: i64| if counted { at("work_hands", y) } else { old * at("pop", y) };
     for &y in &marks {
         let (bill, hands) = match st.cart_years.get(warm + (y - y0) as usize) {
             Some(&(bill, carters)) => (bill / (12.0 * at("gdp_nom", y)), carters / 12.0 / all_hands(y)),

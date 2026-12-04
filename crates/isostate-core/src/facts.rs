@@ -297,9 +297,8 @@ pub struct MonthNotes {
     pub wage_wild: usize,
     /// The greatest a town's wage ever was against the middle town's.
     pub wage_greatest_vs_middle: f64,
-    /// Town-months with more at work than the town's people of working age
-    /// (`month_stats.employment` over `participation` times the people, as
-    /// `examples/overhire.rs` counts them).
+    /// Town-months with more at work than the town's people in work
+    /// (`month_stats.employment` over `who_works::hands`).
     pub more_at_work_than_people: usize,
     /// Town-months from February to December with a wage the month before, and of
     /// them those whose wage moved by half or more (`carting.adjust`).
@@ -958,8 +957,13 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
                 }
                 v
             });
-            // (over the hands counted by age: who works)
-            let hands = at("work_hands", y);
+            // (over the hands counted by age: who works; with the game's people off, which
+            // keeps no count, an old country's share of the people, as `who_works::hands`)
+            let hands = if st.series.index.contains_key("work_hands") {
+                at("work_hands", y)
+            } else {
+                crate::who_works::old_country(&r.params) * at("pop", y)
+            };
             b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / hands);
         }
     }

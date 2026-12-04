@@ -2,8 +2,9 @@
 //!
 //! The island trades with nobody, and until this rule nobody came to it: its
 //! people grew by their own births alone, and left it only by ship in a hungry
-//! year. With `enabled`, once a year (`peopling::growth`, after each town's
-//! births and deaths), settlers come by ship to every town on the coast:
+//! year. With `enabled`, once a year (`peopling::growth`, after those who took
+//! ship and before the rows make the year's births and deaths in `ages::year`),
+//! settlers come by ship to every town on the coast:
 //!
 //! - **The pull** of a port is how far the living there, `y` baskets a head
 //!   (income over the cost of a bare living), stands above the living

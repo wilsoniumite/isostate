@@ -241,8 +241,9 @@ island, and not against one baseline.
 - `sens-mines.md`: the mines, under both regimes, and the chronicle's twenty-two thresholds.
   `reach` is the mines' strong number, `sink / payback` one threshold, `cell_limit` nothing; the
   chronicle's feed is `per_decade` and `floor`.
-- `sens-people.md`: people and kept town ground, thirty-five settings in all. Births less
-  deaths (`growth_top`, `y_still`, `ease`) decide the island's people, and the people decide its
+- `sens-people.md`: people and kept town ground, thirty-five settings in all, under the
+  people's older rules (their `growth_top` went on 4 December 2026). Births less
+  deaths (`growth_top`, `y_still`, `ease`) decided the island's people, and the people decide its
   town ground, its works and output per head late in the century; `found_saving` and the
   donors' limits decide how many towns; `d_old_growth` how much ground they keep. Kept ground no
   longer costs the real wage of 1900 on sixteen islands. Nothing breaks in 864 runs.

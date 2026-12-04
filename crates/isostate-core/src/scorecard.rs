@@ -131,7 +131,7 @@ pub const AIM_COUNT: usize = 20;
 /// aim of two parts is met when both are.
 pub const AIMS: [Aim; 24] = [
     mean(1, ' ', "pop_1900_vs_1750", "pop_1900", Test::Between(5.0, 5.0), 0.5,
-        "docs/rules/people.md: growth_top \"was set so that the island grows about fivefold\". History: England and Wales grew a little over fivefold."),
+        "docs/designs/rules-pass.md, aim 1: the old yearly rate's ceiling (growth_top, gone 4 December 2026) was set so that the island grew about fivefold. History: England and Wales grew a little over fivefold."),
     mean(2, ' ', "urban_share_1751_1770", "urban_share_1750", Test::Between(0.25, 0.25), 0.05,
         "PLAN.md 1.2, the test of structural change: the urban share rises \"from about 0.25\"."),
     mean(3, ' ', "urban_share_1881_1900", "urban_share_1900", Test::AtLeast(0.5), 0.03,
