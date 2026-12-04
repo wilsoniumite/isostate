@@ -135,7 +135,7 @@ pub fn played(P: &Params) -> bool {
 pub struct AgesParams {
     /// Yearly hazard of the children, the working ages and the old at a bare
     /// living with nothing known of medicine (times `PROFILE` by group), read
-    /// from a life table (docs/rules/ages.md, "The bare living").
+    /// from a life table (docs/rules/played.md, "The bare living").
     pub hazard: [f64; 3],
     /// How far full food lowers each broad group's hazard: by `exp(-food * this)`,
     /// the log of the ratio of the table at a bare living to the table at life
@@ -262,8 +262,8 @@ impl AgesState {
         self.rows.get(t).map(Cohorts::row)
     }
 
-    /// How many towns the ages are kept for: every town's once the watcher
-    /// has started, none before.
+    /// How many towns the ages are kept for: every town's while the people are
+    /// kept by age, none with the game's people off.
     pub fn len(&self) -> usize {
         self.rows.len()
     }
@@ -324,8 +324,8 @@ pub fn bare_shape(P: &Params) -> Vec<f64> {
 /// bare living (births equal deaths by construction, so no rate is solved).
 /// From fifteen they carry the two years of school a bare living buys on the
 /// settled island, and at landfall, whose 5,000 came from abroad, what a
-/// living abroad buys (docs/rules/landfall.md, "Their ages, with the people
-/// played"). Nothing unless the people are played.
+/// living abroad buys (docs/rules/landfall.md, "Their ages"). Nothing unless
+/// the people are kept by age (`people.enabled`).
 pub fn make(st: &mut State, P: &Params, year: i64) {
     if !played(P) {
         return;
@@ -751,8 +751,8 @@ pub struct TownAges {
     pub school: f64,
 }
 
-/// Town `t`'s ages as the last year's end left them (None while the watcher
-/// is off or the town has nobody).
+/// Town `t`'s ages as the last year's end left them (None with the game's
+/// people off, which keeps no ages, or where the town has nobody).
 pub fn town(st: &State, t: usize) -> Option<TownAges> {
     let c = st.ages.rows.get(t)?;
     if c.people() <= 0.0 {

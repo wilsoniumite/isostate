@@ -113,7 +113,7 @@ healthy districts at life 49. That is people-1's reading of 3 December 2026.
 | | children | working ages | the old | life at birth, single years | `R0` |
 |---|---|---|---|---|---|
 | bare living, `ages.hazard` | 0.0308 | 0.0201 | 0.1023 | 34.7 | 3.82 |
-| full food (Farr's 49) | 0.0161 | 0.0125 | 0.0792 | 48.3 | |
+| full food (Farr's 49) | 0.0161 | 0.0125 | 0.0792 | 48.4 | |
 | `ages.food`, the log of the two | 0.65 | 0.47 | 0.26 | | |
 
 **Why the 1740s and not a people that stood still.** On 4 December 2026 the

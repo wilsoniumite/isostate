@@ -187,6 +187,9 @@ buy, the chained wage, moves far less.
 **4. The rich island.** With the stand-in on and fewer births
 (`--set longrun.standin_growth=true --set people.growth_top=0.006`), the
 island's money wage passes thirteen times 1750's by 1950 and fifty by 2050.
+(`people.growth_top`, the old yearly rate's ceiling, went on 4 December 2026
+with that rate, so the commands below no longer run as written; the people
+are now kept by age, [played.md](played.md).)
 
 ```bash
 cargo run --release -p isostate-core -- sweep --seeds 1-8 --rules game --families 6 --end-year 2050     --set longrun.standin_growth=true --set people.growth_top=0.006 --set longrun.enabled=false,true --out runs/longrun-rich

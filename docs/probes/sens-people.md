@@ -1,5 +1,9 @@
 # Sensitivity: people and the ground towns keep
 
+*Measured under the people's older rules. Their yearly net rate and its ceiling
+(`people.growth_top`) went on 4 December 2026, when the people came to be kept
+by town and age ([played.md](../rules/played.md)); this page is their record.*
+
 A table of sensitivity for two of the game's mechanisms, people
 ([rules/people.md](../rules/people.md)) and kept town ground
 ([rules/towns.md](../rules/towns.md)): every number each has as a setting,

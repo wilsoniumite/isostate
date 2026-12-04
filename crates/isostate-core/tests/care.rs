@@ -5,8 +5,9 @@
 //!
 //! The island runs are played on island 7 to 1935 under the game's rules with
 //! six families, with the switches their cases lean on set by name
-//! (`care.enabled`, `engel.enabled`, `engel.lean`, `ages.watch`, `accounts.enabled`,
-//! and `tasks.tending` off) and every other rule as the game has it. What they
+//! (`care.enabled`, `engel.enabled`, `engel.lean`, `accounts.enabled`, and
+//! `tasks.tending` off) and every other rule as the game has it, the people kept
+//! by age among them. What they
 //! check holds on any island's history (one run against another, books that add
 //! up, a stock that is never more than a month's making), but for one thing:
 //! that island 7 finds care and buys it by 1935, which the tests say if a later

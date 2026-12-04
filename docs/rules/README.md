@@ -726,7 +726,7 @@ added since (below the table) are in neither check.
 
 | Heading | Facts |
 |---|---|
-| People and towns | `pop_Y`; `urban_share_Y`; `towns_Y`; `last_town_founded` (`growth_capped_years` and `growth_capped_people`, which read the port's yearly rate of increase, went with it on 4 December 2026) |
+| People and towns | `pop_Y`; `urban_share_Y`; `towns_Y`; `last_town_founded` (`growth_capped_years` and `growth_capped_people`, which read the port's yearly rate of increase, went on 4 December 2026; the rate itself still moves the people where the game's people are off) |
 | Work and wages | `farm_share_Y` and `industry_share_Y` of employment; `real_wage_Y_vs_1750` and `output_per_head_Y_vs_1750`; `output_per_head_peak_year` |
 | Railways | `rail_first_year`; `rail_km_Y` for 1850, 1870 and 1900; `rail_last_growth_year`, the last year that ended with more line than the year before |
 | Works | `works_Y` standing at the year's end and `works_ex_services_Y`; `works_per_1000_people`; size as built capacity K over the method's K0, for works with something built: `works_size_median`, `_p90`, `_largest`; `works_top_1pct_capacity_share`, the share of all capacity (built and on order, at the year's capital-goods prices) held by the largest hundredth of works; `works_founded`, every works opened from the first year on, sister works included; `works_closed` and their `works_closed_median_life` in years; `works_utilisation`, the mean over works |
@@ -782,7 +782,7 @@ for the settled island's beside it.
 Read against PLAN.md's list of what is off, on eight seeds instead of one:
 
 - **Population grows at the cap almost every year** (`growth_capped_years`
-  0.995). 682 thousand in 1900 is 135 thousand growing at 1.1 per cent for 150
+  0.995, a fact since gone). 682 thousand in 1900 is 135 thousand growing at 1.1 per cent for 150
   years, less a little. Living standards do not show in the population at all.
 - **Towns do not pull people in.** The urban share is 0.26 in 1750 and 0.24 in
   1900; industry's share of work stays at a quarter; the farm share falls from
@@ -835,9 +835,6 @@ Read against PLAN.md's list of what is off, on eight seeds instead of one:
   series and the news. A change that only moves what `run.bin` records for
   the viewer (a map layer, the works' table) passes it. The game's golden
   test hashes `run.bin` as well, but only under the game's rules.
-- **`growth_capped_*` does not see famines.** It reads the income rule in
-  `people::growth` before the clamp; a town at the cap in a famine year grew
-  two points slower and is still counted as capped.
 - **Quarries, pits and mines take a fifth of the land.** The land is counted
   by area (it used to be counted by each cell's main use, by which the woods
   came to nothing: seven cells in 1750 and none after, against 1,211 cells'
