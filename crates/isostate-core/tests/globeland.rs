@@ -115,6 +115,61 @@ fn a_small_globe_lines_up_keeps_its_frontier_wild_and_runs() {
                 assert!(hops <= lf.rivers.len(), "seed {seed}: the rivers below river {k} join in a ring");
             }
         }
+        // the globe's water in the game (docs/designs/globe.md): no water is kept as sea that does
+        // not reach the open sea, across the map's edge; every river that runs out across the
+        // frontier, or comes in over it, reaches the map's edge; and no river stands above the
+        // sea at its mouth (no point of it within 250 m of the sea more than 3 m up)
+        let (fw, fh) = (lf.fw, lf.fh);
+        let wet = |k: usize| lf.height[k] < 0.0 && lf.lake_id[k] == 0;
+        let rim = |k: usize| k % fw == 0 || k / fw == 0 || k % fw == fw - 1 || k / fw == fh - 1;
+        let mut open = vec![false; fw * fh];
+        let mut stack: Vec<usize> = (0..fw * fh).filter(|&k| rim(k) && wet(k)).collect();
+        for &k in &stack {
+            open[k] = true;
+        }
+        while let Some(k) = stack.pop() {
+            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+            for (dj, di) in world::NEIGH8 {
+                let (x, y) = (i + di, j + dj);
+                if x >= 0 && y >= 0 && x < fw as isize && y < fh as isize {
+                    let m = y as usize * fw + x as usize;
+                    if wet(m) && !open[m] {
+                        open[m] = true;
+                        stack.push(m);
+                    }
+                }
+            }
+        }
+        let shut = (0..fw * fh).filter(|&k| wet(k) && !open[k]).count();
+        assert_eq!(shut, 0, "seed {seed}: {shut} nodes of sea do not reach the open sea");
+        let to_edge = |x: f32, y: f32| x.min(y).min(W as f32 - x).min(H as f32 - y);
+        let (mut out, mut came) = (0, 0);
+        for (k, r) in lf.rivers.iter().enumerate() {
+            let m = r.x.len();
+            if m < 2 {
+                continue;
+            }
+            let (x1, y1) = (r.x[m - 1], r.y[m - 1]);
+            if r.end == RiverEnd::Land && to_edge(x1, y1) < 1.0 {
+                assert!(to_edge(x1, y1) < 1e-3, "seed {seed}: river {k} runs out {:.0} m short of the map's edge", to_edge(x1, y1) * 2000.0);
+                out += 1;
+            }
+            if r.flow[0] > 1.0 && to_edge(r.x[0], r.y[0]) < 1.0 {
+                assert!(to_edge(r.x[0], r.y[0]) < 1e-3, "seed {seed}: river {k} comes in {:.0} m inside the map's edge", to_edge(r.x[0], r.y[0]) * 2000.0);
+                came += 1;
+            }
+            if r.end == RiverEnd::Sea {
+                let mut s = 0.0;
+                for i in (0..m - 1).rev() {
+                    s += (r.x[i + 1] - r.x[i]).hypot(r.y[i + 1] - r.y[i]) * 2000.0;
+                    if s > 250.0 {
+                        break;
+                    }
+                    assert!(r.level[i] <= 3.0, "seed {seed}: river {k} stands {:.1} m above the sea {s:.0} m from its mouth", r.level[i]);
+                }
+            }
+        }
+        eprintln!("seed {seed}: {out} rivers run out at the map's edge, {came} come in at it");
         // the cells' water runs downhill to the sea, a lake or an end, with no ring
         for c in 0..N {
             let (mut cur, mut hops) = (c, 0);
