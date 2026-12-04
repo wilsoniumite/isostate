@@ -195,11 +195,16 @@ Under "People and towns", while the switch is on:
   and the run's last), the share of the land's hands (each square's hands of
   the month, town ground left out) working beyond 20 path units of their
   market (`far::FAR`), the year's mean of the series `far_hands_share`;
-- `far_cost_20_Y`, `c` on the land squares 18 to 22 path units from their
-  market, the plain mean over the squares, as the run's last turn of the year
-  reckoned it (`Y`, the run's last year), and taken apart as above
-  (`far::parts`, each square's own yields) into `far_cost_20_remix_Y` and the
-  carting of each good, `far_cost_20_<good>_Y`, which sum to it.
+- `far_cost_20_Y`, `c` on every land square worked from a town, read as
+  though it lay 20 path units from its town (by cart and by journey), at its
+  town's prices, units and shares and with its own yields, the plain mean over
+  the squares, as the run's last turn of the year reckoned it (`Y`, the run's
+  last year); and taken apart as above (`far::parts_away`) into
+  `far_cost_20_remix_Y` and the carting of each good, `far_cost_20_<good>_Y`,
+  which sum to it. It is read so, and not on the squares that do lie 20 units
+  out, since from about 1900 none do (`far_hands_share_Y` is nothing on every
+  island, both starts): what it says is what a square that far out would pay
+  for its distance in the island's last year.
 
 ## What it costs to reckon
 
