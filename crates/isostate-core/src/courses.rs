@@ -587,6 +587,9 @@ struct Field {
     made_at: Vec<Vec<u32>>,
     /// Searched in full, as `CourseBook::plain` asks.
     plain: bool,
+    /// A trunk road's link: the squares of the way its last search found
+    /// (`Memo`), to guess the bound by; empty where there is none.
+    along: Vec<(isize, isize)>,
 }
 
 /// A built way's prices in the box (the builder's way), in hand-months.
@@ -723,7 +726,7 @@ impl Field {
             }
             Carter { rr, open, segs, town: tw, h2, lift }
         };
-        Field { x0, y0, x1, y1, nx, ny, carter, build, made, made_at, plain: st.wc.plain }
+        Field { x0, y0, x1, y1, nx, ny, carter, build, made, made_at, plain: st.wc.plain, along: Vec::new() }
     }
 
     /// The ground's metres at a spot as a way finds it: the level of a kept
@@ -828,6 +831,9 @@ struct Sought {
     g: f32,
     steep: bool,
     states: u64,
+    /// A built way: the squares its search found the way over (none where it
+    /// handed back the straight line).
+    squares: Vec<(isize, isize)>,
 }
 
 /// The cheapest way from `a` to `b` for a road of `kind`, over the squares in
@@ -978,24 +984,27 @@ fn slide(src: &[f32], k0: i32, r: Option<i32>, lo: i32, hi: i32, out: &mut Vec<f
         }
         return;
     }
-    // a window sliding up the levels, holding the indices of src whose costs rise from its front
-    let window = &mut room.window;
-    window.clear();
+    // a window sliding up the levels, holding the costs of src and their indices, rising from
+    // its front: a queue in a plain vector whose front is at `head` (no more than n are pushed)
+    let q = &mut room.window;
+    q.clear();
+    let mut head = 0;
     let mut fed = (lo - r - k0).max(0);
     for k in lo..=hi {
         while fed < n && fed + k0 <= k + r {
-            while window.back().is_some_and(|&j| src[j as usize] > src[fed as usize]) {
-                window.pop_back();
+            let c = src[fed as usize];
+            while q.len() > head && q[q.len() - 1].0 > c {
+                q.pop();
             }
-            window.push_back(fed);
+            q.push((c, fed));
             fed += 1;
         }
-        while window.front().is_some_and(|&j| j + k0 < k - r) {
-            window.pop_front();
+        while head < q.len() && q[head].1 + k0 < k - r {
+            head += 1;
         }
-        match window.front() {
-            Some(&j) => {
-                out.push(src[j as usize]);
+        match q.get(head) {
+            Some(&(c, j)) => {
+                out.push(c);
                 arg.push(j + k0);
             }
             None => {
@@ -1045,7 +1054,7 @@ struct Carried {
 /// Room for `slide` to work in, kept from one call to the next.
 #[derive(Default)]
 struct Room {
-    window: std::collections::VecDeque<i32>,
+    window: Vec<(f32, i32)>,
     pre: Vec<(f32, i32)>,
     suf: Vec<(f32, i32)>,
 }
@@ -1506,8 +1515,10 @@ struct Held {
 /// stays under a loose bound (the straight line's) until the end is reached.
 /// So a quick search runs first, each square's levels held within what the
 /// ruling grade climbs over the shortest half step of its ground
-/// (`search_built`, `near`), and the cost of the way it finds is the full
-/// search's bound, a little raised. The full search then takes only levels
+/// (`Quick::Near`), and the cost of the way it finds is the full search's
+/// bound, a little raised. A trunk road's link sought before is first sought
+/// over the squares of the way found then alone (`Quick::Along`, all levels),
+/// and the near search runs only where that finds none. The full search then takes only levels
 /// that could undercut it. A bound that no way over the squares undercuts
 /// would cut the way the full search finds, so where none comes under it the
 /// full search runs again without it. Either way it finds the course it
@@ -1516,22 +1527,48 @@ struct Held {
 fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32) -> Sought {
     let bs = *fd.build.as_ref().expect("a built way's box");
     if fd.plain {
-        return search_built(fd, land, a, b, known, f32::INFINITY, None);
+        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Full);
     }
-    let near = reach(bs.g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
-    let quick = search_built(fd, land, a, b, known, f32::INFINITY, Some(near));
+    let mut quick = Sought::default();
+    if !fd.along.is_empty() {
+        // a trunk road's link sought before: first over the squares of the way found then
+        let mut on = vec![false; fd.nx * fd.ny];
+        for &(x, y) in &fd.along {
+            let (i, j) = (x - fd.x0, y - fd.y0);
+            if i >= 0 && j >= 0 && (i as usize) < fd.nx && (j as usize) < fd.ny {
+                on[j as usize * fd.nx + i as usize] = true;
+            }
+        }
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Along(&on));
+    }
+    if !quick.found {
+        let near = reach(bs.g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
+        let states = quick.states;
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near));
+        quick.states += states;
+    }
     let guess = if quick.found && quick.sum.is_finite() { quick.sum * (1.0 + 1e-4) + 1e-3 } else { f32::INFINITY };
-    let mut got = search_built(fd, land, a, b, known, guess, None);
+    let mut got = search_built(fd, land, a, b, known, guess, Quick::Full);
     got.states += quick.states;
     got
 }
 
+/// How much of the box the builder's search reads: all of it, or (a quick
+/// search, for a guess) each square's levels within so many of its ground's,
+/// or only the squares marked.
+#[derive(Clone, Copy)]
+enum Quick<'a> {
+    Full,
+    Near(i32),
+    Along(&'a [bool]),
+}
+
 /// The builder's search (`walk_built`), bound by `guess` where it is the
-/// least of the bounds; with `near`, each square's levels held within `near`
-/// levels of its ground's, and what it hands back is only the cost of the way
-/// over the squares it found (`sum`, not found where it found none).
+/// least of the bounds; a quick one (`Quick::Near`, `Quick::Along`) hands back
+/// only the cost of the way over the squares it found (`sum`, not found where
+/// it found none).
 #[allow(clippy::too_many_arguments)]
-fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, near_ground: Option<i32>) -> Sought {
+fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick: Quick) -> Sought {
     let bs = *fd.build.as_ref().expect("a built way's box");
     let none = |found: bool| Sought { found, sum: f32::NAN, g: bs.g, ..Sought::default() };
     let (Some(sa), Some(sb)) = (fd.square(a), fd.square(b)) else { return none(true) };
@@ -1604,7 +1641,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 let x = room / (EARTH * (half[i] + w));
                 let d = (-bs.b + (bs.b * bs.b + 4.0 * SIDE * x).sqrt()) / (2.0 * SIDE);
                 (lo, hi) = (lo.max(((z - d) / RES).floor() as i32), hi.min(((z + d) / RES).ceil() as i32));
-                if let Some(dz) = near_ground {
+                if let Quick::Near(dz) = quick {
                     let k = (z / RES).round() as i32;
                     (lo, hi) = (lo.max(k - dz), hi.min(k + dz));
                 }
@@ -1662,7 +1699,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         };
         if sa != sb {
             for v in 0..n {
-                if !near(sa, v) {
+                if !near(sa, v) || matches!(quick, Quick::Along(on) if !on[v]) {
                     continue;
                 }
                 if let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) {
@@ -1727,6 +1764,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             });
             for st in mine.iter().flatten() {
                 let v = st.to as usize;
+                if matches!(quick, Quick::Along(on) if !on[v]) {
+                    continue;
+                }
                 let Some(band) = band(v, bound, low + st.price, 0.5 * st.gaps[1]) else { continue };
                 // no level turns straight back over the step it came by
                 let row = if turned.contains(&st.to) {
@@ -1765,14 +1805,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 (u, k) = (pu as usize, pk);
             }
             back.reverse();
-            if near_ground.is_some() {
-                // the quick search: only the cost of the way it found
+            if !matches!(quick, Quick::Full) {
+                // a quick search: only the cost of the way it found
                 return Sought { found: true, sum: bound, g, states, ..Sought::default() };
             }
             path = back;
             break;
         }
-        if near_ground.is_some() {
+        if !matches!(quick, Quick::Full) {
             return Sought { states, ..none(false) };
         }
         if guessed {
@@ -1793,6 +1833,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         steep = true;
     }
     let edge = path.iter().any(|&(i, _)| i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1);
+    let squares = path.iter().map(|&(i, _)| (fd.x0 + (i % nx) as isize, fd.y0 + (i / nx) as isize)).collect();
     let mut pts: Vec<(f32, f32)> = vec![a];
     let mut ks = vec![ka];
     for &(i, k) in &path {
@@ -1832,7 +1873,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let mut kept: Vec<((f32, f32), i32)> = taut.iter().map(|&i| (pts[i], ks[i])).collect();
     let dropped = drop_corners(&mut kept, pinned);
     let sum = kept.windows(2).map(|w| pinned(w[0], w[1]).unwrap_or(f32::INFINITY)).sum();
-    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states }
+    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares }
 }
 
 /// The search and the taut pull of `seek`, in a box laid (`Field::priced`),
@@ -2364,7 +2405,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let t0 = std::time::Instant::now();
     let at = |p: &[[u16; 2]]| p.iter().map(|&q| CourseBook::at(q)).collect::<Vec<(f32, f32)>>();
     let old = st.wc.courses.get(&(l as u32)).map(|old| at(&old.pts));
-    let fd = Field::priced(st, a, b, kind, [c, m], town, 0, weight);
+    let mut fd = Field::priced(st, a, b, kind, [c, m], town, 0, weight);
     // a trunk road's link priced again with nothing its search reads changed is laid on
     // the course it was found before (`Memo`)
     let key = (kind == TRUNK && !st.wc.plain).then(|| memo_key(&fd, a, b, old.as_deref(), weight));
@@ -2380,9 +2421,13 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
             st.wc.searched[TRUNK as usize].remembered += 1;
             return laid;
         }
+        if let Some(e) = st.wc.memo.0.get(&(l as u32)) {
+            fd.along = e.along.clone();
+        }
     }
     let lifted = st.wc.lifted;
     let (mut got, mut fd) = seek_in(st, fd, a, b, old.as_deref());
+    let along = std::mem::take(&mut got.squares);
     if !got.found {
         // no way within the carter's refusals: sought again over ground steeper than
         // the cart takes (a built way's search knows no cart), and then across water,
@@ -2441,7 +2486,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let laid = Laid { course: Course { year, kind, pts, levels }, built, dropped: got.dropped, edge: got.edge };
     if let Some(key) = key {
         let lifted = (st.wc.lifted.0 - lifted.0, st.wc.lifted.1 - lifted.1);
-        st.wc.memo.0.insert(l as u32, Remembered { key, laid: laid.clone(), lifted });
+        st.wc.memo.0.insert(l as u32, Remembered { key, laid: laid.clone(), lifted, along });
     }
     laid
 }
@@ -2471,8 +2516,10 @@ fn memo_key(fd: &Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>
 }
 
 /// The trunk road's searches kept from one reckoning to the next: by link,
-/// what its last search read (`memo_key`), the course it laid, and the
-/// refusals it lifted. The treasury prices the same links year after year,
+/// what its last search read (`memo_key`), the course it laid, the refusals
+/// it lifted, and the squares of the way it found (a search of the link that
+/// reads something changed is first sought over those alone, and the cost of
+/// the way found there bounds it: `walk_built`). The treasury prices the same links year after year,
 /// and most years nothing about some of them has changed.
 #[derive(Clone, Default)]
 pub struct Memo(BTreeMap<u32, Remembered>);
@@ -2488,6 +2535,7 @@ struct Remembered {
     key: Vec<u32>,
     laid: Laid,
     lifted: (usize, usize),
+    along: Vec<(isize, isize)>,
 }
 
 /// What the squares face this year: each cell's straight lengths of the kept
@@ -3066,7 +3114,7 @@ mod tests {
         let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
         let h2 = (0..hx * hy).map(|k| crossings::metres_at(l, (x0 as f32 + 0.5 * (k % hx) as f32) / f, (y0 as f32 + 0.5 * (k / hx) as f32) / f)).collect();
         let carter = Carter { open: r.clone(), rr: r, segs: Vec::new(), town: vec![0.0; nx * ny], h2, lift: 0 };
-        Field { x0, y0, x1, y1, nx, ny, carter, build: None, made: Vec::new(), made_at: Vec::new(), plain: false }
+        Field { x0, y0, x1, y1, nx, ny, carter, build: None, made: Vec::new(), made_at: Vec::new(), plain: false, along: Vec::new() }
     }
 
     /// The same box priced as a built way of `kind` (the builder's way), a cell
