@@ -151,6 +151,63 @@ fn the_carters_way_moves_only_the_courses_finds_them_alike_twice_and_joins_them(
     assert!(p_on.water_km <= p_off.water_km, "over standing water: {} km on against {} off", p_on.water_km, p_off.water_km);
 }
 
+/// The builder's way (`ways.builders`, docs/rules/courses.md, "The builder's
+/// way"): island 5 played to 1790 with it set by name on (twice) and off. It
+/// waits for its planned move; on, the economy, the books and the news are
+/// the same as off; the same run twice finds the same courses and bills; every
+/// built course kept bills no more than the straight line between its places
+/// or the lane's course it replaced, regraded; graded again onto its own
+/// levels it moves no earth; and a reader of the log holds its levels.
+#[test]
+fn the_builders_way_moves_only_the_courses_and_bills_no_more_than_the_line_or_the_lane() {
+    assert!(!default_params().ways.builders, "the builder's way waits for its planned move");
+    let mut runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, true, false]
+            .into_iter()
+            .map(|on| {
+                sc.spawn(move || {
+                    let mut P = params(5, 1790);
+                    P.ways.builders = on;
+                    sim::run_with(&P, default_content(), false, true).expect("money is conserved")
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (off, again, mut on) = (runs.pop().unwrap(), runs.pop().unwrap(), runs.pop().unwrap());
+    assert!(series_csv(&on) == series_csv(&off), "the months (the economy and the books) moved with the builder's way");
+    assert!(events_json(&on) == events_json(&off), "the news moved with the builder's way");
+    assert!(on.state.wc.courses == again.state.wc.courses, "the same run twice found other courses");
+    // (read as text, since a bill not reckoned is NaN, which equals nothing)
+    assert!(format!("{:?}", on.state.wc.bills) == format!("{:?}", again.state.wc.bills), "the same run twice billed its courses otherwise");
+    assert!(on.rec.way_log == again.rec.way_log);
+    let bills = &on.state.wc.bills;
+    assert!(bills.len() > 50, "built courses graded: {}", bills.len());
+    for b in bills {
+        let kept = b.bill[b.kept as usize];
+        for other in [b.bill[1], b.bill[2]] {
+            assert!(!other.is_finite() || kept <= other * (1.0 + 1e-6), "link {} in {}: kept at {kept} against {other}: {b:?}", b.link, b.year);
+        }
+    }
+    let built: Vec<u32> = on.state.wc.courses.iter().filter(|(_, c)| !c.levels.is_empty()).map(|(&l, _)| l).collect();
+    assert!(!built.is_empty());
+    for &l in &built {
+        let e = courses::regraded_earth(&mut on.state, l).expect("a built course grades");
+        assert!(e == 0.0, "link {l} regraded onto its own levels moves {e} m3");
+    }
+    // the log carries the levels
+    let mut held: BTreeMap<u32, courses::Course> = BTreeMap::new();
+    for k in 0..on.rec.way_first.len() - 1 {
+        let y = courses::decode_year(&on.rec.way_log[on.rec.way_first[k] as usize..on.rec.way_first[k + 1] as usize]).expect("the ways' log reads");
+        for (l, _, c) in y.links {
+            if let Some(c) = c {
+                held.insert(l, c);
+            }
+        }
+    }
+    assert!(held == on.state.wc.courses, "a reader of the log holds other courses or levels");
+}
+
 /// What a reader of the ways' log holds: each cell's place, each link's course, the links drawn.
 #[derive(Default, PartialEq, Debug)]
 struct Ways {
