@@ -110,7 +110,9 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
 /// which it was taken, went then, and cannot be turned back on here. So since
 /// then this holds stage 1's island under today's people, not stage 1's. Taken
 /// again the same day for the numbers the people were chosen again with (S6,
-/// commit 2).
+/// commit 2). Taken again the evening of the same day, when births came to
+/// compare the young's living with the living they grew up in, on the still
+/// people's hazards (night/g-births-relative), which moves the people from 1750.
 const STAGE_ONE_1900: &str = "5ef1051b60a7716a";
 
 #[test]

@@ -1,7 +1,10 @@
-//! The settings retired in stage 5 of the pass over the rules
-//! (`docs/designs/rules-pass.md`, section 4.5): sixteen numbers the sweeps found
-//! to move nothing are constants of their modules now, with the values they had,
-//! and two pairs that were one number under two names are folded. A settings
+//! The retired settings (`params::RETIRED`). Stage 5 of the pass over the rules
+//! (`docs/designs/rules-pass.md`, section 4.5) retired eighteen: sixteen numbers
+//! the sweeps found to move nothing are constants of their modules now, with the
+//! values they had, and two pairs that were one number under two names are
+//! folded. Two more went with the rule they served on 4 December 2026:
+//! `people.growth_floor` with the people's yearly rate of increase, and
+//! `people.ease` with births compared against a fixed bare living. A settings
 //! file or a `--set` that still names one is refused by every road, in a
 //! sentence that says it is no longer a setting and what it became, not as a
 //! name nobody has heard of. No island is played here: the runs are held where

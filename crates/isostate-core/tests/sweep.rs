@@ -203,7 +203,10 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     assert!((area("forestry") - row(sector("forestry"))).abs() < 1e-9);
     assert!((area("wild") - row(C.NS)).abs() < 1e-9);
     let woods_lead = (0..st.N).filter(|&c| st.land_use[c] == isostate_core::land::USE_SECTOR0 + sector("forestry") as u8).count();
-    // (76 cells of thousands since births answer the living the young grew up in, 4 December 2026)
+    // (76 cells of thousands since 4 December 2026. This island is played with the people off, so
+    // births do not reach it; the still people's hazards that came with births' newer rule do: with
+    // the people off a town's hands are an old country's share of its people, read from the hazards
+    // at a bare living, 0.490 where it was 0.498, docs/rules/who-works.md)
     assert!(area("forestry") > 500.0 && woods_lead < 100,"{} cells' worth of woods, the main use of {woods_lead}", area("forestry"));
     let shared: f64 = ["farm", "pasture", "forestry", "mines", "wild"].iter().map(|n| area(n)).sum();
     let land = st.world.land.iter().filter(|&&l| l).count() as f64;

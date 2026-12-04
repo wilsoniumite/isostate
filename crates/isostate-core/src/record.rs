@@ -340,7 +340,7 @@ pub struct Record {
     /// before 4 December 2026 has none of the three arrays.
     pub town_births: Vec<f32>,
     pub town_rent: Vec<f32>,
-    pub town_raised: Vec<f32>,
+    pub town_y_raised: Vec<f32>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -395,7 +395,7 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         hands: vec![0u8; n_years * N],
         town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
         town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
-        town_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
+        town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
     }
 }
 
@@ -592,7 +592,7 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             let a = &st.ages;
             rec.town_births[k * T + t] = a.town_births.get(t).copied().unwrap_or(0.0) as f32;
             rec.town_rent[k * T + t] = a.town_rent.get(t).copied().unwrap_or(f64::NAN) as f32;
-            rec.town_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
+            rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
         }
     }
     let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
@@ -808,7 +808,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if rec.town_births.len() == n_years * T {
         arrays.push(f32_array("town_births", vec![n_years, T], &rec.town_births));
         arrays.push(f32_array("town_rent", vec![n_years, T], &rec.town_rent));
-        arrays.push(f32_array("town_raised", vec![n_years, T], &rec.town_raised));
+        arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
     }
 
     // store each firm's capacity only over the years it existed

@@ -8,8 +8,9 @@
 //!
 //! - **Those who took ship** leave, drawn `movers` times as heavily from ages
 //!   15 to 34, and **settlers** from abroad come at their own ages.
-//! - **Births** are read from the women of 15 to 44 and the schooling each of
-//!   their cohorts carries (`births`, docs/rules/births.md).
+//! - **Births** are read from the women of 15 to 44, their living now against
+//!   the living each of their cohorts grew up in, and the schooling each
+//!   carries (`births`, docs/rules/births.md).
 //! - **Deaths**: each year of age dies at a yearly hazard that falls with food
 //!   (the town's baskets a head) and with the medicine the town knows, three
 //!   ideas of the tree (`medicine`, docs/rules/medicine.md), plus crowding's
@@ -17,7 +18,8 @@
 //!   five and over 64.
 //! - **Everyone left is a year older**, and those turning fifteen take the
 //!   years of school their families give at the town's income, or that the
-//!   treasury paid for, and never fewer than their parents had.
+//!   treasury paid for, and never fewer than their parents had, and carry the
+//!   town's `ybar` as the living they grew up in.
 //! - **People who move take their ages and schooling**: migrants between
 //!   towns, students, a district that changes market (whole, as it is) and a
 //!   new town's first people (drawn as movers are).
@@ -26,10 +28,10 @@
 //! (`bare_shape`), made before the warm-up (`make`).
 //!
 //! A town's row is one value, a `Cohorts` (`ages/cohorts.rs`): its years,
-//! what each carries (today its years of school), and every way people come,
-//! go, age and die as a method on it. Readers see a town's ages in fifths
-//! through `AgesState::row`, or by `Cohorts::each`. Its series are counted
-//! among the books' own (`accounts::own_series`).
+//! what each carries (its years of school and the living it grew up in), and
+//! every way people come, go, age and die as a method on it. Readers see a
+//! town's ages in fifths through `AgesState::row`, or by `Cohorts::each`. Its
+//! series are counted among the books' own (`accounts::own_series`).
 
 use std::ops::Range;
 
@@ -117,7 +119,10 @@ pub fn medicine(st: &State, C: &Content, P: &Params, t: usize) -> Known {
     (0..C.NT).filter(|&k| is_cure(C, k)).map(|k| (C.tech_medicine[k], st.know[(t, k)])).collect()
 }
 
-/// The years over which a town's income is averaged for its children's school.
+/// The years over which a town's income is averaged for its children's school:
+/// `ybar` moves a tenth of the way to each year's income, so its weight lies on
+/// average nine years back. Births borrow it for the living a cohort grew up in
+/// (docs/rules/births.md). A judgement, with no source of its own.
 pub const SCHOOL_YEARS_BACK: f64 = 10.0;
 
 /// The age the university takes its students at: one year's cohort.
@@ -502,15 +507,21 @@ pub fn came(st: &mut State, P: &Params, came: &[f64], abroad_y: f64) {
 /// hazard (the bare living's hazards, food, the medicine the town knows
 /// (`medicine`), crowding's toll) and a dearth's deaths fall on the frail,
 /// everyone left is a year older, and the year's births, read from the women
-/// of 15 to 44 and their schooling (`births`, docs/rules/births.md), are put
-/// in at nought. Then the people are written from the rows, and each town's
+/// of 15 to 44, their living against the living they grew up in, and their
+/// schooling (`births`, docs/rules/births.md), are put in at nought. Then the people are written from the rows, and each town's
 /// rate of increase from them. `y` is each town's baskets a head.
 ///
 /// Those turning fifteen take the years of school their families give at the
 /// town's income (the log line), or that the treasury paid for, whichever is
-/// more, and the university's; and never fewer than their parents had.
+/// more, and the university's; and never fewer than their parents had. They
+/// carry the town's `ybar` as the living they grew up in, for life.
 pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
     if !played(P) {
+        // the people thrown off in a running island: the watchers by town hold nothing
+        // (the record writes no births and no number), not the last played year's
+        st.ages.town_births.clear();
+        st.ages.town_rent.clear();
+        st.ages.town_y_raised.clear();
         return;
     }
     take_up(st, P);

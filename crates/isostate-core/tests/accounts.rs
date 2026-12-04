@@ -329,7 +329,8 @@ fn the_books_follow_what_a_player_does_between_years() {
     let C = s.content.clone();
     let d = pending(&s.st, 0);
     decide(&mut s.st, &C, &s.params, 0, d[0].id, 0, &mut s.events).unwrap();
-    // (the year it happened in, the works, the family's rents the year before)
+    // (the year it happened in, the works, the family's rents the same year played without
+    // the land bought)
     let mut done: Option<(i64, usize, f64)> = None;
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved every month");

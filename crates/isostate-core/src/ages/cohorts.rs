@@ -5,9 +5,10 @@
 //! A `Cohorts` holds a width of group (5 for the watched rows of today, which
 //! keep five-year groups; 1 for single years of age), the people in each group
 //! from nought to 79, with one open group of 80 and over, and for each group
-//! what its people carry: today one column, their mean years of school
-//! (`Carried`). A second column later is one more field of `Carried` and one
-//! more line in each of its three sums; no flow and no reader changes.
+//! what its people carry (`Carried`): two columns, their mean years of school
+//! and the living they grew up in (`raised`, docs/rules/births.md). A third
+//! column later is one more field of `Carried` and one more line in each of its
+//! three sums; no flow and no reader changes.
 //!
 //! Nothing outside this file touches the counts or the carried column: the
 //! fields are private here, so the compiler refuses it.
@@ -41,9 +42,10 @@ pub const SCHOOLED_AT: usize = 15;
 pub struct Carried {
     /// Mean years of school.
     pub school: f64,
-    /// The living the cohort grew up in: its town's baskets a head over about
-    /// ten years (`ybar`) in the year it turned fifteen, which its births are
-    /// read against for life (docs/rules/births.md).
+    /// The living the cohort grew up in: its town's running mean of baskets a
+    /// head (`ybar`, a tenth of the way to each year's, so mostly its childhood
+    /// years) in the year it turned fifteen, which its births are read against
+    /// for life (docs/rules/births.md).
     pub raised: f64,
 }
 
