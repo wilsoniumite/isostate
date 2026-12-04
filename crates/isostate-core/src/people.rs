@@ -11,7 +11,7 @@ use crate::state::{Event, State};
 use crate::util::{argmax, argmin, bool_f, fmt_pct, pairwise_sum};
 use crate::world::site_context;
 
-pub fn growth(st: &mut State, _C: &Content, P: &Params, year: i64, events: &mut Vec<Event>) -> Vec<f64> {
+pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Event>) -> Vec<f64> {
     let T = st.T_max;
     let act = st.town_active.clone();
     let y: Vec<f64> = st.y_acc.iter().map(|&v| v / 12.0).collect();
@@ -73,7 +73,7 @@ pub fn growth(st: &mut State, _C: &Content, P: &Params, year: i64, events: &mut 
     }
     // ages (docs/rules/ages.md): the year's ages reckoned beneath the played totals, watched only
     // (played: the year's flows run on the rows, and the people are written from them)
-    crate::ages::year(st, P, &y, year);
+    crate::ages::year(st, C, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
     g
