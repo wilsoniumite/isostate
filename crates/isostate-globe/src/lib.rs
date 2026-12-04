@@ -7,7 +7,12 @@
 //! the glacial maximum's and each era's (`climate`), and the search for a
 //! played area that crosses the most climates (`area`); stage 3 the rock,
 //! a column for every cell laid era by era from its past, with its riches,
-//! and chains of volcanic islands (`rock`). It depends on no crate of ours,
+//! and chains of volcanic islands (`rock`); stage 4a the land worn at 500 m
+//! by the rain, with its rivers and lakes (`wear`); stage 4b ice ages within
+//! that wear, the ice flowing and carving and the sea falling and rising (`ice`);
+//! stage 4c rivers that wander among their ways down, the ice read at 500 m,
+//! and one climate run on the land as it stands through every phase.
+//! It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -22,19 +27,23 @@
 pub mod area;
 pub mod climate;
 pub mod grid;
+pub mod ice;
 pub mod knobs;
 pub mod noise;
 pub mod picture;
 pub mod plates;
 pub mod rock;
+pub mod wear;
 
 use serde::{Deserialize, Serialize};
 
 pub use grid::Grid;
+pub use ice::Ice;
 pub use knobs::{KNOBS, Knob};
 pub use climate::{Biome, Climate, Glacial, Group, Koppen, Past, Sky};
 pub use plates::{Boundary, Era, EraClimate, Kind, Planet, What, make};
 pub use rock::{Columns, Fold, Layer, Rich, Rock, Strata};
+pub use wear::{Lake, Routing, Wear, Worn, wear};
 
 /// The planet's settings. Lengths are in kilometres, times in millions of
 /// years (Myr), speeds in kilometres an era.
@@ -119,6 +128,10 @@ pub struct Settings {
     pub climate: Sky,
     /// The rock's settings (`rock::Strata`).
     pub rock: Strata,
+    /// The wear's settings (`wear::Wear`): `wear::wear` reads them, `make` does not.
+    pub wear: Wear,
+    /// The ice's settings (`ice::Ice`, stage 4b), read by `wear::wear`.
+    pub ice: Ice,
 }
 
 impl Default for Settings {
@@ -153,6 +166,8 @@ impl Default for Settings {
             volcano: 1.0,
             climate: Sky::default(),
             rock: Strata::default(),
+            wear: Wear::default(),
+            ice: Ice::default(),
         }
     }
 }
@@ -259,6 +274,56 @@ impl Settings {
             "rock.riches" => rock.riches,
             "rock.oil" => rock.oil,
             "rock.strip" => rock.strip,
+            "wear.n_mid" => wear.n_mid,
+            "wear.n_fine" => wear.n_fine,
+            "wear.steps_coarse" => wear.steps_coarse,
+            "wear.steps_mid" => wear.steps_mid,
+            "wear.steps_fine" => wear.steps_fine,
+            "wear.myr_coarse" => wear.myr_coarse,
+            "wear.myr_mid" => wear.myr_mid,
+            "wear.myr_fine" => wear.myr_fine,
+            "wear.k" => wear.k,
+            "wear.m" => wear.m,
+            "wear.uplift" => wear.uplift,
+            "wear.uplift_max" => wear.uplift_max,
+            "wear.subside" => wear.subside,
+            "wear.lift_myr" => wear.lift_myr,
+            "wear.deposit" => wear.deposit,
+            "wear.creep" => wear.creep,
+            "wear.max_slope" => wear.max_slope,
+            "wear.rough" => wear.rough,
+            "wear.lake_min_m" => wear.lake_min_m,
+            "wear.river_q" => wear.river_q,
+            "wear.width_a" => wear.width_a,
+            "wear.width_b" => wear.width_b,
+            "wear.depth_c" => wear.depth_c,
+            "wear.depth_f" => wear.depth_f,
+            "wear.wander" => wear.wander,
+            "ice.on" => ice.on,
+            "ice.cycles" => ice.cycles,
+            "ice.glacial_share" => ice.glacial_share,
+            "ice.melt_mm" => ice.melt_mm,
+            "ice.days_c" => ice.days_c,
+            "ice.snow_c" => ice.snow_c,
+            "ice.glen" => ice.glen,
+            "ice.rounds" => ice.rounds,
+            "ice.max_m" => ice.max_m,
+            "ice.min_m" => ice.min_m,
+            "ice.carve" => ice.carve,
+            "ice.slide" => ice.slide,
+            "ice.floor_m" => ice.floor_m,
+            "ice.deepest_m" => ice.deepest_m,
+            "ice.till" => ice.till,
+            "ice.till_max_m" => ice.till_max_m,
+            "ice.fill_m" => ice.fill_m,
+            "ice.wave_km" => ice.wave_km,
+            "ice.moraine_m" => ice.moraine_m,
+            "ice.loess_m" => ice.loess_m,
+            "ice.loess_km" => ice.loess_km,
+            "ice.fine" => ice.fine,
+            "ice.channel" => ice.channel,
+            "ice.wave_base_m" => ice.wave_base_m,
+            "ice.one_climate" => ice.one_climate,
         );
         Ok(())
     }

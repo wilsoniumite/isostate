@@ -1,12 +1,13 @@
 //! The players' knobs: each at both ends of its range makes a planet and its
 //! climate, with every field finite; and each at its default changes nothing.
 
-use isostate_globe::knobs::{KNOBS, faults, knob};
-use isostate_globe::{Settings, make};
+use isostate_globe::knobs::{KNOBS, faults, knob, worn_faults};
+use isostate_globe::{Settings, Wear, make, wear};
 
-/// A small grid and a short past, so that thirty planets are made in seconds.
+/// A small grid and a short past, so that thirty planets are made and worn in
+/// seconds: the wear on grids of 40, 60 and 80.
 fn small() -> Settings {
-    Settings { n: 40, eras: 4, steps: 3, ..Settings::default() }
+    Settings { n: 40, eras: 4, steps: 3, wear: Wear { n_mid: 60, n_fine: 80, steps_coarse: 8, steps_mid: 3, steps_fine: 2, ..Wear::default() }, ..Settings::default() }
 }
 
 #[test]
@@ -20,6 +21,10 @@ fn every_knob_at_both_ends_makes_a_whole_planet() {
             let p = make(5, &s);
             let bad = faults(&p);
             assert!(bad.is_empty(), "{} at {}: {}", k.key, v, bad.join("; "));
+            // stage 4a: the planet worn, its water lined up
+            let w = wear(&p);
+            let bad = worn_faults(&w);
+            assert!(bad.is_empty(), "{} at {}, worn: {}", k.key, v, bad.join("; "));
             assert!(p.climate.land.iter().any(|&l| l), "{} at {}: no land on the climate's grid", k.key, v);
             assert_eq!(p.era_climates.len(), s.eras, "{} at {}", k.key, v);
         }

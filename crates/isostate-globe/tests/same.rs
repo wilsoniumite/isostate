@@ -2,7 +2,7 @@
 //! number of threads, its rock and riches too (stage 3); and a finished
 //! planet's past is whole.
 
-use isostate_globe::{Settings, make};
+use isostate_globe::{Settings, Wear, make, wear};
 
 fn small() -> Settings {
     Settings { n: 48, eras: 5, steps: 4, ..Settings::default() }
@@ -84,5 +84,63 @@ fn no_islands_is_the_planet_before_them() {
 }
 
 /// Seed 1 of `small()`, made by the crate as it was before stage 3 (commit
-/// 8cbd81d, built on its own).
-const BEFORE_ISLANDS: u64 = 0x03d4_a7c6_fd21_4652;
+/// 8cbd81d, built on its own) with stage 4a's mended `grid.rs` put in it: the
+/// mend moves every reading near the cube's edges, and so every planet (the
+/// crate before the mend gave 0x03d4_a7c6_fd21_4652).
+const BEFORE_ISLANDS: u64 = 0x550a_7db9_4c3b_b8b0;
+
+/// Stage 4a: the worn heights, the water's ways, its discharge, the lakes and
+/// the climate run again are the same in one, five and sixteen threads; and
+/// stage 4b's too (the fingerprint eats today's ice, what the ice carved,
+/// where it ever lay, the last glacial phase's ice and sea, and the loose
+/// cover's rocks), with two cycles on the middle grid and two on the finest.
+#[test]
+fn the_same_wear_whatever_the_threads() {
+    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    let worn = |threads: usize, seed: u64| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| wear(&make(seed, &s)).fingerprint())
+    };
+    for seed in [2, 6] {
+        let one = worn(1, seed);
+        assert_eq!(one, worn(5, seed), "seed {seed}: one thread and five differ");
+        assert_eq!(one, worn(16, seed), "seed {seed}: one thread and sixteen differ");
+    }
+    assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
+}
+
+/// Stage 4b with the ice off (`Ice::on`) and the water taking the steepest
+/// way (`Wear::wander` 0, stage 4c) is stage 4a to the bit: these
+/// fingerprints were taken from the branch of stage 4a (1414d33), built on its
+/// own, with the same settings.
+#[test]
+fn no_ice_is_stage_4a() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
+    s.ice.on = false;
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");
+    s.ice.on = true;
+    assert_ne!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice moved nothing");
+}
+
+/// Stage 4c's mends off (the steepest way down, the ice read as stage 4b
+/// read it, the interglacials on the plates' climate, the waves as strong
+/// behind shallow water as behind deep) give stage 4b to the
+/// bit: these fingerprints were taken from the branch of stage 4b (50b2907),
+/// built on its own, with the same settings. Each mend on moves the planet.
+#[test]
+fn stage_4c_off_is_stage_4b() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
+    s.ice.fine = false;
+    s.ice.one_climate = false;
+    s.ice.wave_base_m = 0.0;
+    assert_eq!(wear(&make(2, &s)).fingerprint(), 0xf95d_3ffa_c532_f8e9, "stage 4c's mends off moved the wear of seed 2");
+    assert_eq!(wear(&make(6, &s)).fingerprint(), 0x9b88_2852_12fc_2ac1, "stage 4c's mends off moved the wear of seed 6");
+    let p = make(2, &s);
+    let off = wear(&p).fingerprint();
+    for (name, set) in [("wear.wander", "1"), ("ice.fine", "true"), ("ice.one_climate", "true"), ("ice.wave_base_m", "10")] {
+        let mut q = p.clone();
+        q.settings.set(name, set).unwrap();
+        assert_ne!(wear(&q).fingerprint(), off, "{name} on moved nothing");
+    }
+}
