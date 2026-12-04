@@ -223,7 +223,7 @@ fn spawn_work(col: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Ass
         let c = Lines { width: CHART_W, height: 90.0, lines: &lines, mark: k - from, years: w[0].len() - from, first_year: r.y0 + from as i32, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
     }
-    col.spawn(text(f, "A town's hands are counted by age from 1750: children at school, students at the university and the old a pension reaches are out of work (docs/rules/who-works.md).", 12.5, MUTED));
+    col.spawn(text(f, "A town's workers are counted by age from 1750: children at school, students at the university and the old a pension reaches do not work (docs/rules/who-works.md).", 12.5, MUTED));
 }
 
 #[cfg(test)]
