@@ -1683,6 +1683,10 @@ Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a 
 
 **Cause.** It is the sea: two waters a kilometre wide whose nodes meet only corner to corner. The shore's field opened such a corner by a swell 0.75 of a node across and seven tenths deep, which its smoothing left as a neck some 40 m wide, and the road crosses where the water is narrowest. **Mend:** the swell reaches 1.1 nodes at the sea's full depth (`shore::WIDE_WAY`); the two nodes of land on the corner's other diagonal are held dry as before. The neck is some 200 m wide (`cranness-top-1750.png`).
 
+### A ring on a bare hilltop
+
+**Cause.** It is a contour line: the ground's shader draws faint contours on open hillsides, each 0.07 of the step between two contours wide, measured in height. On a hilltop's near-level ground that share of a step is a band tens of metres across, drawn as a dark ring round the summit (Sunwater's hill, planet 23, at 46.0, 37.3). **Mend:** a contour's line is also no wider than three pixels of the screen (terrain.wesl, `contour_width`), so it is a line at any slope (`sunwater-ring.png`).
+
 ### What moved in the played game
 
 **The sea's squares** move no fact of the played century on either start: the gate's eight areas swept with the switch off and on give the same 1,590 facts each to 1900. Past 1900 the trunk road's bill reads the courses, and `run.bin` carries them, so the golden files' four for 1901 to 2050 moved on both starts and the three for 1750 to 1900 held.
@@ -1693,7 +1697,8 @@ Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a 
 
 - **The streaks** until the contributor's branch lands.
 - **Ferries and bridges over standing water in the simulation** (above).
-- **A cart on a ferry** rides over the water at the height of the ferry's deck with no boat under it: the boat is drawn moored at its landing.
+- **A ferry's boat lies moored at its landing** and nothing is seen crossing: the carters' rounds keep off a road a ferry carries that year (`trains::road_routes`), since a cart on the water with no boat under it is no sight. A boat that goes over with a cart on it is a piece of its own.
 - **Planet 23's small map is white at the top:** the planet's own map colours the polar climate white (`isostate-globe`, `climate.rs`); the globe's line to change.
-- **Not looked into:** the zigzag lines in the hills and the ring on a bare hilltop at Sunwater, the pale blank lots by towns in 1900, a steep stream drawn as a doubled line.
+- **The zigzag lines in the hills at Sunwater** are roads: a course over ground steeper than a cart's limit climbs in short hairpins, since nothing prices a corner, and it is drawn as it is kept (docs/rules/courses.md, "What is left" and "Zigzags": the game should ease it when it draws it). Seen at 48.6, 36.0 on planet 23 (`before/sunwater-zigzag.png`); not mended here.
+- **Not looked into:** the pale blank lots by towns in 1900, a steep stream drawn as a doubled line.
 - **A closed lake is still drawn and used as fresh.**
