@@ -75,7 +75,7 @@ fn main() {
         println!("mean corn land {:.1}", sum / list.len().max(1) as f64);
         return;
     }
-    println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %");
+    println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2");
     // `--knobs NAME=VALUE,...`: the globe's knobs for every planet asked for (island.rs)
     let knobs = a.iter().position(|s| s == "--knobs").and_then(|i| a.get(i + 1)).cloned();
     for seed in list {
@@ -111,12 +111,13 @@ fn main() {
         let ice_all = area.ice_m.iter().filter(|&&v| v > 1.0).count();
         let most = area.inflow.iter().map(|i| i.1).fold(0.0f32, f32::max);
         let corn = globeland::corn_land(&w);
+        let mended = globeland::Mended::of(&area, P.land.globe.settings().map_or(globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg));
         let inside = land.iter().filter(|&&c| !lf.is_wild(c) && w.terrain[c] != MOUNTAINS).count();
         let mut rain: Vec<f64> = land.iter().map(|&c| lf.rain[c] as f64).collect();
         rain.sort_by(f64::total_cmp);
         let at = |p: f64| rain.get(((rain.len().max(1) - 1) as f64 * p) as usize).copied().unwrap_or(0.0);
         println!(
-            "{seed}\t{:.0}° {} {:.0}° {}\t{}\t{:.0}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.1}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.2}\t{:.3}\t{}\t{}\t{:.0}/{:.0}/{:.0}\t{:.0}\t{:.1}",
+            "{seed}\t{:.0}° {} {:.0}° {}\t{}\t{:.0}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.1}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.2}\t{:.3}\t{}\t{}\t{:.0}/{:.0}/{:.0}\t{:.0}\t{:.1}\t{:.0}\t{:.0}",
             area.lat_deg.abs(),
             if area.lat_deg < 0.0 { "S" } else { "N" },
             area.lon_deg.abs(),
@@ -148,12 +149,16 @@ fn main() {
             // reach (courses.rs keeps them in decimetres in sixteen bits: 3,276.7 m)
             area.ground_m.iter().copied().fold(f32::MIN, f32::max),
             100.0 * (0..area.sea.len()).filter(|&k| !area.sea[k] && area.ground_m[k] > 3276.7).count() as f64 / dry_nodes.max(1) as f64,
+            // the lakes as the game has them (the planet's own, and the pockets of its sea that the
+            // mend fills to their sills): together, and the largest
+            mended.lakes.iter().map(|l| l.area_km2).sum::<f64>(),
+            mended.lakes.iter().map(|l| l.area_km2).fold(0.0, f64::max),
         );
         if coal {
             coal_line("the field", &w);
             // the planet's own grade of each coal cell, before the scale
             let (g, none) = (area.fine, isostate_globe::wear::NONE);
-            let m = globeland::Mended::of(&area);
+            let m = &mended;
             let mut grade = Vec::new();
             for c in 0..n {
                 if w.coal[c] <= 0.0 {

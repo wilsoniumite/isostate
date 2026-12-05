@@ -44,6 +44,50 @@ fn quart(v: &mut [f64]) -> String {
     format!("{:.0}/{:.0}/{:.0}", at(0.0), at(0.5), at(1.0))
 }
 
+/// The most a line turns within any `window` metres of it, between its points
+/// `from` and `to`, in degrees: the greatest angle between the ways of two of
+/// its steps no more than `window` apart.
+fn most_turn(x: &[f32], y: &[f32], from: usize, to: usize, window: f32) -> f32 {
+    let mut steps: Vec<(f32, f32, f32)> = Vec::new(); // way, where it starts and ends along the line, m
+    let mut s = 0.0f32;
+    for i in from..to {
+        let (dx, dy) = (x[i + 1] - x[i], y[i + 1] - y[i]);
+        let l = dx.hypot(dy) * 2000.0;
+        if l > 1.0 {
+            steps.push((dy.atan2(dx), s, s + l));
+        }
+        s += l;
+    }
+    let mut most = 0.0f32;
+    for i in 0..steps.len() {
+        for j in i + 1..steps.len() {
+            if steps[j].1 - steps[i].2 > window {
+                break;
+            }
+            let mut d = (steps[j].0 - steps[i].0).abs();
+            if d > std::f32::consts::PI {
+                d = 2.0 * std::f32::consts::PI - d;
+            }
+            most = most.max(d.to_degrees());
+        }
+    }
+    most
+}
+
+/// The point of a line `metres` back from its end (or in from its head).
+fn back(x: &[f32], y: &[f32], metres: f32, head: bool) -> usize {
+    let m = x.len();
+    let mut s = 0.0;
+    for i in 0..m - 1 {
+        let (a, b) = if head { (i, i + 1) } else { (m - 1 - i, m - 2 - i) };
+        s += (x[a] - x[b]).hypot(y[a] - y[b]) * 2000.0;
+        if s >= metres {
+            return b;
+        }
+    }
+    if head { m - 1 } else { 0 }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let list = a.iter().any(|s| s == "--list");
@@ -123,7 +167,7 @@ fn main() {
         let pool_nodes: usize = pools.iter().map(|p| p.0).sum();
         // the planet's sea that does not reach the map's edge, and the lakes it is made
         let pockets = globeland::pockets(&area);
-        let mended = globeland::Mended::of(&area);
+        let mended = globeland::Mended::of(&area, P.land.globe.settings().map_or(globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg));
         println!(
             "        the planet's sea not reaching the map's edge: {} pockets of {} nodes; lakes on the map {} ({} of them those pockets)",
             pockets.len(),
@@ -131,10 +175,33 @@ fn main() {
             lf.lakes.len(),
             mended.from_sea
         );
+        let spill = mended.pockets.iter().filter(|p| p.spills).count();
+        println!(
+            "        of those lakes: spilling {spill}, closed {} (of them standing at the sea's level where their water would stand lower {})",
+            mended.pockets.len() - spill,
+            mended.pockets.iter().filter(|p| !p.spills && p.balance_m < 0.0).count()
+        );
         if list {
-            for (p, l) in pockets.iter().zip(&mended.lakes[mended.lakes.len() - mended.from_sea..]) {
+            for (p, l) in mended.pockets.iter().zip(&mended.lakes[mended.lakes.len() - mended.from_sea..]) {
                 let (x, y) = (l.x, l.y);
-                println!("  pocket of {} nodes about ({x:.2}, {y:.2}), cell ({}, {}): a lake at {:.1} m, {:.1} m deep", p.len(), x as usize, y as usize, l.level_m, l.depth_m);
+                println!(
+                    "  pocket of {} nodes about ({x:.2}, {y:.2}), cell ({}, {}): {} at {:.1} m ({} nodes, {:.1} m deep; its sill {:.1} m with {:.1} km²; by its water {:.1} m); in {:.2} m³/s, rain {:.0} mm, evaporation {:.0} mm; out {:.2} m³/s, to the air {:.2} m³/s",
+                    p.nodes,
+                    x as usize,
+                    y as usize,
+                    if p.spills { "spills" } else { "closed" },
+                    p.level_m,
+                    p.lake_nodes,
+                    l.depth_m,
+                    p.sill_m,
+                    p.sill_km2,
+                    p.balance_m,
+                    p.inflow,
+                    p.rain_mm,
+                    p.evaporation_mm,
+                    p.outflow,
+                    p.to_air
+                );
             }
         }
         println!(
@@ -202,10 +269,57 @@ fn main() {
                     if d / run >= 1.0 / 8.0 {
                         steep += 1;
                         steep_m.push(d);
+                        if list && std::env::var("GLOBE_WATER_STEEP").is_ok() && rv.flow[i] >= 1.0 {
+                            println!("  steep: river {r} at ({:.2}, {:.2}) falls {d:.0} m in {run:.0} m, {:.0} m³/s", rv.x[i], rv.y[i], rv.flow[i]);
+                        }
                     }
                 }
             }
         }
+        // how the ends at the map's edge turn: the most in any 500 m of their last (or first)
+        // kilometre, against the most in any 500 m of the core's own line, before it was carried to the edge (its own bends; 10 degrees where it is straighter)
+        let (mut edge_n, mut sharp, mut short, mut end_turn, mut own_turn) = (0usize, 0usize, 0usize, Vec::new(), Vec::new());
+        for (r, rv) in lf.rivers.iter().enumerate() {
+            let m = rv.x.len();
+            if m < 2 {
+                continue;
+            }
+            let out = rv.end == RiverEnd::Land && to_edge(rv.x[m - 1] as f64, rv.y[m - 1] as f64) < 1e-3;
+            let came = rv.flow[0] > 1.0 && to_edge(rv.x[0] as f64, rv.y[0] as f64) < 1e-3;
+            for (head, at) in [(false, out), (true, came)] {
+                if !at {
+                    continue;
+                }
+                edge_n += 1;
+                let k = back(&rv.x, &rv.y, 1000.0, head);
+                // the core's own line: up to its last point (from its first) at a node's middle, where
+                // the core's lines end and begin; what lies beyond is carried to the edge
+                let mid = |i: usize| [rv.x[i], rv.y[i]].iter().all(|&v| ((v * fine as f32 - 0.5) - (v * fine as f32 - 0.5).round()).abs() < 1e-3);
+                let (j0, j1) = ((0..m).find(|&i| mid(i)).unwrap_or(0), (0..m).rev().find(|&i| mid(i)).unwrap_or(m - 1));
+                let j = if head { j0 } else { j1 };
+                let own_m: f32 = (j0 + 1..=j1.max(j0)).map(|i| (rv.x[i] - rv.x[i - 1]).hypot(rv.y[i] - rv.y[i - 1]) * 2000.0).sum();
+                let last = if head { most_turn(&rv.x, &rv.y, 0, k, 500.0) } else { most_turn(&rv.x, &rv.y, k, m - 1, 500.0) };
+                let own = if head { most_turn(&rv.x, &rv.y, j, m - 1, 500.0) } else { most_turn(&rv.x, &rv.y, 0, j, 500.0) };
+                // (a line of its own shorter than 500 m has no way of its own to judge by)
+                if own_m < 500.0 {
+                    short += 1;
+                    continue;
+                }
+                end_turn.push(last as f64);
+                own_turn.push(own as f64);
+                if last > own.max(10.0) + 0.5 {
+                    sharp += 1;
+                    if list {
+                        let (x, y) = if head { (rv.x[0], rv.y[0]) } else { (rv.x[m - 1], rv.y[m - 1]) };
+                        println!("  river {r} {} at ({x:.2}, {y:.2}) turns {last:.0} degrees in its {} km, its own bends {own:.0}", if head { "comes in" } else { "runs out" }, if head { "first" } else { "last" });
+                        if std::env::var("GLOBE_WATER_POINTS").is_ok() {
+                            println!("    {}", (0..m).map(|i| format!("({:.3},{:.3})", rv.x[i], rv.y[i])).collect::<Vec<_>>().join(" "));
+                        }
+                    }
+                }
+            }
+        }
+        println!("        ends at the map's edge {edge_n} ({short} too short to judge): turning more in their kilometre at the edge than their own bends {sharp}; degrees turned there {}, their own bends {}", quart(&mut end_turn), quart(&mut own_turn));
         let high = mouth.iter().filter(|&&v| v > 2.0).count();
         if list {
             // the five biggest rivers that reach the sea, and the lakes, for pointing a camera at

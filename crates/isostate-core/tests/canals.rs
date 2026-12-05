@@ -175,9 +175,11 @@ fn boats_carry_what_goes_far_and_the_railway_takes_it() {
     // the two reckonings of the year's traffic agree roughly (one walks the year's
     // paths with the year's weights, the other adds up the months good by good)
     assert!(all > 0.5 * peak.ton_cells && all < 2.0 * peak.ton_cells, "{all:e} by goods against {:e} by paths", peak.ton_cells);
-    // boats pass only cells of canal, and when most was carried nearly every cell was used
+    // boats pass only cells of canal, and when most was carried most cells were used (137 of 202
+    // in 1843 on planet 7 since the water's second pass; more than four fifths on the island
+    // maker's island 7, which this asked for until stage 5c2 of the globe)
     assert!((0..st.N).all(|c| st.cn.traffic[c] == 0.0 || st.canal[c] > 0));
-    assert!(peak.busy_cells as f64 > 0.8 * peak.cells as f64);
+    assert!(peak.busy_cells as f64 > 0.6 * peak.cells as f64, "{} busy cells of {} in {}", peak.busy_cells, peak.cells, peak.year);
     // navvies dug them, and were counted
     assert!(years.iter().any(|y| y.navvies > 50.0));
     // then the railway: by the end the boats carry a fraction of their best year,

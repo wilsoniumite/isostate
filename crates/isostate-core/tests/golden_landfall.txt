@@ -90,10 +90,15 @@
 # must: another land. With the globe off (--island globe=0) the game is the
 # same to the byte: the island maker's hashes hold, and the gate's two sweeps
 # on the island maker's islands 1 to 8 find 0 facts differing.
-1750-1900 economy  0x7a3ae25b1b65bf32
-1750-1900 books    0x5160b901f5528341
-1750-1900 news     0xb47f5dabd8eaeedb
-1901-2050 economy  0x318a105e08fca5dd
-1901-2050 books    0x14c5a93a89240efe
-1901-2050 news     0x16abdfbe07d722f5
-1901-2050 run.bin  0x6399058f30da98c6
+# Taken: Stage 5c2 of the globe, taken again on its merge of the globe's
+# water's second pass (a coast's shelf under the sea, a river at the map's
+# edge going on along its own way, pocket lakes that spill at their sill or
+# stand closed): every hash of both starts moves, since planet 7's piece has
+# other water
+1750-1900 economy  0x2bb187915c5663a3
+1750-1900 books    0x7aa43510401a43d1
+1750-1900 news     0x582705b0e4a04746
+1901-2050 economy  0xb616defc6fed8b5a
+1901-2050 books    0x176c9e9a752a34ae
+1901-2050 news     0xfdbf2baef01786d1
+1901-2050 run.bin  0x365263cd5062b4ab

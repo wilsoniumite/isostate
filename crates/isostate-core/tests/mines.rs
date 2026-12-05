@@ -427,7 +427,11 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 
 #[test]
 fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
-    let P = params(3, 0, 1752);
+    // (held back on the island maker's island 3, `globe=0`, at stage 5c2 of the globe: the case is
+    // two workings of fifty hands each in that island's third year. Planet 3 had them until the
+    // water's second pass moved its history, and then had one.)
+    let mut P = params(3, 0, 1752);
+    isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
     let mut s = sim::start(&P, default_content());
     while s.year < s.end_year {
         sim::run_year(&mut s).unwrap();

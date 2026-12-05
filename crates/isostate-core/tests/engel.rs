@@ -500,18 +500,26 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
 #[test]
 fn richer_households_buy_less_bread_and_more_comfort() {
     // sixty years on one island, with the curve and with a flat one
-    // (planet 4 since stage 5c2 of the globe. The island maker's island 3 was the case; on planet 3,
-    // whose ground is poorer, incomes stand 2.1 times the reference in the 1800s and the curve moves
-    // the budget by less than a tenth of a point, and on planet 7, at 3 times, it moves food and
-    // comfort by two points and the works' hands by a third of one.)
-    let on = run_to(&engel_params(4, EngelParams::game().strength), 1809);
-    let flat = run_to(&engel_params(4, 0.0), 1809);
+    // (held back on the island maker's island 3, `globe=0`, at stage 5c2 of the globe: the case is
+    // that island's, and its land no longer changes. On a piece of a globe the curve moves less,
+    // and by another amount with each mend of the planet's water: on planet 3, whose ground is
+    // poorer, incomes stand 2.1 times the reference in the 1800s and the budget moves by less than
+    // a tenth of a point; on planet 7, at 3 times, food and comfort move by two points and the
+    // works' hands by a third of one; on planet 4 the works' hands moved by more than a point
+    // before the water's second pass and by a third of one after it.)
+    let island = |strength: f64| {
+        let mut P = engel_params(3, strength);
+        isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+        P
+    };
+    let on = run_to(&island(EngelParams::game().strength), 1809);
+    let flat = run_to(&island(0.0), 1809);
     let y0 = on.content.start_year;
     let mean = |r: &RunResult, name: &str, from: i64, to: i64| -> f64 {
         (from..=to).map(|y| annual(r.state.series.get(name), y0, y)).sum::<f64>() / (to - from + 1) as f64
     };
     // incomes have risen well past the reference by the 1800s
-    assert!(mean(&flat, "real_income", 1800, 1809) > 2.0, "real income {}", mean(&flat, "real_income", 1800, 1809));
+    assert!(mean(&flat, "real_income", 1800, 1809) > 2.4, "real income {}", mean(&flat, "real_income", 1800, 1809));
     let (food, food_flat) = (mean(&on, "budget_food", 1800, 1809), mean(&flat, "budget_food", 1800, 1809));
     let (comfort, comfort_flat) = (mean(&on, "budget_comfort", 1800, 1809), mean(&flat, "budget_comfort", 1800, 1809));
     assert!(food < food_flat - 0.01, "food takes {food} of the budget against {food_flat}");

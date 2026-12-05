@@ -2104,6 +2104,32 @@ fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
     FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
 }
 
+/// How much of a cell the camera's line to the spot it looks at keeps above the ground drawn,
+/// for a picture (`clear_pitch`).
+const VIEW_CLEARANCE: f32 = 0.05;
+
+/// The tilt a picture's camera (`--view`) looks down at: the one asked for, or, where the ground
+/// between the camera and the spot it looks at rises into that line (a view across a mountain's
+/// slope, its fall or its rapids, from below the hill behind), the least tilt above it, in steps of
+/// two degrees, that keeps the whole line `VIEW_CLEARANCE` over the ground. Radians.
+fn clear_pitch(g: &Ground, target: Vec3, yaw: f32, pitch: f32, dist: f32) -> f32 {
+    let mut p = pitch;
+    while p < 89f32.to_radians() {
+        let dir = Vec3::new(yaw.sin() * p.cos(), p.sin(), yaw.cos() * p.cos());
+        let clear = (1..=32).all(|i| {
+            let at = target + dir * (dist * i as f32 / 32.0);
+            // (off the map there is only the sea)
+            let off = at.x < 0.0 || at.z < 0.0 || at.x > g.w as f32 || at.z > g.h as f32;
+            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE
+        });
+        if clear {
+            break;
+        }
+        p += 2f32.to_radians();
+    }
+    p.min(89f32.to_radians()).max(pitch)
+}
+
 fn orbit_transform(o: &Orbit) -> Transform {
     let dir = Vec3::new(o.yaw.sin() * o.pitch.cos(), o.pitch.sin(), o.yaw.cos() * o.pitch.cos());
     Transform::from_translation(o.target + dir * o.dist).looking_at(o.target, Vec3::Y)
@@ -3039,8 +3065,13 @@ fn take_shot(
     let look = v.look.unwrap_or(plan.default_look);
     o.target = Vec3::new(look.0, world::height_at(&data.g, look.0, look.1).max(0.0), look.1);
     o.yaw = v.yaw.to_radians();
-    o.pitch = v.pitch.to_radians();
     o.dist = v.dist.unwrap_or(plan.default_dist);
+    // (raised, on high ground, until the camera's line to the spot is clear of the hill behind it)
+    let clear = clear_pitch(&data.g, o.target, o.yaw, v.pitch.to_radians(), o.dist);
+    if clear > v.pitch.to_radians() + 1e-4 && plan.capturing == 0 && o.pitch != clear {
+        eprintln!("{}: the view looks down at {:.0} degrees, not {:.0}, to clear the ground behind it", v.path, clear.to_degrees(), v.pitch);
+    }
+    o.pitch = clear;
     if plan.capturing > 0 {
         plan.capturing -= 1;
         if plan.capturing == 0 {
@@ -3254,12 +3285,9 @@ fn write_class_map(r: &Replay, g: &Ground, v: &ShotSpec, size: (u32, u32), defau
     use rayon::prelude::*;
     let k = v.year.map_or(r.ny - 1, |y| (y - r.y0).clamp(0, r.ny as i32 - 1) as usize);
     let (lx, lz) = v.look.unwrap_or(default_look);
-    let o = Orbit {
-        target: Vec3::new(lx, world::height_at(g, lx, lz).max(0.0), lz),
-        yaw: v.yaw.to_radians(),
-        pitch: v.pitch.to_radians(),
-        dist: v.dist.unwrap_or(default_dist),
-    };
+    let target = Vec3::new(lx, world::height_at(g, lx, lz).max(0.0), lz);
+    let dist = v.dist.unwrap_or(default_dist);
+    let o = Orbit { target, yaw: v.yaw.to_radians(), pitch: clear_pitch(g, target, v.yaw.to_radians(), v.pitch.to_radians(), dist), dist };
     let cam = orbit_transform(&o);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let tan = (FOV_DEG.to_radians() * 0.5).tan();

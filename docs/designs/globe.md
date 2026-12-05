@@ -1472,7 +1472,49 @@ The reeds along a river are drawn as clumps a few tens of metres across; from th
 
 ### What is left
 
-- **The walls by Halsea.** The sea's narrow inlets by Halsea seemed to stand above the ground beside them. They are sea joined to the open sea, at its level; what reads as a wall is the inlet's steep underwater side seen through the clear sea from a low view (from above it is a band of shallows). The planet's sea floor drops tens of metres within a node of the shore. Not mended: the sea's water could be read as deeper, or a narrow inlet's floor laid gentler.
-- A river carried to the edge turns at its last node straight for the nearest edge, an elbow of up to 250 m.
-- A lake made of a pocket has no outlet: the planet's water that filled it goes nowhere on the map.
+- **The walls by Halsea.** The sea's narrow inlets by Halsea seemed to stand above the ground beside them. They are sea joined to the open sea, at its level; what reads as a wall is the inlet's steep underwater side seen through the clear sea from a low view (from above it is a band of shallows). The planet's sea floor drops tens of metres within a node of the shore. Not mended here; the second pass below lays a shelf.
+- A river carried to the edge turns at its last node straight for the nearest edge, an elbow of up to 250 m. (Mended in the second pass.)
+- A lake made of a pocket has no outlet: the planet's water that filled it goes nowhere on the map. (Mended in the second pass: it spills or stands closed.)
 - The one ground's water leans more than a metre across a triangle at 9,819 of planet 8's 128,530 (the steep mountain streams, and a few at mouths): listed by the ignored test `leaning_water`.
+
+### A second pass
+
+Three faults left by the first pass, and one in taking pictures, measured on the same planets 1 to 8. Every change in the core is again on the globe's path only (`globe=1`); with the globe off the game is the same to the bit.
+
+#### The walls in the bays
+
+- **The fault.** Garsea's bay (planet 3) and Halsea's inlets (planet 8) seen low: the sea's floor rises as a wall a node off the shore, seen through the clear shallows.
+- **Measured** (`cargo run --profile work -p isostate-core --example coast_floor -- islands 1-8` and `-- globe 1-8`): the sea's depth at nodes 1, 2, 3 and 4 off the shore, medians, nodes 500 m apart. Islands 1 to 8: 1.3–1.7, 3.6–4.5, 9.6–13.4 and 15.6–18.5 m; one node off, deeper than 5 m at 6 to 10 per cent of the coast. Planets 1 to 8: 37–69, 90–135, 120–293 and 186–495 m; one node off, deeper than 5 m at 71 to 91 per cent, deeper than 10 m at 67 to 88.
+- **The cause** is the land: the planet's sea floor, sampled from cells 2 km wide, drops tens of metres within a node of the shore where an island's shelves. The drawing makes that a wall: `units` draws the first 10 m under the sea at 60 m to the metre, so 50 m of depth half a node out is a face of some 65 degrees, and the sea is half clear over its shallows, so a low view sees the face. The drawing does what it should with a shelving floor (an island's floor one node out is drawn at 15 degrees), so it is left as it is.
+- **The mend** (`globeland::shelf`). The sea's floor by the coast is laid as the waves lay it: Dean's equilibrium profile, depth A·x^(2/3) with x the distance from the shore (A = 0.10, sand of 0.2 mm), to the depth the waves stop moving the sand (10 m), then the inner shelf at 1 in 100 until it meets the planet's floor. Within about a kilometre of a river's mouth the grain is the river's silt (A = 0.063, 0.1 mm), gentler. Where the planet's floor is already shallower it is kept. Distance from the shore is a chamfer flood through the sea, the shore half a node out from the last land node. 1 in 20 was tried first and left 33 and 68 m three and four nodes out, still a wall drawn; inner shelves run 1 in 100 to 1 in 1,000, and the islands' fall about 1 in 80.
+- **After.** Planets 1 to 8: 4.0, 9.7, 14.6–16.5 and 21.6 m at nodes 1 to 4 (34–36 m at 6, 47–49 m at 8); one node off, deeper than 5 m at 23 to 28 per cent of the coast and deeper than 10 m nowhere. Halsea's inlet seen low is a shallow bay where it was a pair of walls.
+
+#### A river's heading at the map's edge
+
+- **The fault.** A river carried to the map's edge turned at its last node straight for the nearest edge: an elbow.
+- **Measured** (`--example globe_water -- 1-8`): ends whose last kilometre turns more than the river's own bends do (and more than 10 degrees): 6, 4, 7, 9, 4, 15, 4 and 9 on planets 1 to 8, the median turn 39 to 49 degrees.
+- **The mend** (`globeland::to_the_edge`, `carry`). The river goes on along its own heading, the chord of its last (or first) 500 m. If the edge is within 3 km that way it runs straight to it; if not, it turns toward the edge no faster than its own bends turn (at least 10 degrees in 500 m), after running out straight. A line shorter than 500 m, a river born in the edge's row, runs straight out. Its level falls (or rises) on along the way as its last 500 m did, and the ground is cut under the new stretch.
+- **After.** 0 such ends on every planet; the median turn of the last kilometre 5 to 14 degrees. 9, 11, 9, 11, 8, 14, 7 and 7 rivers are too short to judge. In and out alike.
+
+#### Pocket lakes that spill or dry
+
+- **The fault.** A lake made of a pocket of the planet's sea was filled to its rim with no outlet: the water running into it went nowhere, and none was taken by the air.
+- **The mend** (`globeland::Mended`, `Pocket`). For each pocket: the water running in (the flow of every node that drains into it, m³/s); the rain and the evaporation at its middle (`globeland::season`, Thornthwaite's, over the year); and its sill, the lowest way out of its catchment, found by a priority flood from the pocket over the drawing's ground. At the sill the lake's surface takes rain and gives up evaporation. If what runs in is more than the air takes from a lake at the sill, it **spills**: its level is the sill's, its outlet is the sill's node, its water runs out down the land from there, carrying what runs in less what the air takes, and it is fresh. If not, it is **closed**: its level is where the lake's area makes the air take what runs in (never above the sill, never under its bed), it has no outlet, and it is salt.
+- **Counted.** Spilling and closed on planets 1 to 8: 1 and 0, 6 and 2, 0 and 0, 2 and 0, 4 and 0, 5 and 0, 0 and 0, 3 and 1. Planet 8's biggest pocket spills at 130.6 m, 483 km², 11.2 m³/s in and 4.1 out; its closed one stands at 235.3 m, 57 m under its sill, where 60 mm of rain falls and 928 mm would be taken from open water. One of planet 2's closed lakes would stand below the sea, and is drawn at 0.
+- A closed lake is marked salt in the area (`AreaLake::salt`); nothing in the game or the drawing reads that yet.
+
+#### Pictures from high ground
+
+A view asked for by place (`--view`) already stood on the ground's height; on high ground the camera, 1.8 to 2.5 cells back at 30 or 40 degrees, was inside the hill behind it. The view now looks down more steeply, 2 degrees at a time, until the line from the camera to the place clears the ground by 0.05 of a cell, and says so. Planet 8's fall at (76.93, 40.95) is seen at 45 to 79 degrees from its four sides.
+
+#### Checks
+
+`tests/globeland.rs` on the small planet: no river's last kilometre at the map's edge turns more than its own bends do (or 10 degrees); every pocket either spills (level at the sill, its outflow running away without coming back, every node of the lake draining to the outlet) or stands closed (no outlet, salt, the air taking what runs in or the lake at its sill); and a planet with two pits dug in it, one under its wettest river and one in a desert, has one that spills and one that stays closed. With the globe off nothing changes: the core's tests, both gate sweeps 0 facts differing, the golden hashes unmoved.
+
+#### What is left
+
+- **Lakes' floors.** A pocket lake's floor is the planet's coarse floor still: from a low view it has the bays' old walls under its water. The shelf could be laid in lakes too, from their own shores.
+- **Where a river meets the sea.** A blue slab where Garsea's river comes into its bay, and where a river comes into Halsea's inlet: the river's water and the sea's meet at a step.
+- The shelved sea reads paler far out, and the shallow bays are blotched with foam over their whole width.
+- A closed lake is drawn, and used, as a fresh one.
+- A steep stream on a fall's slope is drawn as a doubled line.
