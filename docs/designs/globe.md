@@ -1644,3 +1644,60 @@ In `.claude/night/shots/go/globe-5c2/`: `start-page.png` (the start page with th
 - **The ground, the crops and the trees by climate.**
 - **A rule for leached tropical soils**, if the cap on the climate proves too blunt.
 - **The README's pictures** are still of the island maker's island 7.
+
+## Before 0.3.0
+
+Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a globe, and these are the faults a new player met in the first minutes ("What looks wrong (stage 5c2)" and "A second pass", above). Each cause was found before it was mended. Pictures, before and after at the same cameras, in `.claude/night/shots/go/release-look/`.
+
+### Pale streaks over the sea from the map's edge
+
+**Cause.** The sea's shader and the ground's read the shore's texture with a clamping sampler, so past the map's edge they read the edge's last texel on out to the world's end. Where the edge is land that says "land", and no sea is drawn beyond it: what looks like sea there is the deep floor's plane with no water over it. Where a river carried to the edge or an inlet meets it the texel says "sea", and the sea's sheet is drawn in a strip as wide as that water straight out to the world's end, pale over the river's shallow bed. Those strips are the streaks.
+
+**Mend.** None of this piece's: a contributor's change makes the shore beyond the edge the sea's and lays ground under it (note 122 on `contrib/lexi`, 4f89811b). It was tried laid over this tree before it landed (`lexi-122/whole-7.png` beside `before/whole-7.png`), landed on main the same evening, and is in this branch by merge: no streak is left (`merged/whole-7.png`).
+
+### Roads across bays in 1750
+
+**Cause, in the simulation.** The course search refuses standing water, but took a square for the sea only where the smooth surface through the land's nodes stands at the tide or under. With the second pass's shelf the first node in the sea is 4 m down, 250 m off the shore, and the surface stays above the tide most of the way out to it: the search's sea was a strip far narrower than the nodes' sea, which is the sea drawn. Of 76.1 km of road over water on the gate's eight at the opening the search knew 29.6 km for water. **Mend:** `courses.nodes_sea` (docs/rules/courses.md, "The sea's squares"): a square is the sea's also where its nearest node is under the sea. Links crossing 100 m or more of water fell from 99 to 50 on the eight, and the road over water from 76.1 km to 36.9 km, every metre of it now water to the search: the links whose places lie a bay apart with no way round.
+
+**Cause, in the picture.** Every stretch of a course over standing water was drawn as a stone causeway (a long, low bridge of stone on arches since a contributor's note 117, in this branch by merge), whatever its length and year. **Mend:** a road is carried over water only as far as the builders of its year carried one (`network::water_span`: 373 m to 1792, Westminster Bridge's length; 1,062 m to 1877, the West Boston Bridge's; any length from 1878, the first Tay Bridge), measured on the water as drawn. Over more it is a ferry: the road ends at the water's edge on each shore, with a landing stage and a boat. Cragmouth (planet 12 made with `radius=220`) had two stone bridges over its bay in 1750 and has two ferries (`cragmouth-1750.png`, `cragmouth-ferry-1750.png`).
+
+**Left.** The simulation still carts across such water at dry land's price. The rule is the crossings' to make (docs/rules/crossings.md, "Lakes and tideways"): a ferry's charge, and a bridge no longer than the year's span at a bridge's price. It moves haulage on every land, so it wants a measured piece of its own. The island maker's islands, now only the tests' frozen island, have the same fault in their search and are left frozen.
+
+### The dark blue step where a river meets the sea
+
+**Cause.** The one ground's water reads its own depth from the drawn heights, twenty times over (`COLOUR_DEPTH`: inland a metre of water is drawn a twentieth as deep as a metre of sea). The drawn heights are themselves stretched some twenty times in the first metres either side of the tide (`ground::units`). A river's last reach stands at the sea's level over a bed under it, so its depth was read twenty times twice: a few metres of water read as the open sea's darkest blue, up to the sea's shore, where the pale shallows of the second pass's shelf begin. The ground painted the bed under it by the same depth, as the deep sea's floor.
+
+**Mend.** Within a few metres of the tide the water's own depth is read in metres and drawn as a depth inland is (`one_ground::own_depth`), for the water's colour and for the bed the ground paints (`bed_depth`); and over its funnel a river reads no deeper for its width. Garsea's river (planet 3) now goes from its own blue to the bay's over its last 500 m (`garsea-mouth.png`, `garsea-mouth-top.png`).
+
+### Closed lakes: ridges under their water, and falls lying on them
+
+**Cause of the ridges.** A lake that was a pocket of the planet's sea (`globeland::Mended`) kept the planet's coarse sea floor, which the sea itself had lost to the shelf: 37 to 691 m down a node or two from the shore on planets 1 to 8, drawn as walls under the water. **Mend:** `globeland::lake_shelf`: such a lake's floor is a shelf from its own shore, as the sea's is (the sand's profile under the lake's level), and the lake's depth is said of that floor.
+
+**Cause of the falls.** A river's line goes on under the lake it runs into, down the lake's floor, and its own level falls there as the floor does; the white water was laid wherever a river's level falls steeply, on the lake's level water. **Mend:** no fall is laid where a lake's water is drawn (`rivers::falls_on`, `off_lakes`); a fall's foot may be the lake's edge. Planet 8's closed lake at 71.5, 83.9: `lake-8.png`.
+
+### Foam over the whole width of a shallow bay
+
+**Cause.** The surf's bands and the froth are told by the water's depth alone, and the floor of a bay a node or two wide, laid between nodes 500 m apart, is drawn under a metre deep from side to side. **Mend:** both also end 60 to 120 m out from the sea's smooth shore (sea.wesl, `by_shore`): waves break on a shore. Garsea's bay has a white rim and clear water (`garsea-mouth.png`).
+
+### Cranness's river pinched at its bridge
+
+**Cause.** It is the sea: two waters a kilometre wide whose nodes meet only corner to corner. The shore's field opened such a corner by a swell 0.75 of a node across and seven tenths deep, which its smoothing left as a neck some 40 m wide, and the road crosses where the water is narrowest. **Mend:** the swell reaches 1.1 nodes at the sea's full depth (`shore::WIDE_WAY`); the two nodes of land on the corner's other diagonal are held dry as before. The neck is some 200 m wide (`cranness-top-1750.png`).
+
+### A ring on a bare hilltop
+
+**Cause.** It is a contour line: the ground's shader draws faint contours on open hillsides, each 0.07 of the step between two contours wide, measured in height. On a hilltop's near-level ground that share of a step is a band tens of metres across, drawn as a dark ring round the summit (Sunwater's hill, planet 23, at 46.0, 37.3). **Mend:** a contour's line is also no wider than three pixels of the screen (terrain.wesl, `contour_width`), so it is a line at any slope (`sunwater-ring.png`).
+
+### What moved in the played game
+
+**The sea's squares** move no fact of the played century on either start: the gate's eight areas swept with the switch off and on give the same 1,590 facts each to 1900. Past 1900 the trunk road's bill reads the courses, and `run.bin` carries them, so the golden files' four for 1901 to 2050 moved on both starts and the three for 1750 to 1900 held.
+
+**The lakes' shelf** moves the land itself where an area has such a lake by ground that is used: the relief and slope of a cell are read from the heights, and a cell by a pocket lake no longer has the planet's sea floor in it. Five of the gate's eight areas move from 1750 (planets 6, 11, 12, 13 and 23: farm land at the opening by under a square kilometre in a thousand or two, and the century after it as any nudge moves it; the people of 1900 by -1.4 to +4.1 per cent). Planets 7, 22 and 21 hold in every fact. The standing check to 2050 reads the eight inside, twelve of twelve; the island maker's islands do not move in any fact; the colony's check meets 17 of 24 where it met 15.
+
+### What is left
+
+- **Ferries and bridges over standing water in the simulation** (above).
+- **A ferry's boat lies moored at its landing** and nothing is seen crossing: the carters' rounds keep off a road a ferry carries that year (`trains::road_routes`), since a cart on the water with no boat under it is no sight. A boat that goes over with a cart on it is a piece of its own.
+- **Planet 23's small map is white at the top:** the planet's own map colours the polar climate white (`isostate-globe`, `climate.rs`); the globe's line to change.
+- **The zigzag lines in the hills at Sunwater** are roads: a course over ground steeper than a cart's limit climbs in short hairpins, since nothing prices a corner, and it is drawn as it is kept (docs/rules/courses.md, "What is left" and "Zigzags": the game should ease it when it draws it). Seen at 48.6, 36.0 on planet 23 (`before/sunwater-zigzag.png`); not mended here.
+- **Not looked into:** the pale blank lots by towns in 1900, a steep stream drawn as a doubled line.
+- **A closed lake is still drawn and used as fresh.**

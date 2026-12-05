@@ -158,7 +158,9 @@ pub fn road_routes(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, memo: &
         links[c].push((c, m, lv));
         links[m].push((c, m, lv));
     }
-    let RoadMemo { waters, ways, dry, bridges } = memo;
+    let RoadMemo { waters, ways, dry, bridges, ferried } = memo;
+    // (what a road is carried over standing water on is the year's: `network::water_span`)
+    let span = network::water_span(r.y0 + k as i32).to_bits();
     // a link's surface, from the lower-numbered cell (the way it is drawn)
     fn surface<'a>(ways: &'a mut std::collections::HashMap<(usize, usize, Crossed), Vec<Vec3>>, r: &Replay, k: usize, g: &Ground, cen: &[(f32, f32)], lo: usize, hi: usize) -> &'a Vec<Vec3> {
         let crossed = r.crossed(lo, hi, k);
@@ -171,6 +173,14 @@ pub fn road_routes(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, memo: &
         let (lo, hi) = (u.min(v), u.max(v));
         let mut under_bridge = |cell: usize| *covered.entry(cell).or_insert_with(|| middle_under_bridge(r, k, g, cen, &links[cell], cell, bridges));
         if under_bridge(lo) || under_bridge(hi) {
+            return false;
+        }
+        // a road a ferry carries over its water this year is not a cart's to take: the boat has
+        // the load, and a cart on the water with no boat under it is no sight (`network::ferries`)
+        if *ferried.entry((lo, hi, span)).or_insert_with(|| {
+            let course = network::course(r, g, cen, lo, hi, k);
+            course.water == network::OnWater::Causeway && !network::ferries(g, &course).is_empty()
+        }) {
             return false;
         }
         *dry.entry((lo, hi, r.crossed(lo, hi, k))).or_insert_with(|| {
@@ -262,11 +272,13 @@ pub struct RoadMemo {
     ways: std::collections::HashMap<(usize, usize, Crossed), Vec<Vec3>>,
     dry: std::collections::HashMap<(usize, usize, Crossed), bool>,
     bridges: std::collections::HashMap<(usize, usize, bool, Crossed), Vec<isostate_gen::bridge::RoadBridge>>,
+    // (by link and the year's span over standing water, as bits: whether a ferry carries it that year)
+    ferried: std::collections::HashMap<(usize, usize, u32), bool>,
 }
 
 impl RoadMemo {
     pub fn new(r: &Replay, g: &Ground) -> RoadMemo {
-        RoadMemo { waters: network::Waters::new(r, g), ways: Default::default(), dry: Default::default(), bridges: Default::default() }
+        RoadMemo { waters: network::Waters::new(r, g), ways: Default::default(), dry: Default::default(), bridges: Default::default(), ferried: Default::default() }
     }
 }
 

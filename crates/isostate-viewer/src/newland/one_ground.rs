@@ -912,13 +912,15 @@ impl OneGround {
     /// own depth so read, where that is deeper), the two going over into each other across a join
     /// as the span does; and toward the sea's shore, over a funnel's reach, the depth the sea's
     /// shader reads there, so that a river comes into the sea in the sea's colour and the two have
-    /// no seam.
+    /// no seam. Over that reach a river reads no deeper for its width: it widens there into its
+    /// funnel, over the sea's shallows, and read the darker the nearer it came to them.
     fn colour_depth(&self, p: Vec3, level: f32, sea: f32, span: f32) -> f32 {
-        let lake = (level + EDGE - p.y).max(0.0) * COLOUR_DEPTH;
-        let river = lake.max(RIVER_TONE + RIVER_TONE_WIDE * span.min(0.15));
+        let inland = smoothstep(0.0, FLARE_REACH, sea.max(0.0));
+        let lake = own_depth(level, p.y);
+        let river = lake.max(RIVER_TONE + RIVER_TONE_WIDE * span.min(0.15) * inland);
         let own = lerp(river, lake, smoothstep(0.15, LAKE_SPAN, span));
         let sea_reads = (-self.grid_height(p.x, p.z)).max(0.0);
-        lerp(sea_reads, own, smoothstep(0.0, FLARE_REACH, sea.max(0.0)))
+        lerp(sea_reads, own, inland)
     }
 
     /// The water the one ground draws, the rivers, the lakes and their joins as one mesh in the
@@ -1013,6 +1015,31 @@ pub struct WaterMesh {
     pub pos: Vec<[f32; 3]>,
     pub uv: Vec<[f32; 2]>,
     pub idx: Vec<u32>,
+}
+
+/// The water's own depth over the ground drawn, as its colour reads it (`colour_depth`):
+/// `COLOUR_DEPTH` times how far the ground lies under the water, which stands `EDGE` under the
+/// ground at its edge. Where the ground is within a few metres of the tide the depth is read in
+/// metres and drawn as a depth inland is (`ground::rise`), not taken from the drawn heights: those
+/// are stretched some twenty times in the first metres either side of the tide
+/// (`ground::units`), so water standing by the sea's level over a bed under it (a river's last
+/// reach, a lake that was a pocket of the sea) read twenty times its depth twenty times over: the
+/// open sea's darkest blue, in a step against the pale shallows it runs into.
+fn own_depth(level: f32, ground: f32) -> f32 {
+    use super::ground::{metres, rise, units};
+    // (above this the stretch has run out, and the drawn heights' difference is the depth's rise)
+    if ground >= units(8.0) {
+        return (level + EDGE - ground).max(0.0) * COLOUR_DEPTH;
+    }
+    rise(metres(level + EDGE) - metres(ground)).max(0.0) * COLOUR_DEPTH
+}
+
+/// How deep the ground lies under the one ground's water, as the ground's shader is given it for
+/// the bed it paints (terrain.wesl `beds_and_banks`, which reads it `COLOUR_DEPTH` times deeper as
+/// the water's colour does): the same depth the water's colour reads (`own_depth`), so that the
+/// bed under a river's last reach is not painted as the deep sea's under water that reads shallow.
+pub fn bed_depth(level: f32, ground: f32) -> f32 {
+    own_depth(level, ground) / COLOUR_DEPTH
 }
 
 /// The span the water's shader is given (`water_mesh`), from the span at a spot and the sea's

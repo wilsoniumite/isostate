@@ -2839,9 +2839,19 @@ mod tests {
             c.step(field, 1);
             assert_ne!(shown_in(field, &c, None), before, "{field:?} stepped on");
         }
-        // a globe's knob, which is in the colour of what is chosen once it is said though its
-        // words are the planet's own (the land a thousandth over its 30%). The World row's chips
-        // were tried here too until the game had one land and the row left the page.
+        // the Start row's chips; the World and Land rows, not shown since 0.3.0's one land, whose
+        // chips choose nothing, and so are never laid again; and a globe's knob, which is in the
+        // colour of what is chosen once it is said though its words are the planet's own (the
+        // land a thousandth over its 30%)
+        let before = shown_in(Field::Start, &c, None);
+        c.set(Field::Start, 1);
+        assert_ne!(shown_in(Field::Start, &c, None), before, "the Start row's chip");
+        c.set(Field::Start, 0);
+        for field in [Field::Ground, Field::Land] {
+            let before = shown_in(field, &c, None);
+            c.set(field, 1);
+            assert_eq!(shown_in(field, &c, None), before, "{field:?} chose another land");
+        }
         let land = (0..GLOBE_ON_PAGE.len()).find(|&k| GLOBE_ON_PAGE[k].key == "land").unwrap();
         let before = shown_in(Field::Knob(land), &c, None);
         c.set_knob(land, knob(land).default + 0.001);
