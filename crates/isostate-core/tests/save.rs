@@ -488,7 +488,7 @@ fn a_file_that_says_what_no_game_could_have_written_is_refused() {
         as_text
     };
     // the year 5000 was once taken at its word and announced as 3,251 years to play
-    assert!(refused(Save { year: 5000, ..good.clone() }).ends_with("it says the game had reached the year 5000, and the island's years are 1750 to 1900"));
+    assert!(refused(Save { year: 5000, ..good.clone() }).ends_with("it says the game had reached the year 5000, and the game's years are 1750 to 1900"));
     assert!(refused(Save { year: 1901, ..good.clone() }).contains("the year 1901"));
     assert!(refused(Save { year: 1748, ..good.clone() }).contains("the year 1748"));
     assert!(refused(Save { year: -3, ..good.clone() }).contains("the year -3"));
@@ -710,10 +710,10 @@ fn a_games_last_year_is_kept_in_its_save_and_checked() {
 
     // a save of 1950 that does not say it is played past 1900 is refused as it always was; one that says 2050 is sound
     let late = Save { year: 1950, ..good.clone() };
-    assert!(late.sound().unwrap_err().ends_with("it says the game had reached the year 1950, and the island's years are 1750 to 1900"));
+    assert!(late.sound().unwrap_err().ends_with("it says the game had reached the year 1950, and the game's years are 1750 to 1900"));
     assert_eq!(Save { to: Some(2050), ..late.clone() }.sound(), Ok(()));
     assert_eq!(Save { year: 2050, to: Some(2050), ..good.clone() }.sound(), Ok(()));
-    assert!(Save { year: 1951, to: Some(1950), ..good.clone() }.sound().unwrap_err().ends_with("the island's years are 1750 to 1950"));
+    assert!(Save { year: 1951, to: Some(1950), ..good.clone() }.sound().unwrap_err().ends_with("the game's years are 1750 to 1950"));
     // a last year outside 1900 to 2050 is refused
     let said = |to: i64, rules: &str| {
         let mut s = Save { to: Some(to), ..good.clone() };

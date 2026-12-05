@@ -236,7 +236,7 @@ What is kept, in a small text file a note:
 
 - her words, exactly as typed, on the first line (`words: ...`);
 - when it was kept, in Greenwich time, and which note of the day it is;
-- the island and its rules (`Island 7 with 6 families, under the game's rules, on the new land`), the kind of game and where it is kept (the session, the autosave, a file named with `--save`, or the recorded run's file);
+- the planet and its rules (`Planet 7 with 6 families, under the game's rules`), the kind of game and where it is kept (the session, the autosave, a file named with `--save`, or the recorded run's file);
 - how the island was made (`settings: from landfall, no settlers, rain=600,lakes=0, played to 1950`), read from the saved game it goes on with or from the new game's command line (Lexi, 2 December 2026);
 - the date on the clock as the bar shows it, and the year the map is of;
 - where the camera stood: the point it looks at in map cells, its turn and tilt in degrees and how far back it stands;

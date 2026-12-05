@@ -794,7 +794,7 @@ impl Save {
         // (a game saved before its first year was played says the year before the first)
         if self.year < C.start_year - 1 || self.year > last {
             return Err(format!(
-                "not a saved game the game wrote: it says the game had reached the year {}, and the island's years are {} to {}",
+                "not a saved game the game wrote: it says the game had reached the year {}, and the game's years are {} to {}",
                 self.year, C.start_year, last
             ));
         }

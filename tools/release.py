@@ -266,7 +266,8 @@ def third_party(root, triples, newline):
 # what every README says of the first game and of saves made by the version before
 FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet takes about a minute to
   make the first time it is asked for, and is kept; the start page says how far it has got.
-  Games saved by version 0.2 were played on an island and do not carry over: begin a new one.
+  Games saved by version 0.2 were played on an island and do not carry over: the start page
+  lists them, marked Not played. Begin a new one.
 """
 
 

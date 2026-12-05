@@ -24,4 +24,4 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Planet and region.** A planet is the small world its number makes. A region is the piece of a planet a game is played on. The interface said island for both.
 
-**Saves from 0.2 do not carry over.** A game saved by 0.2 was played on an island. This version plays regions of planets, so begin a new game.
+**Saves from 0.2 do not carry over.** A game saved by 0.2 was played on an island, a land this version no longer makes. The start page lists it, marked Not played. Begin a new game.

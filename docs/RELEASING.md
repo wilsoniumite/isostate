@@ -71,7 +71,7 @@ The game keeps everything a player makes in the system's usual place for a progr
 
 The folder belongs to the machine and the account, not to the game's folder, so:
 
-- a new version unpacked beside an old one goes on with the same saves (a save made under older rules is played again under the new ones, and the opening card says if the game now stands differently). 0.3.0 is the exception: a game saved by 0.2 was played on an island, and 0.3.0 plays regions of planets, so those games do not carry over. The planets a player has made are kept in `planets` in the same folder, the four last played, 9 MiB each;
+- a new version unpacked beside an old one goes on with the same saves (a save made under older rules is played again under the new ones, and the opening card says if the game now stands differently). 0.3.0 is the exception: a game saved by 0.2 was played on an island, and 0.3.0 plays regions of planets, so those games do not carry over: the start page lists each, marked Not played, and says why. The planets a player has made are kept in `planets` in the same folder, the four last played, 9 MiB each;
 - deleting the game's folder or the app deletes no save and no note;
 - notes taken on another machine stay on that machine. To bring them home, copy that machine's notes folder (a USB stick, or a mail to yourself) into `%APPDATA%\Isolated State\saves\notes` at home; the managing session reads them from there at the start of a session. Notes are named by the day and their number in it, so two machines' notes of one day share names: copy those into a folder of their own inside `notes\` (`notes\away\`) rather than over the ones at home.
 
