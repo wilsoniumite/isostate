@@ -341,7 +341,8 @@ the town's carters are paid; the treasury's road-making ([highways.md](highways.
 treasury; there is no keep of carts and horses to pay. Measured, every month from 1750 to 2050 on islands 1
 to 8 and 17 to 32: before the till, 49 town-months a run (53 on 17 to 32) ended below nothing, every one with
 a lorries' bill that month, and none by any other path; with it, none at all. `tests/lorry.rs` holds island
-7 to it (`the_hauliers_till_island_7_to_2050`).
+1 to it (`the_hauliers_till_island_1_to_2050`; island 7 until 5 December 2026, when its towns had no such
+month once the births rule and the trunk roads' level-carrying search met).
 
 **What the islands showed.** Sweeps to 2050 with six families, main (78f01c7) against the till, means of the
 islands; years with hunger, the people of small towns, and every month below nothing from the probe

@@ -212,7 +212,7 @@ QUICK_SKIPS = [
 
     # lorry
     'island_7_to_1955',
-    'the_hauliers_till_island_7_to_2050',
+    'the_hauliers_till_island_1_to_2050',
 
     # machines
     'machines_stand_for_years',
