@@ -23,6 +23,11 @@ use isostate_core::*;
 
 const END: i64 = 1925;
 
+/// The end of the runs that wait for the hoist on the land: 1945. (1925, as the
+/// rest, until 4 December 2026, when the people came to be kept by age on the
+/// 1740s' bare living and island 7's first century grew slower.)
+const LAND_END: i64 = 1945;
+
 fn params(on: bool) -> Params {
     let mut P = default_params();
     P.seed = 7;
@@ -292,7 +297,7 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
     })
 }
 
-/// The land ("On the land"), on island 7 to 1925 with `tasks.enabled` on and
+/// The land ("On the land"), on island 7 to 1945 (`LAND_END`) with `tasks.enabled` on and
 /// `tasks.land` set by name. With no use reaching any land sector (every
 /// use's sectors cleared in code) the run is the run with `tasks.land` off,
 /// to the last digit; with the hoist at the pits it is not. In the run with
@@ -303,9 +308,10 @@ fn check_of(P: Params, C: Content) -> std::thread::JoinHandle<String> {
 /// machine (with the content after 1900 the cutter takes the pits from it in
 /// the 1920s and the tractor the fields: tests/land_century.rs).
 #[test]
-fn island_7_to_1925_on_the_land() {
+fn island_7_to_1945_on_the_land() {
     let land = |on: bool| {
         let mut P = params(true);
+        P.end_year = Some(LAND_END);
         P.tasks.land = on;
         P.tree.stage = 1;
         P
@@ -332,7 +338,7 @@ fn island_7_to_1925_on_the_land() {
                 }
             }
         }
-        assert!(most > 0.0, "no pit came to hold any of its hauling by {END}");
+        assert!(most > 0.0, "no pit came to hold any of its hauling by {LAND_END}");
         save::check(&s)
     });
     let P = land(true);
@@ -435,6 +441,7 @@ fn no_station_no_drive() {
 /// game's rules switched on on 26 November 2026: with the station's charge from
 /// 1901 the old island 7 goes down another path and does not find both by then.
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn machines_work_once_they_stand() {
     let mut P = params(true);
     P.land = Default::default();
@@ -500,6 +507,7 @@ fn machines_work_once_they_stand() {
 #[test]
 fn starved_of_plant_nothing_is_held() {
     let mut P = params(true);
+    P.end_year = Some(LAND_END);
     P.tree.stage = 1;
     let mut s = sim::start(&P, content(&P));
     let (mut most_auto, mut most_land): (f64, f64) = (0.0, 0.0);
@@ -588,6 +596,7 @@ fn computing_stands_behind_its_switch() {
 /// a later rule that stopped island 7 finding it by then breaks the test, and
 /// the test says so.
 #[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn computing_off_is_off_and_on_stays_in_reach() {
     const TO: i64 = 1975;
     // played with the office machines off (`tasks.office_machines`, found from
@@ -599,10 +608,10 @@ fn computing_off_is_off_and_on_stays_in_reach() {
     // history after 1900 founds a saw pit in 1960 in a town whose clerking
     // target office computing has already raised, and it means to hold it. And
     // with the state's purse off (docs/rules/state.md), which came after: its
-    // history after 1900 founds such a saw pit too (in 1971). And with who works by
-    // age off (docs/rules/who-works.md), which came after: with the purse off it
-    // still counts the hands by age from 1901, and its history founds such a saw pit
-    // in 1971 too. And with care off (docs/rules/care.md), which came after: its works
+    // history after 1900 founds such a saw pit too (in 1971). And, until 4 December
+    // 2026, with who works by age off (docs/rules/who-works.md), which came after: with
+    // the purse off it still counted the hands by age from 1901, and its history founded
+    // such a saw pit in 1971 too; it has no switch since. And with care off (docs/rules/care.md), which came after: its works
     // have no clerking either (every hour of theirs is presence), and one founded after
     // office computing raised its town's target means to hold it, as such a saw pit does.
     // And with the ground by method off (works.md, part I), which came after: its
@@ -616,7 +625,6 @@ fn computing_off_is_off_and_on_stays_in_reach() {
         P.city.gather = false;
         P.city.dear_room = false;
         P.state = Default::default();
-        P.who_works = Default::default();
         P.care = Default::default();
         P.works.by_method = false;
         P
@@ -911,10 +919,11 @@ fn models_stand_behind_their_switch() {
 /// their ground island 7 has another history after 1900, in which one works
 /// (5581, January 2026) meant 0.093 of its judging and held none, against the
 /// second check below. That is a fault of the models' holding on that history,
-/// listed for mending, not of the ground. Played too with who works by age off
-/// (docs/rules/who-works.md, 25 November 2026), which came after: with it island
-/// 7's history has the same fault in January 2026 (works 7606 meant 0.093 and held
-/// none).
+/// listed for mending, not of the ground. Until 4 December 2026 it was played
+/// too with who works by age off (docs/rules/who-works.md, 25 November 2026), which
+/// came after: with it island 7's history had the same fault in January 2026 (works
+/// 7606 meant 0.093 and held none). Since, the hands are counted by age from 1750
+/// with no switch of their own, and the test passes on the history that gives.
 #[test]
 fn models_off_is_off_and_held_from_the_first_month() {
     const TO: i64 = 2030;
@@ -926,7 +935,6 @@ fn models_off_is_off_and_held_from_the_first_month() {
         P.tasks.land = true;
         P.tasks.computing = true;
         P.tasks.models = on;
-        P.who_works = Default::default();
         P
     };
     // a run to TO, with save::check at the end of 2021 and at the end

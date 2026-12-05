@@ -463,6 +463,15 @@ fn wear(col: &mut Vec<Work>, depth_m: f64) {
 
 /// Lays one cell's column from its past.
 pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
+    lay_deep(g, s, &[])
+}
+
+/// Lays one cell's column from its past and, with deep time (a study,
+/// `deep`), from what each era's rivers wore off it and laid on it, m
+/// (`deep`, one pair an era, or empty): the wear and the clastic fill are
+/// then the rivers' own, in place of the rules' (the shelf's limestone and
+/// salt, the deep sea's ooze and the rifts' fill are still the rules').
+pub fn lay_deep(g: &Ground, s: &Strata, deep: &[[u16; 2]]) -> Vec<Layer> {
     let e = g.past.len();
     let dt = g.era_myr / 50.0;
     let mut col: Vec<Work> = Vec::new();
@@ -561,6 +570,102 @@ pub fn lay(g: &Ground, s: &Strata) -> Vec<Layer> {
             if let Some(w) = col.iter_mut().rev().find(|w| matches!(w.l.rock, Rock::Limestone | Rock::Chalk | Rock::Marble)) {
                 w.l.enrich(Rich::LeadZinc, 255.0 * s.riches.min(1.5) * smooth(0.6, 0.9, n_ore) * smooth(0.5, 2.0, g.belt_near[k] as f64 / s.fold_km));
             }
+        }
+        // 2. deep time: what the rivers wore off and laid on, as they did it
+        if let Some(&[worn, laid]) = deep.get(k) {
+            let (worn, laid) = (worn as f64, laid as f64);
+            let clim = r.climate;
+            let dry = clim.group() == Some(Group::B);
+            // a foreland: beside a belt of the era, not in it, where the
+            // crust bowed down and the range's waste lay thick; its swamps
+            // spread wider than a lowland's, as the coal fields of Britain
+            // and the Ruhr lay along the foot of the Variscan ranges
+            let foreland = g.belt_near[k] as f64 >= 0.5 * s.fold_km && !(r.what == What::Collision && gain >= s.fold_km) && laid >= 100.0;
+            let (tropic_swamp, temperate_swamp) = if foreland { (0.2, 0.5) } else { (0.35, 0.7) };
+            if worn >= 1.0 {
+                wear(&mut col, worn);
+            }
+            if r.what == What::Rift && h < 1500.0 {
+                // a rift's floor: the rule's fill, the rivers' on top
+                let m = s.rift_m * (0.5 + 0.5 * around.max(0.3));
+                put(&mut col, era, dt, if dry { Rock::RedBeds } else { Rock::Sandstone }, 0.6 * m);
+                put(&mut col, era, dt, Rock::Shale, 0.4 * m);
+            }
+            if h > 0.0 {
+                if laid >= 1.0 {
+                    if clim.ice() {
+                        put(&mut col, era, 1.0, Rock::Tillite, laid);
+                    } else if (clim.wet_tropical() && n_swamp > tropic_swamp) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > temperate_swamp) {
+                        let tropic = if clim.wet_tropical() { 1.0 } else { 0.5 };
+                        if let Some(i) = put(&mut col, era, 1.0, Rock::CoalMeasures, laid) {
+                            col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * tropic * smooth(20.0, 300.0, laid).max(0.3) * (0.45 + 0.55 * n_place));
+                            if n_ore > 0.65 {
+                                col[i].l.enrich(Rich::Iron, 120.0 * s.riches.min(1.5) * smooth(0.65, 0.9, n_ore));
+                            }
+                        }
+                    } else if dry {
+                        put(&mut col, era, 1.0, Rock::RedBeds, laid);
+                        if around > 0.9 && h <= 150.0 {
+                            if let Some(i) = put(&mut col, era, dt, Rock::Evaporite, 60.0) {
+                                col[i].l.enrich(Rich::Salt, 140.0);
+                            }
+                        }
+                    } else {
+                        put(&mut col, era, 1.0, if laid > 300.0 { Rock::Shale } else { Rock::Sandstone }, laid);
+                    }
+                }
+            } else {
+                let warm = sea_c >= s.warm_sea_c;
+                let shut = around >= s.shut_in;
+                // rivers' mud: more than 100 m an era keeps the limestone away
+                let muddy = laid >= 100.0;
+                if h > -600.0 {
+                    if warm && shut && dry {
+                        put(&mut col, era, dt, Rock::Limestone, 0.6 * s.shelf_m);
+                        if let Some(i) = put(&mut col, era, dt, Rock::Evaporite, 0.4 * s.shelf_m) {
+                            col[i].l.enrich(Rich::Salt, 255.0 * smooth(0.0, 0.3, around - s.shut_in));
+                        }
+                    } else if warm && !muddy {
+                        let chalk = g.warmth_c[k] as f64 >= s.chalk_c && h < -150.0;
+                        put(&mut col, era, dt, if chalk { Rock::Chalk } else { Rock::Limestone }, s.shelf_m);
+                    }
+                    // a delta's top, filled to the sea's level in a wet warm
+                    // climate: the coastal swamps of coal, over the delta's sands
+                    let swamp = (clim.wet_tropical() && n_swamp > tropic_swamp) || (clim.group() == Some(Group::C) && !clim.dry() && n_swamp > temperate_swamp);
+                    if laid >= 50.0 && h >= -50.0 && swamp {
+                        put(&mut col, era, 1.0, Rock::Sandstone, 0.6 * laid);
+                        if let Some(i) = put(&mut col, era, 1.0, Rock::CoalMeasures, 0.4 * laid) {
+                            let tropic = if clim.wet_tropical() { 1.0 } else { 0.5 };
+                            col[i].l.enrich(Rich::Coal, 255.0 * s.coal.min(1.5) * tropic * (0.45 + 0.55 * n_place));
+                            if n_ore > 0.65 {
+                                col[i].l.enrich(Rich::Iron, 120.0 * s.riches.min(1.5) * smooth(0.65, 0.9, n_ore));
+                            }
+                        }
+                    } else if laid >= 1.0 {
+                        let rock = if h > -150.0 && !(warm && muddy) { Rock::Sandstone } else { Rock::Shale };
+                        if let Some(i) = put(&mut col, era, 1.0, rock, laid) {
+                            if rock == Rock::Shale && (warm || shut) {
+                                col[i].organic = if shut { 1.0 } else { 0.5 };
+                            }
+                            if rock == Rock::Shale && warm && n_ore > 0.75 {
+                                col[i].l.enrich(Rich::Iron, 180.0 * s.riches.min(1.5) * smooth(0.75, 0.95, n_ore));
+                            }
+                        }
+                    }
+                } else {
+                    put(&mut col, era, 1.0, Rock::Shale, laid);
+                    let floats = g.kind == Kind::Continent || (g.kind == Kind::Arc && h > -2000.0);
+                    if !floats {
+                        put(&mut col, era, dt, if sea_c >= s.warm_sea_c - 4.0 && h > -4500.0 { Rock::Chalk } else { Rock::Shale }, s.pelagic_m);
+                    }
+                }
+            }
+            let mut d = 0.0f32;
+            for w in col.iter_mut().rev() {
+                w.deepest_m = w.deepest_m.max(d);
+                d += w.l.thick_m as f32;
+            }
+            continue;
         }
         // 2. sediment where there was room, or wear where the land stood high
         let rift = r.what == What::Rift;
@@ -894,6 +999,14 @@ pub fn strip(col: &[Layer], past: &[Era], height_m: f32, hollow: f32, land_scale
 /// each cell's crust was made, for the noise.
 #[allow(clippy::too_many_arguments)]
 pub fn columns(grid: &Grid, past: &[Era], eras: usize, kind: &[Kind], born: &[f32], origin: &[[f32; 3]], height_m: &[f32], warmth_c: &[f32], era_myr: f64, seed: u64, s: &Strata) -> Columns {
+    columns_deep(grid, past, eras, kind, born, origin, height_m, warmth_c, era_myr, seed, s, &[])
+}
+
+/// Every cell's column, with deep time's record of each era's wear and fill
+/// (`deep`, `eras` pairs a cell, or empty): with it, no rough stripping, the
+/// wear having done it.
+#[allow(clippy::too_many_arguments)]
+pub fn columns_deep(grid: &Grid, past: &[Era], eras: usize, kind: &[Kind], born: &[f32], origin: &[[f32; 3]], height_m: &[f32], warmth_c: &[f32], era_myr: f64, seed: u64, s: &Strata, deep: &[[u16; 2]]) -> Columns {
     let n = grid.cells();
     let rk = grid.radius_km;
     // each era's neighbourhood: the share of land round a cell, and the crust
@@ -940,8 +1053,9 @@ pub fn columns(grid: &Grid, past: &[Era], eras: usize, kind: &[Kind], born: &[f3
             let ho: Vec<f32> = (0..eras).map(|k| hollow[k][c]).collect();
             let rec = &past[c * eras..(c + 1) * eras];
             let g = Ground { past: rec, kind: kind[c], born_myr: born[c], warmth_c, around: &ar, belt_near: &be, hollow: &ho, land_scale: &scale, noise: &noise, height_m: height_m[c], era_myr };
-            let col = lay(&g, s);
-            let st = strip(&col, rec, height_m[c], ho[eras - 1], &scale, s);
+            let dp: &[[u16; 2]] = if deep.is_empty() { &[] } else { &deep[c * eras..(c + 1) * eras] };
+            let col = lay_deep(&g, s, dp);
+            let st = if deep.is_empty() { strip(&col, rec, height_m[c], ho[eras - 1], &scale, s) } else { 0.0 };
             (col, st)
         })
         .collect();

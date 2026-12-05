@@ -1,6 +1,7 @@
 # The far cost
 
-Switch: `people.far_cost`, off in `default_params()`. Code: `src/far.rs`, with one
+Switch: `people.far_cost`, on in the game's rules since 4 December 2026 (S6).
+Code: `src/far.rs`, with one
 call in the households' month (`econ::month_ledger`) and one at the year's turn
 (`sim::yearly`); read in the month's hiring (`econ::month_ledger`), the land's
 bids and the wild's (`land.rs`), the pits' (`mines::review`) and the frontier's
@@ -186,6 +187,26 @@ One, `far::MOTOR` (above). Beyond it, it reads the content's weights, base
 prices, props and widths, the island's freight, paths, roads, land shares and
 cover, the lorries' share of the hauling, and last year's prices and spending.
 
+## Its facts
+
+Under "People and towns", while the switch is on:
+
+- `far_hands_share_Y` at the facts' years (the run's first, every fifty
+  years to 1900, every ten after, and the run's last: `facts::marks`), the
+  share of the land's hands (each square's land hands as the year began,
+  `cell_labor`, the same in all twelve months; town ground left out) working beyond 20 path units of their
+  market (`far::FAR`), the year's mean of the series `far_hands_share`;
+- `far_cost_20_Y`, `c` on every land square worked from a town, read as
+  though it lay 20 path units from its town (by cart and by journey), at its
+  town's prices, units and shares and with its own yields, the plain mean over
+  the squares, as the run's last turn of the year reckoned it (`Y`, the run's
+  last year); and taken apart as above (`far::parts_away`) into
+  `far_cost_20_remix_Y` and the carting of each good, `far_cost_20_<good>_Y`,
+  which sum to it. It is read so, and not on the squares that do lie 20 units
+  out, since from about 1900 none do (`far_hands_share_Y` is nothing on every
+  island, both starts): what it says is what a square that far out would pay
+  for its distance in the island's last year.
+
 ## What it costs to reckon
 
 `far::reckon` over the 5,800 land squares a town works: 2.2 to 3.2 ms a year
@@ -231,8 +252,8 @@ what it did before where it is not.
   `(1 + c)^(-1/alpha)` at the farm's alpha (`far::free_weight`): the hands a
   farm would put on the square against one where a hand does a whole hand's
   work, which is also how far the land's bid over the wild's falls.
-  `frontier.reach` is then read nowhere (a test plays an island with it set to
-  no number).
+  There is no reach in the frontier's numbers: the far cost is the one way
+  distance thins its free land.
 
 ## What the runs showed
 
@@ -354,6 +375,11 @@ question 1 for Stella.
 
 ## What reading it did (S4b)
 
+*Measured under the people's older rules, before 4 December 2026's move: the
+yearly net rate with its ceiling, the transition's fall in births and the hands
+counted the older way. Those rules are gone (git's history keeps them); what
+the game does now is on [played.md](played.md), "What eight islands show".*
+
 All from `examples/far_read.rs` (a line a year: the land hands, the share of
 them beyond 20 path units of their market, the hands in bands of path units,
 the frontier's free share and lift, `c` at 5 and 10 units, the motor's part of
@@ -402,7 +428,7 @@ above 1900's. Two causes, both the core's:
 |---|---|---|---|---|---|---|---|---|---|
 | `far_hands_share`, off | 0.246 | 0.150 | 0.113 | 0.083 | 0.052 | 0.029 | 0.015 | 0.005 | 0.001 |
 | `far_hands_share`, on | 0.233 | 0.139 | 0.106 | 0.081 | 0.053 | 0.036 | 0.021 | 0.010 | 0.004 |
-| birth lift (the ceiling's multiplier), off | 2.05 | 1.99 | 1.92 | 1.87 | 1.78 | 1.74 | 1.64 | 1.51 | 1.39 |
+| birth lift (the old rate's ceiling's multiplier), off | 2.05 | 1.99 | 1.92 | 1.87 | 1.78 | 1.74 | 1.64 | 1.51 | 1.39 |
 | birth lift, on | 2.09 | 2.03 | 1.96 | 1.89 | 1.80 | 1.73 | 1.65 | 1.51 | 1.40 |
 | `c` at 5 units, on | 0.024 | 0.029 | 0.032 | 0.036 | 0.042 | 0.045 | 0.049 | 0.055 | 0.057 |
 | `c` at 10 units, on | 0.043 | 0.053 | 0.056 | 0.058 | 0.070 | 0.082 | 0.093 | 0.099 | 0.107 |
@@ -447,6 +473,11 @@ off. No money moves for the far cost itself; the ways move because the land,
 the towns and the trade do.
 
 ## The journey at the motor's speed: what it did
+
+*Measured under the people's older rules, before 4 December 2026's move: the
+yearly net rate with its ceiling, the transition's fall in births and the hands
+counted the older way. Those rules are gone (git's history keeps them); what
+the game does now is on [played.md](played.md), "What eight islands show".*
 
 From `examples/far_read.rs` and the sweep, 4 December 2026, each before (S4b's
 journey) and after (the journey walked, at the motor's speed on made roads,
@@ -499,7 +530,7 @@ journeys' part (building work, services and care, 0.046 of `c` at 5 units in
 | on, after | 0.198 | 0.356 | 0.669 | 1.030 | 1.180 | 1.301 |
 
 **The 11 per cent was the transition reading a large `c`.** The fall in births
-(`docs/rules/transition.md`) keeps a share `F` of each town's income term,
+of that time (`docs/rules/transition.md`, retired) kept a share `F` of each town's income term,
 falling as `z`, the share of its people on town ground times its baskets a
 head, rises. With `c` near two thirds round the towns, the land took more hands
 (the farm's share of hands 0.139 in 1960 against 0.119), the towns' share of
@@ -507,7 +538,7 @@ people fell (0.545 in 1950 against 0.570) and so did income a head (real income
 12.2 against 13.8): `z` in 1950 was 6.8 against 8.1, `F` 0.37 against 0.28,
 births 16.6 a thousand against 15.5; and the crowding term, which reads the
 same share on town ground, took fewer lives (deaths 11.5 a thousand in 2000
-against 12.0). That is the transition doing what it says of a people living
+against 12.0). That was the transition doing what it said of a people living
 more on the land and less well, a consequence of `c` and not a fault of the far
 cost's rule, so it was not mended apart. With `c` mended, 1950's `z` is 8.0,
 `F` 0.28, the town share 0.564 and births 15.5, and 2050 ends 2.5 per cent above
@@ -521,7 +552,7 @@ off where it ended 10.7 per cent above.
 | on, before | 0.055 | 0.214 | 0.546 | 1.074 | 1.558 | 1.778 |
 | on, after | 0.056 | 0.216 | 0.544 | 1.008 | 1.440 | 1.643 |
 
-At landfall the transition's levers stand where they stand with the rule off
+At landfall the transition's levers stood where they stood with the rule off
 (1950: `z` 9.3 against 9.9, the town share 0.584 against 0.594, births 14.1 a
 thousand against 13.7, deaths 11.0 against 10.9), and the 9 per cent fewer
 people in 2050 is the colony's history moved: island to island the rule moves

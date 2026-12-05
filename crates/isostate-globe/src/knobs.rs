@@ -180,7 +180,7 @@ pub fn least_land(radius_km: f64) -> f64 {
     (LEAST_LAND_KM2 / (4.0 * std::f64::consts::PI * radius_km * radius_km)).min(0.9)
 }
 
-pub const KNOBS: [Knob; 23] = [
+pub const KNOBS: [Knob; 25] = [
     Knob {
         name: "Planet size",
         key: "radius",
@@ -426,17 +426,18 @@ pub const KNOBS: [Knob; 23] = [
     Knob {
         name: "Young ranges",
         key: "uplift",
-        moves: "wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1): how fast the young ranges rise while they are worn",
+        moves: "with deep time, deep.young: how fast the last era's ranges rise through the 500 m wear, times the plates' own rate of thickening (deep time B); without it, wear.uplift and wear.uplift_max together (10 m a Myr for each km of crust the last era added, at most 120 m a Myr, at 1; stage 4a)",
         unit: "times",
         low: 0.0,
         default: 1.0,
         high: 3.0,
         whole: false,
-        ends: "0: every range worn down where it stands, no peak higher than the plates left it; 3: young ranges lifted into sharp, high walls, the highest near 10 km",
+        ends: "0: the young ranges rise no further through the last 16 Myr and are worn down where they stand (seed 1's highest 5.1 km); 3: they rise three times as fast into sharp, high walls, the highest near 10 km",
         read: |s| s.wear.uplift / UPLIFT[0],
         write: |s, v| {
             s.wear.uplift = UPLIFT[0] * v;
             s.wear.uplift_max = UPLIFT[1] * v;
+            s.deep.young = v;
         },
     },
     Knob {
@@ -503,6 +504,42 @@ pub const KNOBS: [Knob; 23] = [
         ends: "0: every stream takes the steepest way, straight valleys in rows down every slope; 4: streams wander almost at random downhill and gather into fewer, more crooked rivers",
         read: |s| s.wear.wander,
         write: |s, v| s.wear.wander = v,
+    },
+    Knob {
+        name: "Deep time",
+        key: "deep_time",
+        moves: "deep.on and deep.time: how long the rivers wear every era of the plates, a share of each era's 50 Myr; 0 wears only the last 16 Myr, at 500 m (deep time A)",
+        unit: "",
+        low: 0.0,
+        default: 1.0,
+        high: 2.0,
+        whole: false,
+        ends: "0: the plates' land as they leave it, worn only at 500 m: high, smooth, old belts standing above the shields; 2: every era worn twice as long, low land, broad shallow shelves and inland seas, old ranges worn down to the shields",
+        read: |s| if s.deep.on { s.deep.time } else { 0.0 },
+        write: |s, v| {
+            if v > 0.0 {
+                s.deep.on = true;
+                s.deep.time = v;
+            } else {
+                s.deep.on = false;
+            }
+        },
+    },
+    Knob {
+        name: "Stiff crust",
+        key: "stiff_crust",
+        moves: "deep.flex_km and deep.flex_sea_km together (40 and 80 km at 1): how widely the land rises as it is worn and the shelf sinks under its load (deep time A; nothing without deep time)",
+        unit: "",
+        low: 0.25,
+        default: 1.0,
+        high: 3.0,
+        whole: false,
+        ends: "0.25: each range rises under its own wear and old ranges stand long and rugged; 3: the rebound is shared across a continent, ranges wear down and lowlands rise",
+        read: |s| s.deep.flex_km / 40.0,
+        write: |s, v| {
+            s.deep.flex_km = 40.0 * v;
+            s.deep.flex_sea_km = 80.0 * v;
+        },
     },
 ];
 

@@ -117,7 +117,8 @@ fn a_works_keeps_its_first_square_while_it_stands() {
             }
         }
     }
-    assert!(first.len() > 300, "{} works with squares", first.len());
+    // (282 since births answer the living the young grew up in, 4 December 2026: fewer people, fewer works)
+    assert!(first.len() > 250, "{} works with squares", first.len());
 }
 
 #[test]

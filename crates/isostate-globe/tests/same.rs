@@ -77,10 +77,12 @@ fn the_same_climate_on_coarser_grids() {
 /// the default's islands move them.
 #[test]
 fn no_islands_is_the_planet_before_them() {
-    let s = Settings { volcano: 0.0, ..small() };
+    let mut s = Settings { volcano: 0.0, ..small() };
+    s.deep.on = false;
     let p = make(1, &s);
     assert_eq!(p.fingerprint(), BEFORE_ISLANDS, "volcano 0 moved stages 1 and 2: {:016x}", p.fingerprint());
-    assert_ne!(make(1, &small()).fingerprint(), BEFORE_ISLANDS, "the islands moved nothing");
+    s.volcano = small().volcano;
+    assert_ne!(make(1, &s).fingerprint(), BEFORE_ISLANDS, "the islands moved nothing");
 }
 
 /// Seed 1 of `small()`, made by the crate as it was before stage 3 (commit
@@ -109,6 +111,29 @@ fn the_same_wear_whatever_the_threads() {
     assert_ne!(worn(4, 2), worn(4, 6), "two seeds wore alike");
 }
 
+/// Stage 5a: the played area of a small worn planet laid flat onto the
+/// core's grid is the same to the bit in one, five and sixteen threads
+/// (`Flat::fingerprint`: every node's cell, ground, ice, cover, rock and
+/// riches, the water's ways, discharge and lakes, the rivers' lines, and each
+/// cell's climate).
+#[test]
+fn the_same_hand_over_whatever_the_threads() {
+    use isostate_globe::area;
+    use isostate_globe::flat::{Frame, hand_over};
+    let s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    let p = make(3, &s);
+    let w = wear(&p);
+    let hf = |q: isostate_globe::grid::V3| p.height_at(q);
+    let (a, _) = area::best(&p.climate, &hf, p.settings.climate.lapse_c_km, 240.0, 168.0).expect("a played area");
+    let flat = |threads: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| hand_over(&p, &w, &a, &Frame::CORE).fingerprint())
+    };
+    let one = flat(1);
+    assert_eq!(one, flat(5), "one thread and five differ");
+    assert_eq!(one, flat(16), "one thread and sixteen differ");
+}
+
 /// Stage 4b with the ice off (`Ice::on`) and the water taking the steepest
 /// way (`Wear::wander` 0, stage 4c) is stage 4a to the bit: these
 /// fingerprints were taken from the branch of stage 4a (1414d33), built on its
@@ -117,6 +142,7 @@ fn the_same_wear_whatever_the_threads() {
 fn no_ice_is_stage_4a() {
     let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 3, steps_fine: 2, wander: 0.0, ..Wear::default() }, ..small() };
     s.ice.on = false;
+    s.deep.on = false;
     assert_eq!(wear(&make(2, &s)).fingerprint(), 0x3ebb_a2a7_3598_736c, "the ice off moved the wear of seed 2");
     assert_eq!(wear(&make(6, &s)).fingerprint(), 0xf296_f258_5ff8_fffd, "the ice off moved the wear of seed 6");
     s.ice.on = true;
@@ -134,6 +160,7 @@ fn stage_4c_off_is_stage_4b() {
     s.ice.fine = false;
     s.ice.one_climate = false;
     s.ice.wave_base_m = 0.0;
+    s.deep.on = false;
     assert_eq!(wear(&make(2, &s)).fingerprint(), 0xf95d_3ffa_c532_f8e9, "stage 4c's mends off moved the wear of seed 2");
     assert_eq!(wear(&make(6, &s)).fingerprint(), 0x9b88_2852_12fc_2ac1, "stage 4c's mends off moved the wear of seed 6");
     let p = make(2, &s);
@@ -143,4 +170,66 @@ fn stage_4c_off_is_stage_4b() {
         q.settings.set(name, set).unwrap();
         assert_ne!(wear(&q).fingerprint(), off, "{name} on moved nothing");
     }
+}
+
+/// Deep time A off is stage 4c to the bit, plates, rock and wear: these
+/// fingerprints were taken from the branch of stage 4c (0ce4a87), built on
+/// its own, with the same settings.
+#[test]
+fn no_deep_time_is_stage_4c() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = false;
+    for (seed, planet, rock, worn) in [(2, 0xaeb8_bd6e_be9e_268a_u64, 0x1801_8705_826c_761f_u64, 0x6d67_8171_0942_a85f_u64), (6, 0x9534_8fc5_e648_0314, 0xadd1_22e7_9ccb_0701, 0xb090_3ebf_c407_fd07)] {
+        let p = make(seed, &s);
+        assert_eq!(p.fingerprint(), planet, "seed {seed}: deep time off moved the plates or the climate");
+        assert_eq!(p.rock_fingerprint(), rock, "seed {seed}: deep time off moved the rock");
+        assert_eq!(wear(&p).fingerprint(), worn, "seed {seed}: deep time off moved the wear");
+    }
+    s.deep.on = true;
+    assert_ne!(make(2, &s).fingerprint(), 0xaeb8_bd6e_be9e_268a, "deep time moved nothing");
+}
+
+/// Deep time A gives the same planet, its record of each era's wear and its
+/// wear at 500 m (which rebounds as it wears) in one, five and sixteen
+/// threads: every sum of its books and spreads is taken in the cells' order.
+#[test]
+fn the_same_deep_time_whatever_the_threads() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = true;
+    let run = |threads: usize, seed: u64| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| {
+            let p = make(seed, &s);
+            (p.fingerprint(), p.rock_fingerprint(), wear(&p).fingerprint())
+        })
+    };
+    for seed in [1, 6] {
+        let one = run(1, seed);
+        assert_eq!(one, run(5, seed), "seed {seed}: one thread and five differ");
+        assert_eq!(one, run(16, seed), "seed {seed}: one thread and sixteen differ");
+    }
+}
+
+/// Deep time B with the rock laid from its record (`deep.rock`, with the sea
+/// that keeps its water, the cover and the forelands) gives the same planet,
+/// rock and wear in one, five and sixteen threads.
+#[test]
+fn the_same_rock_from_its_history_whatever_the_threads() {
+    let mut s = Settings { wear: Wear { n_mid: 64, n_fine: 88, steps_coarse: 6, steps_mid: 4, steps_fine: 4, ..Wear::default() }, ..small() };
+    s.deep.on = true;
+    s.deep.rock = true;
+    s.deep.water = true;
+    let run = |threads: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        pool.install(|| {
+            let p = make(3, &s);
+            (p.fingerprint(), p.rock_fingerprint(), wear(&p).fingerprint())
+        })
+    };
+    let one = run(1);
+    assert_eq!(one, run(5), "one thread and five differ");
+    assert_eq!(one, run(16), "one thread and sixteen differ");
+    s.deep.rock = false;
+    s.deep.water = false;
+    assert_ne!(make(3, &s).rock_fingerprint(), one.1, "the rock from its history changed nothing");
 }

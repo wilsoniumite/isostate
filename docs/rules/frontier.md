@@ -5,8 +5,9 @@ on the settled island, and all on with the landfall start ([landfall.md](landfal
 `frontier.enabled`, births that answer to free land, `frontier.hamlets`,
 towns founded at a hamlet's size where the land is free, and
 `frontier.claimed`, land once taken stays taken. The code is `frontier.rs`,
-with one call in `peopling::growth` and the founding's tests in
-`peopling::found_towns` and `peopling::candidates`.
+with one call in `peopling::growth`, the lift read by the births
+([births.md](births.md)), and the founding's tests in `peopling::found_towns`
+and `peopling::candidates`.
 
 ## Why
 
@@ -30,40 +31,39 @@ memory, not from the repository:
 - Colonial crude birth rates were about 45 to 55 a thousand, and deaths 15
   to 25.
 
-The game's people ([people.md](people.md)) have one ceiling, the same on a
-full island and an empty one: a town's births less deaths from income alone
-is `growth_top * (1 - (y_still / y)^ease)`, with `growth_top` 0.016. On the
-trial of 26 November an island begun from one town of 5,000 grew 1.2 to 1.4
-per cent a year whatever the land, and reached 37,000 people by 1900.
+Without a rule for free land a town's births answer to its living against
+the living its young grew up in, and to their schooling alone
+([births.md](births.md)), the same on a full island and an empty one.
 
 ## What it does
 
-**Births.** Once a year, town by town, the ceiling is raised by
-`births` (0.018) times the town's lifted share of free land:
+**Births.** Once a year, town by town, the town's share of free land and its
+lift are reckoned (`frontier::year`), and each age's births are lifted by
+`1 + births x lift` ([births.md](births.md)), `births` 0.4:
 
-- *Free land* is the fertile land within `reach` (20 cells, 40 km) of the
-  town's market place in its own market area, below the mountains, each
-  cell weighed by its fertility and by how far it is from holding `full`
-  (10) hands at work on its land: `clamp(1 - hands / full, 0, 1)`. Ten hands
-  a cell (4 km2) is about what the settled island has on its land in 1750,
-  so the settled island is what full looks like at 1750's farming. With the
-  far cost read (`people.far_cost`, [far-cost.md](far-cost.md)) there is no
-  radius: every cell of the market area counts, weighed by the hands a farm
-  would put on it, `(1 + c)^(-1/alpha)`, and `reach` is read nowhere.
+- *Free land* is the fertile land of the town's market area, below the
+  mountains, each cell weighed by its fertility, by how far it is from holding
+  `full` (10) hands at work on its land, `clamp(1 - hands / full, 0, 1)`, and by
+  the hands a farm would put on it against one where a hand does a whole
+  hand's work, `(1 + c)^(-1/alpha)` with `c` the far cost
+  ([far-cost.md](far-cost.md)) and `alpha` the farm's share of land. So the
+  land far from the market counts for less, by what living there costs (with
+  the far cost off, every cell of the market area counts whole). Ten
+  hands a cell (4 km2) is about what the settled island has on its land in
+  1750, so the settled island is what full looks like at 1750's farming.
 - *The lift* is that share times how far the town lives off its land: its
   hands on the land over all its hands at work, over `farmers` (0.5), at most
   1. The extra births are the farm families'. Half is about what the first
   town has on its land in its first years; history's colonies were nine in
   ten farmers, and the game counts their crafts, shops and services among
-  its works.
+  its works. `farmers` is a judgement, not a measurement.
 
-The income term is multiplied by `1 + births * lift / growth_top`, so the
-ceiling is 0.016 on a full island and 0.034 on an empty one: about a
-colony's 50 births a thousand less 15 deaths. At the incomes where the
-island's rate is about four fifths of its ceiling, that is 2.7 per cent a
-year. At a bare living (`y_still`) births still just balance deaths, and the
-transition ([transition.md](transition.md)), which multiplies the income
-term, takes the extra births down with the rest.
+So a woman of an empty island's farm families has 1.4 times the children of
+one on a full island at the same income, upbringing and schooling: about
+seven against five, the colonies' against an old country's. With no free land,
+a people at a bare living (`y_still`) that grew up at one still just balances
+its deaths with its births; one fallen to a bare living from a better one has
+fewer. Schooling cuts the lifted births as it cuts the rest.
 
 **Hamlets.** Where a district that might become a town has half its land
 free or more (the same measure, over the district's cells), it may be made a
@@ -111,20 +111,24 @@ its orders, played again: `save.rs`), so the remembered hands are made again
 when a game is loaded, year by year as they were made the first time.
 
 Off, nothing here runs: `frontier::founding_needs` hands back the people's
-own numbers and the income term is as it was, so the settled island is the
-same to the bit. `State::frontier` keeps each town's free share and lift for
+own numbers and the lift is one, so the settled island is the same to the
+bit. `State::frontier` keeps each town's free share and lift for
 the probes.
 
 ## What it does to the settled island
 
-Nothing: neither switch is on under the game's rules. Switched on there it
-would move the island before 1901, since about half its land has fewer than
+Nothing: no switch is on under the game's rules on the settled start.
+Switched on there it would move the island from the first year, since about half its land has fewer than
 five hands a cell in 1750 (0.53 to 0.71 of cells have five or more on
 islands 1 to 8 in 1800). So it is kept to the landfall start, as the brief
 for it allowed. Whether the two starts should share it is the next piece's
 question (the two starts as equals in the tests).
 
 ## What the runs showed
+
+*Measured under the people's older rule, a yearly net rate whose ceiling the
+lift raised (git's history keeps it); the colony with the people kept by age
+is on [played.md](played.md), "What eight islands show".*
 
 See [landfall.md](landfall.md), "What the runs showed": the arms "births as
 today" and "births that answer to land" differ only by `frontier.enabled`.
@@ -155,8 +159,8 @@ year as its market draws on it; that takes 12 per cent off the colony's
 people in 1900. The settled island cannot feel any of it: the frontier is
 off there.
 
-**Births that read the land filling**, a study arm, not built: the
-transition's `z` read as everybody's living where the land is taken,
+**Births that read the land filling**, a study arm, not built: the older
+rule's cut of births read everybody's living where the land is taken,
 `y * (u + (1 - u) * (1 - free))` with `u` the townsfolk's share (the
 finder's `transition.land_fills`). On the same eight islands, with land
 that stays taken: 390k people in 1900 and 888k in 2050, growing 0.20 per
@@ -179,6 +183,9 @@ for that, and it is not built.
   into the twenty-first century on an island whose people lived in towns:
   2.1 million people by 2050 against the settled island's 1.3 million. The
   weight is a judgement, `farmers` 0.5, not a measurement.
+- The colony is 2.7 times the settled island in 2050 with the people kept by
+  age ([played.md](played.md)), where the colony's check asks at most one and
+  a half: its births fall with schooling alone, which comes late to it.
 - Land that stays taken reads a cell's best year, and a cell's hands
   wander from year to year with its market: the most a cell ever had is
   more than it held for long. A mean over some years would be truer and

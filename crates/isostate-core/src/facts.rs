@@ -144,6 +144,35 @@ pub const CROW_BASE: i64 = 1760;
 /// played century and the one after it, each cut to the run.
 pub const PRICE_SPANS: [(i64, i64); 2] = [(1750, 1900), (1901, 2050)];
 
+/// Which town makes which good in year `k` of the record, `[town * G + good]`:
+/// some works alive that year with capacity built (`Record::firm_K`) whose
+/// method makes the good, in the town whose catchment held the works' square
+/// that year (the record's `catch` layer; a works' own town is only its last).
+pub fn makers(r: &RunResult, k: usize) -> Vec<bool> {
+    let (st, C, rec) = (&r.state, &r.content, &r.rec);
+    let (T, G, N) = (rec.T, C.G, rec.N);
+    let mut made = vec![false; T * G];
+    let Some((ids, K)) = rec.firm_K.get(k) else { return made };
+    let at = crate::record::LAYERS.iter().position(|&l| l == "catch");
+    let catch = at.and_then(|a| rec.layers.get(a)).filter(|l| l.len() >= (k + 1) * N);
+    for (&f, &cap) in ids.iter().zip(K) {
+        if !(cap > 0.0) {
+            continue;
+        }
+        let t = match catch {
+            Some(l) => match l[k * N + st.f_cell[f]] {
+                0 => continue,
+                m => m as usize - 1,
+            },
+            None => st.f_town[f],
+        };
+        if t < T {
+            made[t * G + C.method_out[st.f_method[f]]] = true;
+        }
+    }
+    made
+}
+
 /// The written check's prices between towns, from the yearly snapshot's prices
 /// (each town's mean of the year's months). For each span of `PRICE_SPANS` that
 /// lies in the run (its first year raised to the run's, and grain's to
@@ -157,7 +186,16 @@ pub const PRICE_SPANS: [(i64, i64); 2] = [(1750, 1900), (1901, 2050)];
 ///   in the cost of living's basket (`cpi_basket`, the households' and the
 ///   lords' purchases of the first year) over the same basket at the prices of
 ///   the year's largest town by people, the least and the greatest of any town
-///   in any year;
+///   in any year. The whole basket, but for a quote nobody pays: a good that is
+///   not carted between towns (`Content::traded`: building work, town gas,
+///   electricity, care) has a price in a town only where somebody there makes
+///   it, and in a hamlet with no builder its quote climbs to its ceiling and
+///   stays there (island 1's Stanside, about 40 people, quoted building work at
+///   1,000 times its city's in 2046 under the births study's `relative`, and
+///   read as 17.4 times its city's basket). So in a town-year where no works
+///   with capacity makes such a good (its town read from the year's
+///   catchments), the good is priced at the city's; and in a year where the
+///   city makes none, it is left out of both sides (`makers`);
 /// - `wage_in_grain_decade_Y_vs_1760`: the island's mean wage over grain's
 ///   national price, the mean of the ten years round Y (Y-5 to Y+4, cut to the
 ///   run) over the same round 1760, for 1800, 1850 and 1900.
@@ -204,7 +242,11 @@ pub fn written_facts(r: &RunResult, ann: &[Vec<f64>]) -> Vec<(String, Kind, f64)
             for k in years(a) {
                 let towns = lived(k);
                 let Some(&city) = towns.iter().max_by(|&&i, &&j| rec.town_pop[k * T + i].total_cmp(&rec.town_pop[k * T + j])) else { continue };
-                let cost = |t: usize| (0..G).map(|g| basket[g] * price(k, t, g)).sum::<f64>();
+                let made = makers(r, k);
+                let paid = |t: usize, g: usize| C.traded[g] || made[t * G + g];
+                // a good not carted that nobody in the town makes is priced at the city's,
+                // and one the city makes none of is left out of both
+                let cost = |t: usize| (0..G).filter(|&g| paid(city, g)).map(|g| basket[g] * price(k, if paid(t, g) { t } else { city }, g)).sum::<f64>();
                 let at_city = cost(city);
                 if !(at_city > 0.0) {
                     continue;
@@ -263,8 +305,6 @@ impl Facts {
 /// What the sweep's loop notes after each year, because nothing else keeps it.
 #[derive(Clone, Debug, Default)]
 pub struct Gathered {
-    /// Per year: the share of people living in towns whose growth was held at `growth_cap`.
-    pub capped: Vec<f64>,
     /// Per year: the land under each sector and, last, the land left wild, in cells
     /// (every cell's share summed). The yearly snapshot keeps only each cell's main use.
     pub area: Vec<Vec<f64>>,
@@ -299,9 +339,8 @@ pub struct MonthNotes {
     pub wage_wild: usize,
     /// The greatest a town's wage ever was against the middle town's.
     pub wage_greatest_vs_middle: f64,
-    /// Town-months with more at work than the town's people of working age
-    /// (`month_stats.employment` over `participation` times the people, as
-    /// `examples/overhire.rs` counts them).
+    /// Town-months with more at work than the town's people in work
+    /// (`month_stats.employment` over `who_works::hands`).
     pub more_at_work_than_people: usize,
     /// Town-months from February to December with a wage the month before, and of
     /// them those whose wage moved by half or more (`carting.adjust`).
@@ -361,8 +400,8 @@ pub fn gather_month(g: &mut Gathered, sim: &Sim, month: usize) {
         if rel > n.wage_greatest_vs_middle {
             n.wage_greatest_vs_middle = rel;
         }
-        // (the hands counted by age where they are counted from the start: who works)
-        let hands = if crate::who_works::from_start(P) { crate::who_works::hands(st, P, t) } else { P.participation * st.pop[t] };
+        // (the hands counted by age: who works)
+        let hands = crate::who_works::hands(st, P, t);
         n.more_at_work_than_people += ms.employment.get(t).is_some_and(|&e| e > hands * (1.0 + 1e-9)) as usize;
         // January begins on the year's new districts, so it is not set against December
         if month > 0 && n.last_wage.get(t).is_some_and(|&w| w > 0.0) {
@@ -435,23 +474,14 @@ pub fn gather_year(g: &mut Gathered, sim: &Sim) {
         }
     }
     g.near_market.push(if hands > 0.0 { near / hands } else { f64::NAN });
-    let (mut capped, mut all) = (0.0, 0.0);
     for t in 0..st.T_max {
         if !st.town_active[t] || st.y_ratio[t] <= 0.0 {
             continue;
         }
         // the rule in people::growth before its clamp (a famine's two points off are not seen here)
         let rate = P.growth_slope * st.y_ratio[t].max(1e-3).ln() + P.growth_base;
-        all += st.pop[t];
-        // people: under the game's rule nothing is clamped; a town counts as held when
-        // income has carried its rate to within a twentieth of the rule's ceiling
-        let held = if P.people.enabled { st.pp_income_term[t] >= 0.95 * P.people.growth_top } else { rate >= P.growth_cap };
-        if held {
-            capped += st.pop[t];
-        }
         g.rates.push(if P.people.enabled { st.pp_growth[t] } else { rate.clamp(-0.04, P.growth_cap) });
     }
-    g.capped.push(if all > 0.0 { capped / all } else { f64::NAN });
     g.area.push((0..st.lam.rows).map(|r| (0..st.N).map(|c| st.lam[(r, c)]).sum()).collect());
     g.mines.push(crate::mines::gather(st, &sim.content, P));
 }
@@ -693,20 +723,12 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     for &y in &marks {
         b.num(format!("pop_{y}"), Kind::Count, at("pop", y));
     }
-    let capped: Vec<f64> = g.capped.iter().copied().filter(|v| v.is_finite()).collect();
-    // a year sat at the cap if most people lived in towns growing at it
-    b.num("growth_capped_years".into(), Kind::Share, mean(&capped.iter().map(|&v| if v >= 0.5 { 1.0 } else { 0.0 }).collect::<Vec<_>>()));
-    b.num("growth_capped_people".into(), Kind::Share, mean(&capped));
     // people: how the towns' rates of natural increase are spread, in per cent a year
     let mut rates = g.rates.clone();
     rates.sort_by(f64::total_cmp);
     for (name, q) in [("p10", 0.1), ("p50", 0.5), ("p90", 0.9)] {
         b.num(format!("town_growth_pct_{name}"), Kind::Ratio, 100.0 * quantile(&rates, q));
     }
-    // and the share of town-years within a tenth of a point of the port's cap
-    let r_cap = r.params.growth_cap;
-    let near = rates.iter().filter(|&&r| (r - r_cap).abs() <= 0.001).count();
-    b.num("town_growth_near_old_cap".into(), Kind::Share, if rates.is_empty() { f64::NAN } else { near as f64 / rates.len() as f64 });
     for &y in &marks {
         b.num(format!("urban_share_{y}"), Kind::Share, at("urban_share", y));
     }
@@ -765,19 +787,24 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
         b.num("emigrants".into(), Kind::Count, st.pp_emigrants);
     }
     // the most people the island had in a year (the yearly mean), and the year: the
-    // last year if people never fell (docs/rules/transition.md)
+    // last year if people never fell
     let pop = series("pop");
     let top = (0..pop.len()).filter(|&k| pop[k].is_finite()).max_by(|&i, &j| pop[i].total_cmp(&pop[j]));
     b.num("people_peak".into(), Kind::Count, top.map(|k| pop[k]).unwrap_or(f64::NAN));
     b.year("people_peak_year".into(), top.map(|k| years[k]));
-    // transition (docs/rules/transition.md): how much of the income term the towns keep,
-    // and how well their townsfolk live, at the marks
-    for (name, kind, v) in crate::transition::facts(r) {
+    // ages (docs/rules/ages.md): births and deaths a thousand, life at birth, children a
+    // woman, the shares by age and the years of school
+    for (name, kind, v) in crate::ages::facts(r) {
         b.num(name, kind, v);
     }
-    // ages (docs/rules/ages.md): births and deaths a thousand, life at birth, the shares
-    // by age and the years of school, reckoned beneath the played totals
-    for (name, kind, v) in crate::ages::facts(r) {
+    // the far cost (docs/rules/far-cost.md): the land's hands beyond 20 path units of
+    // their market, and the far cost at 20 path units by good
+    if st.series.index.contains_key("far_hands_share") {
+        for &y in &marks {
+            b.num(format!("far_hands_share_{y}"), Kind::Share, at("far_hands_share", y));
+        }
+    }
+    for (name, kind, v) in crate::far::facts(r) {
         b.num(name, kind, v);
     }
 
@@ -972,8 +999,13 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
                 }
                 v
             });
-            // (over the hands counted by age, where they are counted from the start: who works)
-            let hands = if crate::who_works::from_start(&r.params) { at("work_hands", y) } else { r.params.participation * at("pop", y) };
+            // (over the hands counted by age: who works; with the game's people off, which
+            // keeps no count, an old country's share of the people, as `who_works::hands`)
+            let hands = if st.series.index.contains_key("work_hands") {
+                at("work_hands", y)
+            } else {
+                crate::who_works::old_country(&r.params) * at("pop", y)
+            };
             b.num(format!("carters_between_towns_share_of_hands_{y}"), Kind::Share, between / hands);
         }
     }

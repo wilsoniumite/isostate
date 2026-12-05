@@ -1,19 +1,20 @@
-//! Births by cohort (docs/rules/births.md), with the people played
-//! (`people.played`): a year's births in every town are the formula's, read
-//! from its women of 15 to 44 and their schooling, to rounding; and with
-//! `people.school_cut` off, children a woman never fall below `R0`, the
-//! number that replaces a people at a bare living.
+//! Births by cohort (docs/rules/births.md), with the people kept by age
+//! (`people.enabled`, the game's): a year's births in every town are the
+//! formula's, read from its women of 15 to 44, their schooling and the living
+//! each grew up in, to rounding; and with `people.school_cut` off, children a
+//! woman stay in the old way's reach, `R0` times one less or more than `RISE`,
+//! and the cut is what brings them down.
 //!
 //! The runs are played on island 7 under the game's rules with six families,
-//! with `people.played` and `people.school_cut` set by name. The first test
-//! leans on no island's history: whatever the island has become, its births
-//! must be the formula's. The second leans on one: that the island's income
-//! stays above a bare living (1.3 baskets a head) from 1750 to 1950, where it
-//! is 1.5 in 1750 and rises; below a bare living fewer marry, and births may
-//! then fall under `R0` by the rule's own design.
+//! with the people kept by age as the game has them and `people.school_cut`
+//! set by name. The first tests lean on no island's history: whatever the
+//! island has become, its births must be the formula's. The last leans on one:
+//! that island 7's young, from 1750 to 1950 without the cut, never live under
+//! half of what they grew up in nor so far above it that births leave the old
+//! way's reach (they cannot: the most is `1 + RISE`).
 #![allow(non_snake_case)]
 
-use isostate_core::ages::{self, births, AgesParams, Cohorts};
+use isostate_core::ages::{self, births, Cohorts};
 use isostate_core::*;
 
 fn params(start: &str, cut: bool, end_year: i64) -> Params {
@@ -22,7 +23,6 @@ fn params(start: &str, cut: bool, end_year: i64) -> Params {
     P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
-    P.people.played = true;
     P.people.school_cut = cut;
     P
 }
@@ -32,7 +32,7 @@ fn params(start: &str, cut: bool, end_year: i64) -> Params {
 /// its five-year group's hazard; the women of 15 to 44 (half of them) must
 /// have one birth among them over their thirty years.
 fn r0(P: &Params) -> f64 {
-    let ap = AgesParams { hazard: ages::READ_HAZARD, food: ages::READ_FOOD, ..P.ages.clone() };
+    let ap = P.ages.clone();
     let h = ages::hazards(&ap, P.people.y_still, P.people.y_still, 0.0, ages::NOTHING);
     let mut l = 1.0;
     let mut mothers = 0.0;
@@ -46,11 +46,10 @@ fn r0(P: &Params) -> f64 {
 }
 
 /// The formula, written out: `sum over ages 15 to 44 of half the age's
-/// people x tfr_a / 30`, `tfr_a = max(0, (1 - k_a) R0 (1 + rise inc) lift +
-/// k_a tfr_low)`, `k_a = ramp(school_a, 3, 9)`, `inc = 1 - (y_still / y)^ease`.
+/// people x tfr_a / 30`, `tfr_a = max(0, [(1 - k_a) R0 lift + k_a tfr_low] x
+/// (1 + RISE (1 - raised_a / y)))`, `k_a = ramp(school_a, 3, 9)`.
 fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
-    let inc = 1.0 - (P.people.y_still / y).powf(P.people.ease);
-    let lift = 1.0 + births::FRONTIER * lifted;
+    let lift = 1.0 + P.frontier.births * lifted;
     let mut b = 0.0;
     for (age, years, n, carried) in c.each() {
         assert_eq!(years, 1, "single years");
@@ -58,7 +57,8 @@ fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
             continue;
         }
         let k = if P.people.school_cut { ((carried.school - births::RAMP.0) / (births::RAMP.1 - births::RAMP.0)).clamp(0.0, 1.0) } else { 0.0 };
-        let tfr = ((1.0 - k) * R0 * (1.0 + births::RISE * inc) * lift + k * births::TFR_LOW).max(0.0);
+        assert!(carried.raised > 0.0 || age < 15, "age {age} carries no living raised in");
+        let tfr = (((1.0 - k) * R0 * lift + k * births::TFR_LOW) * (1.0 + births::RISE * (1.0 - carried.raised / y))).max(0.0);
         b += 0.5 * n * tfr / 30.0;
     }
     b
@@ -108,7 +108,7 @@ fn births_are_the_formula_in_every_town_of_a_year_on_the_settled_island() {
     // by 1880 the young women have passed three years of school, part way down the ramp
     let (ramped, _) = births_are_the_formula("settled", 1880, 1.0);
     assert!(ramped > 0, "no town has women part way down the ramp");
-    // and at a quarter of the incomes, where fewer marry
+    // and at a quarter of the incomes, where the young live worse than they grew up and fewer marry
     births_are_the_formula("settled", 1880, 0.25);
 }
 
@@ -120,16 +120,17 @@ fn births_are_the_formula_in_every_town_of_a_year_from_landfall() {
 }
 
 #[test]
-fn without_the_cut_children_a_woman_never_fall_below_r0() {
+fn without_the_cut_children_a_woman_stay_in_the_old_ways_reach() {
     let mut sim = sim::start(&params("settled", false, 1950), default_content());
     while sim.year <= sim.end_year {
         sim::run_year(&mut sim).unwrap_or_else(|e| panic!("{}: {e}", sim.year));
     }
     let P = sim.params.clone();
     let R0 = r0(&P);
+    let (low, high) = (R0 * (1.0 - births::RISE), R0 * (1.0 + births::RISE));
     let mut schooled = 0.0;
     for v in &sim.st.ages.years {
-        assert!(v.children >= R0 - 1e-12, "{}: {} children a woman, under R0 {R0}", v.year, v.children);
+        assert!(v.children >= low && v.children <= high + 1e-12, "{}: {} children a woman, outside {low} to {high}", v.year, v.children);
         schooled = v.school;
     }
     // the schooling that would have cut them: the working ages hold more than the ramp's middle
@@ -145,5 +146,15 @@ fn without_the_cut_children_a_woman_never_fall_below_r0() {
     // and no remainder is reckoned while the people are played
     let facts = ages::facts(&sim::finish(sim));
     assert!(facts.iter().all(|(name, ..)| !name.starts_with("ages_short")), "{facts:?}");
-    assert!(facts.iter().any(|(name, _, v)| name == "ages_children_1900" && *v >= R0));
+    assert!(facts.iter().any(|(name, _, v)| name == "ages_children_1900" && *v >= low));
+}
+
+/// The game's bare living is the still people's (England about 1681, the
+/// West tables at life 32): `R0`, reckoned here as a life table, is 4.15,
+/// inside England's own 4.10 to 4.31 then (Wrigley 1985).
+#[test]
+fn the_games_r0_is_4_15() {
+    let game = default_params();
+    assert!((r0(&game) - 4.15).abs() < 0.005, "{}", r0(&game));
+    assert_eq!(births::RISE, 0.40);
 }

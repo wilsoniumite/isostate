@@ -1,15 +1,16 @@
 //! Who works, by age: school, the university and the pension take hands out of
 //! work. `docs/rules/who-works.md` is the longer account.
 //!
-//! Under the port a town's hands for hire are half its people, whatever their
-//! ages (`participation`). Under this rule, from 1901, they are counted from
-//! the town's people by age (`ages.rs`, seventeen five-year groups) as each
-//! year closes, for the year to come:
+//! A town's hands for hire are counted from its people by single years of age
+//! (`ages.rs`), from the first month of the warm-up, by the same rule in 1750
+//! as in 2050: where its rows are made, again as the first year opens, and at
+//! every year's end, for the year to come:
 //!
 //! - **Children** under ten do not work. Of those aged ten to fourteen, those
 //!   still at school do not work, and the rest work at `child`. A child is at
 //!   school from five for the years its town gives it: what the families'
-//!   income buys (`ages::school_years`) or what the treasury pays for this year
+//!   income buys (`ages::births::school_line`, the one line a cohort's schooling
+//!   is read on) or what the treasury pays for this year
 //!   (`purse`), whichever is more.
 //! - **The working ages**, fifteen to 64, work at `working`, less those still
 //!   at school past fifteen and the university's students.
@@ -18,37 +19,13 @@
 //!   full) leave work, all but `pensioned` of them. A pension's age set under
 //!   65 by hand reaches the working ages too.
 //!
-//! One kind of household, and no separate rate for women. `working` is fitted
-//! once so that the island's share in work in 1900, counted this way, is the
-//! half it played: on islands 1 to 8 under the game's rules.
+//! One kind of household, and no separate rate for women.
 //!
-//! The rule acts from `from` (1901, `FROM`, unless set otherwise) and comes in over `BLEND_YEARS`: in each of those
-//! years a town's share in work moves a further tenth of the way from the half
-//! to its count by age, so that no town's hands jump in a year. To 1900 every
-//! town's hands are exactly half its people.
-//!
-//! It is read in three places, each of which reads what it read before by an
-//! early return while the rule does not act: the labour supply
-//! (`econ::step_month`, [`supply`]), and the two places that turn the works'
-//! hands into townsfolk (`towns::update_urban` and the port's
-//! `land::update_urban`, [`hands`]). The university's students, counted out of
-//! work here, are no longer taken out of the hands a second time
-//! (`university::take_hands`, [`students_held`]).
-//!
-//! The reckoning runs from the first year the ages are kept, so that the facts
-//! can say what the rule would count before it acts; nothing is played from it
-//! before `from`, and its series are nothing until then. It needs `ages.watch`:
-//! without the ages the half stands.
-//!
-//! **With the people played** (`people.played`, docs/rules/played.md) the
-//! hands are counted by age from the first month of the warm-up, by the same
-//! rule in 1750 as in 2050 ([`from_start`]): each town is counted as its rows
-//! are made, again as the first year opens, and at every year's end, and its
-//! share in work is its count, with no half and no blend. Then `participation`,
-//! `from`, the blend in [`hands_of_rest`] and [`students_held`] are read
-//! nowhere. `keep_seam` leaves this out, so that the half to 1900 and the blend
-//! after it can be had with the people played (docs/rules/who-works.md,
-//! "From 1750, with the people played").
+//! It is read in the labour supply (`econ::step_month`, [`supply`]) and in the
+//! two places that turn the works' hands into townsfolk (`towns::update_urban`
+//! and the port's `land::update_urban`, [`hands`]). With the game's people off
+//! no ages are kept, and a town's hands are those of an old country, the
+//! stationary people at a bare living ([`old_country`], about one in two).
 
 use serde::{Deserialize, Serialize};
 
@@ -59,11 +36,6 @@ use crate::params::Params;
 use crate::sim::RunResult;
 use crate::state::State;
 
-/// The first year the rule acts unless `from` says otherwise; to the year
-/// before, hands are half the people.
-pub const FROM: i64 = 1901;
-/// The years over which it comes in, a tenth of the way a year.
-pub const BLEND_YEARS: f64 = 10.0;
 /// The group of ten to fourteen, the only children who work.
 const CHILDREN: usize = 2;
 /// The groups of fifteen to 24, from which the students are counted out.
@@ -72,42 +44,28 @@ const YOUNG_ADULTS: std::ops::Range<usize> = 3..5;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WhoWorksParams {
-    /// Count the hands by age from 1901, so that school, the university and
-    /// the pension take hands out of work.
-    pub enabled: bool,
     /// Of those aged ten to fourteen and not at school, the share at work.
     pub child: f64,
     /// Of those aged fifteen to 64 and not at school or the university, the
-    /// share at work: fitted once so that the island's share in work in 1900
-    /// is the half it played.
+    /// share at work.
     pub working: f64,
     /// Of those 65 and over whom no pension reaches, the share at work.
     pub old: f64,
     /// Of those a pension reaches, the share who work on.
     pub pensioned: f64,
-    /// The first year the rule acts: to the year before, hands are half the
-    /// people (docs/rules/who-works.md, "The years").
-    pub from: i64,
-    /// With the people played (`people.played`), keep the seam: hands half
-    /// the people to `from` and blended in after, as without the rows. Off,
-    /// the hands are counted by age from the first month of the warm-up
-    /// ([`from_start`]). Read only while the people are played; not written
-    /// out while off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub keep_seam: bool,
 }
 
 impl Default for WhoWorksParams {
-    /// Off: what the port runs with.
+    /// The game's (docs/rules/who-works.md, "Its numbers").
     fn default() -> WhoWorksParams {
-        WhoWorksParams { enabled: false, child: 0.25, working: 0.705, old: 0.55, pensioned: 0.08, from: FROM, keep_seam: false }
+        WhoWorksParams { child: 0.25, working: 0.70, old: 0.55, pensioned: 0.08 }
     }
 }
 
 impl WhoWorksParams {
     /// The game's rule.
     pub fn game() -> WhoWorksParams {
-        WhoWorksParams { enabled: true, ..WhoWorksParams::default() }
+        WhoWorksParams::default()
     }
 }
 
@@ -119,10 +77,6 @@ pub struct WhoYear {
     pub people: f64,
     /// people in work by the count by age
     pub hands: f64,
-    /// the share of the people in work that the year plays: the half, or the
-    /// count by age as far as the rule has come in (`blend`)
-    pub played: f64,
-    pub blend: f64,
     /// people in work by age, and the people of each age: under 15, 15 to 24,
     /// 25 to 64, 65 and over
     pub at_work: [f64; 4],
@@ -136,48 +90,30 @@ pub struct WhoYear {
     pub at_school: f64,
     pub students: f64,
     pub pensioned: f64,
-    /// the working ages' people in work, for the fit: what `working` multiplies
+    /// the working ages' people in work: what `working` multiplies
     pub working_free: f64,
 }
 
-/// What the rule keeps (`st.who_works`). Empty while it is off.
+/// What the rule keeps (`st.who_works`). Empty while the game's people are off.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WhoState {
-    /// Each town's share of its people in work this year, as played: empty
-    /// until the rule acts, and below nothing for a town with no count (a town
-    /// founded since, which takes the island's).
+    /// Each town's share of its people in work this year, by the count by age:
+    /// below nothing for a town with no count (a town founded since, which
+    /// takes the island's).
     pub share: Vec<f64>,
-    /// Each town's share in work by the count by age alone, before the blend.
-    pub count: Vec<f64>,
-    /// The island's share in work this year, as played, and by the count.
+    /// The island's share in work this year.
     pub island: f64,
-    pub island_count: f64,
-    /// How far the rule has come in this year, 0 to 1.
-    pub blend: f64,
     pub years: Vec<WhoYear>,
 }
 
+/// Whether the hands are counted by age: the people kept by age.
 fn on(P: &Params) -> bool {
-    P.who_works.enabled && (P.ages.watch || crate::ages::played(P))
+    crate::ages::played(P)
 }
 
-/// Whether the hands are counted by age from the first month of the warm-up:
-/// the rule on, the people played (`people.played`), and the seam not kept.
-/// Then each town's share in work is its count from the start, and the half
-/// (`participation`), `from` and the blend are read nowhere.
-pub fn from_start(P: &Params) -> bool {
-    P.who_works.enabled && !P.who_works.keep_seam && crate::ages::played(P)
-}
-
-/// Whether the rule acts this year: each town's share is set.
+/// Whether the count acts this year: each town's share is set.
 pub fn acting(st: &State, P: &Params) -> bool {
     on(P) && !st.who_works.share.is_empty()
-}
-
-/// How far the rule has come in, in `year`: nothing before `from`, a tenth more
-/// each year after.
-pub fn blend(from: i64, year: i64) -> f64 {
-    if year < from { 0.0 } else { ((year - from + 1) as f64 / BLEND_YEARS).min(1.0) }
 }
 
 /// Town `t`'s share of its people in work this year (the island's for a town
@@ -190,56 +126,23 @@ fn share_of(st: &State, t: usize) -> f64 {
 }
 
 /// The labour supply (`econ::step_month`, before the carters and the others
-/// are taken out): each town's people in work where the rule acts, and
-/// `participation` times its people while it does not.
+/// are taken out): each town's people in work.
 pub fn supply(st: &State, P: &Params) -> Vec<f64> {
     if !acting(st, P) {
-        return st.pop.iter().map(|&p| P.participation * p).collect();
+        let old = old_country(P);
+        return st.pop.iter().map(|&p| old * p).collect();
     }
     (0..st.pop.len()).map(|t| share_of(st, t) * st.pop[t]).collect()
 }
 
-/// Town `t`'s hands, as the two places that turn works' hands into townsfolk
-/// read them (`towns::update_urban`, `land::update_urban`): half its people
-/// while the rule does not act, its people in work while it does.
+/// Town `t`'s hands, its people in work, as the places that turn works' hands
+/// into townsfolk read them (`towns::update_urban`, `land::update_urban`) and
+/// every reader of a town's hands.
 pub fn hands(st: &State, P: &Params, t: usize) -> f64 {
     if !acting(st, P) {
-        return P.participation * st.pop[t];
+        return old_country(P) * st.pop[t];
     }
     share_of(st, t) * st.pop[t]
-}
-
-/// The hands of town `t`'s people other than its university's students, `rest`
-/// of them (`towns::update_urban`): half of them while the rule does not act;
-/// while it does, the town's people in work, of whom no student is one.
-pub fn hands_of_rest(st: &State, P: &Params, t: usize, rest: f64) -> f64 {
-    if !acting(st, P) {
-        return P.participation * rest;
-    }
-    if from_start(P) {
-        // counted from the start: the town's count, with no half to blend from
-        return share_of(st, t) * st.pop[t];
-    }
-    // as the rule comes in, the half of the rest for the part it has not
-    let w = &st.who_works;
-    let count = match w.count.get(t) {
-        Some(&s) if s >= 0.0 => s,
-        _ => w.island_count,
-    };
-    (1.0 - w.blend) * P.participation * rest + w.blend * count * st.pop[t]
-}
-
-/// The part of the university's students that `university::take_hands` still
-/// takes out of the hands: all of them while the rule does not act; while it
-/// does, only the part of the hands still reckoned as the half, since the count
-/// by age has the students out of work already. None (all of them) while it
-/// does not act, so that its sum is the sum it was. Not read while the hands
-/// are counted from the start ([`from_start`]), when none is held.
-pub fn students_held(st: &State, P: &Params) -> Option<f64> {
-    if !acting(st, P) {
-        return None;
-    }
-    Some(1.0 - st.who_works.blend)
 }
 
 /// The share of a single year of age `a` at school, with `years` of school from five.
@@ -309,6 +212,20 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
     c
 }
 
+/// The hands a head of an old country: the stationary people at a bare
+/// living (`ages::bare_shape`, the shape the first people of both starts are
+/// made at), counted by [`count`] with the years of school a bare living
+/// buys, no university and no pension. About one in two, so the settlers'
+/// pull reads like for like with the living abroad it was set against
+/// (`immigration::year`, docs/rules/immigration.md, "Like for like").
+pub fn old_country(P: &Params) -> f64 {
+    let shape = crate::ages::bare_shape(P);
+    let n = shape.len();
+    let row = crate::ages::Cohorts::from_groups(1, shape, vec![crate::ages::Carried::default(); n]).row();
+    let c = count(&P.who_works, &row, crate::ages::births::school_line(P.people.y_still), 0.0, 0.0, 0.0);
+    c.at_work.iter().sum::<f64>() / row.iter().sum::<f64>()
+}
+
 /// The four bands the facts and the chart read: under 15, 15 to 24, 25 to 64, 65 and over.
 pub const BANDS: [std::ops::Range<usize>; 4] = [0..3, 3..5, 5..13, 13..17];
 
@@ -332,7 +249,7 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
         if !(n > 0.0) {
             continue;
         }
-        let years = crate::ages::school_years(st.ages.ybar.get(t).copied().unwrap_or(0.0)).max(level);
+        let years = crate::ages::births::school_line(st.ages.ybar.get(t).copied().unwrap_or(0.0)).max(level);
         let students = crate::university::living(st, P, t);
         let c = count(wp, &r, years, students, pension_age, reach);
         let work: f64 = c.at_work.iter().sum();
@@ -354,31 +271,24 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
     (counted, row_y)
 }
 
-/// The count from the start, while the hands are counted from the first
-/// month ([`from_start`]): each town's share in work its count, whole. The
-/// island's is its count, or what it was where it has nobody to count.
-fn set_counted(st: &mut State, counted: Vec<f64>, mut row_y: WhoYear) {
+/// The count set: each town's share in work its count. The island's is its
+/// count, or what it was where it has nobody to count.
+fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
     let w = &mut st.who_works;
     let island = if row_y.people > 0.0 { row_y.hands / row_y.people } else { w.island };
-    row_y.blend = 1.0;
-    row_y.played = island;
-    w.blend = 1.0;
-    w.share = counted.clone();
-    w.count = counted;
+    w.share = counted;
     w.island = island;
-    w.island_count = island;
     w.years.push(row_y);
 }
 
 /// Every town counted where its rows are first made, before the warm-up
 /// (`sim::init_before_firms`, `year` the warm-up's first), and again as the
 /// first year opens (`sim::start_from`, after `ages::start`, `year` the
-/// start's), each time for the months to come: while the hands are counted
-/// from the start ([`from_start`]). The years kept begin again with the
-/// second, so that the first year the facts read is the run's own. Nothing
-/// otherwise.
+/// start's), each time for the months to come. The years kept begin again
+/// with the second, so that the first year the facts read is the run's own.
+/// Nothing while no ages are kept.
 pub fn start(st: &mut State, P: &Params, year: i64) {
-    if !from_start(P) || st.ages.len() != st.T_max {
+    if !on(P) || st.ages.len() != st.T_max {
         return;
     }
     let (counted, row_y) = count_towns(st, P, year);
@@ -387,43 +297,19 @@ pub fn start(st: &mut State, P: &Params, year: i64) {
 }
 
 /// At a year's end (`sim::end_year`, after the purse has set next year's laws
-/// and the university its students): each town counted for the year to come,
-/// and from `from` its share in work set, blended in; from the start, whole,
-/// while the hands are counted from the first month ([`from_start`]). Nothing
-/// while the rule or the ages are off.
+/// and the university its students): each town counted for the year to come.
+/// Nothing while no ages are kept.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
     if !on(P) || st.ages.len() != st.T_max {
         return;
     }
-    let next = year + 1;
-    let (counted, mut row_y) = count_towns(st, P, next);
-    if from_start(P) {
-        return set_counted(st, counted, row_y);
-    }
-    let b = blend(P.who_works.from, next);
-    let half = P.participation;
-    let island_count = if row_y.people > 0.0 { row_y.hands / row_y.people } else { half };
-    row_y.blend = b;
-    row_y.played = (1.0 - b) * half + b * island_count;
-    let w = &mut st.who_works;
-    w.blend = b;
-    if b > 0.0 {
-        w.share = counted.iter().map(|&s| if s >= 0.0 { (1.0 - b) * half + b * s } else { -1.0 }).collect();
-        w.count = counted;
-        w.island = row_y.played;
-        w.island_count = island_count;
-    } else {
-        w.share.clear();
-        w.count.clear();
-        w.island = half;
-        w.island_count = half;
-    }
-    w.years.push(row_y);
+    let (counted, row_y) = count_towns(st, P, year + 1);
+    set_counted(st, counted, row_y);
 }
 
-/// The rule's series, after the others: the share of the people in work as
-/// played, and by age as counted; the people in work, and those at work.
-/// Nothing (nought) until the rule acts.
+/// The rule's series, after the others: the share of the people in work, and
+/// by age; the people in work, and those at work. Nothing (nought) until the
+/// count acts.
 pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     if !on(P) {
         return;
@@ -437,9 +323,11 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("work_employed", "People at work", "people", "people", n_months);
 }
 
-/// The month's figures (`observer::record_month`): nought until the rule acts.
+/// The month's figures (`observer::record_month`): nought until the rule acts,
+/// and none in a run begun with the game's people off, which made no series
+/// for them (thrown on later, the hands are counted but not recorded).
 pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize) {
-    if !on(P) {
+    if !on(P) || !s.index.contains_key("work_share") {
         return;
     }
     let names = ["work_share", "work_under15", "work_15_24", "work_25_64", "work_over64", "work_hands", "work_employed"];
@@ -471,10 +359,9 @@ pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize) {
 pub const MARKS: [i64; 8] = [1800, 1850, 1900, 1925, 1950, 1975, 2000, 2025];
 
 /// The facts (docs/rules/who-works.md), under "Work and wages": at `MARKS`
-/// inside the run and its last year, the share of all people in work by the
-/// count (`work_share_Y`, before 1901 what the rule would count, since the
-/// half is played), and of each age (`work_under15_Y`, `work_15_24_Y`,
-/// `work_25_64_Y`, `work_over64_Y`); the share played (`work_played_Y`); and
+/// inside the run and its last year, the share of all people in work
+/// (`work_share_Y`), and of each age (`work_under15_Y`, `work_15_24_Y`,
+/// `work_25_64_Y`, `work_over64_Y`); and
 /// the hands school, the university and the pension take out of work
 /// (`work_cost_school_Y`, `_university_Y`, `_pension_Y`, people). Nothing in a
 /// run without the rule.
@@ -493,7 +380,6 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
         let v = at(y);
         let f = |g: &dyn Fn(&WhoYear) -> f64| v.map_or(f64::NAN, g);
         out.push((format!("work_share_{y}"), Kind::Share, f(&|v| share(v.hands, v.people))));
-        out.push((format!("work_played_{y}"), Kind::Share, f(&|v| v.played)));
         for (k, name) in ["under15", "15_24", "25_64", "over64"].iter().enumerate() {
             out.push((format!("work_{name}_{y}"), Kind::Share, f(&|v| share(v.at_work[k], v.of_age[k]))));
         }
@@ -544,13 +430,4 @@ mod tests {
         assert!(half.at_work[14] > c.at_work[14] && half.pension < c.pension);
     }
 
-    #[test]
-    fn the_rule_comes_in_a_tenth_a_year_from_1901() {
-        assert_eq!(WhoWorksParams::default().from, 1901);
-        assert_eq!(blend(FROM, 1900), 0.0);
-        assert!((blend(FROM, 1901) - 0.1).abs() < 1e-12);
-        assert_eq!(blend(FROM, 1910), 1.0);
-        assert_eq!(blend(FROM, 2050), 1.0);
-        assert!((blend(1750, 1750) - 0.1).abs() < 1e-12 && blend(1750, 1749) == 0.0);
-    }
 }

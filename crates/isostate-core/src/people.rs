@@ -23,7 +23,8 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
             g[t] -= 0.02;
         }
     }
-    // people (docs/rules/people.md): the game's rule sets the rates in place of the capped one
+    // people (docs/rules/people.md): under the game's people the rows make the year's
+    // births and deaths, and this sends those a dearth drives abroad and brings the settlers
     if P.people.enabled {
         g = crate::peopling::growth(st, P, &y, year, events);
     }
@@ -65,14 +66,14 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     }
     // chronicle: the year's hunger says how short the food ran, before the measure is cleared
     crate::chronicle::famine_provenance(st, P, year, events);
-    // played (docs/rules/played.md): the rows make the people, in `ages::year`
+    // the game's people (docs/rules/people.md): the rows make the people, in `ages::year`;
+    // the port's capped rate otherwise
     if !crate::ages::played(P) {
         for t in 0..T {
             st.pop[t] = if act[t] { st.pop[t] * (1.0 + g[t]) } else { 0.0 };
         }
     }
-    // ages (docs/rules/ages.md): the year's ages reckoned beneath the played totals, watched only
-    // (played: the year's flows run on the rows, and the people are written from them)
+    // ages (docs/rules/ages.md): the year's flows run on the rows, and the people are written from them
     crate::ages::year(st, C, P, &y, year);
     st.y_acc.iter_mut().for_each(|v| *v = 0.0);
     st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
@@ -115,10 +116,7 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     if P.people.enabled {
         crate::peopling::limit_arrivals(st, P, &act, &mut flow);
     }
-    // transition (docs/rules/transition.md): migrants carry their towns' measure of how
-    // well townsfolk live, as they carry their cash (nothing while the rule is off)
-    crate::transition::migrate(st, P, &act, &flow);
-    // ages (docs/rules/ages.md): and their ages and schooling (nothing while it is off)
+    // ages (docs/rules/ages.md): migrants carry their ages and schooling (nothing while the game's people are off)
     crate::ages::migrate(st, P, &act, &flow);
     let cash_pc: Vec<f64> = act.iter().map(|&t| st.hh_cash[t].max(0.0) / st.pop[t].max(1.0)).collect();
     // flow.sum(axis=0) runs down the columns one by one; flow.sum(axis=1) is pairwise
@@ -139,7 +137,7 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
         let money_out = crate::util::pairwise_sum_by(n, |j| flow[(k, j)] * cash_pc[k]);
         st.hh_cash[t] += money_in[k] - money_out;
     }
-    // played (docs/rules/played.md): the migrants moved on the rows; the people written from them
+    // the game's people: the migrants moved on the rows; the people written from them
     crate::ages::write_pop(st, P);
     st.migration_flow = flow;
 }

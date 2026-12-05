@@ -71,7 +71,6 @@ struct TownYear {
     before: f64,
     after: f64,
     rate: f64,
-    inc: f64,
     crowd: f64,
     mig_in: f64,
     mig_out: f64,
@@ -168,7 +167,6 @@ fn run(P: &Params) -> Out {
                 before: before[t],
                 after: st.pop[t],
                 rate: st.pp_growth.get(t).copied().unwrap_or(0.0),
-                inc: st.pp_income_term.get(t).copied().unwrap_or(0.0),
                 crowd: peopling::crowding_term(&pp, st.urban_pop[t], st.pop[t]),
                 mig_in,
                 mig_out,
@@ -183,10 +181,11 @@ fn run(P: &Params) -> Out {
         let urban: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.urban_pop[t]).sum();
         let raw: f64 = (0..T)
             .filter(|&t| st.town_active[t])
-            .map(|t| st.pop[t] * (0.04 + 0.8 * st.ind_labor[t] / (sim.params.participation * st.pop[t]).max(1.0)).clamp(0.06, 0.95))
+            .map(|t| st.pop[t] * (0.04 + 0.8 * st.ind_labor[t] / who_works::hands(st, &sim.params, t).max(1.0)).clamp(0.06, 0.95))
             .sum();
         let room: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.town_ground[t].iter().map(|&c| st.town_room[c]).sum::<f64>()).sum();
-        urban_rows.push((year, urban, raw, pop_now, room));
+        let hands: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| who_works::hands(st, &sim.params, t)).sum();
+        urban_rows.push((year, urban, raw, pop_now, room, hands));
     }
     let r = sim::finish(sim);
     let (st, C) = (&r.state, &r.content);
@@ -196,7 +195,7 @@ fn run(P: &Params) -> Out {
         (f("pop"), f("wage"), f("supply"), f("carters"), f("navvies"), f("hands_works"), f("pay_works"), f("pay_land"));
     let services = C.method_name.iter().position(|m| m == "services").unwrap();
     let mut island = Vec::new();
-    for (k, &(year, urban, raw, pop_now, room)) in urban_rows.iter().enumerate() {
+    for (k, &(year, urban, raw, pop_now, room, hands)) in urban_rows.iter().enumerate() {
         let Some(rec) = st.acct.year(k) else { break };
         let nT = rec.towns.len() / KT;
         let NS = rec.land.len() / (nT * KL);
@@ -230,7 +229,7 @@ fn run(P: &Params) -> Out {
         // the state's count after the step and the books' agree on people
         debug_assert!((row.pop - pop_now).abs() < 1e-3 * pop_now.max(1.0));
         row.wage = wsum / row.pop.max(1.0);
-        row.labour = r.params.participation * row.pop;
+        row.labour = hands;
         island.push(row);
     }
     let founded = st
@@ -309,7 +308,7 @@ fn main() {
     let at = |o: &Out, y: i64| o.island.iter().find(|r| r.year == y).cloned().unwrap();
 
     if part == "a" || part == "all" {
-        println!("\n(a) where the island's hands work, as shares of the labour force (participation x people), after the year's step");
+        println!("\n(a) where the island's hands work, as shares of the labour force (the hands as who works counts them), after the year's step");
         print!("{:44}", "");
         for y in &marks {
             print!("{y:>24}");
@@ -465,7 +464,6 @@ fn main() {
 
     if part == "c" || part == "all" {
         println!("\n(c) each town's fastest decade (from its tenth year; 3,000 people or more at the start), all islands pooled");
-        let pp = &P.people;
         // per town: the decade [a, a + 10) with the greatest growth in people
         let mut rows: Vec<(u64, String, i64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64)> = Vec::new();
         let mut all = Vec::new();
@@ -501,7 +499,7 @@ fn main() {
                     mean(&|r| (r.mig_in - r.mig_out) / r.before),
                     mean(&|r| (r.after - r.before * (1.0 + r.rate) - (r.mig_in - r.mig_out)) / r.before),
                     mean(&|r| r.capped as u8 as f64),
-                    mean(&|r| (r.inc >= 0.95 * pp.growth_top) as u8 as f64),
+                    f64::NAN,
                     mean(&|r| r.crowd),
                     mean(&|r| r.urban / r.room.max(1.0)),
                     mean(&|r| r.y / r.y_island.max(1e-9)),
@@ -588,7 +586,7 @@ fn main() {
                 "  {a}-{b}: {:6} town-years; at the arrivals limit {:.3}; income near ceiling {:.3}; over room {:.3}; births less deaths {:.4}, net migration {:.4} a year",
                 v.len(),
                 v.iter().filter(|r| r.capped).count() as f64 / n,
-                v.iter().filter(|r| r.inc >= 0.95 * pp.growth_top).count() as f64 / n,
+                f64::NAN,
                 v.iter().filter(|r| r.urban > 1.0001 * r.room).count() as f64 / n,
                 v.iter().map(|r| r.rate).sum::<f64>() / n,
                 v.iter().map(|r| (r.mig_in - r.mig_out) / r.before).sum::<f64>() / n

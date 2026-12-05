@@ -11,8 +11,8 @@
 //! of their market (`far_hands_share`), with the hands in five bands of path
 //! units (under 5, 5 to 10, 10 to 20, 20 to 40, 40 and over) and the squares
 //! with a hand or more in each; the frontier's free share and its lift on
-//! births (`frontier::lift` of the share weighed by how far the town lives off
-//! its land), each weighed by the towns' people; and the median `c` of the
+//! births (`1 + frontier.births` times the share weighed by how far the town
+//! lives off its land), each weighed by the towns' people; and the median `c` of the
 //! land squares (not town ground) at 5 and 10 path units (bands 4 to 6 and 8
 //! to 12), nothing while the rule is off; the share of the made road a
 //! journey goes by motor (`far::motor_share`), weighed by the towns' people,
@@ -123,7 +123,7 @@ fn main() {
             let lifted = st.frontier.lifted.get(t).copied().unwrap_or(0.0);
             fr += p * free;
             li += p * lifted;
-            lift += p * frontier::lift(Pr, lifted);
+            lift += p * (1.0 + Pr.frontier.births * lifted);
             motor += p * far::motor_share(st, t);
         }
         let people = people.max(1.0);

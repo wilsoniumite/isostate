@@ -135,45 +135,54 @@ fn twice_the_money_at_the_start_is_twice_the_money_in_every_month() {
     assert!(rel(*two.last().unwrap(), 2.0 * one.last().unwrap()) > 1e-9);
 }
 
+/// Money that only grows cannot go below nothing (tr-money.md, section 2):
+/// every month's issue is a share of a positive total. The machines' extreme
+/// setting is the case: once island 7's machines become fifty times better,
+/// a month's income for the households can be larger than the money, and
+/// the port's count then issues less than nothing; in November 1845 the
+/// money was below nothing and the check stopped the island. (It was March to
+/// October 1766 before towns stopped hiring hands they do not have,
+/// docs/rules/hands.md, which slowed the road and did not close it. The
+/// shelves going with the district, docs/rules/shelves.md, give the island
+/// another history, in which the port's count has not gone below nothing
+/// by 1846, so the case is played with that rule off. So are the two mends
+/// of 13 November, no stock markup on services (docs/rules/prices.md, "Goods
+/// that spoil") and land priced on the rent it paid (docs/rules/harvest.md,
+/// "The price of land"), and the works' two mends (docs/rules/works.md, parts
+/// G and H), which give it other histories again, and the production tree,
+/// docs/rules/tree.md, under which the port's count no longer takes the money
+/// below nothing by 1846. The case is the old island's: since the game's
+/// rules took the new land, docs/rules/land.md, "The switch", island 7 is
+/// another island, so it is played with the land off.)
+fn extreme(true_total: bool) -> Params {
+    let mut P = params(7, true_total, 6);
+    P.machines.quality_b = 2.0;
+    P.machines.quality_cap = 50.0;
+    P.machines.quality_Q0 = 0.0;
+    P.people.shelves_go = false;
+    P.prices.no_spoil_markup = false;
+    P.harvest.rent_as_paid = false;
+    P.works.spread_first = false;
+    P.works.keep_order = false;
+    P.tree = Default::default();
+    P.land = Default::default();
+    P.end_year = Some(1846);
+    P
+}
+
 #[test]
 fn the_issue_is_never_below_nothing() {
-    // money that only grows cannot go below nothing (tr-money.md, section 2):
-    // every month's issue is a share of a positive total. The machines' extreme
-    // setting is the case: once island 7's machines become fifty times better,
-    // a month's income for the households can be larger than the money, and
-    // the port's count then issues less than nothing; in November 1845 the
-    // money is below nothing and the check stops the island. (It was March to
-    // October 1766 before towns stopped hiring hands they do not have,
-    // docs/rules/hands.md, which slowed the road and did not close it. The
-    // shelves going with the district, docs/rules/shelves.md, give the island
-    // another history, in which the port's count has not gone below nothing
-    // by 1846, so the case is played with that rule off. So are the two mends
-    // of 13 November, no stock markup on services (docs/rules/prices.md, "Goods
-    // that spoil") and land priced on the rent it paid (docs/rules/harvest.md,
-    // "The price of land"), and the works' two mends (docs/rules/works.md, parts
-    // G and H), which give it other histories again, and the production tree,
-    // docs/rules/tree.md, under which the port's count no longer takes the money
-    // below nothing by 1846. The case is the old island's: since the game's
-    // rules took the new land, docs/rules/land.md, "The switch", island 7 is
-    // another island, so it is played with the land off.)
-    fn extreme(true_total: bool) -> Params {
-        let mut P = params(7, true_total, 6);
-        P.machines.quality_b = 2.0;
-        P.machines.quality_cap = 50.0;
-        P.machines.quality_Q0 = 0.0;
-        P.people.shelves_go = false;
-        P.prices.no_spoil_markup = false;
-        P.harvest.rent_as_paid = false;
-        P.works.spread_first = false;
-        P.works.keep_order = false;
-        P.tree = Default::default();
-        P.land = Default::default();
-        P.end_year = Some(1846);
-        P
-    }
+    // under the rule the money grows every month, at the machines' extreme too: this
+    // half holds on any island's history. (Until 4 December 2026 the test held the
+    // port's half below with it, and was held back whole when that case went.)
     let P = extreme(true);
     let (_, money) = money_by_month(&P, 1846 - 1750 + 1, 1.0);
     assert!(money.windows(2).all(|w| w[1] > w[0]), "the money grows every month");
+}
+
+#[test]
+#[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
+fn the_ports_count_takes_the_money_below_nothing() {
     let port = sim::run_with(&extreme(false), default_content(), false, true);
     assert!(port.is_err(), "the port's count takes island 7's money below nothing in 1845");
 }

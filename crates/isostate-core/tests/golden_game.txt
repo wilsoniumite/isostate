@@ -365,10 +365,46 @@
 # from 1750, and with them every island.
 # Taken: the record gained a layer of land hands on every land square
 # (people-r); the simulation's hashes did not move
-1750-1900 economy  0x9751e1e7127346fb
-1750-1900 books    0x050012b2a29c3553
-1750-1900 news     0xe5e928628cfad043
-1901-2050 economy  0x7167c0e0824e3537
-1901-2050 books    0x81f3acb01a9e99e4
-1901-2050 news     0xd97bf0d83e17f805
-1901-2050 run.bin  0x51a077059203c373
+# Taken: 1901-2050 all four: the ways' planned move (One cost of ground,
+# stage 4, docs/rules/courses.md): the true line, the carter's way, the
+# builder's way and the trunk road's bill are the game's, their switches gone.
+# The courses are found otherwise from 1750, which moves the ways' log and the
+# squares in run.bin; from the end of 1909 the treasury prices a trunk road, a
+# bypass and a high street widened at the bills of the courses their links run
+# on, which moves the economy, the books and the news. 1750-1900 held: the
+# courses are read by no rule
+# Taken: the people kept by town and age in the game's rules (S6, the planned
+# move): every hash moves, since the game's default run is now main's run with
+# people.played and people.far_cost on, which it equals in the record on
+# islands 1-8 from both starts to 2050
+# Taken: S6 commit 2, 4 December 2026: the numbers chosen again with their
+# sources (the bare living read at England in the 1740s, births::RISE 0.25,
+# who_works.working 0.70), schooling read from one line, and two new series
+# and their facts (far_hands_share, the far cost at 20 path units by good, the
+# first year deaths pass births)
+# Taken: S6, the people's planned move (people kept by town and age, the bare
+# living at the 1740s' reading, births::RISE 0.25, who_works.working 0.70, the
+# far facts), met on one tree with the ground's planned move (the true line,
+# the carter's way, the builder's way and the trunk road's bill the game's):
+# taken again on the merged tree of the batch night/g-batch-people-s6
+# Taken: births compare the young's living now with the living each cohort
+# grew up in (relative income, carried from fifteen), on the still people's
+# bare living (England about 1681, R0 4.15, RISE 0.40); people.ease and the
+# comparison with a fixed bare living go; a new town copies its donor's
+# ten-year income; births' watchers by town in the record
+# Taken: births' watcher births_y_raised counted among the series that only
+# watch (accounts::own_series): its column moves from the economy's series to
+# the books'; the simulation is unchanged
+# Taken: the record's array town_raised is named town_y_raised, as it holds y
+# / raised; the simulation does not move
+# Taken: stage 4b, the level-carrying search (the builder's search carries the
+# level; a trunk road's bill is priced on the course it finds), merged with
+# main's births rule (relative income): the two together; the third sitting's
+# savings move no course
+1750-1900 economy  0xa69110988a8f3336
+1750-1900 books    0xcee767b54d0076fc
+1750-1900 news     0x03c9e690fbc35370
+1901-2050 economy  0x253ff1442bd172b2
+1901-2050 books    0x60bb58f505d3eb31
+1901-2050 news     0xb7876c795055597a
+1901-2050 run.bin  0x28fd28ed3433f57b

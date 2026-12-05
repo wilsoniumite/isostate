@@ -651,8 +651,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
 
     // ---------------- labour market: one wage per town clears supply and demand
-    // who works (docs/rules/who-works.md): half the people, or from 1901 the people
-    // in work counted by age (from the first month, with the people played)
+    // who works (docs/rules/who-works.md): the people in work counted by age from the
+    // first month, or with the game's people off an old country's share of the people
     let mut supply: Vec<f64> = crate::who_works::supply(st, P);
     // carting (docs/rules/carting.md): the hands that carted last month's goods are not for hire
     crate::carting::take_carters(st, C, P, &mut supply);
@@ -1672,6 +1672,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             st.town_prod[(t, g)] += prod_TG[(t, g)];
         }
     }
+    // births' watcher of house rent by town (docs/rules/births.md): the month's rent a
+    // head in baskets added to the year's sum, read by nothing
+    crate::ages::rent_month(st, P, &subcost, &urban_pay);
     st.fill = fill.clone();
     st.wage = w;
     st.subcost = subcost;

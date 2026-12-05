@@ -5,7 +5,8 @@
 //! The model's first rules for people are in `people.rs` and stay as they
 //! are. With the switch off nothing here runs. With it on:
 //!
-//! - `growth` sets each town's yearly rate in place of the capped rule;
+//! - each town's people are kept by single years of age (`ages.rs`), and
+//!   `growth` sends those a dearth drives abroad and brings the settlers;
 //! - `limit_arrivals` keeps a town from taking in more migrants than it can house;
 //! - `found_towns` replaces the port's founding rule, and is called once the year's
 //!   roads are known, so that the new town's area can be counted exactly;
@@ -32,21 +33,13 @@ pub struct PeopleParams {
     /// The game's population rule, founding rule and resettling are in force.
     pub enabled: bool,
 
-    // ---- natural increase
-    /// Births less deaths a year where income is high and nobody is crowded: the
-    /// ceiling the rate approaches and never reaches. 0.016 beside the game's
-    /// other rules, where the island of 1900 is three times as rich as the
-    /// port's; 0.0165 was the number on the port's incomes (docs/rules/people.md,
-    /// "In company").
-    pub growth_top: f64,
-    /// Income over the cost of subsistence at which births just balance deaths.
-    /// 1.3 beside the game's other rules: with carters real the island of 1750
-    /// has 1.5 baskets a head where the port's has 1.76, and at the 1.5 this was
-    /// first set to its people stood still for twenty years.
+    // ---- births and deaths (docs/rules/births.md, docs/rules/ages.md)
+    /// A bare living: the baskets a head at which food lowers no hazard, where
+    /// the births that replace a people (`R0`) are read, and the living the
+    /// first people grew up in. 1.3, tuned under the old yearly net rate on
+    /// islands 1 to 6 and kept, not refitted (docs/rules/people.md, "The
+    /// numbers"). Births no longer compare income with it (docs/rules/births.md).
     pub y_still: f64,
-    /// How quickly the rate nears its ceiling as income rises: the gap to the
-    /// ceiling shrinks as `(y_still / y)^ease`.
-    pub ease: f64,
     /// Extra deaths a year per head of those living on town ground in a great town.
     pub town_deaths: f64,
     /// Townsfolk at which a town is half way to being a great one.
@@ -57,6 +50,11 @@ pub struct PeopleParams {
     pub dearth_full: f64,
     /// Deaths a year, per head, in a complete dearth.
     pub dearth: f64,
+    /// Baskets a head at which drains and clean water begin...
+    pub clean_from: f64,
+    /// ...and how many more baskets a head make them complete, when a crowded
+    /// town costs no more lives than the country.
+    pub clean_span: f64,
     /// Share of a town's people who leave the island in a complete dearth, if a
     /// port can be reached. Their cash is spent at that port on the passage.
     pub emigration: f64,
@@ -98,39 +96,18 @@ pub struct PeopleParams {
     // ---- the far cost (docs/rules/far-cost.md)
     /// Once a year, how much dearer the household's basket is on each land
     /// square than in its town (`far::year`), every good the square does not
-    /// yield carted out to it. A reading: nothing reads it yet. Not written out
-    /// while off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    /// yield carted out to it, which the land's bid reads. Off asks the
+    /// island: does living far cost? May be thrown in a running island.
     pub far_cost: bool,
-
-    // ---- the people kept by town and age (docs/rules/played.md)
-    /// Each town's people are held by single years of age, made before the
-    /// warm-up, and every way people come, go, age and die runs on them; a
-    /// town's people are the sum of its rows (`ages::write_pop`). Acts only
-    /// with `enabled`. Fixed at the start of a run. Not written out while
-    /// off, so that the game's parameters read as they did.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub played: bool,
-    /// While the people are played, births fall as the women's own schooling
-    /// rises (docs/rules/births.md): off, the women of every schooling have
-    /// children as at a bare living, lifted by income and free land. On by
-    /// default, since it is part of the births `played` reads, and it acts
-    /// only beneath `played`, which is off; written out only when off, so that
-    /// the game's parameters read as they did.
-    #[serde(skip_serializing_if = "is_true")]
+    /// Births fall as the women's own schooling rises (docs/rules/births.md).
+    /// Off asks: does schooling cut births? The women of every schooling then
+    /// have children as at a bare living, lifted by income and free land.
     pub school_cut: bool,
-    /// While the people are played, medicine is three ideas of the tree, and
-    /// each town's deaths read what it knows of them (docs/rules/medicine.md):
-    /// off, the ideas are not sought and the deaths read the calendar's
-    /// medicine (`ages::MEDICINE`). On by default and written out only when
-    /// off, as `school_cut`: part of the deaths `played` reads, acting only
-    /// beneath it. May be thrown in a running island.
-    #[serde(skip_serializing_if = "is_true")]
+    /// Medicine is three ideas of the tree, and each town's deaths read what
+    /// it knows of them (docs/rules/medicine.md). Off asks: does medicine
+    /// lower deaths? The ideas are not sought and nothing is known. May be
+    /// thrown in a running island.
     pub medicine: bool,
-}
-
-fn is_true(b: &bool) -> bool {
-    *b
 }
 
 impl Default for PeopleParams {
@@ -138,14 +115,14 @@ impl Default for PeopleParams {
     fn default() -> PeopleParams {
         PeopleParams {
             enabled: false,
-            growth_top: 0.016,
             y_still: 1.3,
-            ease: 2.1,
             town_deaths: 0.012,
             town_size: 10_000.0,
             dearth_from: 1.0,
             dearth_full: 0.6,
             dearth: 0.03,
+            clean_from: 4.0,
+            clean_span: 6.0,
             emigration: 0.02,
             arrivals_max: 0.1,
             found_saving: 0.08,
@@ -157,7 +134,6 @@ impl Default for PeopleParams {
             shelves_go: false,
             carry_hands: false,
             far_cost: false,
-            played: false,
             school_cut: true,
             medicine: true,
         }
@@ -167,7 +143,7 @@ impl Default for PeopleParams {
 impl PeopleParams {
     /// The game's people.
     pub fn game() -> PeopleParams {
-        PeopleParams { enabled: true, shelves_go: true, ..PeopleParams::default() }
+        PeopleParams { enabled: true, shelves_go: true, far_cost: true, ..PeopleParams::default() }
     }
 }
 
@@ -189,12 +165,7 @@ pub struct Founding {
     pub saving: f64,
 }
 
-// ---------------------------------------------------------------- natural increase
-
-/// Births less deaths from income alone: zero at `y_still`, rising toward `growth_top`.
-pub fn income_term(pp: &PeopleParams, y: f64) -> f64 {
-    pp.growth_top * (1.0 - (pp.y_still / y.max(1e-3)).powf(pp.ease))
-}
+// ---------------------------------------------------------------- deaths and sailings
 
 /// What the town itself costs in lives: the share of people on town ground, times
 /// how great the town is.
@@ -210,60 +181,38 @@ pub fn dearth_depth(pp: &PeopleParams, food_min: f64) -> f64 {
     ((pp.dearth_from - food_min) / (pp.dearth_from - pp.dearth_full).max(1e-9)).clamp(0.0, 1.0)
 }
 
-/// The least a town's rate of increase can be in one year, deaths and sailings
-/// together, however the numbers are set. The game's numbers stop at -0.08.
-const WORST_YEAR: f64 = -0.5;
+/// How far drains and clean water have come at `y` baskets a head, 0 to 1:
+/// what they take off crowding's toll (`ages::year`).
+pub fn drains(pp: &PeopleParams, y: f64) -> f64 {
+    ((y - pp.clean_from) / pp.clean_span.max(1e-9)).clamp(0.0, 1.0)
+}
 
-/// Births less deaths never fall below this (those who sail are counted
-/// besides). A guard: in no town of the sweeps does the rate come near it. A
-/// setting, `growth_floor`, until stage 5 of the pass over the rules
-/// (docs/probes/sens-people.md: at -0.03 and -0.12 every fact of every island
-/// is as it was).
-pub const GROWTH_FLOOR: f64 = -0.06;
-
-/// The year's rate of increase for every town, in place of the port's capped rule.
-/// Emigrants' cash is moved here; the caller applies the rate to `st.pop`.
+/// The year's sailings and settlers, before the rows make the year's births
+/// and deaths (`ages::year`): those a dearth drives to the nearest port take
+/// ship, with their cash for the passage, and the settlers come
+/// (`immigration::year`). Each town's rate is what they take away or bring.
+/// Each town's share of free land is reckoned here too (`frontier::year`),
+/// which its births read.
 pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec<Event>) -> Vec<f64> {
     let pp = &P.people;
     let T = st.T_max;
     let mut g = vec![0.0; T];
     // the port a town's emigrants sail from: the nearest town on the coast
     let ports: Vec<usize> = (0..T).filter(|&t| st.town_active[t] && st.world.coast[st.town_node[t]]).collect();
-    st.pp_income_term = vec![0.0; T];
     // who sailed this year: from each town, and through each port
     let (mut left, mut sailed) = (vec![0.0; T], vec![0.0; T]);
-    // played (docs/rules/births.md): the rows make the year's births and deaths, so no
-    // rate is reckoned here, and the transition's slow measure is neither moved nor read
-    let played = crate::ages::played(P);
-    // transition (docs/rules/transition.md): each town's share of its income term kept
-    // and how far its drains have come, None while the rule is off
-    let fs = if played { None } else { crate::transition::year(st, P, y, year) };
-    // frontier (docs/rules/frontier.md): each town's share of free land within its reach, None while off
-    let free = crate::frontier::year(st, P);
+    // frontier (docs/rules/frontier.md): each town's share of free land, which lifts its births
+    crate::frontier::year(st, P);
     for t in 0..T {
         if !st.town_active[t] {
             continue;
         }
-        let inc = match &free {
-            Some(f) => income_term(pp, y[t]) * crate::frontier::lift(P, f[t]),
-            None => income_term(pp, y[t]),
-        };
         let depth = dearth_depth(pp, st.food_min_acc[t]);
-        // whatever the numbers are set to, no town loses more than half its people in a
-        // year (a town with nobody in it is not something the markets can price)
-        // (played: no rate, so the sailings below stop only at half the people)
-        let mut rate = if played {
-            0.0
-        } else if let Some(fs) = &fs {
-            let (f, s) = fs[t];
-            (inc * f - crowding_term(pp, st.urban_pop[t], st.pop[t]) * (1.0 - s) - pp.dearth * depth).max(GROWTH_FLOOR).max(WORST_YEAR)
-        } else {
-            (inc - crowding_term(pp, st.urban_pop[t], st.pop[t]) - pp.dearth * depth).max(GROWTH_FLOOR).max(WORST_YEAR)
-        };
+        let mut rate = 0.0;
         if depth > 0.0 && pp.emigration > 0.0 {
             let port = ports.iter().copied().filter(|&j| st.town_cost[(t, j)].is_finite()).min_by(|&a, &b| st.town_cost[(t, a)].total_cmp(&st.town_cost[(t, b)]));
             if let Some(j) = port {
-                let share = (pp.emigration * depth).min(rate - WORST_YEAR);
+                let share = pp.emigration * depth;
                 // the passage: what they had goes to the port's merchants
                 let fare = st.hh_cash[t].max(0.0) * share;
                 st.hh_cash[t] -= fare;
@@ -275,7 +224,6 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
             }
         }
         g[t] = rate;
-        st.pp_income_term[t] = inc;
     }
     // immigration (docs/rules/immigration.md): settlers by ship to the ports, added to their rates
     crate::immigration::year(st, P, y, year, &mut g, events);
@@ -590,8 +538,12 @@ pub fn open_town(st: &mut State, C: &Content, P: &Params, cell: usize, donor: us
     }
     st.tools_mult[n] = st.tools_mult[donor];
     st.imp_pc[n] = st.imp_pc[donor];
-    // transition (docs/rules/transition.md): and its donor's measure of how well townsfolk live
-    crate::transition::open_town(st, P, n, donor);
+    // and the living its young grew up in, which its cohorts' schooling is bought with and
+    // their births are read against: else it climbs from nought a tenth a year, and its
+    // young are schooled as if poor and have births at their most (docs/rules/births.md)
+    if donor < st.ages.ybar.len() && n < st.ages.ybar.len() {
+        st.ages.ybar[n] = st.ages.ybar[donor];
+    }
     n
 }
 
@@ -759,12 +711,8 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                 if frac <= 0.0 {
                     continue;
                 }
+                // (the rows move below, and the people are written from them)
                 let people = pop[i] * frac;
-                // (played: the rows move below, and the people are written from them)
-                if !crate::ages::played(P) {
-                    st.pop[i] -= people;
-                    st.pop[j] += people;
-                }
                 came[j] += people;
                 earned[j] += people * wage[i];
                 for (v, was) in [(&mut st.hh_cash, &hh), (&mut st.lord_cash, &lord)] {
@@ -803,10 +751,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                 }
             }
         }
-        // transition (docs/rules/transition.md): the newcomers bring their towns' measure
-        // of how well townsfolk live, as they bring their cash
-        crate::transition::move_with_cells(st, P, &pop, &share);
-        // ages (docs/rules/ages.md): and their ages and schooling (nothing while it is off)
+        // ages (docs/rules/ages.md): the newcomers bring their ages and schooling
         crate::ages::move_with_cells(st, P, &pop, &share);
         crate::ages::write_pop(st, P);
         // the town's wage starts the year as the average of what its old hands and its

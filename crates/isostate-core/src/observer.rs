@@ -179,12 +179,16 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     // care (docs/rules/care.md): its hands, its part of the spending and its price
     // (before the ages, too)
     crate::care::add_series(&mut reg, C, P, n_months);
-    // ages (docs/rules/ages.md): the people's ages, reckoned beneath the played totals
+    // ages (docs/rules/ages.md): the people's ages, kept by town and age
     crate::ages::add_series(&mut reg, P, n_months);
     // state (docs/rules/state.md): the rate on pay, and what the treasury pays out
     crate::purse::add_series(&mut reg, P, n_months);
-    // who works (docs/rules/who-works.md): the share in work, all and by age, from 1901
+    // who works (docs/rules/who-works.md): the share in work, all and by age
     crate::who_works::add_series(&mut reg, P, n_months);
+    // the far cost (docs/rules/far-cost.md): the land's hands far from their market
+    crate::far::add_series(&mut reg, P, n_months);
+    // births (docs/rules/births.md): the women's living over their upbringing, last
+    crate::ages::births::add_series(&mut reg, P, n_months);
     st.series = reg;
     st.obs = ObserverState::default();
     st.obs.crossings = crate::tree::crossings(C, &groups, CROSSINGS);
@@ -298,6 +302,8 @@ pub fn record_month(st: &mut State, C: &Content, P: &Params, t: usize) {
     crate::purse::record_month(st, P, &mut s, t, gdp);
     // who works (docs/rules/who-works.md): nought until it acts
     crate::who_works::record_month(st, P, &mut s, t);
+    // the far cost (docs/rules/far-cost.md): nothing while it is off
+    crate::far::record_month(st, P, &mut s, t);
     // the lorry (docs/rules/lorry.md): nought until it is found
     crate::lorry::record_month(st, P, &mut s, t);
     // care (docs/rules/care.md): its hands, its part of the spending and its price

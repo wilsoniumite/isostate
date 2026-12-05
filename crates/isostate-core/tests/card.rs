@@ -58,7 +58,7 @@ fn the_cards_facts_are_what_they_say() {
                 b.town_months += 1;
                 b.wild += (st.wage[t] > 10.0 * middle) as usize;
                 b.greatest = b.greatest.max(st.wage[t] / middle);
-                b.over_people += (st.month_stats.employment[t] > P.participation * st.pop[t] * (1.0 + 1e-9)) as usize;
+                b.over_people += (st.month_stats.employment[t] > isostate_core::who_works::hands(st, &P, t) * (1.0 + 1e-9)) as usize;
                 if month > 0 && last[t] > 0.0 {
                     b.compared += 1;
                     let r = st.wage[t] / last[t];
@@ -140,7 +140,7 @@ fn the_cards_facts_are_what_they_say() {
                 carters += v("carters") * (v("cart_works") + v("cart_trade")) / bill;
             }
         }
-        let want = carters / (r.params.participation * at("pop", y));
+        let want = carters / at("work_hands", y);
         assert!((between / want - 1.0).abs() < 1e-6, "{y}: {between} against {want}");
     }
     // the weight carried times its path cost, at the freight, is about what the carting cost less
@@ -175,6 +175,54 @@ fn the_cards_facts_are_what_they_say() {
     let gap = get("grain_price_gap_1760_1790");
     assert!(gap > 0.0 && gap < 1.0, "grain's price between towns {gap}");
     assert!(get("town_price_index_vs_city_least_1750_1790") > 0.1 && get("town_price_index_vs_city_greatest_1750_1790") < 10.0);
+    // a good that is not carted between towns counts at a town's own price only where somebody
+    // there makes it; where nobody does, its quote is no price paid (building work in a hamlet,
+    // traced by examples/births_faults.rs) and the good is read at the city's. Read again with
+    // the good of the most weight in the basket that works make (this island has no tree, so no
+    // building work), marked not carted: with the year's works making it taken out of the record in every
+    // town but the city, a thousand times its price in those towns reads as no change at all;
+    // with the works left in, the same quote is paid and the dearest town reads far over its city
+    {
+        let (T2, G2, N2) = (r.rec.T, r.content.G, r.rec.N);
+        let basket = &r.state.cpi_basket;
+        let gr = (0..G2).filter(|&g| r.content.method_out.contains(&g)).max_by(|&i, &j| basket[i].total_cmp(&basket[j])).unwrap();
+        println!("the good read: {} ({:.3} of the basket's weight)", r.content.good_name[gr], basket[gr] / basket.iter().sum::<f64>());
+        let catch = r.rec.layer("catch").to_vec();
+        let city = |r: &isostate_core::sim::RunResult, k: usize| {
+            (0..T2).filter(|&t| r.rec.town_active[k * T2 + t] == 1 && r.rec.town_pop[k * T2 + t] > 0.0).max_by(|&i, &j| r.rec.town_pop[k * T2 + i].total_cmp(&r.rec.town_pop[k * T2 + j]))
+        };
+        let read = |r: &isostate_core::sim::RunResult, name: &str| facts::written_facts(r, &facts::annual_means(r)).into_iter().find(|(n, _, _)| n == name).map(|(_, _, v)| v).unwrap();
+        let mut plain = r.clone();
+        plain.content.traded[gr] = false;
+        let makes = |k: usize| (0..T2).filter(|&t| Some(t) != city(&plain, k) && facts::makers(&plain, k)[t * G2 + gr]).count();
+        assert!((0..plain.rec.n_years).any(|k| makes(k) > 0), "some town but the city makes it");
+        // its works in every town but the city, out of the record
+        let mut idle = plain.clone();
+        for k in 0..idle.rec.n_years {
+            let home = city(&idle, k).map(|c| c + 1);
+            let (ids, K) = idle.rec.firm_K[k].clone();
+            let kept: Vec<(usize, f32)> = ids.into_iter().zip(K).filter(|&(f, _)| idle.content.method_out[idle.state.f_method[f]] != gr || Some(catch[k * N2 + idle.state.f_cell[f]] as usize) == home).collect();
+            idle.rec.firm_K[k] = (kept.iter().map(|p| p.0).collect(), kept.iter().map(|p| p.1).collect());
+        }
+        let dearer = |r: &isostate_core::sim::RunResult| {
+            let mut r = r.clone();
+            for k in 0..r.rec.n_years {
+                let home = city(&r, k);
+                for t in (0..T2).filter(|&t| Some(t) != home) {
+                    r.rec.town_price[(k * T2 + t) * G2 + gr] *= 1000.0;
+                }
+            }
+            r
+        };
+        for name in ["town_price_index_vs_city_greatest_1750_1790", "town_price_index_vs_city_least_1750_1790"] {
+            let (dear, without) = (read(&dearer(&idle), name), read(&idle, name));
+            assert_eq!(dear, without, "{name}: a quote where nobody makes the good is not paid");
+            assert!(dear > 0.1 && dear < 10.0, "{name} {dear}");
+        }
+        let paid = read(&dearer(&plain), "town_price_index_vs_city_greatest_1750_1790");
+        eprintln!("a thousand times its price where its works work: the dearest town at {paid:.2} times its city");
+        assert!(paid > 10.0, "a quote where somebody makes the good is paid: {paid}");
+    }
 
     // closures by age: every works that closed from 1750 on closed at some age, and the works-years
     // at risk are every year a works stood from 1750 on
@@ -250,7 +298,7 @@ fn each_town_month_count_counts_its_own_case() {
         facts::gather_month(&mut g, &s, month);
     }
     let before = g.months.clone();
-    let participation = s.params.participation;
+    let busy_hands = |st: &isostate_core::State, t: usize| isostate_core::who_works::hands(st, &s.params, t);
     let st = &mut s.st;
     let mut act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.pop[t] > 0.0).collect();
     act.sort_by(|&a, &b| st.wage[a].total_cmp(&st.wage[b]));
@@ -258,7 +306,7 @@ fn each_town_month_count_counts_its_own_case() {
     let (top, busy, flip, hungry) = (act[act.len() - 1], act[0], act[1], act[2]);
     let middle = st.wage[act[act.len() / 2]];
     st.wage[top] = 11.0 * middle;
-    st.month_stats.employment[busy] = 1.1 * participation * st.pop[busy];
+    st.month_stats.employment[busy] = 1.1 * busy_hands(st, busy);
     st.food_ratio[hungry] = 0.5;
     g.months.took_cells = vec![false; st.T_max];
     g.months.took_cells[hungry] = true;

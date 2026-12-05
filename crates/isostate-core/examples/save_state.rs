@@ -315,7 +315,7 @@ bin_struct!(Founding { town, year, kind, port, rail, cells, people, saving });
 bin_struct!(Working { cell, sector, opened, left, hands, out, heap, surface, royalty, cells });
 bin_struct!(ProjectSnap { a, b, done });
 bin_struct!(TownBytes { version });
-bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands });
+bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands, town_births, town_rent, town_y_raised });
 bin_struct!(Change { at, tenant, year, face, floor });
 
 /// The series: names, labels and every month so far. The index by name is a
@@ -492,8 +492,6 @@ macro_rules! state_parts {
 
                 // the hand's ledger (docs/designs/sandbox.md): carried across as the roads are
                 by_hand: Default::default(),
-                // transition (docs/rules/transition.md): carried across as the roads are
-                transition: Default::default(),
                 // owners (docs/rules/owners.md): carried across as the roads are
                 owners: Default::default(),
                 // tasks (docs/rules/tasks.md): carried across as the roads are
@@ -598,7 +596,7 @@ state_parts! {
     harvest_past: "harvest", harvest_dearth_year: "harvest", harvest_rent_gap: "harvest", harvest_rent_gap_year: "harvest",
     chron: "chronicle", works_added: "works", works_lease: "works", works_hands: "works", works_floor: "works", cell_floor: "cells", rw: "railways",
     cart_bill: "carting", carters: "carting", cart_months: "carting", cart_years: "carting",
-    pp_growth: "people", pp_income_term: "people", pp_emigrants: "people", pp_foundings: "people", pp_gave: "people", pp_dcatch_was: "people",
+    pp_growth: "people", pp_emigrants: "people", pp_foundings: "people", pp_gave: "people", pp_dcatch_was: "people",
     pp_moved: "people", pp_took: "people", pp_found_next: "people", pp_found_name: "people",
     town_built: "towns_kept", town_room: "towns_kept", town_ground: "towns_kept", town_peak: "towns_kept", town_low_years: "towns_kept",
     town_ground_rent: "towns_kept", town_hands_acc: "towns_kept",
@@ -651,7 +649,6 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.longrun = carry.longrun.clone();
 
     st.by_hand = carry.by_hand.clone();
-    st.transition = carry.transition.clone();
     st.owners = carry.owners.clone();
     st.tasks = carry.tasks.clone();
     st.xs = carry.xs.clone();

@@ -192,7 +192,6 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
         "money" => to_json(&P.money),
         "longrun" => to_json(&P.longrun),
         "gauges" => to_json(&P.gauges),
-        "transition" => to_json(&P.transition),
         "owners" => to_json(&P.owners),
         "tasks" => to_json(&P.tasks),
         "woods" => to_json(&P.woods),
@@ -217,7 +216,6 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
         "courses" => to_json(&P.courses),
         "abroad" => to_json(&P.abroad),
         "carriage" => to_json(&P.carriage),
-        "ways" => to_json(&P.ways),
         _ => None,
     }
 }

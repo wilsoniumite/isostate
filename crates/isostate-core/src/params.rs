@@ -122,7 +122,6 @@ pub struct Params {
     pub F_max: usize,
     pub warmup_years: i64,
     // people
-    pub participation: f64,
     pub growth_slope: f64,
     pub growth_base: f64,
     pub growth_cap: f64,
@@ -347,11 +346,6 @@ pub struct Params {
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
-    /// Fewer children as a town's own people live better, and less crowding
-    /// once drains come with income (see
-    /// docs/rules/transition.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub transition: crate::transition::TransitionParams,
     /// Whoever put money into a works holds a share of it and is paid by it:
     /// the landlords as well as the households (see
     /// docs/rules/owners.md).
@@ -393,9 +387,9 @@ pub struct Params {
     /// (see docs/rules/city.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub city: crate::city::CityParams,
-    /// The people's ages, reckoned beneath the totals the island plays, with
-    /// schooling carried by cohort (it only watches; see
-    /// docs/rules/ages.md).
+    /// The people's ages: the hazards of a bare living and how far food lowers
+    /// them, read where the people are kept by town and age (see
+    /// docs/rules/ages.md and docs/rules/played.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub ages: crate::ages::AgesParams,
     /// The state's purse: a treasury that balances by rule, a rate on pay,
@@ -409,8 +403,8 @@ pub struct Params {
     /// see docs/rules/traffic.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub traffic: crate::traffic::TrafficParams,
-    /// Who works, by age: from 1901 school, the university and the pension take
-    /// hands out of work, where the port's hands are half the people
+    /// Who works, by age: school, the university and the pension take hands
+    /// out of work, counted on the people kept by age from the first month
     /// (see docs/rules/who-works.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub who_works: crate::who_works::WhoWorksParams,
@@ -472,10 +466,6 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
-    /// The ways as data, the stages of One cost of ground, each off until its
-    /// planned move (see docs/rules/courses.md, "The true line").
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub ways: crate::courses::WaysParams,
 }
 
 const FAMILY_BONUS: f64 = 0.08;
@@ -565,7 +555,6 @@ pub fn default_params() -> Params {
         F_max: 60_000,
         warmup_years: 10,
         // people
-        participation: 0.5,
         growth_slope: 0.03,
         growth_base: -0.004,
         growth_cap: 0.011,
@@ -698,7 +687,6 @@ pub fn default_params() -> Params {
         hands: crate::hands::HandsParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
-        transition: crate::transition::TransitionParams::game(),
         owners: crate::owners::OwnersParams::game(),
         tasks: crate::tasks::TasksParams::game(),
         woods: crate::woods::WoodsParams::game(),
@@ -724,7 +712,6 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
-        ways: crate::courses::WaysParams::default(),
     }
 }
 
@@ -807,7 +794,8 @@ fn merge_json(base: &mut serde_json::Value, over: &serde_json::Value) {
 /// (`docs/designs/rules-pass.md`, section 4.5) made sixteen numbers that the
 /// sweeps found to move nothing into constants of their modules, with the
 /// values they had, and folded two pairs of settings that were one number
-/// under two names. A file or a `--set` that still names one is refused with
+/// under two names. Two more went with the rule they served
+/// (`people.growth_floor`, `people.ease`). A file or a `--set` that still names one is refused with
 /// this, rather than as a name nobody has heard of.
 pub const RETIRED: &[(&str, &str)] = &[
     ("railways.max_projects", "it is the constant railways::MAX_PROJECTS, 40 lines building at once"),
@@ -827,7 +815,8 @@ pub const RETIRED: &[(&str, &str)] = &[
         "it is restated as mines.open_at, the royalty in the town's wages a month that a site must promise to be opened, 10 (which was sink over payback, 40 over 4; for payback p, set mines.open_at to the sink over p)",
     ),
     ("mines.cell_limit", "it is the constant mines::CELL_LIMIT, half a cell"),
-    ("people.growth_floor", "it is the constant peopling::GROWTH_FLOOR, -0.06 a year"),
+    ("people.growth_floor", "it went with the yearly rate of increase it bounded: the people are kept by age, and births and deaths are counted (docs/rules/people.md)"),
+    ("people.ease", "it went with births compared against a fixed bare living: since 4 December 2026 births compare the young's living now with the living they grew up in, and need no number of their own for it (docs/rules/births.md)"),
     ("towns.decline_years", "it is the constant towns::DECLINE_YEARS, 15 years"),
     ("towns.back_span", "it is the constant towns::BACK_SPAN, 40 years"),
     ("prices.glut_floor", "it is the constant prices::GLUT_FLOOR, nothing: in the worst glut merchants take none of a works' make"),
@@ -841,7 +830,7 @@ pub const RETIRED: &[(&str, &str)] = &[
 pub fn retired(doc: &serde_json::Value) -> Option<String> {
     RETIRED.iter().find_map(|(key, became)| {
         let named = key.split('.').try_fold(doc, |at, part| at.get(part)).is_some();
-        named.then(|| format!("{key} is no longer a setting since stage 5 of the pass over the rules (docs/designs/rules-pass.md, section 4.5): {became}"))
+        named.then(|| format!("{key} is no longer a setting: {became}"))
     })
 }
 

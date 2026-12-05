@@ -223,12 +223,27 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     // game's rules took the new land (docs/rules/land.md, "The switch") seed 7
     // is another island, so the case is played with the land off.
     // (1797 until 3 December 2026, when one plain order of adding moved the island:
-    // a working is being sunk in 1797 again, not in 1796)
-    const END: i64 = 1798;
-    let mut P = params(Rules::Game, 7, 6, END, true);
+    // a working is being sunk in 1797 again, not in 1796; 1798 until 4 December 2026,
+    // when the people came to be kept by age and no working was begun in 1797.) Since
+    // then the year is found, not written: the first year from 1790 that ends with a
+    // working begun the year before, found by a first run and then played to.
+    let mut P = params(Rules::Game, 7, 6, 1820, true);
     P.owners.enabled = false;
     P.tree.stage = 1;
     P.land = Default::default();
+    let END: i64 = {
+        let mut s = sim::start(&P, Rules::Game.content());
+        let mut end = None;
+        while s.year <= s.end_year && end.is_none() {
+            let year = s.year;
+            sim::run_year(&mut s).expect("money is conserved every month");
+            if year >= 1790 && s.st.mine_opened.iter().any(|&y| y as i64 == year - 1) {
+                end = Some(year);
+            }
+        }
+        end.expect("no working was begun on island 7 from 1789 to 1819")
+    };
+    P.end_year = Some(END);
     let r = run(Rules::Game, &P);
     let (st, C) = (&r.state, &r.content);
     assert!(r.params.mines.enabled && r.params.canals.enabled && r.params.canals.wages > 0.3);
@@ -314,7 +329,8 @@ fn the_books_follow_what_a_player_does_between_years() {
     let C = s.content.clone();
     let d = pending(&s.st, 0);
     decide(&mut s.st, &C, &s.params, 0, d[0].id, 0, &mut s.events).unwrap();
-    // (the year it happened in, the works, the family's rents the year before)
+    // (the year it happened in, the works, the family's rents the same year played without
+    // the land bought)
     let mut done: Option<(i64, usize, f64)> = None;
     while s.year <= s.end_year {
         sim::run_year(&mut s).expect("money is conserved every month");
@@ -336,6 +352,9 @@ fn the_books_follow_what_a_player_does_between_years() {
             }
         }
         let Some(f) = founded else { continue };
+        // the same island played on through the year without the land bought, to set beside it
+        let mut without = s.clone();
+        sim::run_year(&mut without).expect("money is conserved every month");
         let mut bought = 0;
         for c in 0..s.st.N {
             if bought < 3 && s.st.catch[c] == seat as i64 && may_buy_land(&s.st, 0, c).is_ok() && buy_land(&mut s.st, &C, &s.params, 0, c).is_ok() {
@@ -343,9 +362,9 @@ fn the_books_follow_what_a_player_does_between_years() {
             }
         }
         assert!(bought > 0, "the player can buy some land around its seat");
-        done = Some((s.year, f, s.st.acct.years.last().unwrap().to_families[0].rents));
+        done = Some((s.year, f, without.st.acct.years.last().unwrap().to_families[0].rents));
     }
-    let (year, f, rents_before) = done.expect("the player could found some works at its seat in twenty years");
+    let (year, f, rents_without) = done.expect("the player could found some works at its seat in twenty years");
     let st = &s.st;
     for y in &st.acct.years {
         assert!(y.balance_goods < 1e-9 && y.balance_income < 1e-9 && y.balance_spending < 1e-9, "{}: {} {} {}", y.year, y.balance_goods, y.balance_income, y.balance_spending);
@@ -354,7 +373,11 @@ fn the_books_follow_what_a_player_does_between_years() {
     assert_eq!(wb.years.first().map(|y| (y.year, y.owner)), Some((year, Some(0))), "it has books from its first year, in the player's name");
     assert!(wb.years.iter().any(|y| y.invest > 0.0), "and they show it being built");
     let k = (year - 1750) as usize;
-    assert!(st.acct.years[k].to_families[0].rents > rents_before, "the land's rent reaches the family in the books");
+    // against the same year without it (until 4 December 2026 against the year before, which
+    // fails where the family's other rents fall, as they did on this island in 1751 once
+    // births answered the living the young grew up in)
+    let rents = st.acct.years[k].to_families[0].rents;
+    assert!(rents > rents_without, "the land's rent reaches the family in the books: {rents} in {year}, {rents_without} without the land");
 }
 
 #[test]
