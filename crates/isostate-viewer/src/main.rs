@@ -18,6 +18,7 @@ mod purse_chart;
 mod boats;
 mod tree_fade;
 mod built;
+mod carried;
 mod carts;
 mod chart;
 mod clock;
@@ -379,6 +380,8 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
 
+  --carry-planets DIR  make the planets a marked version carries into DIR, print each one's
+                       file name, and stop (tools/release.py; docs/RELEASING.md)
   --version            the game's version and the commit it was built from
   --help               this";
 
@@ -1161,6 +1164,19 @@ fn main() {
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
         isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
+    }
+    // a marked version carries the first game's planet beside the program, so that it does not wait
+    if let Some(dir) = carried::folder() {
+        isostate_core::globeland::set_carried_dir(dir);
+    }
+    // the release kit asks for the planets a version carries, and nothing else is done
+    match carried::asked(&command_line()).map(|dir| dir.map(|d| carried::carry(&d))) {
+        Ok(None) => {}
+        Ok(Some(Ok(()))) => std::process::exit(0),
+        Ok(Some(Err(e))) | Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
     }
     // nothing on the command line: the start page, which starts the program again with what is chosen
     match start_page::asked() {
@@ -4136,7 +4152,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--old-land", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
