@@ -537,7 +537,7 @@ fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
     }
     // April 1753: the rest of the year's crop on the whole island is cut by three tenths
     assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::Harvest { town: None, factor: 0.7 })), "{}", a.said);
-    assert!(a.said.starts_with("By hand: the rest of 1753's harvest on the whole island"), "{}", a.said);
+    assert!(a.said.starts_with("By hand: the rest of 1753's harvest in the whole region"), "{}", a.said);
     // and the households' money of the first town doubled
     let town = (0..a.r.n_towns).find(|&t| a.r.town_active[(a.r.filled - 1) * a.r.n_towns + t] != 0).unwrap();
     assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::Money { purse: isostate_core::edits::Purse::Households, town: Some(town), factor: 2.0 })));
@@ -883,11 +883,11 @@ fn the_card_says_what_could_not_be_brought_back() {
     assert_eq!(crate::game::resumed_note(&back(0, false)), None);
     assert_eq!(
         crate::game::resumed_note(&back(0, true)).unwrap(),
-        "The island's rules have changed since this game was saved, so the years have played out a little differently."
+        "The rules have changed since this game was saved, so the years have played out a little differently."
     );
     assert_eq!(
         crate::game::resumed_note(&back(3, true)).unwrap(),
-        "The island's rules have changed since this game was saved. Three of your 41 orders could not be given again, so some things stand differently. The save as it was is kept."
+        "The rules have changed since this game was saved. Three of your 41 orders could not be given again, so some things stand differently. The save as it was is kept."
     );
     assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 1, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" Your one order could not"));
     assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 4, drifted: true, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" All four of your orders could not"));
@@ -898,19 +898,19 @@ fn the_card_says_what_could_not_be_brought_back() {
     );
     // what New game leaves behind: a game with orders in it, set aside; one without, nothing
     assert_eq!(crate::game::new_game_hint(1750, true), "A new game begins again in 1750 and leaves this one saved beside it.");
-    assert_eq!(crate::game::new_game_hint(1750, false), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same island makes it again.");
+    assert_eq!(crate::game::new_game_hint(1750, false), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.");
     let both = crate::game::resumed_note(&Resumed { passed_over: 2, ..back(0, true) }).unwrap();
-    assert!(both.starts_with("The last save could not be read, so this is an earlier one, from 1779. The island's rules have changed"), "{both}");
+    assert!(both.starts_with("The last save could not be read, so this is an earlier one, from 1779. The rules have changed"), "{both}");
     // a sandbox's short card: where the session was left and what was done by hand in it, and what Begin again leaves
     let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, refused: 0, drifted: false, passed_over: 0, by_hand, landfall: false, switches: Default::default(), island: Default::default() };
     assert_eq!(crate::game::session_left_words(&session(2, 2), false), "As you left it in March 1791, with two edits by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 1), false), "As you left it in January 1791, with one edit by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 0), false), "As you left it in January 1791, with nothing done by hand.");
     assert_eq!(crate::game::session_left_words(&session(5, 23), false), "As you left it in June 1791, with 23 edits by hand.");
-    assert_eq!(crate::game::begin_again_hint(7, 1750, true), "Begin again makes island 7 anew in 1750 and keeps this session beside it.");
+    assert_eq!(crate::game::begin_again_hint(7, 1750, true), "Begin again starts planet 7 anew in 1750 and keeps this session beside it.");
     assert_eq!(
         crate::game::begin_again_hint(7, 1750, false),
-        "Begin again makes island 7 anew in 1750. Nothing was done by hand in this session, so it is not kept beside the new one: the same island makes it again."
+        "Begin again starts planet 7 anew in 1750. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again."
     );
 }
 

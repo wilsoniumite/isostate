@@ -300,10 +300,10 @@ pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
 /// Whether a university may be founded in town `t`, or why not.
 pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the island's rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.university is off)".into());
     }
     if !(t < st.T_max && st.town_active[t]) {
-        return Err(format!("there is no town {t} standing on the island"));
+        return Err(format!("there is no town {t} standing in the region"));
     }
     if st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("{} has a university already", st.town_name[t]));
@@ -314,7 +314,7 @@ pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
 /// Whether town `t` has a university to close, or why not.
 pub fn may_close(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the island's rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.university is off)".into());
     }
     if t >= st.T_max || !st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("there is no university open in {}", st.town_name.get(t).map_or("that town", |s| s.as_str())));

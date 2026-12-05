@@ -355,7 +355,7 @@ fn made_here_shares_a_crop_by_its_ground_and_takes_a_pit_as_it_is() {
     // a good nobody made says so, and a run without books says that
     let mut none = strip_years(2);
     none.holds.made.iter_mut().for_each(|v| *v = 0.0);
-    assert_eq!(wash_year(&none, 1, Overlay::Made, 0, None).legend.note, "Nobody made any grain on the island in 1751.");
+    assert_eq!(wash_year(&none, 1, Overlay::Made, 0, None).legend.note, "Nobody made any grain in the region in 1751.");
     assert!(wash_year(&strip(), 0, Overlay::Made, 0, None).legend.note.starts_with("This record does not keep what each town makes"));
 }
 
@@ -372,8 +372,8 @@ fn the_deposits_show_what_is_left_and_rule_round_what_was_worked() {
     assert!(w.lines);
     assert_eq!((tint(&w, 1)[3], tint(&w, 2)[3]), (2, 1));
     assert_eq!(w.legend.low, "none");
-    assert!(w.legend.note.ends_with("Of the coal the island began with, 58% is left."), "{}", w.legend.note);
-    assert_eq!(said(&r, 1, 1, Overlay::Deposits, 0, None).unwrap(), "Coal: 0.50 now, of 1.00 when the island was made; it has been worked.");
+    assert!(w.legend.note.ends_with("Of the coal the region began with, 58% is left."), "{}", w.legend.note);
+    assert_eq!(said(&r, 1, 1, Overlay::Deposits, 0, None).unwrap(), "Coal: 0.50 now, of 1.00 when the game began; it has been worked.");
     // the whole run's high end is the first year's, before any was worked
     assert!((Scaling::reckon(&r, 1, Overlay::Deposits, 0, Range::Whole).ends.unwrap().hi - year_ends(&r, 0, Overlay::Deposits, 0).unwrap().hi).abs() < 1e-6);
     // a kind of ground the run does not hold says so

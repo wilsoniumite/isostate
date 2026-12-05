@@ -164,7 +164,7 @@ fn a_pin_is_refused_for_no_such_idea_one_known_or_found_and_a_year_gone() {
     let C = Rules::Game.content();
     let refused = |list: &[Dated]| edits::play(&P, C.clone(), list).map(|_| ()).unwrap_err();
     assert!(refused(&[pin("no_such_idea", 1760, PinWhen::In)]).contains("there is no idea called"));
-    assert!(refused(&[pin("smithy", 1760, PinWhen::In)]).contains("known before the island's history began"));
+    assert!(refused(&[pin("smithy", 1760, PinWhen::In)]).contains("known before the region's history began"));
     let late = Dated { before: (1770, 1), edit: Edit::Pin { idea: "coke_furnace".into(), year: 1765, when: PinWhen::In } };
     assert!(refused(&[late]).contains("cannot be found in 1765"));
     let twice = [pin("coke_furnace", 1760, PinWhen::In), Dated { before: (1765, 1), edit: Edit::Pin { idea: "coke_furnace".into(), year: 1770, when: PinWhen::In } }];

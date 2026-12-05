@@ -383,8 +383,8 @@ pub fn globe_tip(p: &isostate_core::globeland::Place) -> crate::tips::Tip {
     let g = crate::words::glossary();
     let (ns, ew) = (if p.lat_deg < 0.0 { "S" } else { "N" }, if p.lon_deg < 0.0 { "W" } else { "E" });
     let at = format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}", p.lat_deg.abs(), p.lon_deg.abs());
-    let says = format!("A piece of a planet of {} km radius. The edge of the map is the frontier.", p.radius_km.round());
-    crate::tips::Tip::new("Piece of a globe", crate::tips::TipBody { term: "Piece of a globe".to_string(), value: Some(at), says: g.pieces(&says, None), ..default() })
+    let says = format!("A piece of a planet of {} km radius, 168 km by 240 km. The edge of the region is the frontier.", p.radius_km.round());
+    crate::tips::Tip::new("Region", crate::tips::TipBody { term: "Region".to_string(), value: Some(at), says: g.pieces(&says, Some("region")), ..default() })
 }
 
 /// A list that scrolls inside the card `card`, which must carry a
@@ -848,14 +848,14 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                         "The tray under the clock holds the hand's tools. Take one (Money, People, Harvest),",
                         "choose from its chips, then click the map: a town, or anywhere in its district.",
                         "Escape puts the tool down. Run on plays 1, 10 or 25 years and stops in January.",
-                        "Take back the last edit, beside Run on, puts the island back as it stood before it.",
+                        "Take back the last edit, beside Run on, puts the region back as it stood before it.",
                     ] {
                         c.spawn(text(f, line, 14.5, MUTED));
                     }
                     c.spawn(Node { height: Val::Px(4.0), ..default() });
                 }
                 let keys: &[(&str, &str)] = &[
-                    ("Drag", "move across the island"),
+                    ("Drag", "move across the map"),
                     ("Right-drag", "turn and tilt the view"),
                     ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
                     ("W A S D", "walk the view, Q and E to turn"),
@@ -1605,9 +1605,9 @@ fn topbar_text(
     }
 }
 
-/// The name on a sandbox's card: "Island 7".
+/// The name on a sandbox's card: "Planet 7", the number that makes its planet.
 pub fn island_name(seed: u64) -> String {
-    format!("Island {seed}")
+    format!("Planet {seed}")
 }
 
 /// How large the island's number is written on the crest, which is 32 pixels
@@ -2060,8 +2060,8 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     let year = r.y0 + k as i32;
     let span = by_month.map(|m| MonthSpan::of(r, m));
     match &span {
-        Some(sp) => p.spawn(text(f, &format!("The island as a whole, month by month over five years. The marker and the figures are {}.", sp.marked()), 13.0, MUTED)),
-        None => p.spawn(text(f, &format!("The island as a whole, year by year. The marker and the figures are {year}."), 13.0, MUTED)),
+        Some(sp) => p.spawn(text(f, &format!("The region as a whole, month by month over five years. The marker and the figures are {}.", sp.marked()), 13.0, MUTED)),
+        None => p.spawn(text(f, &format!("The region as a whole, year by year. The marker and the figures are {year}."), 13.0, MUTED)),
     };
     let acc = accent.to_srgba().to_u8_array();
     let pct = |v: f32| format!("{:.0}%", v * 100.0);
@@ -2079,7 +2079,7 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         ("rail_km", "Railway", &km, &short_count),
         ("firms", "Works and shops", &people, &short_count),
         // (the island's money: a rule of money set by hand shows here first, docs/designs/sandbox.md 6.6)
-        ("money", "The island's money", &pounds, &pounds),
+        ("money", "The region's money", &pounds, &pounds),
     ];
     // what a wage buys is the linked wage over its 1750 figure (the chained one in a run without
     // it); a run with neither (an older record, or `linked.enabled` and `engel.enabled` both off) keeps the fixed
@@ -2195,7 +2195,7 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     // three halves, chosen by a chip: the goods, the island as a whole, or its work; and the
     // first two either by the year or by the month (the Work half's figures are whole years')
     p.spawn(Node { column_gap: Val::Px(5.0), margin: UiRect::bottom(Val::Px(2.0)), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-        for (label, s) in [("Goods", MarketsShow::Prices), ("The island", MarketsShow::Island), ("Work", MarketsShow::Work)] {
+        for (label, s) in [("Goods", MarketsShow::Prices), ("The region", MarketsShow::Island), ("Work", MarketsShow::Work)] {
             family::chip_button(row, f, label, s == show, accent, MarketsChip(s));
         }
         row.spawn(Node { flex_grow: 1.0, ..default() });

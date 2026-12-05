@@ -661,17 +661,17 @@ fn take_place(o: &Opening, seed: u64, families: usize) -> Result<(Option<Saver>,
             match claim(path.clone()) {
                 Ok(saver) => {
                     eprintln!(
-                        "started with {by}, so this is a trial and not the island's own game: it is kept apart, in {} (--load FILE goes on with it, --save FILE keeps it elsewhere)",
+                        "started with {by}, so this is a trial and not the planet's own game: it is kept apart, in {} (--load FILE goes on with it, --save FILE keeps it elsewhere)",
                         path.display()
                     );
                     Ok((Some(saver), None))
                 }
                 Err(saves::Held::ByAnother) => {
-                    eprintln!("started with {by}, so this is a trial and not the island's own game: another copy of the game is keeping a trial in {}, so this one is not kept (--save FILE keeps it)", path.display());
+                    eprintln!("started with {by}, so this is a trial and not the planet's own game: another copy of the game is keeping a trial in {}, so this one is not kept (--save FILE keeps it)", path.display());
                     Ok((None, None))
                 }
                 Err(saves::Held::Unwritable(why)) => {
-                    eprintln!("started with {by}, so this is a trial and not the island's own game: it is not kept, because its place cannot be written ({why})");
+                    eprintln!("started with {by}, so this is a trial and not the planet's own game: it is not kept, because its place cannot be written ({why})");
                     Ok((None, None))
                 }
             }
@@ -920,7 +920,7 @@ pub fn order_words(order: &Order, r: &Replay, rep: Option<&FamilyReport>) -> Str
     let town = |t: usize| r.header.towns.get(t).map_or_else(|| format!("town {t}"), |x| x.name.clone());
     let near = |c: usize| {
         let t = r.filled.checked_sub(1).and_then(|k| r.catch.get(k * r.n + c)).and_then(|&t| (t as usize).checked_sub(1));
-        t.map_or_else(|| "the island".to_string(), town)
+        t.map_or_else(|| "the region".to_string(), town)
     };
     match order {
         Order::Found { method, cell } => {
@@ -1029,7 +1029,7 @@ fn edit_words(edit: &isostate_core::edits::Edit, n: &Names) -> String {
             format!("By hand: the {whose} money in {}, times {factor}", place(*t, "every town"))
         }
         Edit::People { town: t, factor } => format!("By hand: {}'s people, times {factor}", town(*t)),
-        Edit::Harvest { town: t, factor } => format!("By hand: the harvest round {}, times {factor}", place(*t, "the whole island")),
+        Edit::Harvest { town: t, factor } => format!("By hand: the harvest round {}, times {factor}", place(*t, "the whole region")),
         Edit::Discover { tech, town: t } => format!("By hand: {tech} found in {}", town(*t)),
         Edit::Rule { name, value } => format!("By hand: the rule {name} set to {value}"),
         Edit::FoundTown { cell } => format!("By hand: a town ordered on square {cell}"),
@@ -1116,7 +1116,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let named = match &o.load {
         Some(file) => {
             let path = std::path::PathBuf::from(file);
-            let save = saves::read(&path).map_err(|e| format!("{e}; name another saved game after --load, or leave --load out to play the island's own"))?;
+            let save = saves::read(&path).map_err(|e| format!("{e}; name another saved game after --load, or leave --load out to play the planet's own"))?;
             Some((save, path))
         }
         None => {
@@ -1152,7 +1152,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let years = (save.year - save.played_under().content().start_year + 1).max(0);
             // (a sandbox's session has a family 0 that nobody plays: it is not named)
             let whose = if o.sandbox { "the session".to_string() } else { format!("the {} family's game", save.family) };
-            eprintln!("going on with {whose} on island {} ({}), saved {} in {}: {}", save.seed, crate::families_words(save.families), save.saved, save.year, file.display());
+            eprintln!("going on with {whose} on planet {} ({}), saved {} in {}: {}", save.seed, crate::families_words(save.families), save.saved, save.year, file.display());
             // (a save from before the game's rules took the new land has no line, and is the old island's)
             eprintln!("  it is on {}, and is played again there", if save.land { "the new land" } else { "the old island" });
             // (its last year is its own, whatever --to says: it was chosen when the game was begun)
@@ -1178,7 +1178,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                 eprintln!("  the save as it was, with every order in it, is not written over: where this game is kept in its place, the file is first set aside whole (.previous.json)");
             }
             if loaded.drifted {
-                eprintln!("  the island does not stand quite as it was saved: the simulation has changed since");
+                eprintln!("  the region does not stand quite as it was saved: the simulation has changed since");
             }
             let reached = match loaded.game.month { 0 => format!("at the end of {}", loaded.game.last_year()), m => format!("{m} months into {}", loaded.game.last_year() + 1) };
             eprintln!("  back {reached} after {:.1}s", t0.elapsed().as_secs_f32());
@@ -1201,7 +1201,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let to = o.to.unwrap_or_else(|| iso::save::content_last_year(rules));
             let switches: String = saves::switch_words(o.switches).iter().map(|w| format!(", {w}")).collect();
             let island = if o.island.plain() { String::new() } else { format!(", {}", o.island.words()) };
-            eprintln!("making island {} with {}{}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.old_land { ", on the old island" } else { "" }, if o.landfall { ", from landfall" } else { "" });
+            eprintln!("a new game on planet {} with {}{}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.old_land { ", on the old island" } else { "" }, if o.landfall { ", from landfall" } else { "" });
             // (a piece of a globe whose planet is not kept yet: about a minute before the window opens)
             if let Some(line) = planet_wait(o) {
                 eprintln!("  {line}");
@@ -1293,7 +1293,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                     if saves::holds_orders(&there) {
                         eprintln!("another session is kept there, which had reached {} with {n} edit{} by hand: it is not written over, but set aside whole as {} (--load FILE goes on with it)", there.year, if n == 1 { "" } else { "s" }, saves::previous(&s.path).display());
                     } else {
-                        eprintln!("another session is kept there, which had reached {}: nothing was done by hand in it, so it is written over, and the same island makes it again", there.year);
+                        eprintln!("another session is kept there, which had reached {}: nothing was done by hand in it, so it is written over, and the same planet makes it again", there.year);
                     }
                 } else if saves::holds_orders(&there) {
                     eprintln!(
@@ -1301,7 +1301,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
                         saves::previous(&s.path).display()
                     );
                 } else {
-                    eprintln!("another game is kept there ({whose}): nobody gave an order in it, so it is written over when this game is first saved, and the same island makes it again");
+                    eprintln!("another game is kept there ({whose}): nobody gave an order in it, so it is written over when this game is first saved, and the same planet makes it again");
                 }
             }
             Ok(_) => {}
@@ -1612,7 +1612,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                     answer.took = t0.elapsed().as_secs_f32() * 1e3;
                     if timing {
                         let now = crate::back::private_bytes().map_or(String::new(), |b| format!("; private bytes {:.0} MB", b as f64 / 1048576.0));
-                        eprintln!("take back: the island put back to {} months into {} in {:.0} ms on the game's thread{now}", answer.months, answer.year + 1, answer.took);
+                        eprintln!("take back: the region put back to {} months into {} in {:.0} ms on the game's thread{now}", answer.months, answer.year + 1, answer.took);
                     }
                     // the save that holds the edit is not written over: the saver looks at what is in
                     // its place again, and sets a save holding orders the game no longer does aside
@@ -1701,7 +1701,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
 fn order_line(game: &Game, order: &Order) -> String {
     let s = &game.sim;
     let town = |t: usize| s.st.town_name.get(t).cloned().unwrap_or_else(|| format!("town {t}"));
-    let near = |c: usize| s.st.catch.get(c).and_then(|&t| (t >= 0).then(|| town(t as usize))).unwrap_or_else(|| "the island".to_string());
+    let near = |c: usize| s.st.catch.get(c).and_then(|&t| (t >= 0).then(|| town(t as usize))).unwrap_or_else(|| "the region".to_string());
     let member = |j: usize| s.st.families.get(PLAYER).and_then(|f| f.members.get(j)).map_or_else(|| "Someone".to_string(), |m| m.first.clone());
     match order {
         Order::Found { method, cell } => {

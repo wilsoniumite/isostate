@@ -406,7 +406,7 @@ fn small_lines(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asse
             chart::spawn_painted(col, f, images, &c, pl, &figure, &figure);
         }
         if !l.ticks.is_empty() {
-            col.spawn(text(f, "A tick in the hand's ink marks a month the hand touched this town or the whole island.", 11.5, MUTED));
+            col.spawn(text(f, "A tick in the hand's ink marks a month the hand touched this town or the whole region.", 11.5, MUTED));
         }
     });
 }

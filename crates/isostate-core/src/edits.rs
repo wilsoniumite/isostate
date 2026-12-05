@@ -334,7 +334,7 @@ pub fn find_pinned(st: &mut State, C: &Content, t: usize, year: i64, events: &mu
         "discovery",
         0.9,
         format!("{label} found in {town}, in the year it was pinned to"),
-        format!("{label} was pinned by hand to {year}, and is found in {town}, the town that handled most of what it is found on. A quarter of the town knows it at once, and it spreads from there along the island's trade as any idea does."),
+        format!("{label} was pinned by hand to {year}, and is found in {town}, the town that handled most of what it is found on. A quarter of the town knows it at once, and it spreads from there along the region's trade as any idea does."),
     );
     ev.town = Some(i);
     ev.cell = Some(st.town_node[i]);
@@ -447,7 +447,7 @@ fn town_ok(sim: &Sim, town: usize) -> Result<(), String> {
     if town < sim.st.T_max && sim.st.town_active[town] {
         Ok(())
     } else {
-        Err(format!("there is no town {town} standing on the island"))
+        Err(format!("there is no town {town} standing in the region"))
     }
 }
 
@@ -591,7 +591,7 @@ fn money(sim: &mut Sim, purse: Purse, town: Option<usize>, factor: f64) -> Resul
     st.by_hand.money += after - before;
     let title = format!("By hand: {} money {place}, {} to {}", purse.whose(), fmt_thousands_f0(before), fmt_thousands_f0(after));
     let text = format!(
-        "The {} money {place} was multiplied by {factor} by hand. The difference, {}, is booked as money made by hand, and the island's money check counts it.",
+        "The {} money {place} was multiplied by {factor} by hand. The difference, {}, is booked as money made by hand, and the region's money check counts it.",
         purse.whose(),
         fmt_thousands_f0(after - before)
     );
@@ -639,7 +639,7 @@ fn harvest(sim: &mut Sim, town: Option<usize>, factor: f64) -> Result<(String, S
     };
     let place = match town {
         Some(t) => format!("round {}", st.town_name[t]),
-        None => "on the whole island".to_string(),
+        None => "in the whole region".to_string(),
     };
     let title = format!("By hand: the rest of {year}'s harvest {place}, {} to {} of an ordinary year", fmt_pct(before, 0), fmt_pct(after, 0));
     let text = format!(
@@ -661,7 +661,7 @@ fn discover(sim: &mut Sim, name: &str, town: usize) -> Result<((String, String, 
     let label = C.tech_label[t].clone();
     let st = &mut sim.st;
     if C.tech_known[t] {
-        return Err(format!("{label} was known before the island's history began"));
+        return Err(format!("{label} was known before the region's history began"));
     }
     if st.tech_year[t] >= 0 {
         let where_ = st.town_name.get(st.tech_town[t].max(0) as usize).cloned().unwrap_or_default();
@@ -673,7 +673,7 @@ fn discover(sim: &mut Sim, name: &str, town: usize) -> Result<((String, String, 
     let place = st.town_name[town].clone();
     let title = format!("By hand: {label} found in {place} in {}", sim.year);
     let text = format!(
-        "{label} was found in {place} by hand, with no inventor named. A quarter of the town knows it at once, and it spreads from there along the island's trade as any idea does."
+        "{label} was found in {place} by hand, with no inventor named. A quarter of the town knows it at once, and it spreads from there along the region's trade as any idea does."
     );
     Ok(((title, text, Some(town)), t))
 }
@@ -690,7 +690,7 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     let found = match idea {
         Idea::Tech(t) => {
             if C.tech_known[t] {
-                return Err(format!("{label} was known before the island's history began"));
+                return Err(format!("{label} was known before the region's history began"));
             }
             st.tech_year[t]
         }
@@ -711,8 +711,8 @@ fn pin(sim: &mut Sim, name: &str, year: i64, when: PinWhen) -> Result<(String, S
     let replaced = st.by_hand.pins.iter().position(|p| p.idea == idea).map(|k| st.by_hand.pins.remove(k));
     st.by_hand.pins.push(Pin { idea, year, when });
     let (title, what) = match when {
-        PinWhen::In => (format!("By hand: {label} pinned to {year}"), format!("{label} was pinned by hand to {year}: the island will not find it before then, and finds it in that year whatever it has made.")),
-        PinWhen::NotBefore => (format!("By hand: {label} held back until {year}"), format!("{label} was held back by hand until {year}: the island will not find it before then, and after it finds it as it would have.")),
+        PinWhen::In => (format!("By hand: {label} pinned to {year}"), format!("{label} was pinned by hand to {year}: the region will not find it before then, and finds it in that year whatever it has made.")),
+        PinWhen::NotBefore => (format!("By hand: {label} held back until {year}"), format!("{label} was held back by hand until {year}: the region will not find it before then, and after it finds it as it would have.")),
     };
     let text = match replaced {
         Some(p) => format!("{what} The pin takes the place of the one given before, to {}.", p.year),
@@ -736,7 +736,7 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
         return Err(format!("the rule {name} sizes the island or is read only as a run begins, and cannot be changed in the middle of one"));
     }
     if SWITCHES.contains(&name) && !SWITCHABLE.contains(&name) {
-        return Err(format!("{name} is a rule's own switch, and it is not among those shown to be safe to throw in a running island (edits::SWITCHABLE)"));
+        return Err(format!("{name} is a rule's own switch, and it is not among those shown to be safe to throw in a running game (edits::SWITCHABLE)"));
     }
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
@@ -769,7 +769,7 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     sim.params = P;
     let title = format!("By hand: the rule {name}, {old} to {new}");
     let text = format!(
-        "The rule {name} was set by hand from {old} to {new}, and the island is run under it from this month on. A saved session keeps the change in its log, and plays it again in the same month."
+        "The rule {name} was set by hand from {old} to {new}, and the region is run under it from this month on. A saved session keeps the change in its log, and plays it again in the same month."
     );
     Ok((title, text, None))
 }
@@ -782,7 +782,7 @@ fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usiz
         return Err("a town can be founded by hand only under the game's rule of people and towns (people.enabled), and it is off".to_string());
     }
     if cell >= st.N {
-        return Err(format!("there is no square {cell} on the island, which has {}", st.N));
+        return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }
     let (x, y) = (cell % st.world.W, cell / st.world.W);
     if !st.world.land[cell] {
@@ -796,7 +796,7 @@ fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usiz
         return Err(format!("the square at {x}, {y} is {}'s market place already", st.town_name[t]));
     }
     if active.len() >= st.T_max {
-        return Err(format!("the island has {} towns, as many as it can hold", st.T_max));
+        return Err(format!("the region has {} towns, as many as it can hold", st.T_max));
     }
     if let Some(c) = st.pp_found_next {
         return Err(format!("a town is already to be founded this year, at {}, {}", c % st.world.W, c / st.world.W));
@@ -860,14 +860,14 @@ fn rename_family(sim: &mut Sim, family: usize, name: &str) -> Result<(String, St
     let name = name_ok(name)?;
     let st = &mut sim.st;
     let Some(f) = st.families.get(family) else {
-        return Err(format!("there is no family {family} on the island"));
+        return Err(format!("there is no family {family} in the region"));
     };
     let old = f.surname.clone();
     if old == name {
         return Err(format!("the {old}s are called that already"));
     }
     if st.families.iter().enumerate().any(|(i, f)| i != family && f.surname.eq_ignore_ascii_case(&name)) {
-        return Err(format!("the {name}s are a family of the island already"));
+        return Err(format!("the {name}s are a family of the region already"));
     }
     st.families[family].surname = name.clone();
     Ok((format!("By hand: the {old} family is now the {name} family"), format!("The {old}s took the name {name} by hand. What they own and do is as it was."), None))
@@ -923,7 +923,7 @@ pub fn check(sim: &Sim, edit: &Edit) -> Result<(), String> {
 fn university_town(sim: &Sim, cell: usize) -> Result<usize, String> {
     let st = &sim.st;
     if cell >= st.N {
-        return Err(format!("there is no square {cell} on the island, which has {}", st.N));
+        return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }
     let t = st.catch[cell];
     if t < 0 {
@@ -943,7 +943,7 @@ fn square_at(st: &State, cell: usize) -> String {
 /// families judge a square (`families::buildable`).
 fn hand_square(st: &State, cell: usize) -> Result<usize, String> {
     if cell >= st.N {
-        return Err(format!("there is no square {cell} on the island, which has {}", st.N));
+        return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }
     families::buildable(st, cell).map_err(|why| format!("no works can stand on the square at {}: {}", square_at(st, cell), why.replacen("the cell", "it", 1)))
 }
@@ -1113,7 +1113,7 @@ fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, Str
 fn closable(sim: &Sim, works: usize) -> Result<(), String> {
     let st = &sim.st;
     if works >= st.F_count {
-        return Err(format!("there is no works {works}: the island has had {} works, numbered from 0", fmt_thousands(st.F_count as i64)));
+        return Err(format!("there is no works {works}: the region has had {} works, numbered from 0", fmt_thousands(st.F_count as i64)));
     }
     if !st.f_alive[works] {
         return Err(format!("{} closed already, in {}", st.f_name[works], st.f_died[works]));
@@ -1306,7 +1306,7 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
         };
         st.by_hand.forbidden.remove(k);
         let title = format!("By hand: {label} turned on again in {place}");
-        let text = format!("{label} was turned on again in {place} by hand: new works of it may stand there again, as the island and its families judge them.");
+        let text = format!("{label} was turned on again in {place} by hand: new works of it may stand there again, as the region and its families judge them.");
         Ok(((title, text, Some(t)), m))
     }
 }
@@ -1321,7 +1321,7 @@ fn kind_plan(sim: &Sim, t: usize, good: &str) -> Result<(usize, Vec<usize>, Vec<
     town_ok(sim, t)?;
     let ms: Vec<usize> = (0..C.M).filter(|&m| C.method_out[m] == g).collect();
     if ms.is_empty() {
-        return Err(format!("no works on this island makes {}", C.good_label[g].to_lowercase()));
+        return Err(format!("no works in this region makes {}", C.good_label[g].to_lowercase()));
     }
     let ws = kind_works(st, C, t, g);
     if ws.is_empty() && ms.iter().all(|&m| forbidden(st, t, m)) {
@@ -1430,7 +1430,7 @@ pub fn best_build(sim: &Sim, t: usize, g: usize) -> Result<Offer, String> {
             square_at(st, o.cell),
             fmt_pct(o.ret, 0)
         )),
-        None if why.is_empty() => Err(format!("no works on this island makes {}", C.good_label[g].to_lowercase())),
+        None if why.is_empty() => Err(format!("no works in this region makes {}", C.good_label[g].to_lowercase())),
         None => Err(why.join("; ")),
     }
 }
@@ -1645,7 +1645,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         return Err("a stroke of the brush passes over at least one square".to_string());
     }
     if let Some(&s) = squares.iter().find(|&&s| s >= n) {
-        return Err(format!("there is no square {s} on the island, which has {n}"));
+        return Err(format!("there is no square {s} in the region, which has {n}"));
     }
     if size > BRUSH_MOST {
         return Err(format!("the brush reaches at most {BRUSH_MOST} squares from where it passes, not {size}"));
@@ -1689,9 +1689,9 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         p => format!("The {p} workings that raised it there raise nothing more from those squares; a working left with none stands idle, and the mines' rule gives it up once it has stood idle {idle} years."),
     };
     let follows = if mines_on {
-        "No pit is opened by the hand: the island's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the island's own ground."
+        "No pit is opened by the hand: the region's adventurers find it at the next year's review of the land, and sink a working where one would pay, as they do on the region's own ground."
     } else {
-        "No pit is opened by the hand: from the next year's review of the land it is bid for as the island's own ground of the kind is."
+        "No pit is opened by the hand: from the next year's review of the land it is bid for as the region's own ground of the kind is."
     };
     let (title, text) = match (lay, kind) {
         (true, Ground::Timber) => (
@@ -1705,7 +1705,7 @@ fn ground(sim: &mut Sim, kind: Ground, lay: bool, size: u8, squares: &[usize]) -
         (true, _) => (
             format!("By hand: {label} laid down on {count} {place}"),
             format!(
-                "{} was laid down by hand on {count} {place}, as rich as the island's own best tenth of {label} ({rich:.2} on the fields' scale of 0 to 1) under the brush's middle and half that at its edge, and fresh: nothing has been raised from it. {follows}",
+                "{} was laid down by hand on {count} {place}, as rich as the region's own best tenth of {label} ({rich:.2} on the fields' scale of 0 to 1) under the brush's middle and half that at its edge, and fresh: nothing has been raised from it. {follows}",
                 capital_first(label)
             ),
         ),

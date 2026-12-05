@@ -1497,7 +1497,7 @@ fn main() {
             if !args.island.plain() {
                 switches += &format!(", {}", args.island.words());
             }
-            format!("Island {} with {}{}{}{switches}, {} by {} pixels",args.seed, families_words(args.families), if args.old_land { ", on the old island" } else { "" }, if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
+            format!("Planet {} with {}{}{}{switches}, {} by {} pixels",args.seed, families_words(args.families), if args.old_land { ", on the old island" } else { "" }, if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
         } else {
             format!("{}, {} by {} pixels", args.run, args.size.0, args.size.1)
         };
@@ -1681,9 +1681,9 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
             live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed, n).display()),
             live::Keeping::Nowhere => "not kept, since nobody is at it (a script or pictures)".to_string(),
         };
-        (format!("Island {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
+        (format!("Planet {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
     } else {
-        (format!("Island {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
+        (format!("Planet {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
     };
     let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
     let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
@@ -1746,12 +1746,12 @@ impl Begun {
 
     /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
     fn words(&self) -> String {
-        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "the settled island".to_string() }];
+        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "settled".to_string() }];
         if !self.new_land {
             w.push("the old island".into());
         }
         w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
-        w.push(if self.island.plain() { "the island as it comes".into() } else { self.island.words() });
+        w.push(if self.island.plain() { "the land as it comes".into() } else { self.island.words() });
         if let Some(to) = self.to {
             w.push(format!("played to {to}"));
         }
@@ -4207,7 +4207,7 @@ mod tests {
         assert_eq!(begun(&a2, 39, 4), Some(b));
         // an island as it comes says so, and a sandbox is begun as one
         let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
-        assert_eq!(plain.words(), "the settled island, the island as it comes");
+        assert_eq!(plain.words(), "settled, the land as it comes");
         assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
     }
 

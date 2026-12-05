@@ -226,7 +226,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
 /// so the months still to be played bring in what the hand says.
 pub fn by_hand(st: &mut State, C: &Content, P: &Params, town: Option<usize>, factor: f64) -> Result<(), String> {
     if !P.harvest.enabled {
-        return Err("the island's rules have no weather, so there is no harvest to change by hand".to_string());
+        return Err("the rules have no weather, so there is no harvest to change by hand".to_string());
     }
     if st.harvest_mult.data.is_empty() {
         return Err("no year's weather has been drawn yet, so there is no harvest to change by hand".to_string());

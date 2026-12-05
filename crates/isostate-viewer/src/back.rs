@@ -329,7 +329,7 @@ pub(crate) fn taken_back(
     ui.months += 1;
 
     let date = crate::clock::month_year(crate::clock::date(r.y0, tl.t));
-    let line = format!("Taken back: the island stands as it stood in {date}, before the last edit by hand.");
+    let line = format!("Taken back: the region stands as it stood in {date}, before the last edit by hand.");
     game.note = Some((true, line.clone()));
     let ms = t0.elapsed().as_secs_f32() * 1e3;
     eprintln!(

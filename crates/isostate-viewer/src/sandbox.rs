@@ -106,7 +106,7 @@ impl Tool {
             Tool::Look | Tool::Idea => &[],
             Tool::Money => &[&["Households", "Landlords", "Merchants"], &["This town", "Every town"], &["A tenth more", "Half as much again", "Double", "A tenth less", "Halved"]],
             Tool::People => &[&["A tenth more", "Half as many again", "A tenth fewer", "Halved"]],
-            Tool::Harvest => &[&["This district", "The whole island"], &["A poor year", "A failure", "A bumper year"]],
+            Tool::Harvest => &[&["This district", "The whole region"], &["A poor year", "A failure", "A bumper year"]],
             Tool::Town => &[&["Found a town here"]],
             Tool::Works => &[&["Build a works", "Close a works", "Found a university", "Close a university"]],
             Tool::Ground => &[&crate::ground::KIND_WORDS, &crate::ground::SIZE_WORDS, &["Lay down", "Take away"]],
@@ -489,7 +489,7 @@ impl Sandbox {
             Tool::Money => {
                 let whose = ["households'", "landlords'", "merchants'"][c[0]];
                 if c[1] == 1 {
-                    format!("Click anywhere on the island: the {whose} money in every town is {}.", MONEY_WORDS[c[2]])
+                    format!("Click anywhere in the region: the {whose} money in every town is {}.", MONEY_WORDS[c[2]])
                 } else {
                     format!("Click a town, or anywhere in its district: the {whose} money there is {}.", MONEY_WORDS[c[2]])
                 }
@@ -500,14 +500,14 @@ impl Sandbox {
             }
             Tool::Harvest => {
                 if c[0] == 1 {
-                    format!("Click anywhere on the island: the rest of this year's crop everywhere is {}.", HARVEST_WORDS[c[1]])
+                    format!("Click anywhere in the region: the rest of this year's crop everywhere is {}.", HARVEST_WORDS[c[1]])
                 } else {
                     format!("Click anywhere in a town's district: the rest of this year's crop there is {}.", HARVEST_WORDS[c[1]])
                 }
             }
             Tool::Idea => match (self.idea_label(), &self.ideas) {
                 (Some(label), _) => format!("Click a town, or anywhere in its district: {label} is found there, and spreads from it as any idea does."),
-                (None, Some(list)) if list.is_empty() => "Every method and technique has been found on the island: there is nothing left to find by hand.".to_string(),
+                (None, Some(list)) if list.is_empty() => "Every method and technique has been found in the region: there is nothing left to find by hand.".to_string(),
                 _ => "Choose an idea, then click a town, or anywhere in its district: it is found there, and spreads from it as any idea does.".to_string(),
             },
             Tool::Town => "Click open land in a town's district: a town is founded there at the year's end, if the founding rule allows it there. A stake marks the square until then.".to_string(),

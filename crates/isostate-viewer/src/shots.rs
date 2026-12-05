@@ -268,7 +268,7 @@ pub fn land_views(r: &Replay, g: &crate::world::Ground, cen: &[(f32, f32)], home
     };
     // why a camera found nothing to look at, which the terminal is told: its four pictures are left out
     let mut missing: Vec<(&str, String)> = Vec::new();
-    let mut cams: Vec<(&str, String, (f32, f32), f32, f32)> = vec![("island", "The whole island".into(), island.0, ISLAND_PITCH, island.1)];
+    let mut cams: Vec<(&str, String, (f32, f32), f32, f32)> = vec![("island", "The whole region".into(), island.0, ISLAND_PITCH, island.1)];
     let k = k_of(1800);
     if let Some(at) = best(5, &|c| (r.terrain[c] == 1).then(|| { let s = world::open_shares(r, k, c); s[2].min(s[0] + s[1] + s[3]) })) {
         cams.push(("lowland", "Wooded lowland from 8 km up".into(), at, PLAY_PITCH, 40.0));
@@ -302,7 +302,7 @@ pub fn land_views(r: &Replay, g: &crate::world::Ground, cen: &[(f32, f32)], home
         let (x, z) = cen[r.header.towns[t].node];
         cams.push(("town", format!("The country round {}", r.header.towns[t].name), (x, z + 1.0), PLAY_PITCH, 24.0));
     } else {
-        missing.push(("town", "the island has no town standing at the end".to_string()));
+        missing.push(("town", "the region has no town standing at the end".to_string()));
     }
     // the highest ground, if any of it keeps its snow through the summer
     let top = (0..g.gw * g.gh).max_by(|&a, &b| g.hgt[a].total_cmp(&g.hgt[b])).unwrap_or(0);

@@ -1253,7 +1253,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 let note = if !is_price {
                     "This record does not hold the towns' wages.".to_string()
                 } else if unmade {
-                    format!("No {label} has been made on the island by {when}, so no market has a price for it.")
+                    format!("No {label} has been made in the region by {when}, so no market has a price for it.")
                 } else if r.town_price.is_empty() {
                     "This record does not hold the towns' prices.".to_string()
                 } else {
@@ -1297,7 +1297,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
             };
             let (Some(sc), true) = (scale, m.total > 0.0) else {
                 blank(&mut cells);
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("Nobody made any {label} on the island in {year}.")), soft: 0.06, lines: true };
+                return Wash { under: Vec::new(), cells, legend: none(title, format!("Nobody made any {label} in the region in {year}.")), soft: 0.06, lines: true };
             };
             for c in lands {
                 let v = m.cells[c];
@@ -1309,11 +1309,11 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
             // a good of the works lies on its town's built ground
             let under = if m.from_workings || m.by_land { Vec::new() } else { lie_built(r, &cells, |c| if m.cells[c] > 0.0 { Lie::Built } else { Lie::Land }, Under::Blank) };
             let note = if m.from_workings {
-                format!("What each working raised in the year, at its pit head, in the good's own units. {} made on the island, by {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
+                format!("What each working raised in the year, at its pit head, in the good's own units. {} made in the region, by {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
             } else if m.by_land {
-                format!("What each square grew or felled in the year, in the good's own units: each town's figure shared among the squares of its market by how much of each is given to it and how rich its ground is. {} made on the island.{most}", amount(m.total))
+                format!("What each square grew or felled in the year, in the good's own units: each town's figure shared among the squares of its market by how much of each is given to it and how rich its ground is. {} made in the region.{most}", amount(m.total))
             } else {
-                format!("What each town's works made in the year, in the good's own units, laid over the town's own ground. {} made on the island, in {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
+                format!("What each town's works made in the year, in the good's own units, laid over the town's own ground. {} made in the region, in {making} town{}.{most}", amount(m.total), if making == 1 { "" } else { "s" })
             };
             Wash { under, cells, legend: legend(title, note, &OCHRE, &sc, None), soft: 0.06, lines: true }
         }
@@ -1386,7 +1386,7 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 for c in lands {
                     put(c, rgb(BLANK));
                 }
-                return Wash { under: Vec::new(), cells, legend: none(title, format!("There is no {} anywhere on the island.", kd.label.to_lowercase())), soft: 0.5, lines: false };
+                return Wash { under: Vec::new(), cells, legend: none(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), soft: 0.5, lines: false };
             };
             let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
             for c in lands {
@@ -1404,9 +1404,9 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
                 ("grazing", _) => "How good each square's grazing is, on the scale the ground's richness is kept in, 1 the best there could be.".to_string(),
                 (_, true) => match g.share_left {
                     // GROUND-BRUSH: with the hand's strokes it is no longer only what is left
-                    Some(s) if g.by_hand => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked, with what the hand has laid down or taken away. The squares ruled round in ink have been worked. With the hand's strokes, the ground holds {:.0}% of the {lname} the island began with.", s * 100.0),
-                    Some(s) => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked. The squares ruled round in ink have been worked. Of the {lname} the island began with, {:.0}% is left.", s * 100.0),
-                    None => format!("How rich the {lname} under each square was when the island was made: this record does not keep what has been worked out of it."),
+                    Some(s) if g.by_hand => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked, with what the hand has laid down or taken away. The squares ruled round in ink have been worked. With the hand's strokes, the ground holds {:.0}% of the {lname} the region began with.", s * 100.0),
+                    Some(s) => format!("How rich the {lname} under each square is now: the richness the hands would meet there, which falls as it is worked. The squares ruled round in ink have been worked. Of the {lname} the region began with, {:.0}% is left.", s * 100.0),
+                    None => format!("How rich the {lname} under each square was when the game began: this record does not keep what has been worked out of it."),
                 },
                 _ => String::new(),
             };
@@ -1625,7 +1625,7 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
             };
             let then = month.map_or(String::new(), |m| format!(" in {}", m.label));
             if !made(r, k, good, month) {
-                return Some(format!("Price: no {} has been made on the island yet.", g.label.to_lowercase()));
+                return Some(format!("Price: no {} has been made in the region yet.", g.label.to_lowercase()));
             }
             match town.map(|t| (t, of(t))) {
                 Some((t, Some(p))) => format!("Price: {} for {} at {}{then}, the market this square trades in.", coin(p), g.label.to_lowercase(), town_name(r, t)),
@@ -1678,7 +1678,7 @@ pub fn said(r: &Replay, k: usize, c: usize, kind: Overlay, which: usize, month: 
                 "timber" if g.standing => format!("{name}: {:.2} on the scale of the richest ground.", g.cells[c]),
                 "timber" => format!("{name}: it could carry {:.2}; this record does not keep what stands.", g.cells[c]),
                 _ if g.cells[c] <= 0.0 && first.is_none_or(|f| f <= 0.0) => format!("{name}: none."),
-                _ if g.worked[c] => format!("{name}: {:.2} now, of {:.2} when the island was made; it has been worked.", g.cells[c], first.unwrap_or(0.0)),
+                _ if g.worked[c] => format!("{name}: {:.2} now, of {:.2} when the game began; it has been worked.", g.cells[c], first.unwrap_or(0.0)),
                 _ => format!("{name}: {:.2}, on the scale of the richest ground.", g.cells[c]),
             }
         }

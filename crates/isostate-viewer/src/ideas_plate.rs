@@ -67,7 +67,7 @@ use crate::{Data, Timeline, UiFont};
 pub struct OpenPlate;
 
 /// The chip's words, which a script's `click:` finds it by.
-pub const OPEN_CHIP: &str = "The island's ideas as a timeline";
+pub const OPEN_CHIP: &str = "The region's ideas as a timeline";
 
 #[derive(Component)]
 struct ClosePlate;
@@ -798,9 +798,9 @@ fn draw(
 
 fn title_words(i: &IslandIdeas) -> String {
     if i.now > i.end {
-        format!("The island's ideas, {} to {}, as they stood when the run ended", i.from, i.end)
+        format!("The region's ideas, {} to {}, as they stood when the run ended", i.from, i.end)
     } else {
-        format!("The island's ideas, {} to {}, as they stand in {}", i.from, i.end, i.now)
+        format!("The region's ideas, {} to {}, as they stand in {}", i.from, i.end, i.now)
     }
 }
 
@@ -838,7 +838,7 @@ fn head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, ideas: Option<&IslandIde
                     col.spawn((Node::default(), text(f, &summary_words(i), 11.5, MUTED), Yearly::Summary));
                 }
                 None => {
-                    col.spawn(text(f, "The island's ideas", 20.0, INK));
+                    col.spawn(text(f, "The region's ideas", 20.0, INK));
                 }
             }
             if !present {

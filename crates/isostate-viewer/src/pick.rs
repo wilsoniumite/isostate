@@ -340,7 +340,7 @@ fn bearing(dx: f32, dz: f32) -> &'static str {
 /// Where a spot lies, in words: from its market town's market place, and from
 /// the island's north-west corner, in km.
 fn whereabouts(r: &Replay, cen: &[(f32, f32)], town: Option<usize>, x: f32, z: f32) -> String {
-    let corner = format!("{:.0} km east and {:.0} km south of the island's north-west corner", x * 2.0, z * 2.0);
+    let corner = format!("{:.0} km east and {:.0} km south of the region's north-west corner", x * 2.0, z * 2.0);
     match town.and_then(|t| Some((r.header.towns.get(t)?, cen.get(r.header.towns[t].node)?))) {
         Some((t, &(mx, mz))) => {
             let d = (x - mx).hypot(z - mz) * 2.0;
@@ -604,7 +604,7 @@ mod tests {
         assert_eq!(title, "The country round Ashby");
         assert!(body.contains("5,000 people live in its market area, 1,200 of them in the town, in 1750"), "{body}");
         assert!(body.contains("Round here: 60% farmland and 40% woodland in 1750."), "{body}");
-        assert!(body.contains("6.0 km north of Ashby's market place, 11 km east and 5 km south of the island's north-west corner."), "{body}");
+        assert!(body.contains("6.0 km north of Ashby's market place, 11 km east and 5 km south of the region's north-west corner."), "{body}");
         for word in ["square", "cell"] {
             assert!(!said.contains(word), "{said}");
         }
