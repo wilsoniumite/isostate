@@ -50,7 +50,9 @@ founded in the year takes the island's share until its first count.
 
 **The old country's hands a head** (`who_works::old_country`): the stationary people at a bare living, the shape
 the first people of both starts are made at, counted by the table above with the years of school a bare living
-buys and no university or pension. It is computed from the hazards each time it is read: about one in two (0.498).
+buys and no university or pension. It is computed from the hazards each time it is read: about one in two, 0.490
+on the still people's hazards (England about 1681, the game's since 4 December 2026; 0.498 on the 1740s' before
+them).
 The settlers' pull reads it, so that a living at a port is set against the living abroad like for like
 ([immigration.md](immigration.md), "Like for like"), and **with the game's people off** (no ages kept) a town's
 hands are this share of its people.
@@ -94,8 +96,10 @@ The four shares are the design's table, with one rate for all the working ages w
 ## What eight islands show
 
 Islands 1 to 8, both starts, to 2050, under the game's rules with six families (the sweep of
-[played.md](played.md), "What eight islands show"). The share of the people in work (`work_share`, the year's
-mean), the mean of the islands with the least and greatest:
+[played.md](played.md), "What eight islands show"), as they stood on 4 December 2026 before births came to compare
+the young's living with the living they grew up in: births' older rule, on the 1740s' hazards, where 1750 begins at
+an old country's 0.498 (today 0.490). The share of the people in work (`work_share`, the year's mean), the mean of
+the islands with the least and greatest:
 
 | | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
 |---|---|---|---|---|---|---|---|

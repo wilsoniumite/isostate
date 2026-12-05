@@ -82,12 +82,24 @@
 # far facts), met on one tree with the ground's planned move (the true line,
 # the carter's way, the builder's way and the trunk road's bill the game's):
 # taken again on the merged tree of the batch night/g-batch-people-s6
-# Taken: stage 4b merged with main: the people's planned move (S6) and the
-# level-carrying search together
-1750-1900 economy  0xf42b86092a321349
-1750-1900 books    0x0369b3d84e01be5d
-1750-1900 news     0xcd6c577214046032
-1901-2050 economy  0x74e83cfea34b052e
-1901-2050 books    0xb1e3f34608b0f8a2
-1901-2050 news     0xc8436161fd3ff25b
-1901-2050 run.bin  0x308c7afa4116f891
+# Taken: births compare the young's living now with the living each cohort
+# grew up in (relative income, carried from fifteen), on the still people's
+# bare living (England about 1681, R0 4.15, RISE 0.40); people.ease and the
+# comparison with a fixed bare living go; a new town copies its donor's
+# ten-year income; births' watchers by town in the record
+# Taken: births' watcher births_y_raised counted among the series that only
+# watch (accounts::own_series): its column moves from the economy's series to
+# the books'; the simulation is unchanged
+# Taken: the record's array town_raised is named town_y_raised, as it holds y
+# / raised; the simulation does not move
+# Taken: stage 4b, the level-carrying search (the builder's search carries the
+# level; a trunk road's bill is priced on the course it finds), merged with
+# main's births rule (relative income): the two together; the third sitting's
+# savings move no course
+1750-1900 economy  0xe9e5178277e6c357
+1750-1900 books    0x7fa9c89180ca7330
+1750-1900 news     0xceb0418819713d40
+1901-2050 economy  0x7548ad6a69da1036
+1901-2050 books    0x8e2f750d7151287d
+1901-2050 news     0x8f98b06ff97a714f
+1901-2050 run.bin  0xf41e605c2ec9892f

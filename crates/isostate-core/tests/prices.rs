@@ -65,9 +65,13 @@ fn the_markup_steadies_iron_and_the_farm_share() {
     };
     let port = run(&params(7, 1800, PriceParams::default()));
     let on = run(&params(7, 1800, PriceParams::game()));
-    for name in ["price_iron", "out_iron", "ag_share"] {
+    // a fifth less each; for iron's price a tenth since 4 December 2026, when births came to
+    // answer the living the young grew up in: 0.118 against the port's 0.138 on this island,
+    // 0.85 of it (iron's output 0.72 of the port's, the farm share 0.33)
+    for (name, under) in [("price_iron", 0.9), ("out_iron", 0.8), ("ag_share", 0.8)] {
         let (a, b) = (swing(&port, name), swing(&on, name));
-        assert!(b < 0.8 * a, "{name}: yearly swing {b:.3} with prices on, {a:.3} under the port");
+        println!("{name}: yearly swing {b:.3} with prices on, {a:.3} under the port, {:.2} of it", b / a);
+        assert!(b < under * a,"{name}: yearly swing {b:.3} with prices on, {a:.3} under the port");
     }
 }
 

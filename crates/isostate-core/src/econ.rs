@@ -1672,6 +1672,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             st.town_prod[(t, g)] += prod_TG[(t, g)];
         }
     }
+    // births' watcher of house rent by town (docs/rules/births.md): the month's rent a
+    // head in baskets added to the year's sum, read by nothing
+    crate::ages::rent_month(st, P, &subcost, &urban_pay);
     st.fill = fill.clone();
     st.wage = w;
     st.subcost = subcost;

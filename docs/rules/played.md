@@ -28,8 +28,9 @@ warm-up (`sim::init_before_firms`), each town's rows are made:
   `y_still`, with nothing known of medicine and no crowding, leave of one
   year's births, so that births equal deaths by construction;
 - on the settled island those of fifteen and over carry the two years of
-  school a bare living buys; at landfall the schooling a living abroad buys,
-  since they came from abroad ([landfall.md](landfall.md)).
+  school a bare living buys, and a bare living as the living they grew up in;
+  at landfall the schooling a living abroad buys, and that living, since they
+  came from abroad ([landfall.md](landfall.md), [births.md](births.md)).
 
 The warm-up moves nobody, so the rows stand as made until the first year.
 
@@ -38,7 +39,8 @@ The warm-up moves nobody, so the rows stand as made until the first year.
 1. **Those who took ship** leave, drawn three times as heavily from 15 to 34.
 2. **The settlers** come, at their ages ([immigration.md](immigration.md)).
 3. **Births**, read from the women of 15 to 44 and each cohort's schooling,
-   how well the town lives and its free land ([births.md](births.md)).
+   how well the town lives against the living each cohort grew up in, and its
+   free land ([births.md](births.md)).
 4. **Deaths.** Each year of age dies at its five-year group's hazard: the
    hazards of a bare living (below), lowered as the town is fed, lowered again
    by what it knows of medicine ([medicine.md](medicine.md)), and raised by
@@ -48,7 +50,9 @@ The warm-up moves nobody, so the rows stand as made until the first year.
 5. **Everyone left is a year older**, and the year's births are put in at
    nought. Those turning fifteen take their schooling: the families' log line
    in income, or what the treasury paid for, and the university's, and never
-   fewer years than their parents had ([births.md](births.md)).
+   fewer years than their parents had; and the town's ten-year income as the
+   living they grew up in, which their births are read against for life
+   ([births.md](births.md)).
 
 **The other flows**, each on the rows and then the people written from them:
 
@@ -86,63 +90,79 @@ last digit and nothing moves.
 
 | name | value | what it is |
 |---|---|---|
-| `ages.hazard` | 0.0308, 0.0201, 0.1023 | the yearly hazard of children, the working ages and the old at a bare living with nothing known of medicine ("The bare living", below) |
-| `ages.food` | 0.65, 0.47, 0.26 | how far full food lowers each, as `exp(-food x this)`: the log of the table at a bare living over the table at life 49 (Farr's healthy districts, 1849 to 1853) |
+| `ages.hazard` | 0.0349, 0.0222, 0.1095 | the yearly hazard of children, the working ages and the old at a bare living with nothing known of medicine ("The bare living", below) |
+| `ages.food` | 0.77, 0.57, 0.32 | how far full food lowers each, as `exp(-food x this)`: the log of the table at a bare living over the table at life 49 (Farr's healthy districts, 1849 to 1853) |
 | `ages.food_full` | 6 | food is full at six times the bare living |
 | `ages.toll`, `ages.movers`, `ages.dearth` | 1.6, 0.7, 1.0; 3; 2 | each broad group's part of crowding's deaths; how much more heavily movers are drawn from 15 to 34; how much more heavily a hungry year's deaths fall under five and over 64 |
 | `people.clean_from`, `people.clean_span` | 4, 6 | drains and clean water begin at 4 baskets a head and are complete 6 baskets later; a crowded town's toll is what is left of it |
-| `people.y_still`, `people.ease` | 1.3, 2.1 | the bare living, and how quickly births rise above it with income |
+| `people.y_still` | 1.3 | the bare living |
 | `ages::INTAKE_AGE` | 18 | the age the university takes its students at |
 
 **`food_full`** has no source, and cannot have one: no life table carries an
 income. It is chosen by hand, and kept with that reason.
 
-**`y_still` and `ease`** were tuned under the old net rate, on seeds 1 to 6,
-`ease` with no record of how; they are kept, and not refitted. `y_still` is
-the income at which a people neither grows nor shrinks, and the bare living's
-hazards and births are read there.
+**`y_still`** was tuned under the old net rate, on seeds 1 to 6; it is kept,
+and not refitted. It is the income at which food lowers no hazard, where the
+bare living's hazards and `R0` are read, and the living the first people grew
+up in. `people.ease`, which was tuned beside it with no record of how, went on
+4 December 2026 with births' comparison of income against it
+([births.md](births.md)).
 
 ### The bare living
 
-The hazards of a bare living are re-read from a life table: Coale and
-Demeny's model tables, West, both sexes, at life 35 (England in the 1740s),
-read with people-1's group arithmetic (the deaths of each broad group in the
-table's stationary people kept, `PROFILE`'s shape within it), against Farr's
-healthy districts at life 49. That is people-1's reading of 3 December 2026.
+The hazards of a bare living are read from a life table: Coale and Demeny's
+model tables, West, both sexes, at life 32 (England about 1681, a people that
+stood still: E. A. Wrigley, "Population growth: England, 1680-1820",
+*ReFRESH* 1, 1985), read with people-1's group arithmetic (the deaths of each
+broad group in the table's stationary people kept, `PROFILE`'s shape within
+it), against Farr's healthy districts at life 49. That is the reading of the
+piece "the hazards read again", 4 December 2026, and the game's since the same
+evening.
 
 | | children | working ages | the old | life at birth, single years | `R0` |
 |---|---|---|---|---|---|
-| bare living, `ages.hazard` | 0.0308 | 0.0201 | 0.1023 | 34.7 | 3.82 |
+| bare living, `ages.hazard` | 0.0349 | 0.0222 | 0.1095 | 31.8 | 4.15 |
 | full food (Farr's 49) | 0.0161 | 0.0125 | 0.0792 | 48.4 | |
-| `ages.food`, the log of the two | 0.65 | 0.47 | 0.26 | | |
+| `ages.food`, the log of the two | 0.77 | 0.57 | 0.32 | | |
 
-**Why the 1740s and not a people that stood still.** On 4 December 2026 the
-piece "the hazards read again" read the bare living again at England about
-1681 (life 32, `R0` 4.15), a people whose births equalled its deaths, which is
-what `y_still` means; with it went a larger rise of births with income
-(`births::RISE` 0.40 for 0.25). Played, the island grew by its births alone
-far past its bands after 1816 and grew poor, because nothing yet makes births
-answer to the falling real wage of the early nineteenth century; its builder
-asked that the game not take it until births have such a cause. The game keeps
-the 1740s' reading, whose own fault is known and milder: England in the 1740s
-was a people growing 0.3 to 0.5 per cent a year, whose births stood 6 to 13 per
-cent above the `R0` its deaths give, so the first century grows a little slow.
-The still people's reading is kept on [births.md](births.md), "The still
-people", waiting for births' answer to the real wage. Mend 1 of that piece,
-medicine's chain of life tables ([medicine.md](medicine.md)), stays: it reads
-from the fed table, the same under both.
+**Why a people that stood still, and why not at first.** `y_still` means the
+living at which a people's births equal its deaths, and England about 1681 was
+such a people; its `R0` of 4.15 lies inside England's own 4.10 to 4.31 then.
+Until the evening of 4 December 2026 the game read the bare living at England
+in the 1740s instead (life 35, `R0` 3.82): a people growing 0.3 to 0.5 per
+cent a year, read as a still one. It did so because under births' older rule,
+which compared income with the fixed bare living, the still people's reading
+ran away: the island grew to 7.8 times 1750 by 1900 and poor after. Since births
+compare the young's living with the living they grew up in
+([births.md](births.md)) nothing pulls a growing island toward a fixed level,
+and the still reading no longer runs away (3.6 times 1750 in 1900). So the rule
+and the reading were taken together, in one piece. Medicine's chain of life
+tables ([medicine.md](medicine.md)) reads from the fed table, which is the same
+under both readings.
 
-**What it costs, named.** England in the 1740s was not at a bare living in
-money (several of the game's baskets a head by people-1's reading of
-Maddison): the mismatch of units people-1 named, not a thing to fit. The bare
-table holds London's and the towns' crowding, which the game adds again in
-its towns, so it is if anything a little high.
+**What it costs, named.** The island of 1750 dies like England of 1681: life
+at birth 32.4 and deaths 31.2 a thousand, where England in 1750 had life 37 to
+40 and deaths 24.6. The island of 1750 stands only 12 per cent over its bare
+living (1.46 baskets a head against 1.3), where England in 1750 was seventy
+years past its still people, and most of its gain in life came without a
+richer day wage. That is a fault of the start, not of the reading: deaths of
+1750 that are England's, by a cause that is not food (the retreat of
+epidemics, inoculation), are a piece of their own. England was not at a bare
+living in money either (several of the game's baskets a head by people-1's
+reading of Maddison): the mismatch of units people-1 named, not a thing to
+fit. The bare table holds London's and the towns' crowding, which the game
+adds again in its towns, so it is if anything a little high.
 
 ## What eight islands show
 
 Islands 1 to 8, both starts, to 2050, six families, the game's rules of
-4 December 2026, against `main` the day before (the people moved by the
-yearly net rate, hands half the people to 1900, medicine by the calendar):
+4 December 2026 as S6 left them (births' older rule, on the 1740s' bare
+living), against `main` the day before (the people moved by the
+yearly net rate, hands half the people to 1900, medicine by the calendar).
+What changed when births came to compare the young's living with the living
+they grew up in, on the still people's reading, is on [births.md](births.md),
+"What sixteen islands show": the first century slower still (1.89 and 3.58
+times 1750 in 1850 and 1900), and life at birth 32.4 in 1750 and 73.9 in 2000.
 
 ```bash
 isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall \
@@ -173,8 +193,8 @@ Life at birth and children a woman, the year's own, the mean of the islands
 - **The first century grows slowly** on the settled island: 1.27 times 1750 in
   1800, 2.12 in 1850 and 4.29 in 1900, below England's censuses (1.35 to 1.60,
   2.50 to 3.10, 4.50 to 5.50) on every island. Children a woman rise only from
-  4.0 to 4.7, England's level about 1750, not its peak ("Why the 1740s",
-  above).
+  4.0 to 4.7, England's level about 1750, not its peak (then the reason the
+  bare living was read at the 1740s: "Why a people that stood still", above).
 - **The people turn.** Children a woman fall from the 1860s as the young women
   pass three years of school, to 2.1 by 1950 and 1.7 from 1960. The settled
   island peaks about 1980, as its deaths pass its births
@@ -215,8 +235,8 @@ Life at birth and children a woman, the year's own, the mean of the islands
   island of 1750 stands at about 1.5 baskets a head, a little above it; the
   warm-up does not age the rows, so the first year begins from a people a
   little older than its income would keep.
-- **Births have no answer to the real wage** of the early nineteenth century
-  ("Why the 1740s", above): the reason the bare living is not the still
-  people's.
+- **The start dies like England of 1681** ("What it costs, named", above):
+  about half the first century's gap to England's censuses from 1750 to 1800
+  is deaths. A piece of its own.
 - **A people thrown on in a running island** starts from the stationary shape,
   whatever ages the port's rule would have given it.

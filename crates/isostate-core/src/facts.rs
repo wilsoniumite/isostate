@@ -144,6 +144,35 @@ pub const CROW_BASE: i64 = 1760;
 /// played century and the one after it, each cut to the run.
 pub const PRICE_SPANS: [(i64, i64); 2] = [(1750, 1900), (1901, 2050)];
 
+/// Which town makes which good in year `k` of the record, `[town * G + good]`:
+/// some works alive that year with capacity built (`Record::firm_K`) whose
+/// method makes the good, in the town whose catchment held the works' square
+/// that year (the record's `catch` layer; a works' own town is only its last).
+pub fn makers(r: &RunResult, k: usize) -> Vec<bool> {
+    let (st, C, rec) = (&r.state, &r.content, &r.rec);
+    let (T, G, N) = (rec.T, C.G, rec.N);
+    let mut made = vec![false; T * G];
+    let Some((ids, K)) = rec.firm_K.get(k) else { return made };
+    let at = crate::record::LAYERS.iter().position(|&l| l == "catch");
+    let catch = at.and_then(|a| rec.layers.get(a)).filter(|l| l.len() >= (k + 1) * N);
+    for (&f, &cap) in ids.iter().zip(K) {
+        if !(cap > 0.0) {
+            continue;
+        }
+        let t = match catch {
+            Some(l) => match l[k * N + st.f_cell[f]] {
+                0 => continue,
+                m => m as usize - 1,
+            },
+            None => st.f_town[f],
+        };
+        if t < T {
+            made[t * G + C.method_out[st.f_method[f]]] = true;
+        }
+    }
+    made
+}
+
 /// The written check's prices between towns, from the yearly snapshot's prices
 /// (each town's mean of the year's months). For each span of `PRICE_SPANS` that
 /// lies in the run (its first year raised to the run's, and grain's to
@@ -157,7 +186,16 @@ pub const PRICE_SPANS: [(i64, i64); 2] = [(1750, 1900), (1901, 2050)];
 ///   in the cost of living's basket (`cpi_basket`, the households' and the
 ///   lords' purchases of the first year) over the same basket at the prices of
 ///   the year's largest town by people, the least and the greatest of any town
-///   in any year;
+///   in any year. The whole basket, but for a quote nobody pays: a good that is
+///   not carted between towns (`Content::traded`: building work, town gas,
+///   electricity, care) has a price in a town only where somebody there makes
+///   it, and in a hamlet with no builder its quote climbs to its ceiling and
+///   stays there (island 1's Stanside, about 40 people, quoted building work at
+///   1,000 times its city's in 2046 under the births study's `relative`, and
+///   read as 17.4 times its city's basket). So in a town-year where no works
+///   with capacity makes such a good (its town read from the year's
+///   catchments), the good is priced at the city's; and in a year where the
+///   city makes none, it is left out of both sides (`makers`);
 /// - `wage_in_grain_decade_Y_vs_1760`: the island's mean wage over grain's
 ///   national price, the mean of the ten years round Y (Y-5 to Y+4, cut to the
 ///   run) over the same round 1760, for 1800, 1850 and 1900.
@@ -204,7 +242,11 @@ pub fn written_facts(r: &RunResult, ann: &[Vec<f64>]) -> Vec<(String, Kind, f64)
             for k in years(a) {
                 let towns = lived(k);
                 let Some(&city) = towns.iter().max_by(|&&i, &&j| rec.town_pop[k * T + i].total_cmp(&rec.town_pop[k * T + j])) else { continue };
-                let cost = |t: usize| (0..G).map(|g| basket[g] * price(k, t, g)).sum::<f64>();
+                let made = makers(r, k);
+                let paid = |t: usize, g: usize| C.traded[g] || made[t * G + g];
+                // a good not carted that nobody in the town makes is priced at the city's,
+                // and one the city makes none of is left out of both
+                let cost = |t: usize| (0..G).filter(|&g| paid(city, g)).map(|g| basket[g] * price(k, if paid(t, g) { t } else { city }, g)).sum::<f64>();
                 let at_city = cost(city);
                 if !(at_city > 0.0) {
                     continue;

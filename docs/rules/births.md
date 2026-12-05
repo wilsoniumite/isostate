@@ -2,17 +2,19 @@
 
 Switches: `people.enabled` ([played.md](played.md)), on in the game's rules,
 and beneath it `people.school_cut`, on. Code: `src/ages/births.rs`, called from
-`ages::year`. Test: `tests/births.rs`. Built 4 December 2026 as piece S1b of
-step 2 of the order of work toward a stable core (people kept by town and
-age), and the game's since S6 the same day.
+`ages::year`. Test: `tests/births.rs`, and the unit tests in the module. Built
+4 December 2026 as piece S1b of step 2 of the order of work toward a stable
+core (people kept by town and age), the game's since S6 the same day, and since
+the evening of that day comparing the young's living with the living they grew
+up in: the rule the study of what births compare a wage to chose
+([docs/designs/births-compare.md](../designs/births-compare.md)).
 
 ## What it is for
 
 With the people kept by single years of age ([played.md](played.md)), the
 births are read from the people themselves: from the women of 15 to 44, how
-well they live, whether there is free land, and how long each of their
-cohorts was at school: the agreed design, "a rate that falls with income
-and schooling".
+well they live against how they grew up, whether there is free land, and how
+long each of their cohorts was at school.
 
 ## What it does
 
@@ -21,11 +23,14 @@ took ship have gone and the settlers have come):
 
 ```
 births = sum over ages 15 to 44 of  half the age's people x tfr_a / 30
-tfr_a  = max(0, (1 - k_a) x R0 x (1 + rise x inc) x lift  +  k_a x tfr_low)
-inc    = 1 - (y_still / y)^ease
+tfr_a  = max(0, [ (1 - k_a) x R0 x lift  +  k_a x TFR_LOW ] x (1 + RISE x (1 - raised_a / y)))
 k_a    = ramp(school_a, 3, 9)
 lift   = 1 + 0.4 x the town's share of free land
 ```
+
+In words: if the young live as they grew up, a woman has `R0` children in the
+old way and `TFR_LOW` in the schooled way. If they live better, both rise, by
+at most `RISE`. If they live worse, both fall.
 
 - **`tfr_a`** is the children a woman of that age would have over her thirty
   years of having them at this year's rates. A half of each age are women.
@@ -33,19 +38,31 @@ lift   = 1 + 0.4 x the town's share of free land
   nothing known of medicine. It is not written in: it is computed from the
   hazards ([played.md](played.md), "The bare living") at `y_still`, as
   `60 / sum over 15 to 44 of l_a`, where `l_a` is the share of one year's births
-  alive at age `a`. On the hazards of a bare living (England in the 1740s, life
-  at birth 35) it is 3.82. So at a bare living, with no free land and little
-  school, births equal deaths, and `y_still` keeps its meaning by
-  construction. England in the 1740s was growing slowly, its births 6 to 13 per
-  cent above the `R0` its deaths give: the table is of a people a little above
-  a bare living, read as one at it ("The still people", below).
-- **`inc`** is how well the town lives, from nought at a bare living
-  (`people.y_still`, 1.3 baskets a head) toward one at plenty, at the people
-  rule's own pace (`people.ease`, 2.1). Below a bare living it is below
-  nought: fewer marry in hard years, the preventive check. However poor the
-  town, nobody has fewer than no children (the `max`).
-- **`rise`** is how far plenty raises births, through earlier and more
-  marriage.
+  alive at age `a`. On the hazards of a people that stood still (England about
+  1681, life 32) it is 4.15, inside England's own 4.10 to 4.31 then.
+- **`y`** is the town's baskets a head this year, after house rent and the
+  rate on pay: the living the young have now. Rent is inside it, so a dear
+  home lowers births with no channel of its own.
+- **`raised_a`** is the living the women of that age grew up in: the town's
+  `ybar` (the one each cohort's school is bought with) in the year their
+  cohort turned fifteen, carried for life (`Carried::raised`). Movers,
+  districts and students carry it by weighted means, as they carry their
+  schooling. So over the ages 15 to 44 births compare this year's living with
+  that of about a generation before.
+- **`ybar`** is not a mean of ten years. Each year it moves a tenth of the way
+  from last year's figure to this year's `y`, so this year weighs 0.1, the year
+  before 0.09, and the year `k` back 0.1 x 0.9^k: its weight lies on average 9
+  years back, and half of it in the last seven. A cohort turning fifteen so
+  carries mostly the living of its childhood, centred on about age six, with
+  about a fifth of the weight from before its women were born, and less than
+  half (47 per cent) from the ages of 10 to 15.
+- **The ten and the fifteen are borrowed.** The tenth is `ages::SCHOOL_YEARS_BACK`
+  (10), the years over which a town's income is averaged for its children's
+  school, and the fifteen is `SCHOOLED_AT`, the age at which a cohort takes its
+  schooling and where the window of births opens. Births use both as schooling
+  set them; neither has a source of its own, for schooling or for births.
+- **`RISE`** is how far living better than one grew up lifts births, through
+  earlier and more marriage, and `1 + RISE` the most it can.
 - **`lift`** is the frontier's, read from the town's share of free land,
   weighed by how far the town lives off its land (`frontier.farmers`)
   ([frontier.md](frontier.md)). It acts only where the frontier's rule is on,
@@ -54,14 +71,26 @@ lift   = 1 + 0.4 x the town's share of free land
   have gone from the old way of having children to the new: nothing below 3
   years, all of it at 9 and above, in a straight line between. Each age's women
   carry their own cohort's schooling, so the fall follows the cohorts through
-  the ages, the young first. With `people.school_cut` off, `k_a` is nought:
-  births then rise with income and free land and never fall with schooling,
-  and children a woman never fall below `R0` while the town lives above a bare
-  living.
+  the ages, the young first. With `people.school_cut` off, `k_a` is nought.
+- However poor the town against its upbringing, nobody has fewer than no
+  children (the `max`).
+
+**Where `raised` comes from at first.** Each is set where the cohort's
+schooling is set, at the living that schooling was bought with:
+
+| who | `raised` | which way it pushes |
+|---|---|---|
+| the first rows, settled island | `y_still`, 1.3 baskets (the first people are made as a people at a bare living, `ages::make`) | the island of 1750 lives at about 1.46, so its first women live at 1.12 times what they grew up in, and births stand about 4 per cent high until about 1780 |
+| the first rows, landfall | the living abroad in 1750 (`immigration::abroad`) | the colony lives at about 3.2 baskets, so its first women live at 2.1 times what they grew up in, and births stand about a fifth high in its first years (6.8 children a woman in the 1750s against 6.4 under the older rule) |
+| rows taken up in a running island (`people.enabled` thrown on) | `y_still`, and the town's `ybar` begins there and climbs a tenth of the gap a year | the town lives far above a bare living by then, so births stand near the ceiling: a third high at 10 baskets a head (1 + 0.4 x (1 - 1.3 / 10) = 1.35), until the cohorts that turned fifteen in the first decade or so after it pass 44 |
+| settlers | the living abroad in the year they come | as their schooling |
+| a new town | its donor's `ybar`, copied at its founding (`peopling::open_town`) | none: a founding already copies the donor's wage, prices and knowledge. Before 4 December 2026 a new town's `ybar` climbed from nought a tenth of the gap a year, so its first young were schooled as if poor |
+
+Each of these is a judgement, named here.
 
 **The families' schooling** is no longer capped at five years. A cohort turning
 fifteen takes the years of school its families give at the town's income
-(about the last ten years', as before) on a line in the log of income: 2 years
+(`ybar`, as before) on a line in the log of income: 2 years
 at 3 baskets a head and 5 at 8, so about 2.1 years more each time income
 doubles (7.8 years at 20 baskets, 10.6 at 50), and 2 years below 3 baskets.
 Or what the treasury paid for, if that is more (the schools acts,
@@ -80,187 +109,230 @@ women of 15 to 44, times thirty: the women-weighted mean of `tfr_a`), as the
 series `ages_children` and the facts `ages_children_Y` at 1800, 1850, 1900,
 1950, 2000 and the run's last year (each the mean of the nine years round it).
 
+### What the form does, and what it does not
+
+**What it does.**
+
+- **A standard that moves.** Nothing pulls a growing island toward a fixed bare
+  living. Under the older rule, which compared income with `y_still`, the still
+  people's reading ran away: 7.8 times 1750 by 1900 and poor after. Under this
+  one it does not: 3.6 times 1750 in 1900, at most 4.1 on any island.
+- **No floor.** `TFR_LOW` is the level a schooled people has while it lives as
+  it grew up. Births move round it: 1.67 to 1.81 children a woman, the decade
+  means of eight islands after 1960, where the older rule lay on 1.70 to the
+  third place.
+- **No number of its own.** The lag comes from the ages and from schooling's
+  running mean of income, whose ten years and fifteen it borrows (above).
+  `people.ease`, tuned with no record, went.
+- **Rent inside `y`.** A dearer home lowers births as soon as the ground can
+  make one dear. Today rent is pegged to the wage before 1901 and the game's
+  home presses hardest about 1970 to 2000, so it is a cause the game carries,
+  not yet one that bites.
+- **A check where nothing grows.** An island above its bare living with no new
+  methods grows, its living falls under what it grew up with, and births fall
+  under `R0`.
+
+**What it does not explain.** The record gives these to other causes, which the
+game does not hold yet (each source is listed in full on the study page,
+[births-compare.md](../designs/births-compare.md), "Sources"):
+
+- **the rise to 1816**: mostly a shift of marriage at the same wage (Crafts and
+  Mills 2020), with wage work for life, which let the young marry without
+  waiting for land, among the causes put forward (Goldstone 1986);
+- **the fall after 1816**: relief cut back (Boyer 1989: births 17 to 25 per cent
+  higher in parishes that paid for a child; disputed by Wrigley and Smith 2020
+  and by Clark and Page 2019) and a home growing dear against the wage (Boyer's
+  -0.28 to crowding; Clark 2002). The fall the island shows, 4.65 children a
+  woman in 1800 to 4.32 in the 1830s, is the end of its own farm surge, which
+  England did not have, not England's fall;
+- **the boom and the bust** after 1945: much of it the timing of births, which
+  births spread over 15 to 44 cannot carry. England's yearly rate swung from
+  2.93 in 1964 to 1.66 in 1977 while the completed families of women born 1920
+  to 1979 stayed between 1.89 and 2.42 (ONS 2023; ONS 2024a; Stripe 2019);
+- **most of the fall after 2010**: from 2010 to 2020 England's children a woman
+  fell from 1.94 to 1.58 (ONS 2013; ONS 2021), 0.36, and the island's from 1.71
+  to 1.68 (the means of the five years round each), 0.03: about a twelfth of
+  England's fall.
+
 ## Its numbers
 
-Each was read once from its source by piece people-1 (3 December 2026),
-before any island was played under the rule. The bare living (`R0` 3.82 and
-the hazards) and `RISE` 0.25 were then played: in people-1's sweep and others
-on 3 and 4 December, and as "the chain" of [medicine.md](medicine.md), "Under
-the chain". On 4 December 2026 the piece "the hazards read again" read both
-again at England about 1681 ("The still people", below), and that reading was
-played too. The game's move (S6) took the 1740s' reading for the game after
-both had been played, because under the still people's reading births had no
-answer to the real wage and the island grew far past its bands after 1816
-([played.md](played.md), "Why the 1740s and not a people that stood still").
-So the reading is a source's, not fitted to a band; the choice between the two
-readings was made after seeing both played.
+Not all were come by the same way. `TFR_LOW`, `RAMP`, `LINE` and
+`frontier.births` were read from their sources by piece people-1 (3 December
+2026), before any island was played under births. The still people's hazards,
+which give `R0`, and `RISE` 0.40 were read by the piece "the hazards read
+again" (4 December 2026, [played.md](played.md)) and played under the older
+rule before the study took them. The source of `raised` and the form of the
+rule are the study's, whose page was committed (27114c0) before the code that
+played it (5393be8). `people.y_still` was tuned on islands; `y` and
+`frontier.farmers` are judgements; the ten years and the fifteen behind
+`raised` are borrowed from schooling (above). The comparison with the young's
+upbringing and the still people's reading were chosen together after both
+readings had been played under three rules, for the rule's form, not for a
+band.
 
 | name | value | source |
 |---|---|---|
-| `R0` | 3.82, computed | the stationary people of the hazards at a bare living, England in the 1740s ([played.md](played.md), "The bare living"); not written in |
-| `births::RISE` | 0.25 | England's children a woman rose about a third from the 1740s to the 1810s as the age at marriage fell, and marriage carried about three quarters of the rise: 0.75 x 0.33, read as a quarter (Wrigley and Schofield 1981; Wrigley, Davies, Oeppen and Schofield 1997; from memory). Read over the same span as the bare living it rises from |
-| `births::TFR_LOW` | 1.7 | the middle of the rich countries' children a woman from 1975 to 2020, 1.5 to 1.9 (OECD; the World Bank's high-income group; from memory) |
-| `births::RAMP` | 3 to 9 years | children a woman against women's mean years of school across countries about 2010 (the UN's births, Barro and Lee's schooling; from memory): below about 3 years nearly every country has 5.5 to 7.5; from 3 to 9 they fall steeply; above about 9 every country has 1.3 to 2.0. Read as a share of the way from one plateau to the other, since western Europe's old plateau (`R0`) was below the cross-section's |
-| `frontier.births` | 0.4 | about seven children a woman in the colonies against about five in an old country (Franklin 1751; Yasuba 1962; Easterlin 1976; colonial births of 45 to 55 a thousand; [frontier.md](frontier.md); from memory) |
-| `frontier.farmers` | 0.5 | a judgement, not a measurement: the share of a colony's hands on its land at which a town counts as living wholly off its land ([frontier.md](frontier.md)) |
-| `births::LINE` | 2 years at 3 baskets, 5 at 8 | Morrisson and Murtin's long run of years of school, 1870 to 2010, and Barro and Lee's cross-section, against income a head in Maddison's 1990 dollars (from memory): about 2 years more each time income doubles from about $1,000 to $30,000, never flat below 12 to 13 years; about 2 years at $1,200 and 5 at $3,200 in 1870 to 1913. A basket a head is about $400 of 1990, the source's bare living (Maddison; Milanovic, Lindert and Williamson 2011). The line is the schooling a people at that income had, state and families together: the source cannot tell who paid, and does not need to |
-| `people.y_still`, `people.ease` | 1.3, 2.1 | tuned under the old net rate on seeds 1 to 6 (`ease` with no record of how), kept, not refitted ([people.md](people.md)) |
+| `R0` | 4.15, computed | the stationary people of the hazards at a bare living: Coale and Demeny's West at life 32, England about 1681, a people that stood still (Wrigley, "Population growth: England, 1680-1820", *ReFRESH* 1, 1985); not written in ([played.md](played.md), "The bare living") |
+| `births::RISE` | 0.40 | England's gross reproduction rate rose from a little over 2.0 to almost 3.0 from 1681 to the 1810s, nearly all of it marriage: 0.9 x 0.44 (Wrigley 1985). The words allow 0.40 to 0.45; 0.40 is the low end. The source measures a shift of marriage over 130 years, much of it not an answer to the wage (Crafts and Mills 2020); here it is the slope where the young live as they grew up, and the ceiling. A check, not a source: the short-run answers of English births to the wage are 0.12 (Lee and Anderson 2002), 0.21 to 0.32 (Møller and Sharp 2014), 0.23 to 0.51 (Kelly and Ó Gráda 2012), and 0.44 across parishes (Boyer 1989) |
+| `raised` | the town's `ybar` when the cohort turned fifteen | after Easterlin's yardstick, the parents' income when the young were in their teens (R. A. Easterlin, *Birth and Fortune*, 1987, as quoted in D. J. Macunovich 2011). `ybar` reads mostly the childhood years, not the teens (above): its ten (`SCHOOL_YEARS_BACK`) and fifteen (`SCHOOLED_AT`) are schooling's, borrowed, with no source of their own. It adds no number to the game |
+| `y` | baskets a head, after rent and the rate on pay | the game's, which births have always read; a judgement named before any island ([births-compare.md](../designs/births-compare.md), `relative`) |
+| `births::TFR_LOW` | 1.7 | the middle of the rich countries' children a woman from 1975 to 2020, 1.5 to 1.9 (OECD; the World Bank's high-income group; from memory). A period rate: the year's births to women of each age, summed over the ages, which falls below what women end with while they have their children later |
+| `births::RAMP` | 3 to 9 years | children a woman against women's mean years of school across countries about 2010 (the UN's births, Barro and Lee's schooling; from memory): below about 3 years nearly every country has 5.5 to 7.5; from 3 to 9 they fall steeply; above about 9 every country has 1.3 to 2.0 |
+| `frontier.births` | 0.4 | about seven children a woman in the colonies against about five in an old country (Franklin 1751; Yasuba 1962; Easterlin 1976; [frontier.md](frontier.md); from memory) |
+| `frontier.farmers` | 0.5 | a judgement: the share of a colony's hands on its land at which a town counts as living wholly off its land ([frontier.md](frontier.md)) |
+| `births::LINE` | 2 years at 3 baskets, 5 at 8 | Morrisson and Murtin's long run of years of school against Maddison's income a head, 1870 to 1913, which gives its two points: about 2 years at $1,200 and 5 at $3,200 of 1990 (from memory); their run to 2010 and Barro and Lee's cross-section bear the line out above them. A basket a head is about $400 of 1990 |
+| `people.y_still` | 1.3 | tuned under the old net rate on seeds 1 to 6, kept, not refitted ([people.md](people.md)). Births no longer compare income with it: it is food's nought in the hazards, where `R0` is read, the shape of the first rows, and the first rows' `raised` |
 | `people.school_cut` | on | the switch for the cut by schooling, which may be thrown in a running island |
 
 The constants (`RISE`, `TFR_LOW`, `RAMP`, `LINE`) stay constants of
 `ages/births.rs`: each is one reading with its source, and none is a dial.
+The gauge of elegance went from 724 to 723 with this rule: `people.ease`
+went, and `RISE` is one item with a new value.
 
-### The still people
+**Until 4 December 2026** births compared a town's income with the fixed bare
+living, `inc = 1 - (y_still / y)^ease`, with `RISE` 0.25 on England's hazards of
+the 1740s (life 35, `R0` 3.82). The curve was nearly flat from 1800, so after
+1800 only schooling moved births, and every island lay on 1.70 from about
+1960. On the still people's reading that rule ran away (7.8 times 1750 by
+1900), so the game had kept the 1740s, a growing people read as a still one.
+Git's history keeps the rule; the study page keeps its numbers.
 
-The piece "the hazards read again" (4 December 2026) read the bare living at
-England about 1681, a people that stood still (life 32, `R0` 4.15, inside its
-own children a woman of 4.10 to 4.31), and `RISE` over 1681 to the 1810s, from
-a GRR of 2.05 to 2.95, nine tenths of it marriage: 0.9 x 0.44 = 0.40 (Wrigley,
-"Population growth: England, 1680-1820", ReFRESH 1, 1985). It is the better
-reading of what `y_still` means, and the game does not take it yet: played,
-births held at 5.5 to 5.7 children a woman until the 1860s, where England's
-fell from near six about 1816 to under five by the 1840s, and the island grew
-to 8.1 times 1750 by 1900 and poor after ("On the still people's base",
-below). It waits for births to answer to the real wage of the early nineteenth
-century, a fall with a cause, not a smaller number.
+## Watchers
+
+Read by nothing, for the tests by place that the study could not read
+(Boyer's richer parishes, Aksoy's dearer homes):
+
+- the series `births_y_raised`: the island's women of 15 to 44, their mean
+  `y / raised`, the year's figure in its twelve months; it only watches, so
+  like the ages' series it is left out of a run's fingerprint
+  (`accounts::own_series`) and a live game is sent it with the year's figures;
+- in the record (`run.bin`), a number a town a year: `town_births`, the year's
+  births; `town_rent`, house rent a head in baskets, the year's mean of the
+  month's rent bill over the town's people and the cost of the basket a head
+  there (townsfolk pay it and country folk do not, so it is a head of the whole
+  town); and `town_y_raised`, the women's mean `y / raised`. A record made
+  before 4 December 2026 has none of the three. Where the people are thrown off
+  in a running island, each year after holds no births and no number.
 
 ## What sixteen islands show
 
 ```bash
-isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050     --params played.toml --set people.school_cut=true,false --out runs/births
-isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --end-year 2050     --params played.toml --set state.school_years=0 --out runs/births-no-book
+isostate-core sweep --seeds 1-8 --rules game --families 6 --start settled,landfall \
+    --end-year 2050 --standing --out runs/births
 ```
 
-with `played.toml` saying `people = { played = true }`, when the people kept by
-age were a switch beside the older rule. These were taken on the 1740s' bare
-living the game has (`R0` 3.82, `RISE` 0.25), but under the calendar's
-medicine and with the hands counted the older way; what the game does now is on
-[played.md](played.md), "What eight islands show". On 4 December 2026, 48 runs,
-none failed. Children a woman (`ages_children`, the mean of the nine
-years round each year) and people, the mean of islands 1 to 8 with the
-lowest and highest; "open loop" is piece people-1's projection of the same
-rule on `main`'s incomes, the island as one district, with no crowding, dearth
-or sailings and no parents' rule:
+On 4 December 2026, 16 runs a side, none failed, against `main` the same day
+(the older rule on the 1740s' reading). The mean of islands 1 to 8, with the
+least and greatest:
 
-| settled | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
-|---|---|---|---|---|---|---|---|
-| children a woman, played | 4.08 | 4.64 | 4.67 | 3.86 (3.61-4.37) | 2.06 | 1.70 | 1.70 |
-| the open loop | 4.09 | 4.63 | 4.69 | 3.74 | 2.10 | 1.70 | 1.70 |
-| played, no schools act | 4.08 | 4.64 | 4.67 | 3.86 | 3.11 | 2.67 (2.35-2.90) | 2.43 (2.12-2.67) |
-| the open loop, no schools act | 4.09 | 4.63 | 4.69 | 3.74 | 3.11 | 2.67 | 2.97 |
-| played, no cut | 4.08 | 4.64 | 4.68 | 4.76 | 4.76 | 4.68 | 4.10 |
-| people, played, thousands | 135 | 175 | 297 | 607 | 1,160 | 1,275 | 1,017 |
-| the open loop | 136 | 188 | 357 | 773 | 1,424 | 1,533 | 1,230 |
-| `main` as played (people-1's sweep) | 135 | 202 | 364 | 680 | 1,003 | 1,121 | 1,226 |
+| settled | `main` | this rule | England or band |
+|---|---|---|---|
+| people over 1750, 1800 | 1.27 | 1.25 (1.20-1.32) | 1.46-1.50; band 1.35-1.60 |
+| 1850 | 2.12 | 1.89 (1.81-2.00) | 2.83-2.90; band 2.5-3.1 |
+| 1900 | 4.29 | 3.58 (3.32-4.10) | 5.14-5.28; band 4.5-5.5 |
+| 2000 | 8.46 | 6.59 (5.50-7.99) | |
+| the peak, over 1750 (year) | 8.71 (1980) | 6.83 (1982) | |
+| children a woman, 1750 / 1800 / 1830 / 1850 | 4.03 / 4.62 / 4.65 / 4.68 | 4.32 / 4.65 / 4.32 / 4.47 | 4.73 / 4.97 / 4.83 / 4.85 |
+| children a woman, decade means 1960 to 2050 | 1.70 to 1.71 | 1.67 to 1.81 | 1.56 to 2.71 |
+| births a thousand, 1750 | 29.9 | 32.2 | 33.0 |
+| deaths a thousand, 1750 | 28.8 | 31.2 | 24.6 |
+| life at birth, 1750 / 1900 / 2000 | 35.0 / 56.8 / 77.7 | 32.4 / 55.9 / 73.9 | 37-40 / / 77.8 |
+| income a head, 2000, baskets | 17.1 | 18.8 | |
+| the real wage, linked, 2000 (1750 = 1) | 19.78 | 20.65 | 15.4 (Clark's labourers) |
+| the lorry, tractor and combine, mean year | 1940 / 1937 / 1949 | 1952 / 1950 / 1962 | |
+| germ theory, antibiotics, modern medicine | 1878 / 1937 / 1981 | 1882 / 1942 / 1988 | |
+| years with hunger 1901-2050, a run | 0.25 | 0.75 | none |
+| written check, rows met of 29 | 17 | 15 | |
 
-| landfall | 1750 | 1800 | 1850 | 1900 | 1950 | 2000 | 2050 |
-|---|---|---|---|---|---|---|---|
-| children a woman, played | 6.24 | 5.83 | 5.01 | 4.18 | 2.32 | 1.70 | 1.70 |
-| played, no schools act | 6.24 | 5.83 | 5.01 | 4.18 | 3.26 | 2.88 | 2.76 |
-| people, played, thousands | 5 | 58 | 218 | 636 | 1,814 | 2,789 | 2,440 |
-| `main` as played (people-1's sweep) | 5 | 57 | 217 | 544 | 973 | 1,379 | 1,553 |
+| landfall | `main` | this rule |
+|---|---|---|
+| people over 1750, 1900 / 2000 | 121 / 559 | 102 / 493 |
+| children a woman, 1750 / 1850 / 1900 | 6.36 / 5.09 / 4.39 | 6.80 / 4.73 / 4.54 |
+| children a woman, decade means 1960 to 2050 | 1.70 to 1.97 | 1.61 to 2.09 |
+| life at birth, 1750 / 2000 | 40.0 / 79.4 | 38.5 / 79.5 |
+| the lorry, the combine, modern medicine | 1916 / 1938 / 1967 | 1916 / 1938 / 1967 |
+| years with hunger 1901-2050, a run | 0 | 0.12 |
+| written check, of 25; the colony's check, of 24 | 12; 14 | 11; 13 |
 
-- **Births rise with income in the first century and fall with schooling
-  after, on all eight settled islands**: from 4.1 children a woman in the
-  1750s to 4.6 to 4.7 by 1810 to 1850, as income lifts marriage, and down
-  from the 1860s as the young women pass three years of school, to 1.7 by
-  1960 where the schools acts take every cohort past nine years. The people
-  peak in 1984 or 1985 on all eight (people-1's open loop: 1982 or 1983) at
-  1.18 to 1.40 million, and stand at 0.93 to 1.09 million in 2050.
-- **At landfall births do not rise first**: free land lifts them to 6.2
-  children a woman in the colony's first years (the frontier's 0.4), and they
-  fall as the land fills, as they did in the colonies, to 5.0 by 1850 and 4.2
-  by 1900; then with schooling as on the settled island. The colony's people
-  are 17 per cent over `main`'s in 1900 and nearly twice them in 1950 to 2000
-  (`main`'s transition cut its births from the 1850s, on its townsfolk's
-  income); they peak between 2001 and 2017 at 2.3 to 3.6 million, where
-  `main`'s colony is 1.4 to 1.8 million in 2050 and still growing. On
-  islands 3 and 5 life at birth dips to 71 and 76 in 2000 as income a head
-  falls under the numbers.
-- **The rise after 2000 is gone.** With no schools act, people-1 found births
-  rising again after 2000 on all sixteen islands, since each new cohort's
-  schooling followed a falling income down. With the parents' rule, children
-  a woman fall on every one of the sixteen from 2000 to 2050 (settled 2.67 to
-  2.43, landfall 2.88 to 2.76), and the working ages' schooling never falls.
-- **Families alone do not finish the fall.** With no schools act the women's
-  schooling reaches 6 to 7.5 years and children a woman 2.1 to 2.9: every
-  island keeps growing to 2050 (settled 2.6 to 3.9 million, landfall 4.9 to
-  7.2), life at birth falls from 2000 to 2046 on five settled islands and all
-  eight from landfall as income a head falls under the numbers (to 56 to 67
-  years from landfall), and the schools acts are what bring the peak.
-- **Without the cut**, children a woman stay at 4.7 to 4.8 from 1880 and the
-  island grows to 14 to 18 million by 2050, life at birth falling back to
-  about 40 as income comes down to a bare living: the old check, as it should
-  be with the cut taken out.
-- **Life at birth** with the cut is the calendar's medicine's, 68.5 in 1950,
-  77 in 2000 and 81 in 2050 on every settled island; before 1900 it is a year
-  or two under the open loop's, which has no crowding.
+- **The runaway is gone,** by the rule's form, with its number set before any
+  island. The rule's own three tests, set before any island, hold on all eight
+  islands: none past 6 times 1750 in 1900 (3.32 to 4.10); income a head in
+  2000 above half of `main`'s on every island (it is higher on six); and after
+  1960 at least 0.1 between the highest and lowest decade of children a woman
+  on every island (0.11 to 0.23).
+- **The first century is slower than `main`'s,** and further under England's:
+  from 1800 to 1850 the gap is about four fifths births (32.6 a thousand
+  against England's 37.4), the rule's own fall riding the island's early wage
+  (above, "What it does not explain").
+- **Births at rest move.** They rise above 1.7 after 1960 while the young live
+  better than they grew up, and fall under it after 2000 as the women's `y /
+  raised` falls from 1.10 to 0.99 (settled) and 0.94 to 0.91 (landfall).
+- **The two rows of the written check lost** are the first railway (1839
+  against a band of 1820 to 1835) and railway in 1900 (4.02 km a thousand
+  people against at most 4.0): both a smaller island. A third sits on its edge:
+  people in 2050 over 1900, 1.51 against a band from 1.50.
+- **Landfall** loses one row of each check, the same one: years with hunger
+  after 1901 (one year on one island).
 
-The tables in full, island by island, the commands and a chart of island 7
-are in the notes of the piece (not in the repository).
+### The price, until step 4
 
-## On the still people's base
+The rule is taken before step 4 (knowledge and the clock) on purpose: the
+choice rests on its form, which step 4 does not change, and step 4 should read
+its own numbers on the births rule the game keeps. The price, paid knowingly:
 
-The reading the game did not take ("The still people", above). On 4 December
-2026, after `R0` 4.15 and `RISE` 0.40 were written and committed, the islands
-were played with `people.played` and `people.far_cost`
-on, under the old base and the new, each with the medicine of the chain and
-without (the command and the four builds are in [medicine.md](medicine.md),
-"Under the chain"). 64 runs, none failed. Settled, the mean of islands 1 to 8:
+- **Life at birth in 2000 is 73.9, not 77.7** (England 77.8), and industry
+  comes about 12 years later on the mean: the lorry 1952 against 1940, modern
+  medicine 1988 against 1981. Both are one path through the tree: its ideas are
+  found on plain units made since 1750, and their thresholds were read on the
+  game's own islands, so a smaller island learns later. The game's 77.7 met
+  England's because the thresholds were read on its islands; a band met by a
+  number read on islands is not a finding. Step 4 is to decide how an island
+  comes by an idea.
+- **The start dies like England of 1681**: life at birth 32.4 in 1750 and 31.2
+  deaths a thousand, where England in 1750 had 37 to 40 and 24.6. A fault of
+  the start, its own piece: deaths of 1750 that are England's, by a cause that
+  is not food.
+- **Years with hunger after 1901** are 0.75 a run against 0.25. Every one is
+  the same turn the game has too: a new working takes a third of a rich
+  hamlet's hands at the year's turn, the farms empty, and the hamlet's grain,
+  a quarter of its city's price, may climb only 12 per cent a month, so nothing
+  is carted in. A fault of shared code, traced by the probe
+  `examples/births_faults.rs` (8590323) and not yet mended; this rule makes
+  more such hamlets, not a new cause.
 
-| | over 1750, 1800 | 1850 | 1900 | children a woman 1800 / 1850 / 1900 | income a head 1900 / 1950 / 2000 |
-|---|---|---|---|---|---|
-| band | 1.35 to 1.60 | 2.5 to 3.1 | 4.5 to 5.5 | | |
-| the 1740s' base, the chain | 1.27 | 2.10 | 4.37 | 4.62 / 4.68 / 3.91 | 10.4 / 13.7 / 15.6 |
-| the still people, the chain (the piece's build, not taken) | 1.43 | 2.93 | 8.06 | 5.50 / 5.62 / 4.98 | 8.2 / 8.9 / 3.4 |
+## What waits
 
-- **1800 and 1850 come into their bands, on all eight islands and six of
-  eight.** The first century now grows as England's censuses did.
-- **1900 is far past its band**: 8.1 times 1750 against 4.5 to 5.5. Children
-  a woman stay at 5.5 to 5.7 until the 1860s, where England's fell from near
-  six about 1816 to under five by the 1840s (Wrigley and Schofield 1981, from
-  memory and rounded). The rule has no such fall: its rise
-  rides income, which keeps rising, and its only fall is schooling, from the
-  1860s. `RISE` read over 1681 to the 1810s puts all of England's peak into
-  income's rise, and the island holds the peak for fifty years that England
-  held for ten.
-- **The island grows poor.** The people peak at 2.7 to 3.6 million in 1976 to
-  1995 (1.0 to 1.4 million on the old base), and income a head in 2000 is
-  about a fifth of the old base's (the real wage 1.0 against 5.6), a year of
-  dearth comes back to two islands before 1900, and
-  life at birth in 2000 is 74 where England's was 78, as the ideas of medicine
-  act only as far as a town is fed.
-- **As a ruler, not mended here.** With `RISE` at 0.25 (the game's) and all else as
-  the still people's build (played once, for information, nothing taken from it), people
-  over 1750 are 1.32, 2.38 and 5.47 in 1800, 1850 and 1900, and income a head
-  in 2000 is 12.0: the excess is mostly `RISE`'s. What the island lacks is
-  England's fall in births from 1816 to the 1840s, a fall with a cause (later
-  and fewer marriages, by Wrigley and Schofield's reading), not a smaller
-  number.
+- **The young's pay, or income a head.** `y` counts children and the old as
+  heads, so a town's living falls as it ages; that is about a third of the fall
+  after 2000. Easterlin measured the young man's own earnings. An arm for after
+  step 4's early wage, with a ten-year mean of the young's pay by town.
+- **Every age answering, or each cohort once.** In the rule every age from 15
+  to 44 answers every year; in the record the margin was marriage, so the young
+  answered. A cohort answering at the age it marries and carrying its answer
+  would put the answer on the young and shorten the lag. The same arm, after
+  step 4.
+- **`TFR_LOW` and the ceiling.** `1 + RISE` caps schooled births at 2.38,
+  whatever the island does. England's 2.93 in 1964 needed 1.72; much of the
+  boom was timing. Whether `TFR_LOW` should be held against completed
+  families (1.89 to 2.42 for women born 1920 to 1979 in England and Wales), or
+  be replacement at the town's own deaths, is open.
+- **The schools acts' dates** still bring every island to `TFR_LOW`'s level at
+  rest about 1960. The floor is gone in form; the level still arrives by date,
+  until step 4 makes the book's dates causes.
 
 ## What worries me
 
-- **The book's acts still finish the fall.** At the islands' incomes the
-  families' line takes the women's schooling to 6 to 8 years, two thirds of
-  the way down the ramp; the treasury's schools acts, which are dated
-  (from 1900, a generation apart), take it the rest. They are a named
-  stand-in until the political mode enacts them.
-- **The settled island's first century grows too slowly** against England's
-  censuses: people over 1750 are 1.27 in 1800, 2.12 in 1850 and 4.29 in 1900
-  (the bands 1.35 to 1.60, 2.50 to 3.10 and 4.50 to 5.50). At most
-  `R0 x (1 + rise)` is 4.8 children a woman, England's level about 1750 and not
-  its peak. The still people's reading reaches the peak but holds it fifty
-  years. A ruler, not mended by a number: what is missing is births' answer to
-  the real wage.
-- **`RISE` is read as all of it the answer to living well.** England's
-  marriage answered to the real wage with a lag of decades, and the island's
-  rise in births rides its own income, which doubles in its first fifty years
-  (the backlog's early wage). When step 4 spreads husbandry over a century, the
-  island's rise will come later.
-- **The colony is more people than `main`'s was** from 1900: 1.8 times in 2000
-  (2.8 million against 1.6), and 2.7 times the settled island in 2050, where
-  the colony's check asks at most one and a half. Its births fall only with
-  schooling, and the colony's schooling passes three years late.
+- **The first century answers the island's early wage.** Improved husbandry
+  gives its whole lift within 15 to 37 years, and the island's real wage nearly
+  doubles by 1800 against England's flat one. The young of 1810 to 1840 grew up
+  in that surge, so they live only a little better than they grew up, and
+  births fall. When step 4 spreads husbandry over a century, `y / raised` will
+  sit near 1 before 1800 and the first century will slow further. Births'
+  rulers are to be read again then, and nothing in births changed to meet
+  them.
+- **The colony's first women** read their upbringing at the living abroad,
+  which is far under the colony's: births stand about a fifth over the frontier's
+  own lift in the colony's first years. A judgement, named above.
 - **The parents' cohort is an age band**, those aged 30 to 59, not the
   mothers themselves: a town that took many movers of those ages hands their
   schooling on as if they were its own parents.
