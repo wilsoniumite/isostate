@@ -43,12 +43,16 @@ laid over the rules field by field, so a file that says only
 `canals = { cost = 0.2 }` keeps the rest of the game's canals, and one that
 says `canals = { enabled = false }` turns the canals off.
 
-**Which island.** A run has been on the new land since 19 November 2026
-([land.md](land.md), "The switch"). The old island is reached by setting the
-land's switch off: `--set land.enabled=false` for `sweep` and `lab`, a
-parameters file that says `land = { enabled = false }` for `run`
-(`--params FILE`), `--old-land` for a
-new game in the viewer, and `save::Game::on_old_land` in code. A saved game
+**Which land.** There are three ([land.md](land.md), "Stage 5c2", has the
+table). Since stage 5c2 of the globe a run is on a piece of a globe, the
+played area of the planet of its seed, on a map of 84 by 120 cells; making a
+planet takes about a minute the first time and it is kept. The island
+maker's island, the land of every run from 19 November to 4 December 2026,
+is `--island globe=0` for `run`, `sweep` and the viewer, and
+`params::island_params()` in code. The old island, the port's, is the land's
+switch off on the island maker's map: `--island globe=0 --set
+land.enabled=false` for `sweep`, `--old-land` for a new game in the viewer,
+and `params::old_land` and `save::Game::on_old_land` in code. A saved game
 says which land it is on.
 
 ## Adding a mechanism
@@ -132,7 +136,13 @@ Nothing else needs wiring: `--set canals.enabled=false` and
 `tests/golden_game.rs` holds the game byte for byte. It runs seed 7 under
 `default_params()` and `default_content()` with six families, as the viewer
 plays it, and hashes four things apart (64-bit FNV-1a), so that a failure says
-which moved:
+which moved. Since stage 5c2 of the globe seed 7 is planet 7's piece; the
+island maker's island 7, the land of these hashes until then, keeps its own
+in `tests/golden_island.txt` and `tests/golden_island_landfall.txt`, held by
+two tests of the same program that run only when asked for
+(`cargo test -p isostate-core --test golden_game -- --ignored`) and are
+taken again with `-- --nocapture --include-ignored`. The gate anchors the
+two files of the land as it comes and not those two. The four things:
 
 | name | what is hashed |
 |---|---|
