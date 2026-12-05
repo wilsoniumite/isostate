@@ -1524,11 +1524,30 @@ struct Held {
 /// full search runs again without it. Either way it finds the course it
 /// would have found without the guess: the levels the bound drops are those
 /// that cost more than the course it finds.
+///
+/// Three more things spare the search work that could not change the way it
+/// finds. A step is not carried to the levels its square holds already for
+/// no more than the least the step could bring there. Where the bound is
+/// infinite (the straight line cannot climb), the search first asks whether
+/// any way climbs at all (`climbs`), and goes straight to the steeper grade
+/// where none does. And at the steeper grade the quick searches guess again.
 fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32) -> Sought {
     let bs = *fd.build.as_ref().expect("a built way's box");
     if fd.plain {
-        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Full);
+        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Full, bs.g);
     }
+    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g);
+    let mut got = search_built(fd, land, a, b, known, guess, Quick::Full, bs.g);
+    got.states += states;
+    got
+}
+
+/// The quick searches' guess at the bound of the full search at grade `g`
+/// (`walk_built`), a little raised, and the levels they carried: a trunk
+/// road's link sought before is first sought over the squares of the way
+/// found then (`Quick::Along`), and where that finds none, each square's
+/// levels near its ground (`Quick::Near`). Infinite where neither finds a way.
+fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32) -> (f32, u64) {
     let mut quick = Sought::default();
     if !fd.along.is_empty() {
         // a trunk road's link sought before: first over the squares of the way found then
@@ -1539,18 +1558,16 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
                 on[j as usize * fd.nx + i as usize] = true;
             }
         }
-        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Along(&on));
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Along(&on), g);
     }
     if !quick.found {
-        let near = reach(bs.g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
+        let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
         let states = quick.states;
-        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near));
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
         quick.states += states;
     }
     let guess = if quick.found && quick.sum.is_finite() { quick.sum * (1.0 + 1e-4) + 1e-3 } else { f32::INFINITY };
-    let mut got = search_built(fd, land, a, b, known, guess, Quick::Full);
-    got.states += quick.states;
-    got
+    (guess, quick.states)
 }
 
 /// How much of the box the builder's search reads: all of it, or (a quick
@@ -1568,7 +1585,7 @@ enum Quick<'a> {
 /// only the cost of the way over the squares it found (`sum`, not found where
 /// it found none).
 #[allow(clippy::too_many_arguments)]
-fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick: Quick) -> Sought {
+fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick: Quick, g0: f32) -> Sought {
     let bs = *fd.build.as_ref().expect("a built way's box");
     let none = |found: bool| Sought { found, sum: f32::NAN, g: bs.g, ..Sought::default() };
     let (Some(sa), Some(sb)) = (fd.square(a), fd.square(b)) else { return none(true) };
@@ -1593,12 +1610,14 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     };
     let Some(straight) = fd.piece(land, a, b) else { return none(true) };
     let mut cr = Carried::default();
-    let mut g = bs.g;
+    let mut g = g0;
     let mut steep = false;
     let mut states = 0u64;
     // the way over the squares, (square, level), from the first after `a` to the last before `b`
     let path: Vec<(usize, i32)>;
     let mut guess = guess;
+    // each square's sixteen steps as `Piece` reads them, the first time it is carried from
+    let mut steps: Vec<Option<Box<[Option<Step>; 16]>>> = vec![None; n];
     loop {
         carry(&mut cr, &Row::pinned(ka), &straight.ground, &straight.water, &straight.gaps, bs.b, g, range, Some((kb, kb)), f32::INFINITY, None);
         let open = (cr.row.at(kb) + straight.price).min(known);
@@ -1619,6 +1638,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         let floors: Vec<f32> = (0..n).map(|i| bs.lp * to_b(i)).collect();
         let zs: Vec<Option<f32>> = (0..n).map(|i| (cw.open[i] < 0.5 * FERRY).then(|| cw.h2[(2 * (i / nx) + 1) * hx + 2 * (i % nx) + 1])).collect();
         let lefts: Vec<i32> = (0..n).map(|i| if water { i32::MAX / 4 } else { (g * to_b(i) * CELL_M / RES + 1e-3).floor() as i32 }).collect();
+        // with nothing to bound it the search would read every level of the box: first
+        // asked whether any way climbs from `a` to `b` at all
+        let dead = !fd.plain && !bound.is_finite() && !climbs(fd, land, &mut steps, a, ka, sa, &ends, kb, range, g, &lefts);
         let floor = |i: usize| floors[i];
         let est = |i: usize, k: i32| match zs[i] {
             Some(z) => floors[i] + earth_at(bs.b, z - k as f32 * RES, half[i]),
@@ -1697,7 +1719,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 heap.push(Reach(least, v as u32));
             }
         };
-        if sa != sb {
+        if sa != sb && !dead {
             for v in 0..n {
                 if !near(sa, v) || matches!(quick, Quick::Along(on) if !on[v]) {
                     continue;
@@ -1711,8 +1733,6 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         }
         let (mut sub, mut back, mut came, mut take, mut turned) = (Row::default(), Row::default(), Vec::new(), Vec::new(), Vec::new());
         let mut shared = Shared::default();
-        // each square's sixteen steps as `Piece` reads them, the first time it is carried from
-        let mut steps: Vec<Option<Box<[Option<Step>; 16]>>> = vec![None; n];
         while let Some(Reach(least, u)) = heap.pop() {
             if least >= bound {
                 break;
@@ -1746,28 +1766,34 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
                 }
             }
             shared.used = 0;
-            let (ux, uy) = ((u % nx) as isize, (u / nx) as isize);
-            let mine = steps[u].get_or_insert_with(|| {
-                let p = mid(u);
-                Box::new(std::array::from_fn(|d| {
-                    let (sx, sy) = STEPS[d];
-                    let (vx, vy) = (ux + sx, uy + sy);
-                    if vx < 0 || vy < 0 || vx >= nx as isize || vy >= ny as isize {
-                        return None;
-                    }
-                    let v = vy as usize * nx + vx as usize;
-                    // a step is read at its two ends and its middle, on the lattice of half squares
-                    let at = |i: isize, j: isize| cw.h2[j as usize * hx + i as usize];
-                    let hs = [at(2 * ux + 1, 2 * uy + 1), at(2 * ux + 1 + sx, 2 * uy + 1 + sy), at(2 * vx + 1, 2 * vy + 1)];
-                    fd.step(p, mid(v), v as u32, hs)
-                }))
-            });
+            let mine = steps[u].get_or_insert_with(|| steps_from(fd, u));
             for st in mine.iter().flatten() {
                 let v = st.to as usize;
                 if matches!(quick, Quick::Along(on) if !on[v]) {
                     continue;
                 }
                 let Some(band) = band(v, bound, low + st.price, 0.5 * st.gaps[1]) else { continue };
+                let band = if fd.plain {
+                    band
+                } else {
+                    // the levels at either end of the band that square v holds already for no
+                    // more than the least the step can bring there (the least of the row
+                    // carried, the earth of v's own sample and the step's price, summed as the
+                    // step sums them) are left out: the step cannot better them
+                    let h = &held[v].row;
+                    let least = |k: i32| (low + if st.water[2] { 0.0 } else { earth_at(bs.b, st.ground[2] - k as f32 * RES, 0.5 * st.gaps[1]) }) + st.price;
+                    let (mut lo, mut hi) = band;
+                    while lo <= hi && h.at(lo) <= least(lo) {
+                        lo += 1;
+                    }
+                    while lo <= hi && h.at(hi) <= least(hi) {
+                        hi -= 1;
+                    }
+                    if lo > hi {
+                        continue;
+                    }
+                    (lo, hi)
+                };
                 // no level turns straight back over the step it came by
                 let row = if turned.contains(&st.to) {
                     back.k0 = sub.k0;
@@ -1831,6 +1857,12 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         }
         g = steeper;
         steep = true;
+        if !fd.plain {
+            // the quick searches' guess at the steeper grade
+            let (gs, more) = quick_guess(fd, land, a, b, known, g);
+            guess = gs;
+            states += more;
+        }
     }
     let edge = path.iter().any(|&(i, _)| i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1);
     let squares = path.iter().map(|&(i, _)| (fd.x0 + (i % nx) as isize, fd.y0 + (i / nx) as isize)).collect();
@@ -1874,6 +1906,187 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let dropped = drop_corners(&mut kept, pinned);
     let sum = kept.windows(2).map(|w| pinned(w[0], w[1]).unwrap_or(f32::INFINITY)).sum();
     Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares }
+}
+
+/// A square's sixteen steps of the builder's search, as `Field::step` reads
+/// them on the lattice of half squares (None off the box or refused).
+fn steps_from(fd: &Field, u: usize) -> Box<[Option<Step>; 16]> {
+    let (nx, ny) = (fd.nx, fd.ny);
+    let f = FINE as f32;
+    let hx = 2 * nx + 1;
+    let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
+    let (ux, uy) = ((u % nx) as isize, (u / nx) as isize);
+    let p = mid(u);
+    Box::new(std::array::from_fn(|d| {
+        let (sx, sy) = STEPS[d];
+        let (vx, vy) = (ux + sx, uy + sy);
+        if vx < 0 || vy < 0 || vx >= nx as isize || vy >= ny as isize {
+            return None;
+        }
+        let v = vy as usize * nx + vx as usize;
+        // a step is read at its two ends and its middle, on the lattice of half squares
+        let at = |i: isize, j: isize| fd.carter.h2[j as usize * hx + i as usize];
+        let hs = [at(2 * ux + 1, 2 * uy + 1), at(2 * ux + 1 + sx, 2 * uy + 1 + sy), at(2 * vx + 1, 2 * vy + 1)];
+        fd.step(p, mid(v), v as u32, hs)
+    }))
+}
+
+/// Ors into `dst` the bits of `src` moved `s` places up (towards higher
+/// levels), or down where `up` is false; the two of one length.
+fn shift_or(dst: &mut [u64], src: &[u64], s: usize, up: bool) {
+    let (ws, bs) = (s / 64, s % 64);
+    let w = src.len();
+    for i in 0..w {
+        let v = if up {
+            let lo = if i >= ws { src[i - ws] << bs } else { 0 };
+            let hi = if bs > 0 && i > ws { src[i - ws - 1] >> (64 - bs) } else { 0 };
+            lo | hi
+        } else {
+            let lo = if i + ws < w { src[i + ws] >> bs } else { 0 };
+            let hi = if bs > 0 && i + ws + 1 < w { src[i + ws + 1] << (64 - bs) } else { 0 };
+            lo | hi
+        };
+        dst[i] |= v;
+    }
+}
+
+/// The levels within `r` of any level set in `src`, into `out` (of the same
+/// words), by doubling: up by 0 to r, then down by 0 to r.
+fn widen(src: &[u64], r: usize, out: &mut Vec<u64>, tmp: &mut Vec<u64>) {
+    out.clear();
+    out.extend_from_slice(src);
+    for up in [true, false] {
+        let mut k = 1;
+        while 2 * k <= r + 1 {
+            tmp.clear();
+            tmp.extend_from_slice(out);
+            shift_or(out, tmp, k, up);
+            k *= 2;
+        }
+        if r + 1 > k {
+            tmp.clear();
+            tmp.extend_from_slice(out);
+            shift_or(out, tmp, r + 1 - k, up);
+        }
+    }
+}
+
+/// Whether any way over the squares could climb from `a` at level `ka` to
+/// `b` at level `kb` at grade `g`, its levels within `range`: the levels
+/// from which `b` can be reached are spread back from `b` over the steps, a
+/// level reaching another over a step where they lie within the two gaps'
+/// reach of each other (the middle's level free within `range`), each square
+/// holding only the levels the search lets it hold (within `range` and the
+/// grade's climb of `b`'s over the straight distance left, `lefts`), and the
+/// pieces from `a` asked whether they reach any of them. It reads no cost and
+/// lets more ways through than the search does, so where it says no, no way
+/// the search can take climbs.
+#[allow(clippy::too_many_arguments)]
+fn climbs<L: Fine + ?Sized>(fd: &Field, land: &L, steps: &mut [Option<Box<[Option<Step>; 16]>>], a: (f32, f32), ka: i32, sa: usize, ends: &[(usize, Piece)], kb: i32, range: (i32, i32), g: f32, lefts: &[i32]) -> bool {
+    let bs = *fd.build.as_ref().expect("a built way's box");
+    let (nx, n) = (fd.nx, fd.nx * fd.ny);
+    let f = FINE as f32;
+    let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
+    let nl = (range.1 - range.0 + 1).max(0) as usize;
+    let words = nl.div_ceil(64);
+    if words == 0 {
+        return true;
+    }
+    // the levels square v may hold: within `range`, and within the grade's climb of `b`'s
+    // over the straight distance left (`lefts`), as the search holds them
+    let allowed = |v: usize, k: i32| k >= range.0.max(kb - lefts[v]) && k <= range.1.min(kb + lefts[v]);
+    let mut cr = Carried::default();
+    // the levels the pieces from `a` reach at its own square's middle and its sixteen
+    // neighbours'; none, and no way climbs
+    let (ax, ay) = ((sa % nx) as isize, (sa / nx) as isize);
+    let mut start: Vec<(usize, usize)> = Vec::new();
+    for v in 0..n {
+        let (dx, dy) = ((v % nx) as isize - ax, (v / nx) as isize - ay);
+        if !((dx == 0 && dy == 0) || STEPS.contains(&(dx, dy))) {
+            continue;
+        }
+        let Some(pc) = fd.piece(land, a, mid(v)).filter(|pc| pc.price.is_finite()) else { continue };
+        carry(&mut cr, &Row::pinned(ka), &pc.ground, &pc.water, &pc.gaps, bs.b, g, range, None, f32::INFINITY, None);
+        for (j, &c) in cr.row.c.iter().enumerate() {
+            let k = cr.row.k0 + j as i32;
+            if c.is_finite() && allowed(v, k) {
+                start.push((v, (k - range.0) as usize));
+            }
+        }
+    }
+    if start.is_empty() || ends.is_empty() {
+        return false;
+    }
+    let mut set = vec![0u64; n * words];
+    let mut queued = vec![false; n];
+    let mut queue = std::collections::VecDeque::new();
+    let put = |set: &mut [u64], v: usize, k: i32| {
+        let i = (k - range.0) as usize;
+        set[v * words + i / 64] |= 1 << (i % 64);
+    };
+    for (u, pc) in ends {
+        let (rg, rw, rgap): (Vec<f32>, Vec<bool>, Vec<f32>) = (pc.ground.iter().rev().copied().collect(), pc.water.iter().rev().copied().collect(), pc.gaps.iter().rev().copied().collect());
+        carry(&mut cr, &Row::pinned(kb), &rg, &rw, &rgap, bs.b, g, range, None, f32::INFINITY, None);
+        for (j, &c) in cr.row.c.iter().enumerate() {
+            let k = cr.row.k0 + j as i32;
+            if c.is_finite() && allowed(*u, k) {
+                put(&mut set, *u, k);
+            }
+        }
+        if !queued[*u] {
+            queued[*u] = true;
+            queue.push_back(*u);
+        }
+    }
+    let (mut out, mut tmp) = (Vec::new(), Vec::new());
+    while let Some(w) = queue.pop_front() {
+        queued[w] = false;
+        let here: Vec<u64> = set[w * words..(w + 1) * words].to_vec();
+        let mine = steps[w].get_or_insert_with(|| steps_from(fd, w));
+        for st in mine.iter().flatten() {
+            let v = st.to as usize;
+            let r0 = reach(g, st.gaps[0], st.water[0] || st.water[1]);
+            let r1 = reach(g, st.gaps[1], st.water[1] || st.water[2]);
+            match (r0, r1) {
+                (Some(r0), Some(r1)) => widen(&here, (r0 + r1).max(0) as usize, &mut out, &mut tmp),
+                _ => {
+                    out.clear();
+                    out.resize(words, if here.iter().any(|&x| x != 0) { u64::MAX } else { 0 });
+                }
+            }
+            // only the levels v may hold
+            let (lo, hi) = (range.0.max(kb - lefts[v]) - range.0, range.1.min(kb + lefts[v]) - range.0);
+            if lo > hi {
+                continue;
+            }
+            for (wi, x) in out.iter_mut().enumerate() {
+                let (b0, b1) = (64 * wi as i32, 64 * wi as i32 + 63);
+                if b1 < lo || b0 > hi {
+                    *x = 0;
+                    continue;
+                }
+                if lo > b0 {
+                    *x &= u64::MAX << (lo - b0);
+                }
+                if hi < b1 {
+                    *x &= u64::MAX >> (b1 - hi);
+                }
+            }
+            let dst = &mut set[v * words..(v + 1) * words];
+            let mut grew = false;
+            for (d, &o) in dst.iter_mut().zip(&out) {
+                if o & !*d != 0 {
+                    *d |= o;
+                    grew = true;
+                }
+            }
+            if grew && !queued[v] {
+                queued[v] = true;
+                queue.push_back(v);
+            }
+        }
+    }
+    start.iter().any(|&(v, i)| set[v * words + i / 64] & (1 << (i % 64)) != 0)
 }
 
 /// The search and the taut pull of `seek`, in a box laid (`Field::priced`),
