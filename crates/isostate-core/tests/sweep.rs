@@ -160,8 +160,10 @@ fn a_tiny_sweep_writes_finite_facts() {
 #[allow(non_snake_case)]
 fn the_facts_no_file_holds_agree_with_the_record() {
     // played with the people's rule off (until 3 December 2026, the port's rules), as
-    // when the growth against the old rate's cap was among its facts
+    // when the growth against the old rate's cap was among its facts; and on the island maker's
+    // island 3, whose land is frozen: how many cells the woods lead on is one history's number
     let mut P = default_params();
+    isostate_core::params::island_land(&mut P);
     P.people = Default::default();
     P.seed = 3;
     P.end_year = Some(1790);
@@ -203,12 +205,10 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     assert!((area("forestry") - row(sector("forestry"))).abs() < 1e-9);
     assert!((area("wild") - row(C.NS)).abs() < 1e-9);
     let woods_lead = (0..st.N).filter(|&c| st.land_use[c] == isostate_core::land::USE_SECTOR0 + sector("forestry") as u8).count();
-    // (76 cells of thousands on the island maker's island since 4 December 2026. This island is
-    // played with the people off, so births do not reach it; the still people's hazards that came
-    // with births' newer rule do: with the people off a town's hands are an old country's share of
-    // its people, read from the hazards at a bare living, 0.490 where it was 0.498,
-    // docs/rules/who-works.md. On a piece of a globe the woods lead on about as many, where corn
-    // does not pay)
+    // (76 cells of thousands since 4 December 2026. This island is played with the people off, so
+    // births do not reach it; the still people's hazards that came with births' newer rule do: with
+    // the people off a town's hands are an old country's share of its people, read from the hazards
+    // at a bare living, 0.490 where it was 0.498, docs/rules/who-works.md)
     assert!(area("forestry") > 500.0 && woods_lead < 100, "{} cells' worth of woods, the main use of {woods_lead}", area("forestry"));
     let shared: f64 = ["farm", "pasture", "forestry", "mines", "wild"].iter().map(|n| area(n)).sum();
     let land = st.world.land.iter().filter(|&&l| l).count() as f64;

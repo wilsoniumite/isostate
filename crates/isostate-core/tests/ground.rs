@@ -7,8 +7,11 @@
 //! strokes saved and loaded, and a run with no window given the same strokes
 //! as a dated list, come back the same to the last digit.
 //!
-//! Every case is played on island 7 under the game's rules with six families
-//! (`Game::new`), and compares a game with a copy of itself left untouched. It
+//! Every case is played on the island maker's island 7 (`--island globe=0`,
+//! whose land is frozen: each case is one island's history, a town with no
+//! coal in its district, the first city's pits; docs/rules/README.md, "Where
+//! a test is played") under the game's rules with six families, and
+//! compares a game with a copy of itself left untouched. It
 //! leans on the mines' rule (`mines.enabled`), which finds and works a deposit
 //! and gives up a working that stands idle; `at` asserts that it is on. The
 //! numbers it prints are the outcome of night/g-ground-brush.
@@ -23,14 +26,10 @@ fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
 }
 
-/// Island 7 played `years` years from its start, at the turn.
+/// The island maker's island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    on_island(7, years)
-}
-
-/// Island `seed` played `years` years from its start, at the turn.
-fn on_island(seed: u64, years: usize) -> Game {
-    let mut g = Game::new(seed, 6, 1_000);
+    let island = isostate_core::island::Island::parse("globe=0").unwrap();
+    let mut g = Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, true, false, save::Switches::default(), &island).unwrap();
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -80,9 +79,10 @@ fn coal_price(g: &Game, t: usize) -> (f64, f64) {
 
 #[test]
 fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_session_comes_back() {
-    // (planet 19 since stage 5c2 of the globe: a piece of a globe with coal under 18 of its cells.
-    // Planet 7 has coal under 730, and by 1790 every town's district there holds some.)
-    let base = on_island(19, 40);
+    // (the island maker's island 7. Played at stage 5c2 of the globe on planet 19, a piece of a
+    // globe with coal under 18 of its cells, since planet 7 has coal under 730 and by 1790 every
+    // town's district there holds some: the case is one land's.)
+    let base = at(40);
     let st = &base.sim.st;
     // the most peopled town whose district holds no coal
     let t = (0..st.T_max).filter(|&t| st.town_active[t] && coal_in(&base, t) == 0.0).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).expect("a town with no coal");
@@ -147,7 +147,8 @@ fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_ses
     assert!(!b.drifted && b.refused.is_empty(), "{:?}", b.refused);
     assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
     assert_eq!(b.game.sim.st.by_hand, g.sim.st.by_hand);
-    let mut P = save::params(Rules::Game, 19, 6);
+    let mut P = save::params(Rules::Game, 7, 6);
+    isostate_core::params::island_land(&mut P);
     P.end_year = Some(g.sim.year - 1);
     let run = edits::play(&P, Rules::Game.content(), &[Dated { before: (1790, 1), edit }]).unwrap();
     assert_eq!(save::check(&run), save::check(&g.sim), "the stroke and the same list played with no window give the same island");

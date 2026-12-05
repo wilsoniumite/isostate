@@ -14,8 +14,15 @@ use isostate_core::*;
 /// 1830s, so by now they have taken the canals' traffic.
 const END: i64 = 1860;
 
+/// The island maker's island 3, whose land is frozen: the tests here read one
+/// island's canals (how many are dug, how far the boats carry, how busy the
+/// cells are in the best year). They were played on planet 3 at stage 5c2 of
+/// the globe and brought back the same week (docs/rules/README.md, "Where a
+/// test is played"); money conserved with canals on a piece of a globe is
+/// held by the game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
     let mut P = default_params();
+    isostate_core::params::island_land(&mut P);
     P.seed = 3;
     P.end_year = Some(END);
     P.canals.enabled = on;
@@ -175,11 +182,9 @@ fn boats_carry_what_goes_far_and_the_railway_takes_it() {
     // the two reckonings of the year's traffic agree roughly (one walks the year's
     // paths with the year's weights, the other adds up the months good by good)
     assert!(all > 0.5 * peak.ton_cells && all < 2.0 * peak.ton_cells, "{all:e} by goods against {:e} by paths", peak.ton_cells);
-    // boats pass only cells of canal, and when most was carried most cells were used (137 of 202
-    // in 1843 on planet 7 since the water's second pass; more than four fifths on the island
-    // maker's island 7, which this asked for until stage 5c2 of the globe)
+    // boats pass only cells of canal, and when most was carried nearly every cell was used
     assert!((0..st.N).all(|c| st.cn.traffic[c] == 0.0 || st.canal[c] > 0));
-    assert!(peak.busy_cells as f64 > 0.6 * peak.cells as f64, "{} busy cells of {} in {}", peak.busy_cells, peak.cells, peak.year);
+    assert!(peak.busy_cells as f64 > 0.8 * peak.cells as f64, "{} busy cells of {} in {}", peak.busy_cells, peak.cells, peak.year);
     // navvies dug them, and were counted
     assert!(years.iter().any(|y| y.navvies > 50.0));
     // then the railway: by the end the boats carry a fraction of their best year,
@@ -294,7 +299,9 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 /// The game as it is played: every mechanism on and six families, to 1800.
 #[test]
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
+    // (the island maker's island 7: how many canals fifty years dig is one history's number)
     let mut P = default_params();
+    isostate_core::params::island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1800);
@@ -304,9 +311,7 @@ fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     let drift = econ::money_total(st) - (st.money_start + st.issued);
     assert!(drift.abs() <= 1e-9 * econ::money_total(st), "money drifted by {drift:e}");
     let book = &st.cn.book;
-    // (planet 7 is two thirds dry: three canals of 47 links by 1800; the island maker's island 7
-    // dug five or more of fifty links, which this asked for until stage 5c2 of the globe)
-    assert!(book.lines.len() >= 3 && st.cn.links.len() >= 40, "{} canals, {} links", book.lines.len(), st.cn.links.len());
+    assert!(book.lines.len() >= 5 && st.cn.links.len() >= 50, "{} canals, {} links", book.lines.len(), st.cn.links.len());
     assert!(st.projects.iter().all(|pr| pr.cash >= 0.0));
     assert!(st.cn.years.iter().any(|y| y.navvies > 50.0 && y.ton_cells > 0.0));
     // a junction cut between two canals that lay side by side is told as one, never

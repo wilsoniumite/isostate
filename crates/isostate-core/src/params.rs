@@ -546,9 +546,20 @@ pub const ISLAND_H: usize = 84;
 /// maker or hold a history of one of its islands.
 pub fn island_params() -> Params {
     let mut P = default_params();
+    island_land(&mut P);
+    P
+}
+
+/// The island maker's land laid on `P`, whatever else `P` holds: its island of
+/// 120 by 84 cells, as `--island globe=0` lays it on the game's rules. The
+/// island maker is frozen (its golden files hold it to the bit), so an island
+/// of its making has the same history until a rule of the economy moves it:
+/// which is why a test of a rule's own mechanism, with numbers read from one
+/// history, is played here and not on a piece of a globe, whose land is still
+/// being mended (docs/rules/README.md, "Where a test is played").
+pub fn island_land(P: &mut Params) {
     P.land = crate::landform::LandParams::island();
     (P.W, P.H) = (ISLAND_W, ISLAND_H);
-    P
 }
 
 /// The port's island laid on `P`: the land switched off, on the island's map

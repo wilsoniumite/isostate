@@ -19,8 +19,17 @@ fn bits(v: &[f64]) -> Vec<u64> {
 /// island 7 tells only four stories of its first and second towns, where
 /// `towns_and_districts_have_stories` asks for five, so the island these tests
 /// were set to is the one without it.
+///
+/// On the island maker's island 7, whose land is frozen: every test here reads
+/// the news of one island's history (how many towns it founds, which stories
+/// it tells, how many items a year), and a piece of a globe's history moves
+/// with every mend of the globe. They were played on planet 7 at stage 5c2 of
+/// the globe, three of them with numbers read there, and brought back the
+/// same week with the island's own numbers (docs/rules/README.md, "Where a
+/// test is played").
 fn game(n_families: usize, end_year: i64) -> Params {
     let mut P = default_params();
+    isostate_core::params::island_land(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P.owners.enabled = false;
@@ -106,9 +115,7 @@ fn it_never_touches_the_economy_and_runs_are_deterministic() {
     // (`the_players_works_no_longer_flood_the_news`).
     let own = |r: &RunResult| r.events.iter().filter(|e| e.family == Some(0)).count();
     assert!(own(&on) < own(&off), "and there is less of the player's news, not more: {} against {}", own(&on), own(&off));
-    // (216 against 205 on a piece of a globe with births answering the living the young grew up
-    // in; within ten on the island maker's island, which this asked for until stage 5c2 of the globe)
-    assert!(on.events.len() < off.events.len() + off.events.len() / 10, "nor a flood of anything else: {} items against {}", on.events.len(), off.events.len());
+    assert!(on.events.len() < off.events.len() + 10, "nor a flood of anything else: {} items against {}", on.events.len(), off.events.len());
 }
 
 #[test]
@@ -710,8 +717,7 @@ fn a_founding_redraws_only_the_districts_it_was_cut_from() {
             }
         }
     }
-    // (planet 7 founds four towns in its fifty years; the island maker's island 7 five or more)
-    assert!(foundings >= 4 && spared > foundings, "{foundings} foundings, and towns they did not touch ({spared})");
+    assert!(foundings >= 5 && spared > foundings, "{foundings} foundings, and towns they did not touch ({spared})");
     assert!(carried > 0, "and a district that changed market with no founding redrew a town");
 }
 
@@ -778,8 +784,7 @@ fn towns_and_districts_have_stories() {
         }
         places += 1;
     }
-    // (three on planet 7, where fewer towns change places; five or more on the island maker's island 7)
-    assert!(places >= 3, "seed 7 tells its first and second places: {places} stories");
+    assert!(places >= 5, "seed 7 tells its first and second places: {places} stories");
     // the same town is not said to decline twice within a few years
     let mut told: BTreeMap<&str, f64> = BTreeMap::new();
     for e in stories.iter().filter(|e| e.title.ends_with("in decline")) {

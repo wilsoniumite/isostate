@@ -65,9 +65,30 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     assert!(events_json(on) == events_json(off), "the news moved with the courses");
     // what moves is where the squares stand (they face the courses), and the record's logs
     assert!(!on.rec.way_log.is_empty() && off.rec.way_first.is_empty());
+    // This run is planet 5's piece of a globe, the land as it comes, and it holds what must hold
+    // on any land: the switch moves nothing (above), and no built course kept bills more than
+    // the straight line between its places or the lane's course it replaced. The grader's own
+    // numbers are held on the island maker's island, in the test below.
+    for b in &on.state.wc.bills {
+        let kept = b.bill[b.kept as usize];
+        for other in [b.bill[1], b.bill[2]] {
+            assert!(!other.is_finite() || kept <= other * (1.0 + 1e-6), "link {} in {}: kept at {kept} against {other}: {b:?}", b.link, b.year);
+        }
+    }
+    // Printed, not held: how many built courses, found again on their own levels, trim their
+    // formation. None does on the island maker's island; on a planet's steeper ground a few do, a
+    // fault of the grader's that waits in the backlog (planet 5 on 5 December 2026: two of 391,
+    // 691 m3 of 76,000 on a turnpike falling 57 m in 2.2 km, and 440 of 2.9 million). A count
+    // read from one history is not held on a land that is still being mended.
+    let mut on = runs.into_iter().next().unwrap();
+    let built: Vec<u32> = on.state.wc.courses.iter().filter(|(_, c)| !c.levels.is_empty()).map(|(&l, _)| l).collect();
+    let trims: Vec<(u32, f32)> = built.iter().filter_map(|&l| courses::regraded_earth(&mut on.state, l).filter(|&e| e != 0.0).map(|e| (l, e))).collect();
+    println!("planet 5 to 1790: {} of {} built courses trim their own formation when found again: {trims:?}", trims.len(), built.len());
 }
 
-/// The carter's way and the builder's way (docs/rules/courses.md): island 5
+/// The carter's way and the builder's way (docs/rules/courses.md): the island
+/// maker's island 5 (its land is frozen, and the grader's numbers are read
+/// from this one history: docs/rules/README.md, "Where a test is played")
 /// played to 1790 twice. Without the courses the economy, the books and the
 /// news are the same; the same run twice finds the same places, courses and
 /// bills; every built course kept bills no more than the straight line
@@ -82,6 +103,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
+                    isostate_core::params::island_land(&mut P);
                     P.courses.enabled = on;
                     sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
@@ -107,30 +129,10 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
     }
     let built: Vec<u32> = on.state.wc.courses.iter().filter(|(_, c)| !c.levels.is_empty()).map(|(&l, _)| l).collect();
     assert!(!built.is_empty());
-    let (mut moved, mut trimmed) = (Vec::new(), 0usize);
     for &l in &built {
         let e = courses::regraded_earth(&mut on.state, l).expect("a built course grades");
-        // (On the island maker's island 5 every course found again on its own formation moved
-        // nothing. On a planet's steeper ground a few trim it: a fault of the grader's, small,
-        // named for the backlog, and held here to a fiftieth of the earth the way moved when built,
-        // in no more than one built course of a hundred. Planet 5 before the water's second pass
-        // had one in 408, a turnpike of the first year climbing 90 m in 1.6 km, whose ends lie
-        // further apart in height than its ruling grade reaches (`steep_ends`: graded at the least
-        // grade that does, tried in steps of a twentieth, it may settle a step apart): 294 m3 of
-        // 297,000. After it, two of 391, neither steep-ended: 691 m3 of 76,000 on a turnpike
-        // falling 57 m in 2.2 km, and 440 of 2.9 million.)
-        let bill = on.state.wc.bills.iter().rev().find(|b| b.link == l);
-        let small = bill.is_some_and(|b| e < 0.02 * b.earth);
-        if small && e != 0.0 {
-            trimmed += 1;
-        }
-        if e != 0.0 && !small {
-            let (w, c) = (on.state.world.W, l as usize / 4);
-            moved.push(format!("link {l} (cell {}, {}; kind {}; built {}) moves {e} m3; its bill {bill:?}; its course {:?}", c % w, c / w, on.state.wc.courses[&l].kind, on.state.wc.courses[&l].year, on.state.wc.courses[&l]));
-        }
+        assert!(e == 0.0, "link {l} regraded onto its own levels moves {e} m3");
     }
-    assert!(moved.is_empty(), "{} of {} built courses regraded onto their own levels move earth: {moved:?}", moved.len(), built.len());
-    assert!(trimmed * 100 <= built.len(), "{trimmed} of {} built courses trim their own formation", built.len());
     // the log carries the levels
     let mut held: BTreeMap<u32, courses::Course> = BTreeMap::new();
     for k in 0..on.rec.way_first.len() - 1 {
