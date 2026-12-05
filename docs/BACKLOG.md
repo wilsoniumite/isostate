@@ -858,7 +858,7 @@ She has played the globe. Her words are at the foot of this section. The game no
 - **The critical path** (mine, told to her that evening):
   1. the globe stack lands: `night/g-globe-5c2-checks` (the managing session, from 5 December);
   2. three pieces build beside it on Fable from the same tip, each about four hours: one land, the first play's look, the front door (the rows under In flight);
-  3. Lexi's branch lands as usual, since her biomes and flora are the first step to dry land looking dry;
+  3. Lexi's branch lands as usual, since her biomes and flora are the first step to dry land looking dry (landed 5 December, d844e32);
   4. the managing session cuts 0.3.0 once the three have landed, aiming at Wednesday 9 December: version raised, `tools/release.py`, the trial's picture looked at, the pre-release, the Mac and Linux workflow.
 - **Held for the week:** no feature builders outside the release until it ships (the clock's next pieces wait); at 92 per cent nothing new starts.
 - **Not in 0.3.0, on purpose:** the ground, crops and trees following the climate beyond Lexi's flora; stage 6, the globe screen; a third water pass beyond what a first play shows; landfall's standing facts area by area; the lost graphics device and DirectX 12 (Towards a release); a frozen piece of a globe for the tests, unless one-land finds it cheap.
@@ -956,6 +956,11 @@ Her 29 rounds landed on 3 December through the gate (785f88b), with two small me
 - the picture: the sea's shore drawn smooth, narrow water and marsh, froth and the water far off, trees far off fading into the woods, fields drawn as far as the towns' people reach, trains of an engine and its vehicles, and the showcase island with tools for pictures;
 - the frame: at most 60 frames a second, fewer while still or behind other windows, and a third off the game's side of a frame, which answers the first two wants for 0.3.0 under Towards a release.
 
+Her rounds 31 to 40 landed on 5 December (d844e32), with one mend from the merge: a globe's knob set a hair off is laid again on the start page (8db61d6). What they did is under Closed. Two things follow from them:
+
+- Her catalogue of living things (`assets/living.toml`) is ready to be read from a played globe area's own climate (`globeland::season`). That is the next step for dry land to look dry, after 0.3.0.
+- Her census (`--census`) counted what five games on the old islands built. It is taken again on the globe after 0.3.0.
+
 ### Her open notes, ranked
 
 What the rounds did not answer, or answered in part, by where each belongs, highest first within each.
@@ -974,7 +979,8 @@ What the rounds did not answer, or answered in part, by where each belongs, high
 
 *The look* (Stella's taste):
 
-- Lexi 96 and 47: rivers that meet the sea and the lakes smoothly, and other places where water does not line up. Water that lines up is what she has raised most (47, 69, 96, 97, 102, 108), and her branch built much of it; 96 she marked for Stella. The globe hopes to end the rivers' quibbles.
+- Lexi 96 and 47: rivers that meet the sea and the lakes smoothly, and other places where water does not line up. Water that lines up is what she has raised most (47, 69, 96, 97, 102, 108, 119), and her branch built much of it; 96 she marked for Stella. The globe hopes to end the rivers' quibbles.
+- Lexi 119, 120 and 123, the water at the showcase: drawn at different heights; the lone rock an hourglass on a square base, not a round dot; one continuous pattern, open water and shore apart but lined up. In 123 she loves today's colour and look, and asks that it be saved. Next on her branch. Her build had neither main's one ground nor 0.3.0's water mends: look again on `main` once the first play's look lands.
 - Lexi 32: traffic by boat made evident (Ready next 14, what the simulation knows and the picture does not show).
 - Lexi 37 and 38: towns' styles that differ; parks, parking garages, malls, walkways and plazas (The order of work, 3).
 - Lexi 39: national parks of big untouched forests.
@@ -1003,7 +1009,7 @@ Decided by the managing session when the branch landed:
 - **The fifth round's edits to the core** (`RenameTown`, `RenameFamily`, `NameOrderedTown` and the field `State::pp_found_name`) and **the nineteenth round's test held back** with `#[ignore]` (`the_work_charts_hold_what_the_core_kept`, until the hoist is priced again) were taken in with the branch.
 - **The build's settings for quicker viewer builds** (the twenty-third round): agreed on 3 December, then left out of the workspace's `Cargo.toml` on 4 December, because on the Windows machine here a one-line change to the viewer took three times the processor time with it (271 to 312 s against 95 to 96 s; 45 to 51 s by the clock against 31 to 35, on a machine shared by four builds). Where it is quicker, it can be set on that machine alone, in `~/.cargo/config.toml`: `[profile.dev.package.isostate-viewer]` then `debug = "line-tables-only"`.
 - **The record has land hands on every land square** (4 December, piece R of step 2): `run.bin` and `LiveYear` carry them, one byte a square a year on a log scale (README.md, "The export format"); the country's card shows the line "Workers on the land". The viewer's piece that draws fields from this layer, and with it retires her fill on Landfall, is hers if she wants it.
-- **The trees far off left out of the drawing** (Lexi 110, stage 3 of [probes/dx-smooth.md](probes/dx-smooth.md)): hers to build on her branch, now that it has landed.
+- **The trees far off left out of the drawing** (Lexi 110, stage 3 of [probes/dx-smooth.md](probes/dx-smooth.md)): hers to build on her branch, now that it has landed. Built in her round 36, landed 5 December (d844e32).
 - **Lexi 67's figures were misread:** what was read from the record as farm labour on the far land was the woods' cover. The answer is on her page under Questions for Stella; what still stands of her objection goes to step 2.
 - **These wait:** deleting and copying saved games (Lexi 43), the bumper year (Lexi 8), and the `libc` crate, to time the carts' test by the thread's own time.
 
@@ -1102,6 +1108,13 @@ Closed on 26 November, from the landings since the evening of 20 November:
 - **Ready next 7, the inspector, as the sandbox's handles took it up:** a market's industries as a flow, with values and hands, is the Making panel (a5ff48d). Replays still wait on the record's own test (Ready next 6), and the panel is not offered in a recorded run yet.
 - **Her question of 25 November, whether compile times are slowing the work.** Measured and answered with a profile for the working loop (b0426ac): the core builds again in seven to eight seconds after a change where release took three to five minutes, with release's facts to the last digit.
 - **Her question of 19 November, "Can I see the backlog somewhere?"** (at the foot). The help card's button, The backlog and your notes of today, reads this file's In flight, the order of work's headings and what waits on her, with her notes of the day beneath (`night/g-backlog-notes`). And a key, N, keeps a note in her own words where she stands, with a picture, so that what she sees while playing reaches this file without leaving the game.
+- **Lexi's rounds 31 to 40** (hers, not Stella's notes): landed 5 December (d844e32). Each round is on [her page](backlog/from-lexi.md).
+  - Asked in her own words: the land of biomes and the catalogue of living things (31); Örnsköldsvik's flora, its kinds of ground, snow by height and its own year (32, 33); its moose, roe deer and foxes, which walk about (34, 35); `--bare`, pictures with no interface (37); `--census`, what five games build, with what none built red at the showcase (38).
+  - Lexi 110: the trees far off left out of the drawing, by squares of 16 cells. A lower tree far off is still stage 3 of [probes/dx-smooth.md](probes/dx-smooth.md).
+  - Lexi 113 to 118: Shift walks faster; a slider holds the season; the start page without its flicker; no gorse or heather spots on the mountains; a stone bridge on arches over water; the showcase's card folds, and Labels names its key.
+  - Lexi 121: every kind of works is built in every game. The red ones were the old works drawings, now grey.
+  - Lexi 122: the sea goes on past the map's edge. A faint line is left where the strip meets the map.
+
 
 ## Pruned
 
