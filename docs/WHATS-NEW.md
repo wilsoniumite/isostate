@@ -22,6 +22,6 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **From the playtests.** The wheel zooms to the pointer, and Ctrl+Z takes back an edit. The window's size is remembered, and Quit asks first. Trains bend on curves. Saves, families and towns can be renamed.
 
-**Planet and region.** A planet is the small world its number makes. A region is the piece of it a game is played on. The interface said island for both.
+**Planet and region.** A planet is the small world its number makes. A region is the piece of a planet a game is played on. The interface said island for both.
 
 **Saves from 0.2 do not carry over.** A game saved by 0.2 was played on an island. This version plays regions of planets, so begin a new game.
