@@ -22,6 +22,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **From the playtests.** The wheel zooms to the pointer, and Ctrl+Z takes back an edit. The window's size is remembered, and Quit asks first. Trains bend on curves. Saves, families and towns can be renamed.
 
+**Seasons.** The help card can hold the season where it is. A slider above the timeline then sets it.
+
+**The showcase.** The showcase has a district for each of ten biomes, each the climate of a real place. Örnsköldsvik is there with its trees, snow on the heights, and moose, roe deer and foxes.
+
 **Planet and region.** A planet is the small world its number makes. A region is the piece of a planet a game is played on. The interface said island for both.
 
 **Saves from 0.2 do not carry over.** A game saved by 0.2 was played on an island, a land this version no longer makes. The start page lists it, marked Not played. Begin a new game.
