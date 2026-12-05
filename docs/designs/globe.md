@@ -1518,3 +1518,120 @@ A view asked for by place (`--view`) already stood on the ground's height; on hi
 - The shelved sea reads paler far out, and the shallow bays are blotched with foam over their whole width.
 - A closed lake is drawn, and used, as a fresh one.
 - A steep stream on a fall's slope is drawn as a doubled line.
+
+## Stage 5c2: the globe the default
+
+Built on 4 and 5 December 2026 on the globe's water in the game, with its second pass and main's births' rule of 4 December merged in, and held: it lands when the designer has played on the globe and said yes to the move. docs/rules/land.md, "Stage 5c2", gives the rules as they stand; this section says what was decided, what the gate's areas are and what was found. The land's leftovers were measured before those two merges; every other number below is of the tree with both in it.
+
+### What moved
+
+- **A piece of a globe is the land as it comes.** `land.globe` is on in the game's rules (`GlobeParams::game()`), the planet is the seed, and the map is 84 cells across and 120 down. A new game, a run and a sweep that say nothing of the land are on the planet of their number.
+- **The island maker is switched off, not cut.** `--island globe=0` plays it from either command line, on its own map of 120 by 84 (`params::island_params()`), and the start page's World row has it as its second chip, "Island", beside "Piece of a globe", which is first and chosen. The old island (`--old-land`) is `params::old_land`: the land off and the island's map with it, since the map's size is a number of the rules and switching the land off alone would have left an old island 84 by 120.
+- **The settings say only what is not as the land comes**: nothing on the globe, `globe=0` for the island maker. A name both lands have (`rain`, `coal`, `wander`) is the globe's knob unless the same words say `globe=0`.
+- **Saved games are layout 4.** An older save on the new land that does not say `globe` was made on the island maker's island, and is played again there. A save on the globe made before this stage loads and says its land has moved (the hills, the coal and the corn land below).
+- **The wait is said.** `run` and `sweep` say on standard error which planets have still to be made and in which folder, and the viewer's terminal says it of a new game. The start page shows the wait as stage 5b left it, with the era being made. Two programs never make one planet at once: a lock in the folder gives each its turn, so the core's eighty test programs, run side by side, make each planet once.
+
+### The land's leftovers
+
+5c1 left four questions. Each was measured alone on planets 1 to 8, both starts to 2050.
+
+- **Hills are read from slope.** A cell is hills where its ground's mean slope is over 0.05 (`HILL_SLOPE`), and the island's 50 m of relief inside a cell is no longer read on the globe. The planet's ground is steep, and the hand-over is faithful to it: 53 to 71 per cent of an area's land slopes more than 1 in 20, against 29 per cent of an island's. But 50 m of relief across a 2 km cell is a tilt of 1 in 40, a plateau's flank and no hill. What a hill costs says where the line is: a carter pays 1.7 times lowland, and a team that draws a fifteenth of its load on the level pays that on a gradient of 1 in 21; the plough has lost a twentieth of its ground at 1 in 20. Hills are now 32 to 57 per cent of the land (they were 51 to 75; the islands have 20 to 29).
+- **Coal's scale is 2, not 4.** Coal ran 1.6 times the islands' for two reasons multiplied: 1.27 times as many coal cells, which is the land's, and a field 1.47 times as rich on them, which was the scale's (at 4 a quarter to a third of the coal cells stood at the field's most, against none to 8 per cent on an island). At 2 the planet's cells are graded as an island's are. Coal in 1900 on the settled start is then 1.08 times the islands' on the mean, 0.4 to 1.7 times by area. The scale was chosen by the field's shape, not by the output. Iron's stays at 4, as 5c1 left it after looking at its output; its field was not set beside the island's by shape.
+- **No year is better for corn than England's.** Wet tropical lowland read at up to twice England's corn land, cut off only after slope and soil had been multiplied in, so the surplus growth paid for steep and poor ground. The cap now sits on the climate itself (`CORN_BEST` = 1). The reason is what farming before 1900 got from such land: the growth stands in the forest and not in the soil, grain keeps badly in wet heat, and where the tropics fed more people than England it was on ground a river waters, which the flood plain's silt already counts. A rule for leached soils was not written.
+- **The settled start's people do not follow the corn land.** It was tried (135,000 times the area's corn land over the islands'), and it mended nothing: with 135,000 on every area the first fifty years are an island's on all eight, the poorest included, so no area starts crowded. What the rule did was make a smaller country that stayed smaller and was sometimes poorer, because growth here leans on the size of the market: planet 2 had 321,000 people and a real wage of 1.95 in 1900, against 578,000 and 3.21 with 135,000 at the start. It was left out. `globeland::corn_land` stays as a ruler for the probe.
+
+Together the three that were kept leave a piece of a globe poorer corn land than an island by about a third on the mean, and that is the land's honest difference: these areas are a third to two thirds dry and steep.
+
+### The gate's eight areas
+
+The gate ran islands 1 to 8, which are alike. Eight areas of a globe can be chosen to differ, so that a change is tried on unlike lands. Planets 1 to 40 were looked at as they come (`examples/globe_areas` prints what each area covers), and three knobs.
+
+- Every area as it comes lies at 19 to 31 degrees of latitude, so each has tropical, dry and temperate land together (Köppen's A 10 to 39 per cent of the land, B 19 to 67, C 13 to 41) and they differ in which leads, and in D (none to 25 per cent) and E (none to 11).
+- No planet as it comes has an ice sheet on its area. Five degrees colder, the picker moves the area to the equator; at a radius of 250 km there is still none; at 220 km planet 12 has ice on 0.27 per cent of its land. So one of the eight is made with a knob, which also takes a knob through the gate.
+- Nine planets of 39 have fewer than 40 coal cells and six have more than 600. Corn land runs from 0.34 to 1.01 of the islands' mean.
+
+The eight are `globeland::GATE_AREAS`, and `sweep --seeds gate` runs them:
+
+| planet | what it is for | where | land % | coast cells | A | B | C | D | E | greatest river in, m³/s | mountains % | hills % | corn land over the islands' | coal cells | ore cells | highest, m | lakes, km² |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 6 | temperate and wet, a great river coming in | 23° N 14° W | 52 | 617 | 33 | 22 | 41 | 0 | 3 | 117 | 35 | 44 | 0.50 | 693 | 253 | 4,059 | 23 |
+| 7 | dry, with coal and ore | 19° S 3° E | 61 | 299 | 14 | 67 | 16 | 3 | 0 | 74 | 3 | 32 | 0.79 | 730 | 605 | 1,080 | 1,366 |
+| 22 | tropical | 21° N 121° W | 62 | 467 | 33 | 43 | 24 | 1 | 0 | 69 | 18 | 42 | 0.74 | 75 | 378 | 1,717 | 73 |
+| 11 | cold winters, rich ground | 27° S 158° E | 75 | 345 | 27 | 32 | 24 | 16 | 0 | 48 | 11 | 40 | 0.89 | 283 | 101 | 2,973 | 852 |
+| 12, `radius=220` | ice in sight, the longest coast | 20° N 103° W | 56 | 827 | 27 | 37 | 22 | 10 | 4 | 10 | 37 | 53 | 0.42 | 428 | 178 | 4,498 | 241 |
+| 21 | a long coast, rivers coming in, rich ground | 25° S 33° E | 66 | 818 | 17 | 61 | 19 | 2 | 0 | 91 | 13 | 47 | 0.98 | 71 | 338 | 1,829 | 13 |
+| 13 | mostly inland, the most coal | 23° S 66° E | 85 | 199 | 16 | 58 | 18 | 9 | 0 | 9 | 8 | 47 | 0.96 | 1,409 | 361 | 1,890 | 47 |
+| 23 | poor ground, high and bare, next to no coal | 21° S 85° W | 54 | 510 | 26 | 37 | 26 | 0 | 11 | 1 | 46 | 43 | 0.34 | 8 | 58 | 4,858 | 5 |
+
+Planet 31 has more cold land than 11 (D 25 per cent) but two coal cells and seven of ore; with 23 it would have made two areas of eight that never industrialise, and the gate would have tried the years after 1900 on six. Planet 34 is more tropical than 22 (A 39 per cent) but low and full of coal, as 7 is.
+
+The water's second pass moved one of the eight much. A pocket of the planet's sea now fills to its sill, and planet 11's fills a branching valley: a lake of 720 km² where there was a pond. Its hills went from 49 per cent of the land to 40 and its corn land from 1.00 of the islands' to 0.89, the valley floors being the best of it. Planet 7's great lake, 1,346 km², was there before. So the eight also cover a land with a great lake, twice.
+
+Played, both starts to 2050, no run failing:
+
+| | 6 | 7 | 22 | 11 | 12 | 21 | 13 | 23 |
+|---|---|---|---|---|---|---|---|---|
+| people in 1900, settled | 498,000 | 491,000 | 438,000 | 481,000 | 346,000 | 340,000 | 449,000 | 193,000 |
+| people in 2050, settled | 692,000 | 736,000 | 681,000 | 675,000 | 458,000 | 275,000 | 664,000 | 108,000 |
+| real wage in 1900 over 1750 | 5.2 | 6.5 | 4.7 | 5.6 | 4.5 | 4.5 | 6.0 | 2.0 |
+| first railway | 1816 | 1816 | 1838 | 1817 | 1845 | 1894 | 1833 | 1913 |
+| railway in 1900, km | 1,654 | 1,904 | 1,437 | 2,203 | 1,394 | 659 | 2,186 | none |
+| share of hands on the land, 1900 | 0.27 | 0.25 | 0.28 | 0.25 | 0.30 | 0.26 | 0.26 | 0.47 |
+| the electric drive found | 1932 | 1914 | 1914 | 1915 | 1921 | 1945 | 1922 | 2027 |
+| the lorry found | 1948 | 1937 | 1958 | 1955 | 1953 | never | 1957 | never |
+| people in 1900, landfall | 346,000 | 366,000 | 356,000 | 471,000 | 311,000 | 460,000 | 449,000 | 112,000 |
+
+The gate reads its planets from a folder of its own that is never pruned, and so do the core's tests; only the viewer's folder is kept to four. A run on a piece of a globe reads its kept planet in well under a second, and the gate's four sweeps cost what they cost on the islands (224 seconds for the eight areas and 227 for the eight islands, each set run with nothing beside it; the machine was shared with other work that night, and a sweep that met it took three times as long).
+
+**One thing the move weakens.** The standing check asks that the mean of the eight lie inside the reference's least to greatest across its eight. The islands are alike (people in 1900 from 448,000 to 553,000) and these areas are chosen to differ (193,000 to 498,000), so once the reference is a sweep of these areas its band is three times as wide, and a rule that moved every area by a tenth would pass. The comparison's count of facts differing and the golden hashes still bite. The better ruler on unlike areas is area by area, each area's fact against the same area's in the reference; it is a small change to the sweep's `--standing` and was not made here.
+
+### The checks
+
+- **The core's tests are on the globe.** A test that plays "island 7" now plays planet 7's piece. Where a test holds a history it was set again on a planet and its numbers read there: the towns grow by 15 per cent in fifty years on planet 7 where island 7's grew by 40, it founds four towns where the island founded five, digs three canals for five. Tests of the island maker itself say `globe=0` (the land's own tests, the island's settings, the small atlases). The tests of the port's old island call `params::old_land`.
+- **Five cases are held back on the island maker's island**, each because the case is one history's coincidence: landfall's first pits that raise more than they can pay, the town a lorries' bill puts below nothing, Engel's curve moving the works' hands by a point, two workings of fifty hands in island 3's third year, and the first trunk road's bill. The last three were first set on planets, and the merge of the water's second pass, which moved every planet's history, broke them again. With them it took the share of the canals' cells that are busy in their best year below what a test asked (two thirds on planet 7 now, for four fifths), found two built courses that trim their own formation when graded again, and showed that the books' test in single precision was too tight for a town given its stock in the year it is founded. The merge of main's births' rule then moved four more bounds a little on planets, each read again there: a town's wage in its first two years (4.05 times the middle town's on planet 4, where three was the bound), iron's output steadied by a fifth where a tenth is asked now, care's hands paid 0.46 of what it sells for and not half, and the chronicle's news eleven items more than without it and not ten. A test that holds one history's coincidence will break with every mend of the planet's land or water, and with every rule that moves the game. The island maker's land no longer changes, so a rule's own mechanism is better held there, and the land as it comes by the golden hashes and the gate's sweeps.
+- **The tests take no longer.** `python crates/isostate-core/run_tests.py` ran in 308 seconds on the final tree with the planets kept (82 programs, 567 tests passed, 13 ignored), 381 before births' rule was merged, where the water's second pass took 513 the same night and stage 5c1 401; the same run met with other work on the machine took 697. The run is as long as its longest test, the switches thrown one by one in a running game, which is not the land's. The first run on a machine makes the eleven planets the tests play on, one after another, and took 1,305 seconds.
+- **The golden hashes of both starts were taken on planet 7**, on the merge of both. The island maker's island 7 keeps its own in `golden_island.txt` and `golden_island_landfall.txt`, with two tests that run when asked for by name.
+- **Off is still that day's game.** With `--island globe=0` the gate's two sweeps find no fact of 1,282 and none of 1,269 differing from main's, and the island maker's twelve hashes of the economy, the books and the news are main's: measured before the merges, and again after each (after births' rule, none of 1,279 and none of 1,271). The run file's two hashes moved because its header now says `"island": {"globe": false}`; the 189 MB of arrays under the header are the same to the byte.
+
+### The written check on the eight
+
+Bands from history are rulers here, not gates. The eight areas meet 14 of the written check's 29 where the eight islands meet 15, and the colony's check 15 of 24 where the islands meet 13. Of the old twelve, five means lie outside the islands' spread: people in 1800, 1850 and 1900, the townsfolk's share and the railway's length in 1900. Each is the land's difference, and most of it is three areas:
+
+- **Fewer people.** 405,000 in 1900 on the mean against the islands' 483,000. Five areas hold 438,000 to 498,000, about the islands' range; the three with poor ground or little coal hold 193,000 to 346,000.
+- **Planet 23 does not industrialise.** With eight coal cells and a third of an island's corn land its first railway comes in 1913 and the electric drive in 2027; nearly half its hands are still on the land in 1900, and it has 108,000 people in 2050 where it had 193,000 in 1900.
+- **Planet 21 has rich ground and little coal**, and shrinks after 1900: 340,000 people then and 275,000 in 2050, its first railway in 1894, no lorry. The lorry wants oil made on the island, and 21 makes next to none and 23 none.
+- **The first railway** comes in 1846 on the mean, for a band of 1820 to 1835 that the islands miss too (1839); without planets 21 and 23 it is 1828.
+- **Two bands are missed that the islands meet**: grain's price between towns before 1900 (0.163 for 0.150 or less: the areas are longer, and a third to a half hills) and the hands on the land in 1850 (0.368 for 0.220 to 0.350).
+- **Two are met that the islands miss**: no year of hunger from 1770 to 1900, and the railway's length a thousand people in 1900.
+- The years after 1900 miss the same bands on the islands as on the areas (a town's wage over the year before, grain's price between towns, a town's prices over its city's): those are the game's, and not the globe's. No area has a year of hunger after 1900. People in 2050 are 1.25 times 1900's for a band of 1.5 to 2.3; only planet 7 is inside it.
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5c2/`: `start-page.png` (the start page with the island's settings open: "Piece of a globe" chosen, its knobs, planet 7's small map and its planet) and `start-page-island.png` (the same with "Island" chosen, and the line it writes, `--island globe=0`); `globe-6.png`, `-7`, `-22`, `-11`, `-12`, `-21`, `-13` and `-23` (the small maps of the gate's eight, each with its planet and the area outlined; the viewer's ignored test `globe_maps` writes them); `area-<planet>-1750.png` and `area-<planet>-1900.png` for each of the eight (the opening view at the start and in 1900: Cranness on its great river, Melgate, Sunbrook, Carbourne by its lakes, Cragmouth on its bays, Elmford, Etherpit, Sunwater among its hills with no railway); `family-7-open.png` (the family's card at the opening on planet 7); and `standard/` (the gate's twelve standard pictures on planet 7: `island-1900.png` is the whole piece, with its great lake).
+
+### What looks wrong (stage 5c2)
+
+- **The ground does not show the climate.** Planet 7 is two thirds dry and its fields and woods are drawn as England's (`area-7-1750.png`, `standard/island-1900.png`). The small map colours a cell by its climate; the ground, the crops and the trees do not.
+- **The words still say "island"** of a piece of a globe: "Island 12" at the head of the window, "making island 7" in the terminal, "Island settings" on the start page. They are the language pass's to choose.
+- **Pale streaks lie over the sea from the map's edge** in the whole-piece view (`standard/island-1900.png`, at the left and right edges): long thin level bands running out from where the land meets the frontier.
+- **Roads cross bays on long bridges in 1750** (`area-12-1750.png`, three at Cragmouth), and by 1900 the railway crosses the same water.
+- **Cranness's great river is pinched to a neck** at the town's bridge and swells again below it (`area-6-1750.png`).
+- **Pale blank lots stand by the towns in 1900** (`area-7-1900.png`, `standard/town-1900.png`: grey rectangles south of Melgate with nothing on them).
+- **A bare grey hilltop with a ring drawn on it, and pale zigzag lines in the hills** at Sunwater (`area-23-1750.png`).
+- **Planet 23's small map has a white top** (`globe-23.png`): the polar climate is drawn white, where the probe counts no ice sheet. It reads as ice.
+- **A course found again on its own levels trims its formation** on a planet's steep ground: 2 of 391 built courses on planet 5, 691 m³ of 76,000 and 440 of 2.9 million (`tests/courses.rs` holds it to a fiftieth). On the island maker's island none does. The grader's fault, small.
+- **Engel's curve does little on a piece of a globe**: it moves the works' hands by a third of a point on planets 7 and 4, and the budget by less than a tenth of a point on planet 3, where the island maker's island 3 moves both by more than a point.
+- **A young town's wage runs to four times the middle town's** on planet 4 (Fairborough, founded in 1757, in February 1759). On the island maker's island 4 no town passes three. `tests/people.rs` allows five in a town's first two years.
+- **Two areas of eight shrink after 1900** (planets 21 and 23, above). That may be what the model honestly says of a land without coal or oil; nothing was changed to move it.
+
+### What is left
+
+- **The landing waits** for the designer's yes after she has played on the globe. At the gate the landing wants `REANCHOR` only if main has moved the game since, and `MOVED_STANDING` for the five means above and the three that lie nearest the edge of their bands (the real wage in 1900 over 1750, the first railway's year, the towns in 1900), since the reference is still the islands'.
+- **The standing check area by area** (above).
+- **The history tests set on planets** will want a look at each mend of the globe and each rule that moves the game: the towns' growth, the foundings and the stories, the canals dug and their busy cells, the woods' lead, the courses, a young town's wage, iron's swing, care's pay, the chronicle's count.
+- **The catalogue of living things reading `globeland::season`**, left from 5c1.
+- **Iron's scale by the field's shape**, as coal's was set.
+- **The ground, the crops and the trees by climate.**
+- **A rule for leached tropical soils**, if the cap on the climate proves too blunt.
+- **A lock a planet** in place of a lock a folder: the first run of the tests on a machine makes eleven planets one after another, twenty minutes where four would do.
+- **The README's pictures** are still of the island maker's island 7.
