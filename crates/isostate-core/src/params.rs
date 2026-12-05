@@ -535,37 +535,61 @@ fn is_default_university_gain(v: &f64) -> bool {
     *v == UNIVERSITY_GAIN
 }
 
-/// The island maker's map, cells across and down: the game's until stage 5c2,
-/// and still `--island globe=0`'s.
+/// The map of the tests' frozen island, cells across and down (`test_island`).
 pub const ISLAND_W: usize = 120;
 pub const ISLAND_H: usize = 84;
 
-/// The game's rules on the island maker's land (`--island globe=0`): the game
-/// as it was played until the land became a piece of a globe (stage 5c2), to
-/// the bit. For comparison, and for the tests that are about the island
-/// maker or hold a history of one of its islands.
-pub fn island_params() -> Params {
+/// THE TESTS' FROZEN ISLAND: the game's rules on the island maker's land.
+///
+/// No game is played here. From 0.3.0 the game has one land, a piece of a
+/// globe (`default_params`), and nothing a player runs reaches this: no
+/// option of either command line, no row of the start page, and a saved game
+/// that stood on it is refused (`save::Save::refused`).
+///
+/// Why it stays: the island maker (landform.rs's plan and eroder, the game's
+/// land from 19 November to 4 December 2026) is frozen, and a planet's land is
+/// still being mended. A test of a rule's own mechanism holds numbers read
+/// from one history, and every mend of the globe moves every history on it
+/// (ten such tests broke on one night's two merges of the globe's water). So
+/// those tests stand here, where the ground never moves, and the land as it
+/// comes is held by the golden hashes, the gate's sweeps and the guards that
+/// must hold anywhere (docs/rules/README.md, "Where a test is played").
+/// `tests/test_island.rs` holds this land to the bit.
+///
+/// What replaces it: a frozen piece of a globe, the core's land fields after
+/// the hand-over written once to a file and read without the globe crate,
+/// once the globe's land has stopped moving. It was measured for 0.3.0 and
+/// left: a kept area is 9.6 MB (3.1 MB at its smallest packed) and the tests
+/// stand on five islands, and every number they hold would be read again
+/// from a new history. When it comes, this function, `test_island_land`,
+/// the island's plan and eroder in landform.rs and their tests go together.
+pub fn test_island() -> Params {
     let mut P = default_params();
-    island_land(&mut P);
+    test_island_land(&mut P);
     P
 }
 
-/// The island maker's land laid on `P`, whatever else `P` holds: its island of
-/// 120 by 84 cells, as `--island globe=0` lays it on the game's rules. The
-/// island maker is frozen (its golden files hold it to the bit), so an island
-/// of its making has the same history until a rule of the economy moves it:
-/// which is why a test of a rule's own mechanism, with numbers read from one
-/// history, is played here and not on a piece of a globe, whose land is still
-/// being mended (docs/rules/README.md, "Where a test is played").
-pub fn island_land(P: &mut Params) {
-    P.land = crate::landform::LandParams::island();
+/// The tests' frozen island laid on `P`, whatever else `P` holds: the island
+/// maker's land on its map of 120 by 84 cells (`test_island`, which says why
+/// it stays and what replaces it). For tests and examples only.
+pub fn test_island_land(P: &mut Params) {
+    P.land = crate::landform::LandParams::test_island();
     (P.W, P.H) = (ISLAND_W, ISLAND_H);
 }
 
-/// The port's island laid on `P`: the land switched off, on the island's map
-/// of 120 by 84 cells (the game's own map is the globe's 84 by 120 since
-/// stage 5c2, so switching the land off alone would make another island).
-pub fn old_land(P: &mut Params) {
+/// THE TESTS' OLD ISLAND: the land's own rule switched off, which leaves the
+/// first model's island, drawn from noise on a map of 120 by 84 cells (the
+/// game's own map is the globe's 84 by 120, so switching the land off alone
+/// would make another island).
+///
+/// No game is played here either: `--old-land` is gone, and a saved game on
+/// it is refused. It stays for two readers. The cases that play a rule with
+/// every other rule off (`every_rule_off`, in a dozen of the core's tests)
+/// need some ground to stand on that is no rule's; and the core's table of
+/// switches (`ablate`) reads each rule against that same bare island. What
+/// replaces it is the same frozen piece of a globe as `test_island`'s, with
+/// the land's fields read from the file whatever the rules are.
+pub fn test_old_island(P: &mut Params) {
     P.land = crate::landform::LandParams::default();
     (P.W, P.H) = (ISLAND_W, ISLAND_H);
 }
@@ -763,7 +787,7 @@ impl Default for Params {
 /// game's rules, the reference the core's table reads each switch against
 /// (`ablate::asked`). It is what the port's rules were until 3 December 2026,
 /// but for the room of the works' table (`F_max`). With the land's rule off
-/// the island is the port's, on its own map (`old_land`): the map's size is a
+/// the island is the tests' old island, on its own map (`test_old_island`): the map's size is a
 /// plain field, and the game's is the globe's since stage 5c2.
 pub fn every_rule_off(P: &Params) -> Params {
     let mut v = serde_json::to_value(P).expect("the parameters are written as JSON");
@@ -773,7 +797,7 @@ pub fn every_rule_off(P: &Params) -> Params {
     }
     let mut off: Params = serde_json::from_value(v).expect("the parameters without their rules are read back");
     if (P.W, P.H) == (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H) && P.land.globe.enabled {
-        old_land(&mut off);
+        test_old_island(&mut off);
     }
     off
 }

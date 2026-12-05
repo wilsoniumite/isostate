@@ -12,7 +12,6 @@
 //! of the first ring deeper than 5 m and than 10 m.
 #![allow(non_snake_case)]
 use isostate_core::globeland;
-use isostate_core::island::Island;
 use isostate_core::landcells::land_alone;
 use isostate_core::params::default_params;
 
@@ -32,11 +31,11 @@ fn main() {
         let mut P = default_params();
         P.seed = seed;
         let w = if globe {
-            Island::parse("globe=1").and_then(|i| i.set(&mut P)).unwrap();
             let area = globeland::area(seed, &P.land.globe).unwrap();
             globeland::build(&area, seed, P.W, P.H, P.n_towns, &P.land)
         } else {
-            land_alone(seed, P.W, P.H, &P.land)
+            let I = isostate_core::params::test_island();
+            land_alone(seed, I.W, I.H, &I.land)
         };
         let lf = w.landform.as_deref().unwrap();
         let (fw, fh) = (lf.fw, lf.fh);

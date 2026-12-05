@@ -246,7 +246,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     // one history's number. Played on planet 7 at stage 5c2 of the globe, where they grew from 88
     // cells to 110, and brought back the same week.)
     let mut P = params(7, 0, 1800);
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     let C = default_content();
     let mut s = sim::start(&P, C.clone());
     let y0 = C.start_year;

@@ -46,13 +46,21 @@ use crate::state::{Event, State};
 /// of them and reads as a game saved at a year's turn. Layout 3 (19 November
 /// 2026, when the game's rules took the new land) writes in every save which
 /// land the game is on (`Save::land`); a file in layout 1 or 2 without the
-/// line was made on the port's island and is played there again. Layout 4
-/// (stage 5c2, when the game's land became a piece of a globe) changes no
-/// line: a save in it on the island maker's land says `"globe": false` among
-/// its island's settings, and one that says nothing there is on a piece of a
-/// globe; a file in layout 3 that says nothing there was made on the island
-/// maker's land and is played there again (`Save::island_as_made`).
+/// line was made on the port's island. Layout 4 (stage 5c2 of the globe,
+/// when the game's land became a piece of a globe) changes no line: a save
+/// in it stands on a piece of a globe unless it says otherwise (`"land":
+/// false`, or `"globe": false` among its island's settings).
+///
+/// From 0.3.0 the game makes one land, and a save that stood on another is
+/// read (so that a list can say what it is) and not played: every file in
+/// layout 3 or earlier, which is every save of 0.2 and before, and a file in
+/// layout 4 that says its land is not a globe's (`Save::refused`).
 pub const FORMAT: u32 = 4;
+
+/// Why a save of another land is not played, as a clause after "it was" or a
+/// file's name: the game's one sentence for it, on the terminal and on the
+/// start page.
+pub const EARLIER_LAND: &str = "made by an earlier version on a land this version no longer makes";
 
 /// The player's family is always the first.
 pub const PLAYER: usize = 0;
@@ -359,30 +367,6 @@ impl Game {
         Game { sim: sim::start(&params(rules, seed, families), rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
     }
 
-    /// A new game under these rules on the second island generator's land
-    /// (docs/rules/land.md), whatever the rules say of it: the rules as they
-    /// stand, with the land switched on and its numbers the game's. The game's
-    /// rules take the land themselves since 19 November 2026, so under them
-    /// this is `under`; under the port's it puts a game on the new land. A
-    /// save says which land its game is on (`Save::land`) and is played again
-    /// on the same land.
-    pub fn on_new_land(rules: Rules, seed: u64, families: usize, started: u64) -> Game {
-        let mut P = params(rules, seed, families);
-        P.land = crate::landform::LandParams::game();
-        Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
-    }
-
-    /// A new game under these rules on the port's island, whatever the rules
-    /// say of the land: the rules as they stand, with the land switched off.
-    /// It is the way back to the island every game was played on before 19
-    /// November 2026 (the viewer's `--old-land`), and it is where a save that
-    /// does not say its land is played again.
-    pub fn on_old_land(rules: Rules, seed: u64, families: usize, started: u64) -> Game {
-        let mut P = params(rules, seed, families);
-        crate::params::old_land(&mut P);
-        Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
-    }
-
     /// A new game under these rules, played to the year `to` (1900 to 2050;
     /// past 1900 only under rules with the long run on: `last_year_allowed`).
     /// Its save keeps the year (`Save::to`), and loading plays it to the same.
@@ -391,34 +375,23 @@ impl Game {
         Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
-    /// `on_new_land`, played to the year `to` (as `under_to`).
-    pub fn on_new_land_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        let mut P = params_to(rules, seed, families, to)?;
-        P.land = crate::landform::LandParams::game();
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
-    }
-
     /// A new game begun at landfall, one town in a corner with the rules that
-    /// come with it (docs/rules/landfall.md), on the land `land` says, played to
-    /// the year `to` (as `under_to`). The viewer's `--landfall`.
-    pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64, land: bool) -> Result<Game, String> {
+    /// come with it (docs/rules/landfall.md), played to the year `to` (as
+    /// `under_to`). The viewer's `--landfall`.
+    pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        if !land {
-            crate::params::old_land(&mut P);
-        }
         crate::landfall::landfall(&mut P);
         Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
-    /// A new game played to the year `to`, on the new land or the old
-    /// (`land`), from landfall or the settled island (`landfall`), with the
-    /// start's two switches as `switches` asks (`Switches::set`). With both
-    /// the start's own it is `on_new_land_to`, `on_old_land_to` or
+    /// A new game played to the year `to`, from landfall or the settled
+    /// island (`landfall`), with the start's two switches as `switches` asks
+    /// (`Switches::set`). With both the start's own it is `under_to` or
     /// `landfall_to`, to the bit; it is how a save is played again, and the
-    /// viewer begins every new game with it.
-    #[allow(clippy::too_many_arguments)]
-    pub fn begin(rules: Rules, seed: u64, families: usize, started: u64, to: i64, land: bool, landfall: bool, switches: Switches) -> Result<Game, String> {
-        Game::begin_with(rules, seed, families, started, to, land, landfall, switches, &crate::island::Island::default())
+    /// viewer begins every new game with it. The land is a piece of a globe:
+    /// there is no other to ask for.
+    pub fn begin(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches) -> Result<Game, String> {
+        Game::begin_with(rules, seed, families, started, to, landfall, switches, &crate::island::Island::default())
     }
 
     /// `begin`, on an island made with the island's settings `island`
@@ -426,12 +399,34 @@ impl Game {
     /// none set it is `begin` to the bit. A save keeps the settings
     /// (`Save::island`) and is played again on the same island. Refused, in
     /// the settings' own words, where a setting is out of its range or does
-    /// not apply (the land's on the old island, the towns at landfall).
+    /// not apply (the island maker's own on a piece of a globe, the towns at
+    /// landfall, settings that say another land).
     #[allow(clippy::too_many_arguments)]
-    pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, land: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+    pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        if !land {
-            crate::params::old_land(&mut P);
+        if landfall {
+            crate::landfall::landfall(&mut P);
+        }
+        let begun = switches.set(&mut P);
+        island.set(&mut P)?;
+        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun })
+    }
+
+    /// FOR THE TESTS: a game on the tests' frozen island (`params::
+    /// test_island`, which says why it stays), or with `old` on the tests'
+    /// old island (`params::test_old_island`), as `begin_with` begins one on
+    /// the game's land. A test of a rule's own mechanism that needs a game,
+    /// with its turns and its orders, stands here. Nothing a player runs
+    /// calls it, and `load` refuses a save of such a game, as it refuses a
+    /// save of 0.2: a test that must save one and go on with it asks
+    /// `load_on_test_island`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn on_test_island(rules: Rules, seed: u64, families: usize, started: u64, to: i64, old: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
+        let mut P = params_to(rules, seed, families, to)?;
+        if old {
+            crate::params::test_old_island(&mut P);
+        } else {
+            crate::params::test_island_land(&mut P);
         }
         if landfall {
             crate::landfall::landfall(&mut P);
@@ -454,20 +449,14 @@ impl Game {
         self.sim.params.start.landfall
     }
 
-    /// `on_old_land`, played to the year `to` (as `under_to`).
-    pub fn on_old_land_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
-        let mut P = params_to(rules, seed, families, to)?;
-        crate::params::old_land(&mut P);
-        Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
-    }
-
     /// The last year the game is played to: the content's (1900) unless it was
     /// begun with another (`under_to`).
     pub fn to(&self) -> i64 {
         self.sim.end_year
     }
 
-    /// Whether the game is played on the second island generator's land.
+    /// Whether the land's rule is on: in every game, since a game's land is a
+    /// piece of a globe. (False only on the tests' old island.)
     pub fn on_land(&self) -> bool {
         self.sim.params.land.enabled
     }
@@ -681,13 +670,11 @@ pub struct Save {
     /// A fingerprint of the island as it stood (`check`).
     #[serde(default)]
     pub check: String,
-    /// Whether the game is on the second island generator's land
-    /// (docs/rules/land.md), which the game's rules take since 19 November
-    /// 2026, or on the port's island; it is played again on the same. Written
-    /// in every save from layout 3, `"land": true` or `"land": false`. A save
-    /// without the line is in layout 1 or 2, made before the switch, and so on
-    /// the port's island: before the switch only a game begun on the new land
-    /// (`Game::on_new_land`, the viewer's `--new-land`) wrote the line.
+    /// Whether the land's rule is on (docs/rules/land.md): `"land": true` in
+    /// every save a game writes, since a game's land is a piece of a globe.
+    /// A save that says `"land": false`, or has no such line (layouts 1 and
+    /// 2), stood on the first model's island, which went with 0.3.0, and is
+    /// not played (`Save::refused`).
     #[serde(default)]
     pub land: bool,
     /// Whether the game began at landfall, one town in a corner, and not on the
@@ -750,17 +737,20 @@ impl Save {
         out
     }
 
-    /// The island's settings the game was made with, as today's rules must be
-    /// told them. A save on the new land written before the game's land was a
-    /// piece of a globe (layout 3 or earlier) that does not say `globe` was
-    /// made on the island maker's land, which was the land as it came; today
-    /// that is `globe=0`.
-    pub fn island_as_made(&self) -> crate::island::Island {
-        let mut island = self.island.clone();
-        if self.format < 4 && self.land && island.globe.is_none() {
-            island.globe = Some(false);
-        }
-        island
+    /// Why this version does not play the save, if it does not: it stood on
+    /// a land the game no longer makes (`EARLIER_LAND`). That is a save on
+    /// the first model's island (`"land": false`), a save that says its land
+    /// is not a globe's (`"globe": false` among its island's settings: the
+    /// tests' frozen island, or a game of the days between the globe and
+    /// 0.3.0), and a save in layout 3 or earlier that says nothing of a globe
+    /// (0.2 and before, when the island maker's island was the land as it
+    /// came). A save of those layouts that says `"globe": true` stood on a
+    /// piece of a globe and is played. A refused save still reads
+    /// (`from_text`), so that a list of saved games can say what it is and
+    /// why it is not gone on with; `load` refuses it.
+    pub fn refused(&self) -> Option<&'static str> {
+        let globe = self.island.globe.unwrap_or(self.format >= 4);
+        (!self.land || !globe).then_some(EARLIER_LAND)
     }
 
     pub fn from_text(text: &str) -> Result<Save, String> {
@@ -856,20 +846,49 @@ pub struct Loaded {
 /// that were waiting put back to wait. `each_year` is called after each year,
 /// before the orders given at its turn (as a viewer gets a year before the
 /// player answers it).
-pub fn load(save: &Save, mut each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
+pub fn load(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
     if save.format > FORMAT {
         return Err(format!("saved by a later version of the game (layout {}; this one reads up to {FORMAT})", save.format));
     }
     // a save made in memory has not been through `from_text`
     save.sound()?;
-    // played again on the land it says, whatever today's rules take (a save without the
-    // line was made on the port's island before the game's rules took the new land), and
+    // a game on a land this version no longer makes is not played again, on another land
+    // or at all: its orders name squares of an island that is not there
+    if let Some(why) = save.refused() {
+        return Err(why.to_string());
+    }
     // played to the year it was begun to (a save that does not say is a game to 1900)
     let to = save.last_year_of_game();
     // and from the start it says, with the start's switches as it began
     let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea };
-    // and on the island its settings made (island.rs)
-    let mut game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.land, save.landfall, switches, &save.island_as_made())?;
+    // and on the piece of a globe its settings made (island.rs)
+    let game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.landfall, switches, &save.island)?;
+    replay(save, game, each_year)
+}
+
+/// FOR THE TESTS: `load`, for a save of a game on the tests' frozen island
+/// or their old one (`Game::on_test_island`), which `load` refuses as it
+/// refuses every save of a land the game no longer makes. A test of a rule's
+/// own mechanism that saves a game on the frozen island and goes on with it
+/// asks this; nothing a player runs does. A save of 0.2 is refused here too:
+/// it is in an earlier layout.
+pub fn load_on_test_island(save: &Save, each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
+    if save.format != FORMAT {
+        return Err(format!("{EARLIER_LAND} (layout {}, and the tests' island is saved in layout {FORMAT})", save.format));
+    }
+    save.sound()?;
+    if save.refused().is_none() {
+        return Err("this save stands on a piece of a globe: load plays it".to_string());
+    }
+    let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea };
+    let game = Game::on_test_island(save.played_under(), save.seed, save.families, save.started, save.last_year_of_game(), !save.land, save.landfall, switches, &save.island)?;
+    replay(save, game, each_year)
+}
+
+/// The months of `save` played again on `game`, begun as the save says it
+/// began: every order carried out where it was first carried out, and the
+/// orders that were waiting put back to wait.
+fn replay(save: &Save, mut game: Game, mut each_year: impl FnMut(&Sim)) -> Result<Loaded, String> {
     let mut refused = Vec::new();
     let mut next = 0;
     // where the save had got to: a year's turn, or some months into the year after it

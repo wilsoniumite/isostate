@@ -1,17 +1,20 @@
 //! The island's settings (isostate_core::island, docs/rules/land.md, "The
 //! island's settings"): a game made with some of them is remembered by its save
-//! and played again on the same island, a save made before them reads as
-//! before, and each setting does to the land what it says.
+//! and played again on the same island, a save of an earlier version's land
+//! is refused in one sentence, and each setting does to the land what it says.
 //!
-//! Every case is played under the game's rules on the island maker's land
-//! (`globe=0`: these are its settings, and a piece of a globe has its own,
-//! tests/globeland.rs), on the settled island; they lean on no island's history, only on a game being the same twice
-//! and on what the land is made of, which no rule of the economy touches.
+//! The game with settings is played on the land as it comes, planet 7's piece
+//! (a guard: a game is the same twice on any land). What each of the island
+//! maker's own settings does is read on the tests' frozen island
+//! (`params::test_island`), whose settings they are; a piece of a globe has
+//! its knobs (tests/globeland.rs). Both under the game's rules, on the settled
+//! island; they lean on no island's history, only on a game being the same
+//! twice and on what the land is made of, which no rule of the economy touches.
 #![allow(non_snake_case)]
 
 use isostate_core::island::Island;
-use isostate_core::landcells::{generate_land, land_alone, sketch_land};
-use isostate_core::params::{Rules, island_params};
+use isostate_core::landcells::{generate_land, land_alone};
+use isostate_core::params::{Rules, test_island};
 use isostate_core::save::{self, Game, Order, Save, Switches};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -27,11 +30,11 @@ fn years(g: &mut Game, n: usize) {
 
 #[test]
 fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_through() {
-    // island 7, six families, to 1780: drier, with twice the coal, and half as many again of people
-    let island = Island::parse("globe=0,rain=600,coal=2,people=200000").unwrap();
-    let begin = || Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, true, false, Switches::default(), &island).unwrap();
+    // planet 7's piece, six families, to 1780: twice the ore, half the woods, and half as many again of people
+    let island = Island::parse("ore=2,woods=0.5,people=200000").unwrap();
+    let begin = || Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, false, Switches::default(), &island).unwrap();
     let mut straight = begin();
-    assert_eq!((straight.sim.params.land.rain, straight.sim.params.land.riches.coal, straight.sim.params.pop0), (600.0, 2.0, 200_000));
+    assert_eq!((straight.sim.params.land.riches.ore, straight.sim.params.land.riches.woods, straight.sim.params.pop0), (2.0, 0.5, 200_000));
     assert_eq!(straight.island(), island);
     let mut played = begin();
     for g in [&mut straight, &mut played] {
@@ -44,7 +47,7 @@ fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_t
     }
     // saved five months into 1762 and gone on with
     let text = played.save(2_000).to_text();
-    assert!(text.contains(r#""island": {"rain":600.0,"coal":2.0,"people":200000.0,"globe":false}"#), "{text}");
+    assert!(text.contains(r#""island": {"ore":2.0,"woods":0.5,"people":200000.0}"#), "{text}");
     let loaded = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!loaded.drifted && loaded.refused.is_empty());
     let mut back = loaded.game;
@@ -61,51 +64,67 @@ fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_t
     assert_eq!(save::check(&back.sim), save::check(&straight.sim));
     assert!(series_bits(&back) == series_bits(&straight), "every series to the bit");
     // and a game made with no setting writes none
-    let plain = Game::begin_with(Rules::Game, 7, 2, 0, 1900, true, false, Switches::default(), &Island::default()).unwrap();
+    let plain = Game::begin_with(Rules::Game, 7, 2, 0, 1900, false, Switches::default(), &Island::default()).unwrap();
     assert!(!plain.save(0).to_text().contains("island"));
 }
 
 #[test]
-fn a_save_made_before_the_settings_opens_and_plays() {
-    // made by main's code of 27 November 2026, before the settings (island 7, six families, the
-    // seat moved to town 1 at the turn of 1755, saved four months into 1760): it has no line
-    // for them, is the island as it comes, and is written again with none. (Whether it stands
-    // as it was saved leans on island 7's history to 1760, which later rules may move, so it
-    // is not asked here; it did on the day, docs/rules/land.md says.)
+fn a_save_of_an_earlier_version_is_read_and_refused_in_one_sentence() {
+    // made by main's code of 27 November 2026, which is 0.2.0's (island 7, six families, the
+    // seat moved to town 1 at the turn of 1755, saved four months into 1760), on the island
+    // maker's land, which was the land as it came and said nothing. It still reads, so that
+    // a list of saved games can say what it is; it is not played, and the reason is one
+    // sentence, the same wherever it is said.
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/settled_main_1760.json")).unwrap();
     let s = Save::from_text(&text).unwrap();
-    assert!(s.island.plain());
-    let loaded = save::load(&s, |_| {}).unwrap();
-    println!("the save of main, played again: drifted {}, {} orders refused", loaded.drifted, loaded.refused.len());
-    let mut g = loaded.game;
-    // (made before the globe was the land as it comes: on the island maker's island, which the
-    // game it opens into now says, `globe=0`)
-    assert!(!g.island().on_globe() && g.sim.params.land == isostate_core::landform::LandParams::island());
-    for _ in 0..8 {
-        g.month().unwrap();
-    }
-    g.turn();
-    assert_eq!(g.last_year(), 1760);
-    // written again it says the island maker's island, which is no longer the land as it comes
-    assert!(g.save(0).to_text().contains(r#""island": {"globe":false}"#));
+    assert!(s.format < save::FORMAT && s.land && s.island.plain());
+    assert_eq!((s.seed, s.families, s.year, s.month), (7, 6, 1759, 4));
+    assert_eq!(s.refused(), Some(save::EARLIER_LAND));
+    assert_eq!(save::EARLIER_LAND, "made by an earlier version on a land this version no longer makes");
+    assert_eq!(save::load(&s, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
+    // (and the tests' own door is not a way round it)
+    assert!(save::load_on_test_island(&s, |_| {}).unwrap_err().starts_with(save::EARLIER_LAND));
+    // so is a save in today's layout that says another land: the island maker's, or the first model's
+    let mut made = Game::begin(Rules::Game, 7, 2, 0, 1900, false, Switches::default()).unwrap().save(0);
+    assert!(made.format == save::FORMAT && made.land && made.refused().is_none(), "a game's own save is played");
+    made.island.globe = Some(false);
+    assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
+    made.island.globe = None;
+    made.land = false;
+    assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
+    // a save of the days between the globe's first stage and its becoming the land, in layout 3,
+    // says its globe and is played: it is the land's word that refuses, not the layout's number
+    made.land = true;
+    made.format = 3;
+    made.island.globe = Some(true);
+    assert!(made.refused().is_none() && save::load(&made, |_| {}).is_ok());
+    // (the same layout with no word of a globe is 0.2's, as the kept save above)
+    made.island.globe = None;
+    assert_eq!(save::load(&made, |_| {}).err().as_deref(), Some(save::EARLIER_LAND));
 }
 
 #[test]
 fn a_game_refuses_a_setting_that_does_not_apply() {
-    let ask = |words: &str, land: bool, landfall: bool| Game::begin_with(Rules::Game, 7, 1, 0, 1900, land, landfall, Switches::default(), &Island::parse(words).unwrap()).err().unwrap_or_default();
-    assert!(ask("globe=0,hills=3000", true, false).contains("outside its range"));
-    assert!(ask("coal=2", false, false).contains("new land only"));
-    assert!(ask("globe=0,towns=3", true, true).contains("landfall begins with one town"));
-    // and the island maker's own on a piece of a globe, which is the land as it comes
-    assert!(ask("hills=1200", true, false).contains("does nothing on a piece of a globe"));
+    let said = |words: &str| Island::parse(words).unwrap();
+    let ask = |words: &str, landfall: bool| Game::begin_with(Rules::Game, 7, 1, 0, 1900, landfall, Switches::default(), &said(words)).err().unwrap_or_default();
+    let on_test = |words: &str, old: bool| Game::on_test_island(Rules::Game, 7, 1, 0, 1900, old, false, Switches::default(), &said(words)).err().unwrap_or_default();
+    assert!(ask("towns=3", true).contains("landfall begins with one town"));
+    assert!(ask("radius=5000", false).contains("outside its range"));
+    // the island maker's own on a piece of a globe, the game's land
+    assert!(ask("hills=1200", false).contains("does nothing on a piece of a globe"));
+    // and no setting asks for another land
+    assert!(Island::parse("globe=0,hills=1200").unwrap_err().contains(isostate_core::island::ONE_LAND));
+    // on the tests' islands: a setting out of its range, and the riches where the land's rule is off
+    assert!(on_test("hills=3000", false).contains("outside its range"));
+    assert!(on_test("coal=2", true).contains("the land's rule is on"));
 }
 
 #[test]
 fn each_setting_does_to_the_land_what_it_says() {
     let seed = 2;
-    let P = island_params();
+    let P = test_island();
     let with = |words: &str| {
-        let mut Q = island_params();
+        let mut Q = test_island();
         Island::parse(words).unwrap().set(&mut Q).unwrap();
         Q.land
     };
@@ -132,11 +151,7 @@ fn each_setting_does_to_the_land_what_it_says() {
     let wet = land_alone(seed, P.W, P.H, &with("rain=1400"));
     assert!(rivers(&wet) > rivers(&plain), "{} river cells against {}", rivers(&wet), rivers(&plain));
     // more towns stand closer, and are all found
-    let mut many = island_params();
+    let mut many = test_island();
     Island::parse("towns=12").unwrap().set(&mut many).unwrap();
     assert_eq!(generate_land(seed, P.W, P.H, many.n_towns, &many.land).town_sites.len(), 12);
-    // the sketch is the same island near enough to choose by
-    let sketch = sketch_land(seed, P.W, P.H, &P.land);
-    let same = (0..plain.land.len()).filter(|&c| plain.land[c] == sketch.land[c]).count() as f64 / plain.land.len() as f64;
-    assert!(same > 0.97, "the sketch calls {same} of the cells as the whole does");
 }

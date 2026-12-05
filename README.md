@@ -45,7 +45,7 @@ In the game:
 - **1** to **6** open the panels: Hand, Rules, Markets, News, Families and Towns. **M** lays a map view over the ground: rent, market areas, prices, wages, traffic and more.
 - In the family game the first decision is waiting, the family's trade, and every choice is from a short list that says what each option would mean.
 - The game saves itself as you play, and the start page lists it under **Go on**. **N** takes a note in your words, with a picture of the screen.
-- A game saved by version 0.2 was played on an island, and does not carry over.
+- A game saved by version 0.2 or before was played on an island, a land this version no longer makes: the start page lists it, and it is not played.
 
 ![Melgate on planet 7 in the summer of 1750: a market town of red roofs round its church, two ponds, lanes and hedged fields, a wood above](docs/shots/melgate-1750.jpg)
 
@@ -59,7 +59,7 @@ That command builds in Cargo's dev profile, in which this workspace still optimi
 
 Everything below writes under `runs/`, which git ignores.
 
-**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds. The land is a piece of a globe, 84 cells by 120, cut from the planet of the seed: the first run on a seed makes its planet, about a minute, says so, and keeps it (in the folder `ISOSTATE_GLOBE_CACHE` names, else in the machine's temporary folder). `--island globe=0` runs the island maker's island of that number instead, 120 cells by 84.
+**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds. The land is a piece of a globe, 84 cells by 120, cut from the planet of the seed: the first run on a seed makes its planet, about a minute, says so, and keeps it (in the folder `ISOSTATE_GLOBE_CACHE` names, else in the machine's temporary folder). It is the only land: no option runs another.
 
 ```bash
 cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7                             # to 1900, no families
@@ -207,7 +207,7 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 ![The region of planet 7 in the summer of 1900, seen whole: the wide water in its middle, woods as dark masses, the hills shaded, and the names of the towns. The straight edges to the east and south are the frontier, where the region ends and the planet goes on](docs/shots/region-1900-far-view.jpg)
 
-The land is 84 by 120 cells of 2 km, a piece of a globe (the island maker's island, `--island globe=0`, is 120 by 84). The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
+The land is 84 by 120 cells of 2 km, a piece of a globe, the game's one land. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
 
 ## The export format
 

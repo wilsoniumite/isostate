@@ -22,7 +22,7 @@ const END: i64 = 1860;
 /// held by the game's golden test and the gate's sweeps.
 fn params(on: bool) -> Params {
     let mut P = default_params();
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     P.seed = 3;
     P.end_year = Some(END);
     P.canals.enabled = on;
@@ -301,7 +301,7 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
 fn in_company_with_six_families_canals_are_dug_and_money_is_conserved() {
     // (the island maker's island 7: how many canals fifty years dig is one history's number)
     let mut P = default_params();
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(1800);

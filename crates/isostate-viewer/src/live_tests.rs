@@ -1267,20 +1267,9 @@ fn a_month_leaves_what_scenery_is_built_from_as_it_was() {
 }
 
 #[test]
-fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
-    // Since the game's rules took the new land (docs/rules/land.md, "The switch"), a new game is
-    // on it; `--old-land` starts one on the port's island. Either is a new game, kept where any
-    // new game is: with somebody at it the island's own, begun some years in a trial.
-    for o in [
-        Opening { seed: 7, families: 2, fresh: true, old_land: true, ..default() },
-        Opening { seed: 7, families: 2, fresh: true, old_land: true, advance: 3, ..default() },
-    ] {
-        assert!(!o.plain(), "a game on the old island is a new game: {o:?}");
-        assert!(matches!(o.keeping(), Keeping::Autosave | Keeping::Trial(_)));
-    }
-
-    // A new game has the land in an `Arc` of its own, which a year arriving does not copy, and
-    // the thread's save says which land it is on.
+fn a_new_game_is_on_the_one_land_and_a_save_of_another_is_not_gone_on_with() {
+    // The game has one land, a piece of a globe (docs/rules/land.md). A new game has it in an
+    // `Arc` of its own, which a year arriving does not copy, and the thread's save says its land.
     let dir = saves::test_dir("new-land-test");
     let file = dir.join("game.json");
     let name = file.to_string_lossy().into_owned();
@@ -1308,19 +1297,19 @@ fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
     assert_eq!(b.r.terrain, copy.terrain);
     drop(b);
 
-    // and a game begun with --old-land has none, is another island, and its save says so
+    // a save of an earlier version, on a land this version no longer makes, is not gone on
+    // with: refused in one sentence that names the file and the way round it, the file left
+    // as it was, by --load and as the island's own autosave alike
+    let earlier = concat!(env!("CARGO_MANIFEST_DIR"), "/../isostate-core/tests/data/settled_main_1760.json");
     let old = dir.join("old.json");
+    std::fs::copy(earlier, &old).unwrap();
+    let before = std::fs::read(&old).unwrap();
     let old_name = old.to_string_lossy().into_owned();
-    let c = Table::open(&Opening { seed: 7, families: 2, fresh: true, shots: true, old_land: true, save: Some(old_name.clone()), ..default() });
-    assert!(c.r.land.is_none());
-    assert_ne!(c.r.terrain, copy.terrain, "the old island is another island");
-    let old_terrain = c.r.terrain.clone();
-    drop(c);
-    let text = std::fs::read_to_string(&old).unwrap();
-    assert!(text.contains("\"land\": false") && !saves::read(&old).unwrap().land, "the save says the game is on the old island: {text}");
-    let d = Table::open(&Opening { load: Some(old_name.clone()), save: Some(old_name), ..default() });
-    assert!(d.r.land.is_none() && d.r.terrain == old_terrain, "gone on with, it is on the old island again");
-    drop(d);
+    let e = start(&Opening { load: Some(old_name.clone()), save: Some(old_name.clone()), ..default() }).err().expect("a save of an earlier version is refused");
+    assert!(e.starts_with(&old_name) && e.contains("was made by an earlier version on a land this version no longer makes") && e.contains("--new"), "{e}");
+    assert!(!e.contains('\n'), "one sentence: {e}");
+    assert_eq!(std::fs::read(&old).unwrap(), before, "the refused save is left as it was");
+    assert_eq!(saves::read(&old).unwrap().refused(), Some(iso::save::EARLIER_LAND));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1346,7 +1335,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();
-    let mut game = Game::on_old_land_to(iso::params::Rules::Game, 7, 6, 0, 2050).unwrap();
+    let mut game = Game::on_test_island(iso::params::Rules::Game, 7, 6, 0, 2050, true, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
     assert!(p.accounts.enabled && p.gauges.enabled && p.owners.enabled && p.tasks.enabled && p.tasks.land, "the case is played with the books, gauges, owners and tasks on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");

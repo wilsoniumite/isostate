@@ -27,7 +27,7 @@ const TO: i64 = 1935;
 /// island's history (docs/rules/README.md, "Where a test is played").
 fn params(care_on: bool) -> Params {
     let mut P = default_params();
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     P.seed = 7;
     P.n_families = 6;
     P.end_year = Some(TO);
