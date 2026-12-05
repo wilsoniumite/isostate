@@ -18,6 +18,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Roads that follow the ground.** A road takes the course that costs least to build, earth and surface counted. Lanes curve round a hill where they zigzagged before. The treasury pays for a trunk road by its course.
 
+**Roads, ferries and shores.** Roads go round bays where they used to cross the water. A crossing longer than any bridge of its year is a ferry, with a landing on each shore. River mouths fade into the sea, with no dark step. Lakes that were once part of the sea have shallow shores, and foam stays near the coast.
+
 **People by age.** Every town keeps its people by single years of age, from 1750 to 2050. Births compare the living of the young with the living they grew up in. Medicine is three technologies, discovered as any other is.
 
 **From the playtests.** The wheel zooms to the pointer, and Ctrl+Z takes back an edit. The window's size is remembered, and Quit asks first. Trains bend on curves. Saves, families and towns can be renamed.
