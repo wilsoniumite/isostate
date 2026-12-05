@@ -1,0 +1,415 @@
+//! A real place's animals walking about the showcase (Lexi, 4 December 2026: "make them move
+//! around a bit"). Each grazes a while with its head down, looks up a while, and now and then walks
+//! off to another spot not far from where it was set down (`ways`), turning toward it as it goes,
+//! its legs in step (fauna.rs `Animal::stride`). The rest of a group keep with its first: when it
+//! walks off they follow to where they stood by it. They walk only where the way is land and clear
+//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them.
+//!
+//! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
+//! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
+//! size alone, and its mesh is changed only when its pose is.
+
+use bevy::prelude::*;
+use isostate_gen::fauna::{animal, Animal, Form};
+use isostate_gen::{hash2, MeshBuf, Palette, Site as Stand};
+
+use super::wilds::{Beast, Thicket};
+use crate::meshkit;
+
+/// The poses an animal is drawn in: standing, its head halfway down, grazing, and four of a step,
+/// the legs swung `STRIDES` of the way.
+pub const POSES: usize = 7;
+const STANDING: usize = 0;
+const HALF: usize = 1;
+const GRAZING: usize = 2;
+const STRIDES: [f32; 4] = [-1.0, -0.55, 0.55, 1.0];
+
+/// How many shades of coat each kind is drawn in.
+const SHADES: usize = 3;
+
+/// An animal in one of its poses (`POSES`), at the size of the lab, facing along x.
+fn posed(b: &Beast, shade: usize, pose: usize) -> Animal {
+    let mut a = Animal { antlers: b.antlers, coat: if b.winter { 1.0 } else { 0.0 }, tint: (shade as f32 + 0.5) / SHADES as f32, ..Animal::standing(b.form) };
+    match pose {
+        STANDING => {}
+        HALF => a.head = 0.5,
+        GRAZING => a.head = 1.0,
+        k => a.stride = STRIDES[k - 3],
+    }
+    a
+}
+
+/// How an animal of a kind goes about: how far from where it was set down it walks, in its own
+/// lengths, and how fast, in a grown one's lengths a second.
+fn ways(form: Form) -> (f32, f32) {
+    match form {
+        Form::Moose => (5.0, 0.45),
+        Form::RoeDeer => (6.0, 0.6),
+        Form::Fox => (9.0, 0.8),
+    }
+}
+
+/// How fast an animal turns, radians a second, and how fast it lowers and lifts its head, the
+/// whole way a second.
+const TURNING: f32 = 1.8;
+const NODDING: f32 = 2.5;
+
+/// How far an animal goes in one step of each foot, in its own lengths.
+const STEP: f32 = 0.45;
+
+/// How far an animal leans with the ground, at most, radians.
+const LEAN: f32 = 0.4;
+
+/// What an animal is doing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Doing {
+    Grazing,
+    Looking,
+    /// walking to a spot
+    Walking(Vec2),
+}
+
+/// One animal walking about.
+struct Roamer {
+    /// as it was set down: where it is at home is `b.at`
+    b: Beast,
+    entity: Entity,
+    /// its meshes, by their place in `Roaming::looks`
+    looks: usize,
+    at: Vec2,
+    heading: f32,
+    /// its head, 0 up and 1 grazing
+    head: f32,
+    doing: Doing,
+    /// the seconds left of its grazing or looking
+    left: f32,
+    /// how far along its step it is, 0 to 1 for a step of each foot
+    gait: f32,
+    pose: usize,
+    /// its own numbers, counted on
+    id: i32,
+    dice: i32,
+}
+
+impl Roamer {
+    fn roll(&mut self) -> f32 {
+        self.dice += 1;
+        hash2(self.id, self.dice, 6151)
+    }
+
+    fn length(&self) -> f32 {
+        self.b.form.length() * self.b.size
+    }
+
+    /// Where it means to be: where it walks to, or where it stands.
+    fn aim(&self) -> (Vec2, bool) {
+        match self.doing {
+            Doing::Walking(to) => (to, true),
+            _ => (self.at, false),
+        }
+    }
+
+    fn rest(&mut self) {
+        let grazing = self.roll() < 0.65;
+        self.doing = if grazing { Doing::Grazing } else { Doing::Looking };
+        self.left = if grazing { 4.0 + 8.0 * self.roll() } else { 1.5 + 3.5 * self.roll() };
+    }
+
+    /// The pose it is in now.
+    fn pose(&self) -> usize {
+        if self.head > 0.75 {
+            GRAZING
+        } else if self.head > 0.25 {
+            HALF
+        } else if matches!(self.doing, Doing::Walking(_)) {
+            let s = (self.gait * std::f32::consts::TAU).sin();
+            match s {
+                s if s < -0.78 => 3,
+                s if s < -0.25 => 4,
+                s if s < 0.25 => STANDING,
+                s if s < 0.78 => 5,
+                _ => 6,
+            }
+        } else {
+            STANDING
+        }
+    }
+}
+
+/// The animals of one real place at one time of year.
+struct Roamers {
+    place: usize,
+    wild: usize,
+    winter: bool,
+    beasts: Vec<Roamer>,
+}
+
+/// Every real place's animals walking about, and the meshes they are drawn by.
+#[derive(Resource, Default)]
+pub struct Roaming {
+    herds: Vec<Roamers>,
+    thickets: Vec<Thicket>,
+    looks: Vec<[Handle<Mesh>; POSES]>,
+    keys: Vec<(Form, bool, bool, usize)>,
+}
+
+/// One of the animals, drawn.
+#[derive(Component)]
+pub struct Walker;
+
+impl Roaming {
+    /// A real place's land's plants, for its animals to keep out of (by the place's land's
+    /// place among the fair's, `Fair::wilds`).
+    pub fn keep_out(&mut self, wild: usize, thicket: Thicket) {
+        if self.thickets.len() <= wild {
+            self.thickets.resize_with(wild + 1, Default::default);
+        }
+        self.thickets[wild] = thicket;
+    }
+
+    /// A real place's animals at a time of year, spawned under `parent`, each standing where it
+    /// was set down.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, winter: bool, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
+        let mut beasts = Vec::with_capacity(herd.len());
+        for b in herd {
+            let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
+            let key = (b.form, b.winter, b.antlers, shade);
+            let looks = match self.keys.iter().position(|k| *k == key) {
+                Some(i) => i,
+                None => {
+                    let made = std::array::from_fn(|pose| {
+                        let mut m = MeshBuf::default();
+                        animal(&mut m, &Stand::level(Vec3::ZERO, 0.0), &posed(b, shade, pose), pal);
+                        meshes.add(meshkit::into_mesh(m))
+                    });
+                    self.keys.push(key);
+                    self.looks.push(made);
+                    self.looks.len() - 1
+                }
+            };
+            let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0 };
+            r.rest();
+            if b.grazing {
+                r.doing = Doing::Grazing;
+            }
+            r.head = if r.doing == Doing::Grazing { 1.0 } else { 0.0 };
+            // not all of them making up their minds at once
+            r.left *= r.roll();
+            r.pose = r.pose();
+            let place = placed(&r, ground);
+            r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, ChildOf(parent))).id();
+            beasts.push(r);
+        }
+        self.herds.push(Roamers { place, wild, winter, beasts });
+    }
+}
+
+/// Where an animal is drawn: on the ground under its middle, leaning with it from its hind feet
+/// to its fore, turned its way, at its size.
+fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
+    let fore = Vec2::from_angle(r.heading);
+    let half = 0.4 * r.length();
+    let (front, back) = (r.at + fore * half, r.at - fore * half);
+    let (hf, hb, mid) = (ground(front.x, front.y), ground(back.x, back.y), ground(r.at.x, r.at.y));
+    let lean = ((hf - hb) / (2.0 * half)).atan().clamp(-LEAN, LEAN);
+    Transform {
+        translation: Vec3::new(r.at.x, mid.max(0.5 * (hf + hb)), r.at.y),
+        rotation: Quat::from_rotation_y(-r.heading) * Quat::from_rotation_z(lean),
+        scale: Vec3::splat(r.b.size),
+    }
+}
+
+/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, and clear
+/// of the trees.
+fn may_stand(p: Vec2, round: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y).is_some() && thicket.clear(p, round)
+}
+
+/// Whether an animal may walk straight from one spot to another: clear of the trees all the way,
+/// and land at every length of it.
+fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+    let n = (from.distance(to) / length.max(1e-4)).ceil().max(1.0) as usize;
+    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, w, g, thicket))
+}
+
+/// The animals of the real places walking about: those of the time of year the place is in
+/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame.
+#[allow(clippy::too_many_arguments)]
+pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, mut drawn: Query<(&mut Transform, &mut Mesh3d), With<Walker>>) {
+    let Some(mut roaming) = roaming else { return };
+    let dt = time.delta_secs().min(0.1);
+    if dt <= 0.0 || roaming.herds.is_empty() {
+        return;
+    }
+    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let cat = crate::living::Catalogue::standard();
+    let g = &data.g;
+    let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
+    let Roaming { herds, thickets, looks, .. } = &mut *roaming;
+    for herd in herds.iter_mut() {
+        if cat.places[herd.place].winter_at(ph) != herd.winter {
+            continue;
+        }
+        let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };
+        // where the first of each group means to be, before any of them moves
+        let aims: Vec<(Vec2, bool)> = herd.beasts.iter().map(|r| r.aim()).collect();
+        let stand = |p: Vec2, round: f32| may_stand(p, round, w, g, thicket);
+        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, w, g, thicket);
+        for r in herd.beasts.iter_mut() {
+            let before = (r.at, r.heading, r.head);
+            step(r, r.b.leader.map(|l| aims[l]), dt, &stand, &walk);
+            let pose = r.pose();
+            if (r.at, r.heading, r.head) == before && pose == r.pose {
+                continue;
+            }
+            let Ok((mut t, mut mesh)) = drawn.get_mut(r.entity) else { continue };
+            *t = placed(r, &ground);
+            if pose != r.pose {
+                r.pose = pose;
+                mesh.0 = looks[r.looks][pose].clone();
+            }
+        }
+    }
+}
+
+/// An animal's doings for a frame: where it may stand (a spot, how far round it is) and walk (from,
+/// to, how far round it is, its length) as `may_stand` and `may_walk` say.
+fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Vec2, f32) -> bool, walk: &dyn Fn(Vec2, Vec2, f32, f32) -> bool) {
+    let length = r.length();
+    let round = r.b.round();
+    let (roam, speed) = ways(r.b.form);
+    // one of a group, off after its first when it walks off, to where it stood by it (or by
+    // another side of it, where that is in the trees)
+    if let Some((goal, walking)) = leader {
+        if walking && !matches!(r.doing, Doing::Walking(_)) && r.at.distance(goal + r.b.offset) > 0.8 * length {
+            let o = r.b.offset;
+            if let Some(to) = [o, o.perp(), -o.perp(), -o, 0.5 * o].into_iter().map(|o| goal + o).find(|&to| stand(to, round) && walk(r.at, to, round, length)) {
+                r.doing = Doing::Walking(to);
+            }
+        }
+    }
+    let nod = |head: f32, to: f32| head + (to - head).clamp(-NODDING * dt, NODDING * dt);
+    match r.doing {
+        Doing::Grazing | Doing::Looking => {
+            r.head = nod(r.head, if r.doing == Doing::Grazing { 1.0 } else { 0.0 });
+            r.left -= dt;
+            if r.left > 0.0 {
+                return;
+            }
+            // off somewhere now and then: the first of a group or one alone anywhere near where
+            // it was set down, the rest of a group a little way about
+            let off = if r.b.leader.is_none() { 0.5 } else { 0.12 };
+            if r.roll() < off {
+                let (home, far) = if r.b.leader.is_none() { (r.b.at, roam * length) } else { (r.at, 1.5 * length) };
+                for _ in 0..6 {
+                    let to = home + far * r.roll().sqrt() * Vec2::from_angle(r.roll() * std::f32::consts::TAU);
+                    if to.distance(r.at) > length && stand(to, round) && walk(r.at, to, round, length) {
+                        r.doing = Doing::Walking(to);
+                        return;
+                    }
+                }
+            }
+            r.rest();
+        }
+        Doing::Walking(to) => {
+            // its head up first
+            r.head = nod(r.head, 0.0);
+            if r.head > 0.25 {
+                return;
+            }
+            let way = to - r.at;
+            let turn = (way.y.atan2(way.x) - r.heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            r.heading += turn.clamp(-TURNING * dt, TURNING * dt);
+            // as fast as a grown one, the young with quicker steps, and the rest of a group a little
+            // faster, to keep up; slower while it turns, and none while it is turned well away
+            let pace = speed * r.b.form.length() * if r.b.leader.is_some() { 1.15 } else { 1.0 };
+            let go = (pace * dt * turn.cos().max(0.0).powi(2)).min(way.length());
+            r.at += Vec2::from_angle(r.heading) * go;
+            r.gait = (r.gait + go / (2.0 * STEP * length)).fract();
+            if r.at.distance(to) < 0.1 * length {
+                r.gait = 0.0;
+                r.rest();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn walker(form: Form) -> Roamer {
+        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, antlers: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO };
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0 }
+    }
+
+    /// An animal walking turns toward where it walks, steps its legs through the poses of a step,
+    /// gets there at about its pace, and grazes or looks about once there; with its head down it
+    /// lifts it before it sets off.
+    #[test]
+    fn an_animal_walks_to_its_spot_in_step_and_rests_there() {
+        for form in Form::ALL {
+            let mut r = walker(form);
+            let length = r.length();
+            let to = Vec2::new(0.0, 3.0 * length);
+            r.doing = Doing::Walking(to);
+            r.head = 1.0;
+            let mut poses = std::collections::HashSet::new();
+            let mut t = 0.0;
+            let mut first_move = None;
+            while matches!(r.doing, Doing::Walking(_)) && t < 60.0 {
+                let before = r.at;
+                step(&mut r, None, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| true);
+                if first_move.is_none() && r.at != before {
+                    first_move = Some(t);
+                }
+                poses.insert(r.pose());
+                t += 1.0 / 30.0;
+            }
+            assert!(r.at.distance(to) < 0.11 * length, "{form:?} at {:?}", r.at);
+            assert!(first_move.unwrap() > 0.2, "{form:?} set off with its head down");
+            assert!((r.heading - std::f32::consts::FRAC_PI_2).abs() < 0.2, "{form:?} faces {}", r.heading);
+            for p in [3, 4, 5, 6, HALF] {
+                assert!(poses.contains(&p), "{form:?} never in pose {p}: {poses:?}");
+            }
+            let (_, speed) = ways(form);
+            assert!(t > 3.0 / speed && t < 3.0 / speed + 4.0, "{form:?} took {t} s");
+            assert!(matches!(r.doing, Doing::Grazing | Doing::Looking));
+        }
+    }
+
+    /// A mother walks off and her young follows to where it stood by her; neither walks where it
+    /// may not stand, nor goes far from where it was set down.
+    #[test]
+    fn the_rest_of_a_group_follow_its_first_and_keep_to_where_they_may_go() {
+        let mut mother = walker(Form::RoeDeer);
+        let length = mother.length();
+        let mut young = walker(Form::RoeDeer);
+        young.id = 2;
+        young.b.size = 0.6;
+        young.b.leader = Some(0);
+        young.b.offset = Vec2::new(-1.2 * length, 0.4 * length);
+        young.at = young.b.offset;
+        // a wall of trees along x = 2 lengths
+        let stand = |p: Vec2, _: f32| p.x < 2.0 * length;
+        let walk = |from: Vec2, to: Vec2, r: f32, _: f32| (0..=10).all(|k| stand(from.lerp(to, k as f32 / 10.0), r));
+        let (mut walked, mut resting, mut by_her) = (0, 0, 0);
+        for _ in 0..(30 * 600) {
+            let aim = mother.aim();
+            step(&mut mother, None, 1.0 / 30.0, &stand, &walk);
+            step(&mut young, Some(aim), 1.0 / 30.0, &stand, &walk);
+            assert!(mother.at.x < 2.0 * length && young.at.x < 2.0 * length + 0.05 * length);
+            assert!(mother.at.distance(mother.b.at) < 6.05 * length, "{:?}", mother.at);
+            walked += usize::from(matches!(mother.doing, Doing::Walking(_)));
+            if !matches!(mother.doing, Doing::Walking(_)) && !matches!(young.doing, Doing::Walking(_)) {
+                resting += 1;
+                by_her += usize::from(young.at.distance(mother.at) < 2.5 * length);
+            }
+        }
+        // she walked a good part of ten minutes, and while they rested her young was by her
+        assert!(walked > 30 * 20 && walked < 30 * 400, "walked {walked} frames");
+        assert!(by_her as f32 > 0.85 * resting as f32, "by her {by_her} of {resting} frames at rest");
+    }
+}

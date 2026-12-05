@@ -21,6 +21,7 @@ const RAIL: f32 = 0.016;
 /// colour, quietly: the rail is timber stained toward `family`, and only the
 /// cap of each post, which is what shows from above, is painted in it.
 pub fn fence(solid: &mut MeshBuf, line: &[Vec3], family: Rgba, pal: &Palette) {
+    crate::tally::note("fence", Vec::new);
     let timber = *pal.marks.fence_timber;
     let rail = lerp(timber, family, FAMILY_IN_RAIL);
     let post = lerp(timber, *pal.marks.post_shade, 0.4);

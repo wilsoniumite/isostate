@@ -12,6 +12,7 @@ use crate::site::Site;
 /// place. From far off its shaft alone; close to it has a second step and
 /// a knop under its head.
 pub fn market_cross(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("market cross", Vec::new);
     let m = site.origin;
     let stone = *pal.stone.market_cross;
     if detail == Detail::Far {
@@ -38,6 +39,7 @@ const ARCADE: f32 = 0.0135;
 /// A market hall in the middle of a big town's market place: an open arcade
 /// of stone arches with a room of one storey over it, under tile.
 pub fn market_hall(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("market hall", Vec::new);
     let mut k = Kit::new(solid, site, pal, detail, 0.0);
     let (len, dep) = (0.044, 0.03);
     let rg = Range::rect(-len * 0.5, len * 0.5, -dep * 0.5, dep * 0.5);

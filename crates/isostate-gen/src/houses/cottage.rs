@@ -180,6 +180,7 @@ fn put_up(k: &mut Kit, rg: &Range, y0: f32, h: f32, lower: &Wall, upper: &Wall, 
 /// and the garden has its beds, its hedge (a wall in the hills, a paling
 /// later), a woodpile and a water butt.
 pub fn cottage(solid: &mut MeshBuf, smoke: &mut MeshBuf, green: &mut Greenery, site: &Site, c: &Cottage, pal: &Palette) {
+    crate::tally::note("cottage", || vec![crate::tally::storeys(c.storeys), c.era.label().into(), if c.upland { "in the hills".into() } else { String::new() }, c.roof.cover.label().into(), if c.raised.is_some() { "raised".into() } else { String::new() }]);
     let Seed { u, v } = c.seed;
     let r = |n: i32| c.seed.pick(n);
     let age: f32 = match c.era {

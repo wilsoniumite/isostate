@@ -1,0 +1,415 @@
+# The living things of the land, and the climates they live in.
+#
+# Lexi, 4 December 2026: a head start on the flora and fauna of the globe
+# Stella is building, "modular enough to easily be slotted into what she's
+# designing". So nothing here knows about the globe. A plant says, in the
+# units of the real world, what climate it lives in; a place is a climate,
+# twelve months of mean temperature (°C) and rain (mm); and the viewer's
+# living.rs works out from a place's months what each plant asks about
+# (below) and which plants live there. The globe keeps the same twelve months
+# for every spot of the planet (isostate-globe's climate.rs), so reading the
+# globe is handing these the months of the spot.
+#
+# What a plant can ask of a climate, each as [least, most], either side left
+# out by writing nothing for it (a missing one asks nothing):
+#
+#   coldest     the coldest month's mean, °C (frost-tender plants: the least)
+#   warmest     the warmest month's mean, °C (a tree needs about 10)
+#   growing     degree-days above 5 °C: each month's mean above 5, times its
+#               days, added up (the warmth of the growing season)
+#   wetness     the year's rain over what the year's warmth could evaporate
+#               (Thornthwaite's evaporation, as the globe works it out):
+#               under 0.2 a desert, about 1 a forest
+#   dry_months  how many months are dry: rain (mm) under twice the mean (°C)
+#
+# A plant is at home inside its limits and thins out over a soft edge beyond
+# each, rather than stopping at a line (living.rs, `EDGES`). `cover` is the
+# share of the ground's slots the plant takes where it is at home, on ordinary
+# ground; `sites` says what it takes instead on other kinds of ground, where
+# that differs. The kinds are the lie of the land's (living.rs `Site`, read
+# from the ground's shape by sites.rs): rock (summits, crags, the rock the
+# waves washed clean), dry (steep slopes, crests, gravel), fresh (ordinary
+# ground), moist (hollows, the foot of a slope, beside streams), wet (mire and
+# fen) and shore. So of one climate the Scots pine holds the dry rock and the
+# spruce the fresh slopes below it, as they do at Örnsköldsvik. The plants are
+# tried in the order they are listed, each on what the ones before have left:
+# list the tallest first, so that the canopy shades out what would grow under
+# it.
+#
+# A place may say `height`, the metres up its months were kept (nought if it
+# does not): a real place's land on the showcase is colder above it (sites.rs).
+#
+# `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
+# rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
+# larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper).
+# `size` is the least and the most, 1 being the woods' trees.
+#
+# The bioclimatic limits of the trees follow those of the LPJ vegetation
+# model's plant types (Sitch and others, 2003) where it has one: the tropical
+# trees' coldest month of 15.5 °C, the temperate broadleaves' -17 to 15.5 and
+# 1,200 degree-days (where the oak and beech end: they are at home from 1,400,
+# so that at Örnsköldsvik's 1,130 there are none, as there are not), the
+# boreal evergreens' -32.5 to -2 and 600, the boreal deciduous trees' 350. The
+# rest are rounded from what each plant is known for.
+#
+# The covers on each kind of ground of the High Coast's trees (the Scots
+# pine, spruce, birch, aspen, grey alder, rowan and juniper) are set so that
+# Örnsköldsvik's land comes out as its forests are: pine and spruce about even
+# (Skogsstyrelsen, 2023: their shares are more even in Västernorrland than
+# elsewhere in the north), birch most of the rest, the pine on the dry ground
+# and the rock and the spruce on the fresh and moist, the grey alder along
+# the shores.
+
+[[plant]]
+name = "rainforest giant"
+form = "rainforest giant"
+cover = 0.9
+size = [1.0, 1.4]
+coldest = [15.5, 99]
+wetness = [1.0, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "oak and beech"
+form = "oak"
+cover = 0.85
+size = [0.85, 1.2]
+coldest = [-17, 15.5]
+growing = [1400, 99999]
+wetness = [0.55, 99]
+dry_months = [0, 1]
+
+[[plant]]
+name = "spruce"
+form = "spruce"
+cover = 0.55
+sites = { rock = 0, dry = 0.15, moist = 0.75, wet = 0.12, shore = 0.4 }
+size = [0.85, 1.25]
+coldest = [-32.5, -2]
+growing = [350, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "larch"
+form = "larch"
+cover = 0.7
+size = [0.8, 1.15]
+coldest = [-99, -20]
+growing = [350, 99999]
+wetness = [0.3, 99]
+
+[[plant]]
+name = "pine"
+form = "scots pine"
+cover = 0.25
+sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
+size = [0.8, 1.15]
+coldest = [-30, 10]
+growing = [600, 99999]
+wetness = [0.3, 99]
+dry_months = [0, 4]
+
+[[plant]]
+name = "birch"
+form = "birch"
+cover = 0.25
+sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
+size = [0.7, 1.0]
+coldest = [-50, 0]
+growing = [250, 99999]
+wetness = [0.4, 99]
+
+# The aspen, from Spain to Kamchatka: in the conifers, most where a fire or a
+# felling has opened them.
+[[plant]]
+name = "aspen"
+form = "aspen"
+cover = 0.05
+sites = { rock = 0, dry = 0.03, wet = 0 }
+size = [0.85, 1.15]
+coldest = [-40, 4]
+growing = [400, 99999]
+wetness = [0.45, 99]
+
+# The grey alder, of the north's shores and streams.
+[[plant]]
+name = "grey alder"
+form = "grey alder"
+cover = 0.02
+sites = { rock = 0, dry = 0, moist = 0.12, wet = 0.08, shore = 0.5 }
+size = [0.8, 1.1]
+coldest = [-30, 2]
+growing = [400, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "rowan"
+form = "rowan"
+cover = 0.04
+sites = { rock = 0.02, wet = 0.01 }
+size = [0.75, 1.05]
+coldest = [-35, 6]
+growing = [300, 99999]
+wetness = [0.45, 99]
+
+# The juniper: in the open pine woods on dry ground, and on the shore's rocks.
+[[plant]]
+name = "juniper"
+form = "juniper"
+cover = 0.02
+sites = { rock = 0.12, dry = 0.08, moist = 0.01, wet = 0, shore = 0.08 }
+size = [0.8, 1.3]
+coldest = [-45, 10]
+growing = [400, 99999]
+wetness = [0.4, 99]
+
+[[plant]]
+name = "olive and holm oak"
+form = "olive"
+cover = 0.35
+size = [0.8, 1.1]
+coldest = [3, 18]
+growing = [1500, 99999]
+wetness = [0.3, 1.3]
+dry_months = [2, 12]
+
+[[plant]]
+name = "cypress"
+form = "cypress"
+cover = 0.08
+size = [0.8, 1.1]
+coldest = [2, 18]
+wetness = [0.3, 1.3]
+dry_months = [2, 12]
+
+[[plant]]
+name = "acacia"
+form = "acacia"
+cover = 0.3
+size = [0.8, 1.15]
+coldest = [15.5, 99]
+wetness = [0.2, 1.0]
+dry_months = [4, 12]
+
+[[plant]]
+name = "palm"
+form = "palm"
+cover = 0.12
+size = [0.85, 1.15]
+coldest = [12, 99]
+wetness = [0.6, 99]
+
+[[plant]]
+name = "cactus"
+form = "cactus"
+cover = 0.05
+size = [0.8, 1.2]
+coldest = [5, 99]
+warmest = [20, 99]
+wetness = [0, 0.2]
+
+[[plant]]
+name = "saltbush and creosote"
+form = "dry shrub"
+cover = 0.15
+size = [0.8, 1.3]
+coldest = [-20, 99]
+warmest = [15, 99]
+wetness = [0, 0.35]
+
+[[plant]]
+name = "dwarf willow and birch"
+form = "dwarf shrub"
+cover = 0.5
+size = [0.8, 1.3]
+warmest = [2, 12]
+
+# The low shrubs of the north's open mires: dwarf birch, heather, bog
+# rosemary; on wet ground only.
+[[plant]]
+name = "bog shrubs"
+form = "dwarf shrub"
+cover = 0
+sites = { wet = 0.35 }
+size = [0.8, 1.2]
+coldest = [-40, 3]
+warmest = [8, 22]
+wetness = [0.8, 99]
+
+# Ten places, one for each of the globe's biomes for drawing (isostate-globe's
+# climate::Biome), each standing for its biome on the showcase's land of
+# biomes. `biome` is checked against the globe's own rule from Köppen's classes
+# (living.rs's test). The months are rounded normals: Singapore, Cairo,
+# London, Rome and Yakutsk as the globe's tests have them
+# (isostate-globe/tests/climate.rs); the others approximate, from published
+# normals (Bamako, Kashgar from WorldClim 2.1 1970-2000, Astrakhan,
+# Utqiagvik and Summit Camp from 1991-2020 where found, the rest rounded),
+# good to a degree or so and a few millimetres.
+#
+# Örnsköldsvik stands for no biome of the land of biomes (the boreal forest's
+# is Yakutsk's): it is the first real place the showcase shows as itself, on
+# an island of its own (showcase/wilds.rs), and it is the boreal forest of the
+# Swedish High Coast, by the globe's rule (three months reach 10 °C, so a
+# short summer: Dfc). Its months are SMHI's own records (opendata, the
+# corrected archive) averaged over 1991-2020: the temperature at Örnsköldsvik
+# airport (station 138240, 107 m, 63.41 N; kept for 13 to 15 of those years,
+# 1991-92 and 2008-20), the rain in the town (station 138180, 30 years).
+
+[[place]]
+name = "Singapore"
+biome = "rainforest"
+latitude = 1.35
+temperature = [26.5, 27.0, 27.5, 28.0, 28.3, 28.3, 27.9, 27.9, 27.6, 27.6, 27.0, 26.5]
+rain = [234, 115, 170, 154, 171, 130, 158, 175, 169, 193, 256, 287]
+
+[[place]]
+name = "Bamako"
+biome = "savanna"
+latitude = 12.65
+temperature = [25.0, 28.0, 31.0, 32.4, 31.5, 28.8, 26.6, 26.0, 26.6, 27.8, 27.3, 25.0]
+rain = [0.4, 0.5, 3, 15, 50, 135, 239, 260, 180, 55, 4, 0.5]
+
+[[place]]
+name = "Cairo"
+biome = "hot desert"
+latitude = 30.0
+temperature = [14.0, 15.0, 18.0, 21.0, 25.0, 27.0, 28.0, 28.0, 26.0, 24.0, 19.0, 15.0]
+rain = [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 3, 6]
+
+[[place]]
+name = "Kashgar"
+biome = "cold desert"
+latitude = 39.5
+temperature = [-5, -1, 7, 15, 20, 23, 25, 24, 19, 12, 4, -3]
+rain = [3, 5, 9, 10, 16, 10, 10, 15, 10, 4, 3, 2]
+
+[[place]]
+name = "Astrakhan"
+biome = "steppe"
+latitude = 46.35
+temperature = [-4.4, -3.6, 2.6, 11.4, 18.6, 23.6, 25.9, 24.1, 17.6, 10.0, 2.7, -2.0]
+rain = [16, 13, 15, 19, 26, 24, 18, 15, 19, 17, 19, 19]
+
+[[place]]
+name = "Rome"
+biome = "mediterranean scrub"
+latitude = 41.9
+temperature = [8.0, 9.0, 11.0, 14.0, 18.0, 22.0, 25.0, 25.0, 21.0, 17.0, 12.0, 9.0]
+rain = [67, 73, 58, 81, 53, 34, 19, 37, 73, 113, 115, 81]
+
+[[place]]
+name = "London"
+biome = "temperate forest"
+latitude = 51.5
+temperature = [5.0, 5.0, 7.0, 9.0, 13.0, 16.0, 18.0, 18.0, 15.0, 12.0, 8.0, 6.0]
+rain = [55, 41, 42, 44, 49, 45, 45, 50, 49, 69, 59, 55]
+
+[[place]]
+name = "Yakutsk"
+biome = "boreal forest"
+latitude = 62.0
+temperature = [-39.0, -34.0, -20.0, -5.0, 7.0, 16.0, 19.0, 15.0, 6.0, -8.0, -28.0, -37.0]
+rain = [9, 8, 6, 9, 18, 32, 39, 39, 23, 17, 15, 10]
+
+[[place]]
+name = "Utqiagvik"
+biome = "tundra"
+latitude = 71.3
+temperature = [-24.2, -24.4, -23.0, -15.5, -5.0, 2.0, 5.0, 3.6, -0.6, -8.8, -17.0, -22.5]
+rain = [4, 4, 4, 4, 5, 9, 25, 28, 20, 14, 8, 6]
+
+[[place]]
+name = "Summit Camp"
+biome = "ice"
+latitude = 72.6
+temperature = [-39.1, -39.2, -38.4, -31.6, -21.0, -13.5, -10.5, -13.5, -21.5, -30.0, -35.5, -38.0]
+rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+
+[[place]]
+name = "Örnsköldsvik"
+biome = "boreal forest"
+latitude = 63.3
+# the airport's height, where the temperatures were kept: the land above it is
+# colder by 6.5 degrees a kilometre, and its snow lies longer (sites.rs)
+height = 107
+temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
+rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
+
+# ---- The wild animals ----
+#
+# Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
+# climate it lives in as a plant does (the same limits, above), and:
+#
+#   density       how many live to a square kilometre where they are most at
+#                 home, the year's young with them
+#   summer        how far each kind of ground is its home in summer, 0 to 1
+#                 (the kinds are the plants': rock, dry, fresh, moist, wet and
+#                 shore); a kind left out is none of its home
+#   winter        and in the place's winter (its months under 2 °C: living.rs
+#                 `WINTER_BELOW`)
+#   winter_cold   in winter, the share of them left for each degree a spot is
+#                 colder than the place's months: the higher the land, the
+#                 deeper and longer its snow (1 if it is left out)
+#   group         how many keep together in summer, the least and the most
+#   winter_group  and in winter
+#   young         in summer a mother's young go with her, at this size (1
+#                 grown); left out where they are not drawn
+#
+# `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
+# deer, fox). One drawn animal stands for ten that live there (living.rs
+# `DRAWN`): they are drawn larger than the game's horses, so as to be seen
+# among the trees, and as many as live would crowd the land.
+#
+# The densities are round numbers for the forests of central Norrland, from
+# what is generally written of them and not from a count read for this: about
+# a moose to the square kilometre once the year's calves are born (the stock
+# left after the autumn's hunt is a little under), fewer roe deer than in the
+# south of Sweden, as the snow lies long here, and a fox to two or three
+# square kilometres. Where they keep: the moose browses the birch, the willow
+# and the aspen of the moist ground in summer and wades into the mires and the
+# lakes' edges, and in winter eats the young Scots pines on the dry ground and
+# shelters under the spruce, down out of the deep snow; the roe deer keeps to
+# the edges, the meadows and the coast, where the snow lies least, and its
+# does and fawns of the summer gather into small herds in winter; the fox
+# hunts everywhere, along the shore most of all, and over the frozen mires for
+# voles in winter.
+
+[[animal]]
+name = "moose"
+form = "moose"
+density = 1.2
+summer = { rock = 0.2, dry = 0.5, fresh = 0.9, moist = 1.0, wet = 0.8, shore = 0.5 }
+winter = { rock = 0.1, dry = 0.8, fresh = 1.0, moist = 0.6, wet = 0.3, shore = 0.2 }
+winter_cold = 0.35
+# a cow and her calf or two; a bull keeps alone
+group = [1, 3]
+winter_group = [1, 4]
+young = 0.65
+coldest = [-35, 1]
+warmest = [10, 20]
+
+[[animal]]
+name = "roe deer"
+form = "roe deer"
+density = 1.5
+summer = { rock = 0.1, dry = 0.4, fresh = 0.8, moist = 0.7, wet = 0.2, shore = 1.0 }
+winter = { dry = 0.5, fresh = 0.8, moist = 0.4, shore = 1.0 }
+winter_cold = 0.3
+# a doe and her fawn or two
+group = [1, 3]
+winter_group = [2, 6]
+young = 0.6
+coldest = [-12, 10]
+warmest = [12, 26]
+
+[[animal]]
+name = "fox"
+form = "fox"
+density = 0.4
+summer = { rock = 0.5, dry = 0.8, fresh = 0.8, moist = 0.7, wet = 0.5, shore = 1.0 }
+winter = { rock = 0.4, dry = 0.8, fresh = 0.8, moist = 0.8, wet = 0.8, shore = 1.0 }
+# alone: its cubs keep to the den
+group = [1, 1]
+winter_group = [1, 1]
+coldest = [-40, 25]
+warmest = [4, 32]

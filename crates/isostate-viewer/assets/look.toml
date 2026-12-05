@@ -184,6 +184,55 @@ saltmarsh_winter = "#9c9677"
 saltmarsh_bloom = "#a58fb8"
 mud = "#7b705b"
 
+[biome_ground]
+# The ground of the showcase's land of biomes (terrain.wesl `biome_ground`):
+# each biome's district is painted from the months of a real place's climate
+# (living.toml). Each biome has two colours: its ground where the month is
+# warm and wet enough for things to grow (rain over twice the mean
+# temperature, and warmer than a few degrees), and `_rest` where it is not,
+# dry or cold; the ground goes from one to the other as the months do, and
+# snow lies where the month is below freezing and wet enough. The ice's
+# colours are under its snow.
+rainforest = "#3b6f33"
+rainforest_rest = "#59703a"
+savanna = "#8fa34c"
+savanna_rest = "#c8ac70"
+hot_desert = "#cdb27c"
+hot_desert_rest = "#e0c38c"
+cold_desert = "#b8a984"
+cold_desert_rest = "#c7b28d"
+steppe = "#9aa65a"
+steppe_rest = "#c4b17a"
+mediterranean = "#7d9a4e"
+mediterranean_rest = "#bba56a"
+temperate = "#6f9a46"
+temperate_rest = "#8b8a5c"
+boreal = "#55703d"
+boreal_rest = "#706b4c"
+tundra = "#8a8f57"
+tundra_rest = "#8c7d5f"
+ice = "#eef3f7"
+ice_rest = "#cfe0ea"
+# A real place's land of the boreal forest (the showcase's Örnsköldsvik:
+# showcase/wilds.rs) is painted by its kinds of ground (sites.rs), each with
+# its green and its resting colour as above: the bare granite of the crests,
+# the pale lichen and heather of the dry pine heaths, the moss and bilberry
+# under the spruce on fresh ground, the ferns and dark moss of the moist
+# hollows, the mire's sedge and sphagnum (orange-brown out of the summer), and
+# the shore's meadow.
+boreal_rock = "#7e7b73"
+boreal_rock_rest = "#78746c"
+boreal_dry = "#8a9066"
+boreal_dry_rest = "#88795a"
+boreal_fresh = "#4e6a38"
+boreal_fresh_rest = "#6a5b40"
+boreal_moist = "#3e6233"
+boreal_moist_rest = "#5a5839"
+boreal_mire = "#9a9658"
+boreal_mire_rest = "#a06f45"
+boreal_shore = "#7b9450"
+boreal_shore_rest = "#8f8a62"
+
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
 
@@ -552,6 +601,70 @@ tint_winter = [1.66, 0.74, 0.67]
 tint_spring = [0.92, 1.12, 0.86]
 tint_summer = [1.0, 1.0, 1.0]
 tint_autumn = [1.83, 0.93, 0.77]
+
+[flora]
+# The wild plants of other climates (isostate-gen's flora.rs), which the
+# showcase's land of biomes grows by each district's climate (living.toml),
+# and its Örnsköldsvik by the lie of the land. The temperate forest's oak is
+# the woods' own broadleaf, in [foliage].
+# a rainforest tree's crown, over a pale trunk
+rainforest = "#2f7a3a"
+rainforest_bark = "#9c8f78"
+palm = "#5f9a3c"
+palm_stem = "#8a7556"
+# the savanna's flat-topped acacia
+acacia = "#7f9a46"
+acacia_bark = "#5b4636"
+cactus = "#6f9a5a"
+# saltbush and creosote: low and grey
+dry_shrub = "#8c9468"
+olive = "#7f8f62"
+olive_bark = "#6b5a48"
+cypress = "#2e4f36"
+spruce = "#2a5741"
+# the larch's needles: they turn gold in autumn and fall
+larch = "#8fb85a"
+larch_bark = "#6e5440"
+birch = "#86b55a"
+birch_bark = "#e6e1d6"
+# the dwarf willow and birch of the tundra
+dwarf_shrub = "#7a7d45"
+# The High Coast's trees at Örnsköldsvik, beside the spruce and the birch:
+# the Scots pine's crown is a darker, bluer green than the spruce's, over a
+# stem that is orange where the bark thins
+scots_pine = "#3b5a40"
+scots_pine_bark = "#8a5a3c"
+# the aspen's leaves tremble grey-green, over a pale greenish stem
+aspen = "#8fb06a"
+aspen_bark = "#b9bba6"
+# the grey alder of shores and streams: dark green, grey stems
+alder = "#4d6e3a"
+alder_bark = "#8d8c84"
+rowan = "#7ea551"
+rowan_bark = "#6f6658"
+rowan_berries = "#c8371f"
+juniper = "#3f5a44"
+
+[fauna]
+# The wild animals (isostate-gen's fauna.rs), which the showcase's
+# Örnsköldsvik keeps by its ground and its months (living.toml).
+# the moose: near black-brown, on long pale grey legs; a little greyer in
+# its thick winter coat; the bull's antlers bleached bone
+moose = "#3d2f24"
+moose_winter = "#4a3d33"
+moose_legs = "#9a9184"
+antler = "#c9b48f"
+# the roe deer: foxy red in summer, grey-brown in winter, and the pale
+# patch of its rump
+roe_deer = "#a5562e"
+roe_deer_winter = "#7d6a58"
+roe_rump = "#e8dcc4"
+# the red fox, a little paler and fuller in winter, its chest and the tip
+# of its brush white, its legs and the backs of its ears dark
+fox = "#c4622a"
+fox_winter = "#c97a45"
+fox_white = "#efe6d8"
+fox_dark = "#2b221c"
 
 [water]
 river = "#5d9fc4"

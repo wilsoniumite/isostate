@@ -456,6 +456,7 @@ impl Form {
 /// Draw a form on its site, its front to +z, the middle of its ground at
 /// the site's origin.
 pub fn form(m: &mut Model, site: &Site, f: &Form, pal: &Palette) {
+    crate::tally::note(&format!("form: {}", spec(f.shape).name), Vec::new);
     let s = spec(f.shape);
     let n = f.storeys.clamp(s.storeys.0, s.storeys.1);
     let built = f.built.clamp(s.years.0, s.years.1);

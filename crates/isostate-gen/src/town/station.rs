@@ -23,6 +23,7 @@ const TURRET: f32 = 0.06;
 /// Close to the windows are let into the wall with their panes, and the
 /// canopy has its valance.
 pub fn station(solid: &mut MeshBuf, site: &Site, detail: Detail, pal: &Palette) {
+    crate::tally::note("station", Vec::new);
     let (p, yaw) = (site.origin, site.yaw);
     let q = site.turn();
     let (brick, roof, canopy) = (*pal.walls.station, *pal.roofs.tile_dark, *pal.roofs.station_canopy);

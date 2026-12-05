@@ -2,6 +2,28 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 5 December 2026, later the same evening
+
+Stella, to Claude on her side, word for word:
+
+> More possible things for her if she wants them, else wise I might pick them up, and if they're not in the backlog already: watch as the globe is created era by era, allow stopping at random eras if you want. Cutaway mapview in game to see the layers below. Higher cost to reach deeper deposits. Open pit mining versus underground mining.
+
+None of the four was in the backlog. Two are new, and two add to work that was planned. Lexi's if she wants them; otherwise Stella may take them up. Not before 0.3.0 is cut, about Wednesday 9 December. Under each, where it stands and Claude's view.
+
+- **Watch the globe made era by era, and stop at an era if you want.**
+  - *Where it stands:* the planet's plates already run era by era, and each era's climate is already worked out (`crates/isostate-globe`). While a new planet is made, the start page shows the era's name being made; the first game waits about a minute on a fast desktop.
+  - *Already planned:* the globe line's stage 6 (the backlog, under the globe) is the globe screen: the planet turned in the hand, an area picked by clicking, the eras shown forming, so the wait becomes the part worth watching.
+  - *New:* stopping at an era. That means a younger world: the plates and the rock as they stood then, with the wear and the water then laid over that land as it stands, so its ranges are higher and sharper and its coasts other than the full history's. Claude's view: make it a knob beside "Deep time" (how much of the planet's history to run), set by clicking an era on the screen as it forms. It belongs with stage 6.
+- **A cutaway map view in the game, to see the layers below.**
+  - *Where it stands:* every cell of the planet keeps a column of up to 16 layers of 17 rocks, laid era by era: limestone in warm seas, coal in tropical swamps and so on (the globe's stage 3). The globe's own pages draw cross-sections of them. The game gets only the rock at the surface (one of the core's seven rocks) and each cell's riches, so the layers stop at the hand-over.
+  - *Claude's view:* build it after the two below, so the cutaway shows the seams the mines are working and how deep they are, not only the rock.
+- **Higher cost to reach deeper deposits,** and **open pit mining versus underground mining.**
+  - *Where it stands:* the game reads each cell's coal or iron as a share from 0 to 1 (`globeland.rs`, the coal and iron scales). How deep the seam lies is known in the planet's column but not handed over. The mines have a rule E, "it goes deeper" (`mines.rs`): as a cell is dug, the richness the hands meet falls, so a tiring pit stands in for a deepening one. But no working reads how deep its seam lies on the planet, and nothing floods.
+  - *Claude's view:* one piece, in the core, and a good one, because depth is the cause history gives for the steam engine. Deep pits flooded. The first steam engines, Newcomen's of 1712, were built to pump water out of mines, decades before any engine drove a mill.
+  - *How it could work:* each working reads the depth to its seam and the cover above it. Where a seam comes up to the surface, a drift or a bell pit is cheap. Deeper, a shaft costs by its depth, and below a depth that history gives, the pit floods unless something pumps it. So pumping engines pay first where the coal is deep. Open pits pay where the cover is thin, and at scale only once steam shovels, and later draglines, can move the earth over the seam.
+  - *What it needs:* the globe hands the depth to each seam and the cover above it to the core, as fields beside the riches. It touches the core's mines, which CONTRIBUTING.md now opens to Lexi.
+
+
 ## 5 December 2026
 
 Stella, to Claude on her side, word for word:

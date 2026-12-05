@@ -203,6 +203,56 @@ pub struct Goods {
     pub bricks: Colour,
 }
 
+/// The wild plants of other climates (`flora.rs`).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Flora {
+    pub rainforest: Colour,
+    pub rainforest_bark: Colour,
+    pub palm: Colour,
+    pub palm_stem: Colour,
+    pub acacia: Colour,
+    pub acacia_bark: Colour,
+    pub cactus: Colour,
+    pub dry_shrub: Colour,
+    pub olive: Colour,
+    pub olive_bark: Colour,
+    pub cypress: Colour,
+    pub spruce: Colour,
+    pub larch: Colour,
+    pub larch_bark: Colour,
+    pub birch: Colour,
+    pub birch_bark: Colour,
+    pub dwarf_shrub: Colour,
+    pub scots_pine: Colour,
+    pub scots_pine_bark: Colour,
+    pub aspen: Colour,
+    pub aspen_bark: Colour,
+    pub alder: Colour,
+    pub alder_bark: Colour,
+    pub rowan: Colour,
+    pub rowan_bark: Colour,
+    pub rowan_berries: Colour,
+    pub juniper: Colour,
+}
+
+/// The wild animals' coats (fauna.rs).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Fauna {
+    pub moose: Colour,
+    pub moose_winter: Colour,
+    pub moose_legs: Colour,
+    pub antler: Colour,
+    pub roe_deer: Colour,
+    pub roe_deer_winter: Colour,
+    pub roe_rump: Colour,
+    pub fox: Colour,
+    pub fox_winter: Colour,
+    pub fox_white: Colour,
+    pub fox_dark: Colour,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Foliage {
@@ -388,6 +438,8 @@ pub struct Palette {
     pub iron: Iron,
     pub goods: Goods,
     pub foliage: Foliage,
+    pub flora: Flora,
+    pub fauna: Fauna,
     pub water: Water,
     pub smoke: Smoke,
     pub rail: Rail,
@@ -404,7 +456,7 @@ const LOOK_FILE: &str = include_str!("../../isostate-viewer/assets/look.toml");
 impl Palette {
     /// The tables of the look file that are the palette's.
     pub const TABLES: &'static [&'static str] =
-        &["ground", "walls", "roofs", "thatch", "slate", "timber", "stone", "brick", "glass", "iron", "goods", "foliage", "water", "smoke", "rail", "bridges", "vehicles", "marks", "modern"];
+        &["ground", "walls", "roofs", "thatch", "slate", "timber", "stone", "brick", "glass", "iron", "goods", "foliage", "flora", "fauna", "water", "smoke", "rail", "bridges", "vehicles", "marks", "modern"];
 
     /// The walls of a shed in a works yard: brick of one sort or another, or stone.
     pub fn yard_shed_wall(&self, v: f32) -> Rgba {

@@ -44,10 +44,12 @@ pub const DISTRICTS: &[(&str, &[&str])] = &[
     ("Houses", &["cottages", "cottages-eras", "townhouses", "townhouses-eras", "terraces", "terraces-slope", "villas", "house-backs", "house-levels", "roofs"]),
     ("Streets and market places", &["street", "street-play", "street-far", "streets-", "market", "market-play"]),
     ("Landmarks, railway, bridges and fences", &["landmarks", "railway", "bridges", "fences"]),
-    ("Farms, pits, trees and heath", &["farmsteads", "pits", "trees", "woods", "heath"]),
+    ("Farms, pits, trees and heath", &["farmsteads", "pits", "trees", "woods", "heath", "flora", "fauna"]),
     ("What a seed changes", &["seeds-"]),
     ("The new forms after 1900", &["forms", "forms-"]),
-    ("Works", &["works-"]),
+    // drawn by the works generator, which a game no longer draws with: its things' bubbles are
+    // grey (Lexi, 5 December 2026, note 121, of this district when it was called "Works")
+    ("Works as first drawn", &["works-"]),
     ("Works on their plots", &["sites-", "site-"]),
 ];
 /// Where a sheet no district names goes.
@@ -111,6 +113,67 @@ pub struct Slot {
     /// where its label hangs: under the middle of its front
     pub label_at: Vec2,
     pub label: String,
+    /// the kinds of building its generators noted as they built it (`isostate_gen::tally`), which
+    /// the census looks for in games (`crate::census`)
+    pub kinds: Vec<String>,
+}
+
+/// What a thing's bubble says of what games build (`crate::census`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// built in a game of the census, or nothing a generator notes
+    Built,
+    /// a kind of building no game of the census built: red
+    Never,
+    /// drawn by a generator the game no longer draws with (the works generator, before the
+    /// works were laid out on their plots): grey (Lexi, 5 December 2026, note 121)
+    Retired,
+}
+
+impl Slot {
+    /// Of its kinds, those no game of the census built: its bubble is red if there are any.
+    pub fn never(&self) -> Vec<&str> {
+        crate::census::standard().never(&self.kinds)
+    }
+
+    /// Of its kinds, those of a generator the game no longer draws with.
+    pub fn retired(&self) -> Vec<&str> {
+        self.kinds.iter().map(String::as_str).filter(|k| crate::census::retired(k)).collect()
+    }
+
+    /// Its bubble: red for a kind no game built, else grey where it is drawn the way the game no
+    /// longer draws.
+    pub fn mark(&self) -> Mark {
+        if !self.never().is_empty() {
+            Mark::Never
+        } else if !self.retired().is_empty() {
+            Mark::Retired
+        } else {
+            Mark::Built
+        }
+    }
+}
+
+impl Block {
+    /// Every thing of the block that shows a kind of building shows one no game of the census
+    /// built (and there is at least one): its title is red too.
+    pub fn never(&self) -> bool {
+        let built: Vec<_> = self.slots.iter().filter(|s| !s.kinds.is_empty()).collect();
+        !built.is_empty() && built.iter().all(|s| !s.never().is_empty())
+    }
+
+    /// Its title's bubble: red as `never` says, else grey where every thing of it that shows a
+    /// building is drawn the way the game no longer draws.
+    pub fn mark(&self) -> Mark {
+        let built: Vec<_> = self.slots.iter().filter(|s| !s.kinds.is_empty()).collect();
+        if self.never() {
+            Mark::Never
+        } else if !built.is_empty() && built.iter().all(|s| !s.retired().is_empty()) {
+            Mark::Retired
+        } else {
+            Mark::Built
+        }
+    }
 }
 
 /// What a block shows: a sheet of the lab's, or a kind of works at each of its looks.
@@ -273,6 +336,10 @@ pub struct Fair {
     pub depot: (Vec2, Vec2),
     /// the `D` ground's box, in cells
     pub ground: (Vec2, Vec2),
+    /// the land of biomes, on the map's `g` ground (biomes.rs)
+    pub biomes: super::biomes::Biomes,
+    /// the real places' lands: each island the map names after a place of the catalogue (wilds.rs)
+    pub wilds: Vec<super::wilds::Wild>,
 }
 
 /// The sheets shown, by their places in `SHEETS`.
@@ -320,7 +387,7 @@ pub fn lay_block(cells: &[Vec<Cell>]) -> (Vec<Slot>, Vec2) {
         for (col, (c, (lo, hi))) in cells.iter().zip(&boxes).enumerate() {
             let w = (hi.x - lo.x).max(0.01).max(crate::lab::layout_label_size(&c.label).0 / ppu) + GAP;
             let origin = Vec2::new(x + w * 0.5 - (lo.x + hi.x) * 0.5, z - lo.z);
-            slots.push(Slot { row, col, origin, lo: Vec2::new(x, z), hi: Vec2::new(x + w, z + row_deep), label_at: Vec2::new(x + w * 0.5, z + deep + 0.01), label: c.label.clone() });
+            slots.push(Slot { row, col, origin, lo: Vec2::new(x, z), hi: Vec2::new(x + w, z + row_deep), label_at: Vec2::new(x + w * 0.5, z + deep + 0.01), label: c.label.clone(), kinds: c.kinds.clone() });
             x += w;
         }
         wide = wide.max(x);
@@ -331,6 +398,8 @@ pub fn lay_block(cells: &[Vec<Cell>]) -> (Vec<Slot>, Vec2) {
 
 /// Lay the fair out on the map's `D` ground.
 pub fn plan(m: &Map, palette: &Palette) -> Fair {
+    let biomes = super::biomes::plan(m, crate::living::Catalogue::standard());
+    let wilds = super::wilds::plan(m, crate::living::Catalogue::standard());
     // the D ground's box, in cells
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
     for (k, &c) in m.at.iter().enumerate() {
@@ -341,7 +410,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
         }
     }
     if lo.x > hi.x {
-        return Fair::default();
+        return Fair { biomes, wilds, ..Fair::default() };
     }
     // the swatches along the top, a cell in from the ground's west edge so that the fair's own
     // ground is round them, and the depot beside them
@@ -401,7 +470,7 @@ pub fn plan(m: &Map, palette: &Palette) -> Fair {
             blocks.push(Block { source: sheet, district: districts.len() - 1, lo: blo, hi: bhi, slots });
         }
     }
-    Fair { districts, blocks, swatches, depot, ground: (lo, hi) }
+    Fair { districts, blocks, swatches, depot, ground: (lo, hi), biomes, wilds }
 }
 
 /// Set a thing of `size` where it comes nearest the top under the line `reach` (spans across, each
@@ -486,11 +555,12 @@ impl Fair {
     }
 
     /// Whether the island's own scenery is kept off a spot: anywhere on the fair's ground but the
-    /// swatches, and round any block or the depot.
+    /// swatches, round any block or the depot, and on the land of biomes and a real place's land,
+    /// which grow their own.
     pub fn keeps_off(&self, x: f32, z: f32, _w: usize) -> bool {
         let (lo, hi) = self.ground;
         let on_ground = x >= lo.x && x <= hi.x && z >= lo.y && z <= hi.y;
-        (on_ground && self.swatch_at(x, z).is_none()) || self.covers(x, z)
+        (on_ground && self.swatch_at(x, z).is_none()) || self.covers(x, z) || self.biomes.covers(x, z) || self.wilds.iter().any(|w| w.covers(x, z))
     }
 }
 
@@ -571,6 +641,40 @@ pub fn clear(fair: &Fair, slots: &mut Slots, w: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Lexi, 4 December 2026: "mark the buildings (on the test island) that never show up once,
+    /// maybe by making their bubble red?" By the census built into the game (`crate::census`).
+    #[test]
+    fn what_no_game_of_the_census_built_is_marked_and_what_they_built_is_not() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = plan(&m, &look.palette);
+        let block = |name: &str| fair.blocks.iter().find(|b| b.source.name() == name).unwrap_or_else(|| panic!("no block {name}"));
+        // the works generator the game no longer draws with: every thing of it, and its title,
+        // grey and not red (Lexi, 5 December 2026, note 121), and the fair's own blocks of each
+        // kind's looks with them
+        for name in ["works-kinds", "works-states", "rolling mill, at each new look"] {
+            let old = block(name);
+            assert!(!old.never() && old.mark() == Mark::Retired, "{name}");
+            assert!(old.slots.iter().filter(|s| !s.kinds.is_empty()).all(|s| s.never().is_empty() && s.mark() == Mark::Retired), "{name}");
+        }
+        assert!(crate::census::retired_said(&block("works-kinds").slots[0].retired()).contains("lays each works out on its plot"));
+        // the game's own works on their plots, every kind of which the games built, though not
+        // each at ten times the standard size, as this block draws them (a great handloom weaver)
+        let plots = block("sites-kinds");
+        assert!(!plots.never() && plots.mark() == Mark::Built);
+        let never: Vec<&str> = plots.slots.iter().flat_map(|s| s.never()).collect();
+        assert!(never.iter().all(|k| k.ends_with(", great")), "{never:?}");
+        assert!(never.contains(&"works on its plot: handloom weaver, great") && never.len() < plots.slots.len() / 2, "{never:?}");
+        // a block of cottages: the three-storey one alone is red
+        let cottages = block("cottages");
+        assert!(!cottages.never());
+        for s in &cottages.slots {
+            assert_eq!(s.never(), if s.kinds.iter().any(|k| k == "cottage, three storeys") { vec!["cottage, three storeys"] } else { vec![] }, "{}", s.label);
+        }
+        // a block of trees notes nothing, so nothing in it is marked
+        assert!(block("trees").slots.iter().all(|s| s.kinds.is_empty() && s.never().is_empty()) && !block("trees").never());
+    }
 
     #[test]
     fn every_sheet_has_a_district_and_the_fair_fits_its_ground() {

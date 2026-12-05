@@ -35,6 +35,16 @@ pub struct Lie {
 }
 
 impl Cover {
+    /// What it is, in plain words.
+    pub fn label(self) -> &'static str {
+        match self {
+            Cover::Thatch => "thatch",
+            Cover::StoneSlate => "stone slate",
+            Cover::Tile => "tile",
+            Cover::Slate => "blue slate",
+        }
+    }
+
     pub fn lie(self) -> Lie {
         match self {
             Cover::Thatch => Lie { rise: 0.72, eaves: 0.0042, verge: 0.003, thick: 0.0034 },

@@ -860,7 +860,8 @@ mod tests {
             assert_eq!(body(&sea, f), body(&ground, f), "{f} differs between sea.wesl and terrain.wesl");
         }
         // they read the texture as `Shore::bytes` packs it
-        assert!(body(&sea, "shore_at").contains(&format!("p * {PER_CELL}.0 / size, 0.0).x * 2.0 - 1.0) * {SPAN};")));
+        let at = body(&sea, "shore_at");
+        assert!(at.contains(&format!("let q = p * {PER_CELL}.0;")) && at.contains(&format!("q / size, 0.0).x * 2.0 - 1.0) * {SPAN};")) && at.contains(&format!("/ {PER_CELL}.0;")), "{at}");
         // and the switch is the last field of each one's parameters, as terrain.rs has it
         let last = |src: &str, name: &str| {
             let s = src.split(&format!("struct {name} {{")).nth(1).unwrap().split('}').next().unwrap();
