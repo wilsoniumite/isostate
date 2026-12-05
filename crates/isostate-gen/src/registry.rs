@@ -12,7 +12,7 @@
 
 use glam::{Vec2, Vec3};
 
-use crate::bridge::{road_bridge, road_ford, RoadBridge, RoadFord};
+use crate::bridge::{road_bridge, road_ford, water_bridge, RoadBridge, RoadFord, WaterBridge};
 use crate::farm::{farmstead, Farmstead};
 use crate::fence::fence;
 use crate::forms;
@@ -38,6 +38,8 @@ pub enum Class {
     Structure,
     /// grown: held only to the grain of its level
     Plant,
+    /// alive and about (the wild animals): held only to the grain of its level, as a plant is
+    Animal,
 }
 
 /// One thing a generator made, for measuring and for the `scale` sheet.
@@ -284,6 +286,20 @@ fn bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
+fn water_bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    let mut out = Vec::new();
+    for main in [true, false] {
+        for len in [0.3, 0.12, 0.04] {
+            let b = WaterBridge { path: vec![Vec2::new(-0.5 * len, 0.0), Vec2::new(0.5 * len, 0.0)], top: 0.018, level: 0.002, main, detail };
+            out.push(specimen(format!("{} bridge {} long over standing water", if main { "a main road's" } else { "a lane's" }, len), move |m, _| water_bridge(&mut m.solid, &b, pal)));
+        }
+        // and one that bends where its road does, twice
+        let b = WaterBridge { path: vec![Vec2::new(-0.15, -0.05), Vec2::new(0.0, -0.05), Vec2::new(0.1, 0.05), Vec2::new(0.1, 0.15)], top: 0.018, level: 0.002, main, detail };
+        out.push(specimen(format!("{} bridge over standing water, bending", if main { "a main road's" } else { "a lane's" }), move |m, _| water_bridge(&mut m.solid, &b, pal)));
+    }
+    out
+}
+
 fn winding_houses(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     vec![specimen("winding engine house", |m, site| rail::winding_house(&mut m.solid, &mut m.smoke, site, detail, pal))]
 }
@@ -329,6 +345,35 @@ fn hedge_trees(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 
 fn bushes(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     [(0.2, "gorse"), (0.8, "broom")].into_iter().map(|(v, name)| specimen(name, |m, site| bush(&mut m.green, site, v, 1.0, pal))).collect()
+}
+
+/// The wild plants of other climates (flora.rs), each at its middle size and the two ends.
+fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    use crate::flora::{plant, Form, Plant};
+    let mut out = Vec::new();
+    for form in Form::ALL {
+        for (i, size) in [1.0, 0.7, 1.3].into_iter().enumerate() {
+            out.push(specimen(format!("{}, size {size}", form.name()), move |m, site| plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 }, pal)));
+        }
+    }
+    out
+}
+
+/// The wild animals (fauna.rs): each grown, in summer with antlers, in winter grazing, and in a
+/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn).
+fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    use crate::fauna::{animal, Animal, Form};
+    let mut out = Vec::new();
+    for form in Form::ALL {
+        let poses = [("summer", Animal { antlers: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
+        for (pose, a) in poses {
+            out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
+        }
+    }
+    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6)] {
+        out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
+    }
+    out
 }
 
 fn pits(detail: Detail, pal: &Palette) -> Vec<Specimen> {
@@ -393,6 +438,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "lighthouse", class: Class::Structure, covers: &["town/lighthouse::lighthouse"], build: lighthouses, levels: true },
     Entry { name: "pit", class: Class::Structure, covers: &["works/pit::pit"], build: pits, levels: true },
     Entry { name: "road bridge", class: Class::Structure, covers: &["bridge::road_bridge"], build: bridges, levels: true },
+    Entry { name: "bridge over water", class: Class::Structure, covers: &["bridge::water_bridge"], build: water_bridges, levels: true },
     Entry { name: "road ford", class: Class::Structure, covers: &["bridge::road_ford"], build: fords, levels: false },
     Entry { name: "winding engine house", class: Class::Building, covers: &["rail::winding_house"], build: winding_houses, levels: true },
     Entry { name: "banking engine's shed", class: Class::Building, covers: &["rail::banker_shed"], build: banker_sheds, levels: true },
@@ -401,6 +447,8 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "tree", class: Class::Plant, covers: &["trees::tree"], build: trees, levels: false },
     Entry { name: "hedgerow tree", class: Class::Plant, covers: &["trees::hedge_tree"], build: hedge_trees, levels: false },
     Entry { name: "bush", class: Class::Plant, covers: &["trees::bush"], build: bushes, levels: false },
+    Entry { name: "wild plant", class: Class::Plant, covers: &["flora::plant"], build: wild_plants, levels: false },
+    Entry { name: "wild animal", class: Class::Animal, covers: &["fauna::animal"], build: wild_animals, levels: false },
     // the building forms after 1900 (forms::FORMS from its fifth line: the first four are the houses above)
     Entry { name: "form: semis 1919", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<4>, levels: true },
     Entry { name: "form: council pair", class: Class::Building, covers: &["forms/mod::form"], build: form_of::<5>, levels: true },

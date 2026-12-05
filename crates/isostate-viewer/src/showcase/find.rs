@@ -9,8 +9,10 @@
 //! A thing is found by its name with what it is in before it ("Works: coke furnace, at each new
 //! look: founded 1760, size 38 and up"): the first whose name is the words given, in any case, or
 //! else the first that has every one of them. The stops are looked through first, then the
-//! blocks, the swatches, the vehicles and the places of the water bay, and the things in the
-//! blocks last, so a short word finds the larger thing ("coke" the coke furnace's block).
+//! districts of the land of biomes, the blocks, the swatches, the vehicles and the places of the
+//! water bay, and the things in the blocks last, so a short word finds the larger thing ("coke"
+//! the coke furnace's block). A word is found with or without its marks: "ornskoldsvik" finds
+//! Örnsköldsvik.
 
 use bevy::math::Vec2;
 
@@ -39,6 +41,12 @@ pub enum What {
     Vehicle,
     /// a place the map names
     Place,
+    /// the land of biomes, all together
+    Biomes,
+    /// one district of the land of biomes
+    Biome,
+    /// a real place's land: an island the map names after a place of the catalogue (wilds.rs)
+    Wild,
 }
 
 impl What {
@@ -54,6 +62,9 @@ impl What {
             What::Swatch => "swatch",
             What::Vehicle => "vehicle",
             What::Place => "place",
+            What::Biomes => "biomes",
+            What::Biome => "biome",
+            What::Wild => "land",
         }
     }
 }
@@ -78,7 +89,7 @@ impl Found {
 
     /// Whether the card's Go to and the tour go to it.
     pub fn is_stop(&self) -> bool {
-        matches!(self.what, What::District | What::Ground | What::Vehicles | What::Bay | What::Town)
+        matches!(self.what, What::District | What::Ground | What::Vehicles | What::Bay | What::Biomes | What::Wild | What::Town)
     }
 }
 
@@ -110,8 +121,19 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         let (lo, hi) = names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
         add(&mut out, What::Bay, "The water bay".into(), lo, hi, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0), None)
     });
+    let land = &fair.biomes;
+    let biomes = (!land.districts.is_empty()).then(|| add(&mut out, What::Biomes, "The land of biomes".into(), land.lo, land.hi, whole(land.lo, land.hi, 4.0, 40.0), None));
+    for w in &fair.wilds {
+        add(&mut out, What::Wild, w.name.clone(), w.lo, w.hi, whole(w.lo, w.hi, 4.0, 40.0), None);
+    }
     for (name, at) in towns {
         add(&mut out, What::Town, format!("{name}, and what moves"), *at, *at, 6.0, None);
+    }
+    // the land of biomes' districts before the blocks, so a biome's word finds it ("ice" the ice,
+    // not the offices)
+    let cat = crate::living::Catalogue::standard();
+    for d in &land.districts {
+        add(&mut out, What::Biome, d.name(cat), d.lo, d.hi, whole(d.lo, d.hi, 3.0, 12.0), biomes);
     }
     // what is in them
     for b in &fair.blocks {
@@ -151,11 +173,27 @@ pub fn full_name(all: &[Found], i: usize) -> String {
 /// The thing the words name: the first whose name, or full name, is the words (in any case), else
 /// the first whose full name has every one of them; the things in blocks looked through last.
 pub fn find(all: &[Found], words: &str) -> Option<usize> {
-    let asked = words.trim().to_lowercase();
-    let names: Vec<String> = (0..all.len()).map(|i| full_name(all, i).to_lowercase()).collect();
+    let asked = plain(words.trim());
+    let names: Vec<String> = (0..all.len()).map(|i| plain(&full_name(all, i))).collect();
     let order: Vec<usize> = (0..all.len()).filter(|&i| all[i].what != What::Thing).chain((0..all.len()).filter(|&i| all[i].what == What::Thing)).collect();
     let words: Vec<&str> = asked.split_whitespace().collect();
-    order.iter().copied().find(|&i| all[i].name.to_lowercase() == asked || names[i] == asked).or_else(|| order.iter().copied().find(|&i| !words.is_empty() && words.iter().all(|w| names[i].contains(w))))
+    order.iter().copied().find(|&i| plain(&all[i].name) == asked || names[i] == asked).or_else(|| order.iter().copied().find(|&i| !words.is_empty() && words.iter().all(|w| names[i].contains(w))))
+}
+
+/// Words in small letters and without their marks, to be matched: "Örnsköldsvik" is "ornskoldsvik".
+fn plain(words: &str) -> String {
+    words
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'å' | 'ä' | 'à' | 'á' | 'â' => 'a',
+            'ö' | 'ø' | 'ó' | 'ô' => 'o',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'ü' | 'ú' => 'u',
+            'í' | 'ï' => 'i',
+            c => c,
+        })
+        .collect()
 }
 
 /// Everything, as `--showcase --list` prints it: each thing under what it is in, with where it is.
@@ -182,7 +220,8 @@ mod tests {
         let look = crate::look::Look::standard();
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
         let fair = super::super::fair::plan(&m, &look.palette);
-        let names: Vec<(Vec2, String)> = m.names.iter().map(|(k, n)| (Vec2::new((k % m.fw) as f32 / 4.0, (k / m.fw) as f32 / 4.0), n.clone())).collect();
+        // (as main.rs: a real place's mark names its land, not a place of the water bay)
+        let names: Vec<(Vec2, String)> = m.names.iter().filter(|(_, n)| !fair.wilds.iter().any(|w| &w.name == n)).map(|(k, n)| (Vec2::new((k % m.fw) as f32 / 4.0, (k / m.fw) as f32 / 4.0), n.clone())).collect();
         everything(&fair, &names, &[("Showhaven".into(), Vec2::new(48.0, 15.0))])
     }
 
@@ -206,11 +245,22 @@ mod tests {
         assert!(find(&all, "american engine").is_some_and(|i| all[i].what == What::Vehicle));
         assert!(find(&all, "passenger carriage").is_some_and(|i| all[i].what == What::Vehicle));
         assert!(find(&all, "no such thing at all").is_none());
+        // the land of biomes and each of its districts, by the biome or by the place
+        assert!(find(&all, "the land of biomes").is_some_and(|i| all[i].what == What::Biomes && all[i].is_stop()));
+        assert!(find(&all, "rainforest").is_some_and(|i| all[i].what == What::Biome && all[i].name == "Rainforest, as at Singapore"));
+        assert!(find(&all, "yakutsk").is_some_and(|i| all[i].name == "Boreal forest, as at Yakutsk"));
+        assert!(find(&all, "ice").is_some_and(|i| all[i].name == "Ice, as at Summit Camp"));
+        assert_eq!(all.iter().filter(|f| f.what == What::Biome).count(), 10);
+        // a real place's land, by its name with or without its marks, and not among the water bay's
+        for words in ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"] {
+            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Örnsköldsvik" && all[i].is_stop()), "{words}");
+        }
+        assert_eq!(all.iter().filter(|f| f.name == "Örnsköldsvik").count(), 1);
         // each thing lies in what it is in
         for f in &all {
             if let Some(p) = f.within {
                 let p = &all[p];
-                if matches!(p.what, What::District | What::Block) {
+                if matches!(p.what, What::District | What::Block | What::Biomes) {
                     assert!(f.lo.cmpge(p.lo - 0.01).all() && f.hi.cmple(p.hi + 0.01).all(), "{} is outside {}", f.name, p.name);
                 }
             }

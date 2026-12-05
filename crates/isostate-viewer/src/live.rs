@@ -717,6 +717,23 @@ pub fn trade_goods(c: &iso::content::Content) -> Vec<Vec<usize>> {
         .collect()
 }
 
+/// Island `seed` under the game's rules with `families` families, played from its first year to
+/// 2050 (`LATEST_YEAR`, where a new game ends) with every decision left to its default, as a game
+/// nobody is at plays: the viewer's record of it, as a new game fills it, handed to `each` after
+/// every year (the census, census.rs).
+pub fn play_through(seed: u64, families: usize, mut each: impl FnMut(&Replay)) -> Result<(), String> {
+    let rules = iso::params::Rules::Game;
+    let mut game = Game::under_to(rules, seed, families, 0, iso::save::LATEST_YEAR)?;
+    let mut board = Board::new(&game.sim);
+    while !game.over() {
+        game.year()?;
+        board.year(&game.sim);
+        game.turn();
+        each(&board.r);
+    }
+    Ok(())
+}
+
 /// For a test that holds one island's history: a new game of island `seed` with
 /// `families`, played under the game's rules with `tree.stage` set as given,
 /// its first year and `advance` more, as `start` fills the board of a new game

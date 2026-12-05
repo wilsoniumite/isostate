@@ -1,0 +1,252 @@
+//! The land of biomes: an island of its own on the showcase map's `g` ground,
+//! set out in a square district for each of the ten biomes Stella's globe
+//! draws (Lexi, 4 December 2026: "a separate piece of land on the showcase
+//! world and place the biomes there").
+//!
+//! Each district has the climate of a real place that stands for its biome
+//! (the catalogue of living things, `assets/living.toml`, read by `living.rs`):
+//! Singapore's for the rainforest, Bamako's for the savanna, and so on. From
+//! that place's twelve months the ground is painted month by month (the
+//! ground's shader, terrain.wesl `biome_ground`: green where the month is one
+//! to grow in, the biome's resting colour where it is too dry or too cold, and
+//! snow where it is cold and wet enough to lie), and the plants are placed by
+//! the catalogue's rule (`plants`), as they will be on the globe from each
+//! spot's own months. Nothing of the island's own (farms, hedges, woods) grows
+//! there (`Fair::keeps_off`).
+//!
+//! The districts are laid out in the globe's order of its biomes, from the
+//! rainforest to the ice, in rows of `ACROSS`, as large as the ground has room
+//! for; the map's script sets the ground (`BIOMES` in showcase_map.py).
+
+use bevy::math::{Vec2, Vec3, Vec4};
+use isostate_gen::flora::{plant, Plant};
+use isostate_gen::{Model, Palette, Site};
+
+use super::Map;
+use crate::living::{Biome, Catalogue};
+use crate::terrain::{BiomeLand, BIOME_DISTRICTS};
+
+/// The districts in a row.
+pub const ACROSS: usize = 5;
+/// The plants' slots along a cell's side, as the woods have them (scatter.rs `grid_slots`).
+pub const SLOTS: usize = 7;
+
+/// A district: the biome it shows, the place whose climate it has (by its place in the
+/// catalogue), and its square, in cells.
+#[derive(Clone, Debug)]
+pub struct District {
+    pub biome: Biome,
+    pub place: usize,
+    pub lo: Vec2,
+    pub hi: Vec2,
+}
+
+impl District {
+    /// Its name: "Rainforest, as at Singapore".
+    pub fn name(&self, cat: &Catalogue) -> String {
+        format!("{}, as at {}", self.biome.title(), cat.places[self.place].name)
+    }
+
+    pub fn middle(&self) -> Vec2 {
+        (self.lo + self.hi) * 0.5
+    }
+}
+
+/// The land of biomes, laid out.
+#[derive(Clone, Debug, Default)]
+pub struct Biomes {
+    /// the `g` ground's box, in cells
+    pub lo: Vec2,
+    pub hi: Vec2,
+    /// each district's side, in cells
+    pub side: f32,
+    pub districts: Vec<District>,
+}
+
+/// Lay the land of biomes out on the map's `g` ground: a district for each biome the catalogue
+/// has a place for, in the globe's order, `ACROSS` to a row, each a square of whole cells as large
+/// as the ground has room for.
+pub fn plan(m: &Map, cat: &Catalogue) -> Biomes {
+    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for (k, &c) in m.at.iter().enumerate() {
+        if c == 'g' {
+            let p = Vec2::new((k % m.fw) as f32, (k / m.fw) as f32) / 4.0;
+            lo = lo.min(p);
+            hi = hi.max(p + 0.25);
+        }
+    }
+    let shown: Vec<(Biome, usize)> = Biome::ALL.into_iter().filter_map(|b| cat.places.iter().position(|p| p.biome == b).map(|i| (b, i))).take(BIOME_DISTRICTS).collect();
+    if lo.x >= hi.x || shown.is_empty() {
+        return Biomes::default();
+    }
+    let across = ACROSS.min(shown.len());
+    let down = shown.len().div_ceil(across);
+    // whole cells: the ground's own cells, so the plants and the ground agree on a district's edge
+    let (x0, y0) = (lo.x.ceil(), lo.y.ceil());
+    let side = ((hi.x.floor() - x0) / across as f32).min((hi.y.floor() - y0) / down as f32).floor();
+    if side < 1.0 {
+        return Biomes::default();
+    }
+    let districts = shown
+        .into_iter()
+        .enumerate()
+        .map(|(i, (biome, place))| {
+            let at = Vec2::new(x0 + (i % across) as f32 * side, y0 + (i / across) as f32 * side);
+            District { biome, place, lo: at, hi: at + Vec2::splat(side) }
+        })
+        .collect();
+    Biomes { lo: Vec2::new(x0, y0), hi: Vec2::new(x0 + across as f32 * side, y0 + down as f32 * side), side, districts }
+}
+
+impl Biomes {
+    /// The district a spot of the map is in, if any (as the ground's shader finds it).
+    #[allow(dead_code)]
+    pub fn at(&self, x: f32, z: f32) -> Option<usize> {
+        self.districts.iter().position(|d| x >= d.lo.x && x < d.hi.x && z >= d.lo.y && z < d.hi.y)
+    }
+
+    /// Whether a spot is on the land of biomes' ground, where the island's own scenery is kept off.
+    pub fn covers(&self, x: f32, z: f32) -> bool {
+        !self.districts.is_empty() && x >= self.lo.x - 0.25 && x <= self.hi.x + 0.25 && z >= self.lo.y - 0.25 && z <= self.hi.y + 0.25
+    }
+
+    /// The land as the ground's shader reads it (terrain.wesl `BiomeLand`).
+    pub fn shader(&self, cat: &Catalogue) -> BiomeLand {
+        let mut out = BiomeLand::default();
+        if self.districts.is_empty() {
+            return out;
+        }
+        let across = self.districts.iter().filter(|d| d.lo.y == self.lo.y).count();
+        let down = self.districts.len().div_ceil(across.max(1));
+        out.area = Vec4::new(self.lo.x, self.lo.y, self.hi.x, self.hi.y);
+        out.grid = Vec4::new(across as f32, down as f32, self.side, self.districts.len() as f32);
+        for (d, district) in self.districts.iter().enumerate().take(BIOME_DISTRICTS) {
+            let place = &cat.places[district.place];
+            for m in 0..12 {
+                out.temperature[d * 3 + m / 4][m % 4] = place.temperature[m];
+                out.rain[d * 3 + m / 4][m % 4] = place.rain[m];
+            }
+            out.biome[d / 4][d % 4] = district.biome.index() as f32;
+        }
+        out
+    }
+}
+
+/// What stands in a district: its plants built, standing on the ground (`ground` gives its height at
+/// a spot of the map), and how many of each of the catalogue's plants there are, in its order.
+/// Each slot of the ground (`SLOTS` a side to a cell, a little out of line) is given a plant or
+/// none by the catalogue's rule from the district's climate (`Catalogue::pick`), by numbers of the
+/// slot's own, so the same land grows the same.
+pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>) {
+    let mut model = Model::default();
+    let mut counts = vec![0; cat.plants.len()];
+    let chances = cat.living(&cat.places[d.place].climate());
+    let n = (d.hi.x - d.lo.x).round() as usize * SLOTS;
+    let seed = 400 + d.biome.index() as i32;
+    for j in 0..n {
+        for i in 0..n {
+            let id = (j * n + i) as i32;
+            let coin = |k: i32| crate::world::hash2(id, k, seed);
+            let Some(which) = cat.pick(&chances, |p| coin(20 + p as i32)) else { continue };
+            let x = d.lo.x + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) / SLOTS as f32;
+            let z = d.lo.y + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) / SLOTS as f32;
+            let p = &cat.plants[which];
+            let size = p.size[0] + (p.size[1] - p.size[0]) * coin(3);
+            plant(&mut model.green, &Site::level(Vec3::new(x, ground(x, z), z), 0.0), &Plant { form: p.form, size, tint: coin(4), turn: coin(5) * std::f32::consts::TAU }, pal);
+            counts[which] += 1;
+        }
+    }
+    (model, counts)
+}
+
+/// What grows in a district, for its label: each plant there and its share of the ground, a line
+/// to each, the most first ("rainforest giant 90%" and "palm 1%"), or that nothing does.
+pub fn what_grows(cat: &Catalogue, counts: &[usize], slots: usize) -> Vec<String> {
+    let mut there: Vec<(usize, usize)> = counts.iter().copied().enumerate().filter(|&(_, n)| n > 0).collect();
+    there.sort_by(|a, b| b.1.cmp(&a.1));
+    if there.is_empty() {
+        return vec!["nothing grows".into()];
+    }
+    there.iter().map(|&(i, n)| format!("{} {}%", cat.plants[i].name, ((n * 100) as f32 / slots.max(1) as f32).round().max(1.0))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn standard() -> Biomes {
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        plan(&m, Catalogue::standard())
+    }
+
+    #[test]
+    fn the_land_of_biomes_has_a_district_for_each_biome_side_by_side() {
+        let b = standard();
+        let cat = Catalogue::standard();
+        assert_eq!(b.districts.len(), Biome::ALL.len());
+        assert!(b.side >= 3.0, "districts {} cells a side", b.side);
+        for (i, d) in b.districts.iter().enumerate() {
+            assert_eq!(d.biome, Biome::ALL[i]);
+            assert_eq!(cat.places[d.place].biome, d.biome);
+            assert_eq!(b.at(d.middle().x, d.middle().y), Some(i), "{}", d.name(cat));
+            // whole cells, and the land's own `g` ground under every one of them
+            assert_eq!(d.lo, d.lo.floor());
+            assert!(b.covers(d.lo.x, d.lo.y) && b.covers(d.hi.x - 0.01, d.hi.y - 0.01));
+        }
+        assert_eq!(b.districts[0].name(cat), "Rainforest, as at Singapore");
+        // the districts meet along straight lines
+        let (a, c) = (&b.districts[0], &b.districts[1]);
+        assert_eq!(a.hi.x, c.lo.x);
+        assert_eq!(b.at(a.hi.x - 0.001, a.lo.y + 1.0), Some(0));
+        assert_eq!(b.at(a.hi.x, a.lo.y + 1.0), Some(1));
+        // and the fair's ground is nowhere near it
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        for (k, &ch) in m.at.iter().enumerate() {
+            let (x, z) = ((k % m.fw) as f32 / 4.0 + 0.125, (k / m.fw) as f32 / 4.0 + 0.125);
+            if b.at(x, z).is_some() {
+                assert_eq!(ch, 'g', "{x}, {z}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_shader_has_each_district_s_months_and_biome() {
+        let b = standard();
+        let cat = Catalogue::standard();
+        let s = b.shader(cat);
+        assert_eq!(s.grid, Vec4::new(5.0, 2.0, b.side, 10.0));
+        // London's July is the temperate forest's (district 6), month 6 of vector 1's place 2
+        let london = cat.places.iter().find(|p| p.name == "London").unwrap();
+        assert_eq!(s.temperature[6 * 3 + 1][2], london.temperature[6]);
+        assert_eq!(s.rain[6 * 3 + 2][3], london.rain[11]);
+        assert_eq!(s.biome[1][2], Biome::TemperateForest.index() as f32);
+        // none where there is no land of biomes
+        assert_eq!(Biomes::default().shader(cat).grid.z, 0.0);
+    }
+
+    #[test]
+    fn each_district_grows_what_its_climate_does() {
+        let b = standard();
+        let cat = Catalogue::standard();
+        let pal = Palette::standard();
+        let count = |d: usize, name: &str| {
+            let (_, counts) = plants(&b.districts[d], cat, &pal, &|_, _| 0.0);
+            counts[cat.plants.iter().position(|p| p.name == name).unwrap()]
+        };
+        let slots = (b.side as usize * SLOTS).pow(2);
+        // the rainforest is near closed canopy; the ice bare; the steppe mostly grass
+        assert!(count(0, "rainforest giant") > slots * 8 / 10);
+        let (_, ice) = plants(&b.districts[9], cat, &pal, &|_, _| 0.0);
+        assert!(ice.iter().all(|&n| n == 0));
+        let (_, steppe) = plants(&b.districts[4], cat, &pal, &|_, _| 0.0);
+        assert!(steppe.iter().sum::<usize>() < slots / 4);
+        assert!(count(7, "larch") > slots / 2 && count(7, "spruce") == 0);
+        // and the same land grows the same
+        let (m1, c1) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
+        let (m2, c2) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
+        assert_eq!(c1, c2);
+        assert_eq!(m1.green.leaves.triangles(), m2.green.leaves.triangles());
+        assert!(what_grows(cat, &c1, slots)[0].starts_with("oak and beech"));
+        assert_eq!(what_grows(cat, &ice, slots), vec!["nothing grows".to_string()]);
+    }
+}

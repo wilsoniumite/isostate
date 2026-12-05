@@ -1,0 +1,233 @@
+//! The kind of ground at a spot of the land (`living::Site`), read from the land's shape: what a
+//! plant of the catalogue asks of the ground besides the climate (Lexi, 4 December 2026: the
+//! flora of Örnsköldsvik, where the Scots pine holds the dry rock and the spruce the fresh slopes
+//! below it, the grey alder the shores and the dwarf shrubs the mires).
+//!
+//! It reads only what the new land keeps of every spot (`newland::Laid`): its metres above the
+//! sea, its marsh and its shores. So it will read the globe's land as it reads the showcase's,
+//! once the globe is laid as land. In turn:
+//!
+//! - under water, or in a river: no ground;
+//! - marsh: wet;
+//! - within `SHORE` of the sea, a lake or a river: the shore;
+//! - steeper than `ROCK_GRADE`, or standing `ROCK_RISE` over the land round it (a summit or a
+//!   crest, whose soil the weather has taken): rock;
+//! - steeper than `DRY_GRADE`, or standing `DRY_RISE` over the land round it: dry;
+//! - lying `MOIST_FALL` under the land round it, or near the water, or on a river's valley
+//!   floor: moist;
+//! - else fresh, the ordinary ground of a slope.
+//!
+//! "The land round it" is the mean of the ground `AROUND` off, eight ways: what a hollow lies
+//! under and a crest stands over. The measures are set for the showcase's Örnsköldsvik, whose
+//! hills stand some 50 to 450 m (wilds.rs's test says what share of its land each kind of ground
+//! comes to); land of a steeper or a gentler lie, as the globe's will be, may want them set again.
+
+use crate::living::Site;
+use crate::world::{self, grid_at, Ground};
+
+/// How near the water a spot is the shore, in cells (100 m).
+pub const SHORE: f32 = 0.05;
+/// How far off the land round a spot is read, in cells (800 m).
+pub const AROUND: f32 = 0.4;
+/// Rock: steeper than this (a rise of one in five), or standing this many metres over the land
+/// round it.
+pub const ROCK_GRADE: f32 = 0.22;
+pub const ROCK_RISE: f32 = 18.0;
+/// Dry ground: steeper than this (one in twelve), or standing this many metres over the land
+/// round it.
+pub const DRY_GRADE: f32 = 0.08;
+pub const DRY_RISE: f32 = 3.0;
+/// Moist ground: lying this many metres under the land round it, or this near the water (in
+/// cells: 300 m).
+pub const MOIST_FALL: f32 = 6.0;
+pub const MOIST_WATER: f32 = 0.15;
+
+/// The metres of a cell's side.
+const CELL_M: f32 = 2000.0;
+
+/// The kind of ground at a spot of the map (in cells), or none where there is no ground (under
+/// the sea or a lake, in a river) or the land keeps no metres (the old island's).
+pub fn site_at(g: &Ground, x: f32, z: f32) -> Option<Site> {
+    let laid = g.laid.as_ref()?;
+    if laid.metres.len() != g.gw * g.gh || world::height_at(g, x, z) <= 0.0 {
+        return None;
+    }
+    let sea = laid.sea_shore.at(x, z);
+    let water = world::water_dist(g, x, z);
+    if sea <= 0.0 || water <= 0.01 {
+        return None;
+    }
+    if grid_at(&laid.marsh, g.gw, g.gh, x, z) > 0.5 {
+        return Some(Site::Wet);
+    }
+    if sea < SHORE || water < SHORE {
+        return Some(Site::Shore);
+    }
+    let (grade, rise) = shape(g, x, z);
+    Some(if grade > ROCK_GRADE || rise > ROCK_RISE {
+        Site::Rock
+    } else if grade > DRY_GRADE || rise > DRY_RISE {
+        Site::Dry
+    } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 {
+        Site::Moist
+    } else {
+        Site::Fresh
+    })
+}
+
+/// The lie of the land at a spot: how steep it is (metres up for each metre along, over 100 m
+/// either side) and how many metres it stands over the land round it (under nought: lies under).
+pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
+    let Some(laid) = g.laid.as_ref() else { return (0.0, 0.0) };
+    let m = |x: f32, z: f32| grid_at(&laid.metres, g.gw, g.gh, x, z);
+    let d = 0.05;
+    let (dx, dz) = (m(x + d, z) - m(x - d, z), m(x, z + d) - m(x, z - d));
+    let grade = dx.hypot(dz) / (2.0 * d * CELL_M);
+    let round: f32 = (0..8)
+        .map(|k| {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            m(x + AROUND * a.cos(), z + AROUND * a.sin())
+        })
+        .sum::<f32>()
+        / 8.0;
+    (grade, m(x, z) - round)
+}
+
+/// The air's lapse rate: degrees colder for each metre up (6.5 °C a kilometre, the standard
+/// atmosphere's).
+pub const LAPSE: f32 = 0.0065;
+/// How much colder than the slopes round them the hollows keep, and the mires more (the cold air
+/// drains down into them on a still night, and a mire's snow and ice lie late), in degrees.
+pub const HOLLOW_COLD: f32 = 1.0;
+pub const MIRE_COLD: f32 = 1.5;
+
+/// How many degrees colder than the place's own months a spot of its land is: its height over
+/// where the months were kept (`station`, metres), at the lapse rate, and more in the hollows and
+/// mires. Under nought where it is warmer (lower).
+pub fn cold_at(g: &Ground, x: f32, z: f32, site: Option<Site>, station: f32) -> f32 {
+    let Some(laid) = g.laid.as_ref() else { return 0.0 };
+    let m = grid_at(&laid.metres, g.gw, g.gh, x, z).max(0.0);
+    LAPSE * (m - station)
+        + match site {
+            Some(Site::Moist) => HOLLOW_COLD,
+            Some(Site::Wet) => MIRE_COLD,
+            _ => 0.0,
+        }
+}
+
+/// Texels of a `SiteGrid` to a cell's side (250 m each).
+pub const PER_CELL: usize = 8;
+/// The kinds of ground over a real place's land, as the ground's shader reads them (terrain.rs
+/// `sites_image`, terrain.wesl `place_ground`): a texel to every eighth of a cell over a box, each
+/// of four numbers: how dry the ground is (fresh 0, dry a half, rock 1), how much of it is moist,
+/// how much is the shore, and how many degrees colder than the place's months it is (`cold_at`).
+/// Each is the mean of four spots inside the texel, softened over its neighbours, and the shader
+/// reads between texels, so one kind goes into the next over a texel or two. They are kept as
+/// half floats and not bytes: read between texels, a byte's steps of a sixteenth of a degree
+/// drew the snow's edge in the texels' squares. The wet ground is the marsh's, which the
+/// ground's mesh carries itself. Empty where there is no such land.
+#[derive(Clone, Debug, Default)]
+pub struct SiteGrid {
+    pub w: usize,
+    pub h: usize,
+    pub texels: Vec<[f32; 4]>,
+}
+
+impl SiteGrid {
+    /// The kinds of ground over a box of the map (in cells, from `lo` to `hi`), of a place whose
+    /// months were kept `station` metres up.
+    pub fn over(g: &Ground, lo: [f32; 2], hi: [f32; 2], station: f32) -> SiteGrid {
+        use rayon::prelude::*;
+        let w = ((hi[0] - lo[0]) * PER_CELL as f32).ceil().max(1.0) as usize;
+        let h = ((hi[1] - lo[1]) * PER_CELL as f32).ceil().max(1.0) as usize;
+        let step = 1.0 / PER_CELL as f32;
+        let raw: Vec<[f32; 4]> = (0..w * h)
+            .into_par_iter()
+            .map(|k| {
+                let (i, j) = (k % w, k / w);
+                let (mut dry, mut moist, mut shore, mut cold, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
+                for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
+                    let (x, z) = (lo[0] + (i as f32 + a) * step, lo[1] + (j as f32 + b) * step);
+                    let site = site_at(g, x, z);
+                    cold += cold_at(g, x, z, site, station);
+                    n += 1.0;
+                    match site {
+                        Some(Site::Rock) => dry += 1.0,
+                        Some(Site::Dry) => dry += 0.5,
+                        Some(Site::Moist) => moist += 1.0,
+                        Some(Site::Shore) | None => shore += 1.0,
+                        _ => {}
+                    }
+                }
+                [dry / n, moist / n, shore / n, cold / n]
+            })
+            .collect();
+        // each kind softened over its neighbours, and the cold over more of them, so that where
+        // the snow ends follows the land and not the texels' squares
+        let texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
+        SiteGrid { w, h, texels }
+    }
+}
+
+/// A number as a half float's bits (IEEE 754 binary16), for a texture: rounded toward nought,
+/// the smallest flushed to nought and the largest to infinity.
+pub fn half_bits(v: f32) -> u16 {
+    let b = v.to_bits();
+    let sign = ((b >> 16) & 0x8000) as u16;
+    let exp = ((b >> 23) & 0xff) as i32 - 127 + 15;
+    if v.is_nan() {
+        return 0x7e00;
+    }
+    if exp <= 0 {
+        return sign;
+    }
+    if exp >= 31 {
+        return sign | 0x7c00;
+    }
+    sign | ((exp as u16) << 10) | ((b & 0x7f_ffff) >> 13) as u16
+}
+
+/// Each of a grid's four numbers the mean of those within its reach of it (a square of texels
+/// `reach` either way, cut at the edges), a reach for each.
+fn blur(v: &[[f32; 4]], w: usize, h: usize, reach: [usize; 4]) -> Vec<[f32; 4]> {
+    (0..w * h)
+        .map(|k| {
+            let (i, j) = (k % w, k / w);
+            std::array::from_fn(|c| {
+                let r = reach[c];
+                let (mut sum, mut n) = (0.0, 0.0);
+                for b in j.saturating_sub(r)..(j + r + 1).min(h) {
+                    for a in i.saturating_sub(r)..(i + r + 1).min(w) {
+                        sum += v[b * w + a][c];
+                        n += 1.0;
+                    }
+                }
+                sum / n
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_half_float_is_what_it_should_be() {
+        assert_eq!(half_bits(0.0), 0);
+        assert_eq!(half_bits(1.0), 0x3c00);
+        assert_eq!(half_bits(-2.0), 0xc000);
+        assert_eq!(half_bits(0.5), 0x3800);
+        assert_eq!(half_bits(65504.0), 0x7bff);
+        assert_eq!(half_bits(1e6), 0x7c00);
+        // a tenth of a degree is kept to a thousandth or so
+        let back = |h: u16| {
+            let e = ((h >> 10) & 0x1f) as i32 - 15;
+            let m = 1.0 + (h & 0x3ff) as f32 / 1024.0;
+            m * 2f32.powi(e)
+        };
+        for v in [0.1, 2.3, 7.77, 11.9] {
+            assert!((back(half_bits(v)) - v).abs() < v * 1e-3, "{v}");
+        }
+    }
+}
