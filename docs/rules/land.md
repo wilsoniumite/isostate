@@ -1470,8 +1470,8 @@ different planets side by side; a lock nobody has touched for ten minutes is
 taken over. (The lock was one a folder, `making.lock`, for the first day of
 stage 5c2, and the core's tests made their eleven planets one after another:
 1,305 seconds on a machine with none kept, where side by side their ten now
-take 796. A program still makes one planet at a time, so that run is as long
-as the test program that plays eight.)
+take 796. The gain is small because a planet's making already uses every
+thread: about eighty seconds a planet either way.)
 
 **The settings** (`island.rs`) say only what is not as the land comes. On the
 globe they are the globe's knobs by their keys (`rain=1.5,land=0.4`, the list

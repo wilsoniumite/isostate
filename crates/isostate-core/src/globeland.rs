@@ -683,11 +683,11 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
 /// The lock is one a planet (since 5 December 2026; it was one a folder,
 /// `making.lock`, for a day), so programs that want different planets make
 /// them side by side: the core's tests on a machine with no planet kept make
-/// theirs so (ten planets in 796 seconds on 5 December 2026, where one after
-/// another took 1,305). Two programs still never make the same planet, and
-/// one program still makes one planet at a time (`MAKING`), so such a run is
-/// as long as the program that plays the most planets (eight, in
-/// `tests/squares.rs`).
+/// theirs so (ten planets in 796 seconds on 5 December 2026, where eleven one
+/// after another took 1,305). A planet's making already uses every thread, so
+/// side by side they share the machine and the gain is small: about eighty
+/// seconds a planet either way. Two programs still never make the same
+/// planet, and one program still makes one planet at a time (`MAKING`).
 struct Turn(Option<PathBuf>);
 
 /// The lock's file for a kept planet's file.

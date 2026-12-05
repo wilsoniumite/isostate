@@ -30,8 +30,8 @@ Environment variables (ISOSTATE_GOLDEN_PRINT and the like) reach the programs as
 The planets the tests play on are read from the folder ISOSTATE_GLOBE_CACHE names, else from
 `isostate-globe-tests` in the machine's temporary folder, and made there when they are not kept: the
 first run on a machine, or after the globe's format or the workspace's version changes, makes each of
-them once (about a minute each alone; side by side, a lock being one a planet, and about thirteen minutes
-in all for the ten of 5 December 2026), and is that much longer.
+them once (about a minute each on every thread; different planets side by side, which share the machine:
+about thirteen minutes in all for the ten of 5 December 2026), and is that much longer.
 Written for the gate after the first step back (19 November 2026), which found the core's tests three
 quarters of a landing; docs/rules/README.md, "Running the tests".
 """
