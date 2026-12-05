@@ -381,15 +381,16 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
     // Played as the trunk road's bill above is, with the trunk road and the state that pays
     // for it on: the treasury prices trunk links year after year, so the memo is read. The
     // book's `plain` searches every built way in full each time, without the memo, the quick
-    // search's guess or the shared rows of a square's steps. Island 6 to 1945, where the
-    // memo is first read in 1943 (island 2 to 1935 until 5 December 2026, when the births
-    // rule left island 2 with no trunk road before 1945).
+    // search's guess, the price bracket or the shared rows of a square's steps. Island 6 to
+    // 1968, where the memo is first read in 1943 and a link is first laid on the way found at
+    // the prices either side of its own in 1967 (island 2 to 1935 until 5 December 2026,
+    // when the births rule left island 2 with no trunk road before 1945).
     let runs: Vec<(State, String, String)> = std::thread::scope(|sc| {
         let hs: Vec<_> = [false, true]
             .into_iter()
             .map(|plain| {
                 sc.spawn(move || {
-                    let mut P = params(6, 1945);
+                    let mut P = params(6, 1968);
                     P.highways = isostate_core::highways::HighwayParams::game();
                     P.state.enabled = true;
                     let mut s = sim::start(&P, default_content());
@@ -408,6 +409,9 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
     let (quick, plain) = (&runs[0], &runs[1]);
     assert!(quick.0.wc.searched[courses::TRUNK as usize].remembered > 0, "no trunk link was laid from the memo");
     assert!(plain.0.wc.searched[courses::TRUNK as usize].remembered == 0);
+    let bracketed = quick.0.wc.searched[courses::TRUNK as usize].bracketed;
+    assert!(bracketed > 0, "no trunk link was laid on the way found at the prices either side");
+    assert!(plain.0.wc.searched[courses::TRUNK as usize].bracketed == 0);
     assert!(!quick.0.hw.routes.is_empty(), "no trunk road was put in hand");
     assert!(quick.0.wc.courses == plain.0.wc.courses, "the quicker search found other courses or levels");
     // (read as text, since a bill not reckoned is NaN, which equals nothing)

@@ -292,7 +292,7 @@ pub struct CourseBook {
     /// The trunk road's searches, kept for the next reckoning.
     pub memo: Memo,
     /// Every built way searched in full each time, as the search was before
-    /// it was made quicker: no memo, no quick search's guess, and each step
+    /// it was made quicker: no memo, no price bracket, no quick search's guess, and each step
     /// carried on its own (`carry`, not `carry_step`'s shared rows). Nothing
     /// sets it but a test, which plays an island both ways and finds the same
     /// courses (tests/courses.rs).
@@ -309,11 +309,14 @@ pub struct Searched {
     pub secs: f64,
     /// Links laid again from the trunk road's memo, unsought (`Memo`).
     pub remembered: usize,
+    /// Links laid on the way found at the prices on either side of this
+    /// year's, unsought (`Remembered::seen`).
+    pub bracketed: usize,
 }
 
 impl std::fmt::Debug for Searched {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Searched").field("links", &self.links).field("states", &self.states).field("remembered", &self.remembered).finish()
+        f.debug_struct("Searched").field("links", &self.links).field("states", &self.states).field("remembered", &self.remembered).field("bracketed", &self.bracketed).finish()
     }
 }
 
@@ -834,6 +837,9 @@ struct Sought {
     /// A built way: the squares its search found the way over (none where it
     /// handed back the straight line).
     squares: Vec<(isize, isize)>,
+    /// A built way: the way over the squares its search found, square of the
+    /// box and level, before it was pulled taut (`pull`).
+    path: Vec<(u32, i32)>,
 }
 
 /// The cheapest way from `a` to `b` for a road of `kind`, over the squares in
@@ -1864,11 +1870,26 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             states += more;
         }
     }
+    pull(fd, land, a, b, &path, g, steep, states)
+}
+
+/// The way over the squares the builder's search found (`search_built`), at
+/// the levels it carried and the grade `g`, pulled taut and its corners
+/// dropped: the course, its levels and its sum.
+#[allow(clippy::too_many_arguments)]
+fn pull<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), path: &[(usize, i32)], g: f32, steep: bool, states: u64) -> Sought {
+    let f = FINE as f32;
+    let (nx, ny) = (fd.nx, fd.ny);
+    let kof = |p: (f32, f32)| (fd.ground_at(land, p.0, p.1) / RES).round() as i32;
+    let (ka, kb) = (kof(a), kof(b));
+    let range = fd.levels();
+    let range = (range.0.min(ka).min(kb), range.1.max(ka).max(kb));
+    let mid = |i: usize| (((fd.x0 + (i % nx) as isize) as f32 + 0.5) / f, ((fd.y0 + (i / nx) as isize) as f32 + 0.5) / f);
     let edge = path.iter().any(|&(i, _)| i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1);
     let squares = path.iter().map(|&(i, _)| (fd.x0 + (i % nx) as isize, fd.y0 + (i / nx) as isize)).collect();
     let mut pts: Vec<(f32, f32)> = vec![a];
     let mut ks = vec![ka];
-    for &(i, k) in &path {
+    for &(i, k) in path {
         pts.push(mid(i));
         ks.push(k);
     }
@@ -1905,7 +1926,8 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     let mut kept: Vec<((f32, f32), i32)> = taut.iter().map(|&i| (pts[i], ks[i])).collect();
     let dropped = drop_corners(&mut kept, pinned);
     let sum = kept.windows(2).map(|w| pinned(w[0], w[1]).unwrap_or(f32::INFINITY)).sum();
-    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares }
+    let path = path.iter().map(|&(i, k)| (i as u32, k)).collect();
+    Sought { mid: kept[1..kept.len() - 1].iter().map(|x| x.0).collect(), ks: kept.iter().map(|x| x.1).collect(), dropped, edge, found: true, sum, g, steep, states, squares, path }
 }
 
 /// A square's sixteen steps of the builder's search, as `Field::step` reads
@@ -2638,8 +2660,30 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
             fd.along = e.along.clone();
         }
     }
+    // the ways found for the link at other prices, all else as now (`Remembered::seen`)
+    let mut seen = match (&key, st.wc.memo.0.get_mut(&(l as u32))) {
+        (Some(k), Some(e)) if same_but_price(k, &e.key) => std::mem::take(&mut e.seen),
+        _ => Vec::new(),
+    };
+    let lp = fd.build.map_or(f32::NAN, |bs| bs.lp);
     let lifted = st.wc.lifted;
-    let (mut got, mut fd) = seek_in(st, fd, a, b, old.as_deref());
+    let (mut got, mut fd) = match bracket(&seen, lp) {
+        Some(path) => {
+            // the way found at the nearest price below and the nearest above is the way at
+            // every price between: it is laid unsought, pulled taut at this year's
+            let lf = st.world.landform.as_deref().expect("the new land");
+            let land = OnLand { lf, w, h };
+            let path: Vec<(usize, i32)> = path.iter().map(|&(i, k)| (i as usize, k)).collect();
+            st.wc.searched[TRUNK as usize].bracketed += 1;
+            (pull(&fd, &land, a, b, &path, fd.build.expect("a built way's box").g, false, 0), fd)
+        }
+        None => seek_in(st, fd, a, b, old.as_deref()),
+    };
+    if key.is_some() {
+        let way = (got.found && !got.steep && !got.path.is_empty()).then(|| got.path.clone());
+        let at = seen.partition_point(|x| x.0 < lp);
+        seen.insert(at, (lp, way));
+    }
     let along = std::mem::take(&mut got.squares);
     if !got.found {
         // no way within the carter's refusals: sought again over ground steeper than
@@ -2699,7 +2743,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let laid = Laid { course: Course { year, kind, pts, levels }, built, dropped: got.dropped, edge: got.edge };
     if let Some(key) = key {
         let lifted = (st.wc.lifted.0 - lifted.0, st.wc.lifted.1 - lifted.1);
-        st.wc.memo.0.insert(l as u32, Remembered { key, laid: laid.clone(), lifted, along });
+        st.wc.memo.0.insert(l as u32, Remembered { key, laid: laid.clone(), lifted, along, seen });
     }
     laid
 }
@@ -2749,6 +2793,34 @@ struct Remembered {
     laid: Laid,
     lifted: (usize, usize),
     along: Vec<(isize, isize)>,
+    /// By the price of a cell of length (`BuildStep::lp`), least first, the
+    /// way over the squares each search found at it while all else it reads
+    /// stayed as in `key` (None where it found none at the ruling grade).
+    seen: Vec<(f32, Option<Vec<(u32, i32)>>)>,
+}
+
+/// Whether two of `memo_key`'s keys read the same but for the weight and the
+/// price of a cell of length.
+fn same_but_price(x: &[u32], y: &[u32]) -> bool {
+    x.len() == y.len() && x.iter().zip(y).enumerate().all(|(i, (p, q))| i == 4 || i == 5 || p == q)
+}
+
+/// The way a trunk road's link takes at the price of a cell of length `lp`,
+/// unsought, where the searches at the nearest price below it and the
+/// nearest above (`Remembered::seen`), all else alike, found one and the
+/// same way over the squares at the ruling grade. Every way's cost is a line
+/// in the price, its earth and its length's: the least of them is concave in
+/// it, and a line that is the least at two prices is the least at every
+/// price between.
+fn bracket(seen: &[(f32, Option<Vec<(u32, i32)>>)], lp: f32) -> Option<&Vec<(u32, i32)>> {
+    let at = seen.partition_point(|x| x.0 < lp);
+    let above = seen.get(at)?;
+    // the nearest at or below: the one at `lp` itself where there is one
+    let below = if above.0 == lp { above } else { seen.get(at.checked_sub(1)?)? };
+    match (&below.1, &above.1) {
+        (Some(p), Some(q)) if p == q => Some(p),
+        _ => None,
+    }
 }
 
 /// What the squares face this year: each cell's straight lengths of the kept
