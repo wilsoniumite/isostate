@@ -1,14 +1,14 @@
 # Isolated State
 
-An agent-based spatial economy on a procedural island, one run from 1750 to 2050, and a game played on it: you are one family among six.
+An agent-based spatial economy on a region of a small procedural planet, one run from 1750 to 2050, and a game played on it: a sandbox to watch and to change, or one family among six.
 
 Nothing on the map is placed by hand. Households, landlords, investors and railway promoters act on the prices they can see, and the geography comes out of those choices: farm belts around market towns, ironworks moving onto the coalfields, roads where the carts go, railways where the roads are busiest. A separate observer watches the numbers and writes the news.
 
 The name is von Thünen's: *Der isolierte Staat* (1826) is where the rings of land use around a market town were first worked out. Here they form on their own and then bend around rivers, roads and rails.
 
-![Melbourne, the player's home town on island 7, in the summer of 1860: a mill and furnaces by the river, the parish church, streets of houses, a stone bridge, and a train on the railway through the town](docs/shots/melbourne-1860.jpg)
+![Melgate on planet 7 in the summer of 1900: the parish church and its green, terraces of brick houses, a works in its yard, the pond, and a train on the railway that curves through the town](docs/shots/melgate-1900-close.jpg)
 
-The simulation and the game are written in Rust, in three crates. This is early work. The island runs, and a game can be played from 1750 to 2050 and saved, but the part where you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
+The simulation and the game are written in Rust, in four crates. This is early work. The region runs, and a game can be played from 1750 to 2050 and saved: as a sandbox, where you watch and change things with tools, or as one of six families, where the part in which you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
 
 ## Who made it
 
@@ -18,25 +18,40 @@ Stella, whose game it is, puts it this way:
 
 ## Quick start
 
-You need a recent Rust toolchain (the workspace is edition 2024; everything here was built with Rust 1.97). On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
+**To play**, with no Rust and no repository: take the newest version from [the releases page](../../releases), for Windows, a Mac or Linux, unpack it and start the program. [docs/RELEASING.md](docs/RELEASING.md) says what each system needs, what it asks the first time, and where saved games are kept. [docs/WHATS-NEW.md](docs/WHATS-NEW.md) says what each version brought.
+
+**To build it**, you need a recent Rust toolchain (the workspace is edition 2024; everything here was built with Rust 1.97). On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
 
 ```bash
 cargo run -p isostate-viewer
 ```
 
-The first build compiles Bevy and takes some minutes. Then the terminal says which island is being made and where the game is kept, and a few seconds later a window opens over your home town with a card. The land is a piece of a small planet, the planet of the island's number, and the first time a number is played its planet has to be made: about a minute, once, and the terminal says so. On island 7, the one you get unless you ask for another, you are the Fairfax family of Melgate, with £23k in hand and 57 squares of land, and five other great families already at work across the country. (The pictures on this page are of the island maker's island 7, where the family's town is Melbourne: `--island globe=0` plays it.)
+The first build compiles Bevy and takes some minutes. Then the start page opens: go on with a saved game, or begin a new one.
 
-- Click to begin. The first decision is waiting: the family's trade. Every choice in the game is from a short list that says what each option would mean. There are no sliders.
-- The top bar shows the month and the year, "January 1751" to begin with, over a thin bar that fills as the month goes by. **Next month** plays one month and stops, and **To January** runs on to the year's turn. **Space** starts and stops the clock, and Up and Down change its speed, from Slow to Fastest. A game starts at Steady, a month a second, and at that the 150 years take half an hour of running; at Fastest they take 75 seconds.
-- What you order at a year's turn happens at once. Later in the year it waits for the year's end, and the Family panel lists what waits.
-- Drag to pan, right-drag to turn and tilt, and use the wheel to zoom. **H** shows every key.
-- Click a square near your seat to see what could be built there, with its cost and the return it expects at today's prices. Click a town, a works or a field to ask about it.
-- Children are trained at fourteen, and an apprentice teaches the family a new trade. Grown members can be posted to run your trades in other towns, where their branches build on their own.
-- **1** to **4** open the Family, Holdings, Markets and News panels. **M** washes a map view over the ground: rent, market areas, the way to market, prices, wages, when each square of a town joined it, or who lives there.
-- The game saves itself after every year and every order. Start it again and it offers to continue. `--new` starts afresh, and `--seed 11 --families 4` gives another planet's piece with fewer rivals. `--island globe=0` plays an island made on its own, the land of every game until December 2026.
-- In 1900 a card says where you stand among the families.
+![The start page with Planet settings open: a new game on planet 7, the planet's settings, the small map of the region, and the planet with the region outlined on it](docs/shots/start-page-planet.png)
 
-![A game in 1790: the Family panel with the Fairfax family's worth over forty years, last year's accounts and a member with nothing to run, and the note on Melbourne, the family's seat, listing its branches there](docs/shots/game-family-1790.jpg)
+- **Play**: a **Sandbox**, where you watch the region and change it with tools, or the **Family game**, where you are one of six great families.
+- **Start**: **Settled**, six towns and 135,000 people in 1750, or **Landfall**, one town of 5,000 at a harbour.
+- **Planet**: each number is another planet, with plates, a climate, rock, rivers and ice of its own. A game is played on a region of it, 168 km by 240 km. **Planet settings** opens the planet's nine settings, the region's riches and people, and a small map of the region beside the planet.
+- Planet 7 comes with a marked version, so its first game begins at once. Any other planet, and planet 7 in a build of your own, is made the first time it is played: about a minute, once, and the terminal says so.
+- **Begin** starts the game. Every choice on the page is an option of the command line, shown at the page's foot, so `cargo run -p isostate-viewer -- --sandbox --new --seed 11` begins on planet 11 with no page.
+
+In the game:
+
+- **Space** starts and stops the clock, and Up and Down change its speed. **Next month** plays one month and stops, and **To January** runs on to the new year. A game starts at Steady, a month a second.
+- Drag to move across the map, right-drag to turn and tilt, and use the wheel to come closer. **H** shows every key.
+- Click a town, a works or a field to ask about it.
+- In a sandbox the tray under the clock holds the tools: Money, People, Harvest, Idea, Town, Works and Ground. Take one, choose from its chips, and click the map. **Ctrl+Z** takes the last edit back, and **Run on** plays 1, 10 or 25 years.
+- **1** to **6** open the panels: Hand, Rules, Markets, News, Families and Towns. **M** lays a map view over the ground: rent, market areas, prices, wages, traffic and more.
+- In the family game the first decision is waiting, the family's trade, and every choice is from a short list that says what each option would mean.
+- The game saves itself as you play, and the start page lists it under **Go on**. **N** takes a note in your words, with a picture of the screen.
+- A game saved by version 0.2 was played on an island, and does not carry over.
+
+![Melgate on planet 7 in the summer of 1750: a market town of red roofs round its church, two ponds, lanes and hedged fields, a wood above](docs/shots/melgate-1750.jpg)
+
+![The same view in the summer of 1900: the town grown over the fields in terraces, works with chimneys at the top left, and railways meeting by the church](docs/shots/melgate-1900.jpg)
+
+![The family game in 1790 on planet 7: the Family panel with the Fairfax family's worth over forty years, last year's accounts and a member with nothing to run, over Melgate, the family's seat](docs/shots/game-family-1790.jpg)
 
 That command builds in Cargo's dev profile, in which this workspace still optimises Bevy and the simulation (see `Cargo.toml`). Adding `--release` gives a fully optimised build and takes longer to compile. The keys, the clock and its speeds, the panels, the map views, saved games and every option are in [crates/isostate-viewer/README.md](crates/isostate-viewer/README.md).
 
@@ -86,10 +101,10 @@ of the 257 facts both have, the seconds aside, 253 differ and 144 of those are s
 
 `up/down` counts the islands on which the fact is greater now and those on which it is less. A star means every island now stands clear of every island then. It also writes `annual.csv`, `facts.csv`, `facts.json`, `summary.txt` and a `README.txt` saying how they were made. `--set key=v1,v2` sweeps any parameter by name. [docs/rules/README.md](docs/rules/README.md) explains the table and each fact.
 
-**Pictures with no window.** The viewer can play a game and write pictures without opening a window. The picture at the top of this page was made with the first of these on 11 November (and then saved as a JPEG); the clock's buttons and the towns have changed since, so today it draws the same corner of Melbourne as the game now has it. The second plays a whole game and writes twelve standard views of it (the island and the home town in 1750, 1800, 1850 and 1900, the town in winter, a street, the busiest works district) with an `index.html` to look at them in.
+**Pictures with no window.** The viewer can play a game and write pictures without opening a window. The picture at the top of this page was made with the first of these on 5 December 2026 (and then saved as a JPEG). The second plays a whole game and writes twelve standard views of it (the region and the home town in 1750, 1800, 1850 and 1900, the town in winter, a street, the busiest works district) with an `index.html` to look at them in.
 
 ```bash
-cargo run -p isostate-viewer -- --advance 110 --season 0.5 --view runs/melbourne-1860.png,,28.8,28.5,25,32,2.6,none
+cargo run -p isostate-viewer -- --sandbox --new --advance 150 --season 0.5 --view runs/melgate-1900.png,1900,72.5,51.6,25,32,2.6,none
 cargo run -p isostate-viewer -- --shots runs/shots
 ```
 
@@ -190,7 +205,7 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 **Families.** With families switched on, six families own works and land and grow through their people: children trained at fourteen, grown members posted to run a trade in a town, branches that build on their own. They act through the same prices and bids as everyone else, and every flow of money is a transfer the monthly check counts. One of the six is the player's; the others play by the same rules.
 
-![Island 7 in the summer of 1900, seen whole: woods as dark masses, the snow on the mountain, rivers running to the coast, and the names of the larger towns](docs/shots/island-1900-far-view.jpg)
+![The region of planet 7 in the summer of 1900, seen whole: the wide water in its middle, woods as dark masses, the hills shaded, and the names of the towns. The straight edges to the east and south are the frontier, where the region ends and the planet goes on](docs/shots/region-1900-far-view.jpg)
 
 The land is 84 by 120 cells of 2 km, a piece of a globe (the island maker's island, `--island globe=0`, is 120 by 84). The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
 
@@ -218,7 +233,7 @@ One rule of the commons differs under the game's rules. When the common fund is 
 ## Layout
 
 ```
-Cargo.toml              the Rust workspace: the three crates under crates/
+Cargo.toml              the Rust workspace: the four crates under crates/
 crates/isostate-core/   the simulation, in Rust: a library and the isostate-core command
   src/                  the economy's modules (world, transport, econ, land, firms, tech, people, rail,
                         observer, record, sim, cli), families and the live API (families.rs, live.rs),
