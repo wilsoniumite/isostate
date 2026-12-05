@@ -220,6 +220,11 @@ pub struct RoadCheck {
     pub bridges: usize,
     pub main_bridges: usize,
     pub causeways: usize,
+    /// the ferries on the year's roads (`network::ferries`), and how far the carters' rounds run
+    /// along a ferry's line, with where they first do: a ferried road is not a cart's to take
+    /// (`trains::road_routes`), so nought
+    pub ferries: usize,
+    pub on_ferry: (f32, Vec2),
     /// links that run over water drawn on the map (the sea, or a river's
     /// water) with no bridge or causeway under them there, of them main roads,
     /// and how far, in cells, over a river's water and over the sea
@@ -277,6 +282,8 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
     // read along its course as it is drawn (`network::course`): a curve, or round a meander or a lake
     #[allow(clippy::type_complexity)]
     let mut main: Vec<(Vec<Vec2>, Vec<Vec3>, Vec<isostate_gen::bridge::RoadBridge>, Vec<(Vec2, Vec2, f32)>)> = Vec::new();
+    // (the main roads' ferries, in plan, for the carts' rounds to be held against)
+    let mut afloat: Vec<(Vec2, Vec2, f32)> = Vec::new();
     for &(a, b, lv) in &segs {
         let way = network::course(r, g, cen, a, b, k);
         let bridges = network::bridges_of(&way, lv == 3, r.crossed(a, b, k), |_| isostate_gen::houses::Detail::Play);
@@ -304,6 +311,10 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
         c.links += 1;
         c.bridges += bridges.len();
         c.causeways += runs.len();
+        c.ferries += network::ferries(g, &way).len();
+        if lv == 3 {
+            afloat.extend(ferried.iter().copied());
+        }
         let (mut wet_here, mut drowned_here) = (false, false);
         let mut stretch: Option<(Vec2, bool, f32, f32)> = None;
         for w in way.pts.windows(2) {
@@ -409,6 +420,12 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
             // the road the cart is on, from its path's own point on the middle line; the
             // ribbon and the roadway are level from side to side, so this is its height to the side too
             let q0 = Vec2::new(pos.x, pos.z);
+            if on_causeway(&afloat, q0).is_some() {
+                if c.on_ferry.0 == 0.0 {
+                    c.on_ferry.1 = q0;
+                }
+                c.on_ferry.0 += p.len / n as f32;
+            }
             let Some((d0, li, at0, dir0)) = nearest(q0) else { continue };
             // (where the surface steps, at the foot of a ramp that ends above the road, a cart
             // going down the step is between the heights on either side of it)
@@ -532,7 +549,9 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
         return false;
     }
     let last = r.filled.clamp(1, r.ny) - 1;
-    let mut years: Vec<usize> = [50usize, 100, 150].into_iter().filter(|&k| k <= last).collect();
+    // (`ISOSTATE_ROADS=1750,1800`: those years; any other value: 1800, 1850 and 1900)
+    let asked: Vec<usize> = std::env::var("ISOSTATE_ROADS").unwrap_or_default().split(',').filter_map(|y| y.trim().parse::<i32>().ok()).filter(|&y| y >= r.y0).map(|y| (y - r.y0) as usize).collect();
+    let mut years: Vec<usize> = if asked.is_empty() { vec![50usize, 100, 150] } else { asked }.into_iter().filter(|&k| k <= last).collect();
     if years.is_empty() {
         years.push(last);
     }
@@ -593,6 +612,7 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
             c.feet_over_on_bridge.0,
             at(c.feet_over_on_bridge.1)
         );
+        eprintln!("  ferries {}: {} on the year's roads; the carters' rounds run {:.3} cells along a ferry's line{}", r.y0 + k as i32, c.ferries, c.on_ferry.0, if c.on_ferry.0 > 0.0 { format!(", first at {}", at(c.on_ferry.1)) } else { String::new() });
         for p in &c.closed {
             eprintln!("  kept away from {}", at(*p));
         }
@@ -866,6 +886,8 @@ mod tests {
             if let Some((h, at)) = c.over_water {
                 assert!(h > LIFT, "{year}: a cart is {h} above the water at {at}");
             }
+            // and never on a ferry's line over its water: the boat has the load
+            assert!(c.on_ferry.0 == 0.0, "{year}: the carts' rounds run {} cells along a ferry's line, first at {}", c.on_ferry.0, c.on_ferry.1);
             // on its road's ribbon, to one side of the middle line
             assert!(c.off_ribbon.0 <= 0.0, "{year}: a cart is {} beyond the edge of its road's ribbon at {}", c.off_ribbon.0, c.off_ribbon.1);
             // and on a bridge, its wheels between the parapets
