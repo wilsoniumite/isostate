@@ -654,8 +654,9 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     if let Some(a) = read(&path) {
         return Ok(a);
     }
-    // and one at a time in a folder, whatever the program: the core's tests are eighty
-    // programs side by side, and each would make the same planet on all threads
+    // and no planet by two programs at once, whatever the folder: the core's tests are eighty
+    // programs side by side, and each would make the same planet on all threads. Different
+    // planets are made side by side by different programs
     let turn = Turn::take(&path);
     if let Some(a) = read(&path) {
         return Ok(a);
@@ -669,16 +670,29 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     Ok(a)
 }
 
-/// A program's turn at making a planet in a folder of kept planets: the file
-/// `making.lock` there, made by the one program that may make and removed when
-/// it has done. Another program waits for the file to go (looking every fifth
-/// of a second, and no longer once the planet it wants is kept), and takes a
-/// lock left by a program that died: one not touched for `TURN_STALE_S`, which
-/// the maker touches at every step of the planet's making. Where the folder
-/// cannot be written the turn is nobody's and the planet is made anyway.
+/// A program's turn at making one planet in a folder of kept planets: a file
+/// beside the planet's own, named as it is with `.making` for `.bin`
+/// (`planet-7-79859c5e4c2f17e8.making`), made by the one program that may make
+/// that planet and removed when it has done. Another program that wants the
+/// same planet waits for the file to go (looking every fifth of a second, and
+/// no longer once the planet is kept), and takes a lock left by a program that
+/// died: one not touched for `TURN_STALE_S`, which the maker touches at every
+/// step of the planet's making. Where the folder cannot be written the turn is
+/// nobody's and the planet is made anyway.
+///
+/// The lock is one a planet (since 5 December 2026; it was one a folder,
+/// `making.lock`, for a day), so programs that want different planets make
+/// them side by side: the core's tests on a machine with no planet kept make
+/// their eleven so, not one after another. Two programs still never make the
+/// same planet, and one program still makes one planet at a time (`MAKING`).
 struct Turn(Option<PathBuf>);
 
-/// How long a `making.lock` nobody has touched stands before another program
+/// The lock's file for a kept planet's file.
+fn turn_file(planet: &Path) -> PathBuf {
+    planet.with_extension("making")
+}
+
+/// How long a planet's lock nobody has touched stands before another program
 /// takes it, seconds: the longest a planet's slowest step takes on a busy
 /// machine, several times over.
 const TURN_STALE_S: u64 = 600;
@@ -689,7 +703,7 @@ impl Turn {
         if std::fs::create_dir_all(dir).is_err() {
             return Turn(None);
         }
-        let lock = dir.join("making.lock");
+        let lock = turn_file(planet);
         loop {
             match std::fs::File::options().write(true).create_new(true).open(&lock) {
                 Ok(mut f) => {
@@ -2011,5 +2025,50 @@ pub fn to_the_edge(wt: &mut Water, end: &[u8], inflow: &[(u32, f32)], W: usize, 
         if !wt.sea[c] && wt.lake_id[c] == 0 {
             wt.z[c] = wt.z[c].min(level as f64);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The planets' lock is one a planet: a turn at one planet does not hold
+    /// up another's, a second program at the same planet waits until the
+    /// first has done, and the lock's file is no kept planet (pruning counts
+    /// `planet-*.bin`).
+    #[test]
+    fn a_turn_is_one_a_planet() {
+        let dir = std::env::temp_dir().join(format!("isostate-turn-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (one, two) = (dir.join("planet-1-00000000000000aa.bin"), dir.join("planet-2-00000000000000bb.bin"));
+        let first = Turn::take(&one);
+        assert_eq!(first.0, Some(dir.join("planet-1-00000000000000aa.making")));
+        assert!(first.0.as_ref().unwrap().is_file());
+        // another planet's turn is free while the first is held (it would wait for ever if the
+        // lock were the folder's)
+        let other = Turn::take(&two);
+        assert_eq!(other.0, Some(dir.join("planet-2-00000000000000bb.making")));
+        // the same planet's turn waits, and comes when the first is given up
+        let got = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            let h = s.spawn(|| {
+                let t = Turn::take(&one);
+                got.store(true, std::sync::atomic::Ordering::SeqCst);
+                t.0.is_some()
+            });
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            assert!(!got.load(std::sync::atomic::Ordering::SeqCst), "two programs held the same planet's turn");
+            drop(first);
+            assert!(h.join().unwrap(), "the turn came once the first maker had done");
+        });
+        // a turn given up leaves nothing behind, and a lock is not counted as a kept planet
+        assert!(!dir.join("planet-1-00000000000000aa.making").exists());
+        assert_eq!(prune(&dir, 0), 0, "pruning took a lock for a planet");
+        assert!(other.0.as_ref().unwrap().is_file());
+        // once the planet is kept, a program that finds another's lock does not wait for it
+        std::fs::write(&two, b"kept").unwrap();
+        assert!(Turn::take(&two).0.is_none());
+        drop(other);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1463,9 +1463,12 @@ planet takes about a minute the first time, and it is kept: by the viewer in
 its own folder, the newest four; by anything run with `ISOSTATE_GLOBE_CACHE`
 set (the sweeps, the gate, the core's tests through `run_tests.py`) in the
 folder named, never pruned. `run` and `sweep` say on standard error which
-planets they are about to make. A file `making.lock` in the folder gives one
-program at a time its turn to make, so programs started together make each
-planet once; a lock nobody has touched for ten minutes is taken over.
+planets they are about to make. A file beside each planet's own, named as it
+is with `.making` for `.bin`, gives one program at a time its turn to make
+that planet, so programs started together make each planet once, and
+different planets side by side; a lock nobody has touched for ten minutes is
+taken over. (The lock was one a folder, `making.lock`, for the first day of
+stage 5c2, and the core's tests made their eleven planets one after another.)
 
 **The settings** (`island.rs`) say only what is not as the land comes. On the
 globe they are the globe's knobs by their keys (`rain=1.5,land=0.4`, the list
