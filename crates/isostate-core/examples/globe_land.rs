@@ -4,7 +4,7 @@
 //!
 //!     cargo run --profile work -p isostate-core --example globe_land -- SEEDS [NAME=VALUE,...]
 //!
-//! SEEDS is `3` or `1-8`; the settings are the island's, said after `globe=1`
+//! SEEDS is `3` or `1-8`; the settings are the island's
 //! (`rain=1.5,land=0.4`). Each planet is read from where it is kept
 //! (`globeland::cache_dir`), or made and kept (a minute). Two lines a seed, the
 //! globe's and the island's: land cells, the frontier's land cells, mountains,
@@ -96,7 +96,7 @@ fn main() {
     for seed in list {
         let mut P = default_params();
         P.seed = seed;
-        Island::parse(&format!("globe=1,{words}")).and_then(|i| i.set(&mut P)).unwrap();
+        Island::parse(&words).and_then(|i| i.set(&mut P)).unwrap();
         let t = std::time::Instant::now();
         let kept = globeland::cached(seed, &P.land.globe);
         let area = globeland::area(seed, &P.land.globe).unwrap();
@@ -104,7 +104,7 @@ fn main() {
         let g = globeland::build(&area, seed, P.W, P.H, P.n_towns, &P.land);
         println!("seed {seed}: the area at {:.1} N {:.1} E, {} in {took:.2} s", area.lat_deg, area.lon_deg, if kept { "read" } else { "made" });
         line("globe", &g);
-        let I = isostate_core::params::island_params();
+        let I = isostate_core::params::test_island();
         let island = isostate_core::landcells::generate_land(seed, I.W, I.H, I.n_towns, &I.land);
         line("island", &island);
         let m = area.months.clone();

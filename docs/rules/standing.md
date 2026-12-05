@@ -219,7 +219,7 @@ So where the reference is a sweep of the same areas, the twelve are read **area
 by area**: each area's fact against the same area's fact in the reference.
 
 - **The same areas.** Every run of a sweep says its land in `facts.json`
-  (`"land"`: `planet 7`, `planet 12, radius=220`, `island 7, globe=0`; it is
+  (`"land"`: `planet 7`, `planet 12, radius=220`; it is
   what was asked for, so a planet whose land a mend has moved is still the same
   area). The reading is used when the sweep and the reference have the same
   seeds and each seed's land is the same in both. Otherwise the check reads by

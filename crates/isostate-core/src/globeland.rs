@@ -1,5 +1,6 @@
-//! A piece of a globe in place of the island (docs/rules/land.md, "Stage 5b:
-//! a piece of a globe"; docs/designs/globe.md, "Stage 5b").
+//! The game's land: a piece of a globe (docs/rules/land.md, "Stage 5b: a
+//! piece of a globe"; docs/designs/globe.md, "Stage 5b"). The land as it
+//! comes since stage 5c2, and from 0.3.0 the only land a game is played on.
 //!
 //! With `land.globe.enabled` the land is not drawn from an island's plan and
 //! worn by the core's eroder: a small planet is made from the island's number
@@ -27,7 +28,8 @@
 //! - the climate, each cell's twelve months, is carried in `Landform::climate`
 //!   (`Months`), made again from the planet each time and never recorded.
 //!
-//! Off, nothing here runs and the island is as it was to the bit.
+//! Off, nothing here runs: that is the tests' frozen island
+//! (`params::test_island`), which no game is played on.
 //!
 //! A planet takes about a minute on all threads, so each made `Area` is kept on
 //! disk by the island's number, the globe's settings and the format's version
@@ -80,14 +82,14 @@ pub struct GlobeParams {
 }
 
 impl GlobeParams {
-    /// The game's land since stage 5c2: a piece of a globe, no knob turned.
-    /// (`Default` stays off, so that a run's parameters or a saved game
-    /// written before the globe was the land read back on their island.)
+    /// The game's land: a piece of a globe, no knob turned. (`Default` stays
+    /// off, as every rule's does, so that a run's parameters written before
+    /// the globe was the land read back as what they were.)
     pub fn game() -> GlobeParams {
         GlobeParams { enabled: true, knobs: BTreeMap::new() }
     }
 
-    /// Off, with no knob turned: the island.
+    /// Off, with no knob turned: the tests' frozen island.
     pub fn off(&self) -> bool {
         *self == GlobeParams::default()
     }
@@ -116,10 +118,10 @@ pub fn check(P: &Params) -> Result<(), String> {
         return Ok(());
     }
     if !P.land.enabled {
-        return Err("land.globe: a piece of a globe is the new land's, and land.enabled is off; for the old island turn the globe off too (--island globe=0, which also sets the map back to the island's 120 by 84 cells)".to_string());
+        return Err("land.globe: a piece of a globe is made by the land's rule, and land.enabled is off; the game has one land, and both stay on".to_string());
     }
     if (P.W, P.H) != (GLOBE_W, GLOBE_H) {
-        return Err(format!("land.globe: the globe's area is laid on a map of {GLOBE_W} by {GLOBE_H} cells, north up; set W={GLOBE_W} and H={GLOBE_H} too (the island's settings' globe=1 does both)"));
+        return Err(format!("land.globe: the globe's area is laid on a map of {GLOBE_W} by {GLOBE_H} cells, north up, and W and H are left at {GLOBE_W} and {GLOBE_H}"));
     }
     g.settings().map(|_| ())
 }
@@ -1065,38 +1067,6 @@ fn write(path: &Path, a: &Area) -> std::io::Result<()> {
 pub fn generate_land(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     let a = area(seed, &P.globe).unwrap_or_else(|e| panic!("the globe's land for island {seed}: {e}"));
     build(&a, seed, W, H, n_towns, P)
-}
-
-/// The globe's land where its planet is kept on disk, else a map of sea with
-/// no land yet (the start page's small map while the planet is made).
-pub fn sketch_land(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
-    if cached(seed, &P.globe) {
-        return generate_land(seed, W, H, n_towns, P);
-    }
-    let N = W * H;
-    World {
-        W,
-        H,
-        land: vec![false; N],
-        h: vec![0.0; N],
-        terrain: vec![0; N],
-        down: vec![-1; N],
-        acc: vec![0.0; N],
-        river: vec![false; N],
-        navigable: vec![false; N],
-        coast: vec![false; N],
-        fertility: vec![0.0; N],
-        pasture: vec![0.0; N],
-        forest_pot: vec![0.0; N],
-        rock: vec![0.0; N],
-        clay: vec![0.0; N],
-        ore: vec![0.0; N],
-        coal: vec![0.0; N],
-        jitter: vec![0.0; N],
-        town_sites: Vec::new(),
-        forest0: vec![0.0; N],
-        landform: None,
-    }
 }
 
 /// Where a piece of a globe lies on its planet: its middle, degrees north and
