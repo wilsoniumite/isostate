@@ -201,6 +201,15 @@ fn mouth_at(p: vec2<f32>) -> f32 {
     return 1.0 - smoothstep(0.0, 0.03, inland);
 }
 
+// How much of the surf's bands and the froth a spot of the sea has by how far out it is from the
+// smooth shore (`s`, in cells, under nought in the sea): all of them to 60 m out and none from
+// 120 m. Both are told by the water's depth, and a narrow bay's floor, laid between nodes 500 m
+// apart, is drawn under a metre deep from side to side, so such a bay was white across its whole
+// width. Waves break on a shore: the white is its rim. (Water with no smooth shore is as it was.)
+fn by_shore(s: f32) -> f32 {
+    return mix(1.0, 1.0 - smoothstep(0.03, 0.06, -s), sea.shore);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
@@ -266,7 +275,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     edge *= still * (1.0 - mouth);
     let roll = fract(depth * surface.surf_spacing - t * surface.surf_speed + 0.35 * vnoise(p.x * 2.0, p.y * 2.0, 5));
-    let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup) * still;
+    let near = by_shore(s);
+    let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup) * still * near;
     let fine = 1.0 - smoothstep(0.004, 0.02, foot);
     let foam = clamp(edge + surface.surf_white * bands * fine, 0.0, 1.0);
     col = mix(col, paint.foam.rgb, foam);
@@ -280,7 +290,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // is not all froth; on the new land it runs right up to the smooth shore, and on over the
     // water the ground paints, where the mesh is above the tide)
     let shore_w = min(surface.froth_band + 1.2 * px, surface.froth_band_most);
-    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore) * still;
+    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore) * still * near;
     let froth = froth_at(p, foot, t) * in_band;
     // (the whitecaps are flecks of the froth's kind, not dashes: a noise of two layers, as the
     // froth's, of one size on the water, its peaks some 40 m across and a pixel soft, on a fiftieth
