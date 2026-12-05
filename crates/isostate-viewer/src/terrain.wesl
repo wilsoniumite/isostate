@@ -576,6 +576,14 @@ fn noise1(t: f32, k: i32, s: i32) -> f32 {
     return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 
+// How wide a contour's line is, as a share of the step between two contours: 0.07 of it, and
+// no more than three pixels of the screen (`cw` is the step's share one pixel crosses). On a
+// hilltop's near-level ground 0.07 of a step is a band tens of metres across, which was drawn
+// as a ring round the summit.
+fn contour_width(cw: f32) -> f32 {
+    return min(0.07, 3.0 * cw);
+}
+
 // Box-filtered cover of lines of width lw centred on the integers, seen through
 // a pixel that spans fw units: exact at any zoom, so thin lines neither shimmer
 // nor vanish, and far away they settle on their average share of the ground.
@@ -1865,7 +1873,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let ci = h / 0.08;
     let cw = hf / 0.08;
     let open_ground = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
-    let contour = lines(ci, cw, 0.07) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
+    let contour = lines(ci, cw, contour_width(cw)) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
     col *= 1.0 - 0.15 * contour * landk * open_ground;
     // fine grain, gone before it gets smaller than a pixel
     col *= 1.0 + 0.025 * vnoise(p.x * 23.0, p.y * 23.0, 77) * detail(23.0, foot);
