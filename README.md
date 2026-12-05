@@ -1,14 +1,14 @@
 # Isolated State
 
-An agent-based spatial economy on a procedural island, one run from 1750 to 2050, and a game played on it: you are one family among six.
+An agent-based spatial economy on a region of a small procedural planet, one run from 1750 to 2050, and a game played on it: a sandbox to watch and to change, or one family among six.
 
 Nothing on the map is placed by hand. Households, landlords, investors and railway promoters act on the prices they can see, and the geography comes out of those choices: farm belts around market towns, ironworks moving onto the coalfields, roads where the carts go, railways where the roads are busiest. A separate observer watches the numbers and writes the news.
 
 The name is von Thünen's: *Der isolierte Staat* (1826) is where the rings of land use around a market town were first worked out. Here they form on their own and then bend around rivers, roads and rails.
 
-![Melbourne, the player's home town on island 7, in the summer of 1860: a mill and furnaces by the river, the parish church, streets of houses, a stone bridge, and a train on the railway through the town](docs/shots/melbourne-1860.jpg)
+![Melgate on planet 7 in the summer of 1900: the parish church and its green, terraces of brick houses, a works in its yard, the pond, and a train on the railway that curves through the town](docs/shots/melgate-1900-close.jpg)
 
-The simulation and the game are written in Rust, in three crates. This is early work. The island runs, and a game can be played from 1750 to 2050 and saved, but the part where you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
+The simulation and the game are written in Rust, in four crates. This is early work. The region runs, and a game can be played from 1750 to 2050 and saved: as a sandbox, where you watch and change things with tools, or as one of six families, where the part in which you decide what your family does is not much fun yet. [Where it stands](#where-it-stands), at the foot, says what is wrong with it today.
 
 ## Who made it
 
@@ -18,25 +18,40 @@ Stella, whose game it is, puts it this way:
 
 ## Quick start
 
-You need a recent Rust toolchain (the workspace is edition 2024; everything here was built with Rust 1.97). On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
+**To play**, with no Rust and no repository: take the newest version from [the releases page](../../releases), for Windows, a Mac or Linux, unpack it and start the program. [docs/RELEASING.md](docs/RELEASING.md) says what each system needs, what it asks the first time, and where saved games are kept. [docs/WHATS-NEW.md](docs/WHATS-NEW.md) says what each version brought.
+
+**To build it**, you need a recent Rust toolchain (the workspace is edition 2024; everything here was built with Rust 1.97). On Linux you also need `pkg-config`, `libwayland-dev` and `libxkbcommon-dev`. Windows and macOS need nothing extra.
 
 ```bash
 cargo run -p isostate-viewer
 ```
 
-The first build compiles Bevy and takes some minutes. Then the terminal says which island is being made and where the game is kept, and a few seconds later a window opens over your home town with a card. The land is a piece of a small planet, the planet of the island's number, and the first time a number is played its planet has to be made: about a minute, once, and the terminal says so. On island 7, the one you get unless you ask for another, you are the Fairfax family of Melgate, with £23k in hand and 57 squares of land, and five other great families already at work across the country. (The pictures on this page are of the island every game was played on until December 2026, where the family's town is Melbourne. Since 0.3.0 the game has one land, the planet's piece, and no option plays the older one.)
+The first build compiles Bevy and takes some minutes. Then the start page opens: go on with a saved game, or begin a new one.
 
-- Click to begin. The first decision is waiting: the family's trade. Every choice in the game is from a short list that says what each option would mean. There are no sliders.
-- The top bar shows the month and the year, "January 1751" to begin with, over a thin bar that fills as the month goes by. **Next month** plays one month and stops, and **To January** runs on to the year's turn. **Space** starts and stops the clock, and Up and Down change its speed, from Slow to Fastest. A game starts at Steady, a month a second, and at that the 150 years take half an hour of running; at Fastest they take 75 seconds.
-- What you order at a year's turn happens at once. Later in the year it waits for the year's end, and the Family panel lists what waits.
-- Drag to pan, right-drag to turn and tilt, and use the wheel to zoom. **H** shows every key.
-- Click a square near your seat to see what could be built there, with its cost and the return it expects at today's prices. Click a town, a works or a field to ask about it.
-- Children are trained at fourteen, and an apprentice teaches the family a new trade. Grown members can be posted to run your trades in other towns, where their branches build on their own.
-- **1** to **4** open the Family, Holdings, Markets and News panels. **M** washes a map view over the ground: rent, market areas, the way to market, prices, wages, when each square of a town joined it, or who lives there.
-- The game saves itself after every year and every order. Start it again and it offers to continue. `--new` starts afresh, and `--seed 11 --families 4` gives another planet's piece with fewer rivals. A game saved by 0.2 or before stood on a land this version no longer makes: it is listed, and not played.
-- In 1900 a card says where you stand among the families.
+![The start page with Planet settings open: a new game on planet 7, the planet's settings, the small map of the region, and the planet with the region outlined on it](docs/shots/start-page-planet.png)
 
-![A game in 1790: the Family panel with the Fairfax family's worth over forty years, last year's accounts and a member with nothing to run, and the note on Melbourne, the family's seat, listing its branches there](docs/shots/game-family-1790.jpg)
+- **Play**: a **Sandbox**, where you watch the region and change it with tools, or the **Family game**, where you are one of six great families.
+- **Start**: **Settled**, six towns and 135,000 people in 1750, or **Landfall**, one town of 5,000 at a harbour.
+- **Planet**: each number is another planet, with plates, a climate, rock, rivers and ice of its own. A game is played on a region of it, 168 km by 240 km. **Planet settings** opens the planet's nine settings, the region's riches and people, and a small map of the region beside the planet.
+- Planet 7 comes with a marked version, so its first game begins at once. Any other planet, and planet 7 in a build of your own, is made the first time it is played: about a minute, once, and the terminal says so.
+- **Begin** starts the game. Every choice on the page is an option of the command line, shown at the page's foot, so `cargo run -p isostate-viewer -- --sandbox --new --seed 11` begins on planet 11 with no page.
+
+In the game:
+
+- **Space** starts and stops the clock, and Up and Down change its speed. **Next month** plays one month and stops, and **To January** runs on to the new year. A game starts at Steady, a month a second.
+- Drag to move across the map, right-drag to turn and tilt, and use the wheel to come closer. **H** shows every key.
+- Click a town, a works or a field to ask about it.
+- In a sandbox the tray under the clock holds the tools: Money, People, Harvest, Idea, Town, Works and Ground. Take one, choose from its chips, and click the map. **Ctrl+Z** takes the last edit back, and **Run on** plays 1, 10 or 25 years.
+- **1** to **6** open the panels: Hand, Rules, Markets, News, Families and Towns. **M** lays a map view over the ground: rent, market areas, prices, wages, traffic and more.
+- In the family game the first decision is waiting, the family's trade, and every choice is from a short list that says what each option would mean.
+- The game saves itself as you play, and the start page lists it under **Go on**. **N** takes a note in your words, with a picture of the screen.
+- A game saved by version 0.2 or before was played on an island, a land this version no longer makes: the start page lists it, and it is not played.
+
+![Melgate on planet 7 in the summer of 1750: a market town of red roofs round its church, two ponds, lanes and hedged fields, a wood above](docs/shots/melgate-1750.jpg)
+
+![The same view in the summer of 1900: the town grown over the fields in terraces, works with chimneys at the top left, and railways meeting by the church](docs/shots/melgate-1900.jpg)
+
+![The family game in 1790 on planet 7: the Family panel with the Fairfax family's worth over forty years, last year's accounts and a member with nothing to run, over Melgate, the family's seat](docs/shots/game-family-1790.jpg)
 
 That command builds in Cargo's dev profile, in which this workspace still optimises Bevy and the simulation (see `Cargo.toml`). Adding `--release` gives a fully optimised build and takes longer to compile. The keys, the clock and its speeds, the panels, the map views, saved games and every option are in [crates/isostate-viewer/README.md](crates/isostate-viewer/README.md).
 
@@ -44,7 +59,7 @@ That command builds in Cargo's dev profile, in which this workspace still optimi
 
 Everything below writes under `runs/`, which git ignores.
 
-**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds. The land is a piece of a globe, 84 cells by 120, cut from the planet of the seed: the first run on a seed makes its planet, about a minute, says so, and keeps it (in the folder `ISOSTATE_GLOBE_CACHE` names, else in the machine's temporary folder). It is the only land: no option runs another.
+**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`. The seed is the planet, and the run is played on a region of it, 168 km by 240 in squares of 2 km, as a game is: the first run on a seed makes its planet, about a minute, says so, and keeps it (in the folder `ISOSTATE_GLOBE_CACHE` names, else in the machine's temporary folder). It is the only land: no option runs another.
 
 ```bash
 cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7                             # to 1900, no families
@@ -62,14 +77,14 @@ cargo run -p isostate-viewer -- runs/game7/run.bin
 
 Space plays and pauses, Left and Right step a year, and a click asks about a works, a town or a square, with the sums that put each works where it is. There is no family to play in a recording. `runs/seed7/run.bin` is the same land to 1900 with no families, which is a different history of it.
 
-**A sweep of seeds.** `sweep` runs many islands side by side on their own threads and boils each run down to its stylised facts, some 450 of them under the game's rules: people, wages, who earns what, towns, railways, canals, works, land and the diggings, inventions, price swings and the news. With `--compare` it sets the result beside an earlier sweep, seed for seed. `--seeds gate` in place of a list runs the eight pieces of a globe a change is tried on before it lands, chosen to be unlike one another: wet, dry, tropical and cold, with ice in sight, coastal and inland, rich ground and poor ([docs/designs/globe.md](docs/designs/globe.md), "Stage 5c2").
+**A sweep of seeds.** `sweep` runs many seeds side by side on their own threads and boils each run down to its stylised facts, some 450 of them under the game's rules: people, wages, who earns what, towns, railways, canals, works, land and the diggings, inventions, price swings and the news. With `--compare` it sets the result beside an earlier sweep, seed for seed. `--seeds gate` in place of a list runs the eight regions a change is tried on before it lands, chosen to be unlike one another: wet, dry, tropical and cold, with ice in sight, coastal and inland, rich ground and poor ([docs/designs/globe.md](docs/designs/globe.md), "Stage 5c2").
 
 ```bash
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --set canals.enabled=false --out runs/sweep-no-canals
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --out runs/sweep-game --compare runs/sweep-no-canals
 ```
 
-Each takes about a minute for eight islands, all eight running at once. It prints a table of every fact's mean across the seeds with the least and greatest beside it, and then the comparison, of which this is a little (from 13 November 2026, when the port's rules could still be swept and were the `then`):
+Each takes about a minute for eight seeds, all eight running at once. It prints a table of every fact's mean across the seeds with the least and greatest beside it, and then the comparison, of which this is a little (from 13 November 2026, when the port's rules could still be swept and were the `then`):
 
 ```text
 now: game rules, 6 families (8 runs); then: port rules, 6 families (8 runs) in runs/sweep-port
@@ -84,12 +99,12 @@ of the 257 facts both have, the seconds aside, 253 differ and 144 of those are s
   price_swing_iron                      0.172    0.202   -0.030 (-14.9%)      1/7
 ```
 
-`up/down` counts the islands on which the fact is greater now and those on which it is less. A star means every island now stands clear of every island then. It also writes `annual.csv`, `facts.csv`, `facts.json`, `summary.txt` and a `README.txt` saying how they were made. `--set key=v1,v2` sweeps any parameter by name. [docs/rules/README.md](docs/rules/README.md) explains the table and each fact.
+`up/down` counts the seeds on which the fact is greater now and those on which it is less. A star means every seed now stands clear of every seed then. It also writes `annual.csv`, `facts.csv`, `facts.json`, `summary.txt` and a `README.txt` saying how they were made. `--set key=v1,v2` sweeps any parameter by name. [docs/rules/README.md](docs/rules/README.md) explains the table and each fact.
 
-**Pictures with no window.** The viewer can play a game and write pictures without opening a window. The picture at the top of this page was made with the first of these on 11 November (and then saved as a JPEG); the clock's buttons and the towns have changed since, so today it draws the same corner of Melbourne as the game now has it. The second plays a whole game and writes twelve standard views of it (the island and the home town in 1750, 1800, 1850 and 1900, the town in winter, a street, the busiest works district) with an `index.html` to look at them in.
+**Pictures with no window.** The viewer can play a game and write pictures without opening a window. The picture at the top of this page was made with the first of these on 5 December 2026 (and then saved as a JPEG). The second plays a whole game and writes twelve standard views of it (the region and the home town in 1750, 1800, 1850 and 1900, the town in winter, a street, the busiest works district) with an `index.html` to look at them in.
 
 ```bash
-cargo run -p isostate-viewer -- --advance 110 --season 0.5 --view runs/melbourne-1860.png,,28.8,28.5,25,32,2.6,none
+cargo run -p isostate-viewer -- --sandbox --new --advance 150 --season 0.5 --view runs/melgate-1900.png,1900,72.5,51.6,25,32,2.6,none
 cargo run -p isostate-viewer -- --shots runs/shots
 ```
 
@@ -108,7 +123,9 @@ cargo test -p isostate-gen               # 127 tests, a few seconds
 python crates/isostate-core/run_tests.py --profile work --quick   # the quick half of the core's tests, all at once: about half a minute
 ```
 
-The core's tests are more quickly run all at once by `crates/isostate-core/run_tests.py`, which is what the gate runs (`docs/rules/README.md`, "Running the tests"); `--quick` leaves out the two hundred slowest, which run islands for a century or more.
+The core's tests are more quickly run all at once by `crates/isostate-core/run_tests.py`, which is what the gate runs (`docs/rules/README.md`, "Running the tests"); `--quick` leaves out the two hundred slowest, which run a century or more.
+
+A test of something that must hold anywhere (money kept, the books balanced, a save that comes back the same) plays on a planet's region, as a game does. A test of one rule's own mechanism plays on the tests' frozen island, made by the island maker of version 0.2 and kept for the tests alone: no game is played on it, and `tests/test_island.rs` holds its land to the bit (`docs/rules/README.md`, "Where a test is played").
 
 **Building quickly.** The workspace has three profiles, and which one a build uses decides whether a change to the code is built again in seconds or in minutes (measured on 26 November 2026, on a machine busy with other builds):
 
@@ -127,58 +144,37 @@ cargo build --profile work -p isostate-core
 
 Building release instead pays only when more than an hour and a half of simulation will be run before the next change: its build takes about three minutes longer, and it saves 3 per cent of every run. `work` is release built in many small pieces that are kept between builds; `Cargo.toml` says what each setting does.
 
-## Two sets of rules
+## The game's rules
 
-The simulation runs under one of two sets of rules, and [docs/rules/README.md](docs/rules/README.md) is the page that explains them.
-
-**The port** is the model as it first stood. It began as a line-by-line port of a Python model, whose files have since left the repository (git's history keeps them). It must stay exactly as it is, so nothing new is ever switched on under it. `crates/isostate-core/tests/golden.rs` runs seed 7 to 1900, once without families and once with six, and holds the monthly series and the news to stored hashes, byte for byte. It is what `isostate-core run` and `sweep` use unless told otherwise.
-
-**The game's rules** are the port plus every rule of the game, each with a switch of its own, a page under `docs/rules/` and a sweep before and after. They are what a live game is played under, and `--rules game` picks them on the command line. Fifteen mechanisms are in; the last three, from the pass over all the rules (`docs/designs/rules-pass.md`), are named with their switches:
+The simulation runs under the game's rules, and [docs/rules/README.md](docs/rules/README.md) is the page that explains them. They began as the port, a line-by-line port of a Python model, and every rule of the game was added to it with a switch of its own, a page under `docs/rules/` and a sweep before and after. Since 3 December 2026 they are the only rules; git's history keeps the port and the Python. The first fifteen rules, as they stood on 13 November 2026, are these, and the years after 1900 brought more, each with its page:
 
 | Mechanism | What it does | Page |
 |---|---|---|
 | prices | Merchants mark a price by the stock they hold and stop buying into a glut, which ends two false cycles, in iron and on the farms. | [prices.md](docs/rules/prices.md) |
 | engel | As a town grows richer its households spend less of each further shilling on food and warmth and more on comfort. | [engel.md](docs/rules/engel.md) |
 | machines | Farms and quarries buy machinery where it pays, machines go on improving with the steel made, and converters and steel rails are made to pay. | [machines.md](docs/rules/machines.md) |
-| harvest | Good years and bad on the farms, island-wide and by district, with the news of them. | [harvest.md](docs/rules/harvest.md) |
+| harvest | Good years and bad on the farms, region-wide and by district, with the news of them. | [harvest.md](docs/rules/harvest.md) |
 | chronicle | News that reads like a history: why each item is news, the few a decade worth keeping, and stories of towns and districts. | [chronicle.md](docs/rules/chronicle.md) |
 | works | A life cycle for works. They grow where they stand and take land by their hands, so there are hundreds of works of every size, not thousands of small ones. | [works.md](docs/rules/works.md) |
 | railways | Branch lines to towns and districts, each priced on the carting it saves, at several times the port's cost. | [railways.md](docs/rules/railways.md) |
 | carting | Carting takes hands out of a town's labour supply, so cheaper carriage frees people for other work. | [carting.md](docs/rules/carting.md) |
 | people | Births and deaths that answer to income, crowding and dearth, and towns that go on being founded where a market would save the most carting. | [people.md](docs/rules/people.md) |
 | towns | A town keeps the ground it builds on and grows outward from it along its roads. | [towns.md](docs/rules/towns.md) |
-| mines | A quarry, pit or mine is a pit head with the lease of the deposit round it. It pays a royalty and takes little of the surface, so the diggings hold a few cells of the island and not a fifth of it. | [mines.md](docs/rules/mines.md) |
+| mines | A quarry, pit or mine is a pit head with the lease of the deposit round it. It pays a royalty and takes little of the surface, so the diggings hold a few cells of the region and not a fifth of it. | [mines.md](docs/rules/mines.md) |
 | canals | A canal age before the railways. A canal is dug where the carting it would save pays for it, boats carry what goes far, and the traffic leaves for the railway when one comes. | [canals.md](docs/rules/canals.md) |
 | hands (`hands.ration`) | A town cannot hire hands it does not have: when even the highest wage the month allows leaves more wanted than the town can spare, every employer there is cut by the same share, which ends the runaway wages of the mining towns. | [hands.md](docs/rules/hands.md) |
-| money (`money.true_total`) | Each month's new money is reckoned on all the money there is as the month begins, so it grows 1.764 per cent a year on every island, where the port's count, taken while the month's incomes were between purses, gave 1.74 to 1.78 for a setting of 2. | [money.md](docs/rules/money.md) |
+| money (`money.true_total`) | Each month's new money is reckoned on all the money there is as the month begins, so it grows 1.764 per cent a year in every run, where the port's count, taken while the month's incomes were between purses, gave 1.74 to 1.78 for a setting of 2. | [money.md](docs/rules/money.md) |
 | shelves (`people.shelves_go`) | When a district changes town, its merchants' stock, cash and measure of sales go with it, as its people do, so a town that takes a district does not open January with the shelves of the town it was. | [shelves.md](docs/rules/shelves.md) |
 
-Four more switches stand outside the table: one only watches, one acts only under the commons scenario, and two are off. The books of account (`accounts`, on under the game's rules) keep a year's books for every town and good and for every works, and an income account for the island; they watch and never touch the economy ([accounts.md](docs/rules/accounts.md)). Under the commons scenario a common fund in debt pays no dividend until its rents repay it, and charges nobody (`commons.carry_debt`, on under the game's rules, [commons.md](docs/rules/commons.md)). A second island generator, with rivers that run downhill, lakes and relief (`land`), is merged and switched off under the game's rules: the viewer draws part of it, and a game can be played on it as a preview (`--new-land`; [land.md](docs/rules/land.md), and the viewer's README, "The new land"). And roads, turnpikes and bridges that somebody pays for are a probe's prototype, off under both sets of rules (`roads.enabled`, [dx-roads.md](docs/probes/dx-roads.md)).
+Three more switches stand outside the table: one only watches, one acts only under the commons scenario, and one is off. The books of account (`accounts`, on) keep a year's books for every town and good and for every works, and an income account for the region; they watch and never touch the economy ([accounts.md](docs/rules/accounts.md)). Under the commons scenario a common fund in debt pays no dividend until its rents repay it, and charges nobody (`commons.carry_debt`, on, [commons.md](docs/rules/commons.md)). And roads, turnpikes and bridges that somebody pays for are a probe's prototype, off (`roads.enabled`, [dx-roads.md](docs/probes/dx-roads.md)).
 
 Families are older than this convention. They are off until a run says how many there are: the viewer asks for six, and `--families 6` does it on the command line ([crates/isostate-core/FAMILIES.md](crates/isostate-core/FAMILIES.md)).
 
-What the two give, as means over islands 1 to 8 with six families. The port's column is from a sweep under the port's rules as run on 12 November 2026 (its last row from the books' own example, `cargo run --release -p isostate-core --example accounts -- --rules port`, since the port's sweep keeps no books); the sweep was run again on `main` at 973396e on 13 November and gave every figure above the same, since none of the newer switches is on under the port. The game's column is from the sweep of `main` at 38425b2 on 13 November 2026, with the pass's stages 1 to 4 in, which gave the island a new history:
-
-| | the port | the game's rules |
-|---|---|---|
-| People in 1900 | 683 thousand | 734 thousand |
-| Share of people living in towns, 1750 and 1900 | 0.26 and 0.26 | 0.22 and 0.42 |
-| What a wage buys in 1800, 1850 and 1900 (1750 = 1) | 1.31, 1.35, 1.35 | 1.62, 1.92, 2.64 |
-| Works standing in 1900 | 6,973 | 759 |
-| The middling works of 1900, in its trade's usual size | 0.46 | 6.1 |
-| Cells of town ground, 1750 and 1900 | 69 and 77 | 64 and 327 |
-| Cells of works ground in 1900 | 981 | 201 |
-| Land under quarries, pits and mines in 1900, in cells' worth | 1,188 | 9 |
-| Railway in 1850, 1870 and 1900 | 1,057, 1,071 and 1,072 km | 1,058, 1,814 and 2,303 km |
-| Canal in 1800 and 1900 | none | 682 and 950 km |
-| The last town founded | 1802 | 1850 |
-| Converter steel's share of steel in 1880 | none | 0.84 |
-| News items in a run | 1,485 | 1,017 |
-| Work's share of the island's income, 1750 and 1900 (from the books, `docs/rules/accounts.md`) | 0.69 and 0.60 | 0.71 and 0.71 |
+What the rules give is measured by the sweep on the gate's eight regions, each fact read against a band from history (`sweep --standing`, [docs/rules/standing.md](docs/rules/standing.md)).
 
 ## How the model works
 
-This is the model the two sets of rules share. Where the game's rules do something else, a note in brackets says so.
+This is the model as the port first had it. Where the game's rules do something else, a note in brackets says so.
 
 **Monthly.** Each town is a market. Households and landlords split their budgets across six needs (food, warmth, shelter, clothing, implements, comfort) with a linear expenditure system: subsistence first, then fixed shares of what is left. (The game's shares shift with income.) Each need can be met by any good that has the property, at that good's efficiency, chosen by a logit on price per unit of service. That is the "no hard walls" rule: a little steel is bought as a better tool long before anyone rolls steel rails, so new goods always have some market. Wages clear each town's labour market by bisection. Land produces with Cobb-Douglas technology on the cell's share of land; firms use fixed-coefficient methods with learning curves. Prices move with inventories and with the flow imbalance, merchants take a spread, goods move between towns where price gaps beat the carting cost, and the money stock is checked every month against what was issued. (In the game merchants set prices from the stock they hold, the harvest varies, and the men who do the carting are not there for other work.)
 
@@ -190,7 +186,7 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 **Families.** With families switched on, six families own works and land and grow through their people: children trained at fourteen, grown members posted to run a trade in a town, branches that build on their own. They act through the same prices and bids as everyone else, and every flow of money is a transfer the monthly check counts. One of the six is the player's; the others play by the same rules.
 
-![Island 7 in the summer of 1900, seen whole: woods as dark masses, the snow on the mountain, rivers running to the coast, and the names of the larger towns](docs/shots/island-1900-far-view.jpg)
+![The region of planet 7 in the summer of 1900, seen whole: the wide water in its middle, woods as dark masses, the hills shaded, and the names of the towns. The straight edges to the east and south are the frontier, where the region ends and the planet goes on](docs/shots/region-1900-far-view.jpg)
 
 The land is 84 by 120 cells of 2 km, a piece of a globe, the game's one land. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
 
@@ -205,20 +201,20 @@ A saved game is something else: the seed, the rules and a log of the player's or
 `rent_regime="landlords"` (default): land rent goes to landlords, who spend more of it on shelter, services and comfort, mostly in town.
 `rent_regime="commons"`: the same rent is paid out to every household as an equal dividend.
 
-On the command line it is `--regime commons`. A sweep runs both on many islands at once:
+On the command line it is `--regime commons`. A sweep runs both on many seeds at once:
 
 ```bash
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --set rent_regime=landlords,commons --out runs/sweep-regimes
 ```
 
-As run on 12 November 2026, all sixteen runs finish. The commons islands end the century with more people (833 thousand against 732 thousand), a lower wage (2.46 times 1750's against 2.60, though a commons household also has its dividend, which the wage does not count), half the railway (1,148 km against 2,248) and two thirds of the canal (600 km against 892). Famine years are the same, 0.4 a run. Nobody has yet traced why, so take these as what the model does and not as findings.
+As run on 12 November 2026, all sixteen runs finish. The commons runs end the century with more people (833 thousand against 732 thousand), a lower wage (2.46 times 1750's against 2.60, though a commons household also has its dividend, which the wage does not count), half the railway (1,148 km against 2,248) and two thirds of the canal (600 km against 892). Famine years are the same, 0.4 a run. Nobody has yet traced why, so take these as what the model does and not as findings.
 
 One rule of the commons differs under the game's rules. When the common fund is in debt (a mine's bad year can put it there) it pays no dividend until its rents have repaid the debt. Under the port's rules it charged the debt to every household by head, and on island 3 that emptied every purse and stopped the run in 1762 (`docs/rules/mines.md`, "Under the commons").
 
 ## Layout
 
 ```
-Cargo.toml              the Rust workspace: the three crates under crates/
+Cargo.toml              the Rust workspace: the four crates under crates/
 crates/isostate-core/   the simulation, in Rust: a library and the isostate-core command
   src/                  the economy's modules (world, transport, econ, land, firms, tech, people, rail,
                         observer, record, sim, cli), families and the live API (families.rs, live.rs),
@@ -230,6 +226,8 @@ crates/isostate-core/   the simulation, in Rust: a library and the isostate-core
                         check_facts.py works a sweep's facts out a second way
   README.md             what the crate is, how to run it, and where each part is explained
   FAMILIES.md           how families work, the live API, and what the scripted players found
+crates/isostate-globe/  the planet a game is played on: its plates, climate, rock, rivers and ice, from its
+                        number and its settings
 crates/isostate-gen/    the generators: plain functions that turn what the simulation knows into
                         houses, works, churches, bridges and trees (no Bevy; its README says how)
 crates/isostate-viewer/ the game and the 3D viewer, in Bevy 0.20 (its README has the keys, the options
@@ -263,74 +261,18 @@ dist/                   where a marked version's archive is written (git ignores
 
 ## Where it stands
 
-The island is one run from 1750 to 2050, from either of two starts: the settled island, six towns and 135,000 people, or landfall, one town of 5,000 at a harbour in a corner ([docs/rules/landfall.md](docs/rules/landfall.md)). A new game is played to 2050, and the years after 1900 bring offices and computing, the lorry and the state's ways, the state's purse with schools, pensions and a university, care, and the city's dear ground, each a rule with its page under `docs/rules/`. A sweep checks both starts against written bands from history (`sweep --standing`, [docs/rules/standing.md](docs/rules/standing.md)). The newest account of what exists is the latest entry of [docs/DEVLOG.md](docs/DEVLOG.md), and the order of work is in [docs/BACKLOG.md](docs/BACKLOG.md).
+A game is one run from 1750 to 2050 on a region of a planet, from either of two starts: settled, six towns and 135,000 people, or landfall, one town of 5,000 at a harbour ([docs/rules/landfall.md](docs/rules/landfall.md)). The years after 1900 bring offices and computing, the lorry and the state's ways, the state's purse with schools, pensions and a university, care, and the city's dear ground, each a rule with its page under `docs/rules/`. A sweep checks both starts against written bands from history (`sweep --standing`, [docs/rules/standing.md](docs/rules/standing.md)). What each version brought is in [docs/WHATS-NEW.md](docs/WHATS-NEW.md), and the newest account of the work is the latest entry of [docs/DEVLOG.md](docs/DEVLOG.md).
 
-What follows is the account as it stood on 13 November 2026, of the settled island to 1900, before the years after 1900 were built; it is kept until it is written again. The game's numbers below are means over islands 1 to 8 with six families, from the sweep of `main` at 38425b2 on 13 November 2026, with the first four stages of the pass over the rules in, unless a page is named; the port's are from 12 November, and the same when run again on 13 November.
+What is wrong with it today:
 
-**What exists.** The simulation in Rust under both sets of rules, with a sweep to measure a change on many islands and a scorecard of twenty aims to read it against. A game that can be played through the century and saved: decisions, a seat, branches, works built and land bought, four panels, seven map views, charts, the news. A picture drawn entirely by code, with no model or image files, from the whole island down to a street. On 12 November came canals, books of account, a clock that tells the month, towns drawn from the ground they keep, works built from the houses' kit at one scale of detail, winter on what is built, saved games that a test start cannot lose, and a second island generator with real rivers and lakes. On the night of 12 to 13 November came:
-
-- the new island in the picture, as a preview: a game started with `--new-land` is played on the land made by water, with the ground, rivers, lakes and sea drawn from the core's own heights at three times the relief, each cell's meeting place on dry, level ground, and railways that find their way through their cells by the ground. The land stays switched off under the game's rules, and its roads, river banks, quays and towns on slopes are not drawn yet (the viewer's README, "The new land");
-- works on walled plots of their own, laid out from what they do and hold, and standing cold and then derelict for some years after they close (`crates/isostate-gen/README.md`, "Works on their plots");
-- carts that keep to the road as drawn and cross a bridge on its deck;
-- the towns' second pass, in which houses are told their street and their age and vary by them, and a house told nothing new is the house it was;
-- the news's plain faults mended (`docs/rules/chronicle.md`);
-- the first four stages of the pass over all the rules (`docs/designs/rules-pass.md`): the scorecard's twenty aims; a town that cannot hire hands it does not have; money issued on its true total; and the merchants' shelves that go with a district when it changes town. The last three each gave the island a new history;
-- a golden test under the game's rules, beside the port's (`docs/rules/README.md`, "The game's golden test").
-
-The work in hand is listed in the backlog: the pass's fifth stage and two mends on the merchants' side, then the deeper production tree with its panels, and then the pass's later stages. The drawing of mines and canals waits on one table of a year's meshes, which is begun.
-
-**The game.**
-
-- The core loop is not fun yet. It is the designer's to think about, and may be adjusted where it stands in the way of other work. Scripted players show the shape of it: buying land beats building works on all four islands they were tried on, a family that takes every default ends fourth of six on three islands of four, and a player who founds a works every year loses most of them (FAMILIES.md, `docs/rules/works.md`, `docs/rules/towns.md`).
-- A saved game is its orders played again, so it does not survive a change to the simulation (each stage of the pass over the rules is such a change), and loading a whole century takes about 23 seconds before the window opens. A picture of the island's state written beside the orders and read back goes on as the same game to the last digit, so a save that loads at once is measured and designed (`docs/probes/dx-save-state.md`), not built.
-- A game on the new land is a preview: it is never kept in the island's autosave (`--save FILE` keeps it in a file of its own), and nobody has yet played it at a window.
-- The clock tells the month since 12 November, and a game starts at a month a second, but the game is still played by the year: an order given in the middle of a year waits for its end, and decisions come only at a year's turn, so their cards always sit over a winter island.
-- There is no title screen and no sound.
-- The politics half of the game is not started.
-
-**The economy under the game's rules.**
-
-- Growth comes early and then stops: output per head peaks in 1884 on average (1869 to 1898). The cause is traced. The farms, quarries, clay pits and mines all take their gains from one curve, the machines' quality, and it comes within a hundredth of its ceiling of 4 (`machines.quality_cap`) about 1870. Lift the ceiling and growth goes on past the 1870s on every island of twenty-four; lower it and the stall comes sooner. What falls after the peak is the observer's figure, which deflates by the basket of 1750; counted in quantities, output per head stops rising and does not fall (`docs/probes/tr-works.md`, `docs/probes/sens-machines.md`, both measured on the build of 12 November). The pass over the rules lifts the ceiling to 12 at its stage 8, after the production tree.
-- The share of people in towns reaches 0.42 by 1900 (0.416), where the plan asks for a half; on the scorecard it is the third largest part of the loss, after the first railway's date and the tools' dear years. It is a count, not where anybody lives: under both sets of rules it is 0.04 plus eight tenths of the share of the hands that work in works, so 0.416 is 47 per cent of the hands in works, and a half would need 57.5. What holds it is where the rest work: the quarrymen most (with stone taken out of shelter the share is 0.47), then the carters and the Engel curve. Town ground, migration and the number of towns do not hold it. The founding of towns stops about the middle of the century (the last is founded in 1850 on the mean island, and between 1798 and 1876 by island), because a site is weighed by the carting it would save, at a freight fixed in money, against money wages that treble over the century (`docs/probes/tr-urban.md`). The pass makes the freight follow the wage at its stage 6, after the tree.
-- There is a building cycle nobody chose: the mills and, a year behind them, the brickworks order a whole year's room for new capacity at once and then next to nothing for two or three years, in step across the island; timber's price swings 0.20 a year with a period of about four years and its dearest month of the century is two and a half times the usual. The worst year for what a wage buys is 15 per cent down (`docs/probes/tr-cycles.md`).
-- Tools run short when a wave of engine works is built (20 tools a unit of plant) on a trade households had already left for iron and steel: the dearest year is 5.2 times the median on sixteen islands, most often in the 1880s and 1890s, and the smithies can grow only at their year's room while earning eight times the hurdle (`docs/probes/tr-cycles.md`).
-- Famine is nearly gone: 0.1 famine years in a run, one year on one island of eight. Until 13 November there were 0.4, and three in four were a month's empty shelf, most often in January, in a small town that a redrawn district had just doubled or trebled: its people came with their cells and the merchants' stock and their record of sales did not (`docs/probes/tr-carriage.md`). The pass's third stage sends the merchants' stock, cash and measure of sales with a district to whichever town takes it (`people.shelves_go`, `docs/rules/shelves.md`): on sixteen islands, with the second stage in, famine years fall from 5 to 1 and emigrants from 74 a run to 8, and no town goes short after taking a district. The hunger left is a town that gives its farmland to a neighbour and keeps a share of a grain store its own fields no longer fill (`docs/probes/tr-loose-b.md`, section 4).
-- The steel rail hardly arrives: a twentieth of the rails of 1890 (18 per cent on the island that makes most), and on one island of eight it is never made. The cause is traced: the steel rail mill starts at half the rolling mill's skill (`machines.inherit`) and never rolls enough rails to learn past it, so its hands cost twice as much a rail; given the rolling mill's skill alone it takes nine tenths of the rails by 1880. The mines' cheaper ore made it worse, since it cheapens the iron rail more than the steel mill's costs (`docs/probes/tr-steel.md`). The pass gives the steel rail mill the rolling mill's whole skill at its stage 8, and says that with the tree in the steel rail will still fall short by 1890.
-- The first line opens anywhere from 1804 to 1852, so in 1850 one island has no railway and another 1,741 km. The date is the draw's: the first line opens about eight years after the locomotive is found, and the yearly chance of an invention is shallow on both sides of its threshold, so no setting of the railways moves the date by more than two years (`docs/probes/tr-steel.md`, `docs/probes/sens-ways.md`). The pass makes the chance steeper and quicker at its stage 7. Nobody collects a railway's fares, and nobody pays for a road or a bridge: parishes and turnpike trusts that do are prototyped behind `roads.enabled`, which is off under both sets of rules, and switched on they move who pays and what is built but not the carting bill or the wage beyond chance (`docs/probes/dx-roads.md`).
-- Quarrymen are about one hand in seven by 1900 (0.135 of all hands at work in December 1900, carters among them, in the sweep's `hands_quarry_1900`) and the clay pits 0.022 more, and the island takes some twenty units of stone a head a year, which is far too much if a unit is about a ton. Households buy shelter as raw stone, because the masons, bricklayers and carpenters who belong between the quarry and the house are designed and not yet built (`docs/rules/mines.md`, "Why quarrying takes so many hands"). The sweep's `mine_share` is not that count: it is what is left of the hands when the land's and the works' are taken out, so under the game's rules it holds the carters and the navvies too, and of its 0.215 in 1750 only 0.090 is quarries, pits and mines (`docs/rules/engel.md`, "Facts added to the sweep"). Since the pass's first stage the sweep also gives that true share, `diggings_share_Y`: 0.090 in 1750 and 0.205 in 1900.
-- A town no longer hires hands it does not have. Until 13 November a mine could: after a price jumped at a year's turn it hired two and a half to six times its town's hands, and the town's wage doubled month after month to its ceiling, up to 121 times the middle town's (`docs/probes/tr-loose-a.md`, `docs/rules/mines.md`). Since the pass's second stage (`hands.ration`, `docs/rules/hands.md`) every employer in such a town is cut by the same share to the hands there are: on the runs where the wage ran away it now reaches 1.3 to 2.1 times the middle town's, and on 24 islands no town-month has more at work than the town has people, under the landlords or the commons.
-- Six tables of sensitivity have moved every number of twelve mechanisms to three quarters and four thirds of its value (`docs/probes/sens-*.md`). A few numbers matter a great deal (the machines' ceiling and `inherit`, Engel's `y_ref`, the people's `growth_top` and `y_still`, the mines' `reach`, the works' `year_room` for how rough the century is, carting's `labor` for its first fifty years) and many do nothing at these sizes; the pass's fifth stage, being built, makes sixteen of those constants. They also found that by 1900 a change too small to matter moves an island as far as the islands differ from one another, so eight islands is a small sample and a single year's wage misleads: read twenty-year means, and a setting's two values against each other, before believing a row (`docs/probes/sens-mines.md`, `docs/rules/towns.md`). A sweep gives the twenty-year means as facts, and the scorecard reads it against the pass's twenty aims, each with its tolerance written beside it (`docs/rules/scorecard.md`), over a floor of chance measured from histories that differ by nothing else (`docs/probes/scorecard-baseline.md`). On today's eight islands nine aims of twenty are met; the loss is 43.5, about a fifth each from the first railway's date, the tools' dear years and the towns' share. There is no search.
-- No foreign trade and no government. Money grows at a fixed rate. Since the pass's fourth stage each month's issue is reckoned on all the money there is as the month begins (`money.true_total`, `docs/rules/money.md`), at 0.0175 a year, so money grows 1.764 per cent a year on every island, the rate the islands had when the port's count, taken while the month's incomes were between purses, gave 1.74 to 1.78 for a setting of 2; prices moved no further than chance. A run whose money goes below nothing stops and says so. Under the game's rules the merchants owed about half the island's money by 1900 on the build of 12 November. It is traced: the price rule marks up services, which spoil, and a town that brings its services in gets months of them at once and loses what rots; with no markup on services the debt is 1.4 per cent of the money and not 45 (`docs/probes/tr-loose-a.md`). That mend is being built.
-- Run past 1900, the island goes Malthusian, because there is no demographic transition and no technology after steel. On island 7 under the game's rules with six families and `--end-year 2050`, as run on 12 November, the people grow from 740 thousand in 1900 to 4.3 million, and what a wage buys falls from 2.65 times 1750's to two thirds of what it bought in 1750.
-
-**The port's rules.** These were the weaknesses of the model as it first stood, the port's rules, which went on 3 December 2026; the game's rules are the answer to most. As measured then, on eight islands without families (`docs/rules/README.md`, "What the port's baseline says"):
-
-- Towns do not pull people in: the share living in towns is 0.26 in 1750 and 0.24 in 1900.
-- What a wage buys rises by a third before 1800 and then stops.
-- The railway is built in a rush and stops at about 1,020 km.
-- Works stay small and many: 4,500 by 1900, and 7,000 with six families.
-- Iron and rail prices swing two and a half times as hard as grain and cloth, and farm employment zigzags with a period of two or three years.
-- The converter is found and hardly ever built, so cheap steel never arrives. No town is founded after about 1800.
-- People multiply at the growth cap in nearly every year, whatever their standard of living.
-- Quarries, pits and mines take a fifth of the land: 1,190 cells' worth by 1900, nearly as much as the farms.
-- The first model had ten things that look like bugs. The port keeps nine of them as they were; in the other, ties in a sort, it breaks them by index. Under the game's rules one of the ten, the money issued on a total taken while the month's income is between purses, was the slow growth of money described above, and the game's rules now issue on the true total; of the other nine none matters there (`docs/probes/tr-money.md`).
-
-**The picture and the interface.**
-
-- A town is drawn from the ground it keeps, one house to twelve residents, and its frontages join before they rise. Since the towns' second pass a house is told its street, the age it was raised in and the age it got a new front, and a street's houses share a family of walls, tiles and habits; a house told nothing new is the house it was, which two tests hold. Houses that go over 150 years on island 7 fell from 5,042 to 4,015. Still wrong: harbour towns draw fewer houses than their people ask for (Granness 1,119 of 1,505 in 1900), 1,132 townhouses go back to cottages over the century when a neighbour goes, the home town of 1900 at play distance is ribbons of houses among closes and not a mass, and the closes of hill towns are the lowland's green (a hill tone is in the look file, switched off) (`docs/DEVLOG.md`).
-- A quarry, pit or mine is drawn as one small pit on its cell, a stand-in. Pit heads, spoil heaps to their size, and idle or abandoned workings are not drawn yet (`docs/rules/mines.md`, "What the viewer is given"), and a canal is not drawn at all.
-- The roads and bridges are the viewer's own invention, so a road down a valley crosses its river again and again. Since 13 November a cart keeps to the road as drawn and crosses a bridge on its deck; where a bridge's ramp ends above its road the carter turns back (the viewer's README, "Carts on the roads").
-- The railways climb like railways since 12 November, and some of it is still wrong: on island 7 in 1900 four churches have the line hard against their yard, eighteen curves are tighter than a train should take (a branch that joins from the side comes round in a hook), roads drape over the banks with no bridge or crossing, and sidings are plain ribbons (`docs/DEVLOG.md`).
-- A works stands on a walled plot of its own, laid out from what it does and holds: a gate, a counting house, a store for each input, stock yards, a tip, a siding or a quay where it reaches the line or the water, and a range for each stage of its growth. A works that closes stands cold for two years and derelict to its sixth before it is cleared, by the viewer's rule, since the record keeps only the year it closed. Still wrong: in a live game a works that outgrows its plot is planned afresh and its buildings shift; in a recorded run a works of 1750 keeps clear of a railway laid a century later, so any change to the railways moves it; and nobody has judged whether small works of different kinds can now be told apart from the distance the game is played at.
-- On the new land the ground, the rivers, the lakes and the railways are drawn from the core's own land, and much is not: roads still run straight between the cells' meeting places (one that would lie under a lake or along tidewater is left out), and river banks, shores, marsh, quays and boats, towns on slopes and crags are not drawn; heights are held at three times the relief until they are in metres. Its railways have half the viaducts they had when a line passed each cell beside its middle, but on island 7 in 1900 still more viaducts, tunnels and inclines than the old island (113, 24 and 56 against 95, 18 and 28), and one branch crosses a corner of Carford's lake (the viewer's README, "The new land"; `docs/probes/dx-land-view.md`).
-- A year's scenery is still rebuilt whole, off the main thread, but since 12 November it is handed to the graphics card one mesh at a time under a budget, and a year is shown whole or skipped whole. With no window the longest frame at a year's turn fell from 460 to 480 ms to 35 to 52 in 1751, and from 350 to 470 to about 90 to 110 in 1850, where what is left is the frame the year arrives in; at the fastest speed no frame passes 100 ms where one did at nearly every year, and a year is shown about one time in two and a half (`docs/probes/dx-smooth.md`, section 12). Nobody has yet watched it in a window, and the later stages (the year's arrival off the main thread, pieces of bounded size, sending less) are designed and not built.
-- A recorded run of a game replays without its owners, so with no pennants or fences.
-
-**The code and its tests.**
-
-- The golden hashes, the port's and the game's, were taken on Windows with the MSVC toolchain. Another system's maths library may round a last digit the other way, and the tests have not been tried on one.
-- The port's golden test watches the economy and not the map. Since 13 November the game's golden test (`tests/golden_game.rs`) runs seed 7 to 1900 under the game's rules with six families, twice side by side, and holds four hashes: the economy's series, the books' series, the news, and `run.bin` with its date blanked, so a change to what the record carries for the viewer under the game's rules now fails it, and says which of the four moved. A stage meant to move the game takes the hashes again on the merged tree and says so (`docs/rules/README.md`, "The game's golden test"). A test of the record's layout itself, with a row for each works, is the first stage of the next layout designed in `docs/probes/dx-record.md`, and is not built.
-- A test whose case is one island's history under the game's rules breaks whenever a later rule changes that history, as happened four times on 13 November. Those tests now play their case with the newer rule off and say so in their comments.
+- The family game is not much fun yet. It waits while the sandbox comes first ([docs/BACKLOG.md](docs/BACKLOG.md), "The family game, parked").
+- The planet's water and ground are still being mended, and each mend moves every history played on it ([docs/designs/globe.md](docs/designs/globe.md)).
+- A road over ground steeper than a cart can climb winds in short zigzags, since nothing prices a corner ([docs/rules/courses.md](docs/rules/courses.md), "The carter's way").
+- A ferry's boat lies at its landing, and nothing is seen crossing.
+- A lake cut off from the sea is still drawn and used as fresh water.
+- Some lots by the towns of 1900 are left bare and pale.
+- There is no sound, and the political half of the game is not begun.
+- The golden hashes were taken on Windows with the MSVC toolchain. Another system's maths library may round a last digit the other way, and the tests have not been tried on one.
 
 [docs/BACKLOG.md](docs/BACKLOG.md) has the order of work, and [docs/backlog/found-along-the-way.md](docs/backlog/found-along-the-way.md) the long list these were drawn from. [PLAN.md](PLAN.md) says where it is all meant to go.
 

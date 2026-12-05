@@ -1468,7 +1468,7 @@ pub fn build_list(opts: &[SiteOption], known: &[Group], town: &str, worked: impl
     }
     let far: Vec<&SiteOption> = opts.iter().filter(mine).filter(|o| o.sums.is_err() && worked(o.method)).collect();
     if !far.is_empty() {
-        notes.push(format!("Worked elsewhere on the island, and not known at {town} yet: {}.", labels(far)));
+        notes.push(format!("Worked elsewhere in the region, and not known at {town} yet: {}.", labels(far)));
     }
     // what the family could build here if it knew the trade
     let mut unknown: Vec<Group> = opts.iter().filter(|o| o.sums.is_ok() && o.allowed.is_err()).filter_map(|o| o.group).filter(|g| !known.contains(g)).collect();
@@ -1992,7 +1992,7 @@ fn welcome(mut commands: Commands, fam: Res<FamilyView>, data: Res<Data>, live: 
                 c.spawn(text(
                     &f,
                     &format!(
-                        "{} of the family, {} in hand and land around {}. {} other great families already hold land and works across the island. {}",
+                        "{} of the family, {} in hand and land around {}. {} other great families already hold land and works across the region. {}",
                         family::capitalised(&family::number_word(living)),
                         money(me.cash),
                         me.seat_name,
@@ -2042,7 +2042,7 @@ pub fn resumed_note(back: &live::Resumed) -> Option<String> {
     let earlier = (back.passed_over > 0).then(|| format!("The last save could not be read, so this is an earlier one, from {}.", back.year));
     let rules = match (back.refused, back.drifted) {
         (0, false) => None,
-        (0, true) => Some("The island's rules have changed since this game was saved, so the years have played out a little differently.".to_string()),
+        (0, true) => Some("The rules have changed since this game was saved, so the years have played out a little differently.".to_string()),
         (n, _) => {
             let which = match (n, all) {
                 (_, 1) => "Your one order".to_string(),
@@ -2050,7 +2050,7 @@ pub fn resumed_note(back: &live::Resumed) -> Option<String> {
                 (n, all) => format!("{} of your {} orders", family::capitalised(&family::number_word(n)), family::number_word(all)),
             };
             // (the file that still holds those orders is set aside before this game is saved in its place: `Saver::write`)
-            Some(format!("The island's rules have changed since this game was saved. {which} could not be given again, so some things stand differently. The save as it was is kept."))
+            Some(format!("The rules have changed since this game was saved. {which} could not be given again, so some things stand differently. The save as it was is kept."))
         }
     };
     match (earlier, rules) {
@@ -2070,7 +2070,7 @@ pub fn begun_line(back: &live::Resumed) -> Option<String> {
     if words.is_empty() {
         return None;
     }
-    let start = if back.landfall { "Landfall" } else { "Settled island" };
+    let start = if back.landfall { "Landfall" } else { "Settled" };
     Some(std::iter::once(start.to_string()).chain(words).collect::<Vec<_>>().join(" \u{00b7} "))
 }
 
@@ -2089,7 +2089,7 @@ pub fn new_game_hint(first_year: i32, has_orders: bool) -> String {
     if has_orders {
         format!("A new game begins again in {first_year} and leaves this one saved beside it.")
     } else {
-        format!("A new game begins again in {first_year}. No order was given in this one, so it is not kept beside the new game: the same island makes it again.")
+        format!("A new game begins again in {first_year}. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.")
     }
 }
 
@@ -2173,9 +2173,9 @@ pub fn session_left_words(back: &live::Resumed, over: bool) -> String {
 /// not kept, since the same island makes it again (`saves::holds_orders`).
 pub fn begin_again_hint(seed: u64, first_year: i32, has_edits: bool) -> String {
     if has_edits {
-        format!("Begin again makes island {seed} anew in {first_year} and keeps this session beside it.")
+        format!("Begin again starts planet {seed} anew in {first_year} and keeps this session beside it.")
     } else {
-        format!("Begin again makes island {seed} anew in {first_year}. Nothing was done by hand in this session, so it is not kept beside the new one: the same island makes it again.")
+        format!("Begin again starts planet {seed} anew in {first_year}. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again.")
     }
 }
 
@@ -2546,7 +2546,7 @@ mod tests {
             list.notes,
             [
                 "No room is left on this square for: Bricklayers, Brickworks.",
-                "Worked elsewhere on the island, and not known at Ashby yet: Steam sawmill.",
+                "Worked elsewhere in the region, and not known at Ashby yet: Steam sawmill.",
                 "Works in textiles and engineering could be built here too, once the family knows the trade.",
             ]
         );

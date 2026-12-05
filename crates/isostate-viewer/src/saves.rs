@@ -753,7 +753,7 @@ pub fn set_name(folder: &Path, started: u64, name: &str) -> std::io::Result<()> 
 /// A saved game's name: the one given, or its own: a family's game is the family's, "Fairfax
 /// Family" (Lexi 107: "family saves will automatically take on the '[family] Family' naming
 /// convention unless you manually rename it"), and following the family should it be renamed;
-/// a sandbox's is its island's, "Island 7".
+/// a sandbox's is its planet's, "Planet 7".
 pub fn save_name(given: Option<&str>, family: &str, seed: u64) -> String {
     match given {
         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
@@ -1579,7 +1579,7 @@ mod tests {
     fn a_saved_game_is_named_by_when_its_game_began_and_has_its_own_name_until_given_one() {
         let dir = test_dir("names");
         assert_eq!(save_name(None, "Fairfax", 7), "Fairfax Family");
-        assert_eq!(save_name(None, "", 7), "Island 7");
+        assert_eq!(save_name(None, "", 7), "Planet 7");
         assert!(name_given(&dir, 100).is_none());
         set_name(&dir, 100, "  The long game\t ").unwrap();
         set_name(&dir, 200, "Trying rivers").unwrap();

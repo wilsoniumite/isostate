@@ -8,7 +8,7 @@
 //! The chips: "Take back the last edit" in the tray's second row, beside Run
 //! on, with a muted line under the tray's tools saying where the island would
 //! go back to and before what ("Your last edit: Melbourne's people, 19,380 to
-//! 9,690. Taking it back puts the island back to January 1791."; until Lexi 36
+//! 9,690. Taking it back puts the region back to January 1791."; until Lexi 36
 //! it began "The island goes back to", and read as being about the tool in hand); and "Take it
 //! back" on the cards that carry a hand's edit, while that edit is the last:
 //! a town's ideas card after a discovery there (town_ideas.rs) and a rule's
@@ -91,7 +91,7 @@ pub fn tray_line(s: &Standing) -> Option<String> {
     // (said as the last edit's, so that it is not read as being about the tool in hand: Lexi 36)
     let said = last.said.trim_end_matches('.');
     let said = said.strip_prefix("Ordered by hand: ").or_else(|| said.strip_prefix("By hand: ")).unwrap_or(said);
-    Some(format!("Your last edit: {said}. Taking it back puts the island back to {}.", date_of(back)))
+    Some(format!("Your last edit: {said}. Taking it back puts the region back to {}.", date_of(back)))
 }
 
 /// The edit that would be taken back, while there is one.
@@ -133,7 +133,7 @@ pub fn before_words(s: &isostate_core::Sim, edit: &Edit) -> String {
             format!("the {whose} money in {} was {}", t.map_or_else(|| "every town".to_string(), town), by(*factor))
         }
         Edit::People { town: t, factor } => format!("{}'s people were {}", town(*t), by(*factor)),
-        Edit::Harvest { town: t, factor } => format!("the rest of the year's crop {} was {}", t.map_or_else(|| "on the whole island".to_string(), |t| format!("round {}", town(t))), by(*factor)),
+        Edit::Harvest { town: t, factor } => format!("the rest of the year's crop {} was {}", t.map_or_else(|| "in the whole region".to_string(), |t| format!("round {}", town(t))), by(*factor)),
         Edit::Discover { tech, town: t } => format!("{} was found in {} by hand", idea(tech), town(*t)),
         Edit::Rule { name, value } => format!("the rule {name} was set to {}", crate::rulebook::figure(value)),
         Edit::FoundTown { cell } => match near(*cell) {
@@ -262,7 +262,7 @@ fn answered(mut undo: ResMut<Undo>, game: Res<Game>, data: Res<Data>, live: Res<
 
 /// The toast of an edit taken back.
 pub fn taken_back_words(to: &str, before: &str) -> String {
-    format!("Taken back to {to}: the island stands as it did before {before}, and runs on from there without it.")
+    format!("Taken back to {to}: the region stands as it did before {before}, and runs on from there without it.")
 }
 
 #[cfg(test)]
@@ -277,13 +277,13 @@ mod tests {
         let edit = Edit::People { town: 3, factor: 0.5 };
         s.back = Some((1790, 0));
         s.last = Some(Last { edit: edit.clone(), said: "By hand: Melbourne's people, 19,380 to 9,690".into(), before: "Melbourne's people were halved".into() });
-        assert_eq!(tray_line(&s).unwrap(), "Your last edit: Melbourne's people, 19,380 to 9,690. Taking it back puts the island back to January 1791.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: Melbourne's people, 19,380 to 9,690. Taking it back puts the region back to January 1791.");
         assert_eq!(last_edit(&s), Some(&edit));
         // five months into 1791, and an answer that ends in a full stop already
         s.back = Some((1790, 5));
         s.last.as_mut().unwrap().said = "Ordered by hand: a works (brickworks) at 31, 40, at the year's turn, in January 1792.".into();
-        assert_eq!(tray_line(&s).unwrap(), "Your last edit: a works (brickworks) at 31, 40, at the year's turn, in January 1792. Taking it back puts the island back to June 1791.");
-        assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791: the island stands as it did before Melbourne's people were halved, and runs on from there without it.");
+        assert_eq!(tray_line(&s).unwrap(), "Your last edit: a works (brickworks) at 31, 40, at the year's turn, in January 1792. Taking it back puts the region back to June 1791.");
+        assert_eq!(taken_back_words("January 1791", "Melbourne's people were halved"), "Taken back to January 1791: the region stands as it did before Melbourne's people were halved, and runs on from there without it.");
         // with no copy the edit is not offered, whatever was last said
         s.back = None;
         assert_eq!((tray_line(&s), last_edit(&s)), (None, None));

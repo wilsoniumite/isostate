@@ -19,6 +19,7 @@ mod purse_chart;
 mod boats;
 mod tree_fade;
 mod built;
+mod carried;
 mod census;
 mod carts;
 mod chart;
@@ -390,6 +391,8 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
                        paints red the bubble of a thing no game of its census built
                        (assets/census.txt, a copy of DIR/census.txt)
 
+  --carry-planets DIR  make the planets a marked version carries into DIR, print each one's
+                       file name, and stop (tools/release.py; docs/RELEASING.md)
   --version            the game's version and the commit it was built from
   --help               this";
 
@@ -1173,6 +1176,19 @@ fn main() {
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
         isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
     }
+    // a marked version carries the first game's planet beside the program, so that it does not wait
+    if let Some(dir) = carried::folder() {
+        isostate_core::globeland::set_carried_dir(dir);
+    }
+    // the release kit asks for the planets a version carries, and nothing else is done
+    match carried::asked(&command_line()).map(|dir| dir.map(|d| carried::carry(&d))) {
+        Ok(None) => {}
+        Ok(Some(Ok(()))) => std::process::exit(0),
+        Ok(Some(Err(e))) | Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    }
     // nothing on the command line: the start page, which starts the program again with what is chosen
     match start_page::asked() {
         Ok(Some(asked)) => std::process::exit(start_page::run(asked, t_start)),
@@ -1509,7 +1525,7 @@ fn main() {
             if !args.island.plain() {
                 switches += &format!(", {}", args.island.words());
             }
-            format!("Island {} with {}{}{switches}, {} by {} pixels",args.seed, families_words(args.families), if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
+            format!("Planet {} with {}{}{switches}, {} by {} pixels",args.seed, families_words(args.families), if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
         } else {
             format!("{}, {} by {} pixels", args.run, args.size.0, args.size.1)
         };
@@ -1709,9 +1725,9 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
             live::Keeping::Session => format!("kept in {}", saves::session(r.header.meta.seed, n).display()),
             live::Keeping::Nowhere => "not kept, since nobody is at it (a script or pictures)".to_string(),
         };
-        (format!("Island {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
+        (format!("Planet {} with {}, under {rules}, {land}", r.header.meta.seed, families_words(n)), kept)
     } else {
-        (format!("Island {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
+        (format!("Planet {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
     };
     let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
     let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
@@ -1771,9 +1787,9 @@ impl Begun {
 
     /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
     fn words(&self) -> String {
-        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "the settled island".to_string() }];
+        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "settled".to_string() }];
         w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
-        w.push(if self.island.plain() { "the island as it comes".into() } else { self.island.words() });
+        w.push(if self.island.plain() { "the land as it comes".into() } else { self.island.words() });
         if let Some(to) = self.to {
             w.push(format!("played to {to}"));
         }
@@ -4199,7 +4215,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--version", "--help", "--start-page", "--page-shot"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -4269,7 +4285,7 @@ mod tests {
         assert_eq!(begun(&a2, 39, 4), Some(b));
         // an island as it comes says so, and a sandbox is begun as one
         let plain = begun(&args("--new --seed 7").unwrap(), 7, 6).unwrap();
-        assert_eq!(plain.words(), "the settled island, the island as it comes");
+        assert_eq!(plain.words(), "settled, the land as it comes");
         assert_eq!(plain.command(false), "--new --sandbox --seed 7 --families 6");
     }
 

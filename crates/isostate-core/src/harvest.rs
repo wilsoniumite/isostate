@@ -226,7 +226,7 @@ fn draw(st: &mut State, C: &Content, P: &Params, rng: &mut Rng) {
 /// so the months still to be played bring in what the hand says.
 pub fn by_hand(st: &mut State, C: &Content, P: &Params, town: Option<usize>, factor: f64) -> Result<(), String> {
     if !P.harvest.enabled {
-        return Err("the island's rules have no weather, so there is no harvest to change by hand".to_string());
+        return Err("the rules have no weather, so there is no harvest to change by hand".to_string());
     }
     if st.harvest_mult.data.is_empty() {
         return Err("no year's weather has been drawn yet, so there is no harvest to change by hand".to_string());
@@ -455,7 +455,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             line,
             Some(1.0),
             format!(
-                "the last {LEAN_YEARS} harvests were each more than {} short of an ordinary year ({LEAN_Z} of the island's usual spread), and the one before them was not",
+                "the last {LEAN_YEARS} harvests were each more than {} short of an ordinary year ({LEAN_Z} of the region's usual spread), and the one before them was not",
                 fmt_pct(1.0 - line, 1)
             ),
         );
@@ -486,7 +486,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             (-limit).exp(),
             Some(1.0),
             format!(
-                "the country's harvest was {} short; it is news past {} ({} times the island's usual spread)",
+                "the country's harvest was {} short; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(short, 1),
                 fmt_pct(1.0 - (-limit).exp(), 1),
                 H.news_z
@@ -515,7 +515,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             limit.exp(),
             Some(1.0),
             format!(
-                "the country's harvest was {} above an ordinary year; it is news past {} ({} times the island's usual spread)",
+                "the country's harvest was {} above an ordinary year; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(over, 1),
                 fmt_pct(limit.exp_m1(), 1),
                 H.news_z

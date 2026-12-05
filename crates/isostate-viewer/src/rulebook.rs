@@ -69,7 +69,7 @@ fn back_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, undo: Op
     let Some((_, date)) = undo.filter(|u| u.0 == name) else { return };
     p.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_wrap: FlexWrap::Wrap, padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), ..default() }).with_children(|row| {
         chip_button(row, f, crate::take_back::CARD_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
-        row.spawn(text(f, &format!("puts the island back to {date}, before it was set by hand"), 11.5, MUTED));
+        row.spawn(text(f, &format!("puts the region back to {date}, before it was set by hand"), 11.5, MUTED));
     });
 }
 
@@ -316,7 +316,7 @@ fn rule_label(rule: &str) -> String {
 fn switch_state(e: &Entry) -> String {
     let why = match (&e.fixed, e.kind) {
         (Some(fixed), _) => fixed.clone(),
-        (None, Kind::Switch { throwable: false }) => "cannot be thrown in a running island".to_string(),
+        (None, Kind::Switch { throwable: false }) => "cannot be thrown in a running game".to_string(),
         _ => String::new(),
     };
     if why.is_empty() { figure(&e.value) } else { format!("{}: {why}", figure(&e.value)) }
@@ -416,7 +416,7 @@ pub fn dial_chips(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesP
 }
 
 /// The words over the tab.
-pub const ABOUT: &str = "The island's rules as they stand. A chip sets a number from this month on, as an edit by hand; a dot marks one that differs from the game's.";
+pub const ABOUT: &str = "The rules as they stand. A chip sets a number from this month on, as an edit by hand; a dot marks one that differs from the game's.";
 /// Before the first answer.
 pub const ASKING: &str = "Asking the simulation for its rules...";
 /// In a game that is not a sandbox (a picture asked for the tab by name).
@@ -537,7 +537,7 @@ mod tests {
         assert!(same(&serde_json::json!(1), &serde_json::json!(1.0)));
         let land = book.iter().find(|e| e.name == "land.enabled").unwrap();
         // (on under the game's rules since 19 November 2026: docs/rules/land.md, "The switch")
-        assert_eq!(switch_state(land), "on: fixed when the island is made");
+        assert_eq!(switch_state(land), "on: fixed when the game begins");
         let ration = book.iter().find(|e| e.name == "hands.ration").unwrap();
         assert_eq!(switch_state(ration), "on");
     }

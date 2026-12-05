@@ -60,7 +60,7 @@ Three kinds, told apart by colour and by line.
 | Kind | Looks | Does |
 |---|---|---|
 | A term of the game | blue, dotted line | hovering opens its tooltip |
-| A thing on the island: a town, a firm, a family, a good | brown, solid line | clicking goes to it |
+| A thing in the region: a town, a firm, a family, a good | brown, solid line | clicking goes to it |
 | Wikipedia | plum, with `↗` | clicking opens the browser |
 
 - The first mention of a glossary term in a tooltip is a link. The game finds it; nobody
@@ -97,9 +97,22 @@ Three kinds, told apart by colour and by line.
 | How much a firm can make; its machines | capacity; equipment | plant |
 | Costing most, costing least | highest price, lowest price | dearest, cheapest |
 | For each | `/mo`, `/yr`, per head | a month, a year, a head |
+| The small world a game's land is cut from; its number | planet; Planet 7 | island, seed, globe |
+| The piece of a planet a game is played on | region | island, area, piece, the land |
+| One play of a region, from 1750 on | game | island, run |
+| The two ways a game begins | Settled; Landfall | Island (for the settled start) |
 
 This table is a first list. Stella may strike any row. A changed row is changed in
 `data/words.toml`, in one place.
+
+The last four rows came with 0.3.0 (5 December 2026), when the land became a piece of a
+planet and "island" was no longer true of it. Region is the word economics has for a
+stretch of country with towns and trade in it. "The land" was the other candidate, and it
+is taken: a worker is "on the land", Land is one of the planet's settings, and land is what
+a family holds. Planet and region have entries in `data/words.toml`, so a tooltip links
+them. The words changed are the ones a player reads: labels, tooltips, cards, the news and
+the game's lines in the terminal. Names in the code, the options (`--island`, `--seed`),
+the files of a save and the notes file's `island:` line are as they were.
 
 ## Words kept out of labels and tooltips
 

@@ -116,7 +116,7 @@ pub fn tell_with(sim: &Sim, thing: Thing, learnt: Option<&Learnt>) -> Result<Tol
     // IDEAS-PLATE (island_ideas.rs): the island's ideas are a timeline, not rows
     if thing == Thing::Ideas {
         let i = crate::island_ideas::island_ideas(sim, learnt);
-        return Ok(Told { title: "The island's ideas".to_string(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: None, timeline: Some(i) });
+        return Ok(Told { title: "The region's ideas".to_string(), as_of: as_of(sim), groups: Vec::new(), ideas: None, making: None, timeline: Some(i) });
     }
     let (title, groups) = match thing {
         Thing::Town(t) => town(sim, t)?,
@@ -217,7 +217,7 @@ fn family_name(sim: &Sim, k: usize) -> String {
 fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if t >= st.town_name.len() || t >= st.T_max {
-        return Err(format!("There is no town numbered {t}: the island has had {}.", st.town_name.len()));
+        return Err(format!("There is no town numbered {t}: the region has had {}.", st.town_name.len()));
     }
     if !st.town_active[t] {
         return Err(format!("{} is no longer a market town.", st.town_name[t]));
@@ -233,7 +233,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     // state (docs/rules/state.md, "The university"): the island's seat, and its university
     let u = &st.purse.uni;
     if u.seat == Some(t) {
-        g.row("the island's seat", format!("since {}", u.seat_year));
+        g.row("the region's seat", format!("since {}", u.seat_year));
     }
     if let Some(v) = u.unis.iter().rev().find(|v| v.town == t) {
         let said = match v.closed {
@@ -257,7 +257,7 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
     if P.harvest.enabled && st.harvest_town_now.len() > t {
         let mut g = Group::new("This year's weather");
         g.row("the harvest on its farms", format!("{} of an average year", pct(st.harvest_town_now[t])));
-        g.row("the island's harvest", format!("{} of an average year", pct(st.harvest_now)));
+        g.row("the region's harvest", format!("{} of an average year", pct(st.harvest_now)));
         if let Some(&last) = st.harvest_town.get(t) {
             g.row("its harvest last year", format!("{} of an average year", pct(last)));
         }
@@ -335,7 +335,7 @@ fn trade(sim: &Sim, t: usize) -> Option<Group> {
 fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C) = (&sim.st, &sim.content);
     if f >= st.F_count {
-        return Err(format!("There is no works numbered {f}: {} have stood on the island.", st.F_count));
+        return Err(format!("There is no works numbered {f}: {} have stood in the region.", st.F_count));
     }
     if !st.f_alive[f] {
         return Err(format!("{} closed in {}.", st.f_name[f], st.f_died[f]));
@@ -436,7 +436,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     let (W, N) = (st.world.W, st.N);
     if c >= N {
-        return Err(format!("There is no square numbered {c}: the island's map has {N}."));
+        return Err(format!("There is no square numbered {c}: the region's map has {N}."));
     }
     let (x, y) = (c % W, c / W);
     if !st.world.land[c] {
@@ -567,19 +567,19 @@ fn island(sim: &Sim) -> (String, Vec<Group>) {
     groups.push(g);
 
     let mut g = Group::new("Money");
-    g.row("the island's money", whole(econ::money_total(st)));
+    g.row("the region's money", whole(econ::money_total(st)));
     g.row(format!("issued since {}", sim.content.start_year), whole(st.issued));
     g.row(format!("at the start, {}", sim.content.start_year), whole(st.money_start));
     groups.push(g);
 
     if P.harvest.enabled && !st.harvest_mult.data.is_empty() {
         let mut g = Group::new("This year's weather");
-        g.row("the island's harvest", format!("{} of an average year", pct(st.harvest_now)));
+        g.row("the region's harvest", format!("{} of an average year", pct(st.harvest_now)));
         groups.push(g);
     }
 
     groups.push(by_hand(sim));
-    ("The island".to_string(), groups)
+    ("The region".to_string(), groups)
 }
 
 /// What the hand has done to the island (`State::by_hand`, the ledger of
@@ -602,7 +602,7 @@ fn by_hand(sim: &Sim) -> Group {
     g.row("money made by hand", if signed(hand.money) == "0" {
         NONE_ON_BALANCE.to_string()
     } else if total > 0.0 {
-        format!("{}, {} of the island's money", signed(hand.money), pct(hand.money.abs() / total))
+        format!("{}, {} of the region's money", signed(hand.money), pct(hand.money.abs() / total))
     } else {
         signed(hand.money)
     });
@@ -780,7 +780,7 @@ fn capital(s: &str) -> String {
 pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas, String> {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if t >= st.town_name.len() || t >= st.T_max {
-        return Err(format!("There is no town numbered {t}: the island has had {}.", st.town_name.len()));
+        return Err(format!("There is no town numbered {t}: the region has had {}.", st.town_name.len()));
     }
     if !st.town_active[t] {
         return Err(format!("{} is no longer a market town.", st.town_name[t]));
@@ -798,7 +798,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
                 } else if ev.title.ends_with("pinned to") {
                     "by a pin, in the year it was pinned to"
                 } else {
-                    "by a draw, on what the island had made"
+                    "by a draw, on what the region had made"
                 });
             }
         }
@@ -824,7 +824,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             }
             let (here_n, all_n) = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_method[f] == k).fold((0, 0), |(h, a), f| (h + (st.f_town[f] == t) as usize, a + 1));
             let stand = if here_n == 1 { "1 stands".to_string() } else { format!("{here_n} stand") };
-            format!("It opens {what}: {stand} here now, of {all_n} on the island.")
+            format!("It opens {what}: {stand} here now, of {all_n} in the region.")
         };
         let found_here = st.tech_town[k] == t as i64 && st.tech_year[k] >= 0;
         let idea = if share > KNOWS {
@@ -837,11 +837,11 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             let how = if C.tech_known[k] && founded <= start {
                 format!("known before {start}")
             } else if found_here {
-                format!("found here in {}, {}", st.tech_year[k], found_by[k].unwrap_or("by a draw, on what the island had made"))
+                format!("found here in {}, {}", st.tech_year[k], found_by[k].unwrap_or("by a draw, on what the region had made"))
             } else if founded >= start && year.is_some_and(|y| y <= founded) {
                 format!("brought by those who founded the town in {founded}, from the town it grew out of")
             } else {
-                "learnt from the other towns along the island's trade".to_string()
+                "learnt from the other towns along the region's trade".to_string()
             };
             let head = if C.tech_known[k] && founded <= start {
                 format!("known here since before {start}")
@@ -866,12 +866,12 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
             }
             let where_ = match who.len() {
                 0 => "no town holds a fiftieth of it now".to_string(),
-                1 => format!("1 of the island's {} towns knows it: {}", active.len(), most[0]),
-                n => format!("{n} of the island's {} towns know it: {}", active.len(), and_list(&most)),
+                1 => format!("1 of the region's {} towns knows it: {}", active.len(), most[0]),
+                n => format!("{n} of the region's {} towns know it: {}", active.len(), and_list(&most)),
             };
             let reached = if share >= 0.005 { format!(" ({} of the town knows it so far)", pct(share)) } else { String::new() };
             let said = format!(
-                "{}: {found}, and {where_}. It has not reached here yet{reached}: it comes along the island's trade as any idea does, and cannot be found here by hand, since it has been found already. {}",
+                "{}: {found}, and {where_}. It has not reached here yet{reached}: it comes along the region's trade as any idea does, and cannot be found here by hand, since it has been found already. {}",
                 C.tech_label[k],
                 opens(false)
             );
@@ -928,8 +928,8 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
         let place = if on.is_empty() { ", though later machines have taken every place it was used in".to_string() } else { format!(", {}", on.join(" and ")) };
         let what = format!("Machines that take over tasks of the {class} kind{place}.");
         let idea = if found >= 0 {
-            let said = format!("{label}: found on the island in {found}, by the island as a whole, since a use of the tasks rule is not known town by town. {what} How much of the work machines do is on the Markets panel's Work half.");
-            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Here, year: Some(found), how: "found by the island as a whole".to_string(), share: 1.0, towns: active.len(), said, discover: false }
+            let said = format!("{label}: found in the region in {found}, by the region as a whole, since a use of the tasks rule is not known town by town. {what} How much of the work machines do is on the Markets panel's Work half.");
+            TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Here, year: Some(found), how: "found by the region as a whole".to_string(), share: 1.0, towns: active.len(), said, discover: false }
         } else {
             let goods: Vec<String> = us
                 .discover
@@ -953,7 +953,7 @@ pub fn town_ideas(sim: &Sim, t: usize, learnt: Option<&Learnt>) -> Result<Ideas,
                 waits.push(format!("the switch tasks.{s}, which is off, so that it is never found"));
             }
             let said = format!(
-                "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the island as a whole, so it cannot be found by hand in one town.",
+                "{label}: found nowhere yet. It waits on {}; then it is found at the next year's turn, with no draw. {what} A use of the tasks rule is found by the region as a whole, so it cannot be found by hand in one town.",
                 if waits.is_empty() { "nothing more".to_string() } else { waits.join("; ") }
             );
             TownIdea { name: us.name.clone(), label, kind: "use", stands: Stands::Nowhere, year: None, how: "not yet found".to_string(), share: 0.0, towns: 0, said, discover: false }
@@ -1008,7 +1008,7 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
     if !goods.is_empty() {
         waits.push(and_list(&goods));
     }
-    let mut out = if waits.is_empty() { "Nothing is asked of the island for it: the island never finds it by itself.".to_string() } else { format!("It waits on {}.", waits.join("; ")) };
+    let mut out = if waits.is_empty() { "Nothing is asked of the region for it: the region never finds it by itself.".to_string() } else { format!("It waits on {}.", waits.join("; ")) };
     if !req.is_empty() && sought && now >= after {
         let p = req.iter().map(|&g| st.cumprod[g] / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
         let p4 = p.powf(4.0);

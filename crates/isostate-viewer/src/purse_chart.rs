@@ -88,6 +88,6 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
         let lines: Vec<(&[f32], [u8; 3])> = vec![(&pu.rate[..], c_rate), (&pu.schools[..], c_school), (&pu.pensions[..], c_pens)];
         let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: pu.mark, years: pu.rate.len(), first_year: FROM, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
-        col.spawn(text(f, "Schools and pensions over the island's income, and the rate on pay that pays for them, set each year so that the treasury keeps two months of its spending (docs/rules/state.md).", 12.5, MUTED));
+        col.spawn(text(f, "Schools and pensions over the region's income, and the rate on pay that pays for them, set each year so that the treasury keeps two months of its spending (docs/rules/state.md).", 12.5, MUTED));
     });
 }

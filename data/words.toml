@@ -261,7 +261,7 @@ wiki = ["Market town"]
 
 [term.population]
 name = "Population"
-says = "The people living on the island. The people of 1750 are shared among the first towns by the farmland round each."
+says = "The people living in the region. The people of 1750 are shared among the first towns by the farmland round each."
 see = ["market_town", "farmland"]
 wiki = ["Population density"]
 
@@ -280,14 +280,14 @@ wiki = ["Technology"]
 
 [term.settler]
 name = "Settler"
-says = "A person who comes to the island by ship to live. Ships bring settlers to a port while its income per head is above abroad."
+says = "A person who comes to the region by ship to live. Ships bring settlers to a port while its income per head is above abroad."
 also = ["settlers"]
 see = ["abroad"]
 wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries over the sea, ahead of the island in technology. A port learns technology from abroad as from a town across the water."
+says = "The countries over the sea, ahead of the region in technology. A port learns technology from abroad as from a town across the water."
 see = ["settler", "technology"]
 wiki = ["Technology transfer"]
 
@@ -299,6 +299,19 @@ see = ["technology", "firm"]
 
 [term.frontier]
 name = "Frontier"
-says = "The wild land at the edge of a piece of a globe. No town, farm, road or firm is built on the frontier. Rivers cross the frontier, and trade with the world goes by sea."
-see = ["wild_land", "abroad"]
+says = "The wild land at the edge of the region. No town, farm, road or firm is built on the frontier. Rivers cross the frontier, and trade with the world goes by sea."
+see = ["region", "wild_land", "abroad"]
 wiki = ["Frontier"]
+
+[term.region]
+name = "Region"
+says = "The piece of a planet a game is played on, 168 km by 240 km. The edge of the region is the frontier."
+also = ["regions"]
+see = ["planet", "frontier"]
+wiki = ["Region"]
+
+[term.planet]
+name = "Planet"
+says = "The small world a region is cut from. Its number makes its plates, climate, rock and rivers. The same number makes the same planet every time."
+also = ["planets"]
+see = ["region"]

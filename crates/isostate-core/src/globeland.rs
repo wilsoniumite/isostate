@@ -568,6 +568,7 @@ pub const GATE_AREAS: [(u64, &str, &str); 8] = [
 // ------------------------------------------------------------------ the cache
 
 static CACHE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+static CARRIED_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 static MAKING: Mutex<()> = Mutex::new(());
 
 /// Where made planets' areas are kept: the folder set by `set_cache_dir` (the
@@ -601,6 +602,31 @@ pub fn set_cache_dir(dir: PathBuf) {
     }
 }
 
+/// Look in `dir` too for a planet's area before one is made: the folder of
+/// planets a release carries beside the program (docs/RELEASING.md), so that
+/// the first game does not wait a minute for its planet. A carried planet is
+/// read where it lies and never written, pruned or marked played, and it is
+/// used only when its file's name is the one `cache_path` gives: the same
+/// format, version, number and settings. One made by another version is not
+/// found, and the planet is made and kept as ever.
+pub fn set_carried_dir(dir: PathBuf) {
+    if let Ok(mut d) = CARRIED_DIR.lock() {
+        *d = Some(dir);
+    }
+}
+
+/// The carried planet for a kept planet's file, if a release carries it: the
+/// file of the same name in the carried folder.
+fn carried(planet: &Path, dir: Option<&Path>) -> Option<PathBuf> {
+    let p = dir?.join(planet.file_name()?);
+    p.is_file().then_some(p)
+}
+
+fn carried_for(planet: &Path) -> Option<PathBuf> {
+    let dir = CARRIED_DIR.lock().ok().and_then(|d| d.clone());
+    carried(planet, dir.as_deref())
+}
+
 fn fnv(bytes: &[u8], mut h: u64) -> u64 {
     for &b in bytes {
         h ^= b as u64;
@@ -619,9 +645,10 @@ pub fn cache_path(seed: u64, g: &GlobeParams) -> Result<PathBuf, String> {
     Ok(cache_dir().join(format!("planet-{seed}-{:016x}.bin", fnv(key.as_bytes(), FNV0))))
 }
 
-/// Whether the area for this island and these knobs is kept on disk already.
+/// Whether the area for this island and these knobs is kept on disk already,
+/// or carried by the release.
 pub fn cached(seed: u64, g: &GlobeParams) -> bool {
-    cache_path(seed, g).is_ok_and(|p| p.is_file())
+    cache_path(seed, g).is_ok_and(|p| p.is_file() || carried_for(&p).is_some())
 }
 
 /// What a command says before it plays pieces of a globe whose planets are not
@@ -641,7 +668,8 @@ pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
 }
 
 /// The area for island `seed` under the knobs `g`: read from disk where it is
-/// kept, else made (about a minute on all threads) and kept.
+/// kept, else read from the release's carried planets, else made (about a
+/// minute on all threads) and kept.
 pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     let path = cache_path(seed, g)?;
     let pruned = CACHE_DIR.lock().ok().is_some_and(|d| d.is_some());
@@ -649,6 +677,10 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
         if pruned {
             played(&path);
         }
+        return Ok(a);
+    }
+    // a carried planet that cannot be read (cut short, its checksum wrong) is passed over
+    if let Some(a) = carried_for(&path).and_then(|p| read(&p)) {
         return Ok(a);
     }
     // one planet made at a time in a program: a second ask waits, and reads what the first kept
@@ -2079,6 +2111,25 @@ mod tests {
         std::fs::write(&two, b"kept").unwrap();
         assert!(Turn::take(&two).0.is_none());
         drop(other);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A carried planet is found by its kept file's own name and no other:
+    /// one made under another version, format or setting has another name,
+    /// and is not found.
+    #[test]
+    fn a_carried_planet_is_found_by_its_name() {
+        let dir = std::env::temp_dir().join(format!("isostate-carried-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (kept, carry) = (dir.join("kept"), dir.join("carried"));
+        std::fs::create_dir_all(&carry).unwrap();
+        std::fs::write(carry.join("planet-7-00000000000000aa.bin"), b"carried").unwrap();
+        assert_eq!(carried(&kept.join("planet-7-00000000000000aa.bin"), Some(&carry)), Some(carry.join("planet-7-00000000000000aa.bin")));
+        assert_eq!(carried(&kept.join("planet-7-00000000000000ab.bin"), Some(&carry)), None, "a planet of another key was taken for this one");
+        assert_eq!(carried(&kept.join("planet-8-00000000000000aa.bin"), Some(&carry)), None);
+        assert_eq!(carried(&kept.join("planet-7-00000000000000aa.bin"), None), None);
+        // and what is carried is no planet until it reads as one
+        assert!(read(&carry.join("planet-7-00000000000000aa.bin")).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

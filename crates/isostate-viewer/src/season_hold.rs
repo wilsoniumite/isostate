@@ -60,7 +60,7 @@ pub fn row(p: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                     b.spawn(text(f, label, 13.0, INK));
                 });
             }
-            chips.spawn(text(f, "held, a slider above the timeline sets the island's season", 12.5, MUTED));
+            chips.spawn(text(f, "held, a slider above the timeline sets the region's season", 12.5, MUTED));
         });
     });
 }

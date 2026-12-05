@@ -202,7 +202,7 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
         }
         match k {
             Key::Character(c) => {
-                // (a saved game's name may have figures and a few marks in it too: "Island 7, rivers")
+                // (a saved game's name may have figures and a few marks in it too: "Planet 7, rivers")
                 let save = naming.target == Some(Target::Save);
                 let longest = if save { crate::saves::NAME_LONGEST } else { isostate_core::edits::NAME_LONGEST };
                 for ch in c.chars().filter(|ch| ch.is_alphabetic() || matches!(ch, ' ' | '-' | '\'' | '.') || (save && (ch.is_alphanumeric() || ",&!?()".contains(*ch)))) {
@@ -271,7 +271,7 @@ impl FormerNames {
 }
 
 /// The saved game's name as the player gave it, if they did (`saves::name_given`), read once the
-/// game is there; None for its own name ("Fairfax Family", "Island 7": `saves::save_name`).
+/// game is there; None for its own name ("Fairfax Family", "Planet 7": `saves::save_name`).
 #[derive(Resource, Default)]
 pub struct SaveName {
     pub given: Option<String>,
@@ -399,7 +399,7 @@ fn draw(
             format!("Rename the {} family", fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or("", |r| r.rep.surname.as_str())),
             "Enter gives them the name; Escape leaves it as it is.",
         ),
-        Target::Ordered => ("Name the new town".to_string(), "Enter gives it the name; Escape lets the island name it."),
+        Target::Ordered => ("Name the new town".to_string(), "Enter gives it the name; Escape lets the game name it."),
         Target::Save => ("Rename the game".to_string(), "Enter gives it the name; Escape leaves it as it is."),
         Target::Crest => ("Choose your family's crest".to_string(), ""),
     };
@@ -408,7 +408,7 @@ fn draw(
     let (head, said) = match (naming.first, target) {
         (true, Target::Family(f)) => {
             let surname = fam.as_ref().and_then(|v| v.families.iter().find(|r| r.rep.index == f)).map_or(String::new(), |r| r.rep.surname.clone());
-            ("Name your family".to_string(), format!("The island calls them the {surname} family. Type a name and press Enter, or Escape to keep it. They bear {bear}: click a crest for another."))
+            ("Name your family".to_string(), format!("The game calls them the {surname} family. Type a name and press Enter, or Escape to keep it. They bear {bear}: click a crest for another."))
         }
         (_, Target::Crest) => (head, format!("They bear {bear}. Click another for them to bear; Escape leaves it as it is.")),
         _ => (head, said.to_string()),

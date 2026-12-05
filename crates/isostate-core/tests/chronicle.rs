@@ -580,8 +580,8 @@ fn every_town_has_its_milestones() {
     assert_eq!(titles, ["Ashby passes 25,000 people", "Norford passes 10,000 people", "Kelgate passes 10,000 people"]);
     // the port's weight for the first town past 25,000: 0.55 + 0.05
     assert!(events[0].text.contains("first town in the country") && (events[0].weight - 0.6).abs() < 1e-12);
-    assert_eq!(events[1].text, "Norford is the second town on the island with more than 10,000 inhabitants, after Ashby.");
-    assert_eq!(events[2].text, "Kelgate is the third town on the island with more than 10,000 inhabitants, after Ashby and Norford (1790).");
+    assert_eq!(events[1].text, "Norford is the second town in the region with more than 10,000 inhabitants, after Ashby.");
+    assert_eq!(events[2].text, "Kelgate is the third town in the region with more than 10,000 inhabitants, after Ashby and Norford (1790).");
     assert!(events[1].weight < 0.6 && events[2].town == Some(1) && events[2].cell == Some(20));
     assert!(events.iter().all(|e| e.why.as_ref().is_some_and(|w| w.value >= w.threshold)));
     // past the tenth the place is a figure, with the ending it takes in English
@@ -599,7 +599,7 @@ fn every_town_has_its_milestones() {
     let places: Vec<&str> = events.iter().map(|e| e.text.split(' ').nth(3).unwrap()).collect();
     assert_eq!(places, ["21st", "22nd", "23rd"]);
     // and in the whole game the first town past a size is not the only one told
-    assert!(whole_game().events.iter().any(|e| e.kind == "milestone" && e.text.contains("second town on the island")));
+    assert!(whole_game().events.iter().any(|e| e.kind == "milestone" && e.text.contains("second town in the region")));
 }
 
 #[test]
@@ -765,7 +765,7 @@ fn towns_and_districts_have_stories() {
     // fault 1: "Kelside overtakes Melbourne as the island's first town" was once
     // told of a town in fourth place, as if it were second)
     let mut places = 0;
-    for e in stories.iter().filter(|e| e.title.ends_with("the island's first town") || e.title.ends_with("the island's second town")) {
+    for e in stories.iter().filter(|e| e.title.ends_with("the region's first town") || e.title.ends_with("the region's second town")) {
         let k = (e.year.floor() as i64 - 1750) as usize;
         let pop = &r.state.chron.pop[k];
         let mut order: Vec<usize> = (0..pop.len()).filter(|&t| pop[t] > 0.0).collect();
@@ -774,13 +774,13 @@ fn towns_and_districts_have_stories() {
         let t = e.town.unwrap();
         assert_eq!(order[place], t, "{} in {}", e.title, e.year.floor());
         if let Some(rest) = e.title.split(" overtakes ").nth(1) {
-            let other = rest.split(" as the island's").next().unwrap();
+            let other = rest.split(" as the region's").next().unwrap();
             let o = r.state.town_name.iter().position(|n| n == other).expect("a town of that name");
             assert!(pop[o] < pop[t], "{}: {} has {} to {}", e.title, other, pop[o], pop[t]);
             // and if it is not just below, the story says where it now stands
             // (Melbourne was fourth in 1754 and 1858, and the reader took it as second)
             let rank = order.iter().position(|&x| x == o).unwrap();
-            assert!(rank == place + 1 || e.text.contains(&format!("{other} is now the island's ")), "{} in {}: {other} is {}th, unsaid", e.title, e.year.floor(), rank + 1);
+            assert!(rank == place + 1 || e.text.contains(&format!("{other} is now the region's ")), "{} in {}: {other} is {}th, unsaid", e.title, e.year.floor(), rank + 1);
         }
         places += 1;
     }

@@ -202,7 +202,7 @@ pub fn landed(st: &mut State, C: &Content, sea: &Sea, year: i64, events: &mut Ve
             "discovery",
             0.9,
             format!("{label} comes by sea to {town}"),
-            format!("{label} was known abroad from {}, and word of it has come by sea to {town}: masters and men who have seen it worked, books and letters, a machine or two. Enough is known here now to try it, and it spreads from {town} along the island's trade as any idea does.", idea_year(C, t).unwrap_or(year)),
+            format!("{label} was known abroad from {}, and word of it has come by sea to {town}: masters and men who have seen it worked, books and letters, a machine or two. Enough is known here now to try it, and it spreads from {town} along the region's trade as any idea does.", idea_year(C, t).unwrap_or(year)),
         );
         ev.town = Some(i);
         ev.cell = Some(st.town_node[i]);

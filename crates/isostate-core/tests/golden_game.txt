@@ -416,10 +416,13 @@
 # them move with them; and the floor of a lake that was a pocket of the
 # planet's sea is a shelf from its own shore (globeland::lake_shelf), which
 # moves the land's heights by such lakes
+# Taken: the news says region where it said island (the words of 0.3.0), on
+# the tree that has 0.3.0's look merged in: the news of both eras and the
+# later era's run.bin move; the economy and the books are the look's
 1750-1900 economy  0xba9fad42ac3a7ebc
 1750-1900 books    0xaf4b5a3de9c0b488
-1750-1900 news     0x1a5d6d9e36006557
+1750-1900 news     0xd495df2190f89fb2
 1901-2050 economy  0xf3b5e722be26e85a
 1901-2050 books    0xe185501e02c74a65
-1901-2050 news     0x7bc2c6feda425470
-1901-2050 run.bin  0xc717c69f400caa63
+1901-2050 news     0xab280fd900373800
+1901-2050 run.bin  0x6644cc4d97e68d16

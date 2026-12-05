@@ -53,7 +53,7 @@ pub fn hint(kind: usize, size: usize, lay: bool) -> String {
         (Ground::Timber, true) => format!("Press or drag on the map: trees are planted under the brush, {wide} across, wherever woods may stand. The woods are cut and grow by their own rule. The right button takes them away; with Shift held the map moves instead."),
         (Ground::Timber, false) => format!("Press or drag on the map: the trees under the brush, {wide} across, are taken away, and no timber comes of them."),
         (_, true) => format!(
-            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the island's own best. No pit is opened by it: the island finds it at the year's review, and works it if that pays. The right button takes it away; with Shift held the map moves instead.",
+            "Press or drag on the map: {} is laid down under the brush, {wide} across, as rich as the region's own best. No pit is opened by it: the region finds it at the year's review, and works it if that pays. The right button takes it away; with Shift held the map moves instead.",
             g.label()
         ),
         (_, false) => format!(
@@ -71,7 +71,7 @@ pub fn before_words(kind: Ground, lay: bool, squares: &[usize], at: &dyn Fn(usiz
             Some(t) => format!("round {}, in {t}'s district", at(c)),
             None => format!("round {}", at(c)),
         },
-        None => "on the island".to_string(),
+        None => "in the region".to_string(),
     };
     match (kind, lay) {
         (Ground::Timber, true) => format!("trees were planted {place}"),
