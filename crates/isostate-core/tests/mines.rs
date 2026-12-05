@@ -118,7 +118,7 @@ fn under_the_commons_a_fund_in_debt_levies_nobody() {
         P.works.spread_first = false;
         P.works.keep_order = false;
         P.tree = Default::default();
-        isostate_core::params::old_land(&mut P);
+        isostate_core::params::test_old_island(&mut P);
         let mut s = sim::start(&P, default_content());
         let money = s.st.money_start;
         let (mut months, mut deepest) = (0, 0.0f64);
@@ -427,11 +427,11 @@ fn a_working_left_idle_is_abandoned_and_one_at_work_is_not() {
 
 #[test]
 fn works_beside_a_pit_head_do_not_end_it_and_a_town_goes_round() {
-    // (held back on the island maker's island 3, `globe=0`, at stage 5c2 of the globe: the case is
+    // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
     // two workings of fifty hands each in that island's third year. Planet 3 had them until the
     // water's second pass moved its history, and then had one.)
     let mut P = params(3, 0, 1752);
-    isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+    isostate_core::params::test_island_land(&mut P);
     let mut s = sim::start(&P, default_content());
     while s.year < s.end_year {
         sim::run_year(&mut s).unwrap();

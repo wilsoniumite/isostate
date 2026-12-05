@@ -5,7 +5,7 @@
 //!
 //!     cargo run --profile work -p isostate-core --example globe_water -- SEEDS [NAME=VALUE,...] [--list]
 //!
-//! SEEDS is `3` or `1-8`; the settings are the island's, said after `globe=1`.
+//! SEEDS is `3` or `1-8`; the settings are the island's.
 //! Each planet is read from where it is kept (`globeland::cache_dir`), or made
 //! and kept (a minute). With `--list` every pool and every river's end is named.
 //!
@@ -97,7 +97,7 @@ fn main() {
     for seed in seeds {
         let mut P = default_params();
         P.seed = seed;
-        Island::parse(&format!("globe=1,{words}")).and_then(|i| i.set(&mut P)).unwrap();
+        Island::parse(&words).and_then(|i| i.set(&mut P)).unwrap();
         let area = globeland::area(seed, &P.land.globe).unwrap();
         let w = globeland::build(&area, seed, P.W, P.H, P.n_towns, &P.land);
         let lf = w.landform.as_deref().unwrap();

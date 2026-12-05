@@ -27,7 +27,7 @@
 //! most, and the same of the island's field.
 #![allow(non_snake_case)]
 use isostate_core::globeland;
-use isostate_core::params::{default_params, island_params};
+use isostate_core::params::{default_params, test_island};
 use isostate_core::world::{HILLS, MOUNTAINS, World};
 
 fn seeds(s: &str) -> Vec<u64> {
@@ -61,7 +61,7 @@ fn main() {
     let list = seeds(a.first().map_or("1-8", String::as_str));
     let (island, coal) = (a.iter().any(|s| s == "--island"), a.iter().any(|s| s == "--coal"));
     if island {
-        let I = island_params();
+        let I = test_island();
         let mut sum = 0.0;
         for &seed in &list {
             let w = isostate_core::landcells::generate_land(seed, I.W, I.H, I.n_towns, &I.land);

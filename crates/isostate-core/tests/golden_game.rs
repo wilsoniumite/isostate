@@ -9,19 +9,13 @@
 //! The land as it comes is a piece of a globe (stage 5c2 of the globe,
 //! docs/designs/globe.md): seed 7 is the played area of planet 7, read from the
 //! folder of kept planets (`ISOSTATE_GLOBE_CACHE`, else the machine's temporary
-//! folder) and made there, in about a minute, when it is not kept. The island
-//! maker's island, switched off and not cut (`--island globe=0`), has the same
-//! two starts held in `golden_island.txt` and `golden_island_landfall.txt`: two
-//! more tests of this program, ignored unless asked for:
-//!
-//! ```text
-//! cargo test -p isostate-core --test golden_game -- --ignored
-//! ```
-//!
-//! They are the ruler for "with the globe off the game is as it was". The gate
-//! does not run them and anchors only the two files of the land as it comes, so
-//! a rule that moves the game leaves them behind until they are taken again
-//! (`ISOSTATE_GOLDEN_WRITE="why" ... -- --nocapture --include-ignored`).
+//! folder) and made there, in about a minute, when it is not kept. It is the
+//! game's one land since 0.3.0. (Until then the island maker's island had the
+//! same two starts held in `golden_island.txt` and `golden_island_landfall.txt`,
+//! two ignored tests here: the ruler for "with the globe off the game is as it
+//! was", which nothing asks any more. The island maker now makes the tests'
+//! frozen island alone, `params::test_island()`, and `tests/test_island.rs`
+//! holds that land to the bit, in seconds, without holding an economy.)
 //!
 //! `golden.rs` holds the port and cannot see the game: under `default_params()`
 //! nearly every hook of the game's rules returns on its first line. This test
@@ -122,10 +116,6 @@ struct Start {
     /// The folder of `ISOSTATE_GOLDEN_DUMP` the run to 1900 is written to; the
     /// run to 2050's is the same with `-2050`.
     dump: &'static str,
-    /// On the island maker's island (`--island globe=0`,
-    /// `params::island_params()`) and not on the land as it comes, which
-    /// since stage 5c2 of the globe is a piece of planet 7.
-    island: bool,
 }
 
 /// The settled island: six towns and 135,000 people, the start every game had
@@ -136,7 +126,6 @@ const SETTLED: Start = Start {
     stored: include_str!("golden_game.txt"),
     what: "seed 7 under default_params() with six families",
     dump: "game6",
-    island: false,
 };
 
 /// Landfall: one town of 5,000 in a corner, with births that answer to free
@@ -147,29 +136,6 @@ const LANDFALL: Start = Start {
     stored: include_str!("golden_landfall.txt"),
     what: "seed 7 at landfall (--start landfall) under default_params() with six families",
     dump: "landfall6",
-    island: false,
-};
-
-/// The settled start on the island maker's island: the land every game had
-/// until stage 5c2 of the globe, switched off and not cut (`--island globe=0`),
-/// held to the byte while it can still be played.
-const ISLAND: Start = Start {
-    word: "settled",
-    file: "golden_island.txt",
-    stored: include_str!("golden_island.txt"),
-    what: "seed 7 on the island maker's island (--island globe=0) with six families",
-    dump: "island6",
-    island: true,
-};
-
-/// Landfall on the island maker's island.
-const ISLAND_LANDFALL: Start = Start {
-    word: "landfall",
-    file: "golden_island_landfall.txt",
-    stored: include_str!("golden_island_landfall.txt"),
-    what: "seed 7 at landfall (--start landfall) on the island maker's island (--island globe=0) with six families",
-    dump: "island-landfall6",
-    island: true,
 };
 
 /// The last year of the first era, and the end of the second.
@@ -384,7 +350,7 @@ fn run_bin(r: &RunResult) -> Vec<u8> {
 /// to 2050.
 #[allow(non_snake_case)]
 fn run(start: &Start, to_2050: bool) -> RunResult {
-    let mut P = if start.island { isostate_core::params::island_params() } else { default_params() };
+    let mut P = default_params();
     landfall::set_start(&mut P, start.word).expect("the start is one of the two");
     P.seed = 7;
     P.n_families = 6;
@@ -513,25 +479,6 @@ fn seed_7_under_the_games_rules_is_unchanged() {
 #[test]
 fn landfall_seed_7_under_the_games_rules_is_unchanged() {
     check(&LANDFALL);
-}
-
-/// The island maker's island, the settled start: the land of every game until
-/// stage 5c2 of the globe. Asked for by name (`-- --ignored`), not run with the
-/// rest: the island maker is switched off, and the gate anchors two files, not
-/// four. It is the ruler for "with the globe off the game is as it was": run it
-/// before and after a change to the land, and take its hashes again
-/// (`ISOSTATE_GOLDEN_WRITE` with `--include-ignored`) when a rule moves them.
-#[test]
-#[ignore]
-fn seed_7_on_the_island_makers_island_is_unchanged() {
-    check(&ISLAND);
-}
-
-/// Landfall on the island maker's island (asked for by name, as above).
-#[test]
-#[ignore]
-fn landfall_seed_7_on_the_island_makers_island_is_unchanged() {
-    check(&ISLAND_LANDFALL);
 }
 
 /// The three runs of a start, checked against each other and then against the

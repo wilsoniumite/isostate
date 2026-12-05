@@ -104,7 +104,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
-                    isostate_core::params::island_land(&mut P);
+                    isostate_core::params::test_island_land(&mut P);
                     P.courses.enabled = on;
                     sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
@@ -367,12 +367,12 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
 /// the case is played on to 1955 (since the two moves met, 4 December 2026).
 #[test]
 fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
-    // (held back on the island maker's island 5, `globe=0`, at stage 5c2 of the globe: the case is
+    // (held back on the island maker's island 5, the tests' frozen island, at stage 5c2 of the globe: the case is
     // one history's year. Planet 5, poorer ground, finds the motor vehicle in 2042 and never lays
     // a trunk road; planet 4 put its first in hand in 1934 before the water's second pass and had
     // none by 1940 after it.)
     let mut P = params(5, 1955);
-    isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+    isostate_core::params::test_island_land(&mut P);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;
     let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
@@ -420,7 +420,7 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
             .map(|plain| {
                 sc.spawn(move || {
                     let mut P = params(6, 1968);
-                    isostate_core::params::island_land(&mut P);
+                    isostate_core::params::test_island_land(&mut P);
                     P.highways = isostate_core::highways::HighwayParams::game();
                     P.state.enabled = true;
                     let mut s = sim::start(&P, default_content());

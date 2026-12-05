@@ -163,7 +163,7 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     // when the growth against the old rate's cap was among its facts; and on the island maker's
     // island 3, whose land is frozen: how many cells the woods lead on is one history's number
     let mut P = default_params();
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     P.people = Default::default();
     P.seed = 3;
     P.end_year = Some(1790);

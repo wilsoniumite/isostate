@@ -67,7 +67,7 @@ fn the_markup_steadies_iron_and_the_farm_share() {
     // number; on planet 7, where this was played at stage 5c2 of the globe, iron's output swung
     // 0.80 of the port's)
     let island = |mut P: Params| {
-        isostate_core::params::island_land(&mut P);
+        isostate_core::params::test_island_land(&mut P);
         P
     };
     let port = run(&island(params(7, 1800, PriceParams::default())));

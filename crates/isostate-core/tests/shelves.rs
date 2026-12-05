@@ -341,7 +341,7 @@ fn no_hungry_january_after_a_town_takes_a_district() {
         P.longrun.enabled = false;
         P.tree = Default::default();
         P.owners.enabled = false;
-        isostate_core::params::old_land(&mut P);
+        isostate_core::params::test_old_island(&mut P);
         // and with the year's mean of works' hands on, which the game's rules
         // switched off after this case was written (docs/rules/towns.md, 20 November 2026)
         P.towns.mean_hands = true;

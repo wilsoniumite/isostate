@@ -526,11 +526,6 @@ pub struct Opening {
     /// for a game begun some years in that is to be the island's own, and for
     /// checks of the saving itself, which name their own folder
     pub keep: bool,
-    /// a new game on the port's island (`--old-land`), the one every game was
-    /// played on before the game's rules took the new land (docs/rules/land.md,
-    /// "The switch"). It is kept where any new game would be: its save says
-    /// its land, and is played on it again
-    pub old_land: bool,
     /// a new game begun at landfall, one town in a corner (`--landfall`,
     /// docs/rules/landfall.md). Kept where any new game would be: its save says
     /// its start, and is played from it again
@@ -578,7 +573,7 @@ impl Opening {
     /// the switches that ask for a game of a certain shape or kept in a certain
     /// place, get a new one.
     pub fn plain(&self) -> bool {
-        !self.fresh && !self.old_land && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && !self.demo && self.advance == 0 && self.load.is_none() && self.save.is_none()
+        !self.fresh && !self.landfall && self.switches.plain() && self.island.plain() && !self.shots && !self.demo && self.advance == 0 && self.load.is_none() && self.save.is_none()
     }
 
     /// Where the game is kept. Only play writes where a played game is kept:
@@ -740,7 +735,7 @@ pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage:
     params.tree.stage = stage;
     params.towns.mean_hands = true;
     if old_land {
-        iso::params::old_land(&mut params);
+        iso::params::test_old_island(&mut params);
     }
     game.sim = iso::sim::start(&params, game.rules.content());
     let mut board = Board::new(&game.sim);
@@ -1090,13 +1085,9 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 /// sandbox's session when nothing else was asked for) its years are played again first, with the
 /// orders in it. A new game is played under the game's rules (`default_params`,
 /// `default_content`), not the port's; a saved one under the rules it names.
-/// What the terminal says when a new game's land is a piece of a globe whose
-/// planet has still to be made (`globeland::wait_line`): nothing on the island
-/// maker's island or the old one, or when the planet is kept.
+/// What the terminal says when a new game's planet has still to be made
+/// (`globeland::wait_line`): nothing when the planet is kept.
 fn planet_wait(o: &Opening) -> Option<String> {
-    if o.old_land {
-        return None;
-    }
     let mut p = iso::params::default_params();
     p.seed = o.seed;
     o.island.set(&mut p).ok()?;
@@ -1149,12 +1140,15 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let mut resumed = None;
     let mut game = match &from {
         Some((save, file)) => {
+            // a game on a land this version no longer makes (a save of 0.2 or before) is not
+            // gone on with: said in one sentence before anything is played, with the way round it
+            if let Some(why) = save.refused() {
+                return Err(format!("{} was {why}; --new starts a new game and sets it aside", file.display()));
+            }
             let years = (save.year - save.played_under().content().start_year + 1).max(0);
             // (a sandbox's session has a family 0 that nobody plays: it is not named)
             let whose = if o.sandbox { "the session".to_string() } else { format!("the {} family's game", save.family) };
             eprintln!("going on with {whose} on island {} ({}), saved {} in {}: {}", save.seed, crate::families_words(save.families), save.saved, save.year, file.display());
-            // (a save from before the game's rules took the new land has no line, and is the old island's)
-            eprintln!("  it is on {}, and is played again there", if save.land { "the new land" } else { "the old island" });
             // (its last year is its own, whatever --to says: it was chosen when the game was begun)
             eprintln!("  it is played to {}", save.last_year_of_game());
             if !save.same_rules() {
@@ -1201,17 +1195,15 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let to = o.to.unwrap_or_else(|| iso::save::content_last_year(rules));
             let switches: String = saves::switch_words(o.switches).iter().map(|w| format!(", {w}")).collect();
             let island = if o.island.plain() { String::new() } else { format!(", {}", o.island.words()) };
-            eprintln!("making island {} with {}{}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.old_land { ", on the old island" } else { "" }, if o.landfall { ", from landfall" } else { "" });
+            eprintln!("making island {} with {}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.landfall { ", from landfall" } else { "" });
             // (a piece of a globe whose planet is not kept yet: about a minute before the window opens)
             if let Some(line) = planet_wait(o) {
                 eprintln!("  {line}");
             }
-            // the game's rules take the new land (docs/rules/land.md, "The switch"); `--old-land`
-            // starts a game on the port's island all the same; landfall (docs/rules/landfall.md) is
-            // one town in a corner, on whichever land was asked for; and the start's two switches
-            // are as asked (`Game::begin`, which with both the start's own is the game the old
-            // three ways began, to the bit); the island's settings are as asked (`--island`)
-            let mut game = Game::begin_with(rules, o.seed, o.families, saves::now(), to, !o.old_land, o.landfall, o.switches, &o.island)?;
+            // the land is a piece of a globe (docs/rules/land.md); landfall (docs/rules/landfall.md)
+            // is one town in a corner of it; the start's two switches are as asked (`Game::begin`);
+            // and the island's settings are as asked (`--island`)
+            let mut game = Game::begin_with(rules, o.seed, o.families, saves::now(), to, o.landfall, o.switches, &o.island)?;
             // For measuring what the books of account cost a game (docs/rules/accounts.md):
             // the same game without them. They only watch, so it is the same island
             // month for month, and a save of it is one the game with books goes on with.

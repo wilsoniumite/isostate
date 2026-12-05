@@ -29,7 +29,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 /// test is played").
 fn game(n_families: usize, end_year: i64) -> Params {
     let mut P = default_params();
-    isostate_core::params::island_land(&mut P);
+    isostate_core::params::test_island_land(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P.owners.enabled = false;
@@ -834,7 +834,7 @@ fn towns_and_districts_have_stories() {
     // and on the old island: since the game's rules took the new land
     // (docs/rules/land.md, "The switch") seed 3 is another island, so this half is
     // played with the land off (seed 7's half above is played on the new land)
-    isostate_core::params::old_land(&mut P);
+    isostate_core::params::test_old_island(&mut P);
     // and with the merchants' crumb off (docs/rules/prices.md, "A crumb is no glut"),
     // which came after it and moves the island's history from its first month
     P.prices.crumb = 0.0;

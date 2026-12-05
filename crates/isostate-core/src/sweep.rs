@@ -214,21 +214,22 @@ pub fn parse_areas(s: &str) -> Result<(Vec<u64>, Vec<(u64, crate::island::Island
 }
 
 /// The land a run is played on, in words: which land it is (a piece of a
-/// globe is `planet`, the island maker's is `island`, the port's `old
-/// island`), its number, and the island's settings that are not as it comes
-/// (`Island::words`): `planet 7`, `planet 12, radius=220`, `island 7,
-/// globe=0`. Written with each run in facts.json, so that a later sweep can
+/// globe is `planet`; the tests' frozen island is `test island` and their
+/// old one `old test island`, which only a test's or an example's run stands
+/// on), its number, and the island's settings that are not as it comes
+/// (`Island::words`): `planet 7`, `planet 12, radius=220`, `test island 7`.
+/// Written with each run in facts.json, so that a later sweep can
 /// tell whether a seed's run in this one stood on the same ground: the
 /// standing check reads area by area only where it did (standing.rs). It says
 /// what was asked for, not what was made, so a planet whose land a mend has
 /// moved is still the same area.
 pub fn land_word(P: &Params) -> String {
     let which = if !P.land.enabled {
-        "old island"
+        "old test island"
     } else if P.land.globe.enabled {
         "planet"
     } else {
-        "island"
+        "test island"
     };
     let words = crate::island::Island::read(P).words();
     format!("{which} {}{}{words}", P.seed, if words.is_empty() { "" } else { ", " })
@@ -236,7 +237,7 @@ pub fn land_word(P: &Params) -> String {
 
 /// A seed's parameters under a setting: the setting's, with the seed, and
 /// with the settings a named set gives that seed where the land is a piece of
-/// a globe (on the island maker's island and the old one they say nothing).
+/// a globe (on the tests' islands, which a test may sweep, they say nothing).
 fn params_of(o: &Options, setting: &Setting, seed: u64) -> Result<Params, String> {
     let mut P = setting.params.clone();
     P.seed = seed;
@@ -1315,6 +1316,10 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
         None => None,
     };
     let plan = plan(&o)?;
+    // one land: `--set` or a parameters file cannot lay another under a run by a field's name
+    for s in &plan.settings {
+        crate::island::one_land(&s.params).map_err(|e| format!("--set or --params: {e}"))?;
+    }
     // the written check and the colony's need nothing to set them against: their bands are
     // written; the old twelve are taken where there is a reference (two settings, or --compare)
     let colony = plan.settings.iter().any(|s| s.start == "landfall");
@@ -1535,7 +1540,7 @@ mod tests {
                 fact("seconds", SPEED, Kind::Real, Some(17.0 + x)),
             ];
             let done = Done { facts: Facts { facts, ..Facts::default() }, annual: Vec::new(), names: Vec::new(), start_year: 1750 };
-            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0, land: format!("island {seed}, globe=0") });
+            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0, land: format!("test island {seed}") });
         }
         let setting = |v: &str| Setting { label: format!("hurdle={v}"), values: vec![v.to_string()], params: crate::params::default_params(), start: "settled" };
         let fact_index = match &runs[0].outcome {

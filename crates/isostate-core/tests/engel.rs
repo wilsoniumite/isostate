@@ -500,7 +500,7 @@ fn the_chained_index_is_one_fisher_link_a_year_on_what_was_bought() {
 #[test]
 fn richer_households_buy_less_bread_and_more_comfort() {
     // sixty years on one island, with the curve and with a flat one
-    // (held back on the island maker's island 3, `globe=0`, at stage 5c2 of the globe: the case is
+    // (held back on the island maker's island 3, the tests' frozen island, at stage 5c2 of the globe: the case is
     // that island's, and its land no longer changes. On a piece of a globe the curve moves less,
     // and by another amount with each mend of the planet's water: on planet 3, whose ground is
     // poorer, incomes stand 2.1 times the reference in the 1800s and the budget moves by less than
@@ -509,7 +509,7 @@ fn richer_households_buy_less_bread_and_more_comfort() {
     // before the water's second pass and by a third of one after it.)
     let island = |strength: f64| {
         let mut P = engel_params(3, strength);
-        isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+        isostate_core::params::test_island_land(&mut P);
         P
     };
     let on = run_to(&island(EngelParams::game().strength), 1809);
