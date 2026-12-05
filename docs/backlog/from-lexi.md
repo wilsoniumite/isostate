@@ -209,6 +209,16 @@ Lexi asked how much dearer her branch is to run than `main`, and for ideas to ma
 
 118. Give the showcase island menu a minimise option in the top left (close) and write out the keybind for the Labels toggle like you did for F5
 
+### The eighteenth batch (5 December 2026, typed in the game)
+
+Typed at the showcase island on build 91ac9543, between 04:43 and 04:55 (UTC), and passed on by Local Claude with their pictures. Each note's own line of where it was typed says a recorded run of island 1 in summer 1880, which is what the showcase is made from: the note writer does not yet say the showcase, so to stand there again, add `--showcase` to the camera's words.
+
+119. Water is still drawn at different heights ([picture](../shots/contrib/lexi/notes/2026-12-05-01.jpg); the showcase, by Örnsköldsvik's card, a creek's valley down to the sea; camera `--at 47.499,53.649 --yaw 57.30 --pitch 12.61 --dist 1.500`)
+120. The lone rock gets an hourglass symbol, on a square base, with octagonical water around it (plus awkward shadows on one side) when it should be a round dot ([picture](../shots/contrib/lexi/notes/2026-12-05-02.jpg); the showcase, "A rock: an island of one node"; camera `--at 20.203,39.221 --yaw 46.98 --pitch 85.94 --dist 1.691`)
+121. Figure out why essentially none of the works actually show up in the actual simulation ([picture](../shots/contrib/lexi/notes/2026-12-05-03.jpg); the showcase, the Works district from afar; camera `--at 31.847,13.869 --yaw 5.16 --pitch 32.77 --dist 11.536`)
+122. Placing land at the edge of the world gives a funky line of no water ([picture](../shots/contrib/lexi/notes/2026-12-05-04.jpg); the showcase, a small island past Örnsköldsvik at the map's edge; camera `--at 52.098,53.446 --yaw -345.21 --pitch 19.25 --dist 7.138`)
+123. I love the overall colour and look, and do save this look somewhere, but try making a continuous pattern for the water (keeping open water and shore separate but lined up) instead of the three state solution I proposed ([picture](../shots/contrib/lexi/notes/2026-12-05-05.jpg); the showcase, a beach coast; camera `--at 44.741,42.906 --yaw -91.39 --pitch 18.11 --dist 1.691`)
+
 ## Done on the branch
 
 A line per change: what it does, the commit, which notes it answers, and a picture if it shows on screen.
