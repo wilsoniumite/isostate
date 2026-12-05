@@ -334,6 +334,34 @@ including the core's few dependencies, then 210 seconds, about as long as the
 longest program, `tests/edits.rs`), with every test passing in both. One file
 alone is `cargo test -p isostate-core --test money`.
 
+### Where a test is played
+
+The land as it comes is a piece of a globe, and a globe is still being mended:
+each mend of its water or its ground moves every history played on it. Ten of
+the core's tests broke in one night on two such merges, none for a fault of
+what was merged; each held one history's coincidence, or a bound set a little
+above one history's number. So, since 5 December 2026:
+
+- **A rule's own mechanism is tested on the island maker's island**, whose
+  land is frozen (its golden files hold it to the bit): a test that reads a
+  number from one history (how many canals fifty years dig, how far the towns
+  grow, the year care is found, which stories the chronicle tells) lays that
+  land on its parameters with `params::island_land(&mut P)`, or begins from
+  `params::island_params()`, and says so in a comment. Its numbers then move
+  only when a rule of the economy moves them.
+- **A guard that must hold anywhere stays on the land as it comes**, a piece
+  of a globe: money conserved, the books balancing, no wage running away, a
+  price within the bounds of its year, a switch that moves nothing when off,
+  a save that comes back the same. A guard asserts no count read from one
+  history; where a case must exist for the guard to mean anything (a town
+  founded, a canal dug), it asks only that it exists.
+- **The land as it comes is held by** the game's golden hashes (planet 7,
+  both starts), the gate's sweeps of its eight areas, the standing check and
+  the written check, and those guards.
+
+A test of the island maker itself (`land.rs`, `island.rs`) and one of the
+port's old island (`params::old_land`) stand where they always did.
+
 While working on the core, `--profile work` builds under the workspace's
 working profile (release in 256 pieces kept between builds; the top README,
 "Building quickly"), and `--quick` leaves out the slowest tests, named in the
@@ -599,6 +627,30 @@ meant. `last_town_founded` is shown beneath the twelve, as "also", and not
 counted: it leans with anything that changes what carriage costs. The check
 changes no run. `src/standing.rs`.
 
+**Area by area (since stage 5c2 of the globe, 5 December 2026).** The land as
+it comes is a piece of a globe, and the gate's eight are chosen to be unlike,
+so their least to greatest is two and a half times as wide as the island
+maker's islands' was and the mean would pass a rule that moved every area by
+a tenth. Where the reference is of the same areas (the same seeds, each on the
+same land: every run says its land in `facts.json`, and the two settings of
+one sweep are unless the land itself is what was set), the twelve are read area by area instead: each area's
+fact against the same area's in the reference, as a share of it (in years for
+`rail_first_year`), and the mean of the eight moves, the areas' **shared
+move**, held to a tolerance written down for each fact from the islands' own
+half-spread (`standing::TOLERANCE`: 4.9 per cent for the people of 1800, 19
+years for the first railway). The three words keep their sense: inside, the
+shared move is within the tolerance; moved, it is not and every area moved the
+same way; OUTSIDE, it is not and they did not. The table then has, for each
+fact, the reference's mean, the mean now, the shared move, the tolerance, the
+word, how many areas are past the tolerance alone (named, and failing
+nothing), how many moved up and down, and the old reading beside it, printed
+and not counted; beneath it every area's move. Where the reference is not of
+the same areas (other seeds, or a sweep written before that day) the check
+reads by the mean as above and its first line says why. The tolerances, why
+the shared move and not a count of areas, what a fact near nothing does and
+what the reading was seen to catch are in [standing.md](standing.md), "The
+twelve, area by area".
+
 **The written check** (27 November 2026) is printed first, above the twelve:
 facts held to bands written from history, each with its source and how sure
 it is, the same for both starts where history allows, in three kinds of line
@@ -626,7 +678,15 @@ the standing check failed: 3 of the twelve not inside
 
 (That is the gate below with `--set transition.z_half=2`, half the demographic
 transition's income, set against main's sweep on 19 November 2026; it ended
-with exit code 2.)
+with exit code 2.) Read area by area the lines begin the same way, with the
+fact and the setting, and say the shared move, the tolerance and every area's
+move:
+
+```text
+the standing check failed: 2 of the twelve not inside
+  pop_1850, game rules, 6 families: the areas' shared move -6.0% is outside the tolerance of 5.2% either way (moved: every area the same way), each area against the same area of game rules, 6 families: area 6 -6.7%*, area 7 -7.7%*, area 11 -8.1%*, area 12 -4.6%, ... (* past the tolerance alone)
+  pop_1900, game rules, 6 families: the areas' shared move -13.1% is outside the tolerance of 10.9% either way (moved: every area the same way), each area against the same area of game rules, 6 families: area 6 -12.0%*, ...
+```
 
 A fact with no value on either side fails too, since it cannot be set against
 its band. Run on to 2050 against main's sweep, the check guards the played
@@ -634,8 +694,11 @@ century at every landing, and the run to 2050 is checked by the same command
 (no run may fail, and money is checked every month to 2050):
 
 ```bash
-isostate-core sweep --seeds 1-8 --rules game --families 6 --end-year 2050 --standing --compare MAIN_SWEEP --out DIR --quiet
+isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 --standing --compare MAIN_SWEEP --out DIR --quiet
 ```
+
+(`--seeds gate` is the gate's eight pieces of a globe; `--seeds 1-8 --island
+globe=0` is the island maker's eight, as the gate ran it until stage 5c2.)
 
 The eight islands to 2050 took 88 seconds on 19 November 2026. Main's sweep
 may end in 1900 or in 2050: the twelve are facts of 1900 and before, which a

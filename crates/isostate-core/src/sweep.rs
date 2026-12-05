@@ -913,7 +913,7 @@ pub struct Stat {
 /// One fact's values across the runs of a setting, each with its run's seed.
 type Seeded = Vec<(u64, f64)>;
 
-pub(crate) fn stat(values: &[(u64, f64)]) -> Option<Stat> {
+pub fn stat(values: &[(u64, f64)]) -> Option<Stat> {
     if values.is_empty() {
         return None;
     }
