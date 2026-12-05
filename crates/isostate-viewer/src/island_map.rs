@@ -4,22 +4,21 @@
 //! the people a square kilometre at the start under it.
 //!
 //! It is made off the main thread, by two threads of its own that each take
-//! only the newest island asked for: one makes the sketch of the land
-//! (`landcells::sketch_land_towns`, under a second), the other, once the
-//! settings have rested for a moment, the whole island
-//! (`landcells::generate_land`, two to five seconds), which then takes the
-//! sketch's place. The page never waits for either: it shows the last map it
-//! has, dimmed while a newer one is being made.
+//! only the newest island asked for: a quick one and, once the settings have
+//! rested for a moment, a slow one. The page never waits for either: it shows
+//! the last map it has, dimmed while a newer one is being made.
 //!
 //! Everything here but the threads is plain arithmetic on the core's `World`,
 //! so the tests can draw a map without a window.
 //!
-//! A piece of a globe (`globe=1`, docs/rules/land.md, "Stage 5b: a piece of a
-//! globe") is drawn north up at one scale, 84 cells across and 120 down, at the
-//! map's left, with the whole planet small at its right and the area outlined
-//! on it. Its sketch is the whole area once the planet is kept on disk; until
-//! then there is no sketch, and the whole map's thread makes the planet (about
-//! a minute), the page saying how far it has gone (`making`).
+//! The land is a piece of a globe (docs/rules/land.md, "Stage 5b: a piece of a
+//! globe"), the game's one land since 0.3.0. It is drawn north up at one scale,
+//! 84 cells across and 120 down, at the map's left, with the whole planet small
+//! at its right and the area outlined on it. The quick thread draws the whole
+//! area once the planet is kept on disk; until then it draws nothing, and the
+//! slow thread makes the planet (about a minute), the page saying how far it
+//! has gone (`making`). (Until 0.3.0 the quick thread drew a sketch of the
+//! island maker's island and the slow one the island whole.)
 
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
@@ -46,7 +45,6 @@ pub const CELL_KM2: f64 = 4.0;
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapAsk {
     pub seed: u64,
-    pub old_land: bool,
     pub landfall: bool,
     /// the settings as the command line will say them (`Choices::island_said`)
     pub island: Island,
@@ -83,27 +81,11 @@ impl MapPicture {
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
     let mut p = isostate_core::save::params(Rules::Game, ask.seed, crate::start_page::FAMILIES);
-    if ask.old_land {
-        isostate_core::params::old_land(&mut p);
-    }
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
     }
     ask.island.set(&mut p)?;
     Ok(p)
-}
-
-/// The island's land, and the cells of its towns at the start: the sketch, or
-/// the whole of it. The old island has no sketch and is always whole.
-pub fn land_of(p: &Params, whole: bool) -> (World, Vec<usize>) {
-    let world = if !p.land.enabled {
-        isostate_core::world::generate_world(&mut isostate_core::rng::make_rngs(p.seed).world, p.W, p.H, p.n_towns, 0.58)
-    } else if whole {
-        isostate_core::landcells::generate_land(p.seed, p.W, p.H, p.n_towns, &p.land)
-    } else {
-        isostate_core::landcells::sketch_land_towns(p.seed, p.W, p.H, p.n_towns, &p.land)
-    };
-    sited(p, world)
 }
 
 /// The land with the towns of the start: landfall's one harbour, or the first towns.
@@ -116,7 +98,8 @@ fn sited(p: &Params, mut world: World) -> (World, Vec<usize>) {
 }
 
 /// Make the map for `ask`, on whatever thread calls it. A piece of a globe is
-/// always whole: its planet is read, or made and kept.
+/// always whole: its planet is read, or made and kept. (`whole` says which of
+/// the two threads asked, for a map that cannot be made.)
 pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     let t0 = Instant::now();
     let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None };
@@ -124,22 +107,18 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
         Ok(p) => p,
         Err(e) => return empty(e),
     };
-    let globe = p.land.enabled && p.land.globe.enabled;
-    let (world, sites, rgba, place) = if globe {
-        let area = match isostate_core::globeland::area(p.seed, &p.land.globe) {
-            Ok(a) => a,
-            Err(e) => return empty(e),
-        };
-        let (world, sites) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
-        let rgba = draw_globe(&world, &sites, &area);
-        (world, sites, rgba, Some(place_words(&area)))
-    } else {
-        let (world, sites) = land_of(&p, whole || !p.land.enabled);
-        let rgba = draw(&world, &sites);
-        (world, sites, rgba, None)
+    // (one land: the rules a game begins on are a piece of a globe's, and no setting lays another)
+    if let Err(e) = isostate_core::island::one_land(&p) {
+        return empty(e);
+    }
+    let area = match isostate_core::globeland::area(p.seed, &p.land.globe) {
+        Ok(a) => a,
+        Err(e) => return empty(e),
     };
+    let (world, sites) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
+    let rgba = draw_globe(&world, &sites, &area);
     let land = world.land.iter().filter(|&&l| l).count() as f64 * CELL_KM2;
-    MapPicture { turn, whole: whole || !p.land.enabled || globe, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place }
+    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)) }
 }
 
 /// Whether the map of `ask` waits for its planet to be made: a piece of a
@@ -200,11 +179,6 @@ fn by_height(z: f32) -> Rgb {
 
 fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
-
-/// The map of `world` with its towns at `sites`, MAP_W by MAP_H, RGBA.
-pub fn draw(world: &World, sites: &[usize]) -> Vec<u8> {
-    to_rgba(&draw_land(world, sites, None))
 }
 
 /// The map of a piece of a globe: the area at the left at one scale, north
@@ -499,9 +473,8 @@ impl Maker {
                 while let Ok(j) = rx.try_recv() {
                     job = j;
                 }
-                // (the old island has one map, which the sketch's thread makes; a piece of a
-                // globe has no sketch while its planet is being made, which the whole's thread does)
-                if (whole && job.1.old_land) || (!whole && waits(&job.1)) {
+                // (the quick thread draws nothing while the planet is being made, which the slow one does)
+                if !whole && waits(&job.1) {
                     continue;
                 }
                 if done_tx.send(make(&job.1, job.0, whole)).is_err() {
@@ -545,7 +518,7 @@ mod tests {
 
     #[test]
     fn a_map_is_drawn_for_each_start_and_says_its_land() {
-        let ask = MapAsk { seed: 7, old_land: false, landfall: false, island: Island::default() };
+        let ask = MapAsk { seed: 7, landfall: false, island: Island::default() };
         let m = make(&ask, 1, false);
         assert!(m.fault.is_none(), "{:?}", m.fault);
         assert_eq!(m.rgba.len(), MAP_W * MAP_H * 4);
@@ -565,53 +538,11 @@ mod tests {
         assert_eq!(crowded.towns, 12);
         assert_eq!(crowded.land_km2, m.land_km2);
         assert!((crowded.density() / m.density() - 4.0).abs() < 1e-9);
-        // the old island has a map too
-        let old = make(&MapAsk { old_land: true, ..ask.clone() }, 4, false);
-        assert!(old.fault.is_none() && old.whole && old.towns == 6, "{:?}", old.fault);
-        // a setting no game can have is said, not drawn
+        // a setting no game can have is said, not drawn: out of its range, or of another land
+        let other = make(&MapAsk { island: Island { globe: Some(false), ..Island::default() }, ..ask.clone() }, 4, false);
+        assert!(other.fault.unwrap().contains(isostate_core::island::ONE_LAND));
         let bad = make(&MapAsk { island: Island::parse("rain=10").unwrap(), ..ask }, 5, false);
         assert!(bad.fault.unwrap().contains("outside its range"));
-    }
-
-    /// The maps at the settings' usual values and the ends of their ranges,
-    /// each timed, sketch and whole, and each written three times as large to
-    /// `ISOSTATE_MAP_OUT` (a folder) to be looked at:
-    ///
-    ///     ISOSTATE_MAP_OUT=out/maps cargo test -p isostate-viewer --bin isostate-viewer -- maps_at_the_ends --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn maps_at_the_ends_of_the_ranges() {
-        let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
-        let mut asks = vec![("usual".to_string(), Island::default())];
-        for (i, s) in isostate_core::island::SETTINGS.iter().enumerate() {
-            let (least, most) = isostate_core::island::range_of(i, false);
-            for v in [least, most] {
-                let mut isl = Island::default();
-                *isl.slot(i) = Some(v);
-                asks.push((format!("{}={v}", s.name), isl));
-            }
-        }
-        for (name, island) in asks {
-            let ask = MapAsk { seed: 7, old_land: false, landfall: false, island };
-            let (sketch, whole) = (make(&ask, 1, false), make(&ask, 1, true));
-            println!("{name:<16} sketch {:.2} s, whole {:.2} s; land {} km², {} towns, {:.1} /km²", sketch.took, whole.took, whole.land_km2, whole.towns, whole.density());
-            if name == "usual" {
-                // how the riches lie, to set the marks by
-                let (world, _) = land_of(&params_for(&ask).unwrap(), true);
-                let land: Vec<usize> = (0..world.land.len()).filter(|&c| world.land[c]).collect();
-                for (what, v) in [("rock", &world.rock), ("clay", &world.clay), ("ore", &world.ore), ("coal", &world.coal)] {
-                    let mut x: Vec<f64> = land.iter().map(|&c| v[c]).collect();
-                    x.sort_by(f64::total_cmp);
-                    let q = |p: f64| x[((x.len() - 1) as f64 * p) as usize];
-                    println!("  {what}: 50% {:.2}, 75% {:.2}, 90% {:.2}, 95% {:.2}, 99% {:.2}", q(0.5), q(0.75), q(0.9), q(0.95), q(0.99));
-                }
-            }
-            if let Some(dir) = &out {
-                for (pic, which) in [(&sketch, "sketch"), (&whole, "whole")] {
-                    write_big(pic, &dir.join(format!("{name}-{which}.png")));
-                }
-            }
-        }
     }
 
     /// A map written three times as large.
@@ -644,26 +575,12 @@ mod tests {
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
         for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
-            let ask = MapAsk { seed, old_land: false, landfall: false, island: Island::parse(knobs).unwrap() };
+            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap() };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
                 write_big(&m, &dir.join(format!("globe-{seed}.png")));
             }
-        }
-    }
-
-    /// How far the sketch's first towns stand from the whole island's, islands 1 to 8:
-    ///
-    ///     cargo test -p isostate-viewer --bin isostate-viewer -- the_sketchs_towns --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn the_sketchs_towns_against_the_whole_islands() {
-        for seed in 1..=8 {
-            let p = params_for(&MapAsk { seed, old_land: false, landfall: false, island: Island::default() }).unwrap();
-            let ((ws, s), (ww, w)) = (land_of(&p, false), land_of(&p, true));
-            let off: Vec<f64> = w.iter().map(|&a| s.iter().map(|&b| ((a % ww.W) as f64 - (b % ws.W) as f64).hypot((a / ww.W) as f64 - (b / ws.W) as f64)).fold(f64::INFINITY, f64::min)).collect();
-            println!("island {seed}: the whole island's {} towns stand {:?} cells from the sketch's nearest", w.len(), off.iter().map(|d| (d * 10.0).round() / 10.0).collect::<Vec<_>>());
         }
     }
 
@@ -674,7 +591,7 @@ mod tests {
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
-        let ask = MapAsk { seed: 1, old_land: false, landfall: false, island: Island::parse("globe=1").unwrap() };
+        let ask = MapAsk { seed: 1, landfall: false, island: Island::default() };
         let p = params_for(&ask).unwrap();
         assert!(waits(&ask), "no planet is kept in a new folder");
         let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();

@@ -1661,7 +1661,7 @@ Built on 5 December 2026. 0.3.0 is the first version whose land is a piece of a 
 
 **Cause, in the picture.** Every stretch of a course over standing water was drawn as a stone causeway (a long, low bridge of stone on arches since a contributor's note 117, in this branch by merge), whatever its length and year. **Mend:** a road is carried over water only as far as the builders of its year carried one (`network::water_span`: 373 m to 1792, Westminster Bridge's length; 1,062 m to 1877, the West Boston Bridge's; any length from 1878, the first Tay Bridge), measured on the water as drawn. Over more it is a ferry: the road ends at the water's edge on each shore, with a landing stage and a boat. Cragmouth (planet 12 made with `radius=220`) had two stone bridges over its bay in 1750 and has two ferries (`cragmouth-1750.png`, `cragmouth-ferry-1750.png`).
 
-**Left.** The simulation still carts across such water at dry land's price. The rule is the crossings' to make (docs/rules/crossings.md, "Lakes and tideways"): a ferry's charge, and a bridge no longer than the year's span at a bridge's price. It moves haulage on every land, so it wants a measured piece of its own. The island maker's islands have the same fault in their search and are left frozen.
+**Left.** The simulation still carts across such water at dry land's price. The rule is the crossings' to make (docs/rules/crossings.md, "Lakes and tideways"): a ferry's charge, and a bridge no longer than the year's span at a bridge's price. It moves haulage on every land, so it wants a measured piece of its own. The island maker's islands, now only the tests' frozen island, have the same fault in their search and are left frozen.
 
 ### The dark blue step where a river meets the sea
 

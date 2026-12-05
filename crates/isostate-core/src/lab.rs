@@ -22,9 +22,9 @@
 //!   (`tasks.dial=3,10,100@1950`), and then there is a treated arm for each.
 //!   A rule set from the very start is the sweep's (`sweep --set`), not the lab's.
 //! - `--set NAME=VALUE` sets one of the rules' numbers from the start, in
-//!   every arm, the control's too, as a sweep's `--set` with one value does:
-//!   `--set land.enabled=false` plays the islands on the port's island, which
-//!   the game's rules no longer do (docs/rules/land.md, "The switch").
+//!   every arm, the control's too, as a sweep's `--set` with one value does.
+//!   (Not the land's own switches: the game has one land, a piece of a globe,
+//!   and `--set land.enabled=false` is refused: docs/rules/land.md.)
 //! - `--edits FILE` reads a list of dated edits in the form `run --edits`
 //!   reads, and puts it in every treated arm, before the `--rule` edits.
 //! - `--pin NAME@YEAR` pins an idea (`edits::Edit::Pin`) to be found in YEAR
@@ -397,6 +397,7 @@ pub fn plan(o: &Options) -> Result<Plan, String> {
     P.n_families = o.families;
     P.end_year = Some(o.end_year);
     P.check()?;
+    crate::island::one_land(&P).map_err(|e| format!("--set: {e}"))?;
     let content = o.rules.content();
     check_end_year(&P, &content)?;
     let mut from_file = match &o.edits_file {

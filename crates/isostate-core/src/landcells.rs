@@ -204,35 +204,6 @@ pub fn land_alone(seed: u64, W: usize, H: usize, P: &LandParams) -> World {
     generate_land(seed, W, H, 0, P)
 }
 
-/// A sketch of the land, for a small map while the whole is made: the same
-/// plan and the same first erosion on the grid of half the fineness (1 km
-/// nodes at `fine = 4`), and nothing after it on the fine grid, with the
-/// rivers left where the erosion put them (no meander migration). The coast,
-/// the hills and the trunk rivers are the island's own, near enough to choose
-/// by; the small valleys, the bends and some lakes are not, and the cells'
-/// terrain reads a little less relief. No first towns, as `land_alone`.
-pub fn sketch_land(seed: u64, W: usize, H: usize, P: &LandParams) -> World {
-    sketch_land_towns(seed, W, H, 0, P)
-}
-
-/// `sketch_land` with `n_towns` first towns chosen on the sketch by the rule
-/// `generate_land` chooses them by (the start page's small map, until the
-/// whole island is made). On islands 1 to 8, 35 of the 48 stand within two
-/// cells of the whole island's; once one stands elsewhere, the rest may too
-/// (12 to 28 cells off), as each is chosen away from those before it.
-pub fn sketch_land_towns(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
-    if P.globe.enabled {
-        // the globe has no quick sketch: its land where its planet is kept, else no land yet
-        return crate::globeland::sketch_land(seed, W, H, n_towns, P);
-    }
-    let quick = LandParams { meander_steps: 0, ..P.clone() };
-    let mut rng = land_stream(seed);
-    let d = draw_design(&mut rng, W, H, &quick);
-    let relief = crate::landform::build_relief_to(&d, &quick, true);
-    let water = make_water(&d, &quick, &relief, &mut rng);
-    make_world(&d, &quick, &relief, &water, &mut rng, n_towns)
-}
-
 /// How steeply a cell's stream falls, metres a metre: from node `m`, its
 /// largest, over the fine steps that take it out of the cell (or to the tide
 /// inside it), `fine` of them at most, each as long as it really is (a diagonal

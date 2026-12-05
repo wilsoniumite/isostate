@@ -276,7 +276,7 @@ fn draw(w: &World, field: Option<&str>, zoom: Option<(f64, f64, f64)>, px: usize
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (mut seeds, mut out, mut field, mut zoom, mut px) = (vec![7u64], ".".to_string(), None, None, 960usize);
-    let mut over = serde_json::to_value(LandParams::island()).unwrap();
+    let mut over = serde_json::to_value(LandParams::test_island()).unwrap();
     let mut i = 0;
     while i < args.len() {
         let v = args.get(i + 1).cloned().unwrap_or_default();

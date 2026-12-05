@@ -14,6 +14,13 @@
 //!
 //! Nothing here is reached unless `P.land.enabled`; the port's `generate_world`
 //! is not touched, and every random draw comes from stream 11 (`rng::land_stream`).
+//!
+//! Since 0.3.0 no game is played on an island made here: the game's land is a
+//! piece of a globe (globeland.rs), which borrows this file's grid, its
+//! routing and its numbers, and the water and the cells of the two files
+//! beside it. The plan and the eroder (`Design`, `draw_design`, `Fields`,
+//! `Eroder`, `build_relief`) make only the tests' frozen island
+//! (`params::test_island`, which says why it stays and what replaces it).
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -173,11 +180,12 @@ impl LandParams {
         LandParams { enabled: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
     }
 
-    /// The island maker's land, the game's until stage 5c2: the new land with
-    /// the globe off, laid on a map of 120 by 84 cells (`params::ISLAND_W`,
-    /// `ISLAND_H`). `--island globe=0` plays it, and `params::island_params`
-    /// are the game's rules on it.
-    pub fn island() -> LandParams {
+    /// The island maker's land, the game's until stage 5c2 and the tests'
+    /// frozen island since 0.3.0: the land's rule with the globe off, laid on
+    /// a map of 120 by 84 cells (`params::ISLAND_W`, `ISLAND_H`). No game is
+    /// played on it; `params::test_island` are the game's rules on it, and
+    /// says why it stays and what replaces it.
+    pub fn test_island() -> LandParams {
         LandParams { enabled: true, ..LandParams::default() }
     }
 
@@ -1068,15 +1076,6 @@ pub struct Relief {
 /// fineness, where the trunk valleys and the watersheds are settled, then on the
 /// fine grid.
 pub fn build_relief(d: &Design, P: &LandParams) -> Relief {
-    build_relief_to(d, P, false)
-}
-
-/// The relief as `build_relief` makes it, or (`coarse_only`) only its first
-/// part: the steps on the grid of half the fineness, where the trunk valleys
-/// and watersheds are settled, with nothing on the fine grid after them. The
-/// second is the sketch of an island the start page draws while it waits for
-/// the whole (`landcells::sketch_land`).
-pub fn build_relief_to(d: &Design, P: &LandParams, coarse_only: bool) -> Relief {
     let (W, H) = (d.W, d.H);
     let k = P.fine.clamp(2, 8) & !1;
     let total = (P.coarse_steps + P.fine_steps).max(1);
@@ -1085,12 +1084,11 @@ pub fn build_relief_to(d: &Design, P: &LandParams, coarse_only: bool) -> Relief 
     for _ in 0..P.coarse_steps {
         e.step(P);
     }
-    let k = if coarse_only { coarse.k } else { k };
     if coarse.k != k {
         let fine = Grid::new(W, H, k);
         e = e.refine(d.fields(fine, P), total, d.seeds[9]);
     }
-    for _ in 0..if coarse_only { 0 } else { P.fine_steps } {
+    for _ in 0..P.fine_steps {
         e.step(P);
     }
     let n = e.g.n();

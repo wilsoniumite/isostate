@@ -43,17 +43,22 @@ laid over the rules field by field, so a file that says only
 `canals = { cost = 0.2 }` keeps the rest of the game's canals, and one that
 says `canals = { enabled = false }` turns the canals off.
 
-**Which land.** There are three ([land.md](land.md), "Stage 5c2", has the
-table). Since stage 5c2 of the globe a run is on a piece of a globe, the
-played area of the planet of its seed, on a map of 84 by 120 cells; making a
-planet takes about a minute the first time and it is kept. The island
-maker's island, the land of every run from 19 November to 4 December 2026,
-is `--island globe=0` for `run`, `sweep` and the viewer, and
-`params::island_params()` in code. The old island, the port's, is the land's
-switch off on the island maker's map: `--island globe=0 --set
-land.enabled=false` for `sweep`, `--old-land` for a new game in the viewer,
-and `params::old_land` and `save::Game::on_old_land` in code. A saved game
-says which land it is on.
+**Which land.** There is one ([land.md](land.md), "One land"). A run is on a
+piece of a globe, the played area of the planet of its seed, on a map of 84
+by 120 cells; making a planet takes about a minute the first time and it is
+kept. No option of `run`, `sweep`, `lab` or the viewer chooses another land:
+`--island globe=0`, `--old-land` and a `--set` or `--params` that turns
+`land.enabled` or `land.globe.enabled` off are each refused in a sentence. A
+saved game says which land it is on, and one made by 0.2 or before on
+another land is read and not played.
+
+Two more lands are kept for the tests alone, and say so in their names. The
+tests' frozen island (`params::test_island()`, `params::test_island_land(&mut
+P)`) is the island maker's island, the land of every run from 19 November to
+4 December 2026; the tests' old island (`params::test_old_island(&mut P)`,
+`save::Game::on_test_island`) is the first model's, the land's switch off on
+the island maker's map. "Where a test is played", below, says which tests
+stand on them and why; `tests/test_island.rs` holds both to the bit.
 
 ## Adding a mechanism
 
@@ -136,13 +141,11 @@ Nothing else needs wiring: `--set canals.enabled=false` and
 `tests/golden_game.rs` holds the game byte for byte. It runs seed 7 under
 `default_params()` and `default_content()` with six families, as the viewer
 plays it, and hashes four things apart (64-bit FNV-1a), so that a failure says
-which moved. Since stage 5c2 of the globe seed 7 is planet 7's piece; the
-island maker's island 7, the land of these hashes until then, keeps its own
-in `tests/golden_island.txt` and `tests/golden_island_landfall.txt`, held by
-two tests of the same program that run only when asked for
-(`cargo test -p isostate-core --test golden_game -- --ignored`) and are
-taken again with `-- --nocapture --include-ignored`. The gate anchors the
-two files of the land as it comes and not those two. The four things:
+which moved. Since stage 5c2 of the globe seed 7 is planet 7's piece, the
+game's one land since 0.3.0. (The island maker's island 7, the land of these
+hashes until then, had two files of its own and two ignored tests until
+0.3.0; they went with the option to play on it, and `tests/test_island.rs`
+holds that land, not an economy on it.) The four things:
 
 | name | what is hashed |
 |---|---|
@@ -298,9 +301,8 @@ optimised in the dev profile too (`Cargo.toml`).
 
 What it cannot see: another seed, another number of families, a player's
 orders (`tests/families.rs` and the viewer's `live_tests.rs` hold those), and
-the old island, which the game's rules left on 19 November 2026 (seed 7 is
-on the new land since; `tests/save.rs` holds one saved game on the old
-island to the island it reached that day). What it sees and cannot
+the tests' two islands (`tests/save.rs` reads one saved game of the old
+island, which this version does not play). What it sees and cannot
 explain is the order of the month: a hook moved across a read or a write of
 another fails it without saying why. That order is written down in the
 comment above `econ::step_month`: what is read from last month, the order the
@@ -342,13 +344,14 @@ the core's tests broke in one night on two such merges, none for a fault of
 what was merged; each held one history's coincidence, or a bound set a little
 above one history's number. So, since 5 December 2026:
 
-- **A rule's own mechanism is tested on the island maker's island**, whose
-  land is frozen (its golden files hold it to the bit): a test that reads a
+- **A rule's own mechanism is tested on the tests' frozen island**, the
+  island maker's, which no game is played on since 0.3.0
+  (`tests/test_island.rs` holds its land to the bit): a test that reads a
   number from one history (how many canals fifty years dig, how far the towns
   grow, the year care is found, which stories the chronicle tells) lays that
-  land on its parameters with `params::island_land(&mut P)`, or begins from
-  `params::island_params()`, and says so in a comment. Its numbers then move
-  only when a rule of the economy moves them.
+  land on its parameters with `params::test_island_land(&mut P)`, or begins
+  from `params::test_island()`, and says so in a comment. Its numbers then
+  move only when a rule of the economy moves them.
 - **A guard that must hold anywhere stays on the land as it comes**, a piece
   of a globe: money conserved, the books balancing, no wage running away, a
   price within the bounds of its year, a switch that moves nothing when off,
@@ -359,8 +362,16 @@ above one history's number. So, since 5 December 2026:
   both starts), the gate's sweeps of its eight areas, the standing check and
   the written check, and those guards.
 
-A test of the island maker itself (`land.rs`, `island.rs`) and one of the
-port's old island (`params::old_land`) stand where they always did.
+A test of the island maker itself (`land.rs`) and one of the first model's
+old island (`params::test_old_island`) stand where they always did.
+
+The frozen island stays until a piece of a globe can be frozen in its place.
+That was measured for 0.3.0 and put off: a kept area is 9.6 MB (3.1 MB
+packed with a packer the workspace does not have), the tests stand on five
+islands, and every number they hold would be read again from a new history.
+When the globe's water and ground have settled, one frozen area takes the
+island's place and the island maker, with its plan and its eroder, leaves
+the tree (`params::test_island`'s head says the same).
 
 While working on the core, `--profile work` builds under the workspace's
 working profile (release in 256 pieces kept between builds; the top README,
@@ -697,8 +708,9 @@ century at every landing, and the run to 2050 is checked by the same command
 isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 --standing --compare MAIN_SWEEP --out DIR --quiet
 ```
 
-(`--seeds gate` is the gate's eight pieces of a globe; `--seeds 1-8 --island
-globe=0` is the island maker's eight, as the gate ran it until stage 5c2.)
+(`--seeds gate` is the gate's eight pieces of a globe. Until stage 5c2 the
+gate ran the island maker's eight islands, which no command makes since
+0.3.0.)
 
 The eight islands to 2050 took 88 seconds on 19 November 2026. Main's sweep
 may end in 1900 or in 2050: the twelve are facts of 1900 and before, which a

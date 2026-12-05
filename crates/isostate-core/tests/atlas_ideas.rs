@@ -34,7 +34,7 @@ fn strings(args: &[&str]) -> Vec<String> {
 /// A small island under the game's rules, to `end`.
 fn small(seed: u64, end: i64) -> Params {
     // (a small map is the island maker's: a piece of a globe has one size)
-    let mut P = isostate_core::params::island_params();
+    let mut P = isostate_core::params::test_island();
     P.seed = seed;
     P.W = 48;
     P.H = 36;

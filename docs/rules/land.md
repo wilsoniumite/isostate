@@ -1,5 +1,15 @@
 # Land: an island made by water
 
+**Since 0.3.0 the game has one land, a piece of a globe** ("One land", near
+the end of this page, and "Stage 5b" to "Stage 5c2" before it). The island
+this page makes is no game's land any more: it is kept as the tests' frozen
+island and nothing else, and no option of a command line, no chip of the
+start page and no saved game reaches it. The page is kept as the record of
+how that island is made and of what was measured on it, in the words of its
+day: where it says "a new game", "the new land" or gives a command with
+`--old-land` or `--island globe=0`, it speaks of the weeks from 19 November
+to 5 December 2026, and "One land" says what holds now.
+
 A second way of making the island. The switch is
 `land.enabled`; the code is `landform.rs` (the plan of an island and the
 erosion), `landwater.rs` (rain, lakes, flow, river courses) and
@@ -7,23 +17,15 @@ erosion), `landwater.rs` (rain, lakes, flow, river courses) and
 viewer). It draws from a random stream of its own (`rng::land_stream`,
 stream 11); the port's `generate_world` is not touched.
 
-It is **switched on under the game's rules since 19 November 2026**: every
-new game, and every run and sweep under `--rules game`, is on the new land.
-The old island, the port's, is a setting away: `--set land.enabled=false`
-for a sweep or the laboratory, `land = { enabled = false }` in the
-parameters file of a run, and `isostate-viewer --old-land` for a game. A saved game says which land it is on and is played again there
-("The switch", below, has what was done and what it moved). The viewer
-draws the ground, the rivers and the lakes, and not yet everything the real
-ground asks of the roads, railways and harbours.
-
-**Since stage 5c2 of the globe** (built on 5 December 2026; "Stage 5c2"
-below) the land as it comes is a piece of a globe, and the island this page
-makes is one setting away: `--island globe=0`, on its own map of 120 by 84
-cells. Everything this page says of "the island" and of "a new game" is of
-that island. The old island now wants both said, since a piece of a globe is
-the new land's: `--island globe=0 --set land.enabled=false` for a sweep (the
-sweep refuses the second without the first, and says why), `--old-land` for
-a game, `params::old_land` in code.
+It was **switched on under the game's rules on 19 November 2026**: every
+new game, and every run and sweep under `--rules game`, was on it, and the
+old island, the first model's, was a setting away ("The switch", below, has
+what was done and what it moved). **With stage 5c2 of the globe** (5
+December 2026) the land as it comes became a piece of a globe and this
+island a setting, `globe=0`. **With 0.3.0** both settings went: the land is
+a piece of a globe, and this island and the old one are the tests'
+(`params::test_island()`, `params::test_old_island`). The viewer draws the
+ground, the rivers and the lakes from the same arrays on either.
 
 ## What was wrong
 
@@ -355,6 +357,12 @@ added for it.
 | `people` | `pop0` on the settled island, `start.people` at landfall | 135,000; 5,000 | 30,000 to 540,000; 2,000 to 20,000 | population |
 | `towns` | `n_towns`, the first towns of the settled island | 6 | 1 to 12 | market town |
 
+(Since 0.3.0 the first four, `hills`, `rain`, `wander` and `lakes`, are the
+island maker's own and act on the tests' island alone: on a piece of a globe
+`--island hills=1400` is refused in a sentence, and `rain`, `wander` and
+`coal` there are the planet's knobs of the same names, times as much. The
+other seven act on a piece of a globe as they did here.)
+
 The start itself, settled or landfall, is the twelfth choice and keeps the
 words it had (`--start landfall`, the viewer's `--landfall`, a save's
 `"landfall": true`). The land's and the riches' settings act on the new
@@ -407,9 +415,15 @@ Left out, and why:
   a save reads them from the game's parameters (`Game::island`) and plays
   them again (`Game::begin_with`). The layout of a save stayed 3 (it is 4
   since stage 5c2 of the globe, when the land as it comes became a piece of
-  a globe and this island a setting, `globe=0`: "Stage 5c2" below).
+  a globe: "Stage 5c2" below. Since 0.3.0 a save of layout 3 or before that
+  does not say a globe is read and not played: "One land").
 
 ### The land alone, and its sketch
+
+(The sketch left the tree with 0.3.0: `landcells::sketch_land`,
+`sketch_land_towns` and the eroder's coarse-only pass served the start
+page's quick map of this island, which the page no longer draws. What
+follows is how it stood. `land_alone` stays.)
 
 For the start page, two functions that make the land and nothing else, no
 first towns and none of the economy's first state, reading only their
@@ -557,12 +571,12 @@ The old arrays (`elev`, `terrain`, `river`, `nav`, `down`) are filled as ever.
 The viewer reads the land's arrays where a run has them (its
 `src/newland.rs`), and draws the ground, the rivers and the lakes from them
 and no longer from `elev` and `river`; `terrain` and `down` it reads as
-before. A game under the game's rules is on the new land;
-`save::Game::on_old_land` (the viewer's `--old-land`) starts one on the old
-island, and `save::Game::on_new_land` one on the new land whatever the rules
-say. Every save says `"land": true` or `"land": false` and is played again on
-the same land; one made before the switch has no such line and is the old
-island's.
+before. Every save says `"land": true` or `"land": false`; one made before
+the switch has no such line and is the old island's. (Until 0.3.0
+`save::Game::on_old_land` and the viewer's `--old-land` started a game on
+the old island and a save was played again on the land it said. Now the
+tests alone begin a game there, with `save::Game::on_test_island`, and a
+save of the old island is read and not played: "One land".)
 
 ## Seeing it
 
@@ -839,7 +853,9 @@ was plumbing. That was done with the switch:
   island (`Game::on_old_land`), kept where any new game is; `--new-land` is
   still taken and does nothing. A sweep or the laboratory reaches the old
   island with `--set land.enabled=false`, and a run with a parameters file
-  that says `land = { enabled = false }`.
+  that says `land = { enabled = false }`. (All of this way back went with
+  0.3.0: "One land". The kept save is still read by `tests/save.rs`, which
+  now holds that it says what it is and is refused.)
 - **Tests.** Of the core's test programs, fourteen failed with the land on.
   Two were the switch itself (the save's layout, and the game's golden
   hashes, taken again). Four tests of the sandbox's works by hand were
@@ -1444,7 +1460,9 @@ Built on 4 and 5 December 2026 (docs/designs/globe.md, "Stage 5c2", has the
 measurements and the gate's areas). Since it, the land as it comes is a piece
 of a globe, and this page's island is the land of `--island globe=0`.
 
-**Three lands, and how each is asked for.**
+**Three lands, and how each is asked for.** (As it stood from 5 December to
+0.3.0, when the second and third rows' ways in were taken away and their
+functions renamed: "One land", below.)
 
 | land | the rules | the map | from the command line |
 |---|---|---|---|
@@ -1477,15 +1495,15 @@ thread: about eighty seconds a planet either way.)
 globe they are the globe's knobs by their keys (`rain=1.5,land=0.4`, the list
 is `isostate_globe::KNOBS`) and those of the island's settings that a planet
 does not make itself (`ore`, `stone`, `clay`, `woods`, `people`, `towns`).
-`globe=0` asks for the island maker, and then every name is the island's
-(`globe=0,rain=600,hills=1400`). A name both have (`rain`, `coal`, `wander`)
-is the globe's unless the words say `globe=0`. `globe=1` is still read.
+(Until 0.3.0 `globe=0` asked for the island maker, and then every name was
+the island's; a name both have, `rain`, `coal` or `wander`, is now always
+the globe's, and `globe` is not a word.)
 
 **Saved games** are layout 4. A save of an earlier layout on the new land
 that does not say `globe` was made when the island maker's island was the
-land as it came, and is played again on it (`Save::island_as_made`); saved
-again it says `"island": {"globe":false}`. A run on the island maker's island
-says the same in its record's header (`meta.island`).
+land as it came. (Until 0.3.0 it was played again there; now it is read and
+not played, "One land".) A run on the tests' island says
+`"island": {"globe":false}` in its record's header (`meta.island`).
 
 **What changed in how the land is read** (`globeland.rs`, `landcells.rs`):
 
@@ -1506,14 +1524,77 @@ height), with `--knobs` for planets made otherwise.
 
 **Tests.** The core's tests play on planets: `run_tests.py` gives them a
 folder of their own in the machine's temporary folder when none is named, so
-the first run on a machine makes each planet they use once. The island
-maker's island keeps golden hashes of its own
-(`tests/golden_island.txt`, `tests/golden_island_landfall.txt`), with two
-tests of `tests/golden_game.rs` that run only when asked for
-(`cargo test -p isostate-core --test golden_game -- --ignored`): they are
-the ruler for "with the globe off, nothing moved". The gate does not anchor
-them, so a rule that moves the game leaves them behind until they are taken
-again with `--include-ignored`.
+the first run on a machine makes each planet they use once. (Until 0.3.0
+the island maker's island kept golden hashes of its own economy, in two
+files and two ignored tests; `tests/test_island.rs` now holds its land
+instead: "One land".)
+
+## One land
+
+Since 0.3.0 (built on 5 December 2026) the game has one land: a piece of a
+globe, the played area of the planet of the island's number. The designer
+played the globe and wrote that the game should centre on it, "and ditch the
+old islands and anything else". So the table of "Stage 5c2" is now this:
+
+| land | the rules | the map | who is on it |
+|---|---|---|---|
+| a piece of a globe | `default_params()`: `land` on, `land.globe` on | 84 by 120 | every game, run, sweep and picture |
+| the tests' frozen island (this page's) | `params::test_island()`, `params::test_island_land(&mut P)`: `land` on, `land.globe` off | 120 by 84 | tests of a rule's own mechanism, and the island maker's own examples |
+| the tests' old island (the first model's) | `params::test_old_island(&mut P)`: `land` off | 120 by 84 | `every_rule_off()`, the reference of the table of rules, and a few tests |
+
+**No way from a command line or the start page to the other two.**
+
+- `--island` no longer takes `globe=0` or `globe=1`: "globe is not a
+  setting: the land is a piece of a globe, the only land this version
+  makes". Its names are the planet's knobs and the seven settings a planet
+  does not make itself.
+- The viewer's `--old-land` and `--new-land` are refused by name in the same
+  words. The start page has no World row and no Land row.
+- `run`, `sweep` and `lab` refuse a `--set` or a `--params` file that turns
+  `land.enabled` or `land.globe.enabled` off (`island::one_land`).
+- `ablate` and the atlases are not players' commands and still take what
+  they are given: `ablate`'s reference is `every_rule_off()`, which is on the
+  old island, and the atlases' own tests draw a small map of the island
+  maker's. Nothing in the README or the help names either as a way to play.
+
+**Saved games.** A save made by 0.2 or before, and any save that says its
+land is not a globe's, is read (the start page lists it, with its name and
+its year) and is not played: "made by an earlier version on a land this
+version no longer makes", on its row of the start page, on the page when it
+is pressed, and on the terminal for `--load` and for an island's own
+autosave, where the sentence names the file and says that `--new` starts a
+new game and sets the old one aside. The file is left as it was.
+`Save::refused` is the one place that decides it: `"land": false`; or
+`"globe": false` among the island's settings; or layout 3 or before with no
+word of a globe, which is every save 0.2 made. A recorded run (`run.bin`) of
+any land still opens: a record carries its own land and makes none.
+
+**Why the island maker is still in the tree, and what replaces it.** The
+tests of a rule's own mechanism stand on the frozen island
+(docs/rules/README.md, "Where a test is played"): tests in some two dozen of
+the core's programs, on islands 1, 3, 5, 6 and 7, each holding numbers read
+from that island's history. The other way was measured: freeze a piece
+of a globe as a file and play the tests there. A kept area is 9.6 MB (3.7 MB
+under gzip, 3.1 MB under xz, and the workspace has neither), five would be
+48 MB in a tree whose limit for such a file is 5 MB, every held number would
+be read again from a new history, and five cases the tests need (the first
+pits at landfall, a town below nothing for the lorry, the pit head, the trunk
+road's bill, Engel's shares) do not occur on the planets tried. So the
+island maker stays, under names that say what it is for, with
+`tests/test_island.rs` holding islands 1 to 8 and their old islands to the
+bit in under four seconds (it took the place of the two golden files of the
+island maker's economy, which every rule moved and nothing read). When the
+globe's water and ground have settled, one frozen area takes its place and
+`landform.rs`'s plan and eroder, `LandParams::test_island()`, the four
+settings of the island maker's own and the tests' two islands leave together.
+
+**What left with 0.3.0**, having served only a player's way to those lands:
+the island's sketch for the start page (`landcells::sketch_land`,
+`sketch_land_towns`, `globeland::sketch_land`, the eroder's coarse-only
+pass), the viewer's drawing of an island's small map and its two stale
+measuring tests, `Game::on_old_land`, `on_new_land` and their `_to` forms,
+`Save::island_as_made`, the two golden files of the island maker's economy
+and their ignored tests.
 
 ## What worries me
 
