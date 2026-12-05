@@ -332,6 +332,15 @@ pub struct Record {
     pub way_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
     pub hands: Vec<u8>,
+    /// births' watchers by town (docs/rules/births.md, "Watchers"), `[year *
+    /// T + town]`, read by no rule: the year's births; house rent a head in
+    /// baskets, the year's mean; and the women of 15 to 44's mean living over
+    /// the living they grew up in, `y / raised` (not a number where there
+    /// were none). Empty unless the people are kept by age. A record made
+    /// before 4 December 2026 has none of the three arrays.
+    pub town_births: Vec<f32>,
+    pub town_rent: Vec<f32>,
+    pub town_y_raised: Vec<f32>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -384,6 +393,9 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
+        town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
+        town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
+        town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
     }
 }
 
@@ -574,6 +586,13 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
         }
         for j in 0..NT {
             rec.town_know[(k * T + t) * NT + j] = know_byte(st.know[(t, j)]);
+        }
+        // births' watchers by town, as the year's step left them
+        if rec.town_births.len() >= (k + 1) * T {
+            let a = &st.ages;
+            rec.town_births[k * T + t] = a.town_births.get(t).copied().unwrap_or(0.0) as f32;
+            rec.town_rent[k * T + t] = a.town_rent.get(t).copied().unwrap_or(f64::NAN) as f32;
+            rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
         }
     }
     let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
@@ -785,6 +804,12 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     arrays.push(f32_array("town_y", vec![n_years, T], &rec.town_y));
     arrays.push(f32_array("town_price", vec![n_years, T, C.G], &rec.town_price));
     arrays.push(u8_array("town_know", vec![n_years, T, C.NT], rec.town_know.clone()));
+    // births' watchers by town (docs/rules/births.md), where the people are kept by age
+    if rec.town_births.len() == n_years * T {
+        arrays.push(f32_array("town_births", vec![n_years, T], &rec.town_births));
+        arrays.push(f32_array("town_rent", vec![n_years, T], &rec.town_rent));
+        arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
+    }
 
     // store each firm's capacity only over the years it existed
     let mut fk = vec![0.0f32; F * n_years];

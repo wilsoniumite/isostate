@@ -187,6 +187,8 @@ pub fn init(st: &mut State, C: &Content, P: &Params, n_months: usize) {
     crate::who_works::add_series(&mut reg, P, n_months);
     // the far cost (docs/rules/far-cost.md): the land's hands far from their market
     crate::far::add_series(&mut reg, P, n_months);
+    // births (docs/rules/births.md): the women's living over their upbringing, last
+    crate::ages::births::add_series(&mut reg, P, n_months);
     st.series = reg;
     st.obs = ObserverState::default();
     st.obs.crossings = crate::tree::crossings(C, &groups, CROSSINGS);
