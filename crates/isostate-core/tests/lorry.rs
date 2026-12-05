@@ -5,7 +5,7 @@
 //! (`lorry.keep`); and the lorries paid for out of the hauliers' till, never
 //! beyond it (`lorry.till`).
 //!
-//! The island runs are played on island 7 to 1955, and to 2050 for the till,
+//! The island runs are played on island 7 to 1955, and on island 1 to 2050 for the till,
 //! under the game's rules with six families, with the switches their cases
 //! lean on set by name (`tasks.enabled`, `tasks.land`, `tasks.lorry`,
 //! `tasks.tending` off, `carting.enabled`, `lorry.roads`, `lorry.keep`,
@@ -15,8 +15,10 @@
 //! that island 7 finds the lorry by 1955 (by 1935 until 4 December 2026, when
 //! the people came to be kept by age and island 7 found the motor vehicle in
 //! 1944, not 1928), and that with the till off some town
-//! of island 7's ends a month below nothing by 2050, which the tests say if a
-//! later rule stops them.
+//! of island 1's ends a month below nothing by 2050, which the tests say if a
+//! later rule stops them (island 7's did until 5 December 2026, when the
+//! births rule and the trunk roads' level-carrying search met and its towns
+//! had none; islands 1, 2 and 5 have them).
 #![allow(non_snake_case)]
 
 use isostate_core::lorry::{self, LorryParams};
@@ -184,7 +186,7 @@ fn island_7_to_1955() {
     assert!(at1904 == off.join().unwrap(), "the lorry on moved the run before 1905, though its idea is not sought before 1905");
 }
 
-/// Island 7 to 2050 with the hauliers' till on and off (`lorry.till`), the two
+/// Island 1 to 2050 with the hauliers' till on and off (`lorry.till`), the two
 /// side by side, every month watched (docs/rules/lorry.md, "The lorry's bill"):
 ///
 /// - with the till on: no town's households end a month below nothing, by the
@@ -194,15 +196,19 @@ fn island_7_to_1955() {
 ///   all the money there is;
 /// - with it off: every town-month that ends below nothing had a lorries' bill
 ///   that month, so the lorry's is the one path that does it on this island,
-///   and there are some (island 7 has had them since the lorry landed; if a
-///   later rule ends them, this test must be set again).
+///   and there are some (island 1 has 26 such town-months; island 7, played
+///   here until 5 December 2026, had none once the births rule and the trunk
+///   roads' level-carrying search met; if a later rule ends them, this test
+///   must be set again).
 #[test]
-fn the_hauliers_till_island_7_to_2050() {
-    // With the till the run is on the land as it comes, planet 7. Without it the run is held back
-    // on the island maker's island 7 (`globe=0`) since stage 5c2 of the globe: the case, a town a
-    // lorries' bill puts below nothing, is that island's, and planet 7 has none by 2050.
+fn the_hauliers_till_island_1_to_2050() {
+    // With the till the run is on the land as it comes, planet 1. Without it the run is held back
+    // on the island maker's island 1 (`globe=0`) since stage 5c2 of the globe: the case, a town a
+    // lorries' bill puts below nothing, is one island's history (the island maker's island 7 until
+    // 5 December 2026, its island 1 since; planet 7 had none by 2050).
     let watch = |till: bool| {
         let mut P = params(true);
+        P.seed = 1;
         P.end_year = Some(2050);
         P.lorry.till = till;
         if !till {
@@ -248,6 +254,6 @@ fn the_hauliers_till_island_7_to_2050() {
     assert!((money - econ::money_total(st)).abs() < 1e-9 * money, "the purses, the tills among the households', hold all the money there is: {money} against {}", econ::money_total(st));
     let (by_bill, other) = off.join().unwrap();
     assert!(other.is_empty(), "without the till, town-months ended below nothing with no lorries' bill: {other:?}");
-    assert!(by_bill > 0, "without the till no town of island 7 ended a month below nothing by 2050 (if a later rule ended them, set this test again)");
-    eprintln!("island 7 to 2050: without the till {by_bill} town-months ended below nothing, each with a lorries' bill; with it none");
+    assert!(by_bill > 0, "without the till no town of island 1 ended a month below nothing by 2050 (if a later rule ended them, set this test again)");
+    eprintln!("island 1 to 2050: without the till {by_bill} town-months ended below nothing, each with a lorries' bill; with it none");
 }

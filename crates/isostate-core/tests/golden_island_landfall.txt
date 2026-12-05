@@ -32,10 +32,15 @@
 # globe's water's second pass and of main with births' rule (19d0927): the
 # island maker's economy, books and news are main's of that merge, and its run
 # file differs from main's only in a header that says its island's settings
+# Taken: the checks of stage 5c2 of the globe merged with main's stage 4b of
+# the ground (the builder's search carries the level, and a trunk road's bill
+# is priced on the course it finds): 1901-2050 moves on both lands and both
+# starts, 1750-1900 holds; the island maker's economy, books and news are
+# main's of that landing
 1750-1900 economy  0xe9e5178277e6c357
 1750-1900 books    0x7fa9c89180ca7330
 1750-1900 news     0xceb0418819713d40
-1901-2050 economy  0x52cbf20d1049b000
-1901-2050 books    0x407709662161cf51
-1901-2050 news     0xbc9052c5476d0ed9
-1901-2050 run.bin  0x5f0744918261f6c4
+1901-2050 economy  0x7548ad6a69da1036
+1901-2050 books    0x8e2f750d7151287d
+1901-2050 news     0x8f98b06ff97a714f
+1901-2050 run.bin  0xb00115e0fcc96578
