@@ -144,6 +144,8 @@ pub struct Run {
     /// The facts, or why the run failed.
     pub outcome: Result<Done, String>,
     pub seconds: f64,
+    /// The land it was played on, in words (`land_word`).
+    pub land: String,
 }
 
 /// A finished sweep.
@@ -209,6 +211,27 @@ pub fn parse_areas(s: &str) -> Result<(Vec<u64>, Vec<(u64, crate::island::Island
         }
     }
     Ok((crate::globeland::GATE_AREAS.iter().map(|a| a.0).collect(), own))
+}
+
+/// The land a run is played on, in words: which land it is (a piece of a
+/// globe is `planet`, the island maker's is `island`, the port's `old
+/// island`), its number, and the island's settings that are not as it comes
+/// (`Island::words`): `planet 7`, `planet 12, radius=220`, `island 7,
+/// globe=0`. Written with each run in facts.json, so that a later sweep can
+/// tell whether a seed's run in this one stood on the same ground: the
+/// standing check reads area by area only where it did (standing.rs). It says
+/// what was asked for, not what was made, so a planet whose land a mend has
+/// moved is still the same area.
+pub fn land_word(P: &Params) -> String {
+    let which = if !P.land.enabled {
+        "old island"
+    } else if P.land.globe.enabled {
+        "planet"
+    } else {
+        "island"
+    };
+    let words = crate::island::Island::read(P).words();
+    format!("{which} {}{}{words}", P.seed, if words.is_empty() { "" } else { ", " })
 }
 
 /// A seed's parameters under a setting: the setting's, with the seed, and
@@ -630,7 +653,7 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
                         };
                         eprintln!("[{n}/{}] seed {seed}, {}: {how}", todo.len(), settings[k].label);
                     }
-                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: k, outcome, seconds });
+                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: k, outcome, seconds, land: land_word(&P) });
                 }
             });
         }
@@ -778,7 +801,7 @@ pub fn facts_json(sw: &Sweep, command: &str, code: Option<&str>) -> Value {
             let setting = &sw.settings[run.setting];
             let mut o = json!({
                 "run": run.id, "seed": run.seed, "setting": setting.label, "set": set_object(sw, setting),
-                "start": setting.start, "ok": run.outcome.is_ok(), "seconds": run.seconds,
+                "start": setting.start, "land": run.land, "ok": run.outcome.is_ok(), "seconds": run.seconds,
             });
             match &run.outcome {
                 Ok(d) => {
@@ -1112,6 +1135,9 @@ pub struct Then {
     /// The seeds of its finished runs.
     pub seeds: Vec<u64>,
     pub values: HashMap<String, Seeded>,
+    /// The land each seed's run was played on (`land_word`), where the sweep
+    /// says: one written before 5 December 2026 does not, and has none.
+    pub lands: HashMap<u64, String>,
 }
 
 /// A run's start as its facts.json gives it: "settled" where it says nothing,
@@ -1140,6 +1166,9 @@ pub fn read_then(dir: &Path) -> Result<Vec<Then>, String> {
             }
         };
         out[k].seeds.push(seed);
+        if let Some(land) = run["land"].as_str() {
+            out[k].lands.insert(seed, land.to_string());
+        }
         for (name, v) in run["facts"].as_object().into_iter().flatten() {
             if let Some(v) = v.as_f64() {
                 out[k].values.entry(name.clone()).or_default().push((seed, v));
@@ -1313,6 +1342,10 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
     };
     if let Some(s) = &standing {
         std::fs::write(o.out.join("standing.txt"), &s.text).map_err(|e| format!("{}: {e}", o.out.join("standing.txt").display()))?;
+        // the twelve area by area, where they were read so: one row for each fact and area
+        if !s.areas_csv.is_empty() {
+            std::fs::write(o.out.join("standing-areas.csv"), &s.areas_csv).map_err(|e| format!("{}: {e}", o.out.join("standing-areas.csv").display()))?;
+        }
     }
     if print {
         // not print!, which panics when the reader has gone (sweep ... | head)
@@ -1501,7 +1534,7 @@ mod tests {
                 fact("seconds", SPEED, Kind::Real, Some(17.0 + x)),
             ];
             let done = Done { facts: Facts { facts, ..Facts::default() }, annual: Vec::new(), names: Vec::new(), start_year: 1750 };
-            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0 });
+            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0, land: format!("island {seed}, globe=0") });
         }
         let setting = |v: &str| Setting { label: format!("hurdle={v}"), values: vec![v.to_string()], params: crate::params::default_params(), start: "settled" };
         let fact_index = match &runs[0].outcome {

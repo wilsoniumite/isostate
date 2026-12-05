@@ -104,6 +104,7 @@ pub fn arms(sw: &Sweep) -> Vec<Then> {
         let Ok(done) = &run.outcome else { continue };
         let arm = &mut out[run.setting];
         arm.seeds.push(run.seed);
+        arm.lands.insert(run.seed, run.land.clone());
         for f in &done.facts.facts {
             if let Some(v) = f.value {
                 arm.values.entry(f.name.clone()).or_default().push((run.seed, v));
@@ -217,6 +218,370 @@ pub fn outside(reference: &Then, later: &[&Then], kinds: &HashMap<String, Kind>)
     }
     out
 }
+
+// ---------------------------------------------------------------- the twelve, area by area
+
+/// How an area's move from its own reference is measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Measure {
+    /// As a share of the area's own value in the reference (`NEAR_ZERO` says
+    /// what stands in for a value near nothing).
+    Share,
+    /// In years, later less earlier: a year has no size to be a share of.
+    Years,
+}
+
+/// The tolerance of each of the twelve read area by area: how far the areas'
+/// shared move (the mean of each area's move from its own reference) may lie
+/// from nothing, either way: (the fact, how its move is measured, the settled
+/// island's tolerance, landfall's).
+///
+/// Each number is the half-spread of the island maker's eight islands over
+/// their mean, `(greatest - least) / (2 * mean)`, and for the year
+/// `(greatest - least) / 2` in years, on main's two reference sweeps of 5
+/// December 2026 (main at 20b228bf, islands 1 to 8 to 1900 under the game's
+/// rules with six families, the settled island and landfall; the table with
+/// each least, greatest and mean is in docs/rules/standing.md, "The twelve,
+/// area by area"). That is how far the mean of those islands could move
+/// before it left their own least to greatest, which is what the check asked
+/// until the land became a piece of a globe: so the check is as strict on a
+/// move the areas share as it was on the islands. They are written down, not
+/// measured again at each landing and not tuned: the islands they come from
+/// are no longer the gate's land.
+pub const TOLERANCE: [(&str, Measure, f64, f64); 12] = [
+    ("pop_1800", Measure::Share, 0.0492, 0.1385),
+    ("pop_1850", Measure::Share, 0.0517, 0.1129),
+    ("pop_1900", Measure::Share, 0.1086, 0.1460),
+    ("real_wage_chained_1850_vs_1750", Measure::Share, 0.1475, 0.0548),
+    ("real_wage_chained_1900_vs_1750", Measure::Share, 0.1045, 0.1544),
+    ("towns_1900", Measure::Share, 0.0769, 0.1890),
+    ("urban_share_1900", Measure::Share, 0.0222, 0.0253),
+    ("rail_km_1900", Measure::Share, 0.1331, 0.0708),
+    ("rail_first_year", Measure::Years, 19.0, 1.5),
+    ("income_share_work_1850", Measure::Share, 0.1039, 0.0848),
+    ("income_share_work_1900", Measure::Share, 0.0644, 0.0320),
+    ("income_share_land_1900", Measure::Share, 0.0821, 0.0501),
+];
+
+/// An area whose value in the reference is nearer nothing than this share of
+/// the areas' mean has its move measured against that share of the mean, not
+/// against its own value: planet 23 has no railway in 1900, and 100 km there
+/// is no share of nothing. A quarter is a choice, not a measurement: among the
+/// gate's eight areas the least value of any of the twelve that is not
+/// nothing is 0.41 of the areas' mean (planet 23's real wage in 1900; its
+/// neighbour is planet 21's railway, 0.46), so a quarter leaves every such
+/// area on its own scale and catches only what is near nothing.
+pub const NEAR_ZERO: f64 = 0.25;
+
+/// A fact's measure and tolerance on a start; None for a fact that is not one
+/// of the twelve.
+pub fn tolerance(name: &str, colony: bool) -> Option<(Measure, f64)> {
+    TOLERANCE.iter().find(|t| t.0 == name).map(|t| (t.1, if colony { t.3 } else { t.2 }))
+}
+
+/// One area of a fact read area by area: its value in the reference, its
+/// value now and its move.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AreaMove {
+    pub seed: u64,
+    pub then: f64,
+    pub now: f64,
+    pub moved: f64,
+}
+
+/// One fact read area by area.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ByArea {
+    pub measure: Measure,
+    /// How far the shared move may lie from nothing; None for a fact that is
+    /// shown and not counted.
+    pub tolerance: Option<f64>,
+    /// The areas both arms have a value on, by seed.
+    pub areas: Vec<AreaMove>,
+    /// The areas one arm has no value on: (seed, the reference's, the later's).
+    pub unread: Vec<(u64, Option<f64>, Option<f64>)>,
+}
+
+impl ByArea {
+    /// The areas' shared move: the mean of their moves. None when no area was read.
+    pub fn shared(&self) -> Option<f64> {
+        (!self.areas.is_empty()).then(|| self.areas.iter().map(|a| a.moved).sum::<f64>() / self.areas.len() as f64)
+    }
+
+    /// Whether one area's move is past the tolerance alone.
+    pub fn is_beyond(&self, a: &AreaMove) -> bool {
+        self.tolerance.is_some_and(|t| a.moved.abs() > t)
+    }
+
+    /// How many areas moved up, and how many down.
+    pub fn up_down(&self) -> (usize, usize) {
+        (self.areas.iter().filter(|a| a.moved > 0.0).count(), self.areas.iter().filter(|a| a.moved < 0.0).count())
+    }
+
+    /// Inside when the shared move is within the tolerance either way; moved
+    /// when it is not and every area read moved the same way (`STAR_RUNS`
+    /// areas or more); OUTSIDE when it is not and they did not.
+    pub fn verdict(&self) -> Verdict {
+        let (Some(shared), Some(t)) = (self.shared(), self.tolerance) else { return Verdict::Missing };
+        let (up, down) = self.up_down();
+        if shared.abs() <= t {
+            Verdict::Inside
+        } else if self.areas.len() >= STAR_RUNS && (up == self.areas.len() || down == self.areas.len()) {
+            Verdict::Moved
+        } else {
+            Verdict::Outside
+        }
+    }
+
+    /// A move or the tolerance as it is printed: `+4.9%`, `-3.0 y`; `0` for
+    /// no move at all, which `+0.0%` (a move too small to show) is not.
+    pub fn show(&self, x: f64) -> String {
+        if x == 0.0 {
+            return "0".to_string();
+        }
+        match self.measure {
+            Measure::Share => format!("{:+.1}%", 100.0 * x),
+            Measure::Years => format!("{x:+.1} y"),
+        }
+    }
+
+    /// The tolerance as it is printed, without a sign; empty where there is none.
+    pub fn show_tolerance(&self) -> String {
+        self.tolerance.map_or(String::new(), |t| self.show(t).trim_start_matches('+').to_string())
+    }
+}
+
+/// A fact of `later` read area by area against `reference`: each seed's value
+/// against the same seed's. An area's move is its value now less its value in
+/// the reference; under `Measure::Share` that is divided by the reference's
+/// value on the area, or by `NEAR_ZERO` of the mean of the reference's values
+/// across the areas read where that is the greater (and is nothing where both
+/// are nothing).
+pub fn by_area(name: &str, measure: Measure, tolerance: Option<f64>, reference: &Then, later: &Then) -> ByArea {
+    let value = |arm: &Then, seed: u64| arm.values.get(name).and_then(|v| v.iter().find(|&&(s, _)| s == seed)).map(|&(_, x)| x).filter(|x| x.is_finite());
+    let mut seeds: Vec<u64> = reference.seeds.iter().chain(&later.seeds).copied().collect();
+    seeds.sort_unstable();
+    seeds.dedup();
+    let mut out = ByArea { measure, tolerance, areas: Vec::new(), unread: Vec::new() };
+    for seed in seeds {
+        match (value(reference, seed), value(later, seed)) {
+            (Some(then), Some(now)) => out.areas.push(AreaMove { seed, then, now, moved: now - then }),
+            (None, None) => {}
+            (then, now) => out.unread.push((seed, then, now)),
+        }
+    }
+    if measure == Measure::Share && !out.areas.is_empty() {
+        let floor = NEAR_ZERO * out.areas.iter().map(|a| a.then.abs()).sum::<f64>() / out.areas.len() as f64;
+        for a in &mut out.areas {
+            let scale = a.then.abs().max(floor);
+            a.moved = if scale > 0.0 { (a.now - a.then) / scale } else { 0.0 };
+        }
+    }
+    out
+}
+
+/// One of the twelve (or of `ALSO`, with no tolerance) read area by area on
+/// the arms' start.
+pub fn fact_by_area(name: &str, reference: &Then, later: &Then) -> ByArea {
+    match tolerance(name, is_colony(later)) {
+        Some((measure, t)) => by_area(name, measure, Some(t), reference, later),
+        // shown and not counted: `last_town_founded`, a year
+        None => by_area(name, if name.ends_with("_founded") || name.ends_with("_year") { Measure::Years } else { Measure::Share }, None, reference, later),
+    }
+}
+
+/// Whether `later` can be read area by area against `reference`: both say
+/// what land each of their runs was played on (`sweep::land_word`), they have
+/// the same seeds, and each seed's land is the same in both. Else why not, in
+/// a sentence the check prints.
+pub fn same_areas(reference: &Then, later: &Then) -> Result<(), String> {
+    let list = |seeds: &[u64]| {
+        let mut s = seeds.to_vec();
+        s.sort_unstable();
+        s
+    };
+    let (r, l) = (list(&reference.seeds), list(&later.seeds));
+    if r.is_empty() || l.is_empty() {
+        return Err("one of the two has no finished run".to_string());
+    }
+    if r != l {
+        let words = |s: &[u64]| s.iter().map(u64::to_string).collect::<Vec<_>>().join(", ");
+        return Err(format!("the seeds differ (now {}; the reference {})", words(&l), words(&r)));
+    }
+    for (arm, whose) in [(reference, "the reference"), (later, "this sweep")] {
+        if list(&arm.seeds).iter().any(|s| !arm.lands.contains_key(s)) {
+            return Err(format!("{whose} does not say what land its runs were played on (a sweep written before 5 December 2026)"));
+        }
+    }
+    for seed in &l {
+        if reference.lands[seed] != later.lands[seed] {
+            return Err(format!("seed {seed} is not the same land (now {}; the reference {})", later.lands[seed], reference.lands[seed]));
+        }
+    }
+    Ok(())
+}
+
+/// The check's text for one arm read area by area: its first line, "standing
+/// check: N of 12 inside", what the reading is, the table of the twelve with
+/// the old reading (the mean within the reference's least to greatest) beside
+/// each, and every area's move. `whence` names the reference.
+pub fn check_by_area(reference: &Then, later: &Then, kinds: &HashMap<String, Kind>, whence: &str) -> String {
+    let st = |arm: &Then, name: &str| arm.values.get(name).and_then(|v| stat(v));
+    let read: Vec<ByArea> = FACTS.iter().map(|f| fact_by_area(f, reference, later)).collect();
+    let count = |w: Verdict| read.iter().filter(|a| a.verdict() == w).count();
+    let old = |w: Verdict| FACTS.iter().filter(|f| verdict(st(reference, f), st(later, f)) == w).count();
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "standing check: {} of {} inside ({} moved, {} OUTSIDE, {} without a value): {} against {}",
+        count(Verdict::Inside),
+        FACTS.len(),
+        count(Verdict::Moved),
+        count(Verdict::Outside),
+        count(Verdict::Missing),
+        later.label,
+        reference.label
+    );
+    let _ = writeln!(
+        out,
+        "read area by area: each of the {} areas against the same area in the reference (the same seed on the same land)\n\
+         reference: {} ({} runs) from {whence}\n\
+         an area's move: its fact now less the reference's on the same area, as a share of the reference's there (of a\n\
+         quarter of the areas' mean where its own is nearer nothing), and in years for a year. shared: the mean of the\n\
+         areas' moves. inside: the shared move is within the tolerance either way; moved: it is not, and every area\n\
+         moved the same way ({STAR_RUNS} areas or more); OUTSIDE: it is not, and the areas did not. Only inside passes.\n\
+         tolerance: the half-spread of the island maker's eight islands over their mean on main's reference of 5\n\
+         December 2026 (standing::TOLERANCE), so a move the areas share is held as it was on the islands. beyond: the\n\
+         areas past the tolerance alone, which are counted here and fail nothing.\n\
+         by the mean: the old reading, printed beside and not counted: the mean within the reference's [least ..\n\
+         greatest] across its areas: {} of {} inside ({} moved, {} OUTSIDE, {} without a value).\n",
+        later.seeds.len(),
+        reference.label,
+        reference.seeds.len(),
+        old(Verdict::Inside),
+        FACTS.len(),
+        old(Verdict::Moved),
+        old(Verdict::Outside),
+        old(Verdict::Missing),
+    );
+    let head: Vec<String> = ["", "reference", "now", "shared", "tolerance", "", "beyond", "up/down", "by the mean: [least .. greatest]", ""].iter().map(|s| s.to_string()).collect();
+    let sides = [Side::Left, Side::Right, Side::Right, Side::Right, Side::Right, Side::Left, Side::Right, Side::Right, Side::Left, Side::Left];
+    let mut rows: Vec<(Option<&'static str>, Vec<String>)> = Vec::new();
+    for (heading, names) in [("the twelve", &FACTS[..]), ("also", &ALSO[..])] {
+        rows.push((Some(heading), Vec::new()));
+        for &name in names {
+            let kind = kinds.get(name).copied().unwrap_or(Kind::Real);
+            let a = fact_by_area(name, reference, later);
+            let (r, l) = (st(reference, name), st(later, name));
+            let (up, down) = a.up_down();
+            rows.push((
+                None,
+                vec![
+                    name.to_string(),
+                    r.map_or("-".to_string(), |s| fmt_fact(kind, s.mean)),
+                    l.map_or("-".to_string(), |s| fmt_fact(kind, s.mean)),
+                    a.shared().map_or("-".to_string(), |m| a.show(m)),
+                    a.show_tolerance(),
+                    if a.tolerance.is_some() { a.verdict().as_str().to_string() } else { String::new() },
+                    if a.tolerance.is_some() { format!("{} of {}", a.areas.iter().filter(|x| a.is_beyond(x)).count(), a.areas.len()) } else { String::new() },
+                    format!("{up}/{down}"),
+                    r.map_or(String::new(), |s| format!("[{} .. {}]", fmt_fact(kind, s.min), fmt_fact(kind, s.max))),
+                    verdict(r, l).as_str().to_string(),
+                ],
+            ));
+        }
+    }
+    out.push_str(&layout(&head, &sides, &rows));
+    // every area's move, and its land
+    let mut seeds = later.seeds.clone();
+    seeds.sort_unstable();
+    let _ = writeln!(out, "\narea by area: each area's move from the same area in the reference (* past the tolerance alone; - no value in one of the two)");
+    let mut head = vec![String::new()];
+    head.extend(seeds.iter().map(u64::to_string));
+    let sides: Vec<Side> = std::iter::once(Side::Left).chain(seeds.iter().map(|_| Side::Right)).collect();
+    let mut rows: Vec<(Option<&'static str>, Vec<String>)> = Vec::new();
+    for (heading, names) in [("the twelve", &FACTS[..]), ("also", &ALSO[..])] {
+        rows.push((Some(heading), Vec::new()));
+        for &name in names {
+            let a = fact_by_area(name, reference, later);
+            let mut cells = vec![name.to_string()];
+            for seed in &seeds {
+                cells.push(match a.areas.iter().find(|x| x.seed == *seed) {
+                    Some(x) => format!("{}{}", a.show(x.moved), if a.is_beyond(x) { "*" } else { " " }),
+                    None => "- ".to_string(),
+                });
+            }
+            rows.push((None, cells));
+        }
+    }
+    out.push_str(&layout(&head, &sides, &rows));
+    let lands: Vec<String> = seeds.iter().filter_map(|s| later.lands.get(s).cloned()).collect();
+    if !lands.is_empty() {
+        let _ = writeln!(out, "the areas: {}", lands.join("; "));
+    }
+    out
+}
+
+/// One line for each of the twelve that is not inside when `later` is read
+/// area by area: the fact, the arm, the shared move and the tolerance, the
+/// word, and every area's move. Empty when every fact is inside.
+pub fn outside_by_area(reference: &Then, later: &Then) -> Vec<String> {
+    let mut out = Vec::new();
+    for &name in &FACTS {
+        let a = fact_by_area(name, reference, later);
+        let v = a.verdict();
+        if v == Verdict::Inside {
+            continue;
+        }
+        let Some(shared) = a.shared() else {
+            out.push(format!("{name}, {}: no area has a value in both this sweep and the reference ({}), so it cannot be read", later.label, reference.label));
+            continue;
+        };
+        let how = if v == Verdict::Moved { "moved: every area the same way" } else { "OUTSIDE: the areas not all one way" };
+        let areas: Vec<String> = a.areas.iter().map(|x| format!("area {} {}{}", x.seed, a.show(x.moved), if a.is_beyond(x) { "*" } else { "" })).collect();
+        out.push(format!(
+            "{name}, {}: the areas' shared move {} is outside the tolerance of {} either way ({how}), each area against the same area of {}: {} (* past the tolerance alone)",
+            later.label,
+            a.show(shared),
+            a.show_tolerance(),
+            reference.label,
+            areas.join(", ")
+        ));
+    }
+    out
+}
+
+/// The twelve read area by area as rows of `standing-areas.csv`, one for each
+/// fact and area read, without the heading line (`AREAS_CSV_HEAD`).
+pub fn areas_csv(reference: &Then, later: &Then) -> String {
+    let mut out = String::new();
+    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+    for &name in FACTS.iter().chain(&ALSO) {
+        let a = fact_by_area(name, reference, later);
+        for x in &a.areas {
+            let _ = writeln!(
+                out,
+                "{},{},{name},{},{},{},{},{},{},{},{},{},{}",
+                quote(&later.label),
+                quote(&reference.label),
+                x.seed,
+                quote(later.lands.get(&x.seed).map_or("", |s| s.as_str())),
+                x.then,
+                x.now,
+                x.moved,
+                if a.measure == Measure::Years { "years" } else { "share" },
+                a.tolerance.map_or(String::new(), |t| t.to_string()),
+                a.shared().map_or(String::new(), |m| m.to_string()),
+                if a.tolerance.is_some() { a.verdict().as_str() } else { "" },
+                if a.is_beyond(x) { 1 } else { 0 },
+            );
+        }
+    }
+    out
+}
+
+/// The heading line of `standing-areas.csv`.
+pub const AREAS_CSV_HEAD: &str = "setting,reference,fact,seed,land,then,now,move,measure,tolerance,shared,verdict,beyond\n";
 
 /// What the design asks of the century after 1900, each read from facts every
 /// run to 2050 has, island by island: (what is asked, what is read, the rule).
@@ -879,6 +1244,9 @@ pub struct Report {
     /// The written check's facts with a band missed or without a value, which
     /// fail nothing yet.
     pub written_missed: Vec<String>,
+    /// The twelve area by area, where they were read so: `standing-areas.csv`
+    /// with its heading line; empty where no arm was read area by area.
+    pub areas_csv: String,
 }
 
 /// Whether an arm is of the landfall start.
@@ -952,10 +1320,35 @@ pub fn for_sweep(sw: &Sweep, then: Option<(&[Then], &std::path::Path)>, beside: 
     }
     // 2. what moved: the old twelve against the reference, the gate
     let mut outside_lines = Vec::new();
+    let mut areas_rows = String::new();
     for (reference, later, whence) in &twelves {
         let _ = writeln!(text, "what moved: the old twelve against the reference (the gate)");
-        text.push_str(&check(reference, later, &kinds, whence));
-        let lines = outside(reference, later, &kinds);
+        // area by area where the arm stands on the reference's own areas, else by the mean, and
+        // which it was is said
+        let mut lines = Vec::new();
+        let mut by_mean: Vec<&Then> = Vec::new();
+        for arm in later {
+            match same_areas(reference, arm) {
+                Ok(()) => {
+                    text.push_str(&check_by_area(reference, arm, &kinds, whence));
+                    text.push('\n');
+                    lines.extend(outside_by_area(reference, arm));
+                    areas_rows.push_str(&areas_csv(reference, arm));
+                }
+                Err(why) => {
+                    let _ = writeln!(
+                        text,
+                        "read by the mean, not area by area: {} against {}: {why}. Each fact's mean must lie within the\nreference's [least .. greatest].",
+                        arm.label, reference.label
+                    );
+                    by_mean.push(*arm);
+                }
+            }
+        }
+        if !by_mean.is_empty() {
+            text.push_str(&check(reference, &by_mean, &kinds, whence));
+            lines.extend(outside(reference, &by_mean, &kinds));
+        }
         if !lines.is_empty() {
             let _ = writeln!(text, "\nnot inside, so the sweep fails:");
             for line in &lines {
@@ -981,7 +1374,8 @@ pub fn for_sweep(sw: &Sweep, then: Option<(&[Then], &std::path::Path)>, beside: 
     // 5. the growth after 1900, last
     let (growth_text, growth_missed) = growth(&now.iter().collect::<Vec<_>>());
     text.push_str(&growth_text);
-    Some(Report { text, outside: outside_lines, growth_missed, colony_missed, written_missed })
+    let areas_csv = if areas_rows.is_empty() { String::new() } else { format!("{AREAS_CSV_HEAD}{areas_rows}") };
+    Some(Report { text, outside: outside_lines, growth_missed, colony_missed, written_missed, areas_csv })
 }
 
 #[cfg(test)]
@@ -1241,5 +1635,154 @@ mod tests {
         println!("{text}");
         assert!(text.contains("the wage read: the linked real wage") && text.contains("beside it, not read: the chained real wage, single years (engel.rs): 1.50"), "{text}");
         assert!(missed.is_empty(), "{missed:?}");
+    }
+
+    /// Eight areas as unlike as the gate's (their numbers are the gate's eight
+    /// pieces of a globe on 5 December 2026, rounded), each saying its land.
+    fn eight_areas(label: &str) -> Then {
+        let seeds = [6u64, 7, 22, 11, 12, 21, 13, 23];
+        let mut t = Then { label: label.to_string(), start: "settled".to_string(), seeds: seeds.to_vec(), ..Then::default() };
+        for &s in &seeds {
+            t.lands.insert(s, if s == 12 { "planet 12, radius=220".to_string() } else { format!("planet {s}") });
+        }
+        let facts: [(&str, [f64; 8]); 12] = [
+            ("pop_1800", [165_600.0, 160_100.0, 164_300.0, 166_600.0, 139_000.0, 145_200.0, 161_500.0, 131_700.0]),
+            ("pop_1850", [252_400.0, 252_300.0, 247_500.0, 254_000.0, 201_400.0, 213_800.0, 240_000.0, 162_600.0]),
+            ("pop_1900", [498_000.0, 491_200.0, 438_300.0, 481_500.0, 346_400.0, 339_800.0, 449_500.0, 192_900.0]),
+            ("real_wage_chained_1850_vs_1750", [3.48, 3.86, 2.70, 2.92, 2.49, 2.71, 3.02, 1.96]),
+            ("real_wage_chained_1900_vs_1750", [5.19, 6.48, 4.66, 5.60, 4.51, 4.53, 6.05, 2.02]),
+            ("towns_1900", [15.0, 12.0, 13.0, 14.0, 12.0, 15.0, 15.0, 7.0]),
+            ("urban_share_1900", [0.430, 0.458, 0.415, 0.450, 0.435, 0.434, 0.438, 0.255]),
+            ("rail_km_1900", [1_654.0, 1_904.0, 1_437.0, 2_203.0, 1_394.0, 659.0, 2_186.0, 0.0]),
+            // planet 23 has no railway by 1900: the last is left out below
+            ("rail_first_year", [1816.0, 1816.0, 1838.0, 1817.0, 1845.0, 1894.0, 1833.0, f64::NAN]),
+            ("income_share_work_1850", [0.653, 0.652, 0.632, 0.622, 0.625, 0.647, 0.658, 0.669]),
+            ("income_share_work_1900", [0.621, 0.656, 0.631, 0.647, 0.613, 0.637, 0.651, 0.641]),
+            ("income_share_land_1900", [0.154, 0.164, 0.153, 0.158, 0.157, 0.154, 0.160, 0.171]),
+        ];
+        for (name, v) in facts {
+            t.values.insert(name.to_string(), seeds.iter().copied().zip(v).filter(|(_, x)| x.is_finite()).collect());
+        }
+        t
+    }
+
+    /// The twelve read area by area bite where the mean within the areas'
+    /// least to greatest does not: a rule that moves every area's people by a
+    /// tenth fails, and two sweeps that differ by nothing pass.
+    #[test]
+    fn area_by_area_bites() {
+        let reference = eight_areas("main");
+        let kinds: HashMap<String, Kind> = HashMap::new();
+        let scaled = |arm: &Then, names: &[&str], by: f64| {
+            let mut t = arm.clone();
+            t.label = "now".to_string();
+            for name in names {
+                for (_, x) in t.values.get_mut(*name).unwrap() {
+                    *x *= by;
+                }
+            }
+            t
+        };
+        let people = ["pop_1800", "pop_1850", "pop_1900"];
+        let old = |later: &Then| FACTS.iter().filter(|f| verdict(reference.values.get(**f).and_then(|v| stat(v)), later.values.get(**f).and_then(|v| stat(v))) != Verdict::Inside).count();
+
+        // two sweeps that differ by nothing: read area by area, twelve of twelve, nothing fails
+        let same = scaled(&reference, &[], 1.0);
+        assert_eq!(same_areas(&reference, &same), Ok(()));
+        assert!(outside_by_area(&reference, &same).is_empty());
+        let text = check_by_area(&reference, &same, &kinds, "by hand");
+        println!("{text}");
+        assert!(text.starts_with("standing check: 12 of 12 inside (0 moved, 0 OUTSIDE, 0 without a value): now against main\nread area by area: each of the 8 areas"), "{text}");
+        // planet 23 has no first railway on either side: seven areas read, and the fact is inside
+        let rail = fact_by_area("rail_first_year", &reference, &same);
+        assert!(rail.areas.len() == 7 && rail.unread.is_empty() && rail.verdict() == Verdict::Inside, "{rail:?}");
+
+        // every area's people a tenth more, or a tenth fewer: the mean of the eight stays inside
+        // the areas' own least to greatest, and area by area the people of 1800 and 1850 fail,
+        // each moved (a tenth is past 4.9 and 5.2 per cent)
+        for by in [1.1, 0.9] {
+            let more = scaled(&reference, &people, by);
+            // (the old reading does catch the people of 1800 a tenth up, by 3,000 people: there the
+            // areas happen to stand close; it passes the other five of the six)
+            assert_eq!(old(&more), if by > 1.0 { 1 } else { 0 });
+            let bad = outside_by_area(&reference, &more);
+            println!("{}", bad.join("\n"));
+            assert!(bad.iter().any(|l| l.starts_with("pop_1800, now: the areas' shared move ") && l.contains("(moved: every area the same way)")), "{bad:?}");
+            assert!(bad.iter().any(|l| l.starts_with("pop_1850, now: ")), "{bad:?}");
+            // the people of 1900 alone would pass: the islands' own half-spread there was 10.9 per
+            // cent, so a tenth was inside on the islands too
+            assert_eq!(bad.len(), 2, "{bad:?}");
+            let a = fact_by_area("pop_1900", &reference, &more);
+            assert!((a.shared().unwrap() - (by - 1.0)).abs() < 1e-12 && a.verdict() == Verdict::Inside);
+            // an eighth more or less and it fails too
+            assert_eq!(outside_by_area(&reference, &scaled(&reference, &people, 1.0 + (by - 1.0) * 1.25)).len(), 3);
+            let text = check_by_area(&reference, &more, &kinds, "by hand");
+            assert!(text.starts_with("standing check: 10 of 12 inside (2 moved, 0 OUTSIDE, 0 without a value)"), "{text}");
+            assert!(text.contains(if by > 1.0 { "greatest] across its areas: 11 of 12 inside" } else { "greatest] across its areas: 12 of 12 inside" }), "{text}");
+        }
+
+        // one area alone counts an eighth, as one island of eight did in the mean: planet 23's
+        // people of 1800 a third more move the eight by 4.2 per cent, inside 4.9, and the area
+        // is named as past the tolerance alone; half as many again (6.25) fail
+        let mut one = scaled(&reference, &[], 1.0);
+        one.values.get_mut("pop_1800").unwrap().iter_mut().find(|(s, _)| *s == 23).unwrap().1 *= 4.0 / 3.0;
+        let a = fact_by_area("pop_1800", &reference, &one);
+        assert!(a.verdict() == Verdict::Inside && a.areas.iter().filter(|x| a.is_beyond(x)).count() == 1, "{a:?}");
+        one.values.get_mut("pop_1800").unwrap().iter_mut().find(|(s, _)| *s == 23).unwrap().1 *= 1.5 / (4.0 / 3.0);
+        let a = fact_by_area("pop_1800", &reference, &one);
+        assert!((a.shared().unwrap() - 0.0625).abs() < 1e-12 && a.verdict() == Verdict::Outside, "{a:?}");
+
+        // a fact near nothing on one area: planet 23 has no railway in 1900. 100 km there is no
+        // share of nothing: it is measured against a quarter of the areas' mean (1,430 km, so
+        // 357 km), reads +28 per cent on that area and +3.5 on the eight, and is inside 13.3. A
+        // railway like the others' (1,400 km) reads +392 per cent there and fails the fact.
+        let mut rail = scaled(&reference, &[], 1.0);
+        let set = |t: &mut Then, km: f64| t.values.get_mut("rail_km_1900").unwrap().iter_mut().find(|(s, _)| *s == 23).unwrap().1 = km;
+        set(&mut rail, 100.0);
+        let a = fact_by_area("rail_km_1900", &reference, &rail);
+        let floor = NEAR_ZERO * (1_654.0 + 1_904.0 + 1_437.0 + 2_203.0 + 1_394.0 + 659.0 + 2_186.0) / 8.0;
+        let m23 = a.areas.iter().find(|x| x.seed == 23).unwrap();
+        assert!((m23.moved - 100.0 / floor).abs() < 1e-12 && a.is_beyond(m23) && a.verdict() == Verdict::Inside, "{a:?}");
+        set(&mut rail, 1_400.0);
+        assert_eq!(fact_by_area("rail_km_1900", &reference, &rail).verdict(), Verdict::Outside);
+        // nothing on both sides is no move
+        assert_eq!(fact_by_area("rail_km_1900", &reference, &same).areas.iter().find(|x| x.seed == 23).unwrap().moved, 0.0);
+        // a first railway where the reference has none (a run to 2050 against one to 1900) is
+        // not read on that area, and is listed
+        rail.values.get_mut("rail_first_year").unwrap().push((23, 1913.0));
+        let a = fact_by_area("rail_first_year", &reference, &rail);
+        assert!(a.areas.len() == 7 && a.unread == vec![(23, None, Some(1913.0))] && a.verdict() == Verdict::Inside, "{a:?}");
+        // a year is read in years: every area's first railway twenty years later is past nineteen
+        let mut late = scaled(&reference, &[], 1.0);
+        for (_, y) in late.values.get_mut("rail_first_year").unwrap() {
+            *y += 20.0;
+        }
+        let a = fact_by_area("rail_first_year", &reference, &late);
+        assert!(a.shared() == Some(20.0) && a.verdict() == Verdict::Moved && a.show(20.0) == "+20.0 y", "{a:?}");
+
+        // when the two are not the same areas the check says why, and reads by the mean
+        let mut islands = scaled(&reference, &[], 1.0);
+        islands.seeds = (1..=8).collect();
+        assert!(same_areas(&reference, &islands).unwrap_err().starts_with("the seeds differ (now 1, 2, 3, 4, 5, 6, 7, 8; the reference 6, 7, 11, 12, 13, 21, 22, 23)"));
+        let mut unsaid = scaled(&reference, &[], 1.0);
+        unsaid.lands.clear();
+        assert!(same_areas(&reference, &unsaid).unwrap_err().starts_with("this sweep does not say what land"));
+        assert!(same_areas(&unsaid, &reference).unwrap_err().starts_with("the reference does not say what land"));
+        let mut other = scaled(&reference, &[], 1.0);
+        other.lands.insert(12, "planet 12".to_string());
+        assert_eq!(same_areas(&reference, &other).unwrap_err(), "seed 12 is not the same land (now planet 12; the reference planet 12, radius=220)");
+
+        // landfall has its own tolerances, from its own islands
+        assert_eq!(tolerance("pop_1800", false), Some((Measure::Share, 0.0492)));
+        assert_eq!(tolerance("pop_1800", true), Some((Measure::Share, 0.1385)));
+        assert_eq!(tolerance("rail_first_year", false), Some((Measure::Years, 19.0)));
+        assert!(tolerance("last_town_founded", false).is_none());
+        assert!(TOLERANCE.iter().zip(&FACTS).all(|(t, f)| t.0 == *f), "the tolerances are the twelve's, in their order");
+
+        // the rows of standing-areas.csv: one for each fact and area read
+        let csv = areas_csv(&reference, &scaled(&reference, &people, 1.1));
+        assert_eq!(csv.lines().count(), 11 * 8 + 7);
+        assert!(csv.lines().next().unwrap().starts_with("\"now\",\"main\",pop_1800,6,\"planet 6\",165600,182160"), "{csv}");
+        assert_eq!(AREAS_CSV_HEAD.matches(',').count(), csv.lines().next().unwrap().matches(',').count());
     }
 }
