@@ -368,6 +368,27 @@ fn a_pocket_of_sea_spills_or_dries() {
     let (pockets, spilling) = pockets_hold(1, &a);
     eprintln!("two pits dug: {pockets} lakes, {spilling} spilling");
     assert_eq!((pockets, spilling), (2, 1), "the wet pit spills and the dry one is closed");
+    // their floors a shelf from their own shores (`globeland::lake_shelf`): the pits were 30 m
+    // under the sea from side to side; no node of a lake is now deeper under its level than
+    // the sand's profile at its distance from the lake's shore, the middle (750 m in) the
+    // deepest; and no node outside those lakes has moved
+    let m = globeland::Mended::of(&a, globeland::EARTH_TILT_DEG);
+    let first = (m.lakes.len() - m.from_sea) as u32;
+    let mut z: Vec<f64> = a.ground_m.iter().map(|&v| v as f64).collect();
+    let before = z.clone();
+    let deep = globeland::lake_shelf(&mut z, &m, fw, fh, a.fine);
+    let most = globeland::shelf_depth(750.0, globeland::SHELF_SAND_A);
+    for (i, pk) in m.pockets.iter().enumerate() {
+        let id = first + i as u32;
+        let under: Vec<f64> = (0..n).filter(|&k| m.lake[k] == id).map(|k| pk.level_m - z[k]).collect();
+        let was = (0..n).filter(|&k| m.lake[k] == id).map(|k| pk.level_m - before[k]).fold(0.0, f64::max);
+        let now = under.iter().copied().fold(0.0, f64::max);
+        eprintln!("pocket lake {i}: {} nodes at {:.1} m, {was:.1} m deep as the planet left it, {now:.1} m with its shelf", under.len(), pk.level_m);
+        assert!(was >= 30.0 && now <= most + 1e-9 && now >= globeland::shelf_depth(250.0, globeland::SHELF_SAND_A) - 1e-9, "pocket lake {i} is {now:.1} m deep; the shelf's most is {most:.1} m");
+        assert!((deep[first as usize + i] - now).abs() < 1e-9, "pocket lake {i}'s depth is given as {:.1} m", deep[first as usize + i]);
+    }
+    assert!((0..n).all(|k| z[k] == before[k] || (m.lake[k] != isostate_globe::wear::NONE && m.lake[k] >= first)), "a node outside the pockets' lakes moved");
+    assert!(deep[..first as usize].iter().zip(&m.lakes).all(|(d, l)| *d == l.depth_m), "a lake that was no pocket has another depth");
 }
 
 /// Stage 5c1 (docs/rules/land.md): on a piece of a globe the land is read by
