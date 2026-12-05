@@ -1664,7 +1664,13 @@ fn shown_in(field: Field, c: &Choices, typing: Option<&str>) -> String {
     if field.laid_out() {
         format!("{:?} {:?}", c.options(field).0, c.lit(field))
     } else {
-        let said = matches!(field, Field::Isle(i) if c.island_said().get(i).is_some());
+        // (whether it is said, which colours it, as `lay_field` reads it: a globe's knob a hair off
+        // the planet's own shows the same words, and is said)
+        let said = match field {
+            Field::Isle(i) => c.island_said().get(i).is_some(),
+            Field::Knob(k) => c.island_said().knobs.contains_key(GLOBE_ON_PAGE[k].key),
+            _ => false,
+        };
         format!("{} {said} {typing:?}", c.value(field))
     }
 }
@@ -2846,6 +2852,17 @@ mod tests {
             c.step(field, 1);
             assert_ne!(shown_in(field, &c, None), before, "{field:?} stepped on");
         }
+        // the World row's chips, and a globe's knob, which is in the colour of what is chosen once
+        // it is said though its words are the planet's own (the land a thousandth over its 30%)
+        let before = shown_in(Field::Ground, &c, None);
+        c.set(Field::Ground, 1);
+        assert_ne!(shown_in(Field::Ground, &c, None), before, "the World row's chip");
+        c.set(Field::Ground, 0);
+        let land = (0..GLOBE_ON_PAGE.len()).find(|&k| GLOBE_ON_PAGE[k].key == "land").unwrap();
+        let before = shown_in(Field::Knob(land), &c, None);
+        c.set_knob(land, knob(land).default + 0.001);
+        assert_eq!(c.value(Field::Knob(land)), knob_words(land, knob(land).default));
+        assert_ne!(shown_in(Field::Knob(land), &c, None), before, "a knob said, in the same words");
     }
 
     #[test]
