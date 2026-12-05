@@ -19,14 +19,29 @@
 //! earlier sweep's setting of the same name (or its first). Beneath the twelve,
 //! `last_town_founded` is shown and not counted. The check changes no run.
 //!
+//! That is the reading **by the mean**, and it is used where the two arms are
+//! not of the same areas. Where they are (the same seeds, each on the same
+//! land: every run says its land in `facts.json`), the twelve are read **area
+//! by area** (`check_by_area`; docs/rules/standing.md, "The twelve, area by
+//! area"): each area's fact against the same area's in the reference, as a
+//! share of it, and the mean of the areas' moves, their shared move, held to
+//! a tolerance written down for each fact from the island maker's islands
+//! (`TOLERANCE`). The three words keep their sense: inside, the shared move is
+//! within the tolerance; moved, it is not and every area moved the same way;
+//! OUTSIDE, it is not and they did not. The gate's eight are pieces of a globe
+//! chosen to be unlike, and their least to greatest is too wide to hold a rule
+//! by. The check's first lines say which reading was used and why, and the
+//! other reading is printed beside each fact, not counted.
+//!
 //! It is a gate: when any of the twelve is not inside, the sweep ends with an
 //! error after writing everything, and its last lines name each such fact, the
 //! arm, its mean, the band (the reference's [least .. greatest]) and the
-//! islands that lie outside the band. Run on to 2050 against main's sweep, it
+//! islands that lie outside the band (read area by area: the shared move, the
+//! tolerance and every area's move). Run on to 2050 against main's sweep, it
 //! is the gate's guard on the played century:
 //!
 //! ```text
-//! isostate-core sweep --seeds 1-8 --rules game --families 6 --end-year 2050 --standing --compare MAIN_SWEEP --out DIR
+//! isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 --standing --compare MAIN_SWEEP --out DIR
 //! ```
 //!
 //! Beside the twelve it reports the growth the design asks of the century after

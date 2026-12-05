@@ -871,6 +871,7 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
          standing.txt  with --standing: the standing check: the written check, bands from history\n\
          \x20            (docs/rules/standing.md); twelve facts of the played century against the first setting's\n\
          \x20            spread across seeds and against version 0.1.0's; and the growth after 1900\n\
+         standing-areas.csv  with --standing, where the twelve are read area by area: a row for each fact and area\n\
          \nSpeed: seconds is each run's time on the clock, with the others of the sweep running beside it and\n\
          whatever else the machine was doing, so it says as much about the machine that day as about the\n\
          code. cpu_seconds is the time the processor spent on the run's own thread, which other work\n\

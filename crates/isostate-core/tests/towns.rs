@@ -314,7 +314,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
     println!("the towns grew from {start} cells to {end} in fifty years");
     // (82 cells to 111 since births answer the living the young grew up in, 4 December 2026:
     // the island grows more slowly before 1800; 1.4 times until then)
-    assert!(end as f64 >= 1.3 * start as f64, "the towns grew from {start} cells to {end} in fifty years");
+    assert!(end as f64 >= 1.3 * start as f64,"the towns grew from {start} cells to {end} in fifty years");
     assert!(joined >= end - start);
     assert!(left * 20 <= joined, "{left} cells left town ground while {joined} joined: ground is kept");
     assert!(detached * 10 <= joined, "{detached} of {joined} new cells did not touch their town");

@@ -209,7 +209,7 @@ fn the_facts_no_file_holds_agree_with_the_record() {
     // births do not reach it; the still people's hazards that came with births' newer rule do: with
     // the people off a town's hands are an old country's share of its people, read from the hazards
     // at a bare living, 0.490 where it was 0.498, docs/rules/who-works.md)
-    assert!(area("forestry") > 500.0 && woods_lead < 100, "{} cells' worth of woods, the main use of {woods_lead}", area("forestry"));
+    assert!(area("forestry") > 500.0 && woods_lead < 100,"{} cells' worth of woods, the main use of {woods_lead}", area("forestry"));
     let shared: f64 = ["farm", "pasture", "forestry", "mines", "wild"].iter().map(|n| area(n)).sum();
     let land = st.world.land.iter().filter(|&&l| l).count() as f64;
     assert!(shared > 0.5 * land && shared <= land + 1e-6, "{shared} cells' worth shared out on an island of {land}");
