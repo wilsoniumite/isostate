@@ -870,7 +870,7 @@ She has played the globe. Her words are at the foot of this section. The game no
 A release on Steam is the far goal (her note of 26 November, at the foot). Nothing here is taken up for its own sake yet; the list is kept so that work in hand does not close a door. What the store page says and what the game costs are hers, and are not kept in this file.
 
 - **A first ten minutes a stranger enjoys without the README.** The store's one sentence and its half minute of film come from it. The sandbox played at a window is the nearest thing to it (Waiting on Stella).
-- **Sound.** There is none: Bevy's audio is not compiled in. Ambience made from the simulation's own numbers, as the art is, and music by a person.
+- **Sound.** There is none: Bevy's audio is not compiled in. Ambience made from the simulation's own numbers, as the art is, and music by a person. Lexi's from 5 December, with how it is mixed ([backlog/for-lexi.md](backlog/for-lexi.md), 4).
 - **The store's pictures and film** from the game's own render, never from an image generator.
 - **Who made it, said plainly** (her note of 26 November). The README says it since that day, under "Who made it", in words she approved. A credits card in the game is still to come, in the same words.
 - **The licences of what a build carries** (Bevy and the other crates), gathered into the build beside the repository's own, which are at the root since 26 November.
@@ -881,7 +881,7 @@ A release on Steam is the far goal (her note of 26 November, at the foot). Nothi
   - fewer frames drawn while the game is paused or its window is not in front; *done by the same round: 30 while the clock is stopped and nothing is touched, 10 behind other windows;*
   - when the graphics device is lost, the session kept and the loss said plainly (the renderer made again, if the engine allows it);
   - the ground's shader through DirectX 12: tried on the home machine, it was still compiling after 45 seconds and the land was blank, so DirectX 12 is not yet a way round;
-  - seen in the same log: the start page begins the game as a second process, so the console's prompt comes back while the game runs and the two logs run together.
+  - seen in the same log: the start page begins the game as a second process, so the console's prompt comes back while the game runs and the two logs run together. Lexi's from 5 December: one window from the start page to the game ([backlog/for-lexi.md](backlog/for-lexi.md), 6).
 
 ## For the managing session
 
@@ -948,7 +948,7 @@ What the pages decide, in a line each: what was decided, where, and the stage of
 
 Not Stella's notes: Lexi's, cited as "Lexi N". Her words, what was built for each and her questions are on her page, [backlog/from-lexi.md](backlog/from-lexi.md). They are ranked here by the same rule as Stella's (How it is kept, "The ranking"); where the two disagree, Stella decides.
 
-**Stella's word to Lexi, 5 December** (her words at the foot). The core is open to Lexi and to any contributor, on two conditions: keep to the vision, and don't build on a part of the core that is about to change. CONTRIBUTING.md says both since that evening, with "What the game is for" at its head and the moving and still parts of the core named. The game part, parked since 19 November, is Lexi's to explore as the globe was explored: many small prototypes on `contrib/lexperimental`, in a crate of their own, acting on the island through orders and edits. Stella's notes on the interface and the words (the language, the tool tray, the map views, the ideas, a politics screen, the Rules tab, a graph behind a number) go to Lexi's branch. All of it, with where each thing stands, is on [backlog/for-lexi.md](backlog/for-lexi.md). They are Stella's notes and are ranked as hers. The words and the start page wait for 0.3.0's front door, which owns `data/words.toml` and `start_page.rs` until the release is cut. Four more ideas of hers the same evening are on the same page, under "later the same evening": watching the globe made era by era and stopping at an era; a cutaway map view of the layers below; deeper deposits costing more to reach; open pits against underground mines. They are Lexi's if she wants them, else Stella may take them up, after 0.3.0.
+**Stella's word to Lexi, 5 December** (her words at the foot). The core is open to Lexi and to any contributor, on two conditions: keep to the vision, and don't build on a part of the core that is about to change. CONTRIBUTING.md says both since that evening, with "What the game is for" at its head and the moving and still parts of the core named. The game part, parked since 19 November, is Lexi's to explore as the globe was explored: many small prototypes on `contrib/lexperimental`, in a crate of their own, acting on the island through orders and edits. Stella's notes on the interface and the words (the language, the tool tray, the map views, the ideas, a politics screen, the Rules tab, a graph behind a number) go to Lexi's branch. All of it, with where each thing stands, is on [backlog/for-lexi.md](backlog/for-lexi.md). They are Stella's notes and are ranked as hers. The words and the start page wait for 0.3.0's front door, which owns `data/words.toml` and `start_page.rs` until the release is cut. Later the same evening she gave Lexi three more: sound and how it is mixed, the start page's background (the game running behind it), and one window from the start page to the game with no command prompt between. They are on the same page, with where each stands. Four more ideas of hers the same evening are on the same page, under "later the same evening": watching the globe made era by era and stopping at an era; a cutaway map view of the layers below; deeper deposits costing more to reach; open pits against underground mines. They are Lexi's if she wants them, else Stella may take them up, after 0.3.0.
 
 Her 29 rounds landed on 3 December through the gate (785f88b), with two small mends: the core's state probe names the new field (1028f37), and the drawn rivers keep to the simulation's crossings with their mouths joined (4eac61c). They hold:
 
@@ -1550,3 +1550,13 @@ Filed under "Lexi's notes" (Stella's word to Lexi, 5 December) and on [backlog/f
 > More possible things for her if she wants them, else wise I might pick them up, and if they're not in the backlog already: watch as the globe is created era by era, allow stopping at random eras if you want. Cutaway mapview in game to see the layers below. Higher cost to reach deeper deposits. Open pit mining versus underground mining.
 
 Filed on [backlog/for-lexi.md](backlog/for-lexi.md) ("later the same evening"), with where each stands, and in one line under "Lexi's notes".
+
+**5 December 2026, late in the evening, more for Lexi.**
+
+> More things she can definitely work on: sound design, sounds for different things on-screen and then the process for mixing them.
+>
+> Main menu background, which could be some recordings of the game running, shots of cities growing, closeups of a railway line, her new animals, that sort of thing.
+>
+> A loading screen or something that means the game doesn't close to the command prompt when you go between the start menu and the game?
+
+Filed on [backlog/for-lexi.md](backlog/for-lexi.md), 4 to 6, with where each stands, and under "Towards a release" (sound; the console between the start page and the game).
