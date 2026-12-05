@@ -360,9 +360,21 @@ pub(crate) struct Arrived {
 /// ground moves with them (`Slots::shift_after`), so that each stands where it
 /// stood; the new works are laid out in the places opened before them.
 fn take_year(r: &mut Replay, g: &world::Ground, slots: &mut scatter::Slots, end: &live::YearEnd) {
-    let unis = crate::replay::universities_standing(r);
-    let before = r.header.firms.len() - unis;
+    let before = firms_before(r);
     end.apply(r);
+    lay_new_firms(r, g, slots, before);
+}
+
+/// How many works the run has before its universities, and how many universities: what
+/// `lay_new_firms` is told of the run as it stood before a year was written in.
+pub(crate) fn firms_before(r: &Replay) -> (usize, usize) {
+    let unis = crate::replay::universities_standing(r);
+    (r.header.firms.len() - unis, unis)
+}
+
+/// The works' ground once a year has been written into the run, which stood at `before`
+/// (`firms_before`) until then: the census does as a game does (census.rs).
+pub(crate) fn lay_new_firms(r: &Replay, g: &world::Ground, slots: &mut scatter::Slots, (before, unis): (usize, usize)) {
     let after = r.header.firms.len() - crate::replay::universities_standing(r);
     if after != before {
         if unis > 0 && slots.firm_pos.len() == before + unis {

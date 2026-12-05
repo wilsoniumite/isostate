@@ -262,6 +262,10 @@ pub struct UiBlock;
 /// Gets button colours on hover and press.
 #[derive(Component)]
 pub struct Hoverable;
+/// With `Hoverable`: clear while the pointer is not on it, a button only under the pointer (the
+/// start page's number between its - and +, which a click lets a number be typed into: Lexi 115).
+#[derive(Component)]
+pub struct ClearAtRest;
 #[derive(Component)]
 pub struct NewsFilter;
 /// The side panel's Close.
@@ -858,7 +862,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     ("Drag", "move across the map"),
                     ("Right-drag", "turn and tilt the view"),
                     ("Scroll", "come closer to the pointer or stand back (Shift: to the middle)"),
-                    ("W A S D", "walk the view, Q and E to turn"),
+                    ("W A S D", "walk the view (Shift: three times as fast), Q and E to turn"),
                     ("Click", "ask about a works, a pit, a town or the country round it; a right click puts the note away (a town's or a family's name: click it to rename)"),
                     ("Space", "start or stop the clock"),
                     ("Right", "one month on, then stop"),
@@ -886,6 +890,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                 }
                 // the most frames a second (pace.rs; Lexi 109)
                 crate::pace::row(c, f);
+                // the seasons by the clock or held by hand (season_hold.rs; Lexi 114)
+                crate::season_hold::row(c, f);
                 // her question of 19 November: the backlog, read from docs/BACKLOG.md, and her notes of the day
                 // and hers of 26 November: what the game has that is new, read from docs/DEVLOG.md (whats_new.rs)
                 c.spawn(Node { margin: UiRect::top(Val::Px(8.0)), column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
@@ -896,7 +902,7 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, fam
                     small_button(row, f, "Quit", QuitGame);
                     small_button(row, f, "Close", CloseHelp);
                 });
-                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. The frames a second are the one setting so far; changing the keys is not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
+                c.spawn((text(f, "H or Esc closes this. With nothing else open, Esc opens it. The game saves itself as you play, and as it closes. The frames a second (kept for the next game) and the seasons (for this sitting only) are the settings so far; changing the keys is not in the game yet.", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(8.0)), max_width: Val::Px(560.0), ..default() }));
             });
         });
 
@@ -1130,11 +1136,12 @@ fn markets_clicks(
     }
 }
 
-pub fn button_colours(mut q: Query<(&Interaction, &mut BackgroundColor), (Changed<Interaction>, With<Hoverable>)>) {
-    for (i, mut bg) in &mut q {
+pub fn button_colours(mut q: Query<(&Interaction, &mut BackgroundColor, Has<ClearAtRest>), (Changed<Interaction>, With<Hoverable>)>) {
+    for (i, mut bg, clear) in &mut q {
         bg.0 = match i {
             Interaction::Pressed => BTN_DOWN,
             Interaction::Hovered => BTN_HOVER,
+            Interaction::None if clear => Color::NONE,
             Interaction::None => BTN,
         };
     }

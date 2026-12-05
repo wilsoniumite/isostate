@@ -100,6 +100,10 @@ pub struct Place {
     pub map: Option<String>,
     /// the town whose Making panel is open
     pub making: Option<String>,
+    /// at the showcase island, the season it shows (0 midwinter, 0.5 midsummer): standing there
+    /// again opens the showcase in that season (Lexi's notes of 5 December 2026 were typed there
+    /// and said a recorded run of island 1, which it is made as)
+    pub showcase: Option<f32>,
 }
 
 /// A note as it is written to its file.
@@ -128,6 +132,8 @@ impl Note {
         let camera = format!("--at {:.3},{:.3} --yaw {:.2} --pitch {:.2} --dist {:.3}", p.at.0, p.at.1, p.yaw, p.pitch, p.dist);
         let overlay = p.map.as_ref().map(|m| format!(" --overlay {m}")).unwrap_or_default();
         let view_word = p.map.as_ref().map(|m| format!(",{m}")).unwrap_or_default();
+        // the showcase is opened by its own word, in the season it showed
+        let (opens, season) = p.showcase.map_or((String::new(), String::new()), |s| (format!("--showcase --season {s:.3} "), format!(",{s:.3}")));
         let mut s = String::new();
         s.push_str(&format!("words: {}\n", self.words));
         s.push_str(&format!("kept: {}, the {} note of the day\n", self.when, ordinal(self.number)));
@@ -149,8 +155,9 @@ impl Note {
                 (false, false) => "none (not asked for)".to_string(),
             }
         ));
-        s.push_str(&format!("stand here again: {camera}{overlay}\n"));
-        s.push_str(&format!("as a picture: --view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
+        s.push_str(&format!("stand here again: {opens}{camera}{overlay}\n"));
+        let opens = if p.showcase.is_some() { "--showcase " } else { "" };
+        s.push_str(&format!("as a picture: {opens}--view {}-again.png,{},{:.3},{:.3},{:.2},{:.2},{:.3}{season}{view_word}\n", self.name, p.map_year, p.at.0, p.at.1, p.yaw, p.pitch, p.dist));
         if let Some((anew, y0)) = &self.about.anew {
             // (a year more played than the map is of, and --year to open on it, whichever way
             // the years are counted)
@@ -167,6 +174,7 @@ impl Note {
 pub fn read_back(text: &str) -> Option<(String, (f32, f32), f32, f32, f32)> {
     let words = text.lines().next()?.strip_prefix("words: ")?.to_string();
     let line = text.lines().find_map(|l| l.strip_prefix("stand here again: "))?;
+    let line = line.strip_prefix("--showcase --season ").and_then(|l| l.split_once(' ')).map_or(line, |(_, rest)| rest);
     let mut it = line.split_whitespace();
     let (mut at, mut yaw, mut pitch, mut dist) = (None, None, None, None);
     while let Some(opt) = it.next() {
@@ -438,6 +446,7 @@ pub struct Where<'w, 's> {
     flow: Option<Res<'w, crate::town_flow::Flow>>,
     sandbox: Option<Res<'w, crate::sandbox::Sandbox>>,
     live: Option<Res<'w, crate::live::Live>>,
+    showcase: Option<Res<'w, crate::showcase::stage::Showcase>>,
     /// the date as the bar across the top shows it
     date: Query<'w, 's, &'static Text, With<ui::DateText>>,
 }
@@ -445,7 +454,9 @@ pub struct Where<'w, 's> {
 impl Where<'_, '_> {
     fn place(&self, tl: &Timeline) -> Place {
         let r = &self.data.r;
-        let game = if self.sandbox.is_some() {
+        let game = if self.showcase.is_some() {
+            "the showcase island"
+        } else if self.sandbox.is_some() {
             "a sandbox"
         } else if self.live.is_some() {
             "the family game"
@@ -464,6 +475,12 @@ impl Where<'_, '_> {
             },
             Pick::Pit { cell, class } => format!("the {} about {} km east and {} km south of the north-west corner", crate::DISP_NAMES[class as usize % 12], (cell % r.w) * 2 + 1, (cell / r.w) * 2 + 1),
             Pick::Place { x, z, .. } => format!("the spot at {x:.2}, {z:.2} on the map, {:.1} km east and {:.1} km south of the north-west corner", x * 2.0, z * 2.0),
+        });
+        // what was clicked at the showcase's fair, by its label
+        let chosen = chosen.or_else(|| {
+            let show = self.showcase.as_ref()?;
+            let (b, i) = show.selected?;
+            Some(format!("{} (at the showcase)", show.fair.blocks.get(b)?.slots.get(i)?.label))
         });
         let panel = self.ui.tab.map(|t| {
             let name = match t {
@@ -504,6 +521,7 @@ impl Where<'_, '_> {
             panel,
             map,
             making,
+            showcase: self.showcase.as_ref().map(|s| s.season),
         }
     }
 }
@@ -1068,6 +1086,7 @@ mod tests {
             panel: Some("Markets, the region".into()),
             map: Some("price:coal".into()),
             making: Some("Glenwick".into()),
+            showcase: None,
         }
     }
 
@@ -1098,6 +1117,33 @@ mod tests {
         for field in ["chosen: none", "panel: none", "map view: plain", "making panel: none", "picture: none", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000\n"] {
             assert!(text.contains(field), "no {field:?} in\n{text}");
         }
+    }
+
+    /// A note typed at the showcase says the showcase, and standing there again opens it, in the
+    /// season it showed (Lexi's notes of 5 December 2026 said a recorded run of island 1).
+    #[test]
+    fn a_note_at_the_showcase_says_so_and_opens_it_again() {
+        let mut note = a_note("The lone rock");
+        note.about = About { island: "the showcase island, from the built-in map".into(), settings: "everything the game draws, set out on a hand-drawn map, with no game".into(), anew: None, kept_in: "nothing kept (the showcase is drawn afresh each time it opens)".into(), folder: Ok(PathBuf::from("notes")) };
+        (note.place.game, note.place.showcase, note.place.chosen, note.place.panel, note.place.map, note.place.making) = ("the showcase island".into(), Some(0.55), Some("A rock: an island of one node (at the showcase)".into()), None, None, None);
+        let text = note.text();
+        for field in [
+            "island: the showcase island, from the built-in map\n",
+            "game: the showcase island, nothing kept",
+            "chosen: A rock: an island of one node (at the showcase)\n",
+            "stand here again: --showcase --season 0.550 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000\n",
+            "as a picture: --showcase --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,0.550\n",
+        ] {
+            assert!(text.contains(field), "no {field:?} in\n{text}");
+        }
+        assert!(!text.contains("recorded") && !text.contains("the same planet anew"), "{text}");
+        // and the camera reads back past the showcase's words
+        let (_, at, yaw, _, dist) = read_back(&text).unwrap();
+        assert!((at.0 - 31.5).abs() < 1e-3 && (yaw - 25.0).abs() < 1e-2 && (dist - 14.0).abs() < 1e-3);
+        // which the command line takes as they stand
+        let line = text.lines().find_map(|l| l.strip_prefix("stand here again: ")).unwrap();
+        let args = crate::parse(&line.split_whitespace().map(String::from).collect::<Vec<_>>()).unwrap();
+        assert!(args.showcase && args.season == Some(0.55));
     }
 
     #[test]

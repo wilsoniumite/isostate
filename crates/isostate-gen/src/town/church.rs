@@ -111,6 +111,7 @@ const YARD_SIDE: f32 = 0.022;
 /// gravestones. Close to the windows are let into the stone with their
 /// mullions.
 pub fn church(solid: &mut MeshBuf, site: &Site, c: &Church, detail: Detail, pal: &Palette) {
+    crate::tally::note("church", || vec![if c.big { "a big town's".into() } else { "a small town's".into() }, if c.spire { "with a spire".into() } else { String::new() }]);
     let k = c.scale();
     let yaw = site.yaw;
     let far = detail == Detail::Far;

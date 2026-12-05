@@ -17,6 +17,18 @@ pub enum PitKind {
     Clay,
 }
 
+impl PitKind {
+    /// What the pit is, in plain words.
+    pub fn label(self) -> &'static str {
+        match self {
+            PitKind::Coal => "a colliery",
+            PitKind::Ironstone => "an iron mine",
+            PitKind::Stone => "a quarry",
+            PitKind::Clay => "a clay pit",
+        }
+    }
+}
+
 /// A pit to draw.
 #[derive(Clone, Copy, Debug)]
 pub struct Pit {
@@ -34,6 +46,7 @@ pub struct Pit {
 /// stack; close to the headframe is braced, its wheel has a rim, and the
 /// heap has a shoulder where the last tubs were tipped.
 pub fn pit(solid: &mut MeshBuf, site: &Site, pit: &Pit, pal: &Palette) {
+    crate::tally::note("pit", || vec![pit.kind.label().into()]);
     let p = site.origin;
     let q = site.turn();
     let (far, near) = (pit.detail == Detail::Far, pit.detail == Detail::Near);

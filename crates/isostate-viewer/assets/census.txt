@@ -1,0 +1,450 @@
+# The census of what games build (`isostate-viewer --census DIR`, census.rs): 5 games, islands 101, 11, 23, 39, 7, each with 6 families from 1750 to 2050, every decision left to its default, the scenery of every year built at the play level.
+# Each line: in how many of the games the kind was built at least once, the first year any of them built it, and the kind. The showcase paints red each thing that shows a kind built in none.
+5	1850	banking engine's shed
+5	1750	bridge over water
+5	1750	bridge over water, a lane's
+5	1750	bridge over water, a main road's
+5	1826	buffer stop
+5	1750	church
+5	1773	church, a big town's
+5	1750	church, a small town's
+5	1773	church, with a spire
+5	1750	cottage
+5	1750	cottage, 1720 to 1815
+5	1815	cottage, 1815 to 1860
+5	1860	cottage, after 1860
+5	1750	cottage, before 1720
+5	1815	cottage, blue slate
+5	1750	cottage, in the hills
+5	1750	cottage, one storey
+5	1750	cottage, raised
+5	1750	cottage, stone slate
+5	1750	cottage, thatch
+0	-	cottage, three storeys
+5	1750	cottage, tile
+5	1750	cottage, two storeys
+5	1750	farmhouse
+5	1750	farmhouse, in the hills
+5	1750	farmhouse, one storey
+5	1750	farmhouse, thatched
+5	1750	farmhouse, two storeys
+5	1750	farmhouse, with a wing
+5	1750	farmstead
+5	1750	farmstead, arable
+5	1750	farmstead, in the hills
+5	1750	farmstead, pasture
+5	1750	fence
+5	1975	form: a builder's estate pair
+5	1905	form: bank and chambers
+5	1944	form: bungalow
+0	-	form: car park of decks
+5	1901	form: cottage
+1	1914	form: courtyard block, 1895 to 1918
+5	1920	form: courtyard block, 1919 to 1945
+5	1946	form: courtyard block, 1946 to 1979
+5	1980	form: courtyard block, from 1980
+5	1919	form: detached house of between the wars
+5	1974	form: detached house of the estates
+0	-	form: distribution shed
+5	1902	form: flats over shops, 1895 to 1918
+5	1919	form: flats over shops, 1919 to 1945
+5	1944	form: flats over shops, 1946 to 1979
+5	1978	form: flats over shops, from 1980
+0	-	form: mill turned to flats
+4	1915	form: office block of brick and terracotta
+5	1952	form: offices on a podium of shops
+5	1985	form: offices with terracotta fins
+5	1925	form: point block
+0	-	form: retail shed in its car park
+5	1919	form: semis of between the wars
+3	1958	form: slab block
+5	1920	form: stepped tower in stone
+5	1901	form: terrace of the railway years
+5	1943	form: the council's low flats
+5	1945	form: the council's pair
+5	2010	form: tower in glass with white fins
+5	1953	form: tower in stone panels and dark glass
+5	1985	form: tower of flats
+5	1904	form: townhouse
+5	1901	form: villa
+5	1750	lighthouse
+5	1750	market cross
+5	1773	market hall
+5	1750	pit
+5	1750	pit, a clay pit
+5	1750	pit, a colliery
+5	1750	pit, a quarry
+5	1750	pit, an iron mine
+5	1750	road bridge
+5	1750	road bridge, a lane's
+5	1750	road bridge, a main road's
+5	1750	road ford
+5	1826	station
+5	1815	terrace
+5	1815	terrace, 1815 to 1860
+5	1860	terrace, after 1860
+5	1815	terrace, blue slate
+5	1815	terrace, in the hills
+5	1815	terrace, stone slate
+5	1886	terrace, three storeys
+5	1815	terrace, tile
+5	1815	terrace, two storeys
+5	1750	townhouse
+5	1750	townhouse, 1720 to 1815
+5	1815	townhouse, 1815 to 1860
+5	1757	townhouse, a shop
+5	1860	townhouse, after 1860
+5	1750	townhouse, before 1720
+5	1815	townhouse, blue slate
+5	1904	townhouse, four storeys
+5	1750	townhouse, in the hills
+5	1750	townhouse, stone slate
+5	1750	townhouse, thatch
+5	1779	townhouse, three storeys
+5	1750	townhouse, tile
+5	1750	townhouse, two storeys
+5	1830	villa
+0	-	villa, 1720 to 1815
+5	1830	villa, 1815 to 1860
+5	1860	villa, after 1860
+5	1830	villa, blue slate
+5	1830	villa, in the hills
+5	1830	villa, stone slate
+5	1830	villa, tile
+4	1830	winding engine house
+5	1750	works on its plot: any other works
+5	1753	works on its plot: any other works, derelict
+5	1752	works on its plot: any other works, going up
+5	1754	works on its plot: any other works, great
+5	1750	works on its plot: any other works, large
+5	1750	works on its plot: any other works, small
+5	1750	works on its plot: any other works, standard
+5	1751	works on its plot: any other works, standing idle
+5	1750	works on its plot: any other works, working
+5	1750	works on its plot: bloomery
+5	1753	works on its plot: bloomery, derelict
+4	1757	works on its plot: bloomery, going up
+0	-	works on its plot: bloomery, great
+5	1750	works on its plot: bloomery, large
+4	1758	works on its plot: bloomery, small
+4	1751	works on its plot: bloomery, standard
+5	1751	works on its plot: bloomery, standing idle
+5	1750	works on its plot: bloomery, working
+5	1750	works on its plot: brickworks
+0	-	works on its plot: brickworks, by water
+5	1753	works on its plot: brickworks, derelict
+5	1752	works on its plot: brickworks, going up
+5	1762	works on its plot: brickworks, great
+5	1750	works on its plot: brickworks, large
+5	1750	works on its plot: brickworks, small
+5	1750	works on its plot: brickworks, standard
+5	1751	works on its plot: brickworks, standing idle
+5	1750	works on its plot: brickworks, working
+5	1750	works on its plot: charcoal burning
+5	1753	works on its plot: charcoal burning, derelict
+5	1753	works on its plot: charcoal burning, going up
+5	1753	works on its plot: charcoal burning, great
+5	1750	works on its plot: charcoal burning, large
+5	1750	works on its plot: charcoal burning, small
+5	1750	works on its plot: charcoal burning, standard
+5	1751	works on its plot: charcoal burning, standing idle
+5	1750	works on its plot: charcoal burning, working
+5	1750	works on its plot: charcoal furnace
+5	1753	works on its plot: charcoal furnace, derelict
+5	1752	works on its plot: charcoal furnace, going up
+3	1782	works on its plot: charcoal furnace, great
+5	1750	works on its plot: charcoal furnace, large
+5	1750	works on its plot: charcoal furnace, small
+5	1750	works on its plot: charcoal furnace, standard
+5	1751	works on its plot: charcoal furnace, standing idle
+5	1750	works on its plot: charcoal furnace, working
+5	1871	works on its plot: chemical plant
+5	1900	works on its plot: chemical plant, derelict
+5	1871	works on its plot: chemical plant, going up
+5	1920	works on its plot: chemical plant, great
+5	1884	works on its plot: chemical plant, large
+5	1871	works on its plot: chemical plant, small
+5	1873	works on its plot: chemical plant, standard
+5	1898	works on its plot: chemical plant, standing idle
+5	1872	works on its plot: chemical plant, working
+5	1772	works on its plot: coke furnace
+5	1804	works on its plot: coke furnace, derelict
+5	1772	works on its plot: coke furnace, going up
+5	1815	works on its plot: coke furnace, great
+5	1780	works on its plot: coke furnace, large
+5	1772	works on its plot: coke furnace, small
+5	1775	works on its plot: coke furnace, standard
+5	1802	works on its plot: coke furnace, standing idle
+5	1773	works on its plot: coke furnace, working
+5	1859	works on its plot: converter
+5	1888	works on its plot: converter, derelict
+5	1859	works on its plot: converter, going up
+5	1872	works on its plot: converter, great
+5	1861	works on its plot: converter, large
+5	1860	works on its plot: converter, small
+5	1859	works on its plot: converter, standard
+5	1886	works on its plot: converter, standing idle
+5	1860	works on its plot: converter, working
+5	1760	works on its plot: crucible steel
+5	1766	works on its plot: crucible steel, derelict
+5	1760	works on its plot: crucible steel, going up
+5	1786	works on its plot: crucible steel, great
+5	1775	works on its plot: crucible steel, large
+5	1760	works on its plot: crucible steel, small
+5	1772	works on its plot: crucible steel, standard
+5	1764	works on its plot: crucible steel, standing idle
+5	1761	works on its plot: crucible steel, working
+5	1860	works on its plot: electrical works
+5	1882	works on its plot: electrical works, derelict
+5	1860	works on its plot: electrical works, going up
+5	1910	works on its plot: electrical works, great
+5	1877	works on its plot: electrical works, large
+5	1860	works on its plot: electrical works, small
+5	1864	works on its plot: electrical works, standard
+5	1880	works on its plot: electrical works, standing idle
+5	1861	works on its plot: electrical works, working
+5	1786	works on its plot: engine works
+5	1794	works on its plot: engine works, derelict
+5	1786	works on its plot: engine works, going up
+5	1822	works on its plot: engine works, great
+5	1803	works on its plot: engine works, large
+5	1786	works on its plot: engine works, small
+5	1797	works on its plot: engine works, standard
+5	1792	works on its plot: engine works, standing idle
+5	1787	works on its plot: engine works, working
+5	1750	works on its plot: forged rails
+5	1753	works on its plot: forged rails, derelict
+5	1752	works on its plot: forged rails, going up
+5	1771	works on its plot: forged rails, great
+5	1756	works on its plot: forged rails, large
+5	1750	works on its plot: forged rails, small
+5	1750	works on its plot: forged rails, standard
+5	1751	works on its plot: forged rails, standing idle
+5	1750	works on its plot: forged rails, working
+5	1750	works on its plot: handloom weaver
+5	1753	works on its plot: handloom weaver, derelict
+2	1765	works on its plot: handloom weaver, going up
+0	-	works on its plot: handloom weaver, great
+5	1750	works on its plot: handloom weaver, large
+5	1750	works on its plot: handloom weaver, small
+5	1750	works on its plot: handloom weaver, standard
+5	1751	works on its plot: handloom weaver, standing idle
+5	1750	works on its plot: handloom weaver, working
+5	1750	works on its plot: millwright
+5	1753	works on its plot: millwright, derelict
+5	1752	works on its plot: millwright, going up
+5	1771	works on its plot: millwright, great
+5	1755	works on its plot: millwright, large
+5	1750	works on its plot: millwright, small
+5	1750	works on its plot: millwright, standard
+5	1751	works on its plot: millwright, standing idle
+5	1750	works on its plot: millwright, working
+5	1875	works on its plot: power station
+5	1881	works on its plot: power station, derelict
+5	1875	works on its plot: power station, going up
+4	1998	works on its plot: power station, great
+5	1900	works on its plot: power station, large
+5	1875	works on its plot: power station, small
+5	1882	works on its plot: power station, standard
+5	1879	works on its plot: power station, standing idle
+5	1876	works on its plot: power station, working
+5	1772	works on its plot: powered mill
+5	1842	works on its plot: powered mill, derelict
+5	1772	works on its plot: powered mill, going up
+5	1799	works on its plot: powered mill, great
+5	1786	works on its plot: powered mill, large
+5	1772	works on its plot: powered mill, small
+5	1778	works on its plot: powered mill, standard
+5	1840	works on its plot: powered mill, standing idle
+5	1773	works on its plot: powered mill, working
+5	1822	works on its plot: rolling mill
+0	-	works on its plot: rolling mill, by water
+5	1830	works on its plot: rolling mill, derelict
+5	1822	works on its plot: rolling mill, going up
+4	1933	works on its plot: rolling mill, great
+5	1828	works on its plot: rolling mill, large
+5	1822	works on its plot: rolling mill, small
+5	1823	works on its plot: rolling mill, standard
+5	1828	works on its plot: rolling mill, standing idle
+5	1823	works on its plot: rolling mill, working
+5	1750	works on its plot: shops and trades
+5	1753	works on its plot: shops and trades, derelict
+5	1756	works on its plot: shops and trades, going up
+0	-	works on its plot: shops and trades, great
+5	1750	works on its plot: shops and trades, large
+5	1750	works on its plot: shops and trades, small
+5	1750	works on its plot: shops and trades, standard
+5	1751	works on its plot: shops and trades, standing idle
+5	1750	works on its plot: shops and trades, working
+5	1750	works on its plot: smithy
+5	1753	works on its plot: smithy, derelict
+5	1755	works on its plot: smithy, going up
+5	1752	works on its plot: smithy, great
+5	1750	works on its plot: smithy, large
+5	1750	works on its plot: smithy, small
+5	1750	works on its plot: smithy, standard
+5	1751	works on its plot: smithy, standing idle
+5	1750	works on its plot: smithy, working
+5	1876	works on its plot: steel rail mill
+5	1882	works on its plot: steel rail mill, derelict
+5	1876	works on its plot: steel rail mill, going up
+0	-	works on its plot: steel rail mill, great
+4	1944	works on its plot: steel rail mill, large
+5	1876	works on its plot: steel rail mill, small
+5	1878	works on its plot: steel rail mill, standard
+5	1880	works on its plot: steel rail mill, standing idle
+5	1877	works on its plot: steel rail mill, working
+0	-	works: any other works
+0	-	works: any other works, by water
+0	-	works: any other works, great
+0	-	works: any other works, large
+0	-	works: any other works, small
+0	-	works: any other works, working
+0	-	works: bloomery
+0	-	works: bloomery, by water
+0	-	works: bloomery, great
+0	-	works: bloomery, large
+0	-	works: bloomery, small
+0	-	works: bloomery, standard
+0	-	works: bloomery, working
+0	-	works: brickworks
+0	-	works: brickworks, being enlarged
+0	-	works: brickworks, by water
+0	-	works: brickworks, derelict
+0	-	works: brickworks, going up
+0	-	works: brickworks, great
+0	-	works: brickworks, large
+0	-	works: brickworks, small
+0	-	works: brickworks, standard
+0	-	works: brickworks, standing idle
+0	-	works: brickworks, working
+0	-	works: charcoal burning
+0	-	works: charcoal burning, by water
+0	-	works: charcoal burning, great
+0	-	works: charcoal burning, large
+0	-	works: charcoal burning, small
+0	-	works: charcoal burning, working
+0	-	works: charcoal furnace
+0	-	works: charcoal furnace, by water
+0	-	works: charcoal furnace, great
+0	-	works: charcoal furnace, large
+0	-	works: charcoal furnace, small
+0	-	works: charcoal furnace, working
+0	-	works: chemical plant
+0	-	works: chemical plant, by water
+0	-	works: chemical plant, great
+0	-	works: chemical plant, large
+0	-	works: chemical plant, small
+0	-	works: chemical plant, working
+0	-	works: coke furnace
+0	-	works: coke furnace, being enlarged
+0	-	works: coke furnace, by water
+0	-	works: coke furnace, derelict
+0	-	works: coke furnace, going up
+0	-	works: coke furnace, great
+0	-	works: coke furnace, large
+0	-	works: coke furnace, small
+0	-	works: coke furnace, standing idle
+0	-	works: coke furnace, working
+0	-	works: converter
+0	-	works: converter, by water
+0	-	works: converter, great
+0	-	works: converter, large
+0	-	works: converter, small
+0	-	works: converter, working
+0	-	works: crucible steel
+0	-	works: crucible steel, being enlarged
+0	-	works: crucible steel, by water
+0	-	works: crucible steel, derelict
+0	-	works: crucible steel, going up
+0	-	works: crucible steel, great
+0	-	works: crucible steel, large
+0	-	works: crucible steel, small
+0	-	works: crucible steel, standing idle
+0	-	works: crucible steel, working
+0	-	works: electrical works
+0	-	works: electrical works, by water
+0	-	works: electrical works, great
+0	-	works: electrical works, large
+0	-	works: electrical works, small
+0	-	works: electrical works, standard
+0	-	works: electrical works, working
+0	-	works: engine works
+0	-	works: engine works, being enlarged
+0	-	works: engine works, by water
+0	-	works: engine works, derelict
+0	-	works: engine works, going up
+0	-	works: engine works, great
+0	-	works: engine works, large
+0	-	works: engine works, small
+0	-	works: engine works, standard
+0	-	works: engine works, standing idle
+0	-	works: engine works, working
+0	-	works: forged rails
+0	-	works: forged rails, by water
+0	-	works: forged rails, great
+0	-	works: forged rails, large
+0	-	works: forged rails, small
+0	-	works: forged rails, working
+0	-	works: handloom weaver
+0	-	works: handloom weaver, by water
+0	-	works: handloom weaver, great
+0	-	works: handloom weaver, large
+0	-	works: handloom weaver, small
+0	-	works: handloom weaver, working
+0	-	works: millwright
+0	-	works: millwright, by water
+0	-	works: millwright, great
+0	-	works: millwright, large
+0	-	works: millwright, small
+0	-	works: millwright, standard
+0	-	works: millwright, working
+0	-	works: power station
+0	-	works: power station, by water
+0	-	works: power station, great
+0	-	works: power station, large
+0	-	works: power station, small
+0	-	works: power station, working
+0	-	works: powered mill
+0	-	works: powered mill, being enlarged
+0	-	works: powered mill, by water
+0	-	works: powered mill, derelict
+0	-	works: powered mill, going up
+0	-	works: powered mill, great
+0	-	works: powered mill, large
+0	-	works: powered mill, small
+0	-	works: powered mill, standard
+0	-	works: powered mill, standing idle
+0	-	works: powered mill, working
+0	-	works: rolling mill
+0	-	works: rolling mill, being enlarged
+0	-	works: rolling mill, by water
+0	-	works: rolling mill, derelict
+0	-	works: rolling mill, going up
+0	-	works: rolling mill, great
+0	-	works: rolling mill, large
+0	-	works: rolling mill, small
+0	-	works: rolling mill, standing idle
+0	-	works: rolling mill, working
+0	-	works: shops and trades
+0	-	works: shops and trades, by water
+0	-	works: shops and trades, great
+0	-	works: shops and trades, large
+0	-	works: shops and trades, small
+0	-	works: shops and trades, working
+0	-	works: smithy
+0	-	works: smithy, being enlarged
+0	-	works: smithy, by water
+0	-	works: smithy, derelict
+0	-	works: smithy, going up
+0	-	works: smithy, great
+0	-	works: smithy, large
+0	-	works: smithy, small
+0	-	works: smithy, standing idle
+0	-	works: smithy, working
+0	-	works: steel rail mill
+0	-	works: steel rail mill, by water
+0	-	works: steel rail mill, great
+0	-	works: steel rail mill, large
+0	-	works: steel rail mill, small
+0	-	works: steel rail mill, working

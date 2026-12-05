@@ -87,6 +87,7 @@ enum Form {
 /// Close to, the windows sit in the wall, the shop has its board and
 /// perhaps an awning, and the yard has its wall and its privy.
 pub fn townhouse(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, t: &Townhouse, pal: &Palette) {
+    crate::tally::note("townhouse", || vec![crate::tally::storeys(t.storeys), t.era.label().into(), if t.upland { "in the hills".into() } else { String::new() }, t.roof.cover.label().into(), if t.shop { "a shop".into() } else { String::new() }]);
     let Seed { u, v } = t.seed;
     let r = |n: i32| t.seed.pick(n);
     let mut k = Kit::new(solid, site, pal, t.detail, 0.0);

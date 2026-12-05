@@ -26,7 +26,7 @@ use isostate_gen::works::{self, pit, Kind, Pit, PitKind, State};
 use isostate_gen::{Seed, Site};
 
 use crate::look::Look;
-use crate::meshkit::{shade, Builder};
+use crate::meshkit::Builder;
 use crate::replay::{self, Replay};
 use crate::world::{self, Ground};
 
@@ -1732,7 +1732,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
             isostate_gen::bridge::road_ford(&mut works_b, &ford, lk);
         }
-        causeway(&mut works_b, lk, g, &way, lv == 3);
+        causeway(&mut works_b, lk, g, &way, lv == 3, lod);
     }
     let parishes = towns::landmarks(r, g, cen, k, lk, lod, &mut houses, &mut plots);
     // near a works or a market place, in a churchyard, or on the railway or its banks
@@ -2000,22 +2000,33 @@ impl TreeCensus {
     }
 }
 
-/// A low causeway of stone wherever a road runs over water (the drowned mouth
-/// of a river, a creek, and on the new land a lake or a tideway the road
-/// cannot get round), so the road does not lie on the water. Where it runs
-/// is found in network.rs (`causeways`).
-fn causeway(b: &mut Builder, lk: &Look, g: &Ground, way: &crate::network::Way, main: bool) {
-    let stone = *lk.bridges.causeway;
-    let width = if main { 0.046 } else { 0.034 };
-    for (p0, p1, top) in crate::network::causeways(g, way) {
-        let dir = (p1 - p0).normalize_or(bevy::math::Vec2::X);
-        let side = Vec3::new(-dir.y, 0.0, dir.x) * (width * 0.5);
-        let (q0, q1) = (Vec3::new(p0.x, top, p0.y), Vec3::new(p1.x, top, p1.y));
-        let foot = Vec3::Y * (top + 0.03);
-        b.quad(q0 + side, q1 + side, q1 - side, q0 - side, shade(stone, 1.06));
-        b.quad(q0 + side - foot, q1 + side - foot, q1 + side, q0 + side, stone);
-        b.quad(q1 - side - foot, q0 - side - foot, q0 - side, q1 - side, shade(stone, 0.85));
+/// A bridge of stone on low arches wherever a road runs over water (the drowned mouth of a
+/// river, a creek, and on the new land a lake or a tideway the road cannot get round), so the road
+/// does not lie on the water: `isostate_gen::bridge::water_bridge` (Lexi 117; it was a plain bank
+/// of stone). Where it runs and how high is found in network.rs (`causeways`), which a cart reads
+/// too; the runs of one crossing, a straight length of the road's way each, are one bridge that
+/// bends where the road does (`water_crossings`).
+fn causeway(b: &mut Builder, lk: &Look, g: &Ground, way: &crate::network::Way, main: bool, lod: &Lod) {
+    for (path, top) in water_crossings(&crate::network::causeways(g, way)) {
+        let mid = path[path.len() / 2];
+        let level = top - crate::network::CAUSEWAY_TOP;
+        let bridge = isostate_gen::bridge::WaterBridge { path, top, level, main, detail: lod.at(mid.x, mid.y) };
+        isostate_gen::bridge::water_bridge(b, &bridge, lk);
     }
+}
+
+/// The runs of a road over water (`network::causeways`, each from where to where along one
+/// straight length of its way, and its top) joined where one ends where the next begins at the
+/// same height: each crossing as its line, from one end to the other, and its top.
+fn water_crossings(runs: &[(bevy::math::Vec2, bevy::math::Vec2, f32)]) -> Vec<(Vec<bevy::math::Vec2>, f32)> {
+    let mut out: Vec<(Vec<bevy::math::Vec2>, f32)> = Vec::new();
+    for &(p, q, top) in runs {
+        match out.last_mut() {
+            Some((path, t)) if (*t - top).abs() < 1e-5 && path.last().is_some_and(|e| e.distance(p) < 1e-4) => path.push(q),
+            _ => out.push((vec![p, q], top)),
+        }
+    }
+    out
 }
 
 /// The year's roads, as the straight lengths of their courses
@@ -2098,6 +2109,19 @@ fn lane(b: &mut Builder, lk: &Look, g: &Ground, from: (f32, f32), to: (f32, f32)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A road's runs over water, a straight length of its way each, are one bridge where each
+    /// begins where the last ended at the same height (Lexi 117), and two where they do not.
+    #[test]
+    fn a_crossings_runs_are_one_bridge_that_bends() {
+        use bevy::math::Vec2;
+        let (a, b, c, d) = (Vec2::new(1.0, 1.0), Vec2::new(1.2, 1.0), Vec2::new(1.3, 1.1), Vec2::new(1.3, 1.4));
+        assert_eq!(water_crossings(&[(a, b, 0.016), (b, c, 0.016), (c, d, 0.016)]), vec![(vec![a, b, c, d], 0.016)]);
+        // a gap between two runs, or a lake's water higher than the sea's
+        assert_eq!(water_crossings(&[(a, b, 0.016), (c, d, 0.016)]).len(), 2);
+        assert_eq!(water_crossings(&[(a, b, 0.016), (b, c, 0.05)]).len(), 2);
+        assert!(water_crossings(&[]).is_empty());
+    }
 
     #[test]
     fn the_plans_kept_do_not_grow_without_end() {

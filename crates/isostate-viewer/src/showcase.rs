@@ -32,6 +32,13 @@
 //! - everything with a name and where it is: find.rs, which the card's Go to
 //!   and the tour use, `--showcase --list` prints, and `--showcase --go NAME`
 //!   puts the camera on (`--go "coke furnace 1760 38" --shot coke.png`);
+//! - the land of biomes, an island of its own on the map's `g` ground: a
+//!   district for each of the globe's biomes, its ground and its plants by the
+//!   climate of a real place (biomes.rs, and the catalogue of living things,
+//!   `living.rs`);
+//! - a real place's own land: an island whose mark names a place of that
+//!   catalogue (the map's Örnsköldsvik), which grows the place's plants, each
+//!   on its kind of ground by the lie of the land (wilds.rs, and `sites.rs`);
 //! - drawing it all, the labels and the card: stage.rs.
 //!
 //! A new thing to show (city parks, say) is a sheet in `isostate-gen`'s
@@ -45,9 +52,12 @@ use crate::newland::{End, Lake, Line, NewLand};
 use crate::replay::Replay;
 use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
 
+pub mod biomes;
 pub mod fair;
 pub mod find;
+pub mod roam;
 pub mod stage;
+pub mod wilds;
 
 /// A part of the game's own interface that the showcase has no use for (the
 /// clock, the tabs, the side panel, the timeline, the map views, What's new):
@@ -72,6 +82,7 @@ pub const LEGEND: &[(char, &str)] = &[
     ('f', "marsh: a fen inland, a saltmarsh by the sea"),
     ('T', "a town's ground"),
     ('D', "the fair's ground, level, where everything is set out"),
+    ('g', "the land of biomes, level, set out in a district for each of the globe's biomes"),
 ];
 
 /// The year the island is seen in: late enough for the railway.
@@ -220,7 +231,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
-            'T' | 'D' => LEVEL,
+            'T' | 'D' | 'g' => LEVEL,
             'r' => LEVEL,
             _ => 0.0,
         })
@@ -590,10 +601,13 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
             continue;
         }
         let odd = (c % w + c / w) % 2 == 1;
+        // (a real place's land is the woods' floor: its own plants are grown on it, wilds.rs)
+        let wild = fair.wilds.iter().any(|wl| wl.has_cell(c, w));
         let (a, b, s) = match kind[c] {
+            _ if wild => (WOOD, WOOD, 255),
             'w' => (WOOD, WOOD, 255),
             'T' => (URBAN, URBAN, 255),
-            'D' => (PASTURE, PASTURE, 255),
+            'D' | 'g' => (PASTURE, PASTURE, 255),
             'h' => if odd { (PASTURE, HEATH, 153) } else { (PASTURE, WOOD, 128) },
             'm' => if odd { (HEATH, WOOD, 179) } else { (HEATH, HEATH, 255) },
             _ => match (r.terrain[c], odd) {

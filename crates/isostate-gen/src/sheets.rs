@@ -49,6 +49,9 @@ pub enum Land {
 pub struct Cell {
     pub label: String,
     pub model: Model,
+    /// the kinds of building it shows, as its generators note them (`tally`): what the
+    /// showcase looks for in the census of what games build
+    pub kinds: Vec<String>,
 }
 
 impl Cell {
@@ -61,8 +64,8 @@ impl Cell {
     /// A cell whose site is turned by `yaw`, to show a thing from another side.
     pub fn turned(label: impl Into<String>, yaw: f32, build: impl FnOnce(&mut Model, &Site)) -> Cell {
         let mut model = Model::default();
-        build(&mut model, &Site::level(Vec3::ZERO, yaw));
-        Cell { label: label.into(), model }
+        let ((), kinds) = crate::tally::held(|| build(&mut model, &Site::level(Vec3::ZERO, yaw)));
+        Cell { label: label.into(), model, kinds: kinds.into_iter().collect() }
     }
 
     /// A cell on ground that rises `fall` for each unit along the site's
@@ -79,8 +82,8 @@ impl Cell {
         b.quad(Vec3::new(-hw, 0.0, hd), Vec3::new(hw, 0.0, hd), top(hw, hd), top(-hw, hd), crate::colour::shade(bank, 0.86));
         b.quad(Vec3::new(hw, 0.0, -hd), Vec3::new(-hw, 0.0, -hd), top(-hw, -hd), top(hw, -hd), crate::colour::shade(bank, 0.8));
         b.quad(Vec3::new(hw, 0.0, hd), Vec3::new(hw, 0.0, -hd), top(hw, -hd), top(hw, hd), crate::colour::shade(bank, 0.9));
-        build(&mut model, &Site::on(Vec3::new(0.0, ground(0.0, 0.0), 0.0), yaw, &ground));
-        Cell { label: label.into(), model }
+        let ((), kinds) = crate::tally::held(|| build(&mut model, &Site::on(Vec3::new(0.0, ground(0.0, 0.0), 0.0), yaw, &ground)));
+        Cell { label: label.into(), model, kinds: kinds.into_iter().collect() }
     }
 }
 
@@ -188,6 +191,8 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "farmsteads", about: "A farmstead seen from its yard: lowland and upland, arable and pasture down the rows; six seeds across.", land: Land::Pasture, build: farmsteads },
     Sheet { name: "trees", about: "Trees and bushes: broadleaf, conifer, hedgerow tree and heath bush down the rows; sizes across (a tree has no age yet). With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Pasture, build: trees },
     Sheet { name: "woods", about: "A patch of lowland wood and of upland wood, with a tree at every slot as the island has them. With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Wood, build: woods },
+    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; and the High Coast's Scots pine, aspen, grey alder and rowan. Three sizes of each. With --season 0 the larch, the birch, the aspen, the alder and the rowan are bare.", land: Land::Pasture, build: flora },
+    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) and the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
     Sheet { name: "heath", about: "Two patches of heath, fifteen slots each: gorse and broom at about one slot in six (and a tree at one in thirty: none here).", land: Land::Heath, build: heath },
     Sheet { name: "fences", about: "A family's fence round a field, in four colours a family might have (the banners themselves are the interface's): timber rails stained toward the colour, and post caps painted in it.", land: Land::Pasture, build: fences },
     Sheet { name: "bridges", about: "A road bridge: a lane's and a main road's down the rows; wider rivers across (water drawn flat and matt here).", land: Land::Pasture, build: bridges },
@@ -434,7 +439,8 @@ fn house_levels(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                 .enumerate()
                 .map(|(i, d)| {
                     let (name, model) = &levels[i][kind];
-                    Cell { label: format!("{name}: {}\n{} triangles", d.label(), model.solid.triangles()), model: model.clone() }
+                    // (the same houses as the sheets of each kind: their kinds are looked for there)
+                    Cell { label: format!("{name}: {}\n{} triangles", d.label(), model.solid.triangles()), model: model.clone(), kinds: Vec::new() }
                 })
                 .collect()
         })
@@ -1227,6 +1233,56 @@ fn trees(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     rows
 }
 
+fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
+    use crate::flora::{plant, Form, Plant};
+    let rows: [&[Form]; 6] = [
+        &[Form::RainforestGiant, Form::Palm, Form::Acacia],
+        &[Form::Cactus, Form::DryShrub, Form::Olive, Form::Cypress],
+        &[Form::Oak, Form::Pine],
+        &[Form::Spruce, Form::Larch, Form::Birch],
+        &[Form::DwarfShrub, Form::Juniper],
+        &[Form::ScotsPine, Form::Aspen, Form::GreyAlder, Form::Rowan],
+    ];
+    rows.iter()
+        .map(|forms| {
+            forms
+                .iter()
+                .flat_map(|&form| {
+                    [0.75, 1.0, 1.25].into_iter().enumerate().map(move |(i, size)| {
+                        Cell::new(format!("{}\nsize {size}", form.name()), move |m, site| plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 * 1.3 }, pal))
+                    })
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
+    use crate::fauna::{animal, Animal, Form};
+    let one = |form: Form, size: f32, head: f32, coat: f32, antlers: bool| Animal { size, turn: 0.5, head, coat, antlers, ..Animal::standing(form) };
+    let rows: [&[(&str, Animal)]; 3] = [
+        &[
+            ("a moose bull, summer", one(Form::Moose, 1.0, 0.0, 0.0, true)),
+            ("a moose cow, grazing", one(Form::Moose, 0.95, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Moose, 0.65, 0.0, 0.0, false) }),
+            ("a bull, winter", one(Form::Moose, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a roe buck, summer", one(Form::RoeDeer, 1.0, 0.0, 0.0, true)),
+            ("a roe doe, grazing", one(Form::RoeDeer, 1.0, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: -1.0, ..one(Form::RoeDeer, 0.6, 0.0, 0.0, false) }),
+            ("a roe doe, winter", one(Form::RoeDeer, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a fox, summer", one(Form::Fox, 1.0, 0.0, 0.0, false)),
+            ("a fox, nosing", one(Form::Fox, 1.0, 1.0, 0.0, false)),
+            ("a fox, trotting", Animal { stride: 1.0, ..one(Form::Fox, 1.0, 0.0, 0.0, false) }),
+            ("a fox, winter", one(Form::Fox, 1.05, 0.0, 1.0, false)),
+        ],
+    ];
+    rows.iter().map(|row| row.iter().map(|&(name, a)| Cell::new(name, move |m, site| animal(&mut m.solid, site, &a, pal))).collect()).collect()
+}
+
 fn woods(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     [(Cover::LowlandWood, "a lowland wood"), (Cover::UplandWood, "an upland wood")]
         .into_iter()
@@ -1272,7 +1328,8 @@ fn scale(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             Detail::ALL
                 .iter()
                 .map(|&d| {
-                    let s = (e.build)(d, pal).swap_remove(0);
+                    let (mut made, kinds) = crate::tally::held(|| (e.build)(d, pal));
+                    let s = made.swap_remove(0);
                     // what is built of it, or for a plant what is grown
                     let mut b = s.model.solid.clone();
                     if e.class == Class::Plant {
@@ -1282,7 +1339,7 @@ fn scale(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                     }
                     let m = crate::scale::measure(&b, &s.tally, pal);
                     Cell { label: format!("{}, {}: {} triangles
-{}", e.name, d.label(), m.triangles, crate::scale::words(&m)), model: s.model }
+{}", e.name, d.label(), m.triangles, crate::scale::words(&m)), model: s.model, kinds: kinds.into_iter().collect() }
                 })
                 .collect()
         })

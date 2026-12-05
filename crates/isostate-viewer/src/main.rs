@@ -14,11 +14,13 @@ mod back;
 mod probe;
 // the backlog seen from the help card, with her notes of the day
 mod backlog_seen;
+mod bare;
 mod purse_chart;
 mod boats;
 mod tree_fade;
 mod built;
 mod carried;
+mod census;
 mod carts;
 mod chart;
 mod clock;
@@ -41,6 +43,8 @@ mod inspector;
 mod island_map;
 mod lab;
 mod live;
+mod living;
+mod sites;
 mod look;
 mod meshkit;
 mod network;
@@ -60,6 +64,7 @@ mod road_course;
 mod rulebook;
 mod sandbox;
 mod saves;
+mod season_hold;
 mod scatter;
 mod script;
 mod shots;
@@ -146,6 +151,8 @@ struct Args {
     probe: Option<probe::Probe>,
     /// the water painted solid: the sea red, the rivers blue (`--xray`)
     xray: bool,
+    /// nothing of the interface drawn, only the island (`--bare`, bare.rs)
+    bare: bool,
     /// a new live game instead of a recorded run (the default when no run is named)
     new: bool,
     named_run: bool,
@@ -207,6 +214,8 @@ struct Args {
     compare: Option<(String, String, Option<String>)>,
     /// write a contact sheet of generators (or "all", or "list" to name them), then stop (lab.rs)
     lab: Option<String>,
+    /// play the census's games to 2050 and count what their scenery builds, then stop (census.rs)
+    census: Option<String>,
     /// the directory the lab's pictures go in
     out: Option<String>,
     /// the lab's pictures through the tilt-shift lens, which is otherwise off there
@@ -327,6 +336,9 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        --probe marsh lists the island's marshes, the largest first, and where
   --xray               draw the water solid: the sea and the lakes red, the rivers blue, so a
                        picture shows what is water and what is ground painted like it
+  --bare               draw the island alone: no bars, panels, cards, labels or buttons over it.
+                       They are still there, unseen, for a script to press (bare:on and bare:off
+                       turn it on and off within a script)
 
 Pictures and checks with no window:
 
@@ -373,6 +385,11 @@ The standard shots (src/shots.rs) and the lab (src/lab.rs):
   --tilt               with --lab: through the miniature focus
   --loupe N            with --lab: enlarge the close picture N times (1 to 8)
   --turn D             with --lab: turn each thing D degrees about its middle
+  --census DIR         play five islands (or the one --seed names) from 1750 to 2050, build
+                       every year's scenery and count each kind of building it builds; write
+                       each game and the census of every game in DIR, and stop. The showcase
+                       paints red the bubble of a thing no game of its census built
+                       (assets/census.txt, a copy of DIR/census.txt)
 
   --carry-planets DIR  make the planets a marked version carries into DIR, print each one's
                        file name, and stop (tools/release.py; docs/RELEASING.md)
@@ -511,6 +528,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         describe: None,
         probe: None,
         xray: false,
+        bare: false,
         new: false,
         named_run: false,
         seed: 7,
@@ -541,6 +559,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         compare_shots: None,
         compare: None,
         lab: None,
+        census: None,
         out: None,
         lab_tilt: false,
         loupe: 1,
@@ -618,6 +637,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--go" => { a.go = Some(next(i)?); a.showcase = true; i += 1; }
             "--probe" => { a.probe = Some(probe::Probe::parse(opt, &next(i)?)?); i += 1; }
             "--xray" => a.xray = true,
+            "--bare" => a.bare = true,
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--family" => a.family = true,
@@ -687,6 +707,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
                 }
             }
             "--lab" => { a.lab = Some(named(opt, next(i)?, "a sheet (or all, or list)")?); i += 1; }
+            "--census" => { a.census = Some(named(opt, next(i)?, "a directory")?); i += 1; }
             "--out" => { a.out = Some(named(opt, next(i)?, "a directory")?); i += 1; }
             "--tilt" => a.lab_tilt = true,
             "--loupe" => { a.loupe = number::<u32>(opt, &next(i)?)?.clamp(1, 8); i += 1; }
@@ -993,6 +1014,12 @@ struct BareLimbs(usize);
 #[derive(Component, Clone)]
 struct Evergreen;
 
+/// Leaves or bare limbs that go by a real place's year and not the island's (the showcase's
+/// Örnsköldsvik: `showcase::wilds`): they show as the island's do at `Leafing::island_phase`, and
+/// the leaves have a material of their own, tinted so (`showcase::stage::place_leaves`).
+#[derive(Component, Clone)]
+struct OwnYear(living::Leafing);
+
 /// Materials that change with the seasons.
 #[derive(Resource)]
 struct SeasonMats {
@@ -1234,6 +1261,17 @@ fn main() {
         _ => Look::standard(),
     };
     let look = Arc::new(look);
+    if let Some(dir) = args.census.clone() {
+        // no window: games played to their end, and what their scenery builds counted
+        let seeds = if args.fresh { vec![args.seed] } else { census::SEEDS.to_vec() };
+        match census::run(std::path::Path::new(&dir), &seeds) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+    }
     if let Some(sheet) = args.lab.clone() {
         // no island and no game: contact sheets of the generators
         let code = lab::run(lab::LabArgs { sheet, out: args.out.clone(), size: args.size, season: args.season, tilt: args.lab_tilt, loupe: args.loupe, turn: args.lab_turn }, look);
@@ -1259,7 +1297,8 @@ fn main() {
             eprintln!("showcase: the fair reaches {:.1} cells past the map's D ground", fair.overflow());
         }
         let r = showcase::replay(&map, &fair);
-        let names = map.names.iter().map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
+        // (the places of the water bay: a real place's mark names its land, which has a label of its own)
+        let names = map.names.iter().filter(|(_, name)| !fair.wilds.iter().any(|w| &w.name == name)).map(|(k, name)| (Vec2::new(((k % map.fw) as f32 + 0.5) / 4.0, ((k / map.fw) as f32 + 0.5) / 4.0), name.clone())).collect();
         let mut show = showcase::stage::Showcase::new(Arc::new(fair), names, from);
         if let Some(season) = args.season {
             show.season = season.rem_euclid(1.0);
@@ -1301,6 +1340,11 @@ fn main() {
         // each swatch of ground its own through and through, square to its straight edges
         showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
         g.squares = show.fair.squares();
+        // and the land of biomes painted by each district's climate
+        g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
+        // and a real place's land under its own months
+        showcase::wilds::paint(&show.fair.wilds, living::Catalogue::standard(), &mut g.biomes);
+        g.sites = showcase::wilds::kinds_of_ground_grid(&show.fair.wilds, living::Catalogue::standard(), &g);
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
@@ -1498,7 +1542,7 @@ fn main() {
     let headless = !views.is_empty() || args.script.is_some();
     app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
-    let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless);
+    let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where
     // the bar shows a year and no month (on a year gone by, or with its last year played) in high summer
     let dated0 = live.is_some() && views.is_empty() && k0 == latest && r.filled < r.ny;
@@ -1529,6 +1573,8 @@ fn main() {
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     pace::plugin(&mut app, args.fps, !headless);
+    // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
+    app.add_plugins(season_hold::plugin);
     // the frame's systems one after another, which is cheaper for so many small ones (pace.rs)
     pace::in_turn(&mut app);
     app.add_systems(Update, tell_pace.after(advance_time));
@@ -1642,6 +1688,7 @@ fn main() {
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(&mut app, args.script.is_some() || timing());
+    bare::add(&mut app, args.bare);
     app.run();
 }
 
@@ -1649,7 +1696,20 @@ fn main() {
 /// where notes go (note.rs). A run nobody is at keeps a note only where
 /// `ISOSTATE_SAVES` names the folder, as `--keep` does, so a check never
 /// writes among the notes of whoever plays.
-fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, live: bool, headless: bool) -> note::About {
+fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, live: bool, headless: bool, showcase: Option<&str>) -> note::About {
+    let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
+    let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
+    // the showcase is made as a recorded run of island 1, and a note there said so (Lexi's notes
+    // of 5 December 2026); it is the showcase, opened by its own word
+    if let Some(from) = showcase {
+        return note::About {
+            island: format!("the showcase island, from {from}"),
+            settings: "everything the game draws, set out on a hand-drawn map, with no game".to_string(),
+            anew: None,
+            kept_in: "nothing kept (the showcase is drawn afresh each time it opens)".to_string(),
+            folder,
+        };
+    }
     // (a live game's land is the run's own; a recording's is in its header)
     let land = if r.land.is_some() || r.header.land.is_some() { "on the new land" } else { "on the old island" };
     let (island, kept_in) = if live {
@@ -1669,8 +1729,6 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     } else {
         (format!("Planet {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
     };
-    let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
-    let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
     let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
     let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
     let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));
@@ -1894,16 +1952,21 @@ fn setup_world(
             sea_paint: lk.sea.uniform(),
             shore: images.add(terrain::shore_image(g)),
             surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
+            biomes: g.biomes,
+            biome_paint: lk.biome_ground.uniform(),
+            sites: images.add(terrain::sites_image(&g.sites)),
         },
     });
     for chunk in terrain::terrain_chunks(g) {
         commands.spawn((Mesh3d(meshes.add(chunk)), MeshMaterial3d(terrain_mat.clone()), GroundMesh));
     }
+    // and the ground beyond the map's edge, down to the deep floor (Lexi 122)
+    commands.spawn((Mesh3d(meshes.add(terrain::edge_apron(g))), MeshMaterial3d(terrain_mat.clone()), GroundMesh));
 
     // the sea: a deep floor beyond the map, under the sea's surface
     let (w, h) = (r.w as f32, r.h as f32);
     commands.spawn((
-        Mesh3d(meshes.add(terrain::plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, -1.15))),
+        Mesh3d(meshes.add(terrain::plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, terrain::SEA_FLOOR))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: lk.water.sea_floor.color(), perceptual_roughness: 1.0, ..default() })),
     ));
     // (the sea's surface is terrain.rs's, with its own shader)
@@ -2323,25 +2386,37 @@ fn tree_part_shown(part: TreePart, phase: f32, aside: bool) -> bool {
 /// season and the map view both bear on it, and when each of them set the
 /// trees' visibility for itself, the season put back the leaves a map view
 /// had hidden (and the conifers and bare limbs were never hidden at all).
-/// It runs every frame over a dozen entities and writes only what changes.
+/// And the distance: a piece of the trees with a box (a square of the
+/// island, `year::cut_squares`) that is all further from the camera than
+/// the trees fade out by is left out of the drawing (Lexi 110). It runs every
+/// frame over the trees' pieces, a few hundred, and writes only what changes.
 #[allow(clippy::type_complexity)]
 fn show_trees(
     clock: Res<SeasonClock>,
     sm: Option<Res<SeasonMats>>,
     ov: Res<overlay::MapOverlay>,
     debug: Res<GroundDebug>,
-    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
+    cams: Query<(&GlobalTransform, &Projection, &Camera), With<MainCam>>,
+    mut trees: Query<(Option<&Leaves>, Option<&BareLimbs>, Option<&OwnYear>, Option<&bevy::camera::primitives::Aabb>, &mut Visibility), Or<(With<Leaves>, With<BareLimbs>, With<Evergreen>)>>,
 ) {
     let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
     // `--ground-debug` shows the ground alone
     let aside = ov.kind.is_some() || debug.0;
-    for (leaves, bare, mut vis) in &mut trees {
+    // where the main camera is, and how far from it the trees have all gone
+    let reach = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
+        Projection::Perspective(p) => Some((tf.translation(), tree_fade::gone_beyond(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
+        _ => None,
+    });
+    for (leaves, bare, own, aabb, mut vis) in &mut trees {
         let part = match (leaves, bare) {
             (Some(l), _) => TreePart::Leaves(l.0),
             (None, Some(b)) => TreePart::BareLimbs(b.0),
             (None, None) => TreePart::Evergreen,
         };
-        vis.set_if_neq(if tree_part_shown(part, ph, aside) { Visibility::Inherited } else { Visibility::Hidden });
+        // (a real place's trees by its own year)
+        let ph = own.map_or(ph, |o| o.0.island_phase(ph));
+        let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
+        vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -2572,7 +2647,9 @@ fn camera_input(
             }
         }
     }
-    let kp = o.dist * 0.8 * dt;
+    // with Shift held the view walks `WALK_FAST` times as fast (Lexi 113)
+    let fast = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) { WALK_FAST } else { 1.0 };
+    let kp = o.dist * 0.8 * dt * fast;
     let mut mv = Vec3::ZERO;
     if keys.pressed(KeyCode::KeyW) { mv += fwd; }
     if keys.pressed(KeyCode::KeyS) { mv -= fwd; }
@@ -2588,6 +2665,10 @@ fn camera_input(
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
     o.target.y += (view_level(&data.g, o.target, o.dist) - o.target.y) * (1.0 - (-3.0 * dt.max(1.0 / 30.0)).exp());
 }
+
+/// How many times as fast W, A, S and D walk the view with Shift held (Lexi 113: "Holding Shift
+/// while WASDing should be faster").
+const WALK_FAST: f32 = 3.0;
 
 /// Where the view is told to be dragged at no height (Lexi 56: "it jumps up and down depending on
 /// the terrain. It should be smoother when closer to the ground and disregard the height map
@@ -4134,9 +4215,25 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
+    }
+
+    /// Lexi, 4 December 2026: the island alone, with nothing of the interface drawn over it.
+    #[test]
+    fn a_run_may_be_bare() {
+        assert!(args("--sandbox --bare --shot a.png").unwrap().bare);
+        assert!(!args("--sandbox --shot a.png").unwrap().bare);
+    }
+
+    /// Lexi, 4 December 2026: games played to 2050 and what their scenery builds counted.
+    #[test]
+    fn the_census_is_asked_for_with_its_directory() {
+        let a = args("--census out/census --seed 11").unwrap();
+        assert_eq!((a.census.as_deref(), a.seed, a.fresh), (Some("out/census"), 11, true));
+        assert!(!args("--census out/census").unwrap().fresh);
+        assert_eq!(args("--census").err().unwrap(), "--census needs a value after it");
     }
 
     /// Lexi 109: the most frames a second, for one run.

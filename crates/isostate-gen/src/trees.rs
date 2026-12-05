@@ -133,7 +133,7 @@ const BOUGHS: usize = 4;
 /// crown does in leaf; a lesser limb forks upward from each of the lower
 /// ones, so that they cross as they are seen and the tree keeps the outline
 /// of its crown. A blade is one triangle, drawn from both sides.
-fn limbs(bare: &mut MeshBuf, p: Vec3, s: f32, turn: f32, col: Rgba) {
+pub(crate) fn limbs(bare: &mut MeshBuf, p: Vec3, s: f32, turn: f32, col: Rgba) {
     // there are tens of thousands of trees, so the limbs of a tree of size 1 are worked out
     // once, in a few shapes, and each tree turns and scales one of them
     static SHAPES: std::sync::OnceLock<[[Limb; LIMBS]; LIMB_SHAPES]> = std::sync::OnceLock::new();
