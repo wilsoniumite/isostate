@@ -1963,11 +1963,13 @@ fn setup_world(
     for chunk in terrain::terrain_chunks(g) {
         commands.spawn((Mesh3d(meshes.add(chunk)), MeshMaterial3d(terrain_mat.clone()), GroundMesh));
     }
+    // and the ground beyond the map's edge, down to the deep floor (Lexi 122)
+    commands.spawn((Mesh3d(meshes.add(terrain::edge_apron(g))), MeshMaterial3d(terrain_mat.clone()), GroundMesh));
 
     // the sea: a deep floor beyond the map, under the sea's surface
     let (w, h) = (r.w as f32, r.h as f32);
     commands.spawn((
-        Mesh3d(meshes.add(terrain::plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, -1.15))),
+        Mesh3d(meshes.add(terrain::plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, terrain::SEA_FLOOR))),
         MeshMaterial3d(materials.add(StandardMaterial { base_color: lk.water.sea_floor.color(), perceptual_roughness: 1.0, ..default() })),
     ));
     // (the sea's surface is terrain.rs's, with its own shader)

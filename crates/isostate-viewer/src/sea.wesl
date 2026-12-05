@@ -116,8 +116,8 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
 }
 
 // The ground under the water, as the terrain mesh has it. Off the map the floor goes on from the
-// map's edge and falls to the deep sea over some eight cells, so the water's colour has no step
-// along the edge when it is seen from far off.
+// map's edge and falls to the deep floor over six cells as the ground beyond the map does
+// (terrain.rs `apron_height`), so the water's colour has no step along the edge.
 fn ground_at(p: vec2<f32>) -> f32 {
     let raw = p * sea.res;
     let g = clamp(raw, vec2<f32>(0.0), vec2<f32>(sea.grid_w - 1.001, sea.grid_h - 1.001));
@@ -132,14 +132,24 @@ fn ground_at(p: vec2<f32>) -> f32 {
     if (off <= 0.0) {
         return here;
     }
-    return mix(min(here, 0.0), -1.2, smoothstep(0.0, 8.0, off));
+    let wet = min(here, -0.02);
+    let t = clamp(off / 6.0, 0.0, 1.0);
+    let steep = 1.0 - smoothstep(0.1, 0.5, -wet);
+    let fall = mix(smoothstep(0.0, 1.0, t), 1.0 - (1.0 - t) * (1.0 - t), steep);
+    return mix(wet, -1.15, fall) + (here - wet) * (1.0 - smoothstep(0.0, 0.3, off));
 }
 
 // How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
 // the sea, as far as half a cell either way (newland/shore.rs SPAN).
+// Beyond the map, the sea (as `Shore::at` has it): the field read at the edge would go on out
+// to the world's end, and land at the edge would leave a band of no water to it (Lexi 122);
+// the shore of land at the edge is a quarter of a cell out.
 fn shore_at(p: vec2<f32>) -> f32 {
     let size = vec2<f32>(textureDimensions(shore_tex));
-    return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    let q = p * 16.0;
+    let off = length(max(max(-q, q - size), vec2<f32>(0.0))) / 16.0;
+    let s = (textureSampleLevel(shore_tex, shore_sampler, q / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    return clamp(s - 2.0 * off, -0.5, 0.5);
 }
 
 // The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.

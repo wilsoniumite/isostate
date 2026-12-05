@@ -96,6 +96,101 @@ pub fn mesh_height(g: &Ground, x: f32, z: f32) -> f32 {
     if tx + ty <= 1.0 { a + (b - a) * tx + (c - a) * ty } else { d + (c - d) * (1.0 - tx) + (b - d) * (1.0 - ty) }
 }
 
+/// The deep floor beyond the map, under the sea's surface.
+pub const SEA_FLOOR: f32 = -1.15;
+
+/// How far the ground beyond the map runs, in cells, from the map's edge down to the deep floor.
+pub const APRON_REACH: f32 = 6.0;
+
+/// The ground beyond the map's edge, `off` cells out from a point of the edge at height `edge`:
+/// land at the edge comes down to the water within a quarter of a cell or so, as a shore does,
+/// and the shallows go on down steeply at first, as a shore's do; deep water's floor goes on
+/// level from the edge, with no crease there for the water's colour to show; and each comes
+/// level with the deep floor at `APRON_REACH`. sea.wesl's `ground_at` has the same.
+pub fn apron_height(edge: f32, off: f32) -> f32 {
+    let smooth = |t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let wet = edge.min(-0.02);
+    let t = (off / APRON_REACH).clamp(0.0, 1.0);
+    let steep = 1.0 - smooth((-wet - 0.1) / 0.4);
+    let fall = smooth(t) + (1.0 - (1.0 - t) * (1.0 - t) - smooth(t)) * steep;
+    wet + (SEA_FLOOR - wet) * fall + (edge - wet) * (1.0 - smooth(off / 0.3))
+}
+
+/// The rings of the ground beyond the map, in cells out from its edge.
+const APRON_RINGS: [f32; 11] = [0.0, 0.06, 0.15, 0.3, 0.5, 0.8, 1.2, 1.8, 2.7, 4.0, APRON_REACH];
+
+/// The ground beyond the map's edge, from the edge's own heights down to the deep floor, drawn
+/// with the ground's material as the map's own ground is (Lexi, 5 December 2026, note 122:
+/// "Placing land at the edge of the world gives a funky line of no water"): land at the edge runs
+/// down into the sea and is not cut off, and the sea bed seen through the water has no step at
+/// the edge, where it went from the ground's own to the flat floor beyond.
+pub fn edge_apron(g: &Ground) -> Mesh {
+    let step = 1.0 / VRES as f32;
+    let (gw, gh) = (g.gw, g.gh);
+    let (w, h) = ((gw - 1) as f32 * step, (gh - 1) as f32 * step);
+    let mut pos: Vec<[f32; 3]> = Vec::new();
+    let mut nrm: Vec<[f32; 3]> = Vec::new();
+    let mut idx: Vec<u32> = Vec::new();
+    // a strip of rings out from a line of the edge's points, each with its height and the way
+    // out; each point's normal from its fall outward (so the strips and the fans at the corners
+    // meet with no seam)
+    let mut strip = |edge: &[(f32, f32, f32)], out: &dyn Fn(usize) -> (f32, f32)| {
+        let base = pos.len() as u32;
+        let n = edge.len();
+        for &off in &APRON_RINGS {
+            for (i, &(x, z, y)) in edge.iter().enumerate() {
+                let (ox, oz) = out(i);
+                let yy = apron_height(y, off);
+                let fall = (apron_height(y, off + 0.01) - apron_height(y, (off - 0.01).max(0.0))) / (off + 0.01 - (off - 0.01).max(0.0));
+                pos.push([x + ox * off, yy, z + oz * off]);
+                nrm.push(bevy::math::Vec3::new(-fall * ox, 1.0, -fall * oz).normalize().to_array());
+            }
+        }
+        for r in 0..APRON_RINGS.len() - 1 {
+            for i in 0..n - 1 {
+                let a = base + (r * n + i) as u32;
+                let (b, c, d) = (a + 1, a + n as u32 + 1, a + n as u32);
+                idx.extend([a, b, c, a, c, d]);
+            }
+        }
+    };
+    let hgt = |i: usize, j: usize| g.hgt[j * gw + i];
+    let north: Vec<_> = (0..gw).map(|i| (i as f32 * step, 0.0, hgt(i, 0))).collect();
+    let south: Vec<_> = (0..gw).map(|i| (i as f32 * step, h, hgt(i, gh - 1))).collect();
+    let west: Vec<_> = (0..gh).map(|j| (0.0, j as f32 * step, hgt(0, j))).collect();
+    let east: Vec<_> = (0..gh).map(|j| (w, j as f32 * step, hgt(gw - 1, j))).collect();
+    strip(&north, &|_| (0.0, -1.0));
+    strip(&south, &|_| (0.0, 1.0));
+    strip(&west, &|_| (-1.0, 0.0));
+    strip(&east, &|_| (1.0, 0.0));
+    // and round each corner, a fan of the corner's own height between the two strips
+    const FAN: usize = 8;
+    for (x, z, y, a0) in [(0.0, 0.0, hgt(0, 0), 180.0f32), (w, 0.0, hgt(gw - 1, 0), 270.0), (w, h, hgt(gw - 1, gh - 1), 0.0), (0.0, h, hgt(0, gh - 1), 90.0)] {
+        let around: Vec<(f32, f32, f32)> = (0..=FAN).map(|_| (x, z, y)).collect();
+        strip(&around, &|i| {
+            let a = (a0 + 90.0 * i as f32 / FAN as f32).to_radians();
+            (a.cos(), a.sin())
+        });
+    }
+    // each triangle facing up
+    for t in idx.chunks_mut(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| bevy::math::Vec3::from_array(pos[i as usize]));
+        if (b - a).cross(c - a).y < 0.0 {
+            t.swap(1, 2);
+        }
+    }
+    let uv = vec![[0.0f32, 0.0]; pos.len()];
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+    m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
+    m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+    m.insert_indices(Indices::U32(idx));
+    m
+}
+
 /// A flat square at height `y`, facing up.
 pub fn plane(x0: f32, z0: f32, x1: f32, z1: f32, y: f32) -> Mesh {
     let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
@@ -524,4 +619,73 @@ pub fn cell_image(r: &Replay, data: Vec<u8>, format: TextureFormat) -> Image {
     let mut img = Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::default());
     img.sampler = ImageSampler::nearest();
     img
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A ground of the sea with land up to its east edge (Lexi 122: "Placing land at the edge of
+    /// the world gives a funky line of no water").
+    fn land_at_the_edge() -> Ground {
+        let mut rows = vec![vec!['o'; 32]; 32];
+        for row in rows.iter_mut().take(20).skip(12) {
+            for c in row.iter_mut().skip(22) {
+                *c = 'x';
+            }
+        }
+        let text: String = rows.iter().map(|r| r.iter().collect::<String>() + "\n").collect();
+        let m = crate::showcase::parse(&text).unwrap();
+        let r = crate::showcase::replay(&m, &crate::showcase::fair::Fair::default());
+        crate::world::build_ground(&r)
+    }
+
+    #[test]
+    fn the_ground_beyond_the_edge_goes_from_the_edge_down_to_the_deep_floor() {
+        for edge in [0.4, 0.05, -0.02, -0.3, -0.74, -1.0] {
+            // it starts at the edge and ends on the floor, and never rises
+            assert!((apron_height(edge, 0.0) - edge).abs() < 1e-6, "{edge}");
+            assert!((apron_height(edge, APRON_REACH) - SEA_FLOOR).abs() < 1e-5 && (apron_height(edge, 9.0) - SEA_FLOOR).abs() < 1e-5, "{edge}");
+            let mut last = apron_height(edge, 0.0);
+            for i in 1..=600 {
+                let h = apron_height(edge, i as f32 * 0.01);
+                assert!(h <= last + 1e-6, "{edge}: rises at {}", i as f32 * 0.01);
+                last = h;
+            }
+        }
+        // land at the edge is under the water within a third of a cell, as a shore is
+        for edge in [0.4, 0.1, 0.02] {
+            assert!(apron_height(edge, 0.3) < 0.0, "{edge}: {}", apron_height(edge, 0.3));
+        }
+        // and deep water's floor goes on level from the edge: no crease for the water's colour
+        let slope = (apron_height(-0.74, 0.05) - apron_height(-0.74, 0.0)) / 0.05;
+        assert!(slope.abs() < 0.01, "{slope}");
+    }
+
+    #[test]
+    fn the_ground_beyond_the_edge_meets_the_map_and_faces_up() {
+        let g = land_at_the_edge();
+        let m = edge_apron(&g);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = m.attribute(Mesh::ATTRIBUTE_POSITION) else { panic!("no positions") };
+        let Some(Indices::U32(idx)) = m.indices() else { panic!("no indices") };
+        let step = 1.0 / VRES as f32;
+        let (w, h) = ((g.gw - 1) as f32 * step, (g.gh - 1) as f32 * step);
+        // every point of the map's edge is a point of it, at the same height
+        for j in 0..g.gh {
+            let (z, y) = (j as f32 * step, g.hgt[j * g.gw + g.gw - 1]);
+            assert!(pos.iter().any(|p| (p[0] - w).abs() < 1e-5 && (p[2] - z).abs() < 1e-5 && (p[1] - y).abs() < 1e-5), "the east edge at {z}");
+        }
+        // nothing of it is on the map, and it goes all the way round to the deep floor
+        assert!(pos.iter().all(|p| p[0] <= 1e-4 || p[0] >= w - 1e-4 || p[2] <= 1e-4 || p[2] >= h - 1e-4));
+        for (x, z) in [(-APRON_REACH, h * 0.5), (w + APRON_REACH, h * 0.5), (w * 0.5, -APRON_REACH), (w * 0.5, h + APRON_REACH), (w + APRON_REACH * std::f32::consts::FRAC_1_SQRT_2, h + APRON_REACH * std::f32::consts::FRAC_1_SQRT_2)] {
+            assert!(pos.iter().any(|p| (p[0] - x).abs() < 0.2 && (p[2] - z).abs() < 0.2 && (p[1] - SEA_FLOOR).abs() < 1e-4), "nothing at the floor by {x},{z}");
+        }
+        // the land at the east edge stands there and goes down into the sea beyond it
+        let land = g.hgt.iter().enumerate().filter(|(k, _)| k % g.gw == g.gw - 1).map(|(_, &y)| y).fold(f32::MIN, f32::max);
+        assert!(land > 0.0, "the land does not reach the edge: {land}");
+        for t in idx.chunks(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| bevy::math::Vec3::from_array(pos[i as usize]));
+            assert!((b - a).cross(c - a).y >= -1e-9, "a triangle faces down at {a}");
+        }
+    }
 }

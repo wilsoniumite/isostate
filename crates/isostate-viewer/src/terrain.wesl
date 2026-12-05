@@ -396,9 +396,14 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
 
 // How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
 // the sea, as far as half a cell either way (newland/shore.rs SPAN).
+// (beyond the map, the sea, as sea.wesl's `shore_at` has it: the ground beyond the edge, terrain.rs
+// `edge_apron`, is the sea's bed a quarter of a cell out)
 fn shore_at(p: vec2<f32>) -> f32 {
     let size = vec2<f32>(textureDimensions(shore_tex));
-    return (textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    let q = p * 16.0;
+    let off = length(max(max(-q, q - size), vec2<f32>(0.0))) / 16.0;
+    let s = (textureSampleLevel(shore_tex, shore_sampler, q / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    return clamp(s - 2.0 * off, -0.5, 0.5);
 }
 
 // How near narrow water a spot is: 1 by it, 0 some 750 m from it (newland/shore.rs `by_narrow`).
