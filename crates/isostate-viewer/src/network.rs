@@ -803,6 +803,9 @@ pub fn causeways(g: &Ground, way: &Way) -> Vec<(Vec2, Vec2, f32)> {
 /// lake's sheet where one lies over it, else the sea's, nought.
 fn water_top(g: &Ground, p: Vec2) -> f32 {
     let Some(laid) = &g.laid else { return 0.0 };
+    if let Some(one) = &g.one {
+        return one.lake_top(p.x, p.y).unwrap_or(0.0);
+    }
     let h = world::grid_at(&g.hgt, g.gw, g.gh, p.x, p.y);
     laid.lake_over(h, p.x, p.y).unwrap_or(0.0)
 }
@@ -1068,6 +1071,11 @@ impl Waters {
 /// (terrain.rs, `spawn_sea`; Lexi 95), and go to steel in the depth of winter
 /// with the rivers that feed them (main.rs, `seasons`).
 pub fn rivers(g: &Ground, lk: &Look) -> Builder {
+    // (on the one ground the water is its own, drawn in the sea's material with the lakes:
+    // terrain.rs `spawn_sea`; only the falls are drawn here, on that water)
+    if let Some(one) = &g.one {
+        return crate::rivers::falls_on(&g.rivers, &|p| one.water(p.x, p.y).map(|(level, _)| level));
+    }
     crate::rivers::ribbons(&g.rivers, lk)
 }
 

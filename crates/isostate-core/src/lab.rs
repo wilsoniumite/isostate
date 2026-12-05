@@ -488,7 +488,7 @@ pub fn run(o: &Options, plan: &Plan) -> Lab {
                         eprintln!("[{n}/{}] seed {seed}, {}: {how}", todo.len(), arms[a].label);
                     }
                     // `setting` holds the arm until the runs are dealt out to their arms
-                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: a, outcome, seconds });
+                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: a, outcome, seconds, land: crate::sweep::land_word(&P) });
                 }
             });
         }

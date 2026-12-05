@@ -3,14 +3,15 @@
 //! and played again on the same island, a save made before them reads as
 //! before, and each setting does to the land what it says.
 //!
-//! Every case is played under the game's rules on the new land, on the settled
-//! island; they lean on no island's history, only on a game being the same twice
+//! Every case is played under the game's rules on the island maker's land
+//! (`globe=0`: these are its settings, and a piece of a globe has its own,
+//! tests/globeland.rs), on the settled island; they lean on no island's history, only on a game being the same twice
 //! and on what the land is made of, which no rule of the economy touches.
 #![allow(non_snake_case)]
 
 use isostate_core::island::Island;
 use isostate_core::landcells::{generate_land, land_alone, sketch_land};
-use isostate_core::params::{Rules, default_params};
+use isostate_core::params::{Rules, island_params};
 use isostate_core::save::{self, Game, Order, Save, Switches};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -27,7 +28,7 @@ fn years(g: &mut Game, n: usize) {
 #[test]
 fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_through() {
     // island 7, six families, to 1780: drier, with twice the coal, and half as many again of people
-    let island = Island::parse("rain=600,coal=2,people=200000").unwrap();
+    let island = Island::parse("globe=0,rain=600,coal=2,people=200000").unwrap();
     let begin = || Game::begin_with(Rules::Game, 7, 6, 1_000, 1900, true, false, Switches::default(), &island).unwrap();
     let mut straight = begin();
     assert_eq!((straight.sim.params.land.rain, straight.sim.params.land.riches.coal, straight.sim.params.pop0), (600.0, 2.0, 200_000));
@@ -43,7 +44,7 @@ fn a_game_made_with_three_settings_and_gone_on_with_is_the_one_played_straight_t
     }
     // saved five months into 1762 and gone on with
     let text = played.save(2_000).to_text();
-    assert!(text.contains(r#""island": {"rain":600.0,"coal":2.0,"people":200000.0}"#), "{text}");
+    assert!(text.contains(r#""island": {"rain":600.0,"coal":2.0,"people":200000.0,"globe":false}"#), "{text}");
     let loaded = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(!loaded.drifted && loaded.refused.is_empty());
     let mut back = loaded.game;
@@ -77,29 +78,34 @@ fn a_save_made_before_the_settings_opens_and_plays() {
     let loaded = save::load(&s, |_| {}).unwrap();
     println!("the save of main, played again: drifted {}, {} orders refused", loaded.drifted, loaded.refused.len());
     let mut g = loaded.game;
-    assert!(g.island().plain() && g.sim.params.land == isostate_core::landform::LandParams::game());
+    // (made before the globe was the land as it comes: on the island maker's island, which the
+    // game it opens into now says, `globe=0`)
+    assert!(!g.island().on_globe() && g.sim.params.land == isostate_core::landform::LandParams::island());
     for _ in 0..8 {
         g.month().unwrap();
     }
     g.turn();
     assert_eq!(g.last_year(), 1760);
-    assert!(!g.save(0).to_text().contains("island"));
+    // written again it says the island maker's island, which is no longer the land as it comes
+    assert!(g.save(0).to_text().contains(r#""island": {"globe":false}"#));
 }
 
 #[test]
 fn a_game_refuses_a_setting_that_does_not_apply() {
     let ask = |words: &str, land: bool, landfall: bool| Game::begin_with(Rules::Game, 7, 1, 0, 1900, land, landfall, Switches::default(), &Island::parse(words).unwrap()).err().unwrap_or_default();
-    assert!(ask("hills=3000", true, false).contains("outside its range"));
+    assert!(ask("globe=0,hills=3000", true, false).contains("outside its range"));
     assert!(ask("coal=2", false, false).contains("new land only"));
-    assert!(ask("towns=3", true, true).contains("landfall begins with one town"));
+    assert!(ask("globe=0,towns=3", true, true).contains("landfall begins with one town"));
+    // and the island maker's own on a piece of a globe, which is the land as it comes
+    assert!(ask("hills=1200", true, false).contains("does nothing on a piece of a globe"));
 }
 
 #[test]
 fn each_setting_does_to_the_land_what_it_says() {
     let seed = 2;
-    let P = default_params();
+    let P = island_params();
     let with = |words: &str| {
-        let mut Q = default_params();
+        let mut Q = island_params();
         Island::parse(words).unwrap().set(&mut Q).unwrap();
         Q.land
     };
@@ -126,7 +132,7 @@ fn each_setting_does_to_the_land_what_it_says() {
     let wet = land_alone(seed, P.W, P.H, &with("rain=1400"));
     assert!(rivers(&wet) > rivers(&plain), "{} river cells against {}", rivers(&wet), rivers(&plain));
     // more towns stand closer, and are all found
-    let mut many = default_params();
+    let mut many = island_params();
     Island::parse("towns=12").unwrap().set(&mut many).unwrap();
     assert_eq!(generate_land(seed, P.W, P.H, many.n_towns, &many.land).town_sites.len(), 12);
     // the sketch is the same island near enough to choose by

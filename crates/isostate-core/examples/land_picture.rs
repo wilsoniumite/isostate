@@ -7,6 +7,7 @@
 //!         [--zoom X,Y,WIDTH]   a window WIDTH cells wide about cell (X, Y)
 //!         [--px N]             picture width in pixels (960)
 //!         [--set NAME=VALUE]   any of the land's numbers, as often as wanted
+//!         [--globe]            a piece of a globe in place of the island, its planet the seed's
 //!
 //! Writes DIR/land-SEED[-FIELD][-zoom].png. The PNG is written here, uncompressed
 //! (stored blocks), so that nothing new is depended on.
@@ -275,7 +276,7 @@ fn draw(w: &World, field: Option<&str>, zoom: Option<(f64, f64, f64)>, px: usize
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (mut seeds, mut out, mut field, mut zoom, mut px) = (vec![7u64], ".".to_string(), None, None, 960usize);
-    let mut over = serde_json::to_value(LandParams::game()).unwrap();
+    let mut over = serde_json::to_value(LandParams::island()).unwrap();
     let mut i = 0;
     while i < args.len() {
         let v = args.get(i + 1).cloned().unwrap_or_default();
@@ -293,6 +294,12 @@ fn main() {
                 let p: Vec<f64> = v.split(',').map(|s| s.parse().unwrap()).collect();
                 zoom = Some((p[0], p[1], p[2]));
             }
+            // a piece of a globe in place of the island (docs/rules/land.md, "Stage 5b")
+            "--globe" => {
+                over["globe"] = serde_json::json!({ "enabled": true });
+                i += 1;
+                continue;
+            }
             "--set" => {
                 let (k, val) = v.split_once('=').expect("--set NAME=VALUE");
                 over[k] = serde_json::from_str(val).unwrap();
@@ -305,7 +312,9 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     for seed in seeds {
         let t = Instant::now();
-        let w = generate_land(seed, 120, 84, 6, &P);
+        // a piece of a globe (`--globe`) is laid on 84 cells across by 120 down
+        let (W, H) = if P.globe.enabled { (84, 120) } else { (120, 84) };
+        let w = generate_land(seed, W, H, 6, &P);
         let secs = t.elapsed().as_secs_f64();
         let (pw, ph, rgb) = draw(&w, field.as_deref(), zoom, px);
         let name = format!("{out}/land-{seed}{}{}.png", field.as_ref().map_or(String::new(), |f| format!("-{f}")), if zoom.is_some() { "-zoom" } else { "" });
