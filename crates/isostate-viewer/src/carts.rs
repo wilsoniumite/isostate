@@ -281,6 +281,10 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
         let way = network::course(r, g, cen, a, b, k);
         let bridges = network::bridges_of(&way, lv == 3, r.crossed(a, b, k), |_| isostate_gen::houses::Detail::Play);
         let runs = network::causeways(g, &way);
+        // (a ferry carries a cart over the water it crosses, as a causeway does: `network::ferries`)
+        let ferried: Vec<(Vec2, Vec2, f32)> = network::ferries(g, &way).iter().flat_map(|f| f.path.windows(2).map(|w| (w[0], w[1], f.level + network::FERRY_RIDE)).collect::<Vec<_>>()).collect();
+        // (what carries a cart there, a causeway's top or a ferry's deck, for the surface it rides)
+        let carrying: Vec<(Vec2, Vec2, f32)> = runs.iter().chain(&ferried).copied().collect();
         let ribbon = network::way_line(g, &way);
         // the foot of a ramp that stands above the road it comes down to, where the river's level is
         // above the bank's ground: the roadway ends in a step there, which a cart goes down
@@ -309,7 +313,7 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
             for i in 0..=n {
                 let t = i as f32 / n as f32;
                 let p = pa + (pb - pa) * t;
-                let carried = on_causeway(&runs, p).is_some() || bridges.iter().any(|br| (-br.ramp()..=1.0 + br.ramp()).contains(&br.t_of(p)));
+                let carried = on_causeway(&carrying, p).is_some() || bridges.iter().any(|br| (-br.ramp()..=1.0 + br.ramp()).contains(&br.t_of(p)));
                 let water = if carried { None } else { waters.at(g, p) };
                 if let Some((top, sea)) = water {
                     let step = len / n as f32;
@@ -340,7 +344,7 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
             c.main_bridges += bridges.len();
             c.wet_main_links += wet_here as usize;
             c.drowned_main_links += drowned_here as usize;
-            main.push((way.pts, ribbon, bridges, runs));
+            main.push((way.pts, ribbon, bridges, carrying));
         }
     }
     // the main roads' meeting places that lie under a bridge's roadway, which carts keep away from

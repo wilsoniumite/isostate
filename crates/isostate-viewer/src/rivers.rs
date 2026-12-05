@@ -937,14 +937,40 @@ pub fn sheer(rv: &River, top: usize, foot: usize) -> bool {
 /// The waterfalls of the rivers alone, each laid on the water as it is drawn where it falls
 /// (`water`, the water's surface at a point of the river's line, the river's own level failing
 /// it): the one ground's water is its own mesh (newland/one_ground.rs), and the falls are drawn on
-/// it as they are on the ribbons.
-pub fn falls_on(rivers: &[River], water: &dyn Fn(Vec2) -> Option<f32>) -> Builder {
+/// it as they are on the ribbons. None is laid on a lake (`still`: whether a lake's water is
+/// drawn over a spot): a river's line goes on under the lake it runs into, down the lake's floor,
+/// and its own level falls there as the floor does, while the water over it is the lake's and
+/// level. A fall's foot may be the lake's edge.
+pub fn falls_on(rivers: &[River], water: &dyn Fn(Vec2) -> Option<f32>, still: &dyn Fn(Vec2) -> bool) -> Builder {
     let mut b = Builder::default();
     for rv in rivers {
         let surface = |j: usize| water(rv.pts[j]).unwrap_or(0.0).max(rv.level[j].max(0.0) + crate::newland::one_ground::LIFT);
-        waterfalls(&mut b, rv, 0, rv.pts.len(), &surface);
+        for (s, e) in off_lakes(&rv.pts, still) {
+            waterfalls(&mut b, rv, s, e, &surface);
+        }
     }
     b
+}
+
+/// The runs of a river's line off the lakes (`still`), each from its first point to one past
+/// its last: the points under no lake, and with them the first point under one, where the
+/// river comes into it.
+pub fn off_lakes(pts: &[Vec2], still: &dyn Fn(Vec2) -> bool) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut s = 0;
+    while s < pts.len() {
+        if still(pts[s]) {
+            s += 1;
+            continue;
+        }
+        let mut e = s;
+        while e < pts.len() && !still(pts[e]) {
+            e += 1;
+        }
+        out.push((s, (e + 1).min(pts.len())));
+        s = e + 1;
+    }
+    out
 }
 
 /// Rapids from `top` to `foot`: broken white water down the stretch, a short white

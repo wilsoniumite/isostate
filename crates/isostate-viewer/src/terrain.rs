@@ -113,7 +113,7 @@ fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Me
             // their water)
             let water: Vec<[f32; 2]> = used.iter().map(|&v| {
                 let v = v as usize;
-                [one.inland[v], (one.level[v] + crate::newland::one_ground::EDGE - one.verts[v].y).max(0.0)]
+                [one.inland[v], crate::newland::one_ground::bed_depth(one.level[v], one.verts[v].y)]
             }).collect();
             let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
             m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);

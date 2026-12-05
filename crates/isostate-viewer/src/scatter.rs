@@ -1726,6 +1726,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         // ford or a ferry, on the road's course where it crosses the water (`network::course`)
         let crossed = r.crossed(c, m, k);
         let way = crate::network::course(r, g, cen, c, m, k);
+        crate::network::ferry_landings(&mut works_b, lk, g, &way, lv == 3);
         for bridge in crate::network::bridges_of(&way, lv == 3, crossed, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
