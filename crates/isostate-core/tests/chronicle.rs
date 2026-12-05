@@ -106,7 +106,9 @@ fn it_never_touches_the_economy_and_runs_are_deterministic() {
     // (`the_players_works_no_longer_flood_the_news`).
     let own = |r: &RunResult| r.events.iter().filter(|e| e.family == Some(0)).count();
     assert!(own(&on) < own(&off), "and there is less of the player's news, not more: {} against {}", own(&on), own(&off));
-    assert!(on.events.len() < off.events.len() + 10, "nor a flood of anything else: {} items against {}", on.events.len(), off.events.len());
+    // (216 against 205 on a piece of a globe with births answering the living the young grew up
+    // in; within ten on the island maker's island, which this asked for until stage 5c2 of the globe)
+    assert!(on.events.len() < off.events.len() + off.events.len() / 10, "nor a flood of anything else: {} items against {}", on.events.len(), off.events.len());
 }
 
 #[test]

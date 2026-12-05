@@ -49,10 +49,10 @@ town, those who took ship leave, the settlers come, the year's births are read
 from its women of 15 to 44 and its deaths from each age's hazard, and everyone
 left is a year older ([played.md](played.md)). What each part stands for:
 
-- **Income.** Births rise with how well the town lives, from what a people at
-  a bare living has (`y_still`, 1.3 times bare subsistence) toward a quarter
-  more, as people marry younger; schooling cuts them, and free land lifts them
-  ([births.md](births.md)). Food lowers each age's deaths, from a bare
+- **Income.** Births answer how well the young live against the living they
+  grew up in: where they live better, up to two fifths more, as people marry
+  younger and more; where they live worse, fewer. Schooling cuts them, and
+  free land lifts them ([births.md](births.md)). Food lowers each age's deaths, from a bare
   living's toward a well-fed people's, and what the island knows of medicine
   lowers them again ([medicine.md](medicine.md)). So a town's fortunes show in
   its cradles and its graves, and a good decade leaves more children than a
@@ -249,8 +249,8 @@ leaves 7 of the twelve standing facts inside, so it is a piece of its own.
 | name | value | what it is |
 |---|---|---|
 | `enabled` | off; on in the game | the switch; with it on the people are kept by town and age ([played.md](played.md)) |
-| `y_still` | 1.3 | income over subsistence at which births balance deaths: tuned under the old net rate on seeds 1 to 6 (first 1.5 on the port's island), kept, not refitted |
-| `ease` | 2.1 | how quickly births rise with income above `y_still`: tuned under the old net rate with no record of how, kept, not refitted |
+| `y_still` | 1.3 | income over subsistence at which food lowers no hazard and `R0` is read: tuned under the old net rate on seeds 1 to 6 (first 1.5 on the port's island), kept, not refitted |
+| `ease` | gone | how quickly births rose with income above `y_still`, tuned under the old net rate with no record of how; it went on 4 December 2026, when births came to compare the young's living with the living they grew up in ([births.md](births.md)), and a file or `--set` naming it is refused with a sentence |
 | `town_deaths` | 0.012 | extra deaths a year per head in a great town where all live on town ground |
 | `town_size` | 10,000 | townsfolk at which a town is half way to being a great one |
 | `clean_from`, `clean_span` | 4, 6 | drains and clean water begin at 4 baskets a head and are complete 6 baskets later, taking crowding's deaths away as they come |
@@ -695,10 +695,9 @@ or under the port, and are left as measured.
 
 ## Tests
 
-`tests/people.rs`: how far income lifts births (`births::inc`: nothing at
-`y_still`, below nothing under it, rising with income, by less each time,
-never to one);
-crowding and dearth; the probe's district of four cells and 363 people
+`tests/people.rs`: crowding and dearth (how far income lifts births went
+with `births::inc` on 4 December 2026; births' own tests are in
+`tests/births.rs` and `src/ages/births.rs`); the probe's district of four cells and 363 people
 refused; sixty years with six families run twice, with money conserved every
 month, the two runs the same bit for bit, every founding on a district of
 the size the rule asks for and the right distance from its neighbours; a
@@ -751,10 +750,10 @@ is.
   the other way with families, and it should be measured again in their
   company. It was ("In company"): 3 per cent lower again on twelve seeds,
   and 6 per cent on the six where four more towns stand.
-- **Two numbers were set on six seeds under the older rule.** `y_still` 1.3
-  and `ease` were chosen on seeds 1 to 6 for the yearly net rate the people
-  moved by until 4 December 2026, and are kept, not refitted
-  ([played.md](played.md)). They answer to where the game's island stands in
+- **A number was set on six seeds under the older rule.** `y_still` 1.3
+  was chosen on seeds 1 to 6 for the yearly net rate the people moved by
+  until 4 December 2026, and is kept, not refitted ([played.md](played.md));
+  `ease`, chosen beside it, went the same day. They answer to where the game's island stands in
   1750, so anything that moves that moves what they mean.
 - **A town of exporters carts a great deal.** With carters real, a new
   quarry or colliery town can have three hands in ten on the road against

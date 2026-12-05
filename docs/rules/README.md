@@ -402,17 +402,22 @@ before the start, more than 10,000 seeds, a `DIR` that cannot be made.
 A setting that has been retired is refused by what it became, the same way
 from `--set`, from a `--params` file and from the readers in code
 (`params::RETIRED`; stage 5 of the pass over the rules made sixteen settings
-that moved nothing into constants, and folded two pairs that were one number):
+that moved nothing into constants, and folded two pairs that were one number;
+on 4 December 2026 `people.growth_floor` and `people.ease` went with the rules
+they served):
 
 ```text
---set canals.max_projects: canals.max_projects is no longer a setting since stage 5 of the pass over the rules (docs/designs/rules-pass.md, section 4.5): it is the constant canals::MAX_PROJECTS, 12 canals digging at once
+--set canals.max_projects: canals.max_projects is no longer a setting: it is the constant canals::MAX_PROJECTS, 12 canals digging at once
 ```
 
 The `params.json` of a game's run made before stage 5 names them too (a
 mechanism that is on is written out whole), so given back with `--params` it
 is refused in the same words. Take out the lines it names (setting
 `canals.hurdle` or `mines.open_at` as the refusal says, where `induced` was not
-1 or `payback` was not 4) and the run is the one it was.
+1 or `payback` was not 4) and the run is the one it was. Not so for the two of
+4 December 2026, whose rules went with them: a `params.json` from before then
+that names either (every game's names `people.ease`) plays today's rules with
+the line taken out, not the ones it was made under.
 
 It writes into `DIR`, replacing a sweep that is already there (so the same
 command makes a baseline again):
@@ -957,14 +962,14 @@ away.
 - **the people kept by town and age**: wherever the people are on, each
   town's people held by single years of age, made before the warm-up (the
   stationary people at a bare living, on both starts), dying by hazards read
-  from a life table of England in the 1740s, and every flow (sailings,
+  from a life table of England about 1681, a people that stood still, and every flow (sailings,
   settlers, migrants, districts, students, an edit by hand) run on the rows;
   a town's people are the rows' sum, and its hands are counted on them
   (**who works**, below). [played.md](played.md), [ages.md](ages.md), under
   `people.enabled`. With it, **births by cohort**: the women of 15 to 44 have
-  children at the rate that replaces a people at a bare living, raised by
-  income and free land and cut as each cohort's own schooling passes 3 to 9
-  years; the families' schooling rises on a line in the log of income, never
+  children at the rate that replaces a people at a bare living, raised or
+  lowered as the young live better or worse than they grew up, lifted by free
+  land, and cut as each cohort's own schooling passes 3 to 9 years; the families' schooling rises on a line in the log of income, never
   below the parents'. [births.md](births.md), `people.school_cut`. And
   **medicine as three ideas**: the germ theory, antibiotics and modern
   medicine, found on glass, chemicals and electrical goods made and spread as

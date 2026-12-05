@@ -24,10 +24,18 @@
 # said nothing. Its arrays, 189 MB of them, are that day's to the byte (the run
 # to 2050 of the program built before this stage set beside this one's): run.bin
 # was 0xd641e5d0260405cf that day.
-1750-1900 economy  0x33922c2638ead7a3
-1750-1900 books    0xe167bb0d29359a45
-1750-1900 news     0x3a834fddba46d49c
-1901-2050 economy  0x86d2722aba3b3e80
-1901-2050 books    0x8dfe376db2195a06
-1901-2050 news     0xfb44d09a666d5ddc
-1901-2050 run.bin  0xb073751cad816af8
+# Taken: Stage 5c2 of the globe: the land as it comes is a piece of a globe,
+# so seed 7 is the played area of planet 7 and every hash of both starts moves
+# (golden_game.txt, golden_landfall.txt); the island maker's island 7, the
+# land of these hashes until then, keeps its own in golden_island.txt and
+# golden_island_landfall.txt. All four taken on the stage's merge of the
+# globe's water's second pass and of main with births' rule (19d0927): the
+# island maker's economy, books and news are main's of that merge, and its run
+# file differs from main's only in a header that says its island's settings
+1750-1900 economy  0xa69110988a8f3336
+1750-1900 books    0xcee767b54d0076fc
+1750-1900 news     0x03c9e690fbc35370
+1901-2050 economy  0xa64031506cf9bfb1
+1901-2050 books    0x023a18544889b0ad
+1901-2050 news     0x4fd3712943eca330
+1901-2050 run.bin  0x26c88f9dc9185b8e

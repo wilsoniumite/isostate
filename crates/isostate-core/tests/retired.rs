@@ -1,7 +1,10 @@
-//! The settings retired in stage 5 of the pass over the rules
-//! (`docs/designs/rules-pass.md`, section 4.5): sixteen numbers the sweeps found
-//! to move nothing are constants of their modules now, with the values they had,
-//! and two pairs that were one number under two names are folded. A settings
+//! The retired settings (`params::RETIRED`). Stage 5 of the pass over the rules
+//! (`docs/designs/rules-pass.md`, section 4.5) retired eighteen: sixteen numbers
+//! the sweeps found to move nothing are constants of their modules now, with the
+//! values they had, and two pairs that were one number under two names are
+//! folded. Two more went with the rule they served on 4 December 2026:
+//! `people.growth_floor` with the people's yearly rate of increase, and
+//! `people.ease` with births compared against a fixed bare living. A settings
 //! file or a `--set` that still names one is refused by every road, in a
 //! sentence that says it is no longer a setting and what it became, not as a
 //! name nobody has heard of. No island is played here: the runs are held where
@@ -21,7 +24,7 @@ fn scratch(name: &str) -> PathBuf {
 /// The refusal says which setting, that it is retired, and what became of it,
 /// and is not serde's word for a field it does not know.
 fn says_retired(err: &str, key: &str, became: &str) {
-    assert!(err.contains(&format!("{key} is no longer a setting since stage 5 of the pass over the rules")), "{key}: {err}");
+    assert!(err.contains(&format!("{key} is no longer a setting: ")), "{key}: {err}");
     assert!(err.contains(became), "{key}: the refusal does not say what it became: {err}");
     assert!(!err.contains("unknown field") && !err.contains("there is no parameter"), "{key}: refused as an unknown name: {err}");
 }
@@ -35,7 +38,7 @@ fn as_files(key: &str) -> (String, String) {
 
 #[test]
 fn every_retired_setting_is_refused_by_every_road_and_says_what_it_became() {
-    assert_eq!(RETIRED.len(), 18, "sixteen constants and two folded pairs");
+    assert_eq!(RETIRED.len(), 19, "sixteen constants, two folded pairs, and two that went with the rule they served");
     for (n, &(key, became)) in RETIRED.iter().enumerate() {
         // the sweep's --set, over either set of rules (a mechanism left at its default is started from there)
         for P in [default_params(), default_params()] {

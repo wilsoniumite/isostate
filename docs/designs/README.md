@@ -54,3 +54,9 @@ partly. Each says at its head what it is for and where it stands.
   the game uses and those it keeps out. The glossary they point to is
   `data/words.toml`, and a test of the viewer holds its terms and the firm's
   card to the rules (`words.rs`).
+- `births-compare.md`: what births compare a wage to, a study of 4 December
+  2026: two rules played beside the older one (the young's living against the
+  living they grew up in; a child's cost in wages), on two readings of the bare
+  living, every number with its source before any island, with five
+  corrections and what the islands showed. The first, on the still people's
+  reading, became the game's the same evening (`docs/rules/births.md`).

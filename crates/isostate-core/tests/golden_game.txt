@@ -387,23 +387,28 @@
 # far facts), met on one tree with the ground's planned move (the true line,
 # the carter's way, the builder's way and the trunk road's bill the game's):
 # taken again on the merged tree of the batch night/g-batch-people-s6
+# Taken: births compare the young's living now with the living each cohort
+# grew up in (relative income, carried from fifteen), on the still people's
+# bare living (England about 1681, R0 4.15, RISE 0.40); people.ease and the
+# comparison with a fixed bare living go; a new town copies its donor's
+# ten-year income; births' watchers by town in the record
+# Taken: births' watcher births_y_raised counted among the series that only
+# watch (accounts::own_series): its column moves from the economy's series to
+# the books'; the simulation is unchanged
+# Taken: the record's array town_raised is named town_y_raised, as it holds y
+# / raised; the simulation does not move
 # Taken: Stage 5c2 of the globe: the land as it comes is a piece of a globe,
-# so seed 7 is planet 7's piece (84 by 120 cells, its hills by slope, its coal
-# at a scale of 2, its corn land no better than England's best) and no longer
-# the island maker's island 7, whose hashes moved unchanged to
-# golden_island.txt and golden_island_landfall.txt. Every hash moves, as it
-# must: another land. With the globe off (--island globe=0) the game is the
-# same to the byte: the island maker's hashes hold, and the gate's two sweeps
-# on the island maker's islands 1 to 8 find 0 facts differing.
-# Taken: Stage 5c2 of the globe, taken again on its merge of the globe's
-# water's second pass (a coast's shelf under the sea, a river at the map's
-# edge going on along its own way, pocket lakes that spill at their sill or
-# stand closed): every hash of both starts moves, since planet 7's piece has
-# other water
-1750-1900 economy  0x83b6280433bc8cd9
-1750-1900 books    0x3213463a20936bad
-1750-1900 news     0x67671878cc461d3d
-1901-2050 economy  0xd03f11c6560e6d71
-1901-2050 books    0x05e1ece003d85926
-1901-2050 news     0xa15c0bd1ac3b6d12
-1901-2050 run.bin  0x3ce9c3a0183dc3f3
+# so seed 7 is the played area of planet 7 and every hash of both starts moves
+# (golden_game.txt, golden_landfall.txt); the island maker's island 7, the
+# land of these hashes until then, keeps its own in golden_island.txt and
+# golden_island_landfall.txt. All four taken on the stage's merge of the
+# globe's water's second pass and of main with births' rule (19d0927): the
+# island maker's economy, books and news are main's of that merge, and its run
+# file differs from main's only in a header that says its island's settings
+1750-1900 economy  0xba9fad42ac3a7ebc
+1750-1900 books    0xaf4b5a3de9c0b488
+1750-1900 news     0x1a5d6d9e36006557
+1901-2050 economy  0x00eeec14c569c374
+1901-2050 books    0x287cc269031bdbc5
+1901-2050 news     0x266d9a6b9c15268f
+1901-2050 run.bin  0xfa81a610dea9cf73

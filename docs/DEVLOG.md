@@ -4,6 +4,10 @@ Working notes, newest first. The plan lives in PLAN.md; this is what happened an
 
 An entry that lands something a player can see or press ends its paragraph with one sentence that begins `In the game:` and says the way to it, keys and names as the screen shows them, in as few words as will do; an entry with nothing to find leaves it out. The game's What's new card shows that sentence under the entry's title and takes everything after `In the game:` to the paragraph's end, so it must be the paragraph's last (since 26 November 2026).
 
+## 2026-12-05: what landed
+
+**Births answer the living the young grew up in.** A town's births now set the living its young women have against the living they grew up in, carried from childhood to fifteen as a running mean, and read on the bare living of a people that holds still. A better living than one's upbringing raises births and a worse one lowers them, with no floor; the older rule, its ease and its floor are gone. Settled islands have fewer people by 1900 (3.6 against 4.3 times 1750's, on the mean), more children a woman at first and a dip in the 1820s to 1850s; landfall is nearly as before. The first railway comes later, 1839 against 1832. A town's prices over its city's no longer read a quote nobody pays.
+
 ## 2026-12-04: what landed
 
 **One set of rules, b: the game's rules are the only rules.** `default_params()` and `default_content()` are now the game's. `Rules` has one value; `--rules port` is refused; the port's golden test is gone. Every sum over goods and methods is added in the file's order, one term at a time. The ledger sells in the order it asks. Every hash moved once (REANCHOR). The tests that played the port play the game, each with its own switch off where it needs that: 524 tests before, 518 after, and each one removed was a duplicate. On 16 islands to 2050 no run failed, and the standing twelve all lie inside main's spread on both starts. The two content files are still two: their stages are a switch, so joining them is a piece of its own.
