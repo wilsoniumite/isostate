@@ -248,3 +248,34 @@ fn the_squares_not_covered_once_on_the_eight_islands() {
         println!("{t}");
     }
 }
+
+/// Before 0.3.0 (docs/designs/globe.md): the depth the water's colour and the bed's paint read is
+/// the water's own in metres where the ground is within a few metres of the tide, and the drawn
+/// heights' difference, as it always was, above that.
+#[test]
+fn water_by_the_tide_reads_its_own_depth_and_not_the_shores_stretch() {
+    use super::ground::{rise, units};
+    use super::one_ground::{bed_depth, EDGE};
+    // inland: a lake standing 40 m up over a floor 4 m under it reads as it did
+    let (level, floor) = (units(40.0), units(36.0));
+    assert!((bed_depth(level, floor) - (level + EDGE - floor)).abs() < 1e-7);
+    // a river's last reach, half a metre over the tide on a bed two metres under it: two and a
+    // half metres of water, where the drawn heights' difference read some thirty
+    let (level, bed) = (units(0.5), units(-2.0));
+    let reads = bed_depth(level, bed);
+    assert!((reads - rise(2.5)).abs() < rise(0.05), "{reads} for 2.5 m of water, which is drawn {}", rise(2.5));
+    assert!(level + EDGE - bed > 10.0 * reads, "the drawn heights there are not stretched");
+    // and the ground at the water's edge, `EDGE` over its level, has no depth
+    assert_eq!(bed_depth(units(0.5), units(0.5) + EDGE), 0.0);
+}
+
+/// No white water is laid on a lake: a river's line is cut into its runs off the lakes, each with
+/// the first point under the lake it comes into, where a fall may have its foot.
+#[test]
+fn a_rivers_falls_are_looked_for_off_the_lakes_only() {
+    let pts: Vec<Vec2> = (0..8).map(|i| Vec2::new(i as f32, 0.0)).collect();
+    let lake = |p: Vec2| (2.5..4.5).contains(&p.x) || p.x > 6.5;
+    assert_eq!(crate::rivers::off_lakes(&pts, &lake), vec![(0, 4), (5, 8)]);
+    assert_eq!(crate::rivers::off_lakes(&pts, &|_| false), vec![(0, 8)]);
+    assert!(crate::rivers::off_lakes(&pts, &|_| true).is_empty());
+}

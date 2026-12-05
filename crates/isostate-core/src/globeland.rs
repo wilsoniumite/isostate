@@ -1156,6 +1156,8 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     let m = Mended::of(a, P.globe.settings().map_or(EARTH_TILT_DEG, |s| s.climate.tilt_deg));
     // the sea's floor by the coast a shelf the waves and the rivers' silt lay (`shelf`)
     shelf(&mut z, &m.sea, &m.q, g.w, g.h, g.k);
+    // and the floor of a lake that was a pocket of the planet's sea a shelf from the lake's own shore
+    let lake_deep = lake_shelf(&mut z, &m, g.w, g.h, g.k);
     let relief = Relief {
         k: g.k,
         w: g.w,
@@ -1176,10 +1178,11 @@ pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandPa
     let lakes: Vec<Lake> = m
         .lakes
         .iter()
-        .map(|l| Lake {
+        .zip(&lake_deep)
+        .map(|(l, &deep)| Lake {
             level: l.level_m as f32,
             area_km2: l.area_km2 as f32,
-            depth: l.depth_m as f32,
+            depth: deep as f32,
             x: l.x,
             y: l.y,
             // a closed lake has no outlet: its middle, under its own water
@@ -1592,6 +1595,41 @@ pub fn shelf_depth(x: f64, a: f64) -> f64 {
     if x <= xc { a * x.max(0.0).powf(2.0 / 3.0) } else { SHELF_CLOSURE_M + (x - xc) * SHELF_FRONT }
 }
 
+/// The distance through the water (`water`: the sea, or the lakes that were
+/// pockets of it), in nodes, from the given nodes (side 1, corner √2).
+fn through(water: &[bool], fw: usize, fh: usize, from: &mut dyn Iterator<Item = usize>) -> Vec<f64> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let mut d = vec![f64::INFINITY; fw * fh];
+    let mut heap = BinaryHeap::new();
+    for k in from {
+        d[k] = 0.0;
+        heap.push(Reverse((0u64, k)));
+    }
+    while let Some(Reverse((dk, k))) = heap.pop() {
+        let dk = f64::from_bits(dk);
+        if dk > d[k] {
+            continue;
+        }
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        for dj in -1..=1isize {
+            for di in -1..=1isize {
+                let (x, y) = (i + di, j + dj);
+                if (di, dj) == (0, 0) || x < 0 || y < 0 || x >= fw as isize || y >= fh as isize {
+                    continue;
+                }
+                let m = y as usize * fw + x as usize;
+                let e = dk + if di != 0 && dj != 0 { std::f64::consts::SQRT_2 } else { 1.0 };
+                if water[m] && e < d[m] {
+                    d[m] = e;
+                    heap.push(Reverse((e.to_bits(), m)));
+                }
+            }
+        }
+    }
+    d
+}
+
 /// The sea's floor by the coast made a shelf (`shelf_depth`) where the planet's
 /// is deeper. The planet's floor is its coarse ground sampled up: it falls
 /// 37 to 69 m one node (500 m) off the shore and 90 to 135 m two off, where the
@@ -1601,41 +1639,9 @@ pub fn shelf_depth(x: f64, a: f64) -> f64 {
 /// to their profile. Where the planet's floor is shallower than the shelf it is
 /// kept. `sea` is the map's sea (`Mended`), `q` the mean flow at each node.
 pub fn shelf(z: &mut [f64], sea: &[bool], q: &[f32], fw: usize, fh: usize, fine: usize) {
-    use std::cmp::Reverse;
-    use std::collections::BinaryHeap;
     let n = fw * fh;
     let node_m = CELL_M / fine as f64;
-    // the distance through the sea, in nodes, from the given nodes (side 1, corner √2)
-    let flood = |from: &mut dyn Iterator<Item = usize>| -> Vec<f64> {
-        let mut d = vec![f64::INFINITY; n];
-        let mut heap = BinaryHeap::new();
-        for k in from {
-            d[k] = 0.0;
-            heap.push(Reverse((0u64, k)));
-        }
-        while let Some(Reverse((dk, k))) = heap.pop() {
-            let dk = f64::from_bits(dk);
-            if dk > d[k] {
-                continue;
-            }
-            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
-            for dj in -1..=1isize {
-                for di in -1..=1isize {
-                    let (x, y) = (i + di, j + dj);
-                    if (di, dj) == (0, 0) || x < 0 || y < 0 || x >= fw as isize || y >= fh as isize {
-                        continue;
-                    }
-                    let m = y as usize * fw + x as usize;
-                    let e = dk + if di != 0 && dj != 0 { std::f64::consts::SQRT_2 } else { 1.0 };
-                    if sea[m] && e < d[m] {
-                        d[m] = e;
-                        heap.push(Reverse((e.to_bits(), m)));
-                    }
-                }
-            }
-        }
-        d
-    };
+    let flood = |from: &mut dyn Iterator<Item = usize>| through(sea, fw, fh, from);
     let shore = flood(&mut (0..n).filter(|&k| !sea[k]));
     // a mouth: a node on the land beside the sea whose water carries silt
     let near_sea = |k: usize| {
@@ -1653,6 +1659,37 @@ pub fn shelf(z: &mut [f64], sea: &[bool], q: &[f32], fw: usize, fh: usize, fine:
         let a = SHELF_SAND_A + (SHELF_SILT_A - SHELF_SAND_A) * silt;
         z[k] = z[k].max(-shelf_depth(x, a));
     }
+}
+
+/// The floor of each lake that was a pocket of the planet's sea (`Mended::of`)
+/// made a shelf from the lake's own shore, as the sea's is (`shelf`, the sand's
+/// profile under the lake's level), where the planet's is deeper. Such a lake
+/// keeps the planet's coarse sea floor, 37 to 691 m down a node or two from its
+/// shore on planets 1 to 8 (`examples/globe_water.rs`), which is drawn as walls
+/// under its water and makes cliffs of the ground beside it. Gives each lake's
+/// depth, metres, in the lakes' order: the planet's own for a lake that was no
+/// pocket, and for a pocket its level over the lowest of its floor as laid here.
+pub fn lake_shelf(z: &mut [f64], m: &Mended, fw: usize, fh: usize, fine: usize) -> Vec<f64> {
+    let none = isostate_globe::wear::NONE;
+    let n = fw * fh;
+    let node_m = CELL_M / fine as f64;
+    let first = (m.lakes.len() - m.from_sea) as u32;
+    let mut deep: Vec<f64> = m.lakes.iter().map(|l| l.depth_m).collect();
+    if m.from_sea == 0 {
+        return deep;
+    }
+    let pocket: Vec<bool> = (0..n).map(|k| m.lake[k] != none && m.lake[k] >= first).collect();
+    let shore = through(&pocket, fw, fh, &mut (0..n).filter(|&k| !pocket[k]));
+    for l in deep[first as usize..].iter_mut() {
+        *l = 0.0;
+    }
+    for k in (0..n).filter(|&k| pocket[k] && shore[k].is_finite()) {
+        let l = m.lake[k] as usize;
+        let level = m.lakes[l].level_m;
+        z[k] = z[k].max(level - shelf_depth((shore[k] - 0.5) * node_m, SHELF_SAND_A));
+        deep[l] = deep[l].max(level - z[k]);
+    }
+    deep
 }
 
 /// How far up a river's last reach is brought down to the water it ends in,
