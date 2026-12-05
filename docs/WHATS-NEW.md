@@ -1,0 +1,27 @@
+# What's new
+
+What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
+
+## 0.3.0
+
+**A region of a planet.** A game is now played on a region of a small planet, 168 km by 240 km. The planet has plates, a climate, rock, rivers and ice of its own. The same number makes the same planet every time.
+
+**Planet settings.** Nine settings on the start page change the planet. They are its size, land, warmth, rain, young ranges, deep time, stiff crust, wandering rivers and coal. Each makes a strange planet, never a broken one. In the game: the start page, Planet settings.
+
+**No wait for the first game.** Planet 7 comes with the game. Another planet takes about a minute to make, once. The four planets last played stay on disk.
+
+**The frontier.** The edge of the region is wild land. Nothing is built on the frontier. Rivers cross it, and trade with the world goes by sea.
+
+**Land read by its climate.** Farmland, woodland and hills follow each place's warmth, rain and slope. A dry or steep region feeds fewer people. Coal and iron lie where the planet's rock laid them.
+
+**Water.** Rivers, lakes and the sea are one body of water, and the ground is shaped to it. Lakes fill to their rims and spill at the sill. A steep river runs white. Rivers run on past the edge of the region.
+
+**Roads that follow the ground.** A road takes the course that costs least to build, earth and surface counted. Lanes curve round a hill where they zigzagged before. The treasury pays for a trunk road by its course.
+
+**People by age.** Every town keeps its people by single years of age, from 1750 to 2050. Births compare the living of the young with the living they grew up in. Medicine is three technologies, discovered as any other is.
+
+**From the playtests.** The wheel zooms to the pointer, and Ctrl+Z takes back an edit. The window's size is remembered, and Quit asks first. Trains bend on curves. Saves, families and towns can be renamed.
+
+**Planet and region.** A planet is the small world its number makes. A region is the piece of it a game is played on. The interface said island for both.
+
+**Saves from 0.2 do not carry over.** A game saved by 0.2 was played on an island. This version plays regions of planets, so begin a new game.
