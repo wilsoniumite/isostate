@@ -2,16 +2,30 @@
 
 Isolated State is Stella's game. `main` is hers. It is kept by her managing session, and nothing reaches it except through her landing gate ([docs/BACKLOG.md](docs/BACKLOG.md), "How we work"). Anyone else who works on the game, by hand or with Claude, works on a branch of their own and Stella's side merges it in. There are no pull requests.
 
+## What the game is for
+
+Read this before you build anything, and keep to it: it matters more than any rule below. Where a note or an idea pulls against it, say so on your notes page instead of building round it.
+
+- **An economy that builds itself, from 1750 to 2050.** Nothing on the map is placed by hand. Households, landlords, investors and promoters act on the prices they see, and the farms, towns, works, roads and railways come out of their choices. The run goes on to 2050 because the game carries the economics of a paper by Johan Båge and Stella on wages, machines and ownership: for two centuries machines needed people and raised wages, and from here on machines take tasks. Seeing that happen on a map, and having a hand in what is done about it, is what the game is for.
+- **A world of its own.** Since 5 December 2026 the land is a piece of a small globe (`crates/isostate-globe`, [docs/designs/globe.md](docs/designs/globe.md)): plates, climate by latitude, rock laid down era by era, rivers and ice. The player picks an area, and the climates are squeezed so that one area runs from jungle to temperate. Real places are rulers to check against, not the source of what grows or stands on the land.
+- **Only what the simulation knows is drawn** ([docs/ART.md](docs/ART.md), "Honest decoration"). Every building, tree, train and animal is drawn by code from the simulation's numbers, and nothing comes from an image generator. Wild things may be placed from what the land holds (its climate, its ground, its woods), and go where the simulation clears them. If the picture needs something the simulation does not hold, the simulation gets it first, or the picture waits.
+- **The look follows what the island's people know and make**, not England's dates.
+- **What is shown is what is simulated.** A number from history is a ruler to measure against, never a target to bend a rule to.
+- **The player.** The sandbox comes first: watch the island, look into it, change it by hand ([docs/designs/sandbox.md](docs/designs/sandbox.md)). The game part is open and being explored ([docs/backlog/for-lexi.md](docs/backlog/for-lexi.md)). The family game as it stands is parked: don't spend work on it.
+- **Stella's taste.** A cosy diorama; an interface like paper and ink; choices from short lists, not sliders; plain, matter-of-fact words ([docs/designs/words.md](docs/designs/words.md)); and the view never waits for the simulation.
+
+## Who works on it
+
 Contributors so far:
 
 | Who | Branch | Notes page | Since |
 |---|---|---|---|
-| Lexi (playtesting, and the game's surface: interface, words, look) | `contrib/lexi` | [docs/backlog/from-lexi.md](docs/backlog/from-lexi.md) | 29 November 2026 |
-| Lexi's experiments (what wants Stella's word first) | `contrib/lexperimental` | [docs/backlog/from-lexperimental.md](docs/backlog/from-lexperimental.md) | 3 December 2026 |
+| Lexi (playtesting; the game's surface: interface, words, look; and from 5 December the game part) | `contrib/lexi` | [docs/backlog/from-lexi.md](docs/backlog/from-lexi.md) | 29 November 2026 |
+| Lexi's experiments (what is bold or not yet proven, and the game part's prototypes) | `contrib/lexperimental` | [docs/backlog/from-lexperimental.md](docs/backlog/from-lexperimental.md) | 3 December 2026 |
 
-Adding someone means a row here, a branch `contrib/<name>` made from `main`, and a page `docs/backlog/from-<name>.md` like Lexi's.
+Adding someone means a row here, a branch `contrib/<name>` made from `main`, and a page `docs/backlog/from-<name>.md` like Lexi's. When Stella has words for a contributor, they are on a page `docs/backlog/for-<name>.md`: Lexi's is [docs/backlog/for-lexi.md](docs/backlog/for-lexi.md).
 
-**Lexi's two branches** (Stella's suggestion, 3 December 2026). `contrib/lexi` holds what Stella can always take: the things under "Fair game" below. `contrib/lexperimental` holds what wants her word first: anything under "Ask Stella first", and tries that are bold or not yet proven. On it, those things may be changed without asking first; they wait there until Stella takes them in or not. Golden hashes are never updated on either branch. The experimental branch was made from `contrib/lexi` and takes it in after every change there, never the other way, so it always holds all of `contrib/lexi` and Lexi plays it. A session on it merges `origin/contrib/lexi` in after `origin/main` at the start. Lexi's notes are filed on `contrib/lexi`, whichever branch builds them. `python tools/contrib.py --base origin/contrib/lexi` lists only what the experimental branch adds.
+**Lexi's two branches** (Stella's suggestion, 3 December 2026). `contrib/lexi` holds what Stella can always take. `contrib/lexperimental` holds tries that are bold or not yet proven, and from 5 December the game part's prototypes; they wait there until Stella takes them in or not. The experimental branch was made from `contrib/lexi` and takes it in after every change there, never the other way, so it always holds all of `contrib/lexi`, and Lexi plays it. A session on it merges `origin/contrib/lexi` in after `origin/main` at the start. Lexi's notes are filed on `contrib/lexi`, whichever branch builds them. `python tools/contrib.py --base origin/contrib/lexi` lists only what the experimental branch adds.
 
 ## The two directions
 
@@ -31,7 +45,7 @@ When Claude works for a contributor, this is the routine. Tell the session "work
    git merge --no-edit origin/contrib/<name>   # your own branch as pushed, if this clone is behind it
    git merge --no-edit origin/main
    ```
-   (Use `git checkout -b contrib/<name> origin/contrib/<name>` in a fresh clone that doesn't have the branch yet.) If the merge from `main` conflicts in a file you have changed, resolve it and keep both sides' intent. If it conflicts in a file you haven't touched, something is odd: stop and ask, and don't pick a side.
+   (Use `git checkout -b contrib/<name> origin/contrib/<name>` in a fresh clone that doesn't have the branch yet.) If the merge from `main` conflicts in a file you have changed, resolve it and keep both sides' intent. If it conflicts in a file you haven't touched, something is odd: stop and ask, and don't pick a side. Then read Stella's page for you, `docs/backlog/for-<name>.md`, if there is one: it is where she writes to you, and it changes.
 2. **Work in small commits**, each with a message in the repository's way: what changed, in plain words, for example `Viewer: zoom goes to the point under the pointer`.
 3. **Check before pushing** (below).
 4. **Push before the session ends**: `git push origin contrib/<name>`. A cloud session's machine is thrown away afterwards, and anything unpushed is lost.
@@ -48,28 +62,33 @@ Lexi keeps her branch in `C:\Isostate` and plays it from `Isostate.exe` in that 
 
 `Isostate.exe` is in `.gitignore`, so it never goes to GitHub. It runs from that folder as it is: the game carries its data inside it and reads only `docs\` beside it, for the backlog and What's new cards. A cloud session cannot reach the folder unless Lexi's PC is connected to it; if it is not, say so and do not claim the program was updated.
 
-## What is yours to change, and what is not
+## What is yours to change
 
-Fair game, as long as no piece in flight is working in the same file (look at "In flight" at the top of [docs/BACKLOG.md](docs/BACKLOG.md) and at `git branch -r` first; a clash costs both sides a day):
+The code is yours to change, the core included, and so is the data the economy reads (`data/content.toml`, `data/game.toml`). Stella, 5 December 2026: "I think it's ok for her or anyone else to change isostate core. The main thing is keeping to the vision, and perhaps also not letting a bunch of work happen on top of a core component that might change." So:
 
-- the viewer's interface: panels, cards, buttons, keys, the camera, the start page, saved games (`crates/isostate-viewer`)
-- the words a player reads: the glossary in `data/words.toml`, and text in the viewer. Follow the rules in [docs/designs/words.md](docs/designs/words.md).
-- the look file `crates/isostate-viewer/assets/look.toml` (colours, light, lens)
-- the drawn scenery in `crates/isostate-gen`. Stella's word decides the look (houses are her reference), so describe what you are aiming for in your notes page before a big change.
+- **Keep to what the game is for** (above).
+- **Don't build on a part of the core that is about to change.** [docs/BACKLOG.md](docs/BACKLOG.md), "The order of work toward a stable core", says which parts are moving. As of 5 December 2026:
+  - *Moving:* the ways and the ground (step 3: canals, railways and roads each to become a card of data, and the small squares for built ground); ideas, machines and dates (step 4, built from 10 December: ideas that come by sea and have parents, machines that learn by generations, rules that begin on a cause and not on a year); capital (step 5: the hurdles, how much is invested, the rate of interest); and the economy reading the land's climate (crops as data, the globe's later stages). After step 5 comes the labour of the run to 2050: the tasks machines take, ownership and the state's instruments.
+  - *Settled:* people kept by town and age (step 2, done on 4 December).
+  - *Held still on purpose while the rest moves:* the boundary between the core and the viewer, the record (`run.bin` and the live year), and the orders and edits a game is saved as.
 
-Ask Stella first (write it on your notes page under "Questions for Stella", or message her):
+  Work that needs a moving part leans on the still ones where it can (it reads the record, and acts through orders and edits), or waits for the step, or says on your notes page what it needs from the core, so that the step can take it in.
+- **Look at "In flight"** at the top of [docs/BACKLOG.md](docs/BACKLOG.md) and at `git branch -r` before you start: a piece in flight in the same file costs both sides a day.
+- **The golden hashes.** `crates/isostate-core/tests/golden_game.rs` holds the game byte for byte. A change that is meant to move the game takes the hashes again, in a commit of its own, with `ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture`, and says so on your notes page. If they move and you did not mean them to, stop and find out why.
+- **A rule changed has its page changed** under `docs/rules/`, in the same commit.
+- **The look is Stella's to decide.** The drawn scenery (`crates/isostate-gen`) and the look file (`crates/isostate-viewer/assets/look.toml`) are yours to work on, with the houses as her reference: describe what you are aiming for on your notes page before a big change. The words a player reads follow [docs/designs/words.md](docs/designs/words.md).
 
-- **anything in `crates/isostate-core`**: the simulation, its rules and the golden tests that hold it byte for byte. Some text the player reads lives there too: the news (`chronicle.rs`) and the ideas' buttons (`island_ideas.rs`). Changing such a line is fine to propose, but it can change the golden hashes. Never update a golden hash yourself; if one changes, stop and say so.
-- `data/content.toml`, `data/game.toml` and the other data that the economy reads
-- the workspace's `Cargo.toml`, its profiles and its dependencies
-- `docs/rules/`, `PLAN.md`, `README.md`
+Ask Stella first (on your notes page under "Questions for Stella", or by message):
+
+- the workspace's `Cargo.toml`, its profiles and its dependencies, which change every machine's builds;
+- `PLAN.md` and `README.md`, which speak for the whole game.
 
 Leave alone: `docs/BACKLOG.md`, `docs/DEVLOG.md` and the other backlog pages. The managing session rewrites them constantly, and any edit there will conflict. Your notes page is where your words go, and the managing session folds them in.
 
 ## Checks before pushing
 
 - `cargo build -p isostate-viewer`, and `cargo test -p isostate-viewer` if you changed the viewer.
-- If anything under `crates/isostate-core` changed: `python crates/isostate-core/run_tests.py --profile work --quick` while working, and the whole set (no `--quick`) once before pushing.
+- If anything under `crates/isostate-core` changed: `python crates/isostate-core/run_tests.py --profile work --quick` while working, and the whole set (no `--quick`) once before pushing. Build the core's examples too (`cargo build -p isostate-core --examples`): one of them lists the state's fields by hand, and a field added to the state broke it at the gate on 3 December.
 - If you changed what the screen shows, look at it. At a window that means `cargo run -p isostate-viewer`. With no window, the viewer takes pictures (`--shot PATH`, `--page-shot PATH`, `--shots DIR`; `cargo run -p isostate-viewer -- --help` lists them). A picture of the change goes on your notes page under "Done on the branch", linked from `docs/shots/contrib/<name>/`.
 
 **Pictures from a cloud session** (tried on 29 November 2026). A cloud machine has no screen and no graphics card, but the viewer renders in software under a virtual display. It needs Rust 1.97.1 or newer (`rustup update stable`) and, on Ubuntu, `apt-get install -y libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev mesa-vulkan-drivers xvfb`. The first `cargo build -p isostate-viewer` on a fresh machine takes about 18 minutes. After that, a picture of a new game's opening view takes about two minutes:
