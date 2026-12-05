@@ -17,7 +17,7 @@ use bevy::tasks::{block_on, poll_once, AsyncComputeTaskPool, Task};
 use isostate_gen::houses::Detail;
 use isostate_gen::Model;
 
-use super::fair::{Fair, SWATCHES, VEHICLES};
+use super::fair::{Fair, Mark, SWATCHES, VEHICLES};
 use super::find::Found;
 use super::NotInShowcase;
 use crate::look::{TheLook, ToColor};
@@ -162,7 +162,7 @@ fn spawn_stage(
     }
     for b in &fair.blocks {
         let at = Vec2::new((b.lo.x + b.hi.x) * 0.5, b.lo.y + 0.02);
-        pill(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0, b.never());
+        pill(&mut commands, f, &b.source.name(), Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Title, 13.0, b.mark());
     }
     for s in &fair.swatches {
         let at = s.lo + Vec2::splat(super::fair::SWATCH as f32 * 0.5);
@@ -314,7 +314,7 @@ fn place_leaves(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats
 
 /// A label over the map, placed every frame (`place_labels`).
 fn label(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32) {
-    pill(commands, f, words, at, kind, size, false);
+    pill(commands, f, words, at, kind, size, Mark::Built);
 }
 
 /// The bubble of a thing (or a block) that shows a kind of building no game of the census built
@@ -322,10 +322,15 @@ fn label(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind:
 /// maybe by making their bubble red?"), and its words.
 pub const NEVER: Color = Color::srgba(0.80, 0.20, 0.17, 0.92);
 pub const NEVER_INK: Color = Color::srgb(1.0, 0.97, 0.94);
+/// The bubble of a thing drawn the way the game no longer draws (the works generator before the
+/// works were laid out on their plots): grey, so that it does not read as never built (Lexi, 5
+/// December 2026, note 121: "Figure out why essentially none of the works actually show up in
+/// the actual simulation").
+pub const RETIRED: Color = Color::srgba(0.42, 0.44, 0.47, 0.90);
 
-/// A label, its bubble red if it is of a thing no game built.
+/// A label, its bubble red if it is of a thing no game built, grey if the game no longer draws it so.
 #[allow(clippy::too_many_arguments)]
-fn pill(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32, never: bool) {
+fn pill(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: Kind, size: f32, mark: Mark) {
     commands
         .spawn((
             Node { position_type: PositionType::Absolute, width: Val::Px(LABEL_W), justify_content: JustifyContent::Center, ..default() },
@@ -338,11 +343,15 @@ fn pill(commands: &mut Commands, f: &Handle<Font>, words: &str, at: Vec3, kind: 
             let strong = kind == Kind::District;
             slot.spawn((
                 Node { padding: UiRect::axes(Val::Px(if strong { 10.0 } else { 7.0 }), Val::Px(if strong { 3.0 } else { 1.0 }) ), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() },
-                BackgroundColor(if never { NEVER } else { Color::srgba(0.99, 0.97, 0.92, if strong { 0.92 } else { 0.85 }) }),
+                BackgroundColor(match mark {
+                    Mark::Never => NEVER,
+                    Mark::Retired => RETIRED,
+                    Mark::Built => Color::srgba(0.99, 0.97, 0.92, if strong { 0.92 } else { 0.85 }),
+                }),
                 bevy::ui::FocusPolicy::Pass,
             ))
             .with_children(|pill| {
-                pill.spawn((text(f, words, size, if never { NEVER_INK } else { INK }), TextLayout { justify: Justify::Center, ..default() }));
+                pill.spawn((text(f, words, size, if mark == Mark::Built { INK } else { NEVER_INK }), TextLayout { justify: Justify::Center, ..default() }));
             });
         });
 }
@@ -427,7 +436,7 @@ fn finish(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, data: 
         }
         if detail == Detail::Near {
             for s in &show.fair.blocks[b].slots {
-                pill(&mut commands, &font.0, &s.label, Vec3::new(s.label_at.x, ground_y(&data, s.label_at), s.label_at.y), Kind::Thing(b), 11.5, !s.never().is_empty());
+                pill(&mut commands, &font.0, &s.label, Vec3::new(s.label_at.x, ground_y(&data, s.label_at), s.label_at.y), Kind::Thing(b), 11.5, s.mark());
             }
         }
     }
@@ -746,6 +755,10 @@ fn card_text(show: Res<Showcase>, mut said: Query<&mut Text, With<Said>>, mut wo
                 let never = block.slots[s].never();
                 if !never.is_empty() {
                     said.push_str(&format!("\n{}", crate::census::never_said(&never)));
+                }
+                let retired = block.slots[s].retired();
+                if !retired.is_empty() {
+                    said.push_str(&format!("\n{}", crate::census::retired_said(&retired)));
                 }
                 said
             }

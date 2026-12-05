@@ -1538,7 +1538,7 @@ fn main() {
     let headless = !views.is_empty() || args.script.is_some();
     app.insert_resource(game::Attended(!headless));
     // what a note typed at the window says of the game (note.rs)
-    let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless);
+    let about = note_about(&args, &r, families.as_ref(), live.is_some(), headless, showing.as_ref().map(|s| s.from.as_str()));
     // a game opens in the season of its date; pictures, a recorded run, and a game opened where
     // the bar shows a year and no month (on a year gone by, or with its last year played) in high summer
     let dated0 = live.is_some() && views.is_empty() && k0 == latest && r.filled < r.ny;
@@ -1692,7 +1692,20 @@ fn main() {
 /// where notes go (note.rs). A run nobody is at keeps a note only where
 /// `ISOSTATE_SAVES` names the folder, as `--keep` does, so a check never
 /// writes among the notes of whoever plays.
-fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, live: bool, headless: bool) -> note::About {
+fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, live: bool, headless: bool, showcase: Option<&str>) -> note::About {
+    let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
+    let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
+    // the showcase is made as a recorded run of island 1, and a note there said so (Lexi's notes
+    // of 5 December 2026); it is the showcase, opened by its own word
+    if let Some(from) = showcase {
+        return note::About {
+            island: format!("the showcase island, from {from}"),
+            settings: "everything the game draws, set out on a hand-drawn map, with no game".to_string(),
+            anew: None,
+            kept_in: "nothing kept (the showcase is drawn afresh each time it opens)".to_string(),
+            folder,
+        };
+    }
     // (a live game's land is the run's own; a recording's is in its header)
     let land = if r.land.is_some() || r.header.land.is_some() { "on the new land" } else { "on the old island" };
     let (island, kept_in) = if live {
@@ -1712,8 +1725,6 @@ fn note_about(args: &Args, r: &Replay, families: Option<&family::FamilyView>, li
     } else {
         (format!("Island {} as recorded, {land}", r.header.meta.seed), format!("read from {}", args.run))
     };
-    let named = std::env::var_os("ISOSTATE_SAVES").is_some_and(|v| !v.is_empty());
-    let folder = if headless && !named { Err("nobody is at this game, so a note is kept only where ISOSTATE_SAVES names the folder".to_string()) } else { Ok(saves::notes()) };
     let begun = live.then(|| begun(args, r.header.meta.seed, families.map_or(args.families, |f| f.families.len()))).flatten();
     let settings = begun.as_ref().map_or_else(|| if live { "not found: the saved game could not be read".to_string() } else { "as recorded".to_string() }, Begun::words);
     let anew = begun.map(|b| (b.command(!args.sandbox), r.y0));

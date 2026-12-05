@@ -47,7 +47,9 @@ pub const DISTRICTS: &[(&str, &[&str])] = &[
     ("Farms, pits, trees and heath", &["farmsteads", "pits", "trees", "woods", "heath", "flora", "fauna"]),
     ("What a seed changes", &["seeds-"]),
     ("The new forms after 1900", &["forms", "forms-"]),
-    ("Works", &["works-"]),
+    // drawn by the works generator, which a game no longer draws with: its things' bubbles are
+    // grey (Lexi, 5 December 2026, note 121, of this district when it was called "Works")
+    ("Works as first drawn", &["works-"]),
     ("Works on their plots", &["sites-", "site-"]),
 ];
 /// Where a sheet no district names goes.
@@ -116,10 +118,39 @@ pub struct Slot {
     pub kinds: Vec<String>,
 }
 
+/// What a thing's bubble says of what games build (`crate::census`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// built in a game of the census, or nothing a generator notes
+    Built,
+    /// a kind of building no game of the census built: red
+    Never,
+    /// drawn by a generator the game no longer draws with (the works generator, before the
+    /// works were laid out on their plots): grey (Lexi, 5 December 2026, note 121)
+    Retired,
+}
+
 impl Slot {
     /// Of its kinds, those no game of the census built: its bubble is red if there are any.
     pub fn never(&self) -> Vec<&str> {
         crate::census::standard().never(&self.kinds)
+    }
+
+    /// Of its kinds, those of a generator the game no longer draws with.
+    pub fn retired(&self) -> Vec<&str> {
+        self.kinds.iter().map(String::as_str).filter(|k| crate::census::retired(k)).collect()
+    }
+
+    /// Its bubble: red for a kind no game built, else grey where it is drawn the way the game no
+    /// longer draws.
+    pub fn mark(&self) -> Mark {
+        if !self.never().is_empty() {
+            Mark::Never
+        } else if !self.retired().is_empty() {
+            Mark::Retired
+        } else {
+            Mark::Built
+        }
     }
 }
 
@@ -129,6 +160,19 @@ impl Block {
     pub fn never(&self) -> bool {
         let built: Vec<_> = self.slots.iter().filter(|s| !s.kinds.is_empty()).collect();
         !built.is_empty() && built.iter().all(|s| !s.never().is_empty())
+    }
+
+    /// Its title's bubble: red as `never` says, else grey where every thing of it that shows a
+    /// building is drawn the way the game no longer draws.
+    pub fn mark(&self) -> Mark {
+        let built: Vec<_> = self.slots.iter().filter(|s| !s.kinds.is_empty()).collect();
+        if self.never() {
+            Mark::Never
+        } else if !built.is_empty() && built.iter().all(|s| !s.retired().is_empty()) {
+            Mark::Retired
+        } else {
+            Mark::Built
+        }
     }
 }
 
@@ -606,14 +650,19 @@ mod tests {
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
         let fair = plan(&m, &look.palette);
         let block = |name: &str| fair.blocks.iter().find(|b| b.source.name() == name).unwrap_or_else(|| panic!("no block {name}"));
-        // the works generator the game no longer draws with: every thing of it, and its title
-        let old = block("works-kinds");
-        assert!(old.never() && old.slots.iter().all(|s| !s.never().is_empty()));
-        assert!(crate::census::never_said(&old.slots[0].never()).contains("laid out on their plots"));
+        // the works generator the game no longer draws with: every thing of it, and its title,
+        // grey and not red (Lexi, 5 December 2026, note 121), and the fair's own blocks of each
+        // kind's looks with them
+        for name in ["works-kinds", "works-states", "rolling mill, at each new look"] {
+            let old = block(name);
+            assert!(!old.never() && old.mark() == Mark::Retired, "{name}");
+            assert!(old.slots.iter().filter(|s| !s.kinds.is_empty()).all(|s| s.never().is_empty() && s.mark() == Mark::Retired), "{name}");
+        }
+        assert!(crate::census::retired_said(&block("works-kinds").slots[0].retired()).contains("lays each works out on its plot"));
         // the game's own works on their plots, every kind of which the games built, though not
         // each at ten times the standard size, as this block draws them (a great handloom weaver)
         let plots = block("sites-kinds");
-        assert!(!plots.never());
+        assert!(!plots.never() && plots.mark() == Mark::Built);
         let never: Vec<&str> = plots.slots.iter().flat_map(|s| s.never()).collect();
         assert!(never.iter().all(|k| k.ends_with(", great")), "{never:?}");
         assert!(never.contains(&"works on its plot: handloom weaver, great") && never.len() < plots.slots.len() / 2, "{never:?}");

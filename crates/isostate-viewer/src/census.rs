@@ -151,11 +151,43 @@ pub fn standard() -> &'static Census {
 
 /// What the showcase's card says of a thing that shows kinds no game built.
 pub fn never_said(never: &[&str]) -> String {
-    let mut said = format!("Never built in the {} games of the census, to 2050: {}.", standard().games, never.join("; "));
-    if never.iter().any(|k| k.starts_with("works: ")) {
-        // the works sheets draw with `isostate_gen::works::works`, which a game leaves for the
-        // site planner (`works::site::site`) unless ISOSTATE_WORKS=old
-        said.push_str(" This is the works generator the game drew with before its works were laid out on their plots; the game's own are at the blocks of works on their plots.");
+    format!("Never built in the {} games of the census, to 2050: {}.", standard().games, never.join("; "))
+}
+
+/// The start of the kinds the works generator notes (`isostate_gen::works::works`): a game no
+/// longer draws with it, since its works were laid out on their plots by the site planner
+/// (`works::site::site`, whose kinds start `PLOT`), unless ISOSTATE_WORKS=old.
+const RETIRED: &str = "works: ";
+const PLOT: &str = "works on its plot: ";
+
+/// Whether a kind is drawn by a generator the game no longer draws with: no game builds it, as
+/// the generator is not asked, though a game may build the same works its own way (Lexi, 5
+/// December 2026, note 121: "Figure out why essentially none of the works actually show up in
+/// the actual simulation").
+pub fn retired(kind: &str) -> bool {
+    kind.starts_with(RETIRED)
+}
+
+/// What the showcase's card says of a thing drawn by a generator the game no longer draws with:
+/// that, and how many games built the same works as the game draws it, on its plot.
+pub fn retired_said(kinds: &[&str]) -> String {
+    let c = standard();
+    let mut said = "The game no longer draws works this way: since the site planner came it lays each works out on its plot (the blocks of Works on their plots), and this drawing is kept to set beside it (ISOSTATE_WORKS=old draws a game's works with it).".to_string();
+    let mut built: Vec<String> = Vec::new();
+    for k in kinds {
+        let Some((plot, n)) = c.on_its_plot(k) else { continue };
+        let what = plot.strip_prefix(PLOT).unwrap_or(&plot).to_string();
+        let line = match n {
+            0 => format!("{what} in none"),
+            n if n == c.games => format!("{what} in all {n}"),
+            n => format!("{what} in {n}"),
+        };
+        if !built.contains(&line) {
+            built.push(line);
+        }
+    }
+    if !built.is_empty() {
+        said.push_str(&format!(" On its plot, as the game draws it, the census's {} games built: {}.", c.games, built.join("; ")));
     }
     said
 }
@@ -186,9 +218,20 @@ impl Census {
     }
 
     /// Of these kinds, those no game of the census built. A kind the census does not list (a
-    /// generator newer than it, or one it does not look for) is not among them.
+    /// generator newer than it, or one it does not look for) is not among them, nor one drawn by
+    /// a generator the game no longer draws with (`retired`).
     pub fn never<'a>(&self, kinds: &'a [String]) -> Vec<&'a str> {
-        kinds.iter().filter(|k| self.built_in.get(k.as_str()) == Some(&0)).map(String::as_str).collect()
+        kinds.iter().filter(|k| !retired(k) && self.built_in.get(k.as_str()) == Some(&0)).map(String::as_str).collect()
+    }
+
+    /// The same works as the game draws it, on its plot, and the number of games it was built
+    /// in: the kind with the same qualifiers ("works: rolling mill, great" is "works on its plot:
+    /// rolling mill, great"), or the bare kind where the plots do not have the qualifier
+    /// ("being enlarged").
+    pub fn on_its_plot(&self, kind: &str) -> Option<(String, usize)> {
+        let rest = kind.strip_prefix(RETIRED)?;
+        let bare = rest.split(", ").next().unwrap_or(rest);
+        [format!("{PLOT}{rest}"), format!("{PLOT}{bare}")].into_iter().find_map(|k| self.built_in.get(&k).map(|&n| (k, n)))
     }
 }
 
@@ -203,7 +246,31 @@ mod tests {
         );
         assert_eq!(census.games, 5);
         let kinds = ["cottage", "works: converter", "works: converter, derelict", "works: converter, great", "a generator newer than the census"].map(String::from);
-        assert_eq!(census.never(&kinds), ["works: converter", "works: converter, derelict"]);
+        assert_eq!(census.never(&kinds), Vec::<&str>::new(), "the works generator's kinds are not never built but no longer drawn");
+        let kinds = ["cottage", "a cottage of a kind no game built", "works: converter"].map(String::from);
+        let census = Census::read("# The census of what games build (`isostate-viewer --census DIR`, census.rs): 5 games\n5\t1750\tcottage\n0\t-\ta cottage of a kind no game built\n0\t-\tworks: converter\n");
+        assert_eq!(census.never(&kinds), ["a cottage of a kind no game built"]);
+    }
+
+    /// Lexi, 5 December 2026 (note 121): "Figure out why essentially none of the works actually
+    /// show up in the actual simulation". The blocks she saw red are drawn by the works generator
+    /// the game no longer draws with; every kind of works is built, on its plot, in every game.
+    #[test]
+    fn the_works_generator_is_retired_and_every_kind_of_works_is_built_on_its_plot() {
+        let c = standard();
+        assert!(retired("works: rolling mill, great") && !retired("works on its plot: rolling mill") && !retired("cottage"));
+        // each kind the old generator draws, the games built on its plot, in all five games
+        let old: Vec<&String> = c.built_in.keys().filter(|k| retired(k) && !k.contains(", ")).collect();
+        assert!(old.len() >= 20, "{old:?}");
+        for k in old {
+            let (plot, n) = c.on_its_plot(k).unwrap_or_else(|| panic!("{k} has no works on its plot in the census"));
+            assert_eq!(n, c.games, "{plot} was built in {n} games");
+        }
+        // a qualifier the plots do not have reads as the kind
+        assert_eq!(c.on_its_plot("works: rolling mill, being enlarged").map(|p| p.0), Some("works on its plot: rolling mill".to_string()));
+        assert_eq!(c.on_its_plot("cottage"), None);
+        let said = retired_said(&["works: rolling mill, great", "works: rolling mill, by water"]);
+        assert!(said.contains("no longer draws works this way") && said.contains("rolling mill, great in 4") && said.contains("rolling mill, by water in none"), "{said}");
     }
 
     /// The census the game is built with reads, and knows each of the kinds the showcase shows.
