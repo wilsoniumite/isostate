@@ -105,10 +105,16 @@
 # is priced on the course it finds): 1901-2050 moves on both lands and both
 # starts, 1750-1900 holds; the island maker's economy, books and news are
 # main's of that landing
+# Taken: 0.3.0's look: on a piece of a globe the course search's squares are
+# the sea's where their nearest node is under the sea (courses.nodes_sea), so
+# the ways go round the bays they were laid across and the squares that face
+# them move with them; and the floor of a lake that was a pocket of the
+# planet's sea is a shelf from its own shore (globeland::lake_shelf), which
+# moves the land's heights by such lakes
 1750-1900 economy  0x720b2526cb6c9cfd
 1750-1900 books    0x02314dc594738078
 1750-1900 news     0x025b39210fe9b019
-1901-2050 economy  0x2f0cfe49030ab896
-1901-2050 books    0x8235bb8618855535
-1901-2050 news     0x48b4c97047a26e1f
-1901-2050 run.bin  0x722cb860db0f46f4
+1901-2050 economy  0x18702a47e27febeb
+1901-2050 books    0xd480b4f4b04d7fb1
+1901-2050 news     0xa3b88e633f57971a
+1901-2050 run.bin  0x53a96dd7eb66a281

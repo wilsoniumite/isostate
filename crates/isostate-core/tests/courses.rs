@@ -84,6 +84,42 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     let built: Vec<u32> = on.state.wc.courses.iter().filter(|(_, c)| !c.levels.is_empty()).map(|(&l, _)| l).collect();
     let trims: Vec<(u32, f32)> = built.iter().filter_map(|&l| courses::regraded_earth(&mut on.state, l).filter(|&e| e != 0.0).map(|e| (l, e))).collect();
     println!("planet 5 to 1790: {} of {} built courses trim their own formation when found again: {trims:?}", trims.len(), built.len());
+    // The sea's squares are the nodes' (`CourseParams::nodes_sea`, the game's on a piece of a
+    // globe): wherever a drawn course lies over a node of the sea or of a lake, the search took
+    // its square for water, so no way was laid across a bay as over low ground.
+    let over = courses::water_runs(&mut on.state);
+    for r in &over {
+        assert!((r.metres - r.searched).abs() < 1.0, "link {} runs {:.0} m over water at {:?}, of which its search took {:.0} m for water", r.link, r.metres, r.at, r.searched);
+    }
+    println!("planet 5 to 1790: {} stretches of drawn course over standing water, {:.1} km, every metre of it water to the search", over.len(), over.iter().map(|r| r.metres).sum::<f32>() / 1000.0);
+}
+
+/// The sea's squares (docs/rules/courses.md, "The sea's squares"), at the
+/// opening of planet 5 and of the island maker's island 5. With the switch
+/// off a square is the sea's only where the smooth surface through the nodes
+/// is under it, and the opening's roads lie over water the search never took
+/// for water; with it on (the game's) every metre of water under a course is
+/// water to its search, and less of the roads lies over water. On the island
+/// maker's land, which is frozen, the switch moves nothing.
+#[test]
+fn the_seas_squares_are_the_nodes_on_a_globe_and_the_island_makers_are_as_they_were() {
+    let opening = |island: bool, nodes: bool| {
+        let mut P = params(5, 1751);
+        if island {
+            isostate_core::params::island_land(&mut P);
+        }
+        P.courses.nodes_sea = nodes;
+        let mut sim = sim::start(&P, default_content());
+        let over = courses::water_runs(&mut sim.st);
+        (sim.st.wc.courses.clone(), over.iter().map(|r| r.metres).sum::<f32>(), over.iter().map(|r| r.searched).sum::<f32>())
+    };
+    let ((on, on_m, on_seen), (off, off_m, off_seen)) = (opening(false, true), opening(false, false));
+    println!("planet 5's opening: {:.1} km of its roads over standing water, {:.1} km of it water to the search; with the nodes' sea {:.1} km, {:.1} km", off_m / 1000.0, off_seen / 1000.0, on_m / 1000.0, on_seen / 1000.0);
+    assert!(off_seen < 0.9 * off_m, "off, the search took {off_seen} m of {off_m} m for water: the fault is gone some other way");
+    assert!((on_m - on_seen).abs() < 1.0 && on_m < off_m, "on: {on_m} m over water, {on_seen} m of it searched; off {off_m} m");
+    assert!(on != off);
+    let (on, off) = (opening(true, true), opening(true, false));
+    assert!(on.0 == off.0 && on.1 == off.1 && on.2 == off.2, "the island maker's courses moved with the switch");
 }
 
 /// The carter's way and the builder's way (docs/rules/courses.md): the island

@@ -55,19 +55,29 @@ pub struct CourseParams {
     /// The simulation keeps which ways the carts wore, each cell's place and
     /// each way's course, and the squares face them.
     pub enabled: bool,
+    /// The squares a way is found over take the sea from the land's nodes: a
+    /// square is standing water where the node nearest it is under the sea,
+    /// which is where the picture draws the shore (halfway from a node of the
+    /// sea to one of the land), as a lake's squares always were. Off, a
+    /// square is the sea's only where the smooth surface through the nodes
+    /// is under it, which beside a steep coast is a strip far narrower than
+    /// the sea drawn, and a way is laid across a bay as over low ground
+    /// (docs/rules/courses.md, "The sea's squares"). Read on a piece of a
+    /// globe only: the island maker's land is frozen.
+    pub nodes_sea: bool,
 }
 
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {
-        CourseParams { enabled: false }
+        CourseParams { enabled: false, nodes_sea: false }
     }
 }
 
 impl CourseParams {
     /// The game's courses.
     pub fn game() -> CourseParams {
-        CourseParams { enabled: true }
+        CourseParams { enabled: true, nodes_sea: true }
     }
 }
 
@@ -249,6 +259,9 @@ pub struct CourseBook {
     pub near: Vec<Vec<[f32; 4]>>,
     /// By cell: the ground, read the first time a way needs it.
     patches: Vec<Option<Box<Patch>>>,
+    /// The squares take the sea from the land's nodes (`CourseParams::nodes_sea`,
+    /// on a piece of a globe): set as the book is started, before any ground is read.
+    nodes_sea: bool,
     /// By cell: the river lengths within reach of it, with their half widths, in cells.
     rivers: Vec<Vec<[f32; 5]>>,
     /// What the log has told: each link drawn, the places and courses told.
@@ -346,7 +359,7 @@ impl CourseBook {
     }
 }
 
-fn start_book(st: &mut State) {
+fn start_book(st: &mut State, P: &Params) {
     let (N, W, H) = (st.N, st.world.W, st.world.H);
     let mut rivers: Vec<Vec<[f32; 5]>> = vec![Vec::new(); N];
     if let Some(lf) = st.world.landform.as_deref() {
@@ -380,6 +393,7 @@ fn start_book(st: &mut State) {
         placed: vec![0; N],
         near: vec![Vec::new(); N],
         patches: vec![None; N],
+        nodes_sea: P.courses.nodes_sea && P.land.globe.enabled,
         rivers,
         told_drawn: vec![false; N * 4],
         ..CourseBook::default()
@@ -454,7 +468,9 @@ fn patch(st: &State, rivers: &[[f32; 5]], c: usize) -> Patch {
         let (x, y) = (cx + ((k % FINE) as f32 + 0.5) / FINE as f32, cy + ((k / FINE) as f32 + 0.5) / FINE as f32);
         let m = crossings::metres_at(&l, x, y);
         let n = crossings::node_at(&l, x, y);
-        p.ground[k] = if m <= 0.0 || l.lake(n) > 0 {
+        // (the sea's squares by the nodes, `CourseParams::nodes_sea`: the node nearest is under the sea)
+        let sea = st.wc.nodes_sea && lf.height[n] <= 0.0;
+        p.ground[k] = if m <= 0.0 || sea || l.lake(n) > 0 {
             WATER_SQ
         } else if m < DRY_M || l.wet(n) >= 2 {
             WET
@@ -2395,7 +2411,7 @@ pub fn open(st: &mut State, C: &Content, P: &Params, year: i64) {
     if !active(st, P) {
         return;
     }
-    start_book(st);
+    start_book(st, P);
     ways_year(st, C, P);
     let N = st.N;
     let mut links = Vec::new();
@@ -2424,7 +2440,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         return;
     }
     if !st.wc.kept() {
-        start_book(st);
+        start_book(st, P);
     }
     ways_year(st, C, P);
     wear(st);
@@ -3228,6 +3244,81 @@ pub fn regraded_earth(st: &mut State, l: u32) -> Option<f32> {
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
     grade(&fd, &land, &pts, g, None).map(|g| g.earth)
+}
+
+/// A stretch of a drawn course over standing water as the land's nodes have
+/// it (the node nearest each spot is under the sea or a lake, which is where
+/// the picture draws the water's edge: halfway from a node of water to one of
+/// land): the link, its road's kind, the year its course was found, the
+/// stretch's length in metres, how much of that the search's own squares take
+/// for water (`WATER_SQ`), the deepest node under it (metres below the sea;
+/// nought under a lake) and its middle, in cells.
+#[derive(Clone, Debug)]
+pub struct WaterRun {
+    pub link: u32,
+    pub kind: u8,
+    pub year: i16,
+    pub metres: f32,
+    pub searched: f32,
+    pub deepest: f32,
+    pub at: (f32, f32),
+}
+
+/// Every stretch of the drawn courses that lies over standing water, read
+/// every eighth of a square (16 m) along each course. Reads the ground
+/// (`know`) and changes nothing else. For the measure of what the roads do
+/// about water (docs/designs/globe.md, "Before 0.3.0").
+pub fn water_runs(st: &mut State) -> Vec<WaterRun> {
+    let mut out = Vec::new();
+    if !st.wc.kept() || st.world.landform.is_none() {
+        return out;
+    }
+    let f = FINE as f32;
+    let (w, h, fw, fh) = (st.world.W, st.world.H, st.world.W * FINE, st.world.H * FINE);
+    let drawn: Vec<u32> = st.wc.courses.keys().copied().filter(|&l| st.wc.drawn[l as usize]).collect();
+    for l in drawn {
+        let (kind, year) = (st.wc.courses[&l].kind, st.wc.courses[&l].year);
+        let pts: Vec<(f32, f32)> = st.wc.courses[&l].pts.iter().map(|&p| CourseBook::at(p)).collect();
+        let lo = pts.iter().fold((f32::INFINITY, f32::INFINITY), |a, p| (a.0.min(p.0), a.1.min(p.1)));
+        let hi = pts.iter().fold((f32::NEG_INFINITY, f32::NEG_INFINITY), |a, p| (a.0.max(p.0), a.1.max(p.1)));
+        know(st, lo, hi);
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let land = OnLand { lf, w, h };
+        // (length so far, of it on the search's water, deepest, where it began) of the stretch being walked
+        let mut run: Option<(f32, f32, f32, (f32, f32))> = None;
+        let mut last = pts[0];
+        let mut close = |run: &mut Option<(f32, f32, f32, (f32, f32))>, last: (f32, f32)| {
+            if let Some((metres, searched, deepest, from)) = run.take() {
+                out.push(WaterRun { link: l, kind, year, metres, searched, deepest, at: (0.5 * (from.0 + last.0), 0.5 * (from.1 + last.1)) });
+            }
+        };
+        for pair in pts.windows(2) {
+            let (p, q) = (pair[0], pair[1]);
+            let dist = (q.0 - p.0).hypot(q.1 - p.1);
+            let k = ((dist * f * 8.0).ceil() as usize).max(1);
+            for s in 0..k {
+                let t = (s as f32 + 0.5) / k as f32;
+                let (x, y) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t);
+                let (sx, sy) = (((x * f).max(0.0) as usize).min(fw - 1), ((y * f).max(0.0) as usize).min(fh - 1));
+                let pa = st.wc.patches[(sy / FINE) * w + sx / FINE].as_deref().expect("the ground is known");
+                let n = crossings::node_at(&land, x, y);
+                if lf.height[n] <= 0.0 || land.lake(n) > 0 {
+                    let step = dist / k as f32 * CELL_M;
+                    let r = run.get_or_insert((0.0, 0.0, 0.0, (x, y)));
+                    r.0 += step;
+                    if pa.ground[(sy % FINE) * FINE + sx % FINE] == WATER_SQ {
+                        r.1 += step;
+                    }
+                    r.2 = r.2.max(-lf.height[n].min(0.0));
+                } else {
+                    close(&mut run, last);
+                }
+                last = (x, y);
+            }
+        }
+        close(&mut run, last);
+    }
+    out
 }
 
 /// The probe of the true line, over the courses drawn this year: their corners
