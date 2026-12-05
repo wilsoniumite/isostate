@@ -49,6 +49,7 @@ struct Fabric {
 /// into the walls, the granary stands on its stones with steps up to its
 /// door, and the rick has its thatch.
 pub fn farmstead(solid: &mut MeshBuf, smoke: &mut MeshBuf, green: &mut Greenery, site: &Site, f: &Farmstead, pal: &Palette) {
+    crate::tally::note("farmstead", || vec![if f.arable { "arable".into() } else { "pasture".into() }, if f.upland { "in the hills".into() } else { String::new() }]);
     let Seed { u, v } = f.seed;
     let yaw = site.yaw;
     let (frame, sill) = (*pal.timber.door, *pal.stone.sill);

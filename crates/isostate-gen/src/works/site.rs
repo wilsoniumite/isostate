@@ -1380,6 +1380,10 @@ fn worn(built: i32, year: i32) -> f32 {
 /// go to `solid`, smoke to `smoke`, and the plot's ground, its lanes, its
 /// siding's ballast and its quay to `flat`.
 pub fn site(solid: &mut MeshBuf, smoke: &mut MeshBuf, flat: &mut MeshBuf, site: &Site, plan: &Plan, now: &Now, pal: &Palette) {
+    // its kind as the census counts it, beside the works generator's own ("works: rolling mill"),
+    // which the game no longer draws with: so a kind the games lay out on its plot is told
+    // from the drawings of the old generator, which none of them shows
+    crate::tally::note(&format!("works on its plot: {}", plan.kind.label()), || vec![super::size_band(now.size).into(), now.state.label().into(), if plan.wharf.is_some() { "by water".into() } else { String::new() }]);
     build(solid, smoke, flat, site, plan, now, pal);
 }
 

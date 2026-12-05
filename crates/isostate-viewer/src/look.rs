@@ -186,6 +186,45 @@ shader_paint! {
 }
 
 shader_paint! {
+    /// The ground of the showcase's land of biomes, as terrain.wesl paints it (`biome_ground`):
+    /// each biome's ground where its month is one to grow in, and `_rest` where it is not.
+    BiomeGround as BiomeGroundUniform {
+        rainforest,
+        rainforest_rest,
+        savanna,
+        savanna_rest,
+        hot_desert,
+        hot_desert_rest,
+        cold_desert,
+        cold_desert_rest,
+        steppe,
+        steppe_rest,
+        mediterranean,
+        mediterranean_rest,
+        temperate,
+        temperate_rest,
+        boreal,
+        boreal_rest,
+        tundra,
+        tundra_rest,
+        ice,
+        ice_rest,
+        boreal_rock,
+        boreal_rock_rest,
+        boreal_dry,
+        boreal_dry_rest,
+        boreal_fresh,
+        boreal_fresh_rest,
+        boreal_moist,
+        boreal_moist_rest,
+        boreal_mire,
+        boreal_mire_rest,
+        boreal_shore,
+        boreal_shore_rest,
+    }
+}
+
+shader_paint! {
     /// The sea's surface, as sea.wesl paints it.
     Sea as SeaUniform {
         shallows,
@@ -418,6 +457,7 @@ pub struct Winter {
 pub struct Look {
     pub palette: Palette,
     pub land: Land,
+    pub biome_ground: BiomeGround,
     pub sea: Sea,
     pub water_surface: WaterSurface,
     pub winter: Winter,
@@ -444,6 +484,7 @@ impl std::ops::Deref for Look {
 #[serde(deny_unknown_fields)]
 struct ViewerHalf {
     land: Land,
+    biome_ground: BiomeGround,
     sea: Sea,
     water_surface: WaterSurface,
     winter: Winter,
@@ -505,6 +546,7 @@ impl Look {
         let look = Look {
             palette,
             land: v.land,
+            biome_ground: v.biome_ground,
             sea: v.sea,
             water_surface: v.water_surface,
             winter: v.winter,
@@ -714,6 +756,7 @@ mod tests {
     #[test]
     fn the_shaders_declare_the_same_colours_in_the_same_order() {
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "LandPaint"), Land::NAMES);
+        assert_eq!(shader_fields(include_str!("terrain.wesl"), "BiomeGround"), BiomeGround::NAMES);
         assert_eq!(shader_fields(include_str!("sea.wesl"), "SeaPaint"), Sea::NAMES);
         // (the ground paints the sea's water where the sea's smooth shore lies over it)
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "SeaPaint"), Sea::NAMES);

@@ -51,6 +51,7 @@ impl Villa {
 /// to, its windows sit in the wall and the garden has its wall, hedge,
 /// path and beds.
 pub fn villa(solid: &mut MeshBuf, smoke: &mut MeshBuf, green: &mut Greenery, site: &Site, t: &Villa, pal: &Palette) {
+    crate::tally::note("villa", || vec![t.era.label().into(), if t.upland { "in the hills".into() } else { String::new() }, t.roof.cover.label().into()]);
     let Seed { v, .. } = t.seed;
     let r = |n: i32| t.seed.pick(n);
     let mut k = Kit::new(solid, site, pal, t.detail, 0.0);

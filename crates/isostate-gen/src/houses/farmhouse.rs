@@ -35,6 +35,7 @@ pub const FARMHOUSE: (f32, f32) = (0.05, 0.028);
 /// roof running back into the house's in valleys. It is old, and a little
 /// crooked.
 pub fn farmhouse(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, f: &Farmhouse, pal: &Palette) {
+    crate::tally::note("farmhouse", || vec![crate::tally::storeys(f.storeys), if f.upland { "in the hills".into() } else { String::new() }, if f.thatch { "thatched".into() } else { String::new() }, if f.wing { "with a wing".into() } else { String::new() }]);
     let Seed { u, v } = f.seed;
     let r = |n: i32| f.seed.pick(n);
     let mut k = Kit::new(solid, site, pal, f.detail, 0.0);

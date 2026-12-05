@@ -174,6 +174,11 @@ impl Parser<'_> {
         }
     }
     fn ty(&mut self) -> String {
+        // (an array's length is a number among its type's arguments: `array<vec4<f32>, 36>`)
+        if let Tok::Num(n) = self.peek().clone() {
+            self.at += 1;
+            return n;
+        }
         let mut s = self.id();
         if self.eat("<") {
             s.push('<');
