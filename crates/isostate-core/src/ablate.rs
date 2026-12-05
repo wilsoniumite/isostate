@@ -355,7 +355,7 @@ pub fn play(arms: &[Arm], seeds: &[u64], content: &Content, jobs: Option<usize>,
                         };
                         eprintln!("[{n}/{}] seed {seed}, {}: {how}", todo.len(), arms[a].label);
                     }
-                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: a, outcome, seconds });
+                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: a, outcome, seconds, land: crate::sweep::land_word(&P) });
                 }
             });
         }

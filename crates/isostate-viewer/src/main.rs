@@ -785,7 +785,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if !a.island.plain() {
         let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed, a.families);
         if a.old_land {
-            p.land = isostate_core::landform::LandParams::default();
+            isostate_core::params::old_land(&mut p);
         }
         if a.landfall {
             isostate_core::landfall::landfall(&mut p);
@@ -878,7 +878,7 @@ fn opening(a: &Args) -> live::Opening {
         old_land: a.old_land,
         landfall: a.landfall,
         switches: a.switches,
-        island: a.island,
+        island: a.island.clone(),
         sandbox: a.sandbox,
         // every new game runs to 2050 unless --to says otherwise (and --shots plays to 1900)
         to: Some(a.to.unwrap_or(isostate_core::save::LATEST_YEAR)),
@@ -1185,6 +1185,10 @@ static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
 fn main() {
     let t_start = std::time::Instant::now();
+    // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+        isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
+    }
     // nothing on the command line: the start page, which starts the program again with what is chosen
     match start_page::asked() {
         Ok(Some(asked)) => std::process::exit(start_page::run(asked, t_start)),
@@ -1359,7 +1363,7 @@ fn main() {
         }
     }
     // a measuring tool asked for by an environment variable (newland.rs, plan.rs, rails.rs) does its work, and that is all
-    if newland::maybe_report(&r, &g, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
+    if newland::maybe_report(&r, &g, &cen) || newland::water_measure::maybe(&r, &g, &slots, &cen) || rivers::maybe_report(&r, &g.rivers) || scatter::measure(&r, &g, &slots, &cen) {
         std::process::exit(0);
     }
     eprintln!("prepared {} in {:.1}s", if args.new { "the game" } else { args.run.as_str() }, t0.elapsed().as_secs_f32());
@@ -1762,7 +1766,7 @@ struct Begun {
 /// cannot be read.
 fn begun(args: &Args, seed: u64, families: usize) -> Option<Begun> {
     if args.new {
-        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island, to: args.to });
+        return Some(Begun { seed: args.seed, families: args.families, new_land: !args.old_land, landfall: args.landfall, switches: args.switches, island: args.island.clone(), to: args.to });
     }
     let path = match opening(args).keeping() {
         live::Keeping::Named(p) => p,
@@ -1779,7 +1783,7 @@ impl Begun {
     fn from_save(s: &isostate_core::save::Save) -> Begun {
         // (a save that does not say its last year is a game to 1900)
         let switches = isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea };
-        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island, to: Some(s.to.unwrap_or(1900)) }
+        Begun { seed: s.seed, families: s.families, new_land: s.land, landfall: s.landfall, switches, island: s.island_as_made(), to: Some(s.to.unwrap_or(1900)) }
     }
 
     /// In words: "from landfall, no settlers, rain=600,lakes=0, played to 1950".
@@ -2161,6 +2165,32 @@ fn tonemapping(t: look::Tonemap) -> Tonemapping {
 fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
     let at = |across: f32| across.hypot(height.max(0.0));
     FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
+}
+
+/// How much of a cell the camera's line to the spot it looks at keeps above the ground drawn,
+/// for a picture (`clear_pitch`).
+const VIEW_CLEARANCE: f32 = 0.05;
+
+/// The tilt a picture's camera (`--view`) looks down at: the one asked for, or, where the ground
+/// between the camera and the spot it looks at rises into that line (a view across a mountain's
+/// slope, its fall or its rapids, from below the hill behind), the least tilt above it, in steps of
+/// two degrees, that keeps the whole line `VIEW_CLEARANCE` over the ground. Radians.
+fn clear_pitch(g: &Ground, target: Vec3, yaw: f32, pitch: f32, dist: f32) -> f32 {
+    let mut p = pitch;
+    while p < 89f32.to_radians() {
+        let dir = Vec3::new(yaw.sin() * p.cos(), p.sin(), yaw.cos() * p.cos());
+        let clear = (1..=32).all(|i| {
+            let at = target + dir * (dist * i as f32 / 32.0);
+            // (off the map there is only the sea)
+            let off = at.x < 0.0 || at.z < 0.0 || at.x > g.w as f32 || at.z > g.h as f32;
+            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + VIEW_CLEARANCE
+        });
+        if clear {
+            break;
+        }
+        p += 2f32.to_radians();
+    }
+    p.min(89f32.to_radians()).max(pitch)
 }
 
 fn orbit_transform(o: &Orbit) -> Transform {
@@ -3116,8 +3146,13 @@ fn take_shot(
     let look = v.look.unwrap_or(plan.default_look);
     o.target = Vec3::new(look.0, world::height_at(&data.g, look.0, look.1).max(0.0), look.1);
     o.yaw = v.yaw.to_radians();
-    o.pitch = v.pitch.to_radians();
     o.dist = v.dist.unwrap_or(plan.default_dist);
+    // (raised, on high ground, until the camera's line to the spot is clear of the hill behind it)
+    let clear = clear_pitch(&data.g, o.target, o.yaw, v.pitch.to_radians(), o.dist);
+    if clear > v.pitch.to_radians() + 1e-4 && plan.capturing == 0 && o.pitch != clear {
+        eprintln!("{}: the view looks down at {:.0} degrees, not {:.0}, to clear the ground behind it", v.path, clear.to_degrees(), v.pitch);
+    }
+    o.pitch = clear;
     if plan.capturing > 0 {
         plan.capturing -= 1;
         if plan.capturing == 0 {
@@ -3331,12 +3366,9 @@ fn write_class_map(r: &Replay, g: &Ground, v: &ShotSpec, size: (u32, u32), defau
     use rayon::prelude::*;
     let k = v.year.map_or(r.ny - 1, |y| (y - r.y0).clamp(0, r.ny as i32 - 1) as usize);
     let (lx, lz) = v.look.unwrap_or(default_look);
-    let o = Orbit {
-        target: Vec3::new(lx, world::height_at(g, lx, lz).max(0.0), lz),
-        yaw: v.yaw.to_radians(),
-        pitch: v.pitch.to_radians(),
-        dist: v.dist.unwrap_or(default_dist),
-    };
+    let target = Vec3::new(lx, world::height_at(g, lx, lz).max(0.0), lz);
+    let dist = v.dist.unwrap_or(default_dist);
+    let o = Orbit { target, yaw: v.yaw.to_radians(), pitch: clear_pitch(g, target, v.yaw.to_radians(), v.pitch.to_radians(), dist), dist };
     let cam = orbit_transform(&o);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let tan = (FOV_DEG.to_radians() * 0.5).tan();
@@ -4017,10 +4049,11 @@ mod tests {
         assert!(args("--settlers off --load mine.json").err().unwrap().starts_with("--settlers and --ideas-by-sea begin a new game, and --load goes on with one"));
         // the island's settings (isostate_core::island) make a new game, are tried on the start
         // asked for before an island is made, and are refused beside --load
-        let a = args("--island rain=600,coal=2 --island hills=1400").unwrap();
+        // (the island maker's settings, so `globe=0`: on a piece of a globe rain and coal are knobs)
+        let a = args("--island globe=0,rain=600,coal=2 --island hills=1400").unwrap();
         assert!(a.new && a.fresh);
-        assert_eq!(a.island.words(), "hills=1400,rain=600,coal=2");
-        assert!(args("--island rain=600 --load mine.json").err().unwrap().starts_with("--island makes a new island, and --load goes on with one"));
+        assert_eq!(a.island.words(), "globe=0,hills=1400,rain=600,coal=2");
+        assert!(args("--island globe=0,rain=600 --load mine.json").err().unwrap().starts_with("--island makes a new island, and --load goes on with one"));
         assert!(args("--island rain=60").err().unwrap().contains("outside its range"));
         assert!(args("--island towns=3 --landfall").err().unwrap().contains("landfall begins with one town"));
         assert!(args("--island coal=2 --old-land").err().unwrap().contains("new land only"));
@@ -4244,9 +4277,10 @@ mod tests {
     /// command line as given, and read back from it the same.
     #[test]
     fn a_game_begun_says_how_and_begins_again_the_same() {
-        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island rain=600,lakes=0 --to 1950").unwrap();
+        let a = args("--new --family --seed 39 --families 4 --landfall --settlers off --island globe=0,rain=600,lakes=0 --to 1950").unwrap();
         let b = begun(&a, 39, 4).unwrap();
         assert_eq!(b.words(), "from landfall, no settlers, lakes=0,rain=600, played to 1950".replace("lakes=0,rain=600", &b.island.words()));
+        assert!(b.island.words().starts_with("globe=0,"), "{}", b.island.words());
         let again = b.command(true);
         assert!(again.starts_with("--new --family --seed 39 --families 4 --landfall --settlers off --island "), "{again}");
         // the command read as a command line begins the same game

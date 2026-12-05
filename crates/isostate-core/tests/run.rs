@@ -71,6 +71,10 @@ fn invariants_hold_every_year() {
     let mut s = sim::start(&P, default_content());
     let C = s.content.clone();
     while s.year <= s.end_year {
+        // the bounds the year's prices were held to: the long run's anchors move at the year's turn,
+        // and a price that stood at its ceiling in December is above January's when the cost of
+        // living fell (seen on planet 5 in 1762, a good at its ceiling in a town with none near)
+        let before: Vec<(f64, f64)> = (0..C.G).map(|g| (isostate_core::longrun::floor(&s.st, &P, &C, g), isostate_core::longrun::ceiling(&s.st, &P, &C, g))).collect();
         sim::run_year(&mut s).expect("money conserved");
         let st = &s.st;
         let y = s.year - 1;
@@ -89,6 +93,7 @@ fn invariants_hold_every_year() {
                     // (or the fixed ones a good nobody has opens at: `tree::opening_price`)
                     let (lo, hi) = (isostate_core::longrun::floor(st, &P, &C, g), isostate_core::longrun::ceiling(st, &P, &C, g));
                     let (lo, hi) = (lo.min(P.price_floor * C.base_price[g]), hi.max(P.price_ceiling * C.base_price[g]));
+                    let (lo, hi) = (lo.min(before[g].0), hi.max(before[g].1));
                     assert!(p >= lo * (1.0 - 1e-12) && p <= hi * (1.0 + 1e-12), "{y}: price[{t},{g}] = {p} outside {lo} to {hi}");
                 }
             }

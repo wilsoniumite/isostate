@@ -27,6 +27,11 @@ It prints one line for each program as it finishes (its seconds, its tests and i
 whole output of each program that failed, then a last line: `tests: N programs, P passed, F failed, ...`.
 Anything after `--` is handed to every test program (a name to filter by, `--nocapture`, ...).
 Environment variables (ISOSTATE_GOLDEN_PRINT and the like) reach the programs as they would under cargo.
+The planets the tests play on are read from the folder ISOSTATE_GLOBE_CACHE names, else from
+`isostate-globe-tests` in the machine's temporary folder, and made there when they are not kept: the
+first run on a machine, or after the globe's format or the workspace's version changes, makes each of
+them once (about a minute each on every thread; different planets side by side, which share the machine:
+about thirteen minutes in all for the ten of 5 December 2026), and is that much longer.
 Written for the gate after the first step back (19 November 2026), which found the core's tests three
 quarters of a landing; docs/rules/README.md, "Running the tests".
 """
@@ -436,6 +441,13 @@ def main(argv):
     print("built %d test programs in %.0f s; running them and the doc tests all at once" % (len(programs) - 1, built), flush=True)
     # 2. every program at once, each in the package's folder, as cargo runs it
     env = dict(os.environ, CARGO_MANIFEST_DIR=HERE, CARGO_PKG_NAME="isostate-core")
+    # the planets the tests play on (the land as it comes is a piece of a globe, cut from a planet that
+    # takes about a minute to make): kept in a folder of the tests' own from one run to the next, unless
+    # the caller names one (the gate names its own). It is never pruned; a planet is made again only
+    # when the globe's format or the workspace's version changes.
+    if not env.get("ISOSTATE_GLOBE_CACHE"):
+        env["ISOSTATE_GLOBE_CACHE"] = os.path.join(tempfile.gettempdir(), "isostate-globe-tests")
+        os.makedirs(env["ISOSTATE_GLOBE_CACHE"], exist_ok=True)
     env_timed = dict(env, RUSTC_BOOTSTRAP="1") if slowest else env
     logs = tempfile.mkdtemp(prefix="isostate-tests-")
     running = []

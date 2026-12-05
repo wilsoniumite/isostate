@@ -54,6 +54,7 @@ pub mod far;
 pub mod firms;
 pub mod frontier;
 pub mod gauges;
+pub mod globeland;
 pub mod ground;
 pub mod hands;
 pub mod harvest;

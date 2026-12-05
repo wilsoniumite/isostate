@@ -1046,7 +1046,7 @@ What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CO
 - **Risks, the worst first.**
   1. *The frontier* (5a's risk 1, unchanged in kind): `make_world`'s open sea from node 0, its one island, `Grid::offsets` at the edge, `landfall::site`, and the viewer's sea round the island all assume an island. Now the `Flat` says which edge node is what, so the work is in the core: flood the open sea from the edge's sea nodes, keep every piece of land, mark the frontier's cells, keep towns and works off them.
   2. *Time* (5a's risk 2, unchanged): a planet and its wear take about a minute on all threads, and a save is replayed from its seed. Keep each made `Flat` on disk by its seed and settings; make it on a thread behind the new-game screen.
-  3. *The plugs left by the cuts* (new, smaller than 5a's slots): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
+  3. *The plugs left by the cuts* (new, smaller than 5a's slots; since stage 5a3 much smaller again, and `fine` stays 4: see "For stage 5b: the switch (what 5a3 changes)" below): where the planet's valley is narrower than a node and its walls fall more than 50 m, the flat grid fills the hollow behind instead of cutting a slot (below). The core reads a small flat there, as it would read a filled hollow of its own. If the managing session prefers the planet's canyons kept, `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` keeps them as notches no wider than a node; or the core's `LandParams::fine` at 5 (nodes of 400 m, finer than the planet's cells) would read every cell and need almost no cut.
   4. *The wind* (5a's risk 6): only the viewer's header reads `Landform::wind`; from the planet's winds at the area's middle, north up, no turning.
 - **Every core file it touches**: `crates/isostate-core/Cargo.toml` (the crate as a path dependency), `src/lib.rs`, `src/landform.rs` (`LandParams::globe`), `src/params.rs` (W and H with the switch), `src/globeland.rs` (new), `src/landwater.rs` (`make_water` split, `open_sea` and the neighbours at the edge), `src/landcells.rs` (`generate_land` branching, `make_world`'s open sea, every piece of land, the frontier's cells), `src/sim.rs` (`init_state`), `src/landfall.rs` (the harbour off the frontier), `src/save.rs` (the cache on load), `docs/rules/land.md`, tests `tests/land.rs` and a new `tests/globeland.rs`; and in the viewer `src/island_map.rs` (one scale), `src/start_page.rs` (the map's picture), `src/newland/on_islands.rs` (a globe island among its cases), and a look at `main.rs`'s opening view.
 - **Hours**: the switch and adapter 2; the split of `make_water`, kept to the bit, 1.5; the frontier 2 to 3; coal and ore scaled 0.5; north up in the viewer 1.5 (the table above); the cache and the thread 1.5; tests, the core's gate and sweeps, pictures 1.5. About 10.5 to 11.5 hours, the frontier the least sure. North up adds an hour and a half to 5a's plan and takes away the turning 5a's plan would have needed in the wind, the compass and every "north" (5a's risk 5, which had no hours of its own).
@@ -1063,6 +1063,129 @@ What changes from 5a's plan: the area is `flat::played`; the frame is `Frame::CO
 ### The same planet every time
 
 `tests/same.rs` is unchanged: `the_same_hand_over_whatever_the_threads` still finds `Flat::fingerprint` the same in one, five and sixteen threads, and the fingerprint now takes in what was read again (`reread_m`) and the frontier. The cuts are found one way of the planet after another in the planet's own order, so the threads cannot change them. `tests/flat.rs`, `the_area_handed_over_keeps_the_planet`, now lays seeds 1 and 3 of a small planet on the north-up frame from `flat::played`, and checks also that no node is lowered by more than 50 m, that lowland A, B and lowland C on the flat grid are the promised within a point, that the frontier holds every node of the edge once with its kind, and the water in and out across it as the checks count it, and that the core's landscape frame still takes the area turned. Coal and iron are held within 6 per cent there, not 3: the small planet's cells are 5.7 km, and the frame's edge cuts them.
+
+## Stage 5a3: the ground read smoothly, on deep time's land
+
+Built on 4 December 2026, in `src/flat.rs` and the example and test beside it: nothing in the core or the viewer was touched, and no run of the game moves. Since deep time A the planet's land is deep time's by default, so everything here is measured on it, beside 5a2's numbers on 4c's land. Stage 5a2 left the dry plateaus striped, two lakes standing off the planet's level and two lakes in two pieces each, and it asked whether nodes of 400 m would be worth their cost. All of it is answered here.
+
+### The ground
+
+Stages 5a and 5a2 read each node's ground from the one planet cell under its middle. The planet's cells (about 460 m) lie at an angle to the nodes (500 m), so the ground stepped from cell to cell in diagonal stripes a few nodes apart, and on slopes in a chequer.
+
+The rule now (`Ground::Smooth`, in `Rules::DEFAULT`, which `hand_over` uses):
+
+1. **Dry ground is read smoothly.** A dry node's height is the planet's water surface read bilinearly between the four cell middles round the node's middle, on the cube face's own grid (`Grid::stencil`, smooth across the cube's edges): a lake's cell gives its level, a sea cell 0 m, a dry cell its ground.
+2. **Water keeps its own cell.** A node under the sea or a lake keeps its nearest cell, so that a level stays flat; so does a node on a river's cell (the planet's 2 m³/s or more), so that the river keeps its valley's floor and its course. Without this the first runs lost the rivers: a valley's floor read a share of its walls, and the share of river nodes whose discharge is within a tenth of the planet's fell from 0.98 to 0.87 on seed 8.
+3. **Rock, cover, ice and riches** are read as before, at the nearest cell and the sixteen points.
+4. **5a2's cuts run on it**, with three changes that only smooth ground needs. The planet's ways are laid upstream first (the reverse of the planet's own order), and each way starts at the nodes where the water above came in, at their level, rather than at the cell's lowest node: on smooth ground a cell's nodes no longer stand at one height, and a way laid from the wrong node left a little dam inside its own cell. The lower end of a way is any node holding one of the cell's sixteen points, not only a node its middle lies in. And a node may be read again at its own cell, which on smooth ground is lower than the mean it stood on.
+
+5a2's rule is kept, to the bit, as `Rules::STAGE_5A2`; `hand_over_by` takes any `Rules`, and `--ground nearest` and `--compare-ground` in the example draw and count either.
+
+### The measure
+
+`Flat::speckle(&Worn, 20.0, 1.0)` takes each dry node's departure from the mean of its four side neighbours, on land the hand-over neither cut, read again nor raised, off the planet's rivers (nor beside any such node). It gives the root mean square and the share more than a metre off over all that land, and apart over the land the planet has gentle: where a node's cell and its eight neighbours are all dry and their surfaces span less than 20 m. There the planet is smooth at its own scale, so roughness at a node's scale is the reading's. Beside it, the planet's own departure on those same cells, each from its own four neighbours.
+
+On deep time's land, seeds 1 to 8: gentle land, root mean square in metres, by the nearest cell (5a2), smooth (5a3), smooth on nodes of 400 m, and the planet's own; then all the measured land, the same three.
+
+| seed | gentle: nearest | smooth | smooth, 400 m | the planet's own | all land: nearest | smooth | smooth, 400 m |
+|---|---|---|---|---|---|---|---|
+| 1 | 3.21 | 2.28 | 1.43 | 2.36 | 20.3 | 13.0 | 9.2 |
+| 2 | 2.58 | 1.55 | 1.07 | 1.52 | 25.8 | 16.0 | 11.6 |
+| 3 | 2.55 | 1.55 | 1.10 | 1.74 | 12.7 | 7.8 | 5.7 |
+| 4 | 2.89 | 1.84 | 1.27 | 2.02 | 14.2 | 8.9 | 6.4 |
+| 5 | 2.99 | 1.94 | 1.32 | 2.30 | 13.2 | 8.2 | 6.0 |
+| 6 | 2.21 | 1.43 | 0.96 | 1.52 | 14.2 | 9.3 | 6.6 |
+| 7 | 3.05 | 1.63 | 1.16 | 1.93 | 10.3 | 6.4 | 4.7 |
+| 8 | 3.88 | 2.49 | 1.62 | 2.47 | 29.5 | 19.4 | 14.2 |
+
+Read smoothly, the ground departs from its neighbours about as much as the planet does from its own (2.3 against 2.4 m on seed 1, 2.5 against 2.5 on seed 8): that is the land's own curve. Read from the nearest cell it departed by half again as much, and the excess was the stripes. The share of gentle nodes more than a metre off falls from 0.34 to 0.66 by the nearest cell to 0.24 to 0.57. In the close view of seed 3 (`zoom-03-before.png` and `zoom-03-after.png`, the same 36 cells and the same light) the stripes across the plateau are gone, and so is the chequer on the slopes below it.
+
+### The lakes
+
+5a2 left, on 4c's land, a lake on seed 2 standing 29.5 m above the planet's and one on seed 6 4.4 m above it, and two of seed 6's lakes each in two pieces. Deep time's land showed a third fault of the same family. The causes:
+
+- **Lakes raised by a plug.** In both, the lake's outlet is held by a node, but further down its way out the planet's valley is narrower than a node and falls more than 50 m; 5a2's cap cut 50 m there, the flood filled the hollow behind to its spill, and the lake rose with the hollow.
+- **Lakes in pieces.** Seed 6's two lakes narrow to a neck one cell wide across the grid's diagonal, where the nodes read the dry cells on either side, so each lake was laid as two pieces, both at the planet's level.
+- **A valley at the frame's edge.** On deep time's land seed 6 has a lake at 2.4 m in a coastal valley that runs along the frame's edge to a sea beyond it. The frame's edge let water out only where the planet's way left the frame before it reached the sea, so this valley had no way out and the flood filled it to its walls: by 5a2's rule the lake stood 191.7 m high.
+
+The mends. On smooth ground every way carries the level of the lowest lake its water has come through, and no node on it is left above that level, however deep it must be cut: below a lake the 50 m cap gives way, so a lake is never raised by a plug, and a notch is cut instead (on 4c's seed 2, one node by 54.7 m). A dry node one of whose sixteen points lies in a lake, and which touches two pieces of that lake, is read at the lake's cell, so a neck one node wide is joined (`Flat::joined`). And, by both rules, water that reaches a sea beyond the frame leaves across the edge there (`END_EDGE`).
+
+On deep time's land every lake on every seed now stands at the planet's level, to the centimetre. On 4c's land seeds 2 and 6 have none moved (5a2: 29.5 and 4.4 m). What is left: a lake whose neck is two nodes wide is still laid in pieces (seed 7 has 21 lakes on the flat grid against the planet's 19, seed 8 17 against 16, 4c's seed 6 21 against 19; by 5a2's rule 27, 18 and 21); and a lake of a cell or two that no node's middle falls in is not on the grid (4c's seed 2, a lake of one cell at 2,471 m; the example now names such lakes). Its water still runs on.
+
+### Numbers, on deep time's land
+
+Seeds 1 to 8 at the defaults, handed over by 5a3's rule. Riches: coal and iron over the area, flat against planet. Rivers: the share of river nodes whose discharge is within a tenth of the planet's cell's, and the share whose way follows the planet's. Climates: the largest gap, in points, between lowland A, B and lowland C as the search promised them and as the flat grid holds them. Lowered: nodes cut or read again (of them cut), and the most in metres; none by more than 50 m on any seed. Raised: dry nodes the flood lifts, those by more than 50 m, and the most. Lakes: on the flat grid, the planet's in the frame, and those off the planet's level. Time: the hand-over on all threads and on one, in seconds.
+
+| seed | faults, cells lost | coal, iron | land, flat and planet | coast km, flat and planet | rivers: within a tenth, follow | climates, points | lowered (cut), most | raised, over 50 m, most | lakes | time, s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0, 0 | 1.013, 1.010 | 0.528, 0.528 | 1,149, 1,111 | 0.965, 0.992 | 0.3 | 1,289 (181), 50 | 34, 0, 24 | 4, 4, 0 | 0.28, 0.78 |
+| 2 | 0, 0 | 1.008, 1.010 | 0.513, 0.512 | 2,052, 2,046 | 0.856, 0.965 | 0.2 | 1,393 (214), 50 | 81, 0, 31 | 1, 1, 0 | 0.38, 0.97 |
+| 3 | 0, 0 | 1.012, 1.016 | 0.637, 0.638 | 1,082, 1,070 | 0.928, 0.991 | 0.2 | 1,555 (203), 50 | 40, 0, 23 | 2, 2, 0 | 0.26, 0.68 |
+| 4 | 0, 0 | 1.012, 1.009 | 0.826, 0.827 | 1,407, 1,346 | 0.988, 0.995 | 0.2 | 1,946 (307), 50 | 62, 0, 13 | 6, 6, 0 | 0.31, 0.74 |
+| 5 | 0, 0 | 1.014, 1.015 | 0.674, 0.673 | 1,160, 1,130 | 0.969, 0.993 | 0.1 | 1,631 (225), 50 | 47, 0, 36 | 1, 1, 0 | 0.41, 0.86 |
+| 6 | 0, 0 | 1.009, 1.012 | 0.681, 0.681 | 2,289, 2,217 | 0.991, 0.996 | 0.2 | 1,696 (189), 50 | 37, 0, 12 | 5, 5, 0 | 0.31, 0.68 |
+| 7 | 0, 0 | 1.010, 1.008 | 0.719, 0.720 | 1,086, 1,037 | 0.947, 0.974 | 2.5 | 3,220 (227), 50 | 79, 0, 15 | 21, 19, 0 | 0.28, 0.68 |
+| 8 | 0, 0 | 1.002, 1.009 | 0.540, 0.540 | 1,486, 1,416 | 0.941, 0.995 | 0.3 | 1,277 (253), 50 | 47, 0, 43 | 17, 16, 0 | 0.40, 0.85 |
+
+Beside 5a2's numbers on 4c's land (its table above): there, 247 to 772 nodes were lowered and 74 to 332 raised, 7 to 38 of them by more than 50 m and the most 83 to 331 m; the rivers within a tenth 0.90 to 0.98 and following 0.92 to 0.99; and four seeds had a lake lost, moved or in pieces. Here more nodes are lowered (1,277 to 3,220), nearly all of them read again by a few metres, since on smooth ground a valley's node stands a little above its own cell's water; no node is raised by more than 50 m on any seed, the most 43 m; the rivers keep to the planet's as well or better (within a tenth 0.86 to 0.99, following 0.965 to 0.996); every lake is at its level. By 5a2's rule on the same land: 213 to 823 nodes lowered, raised up to 179 m (5 to 36 nodes over 50 m on six seeds), the rivers within a tenth 0.82 to 0.99 and following 0.92 to 0.99, seed 6's lake 191.7 m high (133.5 m once the edge is mended, the rest a plug's), and 27 lakes on seed 7's grid against 19. On 4c's land 5a3's rule raises at most 3 nodes a seed by more than 50 m (the most 81 m, seed 6), against 33 and 38 by 5a2's on seeds 2 and 6.
+
+The hand-over takes 0.26 to 0.41 s on all threads, a tenth of a second more than by 5a2's rule on the same land: the smooth reading, and the ways laid one at a time from where the water came in. Still nothing beside the planet's minute.
+
+Seed 7's climates are 2.5 points off what the search promised (lowland A 17.8 promised and 16.8 laid, B 58.7 and 61.2; hot desert 12 and 17 per cent of the land), and the same by 5a2's rule on this land: not the ground's doing. Not looked into; on the other seven the gap is 0.1 to 0.3 points.
+
+### Nodes of 400 m, or 500 m
+
+The example lays every seed a third way, smooth on five nodes to a cell's side (`--compare-nodes 5`; nodes of 400 m, 420 by 600). Beside the 500 m of the default (raised: nodes by more than 50 m, and the most in metres):
+
+| seed | gentle rms, 500 m and 400 m | lowered, 500 and 400 | raised, 500 and 400 | rivers within a tenth, 500 and 400 | follow, 500 and 400 | lakes, 500 and 400 | faults at 400 m |
+|---|---|---|---|---|---|---|---|
+| 1 | 2.28, 1.43 | 1,289, 1,443 | 0 (24), 0 (35) | 0.965, 0.964 | 0.992, 0.993 | 4, 4 | 0 |
+| 2 | 1.55, 1.07 | 1,393, 1,727 | 0 (31), 1 (57) | 0.856, 0.963 | 0.965, 0.991 | 1, 1 | 1 |
+| 3 | 1.55, 1.10 | 1,555, 1,712 | 0 (23), 0 (12) | 0.928, 0.917 | 0.991, 0.995 | 2, 2 | 0 |
+| 4 | 1.84, 1.27 | 1,946, 2,161 | 0 (13), 0 (18) | 0.988, 0.982 | 0.995, 0.999 | 6, 6 | 0 |
+| 5 | 1.94, 1.32 | 1,631, 1,710 | 0 (36), 0 (14) | 0.969, 0.976 | 0.993, 0.994 | 1, 1 | 0 |
+| 6 | 1.43, 0.96 | 1,696, 1,826 | 0 (12), 0 (28) | 0.991, 0.992 | 0.996, 0.998 | 5, 5 | 0 |
+| 7 | 1.63, 1.16 | 3,220, 4,038 | 0 (15), 0 (14) | 0.947, 0.914 | 0.974, 0.985 | 21, 23 | 0 |
+| 8 | 2.49, 1.62 | 1,277, 1,352 | 0 (43), 0 (45) | 0.941, 0.931 | 0.995, 0.996 | 17, 18 | 0 |
+
+At 400 m the hand-over takes 0.33 to 0.50 s and the `Flat` holds 28.0 to 28.3 MB, against 0.26 to 0.41 s and 19.3 to 19.6 MB. The fault on seed 2 is one node where the water's surface rises downstream; not looked into.
+
+What 400 m would cost the game, read in the core and the viewer on 4 December 2026, changing nothing:
+
+| place | what it assumes | what `fine` 5 needs |
+|---|---|---|
+| the core's `LandParams::fine` and `landform::build_relief_to` | "even, 2 to 8": the fineness is forced even (`P.fine.clamp(2, 8) & !1`), and the eroder's coarse grid has half of it | the rule changed to let 5 through with the globe on (the eroder is bypassed then), the island's path kept to the bit; a quarter of an hour |
+| the core's per-node arrays (`Landform`: height, rock, lake, flow, wet; about 12 bytes a node) | nothing | 161,280 nodes become 252,000, 1.9 MB become 3.0; the routing, the wet ground, the rivers and the lakes take about 1.6 times as long |
+| the viewer's `world::VRES` (8 vertices a cell, 250 m) and `newland/ground.rs` | a whole number of vertices to a node: `tide_side` and `smooth_narrow_shores` take `VRES / fine`, and 8 / 5 is 1 in whole numbers, so a node's middle vertex is misplaced | VRES 10 (a mesh 1.56 times as large, every frame) or those two rewritten in fractions; an hour or two, and the shores looked at again |
+
+**The recommendation: stay at 500 m (`fine` 4) for 5b.** The stripes were the reading, not the size of the nodes: read smoothly, nodes of 500 m depart from their neighbours no more than the planet does from its own. What 400 m adds is a third less departure on gentle land, and that is the land's curve seen over a shorter step, not detail: the planet's cells are 460 m, so nodes finer than that only interpolate between them. The rivers are no better on most seeds (on seed 2 they are, 0.96 against 0.86 within a tenth; on seeds 3, 7 and 8 a little worse), and lakes split more. Against that it costs a change in the core's rule for `fine`, the viewer's mesh or two of its shore functions, half as much memory again in the `Flat` and the core, and on seed 2 a fault and a plug over 50 m where 500 m has neither. If the game later wants finer ground than the planet has, `fine` 8 (nodes of 250 m) is the step both the core and the viewer already take, and the detail would have to come from somewhere other than the planet's cells.
+
+### For stage 5b: the switch (what 5a3 changes)
+
+5a2's plan stands, with these changes:
+
+- The hand-over reads the ground smoothly by default; the adapter needs nothing more for it, and `Flat::ground_m` is what the core's relief takes.
+- **Risk 3, the plugs, is much smaller.** On deep time's land, now the default, no node is raised by more than 50 m on any seed (the most 43 m), and no lake stands off the planet's level; on 4c's land at most 3 nodes a seed are raised by more than 50 m. Below a lake a way may be cut a little more than 50 m. The way out it named through `fine` 5 is dropped (above); `Cuts { deepest_m: f64::INFINITY, ..Cuts::DEFAULT }` is still there if canyons are wanted as notches.
+- The frontier's outflow now also counts the water that runs along a valley to a sea beyond the frame (`Frontier::outflow`, `END_EDGE`): the core lets it leave there, as at every other `END_EDGE` node.
+- The hours are unchanged.
+
+### Pictures
+
+`zoom-03-before.png` and `zoom-03-after.png` (`--zoom 20,50,56,86`) show the same 36 cells of seed 3 on deep time's land, the plateau and the range below it, read from the nearest cell (5a2) and smoothly (5a3), at the same camera and light; red tints nodes lowered 10 m or more, blue those raised. `atlas-1-8.png` has every seed's area on deep time's land, north up. `flat-03.png` and `flat-08.png` are 5a2's four panels, and `side-03.png` and `side-08.png` set them beside the core's own islands of the same seeds, as before.
+
+What they show. In the close view the plateau's diagonal stripes are gone and the slopes below it are no longer chequered; the red specks are nodes read again, along the rivers and a few on the range, and one or two small blue ones are nodes raised in the range's foot. In the atlas every plateau is smooth (seeds 3 and 5 show it best, which 5a2's rule striped on this land), the rivers lie in their valleys, and seed 6's coastal valley at the frame's foot is a lake at the planet's 2.4 m running out to the edge. Seed 7's two white lakes are salt. Beside the core's islands the globe's land is still larger, drier and rougher in its ranges, and now smooth where the planet is smooth.
+
+### What looks wrong (stage 5a3)
+
+- **Lakes in pieces where the neck is two nodes wide**: seed 7 has 21 on the flat grid against 19, seed 8 17 against 16. Joining wider necks would read more dry nodes as lake; left for now, since each piece stands at its level and spills as the lake does.
+- **Many nodes read again**: 1,277 to 3,220 a seed, most by a few metres along the rivers (red in the close view). That is the smooth ground meeting the planet's water, not cutting; only 181 to 307 a seed are cut.
+- **Seed 7's climates** are 2.5 points off the promise, by either rule (above).
+- **The small test planet** (cells of 5.7 km) has river cells eleven nodes across, read flat; its gentle land is nearly all river cells, so `tests/flat.rs` measures the land only, and the gentle land is measured on the real planet.
+- **The dry areas** still look thinly watered beside the core's islands, as 5a2 said; that is the climate.
+
+### The same planet every time
+
+`Flat::fingerprint` takes in nothing new (`Flat::raised_m` and `Flat::joined` are kept out of it), so `tests/same.rs` is unchanged and still finds the hand-over the same in one, five and sixteen threads: the ways are laid in the planet's own order, the necks joined in passes over the nodes in their order, and the smooth reading is each node's own. `tests/flat.rs` now also checks that every lake on the flat grid stands at the planet's level to the centimetre, that 5a2's rule still hands over with no faults, and that the measured land departs from its neighbours less than a fifth as much as by 5a2's rule.
 
 ## Knobs for players
 
@@ -1125,3 +1248,399 @@ The shared machine stalls now and then for minutes, so a run read as slow by the
 `strange.png` holds four of the twelve random planets. The strangest is the fourth (seed 10): a planet of 1,500 km, nine tenths land, 8 °C warmer than Earth and with a wet sky, whose land is four fifths polar and two thirds under ice. Turning the land up lowers the sea to the old ocean floor, so the continents stand 5 to 10 km above it and their tops are cold whatever the warmth; only the valleys between them are tropical or desert. The others: a hot desert of raised ocean floor with the old continents as ice-capped tables (seed 1); a small planet lying on its side at -20 °C, whose ice is on its uplands while the tilted sun keeps lowland summers above freezing (seed 5); and a hothouse on its side, one young continent round a single inland sea, banded with cold-wintered continental climates (seed 8).
 
 What surprised me: more land, more plates and faster plates all make the planet colder, through the height of the land; the tilt at 90 degrees takes the ice away almost everywhere (each pole has a summer under a high sun); and a large planet is quicker to make than the default, as its cells are coarser.
+
+
+## Stage 5b: the game on a piece of a globe
+
+Built on 4 December 2026, behind a switch born off: `land.globe`, turned on by the island's settings' `globe=1` (docs/rules/land.md, "Stage 5b: a piece of a globe", says the rule). Off, nothing moves: the core's tests pass, the gate's two sweeps against main's (`merged-game-f6-m` and `merged-landfall-f6-m`, main at c5f7c09c3) find 0 of 1,282 and 0 of 1,269 facts differing, and the golden hashes are as they were. On, a game is played on the area of planet N where island N would have been, north up, 84 cells by 120, its outer ring a frontier.
+
+### What was built, against the plan above
+
+- **The switch and the adapter**, as planned (`crates/isostate-core/src/globeland.rs`). The planet is the island's number, so island 3 is planet 3: there is no seed of its own to choose. The knobs ride in the island's settings text, `globe=1,rain=1.5,land=0.4`; with `globe=1`, a name the knobs and the island share (rain, coal) is the knob's. The island's hills, rain, meanders and lakes are refused on the globe, in words; its ore, stone, clay, woods, people and towns still act.
+- **`make_water` split** at the height above the water: its second half is `landwater::draw_water`, the island's path the same to the bit.
+- **Water that goes no further**: a closed lake or basin, or the frontier's own water, drains to itself, and the river that ends there ends `RiverEnd::Land`. Rivers from beyond the frontier come in with the planet's discharge.
+- **The frontier** is the map's outer ring of cells: land that keeps its woods and nothing else, which no way may enter, so no town's market reaches it. The open sea is flooded from every water cell of the map's edge, every piece of land is kept, and water the flood misses is sea if three cells or more. The first towns and landfall's harbour already keep three cells off the edge.
+- **Coal and iron** from the planet's rock columns (`Flat::riches`), a cell's mean over its dry nodes, times 4 (`COAL_SCALE`, `IRON_SCALE`), cut at the island's 0.18 and 0.15. Not calibrated beyond a look: see the numbers.
+- **The climate carried**: `Landform::climate`, a `globeland::Months` (temperature, rain and runoff by month, Köppen class, latitude, for every cell), kept out of saves and run files. For a catalogue of climates: for cell `c`, `m.season(c, tilt_deg)` with `m = world.landform.climate` (`globeland::season`, since stage 5c1; this line named `isostate_globe::Climate::of` until then, which is the catalogue's own and not the globe crate's).
+- **The cache**: the area a planet hands over, kept as `planet-<island>-<hash>.bin`, 9.5 to 9.7 MB, the hash of the format, the version, the island and every setting the knobs make. The viewer keeps it in `<saves>/planets`; elsewhere `ISOSTATE_GLOBE_CACHE` or the temporary folder. Read back in 0.01 s, the same land to the bit; a saved game is played again from it, and made again if it is gone. One planet at a time in a program.
+- **The wait**: a planet took 63 to 74 s by the clock on seeds 1 to 8 (the work build, a busy machine). The planet crate is built at full speed in the viewer's dev build too (`[profile.dev.package.isostate-globe]`). Its progress is a line of its own (`isostate_globe::progress`): "the plates, era 3 of 5", "the rivers' wear, grid 2 of 3".
+- **The start page**: World (Island, or Piece of a globe) heads the Land group. On the globe nine knobs take the place of the island's hills, rain, meanders, lakes and coal: planet size, land, warmth, rain, young ranges, deep time, stiff crust and wandering rivers, and the planet's coal under Riches. Each has steps inside its range, a number can be typed, and its tooltip says what it does in three short sentences, its range, the planet's own value and its name in `--island`. Every other knob is reachable by name on the command line (`globe=1,tilt=40`) and kept with the page's choices. The small map draws the area north up at one scale (2.1 pixels a cell) at the left, the whole planet at the top right with the area outlined, and a line under it: where the area lies ("27° N, 160° E, on a planet of 350 km radius"), or while the planet is made, how far that has gone. Begin waits on the page until the planet is kept, saying so at the foot; Escape lets it go. The map's thread makes the planet, so it is not made twice.
+
+### Numbers: eight areas played
+
+Seeds 1 to 8 at the defaults, the game's rules, six families, the settled start and landfall, 1750 to 2050 (`sweep --island globe=1 --end-year 2050 --standing`), beside today's islands under the same (`reports/go/globe-5b/globe` and `island`). No run failed its money check or panicked; a run took 100 to 110 s, as an island's does.
+
+First the land, before any run (`examples/globe_land.rs`): land cells, the share that is mountains by the core's rule, fertile cells (over 0.5), the mean height of the land, coal and ore cells, river lines (those ending on the land), and the area's place.
+
+| seed | where | land | mountains | fertile | mean height | coal, ore cells | rivers (on land) |
+|---|---|---|---|---|---|---|---|
+| 1 | 25° N, 74° E | 5,435 / 5,783 | 73% / 11% | 647 / 4,221 | 547 / 107 m | 882, 248 / 526, 688 | 157 (14) / 215 |
+| 2 | 27° S, 136° E | 5,155 / 5,852 | 66% / 10% | 838 / 4,164 | 604 / 110 m | 297, 116 / 378, 538 | 224 (11) / 239 |
+| 3 | 27° N, 160° E | 6,626 / 5,847 | 72% / 10% | 1,239 / 4,283 | 793 / 103 m | 513, 216 / 269, 437 | 208 (18) / 242 |
+| 4 | 25° S, 106° W | 8,672 / 5,845 | 54% / 10% | 2,211 / 4,162 | 614 / 106 m | 371, 367 / 370, 526 | 204 (28) / 226 |
+| 5 | 25° N, 46° W | 5,384 / 5,807 | 61% / 11% | 885 / 4,202 | 643 / 110 m | 184, 105 / 457, 641 | 181 (9) / 226 |
+| 6 | 23° N, 14° W | 5,206 / 5,815 | 60% / 10% | 1,047 / 4,368 | 578 / 95 m | 905, 253 / 492, 662 | 313 (26) / 238 |
+| 7 | 19° S, 3° E | 6,167 / 5,824 | 47% / 11% | 1,890 / 4,180 | 374 / 108 m | 968, 605 / 439, 642 | 88 (10) / 236 |
+| 8 | 19° S, 86° E | 5,185 / 5,793 | 76% / 10% | 257 / 4,128 | 668 / 112 m | 270, 505 / 427, 567 | 247 (21) / 227 |
+
+(globe / island; the planet's Köppen groups on its land are 13 to 33 per cent A, 22 to 67 B, 16 to 41 C, under 10 D, under 4 E; no ice on any area.)
+
+Then the runs, globe / island:
+
+The settled start:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 142k / 171k | 359k / 586k | 619k / 1,240k | 427k / 957k | 9 / 15 | 3.22 / 2.94 | 9.58 / 7.84 | 10.1 / 9.8 | 25.8 / 20.7 | 706k / 867k | 12,659 / 28,068 |
+| 2 | 166k / 180k | 504k / 602k | 1,118k / 1,239k | 881k / 947k | 7 / 22 | 2.98 / 3.23 | 7.49 / 4.28 | 9.8 / 10.9 | 19.6 / 12.4 | 1,040k / 902k | 23,652 / 43,846 |
+| 3 | 158k / 166k | 484k / 584k | 910k / 1,115k | 606k / 900k | 12 / 13 | 4.41 / 2.98 | 10.10 / 7.83 | 12.0 / 9.9 | 24.3 / 20.5 | 900k / 703k | 26,718 / 36,119 |
+| 4 | 166k / 167k | 489k / 523k | 878k / 978k | 729k / 810k | 11 / 16 | 4.28 / 3.16 | 12.60 / 8.92 | 13.0 / 9.3 | 29.1 / 19.8 | 933k / 751k | 29,089 / 29,491 |
+| 5 | 151k / 167k | 394k / 535k | 752k / 907k | 588k / 710k | 10 / 12 | 3.19 / 3.33 | 11.66 / 10.58 | 10.9 / 10.5 | 30.6 / 27.6 | 597k / 871k | 15,509 / 40,218 |
+| 6 | 164k / 179k | 566k / 648k | 1,111k / 1,260k | 877k / 998k | 15 / 22 | 3.86 / 3.18 | 4.25 / 4.00 | 12.5 / 10.7 | 11.1 / 10.9 | 1,311k / 1,037k | 45,214 / 46,893 |
+| 7 | 165k / 168k | 567k / 597k | 1,134k / 1,240k | 907k / 988k | 19 / 20 | 4.17 / 3.11 | 7.14 / 5.45 | 14.4 / 9.3 | 20.2 / 13.4 | 1,733k / 862k | 45,943 / 44,911 |
+| 8 | 103k / 173k | 218k / 557k | 247k / 1,162k | 147k / 901k | 13 / 17 | 3.47 / 2.84 | 10.58 / 6.63 | 14.9 / 9.9 | 35.5 / 18.2 | 220k / 831k | 6,761 / 27,972 |
+
+Landfall:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 42k / 45k | 341k / 504k | 1,617k / 2,058k | 1,619k / 1,845k | 14 / 20 | 1.80 / 1.11 | 2.46 / 1.25 | 8.5 / 8.8 | 9.5 / 7.8 | 864k / 1,009k | 20,050 / 38,038 |
+| 2 | 43k / 52k | 505k / 571k | 2,754k / 3,073k | 2,088k / 2,754k | 9 / 13 | 1.33 / 1.22 | 0.48 / 1.03 | 7.4 / 8.4 | 2.5 / 6.4 | 1,244k / 1,025k | 32,967 / 37,308 |
+| 3 | 24k / 61k | 206k / 749k | 796k / 3,757k | 769k / 2,902k | 18 / 14 | 1.60 / 1.12 | 2.22 / 0.42 | 6.6 / 8.5 | 7.4 / 2.9 | 246k / 956k | 9,654 / 43,906 |
+| 4 | 29k / 59k | 256k / 598k | 1,133k / 2,455k | 980k / 2,224k | 20 / 16 | 1.86 / 1.17 | 1.02 / 1.27 | 7.6 / 9.1 | 3.2 / 8.1 | 490k / 942k | 16,730 / 39,062 |
+| 5 | 35k / 51k | 372k / 621k | 1,818k / 2,947k | 1,453k / 2,421k | 18 / 18 | 1.46 / 1.09 | 0.63 / 0.88 | 8.0 / 7.8 | 3.2 / 5.4 | 511k / 957k | 18,647 / 44,579 |
+| 6 | 46k / 54k | 542k / 525k | 3,087k / 2,208k | 2,455k / 2,156k | 13 / 14 | 1.57 / 1.29 | 0.65 / 1.54 | 8.5 / 9.5 | 3.0 / 9.2 | 1,549k / 1,097k | 38,395 / 37,080 |
+| 7 | 50k / 53k | 528k / 545k | 2,709k / 2,276k | 2,745k / 2,085k | 13 / 16 | 1.55 / 1.32 | 1.53 / 1.73 | 8.7 / 9.0 | 7.0 / 9.3 | 1,814k / 1,137k | 29,483 / 34,870 |
+| 8 | 17k / 64k | 104k / 729k | 374k / 3,587k | 384k / 3,115k | 16 / 14 | 1.67 / 1.15 | 3.23 / 0.97 | 6.4 / 8.6 | 10.1 / 5.5 | 98k / 1,429k | 2,955 / 51,316 |
+
+Towns founded after the start, settled (`run` on each seed): 1 to 14 a seed, none on the frontier; the nearest stands two cells from it (seed 7, 1917). The first towns stand on dry upland as well as the coast: the opening view of seed 3 shows Nordale amid farms and a colliery town, Bramhope, founded in its first November.
+
+### What the numbers say
+
+- **It plays.** Sixteen runs to 2050 on eight planets, nothing failed, towns founded, coal and iron worked from the planet's own seams, the wage and output a head rising through the nineteenth century on every seed. On the settled start the globe holds 61 to 95 per cent of the island's people in 1900 (seed 8 39), and on six seeds of eight a higher real wage and output a head: fewer people on less good land, each better off. At landfall the colony is smaller in 1900 on seven seeds, larger on one; by 2050 seeds 6 and 7 hold more people than their islands.
+- **The land is the trouble, and it is the core's reading of it, not the planet.** The core reads height in metres tuned to an island whose land stands 95 to 112 m on average, mountains above 380 m or 260 m of relief, fertility falling from 150 to 560 m, woods from 380 to 760 m. A piece of a globe stands 374 to 793 m on average, like Spain or Mexico, so 47 to 76 per cent of it is mountains by that rule (the island 10), and 6 to 53 per cent as many cells are fertile. Seed 8 (76 per cent mountains, 257 fertile cells) is where it shows: 218,000 people in 1900 against 557,000, and only 147,000 in 2050. A high plateau with rain is farmed on Earth; the rule should read the climate the cell has (`Landform::climate`: its growing season and its rain) and its slope, not its height above the sea. That is 5c's, before the globe is the default; no rule was added here to bring the numbers in line.
+- **Coal and iron**: at 4 times the planet's grades, coal comes out within a factor of two of the island's (1900: 220k to 1,733k a year against 703k to 1,037k), and iron ore lower, two thirds of the island's on the mean (6,761 to 45,943 against 27,972 to 46,893). Iron's scale could be doubled; not done, since the core's iron is also the coal measures' ironstone, which the planet does not lay, and the measure wants the land's fault mended first.
+- **Rivers**: 88 to 313 lines against the island's 215 to 242, 9 to 28 of them ending on the land in a closed basin or the frontier; navigable cells far fewer (17 to 128 against 101 to 194), since a river on high ground is steep.
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5b/`: `start-globe-3.png` (the start page with the knobs, the small map and the planet beside it), `globe-1.png` to `globe-8.png` (the small maps of the eight areas three times as large, each with its planet and the area outlined; the viewer's ignored test `globe_maps` writes them), `open-globe-3.png` and `open-globe-8.png` (the opening views: Nordale among farms, Easthaven by an inlet), `town-globe-3-1900.png` and `town-globe-3-2000.png` (Nordale in 1899 with its railway, 476,000 people on the area, and in 1999 with towers, 916,000).
+
+### What looks wrong (stage 5b)
+
+- The height reading above, the worst.
+- The small map shaded everything above 1,300 m white, as it does the island's tops, which on a piece of a globe was a third of the land on some seeds and read as ice where there is none (`start-globe-3.png`). Its colours are now spread two and a half times as high on the globe, which mends most seeds, but seed 3's spine, 2,500 m and more, is still drawn white (`start-globe-3.png`, `globe-3.png`). The map should colour a cell by its climate, as the planet's own picture does, not by its height; the planet's ice is not drawn on the area.
+- The planets kept are never pruned: each new knob setting adds 9.6 MB to `<saves>/planets`.
+- The settled start's 135,000 people are laid on any area whatever its land; on seed 8 they shrink to 103,000 by 1800.
+- Nothing in the game yet says where the area lies or what the frontier is, but the start page's line under the map.
+
+### For 5c
+
+The economy to read the climate and the slope (fertility, woods, the mountains' cost), then the globe the default with the gate's areas chosen by what they cover, as the plan for 5c says; the iron scale looked at again after; the planets' folder kept to the newest few.
+
+## Stage 5c1: the land read by its climate and its slope
+
+Built on 4 December 2026, behind the same switch (`land.globe`), so nothing off it moves: the island's path through `landcells::make_world` is the same to the bit (`make_world` is now `make_world_in(.., None)`), the golden hashes of both starts did not move, and the gate's two sweeps find no fact differing. docs/rules/land.md, "Stage 5c1", gives the rule; this section says what it was for and what it found.
+
+### Why
+
+5b showed that the game plays on a piece of a globe, and that the core read its land wrongly. The core's land rules read height in metres tuned to an island whose land stands about 100 m on average: mountains above 380 m, fertility falling from 150 to 560 m, woods from 380 to 760 m. A piece of a globe stands 374 to 793 m on average, so 47 to 76 per cent of it was mountains and it had 6 to 53 per cent as many fertile cells. On the island those height rules stand for two things, the cold (the growing season shortens with height) and the roughness (steep land is hard to plough and to cross). On the globe both are known directly, from the cell's months and its slope.
+
+### The rule
+
+- **One function for a place's year**: `globeland::season(latitude, temperatures, rain, tilt)`, and `Months::season(c, tilt)` for a cell. It gives the four numbers the catalogue of living things asks of a place (the coldest month's mean, the warmest's, the degree-days over 5 °C, and the year's wetness, its rain over Thornthwaite's evaporation, as the catalogue defines it), with the year's rain, its evaporation and the water the plants use beside them. The evaporation is the globe crate's own (`isostate_globe::climate::thornthwaite`), on the planet's tilt. The catalogue can call it when it reads the globe.
+- **Corn land**: the island's fall with height and its rain term give way to the year's growth against the island's: Lieth and Box's Thornthwaite Memorial model (1972), a year's growth from the water the plants use and give back (month by month the lesser of the rain and the evaporation), over the same of England's year (Central England's months, 1961 to 1990, 9.5 °C, and 800 mm), times how far the corn ripens (none below 600 degree-days over 5 °C, all from 1,100; barley and oats want about 1,000). A cell with the island's year keeps the island's corn land; the soil and its pattern, the slope's limit on the plough, the flood plain's silt and the marsh are the island's. The brief leaned to Lieth's Miami model, the lesser of a temperature term and a rain term. Its rain term reads the year's rain alone, so that 800 mm at 25 °C (a savanna) counts as wet as 800 mm in England. The areas lie at 19 to 27 degrees and a fifth to two thirds of their land is dry by Köppen, so the Memorial model, which reads warmth and water together through what the plants can use, is the better simple reading here. Nothing was fitted.
+- **Dry land by a river**: the share of a cell on its river's flood plain uses all the water its warmth would take up, whatever the rain, so the Nile's valley is corn land in a desert.
+- **The island's limits in rain** (sodden land from 1,000 to 2,200 mm, grass from 650 to 1,500, woods from 550 to 1,200) are read on the rain that would be as wet at England's evaporation: the cell's wetness times England's 626 mm.
+- **Mountains** (what the core reads the flag for: no people, no new town, no farm land, the dearest ground to cross and to build on, no canal) where the relief inside the cell is over 260 m, as on the island, or the ground's mean slope is over 0.2, where the island's plough gives up, or the warmest month is under 10 °C, the tree line, where no corn ripens. Hills where the relief is over 50 m, as on the island. Height above the sea is not read. (A slope for hills, 0.05, was tried: it added a handful of cells to the relief's.) Every reader keeps to the flag; no way's cost reads slope here.
+- **Woods** where trees grow (the warmest month from 9 to 11 °C, the year not arid: none under a wetness of 0.2, all from 0.65) and more where corn does not pay (steep or poor), in place of the island's band of height.
+- **Grass**, which read height too, reads the warmest month at England's 6.5 °C a km for the island's cool uplands and bare tops, and none grows in a desert.
+
+### Numbers: eight areas again
+
+The land first (`examples/globe_land`, seeds 1 to 8), 5c1 / 5b / the island:
+
+| seed | mountains | hills | fertile cells (over 0.5) | woods (over 0.5) |
+|---|---|---|---|---|
+| 1 | 783 / 3,951 / 631 | 3,946 / 1,334 / 1,466 | 2,626 / 647 / 4,221 | 3,809 / 2,527 / 5,589 |
+| 2 | 1,437 / 3,416 / 573 | 3,224 / 1,665 / 1,673 | 1,713 / 838 / 4,164 | 3,780 / 2,802 / 5,668 |
+| 3 | 926 / 4,773 / 575 | 3,750 / 1,323 / 1,409 | 2,155 / 1,239 / 4,283 | 3,174 / 2,738 / 5,628 |
+| 4 | 784 / 4,708 / 603 | 5,167 / 3,337 / 1,543 | 2,301 / 2,211 / 4,162 | 3,478 / 4,809 / 5,656 |
+| 5 | 755 / 3,286 / 637 | 4,027 / 1,878 / 1,472 | 1,656 / 885 / 4,202 | 3,197 / 2,954 / 5,615 |
+| 6 | 1,838 / 3,145 / 610 | 2,674 / 1,693 / 1,182 | 1,818 / 1,047 / 4,368 | 4,018 / 2,997 / 5,650 |
+| 7 | 189 / 2,909 / 636 | 3,268 / 2,436 / 1,464 | 2,260 / 1,890 / 4,180 | 1,785 / 3,825 / 5,641 |
+| 8 | 1,803 / 3,950 / 606 | 2,942 / 1,221 / 1,609 | 876 / 257 / 4,128 | 2,931 / 2,371 / 5,584 |
+
+Mountains are now 3 to 35 per cent of the land (5b 47 to 76, the island 10 to 11): most on seeds 6 and 8, whose land has more than 260 m of relief inside a cell on a third of it. Hills are 51 to 75 per cent (the island 20 to 29): the planet's land is rougher inside a 2 km cell than the island's. Fertile cells are 1.0 to 4.1 times 5b's and 21 to 62 per cent of the island's. The year's corn climate on the land has its median at 0.49 to 1.18 of England's, lowest on the dry seeds 4 and 7 (a median wetness of 0.37 to 0.39), and the slope cuts the rest. The warmest month is under 10 °C on 0 to 3.4 per cent of the land.
+
+Then the sixteen runs to 2050 (`sweep --seeds 1-8 --rules game --families 6 --start settled,landfall --island globe=1 --end-year 2050 --standing`), 5c1 / 5b / the island. No run failed.
+
+The settled start:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 169k / 142k / 171k | 616k / 359k / 586k | 1,248k / 619k / 1,240k | 969k / 427k / 957k | 17 / 9 / 15 | 3.73 / 3.22 / 2.94 | 9.43 / 9.58 / 7.84 | 17.1 / 10.1 / 9.8 | 34.3 / 25.8 / 20.7 | 1,897k / 706k / 867k | 30,279 / 12,659 / 28,068 |
+| 2 | 171k / 166k / 180k | 551k / 504k / 602k | 1,128k / 1,118k / 1,239k | 896k / 881k / 947k | 13 / 7 / 22 | 3.46 / 2.98 / 3.23 | 3.70 / 7.49 / 4.28 | 10.8 / 9.8 / 10.9 | 9.9 / 19.6 / 12.4 | 1,213k / 1,040k / 902k | 33,466 / 23,652 / 43,846 |
+| 3 | 162k / 158k / 166k | 559k / 484k / 584k | 978k / 910k / 1,115k | 810k / 606k / 900k | 17 / 12 / 13 | 3.28 / 4.41 / 2.98 | 5.36 / 10.10 / 7.83 | 11.2 / 12.0 / 9.9 | 15.9 / 24.3 / 20.5 | 1,719k / 900k / 703k | 49,681 / 26,718 / 36,119 |
+| 4 | 171k / 166k / 167k | 601k / 489k / 523k | 1,153k / 878k / 978k | 900k / 729k / 810k | 18 / 11 / 16 | 3.52 / 4.28 / 3.16 | 5.82 / 12.60 / 8.92 | 10.7 / 13.0 / 9.3 | 14.4 / 29.1 / 19.8 | 1,247k / 933k / 751k | 49,752 / 29,089 / 29,491 |
+| 5 | 161k / 151k / 167k | 555k / 394k / 535k | 1,055k / 752k / 907k | 825k / 588k / 710k | 12 / 10 / 12 | 3.05 / 3.19 / 3.33 | 8.33 / 11.66 / 10.58 | 10.6 / 10.9 / 10.5 | 23.2 / 30.6 / 27.6 | 763k / 597k / 871k | 28,470 / 15,509 / 40,218 |
+| 6 | 174k / 164k / 179k | 650k / 566k / 648k | 1,263k / 1,111k / 1,260k | 1,004k / 877k / 998k | 23 / 15 / 22 | 3.29 / 3.86 / 3.18 | 5.49 / 4.25 / 4.00 | 11.3 / 12.5 / 10.7 | 16.0 / 11.1 / 10.9 | 1,651k / 1,311k / 1,037k | 45,963 / 45,214 / 46,893 |
+| 7 | 168k / 165k / 168k | 587k / 567k / 597k | 1,125k / 1,134k / 1,240k | 917k / 907k / 988k | 23 / 19 / 20 | 2.97 / 4.17 / 3.11 | 6.68 / 7.14 / 5.45 | 11.5 / 14.4 / 9.3 | 19.5 / 20.2 / 13.4 | 1,920k / 1,733k / 862k | 36,636 / 45,943 / 44,911 |
+| 8 | 156k / 103k / 173k | 444k / 218k / 557k | 757k / 247k / 1,162k | 582k / 147k / 901k | 11 / 13 / 17 | 3.02 / 3.47 / 2.84 | 10.22 / 10.58 / 6.63 | 8.7 / 14.9 / 9.9 | 25.0 / 35.5 / 18.2 | 548k / 220k / 831k | 17,823 / 6,761 / 27,972 |
+
+Landfall:
+
+| seed | people 1800 | 1900 | 2000 | 2050 | towns 2050 | real wage 1900 | 2050 | output a head 1900 | 2050 | coal 1900 | iron ore 1900 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 30k / 42k / 45k | 341k / 341k / 504k | 1,219k / 1,617k / 2,058k | 1,082k / 1,619k / 1,845k | 20 / 14 / 20 | 1.43 / 1.80 / 1.11 | 2.17 / 2.46 / 1.25 | 7.9 / 8.5 / 8.8 | 9.7 / 9.5 / 7.8 | 867k / 864k / 1,009k | 14,317 / 20,050 / 38,038 |
+| 2 | 61k / 43k / 52k | 819k / 505k / 571k | 3,988k / 2,754k / 3,073k | 2,664k / 2,088k / 2,754k | 9 / 9 / 13 | 1.07 / 1.33 / 1.22 | 0.56 / 0.48 / 1.03 | 7.6 / 7.4 / 8.4 | 4.1 / 2.5 / 6.4 | 1,864k / 1,244k / 1,025k | 62,402 / 32,967 / 37,308 |
+| 3 | 49k / 24k / 61k | 504k / 206k / 749k | 2,102k / 796k / 3,757k | 1,872k / 769k / 2,902k | 17 / 18 / 14 | 1.28 / 1.60 / 1.12 | 0.80 / 2.22 / 0.42 | 8.3 / 6.6 / 8.5 | 4.2 / 7.4 / 2.9 | 1,414k / 246k / 956k | 32,432 / 9,654 / 43,906 |
+| 4 | 43k / 29k / 59k | 425k / 256k / 598k | 1,034k / 1,133k / 2,455k | 764k / 980k / 2,224k | 20 / 20 / 16 | 1.35 / 1.86 / 1.17 | 0.68 / 1.02 / 1.27 | 5.0 / 7.6 / 9.1 | 2.1 / 3.2 / 8.1 | 1,091k / 490k / 942k | 33,088 / 16,730 / 39,062 |
+| 5 | 48k / 35k / 51k | 660k / 372k / 621k | 2,527k / 1,818k / 2,947k | 1,825k / 1,453k / 2,421k | 15 / 18 / 18 | 1.02 / 1.46 / 1.09 | 0.53 / 0.63 / 0.88 | 7.6 / 8.0 / 7.8 | 3.9 / 3.2 / 5.4 | 1,114k / 511k / 957k | 41,684 / 18,647 / 44,579 |
+| 6 | 58k / 46k / 54k | 695k / 542k / 525k | 2,862k / 3,087k / 2,208k | 2,626k / 2,455k / 2,156k | 16 / 13 / 14 | 1.30 / 1.57 / 1.29 | 1.49 / 0.65 / 1.54 | 9.6 / 8.5 / 9.5 | 9.1 / 3.0 / 9.2 | 1,989k / 1,549k / 1,097k | 39,132 / 38,395 / 37,080 |
+| 7 | 61k / 50k / 53k | 804k / 528k / 545k | 3,380k / 2,709k / 2,276k | 2,738k / 2,745k / 2,085k | 13 / 13 / 16 | 0.88 / 1.55 / 1.32 | 1.15 / 1.53 / 1.73 | 5.7 / 8.7 / 9.0 | 6.4 / 7.0 / 9.3 | 2,614k / 1,814k / 1,137k | 60,882 / 29,483 / 34,870 |
+| 8 | 47k / 17k / 64k | 401k / 104k / 729k | 1,473k / 374k / 3,587k | 1,196k / 384k / 3,115k | 13 / 16 / 14 | 1.30 / 1.67 / 1.15 | 1.86 / 3.23 / 0.97 | 8.4 / 6.4 / 8.6 | 10.0 / 10.1 / 5.5 | 590k / 98k / 1,429k | 19,793 / 2,955 / 51,316 |
+
+### What the numbers say
+
+These are rulers, not gates; what follows is the model's own answer.
+
+- **The land holds people as an island's does.** On the settled start every area holds 80 to 115 per cent of its island's people in 1900 (5b: 39 to 95). Seed 8, 5b's worst, holds 444,000 in 1900 and 582,000 in 2050, where 5b's held 218,000 and 147,000; its island holds 557,000 and 901,000. At landfall the colony in 1900 is 341,000 to 819,000 (5b: 104,000 to 542,000; the islands 504,000 to 749,000), larger than its island on four seeds of eight.
+- **Fewer fertile cells, as many people.** The globe has a fifth to three fifths of the island's fertile cells and feeds as many: its corn land is spread thinner over more ground (5,155 to 8,672 land cells against about 5,800), and a hill is not a mountain, so it is farmed. The real wage in 1900 on the settled start is within a tenth of the island's on seven seeds of eight (seed 1, with its coal, 27 per cent above).
+- **5b's lead in the wage and in output a head is mostly gone**: 5b's fewer people each had more land. Output a head in 1900 is above the island's on six seeds, about the same on seed 2 and below on seed 8.
+- **The written check** (`--standing`): the settled start meets 15 of 29 (5b 15, the island 17), landfall 13 of 25 (5b 12, the island 12), the colony's 24 15 (5b 15, the island 14). Landfall's people in 1900 average 581,000, above the colony's band of 100,000 to 500,000, as the island's own 605,000 is.
+- **The settled start's 135,000 people.** They are laid on any area whatever its land. Should they follow its yield? In principle yes, as the island's are shared among its towns by the farmland round each. But with the land read rightly every area carries them and grows, to 156,000 to 174,000 by 1800 (the islands 166,000 to 180,000), where 5b's seed 8 shrank to 103,000. So the model's answer is that the number fits every area. I would not tie it to the yield until an area is found where it does not fit; then it should scale with the area's corn land over the island's (fertility summed over the land below the mountains), not with its land.
+
+### Iron, looked at again
+
+5b found iron ore in 1900 at two thirds of the island's on the mean, and asked for a second look once the land was mended. On the settled start iron ore in 1900 now averages 36,500 a year against the island's 37,200 (17,800 to 49,800 against 28,000 to 46,900); at landfall 38,000 against 40,800. The shortfall was the land's, fewer people and so fewer works, not the scale, so `IRON_SCALE` stays at 4. Coal at the same scale now comes out higher: 1,370,000 a year in 1900 on the mean against 853,000 (548,000 to 1,920,000). Coal was not asked about here; its scale is for 5c2.
+
+### The small map, the planets kept, the line in the game
+
+- **The small map by climate.** A piece of a globe's land is coloured by its climate: each cell the colour of the biome the globe draws its Köppen class as (`globeland::biome_colour`, the globe crate's `Biome::colour`), blended between cells, shaded as before, and white where the planet has ice. The island's map is as it was. Seed 3's white spine is now drawn as what it is, a cold desert (`globe-3.png`).
+- **The planets kept.** The viewer's folder of planets keeps the four last made or played (`globeland::PLANETS_KEPT`), about 38 MB: a game's planet and three tried beside it on the start page. Every turn of a knob makes a new planet of 9.6 MB, so eight are 77 MB on a tight drive, and one pruned is made again in a minute when it is asked for. Reading a kept planet marks it played. A folder the environment names (`ISOSTATE_GLOBE_CACHE`, as the sweeps and the gate use) is never pruned, so a sweep over eight seeds keeps all eight.
+- **A line in the game.** In a game on a piece of a globe the card's name at the top left has a tooltip: "Piece of a globe", where the area lies ("19° S, 86° E"), the planet's radius, and that the edge of the map is the frontier, a new term of the glossary (`data/words.toml`).
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5c1/`: `globe-1.png` to `globe-8.png` (the eight small maps by climate, each with its planet), `start-globe-3.png` (the start page on seed 3, its spine a desert), `open-globe-8.png` (seed 8's opening view: Halsea among farms by its lakes) and `town-globe-8-1900.png` (the same in 1899, with its railway), `before/land-8-fertility.png` and `after/land-8-fertility.png` (seed 8's corn land under 5b's reading and this one's: the wet north and the plateau farmed, the dry south pale).
+
+### What looks wrong (stage 5c1)
+
+- Hills are half to three quarters of every area's land: the relief inside a 2 km cell is more than the island's everywhere, and a hill costs 1.7 times lowland to cross. It is the planet's ground as laid down at 500 m; whether its relief at that scale is the planet's or the hand-over's has not been looked at.
+- Wet tropical lowland reads at up to twice England's corn land (the Memorial model's growth at 2,500 mm and 27 °C), cut off at a fertility of 1. Leached tropical soils are not in the model: the soil is the rock's.
+- Seed 1's coal makes its output a head in 1900 nearly twice the island's.
+- The tooltip is on the card's name only, and no picture of it was taken: a picture with nobody at the window cannot hover.
+
+### For 5c2
+
+The globe the default, and the checks and the gate moved onto globe areas: the gate's areas chosen by what they cover, the golden hashes of both starts taken again on them, the written check's bands read on them. With that: the coal scale looked at, now that coal runs 1.6 times the island's; the planet's relief inside a cell looked at before hills are half the land; and the catalogue of living things reading `globeland::season`.
+
+## The globe's water in the game
+
+Tried in the game on the one ground (the water and ground's stage 1), the globe's water had four faults: round pools of sea in the land, many waterfalls, rivers stopping short of the map's edge, and rivers drawn as beads from the middle distance. Each was measured on planets 1 to 8 (the game's settings, `globe=1`) beside islands 7, 2 and 3, by two probes: `cargo run --profile work -p isostate-core --example globe_water -- 1-8` (the core's water) and the viewer's ignored test `globe_water` (newland/globe_water_tests.rs; the white water as drawn). Every change in the core is on the globe's path only: the island's path is the same to the bit.
+
+### Pools of sea
+
+- **The fault.** Pieces of the drawing's sea that reach no open water: 1, 8, 0, 2, 4, 5, 0 and 4 on planets 1 to 8, of 32, 250, 0, 4, 11, 29, 0 and 1,540 nodes; planet 8's largest 1,115 nodes (279 km²). Every node of them was the planet's own sea; none was land under the tide.
+- **The cause.** The planet's `Worn::sea` is every node at or under sea level when it is sampled up, joined to the ocean or not. A hollow of the planet's ground below sea level is kept as sea, and the drawing fills it at sea level, a round pit of salt water in the land.
+- **The mend** (`globeland::Mended`, `pockets`). The area's sea is flooded from the map's edge, corner to corner, as the drawing's is; what the flood does not reach is a closed lake at the height of the ground round it (the lowest of its dry neighbours, never under the sea), its own outlet none and its water fresh. 0 pools are left on every planet, and 1, 8, 0, 2, 4, 5, 0 and 4 lakes are made of them. Planet 8's are a pond of a node at 5.7 m, 55 m deep; one of two nodes at 2.9 m; and two big lakes, 105 km² at 0 m (134 m deep) and 279 km² at 0.1 m.
+- **The drawing.** A lake in a deep pit was drawn as a dry pit with a small pond at its bottom: the one ground put a lake's smooth shore halfway between a lake node and the dry node beside it, and with 55 m between them that was halfway up the pit's side. A lake's shore now stands where the ground between the two nodes meets the lake's level (one_ground.rs `shore_reach`), so the pit is filled to its rim. The islands' lakes move out to their rims by a few metres (`i7/lake-before.png` and `lake-after.png`).
+
+### Waterfalls
+
+- **The fault.** The viewer drew 27, 58, 36, 16, 25, 131, 3 and 101 falls on planets 1 to 8, against 4 on island 7, 4 on island 2 and 4 on island 3; 15, 27, 12, 6, 24, 31, 3 and 32 of them at a river's mouth.
+- **The causes.** Two, one in each place.
+  - In the viewer, white water was judged in the drawn heights. The drawing stretches the first metre and a half above the sea (`units`), so a river's last half metre into the sea was steep there and drawn as a fall: island 7's three falls at its mouths were drops of 0.2 to 1.1 m, island 3's four all under a metre. White water is now judged in metres (rivers.rs `drop_and_run`): 4 m or more, falling more than one in eight.
+  - In the core, a river's last point on the land stood at its node's fill while the sea's point is at 0: rivers met the sea from up to 21, 29, 1, 38, 3, 5, 2 and 4 m. The last 2 km of a river that reaches the sea are now eased down to the sea's level (`globeland::to_the_sea`, the ground cut under them): no river stands more than 2.5 m above the sea within 250 m of its mouth on any planet, and a river joining another is eased to the main's lowered level.
+- **Rapids.** A stretch falling more gently than one in three is drawn as rapids, short broken patches of white down the water, and only a steeper one as a waterfall's sheet (rivers.rs `rapids`, `sheer`). The planet's highland streams are steep: what was a white streak across a river in the middle of a slope is broken water down it.
+- **After.** White water on planets 1 to 8: 12, 31, 24, 10, 1, 101, 0 and 70, of them falls 0, 0, 1, 0, 0, 5, 0 and 6 and the rest rapids; at a mouth none but one on planet 8. Island 7 keeps 1, its 62 m fall over 161 m (39 per cent); island 2 keeps its 3 (206 to 270 m); island 3 has none. Island 7's other three were the shore's stretch, not falls. The core's steps of 4 m or more between neighbouring points are as many as before (1,279 against 1,296 on planet 1, 7,228 against 7,244 on planet 8): the planet's ground is steep, and they are its slopes, not faults of the hand-over. Steps flat for a kilometre either side, the mark of a hand-over fault, are 1, 3, 0, 0, 0, 4, 0 and 2: too few to mend where the levels are laid, and left.
+
+### Rivers to the map's edge
+
+- **The fault.** Every river that runs out across the frontier stopped 250 m short of the map's edge, and those coming in began 250 to 750 m inside it: a river leaving the map ended in a dark round pool with a mud rim.
+- **The cause.** The core's line of a river that ends on the land ends at its last node's middle, and one coming in starts at its first.
+- **The mend** (`globeland::to_the_edge`). A river whose last node lies where the planet's water leaves the map gets a last point on the map's edge, its level falling on as its last 500 m fell; one whose first node takes the planet's inflow gets a first point on the edge, its level rising as its first 500 m rose. Out and in: 14 and 8, 11 and 14, 17 and 6, 28 and 8, 9 and 10, 26 and 17, 10 and 8, 21 and 6 rivers, every one now 0 m from the edge. Their water and their far thread run to the edge with them, and beyond it is the sea's sheet, so the water reads as going on. No skirt was needed.
+
+### Banks from the middle distance
+
+The reeds along a river are drawn as clumps a few tens of metres across; from the middle distance on they were a string of pale beads either side of a narrow river. They now fade out as their band narrows to a few pixels (terrain.wesl `beds_and_banks`), and the bank there is the mud's even line (`i7/confluence-mid-before.png`, `-after.png`).
+
+### Checks
+
+`tests/globeland.rs` on the small planet: no node of sea that does not reach the open sea; every river that runs out across the frontier or comes in over it at the map's edge; no point of a river within 250 m of the sea more than 3 m above it. With the globe off nothing changes: the core's tests, both gate sweeps 0 facts differing, the golden hashes unmoved.
+
+### What is left
+
+- **The walls by Halsea.** The sea's narrow inlets by Halsea seemed to stand above the ground beside them. They are sea joined to the open sea, at its level; what reads as a wall is the inlet's steep underwater side seen through the clear sea from a low view (from above it is a band of shallows). The planet's sea floor drops tens of metres within a node of the shore. Not mended here; the second pass below lays a shelf.
+- A river carried to the edge turns at its last node straight for the nearest edge, an elbow of up to 250 m. (Mended in the second pass.)
+- A lake made of a pocket has no outlet: the planet's water that filled it goes nowhere on the map. (Mended in the second pass: it spills or stands closed.)
+- The one ground's water leans more than a metre across a triangle at 9,819 of planet 8's 128,530 (the steep mountain streams, and a few at mouths): listed by the ignored test `leaning_water`.
+
+### A second pass
+
+Three faults left by the first pass, and one in taking pictures, measured on the same planets 1 to 8. Every change in the core is again on the globe's path only (`globe=1`); with the globe off the game is the same to the bit.
+
+#### The walls in the bays
+
+- **The fault.** Garsea's bay (planet 3) and Halsea's inlets (planet 8) seen low: the sea's floor rises as a wall a node off the shore, seen through the clear shallows.
+- **Measured** (`cargo run --profile work -p isostate-core --example coast_floor -- islands 1-8` and `-- globe 1-8`): the sea's depth at nodes 1, 2, 3 and 4 off the shore, medians, nodes 500 m apart. Islands 1 to 8: 1.3–1.7, 3.6–4.5, 9.6–13.4 and 15.6–18.5 m; one node off, deeper than 5 m at 6 to 10 per cent of the coast. Planets 1 to 8: 37–69, 90–135, 120–293 and 186–495 m; one node off, deeper than 5 m at 71 to 91 per cent, deeper than 10 m at 67 to 88.
+- **The cause** is the land: the planet's sea floor, sampled from cells 2 km wide, drops tens of metres within a node of the shore where an island's shelves. The drawing makes that a wall: `units` draws the first 10 m under the sea at 60 m to the metre, so 50 m of depth half a node out is a face of some 65 degrees, and the sea is half clear over its shallows, so a low view sees the face. The drawing does what it should with a shelving floor (an island's floor one node out is drawn at 15 degrees), so it is left as it is.
+- **The mend** (`globeland::shelf`). The sea's floor by the coast is laid as the waves lay it: Dean's equilibrium profile, depth A·x^(2/3) with x the distance from the shore (A = 0.10, sand of 0.2 mm), to the depth the waves stop moving the sand (10 m), then the inner shelf at 1 in 100 until it meets the planet's floor. Within about a kilometre of a river's mouth the grain is the river's silt (A = 0.063, 0.1 mm), gentler. Where the planet's floor is already shallower it is kept. Distance from the shore is a chamfer flood through the sea, the shore half a node out from the last land node. 1 in 20 was tried first and left 33 and 68 m three and four nodes out, still a wall drawn; inner shelves run 1 in 100 to 1 in 1,000, and the islands' fall about 1 in 80.
+- **After.** Planets 1 to 8: 4.0, 9.7, 14.6–16.5 and 21.6 m at nodes 1 to 4 (34–36 m at 6, 47–49 m at 8); one node off, deeper than 5 m at 23 to 28 per cent of the coast and deeper than 10 m nowhere. Halsea's inlet seen low is a shallow bay where it was a pair of walls.
+
+#### A river's heading at the map's edge
+
+- **The fault.** A river carried to the map's edge turned at its last node straight for the nearest edge: an elbow.
+- **Measured** (`--example globe_water -- 1-8`): ends whose last kilometre turns more than the river's own bends do (and more than 10 degrees): 6, 4, 7, 9, 4, 15, 4 and 9 on planets 1 to 8, the median turn 39 to 49 degrees.
+- **The mend** (`globeland::to_the_edge`, `carry`). The river goes on along its own heading, the chord of its last (or first) 500 m. If the edge is within 3 km that way it runs straight to it; if not, it turns toward the edge no faster than its own bends turn (at least 10 degrees in 500 m), after running out straight. A line shorter than 500 m, a river born in the edge's row, runs straight out. Its level falls (or rises) on along the way as its last 500 m did, and the ground is cut under the new stretch.
+- **After.** 0 such ends on every planet; the median turn of the last kilometre 5 to 14 degrees. 9, 11, 9, 11, 8, 14, 7 and 7 rivers are too short to judge. In and out alike.
+
+#### Pocket lakes that spill or dry
+
+- **The fault.** A lake made of a pocket of the planet's sea was filled to its rim with no outlet: the water running into it went nowhere, and none was taken by the air.
+- **The mend** (`globeland::Mended`, `Pocket`). For each pocket: the water running in (the flow of every node that drains into it, m³/s); the rain and the evaporation at its middle (`globeland::season`, Thornthwaite's, over the year); and its sill, the lowest way out of its catchment, found by a priority flood from the pocket over the drawing's ground. At the sill the lake's surface takes rain and gives up evaporation. If what runs in is more than the air takes from a lake at the sill, it **spills**: its level is the sill's, its outlet is the sill's node, its water runs out down the land from there, carrying what runs in less what the air takes, and it is fresh. If not, it is **closed**: its level is where the lake's area makes the air take what runs in (never above the sill, never under its bed), it has no outlet, and it is salt.
+- **Counted.** Spilling and closed on planets 1 to 8: 1 and 0, 6 and 2, 0 and 0, 2 and 0, 4 and 0, 5 and 0, 0 and 0, 3 and 1. Planet 8's biggest pocket spills at 130.6 m, 483 km², 11.2 m³/s in and 4.1 out; its closed one stands at 235.3 m, 57 m under its sill, where 60 mm of rain falls and 928 mm would be taken from open water. One of planet 2's closed lakes would stand below the sea, and is drawn at 0.
+- A closed lake is marked salt in the area (`AreaLake::salt`); nothing in the game or the drawing reads that yet.
+
+#### Pictures from high ground
+
+A view asked for by place (`--view`) already stood on the ground's height; on high ground the camera, 1.8 to 2.5 cells back at 30 or 40 degrees, was inside the hill behind it. The view now looks down more steeply, 2 degrees at a time, until the line from the camera to the place clears the ground by 0.05 of a cell, and says so. Planet 8's fall at (76.93, 40.95) is seen at 45 to 79 degrees from its four sides.
+
+#### Checks
+
+`tests/globeland.rs` on the small planet: no river's last kilometre at the map's edge turns more than its own bends do (or 10 degrees); every pocket either spills (level at the sill, its outflow running away without coming back, every node of the lake draining to the outlet) or stands closed (no outlet, salt, the air taking what runs in or the lake at its sill); and a planet with two pits dug in it, one under its wettest river and one in a desert, has one that spills and one that stays closed. With the globe off nothing changes: the core's tests, both gate sweeps 0 facts differing, the golden hashes unmoved.
+
+#### What is left
+
+- **Lakes' floors.** A pocket lake's floor is the planet's coarse floor still: from a low view it has the bays' old walls under its water. The shelf could be laid in lakes too, from their own shores.
+- **Where a river meets the sea.** A blue slab where Garsea's river comes into its bay, and where a river comes into Halsea's inlet: the river's water and the sea's meet at a step.
+- The shelved sea reads paler far out, and the shallow bays are blotched with foam over their whole width.
+- A closed lake is drawn, and used, as a fresh one.
+- A steep stream on a fall's slope is drawn as a doubled line.
+
+## Stage 5c2: the globe the default
+
+Built on 4 and 5 December 2026 on the globe's water in the game, with its second pass and main's births' rule of 4 December merged in, and held: it lands when the designer has played on the globe and said yes to the move. docs/rules/land.md, "Stage 5c2", gives the rules as they stand; this section says what was decided, what the gate's areas are and what was found. The land's leftovers were measured before those two merges; every other number below is of the tree with both in it.
+
+### What moved
+
+- **A piece of a globe is the land as it comes.** `land.globe` is on in the game's rules (`GlobeParams::game()`), the planet is the seed, and the map is 84 cells across and 120 down. A new game, a run and a sweep that say nothing of the land are on the planet of their number.
+- **The island maker is switched off, not cut.** `--island globe=0` plays it from either command line, on its own map of 120 by 84 (`params::island_params()`), and the start page's World row has it as its second chip, "Island", beside "Piece of a globe", which is first and chosen. The old island (`--old-land`) is `params::old_land`: the land off and the island's map with it, since the map's size is a number of the rules and switching the land off alone would have left an old island 84 by 120.
+- **The settings say only what is not as the land comes**: nothing on the globe, `globe=0` for the island maker. A name both lands have (`rain`, `coal`, `wander`) is the globe's knob unless the same words say `globe=0`.
+- **Saved games are layout 4.** An older save on the new land that does not say `globe` was made on the island maker's island, and is played again there. A save on the globe made before this stage loads and says its land has moved (the hills, the coal and the corn land below).
+- **The wait is said.** `run` and `sweep` say on standard error which planets have still to be made and in which folder, and the viewer's terminal says it of a new game. The start page shows the wait as stage 5b left it, with the era being made. Two programs never make one planet at once: a lock in the folder gives each its turn, so the core's eighty test programs, run side by side, make each planet once.
+
+### The land's leftovers
+
+5c1 left four questions. Each was measured alone on planets 1 to 8, both starts to 2050.
+
+- **Hills are read from slope.** A cell is hills where its ground's mean slope is over 0.05 (`HILL_SLOPE`), and the island's 50 m of relief inside a cell is no longer read on the globe. The planet's ground is steep, and the hand-over is faithful to it: 53 to 71 per cent of an area's land slopes more than 1 in 20, against 29 per cent of an island's. But 50 m of relief across a 2 km cell is a tilt of 1 in 40, a plateau's flank and no hill. What a hill costs says where the line is: a carter pays 1.7 times lowland, and a team that draws a fifteenth of its load on the level pays that on a gradient of 1 in 21; the plough has lost a twentieth of its ground at 1 in 20. Hills are now 32 to 57 per cent of the land (they were 51 to 75; the islands have 20 to 29).
+- **Coal's scale is 2, not 4.** Coal ran 1.6 times the islands' for two reasons multiplied: 1.27 times as many coal cells, which is the land's, and a field 1.47 times as rich on them, which was the scale's (at 4 a quarter to a third of the coal cells stood at the field's most, against none to 8 per cent on an island). At 2 the planet's cells are graded as an island's are. Coal in 1900 on the settled start is then 1.08 times the islands' on the mean, 0.4 to 1.7 times by area. The scale was chosen by the field's shape, not by the output. Iron's stays at 4, as 5c1 left it after looking at its output; its field was not set beside the island's by shape.
+- **No year is better for corn than England's.** Wet tropical lowland read at up to twice England's corn land, cut off only after slope and soil had been multiplied in, so the surplus growth paid for steep and poor ground. The cap now sits on the climate itself (`CORN_BEST` = 1). The reason is what farming before 1900 got from such land: the growth stands in the forest and not in the soil, grain keeps badly in wet heat, and where the tropics fed more people than England it was on ground a river waters, which the flood plain's silt already counts. A rule for leached soils was not written.
+- **The settled start's people do not follow the corn land.** It was tried (135,000 times the area's corn land over the islands'), and it mended nothing: with 135,000 on every area the first fifty years are an island's on all eight, the poorest included, so no area starts crowded. What the rule did was make a smaller country that stayed smaller and was sometimes poorer, because growth here leans on the size of the market: planet 2 had 321,000 people and a real wage of 1.95 in 1900, against 578,000 and 3.21 with 135,000 at the start. It was left out. `globeland::corn_land` stays as a ruler for the probe.
+
+Together the three that were kept leave a piece of a globe poorer corn land than an island by about a third on the mean, and that is the land's honest difference: these areas are a third to two thirds dry and steep.
+
+### The gate's eight areas
+
+The gate ran islands 1 to 8, which are alike. Eight areas of a globe can be chosen to differ, so that a change is tried on unlike lands. Planets 1 to 40 were looked at as they come (`examples/globe_areas` prints what each area covers), and three knobs.
+
+- Every area as it comes lies at 19 to 31 degrees of latitude, so each has tropical, dry and temperate land together (Köppen's A 10 to 39 per cent of the land, B 19 to 67, C 13 to 41) and they differ in which leads, and in D (none to 25 per cent) and E (none to 11).
+- No planet as it comes has an ice sheet on its area. Five degrees colder, the picker moves the area to the equator; at a radius of 250 km there is still none; at 220 km planet 12 has ice on 0.27 per cent of its land. So one of the eight is made with a knob, which also takes a knob through the gate.
+- Nine planets of 39 have fewer than 40 coal cells and six have more than 600. Corn land runs from 0.34 to 1.01 of the islands' mean.
+
+The eight are `globeland::GATE_AREAS`, and `sweep --seeds gate` runs them:
+
+| planet | what it is for | where | land % | coast cells | A | B | C | D | E | greatest river in, m³/s | mountains % | hills % | corn land over the islands' | coal cells | ore cells | highest, m | lakes, km² |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 6 | temperate and wet, a great river coming in | 23° N 14° W | 52 | 617 | 33 | 22 | 41 | 0 | 3 | 117 | 35 | 44 | 0.50 | 693 | 253 | 4,059 | 23 |
+| 7 | dry, with coal and ore | 19° S 3° E | 61 | 299 | 14 | 67 | 16 | 3 | 0 | 74 | 3 | 32 | 0.79 | 730 | 605 | 1,080 | 1,366 |
+| 22 | tropical | 21° N 121° W | 62 | 467 | 33 | 43 | 24 | 1 | 0 | 69 | 18 | 42 | 0.74 | 75 | 378 | 1,717 | 73 |
+| 11 | cold winters, rich ground | 27° S 158° E | 75 | 345 | 27 | 32 | 24 | 16 | 0 | 48 | 11 | 40 | 0.89 | 283 | 101 | 2,973 | 852 |
+| 12, `radius=220` | ice in sight, the longest coast | 20° N 103° W | 56 | 827 | 27 | 37 | 22 | 10 | 4 | 10 | 37 | 53 | 0.42 | 428 | 178 | 4,498 | 241 |
+| 21 | a long coast, rivers coming in, rich ground | 25° S 33° E | 66 | 818 | 17 | 61 | 19 | 2 | 0 | 91 | 13 | 47 | 0.98 | 71 | 338 | 1,829 | 13 |
+| 13 | mostly inland, the most coal | 23° S 66° E | 85 | 199 | 16 | 58 | 18 | 9 | 0 | 9 | 8 | 47 | 0.96 | 1,409 | 361 | 1,890 | 47 |
+| 23 | poor ground, high and bare, next to no coal | 21° S 85° W | 54 | 510 | 26 | 37 | 26 | 0 | 11 | 1 | 46 | 43 | 0.34 | 8 | 58 | 4,858 | 5 |
+
+Planet 31 has more cold land than 11 (D 25 per cent) but two coal cells and seven of ore; with 23 it would have made two areas of eight that never industrialise, and the gate would have tried the years after 1900 on six. Planet 34 is more tropical than 22 (A 39 per cent) but low and full of coal, as 7 is.
+
+The water's second pass moved one of the eight much. A pocket of the planet's sea now fills to its sill, and planet 11's fills a branching valley: a lake of 720 km² where there was a pond. Its hills went from 49 per cent of the land to 40 and its corn land from 1.00 of the islands' to 0.89, the valley floors being the best of it. Planet 7's great lake, 1,346 km², was there before. So the eight also cover a land with a great lake, twice.
+
+Played, both starts to 2050, no run failing:
+
+| | 6 | 7 | 22 | 11 | 12 | 21 | 13 | 23 |
+|---|---|---|---|---|---|---|---|---|
+| people in 1900, settled | 498,000 | 491,000 | 438,000 | 481,000 | 346,000 | 340,000 | 449,000 | 193,000 |
+| people in 2050, settled | 692,000 | 736,000 | 681,000 | 675,000 | 458,000 | 275,000 | 664,000 | 108,000 |
+| real wage in 1900 over 1750 | 5.2 | 6.5 | 4.7 | 5.6 | 4.5 | 4.5 | 6.0 | 2.0 |
+| first railway | 1816 | 1816 | 1838 | 1817 | 1845 | 1894 | 1833 | 1913 |
+| railway in 1900, km | 1,654 | 1,904 | 1,437 | 2,203 | 1,394 | 659 | 2,186 | none |
+| share of hands on the land, 1900 | 0.27 | 0.25 | 0.28 | 0.25 | 0.30 | 0.26 | 0.26 | 0.47 |
+| the electric drive found | 1932 | 1914 | 1914 | 1915 | 1921 | 1945 | 1922 | 2027 |
+| the lorry found | 1948 | 1937 | 1958 | 1955 | 1953 | never | 1957 | never |
+| people in 1900, landfall | 346,000 | 366,000 | 356,000 | 471,000 | 311,000 | 460,000 | 449,000 | 112,000 |
+
+The gate reads its planets from a folder of its own that is never pruned, and so do the core's tests; only the viewer's folder is kept to four. A run on a piece of a globe reads its kept planet in well under a second, and the gate's four sweeps cost what they cost on the islands (224 seconds for the eight areas and 227 for the eight islands, each set run with nothing beside it; the machine was shared with other work that night, and a sweep that met it took three times as long).
+
+**One thing the move weakens.** The standing check asks that the mean of the eight lie inside the reference's least to greatest across its eight. The islands are alike (people in 1900 from 448,000 to 553,000) and these areas are chosen to differ (193,000 to 498,000), so once the reference is a sweep of these areas its band is three times as wide, and a rule that moved every area by a tenth would pass. The comparison's count of facts differing and the golden hashes still bite. The better ruler on unlike areas is area by area, each area's fact against the same area's in the reference; it was made the day after ("The checks, mended", below).
+
+### The checks
+
+- **The core's tests are on the globe.** A test that plays "island 7" now plays planet 7's piece. Where a test holds a history it was set again on a planet and its numbers read there: the towns grow by 15 per cent in fifty years on planet 7 where island 7's grew by 40, it founds four towns where the island founded five, digs three canals for five. Tests of the island maker itself say `globe=0` (the land's own tests, the island's settings, the small atlases). The tests of the port's old island call `params::old_land`.
+- **Five cases are held back on the island maker's island**, each because the case is one history's coincidence: landfall's first pits that raise more than they can pay, the town a lorries' bill puts below nothing, Engel's curve moving the works' hands by a point, two workings of fifty hands in island 3's third year, and the first trunk road's bill. The last three were first set on planets, and the merge of the water's second pass, which moved every planet's history, broke them again. With them it took the share of the canals' cells that are busy in their best year below what a test asked (two thirds on planet 7 now, for four fifths), found two built courses that trim their own formation when graded again, and showed that the books' test in single precision was too tight for a town given its stock in the year it is founded. The merge of main's births' rule then moved four more bounds a little on planets, each read again there: a town's wage in its first two years (4.05 times the middle town's on planet 4, where three was the bound), iron's output steadied by a fifth where a tenth is asked now, care's hands paid 0.46 of what it sells for and not half, and the chronicle's news eleven items more than without it and not ten. A test that holds one history's coincidence will break with every mend of the planet's land or water, and with every rule that moves the game. The island maker's land no longer changes, so a rule's own mechanism is better held there, and the land as it comes by the golden hashes and the gate's sweeps.
+- **The tests take no longer.** `python crates/isostate-core/run_tests.py` ran in 308 seconds on the final tree with the planets kept (82 programs, 567 tests passed, 13 ignored), 381 before births' rule was merged, where the water's second pass took 513 the same night and stage 5c1 401; the same run met with other work on the machine took 697. The run is as long as its longest test, the switches thrown one by one in a running game, which is not the land's. The first run on a machine makes the eleven planets the tests play on, one after another, and took 1,305 seconds.
+- **The golden hashes of both starts were taken on planet 7**, on the merge of both. The island maker's island 7 keeps its own in `golden_island.txt` and `golden_island_landfall.txt`, with two tests that run when asked for by name.
+- **Off is still that day's game.** With `--island globe=0` the gate's two sweeps find no fact of 1,282 and none of 1,269 differing from main's, and the island maker's twelve hashes of the economy, the books and the news are main's: measured before the merges, and again after each (after births' rule, none of 1,279 and none of 1,271). The run file's two hashes moved because its header now says `"island": {"globe": false}`; the 189 MB of arrays under the header are the same to the byte.
+
+### The checks, mended (5 December 2026)
+
+Three things the move left weak were mended before the landing, in one piece.
+
+- **The standing check reads area by area.** Where the reference is a sweep of the same areas (every run now says its land in `facts.json`), each area's fact is set against the same area's, as a share of it, and the mean of the eight moves, the areas' shared move, is held to a tolerance written down for each fact from the island maker's islands' own half-spread over their mean (4.9 per cent for the people of 1800, 10.9 for 1900's, 19 years for the first railway). That is as strict on the areas as the mean inside the least to greatest was on the islands, and it is the same measure. Tried on real sweeps: the eight areas against themselves pass; every area's people a tenth up or down fails; four nudges that alter nothing pass 48 of 48; births' rule, which the old reading passed 12 of 12 on the areas, is caught on the people of 1850 and 1900 and the townsfolk's share; the water's second pass, a mend of the land, passes. The old reading is printed beside every fact, and is the one used, and said to be, where the reference is of other seeds, as it is at this stage's own landing. An area with next to nothing of a fact (planet 23's railway) is measured against a quarter of the areas' mean. [standing.md](../rules/standing.md), "The twelve, area by area", has the tolerances, why the shared move and not a count of areas, and what worries me (planet 21's railway of 1894 is one history from being none in 1900).
+- **A rule's mechanism is tested on the island maker's island again, and a guard on the land as it comes.** The histories set on planets a day earlier (the towns' growth, the chronicle's foundings and stories, the canals dug and their busy cells, the woods' lead, the grader's courses, the ground's three cases, iron's swing, care's pay) are back on the island maker's frozen island with main's own numbers, so a mend of the globe no longer moves them. What stays on a piece of a globe holds on any land and reads no count from one history: money conserved, the books balancing, a price within its year's bounds, no wage running away, a switch that moves nothing when off, a save that comes back the same; and the golden hashes and the gate's sweeps hold the land as it comes. The rule is in the rules' README, "Where a test is played". The core's whole test set takes no longer for it: 306 seconds with the planets kept (82 programs, 569 tests passed) against 346 for the tree before, minutes apart on the same machine; the run is still as long as its longest test, the switches thrown one by one.
+- **The planets' lock is one a planet**, a `.making` file beside the planet's own, so a first run makes its planets side by side and two programs still never make the same one at once. The core's tests with an empty folder, ten planets to make, ran in 796 seconds where one after another took 1,305: less than the four minutes hoped for, since a planet's making already uses every thread and planets made side by side share the machine (about eighty seconds a planet either way).
+
+With the land off (`--island globe=0`) the gate's two sweeps still find no fact differing from main's (0 of 1,279 and 0 of 1,271), and the gate's eight areas none from this stage's own sweeps of them (0 of 1,266 and 0 of 1,268); no golden file moved. Main's stage 4b of the ground (the builder's search carries the level) was merged the same night, and all four golden files were taken again on the merge: 1750 to 1900 held on both lands and both starts, 1901 to 2050 moved, the island maker's economy, books and news are main's (twelve hashes of twelve), and the four sweeps found none differing again, the island maker's against main's new references. The picture is `.claude/night/shots/go/globe-5c2-checks/the-twelve-area-by-area.png`.
+
+### The written check on the eight
+
+Bands from history are rulers here, not gates. The eight areas meet 14 of the written check's 29 where the eight islands meet 15, and the colony's check 15 of 24 where the islands meet 13. Of the old twelve, five means lie outside the islands' spread: people in 1800, 1850 and 1900, the townsfolk's share and the railway's length in 1900. Each is the land's difference, and most of it is three areas:
+
+- **Fewer people.** 405,000 in 1900 on the mean against the islands' 483,000. Five areas hold 438,000 to 498,000, about the islands' range; the three with poor ground or little coal hold 193,000 to 346,000.
+- **Planet 23 does not industrialise.** With eight coal cells and a third of an island's corn land its first railway comes in 1913 and the electric drive in 2027; nearly half its hands are still on the land in 1900, and it has 108,000 people in 2050 where it had 193,000 in 1900.
+- **Planet 21 has rich ground and little coal**, and shrinks after 1900: 340,000 people then and 275,000 in 2050, its first railway in 1894, no lorry. The lorry wants oil made on the island, and 21 makes next to none and 23 none.
+- **The first railway** comes in 1846 on the mean, for a band of 1820 to 1835 that the islands miss too (1839); without planets 21 and 23 it is 1828.
+- **Two bands are missed that the islands meet**: grain's price between towns before 1900 (0.163 for 0.150 or less: the areas are longer, and a third to a half hills) and the hands on the land in 1850 (0.368 for 0.220 to 0.350).
+- **Two are met that the islands miss**: no year of hunger from 1770 to 1900, and the railway's length a thousand people in 1900.
+- The years after 1900 miss the same bands on the islands as on the areas (a town's wage over the year before, grain's price between towns, a town's prices over its city's): those are the game's, and not the globe's. No area has a year of hunger after 1900. People in 2050 are 1.25 times 1900's for a band of 1.5 to 2.3; only planet 7 is inside it.
+
+### Pictures
+
+In `.claude/night/shots/go/globe-5c2/`: `start-page.png` (the start page with the island's settings open: "Piece of a globe" chosen, its knobs, planet 7's small map and its planet) and `start-page-island.png` (the same with "Island" chosen, and the line it writes, `--island globe=0`); `globe-6.png`, `-7`, `-22`, `-11`, `-12`, `-21`, `-13` and `-23` (the small maps of the gate's eight, each with its planet and the area outlined; the viewer's ignored test `globe_maps` writes them); `area-<planet>-1750.png` and `area-<planet>-1900.png` for each of the eight (the opening view at the start and in 1900: Cranness on its great river, Melgate, Sunbrook, Carbourne by its lakes, Cragmouth on its bays, Elmford, Etherpit, Sunwater among its hills with no railway); `family-7-open.png` (the family's card at the opening on planet 7); and `standard/` (the gate's twelve standard pictures on planet 7: `island-1900.png` is the whole piece, with its great lake).
+
+### What looks wrong (stage 5c2)
+
+- **The ground does not show the climate.** Planet 7 is two thirds dry and its fields and woods are drawn as England's (`area-7-1750.png`, `standard/island-1900.png`). The small map colours a cell by its climate; the ground, the crops and the trees do not.
+- **The words still say "island"** of a piece of a globe: "Island 12" at the head of the window, "making island 7" in the terminal, "Island settings" on the start page. They are the language pass's to choose.
+- **Pale streaks lie over the sea from the map's edge** in the whole-piece view (`standard/island-1900.png`, at the left and right edges): long thin level bands running out from where the land meets the frontier.
+- **Roads cross bays on long bridges in 1750** (`area-12-1750.png`, three at Cragmouth), and by 1900 the railway crosses the same water.
+- **Cranness's great river is pinched to a neck** at the town's bridge and swells again below it (`area-6-1750.png`).
+- **Pale blank lots stand by the towns in 1900** (`area-7-1900.png`, `standard/town-1900.png`: grey rectangles south of Melgate with nothing on them).
+- **A bare grey hilltop with a ring drawn on it, and pale zigzag lines in the hills** at Sunwater (`area-23-1750.png`).
+- **Planet 23's small map has a white top** (`globe-23.png`): the polar climate is drawn white, where the probe counts no ice sheet. It reads as ice.
+- **A course found again on its own levels trims its formation** on a planet's steep ground: 2 of 391 built courses on planet 5, 691 m³ of 76,000 and 440 of 2.9 million (`tests/courses.rs` prints it on planet 5 and holds that none does on the island maker's island). The grader's fault, small.
+- **Engel's curve does little on a piece of a globe**: it moves the works' hands by a third of a point on planets 7 and 4, and the budget by less than a tenth of a point on planet 3, where the island maker's island 3 moves both by more than a point.
+- **A young town's wage runs to four times the middle town's** on planet 4 (Fairborough, founded in 1757, in February 1759). On the island maker's island 4 no town passes three. `tests/people.rs` allows five in a town's first two years.
+- **Two areas of eight shrink after 1900** (planets 21 and 23, above). That may be what the model honestly says of a land without coal or oil; nothing was changed to move it.
+
+### What is left
+
+- **The landing waits** for the designer's yes after she has played on the globe. At the gate the landing wants `REANCHOR` only if main has moved the game since, and `MOVED_STANDING` for the five means above and the three that lie nearest the edge of their bands (the real wage in 1900 over 1750, the first railway's year, the towns in 1900), since the reference is still the islands'.
+- **The standing check's landfall tolerances** want a look before the colony's twelve are ever required at the gate: the islands' colonies were alike in ways the areas are not (the first railway within three years on all eight).
+- **A young town's wage** is the one bound still read from a planet's history (five times the middle town's in a town's first two years, on planet 4); it will want a look at each mend of the globe.
+- **The catalogue of living things reading `globeland::season`**, left from 5c1.
+- **Iron's scale by the field's shape**, as coal's was set.
+- **The ground, the crops and the trees by climate.**
+- **A rule for leached tropical soils**, if the cap on the climate proves too blunt.
+- **The README's pictures** are still of the island maker's island 7.

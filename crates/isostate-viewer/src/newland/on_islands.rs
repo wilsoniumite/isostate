@@ -29,7 +29,20 @@ impl Island {
 
     /// The ground's own height at a spot, lake beds and all.
     fn bare(&self, x: f32, z: f32) -> f32 {
-        world::grid_at(&self.g.hgt, self.g.gw, self.g.gh, x, z)
+        // (on the one ground, newland/one_ground.rs, the ground drawn is its mesh, not the grid's)
+        match &self.g.one {
+            Some(one) => one.height(x, z),
+            None => world::grid_at(&self.g.hgt, self.g.gw, self.g.gh, x, z),
+        }
+    }
+
+    /// Whether a spot lies in a lake: under a lake's sheet, or on the one ground in a lake's water
+    /// as it draws it.
+    fn in_lake(&self, x: f32, z: f32) -> bool {
+        match &self.g.one {
+            Some(one) => one.lake_top(x, z).is_some(),
+            None => self.g.laid.as_ref().is_some_and(|laid| laid.in_lake(self.bare(x, z), x, z)),
+        }
     }
 }
 
@@ -48,9 +61,9 @@ pub(crate) fn bare_run(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Ve
     crate::replay::made_up(seed, w, h, terrain, elev, river, down, towns, land)
 }
 
-fn make(seed: u64) -> Island {
+pub(super) fn make(seed: u64) -> Island {
     let (w, h) = (120usize, 84usize);
-    let world = isostate_core::landcells::generate_land(seed, w, h, 6, &isostate_core::landform::LandParams::game());
+    let world = isostate_core::landcells::generate_land(seed, w, h, 6, &isostate_core::landform::LandParams::island());
     let lf = world.landform.as_deref().expect("the generator keeps its land");
     let n = w * h;
     let mut r = bare_run(
@@ -209,8 +222,14 @@ fn every_river_point_s_ground_is_at_or_under_its_water() {
             for i in 0..rv.pts.len() {
                 let p = rv.pts[i];
                 let ground = isl.bare(p.x, p.y);
-                // the bed is 0.003 under nothing: the water is drawn 0.009 above the level
-                assert!(ground <= rv.level[i] + 0.0031, "island {}: river {ri} at {:.2},{:.2}: the ground stands at {ground}, the water's level is {}", isl.seed, p.x, p.y, rv.level[i]);
+                // the bed is 0.003 under nothing: the water is drawn 0.009 above the level; on the
+                // one ground, where a river's water joins another's of a different level, the water
+                // drawn there stands between the two, and the ground is under that
+                let level = match isl.g.one.as_ref().and_then(|one| one.water(p.x, p.y)) {
+                    Some((drawn, _)) => rv.level[i].max(drawn),
+                    None => rv.level[i],
+                };
+                assert!(ground <= level + 0.0031, "island {}: river {ri} at {:.2},{:.2}: the ground stands at {ground}, the water's level is {level}", isl.seed, p.x, p.y);
                 // and under the banks' edge too, as near as the mesh's squares go
                 if i > 0 {
                     assert!(rv.level[i] <= rv.level[i - 1], "island {}: river {ri} rises downstream at point {i}", isl.seed);
@@ -308,7 +327,7 @@ fn a_lake_is_water_to_whoever_asks() {
             let p = l.node_xy(n);
             // the ground itself is the lake's bed, under its sheet; to whoever asks it is water
             assert!(isl.bare(p.x, p.y) < laid.surface[l.lake[n] as usize - 1], "island {}: the bed at {p} stands above its lake's sheet", isl.seed);
-            assert!(laid.in_lake(isl.bare(p.x, p.y), p.x, p.y));
+            assert!(isl.in_lake(p.x, p.y));
             assert!(world::height_at(g, p.x, p.y) < -0.004, "island {}: the lake at {p} is {} high to whoever asks", isl.seed, world::height_at(g, p.x, p.y));
             assert!(world::water_dist(g, p.x, p.y) < 0.0, "island {}: the lake at {p} is {} from the water", isl.seed, world::water_dist(g, p.x, p.y));
             nodes += 1;
@@ -322,7 +341,7 @@ fn a_lake_is_water_to_whoever_asks() {
                 continue;
             }
             let spots = [(0.0, 0.0), (-0.08, -0.08), (0.08, -0.08), (0.08, 0.08), (-0.08, 0.08)];
-            if spots.iter().all(|&(dx, dy)| laid.in_lake(isl.bare(p.x + dx, p.y + dy), p.x + dx, p.y + dy)) {
+            if spots.iter().all(|&(dx, dy)| isl.in_lake(p.x + dx, p.y + dy)) {
                 drowned += 1;
                 assert_eq!(g.land.area[i], 0.0, "island {}: the parcel at {p} lies in a lake and has {} of dry land", isl.seed, g.land.area[i]);
             }
@@ -347,7 +366,7 @@ fn no_scenery_slot_lies_in_a_lake_or_on_the_tide() {
             assert!(!list.is_empty(), "island {} has no {what} slots", isl.seed);
             for s in list.iter() {
                 let h = isl.bare(s.x, s.z);
-                assert!(!laid.in_lake(h, s.x, s.z), "island {}: a {what} slot at {:.2},{:.2} lies in a lake", isl.seed, s.x, s.z);
+                assert!(!isl.in_lake(s.x, s.z), "island {}: a {what} slot at {:.2},{:.2} lies in a lake", isl.seed, s.x, s.z);
                 assert!(h >= 0.05, "island {}: a {what} slot at {:.2},{:.2} stands at {h}, under the line nothing is built or grown below", isl.seed, s.x, s.z);
                 by_a_lake += (laid.lake_dist_at(s.x, s.z) < 0.25) as usize;
                 let c = (s.z as usize).min(isl.r.h - 1) * isl.r.w + (s.x as usize).min(isl.r.w - 1);
@@ -391,7 +410,6 @@ fn the_dry_shore_of_a_cell_of_water_takes_the_land_s_classes() {
         // and no lake's shore is the sea's beach: a parcel all under a lake's sheet where it was
         // looked at, and with its ground above the beach there, is given a land cell too, since
         // its shore may come up through the sheet between the spots
-        let laid = g.laid.as_ref().unwrap();
         let spots = [(0.0, 0.0), (-0.08, -0.08), (0.08, -0.08), (0.08, 0.08), (-0.08, 0.08)];
         let mut beach = 0;
         for i in (0..g.land.at.len()).filter(|&i| land.class[i] == SEA) {
@@ -399,7 +417,7 @@ fn the_dry_shore_of_a_cell_of_water_takes_the_land_s_classes() {
             beach += spots.iter().any(|&(dx, dy)| {
                 let (x, y) = (p.x + dx, p.y + dy);
                 let b = isl.bare(x, y);
-                b > 0.02 && laid.in_lake(b, x, y)
+                b > 0.02 && isl.in_lake(x, y)
             }) as usize;
         }
         assert_eq!(beach, 0, "island {}: {beach} parcels under a lake, with ground above the beach in them, are painted as the sea's", isl.seed);

@@ -46,8 +46,13 @@ use crate::state::{Event, State};
 /// of them and reads as a game saved at a year's turn. Layout 3 (19 November
 /// 2026, when the game's rules took the new land) writes in every save which
 /// land the game is on (`Save::land`); a file in layout 1 or 2 without the
-/// line was made on the port's island and is played there again.
-pub const FORMAT: u32 = 3;
+/// line was made on the port's island and is played there again. Layout 4
+/// (stage 5c2, when the game's land became a piece of a globe) changes no
+/// line: a save in it on the island maker's land says `"globe": false` among
+/// its island's settings, and one that says nothing there is on a piece of a
+/// globe; a file in layout 3 that says nothing there was made on the island
+/// maker's land and is played there again (`Save::island_as_made`).
+pub const FORMAT: u32 = 4;
 
 /// The player's family is always the first.
 pub const PLAYER: usize = 0;
@@ -374,7 +379,7 @@ impl Game {
     /// does not say its land is played again.
     pub fn on_old_land(rules: Rules, seed: u64, families: usize, started: u64) -> Game {
         let mut P = params(rules, seed, families);
-        P.land = crate::landform::LandParams::default();
+        crate::params::old_land(&mut P);
         Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() }
     }
 
@@ -398,7 +403,9 @@ impl Game {
     /// the year `to` (as `under_to`). The viewer's `--landfall`.
     pub fn landfall_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64, land: bool) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        P.land = if land { crate::landform::LandParams::game() } else { crate::landform::LandParams::default() };
+        if !land {
+            crate::params::old_land(&mut P);
+        }
         crate::landfall::landfall(&mut P);
         Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
@@ -423,7 +430,9 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub fn begin_with(rules: Rules, seed: u64, families: usize, started: u64, to: i64, land: bool, landfall: bool, switches: Switches, island: &crate::island::Island) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        P.land = if land { crate::landform::LandParams::game() } else { crate::landform::LandParams::default() };
+        if !land {
+            crate::params::old_land(&mut P);
+        }
         if landfall {
             crate::landfall::landfall(&mut P);
         }
@@ -448,7 +457,7 @@ impl Game {
     /// `on_old_land`, played to the year `to` (as `under_to`).
     pub fn on_old_land_to(rules: Rules, seed: u64, families: usize, started: u64, to: i64) -> Result<Game, String> {
         let mut P = params_to(rules, seed, families, to)?;
-        P.land = crate::landform::LandParams::default();
+        crate::params::old_land(&mut P);
         Ok(Game { sim: sim::start(&P, rules.content()), rules, orders: Vec::new(), started, month: 0, waiting: Vec::new(), outcomes: Vec::new(), begun: Switches::default() })
     }
 
@@ -741,6 +750,19 @@ impl Save {
         out
     }
 
+    /// The island's settings the game was made with, as today's rules must be
+    /// told them. A save on the new land written before the game's land was a
+    /// piece of a globe (layout 3 or earlier) that does not say `globe` was
+    /// made on the island maker's land, which was the land as it came; today
+    /// that is `globe=0`.
+    pub fn island_as_made(&self) -> crate::island::Island {
+        let mut island = self.island.clone();
+        if self.format < 4 && self.land && island.globe.is_none() {
+            island.globe = Some(false);
+        }
+        island
+    }
+
     pub fn from_text(text: &str) -> Result<Save, String> {
         // the layout is asked for first, so a later one is refused by name and not by a missing field
         let value: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("not a saved game: {e}"))?;
@@ -847,7 +869,7 @@ pub fn load(save: &Save, mut each_year: impl FnMut(&Sim)) -> Result<Loaded, Stri
     // and from the start it says, with the start's switches as it began
     let switches = Switches { settlers: save.settlers, ideas_by_sea: save.ideas_by_sea };
     // and on the island its settings made (island.rs)
-    let mut game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.land, save.landfall, switches, &save.island)?;
+    let mut game = Game::begin_with(save.played_under(), save.seed, save.families, save.started, to, save.land, save.landfall, switches, &save.island_as_made())?;
     let mut refused = Vec::new();
     let mut next = 0;
     // where the save had got to: a year's turn, or some months into the year after it

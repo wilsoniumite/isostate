@@ -364,6 +364,31 @@ pub fn plugin(app: &mut App) {
         Update,
         (button_colours, row_colours, (hotkeys, help_buttons).chain(), (tab_clicks, close_panel, town_rows).chain(), speed_clicks, news_filter_click, news_more_click, markets_clicks, timeline_drag, active_styles, speed_words, topbar_text, month_bar, tabs_fit, panel_visibility, panel_rebuild, wheel_lists, scroll_thumbs, (timeline_knob, timeline_hover).chain(), timeline_ticks).chain(),
     );
+    app.add_systems(Update, globe_place_tip);
+}
+
+/// On a piece of a globe, the card's name carries a tooltip saying where the
+/// area lies and that its edge is the frontier (docs/rules/land.md, "Stage
+/// 5c1"). Put on once the world is built, which a live game does off the
+/// main thread; nothing is asked of the simulation.
+fn globe_place_tip(mut commands: Commands, names: Query<Entity, (With<FamilyNameText>, Without<crate::tips::Tip>)>, mut done: Local<bool>) {
+    if *done {
+        return;
+    }
+    let Some(p) = isostate_core::globeland::place() else { return };
+    for e in &names {
+        commands.entity(e).insert(globe_tip(&p));
+        *done = true;
+    }
+}
+
+/// The tooltip of where a piece of a globe lies.
+pub fn globe_tip(p: &isostate_core::globeland::Place) -> crate::tips::Tip {
+    let g = crate::words::glossary();
+    let (ns, ew) = (if p.lat_deg < 0.0 { "S" } else { "N" }, if p.lon_deg < 0.0 { "W" } else { "E" });
+    let at = format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}", p.lat_deg.abs(), p.lon_deg.abs());
+    let says = format!("A piece of a planet of {} km radius. The edge of the map is the frontier.", p.radius_km.round());
+    crate::tips::Tip::new("Piece of a globe", crate::tips::TipBody { term: "Piece of a globe".to_string(), value: Some(at), says: g.pieces(&says, None), ..default() })
 }
 
 /// A list that scrolls inside the card `card`, which must carry a

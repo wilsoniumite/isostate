@@ -145,7 +145,12 @@ fn balances(rules: Rules, seed: u64, families: usize, end: i64) {
                 let bought = v("households") + v("landlords") + v("families") + v("works_inputs") + v("works_fuel") + v("land") + v("building") + v("projects");
                 let through = v("stock_open") + v("made") + v("received");
                 let left = v("made") + v("received") + v("moved") + v("oversold") - bought - v("sent") - v("spoiled") - (v("stock") - v("stock_open"));
-                assert!(left.abs() <= 1e-5 * through + 1e-6, "{} town {t} {}: {left} unplaced of {through}", y.year, C.good_name[g]);
+                // (and what single precision loses on the largest of the terms: a town founded in
+                // the year is given its stock as `moved`, which can be hundreds of times what passes
+                // through it in its first months. Planet 7's town of 1768 is given 578.7 of timber
+                // and makes 1.28: the sum is kept to 0.00006, and 0.00002 is unplaced)
+                let large = v("moved").abs() + v("stock") + v("stock_open") + through + bought + v("sent");
+                assert!(left.abs() <= 1e-5 * through + f32::EPSILON as f64 * large + 1e-6, "{} town {t} {}: {left} unplaced of {through}: made {} received {} moved {} oversold {} bought {bought} sent {} spoiled {} stock {} from {}", y.year, C.good_name[g], v("made"), v("received"), v("moved"), v("oversold"), v("sent"), v("spoiled"), v("stock"), v("stock_open"));
                 assert!(bought <= v("asked") * (1.0 + 1e-5) + 1e-6, "nobody buys more than was asked for");
                 assert!(v("price_low") <= v("price") && v("price") <= v("price_high"));
             }
@@ -230,7 +235,7 @@ fn the_books_keep_up_with_the_mines_and_the_canals() {
     let mut P = params(Rules::Game, 7, 6, 1820, true);
     P.owners.enabled = false;
     P.tree.stage = 1;
-    P.land = Default::default();
+    isostate_core::params::old_land(&mut P);
     let END: i64 = {
         let mut s = sim::start(&P, Rules::Game.content());
         let mut end = None;
@@ -290,7 +295,8 @@ fn the_books_are_ready_for_the_island_made_by_water() {
     // it. With it thrown, thirty years with six families: the books balance,
     // and the run is the run it is without them.
     let mut P = params(Rules::Game, 3, 6, 1779, true);
-    P.land = landform::LandParams::game();
+    isostate_core::island::Island::parse("globe=0").unwrap().set(&mut P).unwrap();
+    assert!(P.land == landform::LandParams::island());
     let on = run(Rules::Game, &P);
     assert!(on.state.world.landform.is_some(), "the island was made by the land mechanism");
     assert_eq!(on.state.acct.years.len(), 30);

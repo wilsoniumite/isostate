@@ -22,3 +22,5 @@ serde = { version = "1.0.229", features = ["derive"] }
 # with its own facts.json shows no change at all
 serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
 toml = "1.2.1"
+# the globe's land (docs/designs/globe.md, stage 5b): our own crate, read only with `land.globe` on
+isostate-globe = { path = "../isostate-globe" }

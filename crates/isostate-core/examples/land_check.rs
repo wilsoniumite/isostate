@@ -17,7 +17,7 @@ use isostate_core::world::NEIGH8;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut seeds: Vec<u64> = (1..=40).collect();
-    let mut over = serde_json::to_value(LandParams::game()).unwrap();
+    let mut over = serde_json::to_value(LandParams::island()).unwrap();
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--set" {
@@ -148,6 +148,7 @@ fn main() {
             let ok = match river.end {
                 RiverEnd::Sea => lf.height[node(x, y)] <= 0.0 && lf.lake_id[node(x, y)] == 0,
                 RiverEnd::Lake(l) => lf.lake_id[node(x, y)] as usize == l + 1,
+                RiverEnd::Land => true,
                 RiverEnd::River(m) => lf.rivers[m].x.iter().zip(&lf.rivers[m].y).any(|(&a, &b)| (a - x).abs() < 1e-4 && (b - y).abs() < 1e-4),
             };
             let (mut cur, mut hops) = (r, 0);

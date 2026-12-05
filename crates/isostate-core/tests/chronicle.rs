@@ -19,8 +19,17 @@ fn bits(v: &[f64]) -> Vec<u64> {
 /// island 7 tells only four stories of its first and second towns, where
 /// `towns_and_districts_have_stories` asks for five, so the island these tests
 /// were set to is the one without it.
+///
+/// On the island maker's island 7, whose land is frozen: every test here reads
+/// the news of one island's history (how many towns it founds, which stories
+/// it tells, how many items a year), and a piece of a globe's history moves
+/// with every mend of the globe. They were played on planet 7 at stage 5c2 of
+/// the globe, three of them with numbers read there, and brought back the
+/// same week with the island's own numbers (docs/rules/README.md, "Where a
+/// test is played").
 fn game(n_families: usize, end_year: i64) -> Params {
     let mut P = default_params();
+    isostate_core::params::island_land(&mut P);
     P.n_families = n_families;
     P.end_year = Some(end_year);
     P.owners.enabled = false;
@@ -825,7 +834,7 @@ fn towns_and_districts_have_stories() {
     // and on the old island: since the game's rules took the new land
     // (docs/rules/land.md, "The switch") seed 3 is another island, so this half is
     // played with the land off (seed 7's half above is played on the new land)
-    P.land = Default::default();
+    isostate_core::params::old_land(&mut P);
     // and with the merchants' crumb off (docs/rules/prices.md, "A crumb is no glut"),
     // which came after it and moves the island's history from its first month
     P.prices.crumb = 0.0;

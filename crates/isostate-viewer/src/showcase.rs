@@ -491,7 +491,8 @@ fn lay_river(
     pts.push(node_pt(water));
     let lead = from_lake.is_some() as usize;
     let end_level = match end {
-        End::Sea => 0.0,
+        // (the showcase lays no globe's river)
+        End::Sea | End::Land => 0.0,
         End::Lake(l) => lakes[l].level,
         End::River(r) => {
             let at = node_pt(water);

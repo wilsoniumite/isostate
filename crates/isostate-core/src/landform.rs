@@ -91,6 +91,13 @@ pub struct LandParams {
     /// How rich the ground is in each of its five riches.
     #[serde(skip_serializing_if = "Riches::plain")]
     pub riches: Riches,
+    /// The land a piece of a globe in place of the island (globeland.rs,
+    /// docs/rules/land.md, "Stage 5b: a piece of a globe"). Off by `Default`
+    /// and then not written to a run's parameters, so that parameters written
+    /// before the globe was the game's land read back on their island; the
+    /// game's land has it on since stage 5c2 (`LandParams::game`).
+    #[serde(skip_serializing_if = "crate::globeland::GlobeParams::off")]
+    pub globe: crate::globeland::GlobeParams,
 }
 
 /// How rich the island is in what is dug and cut, each a factor on its field
@@ -153,13 +160,24 @@ impl Default for LandParams {
             wander: 1.0,
             lakes: 1.0,
             riches: Riches::default(),
+            globe: Default::default(),
         }
     }
 }
 
 impl LandParams {
-    /// The game's land.
+    /// The game's land: since stage 5c2 a piece of a globe
+    /// (`globeland::GlobeParams::game`; docs/rules/land.md, "Stage 5c2"), laid
+    /// on a map of 84 by 120 cells, which `default_params` sets beside it.
     pub fn game() -> LandParams {
+        LandParams { enabled: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
+    }
+
+    /// The island maker's land, the game's until stage 5c2: the new land with
+    /// the globe off, laid on a map of 120 by 84 cells (`params::ISLAND_W`,
+    /// `ISLAND_H`). `--island globe=0` plays it, and `params::island_params`
+    /// are the game's rules on it.
+    pub fn island() -> LandParams {
         LandParams { enabled: true, ..LandParams::default() }
     }
 
@@ -474,7 +492,7 @@ impl Design {
     }
 }
 
-fn seed_of(rng: &mut Rng) -> u64 {
+pub(crate) fn seed_of(rng: &mut Rng) -> u64 {
     (random(rng) * (1u64 << 53) as f64) as u64
 }
 
@@ -796,6 +814,11 @@ pub struct Routing {
 const EPS: f64 = 2e-4;
 
 impl Routing {
+    /// A routing made elsewhere: the globe's, laid flat by the planet (globeland.rs).
+    pub fn given(fill: Vec<f64>, rcv: Vec<u32>, order: Vec<u32>, area: Vec<f64>) -> Routing {
+        Routing { fill, rcv, order, area, done: Vec::new(), heap: BinaryHeap::new() }
+    }
+
     /// Route water over `z`. `sea` nodes are the base level; `shore` lists the
     /// sea nodes that touch land. A priority flood from the shore inwards (Barnes
     /// and others, 2014), then steepest descent on the filled surface.

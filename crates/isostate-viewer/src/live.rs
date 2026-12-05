@@ -757,7 +757,7 @@ pub(crate) fn played_at_stage(seed: u64, families: usize, advance: usize, stage:
     params.tree.stage = stage;
     params.towns.mean_hands = true;
     if old_land {
-        params.land = Default::default();
+        iso::params::old_land(&mut params);
     }
     game.sim = iso::sim::start(&params, game.rules.content());
     let mut board = Board::new(&game.sim);
@@ -1107,6 +1107,19 @@ fn carried_words(s: &iso::Sim, o: &Outcome, what: &str) -> (bool, String) {
 /// sandbox's session when nothing else was asked for) its years are played again first, with the
 /// orders in it. A new game is played under the game's rules (`default_params`,
 /// `default_content`), not the port's; a saved one under the rules it names.
+/// What the terminal says when a new game's land is a piece of a globe whose
+/// planet has still to be made (`globeland::wait_line`): nothing on the island
+/// maker's island or the old one, or when the planet is kept.
+fn planet_wait(o: &Opening) -> Option<String> {
+    if o.old_land {
+        return None;
+    }
+    let mut p = iso::params::default_params();
+    p.seed = o.seed;
+    o.island.set(&mut p).ok()?;
+    iso::globeland::wait_line(&[(o.seed, &p)])
+}
+
 pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
     let t0 = std::time::Instant::now();
     // said before any year is played, not after
@@ -1206,6 +1219,10 @@ pub fn start(o: &Opening) -> Result<(Replay, Live, FamilyView), String> {
             let switches: String = saves::switch_words(o.switches).iter().map(|w| format!(", {w}")).collect();
             let island = if o.island.plain() { String::new() } else { format!(", {}", o.island.words()) };
             eprintln!("making island {} with {}{}{}{switches}{island}, to be played to {to}\u{2026}", o.seed, crate::families_words(o.families), if o.old_land { ", on the old island" } else { "" }, if o.landfall { ", from landfall" } else { "" });
+            // (a piece of a globe whose planet is not kept yet: about a minute before the window opens)
+            if let Some(line) = planet_wait(o) {
+                eprintln!("  {line}");
+            }
             // the game's rules take the new land (docs/rules/land.md, "The switch"); `--old-land`
             // starts a game on the port's island all the same; landfall (docs/rules/landfall.md) is
             // one town in a corner, on whichever land was asked for; and the start's two switches

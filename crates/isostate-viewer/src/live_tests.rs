@@ -1288,7 +1288,8 @@ fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
     let land = a.r.land.clone().expect("a new game is on the new land");
     assert_eq!((land.w, land.h, land.fw, land.fh), (a.r.w, a.r.h, a.r.w * land.fine, a.r.h * land.fine));
     assert_eq!(land.height.len(), land.fw * land.fh);
-    assert!(land.lines.len() > 100 && land.lakes.len() >= 2, "{} lines and {} lakes", land.lines.len(), land.lakes.len());
+    // (planet 7's piece has 88 lines and 14 lakes; the island maker's island 7 had more than 100 lines)
+    assert!(land.lines.len() > 50 && land.lakes.len() >= 2, "{} lines and {} lakes", land.lines.len(), land.lakes.len());
     assert!(land.lines.iter().all(|l| l.pts.len() >= 2 && l.pts.len() == l.width.len() && l.pts.len() == l.level.len() && l.pts.len() == l.flow.len()));
     a.play_year();
     a.step();
