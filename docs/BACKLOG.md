@@ -507,6 +507,7 @@ Her notes are at the foot. She agreed to the outline on 26 November: "It looks g
 - **Hers to strike:** the first table of terms in that page, told to her on 26 November. Firm for works, worker for hand, edit for "by hand", discovered for found, market area for district, site for square, 1 January for the year's turn. A row she strikes is changed in one file.
 - **After it, in Claude's order:** the cards of a town and of the country; the tools' messages and the Hand tab's log; the map views' captions; the top bar and the island half of Markets; the news, shortened and linked; the Rules panel with real names; the family game's cards last, since that game is parked. The rest of the game's text moves into data as each panel is turned over.
 - **Held from 26 November, so that the pass does not grow while it waits (Claude's decision).** New text for a panel, a card or a toast is a term and a number where it can be, and no new sentence there is longer than 12 words. A piece that needs to explain more says so in its report, and the explanation waits for the tooltips.
+- **5 December: more of it, on Lexi's branch.** "I think language still needs more work", with her other notes on the interface, on [backlog/for-lexi.md](backlog/for-lexi.md). Taken up after 0.3.0's front door, which owns `data/words.toml` until the release is cut.
 
 ## The clean-out (her notes of 26 November, after a talk about the architecture)
 
@@ -946,6 +947,8 @@ What the pages decide, in a line each: what was decided, where, and the stage of
 ## Lexi's notes (contrib/lexi)
 
 Not Stella's notes: Lexi's, cited as "Lexi N". Her words, what was built for each and her questions are on her page, [backlog/from-lexi.md](backlog/from-lexi.md). They are ranked here by the same rule as Stella's (How it is kept, "The ranking"); where the two disagree, Stella decides.
+
+**Stella's word to Lexi, 5 December** (her words at the foot). The core is open to Lexi and to any contributor, on two conditions: keep to the vision, and don't build on a part of the core that is about to change. CONTRIBUTING.md says both since that evening, with "What the game is for" at its head and the moving and still parts of the core named. The game part, parked since 19 November, is Lexi's to explore as the globe was explored: many small prototypes on `contrib/lexperimental`, in a crate of their own, acting on the island through orders and edits. Stella's notes on the interface and the words (the language, the tool tray, the map views, the ideas, a politics screen, the Rules tab, a graph behind a number) go to Lexi's branch. All of it, with where each thing stands, is on [backlog/for-lexi.md](backlog/for-lexi.md). They are Stella's notes and are ranked as hers. The words and the start page wait for 0.3.0's front door, which owns `data/words.toml` and `start_page.rs` until the release is cut.
 
 Her 29 rounds landed on 3 December through the gate (785f88b), with two small mends: the core's state probe names the new field (1028f37), and the drawn rivers keep to the simulation's crossings with their mouths joined (4eac61c). They hold:
 
@@ -1533,3 +1536,11 @@ Filed above as "Water and ground (her note of 4 December)". The probe was starte
 > I think I'll want to play around with the worldgen and see some runs in the game soon. They look really good and my guess is that I'll want to move all the checks and gates and things over to the new globe plots
 
 Filed above under "A globe of our own" (her wish of 4 December): 5b, then 5c, then stage 6.
+
+**5 December 2026, evening, to Lexi and her Claude.**
+
+> I think it's ok for her or anyone else to change isostate core. The main thing is keeping to the vision, and perhaps also not letting a bunch of work happen on top of a core component that might change. To that end it may actually be better that her sessions can change the core. Another thing that she perhaps could start working on is the game part of this game.a bit like how we did the world gen, hopefully it's separate enough that she can do a lot of pocs or a large build in a way that at least comes up with many ideas, even if some don't survive.
+>
+> Apart from that, some small notes to her and her Claude: I think language still needs more work. Also the UI, I'm feeling like the world box tool ribbon thing is no good. The map vies UI needs to also be rethought a bit, I have ideas for even more functionality there but it's already a bit cluttered down there in the left. Also just, the UI screens in general, I'd like if ideas could have more of a proper view with icons and more clarity. A politics screen for the politics that we will have. Rules UI also needs to be reworked I think. Hovering over numbers should give you a graph in many cases btw, so you can see that number over time.
+
+Filed under "Lexi's notes" (Stella's word to Lexi, 5 December) and on [backlog/for-lexi.md](backlog/for-lexi.md); CONTRIBUTING.md and CLAUDE.md were changed to match the same evening.
