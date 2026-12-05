@@ -249,8 +249,8 @@ pub fn found(st: &mut State, t: usize, year: i64, by_hand: bool) -> (String, Str
         format!("A university is founded by hand in {name}. The treasury pays its teachers and clerks and has its rooms built; at the year's end the young of the towns nearer it than any other go there to be taught after school.")
     } else if n == 0 {
         format!(
-            "{} the treasury founds the island's first university in {name}{}. It pays its teachers and clerks out of the rate on pay and has its rooms built by the town's builders; every town sends it some of its young after school, and they live in {name} while they are taught.",
-            if seat { "In the island's seat," } else { "In" },
+            "{} the treasury founds the region's first university in {name}{}. It pays its teachers and clerks out of the rate on pay and has its rooms built by the town's builders; every town sends it some of its young after school, and they live in {name} while they are taught.",
+            if seat { "In the region's seat," } else { "In" },
             if seat { "" } else { ", the largest town" }
         )
     } else {

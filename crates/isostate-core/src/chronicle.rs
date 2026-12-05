@@ -591,7 +591,7 @@ pub fn city_milestones(st: &mut State, P: &Params, year: i64, events: &mut Vec<E
                     .map(|&(t, y)| if y == start_year { st.town_name[t].clone() } else { format!("{} ({y})", st.town_name[t]) })
                     .collect();
                 let after = if earlier.len() <= 3 { format!(", after {}", and_list(&earlier)) } else { String::new() };
-                (0.45 + 0.05 * idx as f64, format!("{name} is the {} town on the island with more than {size} inhabitants{after}.", ordinal(before.len() + 1)))
+                (0.45 + 0.05 * idx as f64, format!("{name} is the {} town in the region with more than {size} inhabitants{after}.", ordinal(before.len() + 1)))
             };
             let mut ev = Event::new(year as f64 + 0.75, "milestone", weight, format!("{name} passes {size} people"), text);
             ev.town = Some(i);
@@ -742,7 +742,7 @@ fn known_for(st: &State, C: &Content, t: usize) -> String {
     };
     let best = (0..C.G).filter(|&g| C.good_name[g] != "services").max_by(|&a, &b| share(a).total_cmp(&share(b)).then(b.cmp(&a)));
     match best {
-        Some(g) if share(g) >= 0.15 => format!(" {} supplies {} of the island's {}.", st.town_name[t], fmt_pct(share(g), 0), C.good_label[g].to_lowercase()),
+        Some(g) if share(g) >= 0.15 => format!(" {} supplies {} of the region's {}.", st.town_name[t], fmt_pct(share(g), 0), C.good_label[g].to_lowercase()),
         _ => String::new(),
     }
 }
@@ -839,7 +839,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         0.72,
         format!("Coal boom around {name}"),
         format!(
-            "The pits around {name} raise {grew}, and {} of all the island's.{carried}{price}{}",
+            "The pits around {name} raise {grew}, and {} of all the region's.{carried}{price}{}",
             fmt_pct(now / total, 0),
             and_others(st, &fields[1..], if fields.len() == 2 { "is booming too" } else { "are booming too" })
         ),
@@ -860,7 +860,7 @@ fn coalfields(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, coal
         now,
         Q.boom_growth * then,
         Some(then),
-        format!("{now:.0} against {then:.0} in {was} (it needs {} times as much), and {} of the island's (it needs {})", Q.boom_growth, fmt_pct(now / total, 0), fmt_pct(Q.boom_share, 0)),
+        format!("{now:.0} against {then:.0} in {was} (it needs {} times as much), and {} of the region's (it needs {})", Q.boom_growth, fmt_pct(now / total, 0), fmt_pct(Q.boom_share, 0)),
     );
     events.push(ev);
 }
@@ -1132,13 +1132,13 @@ fn overtakings(st: &State, C: &Content, P: &Params, ch: &mut ChronicleState, yea
     // the town itself may be the smaller of the two (the city milestones
     // count the people inside the town)
     let (title, weight) = match from {
-        Some(b) if overtook => (format!("{a} overtakes {} as the island's {which} town", st.town_name[b]), if place == 0 { 0.8 } else { 0.7 }),
-        _ => (format!("{a} is now the island's {which} town"), if place == 0 { 0.8 } else { 0.7 }),
+        Some(b) if overtook => (format!("{a} overtakes {} as the region's {which} town", st.town_name[b]), if place == 0 { 0.8 } else { 0.7 }),
+        _ => (format!("{a} is now the region's {which} town"), if place == 0 { 0.8 } else { 0.7 }),
     };
     let compared = match from {
         // and where the town that lost the place now stands, if it is not just below
         Some(b) if order.get(place + 1) != Some(&b) => {
-            let rank = order.iter().position(|&t| t == b).map_or(String::new(), |r| format!("; {} is now the island's {} town", st.town_name[b], ordinal(r + 1)));
+            let rank = order.iter().position(|&t| t == b).map_or(String::new(), |r| format!("; {} is now the region's {} town", st.town_name[b], ordinal(r + 1)));
             format!(" to {}'s {}{rank}", st.town_name[b], fmt_thousands_f0(st.pop[b]))
         }
         Some(b) => format!(" to {}'s {}", st.town_name[b], fmt_thousands_f0(st.pop[b])),
@@ -1325,7 +1325,7 @@ fn fastest_of_decade(st: &State, C: &Content, P: &Params, ch: &ChronicleState, y
         0.62,
         format!("{name} is the fastest-growing town of the {decade}s"),
         format!(
-            "{name} and its district grew from {} people to {}, by {}, while the island grew by {}.{source}{}",
+            "{name} and its district grew from {} people to {}, by {}, while the region grew by {}.{source}{}",
             fmt_thousands_f0(p0),
             fmt_thousands_f0(p1),
             fmt_pct(g, 0),
@@ -1342,7 +1342,7 @@ fn fastest_of_decade(st: &State, C: &Content, P: &Params, ch: &ChronicleState, y
         g,
         island + Q.fastest_margin,
         Some(island),
-        format!("grew {} over the decade against the island's {} (it needs the island's growth and {} more)", fmt_pct(g, 0), fmt_pct(island, 0), fmt_pct(Q.fastest_margin, 0)),
+        format!("grew {} over the decade against the region's {} (it needs the region's growth and {} more)", fmt_pct(g, 0), fmt_pct(island, 0), fmt_pct(Q.fastest_margin, 0)),
     );
     events.push(ev);
 }

@@ -37,10 +37,13 @@
 # is priced on the course it finds): 1901-2050 moves on both lands and both
 # starts, 1750-1900 holds; the island maker's economy, books and news are
 # main's of that landing
+# Taken: the news says region where it said island (the words of 0.3.0): the
+# news of both eras and the later era's run.bin move, the economy and the
+# books do not
 1750-1900 economy  0xe9e5178277e6c357
 1750-1900 books    0x7fa9c89180ca7330
-1750-1900 news     0xceb0418819713d40
+1750-1900 news     0x78842bb31031020e
 1901-2050 economy  0x7548ad6a69da1036
 1901-2050 books    0x8e2f750d7151287d
-1901-2050 news     0x8f98b06ff97a714f
-1901-2050 run.bin  0xb00115e0fcc96578
+1901-2050 news     0x402c355e64ec9e10
+1901-2050 run.bin  0x225bee36502535e7

@@ -455,7 +455,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             line,
             Some(1.0),
             format!(
-                "the last {LEAN_YEARS} harvests were each more than {} short of an ordinary year ({LEAN_Z} of the island's usual spread), and the one before them was not",
+                "the last {LEAN_YEARS} harvests were each more than {} short of an ordinary year ({LEAN_Z} of the region's usual spread), and the one before them was not",
                 fmt_pct(1.0 - line, 1)
             ),
         );
@@ -486,7 +486,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             (-limit).exp(),
             Some(1.0),
             format!(
-                "the country's harvest was {} short; it is news past {} ({} times the island's usual spread)",
+                "the country's harvest was {} short; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(short, 1),
                 fmt_pct(1.0 - (-limit).exp(), 1),
                 H.news_z
@@ -515,7 +515,7 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
             limit.exp(),
             Some(1.0),
             format!(
-                "the country's harvest was {} above an ordinary year; it is news past {} ({} times the island's usual spread)",
+                "the country's harvest was {} above an ordinary year; it is news past {} ({} times the region's usual spread)",
                 fmt_pct(over, 1),
                 fmt_pct(limit.exp_m1(), 1),
                 H.news_z

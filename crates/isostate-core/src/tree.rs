@@ -963,7 +963,7 @@ pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, 
                 name.clone(),
                 mem.clone(),
                 format!("{}: now most of the {good}", C.method_label[m]),
-                format!("{{share}} of the island's {good} is now made the new way. The older works are paid less each year for the same work."),
+                format!("{{share}} of the region's {good} is now made the new way. The older works are paid less each year for the same work."),
             ));
         }
     }

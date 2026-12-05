@@ -364,7 +364,7 @@ fn a_sailing_is_news_of_its_own_kind() {
     let r = sim::run_with(&P, rules.content(), false, false).expect("the run finishes");
     let sailed: Vec<&String> = r.events.iter().filter(|e| e.kind == "emigration").map(|e| &e.title).collect();
     assert!(!sailed.is_empty(), "nobody took ship on island 7 by 1770 with dearth from one and a half");
-    assert!(sailed.iter().all(|t| t.contains("leave the island")), "{sailed:?}");
+    assert!(sailed.iter().all(|t| t.contains("leave the region")), "{sailed:?}");
     let hunger: Vec<&String> = r.events.iter().filter(|e| e.kind == "famine").map(|e| &e.title).collect();
-    assert!(hunger.iter().all(|t| !t.contains("leave the island")), "a sailing filed as hunger: {hunger:?}");
+    assert!(hunger.iter().all(|t| !t.contains("leave the region")), "a sailing filed as hunger: {hunger:?}");
 }

@@ -664,7 +664,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             said.push((
                 format!("A schools act: {y} years of school for every child"),
                 if p.schools_step == 1 {
-                    format!("With {:.0} in a hundred of the island's people in its towns, the treasury is to pay for every child's schooling from five, {y} years of it, a teacher to fourteen pupils, out of a rate on pay. The schools are to grow to it as fast as a trade can.", 100.0 * towns)
+                    format!("With {:.0} in a hundred of the region's people in its towns, the treasury is to pay for every child's schooling from five, {y} years of it, a teacher to fourteen pupils, out of a rate on pay. The schools are to grow to it as fast as a trade can.", 100.0 * towns)
                 } else {
                     format!("A generation after the last schools act, the years of school the treasury pays for every child are raised to {y}.")
                 },
@@ -685,7 +685,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             p.acts.push(Act { year, what: "pension".into(), at: age, share });
             said.push((
                 format!("The pension paid from {age}"),
-                format!("The island's households spend {baskets:.1} baskets a head: the pension is paid from {age}, at a quarter of the town's wage."),
+                format!("The region's households spend {baskets:.1} baskets a head: the pension is paid from {age}, at a quarter of the town's wage."),
             ));
         }
         for (title, text) in said {
