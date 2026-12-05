@@ -37,6 +37,7 @@ pub mod knobs;
 pub mod noise;
 pub mod picture;
 pub mod plates;
+pub mod progress;
 pub mod rock;
 pub mod wear;
 

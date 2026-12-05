@@ -357,6 +357,10 @@ pub(crate) fn lie(g: &Ground, x: f32, z: f32) -> f32 {
     match &g.laid {
         None => world::height_at(g, x, z).max(0.0),
         Some(laid) => {
+            // (on the one ground, newland/one_ground.rs, the mesh as drawn and its lakes' water)
+            if let Some(one) = &g.one {
+                return one.lake_top(x, z).unwrap_or_else(|| one.height(x, z)).max(0.0);
+            }
             let h = world::grid_at(&g.hgt, g.gw, g.gh, x, z);
             laid.lake_over(h, x, z).unwrap_or(h).max(0.0)
         }

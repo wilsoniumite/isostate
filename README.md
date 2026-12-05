@@ -24,7 +24,7 @@ You need a recent Rust toolchain (the workspace is edition 2024; everything here
 cargo run -p isostate-viewer
 ```
 
-The first build compiles Bevy and takes some minutes. Then the terminal says which island is being made and where the game is kept, and a few seconds later a window opens over your home town with a card. On island 7, the one you get unless you ask for another, you are the Fairfax family of Melbourne: seven people, £18k in hand and 104 squares of land, with five other great families already at work across the island.
+The first build compiles Bevy and takes some minutes. Then the terminal says which island is being made and where the game is kept, and a few seconds later a window opens over your home town with a card. The land is a piece of a small planet, the planet of the island's number, and the first time a number is played its planet has to be made: about a minute, once, and the terminal says so. On island 7, the one you get unless you ask for another, you are the Fairfax family of Melgate, with £23k in hand and 57 squares of land, and five other great families already at work across the country. (The pictures on this page are of the island maker's island 7, where the family's town is Melbourne: `--island globe=0` plays it.)
 
 - Click to begin. The first decision is waiting: the family's trade. Every choice in the game is from a short list that says what each option would mean. There are no sliders.
 - The top bar shows the month and the year, "January 1751" to begin with, over a thin bar that fills as the month goes by. **Next month** plays one month and stops, and **To January** runs on to the year's turn. **Space** starts and stops the clock, and Up and Down change its speed, from Slow to Fastest. A game starts at Steady, a month a second, and at that the 150 years take half an hour of running; at Fastest they take 75 seconds.
@@ -33,7 +33,7 @@ The first build compiles Bevy and takes some minutes. Then the terminal says whi
 - Click a square near your seat to see what could be built there, with its cost and the return it expects at today's prices. Click a town, a works or a field to ask about it.
 - Children are trained at fourteen, and an apprentice teaches the family a new trade. Grown members can be posted to run your trades in other towns, where their branches build on their own.
 - **1** to **4** open the Family, Holdings, Markets and News panels. **M** washes a map view over the ground: rent, market areas, the way to market, prices, wages, when each square of a town joined it, or who lives there.
-- The game saves itself after every year and every order. Start it again and it offers to continue. `--new` starts afresh, and `--seed 11 --families 4` gives another island with fewer rivals.
+- The game saves itself after every year and every order. Start it again and it offers to continue. `--new` starts afresh, and `--seed 11 --families 4` gives another planet's piece with fewer rivals. `--island globe=0` plays an island made on its own, the land of every game until December 2026.
 - In 1900 a card says where you stand among the families.
 
 ![A game in 1790: the Family panel with the Fairfax family's worth over forty years, last year's accounts and a member with nothing to run, and the note on Melbourne, the family's seat, listing its branches there](docs/shots/game-family-1790.jpg)
@@ -44,7 +44,7 @@ That command builds in Cargo's dev profile, in which this workspace still optimi
 
 Everything below writes under `runs/`, which git ignores.
 
-**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds.
+**The simulation from the command line**, under the game's rules, the only rules since 3 December 2026 (the next section says what they are). A run ends in 1900 unless told `--end-year 2050`; a run of island 7 to 1900 takes 20 to 25 seconds. The land is a piece of a globe, 84 cells by 120, cut from the planet of the seed: the first run on a seed makes its planet, about a minute, says so, and keeps it (in the folder `ISOSTATE_GLOBE_CACHE` names, else in the machine's temporary folder). `--island globe=0` runs the island maker's island of that number instead, 120 cells by 84.
 
 ```bash
 cargo run -p isostate-core --release -- run --seed 7 --out runs/seed7                             # to 1900, no families
@@ -62,7 +62,7 @@ cargo run -p isostate-viewer -- runs/game7/run.bin
 
 Space plays and pauses, Left and Right step a year, and a click asks about a works, a town or a square, with the sums that put each works where it is. There is no family to play in a recording. `runs/seed7/run.bin` is the same land to 1900 with no families, which is a different history of it.
 
-**A sweep of seeds.** `sweep` runs many islands side by side on their own threads and boils each run down to its stylised facts, some 450 of them under the game's rules: people, wages, who earns what, towns, railways, canals, works, land and the diggings, inventions, price swings and the news. With `--compare` it sets the result beside an earlier sweep, seed for seed.
+**A sweep of seeds.** `sweep` runs many islands side by side on their own threads and boils each run down to its stylised facts, some 450 of them under the game's rules: people, wages, who earns what, towns, railways, canals, works, land and the diggings, inventions, price swings and the news. With `--compare` it sets the result beside an earlier sweep, seed for seed. `--seeds gate` in place of a list runs the eight pieces of a globe a change is tried on before it lands, chosen to be unlike one another: wet, dry, tropical and cold, with ice in sight, coastal and inland, rich ground and poor ([docs/designs/globe.md](docs/designs/globe.md), "Stage 5c2").
 
 ```bash
 cargo run -p isostate-core --release -- sweep --seeds 1-8 --rules game --families 6 --set canals.enabled=false --out runs/sweep-no-canals
@@ -192,7 +192,7 @@ This is the model the two sets of rules share. Where the game's rules do somethi
 
 ![Island 7 in the summer of 1900, seen whole: woods as dark masses, the snow on the mountain, rivers running to the coast, and the names of the larger towns](docs/shots/island-1900-far-view.jpg)
 
-The island is 120 by 84 cells of 2 km. The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
+The land is 84 by 120 cells of 2 km, a piece of a globe (the island maker's island, `--island globe=0`, is 120 by 84). The content of the economy is one file, `data/content.toml`: sixteen goods, six needs, seven uses of the land, sixteen production methods, five further inventions (steam pumping, wagonways, railways, improved husbandry, farm machinery) and all the text. In the same file, entry by entry, are the production tree's stages, laid over those sixteen goods and methods as a run begins (every entry says its stage, and stage 0 is the content above); the machines' changes are made in code (`content::default_content`).
 
 ## The export format
 

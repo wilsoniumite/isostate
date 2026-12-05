@@ -27,17 +27,25 @@
 //! Other options: `--n N` (the plates' grid), `--fine N` (`wear.n_fine`),
 //! `--set name=value,...` as `globe` takes them, `--quiet` (the line a seed
 //! only), `--compare-cuts` (stage 5a's cuts and 5a2's side by side),
+//! `--ground nearest` (stage 5a2's ground, the cell under each node's middle;
+//! the default is 5a3's, read smoothly), `--nodes N` (nodes to a cell's
+//! side: 4, the core's 500 m, or 5, 400 m), `--compare-ground` (5a2's ground
+//! and 5a3's side by side on one area, with the speckle, the cuts, the plugs
+//! and the lakes, and each lake that moved or came apart; with
+//! `--compare-nodes N` a third row, smooth on N nodes to a cell's side),
 //! `--zoom X0,Y0,X1,Y1` or `--zoom auto` (with `--out`: those cells, or 36
-//! about 5a's deepest cut, close up at 4 pixels a node, by 5a's cuts and by
-//! 5a2's, nodes lowered tinted red and raised blue, `zoom-NN-before.png` and
-//! `-after.png`), and
+//! about 5a2's deepest cut, close up at 4 pixels a node, by 5a2's ground and
+//! by these rules, nodes lowered tinted red and raised blue,
+//! `zoom-NN-before.png` and `-after.png`), and
 //! `--atlas NAME` (with `--out`: every seed's relief and rivers on one sheet).
+//! `FLAT_DEBUG` set in the environment prints, for each lake that moved, the
+//! nodes between it and its planet's outlet.
 
 use std::path::PathBuf;
 use std::time::Instant;
 
 use isostate_globe::area;
-use isostate_globe::flat::{self, Cuts, Flat, Frame, RiverEnd, abc};
+use isostate_globe::flat::{self, Cuts, Flat, Frame, Ground, RiverEnd, Rules, abc};
 use isostate_globe::grid::V3;
 use isostate_globe::picture::{Image, height_colour};
 use isostate_globe::rock::Rich;
@@ -81,14 +89,20 @@ fn main() {
         }
     }
     let quiet = has("--quiet");
-    let frame = if opt("--frame").as_deref() == Some("core") { Frame::CORE } else { Frame::CORE_GLOBE };
+    let mut frame = if opt("--frame").as_deref() == Some("core") { Frame::CORE } else { Frame::CORE_GLOBE };
+    if let Some(v) = opt("--nodes") {
+        // nodes to a cell's side: 4 (500 m, the core's), 5 (400 m)
+        frame.fine = v.parse().unwrap();
+    }
+    let rules = if opt("--ground").as_deref() == Some("nearest") { Rules::STAGE_5A2 } else { Rules::DEFAULT };
+    let compare_ground = has("--compare-ground");
     let compare_cuts = has("--compare-cuts");
     let river_q: f32 = opt("--river-q").map_or(0.3, |v| v.parse().unwrap());
     let zoom = opt("--zoom");
     let atlas = opt("--atlas");
     let mut atlas_panels: Vec<(u64, Image)> = Vec::new();
     {
-        println!("seed | lowered | raised | area moved | edge land | hand-over s, one thread s | faults | land flat, planet | coast km flat, planet | coal flat/planet, iron flat/planet | lost cells | rivers within 10%, 25%, follow | lakes flat, planet, moved | promised A B C % | flat A B C %");
+        println!("seed | lowered | raised | speckle: gentle rms m, share over 1 m; land rms m, share over 1 m | area moved | edge land | hand-over s, one thread s | faults | land flat, planet | coast km flat, planet | coal flat/planet, iron flat/planet | lost cells | rivers within 10%, 25%, follow | lakes flat, planet, moved | promised A B C % | flat A B C %");
     }
     for &seed in &seeds {
         let t = Instant::now();
@@ -112,12 +126,15 @@ fn main() {
         if compare_cuts {
             compare(&p, &w, &ar, &frame, seed);
         }
+        if compare_ground {
+            compare_grounds(&p, &w, &ar, &frame, seed, opt("--compare-nodes").map(|v| v.parse().unwrap()));
+        }
         let t = Instant::now();
-        let f = flat::hand_over(&p, &w, &ar, &frame);
+        let f = flat::hand_over_by(&p, &w, &ar, &frame, rules);
         let th = t.elapsed().as_secs_f64();
         let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
         let t = Instant::now();
-        let f1 = one.install(|| flat::hand_over(&p, &w, &ar, &frame));
+        let f1 = one.install(|| flat::hand_over_by(&p, &w, &ar, &frame, rules));
         let t1 = t.elapsed().as_secs_f64();
         assert_eq!(f.fingerprint(), f1.fingerprint(), "seed {seed}: one thread and all differ");
         drop(f1);
@@ -130,9 +147,16 @@ fn main() {
         {
             let all: Vec<f32> = f.cut_m.iter().zip(&f.reread_m).map(|(a, b)| a + b).collect();
             let (l0, l1, l2) = spread(&all);
-            let up: Vec<f32> = (0..f.fw * f.fh).map(|k| if f.sea[k] || f.lake[k] != NONE { 0.0 } else { (f.surface_m[k] - w.water.surface[f.cell[k] as usize]) as f32 }).collect();
-            let (u0, u1, u2) = spread(&up.iter().map(|&v| if v > 0.01 { v } else { 0.0 }).collect::<Vec<f32>>());
-            print!("{seed} | lowered {l0}, over 50 m {l1}, most {l2:.1} | raised {u0}, over 50 m {u1}, most {u2:.1} | area moved {moved_km:.0} km | edge land {:.3} | ", f.frontier.land_share());
+            let (u0, u1, u2) = spread(&f.raised_m.iter().map(|&v| if v > 0.01 { v } else { 0.0 }).collect::<Vec<f32>>());
+            let sp = f.speckle(&w, RELIEF_M, OFF_M);
+            print!(
+                "{seed} | lowered {l0}, over 50 m {l1}, most {l2:.1} | raised {u0}, over 50 m {u1}, most {u2:.1} | speckle {:.2}, {:.3}; {:.2}, {:.3} | area moved {moved_km:.0} km | edge land {:.3} | ",
+                sp.gentle_rms_m,
+                sp.gentle_off,
+                sp.land_rms_m,
+                sp.land_off,
+                f.frontier.land_share()
+            );
             let (pa, pb, pc, fa, fb, fc) = (pa * 100.0, pb * 100.0, pc * 100.0, fa * 100.0, fb * 100.0, fc * 100.0);
             println!(
                 "{th:.2}, {t1:.2} | {} | {:.3}, {:.3} | {:.0}, {:.0} | {:.4}, {:.4} | {} of {} | {:.3}, {:.3}, {:.3} | {}, {}, {} | {:.1} {:.1} {:.1} | {:.1} {:.1} {:.1}",
@@ -222,6 +246,9 @@ fn main() {
             println!("  river lines {all_km:.0} km, of them {mobile_km:.0} km ({:.2}) where the core's meanders would move them", mobile_km / all_km.max(1e-9));
             println!("  water in across the edge {:.1} m3/s; out to the sea {:.1}, across the edge {:.1}, into closed lakes and basins {:.1}", k.inflow, k.outflow.0, k.outflow.1, k.outflow.2);
             println!("  lakes: {} on the flat grid, {} of the planet's in the frame, {} moved more than 1 cm (at most {:.2} m)", k.lakes.0, k.lakes.1, k.lakes.2, k.lakes.3);
+            lake_report(&w, &f);
+            let bytes = flat_bytes(&f);
+            println!("  the Flat holds {:.1} MB ({} by {} nodes of {:.0} m)", bytes as f64 / 1e6, f.fw, f.fh, f.frame.dx_m());
             let (mut to_sea, mut to_lake, mut to_edge) = (0, 0, 0);
             for (i, l) in f.lakes.iter().enumerate() {
                 if l.outlet == NONE {
@@ -278,7 +305,7 @@ fn main() {
             if let Some(z) = &zoom {
                 // a close view, 4 pixels a node, by stage 5a's cuts and by these:
                 // nodes lowered 10 m or more tinted red, raised 10 m or more blue
-                let before = flat::hand_over_with(&p, &w, &ar, &frame, Cuts::STAGE_5A);
+                let before = flat::hand_over_by(&p, &w, &ar, &frame, Rules::STAGE_5A2);
                 let (x0, y0, x1, y1) = if z == "auto" {
                     // 36 cells square about stage 5a's deepest cut
                     let k = (0..before.cut_m.len()).max_by(|&a, &b| before.cut_m[a].total_cmp(&before.cut_m[b])).unwrap();
@@ -301,7 +328,7 @@ fn main() {
                             let k = (py / 4) * ff.fw + px / 4;
                             let mut col = im.get(px, py).map(|v| v as f64);
                             let low = (ff.cut_m[k] + ff.reread_m[k]) as f64;
-                            let up = if ff.sea[k] || ff.lake[k] != NONE { 0.0 } else { ff.surface_m[k] - w.water.surface[ff.cell[k] as usize] };
+                            let up = ff.raised_m[k] as f64;
                             for (m, tint) in [(low, [230.0, 30.0, 30.0]), (up, [30.0, 60.0, 230.0])] {
                                 if m >= 10.0 {
                                     let t = 0.35 + 0.6 * (m / 200.0).min(1.0);
@@ -311,8 +338,8 @@ fn main() {
                             c.set(x, y + 30, col.map(|v| v.clamp(0.0, 255.0) as u8));
                         }
                     }
-                    let cuts = if name == "before" { "stage 5a's cuts" } else { "stage 5a2's cuts" };
-                    c.text(6, 6, &format!("seed {seed}, cells {x0}-{x1} across, {y0}-{y1} down, {cuts}: red lowered, blue raised"), 2, [0, 0, 0]);
+                    let cuts = if name == "before" { "5a2: nearest cell" } else { "5a3: smooth" };
+                    c.text(6, 6, &format!("seed {seed}, cells {x0}-{x1}, {y0}-{y1}, {cuts}; red lowered, blue raised"), 2, [0, 0, 0]);
                     c.save(&o.join(format!("zoom-{seed:02}-{name}.png"))).unwrap();
                 }
             }
@@ -394,7 +421,8 @@ fn compare(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame: &Frame,
 /// in, and whether it touches the frame's edge.
 fn raised_pieces(w: &Worn, f: &Flat) -> Vec<(usize, f64, (usize, usize, usize, usize), bool)> {
     let n = f.fw * f.fh;
-    let up: Vec<f64> = (0..n).map(|k| if f.sea[k] || f.lake[k] != NONE { 0.0 } else { f.surface_m[k] - w.water.surface[f.cell[k] as usize] }).collect();
+    let _ = w;
+    let up: Vec<f64> = f.raised_m.iter().map(|&v| v as f64).collect();
     let mut seen = vec![false; n];
     let mut out = Vec::new();
     for s in 0..n {
@@ -427,6 +455,164 @@ fn raised_pieces(w: &Worn, f: &Flat) -> Vec<(usize, f64, (usize, usize, usize, u
     }
     out.sort_by(|a, b| b.1.total_cmp(&a.1));
     out
+}
+
+/// The speckle's gentle land: where the planet's water surface spans less
+/// than 20 m over a cell and its eight neighbours; and a node "off" when it
+/// stands more than 1 m off its four side neighbours' mean.
+const RELIEF_M: f64 = 20.0;
+const OFF_M: f64 = 1.0;
+
+/// The two rules for the ground, 5a2's nearest cell and 5a3's smooth reading,
+/// side by side on one area.
+fn compare_grounds(p: &isostate_globe::Planet, w: &Worn, ar: &area::Area, frame: &Frame, seed: u64, nodes: Option<usize>) {
+    println!("seed {seed}: ground | s | faults | speckle gentle rms m, off, nodes, the planet's own rms m; land rms m, off | lowered (cut), over 50 m, most | raised, over 50 m, most, largest piece | lakes flat, planet, moved, most m | lost | coal, iron | rivers within 10%, follow | MB");
+    let mut rows = vec![("nearest (5a2)".to_string(), Ground::Nearest, *frame), ("smooth (5a3)".to_string(), Ground::Smooth, *frame)];
+    if let Some(n) = nodes {
+        rows.push((format!("smooth, {n} nodes a cell"), Ground::Smooth, Frame { fine: n, ..*frame }));
+    }
+    for (name, ground, frame) in rows {
+        let t = Instant::now();
+        let f = flat::hand_over_by(p, w, ar, &frame, Rules { ground, cuts: Cuts::DEFAULT });
+        let s = t.elapsed().as_secs_f64();
+        let k = flat::kept(w, &f);
+        let sp = f.speckle(w, RELIEF_M, OFF_M);
+        let all: Vec<f32> = f.cut_m.iter().zip(&f.reread_m).map(|(a, b)| a + b).collect();
+        let (a0, a1, a2) = spread(&all);
+        let (c0, _, _) = spread(&f.cut_m);
+        let (u0, u1, u2) = spread(&f.raised_m.iter().map(|&v| if v > 0.01 { v } else { 0.0 }).collect::<Vec<f32>>());
+        let pieces = raised_pieces(w, &f);
+        let big = pieces.iter().map(|v| v.0).max().unwrap_or(0);
+        let ratio = |r: usize| if k.riches[r].1 > 0.0 { k.riches[r].0 / k.riches[r].1 } else { f64::NAN };
+        println!(
+            "  {name} | {s:.2} | {} | {:.2}, {:.3}, {}, {:.2}; {:.2}, {:.3} | {a0} ({c0}), {a1}, {a2:.0} | {u0}, {u1}, {u2:.0}, {big} | {}, {}, {}, {:.2}, joined {} | {} | {:.4}, {:.4} | {:.3}, {:.3} | {:.1}",
+            f.faults().len(),
+            sp.gentle_rms_m,
+            sp.gentle_off,
+            sp.gentle,
+            sp.planet_rms_m,
+            sp.land_rms_m,
+            sp.land_off,
+            k.lakes.0,
+            k.lakes.1,
+            k.lakes.2,
+            k.lakes.3,
+            f.joined,
+            k.lost.0,
+            ratio(0),
+            ratio(1),
+            k.rivers.1,
+            k.follows,
+            flat_bytes(&f) as f64 / 1e6
+        );
+        if ground == Ground::Smooth {
+            lake_report(w, &f);
+        }
+    }
+}
+
+/// The lakes that moved or came apart: each flat lake whose level is not the
+/// planet's, and each planet lake laid as more than one piece, with what
+/// stands about its outlet.
+fn lake_report(w: &Worn, f: &Flat) {
+    let wt = &w.water;
+    // the planet's lakes in the frame that no node holds, and their cells
+    let mut absent: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    for c in 0..wt.lake.len() {
+        let gl = wt.lake[c];
+        if gl != NONE && !w.sea[c] && f.holds_point(w.grid.centre(c)) && !f.lakes.iter().any(|l| l.globe == gl) {
+            *absent.entry(gl).or_default() += 1;
+        }
+    }
+    for (gl, cells) in &absent {
+        println!("    the planet's lake {gl}: {cells} cells in the frame, held by no node (level {:.2} m)", wt.lakes[*gl as usize].level_m);
+    }
+    for (i, l) in f.lakes.iter().enumerate() {
+        let gk = &wt.lakes[l.globe as usize];
+        let pieces = f.lakes.iter().filter(|o| o.globe == l.globe).count();
+        let moved = (l.level_m - l.globe_level_m).abs();
+        if moved <= 0.01 && pieces == 1 {
+            continue;
+        }
+        let nodes = f.lake.iter().filter(|&&v| v == i as u32).count();
+        // the planet's cells of this lake, and how many some node is read at
+        let cells: Vec<usize> = (0..wt.lake.len()).filter(|&c| wt.lake[c] == l.globe && f.holds_point(w.grid.centre(c))).collect();
+        let held = cells.iter().filter(|&&c| f.cell.contains(&(c as u32))).count();
+        let out = gk.outlet;
+        let out_held = out != NONE && f.cell.contains(&out);
+        let out_in = out != NONE && f.holds_point(w.grid.centre(out as usize));
+        println!(
+            "    lake {i} (planet's {}): level {:.2} m flat, {:.2} planet ({:+.2}), planet's rim {:.2}, flat rim {:.2}; {} nodes, {:.2} km2 flat, {:.2} km2 planet, {} of its {} cells in the frame held; {} pieces; outlet {}: planet's {}{}{}, its water {:.2} m; flat outlet node {}",
+            l.globe,
+            l.level_m,
+            l.globe_level_m,
+            l.level_m - l.globe_level_m,
+            gk.rim_m,
+            l.rim_m,
+            nodes,
+            l.area_km2,
+            gk.area_km2,
+            held,
+            cells.len(),
+            pieces,
+            if gk.outlet == NONE { "closed" } else { "open" },
+            out,
+            if out_in { ", in the frame" } else { ", outside the frame" },
+            if out_held { ", held by a node" } else { ", held by no node" },
+            if out != NONE { wt.surface[out as usize] } else { f64::NAN },
+            if l.outlet == NONE { "none".to_string() } else { format!("{} ({}, {}) at {:.2} m", l.outlet, l.outlet as usize % f.fw, l.outlet as usize / f.fw, f.surface_m[l.outlet as usize]) }
+        );
+        // the planet's way out: from the lake's cells to the outlet and on
+        let rcvs: Vec<String> = cells.iter().take(4).map(|&c| format!("{c}->{}", wt.rcv[c] as i64)).collect();
+        let mut chain = Vec::new();
+        let mut c = out;
+        for _ in 0..6 {
+            if c == NONE {
+                break;
+            }
+            let cu = c as usize;
+            let nodes: Vec<usize> = (0..f.cell.len()).filter(|&k| f.cell[k] == c).collect();
+            let zs: Vec<String> = nodes.iter().take(4).map(|&k| format!("{:.2}{}", f.surface_m[k], if f.cut_m[k] > 0.0 || f.reread_m[k] > 0.0 { "*" } else { "" })).collect();
+            chain.push(format!("{c} ({:.2} m{}, nodes [{}])", wt.surface[cu], if w.sea[cu] { ", sea" } else { "" }, zs.join(" ")));
+            if w.sea[cu] {
+                break;
+            }
+            c = wt.rcv[cu];
+        }
+        println!("      lake cells {}; way out {}", rcvs.join(" "), chain.join(" -> "));
+        if std::env::var("FLAT_DEBUG").is_ok() && out != NONE {
+            // the nodes between the lake and its planet's outlet
+            let lk: Vec<usize> = (0..f.lake.len()).filter(|&k| f.lake[k] == i as u32).collect();
+            let on: Vec<usize> = (0..f.cell.len()).filter(|&k| f.cell[k] == out).collect();
+            let d = |a: usize, b: usize| (a % f.fw).abs_diff(b % f.fw).max((a / f.fw).abs_diff(b / f.fw));
+            let best = lk.iter().flat_map(|&a| on.iter().map(move |&b| (d(a, b), a, b))).min();
+            if let Some((dist, a, b)) = best {
+                println!("      nearest lake node {a} and outlet node {b}: {dist} nodes apart");
+                let (ci, cj) = ((a % f.fw + b % f.fw) / 2, (a / f.fw + b / f.fw) / 2);
+                for j in cj.saturating_sub(3)..=(cj + 3).min(f.fh - 1) {
+                    let row: Vec<String> = (ci.saturating_sub(3)..=(ci + 3).min(f.fw - 1))
+                        .map(|ii| {
+                            let k = j * f.fw + ii;
+                            let tag = if f.lake[k] == i as u32 { "L" } else if f.cell[k] == out { "O" } else if f.sea[k] { "S" } else { "." };
+                            format!("{tag}{:7.2}", f.surface_m[k])
+                        })
+                        .collect();
+                    println!("        {}", row.join(" "));
+                }
+            }
+        }
+    }
+}
+
+/// The bytes a `Flat` holds, roughly: its arrays by node and by cell.
+fn flat_bytes(f: &Flat) -> usize {
+    let n = f.fw * f.fh;
+    // by node: cell 4, sea 1, ground, ice, laid 12, rock 2, riches 36, rcv 4,
+    // end 1, order 4, surface 8, q and area 8, lake 4, cut, raised, reread 12
+    let node = 4 + 1 + 12 + 2 + 36 + 4 + 1 + 4 + 8 + 8 + 4 + 12;
+    let cells = f.frame.w * f.frame.h * (3 * 48 + 1);
+    let rivers: usize = f.rivers.iter().map(|r| r.x.len() * 24).sum();
+    n * node + cells + rivers + f.globe_cells.len() * 13
 }
 
 /// The share of the frame's edge that is land.

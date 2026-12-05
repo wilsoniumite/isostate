@@ -165,7 +165,7 @@ fn extreme(true_total: bool) -> Params {
     P.works.spread_first = false;
     P.works.keep_order = false;
     P.tree = Default::default();
-    P.land = Default::default();
+    isostate_core::params::old_land(&mut P);
     P.end_year = Some(1846);
     P
 }

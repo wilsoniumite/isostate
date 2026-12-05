@@ -16,6 +16,15 @@ parameters file of a run, and `isostate-viewer --old-land` for a game. A saved g
 draws the ground, the rivers and the lakes, and not yet everything the real
 ground asks of the roads, railways and harbours.
 
+**Since stage 5c2 of the globe** (built on 5 December 2026; "Stage 5c2"
+below) the land as it comes is a piece of a globe, and the island this page
+makes is one setting away: `--island globe=0`, on its own map of 120 by 84
+cells. Everything this page says of "the island" and of "a new game" is of
+that island. The old island now wants both said, since a piece of a globe is
+the new land's: `--island globe=0 --set land.enabled=false` for a sweep (the
+sweep refuses the second without the first, and says why), `--old-land` for
+a game, `params::old_land` in code.
+
 ## What was wrong
 
 The port's island is a sum of smooth noise with a ridge laid on it. Rivers
@@ -396,7 +405,9 @@ Left out, and why:
   made before reads as the island as it comes. The settings are fixed at the
   start (no edit may set the land, the people of 1750 or the first towns), so
   a save reads them from the game's parameters (`Game::island`) and plays
-  them again (`Game::begin_with`). The layout of a save stays 3.
+  them again (`Game::begin_with`). The layout of a save stayed 3 (it is 4
+  since stage 5c2 of the globe, when the land as it comes became a piece of
+  a globe and this island a setting, `globe=0`: "Stage 5c2" below).
 
 ### The land alone, and its sketch
 
@@ -1254,6 +1265,255 @@ beside the mines and the canals (`core-steps/land-bots-game.txt`, seeds 1,
 first of the six families on all four seeds, with 34 to 105 million against
 41 to 57 on the port's island; the landlord first on three and second on
 one; the passive player and the founder first to fourth, as on the port's.
+
+## Stage 5b: a piece of a globe
+
+Since 4 December 2026 the land may be a piece of a planet in place of an
+island (docs/designs/globe.md, "Stage 5b"). It was born a switch that was
+off: `land.globe` (`globeland::GlobeParams`, an `enabled` and the globe's
+knobs turned), not written into the parameters while it is off, so every
+run, save and golden hash was as it had been. The island's settings turned
+it on: `--island globe=1`, with any of the globe's knobs by its key beside
+it (`globe=1,rain=1.5,land=0.4`; the list is `isostate_globe::KNOBS`).
+(Since stage 5c2, below, it is on as the land comes, and `globe=0` turns it
+off.) On, the map is 84 cells across and 120 down (W and H are set with it, and
+`Params::check` refuses the switch without them), north up.
+
+**Where the land comes from.** The island's number is the planet's: island 3
+is planet 3. `globeland::area` makes the planet (the plates, the rivers'
+wear), finds its played area (`flat::played`) and lays it flat
+(`flat::hand_over` with `Frame::CORE_GLOBE`, nodes of 500 m), and keeps
+what the core needs of it on disk (`globeland::Area`). `globeland::build`
+makes the world from that: a `Relief` from the ground, the loose cover and
+the rocks; the water's ways, order, flow and lakes as the planet has them;
+the year's rain and the months' runoff from the planet's climate; then the
+second half of the island's water (`landwater::draw_water`: wet ground, the
+rivers traced, wobbled, meandered, the ground cut under them), which
+`make_water` now ends in too, the island's path the same to the bit; then
+`make_world` as for the island. None of the island's design, relief,
+eroder, lakes, rain or flow is made.
+
+**Where water goes no further.** A node of a closed lake or basin, or of
+the frontier whose water leaves the map, drains to itself; a river that
+ends there ends `RiverEnd::Land` (in the run's files `RIVER_END_LAND`).
+Rivers that run in across the frontier carry what fell beyond it.
+
+**The frontier.** The map's outermost ring of cells (`globeland::WILD`, 2
+km) is wilderness, as von Thünen's isolated state is ringed by it:
+`Landform::wild`. Its land keeps its woods and nothing else (no fertility,
+pasture, stone, clay, ore or coal), and a way into or out of it costs
+without end, so no town's market reaches it: no town is founded there, no
+farm, road, rail or works. Its sea is sea. The open sea is flooded from
+every water cell on the map's edge, not from a corner, and every piece of
+land is kept, not the largest alone; water the flood does not reach is
+still sea if it is three cells or more (a bay that opens beyond the map).
+
+**Coal and iron** are the planet's: its rocks' grades of coal and iron
+within 300 m, a cell's mean over its dry nodes off the lakes, scaled
+(`COAL_SCALE`, `IRON_SCALE`, both 4) and cut where the island's are (0.18
+for coal, 0.15 for ore), times the island's `ore` setting. The island's
+`coal` setting is the globe's `coal` knob on the globe; its `hills`,
+`rain`, `wander` and `lakes` do nothing there and are refused.
+
+**The climate** is carried: `Landform::climate` holds the
+planet's months for every cell (`globeland::Months`: °C, rain and runoff in
+mm, by month; the Köppen class; the latitude). It is never written to a
+save or a run's files. A rule that reads climate reads it from there, for
+cell `c`, as `months.season(c, tilt_deg)` (`globeland::season`, since stage
+5c1, below; this page said `isostate_globe::Climate::of` until then, which
+the globe crate does not have: that function is the catalogue's, on another
+branch). Since stage 5c1 the land is read by it.
+
+**The cache.** A planet takes a minute on all threads, so its area is kept
+as `planet-<island>-<hash>.bin` (9 to 10 MB), the hash of the format, the
+game's version, the island and every setting of the planet. Where: the
+folder the viewer sets (`<saves>/planets`), else `ISOSTATE_GLOBE_CACHE`,
+else `isostate-globe` in the machine's temporary folder. A file read back
+gives the same land to the bit; a bad or old one is made again. The
+viewer's folder keeps the four last made or played (since stage 5c1,
+below). One planet is made at a time in a program; a second
+ask waits and reads what the first kept.
+
+**Measured** (seeds 1 to 8, the game's rules, six families, settled and
+landfall, 1750 to 2050; the planets made beforehand): docs/designs/globe.md,
+"Stage 5b", has the numbers. No run failed. The land is the measure's
+trouble: the core reads height in metres tuned to an island whose land
+stands 95 to 112 m on average, and a piece of a globe stands 374 to 793 m,
+so 47 to 76 per cent of its land is mountains by the core's rule (over 380
+m, or 260 m of relief) against 10 per cent of the island's, and 6 to 53 per
+cent as many cells are fertile. The economy still runs on it; the rule
+should read the climate and the slope rather than the height, which is
+stage 5c's.
+
+**Tests.** `tests/globeland.rs`: off is nothing; a small planet (the globe
+crate's tests' own, `globeland::small_planet`, seconds to make) kept in the
+full one's place lines its water up, keeps its frontier wild through five
+years of the game, at the settled start and at landfall, and a game on it
+is saved and played again on the same land. `examples/globe_land.rs` sets a
+piece of a globe beside the island of the same number, cell by cell.
+
+## Stage 5c1: a piece of a globe read by its climate and its slope
+
+Since 4 December 2026 a piece of a globe's land is read from what each cell
+has, its year and its slope, not from its height above the sea
+(docs/designs/globe.md, "Stage 5c1", has why and the numbers). It is the
+globe's, behind `land.globe`: the island's path is the same to the bit
+(`landcells::make_world` is `make_world_in(.., None)`; the globe's
+`globeland::build` gives it the planet's months).
+
+**A place's year.** `globeland::season(latitude, temperatures, rain, tilt)`
+(for a cell, `Months::season(c, tilt)`) works out from twelve months' mean
+temperature and rain: the coldest month's mean and the warmest's, °C; the
+degree-days over 5 °C; the wetness, the year's rain over its evaporation by
+Thornthwaite's rule (the globe crate's own, on the planet's tilt; at most 10);
+the year's rain and evaporation, mm; and the water the plants use, month by
+month the lesser of the month's rain and its evaporation. The first four
+are what the catalogue of living things asks of a place, worked out as the
+catalogue works them out. The island's own year is England's
+(`ISLAND_TEMP_C`, Central England's months of 1961 to 1990, 9.5 °C;
+`ISLAND_RAIN_MM`, 800 mm spread as England's falls; at 52.5° N): 1,732
+degree-days, a wetness of 1.28, 626 mm of evaporation and 486 mm used.
+
+**Corn land.** The island's `low` (the fall from 150 to 560 m) and its
+`weather` (too wet, too dry) give way to `globeland::corn_climate`: the
+year's growth by Lieth and Box's Thornthwaite Memorial model,
+3000 (1 - exp(-0.0009695 (E - 20))) g a square metre with E the water used,
+over the island's year's, times `ripens` (none under 600 degree-days, all
+from 1,100). On the flood plain a river's water is used where the rain
+falls short: the share of the cell on its plain uses all the water its
+warmth would take up. The island's sodden term (half off from 1,000 to 2,200
+mm) stays, read on the cell's wetness times England's 626 mm, the rain
+that would be as wet at the island's warmth; its dry term goes, since the
+growth reads drought. The rest is the island's: 0.06 + 0.82 × climate ×
+level × sodden × soil × grain + 0.2 × silt, less the marsh. A cell with the
+island's year has the island's corn land.
+
+**Terrain** (`globeland::terrain`): mountains where the relief inside the
+cell is over 260 m, the mean slope over 0.2 (`MOUNTAIN_SLOPE`, where the
+island's plough factor `level` reaches nothing), or the warmest month under
+10 °C (above the tree line); hills where the relief is over 50 m; else
+lowland, however high. What reads the flag reads it as before: no people,
+no new town and no farm land on mountains (people.rs, peopling.rs,
+frontier.rs), the first towns and landfall's harbour off them, carting at
+3.2 times lowland and hills at 1.7 (`transport::TERRAIN_COST`), roads,
+rails and the ways' building costs by it, no canal over it. No way reads
+slope.
+
+**Woods** (`forest_pot`): the island's 0.56, more with the rain (on the
+rain as wet at England's warmth, 550 to 1,200 mm), and 0.14 more where corn
+does not pay (1 less the corn climate times level, at most 1) in place of
+more on higher ground; all times `trees_grow` (the warmest month from 9 to
+11 °C, the wetness from 0.2 to 0.65, the semi-arid and humid limits); the
+marsh's 0.3 off; the island's grain and `woods` setting on it.
+
+**Grass** (`pasture`): the island's, its cool uplands (+0.24 from 50 to 280
+m) and bare tops (-0.5 from 420 to 800 m) read on the warmest month at
+England's 6.5 °C a km from its 16.1 °C July (+0.24 below 15.8 to 14.3 °C,
+-0.5 below 13.4 to 10.9 °C), its rain on the rain as wet at England's
+warmth, and all of it times a wetness from 0.03 to 0.2: no grass in a
+desert.
+
+**The planets kept.** The folder `set_cache_dir` names (the viewer's,
+beside the saved games) keeps the four planets last made or played
+(`PLANETS_KEPT`; `prune`), about 38 MB; one pruned is made again when asked
+for. A folder `ISOSTATE_GLOBE_CACHE` names is never pruned.
+
+**Measured** (seeds 1 to 8, the game's rules, six families, both starts to
+2050): mountains are 3 to 35 per cent of the land (they were 47 to 76),
+fertile cells 1.0 to 4.1 times as many as under the height rule, and the
+settled start holds 80 to 115 per cent of its island's people in 1900 (39 to
+95 before). No run failed.
+
+**For the second half of 5c** (done but for the last: "Stage 5c2" below).
+The globe the default and the checks moved onto it: the gate's areas chosen,
+both starts' golden hashes taken again on them, and the bands of the written
+check read there. Then the coal scale (coal ran 1.6 times the island's), the
+planet's relief inside a cell (hills were half to three quarters of the
+land), and the catalogue reading `season`, which is still to do.
+
+**Tests.** `tests/globeland.rs`: a high, flat, wet plateau (Addis Ababa's
+months, 9° N) is corn land as good as the island's or better and is not a
+mountain; the island's own year gives the island's corn land to the last
+digit; a flat top with a 7 °C July is a mountain with no corn and no trees;
+a desert grows corn only where its river waters it; the planets folder
+keeps the newest four.
+
+## Stage 5c2: a piece of a globe is the land
+
+Built on 4 and 5 December 2026 (docs/designs/globe.md, "Stage 5c2", has the
+measurements and the gate's areas). Since it, the land as it comes is a piece
+of a globe, and this page's island is the land of `--island globe=0`.
+
+**Three lands, and how each is asked for.**
+
+| land | the rules | the map | from the command line |
+|---|---|---|---|
+| a piece of a globe | `default_params()`: `land` on, `land.globe` on | 84 by 120 | nothing: it is the land as it comes |
+| the island maker's island (this page) | `params::island_params()`: `land` on, `land.globe` off | 120 by 84 | `--island globe=0` |
+| the old island (the port's) | `params::old_land(&mut P)`: `land` off | 120 by 84 | the viewer's `--old-land` |
+
+The map's size is a number of the rules (`W`, `H`), so each of the three sets
+it with its land, and `Params::check` refuses a globe on any other map. Code
+that wants the old island calls `old_land` and does not switch `land` off
+itself: that alone would leave an old island 84 by 120. `every_rule_off()`,
+the table of rules' reference, lays the old island's map too.
+
+**The planet is the seed.** Island 7 is the played area of planet 7. Making a
+planet takes about a minute the first time, and it is kept: by the viewer in
+its own folder, the newest four; by anything run with `ISOSTATE_GLOBE_CACHE`
+set (the sweeps, the gate, the core's tests through `run_tests.py`) in the
+folder named, never pruned. `run` and `sweep` say on standard error which
+planets they are about to make. A file beside each planet's own, named as it
+is with `.making` for `.bin`, gives one program at a time its turn to make
+that planet, so programs started together make each planet once, and
+different planets side by side; a lock nobody has touched for ten minutes is
+taken over. (The lock was one a folder, `making.lock`, for the first day of
+stage 5c2, and the core's tests made their eleven planets one after another:
+1,305 seconds on a machine with none kept, where side by side their ten now
+take 796. The gain is small because a planet's making already uses every
+thread: about eighty seconds a planet either way.)
+
+**The settings** (`island.rs`) say only what is not as the land comes. On the
+globe they are the globe's knobs by their keys (`rain=1.5,land=0.4`, the list
+is `isostate_globe::KNOBS`) and those of the island's settings that a planet
+does not make itself (`ore`, `stone`, `clay`, `woods`, `people`, `towns`).
+`globe=0` asks for the island maker, and then every name is the island's
+(`globe=0,rain=600,hills=1400`). A name both have (`rain`, `coal`, `wander`)
+is the globe's unless the words say `globe=0`. `globe=1` is still read.
+
+**Saved games** are layout 4. A save of an earlier layout on the new land
+that does not say `globe` was made when the island maker's island was the
+land as it came, and is played again on it (`Save::island_as_made`); saved
+again it says `"island": {"globe":false}`. A run on the island maker's island
+says the same in its record's header (`meta.island`).
+
+**What changed in how the land is read** (`globeland.rs`, `landcells.rs`):
+
+- hills are the cells whose ground's mean slope is over `HILL_SLOPE`, 0.05;
+  the 50 m of relief inside a cell is the island's rule and is no longer read
+  on the globe. Mountains are as stage 5c1 left them;
+- a year is no better for corn than England's: the climate's term is capped
+  at `CORN_BEST`, 1, before slope, soil and the flood plain's silt are
+  multiplied in;
+- coal's field is the planet's grade times `COAL_SCALE`, 2 (it was 4); iron's
+  is still times 4.
+
+**The gate's areas** are `globeland::GATE_AREAS`: eight planets, one of them
+with a knob, each with a few words on what it is there for, and
+`sweep --seeds gate` runs them. `examples/globe_areas` prints what any list
+of planets covers (climates, coast, rivers coming in, corn land, coal, ore,
+height), with `--knobs` for planets made otherwise.
+
+**Tests.** The core's tests play on planets: `run_tests.py` gives them a
+folder of their own in the machine's temporary folder when none is named, so
+the first run on a machine makes each planet they use once. The island
+maker's island keeps golden hashes of its own
+(`tests/golden_island.txt`, `tests/golden_island_landfall.txt`), with two
+tests of `tests/golden_game.rs` that run only when asked for
+(`cargo test -p isostate-core --test golden_game -- --ignored`): they are
+the ruler for "with the globe off, nothing moved". The gate does not anchor
+them, so a rule that moves the game leaves them behind until they are taken
+again with `--include-ignored`.
 
 ## What worries me
 

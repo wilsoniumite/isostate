@@ -143,9 +143,11 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
     // the file: readable, a line an order, and it reads back to the same save
     let saved = a.save(1_794_366_765);
     let text = saved.to_text();
-    // (sixteen lines of fields, the land's among them since layout 3)
+    // (sixteen lines of fields, the land's among them since layout 3; layout 4 since the land as
+    // it comes is a piece of a globe, which a save does not name)
     assert_eq!(text.lines().count(), 16 + 2 + saved.orders.len() + 1, "{text}");
-    assert!(text.contains("\"format\": 3,") && text.contains("\"land\": true,") && text.contains("\"seed\": 7,") && text.contains("\"year\": 1779,"));
+    assert!(!text.contains("\"island\""), "{text}");
+    assert!(text.contains("\"format\": 4,") && text.contains("\"land\": true,") && text.contains("\"seed\": 7,") && text.contains("\"year\": 1779,"));
     assert!(text.contains("\"month\": 0,") && text.contains("\"waiting\": []"), "{text}");
     assert!(text.contains("\"saved\": \"2026-11-11 03:12 UTC\""), "{text}");
     let read = Save::from_text(&text).unwrap();
@@ -154,8 +156,10 @@ fn thirty_years_saved_and_loaded_are_the_same_to_the_last_digit() {
 
     // a file in the first layout, which had no months and nothing waiting, reads as the same game
     // (its line for the land is kept, so that the game is the one on the new land: a file of the
-    // first layout without it is the old island's, as `a_save_made_before_the_switch_...` holds)
-    let first_layout: String = text.replace("\"format\": 3,", "\"format\": 1,").lines().filter(|l| !l.contains("\"month\": 0,") && !l.contains("\"waiting\": []")).collect::<Vec<_>>().join("\n");
+    // first layout without it is the old island's, as `a_save_made_before_the_switch_...` holds;
+    // and it says its land is a piece of a globe, as a save did before layout 4, when the land
+    // as it came was the island maker's: `Save::island_as_made`)
+    let first_layout: String = text.replace("\"format\": 4,", "\"format\": 1,").replace("\"land\": true,", "\"land\": true,\n  \"island\": {\"globe\":true},").lines().filter(|l| !l.contains("\"month\": 0,") && !l.contains("\"waiting\": []")).collect::<Vec<_>>().join("\n");
     // (the orders were not the last field then, and now end the file)
     let first_layout = first_layout.replace("],\n}", "]\n}");
     assert!(!first_layout.contains("month") && !first_layout.contains("waiting"), "{first_layout}");
@@ -244,7 +248,7 @@ fn a_save_the_rules_no_longer_agree_with_says_so() {
     assert!(!odd_rules.same_rules());
 
     // a later layout is refused by name; rubbish is not a save
-    let later = saved.to_text().replace("\"format\": 3,", "\"format\": 4,");
+    let later = saved.to_text().replace("\"format\": 4,", "\"format\": 5,");
     assert!(Save::from_text(&later).unwrap_err().contains("later version"));
     assert!(Save::from_text("{\"seed\": 7}").unwrap_err().contains("not a saved game"));
     assert!(Save::from_text("").unwrap_err().contains("not a saved game"));
@@ -597,7 +601,15 @@ fn every_save_says_its_land_and_is_played_again_on_it() {
     let saved = g.save(0);
     assert!(saved.land && saved.same_rules() && saved.format == save::FORMAT);
     let text = saved.to_text();
-    assert!(text.contains("\"land\": true") && text.contains("\"format\": 3"), "{text}");
+    assert!(text.contains("\"land\": true") && text.contains("\"format\": 4"), "{text}");
+    // a save of an earlier layout on the new land that does not name the globe was made on the
+    // island maker's island, the land as it came then, and is played again there: another island
+    let before: String = text.replace("\"format\": 4", "\"format\": 3");
+    let before = Save::from_text(&before).unwrap();
+    assert!(before.island.plain() && !before.island_as_made().on_globe());
+    let there = save::load(&before, |_| {}).unwrap();
+    assert!(there.game.on_land() && !there.game.sim.params.land.globe.enabled && there.drifted);
+    assert_eq!(there.game.sim.params.land, isostate_core::landform::LandParams::island());
     // played again it is the same island to the last digit
     let back = save::load(&Save::from_text(&text).unwrap(), |_| {}).unwrap();
     assert!(back.game.on_land() && !back.drifted && back.refused.is_empty());

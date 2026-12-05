@@ -1486,6 +1486,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
     let rough_seed = stream(seed, 9).seed();
     let wander_seed = stream(seed, 12).seed();
     for era in 0..e {
+        crate::progress::say(format!("the plates, era {} of {e}", era + 1));
         // the start of an era: motions drift, a plate may split, tiny ones go
         if era > 0 {
             // the continents' gathering: the mean of their crust's positions, as

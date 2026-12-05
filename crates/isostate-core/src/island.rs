@@ -26,6 +26,8 @@
 //! and keeps its own words (`--start landfall`, `--landfall`, a save's
 //! `"landfall": true`), which came first.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::params::Params;
@@ -82,7 +84,16 @@ pub const LANDFALL_PEOPLE: (f64, f64, f64) = (5_000.0, 2_000.0, 20_000.0);
 
 /// The settings an island is made with, each None where it is as the island
 /// comes. Written to a record or a save with only those that are not None.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+///
+/// The land is a piece of a globe as it comes (since stage 5c2; globeland.rs,
+/// docs/rules/land.md, "Stage 5c2"): the planet is made from the island's
+/// number, and the globe's knobs (`isostate_globe::KNOBS`, by key) are said
+/// here, `rain=1.5,land=0.4`. `globe=0` plays the island maker's land instead,
+/// the game's land until then, on its map of 120 by 84 cells; `globe=1` says
+/// the globe aloud. On the globe a knob's key is the knob, where an island's
+/// setting has the same name (`rain`, `wander`, `coal`); the island's hills,
+/// rain, meanders and lakes do nothing there and are refused.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Island {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +118,17 @@ pub struct Island {
     pub people: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub towns: Option<f64>,
+    /// The land a piece of a globe (`Some(true)`, or None on rules whose land
+    /// is one as it comes, the game's) or the island maker's (`Some(false)`,
+    /// `globe=0`). Read back from the rules it is None on the globe and
+    /// `Some(false)` on the island maker's land, so a record or a save says
+    /// `"globe": false` for the island and nothing for the globe. (One written
+    /// between stages 5b and 5c2 says `"globe": true`, and is read as it was.)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub globe: Option<bool>,
+    /// The globe's knobs turned, by key, each its value.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub knobs: BTreeMap<String, f64>,
 }
 
 /// The setting by its name.
@@ -133,6 +155,12 @@ impl Island {
     /// Every setting as the island comes.
     pub fn plain(&self) -> bool {
         *self == Island::default()
+    }
+
+    /// Whether these settings leave the land a piece of a globe on the game's
+    /// rules, whose land is one as it comes: unless they say `globe=0`.
+    pub fn on_globe(&self) -> bool {
+        self.globe != Some(false)
     }
 
     /// The `i`-th setting of `SETTINGS`.
@@ -178,15 +206,37 @@ impl Island {
     /// settings are laid on the rules (`set`), which know the start.
     pub fn parse(text: &str) -> Result<Island, String> {
         let mut out = Island::default();
-        for pair in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let pairs: Vec<&str> = text.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
+        // the globe first, wherever it is said, since it decides what the other names mean:
+        // the land is a piece of a globe unless `globe=0` says the island
+        let globe = !pairs.iter().any(|p| p.split_once('=').is_some_and(|(n, v)| n.trim() == "globe" && v.trim() == "0"));
+        for pair in pairs {
             let Some((name, value)) = pair.split_once('=') else {
                 return Err(format!("--island {text}: write each setting as NAME=VALUE, with commas between them ({})", names()));
             };
             let (name, value) = (name.trim(), value.trim());
-            let Some((i, _)) = setting(name) else {
-                return Err(format!("--island: there is no setting called {name:?}; the settings are {}", names()));
-            };
+            let known = name == "globe" || setting(name).is_some() || isostate_globe::knobs::knob(name).is_some();
+            if !known {
+                return Err(format!("--island: there is no setting called {name:?}; the settings are {}, globe (0 for the island maker's land), and on the globe its knobs {}", names(), crate::globeland::knob_names()));
+            }
             let v: f64 = value.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("--island {name}={value}: {value} is not a number"))?;
+            if name == "globe" {
+                if v != 0.0 && v != 1.0 {
+                    return Err(format!("--island globe={value}: 1 for a piece of a globe, 0 for the island"));
+                }
+                out.globe = Some(v == 1.0);
+                continue;
+            }
+            if isostate_globe::knobs::knob(name).is_some() && (globe || setting(name).is_none()) {
+                if !globe {
+                    return Err(format!("--island: {name} is a knob of the globe's, and globe=0 asks for the island"));
+                }
+                if out.knobs.insert(name.to_string(), v).is_some() {
+                    return Err(format!("--island: {name} is given twice"));
+                }
+                continue;
+            }
+            let Some((i, _)) = setting(name) else { unreachable!() };
             if out.get(i).is_some() {
                 return Err(format!("--island: {name} is given twice"));
             }
@@ -202,13 +252,28 @@ impl Island {
                 *self.slot(i) = Some(v);
             }
         }
+        if over.globe.is_some() {
+            self.globe = over.globe;
+        }
+        for (k, &v) in &over.knobs {
+            self.knobs.insert(k.clone(), v);
+        }
         self
     }
 
     /// The settings as the command line says them: `hills=1400,rain=600`, in
     /// the order of `SETTINGS`; empty when every one is as the island comes.
     pub fn words(&self) -> String {
-        (0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))).collect::<Vec<_>>().join(",")
+        let mut out: Vec<String> = Vec::new();
+        // the globe and its knobs first, in the knobs' order
+        match self.globe {
+            Some(false) => out.push("globe=0".to_string()),
+            Some(true) => out.push("globe=1".to_string()),
+            None => {}
+        }
+        out.extend(isostate_globe::KNOBS.iter().filter_map(|k| self.knobs.get(k.key).map(|v| format!("{}={v}", k.key))));
+        out.extend((0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))));
+        out.join(",")
     }
 
     /// The settings `P` is made with, each None where it is as the island
@@ -218,6 +283,12 @@ impl Island {
     pub fn read(P: &Params) -> Island {
         let landfall = P.start.landfall;
         let mut out = Island::default();
+        if P.land.enabled && P.land.globe.enabled {
+            out.knobs = P.land.globe.knobs.clone();
+        } else if P.land.enabled {
+            // the island maker's land (the old island says nothing: a save's `land` line says it)
+            out.globe = Some(false);
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let v = match s.name {
                 _ if s.part != Part::People && !P.land.enabled => continue,
@@ -241,14 +312,52 @@ impl Island {
         out
     }
 
+    /// These settings as they are meant on a land that is a piece of a globe
+    /// (`globe`) or the island's. `parse` reads a name the globe's knobs and
+    /// the island's settings share (`rain`, `wander`, `coal`) as the knob
+    /// unless the same words say `globe=0`; laid on rules whose land is the
+    /// island's already (a sweep's `--island globe=0 --set island.rain=600,900`)
+    /// it is the island's setting.
+    fn meant(&self, globe: bool) -> Island {
+        let mut out = self.clone();
+        if !globe {
+            for (i, s) in SETTINGS.iter().enumerate() {
+                if out.get(i).is_none()
+                    && let Some(v) = out.knobs.remove(s.name)
+                {
+                    *out.slot(i) = Some(v);
+                }
+            }
+        }
+        out
+    }
+
     /// Whether these settings can be laid on `P`: each inside its range on
     /// `P`'s start, the towns a whole number and on the settled island, and
     /// the land's and the riches' only on the new land. Said in a sentence
     /// that names the setting.
     pub fn check(&self, P: &Params) -> Result<(), String> {
         let landfall = P.start.landfall;
+        if self.globe == Some(true) && !P.land.enabled {
+            return Err("the island's globe: a piece of a globe is the new land's, and this island is the old one".to_string());
+        }
+        // whether the land is a piece of a globe once these are laid on `P`
+        let globe = self.globe.unwrap_or(P.land.enabled && P.land.globe.enabled);
+        let me = self.meant(globe);
+        let this = &me;
+        for (key, &v) in &this.knobs {
+            let Some(k) = isostate_globe::knobs::knob(key) else {
+                return Err(format!("the globe has no knob called {key:?}; its knobs are {}", crate::globeland::knob_names()));
+            };
+            if !globe {
+                return Err(format!("the globe's {key}: a knob of the globe's, and this land is the island's (globe=0)"));
+            }
+            if !(k.low..=k.high).contains(&v) {
+                return Err(format!("the globe's {key}: {v} is outside its range, {} to {} {}", k.low, k.high, k.unit));
+            }
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
-            let Some(v) = self.get(i) else { continue };
+            let Some(v) = this.get(i) else { continue };
             let (least, most) = range_of(i, landfall);
             if !(least..=most).contains(&v) {
                 let start = if s.name == "people" { if landfall { " at landfall" } else { " on the settled island" } } else { "" };
@@ -256,6 +365,9 @@ impl Island {
             }
             if s.part != Part::People && !P.land.enabled {
                 return Err(format!("the island's {}: it acts on the new land only, and this island is the old one", s.name));
+            }
+            if s.part == Part::Land && globe {
+                return Err(format!("the island's {}: it does nothing on a piece of a globe, whose land the planet makes (globe=0 plays the island)", s.name));
             }
             if s.name == "towns" {
                 if v.fract() != 0.0 {
@@ -278,8 +390,31 @@ impl Island {
     /// it was, where `check` refuses.
     pub fn set(&self, P: &mut Params) -> Result<Island, String> {
         self.check(P)?;
+        let me = self.meant(self.globe.unwrap_or(P.land.enabled && P.land.globe.enabled));
+        let this = &me;
+        match self.globe {
+            Some(true) => {
+                // the planet's area is laid on a map stood on its side, north up
+                P.land.globe.enabled = true;
+                (P.W, P.H) = (crate::globeland::GLOBE_W, crate::globeland::GLOBE_H);
+            }
+            Some(false) => {
+                // the island maker's land, on its own map
+                P.land.globe = crate::globeland::GlobeParams::default();
+                (P.W, P.H) = (crate::params::ISLAND_W, crate::params::ISLAND_H);
+            }
+            None => {}
+        }
+        for (key, &v) in &this.knobs {
+            let k = isostate_globe::knobs::knob(key).expect("checked");
+            if v == k.default {
+                P.land.globe.knobs.remove(key);
+            } else {
+                P.land.globe.knobs.insert(key.clone(), v);
+            }
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
-            let Some(v) = self.get(i) else { continue };
+            let Some(v) = this.get(i) else { continue };
             match s.name {
                 "hills" => P.land.relief = v,
                 "rain" => P.land.rain = v,
@@ -314,18 +449,27 @@ mod tests {
         let mut Q = default_params();
         assert!(Island::default().set(&mut Q).unwrap().plain());
         assert_eq!(Q, default_params());
-        // nor does setting each to its default
-        let all = Island::parse("hills=1000,rain=900,wander=1,lakes=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
+        // nor does setting each to its default: the globe's knobs and what the island shares with it
+        let all = Island::parse("globe=1,radius=350,land=0.3,rain=1,wander=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
         let mut R = default_params();
         assert!(all.set(&mut R).unwrap().plain());
         assert_eq!(R, default_params());
         assert_eq!(serde_json::to_string(&R).unwrap(), serde_json::to_string(&default_params()).unwrap());
+        // the island maker's land is one setting, `globe=0`, and its rules are `island_params`
+        let island = Island::parse("globe=0,hills=1000,rain=900,wander=1,lakes=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
+        let mut S = default_params();
+        assert_eq!(island.set(&mut S).unwrap(), Island { globe: Some(false), ..Island::default() });
+        assert_eq!(S, crate::params::island_params());
+        assert_eq!(serde_json::to_string(&Island::read(&S)).unwrap(), r#"{"globe":false}"#);
+        // and back
+        assert!(Island::parse("globe=1").unwrap().set(&mut S).unwrap().plain());
+        assert_eq!(S, default_params());
     }
 
     #[test]
     fn settings_are_said_and_read_back_the_same() {
-        let s = Island::parse("rain=600, hills=1400,coal=2,people=270000,towns=8").unwrap();
-        assert_eq!(s.words(), "hills=1400,rain=600,coal=2,people=270000,towns=8");
+        let s = Island::parse("globe=0,rain=600, hills=1400,coal=2,people=270000,towns=8").unwrap();
+        assert_eq!(s.words(), "globe=0,hills=1400,rain=600,coal=2,people=270000,towns=8");
         assert_eq!(Island::parse(&s.words()).unwrap(), s);
         let mut P = default_params();
         assert_eq!(s.set(&mut P).unwrap(), s);
@@ -333,6 +477,16 @@ mod tests {
         assert_eq!(Island::read(&P), s);
         // in JSON, only what is set
         assert_eq!(serde_json::to_string(&Island { rain: Some(600.0), ..Island::default() }).unwrap(), r#"{"rain":600.0}"#);
+        // on the globe the shared names are its knobs
+        let g = Island::parse("rain=1.5,land=0.4,ore=2,people=270000").unwrap();
+        assert_eq!(g.words(), "land=0.4,rain=1.5,ore=2,people=270000");
+        let mut G = default_params();
+        assert_eq!(g.set(&mut G).unwrap(), g);
+        assert_eq!((G.land.globe.knobs.get("rain"), G.land.rain, G.land.riches.ore, G.W, G.H), (Some(&1.5), 900.0, 2.0, 84, 120));
+        // and laid on rules that are on the island already, the island's settings
+        let mut I = crate::params::island_params();
+        let r = Island::parse("rain=600").unwrap().set(&mut I).unwrap();
+        assert_eq!((I.land.rain, r.rain, r.globe, r.knobs.len()), (600.0, Some(600.0), Some(false), 0));
         // landfall's people are its own
         let mut L = default_params();
         crate::landfall::landfall(&mut L);
@@ -348,14 +502,17 @@ mod tests {
         assert!(Island::parse("rain=600,rain=700").unwrap_err().contains("given twice"));
         let mut P = default_params();
         assert!(Island::parse("rain=100").unwrap().set(&mut P).unwrap_err().contains("outside its range"));
+        assert!(Island::parse("globe=0,rain=100").unwrap().set(&mut P).unwrap_err().contains("outside its range"));
         assert!(Island::parse("towns=6.5").unwrap().set(&mut P).unwrap_err().contains("whole number"));
+        assert!(Island::parse("hills=1400").unwrap().set(&mut P).unwrap_err().contains("does nothing on a piece of a globe"));
+        assert!(Island::parse("globe=0,land=0.4").unwrap_err().contains("globe=0 asks for the island"));
         assert_eq!(P, default_params());
         let mut L = default_params();
         crate::landfall::landfall(&mut L);
         assert!(Island::parse("towns=3").unwrap().set(&mut L).unwrap_err().contains("landfall begins with one town"));
         assert!(Island::parse("people=135000").unwrap().set(&mut L).unwrap_err().contains("at landfall"));
         let mut old = default_params();
-        old.land = crate::landform::LandParams::default();
+        crate::params::old_land(&mut old);
         assert!(Island::parse("coal=2").unwrap().set(&mut old).unwrap_err().contains("new land only"));
         assert!(Island::parse("people=60000").unwrap().set(&mut old).is_ok());
     }

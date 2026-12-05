@@ -108,6 +108,27 @@ pub struct Landform {
     /// Cell: why a town would grow here (`SITE_*`) and how strongly, 0 to 1.
     pub site_kind: Vec<u8>,
     pub site: Vec<f32>,
+    /// Cell: the frontier, wilderness the game does not enter (the globe's
+    /// land only, globeland.rs: the map's outermost cells, where the played
+    /// area meets the rest of the planet). Empty on the island.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wild: Vec<bool>,
+    /// Cell: the planet's climate, month by month (the globe's land only,
+    /// made again from the planet each time and never recorded). None on the
+    /// island, which has rain and runoff but no temperature.
+    #[serde(skip)]
+    pub climate: Option<Box<crate::globeland::Months>>,
+}
+
+/// `run.bin`'s code for a river that ends nowhere on the map (`RiverEnd::Land`):
+/// the globe's land only.
+pub const RIVER_END_LAND: i32 = i32::MIN;
+
+impl Landform {
+    /// Whether cell `c` is the globe's frontier (always false on the island).
+    pub fn is_wild(&self, c: usize) -> bool {
+        self.wild.get(c).copied().unwrap_or(false)
+    }
 }
 
 impl Landform {
@@ -162,6 +183,10 @@ impl Landform {
 /// The island for a seed, made by water: the `World` the economy runs on, with
 /// its `landform`. Draws only from the land's own stream.
 pub fn generate_land(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
+    if P.globe.enabled {
+        // a piece of a globe in place of the island (globeland.rs)
+        return crate::globeland::generate_land(seed, W, H, n_towns, P);
+    }
     let mut rng = land_stream(seed);
     let d = draw_design(&mut rng, W, H, P);
     let relief = build_relief(&d, P);
@@ -196,6 +221,10 @@ pub fn sketch_land(seed: u64, W: usize, H: usize, P: &LandParams) -> World {
 /// cells of the whole island's; once one stands elsewhere, the rest may too
 /// (12 to 28 cells off), as each is chosen away from those before it.
 pub fn sketch_land_towns(seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
+    if P.globe.enabled {
+        // the globe has no quick sketch: its land where its planet is kept, else no land yet
+        return crate::globeland::sketch_land(seed, W, H, n_towns, P);
+    }
     let quick = LandParams { meander_steps: 0, ..P.clone() };
     let mut rng = land_stream(seed);
     let d = draw_design(&mut rng, W, H, &quick);
@@ -225,6 +254,14 @@ fn stream_fall(g: Grid, rt: &crate::landform::Routing, sea: &[bool], m: usize) -
 
 /// Reduce the fine land and its water to cells.
 pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: &mut Rng, n_towns: usize) -> World {
+    make_world_in(d, P, relief, wt, rng, n_towns, None)
+}
+
+/// Reduce the fine land and its water to cells, the land read by its months
+/// where `months` are given (a piece of a globe, `globeland::build`: corn land,
+/// grass, woods and the terrain from each cell's year and its slope, not from
+/// its height above the sea), else as the island's.
+pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: &mut Rng, n_towns: usize, months: Option<&crate::globeland::Months>) -> World {
     let (W, H) = (d.W, d.H);
     let N = W * H;
     let g = Grid { w: wt.w, h: wt.h, k: wt.k };
@@ -244,9 +281,11 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
             n_dry[cell] += 1;
         }
     }
+    let globe = P.globe.enabled;
     let mut land: Vec<bool> = (0..N).map(|c| 2.0 * n_dry[c] as f64 >= k2).collect();
-    // one island
-    let (lab, nl) = ndimage::label(&land, H, W);
+    // one island (on the globe every piece of land is kept: a piece of a
+    // continent is cut by the map's edge, and a sound may part it)
+    let (lab, nl) = if globe { (Vec::new(), 0) } else { ndimage::label(&land, H, W) };
     if nl > 1 {
         let mut sizes = vec![0usize; nl + 1];
         for &l in &lab {
@@ -265,8 +304,12 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
     // that is not a lake is an inlet narrower than a cell: land, as in the port
     {
         let mut open = vec![false; N];
-        let mut stack = vec![0usize];
-        open[0] = true;
+        // the island's open sea is flooded from its corner; the globe's from every
+        // cell of water on the map's edge (the frontier's sea)
+        let mut stack = if globe { (0..N).filter(|&c| (c % W == 0 || c / W == 0 || c % W == W - 1 || c / W == H - 1) && !land[c] && !lake[c]).collect() } else { vec![0usize] };
+        for &c in &stack {
+            open[c] = true;
+        }
         while let Some(c) = stack.pop() {
             for (dy, dx) in NEIGH8 {
                 let (y, x) = ((c / W) as isize + dy, (c % W) as isize + dx);
@@ -276,6 +319,22 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
                         open[nc] = true;
                         stack.push(nc);
                     }
+                }
+            }
+        }
+        if globe {
+            // the planet's sea is sea: water the edge's does not reach on the map
+            // (a bay joined to the ocean beyond it, by a channel narrower than a
+            // cell) is open sea where it is three cells or more, else an inlet
+            let shut: Vec<bool> = (0..N).map(|c| !land[c] && !lake[c] && !open[c]).collect();
+            let (lab, nl) = ndimage::label(&shut, H, W);
+            let mut sizes = vec![0usize; nl + 1];
+            for &l in &lab {
+                sizes[l as usize] += 1;
+            }
+            for c in 0..N {
+                if shut[c] && sizes[lab[c] as usize] >= 3 {
+                    open[c] = true;
                 }
             }
         }
@@ -310,7 +369,16 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
         zmax[cell] = zmax[cell].max(z);
         // the ground's slope: the steepest fall to a neighbour
         let mut s = 0.0f64;
+        // (only the globe has land on the map's edge, whose neighbours off it are not read)
+        let (ci, cj) = ((c % g.w) as isize, (c / g.w) as isize);
+        let rim = globe && (ci == 0 || cj == 0 || ci + 1 == g.w as isize || cj + 1 == g.h as isize);
         for k in 0..8 {
+            if rim {
+                let (ni, nj) = (ci + crate::landform::N8[k].0, cj + crate::landform::N8[k].1);
+                if ni < 0 || nj < 0 || ni >= g.w as isize || nj >= g.h as isize {
+                    continue;
+                }
+            }
             let nb = (c as isize + off[k]) as usize;
             let zn = if wt.sea[nb] { 0.0 } else if wt.lake_id[nb] > 0 { rt.fill[nb] } else { wt.z[nb] };
             s = s.max((wt.z[c] - zn) / (dx * crate::landform::N8[k].2));
@@ -356,6 +424,11 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
 
     let mut h = vec![0.0f64; N];
     let mut terrain = vec![SEA; N];
+    // a piece of a globe's: each cell's year, on its planet's tilt
+    let seasons: Option<Vec<crate::globeland::Season>> = months.map(|m| {
+        let tilt = P.globe.settings().map_or(crate::globeland::EARTH_TILT_DEG, |s| s.climate.tilt_deg);
+        (0..N).map(|c| m.season(c, tilt)).collect()
+    });
     let mut lf = Landform {
         fine: g.k,
         fw: g.w,
@@ -389,6 +462,8 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
         relief: vec![0.0; N],
         site_kind: vec![SITE_NONE; N],
         site: vec![0.0; N],
+        wild: Vec::new(),
+        climate: None,
     };
     for c in 0..N {
         let nd = n_dry[c].max(1) as f64;
@@ -396,7 +471,9 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
             let zc = zsum[c] / nd;
             let rel = if zmax[c] > zmin[c] { zmax[c] - zmin[c] } else { 0.0 };
             h[c] = (zc / h_ref).clamp(0.0, 1.0);
-            terrain[c] = if zc > 380.0 || rel > 260.0 {
+            terrain[c] = if let Some(ss) = &seasons {
+                crate::globeland::terrain(rel, slope[c] / nd, &ss[c])
+            } else if zc > 380.0 || rel > 260.0 {
                 MOUNTAINS
             } else if zc > 90.0 || rel > 50.0 {
                 HILLS
@@ -534,11 +611,17 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
         acc[c] = rt.area[m] / k2;
         lf.discharge[c] = wt.flow[m] as f32;
         lf.stream[c] = joins[m];
-        mouth_of.push(mouth[m]);
+        // (on the globe, water that goes no further on the map meets no sea)
+        if mouth[m] != u32::MAX {
+            mouth_of.push(mouth[m]);
+        }
         gradient[c] = stream_fall(g, rt, &wt.sea, m);
         let mut cur = m;
         loop {
             let r = rt.rcv[cur] as usize;
+            if r == cur {
+                break; // the globe's: water that goes no further on the map
+            }
             if wt.sea[r] && g.cell(r) == c {
                 // the stream reaches the tide in its own cell: it runs to the
                 // nearest cell of open sea, as the port's coastal cells do, or,
@@ -547,6 +630,10 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
                 let mut best = f64::INFINITY;
                 for (dy, dx8) in NEIGH8 {
                     let (y, x) = ((c / W) as isize + dy, (c % W) as isize + dx8);
+                    // (off the map: only the globe has land on its edge)
+                    if y < 0 || x < 0 || y >= H as isize || x >= W as isize {
+                        continue;
+                    }
                     let nc = y as usize * W + x as usize;
                     if open(nc) {
                         let dist = ((y as f64 + 0.5) * g.k as f64 - ry as f64).hypot((x as f64 + 0.5) * g.k as f64 - rx as f64);
@@ -642,23 +729,53 @@ pub fn make_world(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rng: 
         let (x, y) = ((c % W) as f64 + 0.5, (c / W) as f64 + 0.5);
         // corn land: low, level, neither sodden nor parched, on a kindly soil;
         // best of all on the flood plain's silt, where it is not marsh
-        let low = 1.0 - smoothstep(150.0, 560.0, zc);
         let level = 1.0 - smoothstep(0.025, 0.2, sl);
-        let weather = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, rain) - 0.2 * (1.0 - smoothstep(420.0, 600.0, rain));
         let silt = (0.5 * (sed[c] / nd / 3.0).min(1.0) + 0.5 * fp) * (1.0 - ma);
-        let f = (0.06 + 0.82 * low * level * weather * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
-        world.fertility[c] = f.clamp(0.0, 1.0);
-        // grass: where it is wet, cool or steep, and on the water meadows; thin on the tops
-        let p = 0.4 + 0.2 * smoothstep(650.0, 1500.0, rain) + 0.24 * smoothstep(50.0, 280.0, zc) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
-            - 0.5 * smoothstep(420.0, 800.0, zc)
-            - 0.2 * ma;
-        world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
-        // woodland: rain and height, thinning from 380 m to none at the tree
-        // line, 760 m; little in the fens
-        // (each of the five riches with the island's setting laid on it, `LandParams::riches`:
-        // a factor of 1 as the land comes, applied last, so that at 1 the field is the same to the bit)
-        let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, rain) + 0.14 * smoothstep(40.0, 250.0, zc)) * (1.0 - smoothstep(380.0, 760.0, zc)) - 0.3 * ma;
-        world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        if let Some(ss) = &seasons {
+            // a piece of a globe: the cell's year in place of its height
+            // (docs/rules/land.md, "Stage 5c1"). Its rain is read as the rain
+            // that would be as wet at the island's evaporation, so the
+            // island's limits in rain stand as they are
+            let s = &ss[c];
+            let wet_rain = s.wetness as f64 * crate::globeland::island_season().evaporation_mm as f64;
+            let warm = s.warmest_c as f64;
+            // corn: the year's growth against the island's, and how far the
+            // corn ripens (the flood plain watered by its river); sodden as the island's
+            // (no year better for corn than England's: `globeland::CORN_BEST`)
+            let grow = crate::globeland::corn_climate(s, fp).min(crate::globeland::CORN_BEST);
+            let sodden = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, wet_rain);
+            let f = (0.06 + 0.82 * grow * level * sodden * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
+            world.fertility[c] = f.clamp(0.0, 1.0);
+            // grass: the island's cool uplands and bare tops read by the
+            // warmest month, at England's 6.5 °C a km from its 16.1 °C July
+            // (50 to 280 m is 15.8 to 14.3 °C, 420 to 800 m is 13.4 to 10.9 °C); none in a desert
+            let p = (0.4 + 0.2 * smoothstep(650.0, 1500.0, wet_rain) + 0.24 * (1.0 - smoothstep(14.3, 15.8, warm)) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
+                - 0.5 * (1.0 - smoothstep(10.9, 13.4, warm))
+                - 0.2 * ma)
+                * smoothstep(0.03, 0.2, s.wetness as f64);
+            world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
+            // woodland where trees grow, more where it is wet and where corn
+            // does not pay (steep or poor); little in the fens
+            let farm = (grow * level).min(1.0);
+            let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, wet_rain) + 0.14 * (1.0 - farm)) * crate::globeland::trees_grow(s) - 0.3 * ma;
+            world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        } else {
+            let low = 1.0 - smoothstep(150.0, 560.0, zc);
+            let weather = 1.0 - 0.5 * smoothstep(1000.0, 2200.0, rain) - 0.2 * (1.0 - smoothstep(420.0, 600.0, rain));
+            let f = (0.06 + 0.82 * low * level * weather * (soil[c] / nd) * grain(c, 1) + 0.2 * silt) * (1.0 - 0.6 * ma);
+            world.fertility[c] = f.clamp(0.0, 1.0);
+            // grass: where it is wet, cool or steep, and on the water meadows; thin on the tops
+            let p = 0.4 + 0.2 * smoothstep(650.0, 1500.0, rain) + 0.24 * smoothstep(50.0, 280.0, zc) + 0.12 * smoothstep(0.03, 0.15, sl) + 0.1 * fp
+                - 0.5 * smoothstep(420.0, 800.0, zc)
+                - 0.2 * ma;
+            world.pasture[c] = (p * grain(c, 2)).clamp(0.0, 1.0);
+            // woodland: rain and height, thinning from 380 m to none at the tree
+            // line, 760 m; little in the fens
+            // (each of the five riches with the island's setting laid on it, `LandParams::riches`:
+            // a factor of 1 as the land comes, applied last, so that at 1 the field is the same to the bit)
+            let t = (0.56 + 0.22 * smoothstep(550.0, 1200.0, rain) + 0.14 * smoothstep(40.0, 250.0, zc)) * (1.0 - smoothstep(380.0, 760.0, zc)) - 0.3 * ma;
+            world.forest_pot[c] = (t * grain(c, 3) * rich.woods).clamp(0.0, 1.0);
+        }
         world.rock[c] = (2.2 * stone[c] / nd * grain(c, 4) * rich.stone).clamp(0.0, 1.0);
         world.clay[c] = (0.95 * clay[c] / nd * grain(c, 5) * rich.clay).clamp(0.0, 1.0);
         let co = 2.8 * coal[c] / nd * rich.coal;
@@ -853,6 +970,7 @@ pub fn static_arrays(lf: &Landform, W: usize, H: usize) -> Vec<(String, &'static
             crate::landwater::RiverEnd::Sea => -1,
             crate::landwater::RiverEnd::Lake(l) => -2 - l as i32,
             crate::landwater::RiverEnd::River(m) => m as i32,
+            crate::landwater::RiverEnd::Land => RIVER_END_LAND,
         });
     }
     let points = width.len();

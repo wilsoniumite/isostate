@@ -1967,6 +1967,7 @@ pub fn wear(p: &Planet) -> Worn {
     let mut lv: Option<Level> = None;
     let mut last: Option<(Routing, Vec<f32>)> = None;
     for (li, &(n, steps, myr)) in plan.iter().enumerate() {
+        crate::progress::say(format!("the rivers' wear, grid {} of {}", li + 1, plan.len()));
         let tl = Instant::now();
         let mut cur = match (lv.take(), last.take()) {
             (Some(prev), Some((r, erod))) => refine(&prev, &r, &erod, Grid::new(n, s.radius_km), ws, noise.seed()),

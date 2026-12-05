@@ -18,8 +18,14 @@
 //! meeting place on dry and level ground (`middles`).
 
 mod ground;
+#[cfg(test)]
+mod globe_water_tests;
 pub mod marsh;
 mod middles;
+pub mod one_ground;
+#[cfg(test)]
+mod one_ground_tests;
+pub mod water_measure;
 #[cfg(test)]
 mod on_islands;
 pub mod passing;
@@ -27,7 +33,7 @@ pub mod passing;
 mod passing_tests;
 pub mod shore;
 
-pub use ground::{ground, metres, rise, Laid, CELL_M, RELIEF};
+pub use ground::{ground_as, metres, rise, Laid, CELL_M, RELIEF};
 
 use bevy::math::Vec2;
 
@@ -39,13 +45,18 @@ pub enum End {
     Lake(usize),
     /// a bigger river, by its place in `NewLand::lines`
     River(usize),
+    /// nowhere on the map: a piece of a globe's river that dries away in a
+    /// closed basin or runs out across the frontier
+    Land,
 }
 
 impl End {
-    /// From the record's number: -1 the sea, -2 - L lake L, else the river joined.
+    /// From the record's number: -1 the sea, -2 - L lake L, the least number
+    /// (`landcells::RIVER_END_LAND`) the land, else the river joined.
     pub fn from_code(code: i32) -> End {
         match code {
             -1 => End::Sea,
+            isostate_core::landcells::RIVER_END_LAND => End::Land,
             c if c <= -2 => End::Lake((-2 - c) as usize),
             c => End::River(c as usize),
         }
@@ -259,6 +270,7 @@ impl NewLand {
                         RiverEnd::Sea => End::Sea,
                         RiverEnd::Lake(l) => End::Lake(l),
                         RiverEnd::River(m) => End::River(m),
+                        RiverEnd::Land => End::Land,
                     },
                 })
                 .collect(),
