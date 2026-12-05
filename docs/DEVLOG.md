@@ -4,6 +4,10 @@ Working notes, newest first. The plan lives in PLAN.md; this is what happened an
 
 An entry that lands something a player can see or press ends its paragraph with one sentence that begins `In the game:` and says the way to it, keys and names as the screen shows them, in as few words as will do; an entry with nothing to find leaves it out. The game's What's new card shows that sentence under the entry's title and takes everything after `In the game:` to the paragraph's end, so it must be the paragraph's last (since 26 November 2026).
 
+## 2026-12-06: what landed
+
+**0.3.0's front door.** The game now says planet for the small world and region for the land a game is played on, on every card, tooltip and the news; both are terms that link. The first game's planet, planet 7, travels beside the program, so a new player's first game starts in about 13 seconds where it took 78; the release kit makes that planet with the program it has just built and its trial fails if the game made one of its own. What's new opens with the version's part of a new player's page, docs/WHATS-NEW.md, thirteen short points for 0.3.0. The README's head, quick start and pictures show the globe. No economy or books hash moved.
+
 ## 2026-12-05: what landed
 
 **Births answer the living the young grew up in.** A town's births now set the living its young women have against the living they grew up in, carried from childhood to fifteen as a running mean, and read on the bare living of a people that holds still. A better living than one's upbringing raises births and a worse one lowers them, with no floor; the older rule, its ease and its floor are gone. Settled islands have fewer people by 1900 (3.6 against 4.3 times 1750's, on the mean), more children a woman at first and a dip in the 1820s to 1850s; landfall is nearly as before. The first railway comes later, 1839 against 1832. A town's prices over its city's no longer read a quote nobody pays.
