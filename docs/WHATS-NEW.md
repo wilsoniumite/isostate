@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.3.1
 
-**Make planet.** Turning a planet setting no longer starts a minute's wait. The planet is made when you press Make planet, under the map. Begin makes it first if it is not made. Planet 7 and the planets you have made need no press. In the game: the start page, Planet settings.
+**Make planet.** A planet is made when you press Make planet, under the map, not when a setting turns. Begin makes it first if it is not made. Planet 7 and the planets you have made need no press. In the game: the start page, Planet settings.
 
 **Move the region.** Click or drag on the whole planet, at the map's right, to put the region there. A place mostly in the sea moves to the nearest coast. Once a planet is made, moving the region takes a moment. Reset puts the region back where the game puts it.
 

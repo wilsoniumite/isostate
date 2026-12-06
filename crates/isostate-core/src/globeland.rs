@@ -655,7 +655,7 @@ const FNV0: u64 = 0xcbf2_9ce4_8422_2325;
 /// workspace's version, which the globe crate shares. A region the player
 /// put somewhere (`GlobeParams::at`) is kept beside the planet's own, its
 /// name the planet's with a key of the place after it
-/// (`planet-7-79859c5e4c2f17e8-1f0c5a9d33e2b7a4.bin`); the region as the game
+/// (`planet-7-873c31272021cc03-1f0c5a9d33e2b7a4.bin`); the region as the game
 /// comes keeps the name it always had.
 pub fn cache_path(seed: u64, g: &GlobeParams) -> Result<PathBuf, String> {
     let planet = planet_name(seed, g)?;
@@ -666,7 +666,7 @@ pub fn cache_path(seed: u64, g: &GlobeParams) -> Result<PathBuf, String> {
 }
 
 /// The start of the name of every file that keeps a region of this planet:
-/// `planet-7-79859c5e4c2f17e8`.
+/// `planet-7-873c31272021cc03`.
 fn planet_name(seed: u64, g: &GlobeParams) -> Result<String, String> {
     let s = g.settings()?;
     let key = format!("{FORMAT} {} {seed} {}", env!("CARGO_PKG_VERSION"), serde_json::to_string(&s).map_err(|e| e.to_string())?);
@@ -734,7 +734,7 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
 
 /// A program's turn at making one planet in a folder of kept planets: a file
 /// beside the planet's own, named as it is with `.making` for `.bin`
-/// (`planet-7-79859c5e4c2f17e8.making`), made by the one program that may make
+/// (`planet-7-873c31272021cc03.making`), made by the one program that may make
 /// that planet and removed when it has done. Another program that wants the
 /// same planet waits for the file to go (looking every fifth of a second, and
 /// no longer once the planet is kept), and takes a lock left by a program that
@@ -1043,7 +1043,7 @@ pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> O
 /// whether each is land, its climate's class (`Koppen as u8`, which
 /// `biome_colour` reads), and its coal within 300 m of the worn ground (0 to
 /// 255, as `Area::coal` grades it). Made with the planet and kept beside its
-/// regions (`planet-7-79859c5e4c2f17e8.views`, 86 KB), and carried with the
+/// regions (`planet-7-873c31272021cc03.views`, 86 KB), and carried with the
 /// release's planet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Views {

@@ -2419,7 +2419,10 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
             map.took.push((pic.whole, since));
         }
         let density = pic.density();
-        eprintln!(
+        if !pic.made {
+            eprintln!("the start page's map: planet {} is not made yet: it waits for Make planet", map.asked.as_ref().map_or(0, |a| a.seed));
+        } else {
+            eprintln!(
             "the start page's map: the {} of planet {} made in {:.2} s{}: {} km² of land, {} towns, {density:.1} people/km²",
             if pic.whole { "whole region" } else { "sketch" },
             map.asked.as_ref().map_or(0, |a| a.seed),
@@ -2428,6 +2431,7 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
             pic.land_km2,
             pic.towns
         );
+        }
         if let Some(mut img) = map.image.as_ref().and_then(|h| images.get_mut(h)) {
             img.data = Some(pic.rgba);
         }
