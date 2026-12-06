@@ -221,6 +221,53 @@ fn a_road_goes_round_a_lake_where_its_cells_have_ground_and_over_it_on_a_causewa
 }
 
 #[test]
+fn a_road_is_carried_over_water_as_far_as_its_years_builders_went_and_ferried_over_more() {
+    use crate::network::{causeways, dry_lengths, ferries, ferry_landings, kept_way, water_span, OnWater};
+    use crate::newland::CELL_M;
+    let v = |x: f32, y: f32| Vec2::new(x, y);
+    let water_of = |f: &crate::network::Ferry| f.path.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() * CELL_M;
+    // the lengths of history: Westminster's bridge to 1792, the West Boston Bridge from 1793, any from 1878
+    assert_eq!((water_span(1750), water_span(1792), water_span(1793), water_span(1877)), (373.0, 373.0, 1062.0, 1062.0));
+    assert_eq!(water_span(1878), f32::INFINITY);
+    let (a, b) = (v(5.15, 2.5), v(6.85, 2.5));
+    // a lake a node wide (500 m) across the way, with no ground to go round by
+    let (_, g, _) = made_up(|_| 60.0, |p| (5.8..5.95).contains(&p.x) && (0.5..4.5).contains(&p.y), 58.0, &[]);
+    let mut way = kept_way(&g, vec![a, v(6.0, 2.5), b]);
+    assert_eq!(way.water, OnWater::Causeway);
+    // drawn without a year it is carried over, as every road was
+    assert!(!causeways(&g, &way).is_empty() && ferries(&g, &way).is_empty() && dry_lengths(&g, &way).len() == 1);
+    // in 1750 nobody had bridged as much: a ferry, the road ending at either shore
+    way.span = water_span(1750) / CELL_M;
+    let fs = ferries(&g, &way);
+    assert!(causeways(&g, &way).is_empty() && fs.len() == 1, "{fs:?}");
+    // (a node of lake is some 700 m of water as its smooth shore is drawn)
+    assert!((500.0..800.0).contains(&water_of(&fs[0])), "{} m of water", water_of(&fs[0]));
+    let dry = dry_lengths(&g, &way);
+    assert_eq!(dry.len(), 2, "{dry:?}");
+    assert!(dry[0][0] == a && *dry[1].last().unwrap() == b);
+    // (each length ends where the ferry's water begins, and none of it stands in the water)
+    assert!(dry[0].last().unwrap().distance(fs[0].path[0]) < 1e-6 && dry[1][0].distance(*fs[0].path.last().unwrap()) < 1e-6);
+    for p in dry.iter().flat_map(|d| d.windows(2)).flat_map(|w| (1..10).map(move |i| w[0].lerp(w[1], i as f32 / 10.0))) {
+        assert!(world::height_at(&g, p.x, p.y) >= 0.0, "the road's ribbon stands in the lake at {p:?}");
+    }
+    // with a landing on each shore and the boat
+    let mut b_ = crate::meshkit::Builder::default();
+    ferry_landings(&mut b_, &crate::look::Look::standard(), &g, &way, true);
+    assert!(!b_.pos.is_empty());
+    // from 1793 it is bridged
+    way.span = water_span(1793) / CELL_M;
+    assert!(!causeways(&g, &way).is_empty() && ferries(&g, &way).is_empty());
+    // a lake of 2.8 km is a ferry's until the long bridges of iron
+    let (_, g, _) = made_up(|_| 60.0, |p| (5.3..6.7).contains(&p.x) && (0.5..4.5).contains(&p.y), 58.0, &[]);
+    let mut way = kept_way(&g, vec![a, v(6.0, 2.5), b]);
+    way.span = water_span(1877) / CELL_M;
+    let fs = ferries(&g, &way);
+    assert!(causeways(&g, &way).is_empty() && fs.len() == 1 && (2600.0..3300.0).contains(&water_of(&fs[0])), "{fs:?}");
+    way.span = water_span(1878) / CELL_M;
+    assert!(!causeways(&g, &way).is_empty() && ferries(&g, &way).is_empty());
+}
+
+#[test]
 fn a_line_across_each_island_holds_together_and_keeps_to_its_cells() {
     // On the three islands of on_islands.rs, track along the longest run of land cells in each
     // of three rows of the map, which no simulation chose: across the lowland, the belt and

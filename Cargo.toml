@@ -4,7 +4,7 @@ members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-version = "0.2.0"
+version = "0.3.1"
 license = "MIT OR Apache-2.0"
 
 # Fast iteration: our own code lightly optimised, dependencies (Bevy) fully optimised.
@@ -16,6 +16,11 @@ opt-level = 3
 
 # The simulation runs inside the viewer during a game: keep it fast in debug builds too.
 [profile.dev.package.isostate-core]
+opt-level = 3
+
+# A game on a piece of a globe (stage 5b) makes its planet inside the viewer: about a minute on
+# all threads optimised, many times that at the dev profile's level 1.
+[profile.dev.package.isostate-globe]
 opt-level = 3
 
 # The viewer keeps its full debugging information. `debug = "line-tables-only"` for it alone was

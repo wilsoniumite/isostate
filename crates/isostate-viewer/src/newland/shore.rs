@@ -220,7 +220,7 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
         narrow.radius[a].is_none() && narrow.radius[b].is_none()
     };
     for &(i, j) in ways.iter().filter(|&&(i, j)| wide_way(i, j)) {
-        bump(&mut f, w, h, (i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, 0.75 * per_node, -0.7);
+        bump(&mut f, w, h, (i as f32 + 1.0) * per_node, (j as f32 + 1.0) * per_node, WIDE_WAY * per_node, -1.0);
     }
     // 3. smoothed, twice along each axis, some 250 m in all; and the shore a little toward the
     // land, so that narrow water is not drawn narrower than the core has it
@@ -429,6 +429,12 @@ const TOWARD_LAND: f32 = 0.15;
 const HEIGHT_HELD: f32 = 2.0;
 /// How far into its own side the field is held at a node, and between two of a kind.
 const HOLD: f32 = 0.35;
+/// How far from a corner where two wide waters meet only corner to corner the sea is made to go
+/// through it, in nodes (step 2): the two nodes of the land on the corner's other diagonal are 0.7
+/// of a node from it, and are held dry after (step 3). It was 0.75 and seven tenths of the sea's
+/// full depth in the field, which the smoothing left a neck some 40 m wide between waters a
+/// kilometre wide on either side (Cranness's on planet 6, where its road crosses).
+const WIDE_WAY: f32 = 1.1;
 /// In narrow water, how far into it a node and the way between two are held, for each node of
 /// its half width there (the field runs two to a node across a shore), and no further than 0.22
 /// (the line pulled taut keeps a node `COVER` inside, 0.24): a little short, so that the water

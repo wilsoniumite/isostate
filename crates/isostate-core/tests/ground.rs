@@ -7,8 +7,11 @@
 //! strokes saved and loaded, and a run with no window given the same strokes
 //! as a dated list, come back the same to the last digit.
 //!
-//! Every case is played on island 7 under the game's rules with six families
-//! (`Game::new`), and compares a game with a copy of itself left untouched. It
+//! Every case is played on the island maker's island 7 (the tests' frozen island,
+//! whose land is frozen: each case is one island's history, a town with no
+//! coal in its district, the first city's pits; docs/rules/README.md, "Where
+//! a test is played") under the game's rules with six families, and
+//! compares a game with a copy of itself left untouched. It
 //! leans on the mines' rule (`mines.enabled`), which finds and works a deposit
 //! and gives up a working that stands idle; `at` asserts that it is on. The
 //! numbers it prints are the outcome of night/g-ground-brush.
@@ -23,9 +26,9 @@ fn by_hand(edit: Edit) -> Order {
     Order::ByHand { edit }
 }
 
-/// Island 7 played `years` years from its start, at the turn.
+/// The island maker's island 7 played `years` years from its start, at the turn.
 fn at(years: usize) -> Game {
-    let mut g = Game::new(7, 6, 1_000);
+    let mut g = Game::on_test_island(Rules::Game, 7, 6, 1_000, 1900, false, false, save::Switches::default(), &Default::default()).unwrap();
     for _ in 0..years {
         g.year().unwrap();
         g.turn();
@@ -75,6 +78,9 @@ fn coal_price(g: &Game, t: usize) -> (f64, f64) {
 
 #[test]
 fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_session_comes_back() {
+    // (the island maker's island 7. Played at stage 5c2 of the globe on planet 19, a piece of a
+    // globe with coal under 18 of its cells, since planet 7 has coal under 730 and by 1790 every
+    // town's district there holds some: the case is one land's.)
     let base = at(40);
     let st = &base.sim.st;
     // the most peopled town whose district holds no coal
@@ -136,11 +142,12 @@ fn coal_laid_beside_a_town_with_none_is_worked_and_cheapens_its_coal_and_the_ses
     assert!(pits_on(&plain, &laid).is_empty());
 
     // saved and loaded, the same to the last digit; and a run with no window given the stroke
-    let b = save::load(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
+    let b = save::load_on_test_island(&Save::from_text(&g.save(2_000).to_text()).unwrap(), |_| {}).unwrap();
     assert!(!b.drifted && b.refused.is_empty(), "{:?}", b.refused);
     assert_eq!(save::check(&b.game.sim), save::check(&g.sim));
     assert_eq!(b.game.sim.st.by_hand, g.sim.st.by_hand);
     let mut P = save::params(Rules::Game, 7, 6);
+    isostate_core::params::test_island_land(&mut P);
     P.end_year = Some(g.sim.year - 1);
     let run = edits::play(&P, Rules::Game.content(), &[Dated { before: (1790, 1), edit }]).unwrap();
     assert_eq!(save::check(&run), save::check(&g.sim), "the stroke and the same list played with no window give the same island");

@@ -6,6 +6,17 @@
 //! docs/rules/landfall.md) in `golden_landfall.txt`. The two starts are two tests
 //! of one program, each with its own file, and everything below holds for each.
 //!
+//! The land as it comes is a piece of a globe (stage 5c2 of the globe,
+//! docs/designs/globe.md): seed 7 is the played area of planet 7, read from the
+//! folder of kept planets (`ISOSTATE_GLOBE_CACHE`, else the machine's temporary
+//! folder) and made there, in about a minute, when it is not kept. It is the
+//! game's one land since 0.3.0. (Until then the island maker's island had the
+//! same two starts held in `golden_island.txt` and `golden_island_landfall.txt`,
+//! two ignored tests here: the ruler for "with the globe off the game is as it
+//! was", which nothing asks any more. The island maker now makes the tests'
+//! frozen island alone, `params::test_island()`, and `tests/test_island.rs`
+//! holds that land to the bit, in seconds, without holding an economy.)
+//!
 //! `golden.rs` holds the port and cannot see the game: under `default_params()`
 //! nearly every hook of the game's rules returns on its first line. This test
 //! is the same idea on the rules a game is played under (the architecture

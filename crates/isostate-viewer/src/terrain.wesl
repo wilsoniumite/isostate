@@ -682,6 +682,14 @@ fn noise1(t: f32, k: i32, s: i32) -> f32 {
     return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 
+// How wide a contour's line is, as a share of the step between two contours: 0.07 of it, and
+// no more than three pixels of the screen (`cw` is the step's share one pixel crosses). On a
+// hilltop's near-level ground 0.07 of a step is a band tens of metres across, which was drawn
+// as a ring round the summit.
+fn contour_width(cw: f32) -> f32 {
+    return min(0.07, 3.0 * cw);
+}
+
 // Box-filtered cover of lines of width lw centred on the integers, seen through
 // a pixel that spans fw units: exact at any zoom, so thin lines neither shimmer
 // nor vanish, and far away they settle on their average share of the ground.
@@ -1842,6 +1850,67 @@ fn overlay_wash(col: vec3<f32>, p: vec2<f32>, foot: f32, land: f32, built: f32) 
     return mix(col, washed, ground.overlay * min(cover, 1.0) * land);
 }
 
+// ------------------------------------------------------------------ the one ground's water
+
+// The one ground (newland/one_ground.rs, terrain.rs `one_chunks`) carries at every vertex a second
+// pair: how far it is from the rivers' and lakes' edge, in cells (under nought in their water), and
+// how deep it lies under their water, in the drawn height. The rest of the ground has no such pair,
+// and is far from any water of its own.
+fn by_inland_water(in: VertexOutput) -> vec2<f32> {
+    var w = vec2<f32>(1.0, 0.0);
+    @if(VERTEX_UVS_B) {
+        w = in.uv_b;
+    }
+    return w;
+}
+
+// The beds and the banks of the one ground's rivers and lakes. Under their water the bed is painted
+// as the sea's floor is, sand going to the shelf with the depth (read twenty times deeper, as the
+// water's colour reads it), so that no field shows through a lake. On the bank, the first few metres
+// are wet earth, and behind them reeds and sedge stand in clumps for some 40 m, green in summer and
+// pale as straw the rest of the year, as in a fen (`marsh_ground`), and fewer where the bank is steep
+// or the ground is built on. Only the look's colours.
+fn beds_and_banks(col: vec3<f32>, p: vec2<f32>, foot: f32, wd: vec2<f32>, ph: f32, slope: f32, built: f32) -> vec3<f32> {
+    let w = wd.x;
+    if (w > 0.03) {
+        return col;
+    }
+    let soft = max(foot, 1e-5);
+    // the bank
+    let n = 0.6 * vnoise(p.x * 60.0, p.y * 60.0, 181) + 0.4 * vnoise(p.x * 150.0, p.y * 150.0, 183);
+    let green = smoothstep(0.38, 0.47, ph) * (1.0 - smoothstep(0.68, 0.8, ph));
+    let reed = mix(paint.marsh_reed_winter.rgb, paint.marsh_reed.rgb, green);
+    let sedge = mix(mix(paint.marsh_sedge.rgb, paint.heath_brown.rgb, 0.45), paint.marsh_sedge.rgb, green);
+    let fringe = mix(sedge, reed, smoothstep(-0.2, 0.3, n));
+    let reach = 0.018 + 0.01 * n;
+    // (the reeds' clumps fade out as their band narrows to a few pixels: from the middle distance
+    // on they read as beads strung along a narrow river, and the bank is the mud's even line)
+    let wide = smoothstep(3.0, 8.0, reach / soft);
+    let reeds = (1.0 - smoothstep(reach - 0.5 * soft, reach + 0.5 * soft, w)) * spots(n, -0.15, 60.0 * foot, detail(60.0, foot), 0.3) * wide;
+    var c = mix(col, fringe, 0.85 * reeds * (1.0 - smoothstep(0.5, 1.2, slope)) * (1.0 - built));
+    let earth = 1.0 - smoothstep(0.003 + 0.002 * n, 0.006 + 0.002 * n + soft, w);
+    c = mix(c, paint.mud.rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 185)), 0.8 * earth);
+    // the bed, under the water
+    let dc = wd.y * 20.0;
+    let bed = select(
+        mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((dc - 0.12) / 0.6, 1.0)),
+        mix(paint.seabed_sand.rgb, paint.seabed_shelf.rgb, dc / 0.12),
+        dc < 0.12,
+    );
+    return mix(c, bed, clamp(-w / soft + 0.5, 0.0, 1.0));
+}
+
+// The thread a river is drawn as far off on the one ground (`river_far` with its third byte set):
+// as wide as the river or as `thread_w` would have it, whichever is wider, and drawn as the river's
+// own water fades out (sea.wesl `to_thread`, the same words), so the two meet with no gap and are
+// never both drawn. The half width is to 0.15 of a cell here.
+fn one_thread(rv: vec4<f32>, px: f32) -> f32 {
+    let half = rv.g * 0.15;
+    let w = max(px * (0.25 + 0.9 * min(rv.g * 2.5, 1.0)), half);
+    let on = smoothstep(0.7, 1.4, px / max(2.0 * half, 1e-5));
+    return (1.0 - smoothstep(w, w + px, rv.r * 0.25)) * on;
+}
+
 // ------------------------------------------------------------------ the fragment
 
 @fragment
@@ -2092,13 +2161,19 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     col *= 1.0 + 0.05 * swell;
     col *= vec3<f32>(1.0 + 0.015 * warm, 1.0, 1.0 - 0.035 * warm);
+    // the one ground's beds and banks (on any other ground there are none)
+    let wd = by_inland_water(in);
+    if (wd.x < 0.03) {
+        let built = select(0.0, 1.0, cls == URBAN || cls == WORKS || cls == DERELICT);
+        col = mix(col, beds_and_banks(col, p, foot, wd, ph, slope, built), 1.0 - sea_side);
+    }
     // faint contour lines on the open hillsides (heath and moor, rock and
     // snow), as on an engraved map; not across fields, where they would read as
     // marks on the crops. Gone before they crowd closer than a few pixels.
     let ci = h / 0.08;
     let cw = hf / 0.08;
     let open_ground = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
-    let contour = lines(ci, cw, 0.07) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
+    let contour = lines(ci, cw, contour_width(cw)) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
     col *= 1.0 - 0.15 * contour * landk * open_ground;
     // fine grain, gone before it gets smaller than a pixel
     col *= 1.0 + 0.025 * vnoise(p.x * 23.0, p.y * 23.0, 77) * detail(23.0, foot);
@@ -2118,7 +2193,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let rv = textureSampleLevel(river_far, river_far_sampler, p / vec2<f32>(ground.width, ground.height), 0.0);
     let px = sqrt(foot * thin);
     let thread_w = px * (0.25 + 0.9 * rv.g);
-    let thread = (1.0 - smoothstep(thread_w, thread_w + px, rv.r * 0.25)) * smoothstep(0.02, 0.045, px);
+    var thread = (1.0 - smoothstep(thread_w, thread_w + px, rv.r * 0.25)) * smoothstep(0.02, 0.045, px);
+    // (on the one ground the thread takes over from the river's own water: `one_thread`)
+    if (rv.b > 0.5) {
+        thread = one_thread(rv, px);
+    }
     col = mix(col, paint.river_thread.rgb, 0.85 * thread * dry);
     // And the shore is ruled with a pale line of sand that holds its width (on the new land, just
     // inside its smooth shore).

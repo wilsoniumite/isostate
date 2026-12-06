@@ -16,6 +16,12 @@ home folder and user name in the program and the zip, writes release notes from 
 prints the commands that would tag and publish the version. It runs neither: tagging and
 publishing are done by hand (docs/RELEASING.md).
 
+Every archive carries the first game's planet ready made (planets/ beside the program, inside the
+app on a Mac), so that a player's first game does not wait a minute while it is made. The built
+program makes it itself (--carry-planets), after the version is set, since the version is part of
+the name a kept planet is found by; and the trial stops if the unpacked game made a planet all
+the same, which would mean the carried one was not read.
+
 The Mac and Linux builds are made on GitHub's machines by a workflow, once the version is
 published, with --ci: the same build, archive, search and trial for that platform, of the commit
 checked out (which must have nothing changed), and neither notes nor commands. Linux's archive
@@ -67,7 +73,13 @@ MAC_MINIMUM = "11.0"
 DOCS = [
     ("docs/BACKLOG.md", "docs/BACKLOG.md"),
     ("docs/DEVLOG.md", "docs/DEVLOG.md"),
+    # the player's page of what each version changed: the program carries it too, for the head
+    # of its What's new card, and here it is to be read without the game
+    ("docs/WHATS-NEW.md", "docs/WHATS-NEW.md"),
 ]
+# the folder of carried planets in the archive: beside the program, and on a Mac in the app's
+# Contents/Resources (crates/isostate-viewer/src/carried.rs looks there)
+PLANETS = "planets"
 LICENCES = [
     ("LICENSE-MIT", "licences/LICENSE-MIT.txt"),
     ("LICENSE-APACHE", "licences/LICENSE-APACHE.txt"),
@@ -164,10 +176,12 @@ def build(root, profile, triple=None):
     env.pop("RUSTFLAGS", None)
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(remapped_flags(root))
     args = ["cargo", "build", "--locked", "--profile", profile, "-p", "isostate-viewer"]
-    folder = os.path.join(root, "target", profile)
+    # cargo builds into target/ unless the surroundings name another folder (a tight disk)
+    target = os.environ.get("CARGO_TARGET_DIR") or os.path.join(root, "target")
+    folder = os.path.join(target, profile)
     if triple:
         args += ["--target", triple]
-        folder = os.path.join(root, "target", triple, profile)
+        folder = os.path.join(target, triple, profile)
         if triple.endswith("-apple-darwin"):
             env["MACOSX_DEPLOYMENT_TARGET"] = MAC_MINIMUM
     t = time.monotonic()
@@ -188,6 +202,34 @@ def join_slices(slices, out):
     # a program carried between the workflow's machines comes without its mode
     os.chmod(out, 0o755)
     return out
+
+
+# ---------------------------------------------------------------- the planets carried
+
+def carried_planets(exe, dist, version, commit, fresh):
+    """The planets the version carries, made by the built program itself (--carry-planets), so
+    that each has the name this version's game looks for: the files' paths and the seconds it
+    took. They are made into a folder of the commit's own, and made again there unless this
+    same commit, with nothing changed, made them before (`fresh`: make them again whatever is
+    there), since a planet kept from an earlier build of the same version has the same name and
+    may have been made by another rule."""
+    folder = os.path.join(dist, "planets", f"{version}-{commit}")
+    if fresh:
+        shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, exist_ok=True)
+    t = time.monotonic()
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("ISOSTATE_")}
+    out = subprocess.run([exe, "--carry-planets", folder], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    took = time.monotonic() - t
+    for line in out.stderr.splitlines():
+        say(f"  {line}")
+    if out.returncode != 0:
+        raise SystemExit(f"the program could not make the planets the version carries (code {out.returncode}):\n{out.stdout}{out.stderr}")
+    planets = [os.path.join(folder, name.strip()) for name in out.stdout.splitlines() if name.strip()]
+    missing = [p for p in planets if not os.path.isfile(p)]
+    if not planets or missing:
+        raise SystemExit(f"the program named {len(planets)} planets, and {len(missing)} of them are not in {folder}: {missing}")
+    return planets, took
 
 
 # ---------------------------------------------------------------- the archive
@@ -221,6 +263,14 @@ def third_party(root, triples, newline):
     return newline.join(lines) + newline, len(rows)
 
 
+# what every README says of the first game and of saves made by the version before
+FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet takes about a minute to
+  make the first time it is asked for, and is kept; the start page says how far it has got.
+  Games saved by version 0.2 were played on an island and do not carry over: the start page
+  lists them, marked Not played. Begin a new one.
+"""
+
+
 def player_readme(version, commit, day, platform):
     if platform == WINDOWS:
         return windows_readme(version, commit, day)
@@ -228,12 +278,13 @@ def player_readme(version, commit, day, platform):
     head = f"""Isolated State {version}
 (built on {day} from commit {commit})
 
-An island's economy from 1750, played as a small diorama: its towns, works, roads and railways
+A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
 grow as its people trade, and you watch it, change it by hand, or play one of its families.
+The region is a piece of a small planet, 168 km by 240 km, made from a number.
 
 """
-    start_page = f"""  It opens on a start page: go on with a saved game, or begin a new island, as a sandbox
-  (nobody plays a family, and the tray under the clock changes the island by hand) or as the
+    start_page = f"""  It opens on a start page: go on with a saved game, or begin a new one, as a sandbox
+  (nobody plays a family, and the tray under the clock changes the region by hand) or as the
   family game. Its foot shows the command line that does the same, and {program} --help
   lists everything else a command line can ask for.
 
@@ -246,8 +297,7 @@ grow as its people trade, and you watch it, change it by hand, or play one of it
   Unpack the whole folder anywhere you like and start isolated-state in it: in a terminal, cd
   into the folder and type ./isolated-state, which shows the game's messages too; or
   double-click it, where the file manager runs programs. Press H in the game for every key.
-  The first start makes the island, which takes a few seconds.
-
+""" + FIRST_GAME + """
 """ + start_page + """WHAT IT NEEDS
   A 64-bit Linux on an x86 processor with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora
   36 or newer, SteamOS 3), a desktop on X11 or Wayland, and graphics with a Vulkan driver: Mesa's
@@ -266,14 +316,16 @@ WHERE YOUR GAMES ARE KEPT
 
 WHAT IS IN THE FOLDER
   isolated-state          the game
+  planets/                planet 7 ready made, so that the first game does not wait
+  docs/WHATS-NEW.md       what this version changed, in a few lines
   docs/BACKLOG.md         the plan of work, for the backlog card
   docs/DEVLOG.md          what was done, newest first, for the What's new card
 """ + licences
     return head + """TO PLAY
   Open the zip (Safari opens it by itself) and the folder in it. Drag Isolated State to
   Applications if you like, or leave it where it is, and double-click it. Press H in the game
-  for every key. The first start makes the island, which takes a few seconds.
-
+  for every key.
+""" + FIRST_GAME + """
 """ + start_page + """WHAT IT NEEDS
   A Mac with macOS 11 (Big Sur) or later, with Apple silicon or Intel: the app holds a program
   for each. Nothing else is installed: the app carries what it draws with.
@@ -301,8 +353,9 @@ WHERE YOUR GAMES ARE KEPT
   of work as it stood when this version was made, and the devlog, what was done day by day.
 
 WHAT IS IN THE FOLDER
-  Isolated State.app      the game, with the backlog and the devlog inside it (in
-                          Contents/Resources/docs: Control-click the app, Show Package Contents)
+  Isolated State.app      the game, with planet 7 ready made, the backlog, the devlog and what
+                          this version changed inside it (in Contents/Resources: Control-click
+                          the app, Show Package Contents)
 """ + licences
 
 
@@ -311,17 +364,17 @@ def windows_readme(version, commit, day):
     text = f"""Isolated State {version}
 (built on {day} from commit {commit})
 
-An island's economy from 1750, played as a small diorama: its towns, works, roads and railways
+A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
 grow as its people trade, and you watch it, change it by hand, or play one of its families.
+The region is a piece of a small planet, 168 km by 240 km, made from a number.
 
 TO PLAY
   Unpack the whole folder anywhere you like (the Desktop, Documents) and double-click
   {program}. A black window of the game's messages opens beside it: leave it open, since closing
-  it closes the game. Press H in the game for every key. The first start makes the island,
-  which takes a few seconds.
-
-  It opens on a start page: go on with a saved game, or begin a new island, as a sandbox
-  (nobody plays a family, and the tray under the clock changes the island by hand) or as the
+  it closes the game. Press H in the game for every key.
+{FIRST_GAME}
+  It opens on a start page: go on with a saved game, or begin a new one, as a sandbox
+  (nobody plays a family, and the tray under the clock changes the region by hand) or as the
   family game. Its foot shows the command line that does the same, and {program} --help
   lists everything else a command line can ask for.
 
@@ -344,6 +397,8 @@ WHERE YOUR GAMES ARE KEPT
 
 WHAT IS IN THE FOLDER
   {program}               the game
+  planets\\                planet 7 ready made, so that the first game does not wait
+  docs\\WHATS-NEW.md       what this version changed, in a few lines
   docs\\BACKLOG.md         the plan of work, for the backlog card
   docs\\DEVLOG.md          what was done, newest first, for the What's new card
   licences\\               the game's licences (MIT or Apache-2.0, at your choice), the
@@ -356,7 +411,7 @@ def archive_name(version, platform):
     return f"isolated-state-{version}-{platform}" + (".tar.gz" if platform == LINUX else ".zip")
 
 
-def pack_windows(root, exe, version, commit, day, dist):
+def pack_windows(root, exe, version, commit, day, dist, planets):
     path = os.path.join(dist, archive_name(version, WINDOWS))
     top = f"isolated-state-{version}/"
     credits, crates = third_party(root, TRIPLES[WINDOWS], "\r\n")
@@ -365,11 +420,13 @@ def pack_windows(root, exe, version, commit, day, dist):
         z.writestr(top + "README.txt", player_readme(version, commit, day, WINDOWS))
         for src, at in DOCS + LICENCES:
             z.write(os.path.join(root, src), top + at)
+        for planet in planets:
+            z.write(planet, f"{top}{PLANETS}/{os.path.basename(planet)}")
         z.writestr(top + "licences/crates.txt", credits)
     return path, top, crates
 
 
-def pack_linux(root, exe, version, commit, day, dist):
+def pack_linux(root, exe, version, commit, day, dist, planets):
     """A .tar.gz, which keeps the program's mode: a zip unpacked on Linux often loses it, and the
     program then will not start."""
     path = os.path.join(dist, archive_name(version, LINUX))
@@ -388,12 +445,14 @@ def pack_linux(root, exe, version, commit, day, dist):
         tar.addfile(info, io.BytesIO(data))
 
     with tarfile.open(path, "w:gz", compresslevel=9) as tar:
-        for at in (top, f"{top}/docs", f"{top}/licences"):
+        for at in (top, f"{top}/docs", f"{top}/licences", f"{top}/{PLANETS}"):
             folder(tar, at)
         file(tar, f"{top}/{PROGRAM[LINUX]}", open(exe, "rb").read(), 0o755)
         file(tar, f"{top}/README.txt", player_readme(version, commit, day, LINUX).encode())
         for src, at in DOCS + LICENCES:
             file(tar, f"{top}/{at}", open(os.path.join(root, src), "rb").read())
+        for planet in planets:
+            file(tar, f"{top}/{PLANETS}/{os.path.basename(planet)}", open(planet, "rb").read())
         file(tar, f"{top}/licences/crates.txt", credits.encode())
     return path, top + "/", crates
 
@@ -428,7 +487,7 @@ def app_plist(version):
     }
 
 
-def pack_mac(root, exe, version, commit, day, dist):
+def pack_mac(root, exe, version, commit, day, dist, planets):
     """Isolated State.app, in a folder with the README and the licences, zipped as a Mac zips
     (ditto). The app is signed "ad hoc", by nobody in particular: Apple silicon runs no program
     that is not signed at all, and the signature seals what the app holds. It is not a
@@ -448,6 +507,11 @@ def pack_mac(root, exe, version, commit, day, dist):
         to = os.path.join(contents, "Resources", at)
         os.makedirs(os.path.dirname(to), exist_ok=True)
         shutil.copyfile(os.path.join(root, src), to)
+    # (before the app is signed: the signature seals what the app holds)
+    for planet in planets:
+        to = os.path.join(contents, "Resources", PLANETS, os.path.basename(planet))
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        shutil.copyfile(planet, to)
     with open(os.path.join(contents, "Info.plist"), "wb") as f:
         plistlib.dump(app_plist(version), f)
     run(["codesign", "--force", "--sign", "-", app])
@@ -608,6 +672,11 @@ def unpack(path, where, platform):
             t.extractall(where, filter="data")
 
 
+def planets_in(folder):
+    """The kept planets in a folder (planet-*.bin), by name."""
+    return sorted(f for f in os.listdir(folder) if f.startswith("planet-") and f.endswith(".bin")) if os.path.isdir(folder) else []
+
+
 def rosetta():
     """Whether this Mac can run an Intel program (Apple silicon with Rosetta, or an Intel Mac)."""
     return sys.platform == "darwin" and subprocess.run(["arch", "-x86_64", "/usr/bin/true"], capture_output=True).returncode == 0
@@ -636,7 +705,10 @@ def shoot(command, game, env, picture, log):
 def trial(path, top, version, commit, root, platform):
     """Unpack the archive into an empty folder away from the repository, and have the game take
     one picture there with nobody at the window; on a Mac that can, the Intel program a second.
-    The pictures as (what took it, its path, how it looks, the seconds it took), and the folder."""
+    The pictures as (what took it, its path, how it looks, the seconds it took), and the folder.
+    The game must have read its planet from the archive: a planet made in the trial's own saves
+    means the carried one was not found (another name, so another version or setting), and a
+    player's first game would wait a minute as the trial just did."""
     where = tempfile.mkdtemp(prefix="isolated-state-trial-")
     near = reaches_repository(where)
     if near or os.path.normcase(where).startswith(os.path.normcase(root)):
@@ -668,6 +740,9 @@ def trial(path, top, version, commit, root, platform):
         say(f"  {what} unpacked says: {said}")
         at, how, took = shoot(command, game, env, picture, os.path.join(where, picture + ".log"))
         pictures.append((what, at, how, took))
+        made = planets_in(os.path.join(env["ISOSTATE_SAVES"], PLANETS))
+        if made:
+            raise SystemExit(f"{what} made a planet in the trial ({', '.join(made)}), so it did not read the one the archive carries; its folder is {game}")
     return pictures, where
 
 
@@ -701,6 +776,28 @@ def first_sentence_with(pattern, text):
     return None
 
 
+def whats_new(version):
+    """The version's part of docs/WHATS-NEW.md, the player's page, as lines for the notes'
+    head: its points as they are written, under a heading; nothing if the page has no part
+    for this version (the notes then say so, to be mended before publishing)."""
+    path = os.path.join("docs", "WHATS-NEW.md")
+    text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    part, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line[3:].strip() == version
+            continue
+        if inside:
+            part.append(line)
+    while part and not part[-1].strip():
+        part.pop()
+    while part and not part[0].strip():
+        part.pop(0)
+    if not part:
+        return [f"(docs/WHATS-NEW.md has no part headed {version}: write one, and make the version again)", ""]
+    return ["## What's new", "", *part, ""]
+
+
 def release_notes(version, commit, day):
     now = devlog_entries(open(os.path.join("docs", "DEVLOG.md"), encoding="utf-8").read())
     last = git("describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD", check=False)
@@ -729,13 +826,14 @@ def release_notes(version, commit, day):
         "",
         f"Built from commit {commit} on {day}. Unpack the archive for your machine anywhere and start the game in it; README.txt inside says more.",
         "",
+        *whats_new(version),
         f"- **Windows** 10 or 11, 64-bit: `{archive_name(version, WINDOWS)}`, and `{PROGRAM[WINDOWS]}` in it.",
         f"- **Mac**, macOS 11 or later, Apple silicon or Intel: `{archive_name(version, MAC)}`, and Isolated State.app in it. The first time, macOS blocks it: System Settings, Privacy & Security, Open Anyway.",
         f"- **Linux**, x64, glibc 2.35 or later, with Vulkan: `{archive_name(version, LINUX)}`, and `{PROGRAM[LINUX]}` in it.",
         "",
         "The Mac and Linux archives are built on GitHub's machines once this page is published, and appear here about an hour later.",
         "",
-        f"What is new {since}, from the devlog's headings. Written by tools/release.py: read it through and shorten it before publishing.",
+        f"Every piece of work {since}, from the devlog's headings. Written by tools/release.py: read it through and shorten it before publishing.",
         "",
     ]
     if game:
@@ -743,7 +841,7 @@ def release_notes(version, commit, day):
         lines += [f"- **{t}.** {w}".rstrip() for t, w in game]
         lines.append("")
     if model:
-        lines += ["## In the island's economy", ""]
+        lines += ["## In the economy", ""]
         lines += [f"- {t}." for t, _ in model]
         lines.append("")
     return "\n".join(lines), len(game) + len(model), since
@@ -822,19 +920,27 @@ def main():
     if version not in said or commit not in said:
         refuse(f"the program says {said!r}, where {version} and {commit} were looked for")
 
-    say("3. the archive")
-    path, top, crates = PACK[platform](root, exe, version, commit, day, dist)
+    say("3. the planets the version carries (the program's own --carry-planets)")
+    # made again unless this same commit, with nothing changed since, made them before
+    changed = bool(git("status", "--porcelain", "--untracked-files=no"))
+    planets, planets_s = carried_planets(exe, dist, version, commit, fresh=changed)
+    for planet in planets:
+        say(f"  {os.path.relpath(planet)}: {os.path.getsize(planet) / 2**20:.1f} MiB")
+    say(f"  {len(planets)} in {planets_s:.0f} s")
+
+    say("4. the archive")
+    path, top, crates = PACK[platform](root, exe, version, commit, day, dist, planets)
     size = os.path.getsize(path)
     sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
     say(f"  {os.path.relpath(path)}: {size / 2**20:.1f} MiB, with the {crates} crates' licences listed")
 
-    say("4. what the program and the archive must not carry")
+    say("5. what the program and the archive must not carry")
     hits = search_all(exe, path, private_patterns(bool(a.ci)))
     if hits:
         raise SystemExit("found in the program or the archive:\n  " + "\n  ".join(hits[:20]))
     say("  neither the home folder" + ("" if a.ci else ", the user name nor git's name or address") + " is in the program or the archive")
 
-    say("5. the trial: the archive unpacked into an empty folder away from the repository, and a picture taken there")
+    say("6. the trial: the archive unpacked into an empty folder away from the repository, and a picture taken there")
     pictures, where = trial(path, top, version, commit, root, platform)
     for what, picture, how, took in pictures:
         mark = "" if platform == WINDOWS else f"-{platform}"
@@ -844,6 +950,7 @@ def main():
         shutil.copyfile(picture, kept)
         say(f"  {what} started and took its picture in {took:.0f} s: {how}")
         say(f"  the picture is kept as {os.path.relpath(kept)}")
+    say("  the game read its planet from the archive: none was made in the trial")
     if a.keep_trial:
         say(f"  the trial's folder is kept: {where}")
     else:
@@ -855,7 +962,7 @@ def main():
         say(f"Made in {total / 60:.1f} minutes (the build {build_s / 60:.1f}): {os.path.relpath(path)}, {size / 2**20:.1f} MiB, sha256 {sha}")
         return
 
-    say("6. the release notes")
+    say("7. the release notes")
     notes, count, since = release_notes(version, commit, day)
     npath = os.path.join(dist, f"isolated-state-{version}-notes.md")
     with open(npath, "w", encoding="utf-8") as f:

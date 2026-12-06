@@ -183,7 +183,7 @@ fn refused(ran: &Ran, code: i32, begins: &str, ends: &str) -> String {
     assert!(first.ends_with(ends), "it said: {first}\nand should end: {ends}");
     assert_eq!(first.matches(". ").count(), 0, "one sentence: {first}");
     for l in &said {
-        assert!(!l.contains("making island") && !l.contains("playing ") && !l.contains("prepared the game"), "something was played before the refusal:\n{}", ran.err);
+        assert!(!l.contains("a new game on planet") && !l.contains("playing ") && !l.contains("prepared the game"), "something was played before the refusal:\n{}", ran.err);
     }
     first
 }
@@ -253,8 +253,8 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     let made = game(&saves, &["--new", "--save", &text(&good), "--describe", "30,30"]);
     assert_eq!(made.code, Some(0), "{}", made.err);
     let whole = std::fs::read_to_string(&good).unwrap();
-    assert!(whole.contains("\"year\": 1750,") && whole.contains("\"families\": 6,") && whole.contains("\"format\": 3,"), "{whole}");
-    let what_to_do = "; name another saved game after --load, or leave --load out to play the island's own";
+    assert!(whole.contains("\"year\": 1750,") && whole.contains("\"families\": 6,") && whole.contains("\"format\": 4,"), "{whole}");
+    let what_to_do = "; name another saved game after --load, or leave --load out to play the planet's own";
     let try_file = |name: &str, contents: Option<String>| {
         let file = dir.join(name);
         if let Some(c) = &contents {
@@ -271,7 +271,7 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     let said = try_file("year-5000.json", Some(whole.replace("\"year\": 1750,", "\"year\": 5000,")));
     // (a new game is played to 2050 and its save says so, so its years are 1750 to 2050)
     assert!(whole.contains("\"to\": 2050,"), "{whole}");
-    assert!(said.contains("not a saved game the game wrote: it says the game had reached the year 5000, and the island's years are 1750 to 2050"), "{said}");
+    assert!(said.contains("not a saved game the game wrote: it says the game had reached the year 5000, and the game's years are 1750 to 2050"), "{said}");
     let said = try_file("year-1066.json", Some(whole.replace("\"year\": 1750,", "\"year\": 1066,")));
     assert!(said.contains("the year 1066"), "{said}");
     // a number of families no game has
@@ -284,8 +284,8 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     assert!(said.contains("not a saved game: "), "{said}");
     let said = try_file("notes.json", Some("{\"shopping\": [\"eggs\"]}".to_string()));
     assert!(said.contains("not a saved game: it does not say which layout it is in"), "{said}");
-    let said = try_file("later.json", Some(whole.replace("\"format\": 3,", "\"format\": 9,")));
-    assert!(said.contains("saved by a later version of the game (layout 9; this one reads up to 3)"), "{said}");
+    let said = try_file("later.json", Some(whole.replace("\"format\": 4,", "\"format\": 9,")));
+    assert!(said.contains("saved by a later version of the game (layout 9; this one reads up to 4)"), "{said}");
     try_file("not-there.json", None);
     let said = try_file("empty.json", Some(String::new()));
     assert!(said.contains("not a saved game: "), "{said}");
@@ -371,7 +371,7 @@ fn a_second_copy_is_refused_and_a_copy_that_crashed_keeps_nobody_out() {
     // playing a century and a half before it would open
     let mut first = start(&saves, &["--new", "--advance", "150", "--keep", "--describe", "30,30"]);
     let t0 = Instant::now();
-    while !first.said_so_far().contains("making island") {
+    while !first.said_so_far().contains("a new game on planet") {
         assert!(first.child.try_wait().unwrap().is_none(), "the first copy ended before it made its island: {}", first.said_so_far());
         if t0.elapsed().as_secs_f32() > patience(300.0) {
             let _ = first.child.kill();
@@ -466,7 +466,7 @@ fn a_file_that_cannot_be_read_is_set_aside_and_the_card_says_when_an_earlier_sav
     let play = format!("print:open;key:Space;frames:3;decide:0;settle;{clear};click:To January;settle;{clear};click:To January;settle;{clear};print:on");
     let ran = game(&saves, &["--keep", "--script", &play]);
     assert_eq!(ran.code, Some(0), "{}\n{}", ran.out, ran.err);
-    assert!(ran.err.contains("a saved game could not be read: ") && ran.err.contains("making island 7 with 6 families"), "{}", ran.err);
+    assert!(ran.err.contains("a saved game could not be read: ") && ran.err.contains("a new game on planet 7 with 6 families"), "{}", ran.err);
     // the new game's opening card says why it is a new game, and that the file is kept and under what name
     let says = ran.line("script:   the welcome card says: ");
     assert!(
@@ -591,9 +591,11 @@ fn a_save_in_the_first_layout_still_loads() {
     let now = Save::from_text(&whole).unwrap();
     // as the game wrote it before the clock told the month: no months played, nothing waiting, layout 1
     // (its line for the land is kept, so that it is the same game on the new land: a file of the first
-    // layout without it is the old island's, which the core's tests/save.rs holds)
-    assert!(whole.contains("\"format\": 3,") && whole.contains("  \"month\": 0,\n") && whole.contains(",\n  \"waiting\": []\n"), "{whole}");
-    let first = whole.replace("\"format\": 3,", "\"format\": 1,").replace("  \"month\": 0,\n", "").replace(",\n  \"waiting\": []\n", "\n");
+    // layout without it is the old island's, which the core's tests/save.rs holds; and it says its
+    // land is a piece of a globe, as a save did before layout 4, when the land as it came was the
+    // island maker's: a file of an earlier layout that does not say so is played on that island)
+    assert!(whole.contains("\"format\": 4,") && whole.contains("  \"land\": true,\n") && !whole.contains("\"island\"") && whole.contains("  \"month\": 0,\n") && whole.contains(",\n  \"waiting\": []\n"), "{whole}");
+    let first = whole.replace("\"format\": 4,", "\"format\": 1,").replace("  \"land\": true,\n", "  \"land\": true,\n  \"island\": {\"globe\":true},\n").replace("  \"month\": 0,\n", "").replace(",\n  \"waiting\": []\n", "\n");
     assert!(!first.contains("month") && !first.contains("waiting"), "{first}");
     let old = dir.join("first-layout.json");
     std::fs::write(&old, &first).unwrap();
@@ -604,7 +606,7 @@ fn a_save_in_the_first_layout_still_loads() {
     assert!(ran.err.contains(&format!("playing 3 years again, with {} orders", now.orders.len())) && ran.err.contains("back at the end of 1752"), "{}", ran.err);
     assert!(!ran.err.contains("does not stand quite as it was saved") && !ran.err.contains("could not be given again") && !ran.err.contains("saved under other rules"), "{}", ran.err);
     let back = Save::from_text(&std::fs::read_to_string(&again).unwrap()).unwrap();
-    assert_eq!((back.format, back.year, back.month, &back.check, &back.orders, back.waiting.len(), back.started), (3, now.year, 0, &now.check, &now.orders, 0, now.started));
+    assert_eq!((back.format, back.year, back.month, &back.check, &back.orders, back.waiting.len(), back.started), (4, now.year, 0, &now.check, &now.orders, 0, now.started));
     // and the file in the first layout is as it was
     assert_eq!(std::fs::read_to_string(&old).unwrap(), first);
     let _ = std::fs::remove_dir_all(&dir);
@@ -636,7 +638,7 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     let ran = game(&saves, &["--new", "--save", &text(&file), "--describe", "30,30"]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert!(
-        ran.err.contains("another game is kept there (the Fairfax family's, which had reached 1750 with 0 orders): nobody gave an order in it, so it is written over when this game is first saved, and the same island makes it again"),
+        ran.err.contains("another game is kept there (the Fairfax family's, which had reached 1750 with 0 orders): nobody gave an order in it, so it is written over when this game is first saved, and the same planet makes it again"),
         "{}",
         ran.err
     );
@@ -711,7 +713,7 @@ fn new_game_hands_the_place_over_to_the_copy_it_starts() {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    assert!(new_copy(&said()).contains("making island 7 with 6 families"), "{}", said());
+    assert!(new_copy(&said()).contains("a new game on planet 7 with 6 families"), "{}", said());
     // it takes its picture and ends, and lets go of the place in its turn (a lock that is held cannot be read)
     let lock = saves.join("island-7-families-6.json.lock");
     while !picture.exists() || std::fs::read(&lock).is_err() {

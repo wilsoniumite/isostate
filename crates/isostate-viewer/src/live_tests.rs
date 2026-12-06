@@ -537,7 +537,7 @@ fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
     }
     // April 1753: the rest of the year's crop on the whole island is cut by three tenths
     assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::Harvest { town: None, factor: 0.7 })), "{}", a.said);
-    assert!(a.said.starts_with("By hand: the rest of 1753's harvest on the whole island"), "{}", a.said);
+    assert!(a.said.starts_with("By hand: the rest of 1753's harvest in the whole region"), "{}", a.said);
     // and the households' money of the first town doubled
     let town = (0..a.r.n_towns).find(|&t| a.r.town_active[(a.r.filled - 1) * a.r.n_towns + t] != 0).unwrap();
     assert!(a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::Money { purse: isostate_core::edits::Purse::Households, town: Some(town), factor: 2.0 })));
@@ -883,11 +883,11 @@ fn the_card_says_what_could_not_be_brought_back() {
     assert_eq!(crate::game::resumed_note(&back(0, false)), None);
     assert_eq!(
         crate::game::resumed_note(&back(0, true)).unwrap(),
-        "The island's rules have changed since this game was saved, so the years have played out a little differently."
+        "The rules have changed since this game was saved, so the years have played out a little differently."
     );
     assert_eq!(
         crate::game::resumed_note(&back(3, true)).unwrap(),
-        "The island's rules have changed since this game was saved. Three of your 41 orders could not be given again, so some things stand differently. The save as it was is kept."
+        "The rules have changed since this game was saved. Three of your 41 orders could not be given again, so some things stand differently. The save as it was is kept."
     );
     assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 1, drifted: false, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" Your one order could not"));
     assert!(crate::game::resumed_note(&Resumed { year: 1751, month: 0, orders: 0, refused: 4, drifted: true, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default() }).unwrap().contains(" All four of your orders could not"));
@@ -898,19 +898,19 @@ fn the_card_says_what_could_not_be_brought_back() {
     );
     // what New game leaves behind: a game with orders in it, set aside; one without, nothing
     assert_eq!(crate::game::new_game_hint(1750, true), "A new game begins again in 1750 and leaves this one saved beside it.");
-    assert_eq!(crate::game::new_game_hint(1750, false), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same island makes it again.");
+    assert_eq!(crate::game::new_game_hint(1750, false), "A new game begins again in 1750. No order was given in this one, so it is not kept beside the new game: the same planet makes it again.");
     let both = crate::game::resumed_note(&Resumed { passed_over: 2, ..back(0, true) }).unwrap();
-    assert!(both.starts_with("The last save could not be read, so this is an earlier one, from 1779. The island's rules have changed"), "{both}");
+    assert!(both.starts_with("The last save could not be read, so this is an earlier one, from 1779. The rules have changed"), "{both}");
     // a sandbox's short card: where the session was left and what was done by hand in it, and what Begin again leaves
     let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, refused: 0, drifted: false, passed_over: 0, by_hand, landfall: false, switches: Default::default(), island: Default::default() };
     assert_eq!(crate::game::session_left_words(&session(2, 2), false), "As you left it in March 1791, with two edits by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 1), false), "As you left it in January 1791, with one edit by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 0), false), "As you left it in January 1791, with nothing done by hand.");
     assert_eq!(crate::game::session_left_words(&session(5, 23), false), "As you left it in June 1791, with 23 edits by hand.");
-    assert_eq!(crate::game::begin_again_hint(7, 1750, true), "Begin again makes island 7 anew in 1750 and keeps this session beside it.");
+    assert_eq!(crate::game::begin_again_hint(7, 1750, true), "Begin again starts planet 7 anew in 1750 and keeps this session beside it.");
     assert_eq!(
         crate::game::begin_again_hint(7, 1750, false),
-        "Begin again makes island 7 anew in 1750. Nothing was done by hand in this session, so it is not kept beside the new one: the same island makes it again."
+        "Begin again starts planet 7 anew in 1750. Nothing was done by hand in this session, so it is not kept beside the new one: the same planet makes it again."
     );
 }
 
@@ -1267,20 +1267,9 @@ fn a_month_leaves_what_scenery_is_built_from_as_it_was() {
 }
 
 #[test]
-fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
-    // Since the game's rules took the new land (docs/rules/land.md, "The switch"), a new game is
-    // on it; `--old-land` starts one on the port's island. Either is a new game, kept where any
-    // new game is: with somebody at it the island's own, begun some years in a trial.
-    for o in [
-        Opening { seed: 7, families: 2, fresh: true, old_land: true, ..default() },
-        Opening { seed: 7, families: 2, fresh: true, old_land: true, advance: 3, ..default() },
-    ] {
-        assert!(!o.plain(), "a game on the old island is a new game: {o:?}");
-        assert!(matches!(o.keeping(), Keeping::Autosave | Keeping::Trial(_)));
-    }
-
-    // A new game has the land in an `Arc` of its own, which a year arriving does not copy, and
-    // the thread's save says which land it is on.
+fn a_new_game_is_on_the_one_land_and_a_save_of_another_is_not_gone_on_with() {
+    // The game has one land, a piece of a globe (docs/rules/land.md). A new game has it in an
+    // `Arc` of its own, which a year arriving does not copy, and the thread's save says its land.
     let dir = saves::test_dir("new-land-test");
     let file = dir.join("game.json");
     let name = file.to_string_lossy().into_owned();
@@ -1288,7 +1277,8 @@ fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
     let land = a.r.land.clone().expect("a new game is on the new land");
     assert_eq!((land.w, land.h, land.fw, land.fh), (a.r.w, a.r.h, a.r.w * land.fine, a.r.h * land.fine));
     assert_eq!(land.height.len(), land.fw * land.fh);
-    assert!(land.lines.len() > 100 && land.lakes.len() >= 2, "{} lines and {} lakes", land.lines.len(), land.lakes.len());
+    // (planet 7's piece has 88 lines and 14 lakes; the island maker's island 7 had more than 100 lines)
+    assert!(land.lines.len() > 50 && land.lakes.len() >= 2, "{} lines and {} lakes", land.lines.len(), land.lakes.len());
     assert!(land.lines.iter().all(|l| l.pts.len() >= 2 && l.pts.len() == l.width.len() && l.pts.len() == l.level.len() && l.pts.len() == l.flow.len()));
     a.play_year();
     a.step();
@@ -1307,19 +1297,19 @@ fn a_new_game_is_on_the_new_land_and_old_land_starts_one_on_the_old_island() {
     assert_eq!(b.r.terrain, copy.terrain);
     drop(b);
 
-    // and a game begun with --old-land has none, is another island, and its save says so
+    // a save of an earlier version, on a land this version no longer makes, is not gone on
+    // with: refused in one sentence that names the file and the way round it, the file left
+    // as it was, by --load and as the island's own autosave alike
+    let earlier = concat!(env!("CARGO_MANIFEST_DIR"), "/../isostate-core/tests/data/settled_main_1760.json");
     let old = dir.join("old.json");
+    std::fs::copy(earlier, &old).unwrap();
+    let before = std::fs::read(&old).unwrap();
     let old_name = old.to_string_lossy().into_owned();
-    let c = Table::open(&Opening { seed: 7, families: 2, fresh: true, shots: true, old_land: true, save: Some(old_name.clone()), ..default() });
-    assert!(c.r.land.is_none());
-    assert_ne!(c.r.terrain, copy.terrain, "the old island is another island");
-    let old_terrain = c.r.terrain.clone();
-    drop(c);
-    let text = std::fs::read_to_string(&old).unwrap();
-    assert!(text.contains("\"land\": false") && !saves::read(&old).unwrap().land, "the save says the game is on the old island: {text}");
-    let d = Table::open(&Opening { load: Some(old_name.clone()), save: Some(old_name), ..default() });
-    assert!(d.r.land.is_none() && d.r.terrain == old_terrain, "gone on with, it is on the old island again");
-    drop(d);
+    let e = start(&Opening { load: Some(old_name.clone()), save: Some(old_name.clone()), ..default() }).err().expect("a save of an earlier version is refused");
+    assert!(e.starts_with(&old_name) && e.contains("was made by an earlier version on a land this version no longer makes") && e.contains("--new"), "{e}");
+    assert!(!e.contains('\n'), "one sentence: {e}");
+    assert_eq!(std::fs::read(&old).unwrap(), before, "the refused save is left as it was");
+    assert_eq!(saves::read(&old).unwrap().refused(), Some(iso::save::EARLIER_LAND));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1345,7 +1335,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();
-    let mut game = Game::on_old_land_to(iso::params::Rules::Game, 7, 6, 0, 2050).unwrap();
+    let mut game = Game::on_test_island(iso::params::Rules::Game, 7, 6, 0, 2050, true, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
     assert!(p.accounts.enabled && p.gauges.enabled && p.owners.enabled && p.tasks.enabled && p.tasks.land, "the case is played with the books, gauges, owners and tasks on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");

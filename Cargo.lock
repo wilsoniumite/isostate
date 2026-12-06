@@ -2913,8 +2913,9 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "isostate-core"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
+ "isostate-globe",
  "rand",
  "rand_pcg",
  "serde",
@@ -2924,7 +2925,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-gen"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "glam",
  "serde",
@@ -2933,7 +2934,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-globe"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "rand",
  "rand_pcg",
@@ -2943,7 +2944,7 @@ dependencies = [
 
 [[package]]
 name = "isostate-viewer"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "bevy",
  "bytemuck",

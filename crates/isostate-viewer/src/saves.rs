@@ -539,14 +539,23 @@ pub fn switch_words(s: isostate_core::save::Switches) -> Vec<&'static str> {
     v
 }
 
+/// Why a game is not gone on with (`Listed::refused`), as a sentence of the
+/// page's: its first letter a capital, and a full stop.
+pub fn sentence(why: &str) -> String {
+    let mut c = why.chars();
+    c.next().map(|first| format!("{}{}.", first.to_uppercase(), c.as_str())).unwrap_or_default()
+}
+
 /// What an island's settings say of a game, where they are not the usual
 /// island's (isostate_core::island): "rain 600 mm/yr", "coal ×2", "population
 /// 270,000", in the order of the settings, with the start page's own labels
 /// and numbers. Nothing for the usual island. The start page's list of saved
 /// games and the card of a game gone on with say these.
 pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
-    (0..isostate_core::island::SETTINGS.len())
-        .filter_map(|i| island.get(i).map(|v| format!("{} {}", crate::start_page::ON_PAGE[i].label.to_lowercase(), crate::start_page::setting_words(i, v))))
+    // (the globe's knobs by their names, then the island's settings)
+    let knobs = isostate_core::globeland::KNOBS.iter().filter_map(|k| island.knobs.get(k.key).map(|v| format!("{} {v}", k.name.to_lowercase())));
+    knobs
+        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}", crate::start_page::ON_PAGE[i].label.to_lowercase(), crate::start_page::setting_words(i, v)))))
         .collect()
 }
 
@@ -578,8 +587,10 @@ pub struct Listed {
     pub to: i64,
     /// the player's family ("Fairfax"); empty in a sandbox
     pub family: String,
-    /// on the old island (a save made before 19 November, or begun with --old-land)
-    pub old_land: bool,
+    /// why this version does not go on with it, if it does not: it stood on a land the game
+    /// no longer makes (`Save::refused`: a save of 0.2 or before). The start page lists it
+    /// still, says so on its row, and does not start it
+    pub refused: Option<&'static str>,
     /// begun at landfall, one town in a corner (docs/rules/landfall.md)
     pub landfall: bool,
     /// the start's two switches, where it was begun with either otherwise than its start has them
@@ -650,10 +661,10 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                     month: s.month,
                     to: s.last_year_of_game(),
                     family: if place == Place::Sandbox { String::new() } else { s.family.clone() },
-                    old_land: !s.land,
+                    refused: s.refused(),
                     landfall: s.landfall,
                     switches: isostate_core::save::Switches { settlers: s.settlers, ideas_by_sea: s.ideas_by_sea },
-                    island: s.island,
+                    island: s.island.clone(),
                     when,
                     started: s.started,
                     name: save_name(names.iter().find(|(at, _)| *at == s.started).map(|(_, n)| n.as_str()), if place == Place::Sandbox { "" } else { &s.family }, s.seed),
@@ -742,7 +753,7 @@ pub fn set_name(folder: &Path, started: u64, name: &str) -> std::io::Result<()> 
 /// A saved game's name: the one given, or its own: a family's game is the family's, "Fairfax
 /// Family" (Lexi 107: "family saves will automatically take on the '[family] Family' naming
 /// convention unless you manually rename it"), and following the family should it be renamed;
-/// a sandbox's is its island's, "Island 7".
+/// a sandbox's is its planet's, "Planet 7".
 pub fn save_name(given: Option<&str>, family: &str, seed: u64) -> String {
     match given {
         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
@@ -1568,7 +1579,7 @@ mod tests {
     fn a_saved_game_is_named_by_when_its_game_began_and_has_its_own_name_until_given_one() {
         let dir = test_dir("names");
         assert_eq!(save_name(None, "Fairfax", 7), "Fairfax Family");
-        assert_eq!(save_name(None, "", 7), "Island 7");
+        assert_eq!(save_name(None, "", 7), "Planet 7");
         assert!(name_given(&dir, 100).is_none());
         set_name(&dir, 100, "  The long game\t ").unwrap();
         set_name(&dir, 200, "Trying rivers").unwrap();

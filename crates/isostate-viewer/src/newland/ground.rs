@@ -223,6 +223,16 @@ impl Laid {
         }
     }
 
+    /// The ground as laid through the core's nodes at a spot, in metres, between the vertices.
+    pub fn metres_grid_at(&self, x: f32, z: f32) -> f32 {
+        crate::world::grid_at(&self.metres, self.gw, self.gh, x, z)
+    }
+
+    /// The vertex grid's size.
+    pub fn dims(&self) -> (usize, usize) {
+        (self.gw, self.gh)
+    }
+
     /// Whether a lake's water stands over a spot where the ground is `h` high.
     #[cfg(test)]
     pub fn in_lake(&self, h: f32, x: f32, z: f32) -> bool {
@@ -1040,8 +1050,9 @@ fn chamfer(w: usize, h: usize, seed: &[bool]) -> Vec<f32> {
 }
 
 /// The heights, the rivers, the valley floors and the lakes from the core's
-/// land. `terrain` is the record's class of each cell (0 for water).
-pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
+/// land. `terrain` is the record's class of each cell (0 for water). For the one ground (`one`)
+/// no river's bed is cut, as one_ground.rs cuts its own.
+pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
     use rayon::prelude::*;
     let (gw, gh) = (l.w * VRES + 1, l.h * VRES + 1);
     let res = VRES as f32;
@@ -1070,9 +1081,13 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
 
             let t1 = std::time::Instant::now();
             let rivers = rivers(l, terrain);
-            let falls: usize = rivers.iter().map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).len()).sum();
-            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls", rivers.len(), BEND_AMPLITUDE * 100.0);
-            bed(&rivers, &mut hgt, gw, gh);
+            let white: Vec<bool> = rivers.iter().flat_map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).into_iter().map(move |(t, f)| crate::rivers::sheer(rv, t, f))).collect();
+            let falls = white.iter().filter(|&&s| s).count();
+            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls, {} rapids", rivers.len(), BEND_AMPLITUDE * 100.0, white.len() - falls);
+            // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
+            if !one {
+                bed(&rivers, &mut hgt, gw, gh);
+            }
             let straits = open_straits(l, &mut hgt, gw, gh, terrain);
             if straits > 0 {
                 eprintln!("water: {straits} narrow ways of the sea, corner to corner, kept open");

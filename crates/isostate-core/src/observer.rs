@@ -611,7 +611,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     // linked (docs/rules/measures.md): under the game's rules the clock reads what is made,
     // linked, where the port's reads real output, which the price of timber moves after 1900
     let (clock, said_first, said) = match clock_series(P, &s) {
-        Some(name) => (name, "What the island makes", "what is made"),
+        Some(name) => (name, "What the region makes", "what is made"),
         None => ("gdp_real", "Real output", "real output"),
     };
     let gdp = annual(s.get(clock), y0, year);

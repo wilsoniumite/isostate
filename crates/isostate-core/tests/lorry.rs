@@ -202,11 +202,18 @@ fn island_7_to_1955() {
 ///   must be set again).
 #[test]
 fn the_hauliers_till_island_1_to_2050() {
+    // With the till the run is on the land as it comes, planet 1. Without it the run is held back
+    // on the island maker's island 1, the tests' frozen island, since stage 5c2 of the globe: the case, a town a
+    // lorries' bill puts below nothing, is one island's history (the island maker's island 7 until
+    // 5 December 2026, its island 1 since; planet 7 had none by 2050).
     let watch = |till: bool| {
         let mut P = params(true);
         P.seed = 1;
         P.end_year = Some(2050);
         P.lorry.till = till;
+        if !till {
+            isostate_core::params::test_island_land(&mut P);
+        }
         let C = content(&P);
         // town-months below nothing with a lorries' bill that month, and without
         // one; the least a till held; what the lorries cost, all told

@@ -147,7 +147,7 @@ fn found_by(sim: &Sim) -> Vec<Option<(&'static str, bool)>> {
                 } else if ev.title.ends_with("pinned to") {
                     ("by a pin, in the year it was pinned to", true)
                 } else {
-                    ("by a draw, on what the island had made", false)
+                    ("by a draw, on what the region had made", false)
                 });
             }
         }
@@ -176,8 +176,8 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
     let by = found_by(sim);
     let pin_of = |idea: Idea| st.by_hand.pins.iter().find(|p| p.idea == idea).map(|p| (p.year, p.when));
     let pin_words = |p: Option<(i64, PinWhen)>| match p {
-        Some((y, PinWhen::In)) => format!("Pinned by hand to {y}: the island will not find it before then, and finds it in that year whatever it has made."),
-        Some((y, PinWhen::NotBefore)) => format!("Held back by hand until {y}: the island will not find it before then, and after it finds it as it would have."),
+        Some((y, PinWhen::In)) => format!("Pinned by hand to {y}: the region will not find it before then, and finds it in that year whatever it has made."),
+        Some((y, PinWhen::NotBefore)) => format!("Held back by hand until {y}: the region will not find it before then, and after it finds it as it would have."),
         None => String::new(),
     };
     let history = |target: Option<i64>| target.map_or("The data gives it no year in our own history.".to_string(), |y| format!("Our own history had it in {y}."));
@@ -192,7 +192,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         let (how, by_hand) = if at_start {
             (format!("known before {start}"), false)
         } else if found.is_some() {
-            by[k].map_or(("by a draw, on what the island had made".to_string(), false), |(w, h)| (w.to_string(), h))
+            by[k].map_or(("by a draw, on what the region had made".to_string(), false), |(w, h)| (w.to_string(), h))
         } else {
             ("not yet found".to_string(), false)
         };
@@ -223,9 +223,9 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             let trade = families::Group::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
             let n = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_method[f] == k).count();
             let stand = match n {
-                0 => "none stands on the island now".to_string(),
-                1 => "1 stands on the island now".to_string(),
-                n => format!("{n} stand on the island now"),
+                0 => "none stands in the region now".to_string(),
+                1 => "1 stands in the region now".to_string(),
+                n => format!("{n} stand in the region now"),
             };
             format!("A way of making {good}: it opens works of the kind {}{trade}; {stand}.", lower(&C.method_label[k]))
         } else {
@@ -240,8 +240,8 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         let drag: Result<Drag, String>;
         match (found, &town) {
             (Some(_), _) if at_start => {
-                said.push(format!("Known before {start}, when the island's history begins."));
-                drag = Err(format!("{} was known before the island's history began: there is no find to move.", C.tech_label[k]));
+                said.push(format!("Known before {start}, when the region's history begins."));
+                drag = Err(format!("{} was known before the region's history began: there is no find to move.", C.tech_label[k]));
             }
             (Some(y), _) => {
                 let place = town.as_ref().map_or(String::new(), |(_, n)| format!(" in {n}"));
@@ -249,7 +249,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 drag = Err(format!("{} was found{place} in {y}: a find cannot be unmade but by taking it back, and only while it is the last edit by hand.", C.tech_label[k]));
             }
             (None, _) => {
-                said.push("Not yet found anywhere on the island.".to_string());
+                said.push("Not yet found anywhere in the region.".to_string());
                 waits = crate::inspect::tree_waits(sim, k);
                 // the rule's own chance, as `tech::discovery` reckons it: a draw a year at
                 // rate p^4 / (1 + p^4), p the least of made over needed, which only rises as
@@ -268,7 +268,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                         likely = Some(by_year);
                         let past = if by_year > end { format!(", after the run's last year, {end}") } else { String::new() };
                         likely_words = format!(
-                            "At today's chance of {} a year, the mean wait is {wait} year{}: found on the mean by {by_year}{past}, and sooner as the island makes more.",
+                            "At today's chance of {} a year, the mean wait is {wait} year{}: found on the mean by {by_year}{past}, and sooner as the region makes more.",
                             fmt_pct(hz, 1),
                             if wait == 1 { "" } else { "s" }
                         );
@@ -359,12 +359,12 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         }
         let place = if on.is_empty() { String::new() } else { format!(", {}", on.join(" and ")) };
         let pin = pin_of(Idea::Use(u));
-        let mut said = vec![format!("{label} (a machine for tasks)"), format!("Machines that take over tasks of the {class} kind{place}. A use of the tasks rule is found by the island as a whole, not town by town.")];
+        let mut said = vec![format!("{label} (a machine for tasks)"), format!("Machines that take over tasks of the {class} kind{place}. A use of the tasks rule is found by the region as a whole, not town by town.")];
         let (mut waits, mut likely, mut likely_words) = (String::new(), None, String::new());
         let next = now + 1;
         let drag = match found {
             Some(y) => {
-                said.push(format!("Found by the island in {y}."));
+                said.push(format!("Found by the region in {y}."));
                 Err(format!("{label} was found in {y}: a find cannot be unmade but by taking it back, and only while it is the last edit by hand."))
             }
             None => {
@@ -441,7 +441,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             found,
             at_start: false,
             town: None,
-            how: if found.is_some() { "by the island as a whole".to_string() } else { "not yet found".to_string() },
+            how: if found.is_some() { "by the region as a whole".to_string() } else { "not yet found".to_string() },
             by_hand: false,
             learnt: Vec::new(),
             spread_to: None,
@@ -482,7 +482,7 @@ pub fn drop_choices(row: &IdeaRow, year: i64, end: i64) -> Result<Vec<Offer>, St
             ("use", _) => out.push(Offer {
                 label: format!("Find it at the turn into {}", d.first),
                 edit: pin(d.first, PinWhen::In),
-                line: format!("{label} is found by the island at the turn into {}, whatever it has made: a use is found at a year's turn, so this is the soonest.", d.first),
+                line: format!("{label} is found by the region at the turn into {}, whatever it has made: a use is found at a year's turn, so this is the soonest.", d.first),
             }),
             (_, Some((t, town))) => out.push(Offer {
                 label: "Find it now".to_string(),
@@ -495,12 +495,12 @@ pub fn drop_choices(row: &IdeaRow, year: i64, end: i64) -> Result<Vec<Offer>, St
         let find = Offer {
             label: format!("Find it in {year}"),
             edit: pin(year, PinWhen::In),
-            line: format!("The island will not find {label} before {year}, and finds it in {year} whatever it has made{}.", if row.kind == "use" { "" } else { ", in the town that handles most of what it is found on" }),
+            line: format!("The region will not find {label} before {year}, and finds it in {year} whatever it has made{}.", if row.kind == "use" { "" } else { ", in the town that handles most of what it is found on" }),
         };
         let hold = Offer {
             label: format!("Hold it back until {year}"),
             edit: pin(year, PinWhen::NotBefore),
-            line: format!("The island will not find {label} before {year}; from then it finds it as it would have, by its own rule."),
+            line: format!("The region will not find {label} before {year}; from then it finds it as it would have, by its own rule."),
         };
         let later = year > row.handle;
         let mut two = if later { vec![hold, find] } else { vec![find, hold] };

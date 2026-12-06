@@ -63,8 +63,15 @@ fn the_markup_steadies_iron_and_the_farm_share() {
         let m = d.iter().sum::<f64>() / d.len() as f64;
         (d.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / d.len() as f64).sqrt()
     };
-    let port = run(&params(7, 1800, PriceParams::default()));
-    let on = run(&params(7, 1800, PriceParams::game()));
+    // (the island maker's island 7, whose land is frozen: how far a swing falls is one history's
+    // number; on planet 7, where this was played at stage 5c2 of the globe, iron's output swung
+    // 0.80 of the port's)
+    let island = |mut P: Params| {
+        isostate_core::params::test_island_land(&mut P);
+        P
+    };
+    let port = run(&island(params(7, 1800, PriceParams::default())));
+    let on = run(&island(params(7, 1800, PriceParams::game())));
     // a fifth less each; for iron's price a tenth since 4 December 2026, when births came to
     // answer the living the young grew up in: 0.118 against the port's 0.138 on this island,
     // 0.85 of it (iron's output 0.72 of the port's, the farm share 0.33)

@@ -397,14 +397,32 @@
 # the books'; the simulation is unchanged
 # Taken: the record's array town_raised is named town_y_raised, as it holds y
 # / raised; the simulation does not move
-# Taken: stage 4b, the level-carrying search (the builder's search carries the
-# level; a trunk road's bill is priced on the course it finds), merged with
-# main's births rule (relative income): the two together; the third sitting's
-# savings move no course
-1750-1900 economy  0xa69110988a8f3336
-1750-1900 books    0xcee767b54d0076fc
-1750-1900 news     0x03c9e690fbc35370
-1901-2050 economy  0x253ff1442bd172b2
-1901-2050 books    0x60bb58f505d3eb31
-1901-2050 news     0xb7876c795055597a
-1901-2050 run.bin  0x28fd28ed3433f57b
+# Taken: Stage 5c2 of the globe: the land as it comes is a piece of a globe,
+# so seed 7 is the played area of planet 7 and every hash of both starts moves
+# (golden_game.txt, golden_landfall.txt); the island maker's island 7, the
+# land of these hashes until then, keeps its own in golden_island.txt and
+# golden_island_landfall.txt. All four taken on the stage's merge of the
+# globe's water's second pass and of main with births' rule (19d0927): the
+# island maker's economy, books and news are main's of that merge, and its run
+# file differs from main's only in a header that says its island's settings
+# Taken: the checks of stage 5c2 of the globe merged with main's stage 4b of
+# the ground (the builder's search carries the level, and a trunk road's bill
+# is priced on the course it finds): 1901-2050 moves on both lands and both
+# starts, 1750-1900 holds; the island maker's economy, books and news are
+# main's of that landing
+# Taken: 0.3.0's look: on a piece of a globe the course search's squares are
+# the sea's where their nearest node is under the sea (courses.nodes_sea), so
+# the ways go round the bays they were laid across and the squares that face
+# them move with them; and the floor of a lake that was a pocket of the
+# planet's sea is a shelf from its own shore (globeland::lake_shelf), which
+# moves the land's heights by such lakes
+# Taken: the news says region where it said island (the words of 0.3.0), on
+# the tree that has 0.3.0's look merged in: the news of both eras and the
+# later era's run.bin move; the economy and the books are the look's
+1750-1900 economy  0xba9fad42ac3a7ebc
+1750-1900 books    0xaf4b5a3de9c0b488
+1750-1900 news     0xd495df2190f89fb2
+1901-2050 economy  0xf3b5e722be26e85a
+1901-2050 books    0xe185501e02c74a65
+1901-2050 news     0xab280fd900373800
+1901-2050 run.bin  0x6644cc4d97e68d16

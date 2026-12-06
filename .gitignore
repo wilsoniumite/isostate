@@ -3,6 +3,8 @@ __pycache__/
 runs/
 # a marked version's zip, its trial picture and its release notes (tools/release.py)
 dist/isolated-state-*
+# the planets a version carries, made by the built program for the archive (9.6 MB each)
+dist/planets/
 !dist/.keep
 
 # Rust

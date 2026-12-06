@@ -73,7 +73,7 @@ pub const FIGURES: [(&str, &[(&str, f64)]); 6] = [
 ];
 
 /// The word a name fixed when the island is made carries in place of offers.
-pub const FIXED: &str = "fixed when the island is made";
+pub const FIXED: &str = "fixed when the game begins";
 
 /// A number's offers: the word on the chip and the share of the game's value
 /// it sets.

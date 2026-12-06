@@ -190,8 +190,11 @@ did, and the golden files are as they were).
 ## What moved, and how far from version 0.1.0
 
 Beneath the written check the old twelve are printed as before, as **what
-moved**: each against the reference's spread across its islands. They are
-still the gate's: a fact not inside fails the sweep (docs/rules/README.md).
+moved**. They are still the gate's: a fact not inside fails the sweep
+(docs/rules/README.md). Where the reference is a sweep of the same areas they
+are read area by area, each area against the same area ("The twelve, area by
+area", below); otherwise each fact's mean is set against the reference's
+spread across its islands, as it was until stage 5c2 of the globe.
 
 Then the same twelve are set against **version 0.1.0**, main at 190e5ad on 27
 November 2026, from the gate's two reference sweeps of that day (islands 1 to 8,
@@ -200,6 +203,153 @@ to 1900, the settled island and landfall), kept island by island in
 changes, so every later sweep can say how far the island has gone from that
 version. It is printed, not counted. (Its `last_town_founded` is of runs to
 1900, and reads OUTSIDE against a run to 2050, as the twelve's always has.)
+
+## The twelve, area by area
+
+Since stage 5c2 of the globe ([globe.md](../designs/globe.md), "Stage 5c2")
+the gate's eight runs are pieces of a globe chosen to be unlike: rich ground
+and poor, coal and none, a long coast and an inland basin. The twelve were read
+on the mean: a fact was inside when the mean of the eight lay between the least
+and the greatest of the reference's eight. On the island maker's islands, which
+were alike, that held a rule closely: the people of 1900 ran from 448,000 to
+553,000. On the eight areas they run from 193,000 to 498,000, a band two and a
+half times as wide, and a rule that moved every area by a tenth would pass.
+
+So where the reference is a sweep of the same areas, the twelve are read **area
+by area**: each area's fact against the same area's fact in the reference.
+
+- **The same areas.** Every run of a sweep says its land in `facts.json`
+  (`"land"`: `planet 7`, `planet 12, radius=220`; it is
+  what was asked for, so a planet whose land a mend has moved is still the same
+  area). The reading is used when the sweep and the reference have the same
+  seeds and each seed's land is the same in both. Otherwise the check reads by
+  the mean as it always did, and its first line says why: `read by the mean,
+  not area by area: ... the seeds differ (now 6, 7, ...; the reference 1, 2,
+  ...)`. A reference written before 5 December 2026 does not say its land, and
+  is read by the mean.
+- **An area's move** is its fact now less its fact in the reference, as a share
+  of the reference's on that area. `rail_first_year` is read in years, since a
+  year has no size to be a share of.
+- **The shared move** is the mean of the areas' moves. A fact is **inside**
+  when the shared move is within its tolerance either way. It is **moved** when
+  it is not and every area moved the same way (four areas or more), and
+  **OUTSIDE** when it is not and they did not. Only inside passes, as before.
+- **Beyond** counts the areas whose own move is past the tolerance. They are
+  counted and starred in the table of every area's move, and fail nothing: one
+  area alone counts an eighth of the shared move, as one island of eight did in
+  the mean.
+- **Near nothing.** An area whose value in the reference is less than a
+  quarter of the areas' mean has its move measured against that quarter
+  (`standing::NEAR_ZERO`). Planet 23 has no railway in 1900, and 100 km there
+  is no share of nothing: against a quarter of the areas' 1,430 km it reads
+  +28 per cent on that area and +3.5 on the eight, inside the railway's 13.3.
+  A railway like the others' (1,400 km) reads +392 per cent there and fails
+  the fact. Nothing on both sides is no move. The quarter is a choice, not a
+  measurement: the least value of the twelve on the eight areas that is not
+  nothing is 0.41 of the areas' mean (planet 23's real wage in 1900), so a
+  quarter leaves every other area on its own scale.
+- **No value.** An area is read where both sweeps have the fact. Planet 23
+  lays its first railway in 1913, so a reference that ends in 1900 has no
+  `rail_first_year` for it and the run to 2050 has: that area is left out of
+  that fact, shown as `-`, and seven are read.
+
+The old reading is printed beside every fact (`by the mean`), not counted, so
+that both can be seen at the first landings. `standing-areas.csv`, beside
+`standing.txt`, has one row for each fact and area.
+
+### The tolerances
+
+The tolerance is the point. The aim was a check as strict on the areas as it
+was on the islands, no stricter and no looser. On the islands a fact failed
+when the mean of the eight left the reference's least to greatest; with the
+reference a sweep of the same islands under main's rules, that is the islands'
+shared move against the room between their mean and their least or greatest.
+So each fact's tolerance is the half-spread of the island maker's eight islands
+over their mean, `(greatest - least) / (2 * mean)`, and for the year `(greatest
+- least) / 2` in years, on main's two reference sweeps of 5 December 2026 (main
+at 20b228bf: islands 1 to 8 to 1900 under the game's rules with six families).
+They are written down in `standing::TOLERANCE`, not measured again and not
+tuned: the islands they come from are no longer the gate's land.
+
+| fact | least | greatest | mean | tolerance, settled | tolerance, landfall |
+|---|---|---|---|---|---|
+| `pop_1800` | 161,965 | 178,615 | 169,362 | 4.9% | 13.9% |
+| `pop_1850` | 244,112 | 270,504 | 255,060 | 5.2% | 11.3% |
+| `pop_1900` | 447,886 | 552,876 | 483,322 | 10.9% | 14.6% |
+| `real_wage_chained_1850_vs_1750` | 2.23 | 3.03 | 2.74 | 14.8% | 5.5% |
+| `real_wage_chained_1900_vs_1750` | 4.73 | 5.85 | 5.39 | 10.4% | 15.4% |
+| `towns_1900` | 12 | 14 | 13 | 7.7% | 18.9% |
+| `urban_share_1900` | 0.441 | 0.461 | 0.449 | 2.2% | 2.5% |
+| `rail_km_1900` | 1,704 | 2,222 | 1,944 | 13.3% | 7.1% |
+| `rail_first_year` | 1818 | 1856 | 1839 | 19 years | 1.5 years |
+| `income_share_work_1850` | 0.554 | 0.683 | 0.621 | 10.4% | 8.5% |
+| `income_share_work_1900` | 0.614 | 0.697 | 0.648 | 6.4% | 3.2% |
+| `income_share_land_1900` | 0.145 | 0.171 | 0.159 | 8.2% | 5.0% |
+
+(The least, greatest and mean are the settled island's; landfall's tolerances
+come the same way from its own reference. Printed by `cargo run --profile work
+-p isostate-core --example standing_bites -- SWEEP --tolerance REFERENCE`,
+which shows the numbers a reference gives beside those written down.)
+
+The islands' band was not even about its mean (the people of 1900 could rise by
+14.4 per cent and fall by 7.3), which was an accident of which island stood
+where; the half-spread is the one number that is fair both ways.
+
+### Why the shared move, and not a count of areas
+
+The other way to read area by area is to hold each area to the tolerance and
+allow so many outside. It was measured and set aside. A change that alters no
+rule in any way that matters still deals every island another history, and one
+area's history moves further than the mean of eight does. With the investment
+hurdle nudged by one part in a million and in ten million, up and down (four
+sweeps of the eight areas to 1900), 73 of the 379 area-facts stood past their
+tolerance, a fifth of them, and `towns_1900` had four to six areas of eight
+beyond in every one. A count would have to allow six of eight to stay quiet,
+and then it holds a shared move worse than the mean does. The mean of the
+areas' moves uses every area, is the same measure the islands' mean was, and
+asks one number of each fact.
+
+### What it was seen to do (5 December 2026)
+
+- **Nothing passes.** The eight areas to 2050 set against the same eight to
+  1900 on the same tree: 12 of 12 inside, every area's move nothing.
+- **A tenth fails.** Every area's people a tenth more, and a tenth fewer
+  (`examples/standing_bites.rs`, and the test `standing::tests::
+  area_by_area_bites`): `pop_1800` and `pop_1850` are moved, past 4.9 and 5.2
+  per cent, and the sweep fails. `pop_1900` alone would pass, since the
+  islands' own half-spread there was 10.9 per cent; an eighth fails it too.
+  The old reading on the areas catches one of the six (the people of 1800 a
+  tenth up, by 3,000 people).
+- **A change that alters nothing stays quiet.** The four nudges above: 48 of
+  48 inside on the areas (the old reading on the areas, 47). The same four on
+  the island maker's islands: 47 of 48 by either reading, the same one
+  outside (`towns_1900`, 13 towns to 14.5).
+- **A rule that moved the people is caught, where the mean would have let it
+  through.** Births' rule (19d0927) on the eight areas, the tree before it
+  against the tree after: `pop_1850` moved (-6.0 per cent), `pop_1900` moved
+  (-13.1), `urban_share_1900` OUTSIDE (+2.6 against 2.2). By the mean on the
+  same two sweeps: 12 of 12 inside. On the island maker's islands the gate's
+  old reading caught the same two facts of the people.
+- **A mend of the land that moved every history is not taken for a rule.** The
+  water's second pass on the eight areas: 12 of 12 inside by either reading.
+
+### What worries me
+
+- **One railway on a knife's edge.** Planet 21 lays its first railway in 1894.
+  A history that lays it after 1900 reads -100 per cent on that area and
+  -12.5 on the eight, against a tolerance of 13.3: one nudge read -11.2.
+  The islands had no such island. If it fails a landing that did not touch
+  the railway, look at planet 21 first.
+- **`pop_1900` is held to a tenth and no closer**, as it was on the islands.
+- **Landfall's tolerances are the islands' too**, and two are tight for a
+  reason the areas do not share: on the islands the colony's first railway
+  came within three years on all eight (1846 to 1849), so its tolerance is 1.5
+  years, and on the areas a land mend alone moved it by -4 to +10 years area
+  by area. Landfall's twelve are printed when a sweep asks for them and are
+  not in the gate (the gate's colony sweep has no reference); they should be
+  looked at again before they are.
+- **The tolerances are frozen on one day's islands.** A later rule that makes
+  every island more alike or less does not move them.
 
 ## Main's score
 

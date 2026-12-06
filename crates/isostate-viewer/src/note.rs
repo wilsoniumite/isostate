@@ -53,7 +53,7 @@ const PICTURE_PATIENCE: u32 = 90;
 /// played: set once, in `main`.
 #[derive(Resource, Clone, Debug, PartialEq)]
 pub struct About {
-    /// "Island 7 with 6 families, under the game's rules, on the new land"
+    /// "Planet 7 with 6 families, under the game's rules, on the new land"
     pub island: String,
     /// how the island was made, in words: "from landfall, no settlers, rain=600, played to 1950"
     pub settings: String,
@@ -70,7 +70,7 @@ pub struct About {
 
 impl Default for About {
     fn default() -> Self {
-        About { island: "an island".into(), settings: "not said".into(), anew: None, kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
+        About { island: "a game".into(), settings: "not said".into(), anew: None, kept_in: "kept nowhere said".into(), folder: Err("the game did not say where notes go".into()) }
     }
 }
 
@@ -162,7 +162,7 @@ impl Note {
             // (a year more played than the map is of, and --year to open on it, whichever way
             // the years are counted)
             let years = (p.map_year - y0 + 1).max(0);
-            s.push_str(&format!("the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} {camera}{overlay}\n", p.map_year));
+            s.push_str(&format!("the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): {anew} --advance {years} --year {} {camera}{overlay}\n", p.map_year));
         }
         s
     }
@@ -498,7 +498,7 @@ impl Where<'_, '_> {
                     "{name}, {}{}",
                     match self.ui.markets {
                         MarketsShow::Prices => "the goods",
-                        MarketsShow::Island => "the island",
+                        MarketsShow::Island => "the region",
                         MarketsShow::Work => "work",
                     },
                     self.ui.good.and_then(|g| r.header.goods.get(g)).map(|g| format!(", {} open", g.label)).unwrap_or_default()
@@ -1083,7 +1083,7 @@ mod tests {
             pitch: 52.0,
             dist: 14.0,
             chosen: Some("the town of Glenwick".into()),
-            panel: Some("Markets, the island".into()),
+            panel: Some("Markets, the region".into()),
             map: Some("price:coal".into()),
             making: Some("Glenwick".into()),
             showcase: None,
@@ -1092,7 +1092,7 @@ mod tests {
 
     fn a_note(words: &str) -> Note {
         let about = About {
-            island: "Island 7 with 6 families, under the game's rules, on the new land".into(),
+            island: "Planet 7 with 6 families, under the game's rules, on the new land".into(),
             settings: "from landfall, no settlers, rain=600,lakes=0, played to 1950".into(),
             anew: Some(("--new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950".into(), 1750)),
             kept_in: "kept in sandbox/island-7-families-6.json".into(),
@@ -1107,7 +1107,7 @@ mod tests {
         let words = "Dunheath's towers look like toys: café-height, NOT 12 storeys!  (two spaces)";
         let text = a_note(words).text();
         assert_eq!(text.lines().next(), Some(format!("words: {words}").as_str()));
-        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Island 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the island", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal", "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950", "the same island anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal"] {
+        for field in ["kept: 2026-11-26 05:41 UTC, the third note of the day", "island: Planet 7 with 6 families", "game: a sandbox, kept in sandbox/island-7-families-6.json", "clock: March 1791 (the map is of 1790)", "camera: looking at 31.500, 29.250", "chosen: the town of Glenwick", "panel: Markets, the region", "map view: price:coal", "making panel: Glenwick", "build: ", "picture: 2026-11-26-03.png", "stand here again: --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal", "as a picture: --view 2026-11-26-03-again.png,1790,31.500,29.250,25.00,52.00,14.000,price:coal", "settings: from landfall, no settlers, rain=600,lakes=0, played to 1950", "the same planet anew, without what was chosen or done by hand in this game (only its saved game holds that): --new --sandbox --seed 7 --families 6 --landfall --settlers off --island rain=600,lakes=0 --to 1950 --advance 41 --year 1790 --at 31.500,29.250 --yaw 25.00 --pitch 52.00 --dist 14.000 --overlay price:coal"] {
             assert!(text.lines().any(|l| l.starts_with(field)), "no line starting {field:?} in\n{text}");
         }
         // and nothing chosen reads as none, the plain map as plain
@@ -1136,7 +1136,7 @@ mod tests {
         ] {
             assert!(text.contains(field), "no {field:?} in\n{text}");
         }
-        assert!(!text.contains("recorded") && !text.contains("the same island anew"), "{text}");
+        assert!(!text.contains("recorded") && !text.contains("the same planet anew"), "{text}");
         // and the camera reads back past the showcase's words
         let (_, at, yaw, _, dist) = read_back(&text).unwrap();
         assert!((at.0 - 31.5).abs() < 1e-3 && (yaw - 25.0).abs() < 1e-2 && (dist - 14.0).abs() < 1e-3);

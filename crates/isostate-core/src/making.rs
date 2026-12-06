@@ -282,7 +282,7 @@ impl Making {
 pub fn town_making(sim: &Sim, t: usize) -> Result<Making, String> {
     let (st, C) = (&sim.st, &sim.content);
     if t >= st.town_name.len() || t >= st.T_max {
-        return Err(format!("There is no town numbered {t}: the island has had {}.", st.town_name.len()));
+        return Err(format!("There is no town numbered {t}: the region has had {}.", st.town_name.len()));
     }
     if !st.town_active[t] {
         return Err(format!("{} is no longer a market town.", st.town_name[t]));
@@ -316,7 +316,7 @@ fn hand(sim: &Sim, t: usize, making: &mut Making) {
         let nowhere: Vec<usize> = ms.iter().copied().filter(|&m| !found(m)).collect();
         let d = nowhere.iter().map(|&m| depth[m]).min().unwrap_or(1).clamp(1, last - 1);
         let label = if nowhere.len() == 1 { C.method_label[nowhere[0]].clone() } else { format!("{} ({} kinds)", C.good_label[g], nowhere.len()) };
-        let mut said = vec![format!("Its idea is found nowhere on the island yet: it would make {}.", lower(&C.good_label[g]))];
+        let mut said = vec![format!("Its idea is found nowhere in the region yet: it would make {}.", lower(&C.good_label[g]))];
         said.extend(nowhere.iter().map(|&m| format!("{}: {}.", C.method_label[m], recipe(C, m))));
         making.faint.push(Faint { good: g, label, col: d, said, known: false });
     }

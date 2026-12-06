@@ -444,7 +444,7 @@ fn no_station_no_drive() {
 #[ignore = "the case was the old island's under the older rule of people, which went on 4 December 2026 (S6); with the people kept by age it no longer comes, and another island must be found"]
 fn machines_work_once_they_stand() {
     let mut P = params(true);
-    P.land = Default::default();
+    isostate_core::params::test_old_island(&mut P);
     P.towns.mean_hands = true;
     P.haulage = Default::default();
     let mut s = sim::start(&P, content(&P));

@@ -61,7 +61,7 @@ use crate::params::{Params, Rules};
 use crate::sim;
 use crate::util::{fmt_g6, fmt_thousands_f0};
 
-pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5] [--rules game] [--families N] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2,5 | gate] [--rules game] [--families N] [--end-year Y]
                            [--start settled|landfall|settled,landfall] [--island NAME=VALUE[,NAME=VALUE...]]
                            [--set key=v1[,v2...]]... [--params FILE.toml|FILE.json]
                            [--content content.toml] [--jobs N] [--compare OTHER_DIR]
@@ -72,6 +72,10 @@ pub const USAGE: &str = "usage: isostate-core sweep --out DIR [--seeds 1-8 | 1,2
 pub struct Options {
     pub out: PathBuf,
     pub seeds: Vec<u64>,
+    /// The island's settings a named set of seeds gives a seed of its own
+    /// (`--seeds gate`: `globeland::GATE_AREAS`), laid on that seed's runs
+    /// after everything else, where the land is a piece of a globe.
+    pub own: Vec<(u64, crate::island::Island)>,
     pub rules: Rules,
     pub families: Option<usize>,
     pub end_year: Option<i64>,
@@ -140,6 +144,8 @@ pub struct Run {
     /// The facts, or why the run failed.
     pub outcome: Result<Done, String>,
     pub seconds: f64,
+    /// The land it was played on, in words (`land_word`).
+    pub land: String,
 }
 
 /// A finished sweep.
@@ -191,6 +197,57 @@ pub fn parse_seeds(s: &str) -> Result<Vec<u64>, String> {
     Ok(out)
 }
 
+/// What `--seeds` names: a list of seeds (`parse_seeds`), or a set by its
+/// name, whose seeds may each have island's settings of their own. `gate` is
+/// the landing gate's eight pieces of a globe (`globeland::GATE_AREAS`).
+pub fn parse_areas(s: &str) -> Result<(Vec<u64>, Vec<(u64, crate::island::Island)>), String> {
+    if s.trim() != "gate" {
+        return Ok((parse_seeds(s)?, Vec::new()));
+    }
+    let mut own = Vec::new();
+    for &(seed, words, _) in crate::globeland::GATE_AREAS.iter() {
+        if !words.is_empty() {
+            own.push((seed, crate::island::Island::parse(words).map_err(|e| format!("--seeds gate, planet {seed}: {e}"))?));
+        }
+    }
+    Ok((crate::globeland::GATE_AREAS.iter().map(|a| a.0).collect(), own))
+}
+
+/// The land a run is played on, in words: which land it is (a piece of a
+/// globe is `planet`; the tests' frozen island is `test island` and their
+/// old one `old test island`, which only a test's or an example's run stands
+/// on), its number, and the island's settings that are not as it comes
+/// (`Island::words`): `planet 7`, `planet 12, radius=220`, `test island 7`.
+/// Written with each run in facts.json, so that a later sweep can
+/// tell whether a seed's run in this one stood on the same ground: the
+/// standing check reads area by area only where it did (standing.rs). It says
+/// what was asked for, not what was made, so a planet whose land a mend has
+/// moved is still the same area.
+pub fn land_word(P: &Params) -> String {
+    let which = if !P.land.enabled {
+        "old test island"
+    } else if P.land.globe.enabled {
+        "planet"
+    } else {
+        "test island"
+    };
+    let words = crate::island::Island::read(P).words();
+    format!("{which} {}{}{words}", P.seed, if words.is_empty() { "" } else { ", " })
+}
+
+/// A seed's parameters under a setting: the setting's, with the seed, and
+/// with the settings a named set gives that seed where the land is a piece of
+/// a globe (on the tests' islands, which a test may sweep, they say nothing).
+fn params_of(o: &Options, setting: &Setting, seed: u64) -> Result<Params, String> {
+    let mut P = setting.params.clone();
+    P.seed = seed;
+    if P.land.enabled && P.land.globe.enabled && let Some((_, island)) = o.own.iter().find(|(s, _)| *s == seed) {
+        island.set(&mut P).map_err(|e| format!("planet {seed}'s own settings ({}): {e}", island.words()))?;
+        P.check()?;
+    }
+    Ok(P)
+}
+
 /// The values of one `--set`, split at the commas outside brackets and quotes, so
 /// `road_thresholds=[1500,9000,40000],[1000,6000,30000]` is two values.
 pub fn split_values(s: &str) -> Vec<String> {
@@ -222,6 +279,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         out: PathBuf::new(),
         seeds: (1..=8).collect(),
+        own: Vec::new(),
         rules: Rules::Game,
         families: None,
         end_year: None,
@@ -245,7 +303,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value\n{USAGE}"));
         match a.as_str() {
             "--out" => out = Some(PathBuf::from(value("--out")?)),
-            "--seeds" => o.seeds = parse_seeds(&value("--seeds")?)?,
+            "--seeds" => (o.seeds, o.own) = parse_areas(&value("--seeds")?)?,
             "--rules" => o.rules = parse_rules(&value("--rules")?)?,
             "--families" => o.families = Some(value("--families")?.parse().map_err(|e| format!("--families: {e}"))?),
             "--end-year" => o.end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
@@ -555,6 +613,10 @@ pub fn plan(o: &Options) -> Result<Plan, String> {
     };
     for s in &settings {
         check_end_year(&s.params, &content)?;
+        // a named set's own settings are refused here, before the first run
+        for (seed, _) in &o.own {
+            params_of(o, s, *seed)?;
+        }
     }
     Ok(Plan { settings, content })
 }
@@ -575,8 +637,7 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
                 loop {
                     let id = next.fetch_add(1, Ordering::Relaxed);
                     let Some(&(k, seed)) = todo.get(id) else { break };
-                    let mut P = settings[k].params.clone();
-                    P.seed = seed;
+                    let P = params_of(o, &settings[k], seed).expect("checked by plan()");
                     let t = Instant::now();
                     let content = content.clone();
                     let outcome = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| one_run(&P, content))) {
@@ -593,7 +654,7 @@ pub fn run(o: &Options, plan: Plan) -> Sweep {
                         };
                         eprintln!("[{n}/{}] seed {seed}, {}: {how}", todo.len(), settings[k].label);
                     }
-                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: k, outcome, seconds });
+                    slots.lock().unwrap()[id] = Some(Run { id, seed, setting: k, outcome, seconds, land: land_word(&P) });
                 }
             });
         }
@@ -741,7 +802,7 @@ pub fn facts_json(sw: &Sweep, command: &str, code: Option<&str>) -> Value {
             let setting = &sw.settings[run.setting];
             let mut o = json!({
                 "run": run.id, "seed": run.seed, "setting": setting.label, "set": set_object(sw, setting),
-                "start": setting.start, "ok": run.outcome.is_ok(), "seconds": run.seconds,
+                "start": setting.start, "land": run.land, "ok": run.outcome.is_ok(), "seconds": run.seconds,
             });
             match &run.outcome {
                 Ok(d) => {
@@ -786,6 +847,9 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
     let _ = writeln!(s, "code:     {}", code.map_or("unknown (git describe gave nothing)".to_string(), |c| format!("{c} (git describe where it was run)")));
     let _ = writeln!(s, "start:    {}", if o.starts.is_empty() { "settled (the settled island)".to_string() } else { o.starts.join(", ") });
     let _ = writeln!(s, "seeds:    {}", seeds.join(" "));
+    for (seed, island) in &o.own {
+        let _ = writeln!(s, "          (planet {seed} is made with {}, where the land is a piece of a globe)", island.words());
+    }
     let _ = writeln!(s, "families: {}", o.families.map_or("as the parameters say".to_string(), |n| n.to_string()));
     let _ = writeln!(s, "end year: {}", o.end_year.map_or("as the parameters and content say".to_string(), |y| y.to_string()));
     let _ = writeln!(s, "params:   {}", file(&o.params_file, "the rules' own"));
@@ -808,6 +872,7 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
          standing.txt  with --standing: the standing check: the written check, bands from history\n\
          \x20            (docs/rules/standing.md); twelve facts of the played century against the first setting's\n\
          \x20            spread across seeds and against version 0.1.0's; and the growth after 1900\n\
+         standing-areas.csv  with --standing, where the twelve are read area by area: a row for each fact and area\n\
          \nSpeed: seconds is each run's time on the clock, with the others of the sweep running beside it and\n\
          whatever else the machine was doing, so it says as much about the machine that day as about the\n\
          code. cpu_seconds is the time the processor spent on the run's own thread, which other work\n\
@@ -850,7 +915,7 @@ pub struct Stat {
 /// One fact's values across the runs of a setting, each with its run's seed.
 type Seeded = Vec<(u64, f64)>;
 
-pub(crate) fn stat(values: &[(u64, f64)]) -> Option<Stat> {
+pub fn stat(values: &[(u64, f64)]) -> Option<Stat> {
     if values.is_empty() {
         return None;
     }
@@ -1072,6 +1137,9 @@ pub struct Then {
     /// The seeds of its finished runs.
     pub seeds: Vec<u64>,
     pub values: HashMap<String, Seeded>,
+    /// The land each seed's run was played on (`land_word`), where the sweep
+    /// says: one written before 5 December 2026 does not, and has none.
+    pub lands: HashMap<u64, String>,
 }
 
 /// A run's start as its facts.json gives it: "settled" where it says nothing,
@@ -1100,6 +1168,9 @@ pub fn read_then(dir: &Path) -> Result<Vec<Then>, String> {
             }
         };
         out[k].seeds.push(seed);
+        if let Some(land) = run["land"].as_str() {
+            out[k].lands.insert(seed, land.to_string());
+        }
         for (name, v) in run["facts"].as_object().into_iter().flatten() {
             if let Some(v) = v.as_f64() {
                 out[k].values.entry(name.clone()).or_default().push((seed, v));
@@ -1245,6 +1316,10 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
         None => None,
     };
     let plan = plan(&o)?;
+    // one land: `--set` or a parameters file cannot lay another under a run by a field's name
+    for s in &plan.settings {
+        crate::island::one_land(&s.params).map_err(|e| format!("--set or --params: {e}"))?;
+    }
     // the written check and the colony's need nothing to set them against: their bands are
     // written; the old twelve are taken where there is a reference (two settings, or --compare)
     let colony = plan.settings.iter().any(|s| s.start == "landfall");
@@ -1252,6 +1327,13 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
         return Err(format!("--colony asks for the colony's check, which only the landfall start has: give --start landfall\n{USAGE}"));
     }
     std::fs::create_dir_all(&o.out).map_err(|e| format!("--out {}: {e}", o.out.display()))?;
+    // pieces of a globe whose planets are not kept yet are a minute's wait each, said
+    if !o.quiet {
+        let own: Vec<(u64, Params)> = plan.settings.iter().flat_map(|s| o.seeds.iter().filter_map(|&seed| params_of(&o, s, seed).ok().map(|P| (seed, P)))).collect();
+        if let Some(line) = crate::globeland::wait_line(&own.iter().map(|(s, P)| (*s, P)).collect::<Vec<_>>()) {
+            eprintln!("{line}");
+        }
+    }
     let sw = run(&o, plan);
     let mut text = table(&sw);
     if let (Some(then), Some(dir)) = (&then, &o.compare) {
@@ -1266,6 +1348,10 @@ pub fn command(args: &[String], print: bool) -> Result<(), String> {
     };
     if let Some(s) = &standing {
         std::fs::write(o.out.join("standing.txt"), &s.text).map_err(|e| format!("{}: {e}", o.out.join("standing.txt").display()))?;
+        // the twelve area by area, where they were read so: one row for each fact and area
+        if !s.areas_csv.is_empty() {
+            std::fs::write(o.out.join("standing-areas.csv"), &s.areas_csv).map_err(|e| format!("{}: {e}", o.out.join("standing-areas.csv").display()))?;
+        }
     }
     if print {
         // not print!, which panics when the reader has gone (sweep ... | head)
@@ -1454,7 +1540,7 @@ mod tests {
                 fact("seconds", SPEED, Kind::Real, Some(17.0 + x)),
             ];
             let done = Done { facts: Facts { facts, ..Facts::default() }, annual: Vec::new(), names: Vec::new(), start_year: 1750 };
-            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0 });
+            runs.push(Run { id: runs.len(), seed, setting: k, outcome: Ok(done), seconds: 17.0, land: format!("test island {seed}") });
         }
         let setting = |v: &str| Setting { label: format!("hurdle={v}"), values: vec![v.to_string()], params: crate::params::default_params(), start: "settled" };
         let fact_index = match &runs[0].outcome {

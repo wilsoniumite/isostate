@@ -142,6 +142,10 @@ fn landfall_carts_at_prices_from_1750() {
 fn landfall_pits_work_at_the_size_of_their_market() {
     // the switch comes with the start, and only with it; the sweep's word puts it back
     let mut P = landfall_params(7, 1754);
+    // held back on the island maker's island, the tests' frozen island, at stage 5c2 of the globe: the case is
+    // island 7's first pits, named below. Planet 7's colony digs no pit that over-raises by 1754
+    // (with the rule its merchants owe at most 0.26 of the money in a December, without it 0.12).
+    isostate_core::params::test_island_land(&mut P);
     assert!(P.mines.glut && !default_params().mines.glut && !default_params().mines.glut);
     assert!(!sweep::set_field(&P, "mines.glut", &sweep::parse_value("false")).unwrap().mines.glut);
     // played under --start landfall (frontier.enabled, frontier.hamlets, immigration.enabled,

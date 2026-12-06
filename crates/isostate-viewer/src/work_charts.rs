@@ -439,7 +439,7 @@ pub fn pay_charts(r: &Replay, k: usize, dials: Dials) -> Option<(usize, Vec<Plan
 /// The words under the heading of pay: what it is, and the dials it is at.
 pub fn pay_about(dials: Dials) -> String {
     format!(
-        "Reckoned from the hands the island plays, and not played: the island pays one wage a town. Demand for a class bends {} to its pay, and hands take {} years to follow the work, from 1900.",
+        "Reckoned from the hands the game plays, and not played: the game pays one wage a town. Demand for a class bends {} to its pay, and hands take {} years to follow the work, from 1900.",
         figure(dials.bend),
         figure(dials.follow_years)
     )
@@ -515,7 +515,7 @@ fn draw_plan(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 /// may turn them (`dial_chips`, a sandbox's).
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, dials: Dials, dial_chips: &dyn Fn(&mut ChildSpawnerCommands)) {
     let year = r.y0 + k as i32;
-    p.spawn(text(f, &format!("The island's work and its owners, year by year. The marker and the figures are {year}."), 13.0, MUTED));
+    p.spawn(text(f, &format!("The region's work and its owners, year by year. The marker and the figures are {year}."), 13.0, MUTED));
     // pay by class first, when there is any: it is the question the half is opened for after 1900
     if r.series_names.iter().any(|s| s == HAND_ROWS[0]) {
         p.spawn((

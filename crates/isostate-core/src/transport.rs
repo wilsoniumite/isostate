@@ -210,6 +210,12 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
                     }
                 }
             }
+            // the globe's frontier is wilderness nobody crosses (globeland.rs); its sea is sea
+            if let Some(lf) = &world.landform {
+                if (lf.is_wild(a) && world.land[a]) || (lf.is_wild(b) && world.land[b]) {
+                    cost = f64::INFINITY;
+                }
+            }
             w[a * 8 + k] = cost.max(1e-3);
             railed[a * 8 + k] = on_rail;
         }

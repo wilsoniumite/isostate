@@ -250,7 +250,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
             year as f64 + 0.6,
             "emigration",
             0.5,
-            format!("{} people leave the island", fmt_thousands_f0(gone)),
+            format!("{} people leave the region", fmt_thousands_f0(gone)),
             format!("After a hungry year {} people {whence} take ship, {quay}. What they had goes on the passage.", fmt_thousands_f0(gone)),
         );
         ev.town = Some(port);
@@ -260,7 +260,7 @@ pub fn growth(st: &mut State, P: &Params, y: &[f64], year: i64, events: &mut Vec
         // town named here is the port, which may have eaten well)
         ev.why = crate::chronicle::why(
             P,
-            "people leave the island after a hungry year",
+            "people leave the region after a hungry year",
             "people who took ship in the year",
             gone,
             0.001 * island,

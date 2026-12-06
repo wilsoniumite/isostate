@@ -12,7 +12,7 @@ use isostate_core::world::{MOUNTAINS, SEA, World};
 use isostate_core::*;
 
 fn island(seed: u64) -> World {
-    generate_land(seed, 120, 84, 6, &LandParams::game())
+    generate_land(seed, 120, 84, 6, &LandParams::test_island())
 }
 
 fn form(w: &World) -> &Landform {
@@ -24,13 +24,14 @@ fn on_in_the_game_and_the_old_island_has_no_landform() {
     // (until 3 December 2026 the port's rules were played on the old island)
     assert!(default_params().land.enabled);
     let mut P = default_params();
-    P.land = LandParams::default();
+    params::test_old_island(&mut P);
     assert!(serde_json::to_value(&P).unwrap().get("land").is_none(), "with the land off params.json does not mention it");
     let (st, _) = init_state(&P, &default_content());
     assert!(st.world.landform.is_none());
-    // and with the switch on, the island is the mechanism's
-    let mut P = default_params();
-    P.land = LandParams::game();
+    // and with the switch on, the island is the mechanism's (the island maker's: since stage 5c2
+    // the land as it comes is a piece of a globe, tests/globeland.rs)
+    let P = params::test_island();
+    assert!(P.land == LandParams::test_island() && !P.land.globe.enabled && default_params().land.globe.enabled);
     let (st, _) = init_state(&P, &default_content());
     assert!(st.world.landform.is_some());
 }
@@ -130,6 +131,7 @@ fn water_runs_downhill_to_the_sea() {
                 RiverEnd::Sea => assert!(*r.level.last().unwrap() <= 0.01, "seed {seed}: river {k} meets the sea above it"),
                 RiverEnd::Lake(l) => assert!(l < lf.lakes.len()),
                 RiverEnd::River(m) => assert!(m < lf.rivers.len() && m != k),
+                RiverEnd::Land => panic!("seed {seed}: river {k} ends on the land, as only the globe's do"),
             }
         }
         // lakes lie above the sea, water runs out of each, and every lake node is under a listed lake
@@ -178,6 +180,7 @@ fn one_island_rivers_that_end_where_they_say_and_lakes_behind_their_lips() {
                     assert!(lf.height[n] <= 0.0 && lf.lake_id[n] == 0, "seed {seed}: river {r} ends on dry ground, not in the sea");
                 }
                 RiverEnd::Lake(l) => assert_eq!(lf.lake_id[node(x, y)] as usize, l + 1, "seed {seed}: river {r} ends beside its lake, not in it"),
+                RiverEnd::Land => panic!("seed {seed}: river {r} ends on the land, as only the globe's do"),
                 RiverEnd::River(m) => {
                     let on = lf.rivers[m].x.iter().zip(&lf.rivers[m].y).any(|(&a, &b)| (a - x).abs() < 1e-4 && (b - y).abs() < 1e-4);
                     assert!(on, "seed {seed}: river {r} ends off the line of river {m}, which it joins");
@@ -326,11 +329,10 @@ fn a_lake_is_not_the_sea_and_a_tideway_s_mouth_is_a_harbour() {
 #[test]
 fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     // thirty years under the game's rules, with six families, on an island made by water
-    let mut P = default_params();
+    let mut P = params::test_island();
     P.seed = 3;
     P.n_families = 6;
     P.end_year = Some(1779);
-    P.land = LandParams::game();
     let run = |P: &Params| sim::run_with(P, default_content(), false, true).expect("money is conserved every month");
     let (a, b) = (run(&P), run(&P));
     let st = &a.state;
@@ -354,7 +356,7 @@ fn a_run_on_the_new_land_conserves_money_and_is_deterministic() {
     assert!(header["land"]["fine"].as_u64().unwrap() >= 2);
     // a run on the old island has none of it
     let mut P = default_params();
-    P.land = LandParams::default();
+    params::test_old_island(&mut P);
     P.seed = 3;
     P.end_year = Some(1751);
     let r = sim::run_with(&P, default_content(), false, true).unwrap();

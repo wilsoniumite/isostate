@@ -78,7 +78,7 @@ fn tally(w: &World) -> Tally {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut seeds: Vec<u64> = (1..=12).collect();
-    let mut over = serde_json::to_value(LandParams::game()).unwrap();
+    let mut over = serde_json::to_value(LandParams::test_island()).unwrap();
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--set" {

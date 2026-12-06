@@ -249,8 +249,8 @@ pub fn found(st: &mut State, t: usize, year: i64, by_hand: bool) -> (String, Str
         format!("A university is founded by hand in {name}. The treasury pays its teachers and clerks and has its rooms built; at the year's end the young of the towns nearer it than any other go there to be taught after school.")
     } else if n == 0 {
         format!(
-            "{} the treasury founds the island's first university in {name}{}. It pays its teachers and clerks out of the rate on pay and has its rooms built by the town's builders; every town sends it some of its young after school, and they live in {name} while they are taught.",
-            if seat { "In the island's seat," } else { "In" },
+            "{} the treasury founds the region's first university in {name}{}. It pays its teachers and clerks out of the rate on pay and has its rooms built by the town's builders; every town sends it some of its young after school, and they live in {name} while they are taught.",
+            if seat { "In the region's seat," } else { "In" },
             if seat { "" } else { ", the largest town" }
         )
     } else {
@@ -300,10 +300,10 @@ pub fn header(st: &State, P: &Params) -> Option<serde_json::Value> {
 /// Whether a university may be founded in town `t`, or why not.
 pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the island's rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.university is off)".into());
     }
     if !(t < st.T_max && st.town_active[t]) {
-        return Err(format!("there is no town {t} standing on the island"));
+        return Err(format!("there is no town {t} standing in the region"));
     }
     if st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("{} has a university already", st.town_name[t]));
@@ -314,7 +314,7 @@ pub fn may_found(st: &State, P: &Params, t: usize) -> Result<(), String> {
 /// Whether town `t` has a university to close, or why not.
 pub fn may_close(st: &State, P: &Params, t: usize) -> Result<(), String> {
     if !on(P) {
-        return Err("the university is not among the island's rules (state.university is off)".into());
+        return Err("the university is not among the rules (state.university is off)".into());
     }
     if t >= st.T_max || !st.purse.uni.unis.iter().any(|u| u.town == t && u.open()) {
         return Err(format!("there is no university open in {}", st.town_name.get(t).map_or("that town", |s| s.as_str())));

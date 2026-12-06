@@ -14,6 +14,13 @@
 //!
 //! Nothing here is reached unless `P.land.enabled`; the port's `generate_world`
 //! is not touched, and every random draw comes from stream 11 (`rng::land_stream`).
+//!
+//! Since 0.3.0 no game is played on an island made here: the game's land is a
+//! piece of a globe (globeland.rs), which borrows this file's grid, its
+//! routing and its numbers, and the water and the cells of the two files
+//! beside it. The plan and the eroder (`Design`, `draw_design`, `Fields`,
+//! `Eroder`, `build_relief`) make only the tests' frozen island
+//! (`params::test_island`, which says why it stays and what replaces it).
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -91,6 +98,13 @@ pub struct LandParams {
     /// How rich the ground is in each of its five riches.
     #[serde(skip_serializing_if = "Riches::plain")]
     pub riches: Riches,
+    /// The land a piece of a globe in place of the island (globeland.rs,
+    /// docs/rules/land.md, "Stage 5b: a piece of a globe"). Off by `Default`
+    /// and then not written to a run's parameters, so that parameters written
+    /// before the globe was the game's land read back on their island; the
+    /// game's land has it on since stage 5c2 (`LandParams::game`).
+    #[serde(skip_serializing_if = "crate::globeland::GlobeParams::off")]
+    pub globe: crate::globeland::GlobeParams,
 }
 
 /// How rich the island is in what is dug and cut, each a factor on its field
@@ -153,13 +167,25 @@ impl Default for LandParams {
             wander: 1.0,
             lakes: 1.0,
             riches: Riches::default(),
+            globe: Default::default(),
         }
     }
 }
 
 impl LandParams {
-    /// The game's land.
+    /// The game's land: since stage 5c2 a piece of a globe
+    /// (`globeland::GlobeParams::game`; docs/rules/land.md, "Stage 5c2"), laid
+    /// on a map of 84 by 120 cells, which `default_params` sets beside it.
     pub fn game() -> LandParams {
+        LandParams { enabled: true, globe: crate::globeland::GlobeParams::game(), ..LandParams::default() }
+    }
+
+    /// The island maker's land, the game's until stage 5c2 and the tests'
+    /// frozen island since 0.3.0: the land's rule with the globe off, laid on
+    /// a map of 120 by 84 cells (`params::ISLAND_W`, `ISLAND_H`). No game is
+    /// played on it; `params::test_island` are the game's rules on it, and
+    /// says why it stays and what replaces it.
+    pub fn test_island() -> LandParams {
         LandParams { enabled: true, ..LandParams::default() }
     }
 
@@ -474,7 +500,7 @@ impl Design {
     }
 }
 
-fn seed_of(rng: &mut Rng) -> u64 {
+pub(crate) fn seed_of(rng: &mut Rng) -> u64 {
     (random(rng) * (1u64 << 53) as f64) as u64
 }
 
@@ -796,6 +822,11 @@ pub struct Routing {
 const EPS: f64 = 2e-4;
 
 impl Routing {
+    /// A routing made elsewhere: the globe's, laid flat by the planet (globeland.rs).
+    pub fn given(fill: Vec<f64>, rcv: Vec<u32>, order: Vec<u32>, area: Vec<f64>) -> Routing {
+        Routing { fill, rcv, order, area, done: Vec::new(), heap: BinaryHeap::new() }
+    }
+
     /// Route water over `z`. `sea` nodes are the base level; `shore` lists the
     /// sea nodes that touch land. A priority flood from the shore inwards (Barnes
     /// and others, 2014), then steepest descent on the filled surface.
@@ -1045,15 +1076,6 @@ pub struct Relief {
 /// fineness, where the trunk valleys and the watersheds are settled, then on the
 /// fine grid.
 pub fn build_relief(d: &Design, P: &LandParams) -> Relief {
-    build_relief_to(d, P, false)
-}
-
-/// The relief as `build_relief` makes it, or (`coarse_only`) only its first
-/// part: the steps on the grid of half the fineness, where the trunk valleys
-/// and watersheds are settled, with nothing on the fine grid after them. The
-/// second is the sketch of an island the start page draws while it waits for
-/// the whole (`landcells::sketch_land`).
-pub fn build_relief_to(d: &Design, P: &LandParams, coarse_only: bool) -> Relief {
     let (W, H) = (d.W, d.H);
     let k = P.fine.clamp(2, 8) & !1;
     let total = (P.coarse_steps + P.fine_steps).max(1);
@@ -1062,12 +1084,11 @@ pub fn build_relief_to(d: &Design, P: &LandParams, coarse_only: bool) -> Relief 
     for _ in 0..P.coarse_steps {
         e.step(P);
     }
-    let k = if coarse_only { coarse.k } else { k };
     if coarse.k != k {
         let fine = Grid::new(W, H, k);
         e = e.refine(d.fields(fine, P), total, d.seeds[9]);
     }
-    for _ in 0..if coarse_only { 0 } else { P.fine_steps } {
+    for _ in 0..P.fine_steps {
         e.step(P);
     }
     let n = e.g.n();

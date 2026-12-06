@@ -981,7 +981,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
                 "highway",
                 0.4,
                 "The first trunk road".to_string(),
-                format!("The treasury has bettered {:.0} km of the old road near {} into a trunk road, wider, graded and surfaced, with its fords bridged, the first of the ways between the island's large towns.", 2.0 * w.cells.len() as f64, st.town_name[t]),
+                format!("The treasury has bettered {:.0} km of the old road near {} into a trunk road, wider, graded and surfaced, with its fords bridged, the first of the ways between the region's large towns.", 2.0 * w.cells.len() as f64, st.town_name[t]),
             );
             ev.town = Some(t);
             ev.cell = w.cells.first().copied();

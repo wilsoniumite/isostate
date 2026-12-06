@@ -6,6 +6,11 @@
 //! newest entry it has shown in a small file beside the notes, and a chip on
 //! the screen a game starts from says how many entries are new since.
 //!
+//! Above the devlog's entries the card says what the newest marked version
+//! changed for a player: the first part of docs/WHATS-NEW.md, a short page of
+//! bold leads and a few sentences each, which is built into the program
+//! (`VERSIONS_MD`), so that it is there wherever the game is unpacked.
+//!
 //! The devlog is read as the backlog's card reads its page: at run time, where
 //! it is found beside the game (`backlog_seen::find_doc`), and made plain by the
 //! same `backlog_seen::plain`. Unlike the backlog's card it is read and parsed
@@ -36,6 +41,40 @@ pub const IN_THE_GAME: &str = "In the game:";
 /// The ground of the chip that marks an entry new, and of the count on the
 /// chip at the start.
 pub const NEW_INK: Color = Color::srgb(0.76, 0.40, 0.17);
+
+/// The player's page of what each marked version changed (docs/WHATS-NEW.md),
+/// as it stood when the program was built.
+pub const VERSIONS_MD: &str = include_str!("../../../docs/WHATS-NEW.md");
+
+/// A marked version's part of the page: its number as the heading says it
+/// ("0.3.0") and its points, each a bold lead and what follows it, made plain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Version {
+    pub number: String,
+    pub points: Vec<(String, String)>,
+}
+
+/// The versions of the player's page, the newest first, as the page has
+/// them: a part begins at a `## ` heading, and each paragraph of it that
+/// begins with a bold lead is a point. What stands before the first heading
+/// says what the page is, and is passed over.
+pub fn versions(md: &str) -> Vec<Version> {
+    let lines: Vec<&str> = md.lines().collect();
+    let heads: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].starts_with("## ")).collect();
+    let mut out = Vec::new();
+    for (n, &h) in heads.iter().enumerate() {
+        let end = heads.get(n + 1).copied().unwrap_or(lines.len());
+        let mut points = Vec::new();
+        for p in paragraphs(&lines[h + 1..end]) {
+            let Some((lead, rest)) = p[0].strip_prefix("**").and_then(|rest| rest.find("**").map(|close| (rest[..close].to_string(), rest[close + 2..].to_string()))) else { continue };
+            let mut said = vec![rest.trim().to_string()];
+            said.extend(p[1..].iter().cloned());
+            points.push((plain(&lead).trim_end_matches(['.', ':', ',']).trim().to_string(), plain_paragraph(&said).join(" ")));
+        }
+        out.push(Version { number: plain(lines[h][3..].trim()), points });
+    }
+    out
+}
 
 /// One entry of the devlog, made plain.
 #[derive(Clone, Debug, PartialEq)]
@@ -445,7 +484,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
                         ui::small_button(row, f, "Close", CloseCard);
                     });
                     c.spawn((ui::text(f, "Reading docs/DEVLOG.md...", 13.0, MUTED), CardHead));
-                    ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, CardBody, |_| {});
+                    ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, CardBody, |list| version_rows(list, f));
                 });
         });
     // the chip on the screen a game starts from, at the top right under the tabs, hidden until there is something new
@@ -473,6 +512,21 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
                     n.spawn((ui::text(f, "", 13.0, Color::WHITE), StartCount));
                 });
         });
+}
+
+/// The head of the card's list: what the newest marked version changed for a
+/// player, a lead and its sentences a point, above the devlog's days.
+fn version_rows(list: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>) {
+    let Some(v) = versions(VERSIONS_MD).into_iter().next() else { return };
+    list.spawn((ui::text(f, &format!("Version {}", v.number), 16.0, INK), Node { margin: UiRect::top(Val::Px(2.0)), ..default() }));
+    list.spawn((Node { height: Val::Px(1.0), margin: UiRect::bottom(Val::Px(2.0)), ..default() }, BackgroundColor(RULE)));
+    for (lead, said) in &v.points {
+        list.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(5.0)), ..default() }).with_children(|row| {
+            row.spawn(ui::text(f, lead, 15.0, INK));
+            row.spawn(ui::text(f, said, 13.5, MUTED));
+        });
+    }
+    list.spawn((ui::text(f, "Day by day", 13.0, MUTED), Node { margin: UiRect::top(Val::Px(14.0)), ..default() }));
 }
 
 /// Take what the thread read, once it has.
@@ -670,6 +724,40 @@ mod tests {
         assert_eq!(date_words(&es[2].when), "10 to 11 November 2026 (overnight)");
         assert_eq!(date_words("2026-11-09 (evening)"), "9 November 2026 (evening)");
         assert_eq!(date_words("2026-11-26"), "26 November 2026");
+    }
+
+    /// The player's page is read by its versions, the newest first, each
+    /// point a lead and its sentences; and the page in the tree keeps to
+    /// the interface's rules (docs/designs/words.md): a sentence of at most
+    /// 18 words, four sentences a point at most, none of the words kept out,
+    /// and "island" said of no region.
+    #[test]
+    fn the_players_page_is_read_by_its_versions_and_keeps_the_rules() {
+        let vs = versions("# What's new\n\nWhat the page is.\n\n## 0.3.0\n\n**A `planet`.** One sentence.\nAnd one more.\n\nNot a point.\n\n**Saves.** They do not carry over.\n\n## 0.2.0\n\n**Older.** It was so.\n");
+        assert_eq!(vs.len(), 2);
+        assert_eq!(vs[0], Version { number: "0.3.0".into(), points: vec![("A planet".into(), "One sentence. And one more.".into()), ("Saves".into(), "They do not carry over.".into())] });
+        assert_eq!(vs[1].number, "0.2.0");
+        let page = versions(VERSIONS_MD);
+        let newest = page.first().expect("docs/WHATS-NEW.md has a version");
+        // (a patch such as 0.3.1 has a few points, a marked version many)
+        assert!(!newest.points.is_empty() && page.iter().take(2).map(|v| v.points.len()).sum::<usize>() >= 5, "{} points", newest.points.len());
+        let kept_out = crate::words::KEPT_OUT;
+        for v in &page {
+            for (lead, said) in &v.points {
+                assert!(lead.split_whitespace().count() <= 8, "{}: the lead {lead:?} is over 8 words", v.number);
+                let ss = sentences(said);
+                assert!((1..=4).contains(&ss.len()), "{}: {lead:?} has {} sentences", v.number, ss.len());
+                for s in &ss {
+                    assert!(s.split_whitespace().count() <= 18, "{}: {lead:?} has a sentence of over 18 words: {s:?}", v.number);
+                }
+                let lower = format!(" {} ", said.to_lowercase().replace(['.', ',', ':', ';'], " "));
+                for w in kept_out {
+                    assert!(!lower.contains(&format!(" {w} ")), "{}: {lead:?} says {w:?}, a word kept out", v.number);
+                }
+            }
+        }
+        // the newest version says that older saves do not carry over, since 0.3.0
+        assert!(newest.points.iter().any(|(lead, _)| lead.to_lowercase().contains("saves")) || newest.number != "0.3.0");
     }
 
     #[test]

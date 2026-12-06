@@ -269,7 +269,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
     p.spawn((Node { height: Val::Px(1.0), margin: UiRect::vertical(Val::Px(6.0)), ..default() }, BackgroundColor(RULE)));
     p.spawn(text(f, &format!("Its ideas, {} to {}", l.from, l.to), 15.5, INK));
     let count = |s: Stands| l.groups.iter().flat_map(|g| g.1.iter()).filter(|c| c.2 == s).count();
-    p.spawn(text(f, &format!("{} known here, {} known elsewhere on the island (greyed), {} found nowhere yet (faint).", count(Stands::Here), count(Stands::Elsewhere), count(Stands::Nowhere)), 12.0, MUTED));
+    p.spawn(text(f, &format!("{} known here, {} known elsewhere in the region (greyed), {} found nowhere yet (faint).", count(Stands::Here), count(Stands::Elsewhere), count(Stands::Nowhere)), 12.0, MUTED));
     strip(p, f, l);
     p.spawn(text(f, "A short tick for each idea learnt from the other towns, a tall one for each found here, in the hand's ink if by hand.", 11.0, MUTED));
     // the line of the idea chosen; after a discovery here by hand, what it waited on before and the
@@ -283,7 +283,7 @@ fn section(p: &mut ChildSpawnerCommands, f: &Handle<Font>, l: &Look) {
                 }
                 p.spawn(Node { margin: UiRect::top(Val::Px(4.0)), align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|row| {
                     crate::family::chip_button(row, f, crate::take_back::CARD_CHIP, true, HAND_INK, crate::take_back::TakeBackChip);
-                    row.spawn(text(f, &format!("puts the island back to {date}, before it was found here"), 11.5, MUTED));
+                    row.spawn(text(f, &format!("puts the region back to {date}, before it was found here"), 11.5, MUTED));
                 });
             }
         }

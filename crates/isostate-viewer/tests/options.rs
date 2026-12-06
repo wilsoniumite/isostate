@@ -110,7 +110,7 @@ fn refused(ran: &Ran, begins: &str, ends: &str) -> String {
     assert!(first.ends_with(ends), "it said: {first}\nand should end: {ends}");
     assert_eq!(first.matches(". ").count(), 0, "one sentence: {first}");
     for l in &said {
-        assert!(!l.contains("making island") && !l.contains("playing ") && !l.contains("prepared the game"), "something was made or played before the refusal:\n{}", ran.err);
+        assert!(!l.contains("a new game on planet") && !l.contains("playing ") && !l.contains("prepared the game"), "something was made or played before the refusal:\n{}", ran.err);
     }
     first
 }
@@ -164,7 +164,7 @@ fn a_good_a_game_lacks_is_refused_before_its_island_is_made() {
     let ran = game(&dir, &["--families", "1", "--overlay", "price:COAL", "--describe", "30,30"], &[]);
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     // (a new game is played to 2050 unless --to says otherwise)
-    assert!(ran.err.contains("making island 7 with 1 family, to be played to 2050\u{2026}"), "{}", ran.err);
+    assert!(ran.err.contains("a new game on planet 7 with 1 family, to be played to 2050\u{2026}"), "{}", ran.err);
     assert!(!ran.out.is_empty(), "nothing was described");
     let _ = std::fs::remove_dir_all(&dir);
 }

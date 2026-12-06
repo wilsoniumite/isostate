@@ -38,6 +38,8 @@ struct SeaParams {
     depth_scale: f32,
     // the water's colour multiplied by tint.rgb, as much as tint.w (a lake in winter)
     tint: vec4<f32>,
+    // 1 for the one ground's water, which carries its own depth and span at every vertex (`own`)
+    own_depth: f32,
     // 1 for the sea of the new land, its shore drawn smooth from `shore`; 0 for a lake
     shore: f32,
 }
@@ -211,11 +213,50 @@ fn froth_at(p: vec2<f32>, foot: f32, t: f32) -> f32 {
     return mix(smoothstep(edge - soft, edge + soft, blob), surface.froth_far, far);
 }
 
+// The one ground's water (newland/one_ground.rs, terrain.rs `one_water`): the rivers, the lakes and
+// their joins with the sea as one mesh, every vertex carrying the depth its colour reads (x: its
+// own depth over the ground drawn, and by the sea's shore the depth the sea reads there, so the two
+// meet in one colour) and its span (y: a river's half width in cells, or 1 for a lake). The rest of
+// the water has no such pair, and reads as still water.
+fn own(in: VertexOutput) -> vec2<f32> {
+    var o = vec2<f32>(0.0, 1.0);
+    @if(VERTEX_UVS_A) {
+        o = in.uv;
+    }
+    return o;
+}
+
+// How far a river has gone over to the thread the ground draws for it far off (terrain.wesl
+// `one_thread`, the same words, so that the two meet with no gap and are never both drawn): none
+// while it is wider than about a pixel and a half, all of it once it is narrower than one.
+fn to_thread(px: f32, half: f32) -> f32 {
+    return smoothstep(0.7, 1.4, px / max(2.0 * half, 1e-5));
+}
+
+// How near the rivers' and lakes' water is, from the fourth channel of the one ground's shore (terrain.rs
+// `one_shore_image`): 1 in their water, nought 60 m from it and on any other shore. Where a river
+// comes into the sea there is no line of foam across its mouth.
+fn mouth_at(p: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    let inland = 0.125 - 0.25 * textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).w;
+    return 1.0 - smoothstep(0.0, 0.03, inland);
+}
+
+// How much of the surf's bands and the froth a spot of the sea has by how far out it is from the
+// smooth shore (`s`, in cells, under nought in the sea): all of them to 60 m out and none from
+// 120 m. Both are told by the water's depth, and a narrow bay's floor, laid between nodes 500 m
+// apart, is drawn under a metre deep from side to side, so such a bay was white across its whole
+// width. Waves break on a shore: the white is its rim. (Water with no smooth shore is as it was.)
+fn by_shore(s: f32) -> f32 {
+    return mix(1.0, 1.0 - smoothstep(0.03, 0.06, -s), sea.shore);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
     let foot = max(length(dpdx(p)), length(dpdy(p)));
+    let thin = min(length(dpdx(p)), length(dpdy(p)));
     // (the game's clock, or the moment the water is held at: `--time`)
     let t = select(globals.time, surface.clock, surface.clock >= 0.0);
     // the sea's smooth shore, and how far it moves across a pixel (for its edge, not jagged)
@@ -234,7 +275,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let far = smoothstep(0.009, 0.025, foot);
     let here = max(in.world_position.y - mix(ground_at(p), st.z, near), 0.0);
     var depth = here;
-    if (far > 0.0) {
+    if (far > 0.0 && sea.own_depth == 0.0) {
         let o = 0.35 * foot;
         let around = 0.2 * (here
             + max(in.world_position.y - ground_at(p + vec2<f32>(o, 0.0)), 0.0)
@@ -244,6 +285,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         depth = mix(here, around, far);
     }
     depth *= sea.depth_scale;
+    // the one ground's water reads its own depth and span; a river has no surf, foam or froth
+    // (`still`), and fades into its thread when it is too narrow to draw (`gone`); the sea has no
+    // foam across a river's mouth (`mouth`)
+    var still = 1.0;
+    var gone = 0.0;
+    var mouth = 0.0;
+    if (sea.own_depth > 0.0) {
+        let o = own(in);
+        depth = o.x;
+        still = smoothstep(0.08, 0.3, o.y);
+        gone = to_thread(sqrt(foot * thin), o.y);
+    } else if (sea.shore > 0.0) {
+        mouth = mouth_at(p);
+    }
 
     // clear over the sand, green-blue over the shelf, dark blue far out
     let k1 = smoothstep(0.0, 0.07, depth);
@@ -264,8 +319,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // (on the new land the edge is the smooth shore's, not the mesh's)
         edge = edge_foam(p, max(-s, 0.0), foot, t);
     }
+    edge *= still * (1.0 - mouth);
     let roll = fract(depth * surface.surf_spacing - t * surface.surf_speed + 0.35 * vnoise(p.x * 2.0, p.y * 2.0, 5));
-    let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup);
+    let near = by_shore(s);
+    let bands = smoothstep(0.82, 0.97, roll) * (1.0 - smoothstep(0.004, 0.05, depth)) * smoothstep(0.25, 0.75, breakup) * still * near;
     let fine = 1.0 - smoothstep(0.004, 0.02, foot);
     let foam = clamp(edge + surface.surf_white * bands * fine, 0.0, 1.0);
     col = mix(col, paint.foam.rgb, foam);
@@ -279,7 +336,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // is not all froth; on the new land it runs right up to the smooth shore, and on over the
     // water the ground paints, where the mesh is above the tide)
     let shore_w = min(surface.froth_band + 1.2 * px, surface.froth_band_most);
-    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore);
+    let in_band = (1.0 - smoothstep(0.45 * shore_w, shore_w, depth)) * max(step(0.0005, depth), sea.shore) * still * near;
     let froth = froth_at(p, foot, t) * in_band;
     // (the whitecaps are flecks of the froth's kind, not dashes: a noise of two layers, as the
     // froth's, of one size on the water, its peaks some 40 m across and a pixel soft, on a fiftieth
@@ -292,7 +349,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let cap = 0.75 * vnoise(p.x * cg + state * 31.7, p.y * cg * 1.3 - state * 5.3, 29) + 0.25 * cap_fine * vnoise(cap_turned.x + state * 2.9, cap_turned.y - state * 7.1, 37);
     let cap_soft = 0.01 + 0.65 * cg * foot;
     let ct = surface.caps_threshold;
-    let caps = smoothstep(ct - cap_soft, ct + cap_soft, cap) * smoothstep(0.12, 0.35, depth) * surface.caps_white * (1.0 - smoothstep(0.25, 0.6, foot * cg * 2.0));
+    let caps = smoothstep(ct - cap_soft, ct + cap_soft, cap) * smoothstep(0.12, 0.35, depth) * surface.caps_white * (1.0 - smoothstep(0.25, 0.6, foot * cg * 2.0)) * still;
     let white = clamp(max(froth * surface.froth_white, caps), 0.0, 1.0);
     col = mix(col, paint.foam.rgb, white);
     alpha = max(alpha, white * 0.95);
@@ -312,6 +369,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     // none of the sea on the land's side of its smooth shore
     alpha *= mix(1.0, clamp(-s / sw + 0.5, 0.0, 1.0), sea.shore);
+    // and none of a river too narrow to draw, whose thread the ground draws instead
+    alpha *= 1.0 - gone;
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(col), alpha);
     var out: FragmentOutput;

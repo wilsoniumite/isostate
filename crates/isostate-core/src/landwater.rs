@@ -26,6 +26,9 @@ pub enum RiverEnd {
     Lake(usize),
     /// A bigger river, by its place in `rivers`.
     River(usize),
+    /// Nowhere on the map: on the globe's land only (globeland.rs), a river
+    /// that dries away in a closed basin or runs out across the frontier.
+    Land,
 }
 
 /// A river's course: a line of points from the source down, in cell units (cell
@@ -643,7 +646,8 @@ fn wet_ground(g: Grid, z: &[f64], sea: &[bool], rt: &Routing, lake_id: &[u16], f
     for &c in &rt.order {
         let c = c as usize;
         let r = rt.rcv[c] as usize;
-        if lake_id[c] > 0 || flow[c] >= 1.5 {
+        // (r == c: on the globe, water that goes no further on the map, read as a stream's)
+        if lake_id[c] > 0 || flow[c] >= 1.5 || r == c {
             level[c] = rt.fill[c];
             still[c] = lake_id[c] > 0;
         } else if sea[r] {
@@ -831,8 +835,32 @@ pub fn make_water(d: &Design, P: &LandParams, relief: &Relief, rng: &mut Rng) ->
         l.outflow = o as f32;
     }
 
+    let mut water = Water { k: g.k, w: g.w, h: g.h, z, sea, rt, lake_id, lakes, flow, hand: Vec::new(), wet: Vec::new(), owner: Vec::new(), rivers: Vec::new(), oxbows: Vec::new(), rain, runoff, drowned };
+    draw_water(d, P, relief, &mut water, &lake_level, &floor);
+    water
+}
+
+/// The second half of `make_water`, which the globe's land (globeland.rs)
+/// calls too on water routed by the planet: every node's height above the
+/// water it drains to and its ground by the water (`wet_ground`); the rivers
+/// traced as lines from `stream_flow`, smoothed, wobbled, meandered and eased,
+/// with their oxbows; and the ground under each new course cut down to its
+/// water. `wt` holds the ground, the sea, the routing, the lakes and the flow;
+/// this fills `hand`, `wet`, `owner`, `rivers` and `oxbows` and cuts `z`.
+/// `lake_level` is each lake's level and `floor` the planed valley floors.
+///
+/// On the globe a land node whose water goes no further on the map (a closed
+/// lake or basin, or the frontier, where it leaves the map) drains to itself
+/// (`rt.rcv[c] == c`), and a river that ends there ends `RiverEnd::Land`. On
+/// the island every land node drains to a lower one, so the island is as it
+/// was to the bit.
+pub fn draw_water(d: &Design, P: &LandParams, relief: &Relief, wt: &mut Water, lake_level: &[f64], floor: &[bool]) {
+    let g = wt.grid();
+    let n = g.n();
+    let (z, sea, rt, lake_id, flow) = (&mut wt.z, &wt.sea, &wt.rt, &wt.lake_id, &wt.flow);
+
     // height above the water each node drains to; flood plain and marsh
-    let (hand, wet) = wet_ground(g, &z, &sea, &rt, &lake_id, &flow, &floor);
+    let (hand, wet) = wet_ground(g, z, sea, rt, lake_id, flow, floor);
 
     // the rivers as lines
     let is_river = |c: usize| !sea[c] && lake_id[c] == 0 && flow[c] >= P.stream_flow;
@@ -840,7 +868,7 @@ pub fn make_water(d: &Design, P: &LandParams, relief: &Relief, rng: &mut Rng) ->
     for &c in &rt.order {
         let c = c as usize;
         let r = rt.rcv[c] as usize;
-        if is_river(c) && is_river(r) && (main_up[r] == u32::MAX || flow[c] > flow[main_up[r] as usize]) {
+        if r != c && is_river(c) && is_river(r) && (main_up[r] == u32::MAX || flow[c] > flow[main_up[r] as usize]) {
             main_up[r] = c as u32;
         }
     }
@@ -857,6 +885,10 @@ pub fn make_water(d: &Design, P: &LandParams, relief: &Relief, rng: &mut Rng) ->
         owner[c] = id;
         let (end, on) = loop {
             let r = rt.rcv[cur] as usize;
+            if r == cur {
+                // the globe's: its water goes no further on the map
+                break (RiverEnd::Land, r);
+            }
             if sea[r] {
                 break (RiverEnd::Sea, r);
             }
@@ -966,14 +998,15 @@ pub fn make_water(d: &Design, P: &LandParams, relief: &Relief, rng: &mut Rng) ->
             if fi < g.w && fj < g.h {
                 let c = fj * g.w + fi;
                 if !sea[c] && lake_id[c] == 0 && z[c] > r.level[i] as f64 {
-                    let shore = off.iter().map(|&o| lake_id[(c as isize + o) as usize]).filter(|&id| id > 0).map(|id| lake_level[id as usize - 1]).fold(f64::NEG_INFINITY, f64::max);
+                    // (a node on the map's edge, which only the globe's land has, reads no shore)
+                    let rim = fi == 0 || fj == 0 || fi + 1 == g.w || fj + 1 == g.h;
+                    let shore = if rim { f64::NEG_INFINITY } else { off.iter().map(|&o| lake_id[(c as isize + o) as usize]).filter(|&id| id > 0).map(|id| lake_level[id as usize - 1]).fold(f64::NEG_INFINITY, f64::max) };
                     z[c] = z[c].min((r.level[i] as f64).max(shore));
                 }
             }
         }
     }
-
-    Water { k: g.k, w: g.w, h: g.h, z, sea, rt, lake_id, lakes, flow, hand, wet, owner, rivers, oxbows, rain, runoff, drowned }
+    (wt.hand, wt.wet, wt.owner, wt.rivers, wt.oxbows) = (hand, wet, owner, rivers, oxbows);
 }
 
 /// The shape of a river's bends, for measuring: what `river_shape` finds on the

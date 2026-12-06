@@ -65,9 +65,67 @@ fn nothing_in_the_economy_moves_with_the_switch() {
     assert!(events_json(on) == events_json(off), "the news moved with the courses");
     // what moves is where the squares stand (they face the courses), and the record's logs
     assert!(!on.rec.way_log.is_empty() && off.rec.way_first.is_empty());
+    // This run is planet 5's piece of a globe, the land as it comes, and it holds what must hold
+    // on any land: the switch moves nothing (above), and no built course kept bills more than
+    // the straight line between its places or the lane's course it replaced. The grader's own
+    // numbers are held on the island maker's island, in the test below.
+    for b in &on.state.wc.bills {
+        let kept = b.bill[b.kept as usize];
+        for other in [b.bill[1], b.bill[2]] {
+            assert!(!other.is_finite() || kept <= other * (1.0 + 1e-6), "link {} in {}: kept at {kept} against {other}: {b:?}", b.link, b.year);
+        }
+    }
+    // Printed, not held: how many built courses, found again on their own levels, trim their
+    // formation. None does on the island maker's island; on a planet's steeper ground a few do, a
+    // fault of the grader's that waits in the backlog (planet 5 on 5 December 2026: two of 391,
+    // 691 m3 of 76,000 on a turnpike falling 57 m in 2.2 km, and 440 of 2.9 million). A count
+    // read from one history is not held on a land that is still being mended.
+    let mut on = runs.into_iter().next().unwrap();
+    let built: Vec<u32> = on.state.wc.courses.iter().filter(|(_, c)| !c.levels.is_empty()).map(|(&l, _)| l).collect();
+    let trims: Vec<(u32, f32)> = built.iter().filter_map(|&l| courses::regraded_earth(&mut on.state, l).filter(|&e| e != 0.0).map(|e| (l, e))).collect();
+    println!("planet 5 to 1790: {} of {} built courses trim their own formation when found again: {trims:?}", trims.len(), built.len());
+    // The sea's squares are the nodes' (`CourseParams::nodes_sea`, the game's on a piece of a
+    // globe): wherever a drawn course lies over a node of the sea or of a lake, the search took
+    // its square for water, so no way was laid across a bay as over low ground.
+    let over = courses::water_runs(&mut on.state);
+    for r in &over {
+        assert!((r.metres - r.searched).abs() < 1.0, "link {} runs {:.0} m over water at {:?}, of which its search took {:.0} m for water", r.link, r.metres, r.at, r.searched);
+    }
+    println!("planet 5 to 1790: {} stretches of drawn course over standing water, {:.1} km, every metre of it water to the search", over.len(), over.iter().map(|r| r.metres).sum::<f32>() / 1000.0);
 }
 
-/// The carter's way and the builder's way (docs/rules/courses.md): island 5
+/// The sea's squares (docs/rules/courses.md, "The sea's squares"), at the
+/// opening of planet 5 and of the island maker's island 5 (the tests' frozen
+/// island, `params::test_island_land`). With the switch off a square is the
+/// sea's only where the smooth surface through the nodes is under it, and the
+/// opening's roads lie over water the search never took for water; with it on
+/// (the game's) every metre of water under a course is water to its search,
+/// and less of the roads lies over water. On the tests' frozen island the
+/// switch moves nothing.
+#[test]
+fn the_seas_squares_are_the_nodes_on_a_globe_and_the_island_makers_are_as_they_were() {
+    let opening = |island: bool, nodes: bool| {
+        let mut P = params(5, 1751);
+        if island {
+            isostate_core::params::test_island_land(&mut P);
+        }
+        P.courses.nodes_sea = nodes;
+        let mut sim = sim::start(&P, default_content());
+        let over = courses::water_runs(&mut sim.st);
+        (sim.st.wc.courses.clone(), over.iter().map(|r| r.metres).sum::<f32>(), over.iter().map(|r| r.searched).sum::<f32>())
+    };
+    let ((on, on_m, on_seen), (off, off_m, off_seen)) = (opening(false, true), opening(false, false));
+    println!("planet 5's opening: {:.1} km of its roads over standing water, {:.1} km of it water to the search; with the nodes' sea {:.1} km, {:.1} km", off_m / 1000.0, off_seen / 1000.0, on_m / 1000.0, on_seen / 1000.0);
+    assert!(off_seen < 0.9 * off_m, "off, the search took {off_seen} m of {off_m} m for water: the fault is gone some other way");
+    assert!((on_m - on_seen).abs() < 1.0 && on_m < off_m, "on: {on_m} m over water, {on_seen} m of it searched; off {off_m} m");
+    assert!(on != off);
+    let (on, off) = (opening(true, true), opening(true, false));
+    assert!(on.0 == off.0 && on.1 == off.1 && on.2 == off.2, "the island maker's courses moved with the switch");
+}
+
+/// The carter's way and the builder's way (docs/rules/courses.md): the island
+/// maker's island 5 (its land is frozen, and the grader's numbers are read
+/// from this one history: docs/rules/README.md, "Where a test is played")
 /// played to 1790 twice. Without the courses the economy, the books and the
 /// news are the same; the same run twice finds the same places, courses and
 /// bills; the builder's search sums the bill of the course it found, read
@@ -83,6 +141,7 @@ fn the_ways_move_only_the_courses_find_them_alike_twice_and_bill_no_more_than_th
             .map(|on| {
                 sc.spawn(move || {
                     let mut P = params(5, 1790);
+                    isostate_core::params::test_island_land(&mut P);
                     P.courses.enabled = on;
                     sim::run_with(&P, default_content(), false, true).expect("money is conserved")
                 })
@@ -345,7 +404,12 @@ fn a_place_never_moves_and_a_course_keeps_its_points_till_its_road_rises() {
 /// the case is played on to 1955 (since the two moves met, 4 December 2026).
 #[test]
 fn a_trunk_road_pays_the_bill_of_the_courses_it_is_laid_on() {
+    // (held back on the island maker's island 5, the tests' frozen island, at stage 5c2 of the globe: the case is
+    // one history's year. Planet 5, poorer ground, finds the motor vehicle in 2042 and never lays
+    // a trunk road; planet 4 put its first in hand in 1934 before the water's second pass and had
+    // none by 1940 after it.)
     let mut P = params(5, 1955);
+    isostate_core::params::test_island_land(&mut P);
     P.highways = isostate_core::highways::HighwayParams::game();
     P.state.enabled = true;
     let on = sim::run_with(&P, default_content(), false, true).expect("money is conserved");
@@ -384,13 +448,16 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
     // search's guess, the price bracket or the shared rows of a square's steps. Island 6 to
     // 1968, where the memo is first read in 1943 and a link is first laid on the way found at
     // the prices either side of its own in 1967 (island 2 to 1935 until 5 December 2026,
-    // when the births rule left island 2 with no trunk road before 1945).
+    // when the births rule left island 2 with no trunk road before 1945). The island maker's
+    // island 6, whose land is frozen: the years are one history's (docs/rules/README.md, "Where
+    // a test is played").
     let runs: Vec<(State, String, String)> = std::thread::scope(|sc| {
         let hs: Vec<_> = [false, true]
             .into_iter()
             .map(|plain| {
                 sc.spawn(move || {
                     let mut P = params(6, 1968);
+                    isostate_core::params::test_island_land(&mut P);
                     P.highways = isostate_core::highways::HighwayParams::game();
                     P.state.enabled = true;
                     let mut s = sim::start(&P, default_content());

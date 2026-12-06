@@ -95,8 +95,9 @@ pub fn run_scenario(P: &Params, content: Content, out: &Path, progress: bool, li
 const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game] [--regime landlords|commons] [--end-year Y]
                          [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
                          [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
-                         (the island's settings: hills, rain, wander, lakes, coal, ore, stone, clay, woods, people,
-                         towns; docs/rules/land.md, \"The island's settings\")
+                         (the island's settings: the globe's knobs, radius, land, rain, wander, coal and the rest,
+                         and ore, stone, clay, woods, people, towns; lat and lon, degrees, put the region's middle
+                         on the planet; docs/rules/land.md, \"The island's settings\")
                          [--edits FILE.json]   (a list of edits by hand, [{\"before\": [1800, 1], \"edit\": {\"what\": \"rule\", ...}}])";
 
 /// A run with a list of edits by hand (`edits::run_with`), written as any run
@@ -206,6 +207,8 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     };
     // the island's settings (island.rs), laid over the rules, the start and the file
     island.set(&mut P)?;
+    // one land: a parameters file cannot lay another under the run by a field's name
+    crate::island::one_land(&P).map_err(|e| format!("--params: {e}"))?;
     P.seed = seed.unwrap_or(if params_file.is_some() { P.seed } else { 7 });
     if let Some(r) = regime {
         P.rent_regime = r;
@@ -223,6 +226,10 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
     check_end_year(&P, &content)?;
     // read before the run, so that a wrong file is refused at once
     let edits = edits_file.as_deref().map(read_edits).transpose()?;
+    // a piece of a globe whose planet is not kept yet is a minute's wait, said
+    if !quiet && let Some(line) = crate::globeland::wait_line(&[(P.seed, &P)]) {
+        eprintln!("{line}");
+    }
     let t0 = std::time::Instant::now();
     let result = match &edits {
         Some(list) => run_edited(&P, content, list, &out, lite)?,

@@ -108,6 +108,11 @@ pub struct Way {
     pub crossings: Vec<(Vec2, Vec2, f32, f32, Vec2)>,
     /// what it does about standing water (a lake or the tide) on its line
     pub water: OnWater,
+    /// the longest stretch of standing water it is carried over on a causeway,
+    /// in cells: what the builders of the year it is drawn in had made
+    /// (`water_span`); a longer stretch is a ferry's (`ferries`). No limit
+    /// for a way drawn without a year.
+    pub span: f32,
 }
 
 impl Way {
@@ -303,7 +308,7 @@ fn round_water(g: &Ground, a: Vec2, b: Vec2, way: Way) -> Way {
     }
     // it crosses water on a causeway if any of it still stands in water, looked at as closely as the check looks
     let wet = wet && standing_every(g, &pts, 0.01);
-    Way { pts, crossings: way.crossings, water: if wet { OnWater::Causeway } else { OnWater::Round } }
+    Way { pts, crossings: way.crossings, water: if wet { OnWater::Causeway } else { OnWater::Round }, span: way.span }
 }
 
 /// The grid a way round water is looked for on: the cells the road joins and,
@@ -496,7 +501,7 @@ fn route_rivers(g: &Ground, a: Vec2, b: Vec2, round: bool) -> Way {
     let straight = || {
         let along = (b - a).normalize_or(Vec2::X);
         let crossings = crate::rivers::crossings(&g.rivers, &g.water, a, b).into_iter().map(|(at, river, half, level)| (at, river, half, level, along)).collect();
-        Way { pts: vec![a, b], crossings, water: OnWater::None }
+        Way { pts: vec![a, b], crossings, water: OnWater::None, span: f32::INFINITY }
     };
     if !round {
         return straight();
@@ -575,7 +580,7 @@ fn route_rivers(g: &Ground, a: Vec2, b: Vec2, round: bool) -> Way {
         }
     }
     pts.push(b);
-    Way { pts, crossings, water: OnWater::None }
+    Way { pts, crossings, water: OnWater::None, span: f32::INFINITY }
 }
 
 /// How far a road's curve may leave its straight line where it crosses a
@@ -659,7 +664,7 @@ pub fn bent_route(g: &Ground, a: Vec2, b: Vec2, da: Vec2, db: Vec2, round: bool)
     }
     // each crossing as the straight line has it, crossed the way the curve runs there
     let crossings = straight.crossings.iter().map(|&(at, river, half, level, _)| (at, river, half, level, marks.iter().find(|m| m.1 == at).map_or(chord, |m| m.2))).collect();
-    let way = Way { pts, crossings, water: OnWater::None };
+    let way = Way { pts, crossings, water: OnWater::None, span: f32::INFINITY };
     if g.laid.is_none() || !standing_on(g, &way.pts) {
         return way;
     }
@@ -680,12 +685,13 @@ pub fn kept_way(g: &Ground, pts: Vec<Vec2>) -> Way {
         crossings.extend(crate::rivers::crossings(&g.rivers, &g.water, w[0], w[1]).into_iter().map(|(at, river, half, level)| (at, river, half, level, along)));
     }
     let water = if g.laid.is_some() && standing_on(g, &pts) { OnWater::Causeway } else { OnWater::None };
-    Way { pts, crossings, water }
+    Way { pts, crossings, water, span: f32::INFINITY }
 }
 
 /// The road from a link's way as a cart drives it (`driven`), for any way.
 pub fn driven_on(g: &Ground, way: &Way, main: bool, crossed: Crossed, round: bool) -> Vec<Vec3> {
-    if way.straight() {
+    // (a straight way that a ferry may carry over water is read as it is, with its year's span)
+    if way.straight() && way.span == f32::INFINITY {
         let (a, b) = (way.pts[0], way.pts[1]);
         return driven(g, (a.x, a.y), (b.x, b.y), main, crossed, round);
     }
@@ -719,7 +725,35 @@ pub fn fords_of(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
 /// The way the road between cells `c` and `m` is drawn in year `k`: its
 /// course as `road_course` fixed it the year it was first drawn.
 pub fn course(r: &Replay, g: &Ground, cen: &[(f32, f32)], c: usize, m: usize, k: usize) -> Way {
-    g.courses.way(r, g, cen, c, m, k)
+    let mut way = g.courses.way(r, g, cen, c, m, k);
+    // (what carries it over standing water is the year's: a causeway as long as that
+    // year's builders had made, a ferry over anything longer)
+    if way.water == OnWater::Causeway {
+        way.span = water_span(r.y0 + k as i32) / crate::newland::CELL_M;
+    }
+    way
+}
+
+/// The longest stretch of standing water, a lake or the tide, that a road is
+/// carried over on a causeway or a bridge in a year, in metres: the longest
+/// that road builders had made by then. A longer stretch is crossed by a
+/// ferry (`ferries`). Three lengths from history, and no price: what a
+/// crossing costs, and who pays for a bridge, is the simulation's to say, and
+/// it does not yet (docs/designs/globe.md, "Before 0.3.0").
+///
+/// - To 1792: 373 m, Westminster Bridge as it opened in 1750, 1,223 feet on
+///   fifteen arches of stone (Berwick's bridge of 1624 over the tidal Tweed
+///   is 1,164 feet).
+/// - From 1793: 1,062 m, the West Boston Bridge over the Charles's tidewater,
+///   3,483 feet on timber piles.
+/// - From 1878, the year of the first Tay Bridge (two miles of iron over a
+///   tideway): any stretch a link of the map can hold.
+pub fn water_span(year: i32) -> f32 {
+    match year {
+        ..=1792 => 373.0,
+        1793..=1877 => 1062.0,
+        _ => f32::INFINITY,
+    }
 }
 
 /// The middle line of the ribbon of the road along `way`, as `road_line` drapes a straight one.
@@ -785,24 +819,197 @@ fn causeway_runs_every(g: &Ground, a: Vec2, c: Vec2, step: f32) -> Vec<(f32, f32
 /// it runs over drowned ground (`causeway_runs`), from where to where, and how
 /// high its top stands: `CAUSEWAY_TOP` over the tide, and as much over a
 /// lake's water where the way crosses a lake (`OnWater::Causeway`).
+///
+/// A crossing longer than the way's builders had made (`Way::span`) has none:
+/// it is a ferry's (`ferries`).
 pub fn causeways(g: &Ground, way: &Way) -> Vec<(Vec2, Vec2, f32)> {
+    let runs = over_water(g, way);
+    if way.span == f32::INFINITY {
+        return runs.into_iter().map(|r| (r.1, r.2, r.3)).collect();
+    }
+    let mut out = Vec::new();
+    for (from, to) in water_crossings(&runs) {
+        if drawn_water(g, &runs[from..to]).map_or(true, |w| w.4 <= way.span) {
+            out.extend(runs[from..to].iter().map(|r| (r.1, r.2, r.3)));
+        }
+    }
+    out
+}
+
+/// Every stretch of a way over drowned ground or standing water, a straight
+/// length of the way each: which of its lengths (from point `i` to the
+/// next), from where to where, and how high a causeway's top stands there.
+fn over_water(g: &Ground, way: &Way) -> Vec<(usize, Vec2, Vec2, f32)> {
     let mut out = Vec::new();
     // (a way that meets standing water is looked along twice as closely, so that no narrow
     // reach of water slips between two looks)
     let step = if way.water == OnWater::None { 0.02 } else { 0.01 };
-    for w in way.pts.windows(2) {
+    for (i, w) in way.pts.windows(2).enumerate() {
         for (t0, t1) in causeway_runs_every(g, w[0], w[1], step) {
             let (p, q) = (w[0].lerp(w[1], t0), w[0].lerp(w[1], t1));
-            out.push((p, q, water_top(g, p.lerp(q, 0.5)) + CAUSEWAY_TOP));
+            out.push((i, p, q, water_top(g, p.lerp(q, 0.5)) + CAUSEWAY_TOP));
         }
     }
     out
+}
+
+/// The stretches of a way over water (`over_water`) as crossings, from one
+/// shore to the other: stretches that each begin where the last ended, at the
+/// same height, are one crossing. Each as its first stretch and the one past
+/// its last.
+fn water_crossings(runs: &[(usize, Vec2, Vec2, f32)]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (i, r) in runs.iter().enumerate() {
+        match out.last_mut() {
+            Some(c) if (runs[i - 1].3 - r.3).abs() < 1e-5 && runs[i - 1].2.distance(r.1) < 1e-4 => c.1 = i + 1,
+            _ => out.push((i, i + 1)),
+        }
+    }
+    out
+}
+
+/// The water as it is drawn under one crossing (its stretches, `over_water`):
+/// the first and the last spot of it that stand in the water drawn, each with
+/// the stretch it lies on, and how far it is from the one to the other along
+/// the crossing, in cells. A crossing's stretches begin and end on the low
+/// ground of the beach, which no rule builds on and the picture draws dry; a
+/// bridge's length, and a ferry's, is the water's. None where the crossing
+/// stands in no water drawn (ground under the tide that is painted land).
+fn drawn_water(g: &Ground, runs: &[(usize, Vec2, Vec2, f32)]) -> Option<(usize, Vec2, usize, Vec2, f32)> {
+    // looked at every 5 m
+    const STEP: f32 = 0.0025;
+    let sea = runs[0].3 - CAUSEWAY_TOP < 1e-6;
+    let wet = |p: Vec2| match &g.laid {
+        Some(laid) if sea => laid.sea_shore.at(p.x, p.y) < 0.0,
+        _ => world::height_at(g, p.x, p.y) < 0.0,
+    };
+    let (mut first, mut last) = (None, None);
+    let (mut so_far, mut at_first, mut at_last) = (0.0, 0.0, 0.0);
+    for (i, r) in runs.iter().enumerate() {
+        let len = r.1.distance(r.2);
+        let n = ((len / STEP).ceil() as usize).max(1);
+        for k in 0..=n {
+            let t = k as f32 / n as f32;
+            let p = r.1.lerp(r.2, t);
+            if wet(p) {
+                if first.is_none() {
+                    first = Some((i, p));
+                    at_first = so_far + len * t;
+                }
+                last = Some((i, p));
+                at_last = so_far + len * t;
+            }
+        }
+        so_far += len;
+    }
+    let ((i0, p0), (i1, p1)) = (first?, last?);
+    Some((i0, p0, i1, p1, at_last - at_first))
+}
+
+/// How far over its water a ferry carries a cart (`driven_on`): its deck's
+/// height, the landing stages' (`ferry_landings`).
+pub const FERRY_RIDE: f32 = 0.006;
+
+/// A ferry over standing water on a road's way: which of the way's lengths
+/// it leaves the shore on, the one it lands on, its line over the water from
+/// the one shore to the other as they are drawn, and the height of the water.
+#[derive(Clone, Debug)]
+pub struct Ferry {
+    pub from: usize,
+    pub to: usize,
+    pub path: Vec<Vec2>,
+    pub level: f32,
+}
+
+/// The ferries on a road's way: every crossing of standing water longer than
+/// its builders carried a road over in the year it is drawn in (`Way::span`,
+/// `water_span`). None on a way drawn without a year.
+pub fn ferries(g: &Ground, way: &Way) -> Vec<Ferry> {
+    if way.span == f32::INFINITY {
+        return Vec::new();
+    }
+    let runs = over_water(g, way);
+    let mut out = Vec::new();
+    for (from, to) in water_crossings(&runs) {
+        let Some((i0, p0, i1, p1, len)) = drawn_water(g, &runs[from..to]) else { continue };
+        if len <= way.span {
+            continue;
+        }
+        let of = &runs[from..to];
+        let mut path = vec![p0];
+        path.extend(of[i0..i1].iter().map(|r| r.2));
+        path.push(p1);
+        path.dedup();
+        if path.len() >= 2 {
+            out.push(Ferry { from: of[i0].0, to: of[i1].0, path, level: of[0].3 - CAUSEWAY_TOP });
+        }
+    }
+    out
+}
+
+/// A road's way in plan as its ribbon is laid: the whole of it, or, where a
+/// ferry carries it over water (`ferries`), each length of it between one
+/// shore and the next, so that no road lies on the water a ferry crosses.
+pub fn dry_lengths(g: &Ground, way: &Way) -> Vec<Vec<Vec2>> {
+    let mut out = Vec::new();
+    // (where the length being laid begins: the point of the way before it, and the spot itself)
+    let mut from = (0usize, way.pts[0]);
+    for f in ferries(g, way) {
+        let mut pts = vec![from.1];
+        pts.extend(way.pts[from.0 + 1..=f.from].iter().copied());
+        pts.push(f.path[0]);
+        pts.dedup();
+        out.push(pts);
+        from = (f.to, *f.path.last().unwrap());
+    }
+    let mut pts = vec![from.1];
+    pts.extend(way.pts[from.0 + 1..].iter().copied());
+    pts.dedup();
+    out.push(pts);
+    out.retain(|p| p.len() >= 2);
+    out
+}
+
+/// The landings of the ferries on a road's way and the boat of each (as a
+/// river's ferry has them, `isostate_gen::bridge::road_ford`): a stage of
+/// planks out from each shore over the shallows, a road's width wide, and
+/// the ferry's flat boat moored at the end of the first.
+pub fn ferry_landings(b: &mut Builder, lk: &Look, g: &Ground, way: &Way, main: bool) {
+    use crate::meshkit::shade;
+    // how far a stage reaches back onto the shore and out over the water from the water's
+    // edge, in cells (10 m and 50 m), and how high its deck stands over the water
+    const BACK: f32 = 0.005;
+    const STAGE: f32 = 0.025;
+    const DECK: f32 = FERRY_RIDE;
+    let half = if main { 0.017 } else { 0.011 };
+    let deck = *lk.timber.planks;
+    for f in ferries(g, way) {
+        let n = f.path.len();
+        let ends = [(f.path[0], f.path[1] - f.path[0]), (f.path[n - 1], f.path[n - 2] - f.path[n - 1])];
+        for (k, &(shore, out)) in ends.iter().enumerate() {
+            let d = out.normalize_or(Vec2::X);
+            let side = Vec3::new(-d.y, 0.0, d.x) * half;
+            let at = |t: f32, y: f32| Vec3::new(shore.x + d.x * t, y, shore.y + d.y * t);
+            let (top, foot) = (f.level + DECK, f.level - 0.004);
+            b.quad(at(-BACK, top) + side, at(STAGE, top) + side, at(STAGE, top) - side, at(-BACK, top) - side, deck);
+            b.quad(at(-BACK, foot) + side, at(STAGE, foot) + side, at(STAGE, top) + side, at(-BACK, top) + side, shade(deck, 0.8));
+            b.quad(at(STAGE, foot) - side, at(-BACK, foot) - side, at(-BACK, top) - side, at(STAGE, top) - side, shade(deck, 0.7));
+            b.quad(at(STAGE, foot) + side, at(STAGE, foot) - side, at(STAGE, top) - side, at(STAGE, top) + side, shade(deck, 0.75));
+            if k == 0 {
+                let yaw = -d.y.atan2(d.x);
+                b.block(at(STAGE + 0.016, f.level - 0.001), 0.024, 2.0 * half, 0.004, yaw, *lk.vehicles.boat_hull, Some(shade(deck, 0.9)), 0.0);
+            }
+        }
+    }
 }
 
 /// The height of the water's surface at a spot under standing water: a
 /// lake's sheet where one lies over it, else the sea's, nought.
 fn water_top(g: &Ground, p: Vec2) -> f32 {
     let Some(laid) = &g.laid else { return 0.0 };
+    if let Some(one) = &g.one {
+        return one.lake_top(p.x, p.y).unwrap_or(0.0);
+    }
     let h = world::grid_at(&g.hgt, g.gw, g.gh, p.x, p.y);
     laid.lake_over(h, p.x, p.y).unwrap_or(0.0)
 }
@@ -891,6 +1098,13 @@ fn driven_round(g: &Ground, way: &Way, bridges: &[RoadBridge], fords: &[RoadFord
     for (p, q, top) in causeways(g, way) {
         let (t0, t1) = (t_of(p), t_of(q));
         layers.push(vec![(t0.min(t1), top), (t0.max(t1), top)]);
+    }
+    // (a ferry carries a cart over its water on its deck, as a river's does: `ferries`)
+    for f in ferries(g, way) {
+        for w in f.path.windows(2) {
+            let (t0, t1) = (t_of(w[0]), t_of(w[1]));
+            layers.push(vec![(t0.min(t1), f.level + FERRY_RIDE), (t0.max(t1), f.level + FERRY_RIDE)]);
+        }
     }
     for l in layers.iter_mut() {
         l.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -1068,6 +1282,11 @@ impl Waters {
 /// (terrain.rs, `spawn_sea`; Lexi 95), and go to steel in the depth of winter
 /// with the rivers that feed them (main.rs, `seasons`).
 pub fn rivers(g: &Ground, lk: &Look) -> Builder {
+    // (on the one ground the water is its own, drawn in the sea's material with the lakes:
+    // terrain.rs `spawn_sea`; only the falls are drawn here, on that water)
+    if let Some(one) = &g.one {
+        return crate::rivers::falls_on(&g.rivers, &|p| one.water(p.x, p.y).map(|(level, _)| level), &|p| one.lake_top(p.x, p.y).is_some());
+    }
     crate::rivers::ribbons(&g.rivers, lk)
 }
 
@@ -1676,7 +1895,16 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
         // (its course, fixed the year it was first drawn: a curve through the meeting places,
         // or round the meanders its straight line cuts; on the new land round a lake or a
         // tideway, or over it on a causeway)
-        roads.ribbon(&way_line(g, &course(r, g, cen, c, m, k)), road_width(lv), colour);
+        let way = course(r, g, cen, c, m, k);
+        if way.span == f32::INFINITY {
+            roads.ribbon(&way_line(g, &way), road_width(lv), colour);
+            continue;
+        }
+        // (a way that meets standing water: no road is laid on the water a ferry crosses)
+        for pts in dry_lengths(g, &way) {
+            let pts: Vec<(f32, f32)> = pts.iter().map(|p| (p.x, p.y)).collect();
+            roads.ribbon(&drape(g, &pts, ROAD_LIFT), road_width(lv), colour);
+        }
     }
     Nets { roads, rails }
 }

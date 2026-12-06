@@ -295,7 +295,7 @@ fn the_island_tells_what_the_hand_has_done() {
     sound(&told, "the island after two edits");
     assert_eq!(row(&told, "By hand", "edits carried out"), "2");
     let share = fmt_pct(st.by_hand.money / econ::money_total(st), 0);
-    assert_eq!(row(&told, "By hand", "money made by hand"), format!("+{}, {share} of the island's money", fmt_thousands_f0(st.by_hand.money)));
+    assert_eq!(row(&told, "By hand", "money made by hand"), format!("+{}, {share} of the region's money", fmt_thousands_f0(st.by_hand.money)));
     assert_eq!(row(&told, "By hand", "people made by hand"), fmt_thousands_f0(st.by_hand.people));
     for name in ["edits carried out", "money made by hand", "people made by hand"] {
         println!("{name}: {}", row(&told, "By hand", name));
@@ -307,5 +307,5 @@ fn the_island_tells_what_the_hand_has_done() {
     asked.insert(Thing::Town(town));
     assert!(asked.contains(&Thing::Island));
     let card = std::thread::spawn(move || told).join().unwrap();
-    assert_eq!(card.title, "The island");
+    assert_eq!(card.title, "The region");
 }

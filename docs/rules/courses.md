@@ -333,6 +333,28 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 
 **A live game** is handed the same bytes each year (`LiveYear::ways`, `LiveSquares::holds`); a cursor that has missed a year's end is sent the whole book (`courses::whole`, `squares::whole_holds`), marked `whole`.
 
+## The sea's squares
+
+Built on 5 December 2026, for 0.3.0 (docs/designs/globe.md, "Before 0.3.0").
+
+**The fault.** On a piece of a globe in 1750 roads ran straight across bays, a kilometre and more of them, drawn as stone causeways (Cragmouth on planet 12, three bays). The search refuses standing water, and takes a square for the sea where the smooth surface through the land's nodes stands at the tide or under it. That surface is drawn through nodes 500 m apart: beside a steep coast whose first node in the sea is the shelf's (4 m down, 250 m off the shore) it stays above the tide most of the way out to that node, so the sea of the search was a strip far narrower than the sea of the nodes, which is the sea the picture draws and the boats sail. Across a bay a node or two wide the search found land from side to side and laid a way over it at the price of low ground.
+
+**The rule** (`CourseParams::nodes_sea`). A square is the sea's also where the node nearest it is under the sea. The search then refuses the same water the picture draws, and a way goes round a bay where there is a way round within its box. Where there is none (two places a bay apart) it is sought again across the water, crossing as little as it can, as before, and counted (`CourseBook::lifted`). On the island maker's land, now only the tests' frozen island (`params::test_island`), the squares are as they were (the rule asks for a piece of a globe): that land is kept frozen as the tests' reference, and has the same fault (20 to 47 links on islands 1 to 8, the search seeing a quarter of their water).
+
+**Measured** on the gate's eight areas at the opening (`cargo run --profile work -p isostate-core --example water_runs`; water by the nodes, a link counted where it crosses 100 m or more):
+
+| | planet 6 | 7 | 22 | 11 | 12 | 21 | 13 | 23 | all |
+|---|---|---|---|---|---|---|---|---|---|
+| links crossing water, before | 22 | 5 | 8 | 15 | 25 | 4 | 6 | 14 | 99 |
+| with the rule | 10 | 3 | 6 | 7 | 13 | 2 | 6 | 3 | 50 |
+| km of road over water, before | 14.1 | 3.9 | 7.4 | 8.5 | 18.4 | 4.0 | 7.4 | 12.4 | 76.1 |
+| of it water to the search | 6.2 | 1.5 | 3.0 | 4.1 | 6.5 | 0.3 | 5.7 | 2.3 | 29.6 |
+| km with the rule, all of it water to the search | 7.4 | 1.6 | 3.5 | 4.5 | 9.8 | 0.7 | 6.2 | 3.2 | 36.9 |
+
+What is left is the links whose two places lie across water with no way round in their box. Those are the crossings' to price (docs/rules/crossings.md, "Lakes and tideways": a ferry's charge, or a bridge no longer than the year's builders made); until then the picture draws them as ferries where they are longer than a bridge of their year (the viewer's `network::water_span`), and the simulation carts across at the price of dry land. `courses::water_runs` lists every stretch of a course over standing water; `tests/courses.rs` holds that the search knows every metre of it for water, and that the island maker's courses do not move with the switch.
+
+Nothing in the economy reads the courses but the trunk road's bill (from the 1930s) and the squares that face them, so the played century's economy moves only as the squares' frontage does.
+
 ## Its numbers
 
 `CourseParams`, in `courses.rs`. Off at its `Default`; `CourseParams::game()` in `default_params()`. It acts only where the traffic is kept (`traffic.enabled`, whose carting wears the ways) and on the new land (whose heights and rivers the courses read).
@@ -340,6 +362,7 @@ Every other number is a varint, seven bits a byte, low first. A year lists the p
 | | off (`Default`) | game | |
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
+| `nodes_sea` | false | true | on a piece of a globe a square is the sea's also where the node nearest it is under the sea ("The sea's squares") |
 
 The ways' four stages have no switches of their own: they are the game's wherever the courses are kept. The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are constants in `courses.rs`: the carter's `R_WAY`, `R_OPEN`, `R_WET` and `CART_LIMIT`; the builder's `EARTH`, `SIDE`, `WIDTH` and the grader's `RES`; the ruling grades at `courses::ruling` (a turnpike 1 in 20, a trunk road 1 in 25); `TOWN`, `PAD` and `FERRY`.
 

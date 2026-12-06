@@ -9,8 +9,11 @@
 //! few per cent; the climates the area search promised are those on the flat
 //! grid within a point; the frontier says what its edge is and what water
 //! crosses it; and the core's own frame, landscape, still takes the area turned.
+//! Since stage 5a3 the dry ground is read smoothly: it departs from its
+//! neighbours' mean far less than the nearest cell's reading did, and every
+//! lake on the flat grid stands at the planet's level.
 
-use isostate_globe::flat::{self, EDGE_LAKE, EDGE_LAND, EDGE_SEA, END_EDGE, Frame, abc, hand_over, kept};
+use isostate_globe::flat::{self, EDGE_LAKE, EDGE_LAND, EDGE_SEA, END_EDGE, Frame, Rules, abc, hand_over, hand_over_by, kept};
 use isostate_globe::wear::NONE;
 use isostate_globe::{Settings, Wear, make, wear};
 
@@ -94,6 +97,20 @@ fn the_area_handed_over_keeps_the_planet() {
         assert!(f.rivers_at(0.3, &p.settings.wear).len() >= f.rivers.len());
         // the climate of every cell is numbers
         assert!(f.temp_c.iter().chain(&f.rain_mm).chain(&f.runoff_mm).all(|m| m.iter().all(|v| v.is_finite())));
+        // the lakes: each stands at the planet's level, to the centimetre
+        assert_eq!(k.lakes.2, 0, "seed {seed}: {} lakes stand off the planet's level, the most by {} m", k.lakes.2, k.lakes.3);
+        // the ground smooth: a dry node departs from its four neighbours'
+        // mean far less than when it read the one cell under its middle
+        // (stage 5a2), whose steps the small planet's cells of 5.7 km make
+        // tall and few. Measured off the planet's rivers, whose cells keep
+        // their floor; the land the planet has gentle (`Speckle::gentle`) is
+        // nearly all river cells here, so it is measured on the real planet
+        // only (the example's `--compare-ground`)
+        let near = hand_over_by(&p, &w, &a, &Frame::CORE_GLOBE, Rules::STAGE_5A2);
+        assert!(near.faults().is_empty(), "seed {seed}, the nearest cell: {}", near.faults().join("; "));
+        let (s0, s1) = (near.speckle(&w, 20.0, 1.0), f.speckle(&w, 20.0, 1.0));
+        assert!(s1.land > 10_000, "seed {seed}: {} nodes measured", s1.land);
+        assert!(s1.land_rms_m < 0.2 * s0.land_rms_m, "seed {seed}: departure {} m smooth against {} m nearest", s1.land_rms_m, s0.land_rms_m);
         // the core's own frame, landscape, takes the area turned a quarter
         if seed == 1 {
             let c = hand_over(&p, &w, &a, &Frame::CORE);
