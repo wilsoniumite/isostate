@@ -56,18 +56,21 @@ pub fn carry(dir: &Path) -> Result<(), String> {
     for seed in PLANETS {
         let name = globeland::cache_path(seed, &land)?.file_name().map(|n| n.to_os_string()).ok_or("a planet's file has no name")?;
         let path = dir.join(&name);
-        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some());
+        // (the planet's views beside it, for the start page's map of the whole planet: since 0.3.1)
+        let views = path.with_extension("views");
+        let there = std::fs::read(&path).ok().is_some_and(|b| globeland::from_bytes(&b).is_some()) && std::fs::read(&views).ok().is_some_and(|b| globeland::views_from_bytes(&b).is_some());
         if there {
             eprintln!("planet {seed} is kept already");
         } else {
             eprintln!("making planet {seed}: about a minute on a fast desktop");
             let t = std::time::Instant::now();
-            let area = globeland::make(seed, &land.settings()?)?;
-            let bytes = globeland::to_bytes(&area);
-            std::fs::write(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-            eprintln!("planet {seed} made in {:.0} s: {:.1} MB", t.elapsed().as_secs_f64(), bytes.len() as f64 / 1e6);
+            for (file, bytes) in globeland::make_carried(seed, &land)? {
+                std::fs::write(dir.join(&file), &bytes).map_err(|e| format!("{}: {e}", dir.join(&file).display()))?;
+            }
+            eprintln!("planet {seed} made in {:.0} s: {:.1} MB", t.elapsed().as_secs_f64(), std::fs::metadata(&path).map_or(0, |m| m.len()) as f64 / 1e6);
         }
         println!("{}", name.to_string_lossy());
+        println!("{}", views.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
     }
     Ok(())
 }

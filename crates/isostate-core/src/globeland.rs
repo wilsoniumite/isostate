@@ -871,6 +871,11 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, pl
             isostate_globe::progress::say("the rivers' wear");
             let w = isostate_globe::wear(&p);
             turn.touch();
+            // the whole planet's views, kept beside its regions (a folder that cannot be written to
+            // costs only the views)
+            if let Some(name) = &planet {
+                let _ = write_bytes(&cache_dir().join(format!("{name}.views")), &views_to_bytes(&Views::of(&p, &w)));
+            }
             let pw = std::sync::Arc::new((p, w));
             if let Some(name) = planet {
                 hold(name, pw.clone());
@@ -1031,6 +1036,95 @@ pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> O
     let mut by: Vec<(f64, usize)> = tries.iter().enumerate().map(|(k, &t)| (apart(t), k)).collect();
     by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     by.into_iter().map(|(_, k)| frame(tries[k].0, tries[k].1)).find(|a| fits(a))
+}
+
+/// The whole planet seen three ways, for the start page's map of it: on the
+/// small map's pixels (`MAP_W` by `MAP_H`, longitude across, latitude down),
+/// whether each is land, its climate's class (`Koppen as u8`, which
+/// `biome_colour` reads), and its coal within 300 m of the worn ground (0 to
+/// 255, as `Area::coal` grades it). Made with the planet and kept beside its
+/// regions (`planet-7-79859c5e4c2f17e8.views`, 86 KB), and carried with the
+/// release's planet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Views {
+    pub land: Vec<u8>,
+    pub koppen: Vec<u8>,
+    pub coal: Vec<u8>,
+}
+
+impl Views {
+    pub fn of(p: &isostate_globe::Planet, w: &Worn) -> Views {
+        use isostate_globe::grid::from_lat_lon;
+        let n = MAP_W * MAP_H;
+        let mut v = Views { land: vec![0; n], koppen: vec![0; n], coal: vec![0; n] };
+        for py in 0..MAP_H {
+            let lat = (90.0 - (py as f64 + 0.5) * 180.0 / MAP_H as f64).to_radians();
+            for px in 0..MAP_W {
+                let lon = (-180.0 + (px as f64 + 0.5) * 360.0 / MAP_W as f64).to_radians();
+                let (q, i) = (from_lat_lon(lat, lon), py * MAP_W + px);
+                let c = w.grid.cell_of(q);
+                v.koppen[i] = w.climate.koppen[w.climate.grid.cell_of(q)] as u8;
+                if !w.sea[c] {
+                    v.land[i] = 1;
+                    v.coal[i] = w.within(p, c, isostate_globe::rock::Rich::Coal, isostate_globe::rock::NEAR_M as f32);
+                }
+            }
+        }
+        v
+    }
+}
+
+const VIEWS_MAGIC: &[u8; 8] = b"ISVIEWS\0";
+
+/// The views as bytes, with a checksum at the end.
+pub fn views_to_bytes(v: &Views) -> Vec<u8> {
+    let mut o = Out(VIEWS_MAGIC.to_vec());
+    for x in [FORMAT as u64, MAP_W as u64, MAP_H as u64] {
+        o.u64(x);
+    }
+    for b in [&v.land, &v.koppen, &v.coal] {
+        o.bytes(b);
+    }
+    let sum = fnv(&o.0, FNV0);
+    o.u64(sum);
+    o.0
+}
+
+/// The views read back; None if the bytes are not whole views of this format.
+pub fn views_from_bytes(b: &[u8]) -> Option<Views> {
+    let (body, sum) = b.split_at(b.len().checked_sub(8)?);
+    if fnv(body, FNV0) != u64::from_le_bytes(sum.try_into().ok()?) || !body.starts_with(VIEWS_MAGIC) {
+        return None;
+    }
+    let mut i = In(&body[8..]);
+    if (i.u64()?, i.u64()?, i.u64()?) != (FORMAT as u64, MAP_W as u64, MAP_H as u64) {
+        return None;
+    }
+    let v = Views { land: i.bytes()?, koppen: i.bytes()?, coal: i.bytes()? };
+    [&v.land, &v.koppen, &v.coal].iter().all(|x| x.len() == MAP_W * MAP_H).then_some(v)
+}
+
+/// The views of the planet of island `seed` under the knobs `g`: kept beside
+/// its regions, else carried by the release, else from the planet in hand;
+/// None where none is (a planet kept by a build before them).
+pub fn planet_views(seed: u64, g: &GlobeParams) -> Option<Views> {
+    let name = planet_name(seed, g).ok()?;
+    let own = cache_dir().join(format!("{name}.views"));
+    let kept = [Some(own.clone()), carried_for(&own)].into_iter().flatten().find_map(|p| views_from_bytes(&std::fs::read(p).ok()?));
+    kept.or_else(|| in_hand(&name).map(|pw| Views::of(&pw.0, &pw.1)))
+}
+
+/// Make the planet of island `seed` under the knobs `g` as `make` does, with
+/// its views: the area as the game comes and the views, each as bytes with
+/// the name of the file it is kept in (what a release carries).
+pub fn make_carried(seed: u64, g: &GlobeParams) -> Result<[(String, Vec<u8>); 2], String> {
+    let s = g.settings()?;
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let a = chosen(&p, &w, None).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let area = Area::from_flat(&p, &w, &flat::hand_over(&p, &w, &a, &Frame::CORE_GLOBE));
+    let name = planet_name(seed, &GlobeParams { lat: None, lon: None, ..g.clone() })?;
+    Ok([(format!("{name}.bin"), to_bytes(&area)), (format!("{name}.views"), views_to_bytes(&Views::of(&p, &w)))])
 }
 
 /// The whole planet's small map, by height, as `Area::from_flat` draws it.
@@ -1284,12 +1378,16 @@ fn read(path: &Path) -> Option<Area> {
 }
 
 fn write(path: &Path, a: &Area) -> std::io::Result<()> {
+    write_bytes(path, &to_bytes(a))
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
     // written beside and then put in place, so that a reader never finds half a file
     let tmp = path.with_extension(format!("part{}", std::process::id()));
-    std::fs::write(&tmp, to_bytes(a))?;
+    std::fs::write(&tmp, bytes)?;
     // (on Windows a file just written may be held for a moment by whatever scans new files,
     // and the move is then refused: seen once in thirty-two planets. Tried again for two seconds.)
     let mut tries = 0;

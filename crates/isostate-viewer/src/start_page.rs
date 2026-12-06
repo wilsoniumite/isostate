@@ -94,6 +94,10 @@ pub struct PictureAsk {
     pub still: bool,
     /// the timing with a step every 4 s for 12 s (`slow`), so that each step's whole island is made
     pub slow: bool,
+    /// Make planet pressed as the page opens (`make`), the picture waiting up to ten
+    /// minutes for the planet; and the whole planet drawn by a view (`view:climate`, `view:coal`)
+    pub make: bool,
+    pub view: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -138,6 +142,15 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         "time" => pic.time = true,
                         "still" => pic.still = true,
                         "slow" => pic.slow = true,
+                        "make" => {
+                            pic.make = true;
+                            pic.island = true;
+                        }
+                        w if w.starts_with("view:") => {
+                            let name = &w["view:".len()..];
+                            pic.view = Some(island_map::PLANET_VIEWS.iter().position(|(_, n)| n.eq_ignore_ascii_case(name)).ok_or_else(|| format!("--page-shot: {w}: the planet's views are height, climate and coal"))?);
+                            pic.island = true;
+                        }
                         w if w.starts_with("island:") => {
                             // (a name after island:globe=0 is the island's, not the globe's knob)
                             let said = &w["island:".len()..];
@@ -148,7 +161,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, settlers:off, ideas-by-sea:off, island, island:NAME=VALUE, seed:N, time, still, slow, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: more, family, begin, settlers:off, ideas-by-sea:off, island, island:NAME=VALUE, seed:N, time, still, slow, make, view:NAME, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -616,6 +629,10 @@ impl Choices {
                     out.knobs.insert(key.clone(), v);
                 }
             }
+            // where the region lies, put there by a click on the planet
+            if isostate_core::globeland::check_at(self.island.lat, self.island.lon).is_ok() {
+                (out.lat, out.lon) = (self.island.lat, self.island.lon);
+            }
         } else if !self.old_land {
             out.globe = Some(false);
         }
@@ -642,9 +659,14 @@ impl Choices {
         self.island_said().get(i).unwrap_or_else(|| default_of(i, self.landfall()))
     }
 
-    /// The island the small map is of.
+    /// The island the small map is of (its planet not to be made, drawn by height).
     pub fn map_ask(&self) -> MapAsk {
-        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said() }
+        MapAsk { seed: self.seed, landfall: self.landfall(), island: self.island_said(), make: false, view: island_map::PlanetView::Height }
+    }
+
+    /// Put the region's middle at `lat`, `lon` (degrees), as a click on the planet does.
+    pub fn put_region(&mut self, lat: f64, lon: f64) {
+        (self.island.lat, self.island.lon) = (Some(lat), Some(lon));
     }
 
     /// Choose a laid-out field's option `i`.
@@ -981,6 +1003,8 @@ pub enum Focus {
     /// the button that unfolds the island's settings, and the one that puts them back
     Island,
     Reset,
+    /// Make planet, under the small map while the planet waits for it
+    Make,
     More,
     Copy,
     WhatsNew,
@@ -1017,9 +1041,29 @@ pub struct Page {
     pub confirm: Option<usize>,
     /// when the program started, for saying how long the page took
     t0: std::time::Instant,
+    /// the planet Make planet (or Begin) was pressed for (`island_map::planet_of`): only it is
+    /// made, and only once asked (0.3.1: a setting turned no longer starts a minute's making)
+    pub make: Option<(u64, String)>,
+    /// how the whole planet is drawn beside the region (`island_map::PLANET_VIEWS`)
+    pub view: island_map::PlanetView,
 }
 
 impl Page {
+    /// The small map asked for: the island chosen, its planet made only if
+    /// Make planet or Begin was pressed for it, drawn as the view chosen.
+    pub fn map_ask(&self) -> MapAsk {
+        let mut ask = self.choices.map_ask();
+        ask.make = self.make.as_ref() == Some(&island_map::planet_of(&ask));
+        ask.view = self.view;
+        ask
+    }
+
+    /// Whether the chosen region's planet waits for Make planet: not kept, not in hand, not asked for.
+    pub fn unmade(&self) -> bool {
+        let ask = self.map_ask();
+        !ask.make && island_map::waits(&ask)
+    }
+
     /// Everything the keyboard reaches, in order.
     pub fn order(&self) -> Vec<Focus> {
         let mut v: Vec<Focus> = (0..self.saves.len()).map(Focus::Save).collect();
@@ -1028,6 +1072,9 @@ impl Page {
         if self.island {
             v.push(Focus::Reset);
             v.extend(Field::island().into_iter().filter(|f| f.shown(&self.choices)).map(Focus::Field));
+            if self.unmade() {
+                v.push(Focus::Make);
+            }
         }
         v.push(Focus::More);
         if self.more {
@@ -1142,6 +1189,10 @@ enum Press {
     KeepIt,
     Island,
     Reset,
+    /// make the planet of the region chosen (a minute)
+    Make,
+    /// draw the whole planet by height, climate or coal (`island_map::PLANET_VIEWS`)
+    View(usize),
     More,
     Copy,
     Showcase,
@@ -1195,6 +1246,12 @@ struct SaidText;
 /// planet, or how far the planet being made has gone.
 #[derive(Component)]
 struct PlanetLine;
+/// A chip of the planet's views under the map, by its place in `island_map::PLANET_VIEWS`.
+#[derive(Component)]
+struct ViewChip(usize);
+/// Make planet, shown while the region chosen waits for its planet.
+#[derive(Component)]
+struct MakeButton;
 #[derive(Component)]
 struct NewCount;
 /// The word on More's button: More, or Less while it is open.
@@ -1267,13 +1324,23 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
     }
     let saves = saves::listed_in(&saves::folder());
     let size = asked.size.unwrap_or(choices.size);
+    // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
+    isostate_core::globeland::hold_planets(true);
     // Enter goes on with the newest saved game, as a plain start did before the page; a
     // picture of a choice made shows the new island's command line
     let chose = picture.as_ref().is_some_and(|p| p.more || p.family || p.start.is_some() || p.no_settlers || p.no_ideas || p.island || p.seed.is_some());
     let focus = if saves.is_empty() || chose { Focus::Begin } else { Focus::Save(0) };
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let island_open = picture.as_ref().is_some_and(|p| p.island);
-    let page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0 };
+    let mut page = Page { choices, saves, focus, more: picture.as_ref().is_some_and(|p| p.more) && !island_open, island: island_open, said: None, mode: asked.mode.clone(), typing: None, naming: None, go: None, confirm: None, t0, make: None, view: island_map::PlanetView::Height };
+    if let Some(p) = &picture {
+        if p.make {
+            act(&mut page, Press::Make);
+        }
+        if let Some(v) = p.view {
+            act(&mut page, Press::View(v));
+        }
+    }
 
     let mut app = App::new();
     if let Some(p) = &picture {
@@ -1311,7 +1378,7 @@ pub fn run(asked: Asked, t0: std::time::Instant) -> i32 {
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape))
         .init_resource::<MapState>()
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, draw, save_titles, draw_island, map_ask, map_take, fit, news_count, up_after, go).chain());
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, pointer, presses, map_click, draw, save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, go).chain());
     if let Some(p) = picture {
         app.insert_resource(Shooting { ask: p, crop: asked.crop, frames: 0, image: None, asked_at: None, held: None, timing: None });
         app.add_systems(Update, shoot.after(go));
@@ -1537,6 +1604,9 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
 pub const RESET_SAYS: &str = "Reset puts every planet setting back to its usual value. A new game has the usual values.";
 pub const AREA_SAYS: &str = "The dry land of the region, lakes and sea left out.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
+/// What the tooltips of the planet's views and of Make planet say.
+pub const PLANET_SAYS: &str = "The whole planet, drawn by height, by climate or by coal. Click or drag on it to move the region there. Sea under the region moves it to the nearest coast.";
+pub const MAKE_SAYS: &str = "A planet takes about a minute to make, once. It is then stored beside the saved games.";
 
 /// The tooltip of setting `i`: its term's own, from the glossary, with its
 /// range and the usual island's value as rows.
@@ -1579,7 +1649,21 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
                 }
             });
             body.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|m| {
-                m.spawn((ImageNode::new(map), Node { width: Val::Px(island_map::MAP_W as f32), height: Val::Px(island_map::MAP_H as f32), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BackgroundColor(Color::srgb(0.86, 0.88, 0.84)), MapImage));
+                // (a click or a drag on the planet at its right puts the region there: `map_click`)
+                m.spawn((ImageNode::new(map), Node { width: Val::Px(island_map::MAP_W as f32), height: Val::Px(island_map::MAP_H as f32), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BackgroundColor(Color::srgb(0.86, 0.88, 0.84)), Interaction::default(), RelativeCursorPosition::default(), MapImage));
+                // the planet's three views, and Make planet while the planet waits for it
+                m.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|v| {
+                    v.spawn((ui::text(f, "Planet", 13.0, MUTED), Node { margin: UiRect::right(Val::Px(2.0)), ..default() }, tip("Planet", PLANET_SAYS)));
+                    for (i, (_, name)) in island_map::PLANET_VIEWS.iter().enumerate() {
+                        v.spawn((Node { padding: UiRect::axes(Val::Px(9.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BackgroundColor(BTN), Interaction::default(), FocusPolicy::Block, ViewChip(i), Press::View(i))).with_children(|b| {
+                            b.spawn(ui::text(f, name, 13.0, INK));
+                        });
+                    }
+                    v.spawn(Node { flex_grow: 1.0, ..default() });
+                    v.spawn((ui_button(), BackgroundColor(CHOSEN), BorderColor::all(Color::NONE), Interaction::default(), FocusPolicy::Block, Focusable(Focus::Make), Press::Make, MakeButton)).with_children(|b| {
+                        b.spawn((ui::text(f, "Make planet", 14.0, Color::WHITE), tip("Make planet", MAKE_SAYS)));
+                    });
+                });
                 // the legend: the towns of the start and the four riches' marks
                 m.spawn(Node { column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|l| {
                     let g = crate::words::glossary();
@@ -1942,6 +2026,11 @@ fn act(page: &mut Page, press: Press) {
             page.choices.island = Island { globe: page.choices.island.globe, ..Island::default() };
             page.focus = Focus::Reset;
         }
+        Press::Make => {
+            page.make = Some(island_map::planet_of(&page.choices.map_ask()));
+            page.focus = Focus::Make;
+        }
+        Press::View(i) => page.view = island_map::PLANET_VIEWS.get(i).map_or(page.view, |v| v.0),
         Press::Copy => {
             let line = command_line(&program(), &page.args());
             copy(&line);
@@ -2094,6 +2183,7 @@ fn keys(
             Focus::Draw => act(&mut page, Press::Draw),
             Focus::Island => act(&mut page, Press::Island),
             Focus::Reset => act(&mut page, Press::Reset),
+            Focus::Make => act(&mut page, Press::Make),
             Focus::More => act(&mut page, Press::More),
             Focus::Copy => act(&mut page, Press::Copy),
             Focus::Showcase => act(&mut page, Press::Showcase),
@@ -2117,7 +2207,7 @@ fn keys(
             }
         } else if page.island {
             page.island = false;
-            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground) | Focus::Reset) {
+            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground) | Focus::Reset | Focus::Make) {
                 page.focus = Focus::Island;
             }
         } else {
@@ -2244,6 +2334,8 @@ struct MapState {
     took: Vec<(bool, f32)>,
     /// on a piece of a globe, where the area on show lies on its planet
     place: Option<String>,
+    /// whether the map on show is of a region made, not of its planet waiting for Make planet
+    made: bool,
 }
 
 /// Ask for the map of `ask` unless it is the one asked for last.
@@ -2264,12 +2356,50 @@ fn holding(page: &Page) -> bool {
 }
 
 /// Ask for the map of the island chosen, once the settings are open, whenever
-/// the island chosen changes. Nothing waits for it.
+/// the island chosen changes. Nothing waits for it, and no planet is made
+/// for it until Make planet is pressed.
 fn map_ask(page: Res<Page>, mut map: ResMut<MapState>) {
     if !page.is_changed() || !page.island {
         return;
     }
-    ask_map(&mut map, page.choices.map_ask());
+    ask_map(&mut map, page.map_ask());
+}
+
+/// A click on the whole planet at the small map's right puts the region's
+/// middle there; held and moved, the region follows the pointer.
+fn map_click(mut page: ResMut<Page>, q: Query<(&Interaction, &RelativeCursorPosition), With<MapImage>>) {
+    for (i, rel) in &q {
+        if *i != Interaction::Pressed {
+            continue;
+        }
+        let Some(n) = rel.normalized else { continue };
+        let Some((la, lo)) = island_map::place_at((n.x + 0.5) * island_map::MAP_W as f32, (n.y + 0.5) * island_map::MAP_H as f32) else { continue };
+        if (page.choices.island.lat, page.choices.island.lon) != (Some(la), Some(lo)) {
+            page.choices.put_region(la, lo);
+        }
+    }
+}
+
+/// The views' chips lit as chosen, and Make planet shown while the planet waits for it.
+fn planet_buttons(page: Res<Page>, map: Res<MapState>, mut chips: Query<(&ViewChip, &mut BackgroundColor, &Children)>, mut texts: Query<&mut TextColor>, mut make: Query<&mut Node, With<MakeButton>>) {
+    if !page.is_changed() && !map.is_changed() {
+        return;
+    }
+    for (c, mut bg, children) in &mut chips {
+        let on = island_map::PLANET_VIEWS.get(c.0).is_some_and(|v| v.0 == page.view);
+        bg.set_if_neq(BackgroundColor(if on { CHOSEN } else { BTN }));
+        for k in children.iter() {
+            if let Ok(mut t) = texts.get_mut(k) {
+                t.set_if_neq(TextColor(if on { Color::WHITE } else { INK }));
+            }
+        }
+    }
+    let display = if page.island && page.unmade() { Display::Flex } else { Display::None };
+    for mut n in &mut make {
+        if n.display != display {
+            n.display = display;
+        }
+    }
 }
 
 /// Put a map made in the picture's place when it is newer than the one on
@@ -2303,8 +2433,11 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
         }
         map.shown = Some((pic.turn, pic.whole));
         map.place = pic.place.clone();
+        map.made = pic.made;
         for (mut t, which) in &mut numbers {
             let v = match which {
+                // (a region not made yet has no land to count)
+                _ if !pic.made => "\u{2026}".to_string(),
                 MapNumber::Area => format!("{} km\u{00b2}", ui::thousands(pic.land_km2 as f32)),
                 MapNumber::Density => format!("{density:.1} /km\u{00b2}"),
             };
@@ -2317,11 +2450,14 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     let waiting = map.shown.is_none_or(|(turn, _)| turn < map.turn);
     // on a piece of a globe, where it lies, or while its planet is made how far that has gone
     let globe = map.asked.as_ref().is_some_and(|a| a.island.on_globe());
+    // (a planet is made only once asked: Make planet, or Begin)
+    let making = map.asked.as_ref().is_some_and(|a| a.make && island_map::waits(a));
     let line = match (globe, waiting) {
         (false, _) => None,
-        (true, true) if map.asked.as_ref().is_some_and(island_map::waits) => Some(format!("Making the planet, about a minute: {}.", island_map::making())),
+        _ if making => Some(format!("Making the planet, about a minute: {}.", island_map::making())),
         (true, true) => Some("Reading the planet.".to_string()),
-        (true, false) => map.place.as_ref().map(|p| format!("The region lies at {p}; the planet is at the right, the region outlined.")),
+        (true, false) if !map.made => Some("Planet not made yet. Make planet takes about a minute.".to_string()),
+        (true, false) => map.place.as_ref().map(|p| format!("The region lies at {p}. Click the planet to move it.")),
     };
     for (mut t, mut n) in &mut planet {
         let display = if line.is_some() { Display::Flex } else { Display::None };
@@ -2386,7 +2522,12 @@ fn go(mut page: ResMut<Page>, mut exit: MessageWriter<AppExit>, shooting: Option
     // a new game on a piece of a globe whose planet is still being made waits on the
     // page, which says how far it has gone (the map's thread makes it), and then begins
     if holding(&page) {
-        ask_map(&mut map, page.choices.map_ask());
+        // (Begin makes the planet first, as Make planet would)
+        let planet = Some(island_map::planet_of(&page.choices.map_ask()));
+        if page.make != planet {
+            page.make = planet;
+        }
+        ask_map(&mut map, page.map_ask());
         let said = format!("The game begins once its planet is made: {}. Escape to wait no longer.", island_map::making());
         if page.said.as_deref() != Some(said.as_str()) {
             page.said = Some(said);
@@ -2522,7 +2663,9 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
             // (with the settings open, the picture waits for the whole island's map)
             let mapped = !page.island || (map.turn > 0 && map.shown == Some((map.turn, true)));
             let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
-            if s.frames < 20 || (!(ready && (mapped || s.timing.as_ref().is_some_and(|t| !t.done))) && held.elapsed().as_secs_f32() < 45.0) {
+            // (a planet made for the picture takes a minute or more on a busy machine)
+            let limit = if s.ask.make { 600.0 } else { 45.0 };
+            if s.frames < 20 || (!(ready && (mapped || s.timing.as_ref().is_some_and(|t| !t.done))) && held.elapsed().as_secs_f32() < limit) {
                 return;
             }
             // a timing first, once the page is up: then the picture, once its map is made
@@ -2688,7 +2831,7 @@ mod tests {
         assert_eq!(wanted(&line("--start-page"), &[]), Ok(Some(Asked { mode: Mode::Window { from_game: true }, size: None, crop: None })));
         assert_eq!(
             wanted(&line("--page-shot out/p.png,more,begin --size 1280x720"), &[]),
-            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false }), size: Some((1280, 720)), crop: None }))
+            Ok(Some(Asked { mode: Mode::Picture(PictureAsk { path: "out/p.png".into(), more: true, family: false, begin: true, tip: None, start: None, no_settlers: false, no_ideas: false, island: false, sets: Island::default(), seed: None, time: false, still: false, slow: false, make: false, view: None }), size: Some((1280, 720)), crop: None }))
         );
         // the island's settings in a picture: open, each chosen, and timed
         // a part of the picture kept, and none without a picture
@@ -2802,7 +2945,7 @@ mod tests {
         let trial = crate::parse(&listed(Place::Trial, "s/trials/island-11-families-4.json").args()).unwrap();
         assert_eq!(crate::opening(&trial).keeping(), crate::live::Keeping::Named("s/trials/island-11-families-4.json".into()));
         // the window's choices go with it
-        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed(Place::Sandbox, "a b/x.json")], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
         page.choices.step(Field::Size, -1);
         assert_eq!(page.args(), ["--sandbox", "--load", "a b/x.json", "--size", "1600x900"]);
         assert_eq!(command_line("isolated-state", &page.args()), "isolated-state --sandbox --load \"a b/x.json\" --size 1600x900");
@@ -2904,7 +3047,7 @@ mod tests {
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
         let listed = Listed { path: PathBuf::from("x.json"), place: Place::Sandbox, seed: 7, families: 6, year: 1790, month: 0, to: 2050, family: String::new(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
-        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices::default(), saves: vec![listed.clone(), listed], focus: Focus::Save(0), more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
         // on the settled island, and under Landfall with its two switches; More open, or the island's settings
         for (more, island, start) in [(false, false, 0), (true, false, 0), (false, true, 0), (false, false, 1), (true, false, 1), (false, true, 1)] {
             page.more = more;
@@ -2986,7 +3129,7 @@ mod tests {
             .chain(&Field::MORE)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Command", COMMAND_SAYS), ("Go on", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS)])
+            .chain([("Command", COMMAND_SAYS), ("Go on", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();
@@ -3051,13 +3194,49 @@ mod tests {
         assert_eq!(c.knob_value(0), 1500.0);
         // kept and read back; Reset keeps the globe and puts its knobs back
         assert_eq!(Choices::from_text(&c.to_text()).island_said(), c.island_said());
-        let mut page = Page { choices: c.clone(), saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: c.clone(), saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
         act(&mut page, Press::Reset);
         assert_eq!(page.choices.args().join(" "), "--sandbox --new");
         // nothing the keyboard reaches is a row that is not shown, with More and the settings open
         page.more = true;
         assert!(!page.order().iter().any(|f| matches!(f, Focus::Field(Field::Ground | Field::Land))));
         assert!(page.order().contains(&Focus::Field(Field::Season)) && page.order().contains(&Focus::Field(Field::Knob(0))));
+    }
+
+    /// 0.3.1: a setting turned asks for no planet; Make planet asks for the planet as it stands,
+    /// and a region moved on it needs no second press, where another planet does. The region's
+    /// place goes on the command line, which the game's reader takes, and is kept with the page's
+    /// choices.
+    #[test]
+    fn a_planet_is_made_only_when_asked_and_the_region_goes_where_clicked() {
+        let mut page = Page { choices: Choices { seed: 9_999, ..Choices::default() }, saves: vec![], focus: Focus::Begin, more: false, island: true, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
+        assert!(island_map::waits(&page.map_ask()), "planet 9999 is kept somewhere");
+        page.choices.step(Field::Knob(1), 1);
+        assert!(!page.map_ask().make && page.unmade() && page.order().contains(&Focus::Make));
+        act(&mut page, Press::Make);
+        assert!(page.map_ask().make && !page.unmade() && !page.order().contains(&Focus::Make));
+        // the region moved on the same planet: still asked for
+        page.choices.put_region(20.0, -30.0);
+        assert!(page.map_ask().make);
+        assert_eq!((page.map_ask().island.lat, page.map_ask().island.lon), (Some(20.0), Some(-30.0)));
+        // another planet: asked for again
+        page.choices.step(Field::Seed, -1);
+        assert!(!page.map_ask().make && page.unmade());
+        // the place on the command line, read by the game's own reader, and kept
+        let args = page.choices.args();
+        assert!(args.join(" ").ends_with("--island land=0.4,lat=20,lon=-30"), "{}", args.join(" "));
+        let a = crate::parse(&args).unwrap();
+        assert_eq!((a.island.lat, a.island.lon), (Some(20.0), Some(-30.0)));
+        assert_eq!(Choices::from_text(&page.choices.to_text()).island_said(), page.choices.island_said());
+        // a click on the planet at the map's right puts the region under it; one on the region does not
+        let (la, lo) = island_map::place_at(island_map::MAP_W as f32 - 86.0, 43.0).unwrap();
+        assert!(la.abs() < 2.0 && lo.abs() < 2.0, "{la}, {lo}");
+        assert!(island_map::place_at(50.0, 50.0).is_none());
+        // the views' chips, and Reset puts the region back where the game puts it
+        act(&mut page, Press::View(1));
+        assert_eq!(page.map_ask().view, island_map::PlanetView::Climate);
+        act(&mut page, Press::Reset);
+        assert!(page.choices.island_said().lat.is_none() && page.choices.args() == ["--sandbox", "--new", "--seed", "9998"]);
     }
 
     #[test]
@@ -3090,7 +3269,7 @@ mod tests {
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
         let saved = |place: Place, seed: u64| Listed { path: PathBuf::from("x.json"), place, seed, families: 6, year: 1790, month: 2, to: 2050, family: "Fairfax".into(), refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Fairfax Family".into() };
-        let mut page = Page { choices: Choices { seed: 7, families: 6, ..Choices::default() }, saves: vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let mut page = Page { choices: Choices { seed: 7, families: 6, ..Choices::default() }, saves: vec![saved(Place::Family, 7), saved(Place::Sandbox, 7), saved(Place::Trial, 9)], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
         // a sandbox of island 7 with six families is saved: Begin asks, and begins nothing yet
         assert_eq!(page.clash(), Some(1));
         act(&mut page, Press::Begin);
@@ -3118,7 +3297,7 @@ mod tests {
         // (the shade takes every click under it: a card under it could be pressed by keys alone)
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default())).init_asset::<Font>().init_asset::<Image>();
-        let page = Page { choices: Choices::default(), saves: vec![], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now() };
+        let page = Page { choices: Choices::default(), saves: vec![], focus: Focus::Begin, more: false, island: false, said: None, mode: Mode::Window { from_game: false }, typing: None, naming: None, go: None, confirm: None, t0: std::time::Instant::now(), make: None, view: island_map::PlanetView::Height };
         app.insert_resource(page).insert_resource(PageSize((1600, 900))).init_resource::<MapState>().add_systems(Startup, setup);
         app.update();
         let world = app.world_mut();

@@ -48,7 +48,26 @@ pub struct MapAsk {
     pub landfall: bool,
     /// the settings as the command line will say them (`Choices::island_said`)
     pub island: Island,
+    /// whether the planet may be made for this map, if it is not kept (Make
+    /// planet or Begin pressed): a planet is made only when somebody asks
+    pub make: bool,
+    /// how the whole planet is drawn at the map's right
+    pub view: PlanetView,
 }
+
+/// The whole planet's map, at the small map's right: by height, as the planet
+/// is kept; by climate, each place the colour of its biome; or by coal, the
+/// coalfields within a mine's reach dark on pale land.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PlanetView {
+    #[default]
+    Height,
+    Climate,
+    Coal,
+}
+
+/// The views, with their names on the page.
+pub const PLANET_VIEWS: [(PlanetView, &str); 3] = [(PlanetView::Height, "Height"), (PlanetView::Climate, "Climate"), (PlanetView::Coal, "Coal")];
 
 /// A map made.
 #[derive(Clone, Debug)]
@@ -69,6 +88,10 @@ pub struct MapPicture {
     pub fault: Option<String>,
     /// on a piece of a globe, where the area lies on its planet, in words
     pub place: Option<String>,
+    /// whether the region was made: false while its planet waits for Make
+    /// planet, when the map shows the planet alone (if any region of it is
+    /// kept) with the region asked for outlined
+    pub made: bool,
 }
 
 impl MapPicture {
@@ -102,7 +125,7 @@ fn sited(p: &Params, mut world: World) -> (World, Vec<usize>) {
 /// the two threads asked, for a map that cannot be made.)
 pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     let t0 = Instant::now();
-    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None };
+    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None, made: false };
     let p = match params_for(ask) {
         Ok(p) => p,
         Err(e) => return empty(e),
@@ -111,20 +134,52 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     if let Err(e) = isostate_core::island::one_land(&p) {
         return empty(e);
     }
-    let area = match isostate_core::globeland::area(p.seed, &p.land.globe) {
+    let g = &p.land.globe;
+    // (a planet is made only when somebody asks: until then the planet alone, if any of it is kept)
+    if !ask.make && waits(ask) {
+        let mut rgb = vec![BARE; MAP_W * MAP_H];
+        if let Some(map) = isostate_core::globeland::planet_map(p.seed, g) {
+            let radius = g.settings().map_or(350.0, |s| s.radius_km);
+            let outline = g.at().map(|(la, lo)| isostate_core::globeland::outline_at(la, lo, radius));
+            draw_planet(&mut rgb, &map, outline.as_deref(), ask.view, isostate_core::globeland::planet_views(p.seed, g).as_ref());
+        }
+        return MapPicture { turn, whole, rgba: to_rgba(&rgb), land_km2: 0.0, people: isostate_core::landfall::people(&p), towns: 0, took: t0.elapsed().as_secs_f32(), fault: None, place: None, made: false };
+    }
+    let area = match isostate_core::globeland::area(p.seed, g) {
         Ok(a) => a,
         Err(e) => return empty(e),
     };
     let (world, sites) = sited(&p, isostate_core::globeland::build(&area, p.seed, p.W, p.H, p.n_towns, &p.land));
-    let rgba = draw_globe(&world, &sites, &area);
+    let views = if ask.view == PlanetView::Height { None } else { isostate_core::globeland::planet_views(p.seed, g) };
+    let rgba = draw_globe(&world, &sites, &area, ask.view, views.as_ref());
     let land = world.land.iter().filter(|&&l| l).count() as f64 * CELL_KM2;
-    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)) }
+    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)), made: true }
 }
 
 /// Whether the map of `ask` waits for its planet to be made: a piece of a
-/// globe whose planet is not kept on disk yet.
+/// globe whose region is not kept on disk yet, and whose planet is not in
+/// hand (a region moved on a planet in hand is laid flat at once).
 pub fn waits(ask: &MapAsk) -> bool {
-    params_for(ask).is_ok_and(|p| p.land.enabled && p.land.globe.enabled && !isostate_core::globeland::cached(p.seed, &p.land.globe))
+    params_for(ask).is_ok_and(|p| p.land.enabled && p.land.globe.enabled && !isostate_core::globeland::cached(p.seed, &p.land.globe) && !isostate_core::globeland::planet_in_hand(p.seed, &p.land.globe))
+}
+
+/// Which planet a map is of: its number and its knobs, said as the command
+/// line says them. Make planet is pressed for one planet, and a region moved
+/// on it needs no second press.
+pub fn planet_of(ask: &MapAsk) -> (u64, String) {
+    (ask.seed, Island { knobs: ask.island.knobs.clone(), ..Island::default() }.words())
+}
+
+/// The latitude and longitude, degrees, under a pixel of the map, if the
+/// pixel is on the whole planet at its right (to a tenth of a degree).
+pub fn place_at(px: f32, py: f32) -> Option<(f64, f64)> {
+    let (pw, ph) = (PLANET_W as f32, (PLANET_W * isostate_core::globeland::MAP_H / isostate_core::globeland::MAP_W) as f32);
+    let (x, y) = (px - (MAP_W - PLANET_W) as f32, py);
+    if !(0.0..pw).contains(&x) || !(0.0..ph).contains(&y) {
+        return None;
+    }
+    let tenth = |v: f64| (v * 10.0).round() / 10.0;
+    Some((tenth(90.0 - (y as f64 / ph as f64) * 180.0), tenth(-180.0 + (x as f64 / pw as f64) * 360.0)))
 }
 
 /// How far the planet being made has gone, in words ("the plates, era 3 of 5").
@@ -183,29 +238,52 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
 
 /// The map of a piece of a globe: the area at the left at one scale, north
 /// up, and the whole planet small at the right with the area outlined.
-pub fn draw_globe(world: &World, sites: &[usize], a: &isostate_core::globeland::Area) -> Vec<u8> {
+pub fn draw_globe(world: &World, sites: &[usize], a: &isostate_core::globeland::Area, view: PlanetView, views: Option<&isostate_core::globeland::Views>) -> Vec<u8> {
     let mut rgb = draw_land(world, sites, Some(a));
-    let (pw, ph) = (PLANET_W, PLANET_W * a.map_h / a.map_w.max(1));
+    draw_planet(&mut rgb, &a.map_rgb, Some(&a.outline), view, views);
+    to_rgba(&rgb)
+}
+
+/// The whole planet small at the map's right, from its map by height
+/// (`Area::map_rgb`) or, by climate and by coal, from its views (by height
+/// where they are not kept); with a region's outline (in fractions of the
+/// map) where there is one.
+fn draw_planet(rgb: &mut Vec<Rgb>, map_rgb: &[u8], outline: Option<&[(f32, f32)]>, view: PlanetView, views: Option<&isostate_core::globeland::Views>) {
+    let (map_w, map_h) = (isostate_core::globeland::MAP_W, isostate_core::globeland::MAP_H);
+    let (pw, ph) = (PLANET_W, PLANET_W * map_h / map_w);
     let (x0, y0) = (MAP_W - pw, 0);
-    // (the planet's pixels, the nearest of its map's)
+    let by_height = |k: usize| [map_rgb[k * 3] as f32 / 255.0, map_rgb[k * 3 + 1] as f32 / 255.0, map_rgb[k * 3 + 2] as f32 / 255.0];
+    // (the planet's pixels, the nearest of its map's; the sea and the ice as the map by height has them)
     for y in 0..ph.min(MAP_H) {
         for x in 0..pw {
-            let (mx, my) = ((x * a.map_w / pw).min(a.map_w - 1), (y * a.map_h / ph).min(a.map_h - 1));
-            let k = (my * a.map_w + mx) * 3;
-            rgb[(y0 + y) * MAP_W + x0 + x] = [a.map_rgb[k] as f32 / 255.0, a.map_rgb[k + 1] as f32 / 255.0, a.map_rgb[k + 2] as f32 / 255.0];
+            let (mx, my) = ((x * map_w / pw).min(map_w - 1), (y * map_h / ph).min(map_h - 1));
+            let k = my * map_w + mx;
+            let ice = map_rgb[k * 3..k * 3 + 3] == [236, 240, 244];
+            let col = match (view, views) {
+                (PlanetView::Climate, Some(v)) if v.land[k] == 1 && !ice => {
+                    let c = isostate_core::globeland::biome_colour(v.koppen[k]);
+                    [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0]
+                }
+                (PlanetView::Coal, Some(v)) if v.land[k] == 1 => {
+                    if v.coal[k] > 0 { mix([0.62, 0.58, 0.52], COAL, (v.coal[k] as f32 / 120.0).clamp(0.35, 1.0)) } else { [0.86, 0.84, 0.78] }
+                }
+                _ => by_height(k),
+            };
+            rgb[(y0 + y) * MAP_W + x0 + x] = col;
         }
     }
-    let mut canvas = Canvas { rgb, sx: pw as f32, sy: ph as f32, ox: x0 as f32, oy: y0 as f32, w: MAP_W, h: ph.min(MAP_H) };
+    let Some(outline) = outline else { return };
+    let mut canvas = Canvas { rgb: std::mem::take(rgb), sx: pw as f32, sy: ph as f32, ox: x0 as f32, oy: y0 as f32, w: MAP_W, h: ph.min(MAP_H) };
     // the area's outline, in fractions of the map, a dark line under a light one; a
     // step across the map's seam (longitude 180) is not drawn
     for (w, col) in [(2.6, [0.12, 0.10, 0.08]), (1.2, [1.0, 0.86, 0.30])] {
-        for s in a.outline.windows(2) {
+        for s in outline.windows(2) {
             if (s[0].0 - s[1].0).abs() < 0.5 {
                 canvas.line_any(s[0], s[1], w, col, 1.0);
             }
         }
     }
-    to_rgba(&canvas.rgb)
+    *rgb = canvas.rgb;
 }
 
 fn to_rgba(rgb: &[Rgb]) -> Vec<u8> {
@@ -473,9 +551,9 @@ impl Maker {
                 while let Ok(j) = rx.try_recv() {
                     job = j;
                 }
-                // (the quick thread draws nothing while the planet is being made, which the slow one does)
-                if !whole && waits(&job.1) {
-                    continue;
+                // (the quick thread never makes a planet, which the slow one does once asked to)
+                if !whole {
+                    job.1.make = false;
                 }
                 if done_tx.send(make(&job.1, job.0, whole)).is_err() {
                     return;
@@ -518,7 +596,7 @@ mod tests {
 
     #[test]
     fn a_map_is_drawn_for_each_start_and_says_its_land() {
-        let ask = MapAsk { seed: 7, landfall: false, island: Island::default() };
+        let ask = MapAsk { seed: 7, landfall: false, island: Island::default(), make: true, view: PlanetView::Height };
         let m = make(&ask, 1, false);
         assert!(m.fault.is_none(), "{:?}", m.fault);
         assert_eq!(m.rgba.len(), MAP_W * MAP_H * 4);
@@ -575,7 +653,7 @@ mod tests {
     fn globe_maps() {
         let out = std::env::var("ISOSTATE_MAP_OUT").ok().map(std::path::PathBuf::from);
         for &(seed, knobs, _) in isostate_core::globeland::GATE_AREAS.iter() {
-            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap() };
+            let ask = MapAsk { seed, landfall: false, island: Island::parse(knobs).unwrap(), make: true, view: PlanetView::Height };
             let m = make(&ask, 1, true);
             println!("globe {seed}: {:.2} s; {} km² of land, {} towns; {}", m.took, m.land_km2, m.towns, m.place.as_deref().or(m.fault.as_deref()).unwrap_or(""));
             if let Some(dir) = &out {
@@ -591,9 +669,17 @@ mod tests {
     fn a_piece_of_a_globe_is_drawn_with_its_planet() {
         let dir = std::env::temp_dir().join(format!("isostate-viewer-globe-{}", std::process::id()));
         isostate_core::globeland::set_cache_dir(dir.clone());
-        let ask = MapAsk { seed: 1, landfall: false, island: Island::default() };
+        let ask = MapAsk { seed: 1, landfall: false, island: Island::default(), make: false, view: PlanetView::Height };
         let p = params_for(&ask).unwrap();
         assert!(waits(&ask), "no planet is kept in a new folder");
+        // (0.3.1) no planet is made until somebody asks: the map comes back at once, the region
+        // not made and nothing drawn, and the planet is still not kept
+        let t = Instant::now();
+        let unmade = make(&ask, 1, true);
+        assert!(!unmade.made && unmade.fault.is_none() && unmade.towns == 0 && t.elapsed().as_secs_f32() < 5.0, "{:?} in {:?}", unmade.fault, t.elapsed());
+        let bare = BARE.iter().map(|&v| to_u8(v)).collect::<Vec<_>>();
+        assert!(unmade.rgba.chunks(4).all(|px| px[..3] == bare[..]), "an unmade planet is drawn");
+        assert!(waits(&ask) && !isostate_core::globeland::planet_seen(1, &p.land.globe), "a planet was made though nobody asked");
         let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
         isostate_core::globeland::keep(1, &p.land.globe, &a).unwrap();
         assert!(!waits(&ask));
@@ -608,9 +694,50 @@ mod tests {
         assert_ne!(px(100, 100), bare);
         assert_ne!(px(MAP_W - 10, 20), bare, "the planet");
         // landfall's harbour on it
-        let lf = make(&MapAsk { landfall: true, ..ask }, 2, true);
+        let lf = make(&MapAsk { landfall: true, ..ask.clone() }, 2, true);
         assert_eq!((lf.towns, lf.people), (1, 5_000.0));
+        // the region moved: until it is made, the planet alone, the region asked for outlined on it
+        let moved = MapAsk { island: Island::parse("lat=20,lon=-30").unwrap(), ..ask.clone() };
+        assert!(waits(&moved) && planet_of(&moved) == planet_of(&ask));
+        let m2 = make(&moved, 3, true);
+        let px2 = |x: usize, y: usize| m2.rgba[(y * MAP_W + x) * 4..(y * MAP_W + x) * 4 + 3].to_vec();
+        assert!(!m2.made && px2(100, 100) == bare && px2(MAP_W - 10, 20) != bare, "the moved region's map before it is made");
+        // the outline's yellow where the click put the region's middle (a frame of 168 km by 240)
+        let (la, lo) = place_at(MAP_W as f32 - PLANET_W as f32 + (180.0 - 30.0) / 360.0 * PLANET_W as f32, (90.0 - 20.0) / 180.0 * 86.0).unwrap();
+        assert!((la - 20.0).abs() < 1.5 && (lo + 30.0).abs() < 1.5, "{la}, {lo}");
+        assert!(place_at(100.0, 100.0).is_none() && place_at(MAP_W as f32 - 5.0, 120.0).is_none());
+        // made, it is drawn as any region is
+        let gm = params_for(&moved).unwrap().land.globe;
+        let am = isostate_core::globeland::make_at(1, &isostate_core::globeland::small_planet(), gm.at()).unwrap();
+        isostate_core::globeland::keep(1, &gm, &am).unwrap();
+        let m3 = make(&moved, 4, true);
+        assert!(m3.made && m3.towns == 6 && m3.land_km2 > 0.0, "{:?}", m3.fault);
+        assert_ne!(m3.rgba, m.rgba, "the moved region is drawn as the first");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The whole planet by climate and by coal, where its views are kept; by
+    /// height where they are not.
+    #[test]
+    fn the_planet_is_drawn_by_height_climate_or_coal() {
+        let (w, h) = (isostate_core::globeland::MAP_W, isostate_core::globeland::MAP_H);
+        let map: Vec<u8> = (0..w * h).flat_map(|_| [10u8, 20, 200]).collect();
+        let mut v = isostate_core::globeland::Views { land: vec![1; w * h], koppen: vec![0; w * h], coal: vec![0; w * h] };
+        v.coal[0] = 200;
+        let draw = |view, views: Option<&isostate_core::globeland::Views>| {
+            let mut rgb = vec![BARE; MAP_W * MAP_H];
+            draw_planet(&mut rgb, &map, None, view, views);
+            rgb[(MAP_W - PLANET_W) + 40]
+        };
+        let height = draw(PlanetView::Height, Some(&v));
+        assert!((height[2] - 200.0 / 255.0).abs() < 1e-6);
+        let biome = isostate_core::globeland::biome_colour(0);
+        assert!((draw(PlanetView::Climate, Some(&v))[0] - biome[0] as f32 / 255.0).abs() < 1e-6);
+        assert_eq!(draw(PlanetView::Climate, None), height, "with no views kept, the planet by height");
+        assert_ne!(draw(PlanetView::Coal, Some(&v)), height);
+        let mut first = vec![BARE; MAP_W * MAP_H];
+        draw_planet(&mut first, &map, None, PlanetView::Coal, Some(&v));
+        assert!(first[MAP_W - PLANET_W][0] < 0.4, "the coal is dark: {:?}", first[MAP_W - PLANET_W]);
     }
 
     #[test]
