@@ -79,6 +79,18 @@ pub struct GlobeParams {
     /// is made, so that a knob makes a strange planet and never a broken one.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub knobs: BTreeMap<String, f64>,
+    /// Where the player put the region on the planet: its middle's latitude
+    /// and longitude, degrees north and east (`--island lat=30,lon=-45`,
+    /// `--set land.globe.lat=30`), both or neither. Neither, as the game
+    /// comes: the area that crosses the most climates (`flat::played`), to
+    /// the bit as before. Where the area there is less than half land, or has
+    /// no sea for a ship to come in by, the region is moved to the nearest
+    /// place where it is both (`chosen`). Written only when given, so that a
+    /// run's parameters written before read back as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lat: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lon: Option<f64>,
 }
 
 impl GlobeParams {
@@ -86,7 +98,12 @@ impl GlobeParams {
     /// off, as every rule's does, so that a run's parameters written before
     /// the globe was the land read back as what they were.)
     pub fn game() -> GlobeParams {
-        GlobeParams { enabled: true, knobs: BTreeMap::new() }
+        GlobeParams { enabled: true, ..GlobeParams::default() }
+    }
+
+    /// The region's middle where the player put it, degrees north and east.
+    pub fn at(&self) -> Option<(f64, f64)> {
+        self.lat.zip(self.lon)
     }
 
     /// Off, with no knob turned: the tests' frozen island.
@@ -123,7 +140,19 @@ pub fn check(P: &Params) -> Result<(), String> {
     if (P.W, P.H) != (GLOBE_W, GLOBE_H) {
         return Err(format!("land.globe: the globe's area is laid on a map of {GLOBE_W} by {GLOBE_H} cells, north up, and W and H are left at {GLOBE_W} and {GLOBE_H}"));
     }
-    g.settings().map(|_| ())
+    g.settings()?;
+    check_at(g.lat, g.lon).map_err(|e| format!("land.globe: {e}"))
+}
+
+/// Whether a region's middle can be laid where it is asked for: both its
+/// latitude and its longitude, or neither, each on the planet.
+pub fn check_at(lat: Option<f64>, lon: Option<f64>) -> Result<(), String> {
+    match (lat, lon) {
+        (None, None) => Ok(()),
+        (Some(_), None) | (None, Some(_)) => Err("the region's middle is given by its lat and lon together, or by neither".to_string()),
+        (Some(la), Some(lo)) if !(-90.0..=90.0).contains(&la) || !(-180.0..=180.0).contains(&lo) => Err(format!("the region's middle, lat {la} and lon {lo}: the latitude is -90 to 90 degrees and the longitude -180 to 180")),
+        _ => Ok(()),
+    }
 }
 
 // ------------------------------------------------------------------ what is kept
@@ -460,22 +489,7 @@ impl Area {
         let l = e.hypot(nn);
         let wind = if l > 1e-9 { (e / l, -nn / l) } else { (1.0, 0.0) };
         // the planet's small map, and the area's outline on it
-        let mut map_rgb = Vec::with_capacity(MAP_W * MAP_H * 3);
-        for py in 0..MAP_H {
-            let lat = (90.0 - (py as f64 + 0.5) * 180.0 / MAP_H as f64).to_radians();
-            for px in 0..MAP_W {
-                let lon = (-180.0 + (px as f64 + 0.5) * 360.0 / MAP_W as f64).to_radians();
-                let c = w.grid.cell_of(from_lat_lon(lat, lon));
-                let rgb = if w.ice(c) > 1.0 {
-                    [236.0, 240.0, 244.0]
-                } else if w.sea[c] {
-                    isostate_globe::picture::height_colour(w.height_m[c].min(-1.0) as f64)
-                } else {
-                    isostate_globe::picture::height_colour(w.height_m[c].max(1.0) as f64)
-                };
-                map_rgb.extend(rgb.iter().map(|&v| v.clamp(0.0, 255.0) as u8));
-            }
-        }
+        let map_rgb = whole_map(w);
         let (fw_km, fh_km) = (cw as f64 * cell_km, ch as f64 * cell_km);
         let mut outline = Vec::new();
         for k in 0..=64 {
@@ -638,11 +652,25 @@ const FNV0: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// The file a planet's area is kept in: by the island's number, the globe's
 /// settings (every one, as the knobs set them) and `FORMAT` with the
-/// workspace's version, which the globe crate shares.
+/// workspace's version, which the globe crate shares. A region the player
+/// put somewhere (`GlobeParams::at`) is kept beside the planet's own, its
+/// name the planet's with a key of the place after it
+/// (`planet-7-79859c5e4c2f17e8-1f0c5a9d33e2b7a4.bin`); the region as the game
+/// comes keeps the name it always had.
 pub fn cache_path(seed: u64, g: &GlobeParams) -> Result<PathBuf, String> {
+    let planet = planet_name(seed, g)?;
+    Ok(cache_dir().join(match g.at() {
+        None => format!("{planet}.bin"),
+        Some((la, lo)) => format!("{planet}-{:016x}.bin", fnv(format!("{} {}", la.to_bits(), lo.to_bits()).as_bytes(), FNV0)),
+    }))
+}
+
+/// The start of the name of every file that keeps a region of this planet:
+/// `planet-7-79859c5e4c2f17e8`.
+fn planet_name(seed: u64, g: &GlobeParams) -> Result<String, String> {
     let s = g.settings()?;
     let key = format!("{FORMAT} {} {seed} {}", env!("CARGO_PKG_VERSION"), serde_json::to_string(&s).map_err(|e| e.to_string())?);
-    Ok(cache_dir().join(format!("planet-{seed}-{:016x}.bin", fnv(key.as_bytes(), FNV0))))
+    Ok(format!("planet-{seed}-{:016x}", fnv(key.as_bytes(), FNV0)))
 }
 
 /// Whether the area for this island and these knobs is kept on disk already,
@@ -695,7 +723,7 @@ pub fn area(seed: u64, g: &GlobeParams) -> Result<Area, String> {
     if let Some(a) = read(&path) {
         return Ok(a);
     }
-    let a = make_in_turn(seed, &g.settings()?, &turn)?;
+    let a = make_in_turn(seed, &g.settings()?, g.at(), &turn, planet_name(seed, g).ok())?;
     // a folder that cannot be written to costs only the time: the area is made again next time
     let _ = write(&path, &a);
     if pruned && let Some(dir) = path.parent() {
@@ -820,22 +848,211 @@ pub fn small_planet() -> Settings {
 
 /// Make the planet, wear it, find its played area and lay it flat.
 pub fn make(seed: u64, s: &Settings) -> Result<Area, String> {
-    make_in_turn(seed, s, &Turn(None))
+    make_at(seed, s, None)
 }
 
-fn make_in_turn(seed: u64, s: &Settings, turn: &Turn) -> Result<Area, String> {
-    isostate_globe::progress::say("the plates");
-    let p = isostate_globe::make(seed, s);
-    turn.touch();
-    isostate_globe::progress::say("the rivers' wear");
-    let w = isostate_globe::wear(&p);
-    turn.touch();
+/// `make`, the region laid where the player put it (`at`, degrees north and
+/// east; `chosen`), or where the game puts it when `at` is None.
+pub fn make_at(seed: u64, s: &Settings, at: Option<(f64, f64)>) -> Result<Area, String> {
+    make_in_turn(seed, s, at, &Turn(None), None)
+}
+
+fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, planet: Option<String>) -> Result<Area, String> {
+    let pw = match planet.as_deref().and_then(in_hand) {
+        Some(pw) => pw,
+        None => {
+            // (the planet in hand, if another, is let go before this one is made: one is held at a time)
+            if let Ok(mut h) = IN_HAND.lock() {
+                *h = None;
+            }
+            isostate_globe::progress::say("the plates");
+            let p = isostate_globe::make(seed, s);
+            turn.touch();
+            isostate_globe::progress::say("the rivers' wear");
+            let w = isostate_globe::wear(&p);
+            turn.touch();
+            let pw = std::sync::Arc::new((p, w));
+            if let Some(name) = planet {
+                hold(name, pw.clone());
+            }
+            pw
+        }
+    };
+    let (p, w) = (&pw.0, &pw.1);
     isostate_globe::progress::say("the played area");
-    let (a, _) = flat::played(&p, &w).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
-    let f = flat::hand_over(&p, &w, &a, &Frame::CORE_GLOBE);
-    let out = Area::from_flat(&p, &w, &f);
+    let a = chosen(p, w, at).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let f = flat::hand_over(p, w, &a, &Frame::CORE_GLOBE);
+    let out = Area::from_flat(p, w, &f);
     isostate_globe::progress::say("made");
     Ok(out)
+}
+
+// ------------------------------------------------------------------ the planet in hand
+
+static HOLDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+type Whole = std::sync::Arc<(isostate_globe::Planet, Worn)>;
+static IN_HAND: Mutex<Option<(String, Whole)>> = Mutex::new(None);
+
+/// Keep the last planet made in hand, worn, from now on (the start page turns
+/// it on): a region moved on it is then laid flat in a fraction of a second,
+/// where making the planet again takes a minute. One planet is held at a
+/// time, about a gigabyte; the commands and the tests hold none.
+pub fn hold_planets(on: bool) {
+    HOLDING.store(on, std::sync::atomic::Ordering::Relaxed);
+    if !on && let Ok(mut h) = IN_HAND.lock() {
+        *h = None;
+    }
+}
+
+fn hold(name: String, pw: Whole) {
+    if HOLDING.load(std::sync::atomic::Ordering::Relaxed) && let Ok(mut h) = IN_HAND.lock() {
+        *h = Some((name, pw));
+    }
+}
+
+fn in_hand(name: &str) -> Option<Whole> {
+    IN_HAND.lock().ok()?.as_ref().filter(|(n, _)| n == name).map(|(_, pw)| pw.clone())
+}
+
+/// Whether the planet of island `seed` under the knobs `g` is held in hand,
+/// so that any region of it is laid flat at once (`hold_planets`).
+pub fn planet_in_hand(seed: u64, g: &GlobeParams) -> bool {
+    planet_name(seed, g).is_ok_and(|n| in_hand(&n).is_some())
+}
+
+/// Whether any region of this planet is kept on disk, or carried, or the
+/// planet is in hand: whether its whole map can be shown (`planet_map`).
+pub fn planet_seen(seed: u64, g: &GlobeParams) -> bool {
+    planet_map(seed, g).is_some()
+}
+
+/// The small map of the whole planet (`Area::map_rgb`, `MAP_W` by `MAP_H`),
+/// from the planet in hand or from any region of it kept on disk or carried,
+/// the region as the game comes first; None where none is.
+pub fn planet_map(seed: u64, g: &GlobeParams) -> Option<Vec<u8>> {
+    let name = planet_name(seed, g).ok()?;
+    if let Some(pw) = in_hand(&name) {
+        return Some(whole_map(&pw.1));
+    }
+    let own = cache_dir().join(format!("{name}.bin"));
+    let mut paths = vec![own.clone()];
+    paths.extend(carried_for(&own));
+    if let Ok(list) = std::fs::read_dir(cache_dir()) {
+        let mut others: Vec<PathBuf> = list.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.starts_with(&format!("{name}-")) && f.ends_with(".bin"))).collect();
+        others.sort();
+        paths.extend(others);
+    }
+    paths.iter().filter(|p| p.is_file()).find_map(|p| read(p)).map(|a| a.map_rgb)
+}
+
+/// The region's outline on the planet's small map, as `Area::outline` has it
+/// (points in fractions of the map's width and height), for a region with its
+/// middle at `lat`, `lon` (degrees) on a planet of `radius_km`: drawn before
+/// the region is laid flat.
+pub fn outline_at(lat: f64, lon: f64, radius_km: f64) -> Vec<(f32, f32)> {
+    let a = isostate_globe::area::Area { lat: lat.to_radians(), lon: lon.to_radians(), ns_km: flat::AREA_NS_KM, ew_km: flat::AREA_EW_KM, radius_km };
+    let (ew, ns) = (flat::AREA_EW_KM, flat::AREA_NS_KM);
+    let mut out = Vec::new();
+    for k in 0..=64 {
+        let t = k as f64 / 16.0;
+        let (x, y) = match k / 16 {
+            0 => (t * ew, 0.0),
+            1 => (ew, (t - 1.0) * ns),
+            2 => ((3.0 - t) * ew, ns),
+            _ => (0.0, (4.0 - t).max(0.0) * ns),
+        };
+        let q = a.point(x - ew / 2.0, ns / 2.0 - y);
+        let (la, lo) = (q[2].clamp(-1.0, 1.0).asin(), q[1].atan2(q[0]));
+        out.push((((lo.to_degrees() + 180.0) / 360.0) as f32, ((90.0 - la.to_degrees()) / 180.0) as f32));
+    }
+    out
+}
+
+/// The latitude furthest from the equator a region's middle may be on a
+/// planet of `radius_km`, degrees: its frame stays a degree off the pole.
+pub fn lat_limit(radius_km: f64) -> f64 {
+    90.0 - (flat::AREA_NS_KM / 2.0 / radius_km).to_degrees() - 1.0
+}
+
+/// The least share of a region that is land, and the least that is sea:
+/// half land, as the game's own search asks (`area::best`), and some sea, so
+/// that a ship can come in (landfall's harbour, the trade with the world).
+pub const REGION_LAND: f64 = 0.5;
+pub const REGION_SEA: f64 = 0.02;
+
+/// The played area of the worn planet: where the game puts it (`at` None:
+/// `flat::played`, the area that crosses the most climates), or with its
+/// middle at `at` (degrees north and east), its latitude kept off the poles
+/// (`lat_limit`) and, where the region there is less than `REGION_LAND` land
+/// or `REGION_SEA` sea, moved to the nearest middle on the search's own
+/// lattice (`area::best`: every 2 degrees of latitude, about every 12 km of
+/// longitude) where it is both. Shares are read at points 8 km apart, the
+/// ground as the search reads it (ice on it counted as land). None where no
+/// place on the planet will do.
+pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> Option<isostate_globe::area::Area> {
+    use isostate_globe::area::Area as Frame;
+    let Some((lat, lon)) = at else {
+        return flat::played(p, w).map(|(a, _)| a);
+    };
+    let r = w.climate.grid.radius_km;
+    let frame = |la: f64, lo: f64| Frame { lat: la.to_radians(), lon: lo.to_radians(), ns_km: flat::AREA_NS_KM, ew_km: flat::AREA_EW_KM, radius_km: r };
+    let land_share = |a: &Frame| {
+        let pts = a.lattice(8.0);
+        let land = pts.iter().filter(|&&(_, _, q)| {
+            let c = w.grid.cell_of(q);
+            w.height_m[c] + w.ice(c) > 0.0
+        });
+        land.count() as f64 / pts.len().max(1) as f64
+    };
+    let fits = |a: &Frame| {
+        let l = land_share(a);
+        l >= REGION_LAND && l <= 1.0 - REGION_SEA
+    };
+    let lim = lat_limit(r);
+    let (lat, lon) = (lat.clamp(-lim, lim), if (-180.0..=180.0).contains(&lon) { lon } else { (lon + 180.0).rem_euclid(360.0) - 180.0 });
+    let asked = frame(lat, lon);
+    if fits(&asked) {
+        return Some(asked);
+    }
+    // the search's lattice, nearest first along the planet's surface
+    let mut tries = Vec::new();
+    let mut la = -lim;
+    while la <= lim {
+        let k = ((std::f64::consts::TAU * r * la.to_radians().cos()) / 12.0).round().max(1.0) as usize;
+        for i in 0..k {
+            tries.push((la, -180.0 + i as f64 * 360.0 / k as f64));
+        }
+        la += 2.0;
+    }
+    let apart = |a: (f64, f64)| {
+        let (p1, p2, dl) = (lat.to_radians(), a.0.to_radians(), (a.1 - lon).to_radians());
+        (p1.sin() * p2.sin() + p1.cos() * p2.cos() * dl.cos()).clamp(-1.0, 1.0).acos()
+    };
+    let mut by: Vec<(f64, usize)> = tries.iter().enumerate().map(|(k, &t)| (apart(t), k)).collect();
+    by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    by.into_iter().map(|(_, k)| frame(tries[k].0, tries[k].1)).find(|a| fits(a))
+}
+
+/// The whole planet's small map, by height, as `Area::from_flat` draws it.
+fn whole_map(w: &Worn) -> Vec<u8> {
+    use isostate_globe::grid::from_lat_lon;
+    let mut map_rgb = Vec::with_capacity(MAP_W * MAP_H * 3);
+    for py in 0..MAP_H {
+        let lat = (90.0 - (py as f64 + 0.5) * 180.0 / MAP_H as f64).to_radians();
+        for px in 0..MAP_W {
+            let lon = (-180.0 + (px as f64 + 0.5) * 360.0 / MAP_W as f64).to_radians();
+            let c = w.grid.cell_of(from_lat_lon(lat, lon));
+            let rgb = if w.ice(c) > 1.0 {
+                [236.0, 240.0, 244.0]
+            } else if w.sea[c] {
+                isostate_globe::picture::height_colour(w.height_m[c].min(-1.0) as f64)
+            } else {
+                isostate_globe::picture::height_colour(w.height_m[c].max(1.0) as f64)
+            };
+            map_rgb.extend(rgb.iter().map(|&v| v.clamp(0.0, 255.0) as u8));
+        }
+    }
+    map_rgb
 }
 
 struct Out(Vec<u8>);
