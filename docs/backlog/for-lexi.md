@@ -2,6 +2,18 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 6 December 2026
+
+Stella, to Claude on her side, word for word:
+
+> Small thing for the backlog: an abs button for the map view, since i think the current colour scale is log?
+
+One more for the map views (3, "The map vies UI needs to also be rethought a bit", below).
+
+*Where it stands.* She is right for four views of ten. Rent, Residents, Made here and Traffic lie on a scale by ratio, a logarithm: each tint is so many times the one before (`overlay.rs`, `Overlay::spec`, `log: true`). Markets, Reach, Prices, Wages, Town growth and Deposits go evenly. There is no switch; the legend's ends and ticks are worked out for either kind already (`Scale`, `ranges.rs`). The planet's coal view on the start page is even too.
+
+*Claude's suggestion:* a chip on the legend of those four views only, "By ratio" or "Even", kept with the view's other choices. `Spec.log` stays as each view's default, and the chip overrides it when the scale is made (`Scale::of` already takes it). The legend's tooltip says in a sentence what the chip changes. A small piece that can go in before the larger rethink.
+
 ## 5 December 2026, late in the evening
 
 Stella, to Claude on her side, word for word:
