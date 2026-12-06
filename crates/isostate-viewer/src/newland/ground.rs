@@ -633,6 +633,9 @@ pub fn open_straits(l: &NewLand, hgt: &mut [f32], gw: usize, gh: usize, terrain:
 pub const UNDER_DRAWN_SEA: f32 = -0.4;
 /// How high over the tide the ground may stand where the drawn shore crosses the mesh, in metres.
 pub const AT_DRAWN_SHORE: f32 = 0.05;
+/// How far under the tide a vertex under the drawn sea stands at the least, right by the shore, in
+/// metres (it goes down to `UNDER_DRAWN_SEA` a vertex out).
+pub const UNDER_AT_DRAWN_SHORE: f32 = -0.1;
 
 /// The ground under the sea as it is drawn (Lexi 102: "The shape of the water is great but the
 /// heightmap is wrong"). The shore is drawn from a field finer than the mesh (shore.rs). Where
@@ -681,10 +684,15 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
     // between one and the land vertex beside it fell under the tide well before the drawn shore,
     // and the ground there was drawn under the tide with no water over it, dry, some 18% of the
     // spots by the shore. A vertex under the drawn sea that was deeper is left as deep.
+    // (Lexi 120) and from `UNDER_AT_DRAWN_SHORE` at the shore, not the tide: a vertex just off a
+    // shore stood at the tide itself, and the triangles round it a hair over it or under, the
+    // ground painting the water over it and the sea its own under it, two waters meeting along
+    // the triangles' straight sides (a lone rock stood on a square of them)
     let width = 1.0 / res;
+    let at_shore = units(UNDER_AT_DRAWN_SHORE);
     for k in 0..gw * gh {
         if sd[k] < 0.0 && hgt[k] > under && !keep[k] {
-            hgt[k] = hgt[k].min(under * (-sd[k] / width).min(1.0));
+            hgt[k] = hgt[k].min(at_shore + (under - at_shore) * (-sd[k] / width).min(1.0));
             lowered += 1;
         }
     }
@@ -710,9 +718,14 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
     // here: so the ground does not dip under the tide on the land's side of the drawn shore, dry,
     // where this levelling itself would have put it there. Nothing is raised over the height it
     // came with: not over the simulation's, nor out of a river's bed.
+    // (Lexi 120) The vertices a meeting place stands among are kept to it too, as every land vertex
+    // is, and then the nearest raised again as far as holds the meeting place where the levelling
+    // above left it: kept whole, they stood over the tide out past the drawn shore, a square of
+    // ground over the tide round a lone rock's round shore, painted as water.
+    let held: Vec<f32> = squares.iter().map(|square| square.iter().map(|&(k, w)| w * hgt[k]).sum::<f32>().min(0.05)).collect();
     let was = hgt.to_vec();
     for k in 0..gw * gh {
-        if sd[k] < 0.0 || keep[k] {
+        if sd[k] < 0.0 {
             continue;
         }
         let (i, j) = ((k % gw) as isize, (k / gw) as isize);
@@ -738,6 +751,17 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
         }
         if hgt[k] < floor {
             hgt[k] = floor.min(cap.max(floor)).min(entry[k]);
+        }
+    }
+    for (square, &to) in squares.iter().zip(&held) {
+        let mut by_weight = square.to_vec();
+        by_weight.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for &(k, w) in &by_weight {
+            let stands: f32 = square.iter().map(|&(k, w)| w * hgt[k]).sum();
+            if stands >= to - 1e-6 || w <= 1e-4 {
+                break;
+            }
+            hgt[k] = (hgt[k] + (to - stands) / w).min(entry[k].max(hgt[k]));
         }
     }
     lowered
@@ -1029,7 +1053,7 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     let metres: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.metres_at(at(k).0, at(k).1)).collect();
     // the sea's shore wants only the ground as laid, so it is worked out beside all that comes
     // before the levelling under it, on a core of its own where there is one (Lexi 112)
-    let (sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
+    let (mut sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
         || super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh))),
         || {
             let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
@@ -1062,6 +1086,8 @@ pub fn ground(l: &NewLand, terrain: &[u8]) -> Made {
     if levelled > 0 {
         eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");
     }
+    // and the ground as drawn, smoothed, which the shore is painted by (Lexi 120)
+    sea_shore.set_rise(&hgt, gw, gh);
     let t_bed = t_bed + t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water

@@ -392,18 +392,49 @@ fn vnoise(x: f32, y: f32, s: i32) -> f32 {
     return (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * 2.0 - 1.0;
 }
 
-// --- the sea's smooth shore (sea.wesl has these three word for word)
+// --- the sea's smooth shore (sea.wesl has these word for word, but for `by_narrow`)
 
 // How far a spot is from the sea's smooth shore, in cells: more than nought on the land, less in
 // the sea, as far as half a cell either way (newland/shore.rs SPAN).
 // (beyond the map, the sea, as sea.wesl's `shore_at` has it: the ground beyond the edge, terrain.rs
 // `edge_apron`, is the sea's bed a quarter of a cell out)
 fn shore_at(p: vec2<f32>) -> f32 {
+    return shore_of(p, shore_texel(p));
+}
+
+// The same, from the shore's texel at the spot as `shore_texel` reads it.
+fn shore_of(p: vec2<f32>, t: vec4<f32>) -> f32 {
     let size = vec2<f32>(textureDimensions(shore_tex));
     let q = p * 16.0;
     let off = length(max(max(-q, q - size), vec2<f32>(0.0))) / 16.0;
-    let s = (textureSampleLevel(shore_tex, shore_sampler, q / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    let s = (t.x * 2.0 - 1.0) * 0.5;
     return clamp(s - 2.0 * off, -0.5, 0.5);
+}
+
+// The shore's texture at a spot, read between its texels on a smooth curve (a cubic B-spline, from
+// four reads each between four texels), so that a shore a few texels across, a rock's, is round and
+// not a polygon (Lexi 120): x the distance as `Shore::texels` packs it, y how near narrow water, z
+// the ground as drawn smoothed (`Shore::rise`).
+fn shore_texel(p: vec2<f32>) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    let q = p * 16.0 - 0.5;
+    let i = floor(q);
+    let f = q - i;
+    let f2 = f * f;
+    let f3 = f2 * f;
+    let w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+    let w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+    let w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+    let w3 = f3 / 6.0;
+    let g0 = w0 + w1;
+    let g1 = w2 + w3;
+    let lo = (i - 0.5 + w1 / g0) / size;
+    let hi = (i + 1.5 + w3 / g1) / size;
+    let a = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(lo.x, lo.y), 0.0);
+    let b = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(hi.x, lo.y), 0.0);
+    let c = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(lo.x, hi.y), 0.0);
+    let d = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(hi.x, hi.y), 0.0);
+    return g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
 }
 
 // How near narrow water a spot is: 1 by it, 0 some 750 m from it (newland/shore.rs `by_narrow`).
@@ -1828,9 +1859,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let hf = max(fwidth(h), 1e-5);
     // the sea's smooth shore (on the new land): 1 on its sea side, 0 on its land side, the edge
     // a pixel soft; and on the old kind of island nothing
-    let s = shore_at(p);
+    let st = shore_texel(p);
+    let s = shore_of(p, st);
     let sw = max(fwidth(s), 1e-5);
     let sea_side = clamp(-s / sw + 0.5, 0.0, 1.0) * ground.sea_shore;
+    // and near it, the ground's height as the beach, the land behind it and the sea's bed are
+    // painted by: the ground as drawn smoothed alike every way round (`Shore::rise`), not the
+    // mesh's own triangles, which drew a rock as an hourglass on a square (Lexi 120); from half the
+    // shore's reach on, the mesh's
+    let near = ground.sea_shore * (1.0 - smoothstep(0.3, 0.48, abs(s)));
+    let hd = mix(h, st.z, near);
+    let hdf = max(fwidth(hd), 1e-5);
     // by narrow water, the land a beach's width back from its shore is land however low the mesh
     // lies there (the mesh drew narrow water wider than it is drawn)
     // (read once: the salt of a marsh by the shore wants it too)
@@ -1958,9 +1997,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // floor is land however low it lies
     // (on the new land, the sea's smooth shore decides which side is the sea's: the mesh's height
     // the rest, the beach and the land behind it)
-    let landk = max(max(clamp((h - 0.022) / hf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)), banks) * (1.0 - sea_side);
+    let landk = max(max(clamp((hd - 0.022) / hdf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)), banks) * (1.0 - sea_side);
     let wetk = mix(clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0), sea_side, ground.sea_shore);
-    let depth_w = clamp(-h, 0.0, 1.0);
+    let depth_w = clamp(-hd, 0.0, 1.0);
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
         mix(paint.seabed_sand.rgb, paint.seabed_shelf.rgb, depth_w / 0.12),
@@ -1976,7 +2015,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let gone = smoothstep(TREES_GO_FROM, TREES_GONE, distance(in.world_position.xyz, view.world_position) * per_cell);
     if (wetk < 1.0) {
         // dry sand, darker where the sea has just been; shingle and rock on a steep shore
-        var top = mix(paint.beach_wet.rgb, paint.beach.rgb, smoothstep(0.0, 0.012, h));
+        // (on the new land wet only so far in from the sea's drawn shore, some 10 m, however low the
+        // ground: the land under the tide on the shore's land side is a beach, and painted all wet it
+        // read as water, a lone rock's dry top alone as land, a diamond; Lexi 120)
+        let dry_sand = max(smoothstep(0.0, 0.012, hd), smoothstep(0.004, 0.02, s) * ground.sea_shore);
+        var top = mix(paint.beach_wet.rgb, paint.beach.rgb, dry_sand);
         top = mix(top, paint.shingle.rgb, smoothstep(0.5, 1.2, slope) * (1.0 - ground.soft_shore));
         // a marsh's shore is mud, not sand (and where there is no marsh, which is most of the
         // island, its noise is not worked out: Lexi 111)
@@ -2083,16 +2126,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let shore = (1.0 - smoothstep(0.7, 1.7, off_shore)) * far;
     col = mix(col, paint.shore_far.rgb, 0.6 * shore);
     // Where the sea's smooth shore lies over ground the mesh has above the tide, the sea's sheet is
-    // under the ground there, and the ground paints the water: the shallows over sand as the sea
-    // draws them, with the sea's foam at the edge and its froth (sea.wesl).
+    // under the ground there, and the ground paints the water: as the sea draws it over its bed,
+    // as deep as the ground as drawn smoothed lies there (so the water it paints and the sea's own
+    // are one colour across: a rock's corners of mesh over the tide showed as pale triangles,
+    // Lexi 120), with the sea's foam at the edge and its froth (sea.wesl), lit as the level sea is.
     let painted = sea_side * clamp(h / hf + 0.5, 0.0, 1.0);
     if (painted > 0.0) {
         // (the game's clock, or the moment the water is held at: `--time`)
-    let t = select(globals.time, surface.clock, surface.clock >= 0.0);
-        var water = mix(paint.seabed_sand.rgb, sea_paint.shallows.rgb, 0.5);
+        let t = select(globals.time, surface.clock, surface.clock >= 0.0);
+        let d = max(-hd, 0.0);
+        let bed = select(
+            mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((d - 0.12) / 0.6, 1.0)),
+            mix(paint.seabed_sand.rgb, paint.seabed_shelf.rgb, d / 0.12),
+            d < 0.12,
+        );
+        var over = mix(sea_paint.shallows.rgb, sea_paint.shelf.rgb, smoothstep(0.0, 0.07, d));
+        over = mix(over, sea_paint.deep.rgb, smoothstep(0.05, 0.5, d));
+        var water = mix(bed, over, mix(surface.opacity_shallows, surface.opacity_deep, smoothstep(0.0, 0.3, d)));
         let white = max(edge_foam(p, max(-s, 0.0), foot, t), froth_at(p, foot, t) * surface.froth_white);
         water = mix(water, sea_paint.foam.rgb, clamp(white, 0.0, 1.0));
         col = mix(col, water, painted);
+        pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), painted));
     }
     // a map overlay, when one is chosen; without one nothing here runs
     if (ground.overlay > 0.0) {
