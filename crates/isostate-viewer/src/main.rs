@@ -282,8 +282,11 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
                        wander and coal (times as much, 1) and the rest; then ore, stone, clay
                        and woods (times as rich, 1), people (in 1750: 135000, or 5000 at
                        landfall) and towns (the first towns of the settled island, 6). Each has
-                       a range (docs/rules/land.md, \"The island's settings\"). A saved game says
-                       its island's settings itself
+                       a range (docs/rules/land.md, \"The island's settings\"). lat and lon
+                       (degrees north and east, both or neither) put the region's middle on the
+                       planet, moved onto land where it would fall in the sea; left out, the
+                       game puts it where the most climates meet. A saved game says its
+                       island's settings itself
   --load FILE          go on with this saved game
   --save FILE          keep the game in FILE instead of the island's autosave
   --keep               keep the game in the island's autosave (a sandbox in its session) though

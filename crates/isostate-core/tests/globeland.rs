@@ -76,7 +76,7 @@ fn off_the_switch_is_nothing() {
     assert!(Island::parse("radius=500").unwrap().set(&mut params::test_island()).is_err());
     // every knob reachable by name, at its default the planet's settings as they come
     for k in isostate_globe::KNOBS.iter() {
-        let g = GlobeParams { enabled: true, knobs: [(k.key.to_string(), k.default)].into_iter().collect() };
+        let g = GlobeParams { enabled: true, knobs: [(k.key.to_string(), k.default)].into_iter().collect(), ..GlobeParams::default() };
         assert_eq!(g.settings().unwrap(), Settings::default(), "the knob {} at its default", k.key);
     }
 }
@@ -439,4 +439,101 @@ fn the_planets_kept_are_the_newest_few() {
     left.sort();
     assert_eq!(left, ["notes.txt", "planet-2-0000.bin", "planet-3-0000.bin", "planet-4-0000.bin", "planet-5-0000.bin"]);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The region put where the player asks (0.3.1; `GlobeParams::lat` and `lon`,
+/// `globeland::chosen`), on the small planet of island 2. Asked for nowhere,
+/// it is the area the game has always chosen, to the bit, kept in the file
+/// it always was; asked for at that area's own middle, it is the same area.
+/// Asked for elsewhere, it lies there; asked for in open sea it is moved to
+/// a place that is half land with some sea; asked for at a pole it is kept
+/// off it. A game on a moved region is saved with its place and played again
+/// on it. Played under the game's rules with six families, the globe's knobs
+/// as they come.
+#[test]
+fn the_region_is_put_where_asked_kept_on_land_and_saved() {
+    let seed = 2;
+    let P = on_small_globe(seed, false);
+    let s = globeland::small_planet();
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    // as the game comes: the search's own area, and its file's name as it was
+    let best = isostate_globe::flat::played(&p, &w).unwrap().0;
+    assert_eq!(globeland::chosen(&p, &w, None), Some(best));
+    assert!(P.land.globe.at().is_none() && !serde_json::to_string(&P).unwrap().contains("\"lat\""));
+    let own = globeland::cache_path(seed, &P.land.globe).unwrap();
+    let own_name = own.file_stem().unwrap().to_string_lossy().to_string();
+    assert_eq!(own_name.matches('-').count(), 2, "{own_name}");
+    // its own middle asked for: the same area, laid flat the same to the bit
+    let share = |a: &isostate_globe::area::Area| {
+        let pts = a.lattice(8.0);
+        pts.iter()
+            .filter(|&&(_, _, q)| {
+                let c = w.grid.cell_of(q);
+                w.height_m[c] + w.ice(c) > 0.0
+            })
+            .count() as f64
+            / pts.len() as f64
+    };
+    let fits = |a: &isostate_globe::area::Area| (globeland::REGION_LAND..=1.0 - globeland::REGION_SEA).contains(&share(a));
+    assert!(fits(&best), "planet {seed}'s own area is {:.3} land", share(&best));
+    let mid = (best.lat.to_degrees(), best.lon.to_degrees());
+    // (to the last bit or so: degrees and radians do not turn into each other exactly)
+    let again = globeland::chosen(&p, &w, Some(mid)).unwrap();
+    assert!((again.lat - best.lat).abs() < 1e-12 && (again.lon - best.lon).abs() < 1e-12, "{again:?} against {best:?}");
+    // elsewhere: every place asked for that will do is taken as asked, and the rest moved
+    let lim = globeland::lat_limit(350.0);
+    let places: Vec<(f64, f64)> = [-40.0, -20.0, 0.0, 20.0, 40.0].iter().flat_map(|&la| (0..12).map(move |k| (la, -180.0 + 30.0 * k as f64))).collect();
+    let (mut taken, mut moved) = (0, 0);
+    for &(la, lo) in &places {
+        let a = globeland::chosen(&p, &w, Some((la, lo))).unwrap();
+        assert!(fits(&a), "{la}, {lo}: {:.3} land", share(&a));
+        let asked = isostate_globe::area::Area { lat: la.to_radians(), lon: lo.to_radians(), ..best };
+        if a == asked {
+            taken += 1;
+        } else {
+            assert!(!fits(&asked), "{la}, {lo} would do and was moved");
+            moved += 1;
+        }
+    }
+    eprintln!("of {} places asked for on planet {seed}: {taken} taken as asked, {moved} moved onto land", places.len());
+    assert!(taken > 0 && moved > 0, "{taken} taken, {moved} moved");
+    // the pole: kept off it
+    let polar = globeland::chosen(&p, &w, Some((90.0, 0.0))).unwrap();
+    assert!(polar.lat.to_degrees() <= lim + 1e-9);
+    // a game there: the place said, kept beside the planet's own file, saved and played again on it
+    let (la, lo) = (20.0, -30.0);
+    let island = Island::parse(&format!("lat={la},lon={lo}")).unwrap();
+    let mut Q = P.clone();
+    let read = island.set(&mut Q).unwrap();
+    assert_eq!((Q.land.globe.lat, Q.land.globe.lon), (Some(la), Some(lo)));
+    assert_eq!(read.words(), "lat=20,lon=-30");
+    assert_eq!(Island::parse(&read.words()).unwrap(), read);
+    let there = globeland::cache_path(seed, &Q.land.globe).unwrap();
+    assert!(there.file_stem().unwrap().to_string_lossy().starts_with(&format!("{own_name}-")) && there != own);
+    let a = globeland::make_at(seed, &s, Q.land.globe.at()).unwrap();
+    let c = globeland::chosen(&p, &w, Some((la, lo))).unwrap();
+    assert!((a.lat_deg - c.lat.to_degrees()).abs() < 1e-9 && (a.lon_deg - c.lon.to_degrees()).abs() < 1e-9);
+    // (the outline drawn before the region is made is the one it has once made)
+    let drawn = globeland::outline_at(a.lat_deg, a.lon_deg, a.radius_km);
+    assert!(drawn.iter().zip(&a.outline).all(|(x, y)| (x.0 - y.0).abs() < 2e-3 && (x.1 - y.1).abs() < 2e-3), "{:?} against {:?}", &drawn[..3], &a.outline[..3]);
+    globeland::keep(seed, &Q.land.globe, &a).unwrap();
+    assert!(globeland::planet_seen(seed, &Q.land.globe));
+    let mut g = save::Game::begin_with(Rules::Game, seed, 6, 0, 2050, false, save::Switches::default(), &island).unwrap();
+    assert_eq!(g.island(), read);
+    g.year().unwrap();
+    let text = g.save(0).to_text();
+    let said = text.find("\"island\"").map(|i| &text[i..(i + 80).min(text.len())]).unwrap_or("");
+    assert!(said.contains("\"lat\"") && said.contains("\"lon\""), "the save does not say where the region lies: {said}");
+    let back = save::load(&save::Save::from_text(&text).unwrap(), |_| {}).unwrap();
+    assert!(!back.drifted && back.refused.is_empty());
+    assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
+    assert_ne!(back.game.sim.st.world.terrain, landcells::generate_land(seed, P.W, P.H, P.n_towns, &P.land).terrain, "the moved region is the default's land");
+    // half a place, or one off the planet, is refused in words
+    assert!(Island::parse("lat=20").unwrap().set(&mut P.clone()).unwrap_err().contains("lat and lon together"));
+    assert!(Island::parse("lat=95,lon=0").unwrap().set(&mut P.clone()).unwrap_err().contains("-90 to 90"));
+    let mut R = P.clone();
+    R.land.globe.lon = Some(10.0);
+    assert!(R.check().unwrap_err().contains("lat and lon together"));
+    assert!(Island::parse("lat=20,lon=10").unwrap().set(&mut params::test_island()).is_err());
 }

@@ -139,7 +139,18 @@ pub struct Island {
     /// The globe's knobs turned, by key, each its value.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub knobs: BTreeMap<String, f64>,
+    /// Where the region lies on the planet, its middle's latitude and
+    /// longitude in degrees north and east (`lat=30,lon=-45`), both or
+    /// neither; neither, where the game puts it (`GlobeParams::lat`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lat: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lon: Option<f64>,
 }
+
+/// The names the region's place is given by, on the planet: its middle's
+/// latitude and longitude, degrees north and east.
+pub const PLACE: [&str; 2] = ["lat", "lon"];
 
 /// The setting by its name.
 pub fn setting(name: &str) -> Option<(usize, &'static Setting)> {
@@ -246,10 +257,18 @@ impl Island {
             if name == "globe" {
                 return Err(format!("--island: globe is not a setting: {ONE_LAND}"));
             }
-            if setting(name).is_none() && isostate_globe::knobs::knob(name).is_none() {
-                return Err(format!("--island: there is no setting called {name:?}; the settings are the globe's knobs {}, and {}", crate::globeland::knob_names(), names()));
+            if setting(name).is_none() && isostate_globe::knobs::knob(name).is_none() && !PLACE.contains(&name) {
+                return Err(format!("--island: there is no setting called {name:?}; the settings are the globe's knobs {}, the region's place lat and lon, and {}", crate::globeland::knob_names(), names()));
             }
             let v: f64 = value.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("--island {name}={value}: {value} is not a number"))?;
+            // where the region lies: its middle's latitude and longitude, degrees
+            if PLACE.contains(&name) {
+                let slot = if name == "lat" { &mut out.lat } else { &mut out.lon };
+                if slot.replace(v).is_some() {
+                    return Err(format!("--island: {name} is given twice"));
+                }
+                continue;
+            }
             // a name the globe's knobs and the island's settings share (`rain`, `wander`, `coal`) is the knob
             if isostate_globe::knobs::knob(name).is_some() {
                 if out.knobs.insert(name.to_string(), v).is_some() {
@@ -279,6 +298,12 @@ impl Island {
         for (k, &v) in &over.knobs {
             self.knobs.insert(k.clone(), v);
         }
+        if over.lat.is_some() {
+            self.lat = over.lat;
+        }
+        if over.lon.is_some() {
+            self.lon = over.lon;
+        }
         self
     }
 
@@ -289,6 +314,7 @@ impl Island {
     pub fn words(&self) -> String {
         let mut out: Vec<String> = Vec::new();
         out.extend(isostate_globe::KNOBS.iter().filter_map(|k| self.knobs.get(k.key).map(|v| format!("{}={v}", k.key))));
+        out.extend([("lat", self.lat), ("lon", self.lon)].into_iter().filter_map(|(n, v)| v.map(|v| format!("{n}={v}"))));
         out.extend((0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))));
         out.join(",")
     }
@@ -303,6 +329,7 @@ impl Island {
         let mut out = Island::default();
         if P.land.enabled && P.land.globe.enabled {
             out.knobs = P.land.globe.knobs.clone();
+            (out.lat, out.lon) = (P.land.globe.lat, P.land.globe.lon);
         } else if P.land.enabled {
             // the tests' frozen island (the tests' old island says nothing: a save's `land` line says it)
             out.globe = Some(false);
@@ -375,6 +402,12 @@ impl Island {
                 return Err(format!("the globe's {key}: {v} is outside its range, {} to {} {}", k.low, k.high, k.unit));
             }
         }
+        if this.lat.is_some() || this.lon.is_some() {
+            if !globe {
+                return Err("the region's lat and lon: a place on the globe's planet, and this land is the tests' island".to_string());
+            }
+            crate::globeland::check_at(this.lat.or(P.land.globe.lat), this.lon.or(P.land.globe.lon))?;
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = this.get(i) else { continue };
             let (least, most) = range_of(i, landfall);
@@ -419,6 +452,12 @@ impl Island {
             } else {
                 P.land.globe.knobs.insert(key.clone(), v);
             }
+        }
+        if this.lat.is_some() {
+            P.land.globe.lat = this.lat;
+        }
+        if this.lon.is_some() {
+            P.land.globe.lon = this.lon;
         }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = this.get(i) else { continue };

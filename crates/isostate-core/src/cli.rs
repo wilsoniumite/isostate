@@ -96,7 +96,8 @@ const USAGE: &str = "usage: isostate-core run --out DIR [--seed N] [--rules game
                          [--start settled|landfall] [--island NAME=VALUE[,NAME=VALUE...]] [--lite] [--families N]
                          [--params FILE.toml|FILE.json] [--content content.toml] [--quiet]
                          (the island's settings: the globe's knobs, radius, land, rain, wander, coal and the rest,
-                         and ore, stone, clay, woods, people, towns; docs/rules/land.md, \"The island's settings\")
+                         and ore, stone, clay, woods, people, towns; lat and lon, degrees, put the region's middle
+                         on the planet; docs/rules/land.md, \"The island's settings\")
                          [--edits FILE.json]   (a list of edits by hand, [{\"before\": [1800, 1], \"edit\": {\"what\": \"rule\", ...}}])";
 
 /// A run with a list of edits by hand (`edits::run_with`), written as any run

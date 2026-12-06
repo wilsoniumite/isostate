@@ -2,6 +2,14 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
+## 0.3.1
+
+**Make planet.** A planet is made when you press Make planet, under the map, not when a setting turns. Begin makes it first if it is not made. Planet 7 and the planets you have made need no press. In the game: the start page, Planet settings.
+
+**Move the region.** Click or drag on the whole planet, at the map's right, to put the region there. A place mostly in the sea moves to the nearest coast. Once a planet is made, moving the region takes a moment. Reset puts the region back where the game puts it.
+
+**The planet's views.** The whole planet can be drawn by height, by climate or by coal. The chips are under the map.
+
 ## 0.3.0
 
 **A region of a planet.** A game is now played on a region of a small planet, 168 km by 240 km. The planet has plates, a climate, rock, rivers and ice of its own. The same number makes the same planet every time.
