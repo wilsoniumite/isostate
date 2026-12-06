@@ -312,9 +312,12 @@ pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
     let mut out = core.clone();
     // the bends drawn shallower than the core grew them, as many of them and where they were
     // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
-    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
-    for rv in out.iter_mut() {
-        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
+    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it.
+    // The rivers as the planet ran them have no meanders of the core's to damp: drawn as they are
+    if !l.true_rivers {
+        for rv in out.iter_mut() {
+            damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
+        }
     }
     // and where a way between two neighbouring cells would now cross a river a different number of
     // times than the simulation's line does, the line is the core's there: a road is drawn crossing

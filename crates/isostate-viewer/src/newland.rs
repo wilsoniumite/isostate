@@ -158,6 +158,9 @@ pub struct NewLand {
     pub lake_cell: Vec<bool>,
     pub shore: Vec<bool>,
     pub estuary: Vec<bool>,
+    /// the rivers as the planet ran them (`island::Island::true_rivers`): the core laid no
+    /// meanders on them, and the drawing does not damp their bends (`ground::rivers`)
+    pub true_rivers: bool,
     /// where each cell's roads meet (`NewLand::middles`), worked out the first time it is asked for
     pub middles: std::sync::OnceLock<Vec<(f32, f32)>>,
 }
@@ -280,6 +283,7 @@ impl NewLand {
             lake_cell: lf.lake.clone(),
             shore: lf.shore.clone(),
             estuary: lf.estuary.clone(),
+            true_rivers: false,
             middles: Default::default(),
         }
     }
