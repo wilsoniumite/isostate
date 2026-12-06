@@ -418,6 +418,31 @@ Left out, and why:
   a globe: "Stage 5c2" below. Since 0.3.0 a save of layout 3 or before that
   does not say a globe is read and not played: "One land").
 
+### Where the region lies (0.3.1)
+
+Added on 6 December 2026, from the designer's words after 0.3.0: "I should
+be able to move the starting location around on a planet ofc". Until then
+the region was always the area that crosses the most climates
+(`flat::played`, the search `area::best`), and nothing could move it.
+
+`lat=30,lon=-45` among the island's settings (or `--set land.globe.lat=30
+--set land.globe.lon=-45`, the two fields of `GlobeParams` they set, each
+written only when given) puts the region's middle there, degrees north and
+east, both or neither; the start page sets them by a click on the whole
+planet. Neither, the region is where it always was, to the bit, and kept in
+the file it always was, so no golden hash and no kept or carried planet
+moves. Where the region asked for is less than half land, or has less than
+2 per cent sea (landfall comes ashore at a harbour, and trade with the world
+goes by sea), it is moved to the nearest middle on the search's own lattice
+that is both (`globeland::chosen`; shares read at points 8 km apart), and
+its latitude is kept a degree off where its frame would reach the pole. A
+moved region is kept beside its planet's own file
+(`planet-7-79859c5e4c2f17e8-KEY.bin`), and a save says where it lies among
+its island's settings and plays it again there. On the small planet of the
+core's tests (island 2), of 60 places asked for on a lattice 20 degrees by
+30, 20 were taken as asked and 40 moved onto land
+(`tests/globeland.rs`, `the_region_is_put_where_asked_kept_on_land_and_saved`).
+
 ### The land alone, and its sketch
 
 (The sketch left the tree with 0.3.0: `landcells::sketch_land`,
