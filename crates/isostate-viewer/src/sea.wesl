@@ -266,14 +266,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // near it, the ground under the water as drawn smoothed alike every way round (`Shore::rise`),
     // as the ground paints its bed there (terrain.wesl), not the mesh's own triangles: a rock's
     // shallows were a square (Lexi 120)
-    let near = sea.shore * (1.0 - smoothstep(0.3, 0.48, abs(s)));
+    let by_rise = sea.shore * (1.0 - smoothstep(0.3, 0.48, abs(s)));
     // (from the water's own level: nought for the sea, a lake's for a lake)
     // The water far off (Lexi 100: "Give water its own LOD, when zoomed out it has similar weird
     // flickering and pixelation like the forests did"): `far` rises as a pixel comes to cover more
     // of the map than the froth's blobs and the shelf's steps can be drawn in. The depth is then
     // the average of five spots across the pixel, not one, so the colours do not crawl.
     let far = smoothstep(0.009, 0.025, foot);
-    let here = max(in.world_position.y - mix(ground_at(p), st.z, near), 0.0);
+    let here = max(in.world_position.y - mix(ground_at(p), st.z, by_rise), 0.0);
     var depth = here;
     if (far > 0.0 && sea.own_depth == 0.0) {
         let o = 0.35 * foot;

@@ -112,8 +112,8 @@ impl Shore {
         (s - 2.0 * off).clamp(-SPAN, SPAN)
     }
 
-    /// The texture the shaders read it from: one byte a spot, nought for `SPAN` or more out in
-    /// the sea, 255 for as far in on land, the shore at 127.5.
+    /// The distance as one byte a spot, nought for `SPAN` or more out in the sea, 255 for as far in
+    /// on land, the shore at 127.5: for the tests (the shaders read `texels`).
     #[cfg(test)]
     pub fn bytes(&self) -> Vec<u8> {
         self.sd.iter().map(|&d| (((d / SPAN).clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0).round() as u8).collect()
