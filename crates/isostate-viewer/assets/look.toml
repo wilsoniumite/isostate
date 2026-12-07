@@ -184,92 +184,69 @@ saltmarsh_winter = "#9c9677"
 saltmarsh_bloom = "#a58fb8"
 mud = "#7b705b"
 
-[biome_ground]
-# The ground of the showcase's land of biomes (terrain.wesl `biome_ground`):
-# each biome's district is painted from the months of a real place's climate
-# (living.toml). Each biome has two colours: its ground where the month is
-# warm and wet enough for things to grow (rain over twice the mean
-# temperature, and warmer than a few degrees), and `_rest` where it is not,
-# dry or cold; the ground goes from one to the other as the months do, and
-# snow lies where the month is below freezing and wet enough. The ice's
-# colours are under its snow.
-rainforest = "#3b6f33"
-rainforest_rest = "#59703a"
-savanna = "#8fa34c"
-savanna_rest = "#c8ac70"
-hot_desert = "#cdb27c"
-hot_desert_rest = "#e0c38c"
-cold_desert = "#b8a984"
-cold_desert_rest = "#c7b28d"
-steppe = "#9aa65a"
-steppe_rest = "#c4b17a"
-mediterranean = "#7d9a4e"
-mediterranean_rest = "#bba56a"
-temperate = "#6f9a46"
-temperate_rest = "#8b8a5c"
-boreal = "#55703d"
-boreal_rest = "#706b4c"
+[ground_cover]
+# What covers the ground where the showcase works it out from the land's
+# conditions (living.rs `Cover`, `Catalogue::covering`; terrain.wesl
+# `conditions_ground`): the land of biomes, and the real places' lands. A
+# spot's ground is a share of each of these, from its months, its kind of
+# ground, its rock and the plants that stand there, and never from what biome
+# or what place it is (Lexi, 7 December 2026: "conditions -> ground rather
+# than conditions -> biome -> ground"), so a new place needs no colours here.
+# Each has its colour as it grows and `_rest` as it rests: for the grass, a
+# month too cold or too dry to grow in.
+#
+# the grass of a land wet the year round, dull in the cold
+meadow = "#6f9a46"
+meadow_rest = "#8b8a5c"
+# the grass of a land with a dry season: green in the rains, straw
+dry_grass = "#8fa34c"
+dry_grass_rest = "#c6ad6e"
+# the cold's sedge and grass, the tundra's and the fell's
 tundra = "#8a8f57"
 tundra_rest = "#8c7d5f"
+# a broadleaf wood's floor: dog's mercury, ramsons and fern while the trees
+# are in leaf, under their brown leaves the rest of the year
+woodland = "#5e7a3a"
+woodland_rest = "#7a5f3e"
+# an evergreen broadleaf forest's dark floor
+forest = "#3b6f33"
+forest_rest = "#59703a"
+# a conifer wood's floor: moss and bilberry, and its needles
+moss = "#4e6a38"
+moss_rest = "#6a5b40"
+# the pale lichen, heather and crowberry of poor dry ground in the cold
+heath = "#8a9066"
+heath_rest = "#88795a"
+# a cold land's mire, its sedge and sphagnum orange out of the summer
+mire = "#9a9658"
+mire_rest = "#a06f45"
+# a warmer land's fen: reeds, sedge and wet grass
+fen = "#6f8a45"
+fen_rest = "#8d7f55"
+# the hollows' ferns and dark moss
+damp = "#34522c"
+damp_rest = "#4a4a30"
+# bare earth: of a cold dry land, a hot dry one, a temperate one, and a hot
+# wet one, which the weather has worked red
+earth_grey = "#c7b28d"
+earth_pale = "#e0c38c"
+earth_brown = "#8b7355"
+earth_red = "#a0704a"
+# the ice of a land that never thaws (its snow lies over it)
 ice = "#eef3f7"
 ice_rest = "#cfe0ea"
-# A real place's land of the boreal forest (the showcase's Örnsköldsvik:
-# showcase/wilds.rs) is painted by its kinds of ground (sites.rs), each with
-# its green and its resting colour as above: the bare granite of the crests,
-# the pale lichen and heather of the dry pine heaths, the moss and bilberry
-# under the spruce on fresh ground, the ferns and dark moss of the moist
-# hollows, the mire's sedge and sphagnum (orange-brown out of the summer), and
-# the shore's meadow.
-boreal_rock = "#7e7b73"
-boreal_rock_rest = "#78746c"
-boreal_dry = "#8a9066"
-boreal_dry_rest = "#88795a"
-boreal_fresh = "#4e6a38"
-boreal_fresh_rest = "#6a5b40"
-boreal_moist = "#3e6233"
-boreal_moist_rest = "#5a5839"
-boreal_mire = "#9a9658"
-boreal_mire_rest = "#a06f45"
-boreal_shore = "#7b9450"
-boreal_shore_rest = "#8f8a62"
-# A real place's land of the broadleaf woods (the showcase's Coalbrookdale)
-# is painted by the same kinds of ground, the wet one fen and carr: the thin
-# grey turf of its crests and edges over the stone, the short turf of the dry
-# banks, the woods' floor of fresh and moist ground (dog's mercury, ramsons
-# and fern in the green months, brown with the fallen leaves the rest: the
-# green comes in about 5 to 10 °C, as the trees leaf), and the meadow by the
-# river. In spring, as the months warm through 8 to 13 °C, the bluebells lie
-# in drifts on the woods' floor.
-broadleaf_rock = "#939c77"
-broadleaf_rock_rest = "#a49c86"
-broadleaf_dry = "#8fa05a"
-broadleaf_dry_rest = "#98996c"
-broadleaf_fresh = "#5e7a3a"
-broadleaf_fresh_rest = "#7a5f3e"
-broadleaf_moist = "#4f7a3c"
-broadleaf_moist_rest = "#6a6040"
-broadleaf_wet = "#6f8a45"
-broadleaf_wet_rest = "#8d7f55"
-broadleaf_shore = "#7d8a5c"
-broadleaf_shore_rest = "#857a62"
+
+[ground_cover.rocks]
+# Each rock of the catalogue of living things (living.toml `[[rock]]`), as
+# its bare face shows on a crest or a crag: "stone" is any other.
+stone = "#8f8778"
+granite = "#7e7b73"
+limestone = "#a49c86"
+quartzite = "#958772"
+
+[ground_cover.flowers]
+# Each flower that carpets the ground in its season (living.toml `[[flower]]`).
 bluebells = "#6f62cf"
-# And of a tropical highland (the showcase's Ouro Preto): the grey quartzite
-# of its ridges, the campo of the dry slopes (green in the rains, straw in the
-# dry season), the Atlantic forest's floor in its valleys, which dulls as the
-# dry season sheds its leaves, the high wet grassland, and the red earth of
-# its banks.
-highland_rock = "#867c6c"
-highland_rock_rest = "#958772"
-highland_dry = "#8a9a4a"
-highland_dry_rest = "#c2a865"
-highland_fresh = "#5d7a35"
-highland_fresh_rest = "#8a6f45"
-highland_moist = "#46702f"
-highland_moist_rest = "#5c6233"
-highland_wet = "#6d8f45"
-highland_wet_rest = "#9a9050"
-highland_shore = "#8c7a52"
-highland_shore_rest = "#a0704a"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).

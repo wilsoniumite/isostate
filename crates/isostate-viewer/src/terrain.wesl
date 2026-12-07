@@ -213,110 +213,43 @@ struct LandPaint {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<uniform> paint: LandPaint;
 
-// The showcase's land of biomes (showcase/biomes.rs, terrain.rs BiomeLand): a
-// grid of square districts, each with the twelve months of a real place's
-// climate and the biome it stands for; a side of nought where there is none.
-// And the real places' own lands, up to WILDS of them.
-struct BiomeLand {
-    // its first corner and its far one, in cells
-    area: vec4<f32>,
-    // its districts across and down, each one's side, and how many there are
-    grid: vec4<f32>,
-    // each real place's land (showcase/wilds.rs): the box round it, in cells;
-    // its district here, whose months are the place's (x), how far its ground
-    // is toned toward its own kinds of ground (y), 1 if there is one (z), and
-    // how they are painted (w: living.rs GroundLook, 0 boreal, 1 broadleaf, 2
-    // tropical highland, -1 its biome's colours); where its kinds of ground
-    // are in sites_tex, from 0 to 1, the first corner of its box and the far
-    // one; and the year its ground goes green and rests by where that is its
-    // dry season's (living.rs Place::ground_year: when its trees come out,
-    // turn, are at their dullest and are down), all nought otherwise
-    wild_area: array<vec4<f32>, 4>,
-    wild: array<vec4<f32>, 4>,
-    wild_atlas: array<vec4<f32>, 4>,
-    wild_year: array<vec4<f32>, 4>,
-    // each district's months: mean temperature, °C, and rain, mm (district d's
-    // month m at [d * 3 + m / 4][m % 4])
-    temperature: array<vec4<f32>, 48>,
-    rain: array<vec4<f32>, 48>,
-    // each district's biome, by its place in living.rs Biome::ALL
-    biome: array<vec4<f32>, 4>,
+// The ground worked out from the land's conditions (conditions.rs; Lexi, 7
+// December 2026: "conditions -> ground rather than conditions -> biome ->
+// ground"). Where the map has them, each cell's are numbers in a texture of
+// FIELD_LAYERS layers, each the map's size, laid FIELD_ACROSS to a row
+// (conditions.rs `image`):
+//   0      how far the ground is its own (nought where the cell has no
+//          conditions), and the temperatures its flower blooms between, °C
+//   1-3    the months' mean temperature, °C, four to a texel, January first
+//   4-6    their rain, mm
+//   7-9    how far each has the water to grow in, 0 to 1 (living.rs
+//          `Place::water_year`)
+//   10-15  each kind of ground's colour as it grows (rock, dry, fresh, moist,
+//          wet, shore), mixed from what covers it there (living.rs
+//          `Catalogue::covering`), and how much of it greens as the
+//          broadleaves leaf
+//   16-21  each one's colour at rest, and how far its flower carpets it
+//   22     the flower's colour
+// It names no biome and no place, and has room for as many as the map has
+// cells: a new place, or a climate that changes across the land, is new
+// numbers and not new code here.
+struct GroundField {
+    // the map's cells across and down where it has conditions, nought where it
+    // has none
+    size: vec4<f32>,
 }
 
-// How many real places' lands BiomeLand holds (terrain.rs WILDS).
-const WILDS: i32 = 4;
+@group(constants::MATERIAL_BIND_GROUP) @binding(113) var<uniform> ground_field: GroundField;
+@group(constants::MATERIAL_BIND_GROUP) @binding(114) var field_tex: texture_2d<f32>;
 
-@group(constants::MATERIAL_BIND_GROUP) @binding(113) var<uniform> biomes: BiomeLand;
+// How many of the field's layers are laid side by side in a row of its texture
+// (conditions.rs ACROSS).
+const FIELD_ACROSS: i32 = 6;
 
-// The land of biomes' ground colours, from the look file (look.rs
-// BiomeGround, in the same order): each biome's in a month to grow in, and at
-// rest.
-struct BiomeGround {
-    rainforest: vec4<f32>,
-    rainforest_rest: vec4<f32>,
-    savanna: vec4<f32>,
-    savanna_rest: vec4<f32>,
-    hot_desert: vec4<f32>,
-    hot_desert_rest: vec4<f32>,
-    cold_desert: vec4<f32>,
-    cold_desert_rest: vec4<f32>,
-    steppe: vec4<f32>,
-    steppe_rest: vec4<f32>,
-    mediterranean: vec4<f32>,
-    mediterranean_rest: vec4<f32>,
-    temperate: vec4<f32>,
-    temperate_rest: vec4<f32>,
-    boreal: vec4<f32>,
-    boreal_rest: vec4<f32>,
-    tundra: vec4<f32>,
-    tundra_rest: vec4<f32>,
-    ice: vec4<f32>,
-    ice_rest: vec4<f32>,
-    boreal_rock: vec4<f32>,
-    boreal_rock_rest: vec4<f32>,
-    boreal_dry: vec4<f32>,
-    boreal_dry_rest: vec4<f32>,
-    boreal_fresh: vec4<f32>,
-    boreal_fresh_rest: vec4<f32>,
-    boreal_moist: vec4<f32>,
-    boreal_moist_rest: vec4<f32>,
-    boreal_mire: vec4<f32>,
-    boreal_mire_rest: vec4<f32>,
-    boreal_shore: vec4<f32>,
-    boreal_shore_rest: vec4<f32>,
-    broadleaf_rock: vec4<f32>,
-    broadleaf_rock_rest: vec4<f32>,
-    broadleaf_dry: vec4<f32>,
-    broadleaf_dry_rest: vec4<f32>,
-    broadleaf_fresh: vec4<f32>,
-    broadleaf_fresh_rest: vec4<f32>,
-    broadleaf_moist: vec4<f32>,
-    broadleaf_moist_rest: vec4<f32>,
-    broadleaf_wet: vec4<f32>,
-    broadleaf_wet_rest: vec4<f32>,
-    broadleaf_shore: vec4<f32>,
-    broadleaf_shore_rest: vec4<f32>,
-    bluebells: vec4<f32>,
-    highland_rock: vec4<f32>,
-    highland_rock_rest: vec4<f32>,
-    highland_dry: vec4<f32>,
-    highland_dry_rest: vec4<f32>,
-    highland_fresh: vec4<f32>,
-    highland_fresh_rest: vec4<f32>,
-    highland_moist: vec4<f32>,
-    highland_moist_rest: vec4<f32>,
-    highland_wet: vec4<f32>,
-    highland_wet_rest: vec4<f32>,
-    highland_shore: vec4<f32>,
-    highland_shore_rest: vec4<f32>,
-}
-
-@group(constants::MATERIAL_BIND_GROUP) @binding(114) var<uniform> biome_paint: BiomeGround;
-
-// A real place's kinds of ground over the box of its land (`biomes.wild_area`;
-// sites.rs `SiteGrid`, eight texels to a cell, read between them): how dry
-// (fresh 0, dry a half, rock 1), how moist, how much the shore, and how many
-// degrees colder than the place's months.
+// The kinds of ground over the map where they are worked out (sites.rs
+// `SiteGrid`, eight texels to a cell, read between them): how dry (fresh 0,
+// dry a half, rock 1), how moist, how much the shore, and how many degrees
+// colder than its place's months.
 @group(constants::MATERIAL_BIND_GROUP) @binding(115) var sites_tex: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(116) var sites_sampler: sampler;
 
@@ -1483,260 +1416,134 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     return mix(fen, sm, sp.salt);
 }
 
-// The district of the land of biomes a spot is in, or -1 (showcase/biomes.rs
-// Biomes::at): square districts, meeting along straight lines. The land's
-// shore, the half cell round it, is the district's beside it, so that no
-// ground of the island's own shows between the districts and the sea.
-fn biome_district(p: vec2<f32>) -> i32 {
-    if (biomes.grid.z <= 0.0 || p.x < biomes.area.x - 0.5 || p.y < biomes.area.y - 0.5 || p.x >= biomes.area.z + 0.5 || p.y >= biomes.area.w + 0.5) {
-        return -1;
+// The cell of the field a spot is in, or -1 across where the map has no
+// conditions (conditions.rs).
+fn field_cell(p: vec2<f32>) -> vec2<i32> {
+    if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
+        return vec2<i32>(-1, -1);
     }
-    let c = clamp(floor((p - biomes.area.xy) / biomes.grid.z), vec2<f32>(0.0), biomes.grid.xy - 1.0);
-    let d = c.y * biomes.grid.x + c.x;
-    if (d >= biomes.grid.w) {
-        return -1;
-    }
-    return i32(d);
+    return vec2<i32>(floor(p));
 }
 
-// A month of a district's place: its mean temperature, or its rain.
-fn biome_month(d: i32, m: i32, rain: bool) -> f32 {
-    let k = d * 3 + m / 4;
-    let v = select(biomes.temperature[k], biomes.rain[k], rain);
-    return v[m % 4];
+// A layer of the field at a cell.
+fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
+    let n = vec2<i32>(ground_field.size.xy);
+    return textureLoad(field_tex, c + vec2<i32>(l % FIELD_ACROSS, l / FIELD_ACROSS) * n, 0);
 }
 
-struct BiomePair {
-    lush: vec3<f32>,
-    rest: vec3<f32>,
+// A kind of ground of a cell (0 rock, 1 dry, 2 fresh, 3 moist, 4 wet, 5
+// shore), between its colour at rest and its green: by how green the open
+// ground is, and as far as it is a woods' floor by how green that is; and how
+// far its flower carpets it (a).
+fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> {
+    let green = field_layer(c, 10 + k);
+    let rest = field_layer(c, 16 + k);
+    return vec4<f32>(mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a)), rest.a);
 }
 
-fn biome_pair(b: u32) -> BiomePair {
-    switch b {
-        case 0u: { return BiomePair(biome_paint.rainforest.rgb, biome_paint.rainforest_rest.rgb); }
-        case 1u: { return BiomePair(biome_paint.savanna.rgb, biome_paint.savanna_rest.rgb); }
-        case 2u: { return BiomePair(biome_paint.hot_desert.rgb, biome_paint.hot_desert_rest.rgb); }
-        case 3u: { return BiomePair(biome_paint.cold_desert.rgb, biome_paint.cold_desert_rest.rgb); }
-        case 4u: { return BiomePair(biome_paint.steppe.rgb, biome_paint.steppe_rest.rgb); }
-        case 5u: { return BiomePair(biome_paint.mediterranean.rgb, biome_paint.mediterranean_rest.rgb); }
-        case 6u: { return BiomePair(biome_paint.temperate.rgb, biome_paint.temperate_rest.rgb); }
-        case 7u: { return BiomePair(biome_paint.boreal.rgb, biome_paint.boreal_rest.rgb); }
-        case 8u: { return BiomePair(biome_paint.tundra.rgb, biome_paint.tundra_rest.rgb); }
-        default: { return BiomePair(biome_paint.ice.rgb, biome_paint.ice_rest.rgb); }
-    }
-}
-
-// The ground of a district of the land of biomes, by the month of its place's
-// climate that the season is at (midwinter, the season's nought, is the 21st
-// of December): the biome's green where the month is warm and wet enough to
-// grow in (its rain over twice its mean temperature, Gaussen's line between a
-// dry month and a wet one, and warmer than a few degrees), its resting colour
-// where it is too dry or too cold, in patches where the season comes a little
-// sooner or later; and snow where the month is below freezing, as deep as what
-// has fallen since the last month above it (a dry cold place lies bare, as
-// Kashgar does; a cold one keeps all its winter's snow, as Yakutsk does).
-fn biome_ground(d: i32, sp: Spot) -> vec3<f32> {
-    let look = biome_look(d, sp);
-    return mix(look.rgb, paint.snow.rgb, look.a);
-}
-
-// A district's ground in the month the season is at, before its snow (rgb),
-// and how much snow covers it (a): biome_ground's, in two parts, so that a
-// real place's land can lay its own snow over the ground it has.
-fn biome_look(d: i32, sp: Spot) -> vec4<f32> {
-    let b = u32(round(biomes.biome[d / 4][d % 4]));
-    let state = biome_state(d, sp, 0.0);
-    let pair = biome_pair(b);
+// The ground of a cell with conditions, from them alone (conditions.rs): each
+// kind of ground where it lies (sites.rs), between its colour at rest and its
+// green by the month as cold as the spot is, over a little of the ground of its
+// own class (`lc`: a real place's land keeps some of the woods' floor's glades
+// and rides), and under the snow where the month is below freezing at that
+// height: the crests and the hollows white first and longest, the bare rock
+// blown clear.
+//
+// A month is one to grow in as far as it has the water to grow in (by its own
+// rain against its warmth where the winter is cold, by the water the ground
+// holds where it is mild: living.rs `Place::water_year`, so Ouro Preto's campo
+// is straw from its dry winter until the rains have filled the ground, and not
+// greened by September's first showers) and is warm enough, in patches where
+// the season comes a little sooner or later. A woods' floor greens as the
+// broadleaves leaf, from about 5 to 10 °C, and lies under their brown leaves
+// the rest of the year however mild it is. The flower that lives there lies in
+// drifts as the months warm through its bloom (the bluebells of the Severn's
+// woods in April and May).
+//
+// The snow is as deep as has fallen since the last month above freezing, and
+// lies where the month is below it: so up the hills it comes sooner and stays
+// longer (a dry cold place lies bare, as Kashgar does; a cold one keeps all its
+// winter's snow, as Yakutsk does). In spring a deep winter's snow takes a while
+// to melt: it lies until the month is a few degrees above freezing (four, for
+// some 250 mm of water in it, as a Swedish coast's winter has), and the month
+// the thaw is in still counts the winter's snow before it.
+fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let p = sp.p;
-    let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
-    let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
-    var col = mix(pair.rest, pair.lush, clamp(state.x + 0.3 * n, 0.0, 1.0));
-    col *= 1.0 + 0.07 * n + 0.06 * fine * detail(9.0, sp.foot);
-    return vec4<f32>(col, state.y);
-}
-
-// Where a district's month is, at a spot `cold` degrees colder than its place's
-// months (higher up, or in a hollow): how much it is a month to grow in (x),
-// how much snow covers the ground (y), and the temperature (z). The snow is
-// as deep as has fallen since the last month above freezing, and lies where
-// the month is below it: so up the hills it comes sooner and stays longer.
-// In spring a deep winter's snow takes a while to melt: it lies until the
-// month is a few degrees above freezing (four, for some 250 mm of water in
-// it, as a Swedish coast's winter has), and the month the thaw is in still
-// counts the winter's snow before it.
-fn biome_state(d: i32, sp: Spot, cold: f32) -> vec3<f32> {
+    let head = field_layer(cell, 0);
+    let k = textureSampleLevel(sites_tex, sites_sampler, p / ground_field.size.xy, 0.0);
+    let cold = k.a;
+    var temp: array<f32, 12>;
+    var rain: array<f32, 12>;
+    var water: array<f32, 12>;
+    for (var q = 0; q < 3; q++) {
+        let t4 = field_layer(cell, 1 + q);
+        let r4 = field_layer(cell, 4 + q);
+        let w4 = field_layer(cell, 7 + q);
+        temp[q * 4] = t4.x;
+        temp[q * 4 + 1] = t4.y;
+        temp[q * 4 + 2] = t4.z;
+        temp[q * 4 + 3] = t4.w;
+        rain[q * 4] = r4.x;
+        rain[q * 4 + 1] = r4.y;
+        rain[q * 4 + 2] = r4.z;
+        rain[q * 4 + 3] = r4.w;
+        water[q * 4] = w4.x;
+        water[q * 4 + 1] = w4.y;
+        water[q * 4 + 2] = w4.z;
+        water[q * 4 + 3] = w4.w;
+    }
+    // the month the season is at, between the months' middles (midwinter, the
+    // season's nought, is the 21st of December)
     let mp = fract(sp.ph + 0.976) * 12.0 - 0.5;
     let f = floor(mp);
-    let t = mp - f;
+    let ft = mp - f;
     let a = (i32(f) + 12) % 12;
-    let c = (a + 1) % 12;
-    let temp = mix(biome_month(d, a, false), biome_month(d, c, false), t) - cold;
-    let rain = mix(biome_month(d, a, true), biome_month(d, c, true), t);
-    let grow = smoothstep(0.5, 1.2, rain / max(2.0 * temp, 1.0)) * smoothstep(-2.0, 8.0, temp);
-    let p = sp.p;
-    let thawing = biome_month(d, c, false) > biome_month(d, a, false);
-    var fallen = rain;
-    for (var k = 0; k < 12; k++) {
-        let m = (a - k + 12) % 12;
-        if (biome_month(d, m, false) - cold >= 0.0) {
-            if (k == 0 && thawing) {
+    let b = (a + 1) % 12;
+    let t = mix(temp[a], temp[b], ft) - cold;
+    let grow = mix(water[a], water[b], ft) * smoothstep(-2.0, 8.0, t);
+    let thawing = temp[b] > temp[a];
+    var fallen = mix(rain[a], rain[b], ft);
+    for (var q = 0; q < 12; q++) {
+        let m = (a - q + 12) % 12;
+        if (temp[m] - cold >= 0.0) {
+            if (q == 0 && thawing) {
                 continue;
             }
             break;
         }
-        fallen += biome_month(d, m, true);
+        fallen += rain[m];
     }
     let melt = select(0.0, clamp(0.25 * sqrt(fallen), 0.0, 4.0), thawing);
-    let snow = smoothstep(1.0 + melt, -3.0 + melt, temp) * smoothstep(4.0, 24.0, fallen);
-    let cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
-    return vec3<f32>(grow, cover, temp);
-}
-
-// Which real place's land a spot is on (showcase/wilds.rs), by its place in
-// biomes.wild, or -1.
-fn wild_at(p: vec2<f32>) -> i32 {
-    for (var i = 0; i < WILDS; i++) {
-        let box = biomes.wild_area[i];
-        if (biomes.wild[i].z > 0.0 && p.x >= box.x && p.y >= box.y && p.x < box.z && p.y < box.w) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-// A mean temperature of a district at a phase of the year, between its months
-// as biome_state reads them.
-fn month_temperature(d: i32, ph: f32) -> f32 {
-    let mp = fract(ph + 0.976) * 12.0 - 0.5;
-    let f = floor(mp);
-    let a = (i32(f) + 12) % 12;
-    return mix(biome_month(d, a, false), biome_month(d, (a + 1) % 12, false), mp - f);
-}
-
-// How green a real place's ground is at a phase of the year by its dry
-// season's year (BiomeLand::wild_year: out, turn, dullest and bare, past 1
-// for the year after its leaves come out): green a fortnight after its trees
-// come out, as the rains fill the ground, until they turn, and from then
-// resting by the time they are down, until they come out again. So its campo
-// is straw while its ipê is bare and in flower, and green with its forest.
-fn by_its_water(y: vec4<f32>, ph: f32) -> f32 {
-    var p = fract(ph);
-    if (p < y.x) {
-        p += 1.0;
-    }
-    return smoothstep(y.x, y.x + 0.04, p) * (1.0 - smoothstep(y.y, y.w, p));
-}
-
-// A real place's kinds of ground, each between its resting colour and its
-// green by `g`, as the place is painted (GroundLook: 0 boreal, 1 broadleaf,
-// 2 tropical highland).
-struct Kinds {
-    rock: vec3<f32>,
-    dry: vec3<f32>,
-    fresh: vec3<f32>,
-    moist: vec3<f32>,
-    wet: vec3<f32>,
-    shore: vec3<f32>,
-}
-
-fn kinds_of_ground(look: i32, g: f32) -> Kinds {
-    var k: Kinds;
-    if (look == 1) {
-        k.rock = mix(biome_paint.broadleaf_rock_rest.rgb, biome_paint.broadleaf_rock.rgb, g);
-        k.dry = mix(biome_paint.broadleaf_dry_rest.rgb, biome_paint.broadleaf_dry.rgb, g);
-        k.fresh = mix(biome_paint.broadleaf_fresh_rest.rgb, biome_paint.broadleaf_fresh.rgb, g);
-        k.moist = mix(biome_paint.broadleaf_moist_rest.rgb, biome_paint.broadleaf_moist.rgb, g);
-        k.wet = mix(biome_paint.broadleaf_wet_rest.rgb, biome_paint.broadleaf_wet.rgb, g);
-        k.shore = mix(biome_paint.broadleaf_shore_rest.rgb, biome_paint.broadleaf_shore.rgb, g);
-    } else if (look == 2) {
-        k.rock = mix(biome_paint.highland_rock_rest.rgb, biome_paint.highland_rock.rgb, g);
-        k.dry = mix(biome_paint.highland_dry_rest.rgb, biome_paint.highland_dry.rgb, g);
-        k.fresh = mix(biome_paint.highland_fresh_rest.rgb, biome_paint.highland_fresh.rgb, g);
-        k.moist = mix(biome_paint.highland_moist_rest.rgb, biome_paint.highland_moist.rgb, g);
-        k.wet = mix(biome_paint.highland_wet_rest.rgb, biome_paint.highland_wet.rgb, g);
-        k.shore = mix(biome_paint.highland_shore_rest.rgb, biome_paint.highland_shore.rgb, g);
-    } else {
-        k.rock = mix(biome_paint.boreal_rock_rest.rgb, biome_paint.boreal_rock.rgb, g);
-        k.dry = mix(biome_paint.boreal_dry_rest.rgb, biome_paint.boreal_dry.rgb, g);
-        k.fresh = mix(biome_paint.boreal_fresh_rest.rgb, biome_paint.boreal_fresh.rgb, g);
-        k.moist = mix(biome_paint.boreal_moist_rest.rgb, biome_paint.boreal_moist.rgb, g);
-        k.wet = mix(biome_paint.boreal_mire_rest.rgb, biome_paint.boreal_mire.rgb, g);
-        k.shore = mix(biome_paint.boreal_shore_rest.rgb, biome_paint.boreal_shore.rgb, g);
-    }
-    return k;
-}
-
-// A real place's land: each kind of ground its own (sites.rs), its green or
-// its resting colour by the month as cold as the spot is, over a little of
-// the ground of its own class (the woods' floor's glades and rides), and
-// under the place's snow where the month is below freezing at that height:
-// the crests and the hollows white first and longest, the bare rock blown
-// clear. On the High Coast, the bare granite of the crests, the pale lichen
-// and heather of the dry pine heaths, the moss and bilberry under the
-// spruce, the ferns of the hollows, the mire's sedge and sphagnum, orange in
-// autumn, and the shore's meadow. In a broadleaf wood (Coalbrookdale), the
-// floor is green while the trees are coming into leaf and in it, and under
-// their brown leaves the rest of the year however mild it is, with drifts
-// of bluebells as it warms in spring. On a tropical highland (Ouro Preto),
-// the campo on the ridges goes to straw in the dry season, and the forest
-// floor dulls, by the water in the ground as its trees go (by_its_water)
-// and not by a month's rain as it comes.
-fn place_ground(i: i32, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
-    let p = sp.p;
-    let w = biomes.wild[i];
-    let d = i32(w.x);
-    let look = i32(round(w.w));
-    let box = biomes.wild_area[i];
-    // its kinds of ground: its own part of the texture, read no nearer its
-    // edge than half a texel, so none of the next place's is read with it
-    let atlas = biomes.wild_atlas[i];
-    let half = 0.5 / vec2<f32>(textureDimensions(sites_tex, 0));
-    let uv = clamp(mix(atlas.xy, atlas.zw, (p - box.xy) / (box.zw - box.xy)), atlas.xy + half, atlas.zw - half);
-    let k = textureSampleLevel(sites_tex, sites_sampler, uv, 0.0);
-    let cold = k.a;
-    let state = biome_state(d, sp, cold);
+    let snow = smoothstep(1.0 + melt, -3.0 + melt, t) * smoothstep(4.0, 24.0, fallen);
+    let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
     let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
-    var grow = state.x;
-    let year = biomes.wild_year[i];
-    if (year.w > year.x) {
-        grow = by_its_water(year, sp.ph) * smoothstep(-2.0, 8.0, state.z);
+    let g_open = clamp(grow + 0.3 * (n - 0.5), 0.0, 1.0);
+    let g_woods = g_open * smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
+    // fresh into dry into rock, with the rock coming through in slabs; the
+    // moist hollows
+    var c = kind_of_ground(cell, 2, g_open, g_woods);
+    c = mix(c, kind_of_ground(cell, 1, g_open, g_woods), smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+    let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+    c = mix(c, kind_of_ground(cell, 0, g_open, g_woods), smoothstep(0.62, 0.8, slabs));
+    c = mix(c, kind_of_ground(cell, 3, g_open, g_woods), smoothstep(0.2, 0.7, k.g));
+    var col = c.rgb;
+    // the flower in drifts, as far as it carpets this ground, while the months
+    // warm through its bloom
+    if (c.a > 0.0) {
+        let bloom = select(0.0, smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t)), thawing);
+        let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191) + 0.25 * (fine - 0.5));
+        col = mix(col, field_layer(cell, 22).rgb, c.a * bloom * drift);
     }
-    var g = clamp(grow + 0.3 * (n - 0.5), 0.0, 1.0);
-    var c: vec3<f32>;
-    if (look >= 0) {
-        if (look == 1) {
-            // (a broadleaf wood's floor is green from about 5 to 10 °C up)
-            g *= smoothstep(5.0, 10.0, state.z + 1.5 * (n - 0.5));
-        }
-        let kinds = kinds_of_ground(look, g);
-        // fresh into dry into rock, with the rock coming through in slabs
-        let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
-        c = mix(kinds.fresh, kinds.dry, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
-        c = mix(c, kinds.rock, smoothstep(0.62, 0.8, slabs));
-        c = mix(c, kinds.moist, smoothstep(0.2, 0.7, k.g));
-        if (look == 1) {
-            // bluebells in drifts on the woods' fresh and moist floor, as the
-            // month warms from about 8 to 13 °C (April and May at Coalbrookdale)
-            let t = state.z;
-            let warming = month_temperature(d, sp.ph + 0.02) > month_temperature(d, sp.ph - 0.02);
-            let bloom = select(0.0, smoothstep(7.5, 9.5, t) * (1.0 - smoothstep(11.5, 13.5, t)), warming);
-            let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191) + 0.25 * (fine - 0.5));
-            let under_trees = 1.0 - smoothstep(0.1, 0.4, k.r);
-            c = mix(c, biome_paint.bluebells.rgb, 0.85 * bloom * drift * under_trees);
-        }
-        c = mix(c, kinds.shore, smoothstep(0.3, 0.8, k.b));
-        c = mix(c, kinds.wet, smoothstep(0.25, 0.6, sp.marsh));
-        c *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
-    } else {
-        let pair = biome_pair(u32(round(biomes.biome[d / 4][d % 4])));
-        c = mix(pair.rest, pair.lush, g);
-    }
-    c = mix(lc, c, w.y);
+    // the shore, and the marsh's wet ground
+    col = mix(col, kind_of_ground(cell, 5, g_open, g_woods).rgb, smoothstep(0.3, 0.8, k.b));
+    col = mix(col, kind_of_ground(cell, 4, g_open, g_woods).rgb, smoothstep(0.25, 0.6, sp.marsh));
+    col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
+    col = mix(lc, col, head.x);
     // the snow, a little less on the crests' bare rock, which the wind sweeps
     let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, k.r + 0.3 * (fine - 0.5));
-    return mix(c, paint.snow.rgb, state.y * swept);
+    return mix(col, paint.snow.rgb, snow_cover * swept);
 }
 
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
@@ -2272,18 +2079,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 sp.town_open = ((u32(round(yp.w * 255.0)) >> (sp.close.id & 7u)) & 1u) == 0u;
                 sp.filled = (depth_byte & 128u) != 0u;
             }
-            // (on the showcase's land of biomes, each district's ground by its climate)
-            let bd = biome_district(p);
-            var lc: vec3<f32>;
-            if (bd >= 0) {
-                lc = biome_ground(bd, sp);
-            } else {
+            // (where the land has conditions, its ground worked out from them, as
+            // far as it is its own: the showcase's land of biomes and its real
+            // places' lands; conditions.rs)
+            let fc = field_cell(p);
+            var toned = 0.0;
+            if (fc.x >= 0) {
+                toned = field_layer(fc, 0).x;
+            }
+            var lc = vec3<f32>(0.0);
+            if (toned < 1.0) {
                 lc = class_colour(cls, sp);
-                // (and on a real place's land, its own months over it)
-                let wi = wild_at(p);
-                if (wi >= 0) {
-                    lc = place_ground(wi, lc, sp);
-                }
+            }
+            if (toned > 0.0) {
+                lc = conditions_ground(fc, lc, sp);
             }
             top = mix(top, lc, landk);
         }

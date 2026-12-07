@@ -117,15 +117,16 @@ pub fn cold_at(g: &Ground, x: f32, z: f32, site: Option<Site>, station: f32) -> 
 
 /// Texels of a `SiteGrid` to a cell's side (250 m each).
 pub const PER_CELL: usize = 8;
-/// The kinds of ground over a real place's land, as the ground's shader reads them (terrain.rs
-/// `sites_image`, terrain.wesl `place_ground`): a texel to every eighth of a cell over a box, each
-/// of four numbers: how dry the ground is (fresh 0, dry a half, rock 1), how much of it is moist,
-/// how much is the shore, and how many degrees colder than the place's months it is (`cold_at`).
-/// Each is the mean of four spots inside the texel, softened over its neighbours, and the shader
-/// reads between texels, so one kind goes into the next over a texel or two. They are kept as
-/// half floats and not bytes: read between texels, a byte's steps of a sixteenth of a degree
-/// drew the snow's edge in the texels' squares. The wet ground is the marsh's, which the
-/// ground's mesh carries itself. Empty where there is no such land.
+/// The kinds of ground over the map, as the ground's shader reads them (terrain.wesl
+/// `conditions_ground`, conditions.rs): a texel to every eighth of a cell, each of four numbers: how
+/// dry the ground is (fresh 0, dry a half, rock 1), how much of it is moist, how much is the
+/// shore, and how many degrees colder than its place's months it is (`cold_at`). Each is the mean
+/// of four spots inside the texel, softened over its neighbours, and the shader reads between
+/// texels, so one kind goes into the next over a texel or two. They are kept as half floats and
+/// not bytes: read between texels, a byte's steps of a sixteenth of a degree drew the snow's edge
+/// in the texels' squares. The wet ground is the marsh's, which the ground's mesh carries itself.
+/// Worked out only over the land that asks (the showcase's real places'); fresh, and as cold as
+/// the months, elsewhere. Empty where there is no such land.
 #[derive(Clone, Debug, Default)]
 pub struct SiteGrid {
     pub w: usize,
@@ -134,20 +135,27 @@ pub struct SiteGrid {
 }
 
 impl SiteGrid {
-    /// The kinds of ground over a box of the map (in cells, from `lo` to `hi`), of a place whose
-    /// months were kept `station` metres up.
-    pub fn over(g: &Ground, lo: [f32; 2], hi: [f32; 2], station: f32) -> SiteGrid {
+    /// The kinds of ground over a map of `w` by `h` cells, worked out over each box of it (in
+    /// cells, from the first corner to the far one) as the land of a place whose months were kept
+    /// so many metres up (the first box a texel is in), and fresh where no box is.
+    pub fn over_map(g: &Ground, w: usize, h: usize, boxes: &[([f32; 2], [f32; 2], f32)]) -> SiteGrid {
         use rayon::prelude::*;
-        let w = ((hi[0] - lo[0]) * PER_CELL as f32).ceil().max(1.0) as usize;
-        let h = ((hi[1] - lo[1]) * PER_CELL as f32).ceil().max(1.0) as usize;
+        if boxes.is_empty() {
+            return SiteGrid::default();
+        }
+        let (w, h) = (w * PER_CELL, h * PER_CELL);
         let step = 1.0 / PER_CELL as f32;
         let raw: Vec<[f32; 4]> = (0..w * h)
             .into_par_iter()
             .map(|k| {
                 let (i, j) = (k % w, k / w);
+                let (x0, z0) = (i as f32 * step, j as f32 * step);
+                let Some(&(_, _, station)) = boxes.iter().find(|(lo, hi, _)| x0 + step > lo[0] && z0 + step > lo[1] && x0 < hi[0] && z0 < hi[1]) else {
+                    return [0.0; 4];
+                };
                 let (mut dry, mut moist, mut shore, mut cold, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
                 for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                    let (x, z) = (lo[0] + (i as f32 + a) * step, lo[1] + (j as f32 + b) * step);
+                    let (x, z) = (x0 + a * step, z0 + b * step);
                     let site = site_at(g, x, z);
                     cold += cold_at(g, x, z, site, station);
                     n += 1.0;
@@ -166,6 +174,21 @@ impl SiteGrid {
         // the snow ends follows the land and not the texels' squares
         let texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
         SiteGrid { w, h, texels }
+    }
+
+    /// The four numbers at a spot of the map (in cells), read between texels as the shader reads
+    /// them; nought where there are none.
+    #[allow(dead_code)]
+    pub fn at(&self, x: f32, z: f32) -> [f32; 4] {
+        if self.texels.is_empty() {
+            return [0.0; 4];
+        }
+        let (u, v) = (x * PER_CELL as f32 - 0.5, z * PER_CELL as f32 - 0.5);
+        let (i, j) = (u.floor(), v.floor());
+        let (fu, fv) = (u - i, v - j);
+        let t = |a: f32, b: f32| self.texels[(b.clamp(0.0, self.h as f32 - 1.0) as usize) * self.w + a.clamp(0.0, self.w as f32 - 1.0) as usize];
+        let (p, q, r, s) = (t(i, j), t(i + 1.0, j), t(i, j + 1.0), t(i + 1.0, j + 1.0));
+        std::array::from_fn(|c| (p[c] * (1.0 - fu) + q[c] * fu) * (1.0 - fv) + (r[c] * (1.0 - fu) + s[c] * fu) * fv)
     }
 }
 

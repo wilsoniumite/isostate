@@ -94,7 +94,7 @@ impl Biome {
 /// The kind of ground a spot is, by the lie of the land: what a plant of the same climate grows
 /// on or not (the Scots pine on the dry rock where the spruce cannot; the grey alder on the
 /// shore). The ground is read from the land's shape (sites.rs); a district of the land of biomes
-/// is all `Fresh`, the ordinary ground a climate's plants are told by.
+/// grows its plants as on `Fresh`, the ordinary ground a climate's plants are told by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Site {
     /// bare rock and thin soil: summits, crags, the rock the waves washed clean
@@ -111,37 +111,152 @@ pub enum Site {
     Shore,
 }
 
-/// How a real place's land is painted where the showcase shows it as itself (terrain.wesl
-/// `place_ground`): each kind of ground in the colours of its own sort of land (the look file's
-/// `[biome_ground]`, by this one's name).
+/// What covers the ground, each with a colour as it grows and one as it rests (the look file's
+/// `[ground_cover]`, by this one's name): the ground of a spot is worked out from its conditions
+/// (its months, its height, its kind of ground, its rock and the plants that stand there) as a
+/// share of each (`Catalogue::covering`), and never from what biome or what sort of place it is
+/// (Lexi, 7 December 2026: "Surely it should be conditions -> ground rather than conditions ->
+/// biome -> ground?"). A new place is its months and its rock; nothing of it is painted by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GroundLook {
-    /// the High Coast's: granite, lichen heaths, moss under the spruce, mires
-    Boreal,
-    /// an English wood's: limestone and its grass, the woods' floor with its bluebells, meadows
-    Broadleaf,
-    /// Brazil's highlands: quartzite ridges, campo grass straw in the dry winter, red earth
-    TropicalHighland,
+pub enum Cover {
+    /// the grass of a land that is wet the year round: green, and dull through the cold
+    Meadow,
+    /// the grass of a land with a dry season: green in the rains, and straw
+    DryGrass,
+    /// the cold's sedge and grass, the tundra's and the fell's
+    Tundra,
+    /// a broadleaf wood's floor: its herbs in leaf, its fallen leaves out of it
+    Woodland,
+    /// an evergreen broadleaf forest's floor, dulled where it has a dry season to shed in
+    Forest,
+    /// a conifer wood's floor: moss and bilberry, and its needles
+    Moss,
+    /// the lichen, heather and crowberry of poor dry ground in the cold, and the tundra's
+    /// dwarf shrubs
+    Heath,
+    /// a cold land's mire: sedge and sphagnum, orange out of the summer
+    Mire,
+    /// a warmer land's fen: reeds, sedge and wet grass
+    Fen,
+    /// damp ground's darker growth: the hollows' ferns and dark moss
+    Damp,
+    /// bare earth: of a cold dry land, a hot dry one, a temperate one, and a hot wet one, which
+    /// the weather has worked red
+    EarthGrey,
+    EarthPale,
+    EarthBrown,
+    EarthRed,
+    /// the ice of a land that never thaws
+    Ice,
+    /// the bare rock, in its own colour (the place's `rock`)
+    Rock,
 }
 
-impl GroundLook {
-    pub const ALL: [GroundLook; 3] = [GroundLook::Boreal, GroundLook::Broadleaf, GroundLook::TropicalHighland];
+impl Cover {
+    pub const ALL: [Cover; COVERS] = [
+        Cover::Meadow,
+        Cover::DryGrass,
+        Cover::Tundra,
+        Cover::Woodland,
+        Cover::Forest,
+        Cover::Moss,
+        Cover::Heath,
+        Cover::Mire,
+        Cover::Fen,
+        Cover::Damp,
+        Cover::EarthGrey,
+        Cover::EarthPale,
+        Cover::EarthBrown,
+        Cover::EarthRed,
+        Cover::Ice,
+        Cover::Rock,
+    ];
 
-    pub fn name(self) -> &'static str {
-        match self {
-            GroundLook::Boreal => "boreal",
-            GroundLook::Broadleaf => "broadleaf",
-            GroundLook::TropicalHighland => "tropical highland",
-        }
-    }
-
-    pub fn named(name: &str) -> Option<GroundLook> {
-        GroundLook::ALL.into_iter().find(|g| g.name() == name)
-    }
-
-    /// Its number for the ground's shader (terrain.wesl `place_ground`).
     pub fn index(self) -> usize {
         self as usize
+    }
+}
+
+/// How many covers there are (`Cover`).
+pub const COVERS: usize = 16;
+
+/// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
+/// as it grows and as it rests, in `Cover`'s order, each summing to 1 (the two differ: the grass
+/// that is green in the rains is straw out of them); how much of it greens as the broadleaves
+/// leaf, as a woods' floor of herbs does (the rest greens with the warmth alone); and how far
+/// the place's flower carpets it in its season (`Catalogue::flower_of`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Covering {
+    pub green: [f32; COVERS],
+    pub rest: [f32; COVERS],
+    pub woods: f32,
+    pub flowers: f32,
+}
+
+/// What a plant's stand does to the ground under it (`Catalogue::covering`), by its form
+/// (`habit`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Habit {
+    /// a broadleaf that sheds: the herbs of its floor green as it leafs and lie under its fallen
+    /// leaves out of leaf
+    Deciduous,
+    /// a conifer: moss under it and its needles, or on poor dry ground in the cold the heath
+    Conifer,
+    /// an evergreen broadleaf: a dark forest floor
+    Evergreen,
+    /// the dwarf shrubs: the ground's cover themselves, the heath's
+    Heath,
+    /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
+    /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
+    /// olive's open crown, the desert's shrubs and cacti, the canela-de-ema on its rock
+    Open,
+}
+
+/// The habit of a plant drawn as a form (every form of flora.rs says, so a new one must).
+pub fn habit(form: Form) -> Habit {
+    match form {
+        Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe => Habit::Deciduous,
+        Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew => Habit::Conifer,
+        Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern => Habit::Evergreen,
+        Form::DwarfShrub => Habit::Heath,
+        Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia => Habit::Open,
+    }
+}
+
+/// A rock the places stand on: what a crest or a crag shows where the weather has taken its soil
+/// (sites.rs), and how much of it a thin turf takes where the climate grows grass (limestone
+/// weathers to a soil the grass holds; granite and quartzite stay bare). Its colour is the look
+/// file's (`[ground_cover.rocks]`, by its name).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rock {
+    pub name: String,
+    pub turf: f32,
+}
+
+/// A flower that carpets the ground in its season (the bluebells of an English wood): where its
+/// climate suits it, as a plant's does, and its realm is the place's, it covers its share of each
+/// kind of ground (`sites`), in bloom as the months warm through `blooms` (°C). Its colour is the
+/// look file's (`[ground_cover.flowers]`, by its name).
+#[derive(Clone, Debug)]
+pub struct Flower {
+    pub name: String,
+    pub sites: [f32; 6],
+    pub blooms: [f32; 2],
+    pub realms: Vec<Realm>,
+    pub coldest: Option<[f32; 2]>,
+    pub warmest: Option<[f32; 2]>,
+    pub growing: Option<[f32; 2]>,
+    pub wetness: Option<[f32; 2]>,
+    pub dry_months: Option<[f32; 2]>,
+}
+
+impl Flower {
+    /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm (as an
+    /// animal's, `Animal::suits_place`).
+    pub fn suits_place(&self, place: &Place) -> f32 {
+        let lives = self.realms.is_empty() || place.realm.is_none_or(|r| self.realms.contains(&r));
+        if lives { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], &place.climate()) } else { 0.0 }
     }
 }
 
@@ -286,8 +401,9 @@ impl Animal {
     }
 }
 
-/// A place: a climate, and the biome it stands for.
-#[derive(Clone, Debug)]
+/// A place: a climate, the rock it stands on, its part of the world, and the biome it stands for
+/// on the land of biomes (which is all its biome is for: its ground is its conditions').
+#[derive(Clone, Debug, PartialEq)]
 pub struct Place {
     pub name: String,
     pub biome: Biome,
@@ -304,15 +420,15 @@ pub struct Place {
     /// the valleys' floor, so that the island's land is as much warmer or colder than the town's
     /// months as Ouro Preto's own is (`Place::station`)
     pub base: f32,
-    /// how its land is painted where it is shown as itself, if the catalogue says
-    pub ground: Option<GroundLook>,
-    /// its part of the world, for its animals, if the catalogue says
+    /// the rock it stands on, of the catalogue's (`Rock`): "stone" where the catalogue does not say
+    pub rock: String,
+    /// its part of the world, for its animals and flowers, if the catalogue says
     pub realm: Option<Realm>,
 }
 
 /// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
 /// winter coats and on their winter ground. At Örnsköldsvik from about the end of October to the
-/// start of April, as its snow lies on the low ground (terrain.wesl `biome_state`) give or take
+/// start of April, as its snow lies on the low ground (terrain.wesl `conditions_ground`) give or take
 /// a fortnight: the deer and the fox change their coats ahead of the snow.
 pub const WINTER_BELOW: f32 = 2.0;
 
@@ -334,7 +450,7 @@ impl Place {
     }
 
     /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
-    /// months' middles as the ground's shader reads it (terrain.wesl `biome_look`).
+    /// months' middles as the ground's shader reads it (terrain.wesl `conditions_ground`).
     pub fn temperature_at(&self, phase: f32) -> f32 {
         month_at(&self.temperature, phase)
     }
@@ -365,6 +481,14 @@ impl Place {
     /// dullest and are down as it runs dry, and come out as the rains fill it again
     /// (`Leafing::WET`). None where it never runs that low.
     pub fn dry_year(&self) -> Option<Leafing> {
+        let middles = self.store_year();
+        year_of(|phase| month_at(&middles, phase), Leafing::WET)
+    }
+
+    /// How full the ground's store of water is (`Leafing::STORE`) in the middle of each month,
+    /// 0 to 1: each month's rain going in and its evaporation (Thornthwaite's, as `Climate::of`
+    /// works it out) coming out.
+    pub fn store_year(&self) -> [f32; 12] {
         let evaporation = thornthwaite(&self.temperature, self.latitude);
         let mut store = Leafing::STORE;
         let mut ends = [0.0f32; 12];
@@ -376,21 +500,42 @@ impl Place {
             }
         }
         // how full it is in the middle of each month: halfway from the month before's end to its own
-        let middles: [f32; 12] = std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]));
-        year_of(|phase| month_at(&middles, phase), Leafing::WET)
+        std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]))
     }
 
-    /// The year the ground goes green and rests by, where that is the dry season's (the trees'
-    /// year by the water in the ground, `dry_year`, where the winter is too mild to shed in): its
-    /// grass is green from a little after the trees come out, as the rains fill the ground, until
-    /// they turn, and resting by the time they are down (terrain.wesl `by_its_water`). A month's
-    /// rain as it comes would green Ouro Preto's campo with September's first showers, a month
-    /// before the ground has the water for it. None where the ground goes by each month's warmth
-    /// and rain, as it does where the winter is cold.
-    pub fn ground_year(&self) -> Option<Leafing> {
+    /// How far the middle of each month has the water to grow in, 0 to 1 (the ground's shader
+    /// reads between the months' middles, and greens the ground as far as each month is also
+    /// warm enough: terrain.wesl `conditions_ground`). Where the winter is cold, by the month's own
+    /// rain against its warmth (Gaussen's line, a month whose rain in mm is under twice its mean
+    /// in °C being dry: from half to 1.2 times that); where it is mild, by how full the ground's
+    /// store of water is (`store_year`, from a quarter to 0.6 of it), which the rains fill slowly
+    /// and a dry season empties, so that Ouro Preto's campo is not greened by September's first
+    /// showers a month before the ground has the water for it, nor Rome's by the first of the
+    /// autumn's; between the two as the coldest month goes from 5 to 10 °C. (A cold winter's
+    /// summer is not judged by the store, whose evaporation would brown Coalbrookdale's grass
+    /// every August.)
+    pub fn water_year(&self) -> [f32; 12] {
+        let store = self.store_year();
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
-        (coldest >= Leafing::MILD).then(|| self.dry_year()).flatten()
+        let mild = smoothstep(5.0, 10.0, coldest);
+        std::array::from_fn(|m| {
+            let by_rain = smoothstep(0.5, 1.2, self.rain[m] / (2.0 * self.temperature[m]).max(1.0));
+            let by_store = smoothstep(0.25, 0.6, store[m]);
+            by_rain + (by_store - by_rain) * mild
+        })
     }
+}
+
+/// 0 below `a`, 1 above `b`, and smoothly between, as a shader's `smoothstep`.
+pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How warm a month is for the open ground to grow in, 0 to 1 (from -2 to 8 °C: the ground's
+/// shader's, terrain.wesl `conditions_ground`).
+pub fn warm_enough(temperature: f32) -> f32 {
+    smoothstep(-2.0, 8.0, temperature)
 }
 
 /// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read between
@@ -476,12 +621,15 @@ impl Leafing {
     }
 }
 
-/// The catalogue: its plants in the order they are tried, and its places.
+/// The catalogue: its plants in the order they are tried, its places, its animals, the rocks the
+/// places stand on and the flowers that carpet their ground.
 #[derive(Clone, Debug)]
 pub struct Catalogue {
     pub plants: Vec<Plant>,
     pub places: Vec<Place>,
     pub animals: Vec<Animal>,
+    pub rocks: Vec<Rock>,
+    pub flowers: Vec<Flower>,
 }
 
 #[derive(Deserialize)]
@@ -493,6 +641,25 @@ struct File {
     place: Vec<PlaceRow>,
     #[serde(default)]
     animal: Vec<AnimalRow>,
+    #[serde(default)]
+    rock: Vec<Rock>,
+    #[serde(default)]
+    flower: Vec<FlowerRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlowerRow {
+    name: String,
+    sites: std::collections::BTreeMap<String, f32>,
+    blooms: [f32; 2],
+    #[serde(default)]
+    realms: Vec<String>,
+    coldest: Option<[f32; 2]>,
+    warmest: Option<[f32; 2]>,
+    growing: Option<[f32; 2]>,
+    wetness: Option<[f32; 2]>,
+    dry_months: Option<[f32; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -549,9 +716,12 @@ struct PlaceRow {
     height: f32,
     #[serde(default)]
     base: f32,
-    ground: Option<String>,
+    rock: Option<String>,
     realm: Option<String>,
 }
+
+/// The rock a place stands on where the catalogue does not say.
+pub const STONE: &str = "stone";
 
 /// A realm of the catalogue's by its name, or what is wrong with it (`who` is what names it).
 fn realm_named(name: &str, who: &str) -> Result<Realm, String> {
@@ -575,18 +745,41 @@ impl Catalogue {
             }
             plants.push(Plant { name: p.name, form, cover, size: p.size, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
         }
+        let mut rocks = file.rock;
+        if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
+            return Err(format!("the rock \"{}\" has a turf of {}: it is a share, 0 to 1", r.name, r.turf));
+        }
+        if !rocks.iter().any(|r| r.name == STONE) {
+            rocks.push(Rock { name: STONE.to_string(), turf: 0.3 });
+        }
         let mut places = Vec::new();
         for p in file.place {
             let biome = Biome::named(&p.biome).ok_or_else(|| format!("the place \"{}\" stands for \"{}\", which is none of the globe's biomes", p.name, p.biome))?;
-            let ground = match &p.ground {
-                Some(g) => Some(GroundLook::named(g).ok_or_else(|| format!("the place \"{}\" is painted as \"{g}\", which is none of {}", p.name, GroundLook::ALL.map(|g| g.name()).join(", ")))?),
-                None => None,
-            };
+            let rock = p.rock.unwrap_or_else(|| STONE.to_string());
+            if !rocks.iter().any(|r| r.name == rock) {
+                return Err(format!("the place \"{}\" stands on \"{rock}\", which is none of the catalogue's rocks ({})", p.name, rocks.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ")));
+            }
             let realm = match &p.realm {
                 Some(r) => Some(realm_named(r, &format!("the place \"{}\"", p.name))?),
                 None => None,
             };
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, ground, realm });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm });
+        }
+        let mut flowers = Vec::new();
+        for f in file.flower {
+            let mut sites = [0.0; 6];
+            for (site, &v) in &f.sites {
+                let s = Site::named(site).ok_or_else(|| format!("the flower \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", f.name))?;
+                if !(0.0..=1.0).contains(&v) {
+                    return Err(format!("the flower \"{}\" covers {v} of {site}: it is a share, 0 to 1", f.name));
+                }
+                sites[s.index()] = v;
+            }
+            if f.blooms[0] >= f.blooms[1] {
+                return Err(format!("the flower \"{}\" blooms from {} to {} °C: the lower first", f.name, f.blooms[0], f.blooms[1]));
+            }
+            let realms = f.realms.iter().map(|r| realm_named(r, &format!("the flower \"{}\"", f.name))).collect::<Result<Vec<_>, _>>()?;
+            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -627,7 +820,7 @@ impl Catalogue {
                 dry_months: a.dry_months,
             });
         }
-        Ok(Catalogue { plants, places, animals })
+        Ok(Catalogue { plants, places, animals, rocks, flowers })
     }
 
     /// The catalogue the game has built in.
@@ -690,7 +883,149 @@ impl Catalogue {
             })
             .collect()
     }
+
+    /// The flower that carpets a place's ground in its season, and how well the place suits it:
+    /// the first of the catalogue's that lives there (`Flower::suits_place`), if any.
+    pub fn flower_of(&self, place: &Place) -> Option<(&Flower, f32)> {
+        self.flowers.iter().map(|f| (f, f.suits_place(place))).find(|&(_, s)| s > 0.0)
+    }
+
+    /// How each kind of ground at a place is covered (`Covering`, in `Site`'s order), from its
+    /// conditions alone: its months, its rock, and the plants that stand on that kind of ground
+    /// there (`shares_on`). It knows nothing of the place's name or its biome, so a place of the
+    /// same months, rock and realm is covered the same, and a climate between two others is
+    /// covered between them. In turn:
+    ///
+    /// - under the plants, as far as their floor shows (`FLOOR`): a broadleaf wood's floor under
+    ///   the broadleaves that shed; an evergreen forest's under the evergreens, its litter brown
+    ///   where it has a dry season (to 3 months of drought); moss and needles under the conifers, or
+    ///   the heath where the ground is dry and the summer short (growing under 1,500 to 2,500
+    ///   degree-days); the heath where the dwarf shrubs grow;
+    /// - on the open ground between: grass, a wet land's meadow, a dry season's grass (as its months
+    ///   of drought go to 5: each month short of the water to grow in, as far as it is warm
+    ///   enough) or the cold's sedge (growing under 1,000 to 400 degree-days), resting straw as
+    ///   far as it rests for drought and dull as far as for the cold; and bare earth as
+    ///   far as the land is too dry for a cover (its rain under 0.35 to 0.08 of its evaporation),
+    ///   grey in the cold and pale in the heat where it is dry, brown in the cold and red in the
+    ///   heat where it is wet (the mean from 10 to 22 °C, its rain from 0.3 to 0.9 of its
+    ///   evaporation);
+    /// - on the rock, its bare face, but for the turf its rock holds where grass grows; on wet
+    ///   ground the mire, or the fen as the summer lengthens (1,000 to 2,200 degree-days); on the
+    ///   shore the open ground's grass, and its banks cut to bare earth where a month's rain
+    ///   comes to 150 to 300 mm; moist ground with `DAMP` of it the darker growth of the hollows;
+    /// - and ice over all where no month thaws (the warmest from 2 to -2 °C).
+    pub fn covering(&self, place: &Place) -> [Covering; 6] {
+        let c = place.climate();
+        let water = place.water_year();
+        let t = &place.temperature;
+        // why the open ground rests: for drought, of all the months it rests and no snow lies on
+        // it (those above freezing), or for the cold
+        let (mut drought, mut cold) = (0.0, 0.0);
+        for m in 0..12 {
+            let warm = warm_enough(t[m]);
+            drought += (1.0 - water[m]) * warm;
+            if t[m] > -1.0 {
+                cold += 1.0 - warm;
+            }
+        }
+        let by_drought = if drought + cold > 0.0 { drought / (drought + cold) } else { 0.0 };
+        // (how long its dry season is goes by those months of drought, which change as gradually
+        // as the months do, and not by the count of dry months, which a climate changing across
+        // the land would step through a month at a time)
+        let dry = smoothstep(0.0, 5.0, drought);
+        let chill = 1.0 - smoothstep(400.0, 1000.0, c.growing);
+        let bare = 1.0 - smoothstep(0.08, 0.35, c.wetness);
+        let ice = 1.0 - smoothstep(-2.0, 2.0, c.warmest);
+        let poor = 1.0 - smoothstep(1500.0, 2500.0, c.growing);
+        let fen = smoothstep(1000.0, 2200.0, c.growing);
+        let banks = smoothstep(150.0, 300.0, place.rain.iter().cloned().fold(0.0, f32::max));
+        let shed = smoothstep(0.0, 3.0, drought);
+        let (hot, wet) = (smoothstep(10.0, 22.0, c.mean), smoothstep(0.3, 0.9, c.wetness));
+        let earth = [(Cover::EarthGrey, (1.0 - hot) * (1.0 - wet)), (Cover::EarthBrown, (1.0 - hot) * wet), (Cover::EarthPale, hot * (1.0 - wet)), (Cover::EarthRed, hot * wet)];
+        let turf = self.rocks.iter().find(|r| r.name == place.rock).map_or(0.0, |r| r.turf) * (1.0 - bare);
+        let flower = self.flower_of(place);
+        Site::ALL.map(|site| {
+            let (mut green, mut rest) = ([0.0f32; COVERS], [0.0f32; COVERS]);
+            let mut add = |cover: Cover, g: f32, r: f32| {
+                green[cover.index()] += g;
+                rest[cover.index()] += r;
+            };
+            // the plants' floors
+            let (mut deciduous, mut conifer, mut evergreen, mut heath) = (0.0, 0.0, 0.0, 0.0);
+            for (p, s) in self.plants.iter().zip(self.shares_on(&c, site)) {
+                match habit(p.form) {
+                    Habit::Deciduous => deciduous += s,
+                    Habit::Conifer => conifer += s,
+                    Habit::Evergreen => evergreen += s,
+                    Habit::Heath => heath += s,
+                    Habit::Open => {}
+                }
+            }
+            let floor = FLOOR[site.index()];
+            let (deciduous, conifer, evergreen) = (deciduous * floor, conifer * floor, evergreen * floor);
+            add(Cover::Woodland, deciduous, deciduous);
+            let heathy = if matches!(site, Site::Dry | Site::Rock) { poor } else { 0.0 };
+            add(Cover::Moss, conifer * (1.0 - heathy), conifer * (1.0 - heathy));
+            add(Cover::Heath, conifer * heathy + heath, conifer * heathy + heath);
+            add(Cover::Forest, evergreen, evergreen * (1.0 - shed));
+            add(Cover::Woodland, 0.0, evergreen * shed);
+            // the open ground
+            let open = (1.0 - deciduous - conifer - evergreen - heath).max(0.0);
+            let mut grass = open;
+            match site {
+                Site::Rock => {
+                    add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
+                    grass = open * turf;
+                }
+                Site::Wet => {
+                    add(Cover::Mire, open * (1.0 - fen), open * (1.0 - fen));
+                    add(Cover::Fen, open * fen, open * fen);
+                    grass = 0.0;
+                }
+                Site::Shore => {
+                    for (e, w) in earth {
+                        add(e, open * banks * w, open * banks * w);
+                    }
+                    grass = open * (1.0 - banks);
+                }
+                _ => {}
+            }
+            let (live, cool) = (grass * (1.0 - bare), 1.0 - chill);
+            add(Cover::Meadow, live * cool * (1.0 - dry), live * cool * (1.0 - by_drought));
+            add(Cover::DryGrass, live * cool * dry, live * cool * by_drought);
+            add(Cover::Tundra, live * chill, live * chill);
+            for (e, w) in earth {
+                add(e, grass * bare * w, grass * bare * w);
+            }
+            let mut woods = deciduous;
+            // damp ground's darker growth, and the ice over all
+            for (cover, share) in [(Cover::Damp, if site == Site::Moist { DAMP } else { 0.0 }), (Cover::Ice, ice)] {
+                for v in green.iter_mut().chain(rest.iter_mut()) {
+                    *v *= 1.0 - share;
+                }
+                woods *= 1.0 - share;
+                green[cover.index()] += share;
+                rest[cover.index()] += share;
+            }
+            let (gs, rs) = (green.iter().sum::<f32>(), rest.iter().sum::<f32>());
+            Covering {
+                green: green.map(|v| v / gs.max(1e-6)),
+                rest: rest.map(|v| v / rs.max(1e-6)),
+                woods: woods / gs.max(1e-6),
+                flowers: flower.map_or(0.0, |(f, suits)| suits * f.sites[site.index()]),
+            }
+        })
+    }
 }
+
+/// How much of each kind of ground's floor shows under the plants that stand on it, in `Site`'s
+/// order: all of it on ordinary ground; on the rock little (the trees on a crag stand over its
+/// stone), and on wet ground little (a mire's pines and birches are few and stunted over its
+/// sedge); on the shore half (its trees lean over the water from a strip of meadow).
+pub const FLOOR: [f32; 6] = [0.3, 1.0, 1.0, 1.0, 0.3, 0.5];
+
+/// How much of moist ground is the hollows' darker growth (`Cover::Damp`).
+pub const DAMP: f32 = 0.35;
 
 /// How soft each limit's edge is: a plant is at home inside its limits and thins out over
 /// this much beyond each.
@@ -1073,10 +1408,14 @@ mod tests {
         let op = cat.place("Ouro Preto").unwrap();
         let l = op.leafing().expect("Ouro Preto's trees shed in the dry season");
         assert_eq!(Some(l), op.dry_year());
-        // and its ground goes green and rests by the same year (its campo straw while its ipê
-        // is in flower), where a cold winter's places go by each month's warmth and rain
-        assert_eq!(op.ground_year(), Some(l));
-        assert!(cat.place("Coalbrookdale").unwrap().ground_year().is_none() && cat.place("Örnsköldsvik").unwrap().ground_year().is_none());
+        // and its open ground has the water to grow by the same store (its campo straw while its
+        // ipê is in flower, and not greened by September's first showers), where a cold winter's
+        // places go by each month's own rain against its warmth: never too dry at Coalbrookdale
+        let water = op.water_year();
+        assert!(water[7] < 0.05 && water[8] < 0.05 && water[10] > 0.9 && water[11] > 0.9, "{water:?}");
+        assert!(water[0] > 0.9 && water[5] > 0.9 && water[6] < 0.6, "green in January and June, drying by July: {water:?}");
+        let water = cat.place("Coalbrookdale").unwrap().water_year();
+        assert!(water.iter().all(|&w| w > 0.95), "{water:?}");
         // (its year runs from the leaves coming out in October, so that they turn the next year)
         assert!(l.turn > 1.0 && l.bare < 2.0, "{}", said(&l));
         assert!(l.turn.fract() > day(5, 15.0) && l.turn.fract() < day(6, 20.0), "{}", said(&l));
@@ -1105,14 +1444,126 @@ mod tests {
         let suits = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap().suits_place(coal);
         assert!(suits("roe deer") > 0.5 && suits("moose") == 0.0);
         assert!(cat.animals.iter().all(|a| a.suits_place(op) == 0.0), "none of the catalogue's animals at Ouro Preto yet");
-        // a place of no realm takes any; a wrong realm or ground is said
+        // a place of no realm takes any; a wrong realm or rock is said, and a place that names
+        // no rock stands on "stone"
         let anywhere = Place { realm: None, ..op.clone() };
         assert!(fox.lives_in(&anywhere));
         let row = "[[place]]\nname = \"x\"\nbiome = \"ice\"\nlatitude = 0\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n";
         assert!(Catalogue::read(&format!("{row}realm = \"atlantis\"\n")).unwrap_err().contains("atlantis"));
-        assert!(Catalogue::read(&format!("{row}ground = \"moon\"\n")).unwrap_err().contains("moon"));
-        let place = &Catalogue::read(&format!("{row}ground = \"broadleaf\"\nrealm = \"nearctic\"\n")).unwrap().places[0];
-        assert_eq!((place.ground, place.realm), (Some(GroundLook::Broadleaf), Some(Realm::Nearctic)));
+        assert!(Catalogue::read(&format!("{row}rock = \"moon\"\n")).unwrap_err().contains("moon"));
+        let cat = Catalogue::read(&format!("{row}realm = \"nearctic\"\n")).unwrap();
+        assert_eq!((cat.places[0].rock.as_str(), cat.places[0].realm), (STONE, Some(Realm::Nearctic)));
+        assert!(cat.rocks.iter().any(|r| r.name == STONE), "the stone is there though the file has no rocks");
+        let cat = Catalogue::read(&format!("[[rock]]\nname = \"chalk\"\nturf = 0.8\n\n{row}rock = \"chalk\"\n")).unwrap();
+        assert_eq!(cat.places[0].rock, "chalk");
+        assert!(Catalogue::read("[[rock]]\nname = \"chalk\"\nturf = 2\n").unwrap_err().contains("chalk"));
+    }
+
+    /// Every kind of ground at every place of the catalogue is wholly covered, growing and
+    /// resting, by covers of its own conditions: its name and its biome play no part, so a place
+    /// of the same months and rock is covered the same whatever it is called.
+    #[test]
+    fn a_place_s_ground_is_covered_by_its_conditions_alone() {
+        let cat = Catalogue::standard();
+        for place in &cat.places {
+            for (site, c) in Site::ALL.iter().zip(cat.covering(place)) {
+                let (g, r) = (c.green.iter().sum::<f32>(), c.rest.iter().sum::<f32>());
+                assert!((g - 1.0).abs() < 1e-4 && (r - 1.0).abs() < 1e-4, "{} {site:?}: {c:?}", place.name);
+                assert!(c.green.iter().chain(c.rest.iter()).all(|&v| v >= 0.0), "{} {site:?}: {c:?}", place.name);
+                assert!((0.0..=1.0).contains(&c.woods) && (0.0..=1.0).contains(&c.flowers), "{} {site:?}: {c:?}", place.name);
+            }
+        }
+        let op = cat.place("Ouro Preto").unwrap();
+        let other = Place { name: "Elsewhere".into(), biome: Biome::Steppe, ..op.clone() };
+        assert_eq!(cat.covering(op), cat.covering(&other));
+        // its rock is a condition: Coalbrookdale's limestone turfs over where the same months on
+        // granite would stay bare
+        let coal = cat.place("Coalbrookdale").unwrap();
+        let on_granite = Place { rock: "granite".into(), ..coal.clone() };
+        let rock = |p: &Place| cat.covering(p)[Site::Rock.index()].green[Cover::Rock.index()];
+        assert!(rock(coal) < rock(&on_granite) - 0.2, "{} {}", rock(coal), rock(&on_granite));
+    }
+
+    /// The three places shown as themselves, as their land looks: the High Coast's spruce wood
+    /// over moss, its crests lichen heath and granite, its mires orange out of the summer; the
+    /// Severn's oak wood over its floor of herbs, its edges turfed limestone, bluebells in the
+    /// woods; Ouro Preto's moist ground under the Atlantic forest, its dry ground the campo's
+    /// grass that is straw in the dry season, its ridges bare quartzite, its banks red earth.
+    #[test]
+    fn the_three_places_are_covered_as_their_land_is() {
+        let cat = Catalogue::standard();
+        let cover = |name: &str| cat.covering(cat.place(name).unwrap());
+        let (orn, coal, op) = (cover("Örnsköldsvik"), cover("Coalbrookdale"), cover("Ouro Preto"));
+        let g = |c: &[Covering; 6], site: Site, cover: Cover| c[site.index()].green[cover.index()];
+        let r = |c: &[Covering; 6], site: Site, cover: Cover| c[site.index()].rest[cover.index()];
+        // the High Coast
+        assert!(g(&orn, Site::Fresh, Cover::Moss) > 0.5, "{:?}", orn[Site::Fresh.index()]);
+        assert!(g(&orn, Site::Rock, Cover::Rock) > 0.5 && g(&orn, Site::Dry, Cover::Heath) > 0.3, "{:?} {:?}", orn[0], orn[1]);
+        assert!(g(&orn, Site::Wet, Cover::Mire) > 0.5 && g(&orn, Site::Wet, Cover::Fen) < 0.2, "{:?}", orn[Site::Wet.index()]);
+        assert!(r(&orn, Site::Fresh, Cover::DryGrass) < 0.02, "its grass rests for the cold, not for drought");
+        // the Severn
+        assert!(g(&coal, Site::Fresh, Cover::Woodland) > 0.5 && coal[Site::Fresh.index()].woods > 0.5, "{:?}", coal[Site::Fresh.index()]);
+        assert!(g(&coal, Site::Rock, Cover::Rock) < 0.5 && g(&coal, Site::Rock, Cover::Meadow) > 0.1, "{:?}", coal[0]);
+        assert!(g(&coal, Site::Wet, Cover::Fen) > 0.4, "{:?}", coal[Site::Wet.index()]);
+        assert!(coal[Site::Fresh.index()].flowers > 0.5 && coal[Site::Moist.index()].flowers > 0.5 && coal[Site::Rock.index()].flowers == 0.0);
+        // Ouro Preto
+        assert!(g(&op, Site::Moist, Cover::Forest) > 0.4, "{:?}", op[Site::Moist.index()]);
+        assert!(g(&op, Site::Dry, Cover::DryGrass) > 0.3 && r(&op, Site::Dry, Cover::DryGrass) > g(&op, Site::Dry, Cover::DryGrass) - 0.05, "{:?}", op[1]);
+        assert!(r(&op, Site::Dry, Cover::Meadow) < 0.1, "its grass rests for drought: straw");
+        assert!(g(&op, Site::Rock, Cover::Rock) > 0.5, "{:?}", op[0]);
+        assert!(g(&op, Site::Shore, Cover::EarthRed) > 0.1, "{:?}", op[Site::Shore.index()]);
+        assert!(op.iter().all(|c| c.flowers == 0.0) && orn.iter().all(|c| c.flowers == 0.0), "the bluebell is the Atlantic edge of Europe's");
+        // and the land of biomes' own places: the ice sheet ice, the hot desert bare pale earth
+        let ice = cover("Summit Camp");
+        assert!(g(&ice, Site::Fresh, Cover::Ice) > 0.95);
+        let desert = cover("Cairo");
+        assert!(g(&desert, Site::Fresh, Cover::EarthPale) > 0.5, "{:?}", desert[Site::Fresh.index()]);
+        let tundra = cover("Utqiagvik");
+        assert!(g(&tundra, Site::Fresh, Cover::Tundra) + g(&tundra, Site::Fresh, Cover::Heath) > 0.5, "{:?}", tundra[Site::Fresh.index()]);
+    }
+
+    /// A climate between two places' is covered between theirs: blending Coalbrookdale's months
+    /// into Ouro Preto's a step at a time, no cover's share leaps, so that land whose conditions
+    /// change across it changes its look gradually, with no border where one palette ends. (But
+    /// where the count of dry months changes, a month at a time as the globe counts them
+    /// (`Climate::of`), the plants that stand there do, and the floors under them with them: a
+    /// quarter of the fresh ground's woodland at most, between these two.)
+    #[test]
+    fn a_climate_between_two_is_covered_between_them() {
+        let cat = Catalogue::standard();
+        let (a, b) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
+        let mix = |t: f32| Place {
+            temperature: std::array::from_fn(|m| a.temperature[m] + (b.temperature[m] - a.temperature[m]) * t),
+            rain: std::array::from_fn(|m| a.rain[m] + (b.rain[m] - a.rain[m]) * t),
+            latitude: a.latitude + (b.latitude - a.latitude) * t,
+            realm: None,
+            ..a.clone()
+        };
+        // (fine steps, so that a share that changes steeply but smoothly is told from one that leaps)
+        const STEPS: usize = 240;
+        let mut last = cat.covering(&mix(0.0));
+        let mut dry_months = mix(0.0).climate().dry_months;
+        let mut worst = (0.0f32, 0, String::new());
+        for k in 1..=STEPS {
+            let place = mix(k as f32 / STEPS as f32);
+            let now = cat.covering(&place);
+            let stepped = place.climate().dry_months != dry_months;
+            dry_months = place.climate().dry_months;
+            if stepped {
+                last = now;
+                continue;
+            }
+            for (s, (x, y)) in last.iter().zip(now.iter()).enumerate() {
+                for i in 0..COVERS {
+                    let d = (x.green[i] - y.green[i]).abs().max((x.rest[i] - y.rest[i]).abs());
+                    if d > worst.0 {
+                        worst = (d, k, format!("{:?} {:?}", Site::ALL[s], Cover::ALL[i]));
+                    }
+                }
+            }
+            last = now;
+        }
+        assert!(worst.0 < 0.05, "a leap of {:.3} at step {} of {STEPS}: {}", worst.0, worst.1, worst.2);
     }
 
     #[test]

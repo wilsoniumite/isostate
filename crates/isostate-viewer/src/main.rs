@@ -24,6 +24,7 @@ mod census;
 mod carts;
 mod chart;
 mod clock;
+mod conditions;
 mod course;
 mod cursor;
 mod family;
@@ -1343,13 +1344,13 @@ fn main() {
         // each swatch of ground its own through and through, square to its straight edges
         showcase::fair::shape_swatches(&show.fair, &mut g.land, &r);
         g.squares = show.fair.squares();
-        // and the land of biomes painted by each district's climate
-        g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
-        // and each real place's land under its own months
-        showcase::wilds::paint(&show.fair.wilds, living::Catalogue::standard(), &mut g.biomes);
-        let (sites, atlas) = showcase::wilds::kinds_of_ground_grid(&show.fair.wilds, living::Catalogue::standard(), &g);
-        g.sites = sites;
-        g.biomes.wild_atlas = atlas;
+        // and the ground of the land of biomes and of each real place's land worked out from its
+        // conditions: each district's place's, and each real place's, over its kinds of ground
+        let cat = living::Catalogue::standard();
+        g.conditions = conditions::Field::new(g.w, g.h);
+        show.fair.biomes.lay(cat, &mut g.conditions);
+        showcase::wilds::lay(&show.fair.wilds, cat, &mut g.conditions);
+        g.sites = showcase::wilds::sites_grid(&show.fair.wilds, cat, &g);
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
@@ -1957,8 +1958,8 @@ fn setup_world(
             sea_paint: lk.sea.uniform(),
             shore: images.add(terrain::shore_image(g)),
             surface: lk.water_surface.uniform(look::FOLLOW_THE_GAME),
-            biomes: g.biomes,
-            biome_paint: lk.biome_ground.uniform(),
+            conditions: terrain::GroundField { size: conditions::size(&g.conditions) },
+            conditions_field: images.add(world::timed("the ground from its conditions", || conditions::image(&g.conditions, living::Catalogue::standard(), &lk.ground_cover))),
             sites: images.add(terrain::sites_image(&g.sites)),
         },
     });

@@ -12,8 +12,9 @@
 //! its months say which plants can live at a spot, its shape which of them do.
 //!
 //! Nothing of the island's own (woods, hedges, farms) grows there (`Fair::keeps_off`); its ground
-//! is the woods' floor (`showcase::replay`), toned toward its biome's ground and under the place's
-//! own snow in the months it lies (`paint`, terrain.wesl `place_ground`).
+//! is the woods' floor (`showcase::replay`), toned toward the ground its conditions give it
+//! (conditions.rs: the place's months, its rock and the plants of each kind of ground, `lay`),
+//! and under the place's own snow in the months it lies, as cold as each spot is (`sites_grid`).
 
 use bevy::math::{Vec2, Vec3};
 use isostate_gen::flora::{plant, Plant};
@@ -128,73 +129,44 @@ impl Wild {
     }
 }
 
-/// How far a real place's ground is its own kinds of ground (terrain.wesl `place_ground`), from the
+/// How far a real place's ground is the ground its conditions give it (conditions.rs), from the
 /// woods' floor it has: nearly all, keeping a little of the woods' glades and rides.
 pub const TONED: f32 = 0.85;
 
 impl Wild {
-    /// The box the ground's shader paints it over (`paint`) and its kinds of ground are worked out
-    /// over (`kinds_of_ground_grid`): its land's, and half a cell round it, in cells.
+    /// The box its conditions are laid over (`lay`) and its kinds of ground are worked out over
+    /// (`sites_grid`): its land's, and half a cell round it, in cells.
     pub fn painted(&self) -> [Vec2; 2] {
         [self.lo - 0.5, self.hi + 0.5]
     }
 }
 
-/// The real places' lands as the ground's shader reads them, laid into the land of biomes' (whose
-/// districts they use up to): each one's months in a district after the land of biomes', its box,
-/// and how its ground is painted, as many as the shader holds (`terrain::WILDS`).
-pub fn paint(wilds: &[Wild], cat: &Catalogue, land: &mut crate::terrain::BiomeLand) {
-    let first = land.grid.w.max(0.0) as usize;
-    for (i, w) in wilds.iter().enumerate().take(crate::terrain::WILDS) {
-        let d = first + i;
-        if d >= crate::terrain::BIOME_DISTRICTS {
-            break;
-        }
-        let place = &cat.places[w.place];
-        for m in 0..12 {
-            land.temperature[d * 3 + m / 4][m % 4] = place.temperature[m];
-            land.rain[d * 3 + m / 4][m % 4] = place.rain[m];
-        }
-        land.biome[d / 4][d % 4] = place.biome.index() as f32;
+/// Lay each real place's conditions over the cells of its land (conditions.rs): every cell its
+/// box reaches into, its ground toned `TONED` toward the ground they give it.
+pub fn lay(wilds: &[Wild], cat: &Catalogue, field: &mut crate::conditions::Field) {
+    for w in wilds {
         let [lo, hi] = w.painted();
-        land.wild_area[i] = bevy::math::Vec4::new(lo.x, lo.y, hi.x, hi.y);
-        let look = place.ground.map_or(-1.0, |g| g.index() as f32);
-        land.wild[i] = bevy::math::Vec4::new(d as f32, TONED, 1.0, look);
-        land.wild_year[i] = place.ground_year().map_or(bevy::math::Vec4::ZERO, |y| bevy::math::Vec4::new(y.out, y.turn, y.gold, y.bare));
+        field.lay_box(lo, hi, &cat.places[w.place], TONED);
     }
 }
 
-/// The kinds of ground over the real places' lands, for the ground's shader (`paint` gives it their
-/// months and boxes): each over its box, as cold as each spot is against the place's months, one
-/// under the other in a texture (`terrain::sites_image`); and where each one's is in it, from 0 to
-/// 1 (`terrain::BiomeLand::wild_atlas`).
-pub fn kinds_of_ground_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> (crate::sites::SiteGrid, [bevy::math::Vec4; crate::terrain::WILDS]) {
-    let mut atlas = [bevy::math::Vec4::ZERO; crate::terrain::WILDS];
-    let grids: Vec<crate::sites::SiteGrid> = wilds
+/// The kinds of ground over the map for the ground's shader (sites.rs `SiteGrid::over_map`): over
+/// each real place's land, as cold as each spot is against the place's months, and fresh ground
+/// elsewhere.
+pub fn sites_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> crate::sites::SiteGrid {
+    let started = std::time::Instant::now();
+    let boxes: Vec<([f32; 2], [f32; 2], f32)> = wilds
         .iter()
-        .take(crate::terrain::WILDS)
         .map(|w| {
-            let started = std::time::Instant::now();
             let [lo, hi] = w.painted();
-            let grid = crate::sites::SiteGrid::over(g, lo.to_array(), hi.to_array(), cat.places[w.place].station());
-            eprintln!("showcase: {}'s kinds of ground, {} by {}, in {:.2} s", w.name, grid.w, grid.h, started.elapsed().as_secs_f32());
-            grid
+            (lo.to_array(), hi.to_array(), cat.places[w.place].station())
         })
         .collect();
-    if grids.is_empty() {
-        return (Default::default(), atlas);
+    let grid = crate::sites::SiteGrid::over_map(g, g.w, g.h, &boxes);
+    if !wilds.is_empty() {
+        eprintln!("showcase: the kinds of ground of {} real places' lands, {} by {}, in {:.2} s", wilds.len(), grid.w, grid.h, started.elapsed().as_secs_f32());
     }
-    let (w, h) = (grids.iter().map(|k| k.w).max().unwrap_or(1), grids.iter().map(|k| k.h).sum::<usize>());
-    let mut texels = vec![[0.0, 0.0, 0.0, 0.0]; w * h];
-    let mut top = 0;
-    for (i, k) in grids.iter().enumerate() {
-        for j in 0..k.h {
-            texels[(top + j) * w..(top + j) * w + k.w].copy_from_slice(&k.texels[j * k.w..(j + 1) * k.w]);
-        }
-        atlas[i] = bevy::math::Vec4::new(0.0, top as f32 / h as f32, k.w as f32 / w as f32, (top + k.h) as f32 / h as f32);
-        top += k.h;
-    }
-    (crate::sites::SiteGrid { w, h, texels }, atlas)
+    grid
 }
 
 /// What grows on a real place's land: its plants built, standing on the ground, how many of each
@@ -488,36 +460,29 @@ mod tests {
         }
     }
 
-    /// Each real place is painted as itself: in a district of its own after the land of biomes',
-    /// under its own months, over its own box, in its own kinds of ground's colours.
+    /// Each real place's land has its own conditions, over its own box, toned toward the ground they
+    /// give it; and the boxes are apart, so that a spot is one place's only.
     #[test]
-    fn each_real_place_is_painted_as_itself() {
+    fn each_real_place_has_its_own_conditions() {
         let look = crate::look::Look::standard();
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
         let fair = super::super::fair::plan(&m, &look.palette);
         let cat = Catalogue::standard();
-        let mut land = fair.biomes.shader(cat);
-        let first = land.grid.w as usize;
-        paint(&fair.wilds, cat, &mut land);
-        for (i, w) in fair.wilds.iter().enumerate() {
+        let mut field = crate::conditions::Field::new(m.fw / 4, m.fh / 4);
+        fair.biomes.lay(cat, &mut field);
+        let districts = field.places.len();
+        lay(&fair.wilds, cat, &mut field);
+        assert_eq!(field.places.len(), districts + fair.wilds.len(), "each place once, whatever its cells");
+        for w in &fair.wilds {
             let place = &cat.places[w.place];
-            let d = land.wild[i].x as usize;
-            assert_eq!(d, first + i, "{}", w.name);
-            // its July and its rain in December
-            assert_eq!((land.temperature[d * 3 + 1][2], land.rain[d * 3 + 2][3]), (place.temperature[6], place.rain[11]), "{}", w.name);
-            assert_eq!(land.wild[i].w, place.ground.unwrap().index() as f32, "{}", w.name);
+            assert_eq!(field.at(w.mark.x, w.mark.y), Some((place, TONED)), "{}", w.name);
+            // to its box's corners, as far as they are on the map
             let [lo, hi] = w.painted();
-            assert_eq!(land.wild_area[i], bevy::math::Vec4::new(lo.x, lo.y, hi.x, hi.y));
-            assert!(land.wild[i].z == 1.0 && land.wild[i].y == TONED);
-            // Ouro Preto's ground by its dry season's year, as its trees go; the others' by
-            // their months' warmth and rain
-            match place.ground_year() {
-                Some(y) => assert_eq!((w.name.as_str(), land.wild_year[i]), ("Ouro Preto", bevy::math::Vec4::new(y.out, y.turn, y.gold, y.bare))),
-                None => assert_eq!(land.wild_year[i], bevy::math::Vec4::ZERO, "{}", w.name),
-            }
+            let hi = hi.min(Vec2::new(field.w as f32, field.h as f32));
+            assert_eq!(field.at(lo.x + 0.01, lo.y + 0.01).map(|f| f.0), Some(place), "{}", w.name);
+            assert_eq!(field.at(hi.x - 0.01, hi.y - 0.01).map(|f| f.0), Some(place), "{}", w.name);
         }
         assert!(fair.wilds.iter().any(|w| w.name == "Ouro Preto"));
-        assert_eq!(land.wild[crate::terrain::WILDS - 1].z, 0.0, "no fourth place");
         // the boxes apart, so that a spot is painted as one place only
         for (i, a) in fair.wilds.iter().enumerate() {
             for b in &fair.wilds[i + 1..] {
@@ -617,18 +582,27 @@ mod tests {
             assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
         }
         assert!(summer.beasts.is_empty() && winter.beasts.is_empty());
-        // the kinds of ground of all three, one under the other, each its box's rows, eight to a cell
-        let (grid, atlas) = kinds_of_ground_grid(&fair.wilds, cat, &g);
-        let mut top = 0.0;
-        for (i, w) in fair.wilds.iter().enumerate() {
-            let a = atlas[i];
+        // the kinds of ground over the map, eight texels to a cell: over each place's land as its
+        // ground lies (some rock and dry ground, the shore at its edge, the heights colder than its
+        // months), and fresh and no colder elsewhere
+        let grid = sites_grid(&fair.wilds, cat, &g);
+        assert_eq!((grid.w, grid.h), (g.w * crate::sites::PER_CELL, g.h * crate::sites::PER_CELL));
+        for w in &fair.wilds {
             let [lo, hi] = w.painted();
-            let per = crate::sites::PER_CELL as f32;
-            assert!(a.x == 0.0 && (a.y - top).abs() < 1e-6 && a.z <= 1.0, "{}: {a:?}", w.name);
-            assert!(((a.w - a.y) * grid.h as f32 - (hi.y - lo.y) * per).abs() < 0.01 && (a.z * grid.w as f32 - (hi.x - lo.x) * per).abs() < 0.01, "{}: {a:?}", w.name);
-            top = a.w;
+            let (mut dry, mut colder) = (0, 0);
+            for j in 0..40 {
+                for i in 0..40 {
+                    let (x, z) = (lo.x + (hi.x - lo.x) * (i as f32 + 0.5) / 40.0, lo.y + (hi.y - lo.y) * (j as f32 + 0.5) / 40.0);
+                    let k = grid.at(x, z);
+                    dry += usize::from(k[0] > 0.4);
+                    colder += usize::from(k[3] > 0.5);
+                }
+            }
+            assert!(dry > 20 && colder > 20, "{}: {dry} dry, {colder} colder of 1600", w.name);
         }
-        assert!((top - 1.0).abs() < 1e-6 && grid.texels.len() == grid.w * grid.h);
+        let b = &fair.biomes;
+        let m = (b.lo + b.hi) * 0.5;
+        assert_eq!(grid.at(m.x, m.y), [0.0; 4], "the land of biomes is fresh ground");
     }
 
     #[test]

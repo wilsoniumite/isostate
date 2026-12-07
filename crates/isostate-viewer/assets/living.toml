@@ -42,12 +42,12 @@
 # place as itself (nought if it does not say): an island for a highland town
 # has its shore at the height of the valleys' floor.
 #
-# A place may say `ground`, how its land is painted where the showcase shows
-# it as itself (terrain.wesl `place_ground`): "boreal" (the High Coast's
-# granite, lichen heaths and mires), "broadleaf" (an English wood's floor,
-# its limestone, meadows and bluebells) or "tropical highland" (Brazil's
-# quartzite ridges, campo grass, red earth and forest), each kind of ground
-# in its own colours (the look file's [biome_ground]).
+# A place may say `rock`, the rock it stands on, one of the rocks below
+# ("stone" if it does not say). Nothing else says how its ground looks: that
+# is worked out from its months, its rock and the plants that stand on each
+# kind of ground (living.rs `Catalogue::covering`; Lexi, 7 December 2026:
+# "conditions -> ground rather than conditions -> biome -> ground"), so a new
+# place needs no colours of its own.
 #
 # A place may say `realm`, the part of the world whose animals live there:
 # "palearctic", "nearctic", "neotropic", "afrotropic", "indomalaya",
@@ -585,7 +585,7 @@ latitude = 63.3
 height = 107
 temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
 rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
-ground = "boreal"
+rock = "granite"
 realm = "palearctic"
 
 [[place]]
@@ -595,7 +595,7 @@ latitude = 52.6
 height = 72
 temperature = [4.3, 4.6, 6.3, 8.6, 11.5, 14.4, 16.3, 16.0, 13.7, 10.4, 6.9, 4.5]
 rain = [57, 43, 43, 47, 54, 59, 58, 64, 61, 69, 61, 66]
-ground = "broadleaf"
+rock = "limestone"
 realm = "palearctic"
 
 [[place]]
@@ -610,8 +610,54 @@ height = 1128
 base = 1000
 temperature = [21.0, 21.1, 20.5, 19.0, 16.8, 15.8, 15.4, 16.5, 17.6, 19.2, 19.6, 20.4]
 rain = [291, 156, 178, 65, 39, 18, 12, 19, 76, 127, 209, 270]
-ground = "tropical highland"
+rock = "quartzite"
 realm = "neotropic"
+
+# ---- The rocks, and the flowers of the ground ----
+#
+# The rocks the places stand on (a place's `rock`): what a crest or a crag
+# shows where the weather has taken its soil (sites.rs's rock), and `turf`,
+# how much of it a thin turf takes where the climate grows grass. Limestone
+# weathers to a thin soil the grass holds (Coalbrookdale's edges: the ash and
+# the yew over a grey-green turf); granite and quartzite stay bare (the High
+# Coast's crests, the campo rupestre's ridges). "stone" is any other. Their
+# colours are the look file's ([ground_cover.rocks]).
+
+[[rock]]
+name = "stone"
+turf = 0.3
+
+[[rock]]
+name = "granite"
+turf = 0.1
+
+[[rock]]
+name = "limestone"
+turf = 0.5
+
+[[rock]]
+name = "quartzite"
+turf = 0.1
+
+# A flower that carpets the ground in its season: where its climate suits it
+# (the same limits as a plant's) and its `realms` are the place's (as an
+# animal's), it covers its share of each kind of ground (`sites`), in drifts,
+# while the months warm through `blooms` (°C). Its colour is the look file's
+# ([ground_cover.flowers]). The bluebell carpets the floor of the broadleaf
+# woods of Britain and the Atlantic's edge of Europe in April and May, as the
+# months warm through 8 to 13 °C, before the trees' leaves close over it:
+# where the winter is mild (it grows in leaf through it) and the summer cool
+# and never dry.
+
+[[flower]]
+name = "bluebells"
+sites = { fresh = 0.85, moist = 0.85 }
+blooms = [7.5, 13.5]
+coldest = [-1, 8]
+warmest = [13, 20]
+wetness = [0.7, 99]
+dry_months = [0, 1]
+realms = ["palearctic"]
 
 # ---- The wild animals ----
 #
