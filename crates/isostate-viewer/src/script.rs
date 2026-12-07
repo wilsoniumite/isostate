@@ -111,6 +111,8 @@
 //!     range:year      the legend's chip for how the colours' ends are taken:
 //!     range:30        this year, thirty years gliding, the whole run
 //!     range:all
+//!     scale:even      the legend's Scale chip, on the four views by ratio
+//!     scale:ratio     (rent, residents, made, traffic): Even or By ratio
 //!     trend:10        the legend's Trend chip: off, 5, 10 or 30 years; map
 //!                     then adds the span, the ends and the movers
 //!     mover:N         click a town among the movers on the legend card:
@@ -182,6 +184,8 @@ enum Step {
     Good(i32),
     /// the legend's chip for how the colours' ends are taken
     Range(crate::ranges::Range),
+    /// the legend's Scale chip: true for Even, false for By ratio
+    Scale(bool),
     /// the legend's Trend chip: off, or its years
     Trend(Option<crate::overlay::trend::Span>),
     /// a town among the movers on the legend card, by its place among them
@@ -385,6 +389,11 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
             "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill")),
             "range" => Step::Range(crate::ranges::Range::parse(arg).ok_or_else(|| format!("{part}: range:year, range:30 or range:all"))?),
+            "scale" => match arg.to_ascii_lowercase().as_str() {
+                "even" => Step::Scale(true),
+                "ratio" => Step::Scale(false),
+                _ => return Err(format!("{part}: scale:even or scale:ratio")),
+            },
             "trend" => Step::Trend(crate::overlay::trend::parse_word(&format!("trend{}", arg.to_ascii_lowercase())).ok_or_else(|| format!("{part}: trend:off, trend:5, trend:10 or trend:30"))?),
             "mover" => match num("the mover's place")? {
                 i if (0.0..6.0).contains(&i) => Step::Mover(i as usize),
@@ -1308,6 +1317,14 @@ fn step(world: &mut World, sc: &mut Script) {
                 }
                 frame = true;
             }
+            Step::Scale(even) => {
+                let what = if even { "scale:even" } else { "scale:ratio" };
+                match find_marked::<crate::overlay::ScaleChip>(world, what, |c| c.0 == even) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
+                }
+                frame = true;
+            }
             Step::Trend(span) => {
                 let what = format!("trend:{}", span.map_or("off", |s| s.word()));
                 match find_marked::<crate::overlay::TrendChip>(world, &what, |c| c.0 == span) {
@@ -1482,6 +1499,8 @@ mod tests {
         assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
         assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
+        assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
+        assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");
         assert_eq!(parse("good:up").err().unwrap(), "good:up: good:next or good:back");
         assert_eq!(parse("half:all").err().unwrap(), "half:all: half:island, half:goods or half:work");
         // a panel that is no panel was once taken for closing the panel

@@ -534,7 +534,12 @@ impl MapOverlay {
             (Some(kind), Some(l)) if kind.scaled() && l.range.is_some() => {
                 let extremes = sample(r, k, kind, self.which(kind)).map(|v| v.iter().fold((f32::MAX, f32::MIN), |a, &x| (a.0.min(x), a.1.max(x))));
                 let ext = extremes.map_or(String::new(), |(a, b)| format!(" the year's least and greatest: {} to {}", tick_words(kind, a), tick_words(kind, b)));
-                format!("range: {} ({}){ext} ticks: {}", self.range(kind).word(), l.ends, l.ticks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>().join(" "))
+                let scale = match l.ratio {
+                    Some(true) => " scale: by ratio",
+                    Some(false) => " scale: even",
+                    None => "",
+                };
+                format!("range: {} ({}){ext}{scale} ticks: {}", self.range(kind).word(), l.ends, l.ticks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>().join(" "))
             }
             _ => "range: none".to_string(),
         }
