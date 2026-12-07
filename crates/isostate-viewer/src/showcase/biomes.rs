@@ -144,7 +144,7 @@ pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32,
     let mut model = Model::default();
     let mut counts = vec![0; cat.plants.len()];
     // (a district is all ordinary ground)
-    let chances = cat.living_kept(&cat.places[d.place].climate(), &crate::living::ORDINARY)[crate::living::Site::Fresh.index()].clone();
+    let chances = cat.living_kept_on(&cat.places[d.place].climate(), crate::living::Site::Fresh);
     let n = (d.hi.x - d.lo.x).round() as usize * SLOTS;
     let seed = 400 + d.biome.index() as i32;
     for j in 0..n {

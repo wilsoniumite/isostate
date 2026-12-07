@@ -97,17 +97,21 @@
 # canela-de-ema on the quartzite ridges, the tree ferns and the embaúba along
 # the streams and in the forest's gaps.
 #
-# For now a plant or an animal that would be fewer than one in twenty of what
-# lives at a place is left out of it (living.rs `RARE`; Lexi, 7 December 2026:
-# "If something is rare enough you needn't represent them in the biome ...
-# it's easier on the player to limit it to only some diversity. At least for
-# now"). A plant is judged over the place's own land, each kind of ground
-# growing its own, and its share of each kind of ground goes to the plants
-# kept there, so that the woods are no thinner. So the High Coast keeps its
-# spruce, pine and birch, the Severn's gorge its oak, ash, birch and hazel,
-# and Ouro Preto its Atlantic forest, candeia, canela-de-ema, cerrado trees
-# and ipê; the rest below are kept here as they are, and come back as they
-# were when that share is set to nought.
+# For now a plant that would be fewer than one in twenty of what grows on a
+# kind of ground is left out of that ground, and an animal fewer than one in
+# twenty of a place's animals out of the place (living.rs `RARE`; Lexi, 7
+# December 2026: "If something is rare enough you needn't represent them in
+# the biome ... it's easier on the player to limit it to only some diversity.
+# At least for now", and "Yes, do judge each ground on its own"). A plant's
+# share of a kind of ground goes to the plants kept there, so that the woods
+# are no thinner. So the High Coast keeps its spruce, pine and birch, the
+# juniper on its rock, the grey alder on its shores and the dwarf shrubs on
+# its mires, but no rowan or aspen; the Severn's gorge keeps its oak, ash,
+# birch and hazel, the yew, the juniper and the hawthorn on the limestone, and
+# the alder and the willow by the water, but no holly, aspen or rowan; and
+# Ouro Preto keeps all eight of its own, each only where it is common. The rest
+# below are kept here as they are, and come back as they were when that share
+# is set to nought.
 
 [[plant]]
 name = "rainforest giant"

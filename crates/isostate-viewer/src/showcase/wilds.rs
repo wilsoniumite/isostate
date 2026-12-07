@@ -9,10 +9,11 @@
 //! climate grows differently by the lie of the land (sites.rs): of Örnsköldsvik's months the
 //! Scots pine takes the dry crests and the rock, the spruce the fresh slopes and the hollows, the
 //! grey alder the shores, the dwarf shrubs the mire. That is how the globe's land will be clothed:
-//! its months say which plants can live at a spot, its shape which of them do. For now a plant or
-//! an animal that would be fewer than one in twenty of the land's is left out of it
-//! (`living::RARE`), and so the grey alder and the dwarf shrubs of Örnsköldsvik's few shores and
-//! mires are, with its otters.
+//! its months say which plants can live at a spot, its shape which of them do. For now a plant
+//! that would be fewer than one in twenty of what grows on its kind of ground is left out of that
+//! ground, and an animal fewer than one in twenty of the land's out of the land (`living::RARE`):
+//! so the grey alder keeps Örnsköldsvik's shores and the dwarf shrubs its mire, and its rowans,
+//! aspens and otters are left out.
 //!
 //! Nothing of the island's own (woods, hedges, farms) grows there (`Fair::keeps_off`); its ground
 //! is the woods' floor (`showcase::replay`), toned toward the ground its conditions give it
@@ -177,8 +178,8 @@ pub fn sites_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> 
 /// there are (in `Site`'s order). Each slot (`SLOTS` a side to a cell, a little out of line) on the
 /// land is given its kind of ground (`site`, from sites.rs), and a plant or none by the catalogue's
 /// rule from the place's climate on that ground, by numbers of the slot's own, so the same land
-/// grows the same. A plant that would be fewer than one in twenty of the land's, its kinds of
-/// ground being what they are, is left out, its share given to the rest (`living::RARE`,
+/// grows the same. A plant that would be fewer than one in twenty of what grows on its kind of
+/// ground is left out of that ground, its share given to the rest there (`living::RARE`,
 /// `Catalogue::living_kept`).
 pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) -> Option<Site>, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>, [usize; 6], Thicket) {
     let mut model = Model::default();
@@ -186,11 +187,10 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
     let mut thicket = Thicket::over(w.lo, w.hi);
     let mut counts = vec![0; cat.plants.len()];
     let mut sites = [0; 6];
+    let chances = cat.living_kept(&cat.places[w.place].climate());
     let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
     let (nx, nz) = (((w.hi.x.ceil() - x0) as usize) * SLOTS, ((w.hi.y.ceil() - z0) as usize) * SLOTS);
     let seed = 470 + w.place as i32;
-    // the land's slots and their kinds of ground first, for how common each plant would be on it
-    let mut slots = Vec::new();
     for j in 0..nz {
         for i in 0..nx {
             let id = (j * nx + i) as i32;
@@ -202,18 +202,13 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
             }
             let Some(s) = site(x, z) else { continue };
             sites[s.index()] += 1;
-            slots.push((id, x, z, s));
+            let Some(which) = cat.pick(&chances[s.index()], |p| coin(20 + p as i32)) else { continue };
+            let p = &cat.plants[which];
+            let size = p.size[0] + (p.size[1] - p.size[0]) * coin(3);
+            plant(&mut model.green, &Stand::level(Vec3::new(x, ground(x, z), z), 0.0), &Plant { form: p.form, size, tint: coin(4), turn: coin(5) * std::f32::consts::TAU }, pal);
+            thicket.add(Vec2::new(x, z), reach[which] * size);
+            counts[which] += 1;
         }
-    }
-    let chances = cat.living_kept(&cat.places[w.place].climate(), &sites.map(|n| n as f32));
-    for (id, x, z, s) in slots {
-        let coin = |k: i32| crate::world::hash2(id, k, seed);
-        let Some(which) = cat.pick(&chances[s.index()], |p| coin(20 + p as i32)) else { continue };
-        let p = &cat.plants[which];
-        let size = p.size[0] + (p.size[1] - p.size[0]) * coin(3);
-        plant(&mut model.green, &Stand::level(Vec3::new(x, ground(x, z), z), 0.0), &Plant { form: p.form, size, tint: coin(4), turn: coin(5) * std::f32::consts::TAU }, pal);
-        thicket.add(Vec2::new(x, z), reach[which] * size);
-        counts[which] += 1;
     }
     (model, counts, sites, thicket)
 }
@@ -543,12 +538,11 @@ mod tests {
 
     /// What the land grows: every kind of ground, fresh the most but not the most part of it, and
     /// of Örnsköldsvik's months the spruce the most and the Scots pine near it (Skogsstyrelsen
-    /// counts them near even on the High Coast), the birch the most of the rest, and none of
-    /// another land's trees (the oak wants a longer summer, the larch a harder winter). The rest of
-    /// the High Coast's would each be fewer than one in twenty of its plants, and are left out
-    /// (`living::RARE`): the juniper of the crests, the aspen and the rowan among the woods, the
-    /// grey alder of the few shores and the dwarf shrubs of the few mires; and the land is as
-    /// thickly grown as with them.
+    /// counts them near even on the High Coast), the birch the most of the rest, the juniper on
+    /// the rock, the grey alder on the shores and the dwarf shrubs on the mire, and none of another
+    /// land's trees (the oak wants a longer summer, the larch a harder winter). The aspen and the
+    /// rowan would be fewer than one in twenty of what grows on every kind of ground, and are left
+    /// out (`living::RARE`); and the land is as thickly grown as with them.
     #[test]
     fn ornskoldsvik_grows_its_trees_by_its_ground() {
         let look = crate::look::Look::standard();
@@ -575,7 +569,10 @@ mod tests {
         assert!(n("pine") * 2 > n("spruce"), "{said:?}");
         let drawn: usize = counts.iter().sum();
         assert!(n("birch") * 20 > drawn, "{said:?}");
-        for name in ["aspen", "grey alder", "rowan", "juniper", "bog shrubs", "oak and beech", "larch", "olive and holm oak", "palm"] {
+        for name in ["juniper", "grey alder", "bog shrubs"] {
+            assert!(n(name) > 0, "no {name}: {said:?}");
+        }
+        for name in ["aspen", "rowan", "oak and beech", "larch", "olive and holm oak", "palm"] {
             assert_eq!(n(name), 0, "{name}: {said:?}");
         }
         // as thickly grown as all of its plants would have it, the share of those left out given
@@ -586,15 +583,16 @@ mod tests {
     }
 
     /// Coalbrookdale and Ouro Preto each grow their own trees by their ground: the oak and the ash
-    /// the gorge's woods, the birch and the hazel among them; the Atlantic forest Ouro Preto's
-    /// valleys, the candeia and the cerrado's trees its stony slopes, the canela-de-ema its ridges,
-    /// the ipê among the forest. What would be fewer than one in twenty of a place's plants is
-    /// left out (`living::RARE`): at Coalbrookdale the alder and the willow of its few banks and
-    /// fens, the yew, the hawthorn, the holly and the rest; at Ouro Preto the palm, the embaúba and
-    /// the tree ferns of its streams. Coalbrookdale keeps the roe deer and the fox the year round,
-    /// having no winter (its otters too few, and left out); Ouro Preto the capybara alone, the rest
-    /// of the catalogue's animals being of other parts of the world. And their kinds of ground lie
-    /// one under the other in the ground's texture, each in rows of its own.
+    /// the gorge's woods, the birch and the hazel among them, the yew, the juniper and the hawthorn
+    /// on the limestone's rock, the alder and the willow by the water; the Atlantic forest Ouro
+    /// Preto's valleys, the candeia and the cerrado's trees its stony slopes, the canela-de-ema its
+    /// ridges, the ipê among the forest, the palm, the embaúba and the tree ferns by its streams.
+    /// What would be fewer than one in twenty of what grows on every kind of ground is left out
+    /// (`living::RARE`): Coalbrookdale's holly, aspen and rowan. Coalbrookdale keeps the roe deer
+    /// and the fox the year round, having no winter (its otters too few, and left out); Ouro Preto
+    /// the capybara alone, the rest of the catalogue's animals being of other parts of the world.
+    /// And their kinds of ground lie one under the other in the ground's texture, each in rows of
+    /// its own.
     #[test]
     fn coalbrookdale_and_ouro_preto_grow_their_own_trees_by_their_ground() {
         let look = crate::look::Look::standard();
@@ -623,10 +621,10 @@ mod tests {
         }
         let most = n(&counts, "oak and beech").max(n(&counts, "ash"));
         assert!(counts.iter().all(|&c| c <= most), "{s:?}");
-        for name in ["oak and beech", "ash", "birch", "hazel"] {
+        for name in ["oak and beech", "ash", "birch", "hazel", "yew", "juniper", "hawthorn", "alder", "willow"] {
             assert!(n(&counts, name) > 0, "no {name}: {s:?}");
         }
-        for name in ["alder", "willow", "yew", "hawthorn", "holly", "juniper", "aspen", "rowan", "bog shrubs", "spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
+        for name in ["holly", "aspen", "rowan", "spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
             assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
         }
         assert!(summer.counts[k("roe deer")] > 0 && summer.counts[k("fox")] > 0 && summer.counts[k("otter")] == 0 && summer.counts[k("moose")] == 0, "{:?}", summer.counts);
@@ -635,10 +633,10 @@ mod tests {
         let s = said(&counts);
         eprintln!("Ouro Preto: {}; {s:?}", kinds_of_ground(&sites));
         assert!(counts.iter().all(|&c| c <= n(&counts, "atlantic forest")), "{s:?}");
-        for name in ["ipê", "candeia", "cerrado tree", "canela-de-ema"] {
+        for name in ["ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "canela-de-ema", "palm"] {
             assert!(n(&counts, name) > 0, "no {name}: {s:?}");
         }
-        for name in ["embaúba", "tree fern", "palm", "oak and beech", "ash", "spruce", "pine", "birch", "rainforest giant"] {
+        for name in ["oak and beech", "ash", "spruce", "pine", "birch", "rainforest giant"] {
             assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
         }
         assert!(summer.beasts.iter().all(|b| b.kind == k("capybara")) && summer.counts[k("capybara")] > 0, "{:?}", summer.counts);
