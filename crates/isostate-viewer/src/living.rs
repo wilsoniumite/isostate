@@ -25,10 +25,10 @@
 //! the biome it stands for.
 //!
 //! A plant that would be fewer than one in twenty of what grows on a kind of ground is left out of
-//! that ground, and an animal that would be fewer than one in twenty of a place's animals is left
-//! out of the place, for now (`RARE`; Lexi, 7 December 2026): the catalogue keeps it, and says
-//! which a kind of ground or a place keeps (`Catalogue::common_plants`,
-//! `Catalogue::common_animals`).
+//! that ground (`RARE`), and an animal of which fewer than one would live to every ten square
+//! kilometres of a place's land is left out of the place (`SCARCE`), for now (Lexi, 7 December
+//! 2026): the catalogue keeps it, and says which a kind of ground or a place keeps
+//! (`Catalogue::common_plants`, `Catalogue::common_animals`).
 
 use isostate_gen::flora::Form;
 use serde::Deserialize;
@@ -370,8 +370,8 @@ pub struct Animal {
     pub young_share: f32,
     /// how many that live one drawn stands for: `DRAWN`, but where so few live that one in ten
     /// would leave most of a place without any (the otter's, one to some kilometres of water;
-    /// though so few are left out of a place where they are fewer than one in twenty of its
-    /// animals, `RARE`)
+    /// though so few are left out of a place where fewer than one would live to every ten square
+    /// kilometres of its land, `SCARCE`)
     pub drawn: f32,
     /// the realms it lives in; none, wherever its climate suits it
     pub realms: Vec<Realm>,
@@ -918,23 +918,25 @@ impl Catalogue {
         Site::ALL.map(|s| self.living_kept_on(c, s))
     }
 
-    /// Which animals a place keeps (`common`), its land being so many square kilometres of each
-    /// kind of ground (in `Site`'s order): of all the animals that would live there in summer (each
-    /// as many as its density, how far each kind of ground is its home and how well the place suits
-    /// it say), those that would be `RARE` of them or more. Kept or left out the year round, and
-    /// over the whole land, not a kind of ground at a time as the plants are: an animal goes from
-    /// one to another, and the otters along the High Coast's water's edge were Lexi's own example
-    /// of what to leave out.
+    /// Which animals a place keeps, its land being so many square kilometres of each kind of ground
+    /// (in `Site`'s order): those of which `SCARCE` or more would live to a square kilometre of it
+    /// in summer, each as many as its density, how far each kind of ground is its home and how well
+    /// the place suits it say. So an animal is judged by how many of it live there, and not by its
+    /// share of the place's animals: it is kept or left out whatever else lives with it, and an
+    /// animal added to the catalogue leaves the others as they were. Kept or left out the year
+    /// round, and over the whole land, not a kind of ground at a time as the plants are: an animal
+    /// goes from one to another, and the otters along the High Coast's water's edge were Lexi's own
+    /// example of what to leave out.
     pub fn common_animals(&self, place: &Place, km2: &[f32; 6]) -> Vec<bool> {
-        let would: Vec<f32> = self
-            .animals
+        let land: f32 = km2.iter().sum();
+        self.animals
             .iter()
             .map(|a| {
                 let suits = a.suits_place(place);
-                Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * a.home(s, false) * suits).sum()
+                let would: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * a.home(s, false) * suits).sum();
+                would > 0.0 && would >= SCARCE * land
             })
-            .collect();
-        common(&would)
+            .collect()
     }
 
     /// The place of the catalogue of this name, if there is one.
@@ -1105,20 +1107,32 @@ impl Catalogue {
 }
 
 /// A plant that would be fewer than this share of what grows on a kind of ground is left out of
-/// that ground, and an animal that would be fewer than this share of a place's animals is left out
-/// of the place: one in twenty (Lexi, 7 December 2026: "If something is rare enough you needn't
+/// that ground: one in twenty (Lexi, 7 December 2026: "If something is rare enough you needn't
 /// represent them in the biome (like otters for örnsköldsvik and a few of the trees in some
-/// biomes) it's easier on the player to limit it to only some diversity. At least for now"; and of
-/// the plants, "Yes, do judge each ground on its own"). A plant left out gives its share of the
-/// ground to the plants kept there (`Catalogue::living_kept`); an animal left out is not set down.
-/// The catalogue keeps every kind, and the ground under the plants is worked out from all of them
-/// as before (`Catalogue::covering`), so that 0 here brings every kind back as it was.
+/// biomes) it's easier on the player to limit it to only some diversity. At least for now"; and
+/// "Yes, do judge each ground on its own"). A plant left out gives its share of the ground to the
+/// plants kept there (`Catalogue::living_kept`). The catalogue keeps every kind, and the ground
+/// under the plants is worked out from all of them as before (`Catalogue::covering`), so that 0
+/// here brings every kind back as it was. Plants are judged by their share, as they share the
+/// ground: what one takes of it another does not.
 pub const RARE: f32 = 0.05;
 
-/// Which kinds are kept of those that would live together (the plants of a kind of ground, or a
-/// place's animals), from how many of each would (in the catalogue's order, any measure): those
-/// that would be `RARE` of them all or more. So it is how rare a kind is among what lives with it
-/// that counts, and where one kind alone would live it is kept, however few.
+/// An animal of which fewer than this many would live to a square kilometre of a place's land in
+/// summer is left out of the place, and not set down: one to every ten square kilometres (Lexi, 7
+/// December 2026, of judging the animals by their share of a place's animals or by how many live
+/// to an area: "Go with whichever one you think makes more sense"). By how many live, as rare is
+/// to a player: how seldom one would come across one, which does not hang on what else lives
+/// there. By its share, an animal as common as ten to the square kilometre, added to the High
+/// Coast's, would have taken its foxes from it, though as many foxes live there as before. The
+/// otter, one to every sixty square kilometres of the High Coast's land and of the Severn's, is
+/// left out of both; the fox, one to every three, is kept. So a place may keep as many kinds of
+/// animal as are common enough, where their share would keep a few; 0 here keeps every kind.
+pub const SCARCE: f32 = 0.1;
+
+/// Which kinds are kept of those that would grow together on a kind of ground, from how many of
+/// each would (in the catalogue's order, any measure): those that would be `RARE` of them all or
+/// more. So it is how rare a kind is among what grows with it that counts, and where one kind alone
+/// would grow it is kept, however few.
 pub fn common(would: &[f32]) -> Vec<bool> {
     let all: f32 = would.iter().sum();
     would.iter().map(|&n| n > 0.0 && n >= RARE * all).collect()
@@ -1722,18 +1736,15 @@ mod tests {
     }
 
     /// A plant that would be fewer than one in twenty of what grows on a kind of ground is left out
-    /// of that ground, and an animal fewer than one in twenty of a place's animals out of the place
-    /// (`RARE`; Lexi, 7 December 2026: "If something is rare enough you needn't represent them in
-    /// the biome", and "Yes, do judge each ground on its own"). London's ordinary ground keeps its
-    /// oak, ash, birch and hazel and leaves out the seven kinds that would each be about a
-    /// hundredth of it, and is as thickly grown as before, the kept ones in the same proportions.
-    /// Each kind of ground is judged on its own: of the High Coast's months the rock keeps its
-    /// juniper, the shore its grey alder and the mire its dwarf shrubs, each too rare to keep on
-    /// the ordinary ground, and no ground keeps the rowan or the aspen. And the otter, about a
-    /// hundredth of the High Coast's animals and of the Severn's, is left out of both, where the
-    /// capybara, Ouro Preto's only one, is kept.
+    /// of that ground (`RARE`; Lexi, 7 December 2026: "If something is rare enough you needn't
+    /// represent them in the biome", and "Yes, do judge each ground on its own"). London's
+    /// ordinary ground keeps its oak, ash, birch and hazel and leaves out the seven kinds that
+    /// would each be about a hundredth of it, and is as thickly grown as before, the kept ones in
+    /// the same proportions. Each kind of ground is judged on its own: of the High Coast's months
+    /// the rock keeps its juniper, the shore its grey alder and the mire its dwarf shrubs, each too
+    /// rare to keep on the ordinary ground, and no ground keeps the rowan or the aspen.
     #[test]
-    fn a_kind_rarer_than_one_in_twenty_is_left_out() {
+    fn a_plant_rarer_than_one_in_twenty_is_left_out() {
         let cat = Catalogue::standard();
         // how rare among what would live there: one in twenty and more kept, and a lone kind kept
         // however few
@@ -1793,17 +1804,46 @@ mod tests {
             assert!((sum(&after) - sum(&before)).abs() < 1e-4, "{s:?} as thickly grown: {} then {}", sum(&before), sum(&after));
             assert_eq!(cat.living_kept(&oc)[s.index()], cat.living_kept_on(&oc, s));
         }
-        // the animals, over the whole land, by the square kilometres of each kind of ground (the
-        // High Coast's as the showcase has it: fresh ground the most, a quarter dry, about a
-        // seventh rock, a fiftieth each mire and shore): the otter lives along the water's edge,
-        // and on the High Coast's land it would be a hundredth of the animals; on a land all mire
-        // and shore it would be kept
+    }
+
+    /// An animal of which fewer than one would live to every ten square kilometres of a place's
+    /// land is left out of the place (`SCARCE`; Lexi, 7 December 2026: "Go with whichever one you
+    /// think makes more sense"), by how many live there and not by their share of its animals. The
+    /// otter, about one to every sixty square kilometres of the High Coast's land and of the
+    /// Severn's, is left out of both, and the capybara of Ouro Preto is kept; a land all mire and
+    /// shore keeps the otter; and an animal added, however many of it live there, leaves the
+    /// others as they were, where by its share it would have taken the fox from the High Coast.
+    #[test]
+    fn an_animal_fewer_than_one_to_ten_square_kilometres_is_left_out() {
+        let cat = Catalogue::standard();
+        let names = |cat: &Catalogue, kept: &[bool]| -> Vec<String> { cat.animals.iter().zip(kept).filter(|&(_, &k)| k).map(|(a, _)| a.name.clone()).collect() };
+        let animals = |cat: &Catalogue, place: &Place, km2: &[f32; 6]| names(cat, &cat.common_animals(place, km2));
+        // by the square kilometres of each kind of ground, the High Coast's as the showcase has
+        // it: fresh ground the most, a quarter dry, about a seventh rock, a fiftieth each mire and
+        // shore; the otter lives along the water's edge, and on that land it would be one to every
+        // sixty-odd square kilometres; on a land all mire and shore, one to every three
         let land = [15.0, 27.0, 43.0, 10.0, 2.0, 2.0];
-        let animals = |place: &Place, km2: &[f32; 6]| -> Vec<String> { cat.animals.iter().zip(cat.common_animals(place, km2)).filter(|&(_, k)| k).map(|(a, _)| a.name.clone()).collect() };
-        assert_eq!(animals(orn, &land), ["moose", "roe deer", "fox"]);
-        assert_eq!(animals(orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter"]);
+        let orn = cat.place("Örnsköldsvik").unwrap();
+        assert_eq!(animals(&cat, orn, &land), ["moose", "roe deer", "fox"]);
+        assert_eq!(animals(&cat, orn, &[0.0, 0.0, 0.0, 0.0, 5.0, 5.0]), ["moose", "roe deer", "fox", "otter"]);
+        // as many of it to a square kilometre however large the land
+        assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), ["moose", "roe deer", "fox"]);
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox"]);
-        assert_eq!(animals(op, &[20.0, 33.0, 29.0, 15.0, 1.0, 3.0]), ["capybara"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox"]);
+        // an animal as common as ten to the square kilometre added to the High Coast's: by its
+        // share of the animals the fox would be fewer than one in twenty of them, but as many
+        // foxes live there as before, and they are kept
+        let mut more = cat.clone();
+        let mut many = more.animals.iter().find(|a| a.name == "roe deer").unwrap().clone();
+        many.name = "many".into();
+        many.density = 10.0;
+        many.summer = [1.0; 6];
+        more.animals.push(many);
+        assert_eq!(animals(&more, orn, &land), ["moose", "roe deer", "fox", "many"]);
+        let fox = more.animals.iter().find(|a| a.name == "fox").unwrap();
+        let would = |a: &Animal| -> f32 { Site::ALL.into_iter().map(|s| a.density * land[s.index()] * a.home(s, false) * a.suits_place(orn)).sum() };
+        let all: f32 = more.animals.iter().map(would).sum();
+        assert!(would(fox) < RARE * all, "the fox {} of {all}", would(fox));
+        assert_eq!(animals(&cat, op, &[20.0, 33.0, 29.0, 15.0, 1.0, 3.0]), ["capybara"]);
     }
 }

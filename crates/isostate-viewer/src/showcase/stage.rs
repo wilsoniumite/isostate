@@ -257,7 +257,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         // (roam.rs)
         let station = cat.places[w.place].station();
         let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
-        let [summer, winter] = super::wilds::animals(w, cat, &site, &cold, &thicket);
+        let [summer, winter] = super::wilds::animals(w, cat, &site, &sites, &cold, &thicket);
         let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
         for (herd, winter) in [(summer, false), (winter, true)] {

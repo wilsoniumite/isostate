@@ -98,20 +98,21 @@
 # the streams and in the forest's gaps.
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
-# kind of ground is left out of that ground, and an animal fewer than one in
-# twenty of a place's animals out of the place (living.rs `RARE`; Lexi, 7
-# December 2026: "If something is rare enough you needn't represent them in
-# the biome ... it's easier on the player to limit it to only some diversity.
-# At least for now", and "Yes, do judge each ground on its own"). A plant's
-# share of a kind of ground goes to the plants kept there, so that the woods
-# are no thinner. So the High Coast keeps its spruce, pine and birch, the
-# juniper on its rock, the grey alder on its shores and the dwarf shrubs on
-# its mires, but no rowan or aspen; the Severn's gorge keeps its oak, ash,
-# birch and hazel, the yew, the juniper and the hawthorn on the limestone, and
-# the alder and the willow by the water, but no holly, aspen or rowan; and
-# Ouro Preto keeps all eight of its own, each only where it is common. The rest
-# below are kept here as they are, and come back as they were when that share
-# is set to nought.
+# kind of ground is left out of that ground (living.rs `RARE`), and an animal
+# of which fewer than one would live to every ten square kilometres of a
+# place's land out of the place (living.rs `SCARCE`; Lexi, 7 December 2026:
+# "If something is rare enough you needn't represent them in the biome ...
+# it's easier on the player to limit it to only some diversity. At least for
+# now", "Yes, do judge each ground on its own", and of the animals "Go with
+# whichever one you think makes more sense"). A plant's share of a kind of
+# ground goes to the plants kept there, so that the woods are no thinner. So
+# the High Coast keeps its spruce, pine and birch, the juniper on its rock, the
+# grey alder on its shores and the dwarf shrubs on its mires, but no rowan or
+# aspen; the Severn's gorge keeps its oak, ash, birch and hazel, the yew, the
+# juniper and the hawthorn on the limestone, and the alder and the willow by
+# the water, but no holly, aspen or rowan; and Ouro Preto keeps all eight of
+# its own, each only where it is common. The rest below are kept here as they
+# are, and come back as they were when those two are set to nought.
 
 [[plant]]
 name = "rainforest giant"
@@ -784,9 +785,9 @@ warmest = [4, 32]
 # brook only now and then and is far more of the land than the shore. Alone, or a
 # mother with her cubs, which keep with her for most of a year. So few live
 # that one drawn for ten would leave most of the High Coast without one, so
-# each is drawn. So few, too, that at Örnsköldsvik and at Coalbrookdale they
-# are about a hundredth of the animals, and are left out of both for now
-# (living.rs `RARE`, above).
+# each is drawn. So few, too, that at Örnsköldsvik and at Coalbrookdale one
+# would live to every sixty square kilometres of the land or so, and they are
+# left out of both for now (living.rs `SCARCE`, above).
 [[animal]]
 name = "otter"
 form = "otter"

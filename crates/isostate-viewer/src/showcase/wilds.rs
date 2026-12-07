@@ -11,9 +11,10 @@
 //! grey alder the shores, the dwarf shrubs the mire. That is how the globe's land will be clothed:
 //! its months say which plants can live at a spot, its shape which of them do. For now a plant
 //! that would be fewer than one in twenty of what grows on its kind of ground is left out of that
-//! ground, and an animal fewer than one in twenty of the land's out of the land (`living::RARE`):
-//! so the grey alder keeps Örnsköldsvik's shores and the dwarf shrubs its mire, and its rowans,
-//! aspens and otters are left out.
+//! ground (`living::RARE`), and an animal of which fewer than one would live to every ten square
+//! kilometres of the land out of the land (`living::SCARCE`): so the grey alder keeps
+//! Örnsköldsvik's shores and the dwarf shrubs its mire, and its rowans, aspens and otters are left
+//! out.
 //!
 //! Nothing of the island's own (woods, hedges, farms) grows there (`Fair::keeps_off`); its ground
 //! is the woods' floor (`showcase::replay`), toned toward the ground its conditions give it
@@ -213,24 +214,13 @@ pub fn plants(w: &Wild, cat: &Catalogue, pal: &Palette, site: &dyn Fn(f32, f32) 
     (model, counts, sites, thicket)
 }
 
-impl Wild {
-    /// How many square kilometres of each kind of ground its land has (in `Site`'s order), read a
-    /// node apart (a quarter of a cell).
-    pub fn land(&self, site: &dyn Fn(f32, f32) -> Option<Site>) -> [f32; 6] {
-        let per = crate::island_map::CELL_KM2 as f32 / 16.0;
-        let (x0, z0) = (self.lo.x.floor(), self.lo.y.floor());
-        let (nx, nz) = (((self.hi.x.ceil() - x0) * 4.0) as usize, ((self.hi.y.ceil() - z0) * 4.0) as usize);
-        let mut out = [0.0; 6];
-        for j in 0..nz {
-            for i in 0..nx {
-                let (x, z) = (x0 + (i as f32 + 0.5) * 0.25, z0 + (j as f32 + 0.5) * 0.25);
-                if let Some(s) = site(x, z).filter(|_| self.covers(x, z)) {
-                    out[s.index()] += per;
-                }
-            }
-        }
-        out
-    }
+/// How many square kilometres of each kind of ground a real place's land has (in `Site`'s order),
+/// from how many of the plants' slots stand on each (`plants`): `SLOTS` a side to a cell, each a
+/// little out of line, so that the shore's narrow band (sites.rs `SHORE`, a twentieth of a cell)
+/// gets its share of them, as a grid of spots in line, coarser than the band, would not.
+pub fn land_km2(sites: &[usize; 6]) -> [f32; 6] {
+    let per = crate::island_map::CELL_KM2 as f32 / (SLOTS * SLOTS) as f32;
+    sites.map(|n| n as f32 * per)
 }
 
 /// How high an animal's body is, for what it may not walk into: a moose's back, below its head
@@ -359,14 +349,22 @@ pub struct Herd {
 /// way: in summer a mother and her young, smaller, or one alone, a male with antlers or a female;
 /// in winter the grown ones in their winter coats, the antlers shed. Each on land and clear of the
 /// trees (`Thicket`), moved a little where its spot is not. By numbers of the spot's own, so the
-/// same land keeps the same animals. An animal that would be fewer than one in twenty of the
-/// land's in summer is left out the year round (`living::RARE`, `Catalogue::common_animals`).
-pub fn animals(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 2] {
+/// same land keeps the same animals. An animal of which fewer than one would live to every ten
+/// square kilometres of the land in summer is left out the year round (`living::SCARCE`,
+/// `Catalogue::common_animals`), the land's kinds of ground counted by the plants' slots on each
+/// (`sites`, from `plants`; `land_km2`).
+pub fn animals(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, sites: &[usize; 6], cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 2] {
+    let kept = cat.common_animals(&cat.places[w.place], &land_km2(sites));
+    herds(w, cat, site, &kept, cold, thicket)
+}
+
+/// A real place's animals as `animals` sets them down, of the catalogue's animals those that
+/// `kept` says (in its order).
+fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, kept: &[bool], cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 2] {
     let place = &cat.places[w.place];
     let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
     let (nx, nz) = (((w.hi.x.ceil() - x0) / SPOT) as usize, ((w.hi.y.ceil() - z0) / SPOT) as usize);
     let km2 = crate::island_map::CELL_KM2 as f32 * SPOT * SPOT;
-    let kept = cat.common_animals(place, &w.land(site));
     [false, true].map(|winter| {
         let mut herd = Herd { counts: vec![0; cat.animals.len()], ..Default::default() };
         // none for a winter the place never has, which would never be shown
@@ -589,8 +587,9 @@ mod tests {
     /// ridges, the ipê among the forest, the palm, the embaúba and the tree ferns by its streams.
     /// What would be fewer than one in twenty of what grows on every kind of ground is left out
     /// (`living::RARE`): Coalbrookdale's holly, aspen and rowan. Coalbrookdale keeps the roe deer
-    /// and the fox the year round, having no winter (its otters too few, and left out); Ouro Preto
-    /// the capybara alone, the rest of the catalogue's animals being of other parts of the world.
+    /// and the fox the year round, having no winter (its otters too few to a square kilometre, and
+    /// left out: `living::SCARCE`); Ouro Preto the capybara alone, the rest of the catalogue's
+    /// animals being of other parts of the world.
     /// And their kinds of ground lie one under the other in the ground's texture, each in rows of
     /// its own.
     #[test]
@@ -608,7 +607,7 @@ mod tests {
             let (_, counts, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
             let station = cat.places[w.place].station();
             let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), station);
-            (counts, sites, animals(w, cat, &site, &cold, &thicket))
+            (counts, sites, animals(w, cat, &site, &sites, &cold, &thicket))
         };
         let n = |counts: &[usize], name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap()];
         let said = |counts: &[usize]| cat.plants.iter().zip(counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect::<Vec<_>>();
@@ -678,8 +677,8 @@ mod tests {
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let (_, _, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
-        let [summer, winter] = animals(w, cat, &site, &cold, &thicket);
-        let km2 = sites.iter().sum::<usize>() as f32 / (SLOTS * SLOTS) as f32 * crate::island_map::CELL_KM2 as f32;
+        let [summer, winter] = animals(w, cat, &site, &sites, &cold, &thicket);
+        let km2: f32 = land_km2(&sites).iter().sum();
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
         let said = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         for h in [&summer, &winter] {
@@ -743,10 +742,9 @@ mod tests {
     /// The otters along the water's edge at Örnsköldsvik and Coalbrookdale, every one drawn, a
     /// mother with her cubs or one alone; the capybaras at Ouro Preto in groups by the water, their
     /// young among them; neither at another's place; none with antlers; and no winter's set where
-    /// the place has no winter. The otters are so few at Örnsköldsvik and at Coalbrookdale, about a
-    /// hundredth of their animals, that they are left out of both (`living::RARE`): they are looked
-    /// at here as they would be if the catalogue's other animals were not, the otter then the only
-    /// one of those places.
+    /// the place has no winter. The otters are so few at Örnsköldsvik and at Coalbrookdale, one to
+    /// every sixty square kilometres of their land or so, that they are left out of both
+    /// (`living::SCARCE`): they are looked at here as they would be were every animal kept.
     #[test]
     fn the_otters_and_the_capybaras_keep_by_the_water() {
         let look = crate::look::Look::standard();
@@ -754,10 +752,7 @@ mod tests {
         let fair = super::super::fair::plan(&m, &look.palette);
         let r = super::super::replay(&m, &fair);
         let g = crate::world::build_ground(&r);
-        let standard = Catalogue::standard();
-        let mut alone = standard.clone();
-        alone.animals.retain(|a| a.name == "otter" || a.name == "capybara");
-        let cat = &alone;
+        let cat = Catalogue::standard();
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
         let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
@@ -765,14 +760,13 @@ mod tests {
             let place = &cat.places[w.place];
             let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
             let (_, _, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
-            let [summer, winter] = animals(w, cat, &site, &cold, &thicket);
-            // with the rest of the catalogue's animals the otter is too rare to set down, and the
-            // capybara, Ouro Preto's only animal, is set down there all the same
-            let [among_all, _] = animals(w, standard, &site, &cold, &thicket);
-            let at = |name: &str| standard.animals.iter().position(|a| a.name == name).unwrap();
-            assert_eq!(among_all.counts[at("otter")], 0, "{}: {:?}", w.name, among_all.counts);
-            assert_eq!(among_all.counts[at("capybara")] > 0, place.name == "Ouro Preto", "{}: {:?}", w.name, among_all.counts);
-            let km2 = |s: Site| sites[s.index()] as f32 / (SLOTS * SLOTS) as f32 * crate::island_map::CELL_KM2 as f32;
+            // as the catalogue has them the otters are too few to set down, and the capybaras,
+            // Ouro Preto's only animals, are set down there
+            let [as_is, _] = animals(w, cat, &site, &sites, &cold, &thicket);
+            assert_eq!(as_is.counts[k("otter")], 0, "{}: {:?}", w.name, as_is.counts);
+            assert_eq!(as_is.counts[k("capybara")] > 0, place.name == "Ouro Preto", "{}: {:?}", w.name, as_is.counts);
+            let [summer, winter] = herds(w, cat, &site, &vec![true; cat.animals.len()], &cold, &thicket);
+            let km2 = |s: Site| land_km2(&sites)[s.index()];
             assert_eq!(winter.beasts.is_empty(), !place.has_winter(), "{}", w.name);
             for (h, winter) in [(&summer, false), (&winter, true)] {
                 if h.beasts.is_empty() {
