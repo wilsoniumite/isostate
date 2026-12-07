@@ -11,8 +11,10 @@
 //! in a month to grow in, resting where it is too dry or too cold, and snow
 //! where it is cold and wet enough to lie), and the plants are placed by the
 //! catalogue's rule (`plants`), as they will be on the globe from each spot's
-//! own months. The biome names the district and nothing more. Nothing of the
-//! island's own (farms, hedges, woods) grows there (`Fair::keeps_off`).
+//! own months, but for the plants that would be fewer than one in twenty of a
+//! district's, which are left out of it (`living::RARE`). The biome names the
+//! district and nothing more. Nothing of the island's own (farms, hedges,
+//! woods) grows there (`Fair::keeps_off`).
 //!
 //! The districts are laid out in the globe's order of its biomes, from the
 //! rainforest to the ice, in rows of `ACROSS`, as large as the ground has room
@@ -136,11 +138,13 @@ impl Biomes {
 /// a spot of the map), and how many of each of the catalogue's plants there are, in its order.
 /// Each slot of the ground (`SLOTS` a side to a cell, a little out of line) is given a plant or
 /// none by the catalogue's rule from the district's climate (`Catalogue::pick`), by numbers of the
-/// slot's own, so the same land grows the same.
+/// slot's own, so the same land grows the same. A plant that would be fewer than one in twenty of
+/// the district's is left out, its share given to the rest (`living::RARE`, `Catalogue::living_kept`).
 pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32, f32) -> f32) -> (Model, Vec<usize>) {
     let mut model = Model::default();
     let mut counts = vec![0; cat.plants.len()];
-    let chances = cat.living(&cat.places[d.place].climate());
+    // (a district is all ordinary ground)
+    let chances = cat.living_kept(&cat.places[d.place].climate(), &crate::living::ORDINARY)[crate::living::Site::Fresh.index()].clone();
     let n = (d.hi.x - d.lo.x).round() as usize * SLOTS;
     let seed = 400 + d.biome.index() as i32;
     for j in 0..n {
@@ -261,5 +265,37 @@ mod tests {
         assert_eq!(m1.green.leaves.triangles(), m2.green.leaves.triangles());
         assert!(what_grows(cat, &c1, slots)[0].starts_with("oak and beech"));
         assert_eq!(what_grows(cat, &ice, slots), vec!["nothing grows".to_string()]);
+    }
+
+    /// A district leaves out a plant that would be fewer than one in twenty of its plants
+    /// (`living::RARE`; Lexi, 7 December 2026: "a few of the trees in some biomes"): London's grows
+    /// its oak, ash, birch and hazel and none of the seven kinds that would each be about a
+    /// hundredth, Singapore's its giants alone (the palm, the embaúba and the tree fern left out),
+    /// Rome's its pines, olives and cypresses, Yakutsk's its larch and birch, Astrakhan's its
+    /// saltbush; and each as thickly as with all of them.
+    #[test]
+    fn each_district_leaves_out_its_rare_plants() {
+        let b = standard();
+        let cat = Catalogue::standard();
+        let pal = Palette::standard();
+        let slots = (b.side as usize * SLOTS).pow(2) as f32;
+        for (d, kinds) in [
+            (0, &["rainforest giant", "atlantic forest"][..]),
+            (4, &["saltbush and creosote"][..]),
+            (5, &["mediterranean pine", "olive and holm oak", "cypress"][..]),
+            (6, &["oak and beech", "ash", "birch", "hazel"][..]),
+            (7, &["larch", "birch"][..]),
+        ] {
+            let name = b.districts[d].name(cat);
+            let (_, counts) = plants(&b.districts[d], cat, &pal, &|_, _| 0.0);
+            let grown: Vec<&str> = cat.plants.iter().zip(&counts).filter(|&(_, &n)| n > 0).map(|(p, _)| p.name.as_str()).collect();
+            assert_eq!(grown, kinds, "{name}: {counts:?}");
+            // as thickly as all its plants would grow: give or take four times the spread of a
+            // count of so many slots
+            let share: f32 = cat.shares(&cat.places[b.districts[d].place].climate()).iter().sum();
+            let (drawn, would) = (counts.iter().sum::<usize>() as f32, share * slots);
+            let spread = (would * (1.0 - share)).sqrt();
+            assert!((drawn - would).abs() < 4.0 * spread + 2.0, "{name}: {drawn} drawn, {would:.0} would be");
+        }
     }
 }
