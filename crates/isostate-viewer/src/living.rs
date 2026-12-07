@@ -359,6 +359,12 @@ pub struct Animal {
     /// in summer, a mother's young with her, at this size (1 grown), or none where they are not
     /// drawn apart
     pub young: Option<f32>,
+    /// of a group in summer, the share after its first that are young: 1, a mother and her young
+    /// (a doe and her fawns), or less, a herd with its young among it (the capybara's)
+    pub young_share: f32,
+    /// how many that live one drawn stands for: `DRAWN`, but where so few live that one in ten
+    /// would leave most of a place without any (the otter's, one to some kilometres of water)
+    pub drawn: f32,
     /// the realms it lives in; none, wherever its climate suits it
     pub realms: Vec<Realm>,
     /// what it asks of the climate, as a plant does (`Plant`)
@@ -370,7 +376,8 @@ pub struct Animal {
 }
 
 /// One drawn animal stands for this many that live there: drawn larger than the game's horses
-/// (showcase/wilds.rs `SHOWN`), as many as live would crowd the land.
+/// (showcase/wilds.rs `SHOWN`), as many as live would crowd the land. An animal may say otherwise
+/// (`Animal::drawn`).
 pub const DRAWN: f32 = 10.0;
 
 impl Animal {
@@ -447,6 +454,13 @@ impl Place {
     /// Whether the place is in its winter at a phase of the year (`WINTER_BELOW`).
     pub fn winter_at(&self, phase: f32) -> bool {
         self.temperature_at(phase) < WINTER_BELOW
+    }
+
+    /// Whether it has a winter at all: a month under `WINTER_BELOW` (read between the months'
+    /// middles in a line, the year is never colder than its coldest month). Coalbrookdale's
+    /// coldest is 4.3 °C and Ouro Preto's 15.4: neither has.
+    pub fn has_winter(&self) -> bool {
+        self.temperature.iter().any(|&t| t < WINTER_BELOW)
     }
 
     /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
@@ -675,6 +689,10 @@ struct AnimalRow {
     group: [u32; 2],
     winter_group: [u32; 2],
     young: Option<f32>,
+    #[serde(default = "one")]
+    young_share: f32,
+    #[serde(default = "drawn")]
+    drawn: f32,
     #[serde(default)]
     realms: Vec<String>,
     coldest: Option<[f32; 2]>,
@@ -686,6 +704,10 @@ struct AnimalRow {
 
 fn one() -> f32 {
     1.0
+}
+
+fn drawn() -> f32 {
+    DRAWN
 }
 
 #[derive(Deserialize)]
@@ -802,6 +824,12 @@ impl Catalogue {
                     return Err(format!("the animal \"{}\" keeps in a {what} of {lo} to {hi}: at least one, and the least first", a.name));
                 }
             }
+            if !(0.0..=1.0).contains(&a.young_share) {
+                return Err(format!("the animal \"{}\" has {} of its group young: it is a share, 0 to 1", a.name, a.young_share));
+            }
+            if a.drawn.is_nan() || a.drawn < 1.0 {
+                return Err(format!("the animal \"{}\" is drawn one for {}: one stands for one or more", a.name, a.drawn));
+            }
             animals.push(Animal {
                 name: a.name,
                 form,
@@ -812,6 +840,8 @@ impl Catalogue {
                 group: a.group,
                 winter_group: a.winter_group,
                 young: a.young,
+                young_share: a.young_share,
+                drawn: a.drawn,
                 realms,
                 coldest: a.coldest,
                 warmest: a.warmest,
@@ -1443,7 +1473,21 @@ mod tests {
         // the roe deer at Coalbrookdale, the moose not (its winter too mild)
         let suits = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap().suits_place(coal);
         assert!(suits("roe deer") > 0.5 && suits("moose") == 0.0);
-        assert!(cat.animals.iter().all(|a| a.suits_place(op) == 0.0), "none of the catalogue's animals at Ouro Preto yet");
+        // at Ouro Preto the capybara alone, of the neotropics; the otter at Örnsköldsvik and at
+        // Coalbrookdale, by both their climates, and not at Ouro Preto (the otter of its rivers is
+        // another, the neotropical otter); the capybara at neither, its climate not Örnsköldsvik's
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        assert_eq!(at(op), ["capybara"]);
+        assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter"]);
+        assert_eq!(at(coal), ["roe deer", "fox", "otter"]);
+        let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
+        assert_eq!(capybara.suits(&orn.climate()), 0.0);
+        // an animal drawn one for one or more, and its young a share of its group
+        let animal = "[[animal]]\nname = \"x\"\nform = \"otter\"\ndensity = 1\nsummer = {}\nwinter = {}\ngroup = [1, 1]\nwinter_group = [1, 1]\n";
+        assert!(Catalogue::read(&format!("{animal}drawn = 0.5\n")).unwrap_err().contains("one for 0.5"));
+        assert!(Catalogue::read(&format!("{animal}young_share = 1.5\n")).unwrap_err().contains("share"));
+        let one = Catalogue::read(animal).unwrap();
+        assert_eq!((one.animals[0].drawn, one.animals[0].young_share), (DRAWN, 1.0));
         // a place of no realm takes any; a wrong realm or rock is said, and a place that names
         // no rock stands on "stone"
         let anywhere = Place { realm: None, ..op.clone() };

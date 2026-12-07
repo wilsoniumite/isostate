@@ -1,6 +1,7 @@
-//! The wild animals (Lexi, 4 December 2026: "Add foxes, moose, and deer"), for the showcase's real
-//! places: the viewer's catalogue of living things (`assets/living.toml`) says where each lives
-//! and when, and the showcase walks them about. Each is a handful of blocks, as plain as the
+//! The wild animals (Lexi, 4 December 2026: "Add foxes, moose, and deer"; 7 December: "Add otter
+//! and capybara"), for the showcase's real places: the viewer's catalogue of living things
+//! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
+//! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
 //! houses (`LARGER`), to be seen among the trees, which are drawn far larger than life. Their
 //! colours are the look file's `[fauna]`.
@@ -37,17 +38,32 @@ pub enum Form {
     /// the red fox (Vulpes vulpes, rödräv): low, orange, with dark legs and ears, a white chest
     /// and a long brush tipped white
     Fox,
+    /// the Eurasian otter (Lutra lutra, utter): long and low on short legs, dark brown with a
+    /// pale throat, its broad flat head held up on a thick neck to watch, and a thick tail tapering
+    /// to its point; its ears are too small to draw
+    Otter,
+    /// the capybara (Hydrochoerus hydrochaeris, capivara): a barrel of a body on short legs, higher
+    /// at the rump than the shoulders, with no tail, a deep blunt head and small round ears high on
+    /// it, red-brown and coarse-coated, its muzzle darker
+    Capybara,
 }
 
 impl Form {
-    pub const ALL: [Form; 3] = [Form::Moose, Form::RoeDeer, Form::Fox];
+    pub const ALL: [Form; 5] = [Form::Moose, Form::RoeDeer, Form::Fox, Form::Otter, Form::Capybara];
 
     pub fn name(self) -> &'static str {
         match self {
             Form::Moose => "moose",
             Form::RoeDeer => "roe deer",
             Form::Fox => "fox",
+            Form::Otter => "otter",
+            Form::Capybara => "capybara",
         }
+    }
+
+    /// Whether its males carry antlers (`Animal::antlers`): the moose's bulls and the roe's bucks.
+    pub fn antlered(self) -> bool {
+        matches!(self, Form::Moose | Form::RoeDeer)
     }
 
     pub fn named(name: &str) -> Option<Form> {
@@ -62,6 +78,8 @@ impl Form {
                 Form::Moose => 0.042,
                 Form::RoeDeer => 0.02,
                 Form::Fox => 0.021,
+                Form::Otter => 0.02,
+                Form::Capybara => 0.021,
             }
     }
 }
@@ -76,9 +94,11 @@ pub struct Animal {
     pub turn: f32,
     /// how it holds its head: 0 up and watching, 1 down to graze
     pub head: f32,
-    /// its coat: 0 its summer one, 1 its winter one
+    /// its coat: 0 its summer one, 1 its winter one (the otter's and the capybara's are the same
+    /// the year round)
     pub coat: f32,
-    /// a male in the months he carries antlers (the moose's bull, the roe's buck)
+    /// a male in the months he carries antlers (the moose's bull, the roe's buck); nothing for an
+    /// animal whose males carry none (`Form::antlered`)
     pub antlers: bool,
     /// a number of its own from 0 to 1: how dark its coat is, a little
     pub tint: f32,
@@ -196,6 +216,45 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             let along = (tip - root).normalize();
             b.taper(root, tip, [0.0026, 0.0026], [0.003, 0.003], coat);
             b.taper(tip, tip + along * 0.0022, [0.003, 0.003], [0.0015, 0.0015], *f.fox_white);
+        }
+        Form::Otter => {
+            let coat = var(*f.otter);
+            b.legs([0.0026, -0.004], 0.0009, 0.003, -0.001, 0.0014, 0.0012 * step, shade(coat, 0.8));
+            // the long low body, thickest at the hips
+            b.taper(v(-0.0056, 0.0036, 0.0), v(0.0036, 0.0035, 0.0), [0.0036, 0.0032], [0.0032, 0.003], coat);
+            // the broad flat head on its thick neck, held up to watch or down to the water's edge;
+            // the neck dark above and pale below, the throat, which goes down with the head
+            let head = Head::between([v(0.0052, 0.0066, 0.0), v(0.0058, 0.003, 0.0)], [-0.12, -0.9], 0.0034, h);
+            let (from, to) = (v(0.0026, 0.0037, 0.0), head.at(0.3, 0.0, 0.0));
+            let along = (to - from).normalize();
+            let over = Vec3::new(-along.y, along.x, 0.0);
+            b.limb(from + over * 0.0005, to + over * 0.0005, 0.0026, 0.0016, coat);
+            b.limb(from - over * 0.0007, head.at(0.3, -0.0005, 0.0), 0.0022, 0.0013, *f.otter_pale);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0002, 0.0), [0.003, 0.0024], [0.0022, 0.0016], shade(coat, 1.05));
+            // the thick tail, low, tapering to its point; its root is in the body
+            let (root, end) = (v(-0.0048, 0.0036, 0.0), v(-0.009, 0.0016, 0.0));
+            b.block(root, end, [0.0026, 0.0022], [0.0018, 0.0016], coat, false);
+            b.spike(end, end + (end - root).normalize() * 0.0026, [0.0018, 0.0016], coat);
+        }
+        Form::Capybara => {
+            let coat = var(*f.capybara);
+            b.legs([0.0042, -0.005], 0.0016, 0.0058, -0.0012, 0.0018, 0.0018 * step, shade(coat, 0.8));
+            // the barrel of a body, higher at the rump than at the shoulders, rounded down behind
+            // where there is no tail
+            b.taper(v(-0.0076, 0.0071, 0.0), v(0.0052, 0.0064, 0.0), [0.0056, 0.005], [0.005, 0.0044], coat);
+            b.lump(v(-0.0088, 0.0066, 0.0), v(-0.007, 0.0069, 0.0), 0.0044, 0.004, coat);
+            // the deep blunt head on its short thick neck, held up or down to graze, its muzzle darker
+            let head = Head::between([v(0.0066, 0.01, 0.0), v(0.0074, 0.0062, 0.0)], [-0.5, -1.2], 0.0062, h);
+            b.limb(v(0.0036, 0.0072, 0.0), head.at(0.3, -0.0004, 0.0), 0.0042, 0.0044, coat);
+            b.taper(head.at(-0.05, 0.0, 0.0), head.at(0.7, -0.0002, 0.0), [0.0036, 0.0042], [0.0031, 0.0036], coat);
+            b.taper(head.at(0.65, -0.0002, 0.0), head.at(1.0, -0.0004, 0.0), [0.0031, 0.0036], [0.0028, 0.0032], var(*f.capybara_muzzle));
+            // the small round ears high at the back of the head
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0016, 0.0013 * side);
+                let toward = (head.up * 0.7 + out * 0.5 - head.dir * 0.3).normalize();
+                b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0018, 0.0014, 0.0018], shade(coat, 0.75), shade(coat, 0.9));
+            }
         }
     }
 }
@@ -371,6 +430,8 @@ mod tests {
                 Form::Moose => (0.04..0.06, 0.055..0.07),
                 Form::RoeDeer => (0.02..0.033, 0.025..0.038),
                 Form::Fox => (0.009..0.017, 0.028..0.038),
+                Form::Otter => (0.009..0.014, 0.026..0.034),
+                Form::Capybara => (0.016..0.022, 0.028..0.037),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -382,9 +443,14 @@ mod tests {
             assert!((z1 - z0 - long).abs() < 1e-4, "{form:?}: {} against {long}", z1 - z0);
         }
         // the moose is the tallest by far (twice the roe deer at the shoulder, if not at the tips
-        // of their ears), then the deer, then the fox
+        // of their ears), then the deer, then the capybara and the fox (the capybara the higher at
+        // the back, the fox by its ears), and lowest of all the otter, its head up
         let height = |form| span(&built(Animal::standing(form)), 1).1;
         assert!(height(Form::Moose) > 1.4 * height(Form::RoeDeer) && height(Form::RoeDeer) > 1.5 * height(Form::Fox));
+        assert!(height(Form::RoeDeer) > 1.5 * height(Form::Capybara) && height(Form::Capybara) > height(Form::Fox));
+        assert!(height(Form::Fox) > 1.3 * height(Form::Otter));
+        // only the deer carry antlers
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer]);
     }
 
     #[test]

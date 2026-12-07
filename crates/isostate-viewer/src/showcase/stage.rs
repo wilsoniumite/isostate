@@ -268,7 +268,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         }
         roaming.keep_out(wild, thicket);
         let land: usize = sites.iter().sum();
-        let lives = super::wilds::what_lives(cat, &in_summer, &in_winter);
+        let lives = super::wilds::what_lives(cat, &in_summer, &in_winter, cat.places[w.place].has_winter());
         let words = format!("{}\nthe ground: {}\n{}{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"), lives.iter().map(|l| format!("\n{l}")).collect::<String>());
         label(&mut commands, &font.0, &words, Vec3::new(w.mark.x, ground_y(&data, w.mark), w.mark.y), Kind::Place, 13.0);
         let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);

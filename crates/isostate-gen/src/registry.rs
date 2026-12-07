@@ -360,7 +360,8 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 }
 
 /// The wild animals (fauna.rs): each grown, in summer with antlers, in winter grazing, and in a
-/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn).
+/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn, an
+/// otter's cub, a young capybara).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
@@ -370,7 +371,7 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
             out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
         }
     }
-    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6)] {
+    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6), ("otter cub", Form::Otter, 0.7), ("young capybara", Form::Capybara, 0.6)] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }
     out

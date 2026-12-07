@@ -678,13 +678,23 @@ realms = ["palearctic"]
 #   winter_group  and in winter
 #   young         in summer a mother's young go with her, at this size (1
 #                 grown); left out where they are not drawn
+#   young_share   of a group in summer, the share after its first that are
+#                 young: 1 (left out), a mother and her young; less, a herd
+#                 with its young among it
 #   realms        the parts of the world it lives in (the places' `realm`,
 #                 above); left out, it lives wherever its climate suits it
+#   drawn         how many that live one drawn stands for (10 if it is left
+#                 out, below)
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
-# deer, fox). One drawn animal stands for ten that live there (living.rs
-# `DRAWN`): they are drawn larger than the game's horses, so as to be seen
-# among the trees, and as many as live would crowd the land.
+# deer, fox, otter, capybara). One drawn animal stands for ten that live there
+# (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
+# be seen among the trees, and as many as live would crowd the land. An animal
+# so few that one in ten would leave most of a place without one is drawn
+# otherwise (`drawn`), and its line on the place's label says so.
+#
+# A place with no month under 2 °C (Coalbrookdale, Ouro Preto) has no winter:
+# its animals keep as in summer the year round.
 #
 # The densities are round numbers for the forests of central Norrland, from
 # what is generally written of them and not from a count read for this: about
@@ -742,3 +752,61 @@ winter_group = [1, 1]
 realms = ["palearctic", "nearctic"]
 coldest = [-40, 25]
 warmest = [4, 32]
+
+# Lexi, 7 December 2026: "Add otter and capybara".
+#
+# The Eurasian otter lives along the water's edge, the rivers, the lakes and
+# the sea's shore, from Lapland and Siberia to Morocco, India and Java: where
+# the water freezes it keeps to what stays open, the rapids, the river mouths
+# and the currents. Nearly gone from England's and much of Sweden's waters by
+# the 1970s, poisoned by the pesticides and the PCBs washed into them, and back
+# since along the Severn and the High Coast. A round number again, not a count
+# read for this: about one to every two kilometres of the water's edge where it
+# is most at home, so that a square kilometre of shore keeps half of one (the
+# shore is the land by the sea, a lake or a river: sites.rs); the reedbeds and
+# the mires' pools a little, and the moist ground a very little, which is by a
+# brook only now and then and is far more of the land than the shore. Alone, or a
+# mother with her cubs, which keep with her for most of a year. So few live
+# that one drawn for ten would leave most of the High Coast without one, so
+# each is drawn.
+[[animal]]
+name = "otter"
+form = "otter"
+density = 0.5
+summer = { moist = 0.02, wet = 0.4, shore = 1.0 }
+winter = { moist = 0.01, wet = 0.15, shore = 1.0 }
+# alone, or a mother and her cub or two
+group = [1, 3]
+winter_group = [1, 3]
+young = 0.7
+drawn = 1
+realms = ["palearctic", "indomalaya"]
+coldest = [-35, 27]
+warmest = [8, 32]
+
+# The capybara, the largest of the rodents, lives in groups by the water from
+# Panama to the Río de la Plata, in the Llanos, the Pantanal and along the
+# rivers and lakes of the Cerrado and the Atlantic forest, Minas Gerais's
+# highland among them (Belo Horizonte's lake has its own): it grazes the wet
+# grass of the banks and the marshes and takes to the water when frightened.
+# Its numbers go from a few to the square kilometre to a hundred and more on
+# the Llanos' ranches; along a highland's rivers, about ten where it is most
+# at home, on the banks and in the wet hollows, and a few on the moist ground,
+# which is near the water now and then (it seldom goes far from the water). A
+# group of a male, his females and some others, with the young among them (a
+# third of a group and more after a litter of four or so), and in the dry
+# season the groups gather at the water that is left.
+[[animal]]
+name = "capybara"
+form = "capybara"
+density = 10.0
+summer = { moist = 0.08, wet = 0.9, shore = 1.0 }
+winter = { moist = 0.08, wet = 0.9, shore = 1.0 }
+# a male, his females, the others and their young
+group = [4, 14]
+winter_group = [4, 14]
+young = 0.6
+young_share = 0.35
+realms = ["neotropic"]
+coldest = [8, 28]
+warmest = [18, 32]

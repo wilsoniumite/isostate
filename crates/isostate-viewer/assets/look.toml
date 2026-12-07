@@ -702,8 +702,8 @@ vellozia = "#8b9670"
 vellozia_stem = "#3d3934"
 
 [fauna]
-# The wild animals (isostate-gen's fauna.rs), which the showcase's
-# Örnsköldsvik keeps by its ground and its months (living.toml).
+# The wild animals (isostate-gen's fauna.rs), which the showcase's real
+# places keep by their ground and their months (living.toml).
 # the moose: near black-brown, on long pale grey legs; a little greyer in
 # its thick winter coat; the bull's antlers bleached bone
 moose = "#3d2f24"
@@ -721,6 +721,13 @@ fox = "#c4622a"
 fox_winter = "#c97a45"
 fox_white = "#efe6d8"
 fox_dark = "#2b221c"
+# the otter: dark brown the year round, its throat and chest pale
+otter = "#4f3b2a"
+otter_pale = "#bfae94"
+# the capybara: red-brown and coarse, the same the year round, its blunt
+# muzzle darker
+capybara = "#7e5d40"
+capybara_muzzle = "#5b4636"
 
 [water]
 river = "#5d9fc4"

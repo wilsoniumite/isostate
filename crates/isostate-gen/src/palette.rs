@@ -276,6 +276,10 @@ pub struct Fauna {
     pub fox_winter: Colour,
     pub fox_white: Colour,
     pub fox_dark: Colour,
+    pub otter: Colour,
+    pub otter_pale: Colour,
+    pub capybara: Colour,
+    pub capybara_muzzle: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]
