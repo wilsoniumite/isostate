@@ -243,6 +243,8 @@ stone = "#8f8778"
 granite = "#7e7b73"
 limestone = "#a49c86"
 quartzite = "#958772"
+# the Pittsburgh coal measures' sandstone: buff, weathering a yellowish brown
+sandstone = "#9a8668"
 
 [ground_cover.flowers]
 # Each flower that carpets the ground in its season (living.toml `[[flower]]`).
@@ -700,6 +702,22 @@ tree_fern_stem = "#3a2e26"
 # as if burnt
 vellozia = "#8b9670"
 vellozia_stem = "#3d3934"
+# Pittsburgh's, beside the oak (its oaks and hickories) and the willow (its
+# black willow): the maple, dense and mid-green on a grey stem, as the sugar
+# maple, the red and the silver, and the beech and the black cherry drawn as
+# it, are
+maple = "#5a8a3c"
+maple_bark = "#7e7b74"
+# the tulip tree, a fresher, yellower green, on a tall grey-brown stem
+tulip_tree = "#79a84a"
+tulip_tree_bark = "#7b7468"
+# the eastern hemlock, dark in the ravines; its stem is the woods' trunk
+hemlock = "#2c4a3a"
+# the sycamore of the riversides: brown low on its stem, white above and on
+# its limbs where the bark flakes away
+sycamore = "#6c9646"
+sycamore_bark = "#8b7d6b"
+sycamore_white = "#e9e5da"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -728,6 +746,17 @@ otter_pale = "#bfae94"
 # muzzle darker
 capybara = "#7e5d40"
 capybara_muzzle = "#5b4636"
+# the white-tailed deer: tawny in summer, grey-brown in winter, white at the
+# throat, under the belly and under its tail (its antlers are the moose's
+# colour, above)
+white_tailed_deer = "#a8693f"
+white_tailed_deer_winter = "#7b6b5d"
+white_tail = "#eee9df"
+# the raccoon: grizzled grey, its mask and its tail's rings black, its face
+# and the edges of its ears pale
+raccoon = "#8a8378"
+raccoon_mask = "#2a2623"
+raccoon_pale = "#ddd8cc"
 
 [water]
 river = "#5d9fc4"

@@ -24,6 +24,10 @@
 //! until the globe is played; its test holds each place of the catalogue to
 //! the biome it stands for.
 //!
+//! A plant or an animal may name the parts of the world it lives in (`Realm`), and a place its own:
+//! the same months grow the oak and the ash at Coalbrookdale and the tulip tree and the hickory at
+//! Pittsburgh.
+//!
 //! A plant that would be fewer than one in twenty of what grows on a kind of ground is left out of
 //! that ground (`RARE`), and an animal of which fewer than one would live to every ten square
 //! kilometres of a place's land is left out of the place (`SCARCE`), for now (Lexi, 7 December
@@ -221,8 +225,8 @@ pub enum Habit {
 /// The habit of a plant drawn as a form (every form of flora.rs says, so a new one must).
 pub fn habit(form: Form) -> Habit {
     match form {
-        Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe => Habit::Deciduous,
-        Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew => Habit::Conifer,
+        Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::Maple | Form::TulipTree | Form::Sycamore => Habit::Deciduous,
+        Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew | Form::Hemlock => Habit::Conifer,
         Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern => Habit::Evergreen,
         Form::DwarfShrub => Habit::Heath,
         Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia => Habit::Open,
@@ -266,8 +270,10 @@ impl Flower {
     }
 }
 
-/// The parts of the world whose animals are their own (the WWF's realms): an animal that names
-/// its realms lives only in a place of one of them, whatever its climate.
+/// The parts of the world whose animals and plants are their own (the WWF's realms): an animal or a
+/// plant that names its realms lives only in a place of one of them, whatever its climate (Ouro
+/// Preto's climate would suit the red fox, and Pittsburgh's the English oak; Lexi, 7 December 2026:
+/// "Add Pittsburgh next").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Realm {
     Palearctic,
@@ -335,6 +341,9 @@ pub struct Plant {
     pub cover: [f32; 6],
     /// its least and most size, 1 the woods' trees
     pub size: [f32; 2],
+    /// the realms it grows in, as an animal's (`Animal::realms`); none, wherever its climate suits
+    /// it
+    pub realms: Vec<Realm>,
     /// what it asks of the climate, each the least and the most (`Climate`'s fields)
     pub coldest: Option<[f32; 2]>,
     pub warmest: Option<[f32; 2]>,
@@ -448,8 +457,9 @@ pub struct Place {
 pub const WINTER_BELOW: f32 = 2.0;
 
 impl Place {
+    /// Its climate, worked out from its months, and its realm with it.
     pub fn climate(&self) -> Climate {
-        Climate::of(self.latitude, &self.temperature, &self.rain)
+        Climate { realm: self.realm, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
     }
 
     /// How high its months were kept above the showcase's sea where the place is shown as itself
@@ -727,6 +737,8 @@ struct PlantRow {
     #[serde(default)]
     sites: std::collections::BTreeMap<String, f32>,
     size: [f32; 2],
+    #[serde(default)]
+    realms: Vec<String>,
     coldest: Option<[f32; 2]>,
     warmest: Option<[f32; 2]>,
     growing: Option<[f32; 2]>,
@@ -773,7 +785,8 @@ impl Catalogue {
             if let Some(c) = cover.iter().find(|c| !(0.0..=1.0).contains(*c)) {
                 return Err(format!("the plant \"{}\" has a cover of {c}: it is a share, 0 to 1", p.name));
             }
-            plants.push(Plant { name: p.name, form, cover, size: p.size, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
+            let realms = p.realms.iter().map(|r| realm_named(r, &format!("the plant \"{}\"", p.name))).collect::<Result<Vec<_>, _>>()?;
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -1163,12 +1176,14 @@ pub const DAMP: f32 = 0.35;
 
 /// How soft each limit's edge is: a plant is at home inside its limits and thins out over
 /// this much beyond each.
-pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0 };
+pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None };
 
 impl Plant {
-    /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge.
+    /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
+    /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`).
     pub fn suits(&self, c: &Climate) -> f32 {
-        within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
+        let grows = self.realms.is_empty() || c.realm.is_none_or(|r| self.realms.contains(&r));
+        if grows { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
 }
 
@@ -1199,6 +1214,10 @@ pub struct Climate {
     pub wetness: f32,
     /// months whose rain (mm) is under twice their mean (°C)
     pub dry_months: f32,
+    /// the part of the world it is of, where it is a place's that says (`Place::realm`): a plant
+    /// that names its realms grows in no other (`Plant::suits`); none, as of bare months
+    /// (`Climate::of`), and every plant grows where its climate suits it
+    pub realm: Option<Realm>,
 }
 
 const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
@@ -1215,7 +1234,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None }
     }
 }
 
@@ -1524,6 +1543,95 @@ mod tests {
         assert!(share(&shore, "embaúba") > 0.05 && share(&shore, "tree fern") > 0.02, "{shore:?}");
     }
 
+    /// Pittsburgh's land comes out as the Allegheny plateau's woods are: oaks and hickories the
+    /// most on the dry ridges and the ordinary slopes, with the red maple and the black cherry
+    /// among them; the tulip tree, the sugar maple and the beech in the coves and on the moist
+    /// slopes, the hemlock in the ravines; the sycamore, the silver maple and the black willow
+    /// along the rivers. None of Europe's trees, whose climate it is as much as theirs, nor of the
+    /// tropics' or the north's (Lexi, 7 December 2026: "Add Pittsburgh next").
+    #[test]
+    fn at_pittsburgh_the_oak_holds_the_ridges_the_tulip_tree_the_coves_and_the_sycamore_the_banks() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Pittsburgh").expect("Pittsburgh is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, true), Biome::TemperateForest);
+        let c = place.climate();
+        // a cold winter (January's mean under nought, where Coalbrookdale's is over four), a long
+        // hot summer, rain the year round
+        assert!(c.coldest < 0.0 && c.warmest > 22.0 && (2500.0..3000.0).contains(&c.growing) && c.dry_months == 0.0 && c.wetness > 1.2, "{c:?}");
+        assert_eq!((place.realm, place.rock.as_str(), place.station()), (Some(Realm::Nearctic), "sandstone", 151.0));
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Pittsburgh");
+        let europe: Vec<&str> = cat.plants.iter().filter(|p| p.realms == [Realm::Palearctic]).map(|p| p.name.as_str()).collect();
+        assert!(europe.len() >= 15 && europe.contains(&"oak and beech") && europe.contains(&"hazel"), "{europe:?}");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for gone in europe.iter().chain(&["larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"]) {
+                assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
+            }
+        }
+        // the oak and the hickory the most of the dry ridges and the ordinary slopes
+        assert!(dry.iter().all(|x| x.1 <= share(&dry, "oak and hickory")) && share(&dry, "oak and hickory") > 0.4, "{dry:?}");
+        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak and hickory")), "{fresh:?}");
+        assert!(share(&fresh, "tulip tree") > 0.1 && share(&fresh, "sugar maple and beech") > 0.1 && share(&fresh, "red maple and black cherry") > 0.15, "{fresh:?}");
+        // the coves' mixed woods: the sugar maple, the beech and the tulip tree, the hemlock with
+        // them
+        assert!(moist.iter().all(|x| x.1 <= share(&moist, "sugar maple and beech")) && share(&moist, "tulip tree") > 0.2 && share(&moist, "hemlock") > 0.05, "{moist:?}");
+        assert!(share(&dry, "hemlock") == 0.0 && share(&shore, "hemlock") == 0.0, "the hemlock keeps to the cool ravines");
+        // the crests open oak woods, with the hemlock on their shaded rock
+        assert!(rock.iter().all(|x| x.1 <= share(&rock, "oak and hickory")) && share(&rock, "hemlock") > 0.0 && sum(&rock) < 0.6 && sum(&rock) < sum(&fresh) - 0.3, "{rock:?}");
+        // the rivers' banks the floodplain's trees alone, none of the slopes'
+        assert!(share(&shore, "silver maple and box-elder") > 0.25 && share(&shore, "sycamore and cottonwood") > 0.2 && share(&shore, "black willow") > 0.05, "{shore:?}");
+        for upland in ["tulip tree", "oak and hickory", "sugar maple and beech", "red maple and black cherry"] {
+            assert_eq!(share(&shore, upland), 0.0, "{upland} on the banks: {shore:?}");
+        }
+        assert!(share(&wet, "silver maple and box-elder") + share(&wet, "black willow") > 0.25 && share(&wet, "red maple and black cherry") > 0.1, "the swamps' red maple: {wet:?}");
+        for s in [&rock, &dry, &fresh, &moist] {
+            assert_eq!(share(s, "silver maple and box-elder") + share(s, "black willow"), 0.0, "{s:?}");
+        }
+        // its trees come out in April, turn late in October, are at their colour early in
+        // November and bare late in it: by the months' warmth alone (`Place::leafing`), a week or
+        // two after the Allegheny's own woods, which are at their colour in the third week of
+        // October and mostly bare by the middle of November
+        let l = place.leafing().expect("Pittsburgh's trees shed");
+        let said = format!("{l:?}: days {:.0} {:.0} {:.0} {:.0}", l.out * 365.0, l.turn * 365.0, l.gold * 365.0, l.bare * 365.0);
+        assert!(l.out > day(4, 1.0) && l.out < day(4, 25.0), "{said}");
+        assert!(l.turn > day(10, 10.0) && l.turn < day(11, 1.0), "{said}");
+        assert!(l.gold > day(10, 25.0) && l.gold < day(11, 20.0), "{said}");
+        assert!(l.bare > day(11, 10.0) && l.bare < day(12, 5.0), "{said}");
+    }
+
+    /// A plant of named realms grows only in places of them: London's climate would suit the
+    /// tulip tree and the hickory, and Pittsburgh's the English oak and the hazel, but each grows
+    /// its own. So every place names its realm (one that did not would take the trees of every
+    /// part of the world whose climate it is), and a plant that names none grows wherever its
+    /// climate suits it.
+    #[test]
+    fn a_plant_grows_only_in_its_own_part_of_the_world() {
+        let cat = Catalogue::standard();
+        for place in &cat.places {
+            assert!(place.realm.is_some(), "{} names no realm", place.name);
+        }
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let (london, pitt) = (cat.place("London").unwrap().climate(), cat.place("Pittsburgh").unwrap().climate());
+        for (name, at, home) in [("tulip tree", london, pitt), ("oak and hickory", london, pitt), ("oak and beech", pitt, london), ("hazel", pitt, london)] {
+            assert!(plant(name).suits(&Climate { realm: None, ..at }) > 0.5, "{name}: its climate suits it");
+            assert_eq!(plant(name).suits(&at), 0.0, "{name}");
+            assert!(plant(name).suits(&home) > 0.5, "{name}");
+        }
+        let [rock, dry, fresh, moist, wet, shore] = on_each("London");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for p in cat.plants.iter().filter(|p| p.realms == [Realm::Nearctic]) {
+                assert_eq!(share(s, &p.name), 0.0, "{}: {s:?}", p.name);
+            }
+        }
+        // the larch names none: Siberia's, and as well the tamarack of a nearctic place of the
+        // same months
+        let yakutsk = cat.place("Yakutsk").unwrap().climate();
+        assert!(plant("larch").realms.is_empty() && plant("larch").suits(&Climate { realm: Some(Realm::Nearctic), ..yakutsk }) > 0.5);
+        // a wrong realm is said
+        let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
+        assert!(Catalogue::read(&format!("{row}realms = [\"atlantis\"]\n")).unwrap_err().contains("atlantis"));
+        assert_eq!(Catalogue::read(&format!("{row}realms = [\"nearctic\", \"palearctic\"]\n")).unwrap().plants[0].realms, [Realm::Nearctic, Realm::Palearctic]);
+    }
+
     /// A mild winter's trees shed all the same, and a frostless place's go by its dry season.
     #[test]
     fn coalbrookdale_s_trees_shed_in_its_mild_winter_and_ouro_preto_s_in_its_dry_one() {
@@ -1584,6 +1692,13 @@ mod tests {
         assert_eq!(at(op), ["capybara"]);
         assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter"]);
         assert_eq!(at(coal), ["roe deer", "fox", "otter"]);
+        // at Pittsburgh the red fox, the white-tailed deer and the raccoon; not the roe deer or
+        // the otter (Europe's: its otter is the North American river otter), nor the moose (its
+        // summer too hot); and neither of Pittsburgh's own at the other three
+        let pitt = cat.place("Pittsburgh").unwrap();
+        assert_eq!(at(pitt), ["fox", "white-tailed deer", "raccoon"]);
+        let roe = cat.animals.iter().find(|a| a.name == "roe deer").unwrap();
+        assert!(roe.suits(&pitt.climate()) > 0.5 && roe.suits_place(pitt) == 0.0);
         let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
         assert_eq!(capybara.suits(&orn.climate()), 0.0);
         // an animal drawn one for one or more, and its young a share of its group

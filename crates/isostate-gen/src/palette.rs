@@ -259,6 +259,14 @@ pub struct Flora {
     pub tree_fern_stem: Colour,
     pub vellozia: Colour,
     pub vellozia_stem: Colour,
+    pub maple: Colour,
+    pub maple_bark: Colour,
+    pub tulip_tree: Colour,
+    pub tulip_tree_bark: Colour,
+    pub hemlock: Colour,
+    pub sycamore: Colour,
+    pub sycamore_bark: Colour,
+    pub sycamore_white: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
@@ -280,6 +288,12 @@ pub struct Fauna {
     pub otter_pale: Colour,
     pub capybara: Colour,
     pub capybara_muzzle: Colour,
+    pub white_tailed_deer: Colour,
+    pub white_tailed_deer_winter: Colour,
+    pub white_tail: Colour,
+    pub raccoon: Colour,
+    pub raccoon_mask: Colour,
+    pub raccoon_pale: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

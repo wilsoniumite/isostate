@@ -50,6 +50,9 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Otter => (8.0, 0.7),
         // a group grazing slowly together by the water
         Form::Capybara => (4.0, 0.4),
+        Form::WhiteTailedDeer => (6.0, 0.55),
+        // along the banks, feeling in the water as it goes
+        Form::Raccoon => (7.0, 0.6),
     }
 }
 

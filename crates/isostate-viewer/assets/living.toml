@@ -34,7 +34,11 @@
 # spruce the fresh slopes below it, as they do at Örnsköldsvik. The plants are
 # tried in the order they are listed, each on what the ones before have left:
 # list the tallest first, so that the canopy shades out what would grow under
-# it.
+# it. A new plant goes at the end of the list all the same: a plant's place in
+# it also gives it its numbers for each slot of the ground (the showcase's
+# `Catalogue::pick`), so that one put in between others would move every plant
+# after it to other slots, at every place. A part of the world's own plants
+# (`realms`, below) are listed together, the tallest of them first.
 #
 # A place may say `height`, the metres up its months were kept (nought if it
 # does not): a real place's land on the showcase is colder above it (sites.rs).
@@ -49,19 +53,23 @@
 # "conditions -> ground rather than conditions -> biome -> ground"), so a new
 # place needs no colours of its own.
 #
-# A place may say `realm`, the part of the world whose animals live there:
-# "palearctic", "nearctic", "neotropic", "afrotropic", "indomalaya",
-# "australasia", "oceania" or "antarctic" (the WWF's realms). An animal that
-# names its `realms` lives only in those: the red fox's climates run from the
-# Arctic to the Sahara's edge, and Ouro Preto's is among them, but Brazil's
-# foxes are other animals.
+# A place says `realm`, the part of the world whose plants and animals live
+# there: "palearctic", "nearctic", "neotropic", "afrotropic", "indomalaya",
+# "australasia", "oceania" or "antarctic" (the WWF's realms). A plant or an
+# animal that names its `realms` lives only in those: the red fox's climates
+# run from the Arctic to the Sahara's edge, and Ouro Preto's is among them, but
+# Brazil's foxes are other animals; and Pittsburgh's months would grow the
+# English oak and hazel as well as Coalbrookdale's do, but its woods are of
+# its own trees. A plant or an animal that names none lives wherever its
+# climate suits it (the larch is Siberia's, and North America's tamarack). A
+# place that named none would take every part of the world's, so each does.
 #
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
 # ash, willow, yew, holly, hawthorn, hazel; ipe, cecropia, candeia, cerrado
-# tree, tree fern, vellozia). `size` is the least and the most, 1 being the
-# woods' trees.
+# tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore). `size` is
+# the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -96,6 +104,24 @@
 # candeia's stands on the dry slopes, and the campo rupestre's grass and
 # canela-de-ema on the quartzite ridges, the tree ferns and the embaúba along
 # the streams and in the forest's gaps.
+#
+# Pittsburgh's (Lexi, 7 December 2026: "Add Pittsburgh next") are set so
+# that its land comes out as the woods of its hills and ravines are, the
+# western Allegheny plateau's mixed broadleaf forest as it has grown back since
+# the timber and the farms (as Pennsylvania's forest inventory and the
+# surveys of its parks and ravines generally have it): oaks and hickories
+# (the red, the white and the chestnut oak, the shagbark and the pignut
+# hickory) the most on the dry ridges and the upper slopes, with the red maple
+# and the black cherry, which have come up everywhere since the cutting; the
+# tulip tree, the tallest of the eastern woods, with the sugar maple and the
+# beech in the coves and on the moist lower slopes, the hemlock in the cool
+# ravines; the sycamore, its white limbs over the water, the cottonwood, the
+# silver maple, the box-elder and the black willow along the three rivers and
+# their runs. The American chestnut, a quarter of these woods once, is gone
+# since the blight of the 1910s, and the white ash since the emerald ash borer
+# of the 2010s, so neither is here. Their limits keep them where they grow,
+# from the Great Lakes to the Gulf: the tulip tree out of the long winters and
+# the hemlock out of the hot lowlands.
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -146,6 +172,7 @@ form = "oak"
 cover = 0.6
 sites = { rock = 0.14, dry = 0.25, moist = 0.25, wet = 0.02, shore = 0.08 }
 size = [0.85, 1.2]
+realms = ["palearctic"]
 coldest = [-17, 15.5]
 growing = [1400, 99999]
 wetness = [0.55, 99]
@@ -159,6 +186,7 @@ form = "ash"
 cover = 0.3
 sites = { rock = 0.14, dry = 0.4, moist = 0.5, wet = 0.05, shore = 0.1 }
 size = [0.9, 1.2]
+realms = ["palearctic"]
 coldest = [-16, 8]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -170,6 +198,7 @@ form = "spruce"
 cover = 0.55
 sites = { rock = 0, dry = 0.15, moist = 0.75, wet = 0.12, shore = 0.4 }
 size = [0.85, 1.25]
+realms = ["palearctic"]
 coldest = [-32.5, -2]
 growing = [350, 99999]
 wetness = [0.5, 99]
@@ -189,6 +218,7 @@ form = "scots pine"
 cover = 0.25
 sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
 size = [0.8, 1.15]
+realms = ["palearctic"]
 # the north's and the mountains' Scots pine: where the winter is mild and the
 # summer wet, as in England's lowlands, the broadleaves shade it out
 coldest = [-30, 0]
@@ -217,6 +247,7 @@ form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.22, wet = 0.3, shore = 0.4 }
 size = [0.85, 1.15]
+realms = ["palearctic"]
 coldest = [-20, 10]
 growing = [1400, 99999]
 wetness = [0.55, 99]
@@ -230,6 +261,7 @@ form = "willow"
 cover = 0
 sites = { moist = 0.04, wet = 0.3, shore = 0.4 }
 size = [0.8, 1.1]
+realms = ["palearctic"]
 coldest = [-20, 10]
 growing = [1400, 99999]
 wetness = [0.55, 99]
@@ -243,6 +275,7 @@ form = "birch"
 cover = 0.25
 sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
 size = [0.7, 1.0]
+realms = ["palearctic"]
 coldest = [-50, 6]
 growing = [250, 99999]
 wetness = [0.4, 99]
@@ -256,6 +289,7 @@ form = "aspen"
 cover = 0.05
 sites = { rock = 0, dry = 0.03, wet = 0 }
 size = [0.85, 1.15]
+realms = ["palearctic"]
 coldest = [-40, 4]
 growing = [400, 99999]
 wetness = [0.45, 99]
@@ -267,6 +301,7 @@ form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.12, wet = 0.08, shore = 0.5 }
 size = [0.8, 1.1]
+realms = ["palearctic"]
 coldest = [-30, 0]
 growing = [400, 99999]
 wetness = [0.5, 99]
@@ -327,6 +362,7 @@ form = "yew"
 cover = 0.02
 sites = { rock = 0.18, dry = 0.12, moist = 0.01, wet = 0, shore = 0 }
 size = [0.8, 1.15]
+realms = ["palearctic"]
 coldest = [-8, 10]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -339,6 +375,7 @@ form = "holly"
 cover = 0.05
 sites = { rock = 0.01, dry = 0.04, moist = 0.03, wet = 0, shore = 0 }
 size = [0.75, 1.1]
+realms = ["palearctic"]
 coldest = [-1, 10]
 growing = [1400, 99999]
 wetness = [0.7, 99]
@@ -351,6 +388,7 @@ form = "hawthorn"
 cover = 0.05
 sites = { rock = 0.08, dry = 0.12, moist = 0.02, wet = 0.01, shore = 0.04 }
 size = [0.8, 1.15]
+realms = ["palearctic"]
 coldest = [-15, 10]
 growing = [1400, 99999]
 wetness = [0.5, 99]
@@ -362,6 +400,7 @@ form = "rowan"
 cover = 0.04
 sites = { rock = 0.02, wet = 0.01 }
 size = [0.75, 1.05]
+realms = ["palearctic"]
 coldest = [-35, 6]
 growing = [300, 99999]
 wetness = [0.45, 99]
@@ -374,6 +413,7 @@ form = "hazel"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.25, moist = 0.4, wet = 0.02, shore = 0.04 }
 size = [0.8, 1.15]
+realms = ["palearctic"]
 coldest = [-15, 8]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -386,6 +426,7 @@ form = "juniper"
 cover = 0.02
 sites = { rock = 0.12, dry = 0.08, moist = 0.01, wet = 0, shore = 0.08 }
 size = [0.8, 1.3]
+realms = ["palearctic"]
 coldest = [-45, 10]
 growing = [400, 99999]
 wetness = [0.4, 99]
@@ -484,9 +525,113 @@ form = "dwarf shrub"
 cover = 0
 sites = { wet = 0.35 }
 size = [0.8, 1.2]
+realms = ["palearctic"]
 coldest = [-40, 3]
 warmest = [8, 22]
 wetness = [0.8, 99]
+
+# Pittsburgh's woods (Lexi, 7 December 2026: "Add Pittsburgh next"), the
+# Allegheny plateau's broadleaves on its hills and in its ravines, its own
+# part of the world's (`realms`): the tulip tree, the tallest, most in the
+# coves; the sycamore and the cottonwood along the rivers; oaks and hickories
+# the most on the dry ridges and the ordinary slopes; the sugar maple and the
+# beech in the coves and on the moist slopes; the hemlock in the ravines; the
+# red maple and the black cherry everywhere but by the rivers; the silver
+# maple and the box-elder on the floodplains; and the black willow at the
+# water's edge. They come last, after the north's shrubs, as new plants do
+# (above): they are tried only among themselves and the plants of no part of
+# the world, the tallest of them first.
+[[plant]]
+name = "tulip tree"
+form = "tulip tree"
+cover = 0.15
+sites = { rock = 0, dry = 0.025, moist = 0.25, wet = 0, shore = 0 }
+size = [1.0, 1.2]
+realms = ["nearctic"]
+coldest = [-7, 16]
+growing = [1800, 99999]
+wetness = [0.8, 99]
+dry_months = [0, 1]
+
+[[plant]]
+name = "sycamore and cottonwood"
+form = "sycamore"
+cover = 0
+sites = { moist = 0.04, wet = 0.065, shore = 0.27 }
+size = [0.95, 1.2]
+realms = ["nearctic"]
+coldest = [-10, 12]
+growing = [1600, 99999]
+wetness = [0.6, 99]
+
+[[plant]]
+name = "oak and hickory"
+form = "oak"
+cover = 0.39
+sites = { rock = 0.28, dry = 0.52, moist = 0.1, wet = 0.025, shore = 0 }
+size = [0.85, 1.15]
+realms = ["nearctic"]
+coldest = [-13, 13]
+growing = [1300, 99999]
+wetness = [0.55, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "sugar maple and beech"
+form = "maple"
+cover = 0.35
+sites = { rock = 0, dry = 0.05, moist = 0.53, wet = 0, shore = 0 }
+size = [0.9, 1.15]
+realms = ["nearctic"]
+coldest = [-18, 10]
+growing = [1000, 99999]
+wetness = [0.7, 99]
+dry_months = [0, 1]
+
+[[plant]]
+name = "hemlock"
+form = "hemlock"
+cover = 0
+sites = { rock = 0.08, moist = 0.33 }
+size = [0.9, 1.2]
+realms = ["nearctic"]
+coldest = [-12, 6]
+warmest = [14, 25]
+growing = [800, 99999]
+wetness = [0.8, 99]
+
+[[plant]]
+name = "red maple and black cherry"
+form = "maple"
+cover = 0.7
+sites = { rock = 0.17, dry = 0.47, moist = 0.54, wet = 0.21, shore = 0 }
+size = [0.75, 1.0]
+realms = ["nearctic"]
+coldest = [-18, 15]
+growing = [800, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "silver maple and box-elder"
+form = "maple"
+cover = 0
+sites = { wet = 0.26, shore = 0.49 }
+size = [0.85, 1.1]
+realms = ["nearctic"]
+coldest = [-15, 11]
+growing = [1200, 99999]
+wetness = [0.5, 99]
+
+[[plant]]
+name = "black willow"
+form = "willow"
+cover = 0
+sites = { wet = 0.24, shore = 0.32 }
+size = [0.85, 1.1]
+realms = ["nearctic"]
+coldest = [-12, 14]
+growing = [1300, 99999]
+wetness = [0.5, 99]
 
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
@@ -507,8 +652,8 @@ wetness = [0.8, 99]
 # airport (station 138240, 107 m, 63.41 N; kept for 13 to 15 of those years,
 # 1991-92 and 2008-20), the rain in the town (station 138180, 30 years).
 #
-# Coalbrookdale and Ouro Preto are the next real places (Lexi, 7 December
-# 2026), each on an island of its own. Coalbrookdale, where Abraham Darby
+# Coalbrookdale, Ouro Preto and Pittsburgh are the next real places (Lexi, 7
+# December 2026), each on an island of its own. Coalbrookdale, where Abraham Darby
 # first smelted iron with coke in 1709, is the Severn Gorge's broadleaf woods
 # on limestone and coal measures. Its months are the Met Office's records at
 # Shawbury (72 m, 52.79 N, 20 km north of the gorge; the historic station
@@ -522,6 +667,15 @@ wetness = [0.8, 99]
 # town is said to have, within a fraction. By the globe's rule both are the
 # temperate forest (Cfb and Cwb: no month below nought); what grows on them
 # is told apart by their months, Ouro Preto's dry winter and frostless year.
+# Pittsburgh, where the Allegheny and the Monongahela meet to make the Ohio,
+# is the Allegheny plateau's broadleaf woods on the coal measures' sandstone
+# and shale, its hills some 150 to 200 m above its rivers. Its months are
+# NOAA's normals for 1991-2020 at Pittsburgh International (station
+# USW00094823, 367 m, 40.49 N, 20 km west of the Point), the mean of each
+# month's highest and lowest; the rivers' pool at the Point is kept at 216 m
+# (710 feet) by the locks and dams below. By the globe's rule it is the
+# temperate forest too (January a little under nought: Dfa by the stricter of
+# Köppen's lines and Cfa by the other).
 
 [[place]]
 name = "Singapore"
@@ -529,6 +683,7 @@ biome = "rainforest"
 latitude = 1.35
 temperature = [26.5, 27.0, 27.5, 28.0, 28.3, 28.3, 27.9, 27.9, 27.6, 27.6, 27.0, 26.5]
 rain = [234, 115, 170, 154, 171, 130, 158, 175, 169, 193, 256, 287]
+realm = "indomalaya"
 
 [[place]]
 name = "Bamako"
@@ -536,6 +691,7 @@ biome = "savanna"
 latitude = 12.65
 temperature = [25.0, 28.0, 31.0, 32.4, 31.5, 28.8, 26.6, 26.0, 26.6, 27.8, 27.3, 25.0]
 rain = [0.4, 0.5, 3, 15, 50, 135, 239, 260, 180, 55, 4, 0.5]
+realm = "afrotropic"
 
 [[place]]
 name = "Cairo"
@@ -543,6 +699,7 @@ biome = "hot desert"
 latitude = 30.0
 temperature = [14.0, 15.0, 18.0, 21.0, 25.0, 27.0, 28.0, 28.0, 26.0, 24.0, 19.0, 15.0]
 rain = [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 3, 6]
+realm = "palearctic"
 
 [[place]]
 name = "Kashgar"
@@ -550,6 +707,7 @@ biome = "cold desert"
 latitude = 39.5
 temperature = [-5, -1, 7, 15, 20, 23, 25, 24, 19, 12, 4, -3]
 rain = [3, 5, 9, 10, 16, 10, 10, 15, 10, 4, 3, 2]
+realm = "palearctic"
 
 [[place]]
 name = "Astrakhan"
@@ -557,6 +715,7 @@ biome = "steppe"
 latitude = 46.35
 temperature = [-4.4, -3.6, 2.6, 11.4, 18.6, 23.6, 25.9, 24.1, 17.6, 10.0, 2.7, -2.0]
 rain = [16, 13, 15, 19, 26, 24, 18, 15, 19, 17, 19, 19]
+realm = "palearctic"
 
 [[place]]
 name = "Rome"
@@ -564,6 +723,7 @@ biome = "mediterranean scrub"
 latitude = 41.9
 temperature = [8.0, 9.0, 11.0, 14.0, 18.0, 22.0, 25.0, 25.0, 21.0, 17.0, 12.0, 9.0]
 rain = [67, 73, 58, 81, 53, 34, 19, 37, 73, 113, 115, 81]
+realm = "palearctic"
 
 [[place]]
 name = "London"
@@ -571,6 +731,7 @@ biome = "temperate forest"
 latitude = 51.5
 temperature = [5.0, 5.0, 7.0, 9.0, 13.0, 16.0, 18.0, 18.0, 15.0, 12.0, 8.0, 6.0]
 rain = [55, 41, 42, 44, 49, 45, 45, 50, 49, 69, 59, 55]
+realm = "palearctic"
 
 [[place]]
 name = "Yakutsk"
@@ -578,6 +739,7 @@ biome = "boreal forest"
 latitude = 62.0
 temperature = [-39.0, -34.0, -20.0, -5.0, 7.0, 16.0, 19.0, 15.0, 6.0, -8.0, -28.0, -37.0]
 rain = [9, 8, 6, 9, 18, 32, 39, 39, 23, 17, 15, 10]
+realm = "palearctic"
 
 [[place]]
 name = "Utqiagvik"
@@ -585,6 +747,7 @@ biome = "tundra"
 latitude = 71.3
 temperature = [-24.2, -24.4, -23.0, -15.5, -5.0, 2.0, 5.0, 3.6, -0.6, -8.8, -17.0, -22.5]
 rain = [4, 4, 4, 4, 5, 9, 25, 28, 20, 14, 8, 6]
+realm = "nearctic"
 
 [[place]]
 name = "Summit Camp"
@@ -592,6 +755,7 @@ biome = "ice"
 latitude = 72.6
 temperature = [-39.1, -39.2, -38.4, -31.6, -21.0, -13.5, -10.5, -13.5, -21.5, -30.0, -35.5, -38.0]
 rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+realm = "nearctic"
 
 [[place]]
 name = "Örnsköldsvik"
@@ -630,6 +794,20 @@ rain = [291, 156, 178, 65, 39, 18, 12, 19, 76, 127, 209, 270]
 rock = "quartzite"
 realm = "neotropic"
 
+[[place]]
+name = "Pittsburgh"
+biome = "temperate forest"
+latitude = 40.44
+# the airport's height, where the months were kept, 367 m up, on the plateau's
+# top west of the town; the showcase's island is the rivers' valleys and the
+# hills between them, its shore standing for the rivers' pool at 216 m (`base`)
+height = 367
+base = 216
+temperature = [-1.8, -0.3, 4.3, 10.8, 16.2, 20.8, 22.9, 22.1, 18.3, 11.9, 5.9, 0.9]
+rain = [75, 67, 80, 84, 97, 105, 108, 89, 84, 72, 73, 72]
+rock = "sandstone"
+realm = "nearctic"
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -637,7 +815,8 @@ realm = "neotropic"
 # how much of it a thin turf takes where the climate grows grass. Limestone
 # weathers to a thin soil the grass holds (Coalbrookdale's edges: the ash and
 # the yew over a grey-green turf); granite and quartzite stay bare (the High
-# Coast's crests, the campo rupestre's ridges). "stone" is any other. Their
+# Coast's crests, the campo rupestre's ridges); Pittsburgh's sandstone and
+# shale take as much as any other. "stone" is any other. Their
 # colours are the look file's ([ground_cover.rocks]).
 
 [[rock]]
@@ -655,6 +834,10 @@ turf = 0.5
 [[rock]]
 name = "quartzite"
 turf = 0.1
+
+[[rock]]
+name = "sandstone"
+turf = 0.3
 
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an
@@ -704,7 +887,7 @@ realms = ["palearctic"]
 #                 out, below)
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
-# deer, fox, otter, capybara). One drawn animal stands for ten that live there
+# deer, fox, otter, capybara, white-tailed deer, raccoon). One drawn animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
 # so few that one in ten would leave most of a place without one is drawn
@@ -829,3 +1012,51 @@ young_share = 0.35
 realms = ["neotropic"]
 coldest = [8, 28]
 warmest = [18, 32]
+
+# Lexi, 7 December 2026: "Add Pittsburgh next".
+#
+# The white-tailed deer lives from Canada's southern forests to Bolivia's, and
+# most in the broken country of woods and clearings the eastern United States
+# has grown back into: Pennsylvania's woods keep some of the most. Shot out of
+# most of the state by 1900, it came back under the hunting laws and with the
+# farms going back to wood, and is now more than the woods can feed in many
+# places. A round number again: about six to the square kilometre where it is
+# most at home, in big woods; Allegheny County's own counts, among the town's
+# parks and gardens, are more than twice that. It browses the woods' edges,
+# the clearings and the floodplains in summer, the does with their fawns, and
+# in winter keeps in herds of a few to some ten on the sheltered slopes and in
+# the hemlock's ravines, where the snow is least.
+[[animal]]
+name = "white-tailed deer"
+form = "white-tailed deer"
+density = 6.0
+summer = { rock = 0.2, dry = 0.7, fresh = 1.0, moist = 0.9, wet = 0.5, shore = 0.7 }
+winter = { rock = 0.1, dry = 0.8, fresh = 0.9, moist = 1.0, wet = 0.3, shore = 0.5 }
+winter_cold = 0.5
+# a doe and her fawn or two; a buck keeps alone
+group = [1, 3]
+winter_group = [2, 8]
+young = 0.6
+realms = ["nearctic"]
+coldest = [-25, 27]
+warmest = [14, 32]
+
+# The raccoon lives from southern Canada to Panama, along the streams and the
+# rivers' banks most of all, where it feels in the water for crayfish, frogs
+# and mussels, and in the woods of the hollows, denning in old trees. It has
+# done well in the towns: about eight to the square kilometre where it is most
+# at home, more among the houses. Alone; its kits keep to the den until they
+# are some months old. It sleeps through the hardest of the winter in its den,
+# but does not hibernate, and is out on the milder nights.
+[[animal]]
+name = "raccoon"
+form = "raccoon"
+density = 8.0
+summer = { rock = 0.1, dry = 0.25, fresh = 0.4, moist = 0.8, wet = 0.9, shore = 1.0 }
+winter = { rock = 0.1, dry = 0.25, fresh = 0.4, moist = 0.8, wet = 0.9, shore = 1.0 }
+# alone: its kits keep to the den
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["nearctic"]
+coldest = [-18, 28]
+warmest = [15, 32]

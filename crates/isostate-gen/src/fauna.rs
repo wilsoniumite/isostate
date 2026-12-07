@@ -1,5 +1,6 @@
 //! The wild animals (Lexi, 4 December 2026: "Add foxes, moose, and deer"; 7 December: "Add otter
-//! and capybara"), for the showcase's real places: the viewer's catalogue of living things
+//! and capybara", and with "Add Pittsburgh next" its white-tailed deer and raccoon), for the
+//! showcase's real places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
 //! game's horses (the viewer's carts), and drawn half again as large as a horse is beside the
@@ -46,10 +47,17 @@ pub enum Form {
     /// at the rump than the shoulders, with no tail, a deep blunt head and small round ears high on
     /// it, red-brown and coarse-coated, its muzzle darker
     Capybara,
+    /// the white-tailed deer (Odocoileus virginianus): larger than the roe, tawny in summer and
+    /// grey-brown in winter, white at the throat, under the belly and under its long tail, its ears
+    /// large; the bucks' antlers sweep out and forward, the tines rising from them
+    WhiteTailedDeer,
+    /// the raccoon (Procyon lotor): grizzled grey and hunched, higher at the hips, with a black mask
+    /// across a pale face, a pointed snout, round white-edged ears and a bushy tail ringed in black
+    Raccoon,
 }
 
 impl Form {
-    pub const ALL: [Form; 5] = [Form::Moose, Form::RoeDeer, Form::Fox, Form::Otter, Form::Capybara];
+    pub const ALL: [Form; 7] = [Form::Moose, Form::RoeDeer, Form::Fox, Form::Otter, Form::Capybara, Form::WhiteTailedDeer, Form::Raccoon];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -58,12 +66,14 @@ impl Form {
             Form::Fox => "fox",
             Form::Otter => "otter",
             Form::Capybara => "capybara",
+            Form::WhiteTailedDeer => "white-tailed deer",
+            Form::Raccoon => "raccoon",
         }
     }
 
-    /// Whether its males carry antlers (`Animal::antlers`): the moose's bulls and the roe's bucks.
+    /// Whether its males carry antlers (`Animal::antlers`): the moose's bulls and the deer's bucks.
     pub fn antlered(self) -> bool {
-        matches!(self, Form::Moose | Form::RoeDeer)
+        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer)
     }
 
     pub fn named(name: &str) -> Option<Form> {
@@ -80,6 +90,8 @@ impl Form {
                 Form::Fox => 0.021,
                 Form::Otter => 0.02,
                 Form::Capybara => 0.021,
+                Form::WhiteTailedDeer => 0.027,
+                Form::Raccoon => 0.016,
             }
     }
 }
@@ -254,6 +266,77 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let root = head.at(0.1, 0.0016, 0.0013 * side);
                 let toward = (head.up * 0.7 + out * 0.5 - head.dir * 0.3).normalize();
                 b.ear(root, (head.dir + out * 0.5).normalize(), toward, [0.0018, 0.0014, 0.0018], shade(coat, 0.75), shade(coat, 0.9));
+            }
+        }
+        Form::WhiteTailedDeer => {
+            let coat = var(mix(*f.white_tailed_deer, *f.white_tailed_deer_winter, a.coat));
+            let white = *f.white_tail;
+            b.legs([0.0066, -0.0068], 0.0022, 0.0118, -0.0012, 0.0018, 0.0026 * step, shade(coat, 0.85));
+            b.taper(v(-0.009, 0.0132, 0.0), v(0.0076, 0.0137, 0.0), [0.0054, 0.0057], [0.0058, 0.0062], coat);
+            // the white of its belly, under the body
+            b.lump(v(-0.0056, 0.0106, 0.0), v(0.0042, 0.0109, 0.0), 0.0046, 0.0018, white);
+            // the long tail hanging down behind, and the white under it
+            b.lump(v(-0.0096, 0.0128, 0.0), v(-0.0078, 0.013, 0.0), 0.0036, 0.0026, white);
+            b.taper(v(-0.0086, 0.015, 0.0), v(-0.0112, 0.0122, 0.0), [0.0025, 0.0018], [0.0022, 0.0018], coat);
+            // the head high on its neck, or down to graze, and the white of its throat under it
+            let head = Head::between([v(0.011, 0.0225, 0.0), v(0.0128, 0.0076, 0.0)], [-0.6, -1.4], 0.0062, h);
+            b.limb(v(0.0058, 0.0146, 0.0), head.at(0.4, 0.0, 0.0), 0.0027, 0.0032, coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0004, 0.0), [0.0033, 0.0038], [0.0024, 0.0025], shade(coat, 1.04));
+            b.lump(head.at(0.06, -0.0016, 0.0), head.at(0.42, -0.0017, 0.0), 0.0024, 0.002, white);
+            // its large ears, out to the sides and up, white inside
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.08, 0.0008, 0.0012 * side);
+                let toward = (Vec3::Y * 0.55 + head.up * 0.25 + out * 0.75 - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0025, 0.0015, 0.0042], white, shade(coat, 0.9));
+            }
+            if a.antlers {
+                let horn = *f.antler;
+                for side in [1.0, -1.0] {
+                    // each beam out, back and up from the top of the head, and then forward over
+                    // the face; its tines rise from it, and a short brow tine low on it
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.2, 0.001, 0.0007 * side);
+                    let bend = root + out * 0.0032 + head.up * 0.0034 - head.dir * 0.0016;
+                    let tip = bend + head.dir * 0.0048 + out * 0.0004 + head.up * 0.0012;
+                    b.limb(root - head.up * 0.0006, bend, 0.0012, 0.0012, horn);
+                    b.spike(bend, tip, [0.0011, 0.0011], horn);
+                    for k in [0.3, 0.65] {
+                        let at = bend + (tip - bend) * k;
+                        b.spike(at, at + head.up * 0.0032 + out * 0.0002 - head.dir * 0.0004, [0.0011, 0.0011], horn);
+                    }
+                    let brow = root + (bend - root) * 0.35;
+                    b.spike(brow, brow + head.up * 0.0022 + head.dir * 0.0006, [0.001, 0.001], horn);
+                }
+            }
+        }
+        Form::Raccoon => {
+            let coat = var(*f.raccoon);
+            let (dark, pale) = (*f.raccoon_mask, *f.raccoon_pale);
+            b.legs([0.0024, -0.0026], 0.0011, 0.0038, -0.001, 0.0012, 0.0013 * step, shade(coat, 0.7));
+            // the hunched body, higher at the hips than the shoulders, rounded over the hips
+            b.taper(v(-0.0034, 0.0052, 0.0), v(0.0024, 0.0042, 0.0), [0.0036, 0.0034], [0.0031, 0.003], coat);
+            b.lump(v(-0.003, 0.0056, 0.0), v(-0.0005, 0.0055, 0.0), 0.0034, 0.003, coat);
+            // the pale face, the black mask across its eyes, and the pointed snout, watching or
+            // nosing the ground
+            let head = Head::between([v(0.0036, 0.0058, 0.0), v(0.0044, 0.0034, 0.0)], [-0.3, -1.1], 0.0042, h);
+            b.limb(v(0.0018, 0.0045, 0.0), head.at(0.3, 0.0, 0.0), 0.0024, 0.0024, coat);
+            b.taper(head.at(-0.08, 0.0, 0.0), head.at(0.5, -0.0002, 0.0), [0.0032, 0.0028], [0.0026, 0.0022], pale);
+            b.taper(head.at(0.2, 0.0002, 0.0), head.at(0.52, 0.0, 0.0), [0.0035, 0.0018], [0.0029, 0.0016], dark);
+            b.spike(head.at(0.45, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0014, 0.0012], pale);
+            // the round ears, edged white
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.12, 0.001, 0.001 * side);
+                let toward = (Vec3::Y * 0.75 + head.up * 0.2 + out * 0.4).normalize();
+                b.ear(root, (head.dir + out * 0.3).normalize(), toward, [0.0016, 0.001, 0.0016], pale, shade(coat, 0.8));
+            }
+            // the bushy tail, out behind and a little down, ringed in black to its black tip
+            let (root, tip) = (v(-0.003, 0.0052, 0.0), v(-0.0084, 0.0032, 0.0));
+            for (k, ring) in [coat, dark, coat, dark, dark].into_iter().enumerate() {
+                let (from, to) = (root.lerp(tip, k as f32 / 5.0), root.lerp(tip, (k + 1) as f32 / 5.0));
+                let w = 0.0029 - 0.00015 * k as f32;
+                b.taper(from, to, [w, w], [w - 0.00015, w - 0.00015], ring);
             }
         }
     }
@@ -432,6 +515,8 @@ mod tests {
                 Form::Fox => (0.009..0.017, 0.028..0.038),
                 Form::Otter => (0.009..0.014, 0.026..0.034),
                 Form::Capybara => (0.016..0.022, 0.028..0.037),
+                Form::WhiteTailedDeer => (0.036..0.048, 0.038..0.05),
+                Form::Raccoon => (0.009..0.015, 0.02..0.028),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -449,8 +534,12 @@ mod tests {
         assert!(height(Form::Moose) > 1.4 * height(Form::RoeDeer) && height(Form::RoeDeer) > 1.5 * height(Form::Fox));
         assert!(height(Form::RoeDeer) > 1.5 * height(Form::Capybara) && height(Form::Capybara) > height(Form::Fox));
         assert!(height(Form::Fox) > 1.3 * height(Form::Otter));
+        // the white-tailed deer a good deal taller than the roe and lower than the moose; the
+        // raccoon, hunched, lower than the fox
+        assert!(height(Form::WhiteTailedDeer) > 1.2 * height(Form::RoeDeer) && height(Form::Moose) > 1.1 * height(Form::WhiteTailedDeer));
+        assert!(height(Form::Fox) > 1.2 * height(Form::Raccoon));
         // only the deer carry antlers
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer]);
     }
 
     #[test]

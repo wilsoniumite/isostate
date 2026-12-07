@@ -39,6 +39,16 @@ island is set below, in nodes (x across, y down), with what it is for:
                              Ouro Preto in the north, Itacolomi's peak in the south-east and a
                              ridge in the south-west, a river down a narrow valley between them to
                              the sea with streams coming down to it, and a wet hollow at its head
+  Pittsburgh                 PITTSBURGH, an island of its own south of Coalbrookdale's and Ouro
+                             Preto's: the Allegheny plateau's hills in miniature, cut by the
+                             three rivers, the Allegheny from the north-east and the Monongahela
+                             from the south-east meeting at the Point to make the Ohio, which
+                             goes north-west to the sea; their narrow floodplains, the Golden
+                             Triangle's flat at the Point and Mount Washington's steep face over
+                             it with no floodplain under it; Chartiers Creek and Saw Mill Run
+                             coming into the Ohio from the south, Pine Creek into the Allegheny
+                             from the north and Turtle Creek into the Monongahela from the east,
+                             and a marsh on the Ohio's floodplain
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -53,7 +63,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 312
+W, H = 212, 380
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -127,6 +137,26 @@ FUNIL = [(123, 270), (133, 271), (143, 272), (153, 271), (162, 273), (172, 275),
 OP_STREAMS = [[(153, 263), (153, 267), (153, 271)], [(163, 280), (163, 277), (162, 273)]]
 BREJO = dict(cx=129, cy=267, rx=4, ry=2)
 OP_MARK = (149, 270)
+# Pittsburgh (Lexi, 7 December 2026: "Add Pittsburgh next"): the island's body (middle,
+# half-widths, how ragged its coast); the three rivers, each a line of points: the Ohio from the
+# Point to the sea, and the Allegheny and the Monongahela from the Point up to where they rise
+# (each beyond the island, really: the Allegheny from New York's hills, the Monongahela from West
+# Virginia's); the creeks, each a line of points from its head down to the river it joins; where
+# the floodplains are, by the rivers' points (`PT_FLATS`: the Ohio's but for its first stretch
+# from the Point, under Mount Washington; the Allegheny's all along; the Monongahela's, its south
+# bank's from the South Side down, and both banks' at Homestead and Braddock); the marsh on the
+# Ohio's floodplain (middle, half-widths); and where its marks stand: the place's, the Point's
+# and Mount Washington's
+PITTSBURGH = dict(cx=104, cy=342, rx=46, ry=25, ragged=0.10)
+OHIO = [(100, 341), (96, 338), (92, 336), (88, 333), (82, 329), (74, 326), (66, 325), (50, 323)]
+ALLEGHENY = [(100, 341), (105, 338), (110, 335), (114, 331), (120, 329), (128, 326)]
+MONONGAHELA = [(100, 341), (104, 344), (109, 346), (114, 349), (119, 350), (124, 350), (127, 353), (128, 357)]
+CHARTIERS = [(84, 353), (87, 347), (90, 341), (92, 337)]
+SAW_MILL_RUN = [(95, 352), (96, 346), (97, 341), (97, 340)]
+PINE_CREEK = [(112, 323), (113, 327), (114, 330)]
+TURTLE_CREEK = [(137, 344), (131, 347), (127, 349), (125, 350)]
+OHIO_MARSH = dict(cx=84, cy=328, rx=3, ry=1.4)
+PT_MARK, POINT_MARK, MT_WASHINGTON_MARK = (110, 342), (102, 341), (102, 346)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -153,11 +183,14 @@ NAMES = [
     ("K", "Örnsköldsvik"),
     ("L", "Coalbrookdale"),
     ("P", "Ouro Preto"),
+    ("V", "Pittsburgh"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
     ("S", "Itacolomi"),
     ("U", "The Serra de Ouro Preto"),
+    ("X", "The Point"),
+    ("Y", "Mount Washington"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -178,7 +211,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's and P's are, gives the island it stands on that
+# (living.toml), as K's, L's, P's and V's are, gives the island it stands on that
 # place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -454,11 +487,32 @@ def make():
     line(FUNIL, "r", 0, on="hwfm")
     for st in OP_STREAMS:
         line(st, "r", 0, on="hwfm")
+    # Pittsburgh, the Allegheny plateau in miniature: hills cut by the three rivers' valleys,
+    # their narrow floodplains and the creeks' runs
+    pt = PITTSBURGH
+    blob(pt, "h", "o", 5.9, pt["ragged"])
+    # the floodplains: the Ohio's, but for its south bank under Mount Washington; the
+    # Allegheny's, and the Golden Triangle's flat at the Point, where it meets the Monongahela; and
+    # the Monongahela's south bank from the South Side down and both its banks at Homestead and
+    # Braddock
+    line([(x, y - 1) for x, y in OHIO[:3]], "w", 0, on="h")
+    line(OHIO[2:], "w", 1, on="h")
+    line([(101, 340)] + ALLEGHENY[1:], "w", 1, on="h")
+    for x, y in [(103, 341), (103, 342)]:
+        g[y][x] = "w"
+    line([(p[0], p[1] + 1) for p in MONONGAHELA[1:4]], "w", 0, on="h")
+    line(MONONGAHELA[3:6], "w", 1, on="h")
+    for creek in (CHARTIERS, SAW_MILL_RUN, PINE_CREEK, TURTLE_CREEK):
+        line(creek, "w", 0, on="h")
+    blob(OHIO_MARSH, "f", "hw", 2.2, 0.1)
+    for river in (OHIO, ALLEGHENY, MONONGAHELA, CHARTIERS, SAW_MILL_RUN, PINE_CREEK, TURTLE_CREEK):
+        line(river, "r", 0, on="hwf")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
              (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1), HC_MARK, CB_MARK, OP_MARK,
-             (WREKIN["cx"], WREKIN["cy"]), (SEVERN[5][0], SEVERN[5][1] + 3), (ITACOLOMI["cx"], ITACOLOMI["cy"]), (SERRA[2][0], SERRA[2][1])]
+             PT_MARK, (WREKIN["cx"], WREKIN["cy"]), (SEVERN[5][0], SEVERN[5][1] + 3), (ITACOLOMI["cx"], ITACOLOMI["cy"]), (SERRA[2][0], SERRA[2][1]),
+             POINT_MARK, MT_WASHINGTON_MARK]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

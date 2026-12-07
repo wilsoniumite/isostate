@@ -477,7 +477,7 @@ mod tests {
         let cat = Catalogue::standard();
         let wilds = plan(&m, cat);
         let names: Vec<&str> = wilds.iter().map(|w| cat.places[w.place].name.as_str()).collect();
-        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto"]);
+        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh"]);
         for w in &wilds {
             assert!(w.covers(w.mark.x, w.mark.y), "{}", w.name);
             // an island of some size, apart from the rest: none of the fair's, the land of
@@ -493,9 +493,10 @@ mod tests {
         }
         // Örnsköldsvik has hills, a mire, a lake, a river and cliffs; Coalbrookdale its gorge's
         // heights, the dale, the fen, the mere and the furnace pools and the Severn; Ouro Preto its
-        // ridges, its valleys, the wet hollow and its river
+        // ridges, its valleys, the wet hollow and its river; Pittsburgh its hills, the rivers'
+        // floodplains, the marsh and the rivers
         let has = |w: &Wild, c: char| m.at.iter().zip(&w.nodes).any(|(&a, &b)| b && a == c);
-        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr"]) {
+        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr", "hwfr"]) {
             for c in kinds.chars() {
                 assert!(has(w, c), "{}: no {c:?}", w.name);
             }
@@ -642,21 +643,25 @@ mod tests {
         assert!(winter.beasts.is_empty(), "no winter at Ouro Preto, so no winter's set");
         // the kinds of ground over the map, eight texels to a cell: over each place's land as its
         // ground lies (some rock and dry ground, the shore at its edge, the heights colder than its
-        // months), and fresh and no colder elsewhere
+        // months), and fresh and no colder elsewhere. Pittsburgh's months were kept at its airport,
+        // on the plateau's top as high as its hills: none of its land is colder, and its valleys are
+        // warmer
         let grid = sites_grid(&fair.wilds, cat, &g);
         assert_eq!((grid.w, grid.h), (g.w * crate::sites::PER_CELL, g.h * crate::sites::PER_CELL));
         for w in &fair.wilds {
             let [lo, hi] = w.painted();
-            let (mut dry, mut colder) = (0, 0);
+            let (mut dry, mut colder, mut warmer) = (0, 0, 0);
             for j in 0..40 {
                 for i in 0..40 {
                     let (x, z) = (lo.x + (hi.x - lo.x) * (i as f32 + 0.5) / 40.0, lo.y + (hi.y - lo.y) * (j as f32 + 0.5) / 40.0);
                     let k = grid.at(x, z);
                     dry += usize::from(k[0] > 0.4);
                     colder += usize::from(k[3] > 0.5);
+                    warmer += usize::from(k[3] < -0.5);
                 }
             }
-            assert!(dry > 20 && colder > 20, "{}: {dry} dry, {colder} colder of 1600", w.name);
+            let up_on_the_hills = w.name == "Pittsburgh";
+            assert!(dry > 20 && if up_on_the_hills { warmer > 20 } else { colder > 20 }, "{}: {dry} dry, {colder} colder, {warmer} warmer of 1600", w.name);
         }
         let b = &fair.biomes;
         let m = (b.lo + b.hi) * 0.5;
@@ -739,6 +744,84 @@ mod tests {
         }
     }
 
+    /// Pittsburgh grows its own trees by its ground (Lexi, 7 December 2026: "Add Pittsburgh next"):
+    /// the oak and the hickory the most of its hills, the red maple and the black cherry among them,
+    /// the tulip tree, the sugar maple, the beech and the hemlock in its hollows, the sycamore, the
+    /// silver maple and the black willow along its rivers; none of Europe's, whose climate it is as
+    /// much as theirs (living.rs `Realm`). What would be fewer than one in twenty of what grows on
+    /// a kind of ground is left out of it (`living::RARE`): the tulip tree and the sugar maple off
+    /// the dry ridges, the sycamore off the hollows. It keeps the white-tailed deer, the raccoon and
+    /// the red fox the year round, the deer in herds in winter on the sheltered ground; the raccoons
+    /// most by the water; no moose (its summer too hot), nor Europe's roe deer or otter.
+    #[test]
+    fn pittsburgh_grows_its_own_trees_and_keeps_its_deer_and_raccoons() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let w = fair.wilds.iter().find(|w| w.name == "Pittsburgh").expect("Pittsburgh is on the map");
+        let place = &cat.places[w.place];
+        let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
+        let (_, counts, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
+        let n = |name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"))];
+        let said: Vec<String> = cat.plants.iter().zip(&counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect();
+        eprintln!("Pittsburgh: {}; {said:?}", kinds_of_ground(&sites));
+        for kind in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore] {
+            assert!(sites[kind.index()] > 0, "no {} ground: {}", kind.name(), kinds_of_ground(&sites));
+        }
+        assert!(counts.iter().all(|&c| c <= n("oak and hickory")), "{said:?}");
+        for name in ["tulip tree", "sycamore and cottonwood", "sugar maple and beech", "hemlock", "red maple and black cherry", "silver maple and box-elder", "black willow"] {
+            assert!(n(name) > 0, "no {name}: {said:?}");
+        }
+        for p in cat.plants.iter().filter(|p| p.realms != [crate::living::Realm::Nearctic]) {
+            assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
+        }
+        // the rare left out of a kind of ground, and not of the others
+        let kept = |name: &str, s: Site| cat.common_plants(&place.climate(), s)[cat.plants.iter().position(|p| p.name == name).unwrap()];
+        assert!(!kept("tulip tree", Site::Dry) && !kept("sugar maple and beech", Site::Dry) && !kept("sycamore and cottonwood", Site::Moist));
+        assert!(kept("tulip tree", Site::Moist) && kept("sugar maple and beech", Site::Fresh) && kept("sycamore and cottonwood", Site::Shore));
+        // the animals: the deer, the raccoon and the fox, as many as their densities and the land
+        // say, give or take what of the land is less their home
+        let [summer, winter] = animals(w, cat, &site, &sites, &cold, &thicket);
+        let km2: f32 = land_km2(&sites).iter().sum();
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
+        let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
+        eprintln!("Pittsburgh: summer {}, winter {} on {km2:.0} km²", herd(&summer), herd(&winter));
+        assert!(place.has_winter(), "December to February under 2 °C");
+        for h in [&summer, &winter] {
+            for name in ["white-tailed deer", "raccoon", "fox"] {
+                let a = &cat.animals[k(name)];
+                let full = a.density * km2 / a.drawn;
+                let n = h.counts[k(name)] as f32;
+                assert!(n > 0.25 * full && n < 1.1 * full, "{name}: {n} drawn, {full} at most: {}", herd(h));
+            }
+            for name in ["moose", "roe deer", "otter", "capybara"] {
+                assert_eq!(h.counts[k(name)], 0, "{name}: {}", herd(h));
+            }
+            assert!(h.beasts.iter().all(|b| site(b.at.x, b.at.y).is_some() && thicket.clear(b.at, b.round())));
+            // only the bucks carry antlers, alone in summer; in winter they are shed
+            assert!(h.beasts.iter().all(|b| !b.antlers || (b.kind == k("white-tailed deer") && !b.winter && b.leader.is_none())));
+        }
+        assert!(summer.beasts.iter().any(|b| b.antlers), "bucks in summer");
+        // the raccoons most by the water and in the hollows, the deer over all the land
+        let on = |h: &Herd, name: &str, kinds: &[Site]| {
+            let mine: Vec<Vec2> = h.beasts.iter().filter(|b| b.kind == k(name)).map(|b| b.at).collect();
+            mine.iter().filter(|p| site(p.x, p.y).is_some_and(|s| kinds.contains(&s))).count() as f32 / mine.len() as f32
+        };
+        let watery = [Site::Moist, Site::Wet, Site::Shore];
+        let land_watery = watery.iter().map(|s| sites[s.index()]).sum::<usize>() as f32 / sites.iter().sum::<usize>() as f32;
+        assert!(on(&summer, "raccoon", &watery) > 1.5 * land_watery, "{} of the raccoons on {land_watery} of the land", on(&summer, "raccoon", &watery));
+        // in summer the does with their fawns, in winter in herds
+        let deer = |h: &Herd| h.beasts.iter().filter(|b| b.kind == k("white-tailed deer")).count();
+        let followers = |h: &Herd| h.beasts.iter().filter(|b| b.kind == k("white-tailed deer") && b.leader.is_some()).count();
+        assert!(summer.beasts.iter().any(|b| b.kind == k("white-tailed deer") && b.size < 0.85), "fawns in summer");
+        assert!(followers(&winter) * 2 > deer(&winter), "{} of {} in herds in winter", followers(&winter), deer(&winter));
+    }
+
     /// The otters along the water's edge at Örnsköldsvik and Coalbrookdale, every one drawn, a
     /// mother with her cubs or one alone; the capybaras at Ouro Preto in groups by the water, their
     /// young among them; neither at another's place; none with antlers; and no winter's set where
@@ -804,6 +887,8 @@ mod tests {
                     let otters: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("otter")).collect();
                     assert!(otters.iter().all(|b| b.leader.is_some() == (b.size < 0.85)), "{}: the first grown, the rest cubs", w.name);
                 }
+                // the otter of its rivers is the North American river otter, another animal
+                "Pittsburgh" => assert!(count("otter") == 0 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts),
                 "Ouro Preto" => {
                     assert!(count("capybara") >= 10 && count("otter") == 0, "{}: {:?}", w.name, summer.counts);
                     // in groups, the first of each grown, and young among them, fewer than the grown

@@ -191,8 +191,8 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "farmsteads", about: "A farmstead seen from its yard: lowland and upland, arable and pasture down the rows; six seeds across.", land: Land::Pasture, build: farmsteads },
     Sheet { name: "trees", about: "Trees and bushes: broadleaf, conifer, hedgerow tree and heath bush down the rows; sizes across (a tree has no age yet). With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Pasture, build: trees },
     Sheet { name: "woods", about: "A patch of lowland wood and of upland wood, with a tree at every slot as the island has them. With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Wood, build: woods },
-    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; the High Coast's Scots pine, aspen, grey alder and rowan; the Severn gorge's ash, willow, yew, holly, hawthorn and hazel; and Ouro Preto's ipê, embaúba, candeia, cerrado tree, tree fern and canela-de-ema. Three sizes of each. With --season 0 the larch, the birch, the aspen, the alder, the rowan, the ash, the willow, the hawthorn, the hazel and the cerrado tree are bare, and the ipê bare and in flower.", land: Land::Pasture, build: flora },
-    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat), the otter (watching, nosing the water's edge, her cub walking, and in winter, its coat the same) and the capybara (watching, grazing, walking, and a young one). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
+    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; the High Coast's Scots pine, aspen, grey alder and rowan; the Severn gorge's ash, willow, yew, holly, hawthorn and hazel; Ouro Preto's ipê, embaúba, candeia, cerrado tree, tree fern and canela-de-ema; and Pittsburgh's maple, tulip tree, hemlock and sycamore. Three sizes of each. With --season 0 the larch, the birch, the aspen, the alder, the rowan, the ash, the willow, the hawthorn, the hazel, the cerrado tree, the maple, the tulip tree and the sycamore are bare, and the ipê bare and in flower.", land: Land::Pasture, build: flora },
+    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat), the otter (watching, nosing the water's edge, her cub walking, and in winter, its coat the same), the capybara (watching, grazing, walking, and a young one), the white-tailed deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey-brown winter coat) and the raccoon (watching, nosing the ground, walking, and in winter, its coat the same). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
     Sheet { name: "heath", about: "Two patches of heath, fifteen slots each: gorse and broom at about one slot in six (and a tree at one in thirty: none here).", land: Land::Heath, build: heath },
     Sheet { name: "fences", about: "A family's fence round a field, in four colours a family might have (the banners themselves are the interface's): timber rails stained toward the colour, and post caps painted in it.", land: Land::Pasture, build: fences },
     Sheet { name: "bridges", about: "A road bridge: a lane's and a main road's down the rows; wider rivers across (water drawn flat and matt here).", land: Land::Pasture, build: bridges },
@@ -1235,13 +1235,19 @@ fn trees(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 
 fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::flora::{plant, Form, Plant};
-    let rows: [&[Form]; 6] = [
-        &[Form::RainforestGiant, Form::Palm, Form::Acacia],
-        &[Form::Cactus, Form::DryShrub, Form::Olive, Form::Cypress],
-        &[Form::Oak, Form::Pine],
-        &[Form::Spruce, Form::Larch, Form::Birch],
-        &[Form::DwarfShrub, Form::Juniper],
+    // the biomes' in three rows, the warm, the temperate and the cold, and each real place's in
+    // a row or two after them: as many rows as one picture holds at the distance a new game opens
+    // at (the viewer's lab layout test)
+    let rows: [&[Form]; 9] = [
+        &[Form::RainforestGiant, Form::Palm, Form::Acacia, Form::Cactus, Form::DryShrub],
+        &[Form::Olive, Form::Cypress, Form::Oak, Form::Pine],
+        &[Form::Spruce, Form::Larch, Form::Birch, Form::DwarfShrub, Form::Juniper],
         &[Form::ScotsPine, Form::Aspen, Form::GreyAlder, Form::Rowan],
+        &[Form::Ash, Form::Willow, Form::Yew],
+        &[Form::Holly, Form::Hawthorn, Form::Hazel],
+        &[Form::Ipe, Form::Cecropia, Form::Candeia],
+        &[Form::CerradoTree, Form::TreeFern, Form::Vellozia],
+        &[Form::Maple, Form::TulipTree, Form::Hemlock, Form::Sycamore],
     ];
     rows.iter()
         .map(|forms| {
@@ -1260,7 +1266,7 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::fauna::{animal, Animal, Form};
     let one = |form: Form, size: f32, head: f32, coat: f32, antlers: bool| Animal { size, turn: 0.5, head, coat, antlers, ..Animal::standing(form) };
-    let rows: [&[(&str, Animal)]; 5] = [
+    let rows: [&[(&str, Animal)]; 7] = [
         &[
             ("a moose bull, summer", one(Form::Moose, 1.0, 0.0, 0.0, true)),
             ("a moose cow, grazing", one(Form::Moose, 0.95, 1.0, 0.0, false)),
@@ -1290,6 +1296,18 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             ("a capybara, grazing", one(Form::Capybara, 1.0, 1.0, 0.0, false)),
             ("a capybara, walking", Animal { stride: -1.0, ..one(Form::Capybara, 0.95, 0.0, 0.0, false) }),
             ("a young one", one(Form::Capybara, 0.6, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a white-tailed buck, summer", one(Form::WhiteTailedDeer, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::WhiteTailedDeer, 0.95, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::WhiteTailedDeer, 0.6, 0.0, 0.0, false) }),
+            ("a doe, winter", one(Form::WhiteTailedDeer, 0.95, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a raccoon", one(Form::Raccoon, 1.0, 0.0, 0.0, false)),
+            ("a raccoon, nosing", one(Form::Raccoon, 1.0, 1.0, 0.0, false)),
+            ("a raccoon, walking", Animal { stride: -1.0, ..one(Form::Raccoon, 1.0, 0.0, 0.0, false) }),
+            ("a raccoon, winter", one(Form::Raccoon, 1.05, 0.0, 1.0, false)),
         ],
     ];
     rows.iter().map(|row| row.iter().map(|&(name, a)| Cell::new(name, move |m, site| animal(&mut m.solid, site, &a, pal))).collect()).collect()

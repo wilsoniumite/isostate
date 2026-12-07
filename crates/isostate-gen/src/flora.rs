@@ -17,6 +17,12 @@
 //! stony slopes, the twisted trees of the cerrado, and on its quartzite
 //! ridges the canela-de-ema, a fibrous stem with tufts of stiff leaves.
 //!
+//! And Pittsburgh's (Lexi, 7 December 2026: "Add Pittsburgh next"), the broadleaf woods of the
+//! Allegheny plateau's hills and ravines, beside the oak (its oaks and hickories) and the willow
+//! (the black willow of its rivers' banks): the maple, the sugar, the red and the silver, with the
+//! beech and the black cherry drawn as it; the tulip tree, the tallest of them, in the coves; the
+//! eastern hemlock, dark in the ravines; and the sycamore, its white limbs along the rivers.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -99,10 +105,18 @@ pub enum Form {
     TreeFern,
     /// the canela-de-ema (Vellozia) of the quartzite ridges: a forked fibrous stem with a tuft of stiff leaves on each arm
     Vellozia,
+    /// a maple (the sugar, the red and the silver): a straight grey stem and a dense crown, taller than it is wide, bare in winter
+    Maple,
+    /// the tulip tree: the tallest of the broadleaves, a long straight stem clear to a high narrow crown, bare in winter
+    TulipTree,
+    /// the eastern hemlock: a broad dark cone, soft-edged, its leader nodding at the top
+    Hemlock,
+    /// the sycamore of the riversides: a massive stem, brown below and white above, and white limbs under a broad open crown, bare in winter
+    Sycamore,
 }
 
 impl Form {
-    pub const ALL: [Form; 30] = [
+    pub const ALL: [Form; 34] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -133,6 +147,10 @@ impl Form {
         Form::CerradoTree,
         Form::TreeFern,
         Form::Vellozia,
+        Form::Maple,
+        Form::TulipTree,
+        Form::Hemlock,
+        Form::Sycamore,
     ];
 
     /// The name the catalogue knows it by.
@@ -168,6 +186,10 @@ impl Form {
             Form::CerradoTree => "cerrado tree",
             Form::TreeFern => "tree fern",
             Form::Vellozia => "vellozia",
+            Form::Maple => "maple",
+            Form::TulipTree => "tulip tree",
+            Form::Hemlock => "hemlock",
+            Form::Sycamore => "sycamore",
         }
     }
 
@@ -180,7 +202,21 @@ impl Form {
     pub fn sheds(self) -> bool {
         matches!(
             self,
-            Form::Oak | Form::Larch | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::CerradoTree
+            Form::Oak
+                | Form::Larch
+                | Form::Birch
+                | Form::Aspen
+                | Form::GreyAlder
+                | Form::Rowan
+                | Form::Ash
+                | Form::Willow
+                | Form::Hawthorn
+                | Form::Hazel
+                | Form::Ipe
+                | Form::CerradoTree
+                | Form::Maple
+                | Form::TulipTree
+                | Form::Sycamore
         )
     }
 }
@@ -560,6 +596,56 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 b.beam(fork, tip, 0.0035 * s, stem);
                 b.ball(tip + Vec3::Y * 0.003 * s, 0.0065 * s, 0.0045 * s, 5, 2, shade(c, 0.95 + 0.06 * (i % 2) as f32), t + i as f32);
             }
+        }
+        Form::Maple => {
+            // a straight grey stem to a dense crown, taller than it is wide: an egg, and a dome on it
+            let bark = *f.maple_bark;
+            green.evergreen.frustum(p, 0.008 * s, 0.0, 0.1 * s, 4, bark, None);
+            let c = var(*f.maple, 5.4);
+            green.leaves.ball(p + Vec3::Y * 0.064 * s, 0.042 * s, 0.04 * s, 6, 3, c, t);
+            green.leaves.ball(p + Vec3::Y * 0.088 * s + lean * 0.004 * s, 0.026 * s, 0.018 * s, 6, 2, shade(c, 1.06), t + 1.2);
+            limbs(&mut green.bare, p, s * 0.9, t, bark);
+        }
+        Form::TulipTree => {
+            // a long straight stem, clear of limbs for half its height, and a high, narrow crown
+            // over the woods' others
+            let bark = *f.tulip_tree_bark;
+            green.evergreen.frustum(p, 0.0085 * s, 0.002 * s, 0.14 * s, 4, bark, None);
+            let c = var(*f.tulip_tree, 6.2);
+            green.leaves.ball(p + Vec3::Y * 0.1 * s, 0.032 * s, 0.04 * s, 6, 3, c, t);
+            green.leaves.ball(p + Vec3::Y * 0.128 * s - lean * 0.004 * s, 0.02 * s, 0.018 * s, 5, 2, shade(c, 1.07), t + 0.9);
+            green.leaves.ball(p + Vec3::Y * 0.088 * s + lean * 0.018 * s, 0.016 * s, 0.014 * s, 5, 2, shade(c, 0.93), t + 2.2);
+            limbs(&mut green.bare, p + Vec3::Y * 0.04 * s, s * 0.9, t, bark);
+        }
+        Form::Hemlock => {
+            // a broad cone of soft tiers, each over the last, nearly black-green, and the leader
+            // nodding over at the top
+            let b = &mut green.evergreen;
+            let c = var(*f.hemlock, 4.1);
+            b.frustum(p, 0.0065 * s, 0.004 * s, 0.022 * s, 4, *pal.foliage.trunk, None);
+            let tiers = [(0.01, 0.042, 0.25, 0.05), (0.034, 0.034, 0.25, 0.046), (0.058, 0.025, 0.25, 0.04), (0.08, 0.015, 0.0, 0.03)];
+            for (i, (y, r, narrows, h)) in tiers.into_iter().enumerate() {
+                b.frustum(p + Vec3::Y * y * s, r * s, r * narrows * s, h * s, 7, shade(c, 0.94 + 0.05 * i as f32), None);
+            }
+            let top = p + Vec3::Y * 0.104 * s;
+            b.beam(top, top + lean * 0.005 * s + Vec3::Y * 0.004 * s, 0.0025 * s, c);
+        }
+        Form::Sycamore => {
+            // a massive stem, brown low down and white above, where the bark flakes away, forking
+            // into two great white limbs under a broad, open crown; bare, the limbs are white too
+            let (bark, white) = (*f.sycamore_bark, *f.sycamore_white);
+            let side = Vec3::new(-sin, 0.0, cos);
+            green.evergreen.frustum(p, 0.011 * s, 0.009 * s, 0.03 * s, 5, bark, None);
+            green.evergreen.frustum(p + Vec3::Y * 0.03 * s, 0.0088 * s, 0.006 * s, 0.028 * s, 5, white, None);
+            let fork = p + Vec3::Y * 0.056 * s;
+            let (l1, l2) = (fork + Vec3::Y * 0.03 * s + lean * 0.026 * s, fork + Vec3::Y * 0.034 * s - lean * 0.02 * s + side * 0.012 * s);
+            green.evergreen.beam(fork - Vec3::Y * 0.004 * s, l1, 0.0065 * s, white);
+            green.evergreen.beam(fork - Vec3::Y * 0.004 * s, l2, 0.006 * s, white);
+            let c = var(*f.sycamore, 4.4);
+            green.leaves.ball(p + Vec3::Y * 0.094 * s, 0.05 * s, 0.024 * s, 7, 3, c, t);
+            green.leaves.ball(l1 + Vec3::Y * 0.004 * s, 0.03 * s, 0.02 * s, 6, 2, shade(c, 0.94), t + 1.6);
+            green.leaves.ball(l2 + Vec3::Y * 0.006 * s, 0.026 * s, 0.018 * s, 6, 2, shade(c, 1.05), t + 2.7);
+            limbs(&mut green.bare, p + Vec3::Y * 0.02 * s, s, t, white);
         }
     }
 }
