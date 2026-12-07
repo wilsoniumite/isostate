@@ -254,7 +254,7 @@ fn the_key_steps_through_every_overlay_and_back_to_the_plain_map() {
 #[test]
 fn overlays_are_named_on_the_command_line() {
     let r = strip();
-    let c = |kind, which, range| Some(Choice { kind, which, range, trend: None });
+    let c = |kind, which, range| Some(Choice { kind, which, range, trend: None, even: None });
     assert_eq!(parse("rent", &r), c(Some(Overlay::Rent), None, None));
     assert_eq!(parse("price:Coal", &r), c(Some(Overlay::Price), Some(1), None));
     assert_eq!(parse("made:grain+year", &r), c(Some(Overlay::Made), Some(0), Some(Range::Year)));
@@ -492,4 +492,55 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     for kind in Overlay::ALL {
         assert_eq!(trend::trends(kind), matches!(kind, Overlay::Residents | Overlay::Wages | Overlay::Rent | Overlay::Price | Overlay::Made), "{kind:?}");
     }
+}
+
+#[test]
+fn the_views_by_ratio_can_be_laid_evenly() {
+    let r = strip_years(40);
+    // the four views by ratio turn (Stella's note of 6 December), the others do not
+    let turn: Vec<Overlay> = Overlay::ALL.into_iter().filter(|k| k.switches_scale()).collect();
+    assert_eq!(turn.len(), 4);
+    for kind in [Overlay::Rent, Overlay::Residents, Overlay::Made, Overlay::Traffic] {
+        assert!(turn.contains(&kind), "{kind:?}");
+    }
+    // laid evenly, the same figures take other tints, and the legend says which scale is in use
+    for kind in [Overlay::Rent, Overlay::Made, Overlay::Traffic] {
+        let ratio = wash(&r, 39, kind, 0, None, Scaling::reckon(&r, 39, kind, 0, Range::Year));
+        let even = wash(&r, 39, kind, 0, None, Scaling::reckon_even(&r, 39, kind, 0, Range::Year, true));
+        assert_eq!((ratio.legend.ratio, even.legend.ratio), (Some(true), Some(false)), "{kind:?}");
+        assert!(!even.legend.ramp.is_empty(), "{kind:?}: {}", even.legend.note);
+    }
+    // a figure between two others by ratio lies halfway on a scale by ratio, and short of it laid evenly
+    let ends = Ends { lo: 10f32.ln(), hi: 1000f32.ln() };
+    let (by_ratio, even) = (Scale::of(ends, true), Scale::of(Ends { lo: 10.0, hi: 1000.0 }, false));
+    assert!((by_ratio.at(100.0) - 0.5).abs() < 1e-4 && (even.at(100.0) - 90.0 / 990.0).abs() < 1e-4);
+    // and the even scale's round figures are even steps
+    let v: Vec<f32> = ranges::ticks(10.0, 1000.0, false);
+    assert!(v.len() >= 3 && v.windows(3).all(|w| ((w[1] - w[0]) - (w[2] - w[1])).abs() < 1e-3), "{v:?}");
+    {
+    }
+    for kind in [Overlay::Price, Overlay::Wages, Overlay::Deposits, Overlay::Reach] {
+        let w = wash(&r, 39, kind, 0, None, Scaling::reckon(&r, 39, kind, 0, Range::Year));
+        assert_eq!(w.legend.ratio, None, "{kind:?}");
+    }
+    // the choice by word and by the chip, kept by view; nothing for a view that cannot turn
+    let mut ov = MapOverlay::new(None, 0);
+    assert_eq!(parse("traffic+even+year", &r).unwrap().even, Some(true));
+    assert_eq!(parse("rent+ratio", &r).unwrap().even, Some(false));
+    assert!(is_word("rent+even"));
+    ov.choose(&parse("rent+even", &r).unwrap());
+    assert!(!ov.log(Overlay::Rent) && ov.log(Overlay::Traffic));
+    ov.set_even(Overlay::Price, true);
+    assert!(!ov.even.contains(&Overlay::Price));
+    ov.choose(&parse("rent+ratio", &r).unwrap());
+    assert!(ov.log(Overlay::Rent));
+    // under a trend the scale is the trend's own, never by ratio
+    assert!(!Scaling::log_of(Overlay::Rent, Some(Span::Ten), true));
+    // the Scale's tooltip keeps the glossary's rules (docs/designs/words.md)
+    let s = crate::words::sentences(SCALE_SAYS);
+    assert!((1..=3).contains(&s.len()));
+    for sen in &s {
+        assert!(sen.split_whitespace().count() <= 18 && sen.ends_with('.') && !sen.contains([':', ';', '(', ')']), "{sen}");
+    }
+    assert!(crate::words::kept_out_in(SCALE_SAYS).is_empty(), "{:?}", crate::words::kept_out_in(SCALE_SAYS));
 }

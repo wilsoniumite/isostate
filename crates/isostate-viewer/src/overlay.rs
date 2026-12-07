@@ -128,6 +128,13 @@ impl Overlay {
             _ => Spec { log: false, pinned: None },
         }
     }
+
+    /// Whether the legend offers to lay its figures evenly in place of by
+    /// ratio: the four views whose figures lie by ratio as they come (Stella's
+    /// note of 6 December).
+    pub fn switches_scale(self) -> bool {
+        self.spec().log
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -186,41 +193,46 @@ pub struct Choice {
     pub which: Option<usize>,
     pub range: Option<Range>,
     pub trend: Option<Option<Span>>,
+    /// "+even" (true) or "+ratio" (false): how the view's figures lie on its tints
+    pub even: Option<bool>,
 }
 
 /// The parts after a view's name: "+year", "+30" or "+all" for its range,
-/// "+trend5", "+trend10", "+trend30" or "+trendoff" for its trend, in any
-/// order. None if one is neither.
-fn suffixes<'a>(parts: impl Iterator<Item = &'a str>) -> Option<(Option<Range>, Option<Option<Span>>)> {
-    let (mut range, mut trend) = (None, None);
+/// "+trend5", "+trend10", "+trend30" or "+trendoff" for its trend, and
+/// "+even" or "+ratio" for its scale, in any order. None if one is none of them.
+fn suffixes<'a>(parts: impl Iterator<Item = &'a str>) -> Option<(Option<Range>, Option<Option<Span>>, Option<bool>)> {
+    let (mut range, mut trend, mut even) = (None, None, None);
     for p in parts {
         if let Some(t) = trend::parse_word(p) {
             trend = Some(t);
+        } else if p == "even" || p == "ratio" {
+            even = Some(p == "even");
         } else {
             range = Some(Range::parse(p)?);
         }
     }
-    Some((range, trend))
+    Some((range, trend, even))
 }
 
 /// For the command line: "rent", "areas", "reach", "price", "price:coal",
 /// "made:grain", "wages", "growth", "residents", "deposits:coal", or "plain"
 /// for no overlay, each with "+year", "+30" or "+all" after it for its range
-/// and "+trend10" (5, 10, 30 or off) for its trend. The good is by name or
+/// and "+trend10" (5, 10, 30 or off) for its trend, and "+even" or "+ratio"
+/// for its scale where it can turn (`switches_scale`). The good is by name or
 /// label, and stays as it was if none is given. None if the word is not an
 /// overlay at all.
 pub fn parse(word: &str, r: &Replay) -> Option<Choice> {
     let w = word.to_ascii_lowercase();
     let mut parts = w.split('+');
     let w = parts.next().unwrap_or("");
-    let (range, trend) = suffixes(parts)?;
+    let (range, trend, even) = suffixes(parts)?;
     let (head, tail) = w.split_once(':').map_or((w, None), |(a, b)| (a, Some(b)));
     let kind = if head == "plain" { None } else { Some(Overlay::ALL.into_iter().find(|o| o.word() == head)?) };
     let which = match kind {
         Some(Overlay::Deposits) => tail.and_then(find_kind),
         _ => tail.and_then(|t| find_good(&r.header.goods, t)),
     };
-    Some(Choice { kind, which, range, trend })
+    Some(Choice { kind, which, range, trend, even })
 }
 
 /// The good a word names, by its name or its label, whatever its case.
@@ -258,7 +270,7 @@ pub fn complaint_among(word: &str, goods: &[replay::Good]) -> Option<String> {
 }
 
 /// The words a map view takes, for the messages that refuse one.
-pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic or plain, each with +year, +30 or +all after it for its range if wanted, and +trend5, +trend10, +trend30 or +trendoff for its trend";
+pub const VIEWS_WORDS: &str = "use rent, areas, reach, price, price:GOOD, made, made:GOOD, wages, growth, residents, deposits, deposits:KIND, traffic or plain, each with +year, +30 or +all after it for its range if wanted, +trend5, +trend10, +trend30 or +trendoff for its trend, and +even or +ratio for the scale of rent, residents, made and traffic";
 
 /// Whether a word of a `--view` names an overlay (before the run is loaded).
 pub fn is_word(word: &str) -> bool {
@@ -290,17 +302,19 @@ struct EndsCache {
     pub away: u64,
 }
 
-/// A view's ends are kept by the view, its good or kind of ground, and its trend.
-type EndsKey = (Overlay, usize, Option<Span>);
+/// A view's ends are kept by the view, its good or kind of ground, its trend,
+/// and whether they are measured by ratio.
+type EndsKey = (Overlay, usize, Option<Span>, bool);
 
 /// At most this many years' ends are reckoned in the frame; more go off the main thread.
 const INLINE_YEARS: usize = 3;
 
-/// Year `k`'s own ends of a view, or of its trend over `span`.
-pub fn ends_of(r: &Replay, k: usize, kind: Overlay, which: usize, span: Option<Span>) -> Option<Ends> {
+/// Year `k`'s own ends of a view, or of its trend over `span`; `log` for a
+/// view's figures by ratio (a trend has its own scale, and reads no `log`).
+pub fn ends_of(r: &Replay, k: usize, kind: Overlay, which: usize, span: Option<Span>, log: bool) -> Option<Ends> {
     match span {
         Some(s) => trend::trend_ends(r, k, kind, which, s),
-        None => year_ends(r, k, kind, which),
+        None => year_ends_as(r, k, kind, which, log),
     }
 }
 
@@ -316,13 +330,17 @@ pub struct MapOverlay {
     last: Overlay,
     /// the range chosen on each view's card, while the viewer is open
     ranges: HashMap<Overlay, Range>,
+    /// the views by ratio whose figures were laid evenly by the legend's chip
+    /// (`switches_scale`), while the viewer is open
+    even: std::collections::HashSet<Overlay>,
     /// the Trend switch: one setting for every view that has a trend
     /// (`trend::trends`), kept while the others show the present
     pub trend: Option<Span>,
     /// what the texture holds: overlay, good or kind, year index, years filled,
     /// the month whose prices or wages it shows in place of the year's, the
-    /// range, the trend, and the version of the ends it was painted with
-    painted: Option<(Option<Overlay>, usize, usize, usize, Option<usize>, Option<Range>, Option<Span>, u64)>,
+    /// range, the trend, the version of the ends it was painted with, and
+    /// whether by ratio
+    painted: Option<(Option<Overlay>, usize, usize, usize, Option<usize>, Option<Range>, Option<Span>, u64, bool)>,
     legend: Option<Legend>,
     /// bumped when the legend card must be rebuilt
     version: u64,
@@ -373,7 +391,7 @@ impl MapOverlay {
     }
 
     pub fn new(kind: Option<Overlay>, good: usize) -> MapOverlay {
-        MapOverlay { kind, good, deposit: 0, last: kind.unwrap_or(Overlay::Rent), ranges: HashMap::new(), trend: None, painted: None, legend: None, version: 0, card: None, ends: EndsCache::default(), scale: None, preview: Preview::default() }
+        MapOverlay { kind, good, deposit: 0, last: kind.unwrap_or(Overlay::Rent), ranges: HashMap::new(), even: Default::default(), trend: None, painted: None, legend: None, version: 0, card: None, ends: EndsCache::default(), scale: None, preview: Preview::default() }
     }
 
     /// The town in place `i` among the movers the card shows: 0 to 2 the
@@ -411,6 +429,27 @@ impl MapOverlay {
         }
         if let Some(t) = c.trend {
             self.trend = t;
+        }
+        if let (Some(kind), Some(even)) = (c.kind, c.even) {
+            self.set_even(kind, even);
+        }
+    }
+
+    /// Whether a view's figures lie on its tints by ratio now: as the view
+    /// comes, unless the legend's chip laid them evenly.
+    pub fn log(&self, kind: Overlay) -> bool {
+        kind.spec().log && !self.even.contains(&kind)
+    }
+
+    /// Lay a view's figures evenly, or by ratio again; nothing for a view that cannot turn.
+    pub fn set_even(&mut self, kind: Overlay, even: bool) {
+        if !kind.switches_scale() {
+            return;
+        }
+        if even {
+            self.even.insert(kind);
+        } else {
+            self.even.remove(&kind);
         }
     }
 
@@ -1000,9 +1039,15 @@ fn sample(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<Vec<f32>>
 /// On a scale by ratio, figures under the year's greatest over this set no end.
 const TRACE: f32 = 1e4;
 
-/// Year `k`'s own ends for a view, in its scale's measure.
+/// Year `k`'s own ends for a view, in its scale's measure, as the view comes.
+#[cfg(test)]
 pub fn year_ends(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<Ends> {
-    let spec = kind.spec();
+    year_ends_as(r, k, kind, which, kind.spec().log)
+}
+
+/// The same, by ratio (`log`) or evenly.
+pub fn year_ends_as(r: &Replay, k: usize, kind: Overlay, which: usize, log: bool) -> Option<Ends> {
+    let spec = Spec { log, ..kind.spec() };
     let mut vals: Vec<f32> = sample(r, k, kind, which)?.into_iter().map(|v| measure(v, spec.log)).collect();
     if spec.log {
         // on a scale by ratio a trace (a town that made a ten-thousandth of what the most
@@ -1020,6 +1065,8 @@ pub fn year_ends(r: &Replay, k: usize, kind: Overlay, which: usize) -> Option<En
 pub struct Scaling {
     pub range: Range,
     pub ends: Option<Ends>,
+    /// whether the ends are measured by ratio (their logarithms) or evenly
+    pub log: bool,
 }
 
 impl Scaling {
@@ -1038,8 +1085,23 @@ impl Scaling {
             Range::Thirty => k + 1,
             Range::Whole => r.filled.min(r.ny),
         };
-        let years: Vec<Option<Ends>> = (0..upto).map(|j| if range == Range::Year && j != k { None } else { ends_of(r, j, kind, which, span) }).collect();
-        Scaling { range, ends: ranges::ends(range, &years, k) }
+        let log = Scaling::log_of(kind, span, kind.spec().log);
+        let years: Vec<Option<Ends>> = (0..upto).map(|j| if range == Range::Year && j != k { None } else { ends_of(r, j, kind, which, span, log) }).collect();
+        Scaling { range, ends: ranges::ends(range, &years, k), log }
+    }
+
+    /// The same, laid evenly where `even` (for the tests of the legend's chip).
+    #[cfg(test)]
+    pub fn reckon_even(r: &Replay, k: usize, kind: Overlay, which: usize, range: Range, even: bool) -> Scaling {
+        let log = kind.spec().log && !even;
+        let years: Vec<Option<Ends>> = (0..k + 1).map(|j| if range == Range::Year && j != k { None } else { year_ends_as(r, j, kind, which, log) }).collect();
+        Scaling { range, ends: ranges::ends(range, &years, k), log }
+    }
+
+    /// Whether a view's ends are measured by ratio: never under a trend, whose
+    /// figures are rates of change on a scale of their own.
+    fn log_of(kind: Overlay, span: Option<Span>, log: bool) -> bool {
+        span.is_none() && kind.spec().log && log
     }
 }
 
@@ -1067,6 +1129,9 @@ pub struct Legend {
     pub keys: Vec<([u8; 3], String)>,
     /// under a trend, the towns rising fastest and falling fastest
     pub movers: Option<(Vec<trend::Mover>, Vec<trend::Mover>)>,
+    /// where the view's figures can lie by ratio or evenly (`switches_scale`):
+    /// Some(true) by ratio, Some(false) evenly
+    pub ratio: Option<bool>,
 }
 
 pub struct Wash {
@@ -1179,17 +1244,16 @@ pub fn wash(r: &Replay, k: usize, kind: Overlay, which: usize, month: Option<&Mo
     let region = |c: usize| market(r, k, c).map_or(255, |t| (t + 1).min(254) as u8);
     let mut put = |c: usize, col: [u8; 3]| cells[c * 4..c * 4 + 4].copy_from_slice(&[col[0], col[1], col[2], region(c)]);
     let lands = (0..r.n).filter(|&c| land(r, c));
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None };
-    let spec = kind.spec();
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
     // the scale the range gives; a view with no figures at all says so before it is wanted
-    let scale = scaling.ends.map(|e| Scale::of(e, spec.log));
+    let scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
     let words = |sc: &Scale, stops: &[u32; 5], pinned_word: Option<&str>| -> (Vec<[u8; 3]>, Vec<(f32, String)>, String, String, String) {
         let (ticks, ends) = scale_words(kind, sc);
         (ramp_bar(stops), ticks, pinned_word.unwrap_or("and below").to_string(), "and above".to_string(), ends)
     };
     let legend = |title: String, note: String, stops: &[u32; 5], sc: &Scale, pinned_word: Option<&str>| {
         let (ramp, ticks, low, high, ends) = words(sc, stops, pinned_word);
-        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None }
+        Legend { title, note, ramp, ticks, low, high, ends, range: Some(scaling.range), keys: Vec::new(), movers: None, ratio: kind.switches_scale().then_some(scaling.log) }
     };
     match kind {
         Overlay::Rent => {
@@ -1517,7 +1581,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         Overlay::Residents => (0.06, false),
         _ => (0.06, true),
     };
-    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None };
+    let none = |title: String, note: String| Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None };
     let blank = |cells: &mut Vec<u8>| {
         for c in (0..r.n).filter(|&c| land(r, c)) {
             let b = rgb(BLANK);
@@ -1534,7 +1598,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
     let Some(m) = trend::trend_map(r, k, kind, which, span) else {
         // nothing this year (no record of it, a good not made): the plain view's words say why
         blank(&mut cells);
-        let plain = wash(r, k, kind, which, None, Scaling { range: scaling.range, ends: None });
+        let plain = wash(r, k, kind, which, None, Scaling { range: scaling.range, ends: None, log: scaling.log });
         return Wash { under: Vec::new(), cells, legend: none(title, plain.legend.note), soft, lines };
     };
     let e = scaling.ends.unwrap_or(Ends { lo: -trend::LEAST_END, hi: trend::LEAST_END });
@@ -1583,6 +1647,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: Overlay, which: usize, span: Span,
         range: Some(scaling.range),
         keys,
         movers: Some(trend::movers(r, &m)),
+        ratio: None,
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -1736,6 +1801,10 @@ pub struct GoodStep(pub i32);
 #[derive(Component, Clone, Copy)]
 pub struct RangeChip(pub Range);
 
+/// How the view's figures lie on its tints: evenly (true) or by ratio (false).
+#[derive(Component, Clone, Copy)]
+pub struct ScaleChip(pub bool);
+
 /// The Trend switch: off, or the years it looks back over.
 #[derive(Component, Clone, Copy)]
 pub struct TrendChip(pub Option<Span>);
@@ -1777,6 +1846,7 @@ fn input(
     chips: Query<(&Interaction, &OverlayChip), Changed<Interaction>>,
     steps: Query<(&Interaction, &GoodStep), Changed<Interaction>>,
     ranges: Query<(&Interaction, &RangeChip), Changed<Interaction>>,
+    scales: Query<(&Interaction, &ScaleChip), Changed<Interaction>>,
     trends: Query<(&Interaction, &TrendChip), Changed<Interaction>>,
     mut movers: Query<(&Interaction, &MoverRow, &mut BackgroundColor), Changed<Interaction>>,
     cards: Res<crate::game::CardOpen>,
@@ -1832,6 +1902,15 @@ fn input(
             }
         }
     }
+    for (i, c) in &scales {
+        if *i == Interaction::Pressed {
+            if let Some(kind) = ov.kind {
+                if ov.log(kind) == c.0 {
+                    ov.set_even(kind, c.0);
+                }
+            }
+        }
+    }
     if turn != 0 {
         if ov.kind == Some(Overlay::Deposits) {
             ov.deposit = (ov.deposit as i32 + turn).rem_euclid(KINDS.len() as i32) as usize;
@@ -1857,7 +1936,8 @@ fn input(
 #[allow(clippy::too_many_arguments)]
 fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which: usize, range: Range, span: Option<Span>, stills: bool) -> Scaling {
     let r = &data.r;
-    let key = (kind, which, span);
+    let log = Scaling::log_of(kind, span, ov.log(kind));
+    let key = (kind, which, span, log);
     let filled = r.filled.min(r.ny);
     // a reckoning that has come back: kept, and the map painted again
     if let Some((_, task)) = ov.ends.task.as_mut() {
@@ -1875,7 +1955,7 @@ fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which:
     }
     // the town ground's whole run is its own scale, and needs no years
     if kind == Overlay::Growth && range == Range::Whole && span.is_none() {
-        return Scaling { range, ends: None };
+        return Scaling { range, ends: None, log };
     }
     let want = match range {
         Range::Year => k..k + 1,
@@ -1893,7 +1973,7 @@ fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which:
     };
     if missing.len() <= INLINE_YEARS || stills {
         for &j in &missing {
-            let e = ends_of(r, j, kind, which, span);
+            let e = ends_of(r, j, kind, which, span, log);
             keep(ov, j, e);
             ov.ends.inline += 1;
         }
@@ -1904,19 +1984,19 @@ fn scaling_for(ov: &mut MapOverlay, data: &Data, k: usize, kind: Overlay, which:
             let run = data.r.clone();
             let years = missing.clone();
             ov.ends.away += years.len() as u64;
-            ov.ends.task = Some((key, bevy::tasks::AsyncComputeTaskPool::get().spawn(async move { years.into_iter().map(|j| (j, ends_of(&run, j, kind, which, span))).collect() })));
+            ov.ends.task = Some((key, bevy::tasks::AsyncComputeTaskPool::get().spawn(async move { years.into_iter().map(|j| (j, ends_of(&run, j, kind, which, span, log))).collect() })));
         }
         // meanwhile this year's own ends stand in
         if !have(ov, k) {
-            let e = ends_of(r, k, kind, which, span);
+            let e = ends_of(r, k, kind, which, span, log);
             keep(ov, k, e);
             ov.ends.inline += 1;
         }
         let own = ov.ends.years.get(&key).and_then(|v| v.get(k)).copied().flatten().flatten();
-        return Scaling { range, ends: own };
+        return Scaling { range, ends: own, log };
     }
     let years: Vec<Option<Ends>> = ov.ends.years.get(&key).map_or(Vec::new(), |v| v[..want.end.min(v.len())].iter().map(|e| e.flatten()).collect());
-    Scaling { range, ends: ranges::ends(range, &years, k) }
+    Scaling { range, ends: ranges::ends(range, &years, k), log }
 }
 
 /// Write the chosen overlay for the year on the clock into the ground's
@@ -1963,7 +2043,8 @@ pub(crate) fn paint(
     }
     // (a trend is of whole years, and takes no month)
     let month = if span.is_some() { None } else { month };
-    let key = (ov.kind, which, k, r.filled, month, range, span, ov.ends.version);
+    let log = ov.kind.is_some_and(|kind| ov.log(kind));
+    let key = (ov.kind, which, k, r.filled, month, range, span, ov.ends.version, log);
     if ov.painted == Some(key) {
         return;
     }
@@ -1976,12 +2057,12 @@ pub(crate) fn paint(
         }
         (Some(kind), Some(range), None) => {
             let scaling = scaling_for(&mut ov, &data, k, kind, which, range, None, stills.is_some());
-            ov.scale = scaling.ends.map(|e| Scale::of(e, kind.spec().log));
+            ov.scale = scaling.ends.map(|e| Scale::of(e, scaling.log));
             Some(wash(r, k, kind, which, month.as_ref(), scaling))
         }
         (Some(kind), None, _) => {
             ov.scale = None;
-            Some(wash(r, k, kind, which, month.as_ref(), Scaling { range: Range::Year, ends: None }))
+            Some(wash(r, k, kind, which, month.as_ref(), Scaling { range: Range::Year, ends: None, log: false }))
         }
         _ => {
             ov.scale = None;
@@ -2025,7 +2106,8 @@ pub(crate) fn paint(
     // of the trees together with the season, which used to put the leaves back
     // (the key is taken again: the ends' version may have moved while they were reckoned)
     let which = ov.kind.map_or(0, |kind| ov.which(kind));
-    ov.painted = Some((ov.kind, which, k, r.filled, month.as_ref().map(|m| m.t), range, span, ov.ends.version));
+    let log = ov.kind.is_some_and(|kind| ov.log(kind));
+    ov.painted = Some((ov.kind, which, k, r.filled, month.as_ref().map(|m| m.t), range, span, ov.ends.version, log));
     let legend = w.map(|w| w.legend);
     if ov.legend != legend {
         ov.legend = legend;
@@ -2042,6 +2124,14 @@ pub fn blank(r: &Replay) -> Image {
     img.texture_descriptor.size = size;
     img.data = Some(vec![0; r.n * 8]);
     img
+}
+
+/// What the legend's Scale says.
+pub const SCALE_SAYS: &str = "How the figures lie on the colours. By ratio, each step of colour is so many times the one before. Even, each step adds the same amount, so the largest stand out.";
+
+fn scale_tip() -> crate::tips::Tip {
+    let g = crate::words::glossary();
+    crate::tips::Tip::new("Scale", crate::tips::TipBody { term: "Scale".to_string(), says: g.pieces(SCALE_SAYS, None), ..default() })
 }
 
 fn legend_card(
@@ -2170,6 +2260,14 @@ fn legend_card(
                 for r in Range::ALL {
                     chip_button(row, &f, r.chip(), r == range, accent, RangeChip(r));
                 }
+            });
+        }
+        if let Some(ratio) = l.ratio {
+            // how the figures lie on the tints, on the four views that lie by ratio as they come
+            p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() }).with_children(|row| {
+                row.spawn((text(&f, "Scale", 12.0, MUTED), scale_tip()));
+                chip_button(row, &f, "By ratio", ratio, accent, ScaleChip(false));
+                chip_button(row, &f, "Even", !ratio, accent, ScaleChip(true));
             });
         }
         // the Trend switch, greyed on the views that have no trend
