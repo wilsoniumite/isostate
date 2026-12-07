@@ -49,7 +49,7 @@ impl Shot {
     /// What the distance is, in words, for the sheet's heading.
     pub fn words(self) -> &'static str {
         match self {
-            Shot::Close => "as near as the game goes",
+            Shot::Close => "close up (the game's camera comes nearer still)",
             Shot::Play => "as a new game opens",
             Shot::Far => "about half way out to the whole island",
         }
@@ -357,7 +357,7 @@ mod tests {
         use bevy::camera::CameraProjection;
         use bevy::prelude::*;
         let v = View { target: Vec3::new(1.0, 0.0, 2.0), dist: 14.0, size: (1600.0, 1000.0), k: 1.0 };
-        let orbit = crate::Orbit { target: v.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: v.dist };
+        let orbit = crate::Orbit { target: v.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: v.dist, floor: 0.0 };
         let cam = crate::orbit_transform(&orbit);
         let proj = PerspectiveProjection { fov: crate::FOV_DEG.to_radians(), aspect_ratio: 1.6, near: 0.05, far: 2000.0, ..default() }.get_clip_from_view();
         for p in [Vec3::new(0.3, 0.1, 1.2), Vec3::new(2.5, 0.0, 3.9), Vec3::new(1.0, 0.4, 2.0)] {

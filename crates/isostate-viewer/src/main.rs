@@ -925,8 +925,20 @@ struct Timeline {
 struct Orbit {
     target: Vec3,
     yaw: f32,
+    /// the tilt asked for: by the player's right button, a picture, a script or a flight
     pitch: f32,
     dist: f32,
+    /// the least tilt the ground lets the camera's eye stand at (`eye_floor`, kept by
+    /// `camera_input` in play and nought for pictures): the view is drawn at the greater
+    floor: f32,
+}
+
+impl Orbit {
+    /// The tilt the view is drawn at: the one asked for, or more where the ground behind would
+    /// rise over the eye (round 47).
+    fn tilt(&self) -> f32 {
+        self.pitch.max(self.floor)
+    }
 }
 
 #[derive(Resource)]
@@ -1475,6 +1487,7 @@ fn main() {
         yaw: args.yaw.to_radians(),
         pitch: args.pitch.to_radians(),
         dist,
+        floor: 0.0,
     };
 
     let picked = Picked {
@@ -2056,8 +2069,17 @@ fn spawn_sun(commands: &mut Commands, lk: &Look) {
         Sun,
         DirectionalLight { color: lk.sun.colour(1.0), illuminance: lk.sun.strength(1.0), shadow_maps_enabled: true, ..default() },
         Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, lk.sun.turn, -lk.sun.height(1.0), 0.0)),
-        CascadeShadowConfigBuilder { num_cascades: lk.shadows.cascades, first_cascade_far_bound: lk.shadows.first_far, maximum_distance: lk.shadows.max_distance, ..default() }.build(),
+        sun_cascades(lk, 1.0),
     ));
+}
+
+/// The steps of fineness the sun's shadows are drawn in (`shadows` in the look), the finest
+/// drawn over a stretch `near` times as long as the look has it: `shots::near_scale` of the
+/// camera's distance, so that nearer than the close view the shadows are as fine, by the
+/// picture, as they are there (round 47: from 0.4 a shadow's step was four times as coarse).
+fn sun_cascades(lk: &Look, near: f32) -> bevy::light::CascadeShadowConfig {
+    let first = (lk.shadows.first_far * near).max(0.2);
+    CascadeShadowConfigBuilder { num_cascades: lk.shadows.cascades, first_cascade_far_bound: first, maximum_distance: lk.shadows.max_distance.max(first), ..default() }.build()
 }
 
 /// The sun at a phase of the year (0 midwinter, 0.5 midsummer): its strength, its colour and where it stands.
@@ -2193,8 +2215,75 @@ fn clear_pitch(g: &Ground, target: Vec3, yaw: f32, pitch: f32, dist: f32) -> f32
 }
 
 fn orbit_transform(o: &Orbit) -> Transform {
-    let dir = Vec3::new(o.yaw.sin() * o.pitch.cos(), o.pitch.sin(), o.yaw.cos() * o.pitch.cos());
+    let p = o.tilt();
+    let dir = Vec3::new(o.yaw.sin() * p.cos(), p.sin(), o.yaw.cos() * p.cos());
     Transform::from_translation(o.target + dir * o.dist).looking_at(o.target, Vec3::Y)
+}
+
+/// How far the camera's eye keeps over the ground drawn, in cells: more than the lens's nearest
+/// (0.05), so that it never cuts into the ground.
+const EYE_CLEARANCE: f32 = 0.06;
+
+/// The least and the most tilt the player may give the view with the right button. Radians.
+const LOWEST_TILT: f32 = 0.22;
+const HIGHEST_TILT: f32 = 1.5;
+
+/// How far the rest of the camera's line to the spot it looks at keeps over the ground drawn, past
+/// the eye's first stretch (`eye_floor`), in cells, at the eye's end: enough that a shoulder of the
+/// ground between does not stand in the way. Toward the spot, which is on the ground, it shrinks
+/// in step with the way left.
+const LINE_CLEARANCE: f32 = 0.02;
+
+/// The least tilt, from the lowest the player may choose, at which the camera's eye stands
+/// `EYE_CLEARANCE` over the ground drawn, and the first stretch of its line toward the spot it
+/// looks at as well, where the lens's nearest would otherwise cut into a steep slope; and at which
+/// the rest of that line keeps `LINE_CLEARANCE` over the ground, out to the close view's distance
+/// from the eye (`shots::CLOSE_DIST`) and short of the last fifth to the spot, so that the ground
+/// close in front of the eye does not hide what it looks at. A ridge further off than that is a
+/// view of the ridge, and is kept. Lexi, 7 December 2026: "Let the player zoom in even closer";
+/// from the nearest, low, the eye stood under a slope that rose behind the spot looked at, as it
+/// could already in steep country from 1.5. Found to two degrees, then halved down to a twentieth
+/// of one. Radians.
+fn eye_floor(g: &Ground, target: Vec3, yaw: f32, dist: f32) -> f32 {
+    let clear = |p: f32| {
+        let dir = Vec3::new(yaw.sin() * p.cos(), p.sin(), yaw.cos() * p.cos());
+        // whether the spot `back` along the line from the eye is `by` over the ground
+        let over = |back: f32, by: f32| {
+            let at = target + dir * (dist - back);
+            // (off the map there is only the sea)
+            let off = at.x < 0.0 || at.z < 0.0 || at.x > g.w as f32 || at.z > g.h as f32;
+            off || at.y >= world::height_at(g, at.x, at.z).max(0.0) + by
+        };
+        let stretch = (dist * 0.25).min(0.12);
+        let reach = (dist * 0.8).min(shots::CLOSE_DIST);
+        (0..=4).all(|i| over(stretch * i as f32 / 4.0, EYE_CLEARANCE))
+            && (1..=12).all(|i| {
+                // (the line comes down to the spot, so the clearance shrinks toward it)
+                let back = stretch + (reach - stretch) * i as f32 / 12.0;
+                over(back, LINE_CLEARANCE * (dist - back) / dist)
+            })
+    };
+    if clear(LOWEST_TILT) {
+        return LOWEST_TILT;
+    }
+    let step = 2f32.to_radians();
+    let mut hi = LOWEST_TILT + step;
+    while hi < HIGHEST_TILT && !clear(hi) {
+        hi += step;
+    }
+    if hi >= HIGHEST_TILT {
+        return HIGHEST_TILT;
+    }
+    let mut lo = hi - step;
+    while hi - lo > 0.05f32.to_radians() {
+        let mid = 0.5 * (lo + hi);
+        if clear(mid) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    hi
 }
 
 /// One round of the seasons' own clock takes this many seconds, however fast
@@ -2554,6 +2643,7 @@ fn camera_input(
     brush: Option<Res<ground::Brush>>,
     mut windows: Query<(&mut Window, &mut bevy::window::CursorOptions), With<bevy::window::PrimaryWindow>>,
     cams: Query<&Camera, With<MainCam>>,
+    plan: Option<Res<ShotPlan>>,
 ) {
     let dt = time.delta_secs();
     // (with the brush in hand a drag with the left button paints, ground.rs; Shift, Ctrl or Alt
@@ -2619,7 +2709,10 @@ fn camera_input(
     if buttons.pressed(MouseButton::Right) && drag.on_map[1] {
         let d = motion.delta;
         o.yaw -= d.x * 0.005;
-        o.pitch = (o.pitch + d.y * 0.004).clamp(0.22, 1.5);
+        // (steeper from the tilt drawn, which the ground may hold above the one asked for, so it
+        // answers at once; shallower from the one asked for, which the ground holds up)
+        let from = if d.y > 0.0 { o.tilt() } else { o.pitch };
+        o.pitch = (from + d.y * 0.004).clamp(LOWEST_TILT, HIGHEST_TILT);
     }
     if !buttons.pressed(MouseButton::Right) {
         if let Some(from) = drag.turn_from.take() {
@@ -2642,7 +2735,7 @@ fn camera_input(
             (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
             _ => None,
         };
-        o.dist = (o.dist * (-lines * 0.12).exp()).clamp(shots::CLOSE_DIST, shots::FURTHEST_DIST);
+        o.dist = wheel_zoom(o.dist, lines);
         if let Some((cam, at, p)) = spot {
             if let Some(now) = orbit_ray(&o, cam, at).and_then(|r| on_level(r, p.y)) {
                 let shift = p - now;
@@ -2664,12 +2757,47 @@ fn camera_input(
     o.target += mv * kp;
     if keys.pressed(KeyCode::KeyQ) { o.yaw += 1.2 * dt; }
     if keys.pressed(KeyCode::KeyE) { o.yaw -= 1.2 * dt; }
-    if keys.pressed(KeyCode::KeyR) { o.dist = (o.dist * (1.0 - 1.5 * dt)).max(shots::CLOSE_DIST); }
-    if keys.pressed(KeyCode::KeyF) { o.dist = (o.dist * (1.0 + 1.5 * dt)).min(shots::FURTHEST_DIST); }
+    if keys.pressed(KeyCode::KeyR) { o.dist = key_zoom(o.dist, -dt); }
+    if keys.pressed(KeyCode::KeyF) { o.dist = key_zoom(o.dist, dt); }
     let (w, h) = (data.r.w as f32, data.r.h as f32);
     o.target.x = o.target.x.clamp(-10.0, w + 10.0);
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
     o.target.y += (view_level(&data.g, o.target, o.dist) - o.target.y) * (1.0 - (-3.0 * dt.max(1.0 / 30.0)).exp());
+    // the eye kept over the ground: the least tilt the ground allows here is taken up at once, and
+    // let go of over a second or so where the ground no longer asks it, back to the tilt the player
+    // chose. A picture's view has its own (`clear_pitch`), so none is kept for one.
+    o.floor = match plan {
+        Some(_) => 0.0,
+        None => next_floor(o.floor, eye_floor(&data.g, o.target, o.yaw, o.dist), dt),
+    };
+}
+
+/// The camera's distance after the wheel is turned `lines` toward the player (nearer), or away,
+/// from the nearest (`shots::NEAREST_DIST`) to the furthest.
+fn wheel_zoom(dist: f32, lines: f32) -> f32 {
+    (dist * (-lines * 0.12).exp()).clamp(shots::NEAREST_DIST, shots::FURTHEST_DIST)
+}
+
+/// The camera's distance after R (`secs` under nought: nearer, as far as the nearest) or F
+/// (further, as far as the furthest) has been held so long.
+fn key_zoom(dist: f32, secs: f32) -> f32 {
+    let d = dist * (1.0 + 1.5 * secs);
+    if secs < 0.0 {
+        d.max(shots::NEAREST_DIST)
+    } else {
+        d.min(shots::FURTHEST_DIST)
+    }
+}
+
+/// The least tilt kept for the eye after a frame of `dt` seconds where the ground asks for
+/// `need` (`eye_floor`): taken up at once, so the eye never goes under, and let go of over a
+/// second or so, so the view settles back to the tilt asked for without a jump.
+fn next_floor(floor: f32, need: f32, dt: f32) -> f32 {
+    if need >= floor {
+        need
+    } else {
+        floor + (need - floor) * (1.0 - (-2.5 * dt).exp())
+    }
 }
 
 /// How many times as fast W, A, S and D walk the view with Shift held (Lexi 113: "Holding Shift
@@ -2683,17 +2811,20 @@ const LEVEL_NEAR: f32 = 20.0;
 const LEVEL_FAR: f32 = 60.0;
 
 /// The height the view's middle eases to: the ground under it, averaged over a ring as wide as a
-/// tenth of the view's distance (a hedge or a knoll no longer lifts it), and from `LEVEL_NEAR`
-/// cells away drawn down to the sea's level, which it reaches at `LEVEL_FAR`, where the ground's
-/// shape is no longer looked at. Until 29 November 2026 it was the ground at the one point under
-/// the view's middle, eased to at once.
+/// tenth of the view's distance (a hedge or a knoll no longer lifts it) and no narrower than a
+/// quarter of a cell, and from `LEVEL_NEAR` cells away drawn down to the sea's level, which it
+/// reaches at `LEVEL_FAR`, where the ground's shape is no longer looked at. Until 29 November 2026
+/// it was the ground at the one point under the view's middle, eased to at once. Nearer than the
+/// close view the quarter shrinks with the distance (`shots::near_scale`, round 47): from 0.4 a
+/// ring a quarter of a cell wide reached nearly as far as the camera stood, and on a crest or in
+/// a hollow put the middle of the view well under or over the ground looked at.
 fn view_level(g: &Ground, at: Vec3, dist: f32) -> f32 {
     let far = ((dist - LEVEL_NEAR) / (LEVEL_FAR - LEVEL_NEAR)).clamp(0.0, 1.0);
     let far = far * far * (3.0 - 2.0 * far);
     if far >= 1.0 {
         return 0.0;
     }
-    let r = (dist * 0.1).clamp(0.25, 4.0);
+    let r = (dist * 0.1).clamp(0.25 * shots::near_scale(dist), 4.0);
     let mut sum = world::height_at(g, at.x, at.z).max(0.0) * 2.0;
     for i in 0..8 {
         let a = i as f32 * std::f32::consts::FRAC_PI_4;
@@ -2708,7 +2839,18 @@ fn apply_camera(
     look: Res<TheLook>,
     mut commands: Commands,
     mut cams: Query<(Entity, &mut Transform, &mut DistanceFog, Option<&mut DepthOfField>), With<MainCam>>,
+    mut suns: Query<&mut bevy::light::CascadeShadowConfig, With<Sun>>,
+    mut near_was: Local<f32>,
 ) {
+    // the sun's finest shadows drawn over a shorter stretch nearer than the close view (and only
+    // when that has changed by a hundredth, since the steps are worked out again)
+    let near = shots::near_scale(o.dist);
+    if (near - *near_was).abs() > 0.01 {
+        *near_was = near;
+        for mut c in &mut suns {
+            *c = sun_cascades(&look, near);
+        }
+    }
     for (e, mut t, mut fog, dof) in &mut cams {
         *t = orbit_transform(&o);
         fog.falloff = haze_falloff(&look, t.translation.y);
@@ -3367,7 +3509,7 @@ fn write_class_map(r: &Replay, g: &Ground, v: &ShotSpec, size: (u32, u32), defau
     let (lx, lz) = v.look.unwrap_or(default_look);
     let target = Vec3::new(lx, world::height_at(g, lx, lz).max(0.0), lz);
     let dist = v.dist.unwrap_or(default_dist);
-    let o = Orbit { target, yaw: v.yaw.to_radians(), pitch: clear_pitch(g, target, v.yaw.to_radians(), v.pitch.to_radians(), dist), dist };
+    let o = Orbit { target, yaw: v.yaw.to_radians(), pitch: clear_pitch(g, target, v.yaw.to_radians(), v.pitch.to_radians(), dist), dist, floor: 0.0 };
     let cam = orbit_transform(&o);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let tan = (FOV_DEG.to_radians() * 0.5).tan();
@@ -3763,6 +3905,153 @@ mod tests {
             let at = year.map(|k| order.iter().position(|&o| o == k).unwrap());
             assert!(at[0] < at[1] && at[1] < at[2], "{at:?}");
         });
+    }
+
+    /// A ground of 20 cells a side, its heights as `f` gives them at each vertex (x and z in
+    /// cells): for the camera's rules over the ground. (A cell of the showcase's map is four of
+    /// its letters a side.)
+    fn ground_shaped(f: impl Fn(f32, f32) -> f32) -> Ground {
+        let text: String = (0..80).map(|_| "x".repeat(80) + "\n").collect();
+        let m = showcase::parse(&text).unwrap();
+        let r = showcase::replay(&m, &showcase::fair::Fair::default());
+        let mut g = world::build_ground(&r);
+        assert_eq!((g.w, g.h, g.gw), (20, 20, 20 * world::VRES + 1));
+        g.one = None;
+        g.laid = None;
+        for j in 0..g.gh {
+            for i in 0..g.gw {
+                g.hgt[j * g.gw + i] = f(i as f32 / world::VRES as f32, j as f32 / world::VRES as f32);
+            }
+        }
+        g
+    }
+
+    #[test]
+    fn the_wheel_and_r_come_nearer_than_the_close_view_and_stop_at_the_nearest() {
+        // (Lexi, 7 December 2026: "Let the player zoom in even closer")
+        assert!(shots::NEAREST_DIST < shots::CLOSE_DIST);
+        // a turn of the wheel from the close view goes nearer, as it did not before
+        assert!(wheel_zoom(shots::CLOSE_DIST, 1.0) < shots::CLOSE_DIST);
+        // from play distance enough turns come to the nearest, and no nearer
+        let mut d = shots::PLAY_DIST;
+        for _ in 0..60 {
+            d = wheel_zoom(d, 1.0);
+        }
+        assert_eq!(d, shots::NEAREST_DIST);
+        // and R held does the same, a frame at a time
+        let mut d = shots::PLAY_DIST;
+        for _ in 0..600 {
+            d = key_zoom(d, -1.0 / 60.0);
+        }
+        assert_eq!(d, shots::NEAREST_DIST);
+        // from there the wheel the other way and F draw back out, as far as the furthest
+        assert!(wheel_zoom(shots::NEAREST_DIST, -1.0) > shots::NEAREST_DIST);
+        assert!(key_zoom(shots::NEAREST_DIST, 1.0 / 60.0) > shots::NEAREST_DIST);
+        assert_eq!(wheel_zoom(shots::FURTHEST_DIST, -1.0), shots::FURTHEST_DIST);
+        assert_eq!(key_zoom(shots::FURTHEST_DIST, 1.0 / 60.0), shots::FURTHEST_DIST);
+        // nearer than the close view the look is scaled with the distance, and not from it out
+        assert_eq!(shots::near_scale(shots::CLOSE_DIST), 1.0);
+        assert_eq!(shots::near_scale(shots::PLAY_DIST), 1.0);
+        assert!((shots::near_scale(0.75) - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_eye_keeps_over_a_slope_that_rises_behind_the_spot_looked_at() {
+        // level to z = 8, then rising 0.6 a cell to the south, where the camera stands unturned
+        let g = ground_shaped(|_, z| 0.2 + 0.6 * (z - 8.0).max(0.0));
+        let eye = |target: Vec3, p: f32, d: f32| target + Vec3::new(0.0, p.sin(), p.cos()) * d;
+        let under = |at: Vec3| world::height_at(&g, at.x, at.z);
+        let target = Vec3::new(10.0, 0.2, 7.9);
+        let d = shots::NEAREST_DIST;
+        // at the lowest tilt the eye would stand under the slope
+        let low = eye(target, LOWEST_TILT, d);
+        assert!(low.y < under(low), "{} over {}", low.y, under(low));
+        let floor = eye_floor(&g, target, 0.0, d);
+        assert!(floor > LOWEST_TILT + 0.2, "{}", floor.to_degrees());
+        // at the floor the eye is clear of the ground by the clearance, and a little lower it is not
+        let e = eye(target, floor, d);
+        assert!(e.y >= under(e) + EYE_CLEARANCE - 1e-4, "{} over {}", e.y, under(e));
+        let e = eye(target, floor - 0.2f32.to_radians(), d);
+        assert!(e.y < under(e) + EYE_CLEARANCE, "the floor is not the least tilt: {}", floor.to_degrees());
+        // a slope as steep and as long buried the eye from the close view as well, at the same tilt
+        let from_close = eye_floor(&g, target, 0.0, shots::CLOSE_DIST);
+        assert!((from_close - floor).abs() < 0.1f32.to_radians(), "{} {}", from_close.to_degrees(), floor.to_degrees());
+        // turned to look up the slope (the camera to the north), or over level ground, the lowest will do
+        assert_eq!(eye_floor(&g, target, std::f32::consts::PI, d), LOWEST_TILT);
+        assert_eq!(eye_floor(&g, Vec3::new(10.0, 0.2, 4.0), 0.0, d), LOWEST_TILT);
+        // the view is drawn at the greater of the tilt asked for and the ground's, the camera there
+        let mut o = Orbit { target, yaw: 0.0, pitch: LOWEST_TILT, dist: d, floor: 0.0 };
+        assert_eq!(o.tilt(), LOWEST_TILT);
+        o.floor = floor;
+        assert_eq!(o.tilt(), floor);
+        assert!((orbit_transform(&o).translation - eye(target, floor, d)).length() < 1e-5);
+        o.pitch = 1.2;
+        assert_eq!(o.tilt(), 1.2);
+    }
+
+    #[test]
+    fn the_ground_close_in_front_of_the_eye_does_not_hide_what_it_looks_at() {
+        // level, with a bank 0.25 high across the line from the close view, a cell short of the spot
+        let g = ground_shaped(|_, z| 0.2 + 0.25 * (1.0 - (z - 8.5).abs() / 0.3).max(0.0));
+        let target = Vec3::new(10.0, 0.2, 7.5);
+        // the eye stands clear of the level ground behind the bank, but the bank hides the spot
+        let low_over_bank = 0.2 + LOWEST_TILT.tan();
+        assert!(low_over_bank < 0.45, "{low_over_bank}");
+        let floor = eye_floor(&g, target, 0.0, shots::CLOSE_DIST);
+        assert!(floor > LOWEST_TILT + 1f32.to_radians(), "{}", floor.to_degrees());
+        // at the floor the line goes over the bank's top (as near as the steps it is read in)
+        let over_bank = 0.2 + floor.tan();
+        assert!(over_bank > 0.45 && over_bank < 0.45 + LINE_CLEARANCE + 0.02, "{over_bank}");
+        // from the nearest the bank is behind the eye, and the lowest will do
+        assert_eq!(eye_floor(&g, target, 0.0, shots::NEAREST_DIST), LOWEST_TILT);
+        // a ridge further off than the close view's distance from the eye is a view of the ridge, kept
+        let g = ground_shaped(|_, z| 0.2 + (1.0 - (z - 9.5).abs() / 0.5).max(0.0));
+        assert!(0.2 + 2.0 * LOWEST_TILT.tan() < 1.2);
+        assert_eq!(eye_floor(&g, target, 0.0, 6.0), LOWEST_TILT);
+    }
+
+    #[test]
+    fn the_tilt_the_ground_asks_is_taken_at_once_and_let_go_of_gently() {
+        assert_eq!(next_floor(0.3, 0.6, 1.0 / 60.0), 0.6);
+        // let go of over about a second: most of the way, not all of it, and never past
+        let fall = |frames: usize| (0..frames).fold(0.6, |f, _| next_floor(f, 0.3, 1.0 / 60.0));
+        assert!(fall(60) > 0.3 && fall(60) < 0.33, "{}", fall(60));
+        assert!(fall(10) > 0.45, "{}", fall(10));
+        assert!(fall(600) >= 0.3, "{}", fall(600));
+    }
+
+    #[test]
+    fn close_up_the_view_eases_to_the_ground_it_looks_at() {
+        // a ridge along x at z = 10, falling 0.8 a cell either side
+        let g = ground_shaped(|_, z| 1.0 - 0.8 * (z - 10.0).abs());
+        let crest = Vec3::new(10.0, 1.0, 10.0);
+        // from the nearest, the middle of the view is a little under the crest
+        let near = view_level(&g, crest, shots::NEAREST_DIST);
+        assert!((near - 1.0).abs() < 0.035, "{near}");
+        // from the close view it is as it was, the ring a quarter of a cell wide
+        let close = view_level(&g, crest, shots::CLOSE_DIST);
+        let ring: f32 = (0..8)
+            .map(|i| {
+                let a = i as f32 * std::f32::consts::FRAC_PI_4;
+                world::height_at(&g, 10.0 + 0.25 * a.cos(), 10.0 + 0.25 * a.sin())
+            })
+            .sum();
+        assert!((close - (2.0 + ring) / 10.0).abs() < 1e-5, "{close}");
+        // which would have put the nearest view's middle a tenth of a cell into the ridge
+        assert!(1.0 - close > 0.08, "{close}");
+    }
+
+    #[test]
+    fn close_up_the_suns_finest_shadows_are_drawn_over_a_shorter_stretch() {
+        let lk = Look::standard();
+        let first = |near: f32| sun_cascades(&lk, near).bounds[0];
+        assert_eq!(first(1.0), lk.shadows.first_far);
+        let near = shots::near_scale(shots::NEAREST_DIST);
+        assert!((first(near) - lk.shadows.first_far * near).abs() < 1e-4, "{}", first(near));
+        // and as far out as the look has them, however near the camera
+        let last = *sun_cascades(&lk, near).bounds.last().unwrap();
+        assert!((last - lk.shadows.max_distance).abs() < 1e-3, "{last}");
+        assert_eq!(sun_cascades(&lk, near).bounds.len(), lk.shadows.cascades);
     }
 
     /// Run a season clock for some seconds at 30 frames a second; the year's

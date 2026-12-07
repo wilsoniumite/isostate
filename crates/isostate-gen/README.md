@@ -809,7 +809,8 @@ camera, with no game:
     ./target/debug/isostate-viewer.exe --lab cottages --out out/lab
     ./target/debug/isostate-viewer.exe --lab all --out out/lab
 
-It writes `NAME-close.png` (as near as the game's camera goes), `NAME-play.png`
+It writes `NAME-close.png` (close up, 1.5 cells off: the game's camera comes
+nearer still, to 0.4, and draws the same only larger), `NAME-play.png`
 (the distance a new game opens at) and `NAME-far.png` (about half way out to
 the whole island), and an `index.html` of everything in the directory. A sheet
 too long for one close picture goes over several (`NAME-close-2.png`), and so

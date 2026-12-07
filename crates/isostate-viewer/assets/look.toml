@@ -915,7 +915,9 @@ thickness = 0.25
 # and on in the game, --no-tilt at the start)
 on = true
 # the lens opening is `focus` divided by the camera's distance, kept between
-# `widest` and `narrowest`; a smaller number blurs more
+# `widest` and `narrowest`; a smaller number blurs more. Nearer than 1.5 cells
+# (the close view) it narrows on with the distance, so what is out of focus
+# close up is blurred no more than it is from 1.5
 focus = 30.0
 widest = 0.8
 narrowest = 3.5

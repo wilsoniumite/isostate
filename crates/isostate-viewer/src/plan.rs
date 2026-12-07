@@ -64,7 +64,8 @@ fn seconds() -> f64 {
 /// scattered things, its lines and its trains, and turning them into meshes),
 /// several times over, then stop. The houses are built for a camera over the
 /// first town at the distance the game is played from; ISOSTATE_BENCH names
-/// another: `close` (as near as the camera goes), `far` (half way out to the
+/// another: `close` (the close view, 1.5 cells off; nearer, the houses are drawn at
+/// the same level), `far` (half way out to the
 /// whole island), or `near`, `play` or `shells` for every house of the island
 /// at one level.
 pub fn maybe_bench(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) -> bool {

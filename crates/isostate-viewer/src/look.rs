@@ -440,8 +440,13 @@ pub struct TiltShift {
 
 impl TiltShift {
     /// The lens opening at a camera distance: shallow focus when far away, gentler up close.
+    /// Nearer than the close view (`shots::CLOSE_DIST`) it narrows in step with the distance:
+    /// a thing a given share nearer or further than the spot looked at is blurred as the opening
+    /// over the distance (the lens's own length is small beside it), which this holds where it
+    /// is at the close view. Kept between `widest` and `narrowest` all the way in, the blur grew
+    /// as the camera came nearer, four times as much at 0.4 as at 1.5 (round 47).
     pub fn f_stops(&self, dist: f32) -> f32 {
-        (self.focus / dist).clamp(self.widest, self.narrowest)
+        (self.focus / dist).clamp(self.widest, self.narrowest) / crate::shots::near_scale(dist)
     }
 }
 
@@ -722,6 +727,20 @@ mod tests {
         assert_eq!(*look.brick.red, crate::meshkit::hex(0xb5634c));
         assert_eq!(look.sky.light.color(), Color::srgb(0.78, 0.86, 1.0));
         assert_eq!(look.post.tonemapping, Tonemap::TonyMcMapface);
+    }
+
+    #[test]
+    fn close_up_the_lens_blurs_no_more_than_from_the_close_view() {
+        let t = Look::standard().tilt_shift;
+        // from the close view out, as it was
+        for d in [1.5, 3.0, 14.0, 70.0, 220.0] {
+            assert_eq!(t.f_stops(d), (t.focus / d).clamp(t.widest, t.narrowest), "{d}");
+        }
+        // nearer, the opening times the distance, which the blur goes by, held where it is at 1.5
+        let held = t.f_stops(crate::shots::CLOSE_DIST) * crate::shots::CLOSE_DIST;
+        for d in [crate::shots::NEAREST_DIST, 0.6, 1.0, 1.4] {
+            assert!((t.f_stops(d) * d - held).abs() < 1e-4, "{d}: {}", t.f_stops(d));
+        }
     }
 
     #[test]

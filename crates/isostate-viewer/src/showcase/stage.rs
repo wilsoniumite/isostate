@@ -57,7 +57,7 @@ impl Showcase {
 
 impl Clone for Orbit {
     fn clone(&self) -> Orbit {
-        Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist }
+        Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist, floor: self.floor }
     }
 }
 
@@ -620,7 +620,7 @@ fn card_clicks(
 fn go(show: &mut Showcase, data: &Data, orbit: &Orbit, stop: usize) {
     let stops = stops(show);
     let Some((_, at, dist)) = stops.get(stop) else { return };
-    let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist };
+    let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist, floor: 0.0 };
     show.fly = Some((orbit.clone(), to, 0.0));
 }
 
@@ -688,7 +688,7 @@ fn reload(show: &Showcase, orbit: &Orbit, exit: &mut MessageWriter<AppExit>) {
     args.extend(["--at".into(), format!("{:.3},{:.3}", orbit.target.x, orbit.target.z)]);
     args.extend(["--dist".into(), format!("{:.3}", orbit.dist)]);
     args.extend(["--yaw".into(), format!("{:.2}", orbit.yaw.to_degrees())]);
-    args.extend(["--pitch".into(), format!("{:.2}", orbit.pitch.to_degrees())]);
+    args.extend(["--pitch".into(), format!("{:.2}", orbit.tilt().to_degrees())]);
     if let Some(look) = super::look_file() {
         args.extend(["--look".into(), look]);
     }

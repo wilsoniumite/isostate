@@ -287,7 +287,7 @@ fn setup(
     // enlarged, each of its pixels is a square
     scene.sampler = ImageSampler::nearest();
     let scene = images.add(scene);
-    let orbit = Orbit { target: Vec3::ZERO, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: shots::PLAY_DIST };
+    let orbit = Orbit { target: Vec3::ZERO, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: shots::PLAY_DIST, floor: 0.0 };
     let mut cam = crate::spawn_view_camera(&mut commands, lk, &orbit, lab.tilt, false);
     cam.insert((SceneCam, Camera { order: -1, ..default() }, RenderTarget::Image(scene.clone().into())));
 
@@ -413,7 +413,7 @@ fn step(
             }
 
             // the camera, at the real distance
-            let orbit = Orbit { target: view.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: view.dist };
+            let orbit = Orbit { target: view.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: view.dist, floor: 0.0 };
             for (mut tf, mut fog, dof) in &mut cams {
                 *tf = crate::orbit_transform(&orbit);
                 fog.falloff = crate::haze_falloff(lk, tf.translation.y);
@@ -555,7 +555,7 @@ fn heading(sheet: &Sheet, job: &Job, view: &layout::View, season: f32, tilt: boo
     let pixels = if view.k > 1.0 { format!("the middle of the game's picture, each pixel drawn {} times its size", view.k as u32) } else { "pixel for pixel as the game draws it".to_string() };
     let ruled = if view.k > 1.0 { "chequered in squares of" } else { "ruled every" };
     // a thing too big for the closest picture is seen from as near as shows the whole of it
-    let from = if view.dist > job.shot.dist() { "further off than the game's nearest, to show the whole of it" } else { job.shot.words() };
+    let from = if view.dist > job.shot.dist() { "further off than close up, to show the whole of it" } else { job.shot.words() };
     let dist = (view.dist * 100.0).round() / 100.0;
     let mut how = format!("The camera {dist} units from the ground, {from}: {pixels}. The ground is {ruled} {rule}. {}{}.", season_word(season)[..1].to_uppercase(), &season_word(season)[1..]);
     if turn != 0.0 {
@@ -646,7 +646,7 @@ fn write_index(dir: &Path) {
     let mut h = String::new();
     let _ = write!(h, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Isolated State: the lab</title>\n<style>{STYLE}</style>\n</head>\n<body>\n");
     let _ = writeln!(h, "<h1>The lab: contact sheets of the generators</h1>");
-    let _ = writeln!(h, "<p class=\"about\">Each sheet is a grid of generator calls on plain ground, in the game's light, through the game's camera at three distances: close (as near as the game goes), play (as a new game opens) and far (about half way out to the whole island). The play and far pictures show the middle of the true picture enlarged, each pixel a square. Click a picture to see it whole.</p>");
+    let _ = writeln!(h, "<p class=\"about\">Each sheet is a grid of generator calls on plain ground, in the game's light, through the game's camera at three distances: close (1.5 cells off; the game's camera comes nearer still, to 0.4, where it draws the same only larger), play (as a new game opens) and far (about half way out to the whole island). The play and far pictures show the middle of the true picture enlarged, each pixel a square. Click a picture to see it whole.</p>");
     let present: Vec<(&Sheet, Vec<(Shot, Vec<String>)>)> = SHEETS.iter().map(|s| (s, pictures_of(dir, s.name))).filter(|(_, p)| p.iter().any(|(_, f)| !f.is_empty())).collect();
     let _ = writeln!(h, "<nav>");
     for (s, _) in &present {
