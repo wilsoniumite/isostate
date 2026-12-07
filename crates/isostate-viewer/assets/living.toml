@@ -38,11 +38,30 @@
 #
 # A place may say `height`, the metres up its months were kept (nought if it
 # does not): a real place's land on the showcase is colder above it (sites.rs).
+# And `base`, the height the showcase's sea stands for where it shows the
+# place as itself (nought if it does not say): an island for a highland town
+# has its shore at the height of the valleys' floor.
+#
+# A place may say `ground`, how its land is painted where the showcase shows
+# it as itself (terrain.wesl `place_ground`): "boreal" (the High Coast's
+# granite, lichen heaths and mires), "broadleaf" (an English wood's floor,
+# its limestone, meadows and bluebells) or "tropical highland" (Brazil's
+# quartzite ridges, campo grass, red earth and forest), each kind of ground
+# in its own colours (the look file's [biome_ground]).
+#
+# A place may say `realm`, the part of the world whose animals live there:
+# "palearctic", "nearctic", "neotropic", "afrotropic", "indomalaya",
+# "australasia", "oceania" or "antarctic" (the WWF's realms). An animal that
+# names its `realms` lives only in those: the red fox's climates run from the
+# Arctic to the Sahara's edge, and Ouro Preto's is among them, but Brazil's
+# foxes are other animals.
 #
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
-# larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper).
-# `size` is the least and the most, 1 being the woods' trees.
+# larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
+# ash, willow, yew, holly, hawthorn, hazel; ipe, cecropia, candeia, cerrado
+# tree, tree fern, vellozia). `size` is the least and the most, 1 being the
+# woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -59,6 +78,24 @@
 # elsewhere in the north), birch most of the rest, the pine on the dry ground
 # and the rock and the spruce on the fresh and moist, the grey alder along
 # the shores.
+#
+# Coalbrookdale's (Lexi, 7 December 2026: "go for Coalbrookdale and Ouro
+# Preto ... Model the biomes") are set so that its land comes out as the
+# Severn Gorge's ancient woods are (Benthall Edge, Lincoln Hill, the dingles):
+# oak on the ordinary slopes with ash among it, ash the most on the limestone
+# edges and in the damp dingles with the wych elm's place, hazel coppice
+# under them, holly and hawthorn in the gaps, yew on the limestone crags with
+# the oak and the ash about it (the steep edges and the Wrekin's slopes are
+# wooded, if thinner, and only its top open), and alder and willow along the
+# Severn and its brooks. Their limits keep them out of Örnsköldsvik's short
+# summer (the oak's 1,400 degree-days) and out of the Mediterranean's dry
+# summer. Ouro Preto's are set so that its land comes out as the
+# Quadrilátero Ferrífero's mosaic is: the Atlantic forest in the valleys and
+# on the moist slopes, half of it shedding in the dry winter (the ipê, bare
+# and yellow with flowers in August), the cerrado's twisted trees and the
+# candeia's stands on the dry slopes, and the campo rupestre's grass and
+# canela-de-ema on the quartzite ridges, the tree ferns and the embaúba along
+# the streams and in the forest's gaps.
 
 [[plant]]
 name = "rainforest giant"
@@ -66,17 +103,48 @@ form = "rainforest giant"
 cover = 0.9
 size = [1.0, 1.4]
 coldest = [15.5, 99]
+# the lowlands' rainforest, warm the year round: the cooler highlands' forest
+# is lower (the Atlantic forest's, below)
+warmest = [24, 99]
 wetness = [1.0, 99]
 dry_months = [0, 3]
+
+# The Atlantic forest of Brazil's highlands, about Ouro Preto: broad crowns,
+# lower than the lowland giants, thick in the valleys and thinning to the
+# campo on the dry ridges. Some of it sheds in the dry winter (the ipê,
+# below); these are the trees that keep their leaves.
+[[plant]]
+name = "atlantic forest"
+form = "rainforest giant"
+cover = 0.5
+sites = { rock = 0.02, dry = 0.08, moist = 0.75, wet = 0.04, shore = 0.45 }
+size = [0.6, 0.9]
+coldest = [12, 99]
+wetness = [1.1, 99]
+dry_months = [0, 4]
 
 [[plant]]
 name = "oak and beech"
 form = "oak"
-cover = 0.85
+cover = 0.6
+sites = { rock = 0.14, dry = 0.25, moist = 0.25, wet = 0.02, shore = 0.08 }
 size = [0.85, 1.2]
 coldest = [-17, 15.5]
 growing = [1400, 99999]
 wetness = [0.55, 99]
+dry_months = [0, 1]
+
+# The ash: tall and open, the last into leaf. Most on the limestone and in
+# the damp dingles, as on Benthall Edge and in Loamhole Dingle.
+[[plant]]
+name = "ash"
+form = "ash"
+cover = 0.3
+sites = { rock = 0.14, dry = 0.4, moist = 0.5, wet = 0.05, shore = 0.1 }
+size = [0.9, 1.2]
+coldest = [-16, 8]
+growing = [1400, 99999]
+wetness = [0.6, 99]
 dry_months = [0, 1]
 
 [[plant]]
@@ -104,20 +172,64 @@ form = "scots pine"
 cover = 0.25
 sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
 size = [0.8, 1.15]
-coldest = [-30, 10]
+# the north's and the mountains' Scots pine: where the winter is mild and the
+# summer wet, as in England's lowlands, the broadleaves shade it out
+coldest = [-30, 0]
 growing = [600, 99999]
 wetness = [0.3, 99]
 dry_months = [0, 4]
 
+# The Mediterranean's pines (the stone pine, the Aleppo pine), where the
+# summer is dry: the Scots pine's form, as the land of biomes has drawn them.
+[[plant]]
+name = "mediterranean pine"
+form = "scots pine"
+cover = 0.25
+size = [0.8, 1.15]
+coldest = [0, 12]
+growing = [600, 99999]
+wetness = [0.3, 99]
+dry_months = [2, 6]
+
+# The common alder, of the broadleaf woods' rivers, brooks and fens: the grey
+# alder's form, of a milder climate. It and the willow stand before the birch
+# on the wet ground, as the fens' carr does.
+[[plant]]
+name = "alder"
+form = "grey alder"
+cover = 0.02
+sites = { rock = 0, dry = 0, moist = 0.22, wet = 0.3, shore = 0.4 }
+size = [0.85, 1.15]
+coldest = [-20, 10]
+growing = [1400, 99999]
+wetness = [0.55, 99]
+dry_months = [0, 2]
+
+# The crack willow and the osiers of the broadleaf woods' riversides, many of
+# them pollarded.
+[[plant]]
+name = "willow"
+form = "willow"
+cover = 0
+sites = { moist = 0.04, wet = 0.3, shore = 0.4 }
+size = [0.8, 1.1]
+coldest = [-20, 10]
+growing = [1400, 99999]
+wetness = [0.55, 99]
+dry_months = [0, 2]
+
+# The birch, the boreal forest's and, as the silver and the downy birch, the
+# broadleaf woods' on their poorer ground: not where the summer is dry.
 [[plant]]
 name = "birch"
 form = "birch"
 cover = 0.25
 sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
 size = [0.7, 1.0]
-coldest = [-50, 0]
+coldest = [-50, 6]
 growing = [250, 99999]
 wetness = [0.4, 99]
+dry_months = [0, 2]
 
 # The aspen, from Spain to Kamchatka: in the conifers, most where a fire or a
 # felling has opened them.
@@ -138,9 +250,94 @@ form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.12, wet = 0.08, shore = 0.5 }
 size = [0.8, 1.1]
-coldest = [-30, 2]
+coldest = [-30, 0]
 growing = [400, 99999]
 wetness = [0.5, 99]
+
+# The ipê, the Atlantic forest's and the cerrado's: it sheds its leaves in
+# the dry winter and flowers yellow on the bare crown before the rains.
+[[plant]]
+name = "ipê"
+form = "ipe"
+cover = 0.12
+sites = { rock = 0.01, dry = 0.06, moist = 0.08, wet = 0, shore = 0.05 }
+size = [0.7, 1.0]
+coldest = [12, 99]
+wetness = [0.6, 99]
+dry_months = [2, 6]
+
+# The embaúba (a cecropia): the first tree up where the forest has been
+# opened, along the streams and the roads, its big leaves silver underneath.
+[[plant]]
+name = "embaúba"
+form = "cecropia"
+cover = 0.05
+sites = { rock = 0, dry = 0.01, moist = 0.1, wet = 0.02, shore = 0.25 }
+size = [0.7, 1.0]
+coldest = [12, 99]
+wetness = [0.9, 99]
+dry_months = [0, 5]
+
+# The candeia: small crooked trees in stands of their own where the forest
+# meets the campo on the high slopes, as all round Ouro Preto.
+[[plant]]
+name = "candeia"
+form = "candeia"
+cover = 0.06
+sites = { rock = 0.06, dry = 0.28, moist = 0.02, wet = 0, shore = 0.02 }
+size = [0.75, 1.05]
+coldest = [8, 18]
+warmest = [16, 23]
+wetness = [0.6, 99]
+dry_months = [1, 6]
+
+# The cerrado's twisted trees (the pau-terra, the pequi, the barbatimão):
+# thick-barked, low and far apart, shedding at the dry season's end.
+[[plant]]
+name = "cerrado tree"
+form = "cerrado tree"
+cover = 0.05
+sites = { rock = 0.03, dry = 0.2, moist = 0, wet = 0, shore = 0 }
+size = [0.75, 1.1]
+coldest = [12, 99]
+wetness = [0.45, 99]
+dry_months = [3, 7]
+
+# The yew, dark and broad on the limestone, as on Lincoln Hill.
+[[plant]]
+name = "yew"
+form = "yew"
+cover = 0.02
+sites = { rock = 0.18, dry = 0.12, moist = 0.01, wet = 0, shore = 0 }
+size = [0.8, 1.15]
+coldest = [-8, 10]
+growing = [1400, 99999]
+wetness = [0.6, 99]
+dry_months = [0, 2]
+
+# The holly, evergreen under the oaks.
+[[plant]]
+name = "holly"
+form = "holly"
+cover = 0.05
+sites = { rock = 0.01, dry = 0.04, moist = 0.03, wet = 0, shore = 0 }
+size = [0.75, 1.1]
+coldest = [-1, 10]
+growing = [1400, 99999]
+wetness = [0.7, 99]
+dry_months = [0, 1]
+
+# The hawthorn, in the woods' gaps and edges and on the limestone's grass.
+[[plant]]
+name = "hawthorn"
+form = "hawthorn"
+cover = 0.05
+sites = { rock = 0.08, dry = 0.12, moist = 0.02, wet = 0.01, shore = 0.04 }
+size = [0.8, 1.15]
+coldest = [-15, 10]
+growing = [1400, 99999]
+wetness = [0.5, 99]
+dry_months = [0, 2]
 
 [[plant]]
 name = "rowan"
@@ -152,6 +349,19 @@ coldest = [-35, 6]
 growing = [300, 99999]
 wetness = [0.45, 99]
 
+# The hazel, cut to the ground every few years for its poles: the coppice
+# under the oaks and the ash (the iron works' charcoal came from such woods).
+[[plant]]
+name = "hazel"
+form = "hazel"
+cover = 0.5
+sites = { rock = 0.02, dry = 0.25, moist = 0.4, wet = 0.02, shore = 0.04 }
+size = [0.8, 1.15]
+coldest = [-15, 8]
+growing = [1400, 99999]
+wetness = [0.6, 99]
+dry_months = [0, 1]
+
 # The juniper: in the open pine woods on dry ground, and on the shore's rocks.
 [[plant]]
 name = "juniper"
@@ -162,6 +372,17 @@ size = [0.8, 1.3]
 coldest = [-45, 10]
 growing = [400, 99999]
 wetness = [0.4, 99]
+
+# The tree ferns of the Atlantic forest's damp valleys and stream banks.
+[[plant]]
+name = "tree fern"
+form = "tree fern"
+cover = 0.03
+sites = { rock = 0, dry = 0, moist = 0.25, wet = 0.04, shore = 0.15 }
+size = [0.8, 1.2]
+coldest = [8, 99]
+wetness = [1.1, 99]
+dry_months = [0, 4]
 
 [[plant]]
 name = "olive and holm oak"
@@ -195,9 +416,23 @@ dry_months = [4, 12]
 name = "palm"
 form = "palm"
 cover = 0.12
+sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
 coldest = [12, 99]
 wetness = [0.6, 99]
+
+# The canela-de-ema (a vellozia): a forked, fibrous stem with tufts of
+# narrow leaves, on the campo rupestre's quartzite.
+[[plant]]
+name = "canela-de-ema"
+form = "vellozia"
+cover = 0
+sites = { rock = 0.35, dry = 0.12 }
+size = [0.8, 1.3]
+coldest = [10, 99]
+warmest = [16, 27]
+wetness = [0.5, 99]
+dry_months = [2, 7]
 
 [[plant]]
 name = "cactus"
@@ -254,6 +489,22 @@ wetness = [0.8, 99]
 # corrected archive) averaged over 1991-2020: the temperature at Örnsköldsvik
 # airport (station 138240, 107 m, 63.41 N; kept for 13 to 15 of those years,
 # 1991-92 and 2008-20), the rain in the town (station 138180, 30 years).
+#
+# Coalbrookdale and Ouro Preto are the next real places (Lexi, 7 December
+# 2026), each on an island of its own. Coalbrookdale, where Abraham Darby
+# first smelted iron with coke in 1709, is the Severn Gorge's broadleaf woods
+# on limestone and coal measures. Its months are the Met Office's records at
+# Shawbury (72 m, 52.79 N, 20 km north of the gorge; the historic station
+# data, monthly) averaged over 1991-2020: the mean of each month's mean
+# highest and lowest. Ouro Preto, the gold rush's town in Minas Gerais, is
+# the Brazilian highlands' mosaic of forest, cerrado and campo rupestre on
+# quartzite and ironstone. INMET keeps no normals for the town itself;
+# Barbacena's stand for it (station 83689, 1,128 m, 21.24 S, 100 km south on
+# the same highlands, near the town's own 1,150 m), its 1981-2010 normals
+# (the latest with all its temperatures). Its mean, 18.6 °C, is the 18.2 the
+# town is said to have, within a fraction. By the globe's rule both are the
+# temperate forest (Cfb and Cwb: no month below nought); what grows on them
+# is told apart by their months, Ouro Preto's dry winter and frostless year.
 
 [[place]]
 name = "Singapore"
@@ -334,6 +585,33 @@ latitude = 63.3
 height = 107
 temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
 rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
+ground = "boreal"
+realm = "palearctic"
+
+[[place]]
+name = "Coalbrookdale"
+biome = "temperate forest"
+latitude = 52.6
+height = 72
+temperature = [4.3, 4.6, 6.3, 8.6, 11.5, 14.4, 16.3, 16.0, 13.7, 10.4, 6.9, 4.5]
+rain = [57, 43, 43, 47, 54, 59, 58, 64, 61, 69, 61, 66]
+ground = "broadleaf"
+realm = "palearctic"
+
+[[place]]
+name = "Ouro Preto"
+biome = "temperate forest"
+latitude = -20.4
+# Barbacena's station, where the months were kept, 1,128 m up; the
+# showcase's island is Ouro Preto's highland, its shore standing for the
+# valleys' floor at about 1,000 m (`base`), so its valleys are a little
+# warmer than the months and its ridges colder, as Ouro Preto's are
+height = 1128
+base = 1000
+temperature = [21.0, 21.1, 20.5, 19.0, 16.8, 15.8, 15.4, 16.5, 17.6, 19.2, 19.6, 20.4]
+rain = [291, 156, 178, 65, 39, 18, 12, 19, 76, 127, 209, 270]
+ground = "tropical highland"
+realm = "neotropic"
 
 # ---- The wild animals ----
 #
@@ -354,6 +632,8 @@ rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
 #   winter_group  and in winter
 #   young         in summer a mother's young go with her, at this size (1
 #                 grown); left out where they are not drawn
+#   realms        the parts of the world it lives in (the places' `realm`,
+#                 above); left out, it lives wherever its climate suits it
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
 # deer, fox). One drawn animal stands for ten that live there (living.rs
@@ -385,6 +665,7 @@ winter_cold = 0.35
 group = [1, 3]
 winter_group = [1, 4]
 young = 0.65
+realms = ["palearctic", "nearctic"]
 coldest = [-35, 1]
 warmest = [10, 20]
 
@@ -399,6 +680,7 @@ winter_cold = 0.3
 group = [1, 3]
 winter_group = [2, 6]
 young = 0.6
+realms = ["palearctic"]
 coldest = [-12, 10]
 warmest = [12, 26]
 
@@ -411,5 +693,6 @@ winter = { rock = 0.4, dry = 0.8, fresh = 0.8, moist = 0.8, wet = 0.8, shore = 1
 # alone: its cubs keep to the den
 group = [1, 1]
 winter_group = [1, 1]
+realms = ["palearctic", "nearctic"]
 coldest = [-40, 25]
 warmest = [4, 32]

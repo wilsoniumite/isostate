@@ -28,6 +28,17 @@ island is set below, in nodes (x across, y down), with what it is for:
                              islands off the coast. Its mark names it after the place of the
                              catalogue of living things (living.toml) whose plants it grows, each
                              on its kind of ground (showcase/wilds.rs); higher hills HC_HEIGHTS
+  Coalbrookdale              COALBROOKDALE, an island of its own south of the land of biomes: the
+                             Severn's gorge in miniature, the river rising in a mere in the west,
+                             across its floodplain and its fen, through the gorge between Lincoln
+                             Hill and Benthall Edge and down to the sea; the dale's brook coming
+                             down to it from the north past the furnace pools; the Wrekin, a
+                             hill of its own, to the north-west
+  Ouro Preto                OURO_PRETO, an island of its own east of Coalbrookdale's: Minas
+                             Gerais's highland in miniature, the quartzite ridge of the Serra de
+                             Ouro Preto in the north, Itacolomi's peak in the south-east and a
+                             ridge in the south-west, a river down a narrow valley between them to
+                             the sea with streams coming down to it, and a wet hollow at its head
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -42,7 +53,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 240
+W, H = 212, 312
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -86,6 +97,36 @@ HC_MARK = (166, 186)
 # as Skuleberget stands, one each side of the fjord, one in the north (220 to 480 m, `m`: well
 # under the snow that lies all summer)
 HC_HEIGHTS = [dict(cx=137, cy=213, rx=8, ry=6), dict(cx=178, cy=196, rx=9, ry=4), dict(cx=168, cy=216, rx=9, ry=5), dict(cx=160, cy=172, rx=7, ry=4)]
+# Coalbrookdale (Lexi, 7 December 2026: "go for Coalbrookdale and Ouro Preto"): the island's body
+# (middle, half-widths, how ragged its coast); the Severn, a line of points from the mere it rises in
+# (middle, squares of its half-widths) to the sea; where its floodplain ends and its gorge begins
+# and ends, by the Severn's points; the fen on the floodplain (middle, half-widths); the dale's
+# brook from its head down to the Severn, and the furnace pools beside it (middle, squares of
+# half-widths); the Wrekin and Lincoln Hill (middle, half-widths) and Benthall Edge, running
+# south-west from the gorge as Wenlock Edge does (a line of points); and where its mark stands
+COALBROOKDALE = dict(cx=54, cy=272, rx=38, ry=21, ragged=0.10)
+SEVERN = [(29, 268), (37, 270), (45, 271), (53, 272), (59, 274), (65, 275), (71, 278), (76, 281), (80, 284), (80, 300)]
+GORGE = (4, 6)
+MERE = dict(cx=26, cy=268, rx2=9, ry2=4)
+SEVERN_FEN = dict(cx=40, cy=272, rx=5, ry=2)
+DALE = [(61, 255), (61, 262), (62, 268), (62, 274)]
+FURNACE_POOLS = dict(cx=64, cy=262, rx2=1.5, ry2=1.2)
+WREKIN = dict(cx=44, cy=260, rx=6, ry=3)
+LINCOLN_HILL = dict(cx=67, cy=270, rx=3, ry=2.5)
+BENTHALL_EDGE = [(66, 279), (56, 283), (44, 288)]
+CB_MARK = (60, 266)
+# Ouro Preto: the island's body; the Serra de Ouro Preto, a line of points along its crest;
+# Itacolomi and the ridge in the south-west (middle, half-widths); the river, a line of points from
+# its head to the sea, and the streams that come down to it (lines of points, each ending on it); the
+# wet hollow at its head (middle, half-widths); and where its mark stands
+OURO_PRETO = dict(cx=156, cy=273, rx=38, ry=21, ragged=0.10)
+SERRA = [(125, 262), (137, 259), (151, 259), (165, 261), (177, 264)]
+ITACOLOMI = dict(cx=168, cy=284, rx=6, ry=4)
+SOUTH_RIDGE = dict(cx=133, cy=285, rx=8, ry=3)
+FUNIL = [(123, 270), (133, 271), (143, 272), (153, 271), (162, 273), (172, 275), (182, 276), (212, 276)]
+OP_STREAMS = [[(153, 263), (153, 267), (153, 271)], [(163, 280), (163, 277), (162, 273)]]
+BREJO = dict(cx=129, cy=267, rx=4, ry=2)
+OP_MARK = (149, 270)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -110,6 +151,13 @@ NAMES = [
     ("J", "A rock: an island of one node"),
     # (a place of the catalogue of living things: its island grows that place's plants)
     ("K", "Örnsköldsvik"),
+    ("L", "Coalbrookdale"),
+    ("P", "Ouro Preto"),
+    # (and places on their islands)
+    ("Q", "The Wrekin"),
+    ("R", "The Severn's gorge"),
+    ("S", "Itacolomi"),
+    ("U", "The Serra de Ouro Preto"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -130,8 +178,8 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's is, gives the island it stands on that place's
-# plants, each on its kind of ground (showcase/wilds.rs).
+# (living.toml), as K's, L's and P's are, gives the island it stands on that
+# place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
 # stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
@@ -361,10 +409,56 @@ def make():
             for x in range(W):
                 if ((x - sk["cx"]) / sk["rx"]) ** 2 + ((y - sk["cy"]) / sk["ry"]) ** 2 < 1 and g[y][x] == "o":
                     g[y][x] = "h"
+    # Coalbrookdale, the Severn's gorge in miniature: wooded hills cut by the river
+    def blob(d, c, on, seed, ragged=0.15):
+        for y in range(H):
+            for x in range(W):
+                if math.hypot((x - d["cx"]) / d["rx"], (y - d["cy"]) / d["ry"]) + ragged * noise(x, y, seed) < 1.0 and g[y][x] in on:
+                    g[y][x] = c
+
+    def lake(d, on):
+        for y in range(H):
+            for x in range(W):
+                if (x - d["cx"]) ** 2 / d["rx2"] + (y - d["cy"]) ** 2 / d["ry2"] < 1 and g[y][x] in on:
+                    g[y][x] = "~"
+
+    cb = COALBROOKDALE
+    blob(cb, "h", "o", 9.3, cb["ragged"])
+    # the floodplain above the gorge and the valley below it, lowland along the river; none in the
+    # gorge, where the hills come down to the water
+    g0, g1 = GORGE
+    line(SEVERN[: g0 + 1], "w", 2, on="h")
+    line(SEVERN[g1:], "w", 1, on="h")
+    blob(SEVERN_FEN, "f", "hw", 4.4, 0.1)
+    # the heights: the Wrekin, Lincoln Hill over the gorge and Benthall Edge across it
+    blob(WREKIN, "m", "h", 5.2)
+    blob(LINCOLN_HILL, "m", "h", 7.1, 0.1)
+    line(BENTHALL_EDGE, "m", 1, on="h")
+    # the dale, its brook down to the Severn and the furnace pools beside it, and the mere
+    line(DALE, "w", 1, on="hm")
+    lake(FURNACE_POOLS, "hw")
+    lake(MERE, "hwf")
+    line(SEVERN, "r", 0, on="hwfm")
+    line(DALE, "r", 0, on="hwfm")
+    # Ouro Preto, the highland of Minas Gerais in miniature: its ridges, its river and streams in
+    # their narrow valleys, and the wet hollow at the river's head
+    op = OURO_PRETO
+    blob(op, "h", "o", 3.7, op["ragged"])
+    line(SERRA, "m", 1, on="h")
+    blob(ITACOLOMI, "m", "h", 6.6)
+    blob(SOUTH_RIDGE, "m", "h", 2.9)
+    line(FUNIL, "w", 1, on="hm")
+    for st in OP_STREAMS:
+        line(st, "w", 0, on="hm")
+    blob(BREJO, "f", "hw", 8.8, 0.1)
+    line(FUNIL, "r", 0, on="hwfm")
+    for st in OP_STREAMS:
+        line(st, "r", 0, on="hwfm")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
-             (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1), HC_MARK]
+             (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1), HC_MARK, CB_MARK, OP_MARK,
+             (WREKIN["cx"], WREKIN["cy"]), (SEVERN[5][0], SEVERN[5][1] + 3), (ITACOLOMI["cx"], ITACOLOMI["cy"]), (SERRA[2][0], SERRA[2][1])]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

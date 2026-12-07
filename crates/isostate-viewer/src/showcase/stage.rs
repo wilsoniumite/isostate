@@ -255,7 +255,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         // its animals, a set for its summer and one for its winter, shown by its own months
         // (`wild_animals_by_season`), in a matt paint of their own, walking about among the trees
         // (roam.rs)
-        let station = cat.places[w.place].height;
+        let station = cat.places[w.place].station();
         let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
         let [summer, winter] = super::wilds::animals(w, cat, &site, &cold, &thicket);
         let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());

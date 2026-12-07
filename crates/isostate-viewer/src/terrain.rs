@@ -299,19 +299,25 @@ pub struct Patchwork {
     /// its ground's colours, from the look
     #[uniform(114)]
     pub biome_paint: crate::look::BiomeGroundUniform,
-    /// a real place's kinds of ground over the box of its land (`BiomeLand::wild_area`,
-    /// `sites_image`)
+    /// the real places' kinds of ground, each over the box of its land, one under the other
+    /// (`BiomeLand::wild_area`, `BiomeLand::wild_atlas`, `sites_image`)
     #[texture(115)]
     #[sampler(116)]
     pub sites: Handle<Image>,
 }
 
-/// How many districts the land of biomes can have: the shader's arrays are this long.
-pub const BIOME_DISTRICTS: usize = 12;
+/// How many districts the land of biomes can have, the real places' months after its own: the
+/// shader's arrays are this long.
+pub const BIOME_DISTRICTS: usize = 16;
+
+/// How many real places' lands (`showcase::wilds`) the ground's shader paints: its arrays of them
+/// are this long.
+pub const WILDS: usize = 4;
 
 /// The showcase's land of biomes as the ground's shader reads it (terrain.wesl `BiomeLand`,
 /// `showcase::biomes::Biomes::shader`): a grid of square districts, each with the twelve months of
-/// a real place's climate and the biome it stands for. All nought where there is none.
+/// a real place's climate and the biome it stands for; and the real places' own lands. All nought
+/// where there is none.
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
 pub struct BiomeLand {
     /// the land's first corner and its far one, in cells
@@ -319,11 +325,19 @@ pub struct BiomeLand {
     /// its districts across and down, each one's side in cells, and how many there are (a side of
     /// nought for none)
     pub grid: Vec4,
-    /// a real place's land (`showcase::wilds`): the box round it, in cells
-    pub wild_area: Vec4,
+    /// each real place's land (`showcase::wilds`): the box round it, in cells
+    pub wild_area: [Vec4; WILDS],
     /// its district here, whose months are the place's (x), how far its ground is toned toward
-    /// its biome's (y), and 1 if there is one (z)
-    pub wild: Vec4,
+    /// its own kinds of ground (y), 1 if there is one (z), and how they are painted, by its place
+    /// in `living::GroundLook::ALL`, or -1 for its biome's colours (w)
+    pub wild: [Vec4; WILDS],
+    /// where its kinds of ground are in the sites texture (`sites_image`), from 0 to 1: the first
+    /// corner of its box and the far one
+    pub wild_atlas: [Vec4; WILDS],
+    /// the year its ground goes green and rests by where that is its dry season's and not its
+    /// months' warmth and rain as they come (`living::Place::ground_year`): when its trees come
+    /// out, turn, are at their dullest and are down, as phases of the year; all nought otherwise
+    pub wild_year: [Vec4; WILDS],
     /// each district's months: mean temperature, °C, and rain, mm, four months to a vector
     /// (district d's month m at `[d * 3 + m / 4][m % 4]`)
     pub temperature: [Vec4; BIOME_DISTRICTS * 3],
@@ -334,7 +348,17 @@ pub struct BiomeLand {
 
 impl Default for BiomeLand {
     fn default() -> BiomeLand {
-        BiomeLand { area: Vec4::ZERO, grid: Vec4::ZERO, wild_area: Vec4::ZERO, wild: Vec4::ZERO, temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3], rain: [Vec4::ZERO; BIOME_DISTRICTS * 3], biome: [Vec4::ZERO; BIOME_DISTRICTS / 4] }
+        BiomeLand {
+            area: Vec4::ZERO,
+            grid: Vec4::ZERO,
+            wild_area: [Vec4::ZERO; WILDS],
+            wild: [Vec4::ZERO; WILDS],
+            wild_atlas: [Vec4::ZERO; WILDS],
+            wild_year: [Vec4::ZERO; WILDS],
+            temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3],
+            rain: [Vec4::ZERO; BIOME_DISTRICTS * 3],
+            biome: [Vec4::ZERO; BIOME_DISTRICTS / 4],
+        }
     }
 }
 
@@ -589,8 +613,9 @@ pub fn shore_image(g: &Ground) -> Image {
     img
 }
 
-/// A real place's kinds of ground as the ground's shader reads them (`sites::SiteGrid`), read
-/// between texels; one texel of fresh ground where there is none.
+/// The real places' kinds of ground as the ground's shader reads them (`sites::SiteGrid`, each
+/// place's one under the other: `showcase::wilds::kinds_of_ground_grid`), read between texels; one
+/// texel of fresh ground where there is none.
 pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
     let (w, h, data) = if grid.texels.is_empty() {
         (1, 1, vec![0; 8])

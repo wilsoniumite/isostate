@@ -111,6 +111,75 @@ pub enum Site {
     Shore,
 }
 
+/// How a real place's land is painted where the showcase shows it as itself (terrain.wesl
+/// `place_ground`): each kind of ground in the colours of its own sort of land (the look file's
+/// `[biome_ground]`, by this one's name).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GroundLook {
+    /// the High Coast's: granite, lichen heaths, moss under the spruce, mires
+    Boreal,
+    /// an English wood's: limestone and its grass, the woods' floor with its bluebells, meadows
+    Broadleaf,
+    /// Brazil's highlands: quartzite ridges, campo grass straw in the dry winter, red earth
+    TropicalHighland,
+}
+
+impl GroundLook {
+    pub const ALL: [GroundLook; 3] = [GroundLook::Boreal, GroundLook::Broadleaf, GroundLook::TropicalHighland];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GroundLook::Boreal => "boreal",
+            GroundLook::Broadleaf => "broadleaf",
+            GroundLook::TropicalHighland => "tropical highland",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<GroundLook> {
+        GroundLook::ALL.into_iter().find(|g| g.name() == name)
+    }
+
+    /// Its number for the ground's shader (terrain.wesl `place_ground`).
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// The parts of the world whose animals are their own (the WWF's realms): an animal that names
+/// its realms lives only in a place of one of them, whatever its climate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Realm {
+    Palearctic,
+    Nearctic,
+    Neotropic,
+    Afrotropic,
+    Indomalaya,
+    Australasia,
+    Oceania,
+    Antarctic,
+}
+
+impl Realm {
+    pub const ALL: [Realm; 8] = [Realm::Palearctic, Realm::Nearctic, Realm::Neotropic, Realm::Afrotropic, Realm::Indomalaya, Realm::Australasia, Realm::Oceania, Realm::Antarctic];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Realm::Palearctic => "palearctic",
+            Realm::Nearctic => "nearctic",
+            Realm::Neotropic => "neotropic",
+            Realm::Afrotropic => "afrotropic",
+            Realm::Indomalaya => "indomalaya",
+            Realm::Australasia => "australasia",
+            Realm::Oceania => "oceania",
+            Realm::Antarctic => "antarctic",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Realm> {
+        Realm::ALL.into_iter().find(|r| r.name() == name)
+    }
+}
+
 impl Site {
     pub const ALL: [Site; 6] = [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore];
 
@@ -175,6 +244,8 @@ pub struct Animal {
     /// in summer, a mother's young with her, at this size (1 grown), or none where they are not
     /// drawn apart
     pub young: Option<f32>,
+    /// the realms it lives in; none, wherever its climate suits it
+    pub realms: Vec<Realm>,
     /// what it asks of the climate, as a plant does (`Plant`)
     pub coldest: Option<[f32; 2]>,
     pub warmest: Option<[f32; 2]>,
@@ -191,6 +262,16 @@ impl Animal {
     /// How well a climate suits it, 0 to 1, as a plant's (`Plant::suits`).
     pub fn suits(&self, c: &Climate) -> f32 {
         within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
+    }
+
+    /// Whether it lives in a place's part of the world: any, where either says none.
+    pub fn lives_in(&self, place: &Place) -> bool {
+        self.realms.is_empty() || place.realm.is_none_or(|r| self.realms.contains(&r))
+    }
+
+    /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm.
+    pub fn suits_place(&self, place: &Place) -> f32 {
+        if self.lives_in(place) { self.suits(&place.climate()) } else { 0.0 }
     }
 
     /// How far a kind of ground is its home in summer or in winter.
@@ -218,6 +299,15 @@ pub struct Place {
     /// how high its months were kept, metres above the sea (nought where the catalogue does not
     /// say): the land round it above that is colder (sites.rs `cold_at`)
     pub height: f32,
+    /// what height the showcase's sea stands for where the place is shown as itself, metres
+    /// (nought but where the catalogue says): Ouro Preto's island is its highland, the shore at
+    /// the valleys' floor, so that the island's land is as much warmer or colder than the town's
+    /// months as Ouro Preto's own is (`Place::station`)
+    pub base: f32,
+    /// how its land is painted where it is shown as itself, if the catalogue says
+    pub ground: Option<GroundLook>,
+    /// its part of the world, for its animals, if the catalogue says
+    pub realm: Option<Realm>,
 }
 
 /// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
@@ -231,6 +321,13 @@ impl Place {
         Climate::of(self.latitude, &self.temperature, &self.rain)
     }
 
+    /// How high its months were kept above the showcase's sea where the place is shown as itself
+    /// (`base`): the land above it is colder than the months, the land below warmer (sites.rs
+    /// `cold_at`).
+    pub fn station(&self) -> f32 {
+        self.height - self.base
+    }
+
     /// Whether the place is in its winter at a phase of the year (`WINTER_BELOW`).
     pub fn winter_at(&self, phase: f32) -> bool {
         self.temperature_at(phase) < WINTER_BELOW
@@ -239,42 +336,104 @@ impl Place {
     /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
     /// months' middles as the ground's shader reads it (terrain.wesl `biome_look`).
     pub fn temperature_at(&self, phase: f32) -> f32 {
-        let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
-        let f = mp.floor();
-        let a = (f as i32).rem_euclid(12) as usize;
-        let t = mp - f;
-        self.temperature[a] + (self.temperature[(a + 1) % 12] - self.temperature[a]) * t
+        month_at(&self.temperature, phase)
     }
 
     /// When the broadleaf trees come into leaf here, turn, are gold and are bare, from its
-    /// months (`Leafing`), or none where they do not go through the year so (no month warm
-    /// enough to leaf in, or none cold enough to shed in).
+    /// months (`Leafing`), or none where they do not go through the year so. Where the winter
+    /// is cold (the coldest month under `Leafing::MILD`) they go by its warmth, and a mild
+    /// winter's trees shed all the same: each mark is set no lower than the coldest month lets
+    /// the year pass it (Coalbrookdale's coldest month is 4.3 °C; its oaks are bare by early
+    /// December). Where it is not they go by the dry season (`Place::dry_year`). None where the
+    /// year is never warm enough to leaf in, or never cold or dry enough to shed in.
     pub fn leafing(&self) -> Option<Leafing> {
-        const STEPS: usize = 1460;
-        let at = |k: usize| self.temperature_at(k as f32 / STEPS as f32);
-        // the first step after `from` (round the year) where the temperature passes `t`, going up or down
-        let passes = |from: usize, t: f32, up: bool| {
-            (1..=STEPS).map(|d| (from + d) % STEPS).find(|&k| {
-                let (a, b) = (at((k + STEPS - 1) % STEPS), at(k));
-                if up { a < t && b >= t } else { a > t && b <= t }
-            })
-        };
-        let out = passes(0, Leafing::OUT, true)?;
-        let turn = passes(out, Leafing::TURN, false)?;
-        let gold = passes(turn, Leafing::GOLD, false)?;
-        let bare = passes(gold, Leafing::BARE, false)?;
-        let ph = |k: usize| k as f32 / STEPS as f32;
-        // in order round the year from the leaves coming out
-        let unwrap = |k: usize| if k < out { ph(k) + 1.0 } else { ph(k) };
-        Some(Leafing { out: ph(out), turn: unwrap(turn), gold: unwrap(gold), bare: unwrap(bare) })
+        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
+        if coldest >= Leafing::MILD {
+            return self.dry_year();
+        }
+        let bare = Leafing::BARE.max(coldest + 1.0);
+        let gold = Leafing::GOLD.max(bare + 1.5);
+        let turn = Leafing::TURN.max(gold + 1.0);
+        let out = Leafing::OUT.max(bare + 1.0);
+        year_of(|phase| self.temperature_at(phase), [out, turn, gold, bare])
     }
+
+    /// The broadleaves' year by the dry season, where the winter is too mild to shed in (Ouro
+    /// Preto's, whose ipê is bare and in flower in August): by how full the ground's store of water
+    /// is (`Leafing::STORE`), each month's rain going in and its evaporation (Thornthwaite's, as
+    /// `Climate::of` works it out) coming out. The leaves turn as the store empties, are at their
+    /// dullest and are down as it runs dry, and come out as the rains fill it again
+    /// (`Leafing::WET`). None where it never runs that low.
+    pub fn dry_year(&self) -> Option<Leafing> {
+        let evaporation = thornthwaite(&self.temperature, self.latitude);
+        let mut store = Leafing::STORE;
+        let mut ends = [0.0f32; 12];
+        // round the year three times, so that January starts from the December before it
+        for _ in 0..3 {
+            for m in 0..12 {
+                store = (store + self.rain[m] - evaporation[m]).clamp(0.0, Leafing::STORE);
+                ends[m] = store / Leafing::STORE;
+            }
+        }
+        // how full it is in the middle of each month: halfway from the month before's end to its own
+        let middles: [f32; 12] = std::array::from_fn(|m| 0.5 * (ends[(m + 11) % 12] + ends[m]));
+        year_of(|phase| month_at(&middles, phase), Leafing::WET)
+    }
+
+    /// The year the ground goes green and rests by, where that is the dry season's (the trees'
+    /// year by the water in the ground, `dry_year`, where the winter is too mild to shed in): its
+    /// grass is green from a little after the trees come out, as the rains fill the ground, until
+    /// they turn, and resting by the time they are down (terrain.wesl `by_its_water`). A month's
+    /// rain as it comes would green Ouro Preto's campo with September's first showers, a month
+    /// before the ground has the water for it. None where the ground goes by each month's warmth
+    /// and rain, as it does where the winter is cold.
+    pub fn ground_year(&self) -> Option<Leafing> {
+        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
+        (coldest >= Leafing::MILD).then(|| self.dry_year()).flatten()
+    }
+}
+
+/// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read between
+/// the months' middles.
+fn month_at(months: &[f32; 12], phase: f32) -> f32 {
+    let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
+    let f = mp.floor();
+    let a = (f as i32).rem_euclid(12) as usize;
+    let t = mp - f;
+    months[a] + (months[(a + 1) % 12] - months[a]) * t
+}
+
+/// A year of the leaves from something read through it (`at`, by the phase of the year): out where
+/// it rises past the first mark, then turning, gold and bare where it falls past the others in turn.
+fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4]) -> Option<Leafing> {
+    const STEPS: usize = 1460;
+    let at = |k: usize| at(k as f32 / STEPS as f32);
+    // the first step after `from` (round the year) where the reading passes `t`, going up or down
+    let passes = |from: usize, t: f32, up: bool| {
+        (1..=STEPS).map(|d| (from + d) % STEPS).find(|&k| {
+            let (a, b) = (at((k + STEPS - 1) % STEPS), at(k));
+            if up { a < t && b >= t } else { a > t && b <= t }
+        })
+    };
+    let out = passes(0, out_at, true)?;
+    let turn = passes(out, turn_at, false)?;
+    let gold = passes(turn, gold_at, false)?;
+    let bare = passes(gold, bare_at, false)?;
+    let ph = |k: usize| k as f32 / STEPS as f32;
+    // in order round the year from the leaves coming out
+    let unwrap = |k: usize| if k < out { ph(k) + 1.0 } else { ph(k) };
+    let year = Leafing { out: ph(out), turn: unwrap(turn), gold: unwrap(gold), bare: unwrap(bare) };
+    // (and all within the year: bare before they are out again)
+    (year.turn < year.gold && year.gold < year.bare && year.bare < year.out + 1.0).then_some(year)
 }
 
 /// A place's year of the broadleaf trees, as phases of the year (0 midwinter, 0.5 midsummer; past
 /// 1 for the next year's): the leaves come out when the mean temperature rises past `OUT` in
 /// spring, hold their summer green until it falls past `TURN`, are at their gold at `GOLD` and down
 /// at `BARE`. At Örnsköldsvik that is about 20 May, 14 and 28 September and 14 October, as its
-/// birches do.
+/// birches do; at Coalbrookdale about 20 April, 19 October, 14 November and the start of December.
+/// Where the winter is mild they go by the dry season instead (`Place::dry_year`): at Ouro Preto
+/// they turn at the end of May, are down in early August and out again in early October.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Leafing {
     pub out: f32,
@@ -288,6 +447,15 @@ impl Leafing {
     pub const TURN: f32 = 10.0;
     pub const GOLD: f32 = 7.0;
     pub const BARE: f32 = 4.0;
+    /// A place whose coldest month is this warm (°C) has no winter its broadleaves shed in: they
+    /// go by its dry season, if it has one.
+    pub const MILD: f32 = 10.0;
+    /// The water the ground holds where the roots are, mm: Thornthwaite and Mather's store, as
+    /// a metre of loam holds.
+    pub const STORE: f32 = 100.0;
+    /// How full the store is, of `STORE`, when the dry season's leaves come out as it fills again,
+    /// turn, are at their dullest and are down as it empties.
+    pub const WET: [f32; 4] = [0.3, 0.8, 0.45, 0.2];
     /// The same moments in the island's own year of the leaves (isostate-gen's `trees::in_leaf`
     /// and the foliage's `tint`): out, summer's end, gold, bare.
     pub const ISLAND: [f32; 4] = [0.19, 0.66, 0.78, 0.84];
@@ -340,6 +508,8 @@ struct AnimalRow {
     group: [u32; 2],
     winter_group: [u32; 2],
     young: Option<f32>,
+    #[serde(default)]
+    realms: Vec<String>,
     coldest: Option<[f32; 2]>,
     warmest: Option<[f32; 2]>,
     growing: Option<[f32; 2]>,
@@ -377,6 +547,15 @@ struct PlaceRow {
     rain: [f32; 12],
     #[serde(default)]
     height: f32,
+    #[serde(default)]
+    base: f32,
+    ground: Option<String>,
+    realm: Option<String>,
+}
+
+/// A realm of the catalogue's by its name, or what is wrong with it (`who` is what names it).
+fn realm_named(name: &str, who: &str) -> Result<Realm, String> {
+    Realm::named(name).ok_or_else(|| format!("{who} lives in \"{name}\", which is none of {}", Realm::ALL.map(|r| r.name()).join(", ")))
 }
 
 impl Catalogue {
@@ -399,7 +578,15 @@ impl Catalogue {
         let mut places = Vec::new();
         for p in file.place {
             let biome = Biome::named(&p.biome).ok_or_else(|| format!("the place \"{}\" stands for \"{}\", which is none of the globe's biomes", p.name, p.biome))?;
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height });
+            let ground = match &p.ground {
+                Some(g) => Some(GroundLook::named(g).ok_or_else(|| format!("the place \"{}\" is painted as \"{g}\", which is none of {}", p.name, GroundLook::ALL.map(|g| g.name()).join(", ")))?),
+                None => None,
+            };
+            let realm = match &p.realm {
+                Some(r) => Some(realm_named(r, &format!("the place \"{}\"", p.name))?),
+                None => None,
+            };
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, ground, realm });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -416,6 +603,7 @@ impl Catalogue {
                 Ok(h)
             };
             let (summer, winter) = (homes(&a.summer)?, homes(&a.winter)?);
+            let realms = a.realms.iter().map(|r| realm_named(r, &format!("the animal \"{}\"", a.name))).collect::<Result<Vec<_>, _>>()?;
             for (what, [lo, hi]) in [("group", a.group), ("winter_group", a.winter_group)] {
                 if lo == 0 || hi < lo {
                     return Err(format!("the animal \"{}\" keeps in a {what} of {lo} to {hi}: at least one, and the least first", a.name));
@@ -431,6 +619,7 @@ impl Catalogue {
                 group: a.group,
                 winter_group: a.winter_group,
                 young: a.young,
+                realms,
                 coldest: a.coldest,
                 warmest: a.warmest,
                 growing: a.growing,
@@ -747,8 +936,10 @@ mod tests {
         // the Mediterranean's dry summer keeps the deciduous oak out and lets the olive in
         let s = shares_at("Rome");
         assert!(share(&s, "olive and holm oak") > 0.2 && share(&s, "oak and beech") == 0.0 && share(&s, "cypress") > 0.0, "{s:?}");
+        // the oak the most of an English wood, the ash with it, the hazel under them
         let s = shares_at("London");
-        assert!(share(&s, "oak and beech") > 0.7 && share(&s, "olive and holm oak") == 0.0, "{s:?}");
+        assert!(share(&s, "oak and beech") > 0.5 && share(&s, "ash") > 0.08 && share(&s, "hazel") > 0.03, "{s:?}");
+        assert!(share(&s, "olive and holm oak") == 0.0 && share(&s, "pine") == 0.0 && share(&s, "mediterranean pine") == 0.0, "{s:?}");
         // Yakutsk's winter is too cold for spruce: larch and birch
         let s = shares_at("Yakutsk");
         assert!(share(&s, "larch") > 0.5 && share(&s, "birch") > 0.0 && share(&s, "spruce") == 0.0, "{s:?}");
@@ -771,9 +962,9 @@ mod tests {
         let on = |site: Site| -> Vec<(String, f32)> { cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares_on(&c, site)).collect() };
         let (rock, dry, fresh, moist, wet, shore) = (on(Site::Rock), on(Site::Dry), on(Site::Fresh), on(Site::Moist), on(Site::Wet), on(Site::Shore));
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            // no oak this far north (its line is at the Dalälven, three degrees south), no larch
-            // (Siberia's), nothing of other climates
-            for gone in ["oak and beech", "larch", "rainforest giant", "olive and holm oak", "cypress", "acacia", "palm", "cactus", "saltbush and creosote", "dwarf willow and birch"] {
+            // no oak this far north (its line is at the Dalälven, three degrees south), nor the
+            // English wood's other trees with it, no larch (Siberia's), nothing of other climates
+            for gone in ["oak and beech", "ash", "alder", "willow", "yew", "holly", "hawthorn", "hazel", "larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"] {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
             }
         }
@@ -787,6 +978,141 @@ mod tests {
         for s in [&dry, &fresh, &moist] {
             assert!(share(s, "birch") > 0.02 && share(s, "aspen") > 0.0 && share(s, "rowan") > 0.0, "{s:?}");
         }
+    }
+
+    /// The shares of the plants on each kind of ground at a place, in `Site`'s order.
+    fn on_each(name: &str) -> [Vec<(String, f32)>; 6] {
+        let cat = Catalogue::standard();
+        let c = cat.place(name).unwrap_or_else(|| panic!("{name} is in the catalogue")).climate();
+        Site::ALL.map(|site| cat.plants.iter().map(|p| p.name.clone()).zip(cat.shares_on(&c, site)).collect())
+    }
+
+    fn sum(s: &[(String, f32)]) -> f32 {
+        s.iter().map(|x| x.1).sum()
+    }
+
+    /// Coalbrookdale's land comes out as the Severn Gorge's woods: oak on the ordinary slopes with
+    /// ash among it, the ash the most on the limestone's dry slopes and in the damp dingles, yew
+    /// with the oak and the ash on the crests and edges, open woods there, hazel in the gaps,
+    /// alder and willow along the water; none of the north's spruce or pine nor of the tropics'
+    /// trees.
+    #[test]
+    fn at_coalbrookdale_the_oak_and_the_ash_hold_the_gorge_and_the_alder_its_water() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Coalbrookdale").expect("Coalbrookdale is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, true), Biome::TemperateForest);
+        let c = place.climate();
+        assert!((1600.0..2000.0).contains(&c.growing) && c.dry_months == 0.0 && c.wetness > 0.9, "{c:?}");
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Coalbrookdale");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for gone in ["spruce", "larch", "pine", "grey alder", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "palm", "canela-de-ema", "cactus"] {
+                assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
+            }
+        }
+        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak and beech")) && share(&fresh, "ash") > 0.08 && share(&fresh, "hazel") > 0.05, "{fresh:?}");
+        assert!(share(&dry, "ash") > 0.2 && share(&dry, "yew") > 0.02 && share(&dry, "hawthorn") > 0.02, "{dry:?}");
+        assert!(moist.iter().all(|x| x.1 <= share(&moist, "ash")) && share(&moist, "alder") > 0.04, "{moist:?}");
+        // the crests and the steep edges open woods, as Benthall Edge and the Wrekin's slopes
+        // are: the oak, the ash and the yew the most on them, and the trees fewer than on the
+        // ordinary slopes
+        let crest = ["oak and beech", "ash", "yew"];
+        assert!(crest.iter().all(|n| share(&rock, n) > 0.1) && rock.iter().filter(|x| !crest.contains(&x.0.as_str())).all(|x| x.1 < 0.08), "the oak, the ash and the yew on the crests: {rock:?}");
+        assert!(sum(&rock) < 0.6 && sum(&rock) < sum(&fresh) - 0.2, "the crests more open than the slopes: {rock:?} {fresh:?}");
+        assert!(share(&wet, "alder") + share(&wet, "willow") > 0.35 && share(&shore, "alder") > 0.2 && share(&shore, "willow") > 0.1, "{wet:?} {shore:?}");
+        for s in [&fresh, &moist] {
+            assert!(share(s, "holly") > 0.0 && share(s, "birch") > 0.02, "{s:?}");
+        }
+    }
+
+    /// Ouro Preto's land comes out as the highlands' mosaic: the Atlantic forest in the valleys and
+    /// on the ordinary slopes, the candeia and the cerrado's trees on the dry slopes, the
+    /// canela-de-ema on the rock, the embaúba and the tree ferns along the water, the wet campo
+    /// open; none of the temperate or the north's trees, nor the lowland's giants.
+    #[test]
+    fn at_ouro_preto_the_forest_holds_the_valleys_and_the_campo_the_ridges() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Ouro Preto").expect("Ouro Preto is in the catalogue");
+        // Cwb: no month cold, a dry winter (the south's, June to August)
+        assert_eq!(biome_of(&place.temperature, &place.rain, false), Biome::TemperateForest);
+        let c = place.climate();
+        assert!(c.coldest > 15.0 && c.warmest < 22.0 && c.dry_months == 3.0 && c.wetness > 1.3, "{c:?}");
+        // its island on the showcase is its highland, the shore standing for the valleys' floor:
+        // its months were kept 128 m above that island's sea, where Coalbrookdale's were kept 72 m
+        // above its own
+        assert_eq!((place.base, place.station()), (1000.0, 128.0));
+        assert_eq!(cat.place("Coalbrookdale").unwrap().station(), 72.0);
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Ouro Preto");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for gone in ["rainforest giant", "oak and beech", "ash", "alder", "willow", "birch", "yew", "holly", "hawthorn", "hazel", "spruce", "pine", "mediterranean pine", "olive and holm oak", "acacia", "cactus"] {
+                assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
+            }
+        }
+        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "atlantic forest")) && share(&fresh, "ipê") > 0.03, "{fresh:?}");
+        assert!(share(&moist, "atlantic forest") > 0.6 && share(&moist, "tree fern") > 0.02, "{moist:?}");
+        assert!(share(&dry, "candeia") + share(&dry, "cerrado tree") > 0.25 && share(&dry, "atlantic forest") < 0.15, "{dry:?}");
+        assert!(rock.iter().all(|x| x.1 <= share(&rock, "canela-de-ema")) && sum(&rock) < 0.5, "{rock:?}");
+        assert!(sum(&wet) < 0.3, "the wet campo open: {wet:?}");
+        assert!(share(&shore, "embaúba") > 0.05 && share(&shore, "tree fern") > 0.02, "{shore:?}");
+    }
+
+    /// A mild winter's trees shed all the same, and a frostless place's go by its dry season.
+    #[test]
+    fn coalbrookdale_s_trees_shed_in_its_mild_winter_and_ouro_preto_s_in_its_dry_one() {
+        let cat = Catalogue::standard();
+        let said = |l: &Leafing| format!("{l:?}: days {:.0} {:.0} {:.0} {:.0}", l.out * 365.0, l.turn * 365.0, l.gold * 365.0, l.bare * 365.0);
+        // Coalbrookdale's coldest month is 4.3 °C, above the mark of bare (4): they are bare a
+        // degree above it, in early December
+        let l = cat.place("Coalbrookdale").unwrap().leafing().expect("Coalbrookdale's oaks shed");
+        assert!(l.out > day(4, 10.0) && l.out < day(4, 30.0), "{}", said(&l));
+        assert!(l.turn > day(10, 10.0) && l.turn < day(10, 31.0), "{}", said(&l));
+        assert!(l.gold > day(11, 1.0) && l.gold < day(11, 25.0), "{}", said(&l));
+        assert!(l.bare > day(11, 25.0) && l.bare < day(12, 15.0), "{}", said(&l));
+        // Ouro Preto's never cools to shed in: its trees turn as the dry winter empties the
+        // ground's store of water, are down in August (the ipê in flower) and out again with the
+        // rains
+        let op = cat.place("Ouro Preto").unwrap();
+        let l = op.leafing().expect("Ouro Preto's trees shed in the dry season");
+        assert_eq!(Some(l), op.dry_year());
+        // and its ground goes green and rests by the same year (its campo straw while its ipê
+        // is in flower), where a cold winter's places go by each month's warmth and rain
+        assert_eq!(op.ground_year(), Some(l));
+        assert!(cat.place("Coalbrookdale").unwrap().ground_year().is_none() && cat.place("Örnsköldsvik").unwrap().ground_year().is_none());
+        // (its year runs from the leaves coming out in October, so that they turn the next year)
+        assert!(l.turn > 1.0 && l.bare < 2.0, "{}", said(&l));
+        assert!(l.turn.fract() > day(5, 15.0) && l.turn.fract() < day(6, 20.0), "{}", said(&l));
+        assert!(l.bare.fract() > day(7, 25.0) && l.bare.fract() < day(8, 25.0), "{}", said(&l));
+        assert!(l.out > day(9, 20.0) && l.out < day(10, 25.0), "{}", said(&l));
+        // the island's trees drawn so: bare in early September, in leaf in December and in April
+        let leafy = |d: f32| isostate_gen::trees::in_leaf(l.island_phase(d), 0);
+        assert!(!leafy(day(9, 5.0)) && leafy(day(12, 1.0)) && leafy(day(4, 1.0)), "{}", said(&l));
+        // Örnsköldsvik's is as it was, and the rainforest's store never runs dry
+        let l = cat.place("Örnsköldsvik").unwrap().leafing().unwrap();
+        assert!(l.out > day(5, 10.0) && l.out < day(5, 31.0) && l.bare > day(10, 5.0) && l.bare < day(10, 25.0), "{}", said(&l));
+        assert!(cat.place("Singapore").unwrap().dry_year().is_none());
+    }
+
+    /// An animal of named realms lives only in places of them: the red fox at Örnsköldsvik and
+    /// Coalbrookdale, not at Ouro Preto, whose climate it would suit.
+    #[test]
+    fn an_animal_lives_only_in_its_own_part_of_the_world() {
+        let cat = Catalogue::standard();
+        let fox = cat.animals.iter().find(|a| a.name == "fox").unwrap();
+        let (orn, coal, op) = (cat.place("Örnsköldsvik").unwrap(), cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
+        assert!(fox.suits(&op.climate()) > 0.5, "its climate suits it");
+        assert_eq!(fox.suits_place(op), 0.0);
+        assert!(fox.suits_place(orn) > 0.5 && fox.suits_place(coal) > 0.5);
+        // the roe deer at Coalbrookdale, the moose not (its winter too mild)
+        let suits = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap().suits_place(coal);
+        assert!(suits("roe deer") > 0.5 && suits("moose") == 0.0);
+        assert!(cat.animals.iter().all(|a| a.suits_place(op) == 0.0), "none of the catalogue's animals at Ouro Preto yet");
+        // a place of no realm takes any; a wrong realm or ground is said
+        let anywhere = Place { realm: None, ..op.clone() };
+        assert!(fox.lives_in(&anywhere));
+        let row = "[[place]]\nname = \"x\"\nbiome = \"ice\"\nlatitude = 0\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n";
+        assert!(Catalogue::read(&format!("{row}realm = \"atlantis\"\n")).unwrap_err().contains("atlantis"));
+        assert!(Catalogue::read(&format!("{row}ground = \"moon\"\n")).unwrap_err().contains("moon"));
+        let place = &Catalogue::read(&format!("{row}ground = \"broadleaf\"\nrealm = \"nearctic\"\n")).unwrap().places[0];
+        assert_eq!((place.ground, place.realm), (Some(GroundLook::Broadleaf), Some(Realm::Nearctic)));
     }
 
     #[test]

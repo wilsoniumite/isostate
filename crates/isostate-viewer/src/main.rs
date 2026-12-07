@@ -1345,9 +1345,11 @@ fn main() {
         g.squares = show.fair.squares();
         // and the land of biomes painted by each district's climate
         g.biomes = show.fair.biomes.shader(living::Catalogue::standard());
-        // and a real place's land under its own months
+        // and each real place's land under its own months
         showcase::wilds::paint(&show.fair.wilds, living::Catalogue::standard(), &mut g.biomes);
-        g.sites = showcase::wilds::kinds_of_ground_grid(&show.fair.wilds, living::Catalogue::standard(), &g);
+        let (sites, atlas) = showcase::wilds::kinds_of_ground_grid(&show.fair.wilds, living::Catalogue::standard(), &g);
+        g.sites = sites;
+        g.biomes.wild_atlas = atlas;
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {

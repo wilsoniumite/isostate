@@ -46,9 +46,9 @@ pub struct Wild {
 pub const OFFSHORE: usize = 12;
 
 /// The real places' lands on a map: each island with a mark whose name is a place of the
-/// catalogue, and the islands off its coast.
+/// catalogue, and the islands off its coast, in the order the marks stand on the map.
 pub fn plan(m: &Map, cat: &Catalogue) -> Vec<Wild> {
-    let mut out = Vec::new();
+    let mut out: Vec<Wild> = Vec::new();
     for (k, name) in &m.names {
         let Some(place) = cat.places.iter().position(|p| &p.name == name) else { continue };
         // the island: every node of land (and of its lakes) reached from the mark without
@@ -74,22 +74,28 @@ pub fn plan(m: &Map, cat: &Catalogue) -> Vec<Wild> {
                 }
             }
         }
-        // and the islands off its coast: any land within `OFFSHORE` of it that is nothing else's
-        let (i0, j0) = ((lo.x * 4.0) as usize, (lo.y * 4.0) as usize);
-        let (i1, j1) = ((hi.x * 4.0) as usize, (hi.y * 4.0) as usize);
+        let mark = Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0;
+        out.push(Wild { place, name: name.clone(), mark, lo, hi, fw: m.fw, nodes });
+    }
+    // and the islands off each one's coast: any land within `OFFSHORE` of it that is nothing
+    // else's, nor another real place's (each island's own taken first, so that one place's coast
+    // does not take the next one's land for its islands)
+    let mut taken: Vec<bool> = (0..m.fw * m.fh).map(|r| out.iter().any(|w| w.nodes[r])).collect();
+    for w in &mut out {
+        let (i0, j0) = ((w.lo.x * 4.0) as usize, (w.lo.y * 4.0) as usize);
+        let (i1, j1) = ((w.hi.x * 4.0) as usize, (w.hi.y * 4.0) as usize);
         for j in j0.saturating_sub(OFFSHORE)..(j1 + OFFSHORE).min(m.fh) {
             for i in i0.saturating_sub(OFFSHORE)..(i1 + OFFSHORE).min(m.fw) {
                 let r = j * m.fw + i;
-                if !nodes[r] && matches!(m.at[r], 'h' | 'm' | 'c' | 'w' | 'f') {
-                    nodes[r] = true;
+                if !taken[r] && matches!(m.at[r], 'h' | 'm' | 'c' | 'w' | 'f') {
+                    taken[r] = true;
+                    w.nodes[r] = true;
                     let p = Vec2::new(i as f32, j as f32) / 4.0;
-                    lo = lo.min(p);
-                    hi = hi.max(p + 0.25);
+                    w.lo = w.lo.min(p);
+                    w.hi = w.hi.max(p + 0.25);
                 }
             }
         }
-        let mark = Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0;
-        out.push(Wild { place, name: name.clone(), mark, lo, hi, fw: m.fw, nodes });
     }
     out
 }
@@ -126,29 +132,69 @@ impl Wild {
 /// woods' floor it has: nearly all, keeping a little of the woods' glades and rides.
 pub const TONED: f32 = 0.85;
 
-/// The real places' lands as the ground's shader reads them, laid into the land of biomes' (whose
-/// districts it uses up to): the first, its months in the district after the land of biomes'.
-pub fn paint(wilds: &[Wild], cat: &Catalogue, land: &mut crate::terrain::BiomeLand) {
-    let Some(w) = wilds.first() else { return };
-    let d = (land.grid.w.max(0.0) as usize).min(crate::terrain::BIOME_DISTRICTS - 1);
-    let place = &cat.places[w.place];
-    for m in 0..12 {
-        land.temperature[d * 3 + m / 4][m % 4] = place.temperature[m];
-        land.rain[d * 3 + m / 4][m % 4] = place.rain[m];
+impl Wild {
+    /// The box the ground's shader paints it over (`paint`) and its kinds of ground are worked out
+    /// over (`kinds_of_ground_grid`): its land's, and half a cell round it, in cells.
+    pub fn painted(&self) -> [Vec2; 2] {
+        [self.lo - 0.5, self.hi + 0.5]
     }
-    land.biome[d / 4][d % 4] = place.biome.index() as f32;
-    land.wild_area = bevy::math::Vec4::new(w.lo.x - 0.5, w.lo.y - 0.5, w.hi.x + 0.5, w.hi.y + 0.5);
-    land.wild = bevy::math::Vec4::new(d as f32, TONED, 1.0, 0.0);
 }
 
-/// The kinds of ground over the first real place's land, for the ground's shader (`paint` gives
-/// it its months and box): over the same box, as cold as each spot is against the place's months.
-pub fn kinds_of_ground_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> crate::sites::SiteGrid {
-    let Some(w) = wilds.first() else { return Default::default() };
-    let started = std::time::Instant::now();
-    let grid = crate::sites::SiteGrid::over(g, [w.lo.x - 0.5, w.lo.y - 0.5], [w.hi.x + 0.5, w.hi.y + 0.5], cat.places[w.place].height);
-    eprintln!("showcase: {}'s kinds of ground, {} by {}, in {:.2} s", w.name, grid.w, grid.h, started.elapsed().as_secs_f32());
-    grid
+/// The real places' lands as the ground's shader reads them, laid into the land of biomes' (whose
+/// districts they use up to): each one's months in a district after the land of biomes', its box,
+/// and how its ground is painted, as many as the shader holds (`terrain::WILDS`).
+pub fn paint(wilds: &[Wild], cat: &Catalogue, land: &mut crate::terrain::BiomeLand) {
+    let first = land.grid.w.max(0.0) as usize;
+    for (i, w) in wilds.iter().enumerate().take(crate::terrain::WILDS) {
+        let d = first + i;
+        if d >= crate::terrain::BIOME_DISTRICTS {
+            break;
+        }
+        let place = &cat.places[w.place];
+        for m in 0..12 {
+            land.temperature[d * 3 + m / 4][m % 4] = place.temperature[m];
+            land.rain[d * 3 + m / 4][m % 4] = place.rain[m];
+        }
+        land.biome[d / 4][d % 4] = place.biome.index() as f32;
+        let [lo, hi] = w.painted();
+        land.wild_area[i] = bevy::math::Vec4::new(lo.x, lo.y, hi.x, hi.y);
+        let look = place.ground.map_or(-1.0, |g| g.index() as f32);
+        land.wild[i] = bevy::math::Vec4::new(d as f32, TONED, 1.0, look);
+        land.wild_year[i] = place.ground_year().map_or(bevy::math::Vec4::ZERO, |y| bevy::math::Vec4::new(y.out, y.turn, y.gold, y.bare));
+    }
+}
+
+/// The kinds of ground over the real places' lands, for the ground's shader (`paint` gives it their
+/// months and boxes): each over its box, as cold as each spot is against the place's months, one
+/// under the other in a texture (`terrain::sites_image`); and where each one's is in it, from 0 to
+/// 1 (`terrain::BiomeLand::wild_atlas`).
+pub fn kinds_of_ground_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> (crate::sites::SiteGrid, [bevy::math::Vec4; crate::terrain::WILDS]) {
+    let mut atlas = [bevy::math::Vec4::ZERO; crate::terrain::WILDS];
+    let grids: Vec<crate::sites::SiteGrid> = wilds
+        .iter()
+        .take(crate::terrain::WILDS)
+        .map(|w| {
+            let started = std::time::Instant::now();
+            let [lo, hi] = w.painted();
+            let grid = crate::sites::SiteGrid::over(g, lo.to_array(), hi.to_array(), cat.places[w.place].station());
+            eprintln!("showcase: {}'s kinds of ground, {} by {}, in {:.2} s", w.name, grid.w, grid.h, started.elapsed().as_secs_f32());
+            grid
+        })
+        .collect();
+    if grids.is_empty() {
+        return (Default::default(), atlas);
+    }
+    let (w, h) = (grids.iter().map(|k| k.w).max().unwrap_or(1), grids.iter().map(|k| k.h).sum::<usize>());
+    let mut texels = vec![[0.0, 0.0, 0.0, 0.0]; w * h];
+    let mut top = 0;
+    for (i, k) in grids.iter().enumerate() {
+        for j in 0..k.h {
+            texels[(top + j) * w..(top + j) * w + k.w].copy_from_slice(&k.texels[j * k.w..(j + 1) * k.w]);
+        }
+        atlas[i] = bevy::math::Vec4::new(0.0, top as f32 / h as f32, k.w as f32 / w as f32, (top + k.h) as f32 / h as f32);
+        top += k.h;
+    }
+    (crate::sites::SiteGrid { w, h, texels }, atlas)
 }
 
 /// What grows on a real place's land: its plants built, standing on the ground, how many of each
@@ -318,14 +364,15 @@ pub struct Herd {
 /// same land keeps the same animals.
 pub fn animals(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, cold: &dyn Fn(f32, f32, Site) -> f32, thicket: &Thicket) -> [Herd; 2] {
     use isostate_gen::fauna::Form;
-    let climate = cat.places[w.place].climate();
+    let place = &cat.places[w.place];
     let (x0, z0) = (w.lo.x.floor(), w.lo.y.floor());
     let (nx, nz) = (((w.hi.x.ceil() - x0) / SPOT) as usize, ((w.hi.y.ceil() - z0) / SPOT) as usize);
     let km2 = crate::island_map::CELL_KM2 as f32 * SPOT * SPOT;
     [false, true].map(|winter| {
         let mut herd = Herd { counts: vec![0; cat.animals.len()], ..Default::default() };
         for (k, a) in cat.animals.iter().enumerate() {
-            let suits = a.suits(&climate);
+            // (none of another part of the world's, whatever the climate: `Animal::lives_in`)
+            let suits = a.suits_place(place);
             if suits <= 0.0 {
                 continue;
             }
@@ -411,28 +458,75 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_map_s_ornskoldsvik_is_an_island_of_its_own() {
+    fn the_map_s_real_places_are_islands_of_their_own() {
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
         let cat = Catalogue::standard();
         let wilds = plan(&m, cat);
-        assert_eq!(wilds.len(), 1, "{:?}", wilds.iter().map(|w| &w.name).collect::<Vec<_>>());
-        let w = &wilds[0];
-        assert_eq!(cat.places[w.place].name, "Örnsköldsvik");
-        assert!(w.covers(w.mark.x, w.mark.y));
-        // an island of some size, apart from the rest: none of the fair's, the land of biomes' or
-        // the main island's ground is in it
-        let land = w.nodes.iter().filter(|&&b| b).count();
-        assert!(land > 3000, "{land} nodes");
-        for (k, &c) in m.at.iter().enumerate() {
-            if w.nodes[k] {
-                assert!(!matches!(c, 'D' | 'g' | 'T' | 'x' | 'o'), "a node of {c:?} in it");
+        let names: Vec<&str> = wilds.iter().map(|w| cat.places[w.place].name.as_str()).collect();
+        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto"]);
+        for w in &wilds {
+            assert!(w.covers(w.mark.x, w.mark.y), "{}", w.name);
+            // an island of some size, apart from the rest: none of the fair's, the land of
+            // biomes', the main island's or another real place's ground is in it
+            let land = w.nodes.iter().filter(|&&b| b).count();
+            assert!(land > 2000, "{}: {land} nodes", w.name);
+            for (k, &c) in m.at.iter().enumerate() {
+                if w.nodes[k] {
+                    assert!(!matches!(c, 'D' | 'g' | 'T' | 'x' | 'o'), "{}: a node of {c:?} in it", w.name);
+                    assert_eq!(wilds.iter().filter(|o| o.nodes[k]).count(), 1, "{}: a node of another's in it", w.name);
+                }
             }
         }
-        // it has hills, a mire, a lake and a river
-        for c in ['h', 'f', '~', 'r', 'c'] {
-            assert!(m.at.iter().zip(&w.nodes).any(|(&a, &b)| b && a == c), "no {c:?}");
+        // Örnsköldsvik has hills, a mire, a lake, a river and cliffs; Coalbrookdale its gorge's
+        // heights, the dale, the fen, the mere and the furnace pools and the Severn; Ouro Preto its
+        // ridges, its valleys, the wet hollow and its river
+        let has = |w: &Wild, c: char| m.at.iter().zip(&w.nodes).any(|(&a, &b)| b && a == c);
+        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr"]) {
+            for c in kinds.chars() {
+                assert!(has(w, c), "{}: no {c:?}", w.name);
+            }
         }
     }
+
+    /// Each real place is painted as itself: in a district of its own after the land of biomes',
+    /// under its own months, over its own box, in its own kinds of ground's colours.
+    #[test]
+    fn each_real_place_is_painted_as_itself() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let cat = Catalogue::standard();
+        let mut land = fair.biomes.shader(cat);
+        let first = land.grid.w as usize;
+        paint(&fair.wilds, cat, &mut land);
+        for (i, w) in fair.wilds.iter().enumerate() {
+            let place = &cat.places[w.place];
+            let d = land.wild[i].x as usize;
+            assert_eq!(d, first + i, "{}", w.name);
+            // its July and its rain in December
+            assert_eq!((land.temperature[d * 3 + 1][2], land.rain[d * 3 + 2][3]), (place.temperature[6], place.rain[11]), "{}", w.name);
+            assert_eq!(land.wild[i].w, place.ground.unwrap().index() as f32, "{}", w.name);
+            let [lo, hi] = w.painted();
+            assert_eq!(land.wild_area[i], bevy::math::Vec4::new(lo.x, lo.y, hi.x, hi.y));
+            assert!(land.wild[i].z == 1.0 && land.wild[i].y == TONED);
+            // Ouro Preto's ground by its dry season's year, as its trees go; the others' by
+            // their months' warmth and rain
+            match place.ground_year() {
+                Some(y) => assert_eq!((w.name.as_str(), land.wild_year[i]), ("Ouro Preto", bevy::math::Vec4::new(y.out, y.turn, y.gold, y.bare))),
+                None => assert_eq!(land.wild_year[i], bevy::math::Vec4::ZERO, "{}", w.name),
+            }
+        }
+        assert!(fair.wilds.iter().any(|w| w.name == "Ouro Preto"));
+        assert_eq!(land.wild[crate::terrain::WILDS - 1].z, 0.0, "no fourth place");
+        // the boxes apart, so that a spot is painted as one place only
+        for (i, a) in fair.wilds.iter().enumerate() {
+            for b in &fair.wilds[i + 1..] {
+                let ([a0, a1], [b0, b1]) = (a.painted(), b.painted());
+                assert!(a1.x <= b0.x || b1.x <= a0.x || a1.y <= b0.y || b1.y <= a0.y, "{} and {}", a.name, b.name);
+            }
+        }
+    }
+
     /// What the land grows: every kind of ground, fresh the most but not the most part of it, and
     /// of Örnsköldsvik's months the spruce the most and the Scots pine near it (Skogsstyrelsen
     /// counts them near even on the High Coast), each of the rest a few, and none of another land's
@@ -469,6 +563,74 @@ mod tests {
         }
     }
 
+    /// Coalbrookdale and Ouro Preto each grow their own trees by their ground: the oak and the ash
+    /// the gorge's woods, the alder and the willow by the water, the yew on the limestone; the
+    /// Atlantic forest Ouro Preto's valleys, the candeia and the cerrado's trees its stony slopes,
+    /// the canela-de-ema its ridges. Coalbrookdale keeps the roe deer and the fox, Ouro Preto
+    /// none of the catalogue's animals, which are of other parts of the world. And their kinds of
+    /// ground lie one under the other in the ground's texture, each in rows of its own.
+    #[test]
+    fn coalbrookdale_and_ouro_preto_grow_their_own_trees_by_their_ground() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let grown = |name: &str| {
+            let w = fair.wilds.iter().find(|w| w.name == name).unwrap();
+            let (_, counts, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
+            let station = cat.places[w.place].station();
+            let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), station);
+            (counts, sites, animals(w, cat, &site, &cold, &thicket))
+        };
+        let n = |counts: &[usize], name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap()];
+        let said = |counts: &[usize]| cat.plants.iter().zip(counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect::<Vec<_>>();
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
+        let (counts, sites, [summer, winter]) = grown("Coalbrookdale");
+        let s = said(&counts);
+        eprintln!("Coalbrookdale: {}; {s:?}", kinds_of_ground(&sites));
+        for kind in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore] {
+            assert!(sites[kind.index()] > 0, "no {} ground: {}", kind.name(), kinds_of_ground(&sites));
+        }
+        let most = n(&counts, "oak and beech").max(n(&counts, "ash"));
+        assert!(counts.iter().all(|&c| c <= most), "{s:?}");
+        for name in ["oak and beech", "ash", "alder", "willow", "birch", "yew", "hawthorn", "hazel"] {
+            assert!(n(&counts, name) > 0, "no {name}: {s:?}");
+        }
+        for name in ["spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
+            assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
+        }
+        for h in [&summer, &winter] {
+            assert!(h.counts[k("roe deer")] > 0 && h.counts[k("fox")] > 0 && h.counts[k("moose")] == 0, "{:?}", h.counts);
+        }
+        let (counts, sites, [summer, winter]) = grown("Ouro Preto");
+        let s = said(&counts);
+        eprintln!("Ouro Preto: {}; {s:?}", kinds_of_ground(&sites));
+        assert!(counts.iter().all(|&c| c <= n(&counts, "atlantic forest")), "{s:?}");
+        for name in ["ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "canela-de-ema", "palm"] {
+            assert!(n(&counts, name) > 0, "no {name}: {s:?}");
+        }
+        for name in ["oak and beech", "ash", "spruce", "pine", "birch", "rainforest giant"] {
+            assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
+        }
+        assert!(summer.beasts.is_empty() && winter.beasts.is_empty());
+        // the kinds of ground of all three, one under the other, each its box's rows, eight to a cell
+        let (grid, atlas) = kinds_of_ground_grid(&fair.wilds, cat, &g);
+        let mut top = 0.0;
+        for (i, w) in fair.wilds.iter().enumerate() {
+            let a = atlas[i];
+            let [lo, hi] = w.painted();
+            let per = crate::sites::PER_CELL as f32;
+            assert!(a.x == 0.0 && (a.y - top).abs() < 1e-6 && a.z <= 1.0, "{}: {a:?}", w.name);
+            assert!(((a.w - a.y) * grid.h as f32 - (hi.y - lo.y) * per).abs() < 0.01 && (a.z * grid.w as f32 - (hi.x - lo.x) * per).abs() < 0.01, "{}: {a:?}", w.name);
+            top = a.w;
+        }
+        assert!((top - 1.0).abs() < 1e-6 && grid.texels.len() == grid.w * grid.h);
+    }
+
     #[test]
     fn ornskoldsvik_keeps_its_moose_deer_and_foxes_by_ground_and_season() {
         let look = crate::look::Look::standard();
@@ -481,7 +643,7 @@ mod tests {
         let place = &cat.places[w.place];
         let ground = |x: f32, z: f32| crate::world::height_at(&g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
-        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.height);
+        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let (_, _, sites, thicket) = plants(w, cat, &look.palette, &site, &ground);
         let [summer, winter] = animals(w, cat, &site, &cold, &thicket);
         let km2 = sites.iter().sum::<usize>() as f32 / (SLOTS * SLOTS) as f32 * crate::island_map::CELL_KM2 as f32;

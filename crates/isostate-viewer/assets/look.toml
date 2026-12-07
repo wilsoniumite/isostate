@@ -232,6 +232,44 @@ boreal_mire = "#9a9658"
 boreal_mire_rest = "#a06f45"
 boreal_shore = "#7b9450"
 boreal_shore_rest = "#8f8a62"
+# A real place's land of the broadleaf woods (the showcase's Coalbrookdale)
+# is painted by the same kinds of ground, the wet one fen and carr: the thin
+# grey turf of its crests and edges over the stone, the short turf of the dry
+# banks, the woods' floor of fresh and moist ground (dog's mercury, ramsons
+# and fern in the green months, brown with the fallen leaves the rest: the
+# green comes in about 5 to 10 °C, as the trees leaf), and the meadow by the
+# river. In spring, as the months warm through 8 to 13 °C, the bluebells lie
+# in drifts on the woods' floor.
+broadleaf_rock = "#939c77"
+broadleaf_rock_rest = "#a49c86"
+broadleaf_dry = "#8fa05a"
+broadleaf_dry_rest = "#98996c"
+broadleaf_fresh = "#5e7a3a"
+broadleaf_fresh_rest = "#7a5f3e"
+broadleaf_moist = "#4f7a3c"
+broadleaf_moist_rest = "#6a6040"
+broadleaf_wet = "#6f8a45"
+broadleaf_wet_rest = "#8d7f55"
+broadleaf_shore = "#7d8a5c"
+broadleaf_shore_rest = "#857a62"
+bluebells = "#6f62cf"
+# And of a tropical highland (the showcase's Ouro Preto): the grey quartzite
+# of its ridges, the campo of the dry slopes (green in the rains, straw in the
+# dry season), the Atlantic forest's floor in its valleys, which dulls as the
+# dry season sheds its leaves, the high wet grassland, and the red earth of
+# its banks.
+highland_rock = "#867c6c"
+highland_rock_rest = "#958772"
+highland_dry = "#8a9a4a"
+highland_dry_rest = "#c2a865"
+highland_fresh = "#5d7a35"
+highland_fresh_rest = "#8a6f45"
+highland_moist = "#46702f"
+highland_moist_rest = "#5c6233"
+highland_wet = "#6d8f45"
+highland_wet_rest = "#9a9050"
+highland_shore = "#8c7a52"
+highland_shore_rest = "#a0704a"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -644,6 +682,47 @@ rowan = "#7ea551"
 rowan_bark = "#6f6658"
 rowan_berries = "#c8371f"
 juniper = "#3f5a44"
+# Coalbrookdale's trees in the Severn's gorge, beside the oak, the birch, the
+# rowan and the juniper: the ash, light and open on a pale stem
+ash = "#7fa555"
+ash_bark = "#9a978c"
+# the willow by the water, grey-green
+willow = "#94a87a"
+willow_bark = "#6e6254"
+# the yew's needles are the churchyard yew's, in [foliage]; its bark is red-brown
+yew_bark = "#7d4733"
+# the holly, dark and glossy, and its berries
+holly = "#2d5636"
+holly_berries = "#c42a1e"
+# the hawthorn and its haws, darker than the rowan's berries; its stem is
+# the woods' bare limb
+hawthorn = "#5d8a3e"
+haws = "#8e2418"
+# the hazel, its stems a shining coppery brown
+hazel = "#73a04a"
+hazel_bark = "#8c6a50"
+# Ouro Preto's, beside the Atlantic forest's own (the rainforest giant) and
+# the palm: the ipê, bare and in flower in the dry season, yellow, or pink
+# for the ipê-roxo
+ipe = "#6a9444"
+ipe_bark = "#6b5d4d"
+ipe_flowers = "#f0c419"
+ipe_pink = "#c95a9a"
+# the embaúba's leaves are silver, on a pale ringed stem
+cecropia = "#a3b596"
+cecropia_stem = "#cfcabc"
+# the candeia of the stony slopes, grey-green
+candeia = "#7f8c68"
+candeia_bark = "#5f5146"
+# the cerrado's twisted trees, in corky bark
+cerrado = "#6e8a3f"
+cerrado_bark = "#55473b"
+tree_fern = "#4c8038"
+tree_fern_stem = "#3a2e26"
+# the canela-de-ema of the quartzite ridges: grey-green tufts on a stem dark
+# as if burnt
+vellozia = "#8b9670"
+vellozia_stem = "#3d3934"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's
