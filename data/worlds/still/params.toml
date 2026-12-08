@@ -1,6 +1,7 @@
 # A STILL WORLD (docs/worlds/still.md): the region of 1750 with nothing that comes by ideas or by the
 # calendar. No idea and no method is ever found; no act of the state is passed; money does not grow; the
-# towns do not thicken by the year; and none of the rules that begin in a year of our calendar begins.
+# towns do not thicken by the year; and none of the rules that begin in a year of our calendar begins but
+# one, carting's cost that follows the cost of living from 1900 (still.md says why it stays).
 # What is left is peasants, fields, markets and carts, the people's births and deaths, and the families:
 # the base the agrarian world is to be built on (docs/worlds/README.md). Laid over the game's rules with
 # --params, from the repository's root:

@@ -33,9 +33,9 @@ minders, life and `scale` are those of the game's machine it stands in for;
 only what it runs on is changed. Nothing has been fitted.
 
 There are no airships. A way (a canal, a railway, a road) is code, not data
-(inventory.md, "Technologies written as modules"), so a way that ignores the
-ground needs the core to learn ways as data first: step 3 of the order toward a
-stable core.
+(`canals.rs`, `railways.rs`, `highways.rs` and others), so a way that ignores
+the ground needs the core to learn ways as data first: step 3 of the order
+toward a stable core (BACKLOG.md, "Ways as data").
 
 ## What was run
 
