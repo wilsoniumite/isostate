@@ -16,6 +16,16 @@ run without them is the run it was: seeds 7 and 22 to 1900, this branch's build
 against `main`'s (f6df60c), 0 of 1,278 facts differ. `tests/worlds.rs` has
 eleven tests, and reads every world kept in `data/worlds/` whole.
 
+The core's tests, in a cloud container (8 December): the whole set at once ran
+out of the container's memory and time, so it was run a program at a time.
+Of the 84 programs, 48 have been run to the end: 39 pass (the core's own, the doc tests, `worlds`, `abroad` and the like), and of those run one at a time `tree`, `tasks` and `edits` pass; the other 36 are being run. Every test that fails there fails on `main` too, built from its own
+checkout in the same container, with the same words: the tests' frozen island
+moves on that machine, and with it every hash taken elsewhere (the fault is in
+backlog/for-the-bugfix-round.md). The golden game's hashes, both starts and both
+centuries, and stage one's are the same to the bit as `main`'s there, which is
+what "a run without the files is the run it was" needs. The gate, on its own
+machine, is the judge of the hashes themselves.
+
 What it touches: `tree.rs` (`lay_raw` takes the names to skip and the names
 gone; `lay_world` and `files` are new), `content.rs` (the content carries the
 table of years abroad, which `abroad::idea_year` and `use_year` now read in
