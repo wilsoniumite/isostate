@@ -31,9 +31,10 @@ pub struct Greenery {
     /// are down. They are flat blades seen from both sides.
     pub bare: MeshBuf,
     /// the flowers of a tree that is covered in them for a few weeks of the
-    /// year, over its crown (the wattle's gold in late winter): drawn only
-    /// while it is in flower, by its place's months (the viewer's catalogue,
-    /// `Plant::blooms`)
+    /// year, over its crown (the wattle's gold in late winter), or its fruit
+    /// while it ripens (the date palm's dates, from August to October):
+    /// drawn only in those weeks, by its place's months (the viewer's
+    /// catalogue, `Plant::blooms`)
     pub blossom: MeshBuf,
 }
 

@@ -122,6 +122,7 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[7 + m / 4][m % 4] = water[m];
     }
     let colours = Cover::ALL.map(|c| cover.of(c, &place.rock).map(|c| c.srgb()));
+    let climate = place.climate();
     for (s, c) in cat.covering(place).iter().enumerate() {
         let (mut green, mut rest) = ([0.0f32; 3], [0.0f32; 3]);
         for (i, [g, r]) in colours.iter().enumerate() {
@@ -129,6 +130,12 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
                 green[j] += c.green[i] * g[j];
                 rest[j] += c.rest[i] * r[j];
             }
+        }
+        // the ground a river waters the year round never rests (living.rs `watered`): its colour
+        // at rest is its colour as it grows, so that the shader, which rests it as far as the
+        // place's rain leaves it dry, shows it green whatever the month
+        if crate::living::watered(&climate, Site::ALL[s]) {
+            rest = green;
         }
         l[GREEN + s] = [green[0], green[1], green[2], c.woods];
         l[REST + s] = [rest[0], rest[1], rest[2], if flower.is_some() { c.flowers } else { 0.0 }];
@@ -253,5 +260,32 @@ mod tests {
         // Ouro Preto: the campo straw at rest, the quartzite
         near(colour("Ouro Preto", Site::Dry)[1], "#c2a865", 0.12);
         near(colour("Ouro Preto", Site::Rock)[0], "#867c6c", 0.1);
+    }
+
+    /// Cairo's ground a step from the desert to the river's fields (living.rs `watered`): its
+    /// floodplain's moist ground, wet ground and shores green, the same at rest as growing, and its
+    /// fresh and dry ground the desert's pale bare earth; the same months without the river grow
+    /// nothing green on the moist ground or the shores (a marsh is a fen's reeds wherever it is).
+    #[test]
+    fn cairo_s_watered_ground_is_green_the_year_round_and_its_desert_pale() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let cairo = cat.place("Cairo").unwrap();
+        let colour = |p: &Place, site: Site| colours(p, cat, &look.ground_cover, site);
+        // green: more green than red and blue, by a good deal
+        let greenish = |c: [f32; 3]| c[1] > c[0] + 0.05 && c[1] > c[2] + 0.05;
+        for site in [Site::Moist, Site::Wet, Site::Shore] {
+            let [g, r] = colour(cairo, site);
+            assert!(greenish(g) && g == r, "{site:?}: {} at rest {}", hex(g), hex(r));
+        }
+        // the desert: pale, its red over its green and its green over its blue, as sand is
+        let sandy = |c: [f32; 3]| c[0] > 0.6 && c[0] >= c[1] && c[1] >= c[2];
+        for site in [Site::Fresh, Site::Dry] {
+            let [g, r] = colour(cairo, site);
+            assert!(sandy(g) && sandy(r), "{site:?}: {} at rest {}", hex(g), hex(r));
+        }
+        let dry = Place { floods: false, ..cairo.clone() };
+        for site in [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Shore] {
+            assert!(!greenish(colour(&dry, site)[0]), "{site:?} without the river: {}", hex(colour(&dry, site)[0]));
+        }
     }
 }

@@ -227,7 +227,8 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     for (wild, w) in show.fair.wilds.iter().enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
+        let floods = cat.places[w.place].floods;
+        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z, floods);
         let station = cat.places[w.place].station();
         let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
         let super::wilds::Grown { model, counts, sites, thicket, blossom } = super::wilds::plants(w, cat, &look.0.palette, &site, &ground, &cold);
@@ -262,9 +263,10 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
                 e.insert(crate::OwnYear(y));
             }
         }
-        // the flowers of the trees drawn with them (the wattles' gold), each plant's on land of
-        // each coldness under a set of its own, shown in its weeks (`wild_blossom`); drawn as the
-        // evergreens are, near and far (`crate::show_trees`)
+        // the flowers of the trees drawn with them (the wattles' gold) or their fruit (the date
+        // palms' dates), each plant's on land of each coldness under a set of its own, shown in
+        // its weeks (`wild_blossom`); drawn as the evergreens are, near and far
+        // (`crate::show_trees`)
         for b in blossom {
             let Some(blooms) = cat.plants[b.plant].blooms else { continue };
             let set = commands.spawn((Transform::default(), Visibility::Hidden, WildBlossom { place: w.place, blooms, cold: b.cold })).id();
@@ -312,7 +314,8 @@ fn wild_animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::
 }
 
 /// The flowers of a real place's plants of one kind on its land of one coldness (wilds.rs
-/// `Blossom`): when its months warm through `blooms`, `cold` degrees colder than the place's.
+/// `Blossom`): when its months warm through `blooms`, `cold` degrees colder than the place's; or
+/// its fruit, when they cool through them.
 #[derive(Component)]
 struct WildBlossom {
     place: usize,
@@ -321,7 +324,9 @@ struct WildBlossom {
 }
 
 /// A real place's trees' flowers shown while they are out by its own months (`Place::bloom`):
-/// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills.
+/// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills;
+/// and their fruit while it hangs, Cairo's dates from the middle of August to the middle of October,
+/// a week or two later in its marsh.
 fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();

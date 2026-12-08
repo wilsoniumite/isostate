@@ -41,6 +41,17 @@
 //! flowers in late winter (`Greenery::blossom`); and the drooping sheoak of the stony rises.
 //! Every one of them is evergreen. A koala sits in a eucalypt's fork (`Form::fork`).
 //!
+//! And Cairo's (Lexi, 7 December 2026: "and Cairo from the second one"), the Nile's valley at the
+//! head of its delta, where no rain to speak of falls and only the river waters the land: the date
+//! palm, the valley's commonest tree, in lines along the canals and the fields' edges and in
+//! groves, a slender stem rough with the old leaves' bases under a dense head of stiff, grey-green
+//! feather-leaves, its dates hanging under the head on orange stalks while they ripen, from the
+//! middle of August to the middle of October, red or yellow as the kind is (`Greenery::blossom`);
+//! the sunt, the Nile acacia, dark and dense by the canals; and the tamarisk of the banks and the
+//! salty ground, a big shrub of fine grey-green twigs. The willow by the water stands for the
+//! safsaf willow of the banks. All of them are evergreen there, the river watering them through
+//! the year.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -167,10 +178,20 @@ pub enum Form {
     /// the drooping sheoak of the stony rises: a short dark stem and a crown of fine grey-green
     /// branchlets hanging round it
     Sheoak,
+    /// the date palm: a slender stem, rough with the old leaves' bases, leaning a little under a
+    /// dense round head of stiff, grey-green feather-leaves, the young rising, the grown spreading
+    /// and the oldest hanging; its dates hang under the head on orange stalks while they ripen
+    DatePalm,
+    /// the sunt, the Nile acacia of the canals' banks: a short, near-black, fissured stem forking
+    /// low into dark limbs under a dense, dark crown, broader than it is tall and flat on top
+    Sunt,
+    /// a tamarisk of the banks and the salty ground: a few thin reddish-brown stems from one root,
+    /// leaning out, each under a soft plume of fine grey-green twigs
+    Tamarisk,
 }
 
 impl Form {
-    pub const ALL: [Form; 48] = [
+    pub const ALL: [Form; 51] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -219,6 +240,9 @@ impl Form {
         Form::Blackwood,
         Form::Wattle,
         Form::Sheoak,
+        Form::DatePalm,
+        Form::Sunt,
+        Form::Tamarisk,
     ];
 
     /// The name the catalogue knows it by.
@@ -272,6 +296,9 @@ impl Form {
             Form::Blackwood => "blackwood",
             Form::Wattle => "wattle",
             Form::Sheoak => "sheoak",
+            Form::DatePalm => "date palm",
+            Form::Sunt => "sunt",
+            Form::Tamarisk => "tamarisk",
         }
     }
 
@@ -303,10 +330,17 @@ impl Form {
         )
     }
 
-    /// Whether it is drawn with its flowers over its crown (`Greenery::blossom`), which the viewer
-    /// shows only in the weeks it is in flower (the catalogue's `blooms`): the wattle's gold.
+    /// Whether it is drawn with its flowers over its crown, or its fruit (`Greenery::blossom`),
+    /// which the viewer shows only in the weeks it is in flower or its fruit ripens (the
+    /// catalogue's `blooms`): the wattle's gold, the date palm's bunches of dates (`fruits`).
     pub fn blossoms(self) -> bool {
-        self == Form::Wattle
+        matches!(self, Form::Wattle | Form::DatePalm)
+    }
+
+    /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
+    /// palm's dates, which hang on it while they ripen, as the months cool after the summer.
+    pub fn fruits(self) -> bool {
+        self == Form::DatePalm
     }
 
     /// Where a koala sits in it (`Perch`), for the eucalypts it lives in and eats (the manna gum
@@ -1012,8 +1046,102 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             b.frustum_turned(p + Vec3::Y * 0.02 * s, 0.026 * s, 0.018 * s, 0.028 * s, 7, t, 0.0, shade(c, 0.92), None);
             b.ball(p + Vec3::Y * 0.05 * s, 0.024 * s, 0.018 * s, 6, 3, c, t + 0.6);
         }
+        Form::DatePalm => {
+            // a slender stem, rough with the bases of the old leaves in rings, leaning a little and
+            // bending up as it rises; a dense, round head of stiff, grey-green feather-leaves, the
+            // young rising out of its middle, the grown spreading and the oldest hanging, duller;
+            // and, while they ripen, its dates in heavy bunches on orange stalks under the head,
+            // red or yellow as the kind is (`blossom`, shown in their weeks)
+            let b = &mut green.evergreen;
+            let bark = *f.date_palm_stem;
+            let mut at = p;
+            for i in 0..DATE_PALM_RINGS {
+                let k = (i + 1) as f32 / DATE_PALM_RINGS as f32;
+                let next = p + Vec3::Y * DATE_PALM_HEAD * s * k + lean * 0.014 * s * k * k;
+                b.beam(at, next, (0.0074 - 0.0016 * k) * s, shade(bark, if i % 2 == 0 { 1.0 } else { 0.84 }));
+                at = next;
+            }
+            let top = at;
+            let (c, old) = (var(*f.date_palm, 4.7), *f.date_palm_old);
+            // (each tier: how many, turned how far, reaching how far out and how high at its middle
+            // and its tip, how broad, and its green)
+            let tiers = [
+                (5, 0.3, [0.008, 0.02], [0.018, 0.034], 0.0045, shade(c, 1.07)),
+                (8, 0.0, [0.018, 0.011], [0.036, 0.005], 0.007, c),
+                (7, 0.45, [0.016, -0.002], [0.027, -0.022], 0.006, old),
+            ];
+            for (n, turned, [out_mid, up_mid], [out_tip, up_tip], broad, k) in tiers {
+                for i in 0..n {
+                    let a = t + turned + i as f32 * std::f32::consts::TAU / n as f32;
+                    let out = Vec3::new(a.cos(), 0.0, a.sin());
+                    let side = Vec3::new(-a.sin(), 0.0, a.cos()) * broad * s;
+                    let mid = top + out * out_mid * s + Vec3::Y * up_mid * s;
+                    let tip = top + out * out_tip * s + Vec3::Y * up_tip * s;
+                    let k = shade(k, 0.92 + 0.06 * (i % 3) as f32);
+                    two_sided(b, [top - side * 0.4, mid - side, mid + side, top + side * 0.4], k);
+                    two_sided_tri(b, [mid - side, tip, mid + side], shade(k, 0.93));
+                }
+            }
+            // the heart of the head, where the leaves come out of the stem
+            b.ball(top + Vec3::Y * 0.002 * s, 0.008 * s, 0.006 * s, 6, 2, shade(c, 0.8), t);
+            // the bunches, on their stalks arching out from under the head and hanging
+            let (stalk, dates) = (*f.date_stalk, if (pl.tint * 17.0).fract() < 0.5 { *f.dates_red } else { *f.dates_yellow });
+            for i in 0..DATE_BUNCHES {
+                let a = t + 0.2 + i as f32 * std::f32::consts::TAU / DATE_BUNCHES as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let from = top + out * 0.004 * s - Vec3::Y * 0.004 * s;
+                let bend = from + out * 0.008 * s - Vec3::Y * 0.002 * s;
+                let end = bend + out * 0.003 * s - Vec3::Y * 0.007 * s;
+                green.blossom.beam(from, bend, 0.0019 * s, stalk);
+                green.blossom.beam(bend, end, 0.0018 * s, stalk);
+                green.blossom.ball(end - Vec3::Y * 0.005 * s, 0.0045 * s, 0.0075 * s, 5, 3, shade(dates, 0.94 + 0.04 * (i % 3) as f32), t + i as f32);
+            }
+        }
+        Form::Sunt => {
+            // a short stem, near black and deeply fissured, forking low into a few dark limbs
+            // that spread up and out under a dense crown of fine, dark green leaves, broader than
+            // it is tall and flat on top: rounder, darker and lower than the savanna's acacia
+            let bark = *f.sunt_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            let fork = p + Vec3::Y * 0.02 * s + lean * 0.004 * s;
+            b.beam(p, fork, 0.0085 * s, bark);
+            let c = var(*f.sunt, 4.2);
+            let limbs = [(lean * 0.024 + side * 0.006, 0.022), (-lean * 0.016 + side * 0.02, 0.026), (-lean * 0.01 - side * 0.022, 0.02)];
+            for (i, &(out, up)) in limbs.iter().enumerate() {
+                let end = fork + out * s + Vec3::Y * up * s;
+                b.beam(fork - Vec3::Y * 0.003 * s, end, 0.0045 * s, shade(bark, 1.0 + 0.08 * i as f32));
+                b.ball(end + Vec3::Y * 0.007 * s, 0.025 * s, 0.013 * s, 6, 2, shade(c, 0.93 + 0.06 * i as f32), t + i as f32 * 1.6);
+            }
+            // the crown's flat top over them
+            b.ball(fork + Vec3::Y * 0.034 * s, 0.042 * s, 0.013 * s, 7, 2, c, t);
+        }
+        Form::Tamarisk => {
+            // a few thin reddish-brown stems from one root, leaning out, each under a soft plume
+            // of fine grey-green twigs hanging a little round it, and the plumes run together over
+            // the middle: a big shrub, or a small tree
+            let bark = *f.tamarisk_bark;
+            let c = var(*f.tamarisk, 5.1);
+            let stems = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..stems {
+                let a = t + i as f32 * std::f32::consts::TAU / stems as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let tip = p + out * 0.012 * s + Vec3::Y * (0.032 + 0.005 * (i % 2) as f32) * s;
+                green.evergreen.beam(p + out * 0.002 * s, tip, 0.003 * s, bark);
+                let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
+                green.evergreen.frustum_turned(tip - Vec3::Y * 0.013 * s, 0.015 * s, 0.009 * s, 0.016 * s, 6, a, 0.0, shade(k, 0.9), None);
+                green.evergreen.ball(tip + Vec3::Y * 0.005 * s, 0.014 * s, 0.012 * s, 6, 2, k, t + i as f32);
+            }
+            green.evergreen.ball(p + Vec3::Y * 0.052 * s, 0.017 * s, 0.014 * s, 6, 2, shade(c, 1.05), t + 0.5);
+        }
     }
 }
+
+/// The date palm's stem, at size 1: how high its head is, and how many rings of old leaves' bases
+/// it is drawn in; and how many bunches of dates hang under its head.
+const DATE_PALM_HEAD: f32 = 0.1;
+const DATE_PALM_RINGS: usize = 8;
+const DATE_BUNCHES: usize = 5;
 
 /// A flat quad seen from both sides (a palm's frond).
 fn two_sided(b: &mut crate::mesh::MeshBuf, q: [Vec3; 4], c: Rgba) {
@@ -1066,6 +1194,22 @@ mod tests {
         plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Wattle, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
         let (crown, gold) = (g.evergreen.bounds().unwrap(), g.blossom.bounds().unwrap());
         assert!(gold.1.y > crown.1.y && gold.1.x > crown.1.x && gold.0.x < crown.0.x, "{crown:?} {gold:?}");
+        // the date palm's dates hang under its head, within its reach and below its heart, and
+        // over the most of its stem; both kinds, red and yellow, are drawn
+        let mut kinds = std::collections::HashSet::new();
+        for tint in [0.1, 0.4, 0.7, 0.95] {
+            let mut g = Greenery::default();
+            plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::DatePalm, size: 1.0, tint, turn: 0.7 }, &pal);
+            let (palm, dates) = (g.evergreen.bounds().unwrap(), g.blossom.bounds().unwrap());
+            assert!(dates.1.y < DATE_PALM_HEAD && dates.0.y > 0.6 * DATE_PALM_HEAD, "{palm:?} {dates:?}");
+            assert!(dates.0.x > palm.0.x && dates.1.x < palm.1.x && dates.0.z > palm.0.z && dates.1.z < palm.1.z, "{palm:?} {dates:?}");
+            // (red: its corners' linear red more than four times their green, where the orange
+            // stalks' are under three times and the yellow dates' under two)
+            kinds.insert(g.blossom.col.iter().any(|c| c[0] > 4.0 * c[1]));
+        }
+        assert_eq!(kinds.len(), 2, "{kinds:?}");
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm]);
+        assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
         // the koala's trees are the eucalypts
         assert_eq!(Form::ALL.into_iter().filter(|f| f.perch().is_some()).collect::<Vec<_>>(), [Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum]);
     }

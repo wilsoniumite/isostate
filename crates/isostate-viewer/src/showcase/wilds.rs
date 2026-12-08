@@ -52,13 +52,17 @@ pub struct Wild {
 pub const OFFSHORE: usize = 12;
 
 /// The real places' lands on a map: each island with a mark whose name is a place of the
-/// catalogue, and the islands off its coast, in the order the marks stand on the map.
+/// catalogue, and the islands off its coast, in the order the marks stand on the map. A place
+/// whose river waters its floodplain (`living::Place::floods`) is both banks of its river: the
+/// Nile runs through Cairo's island from the sea to the sea, a node wide, and its land is
+/// reached across it.
 pub fn plan(m: &Map, cat: &Catalogue) -> Vec<Wild> {
     let mut out: Vec<Wild> = Vec::new();
     for (k, name) in &m.names {
         let Some(place) = cat.places.iter().position(|p| &p.name == name) else { continue };
+        let floods = cat.places[place].floods;
         // the island: every node of land (and of its lakes) reached from the mark without
-        // crossing the sea
+        // crossing the sea, or but a river a node wide where its river waters the floodplain
         let mut nodes = vec![false; m.fw * m.fh];
         let mut queue = vec![*k];
         nodes[*k] = true;
@@ -77,6 +81,17 @@ pub fn plan(m: &Map, cat: &Catalogue) -> Vec<Wild> {
                 if !nodes[r] && m.at[r] != 'o' {
                     nodes[r] = true;
                     queue.push(r);
+                } else if floods && m.at[r] == 'o' {
+                    // the river, crossed to the land beyond it a node over (the sea, wider, is not)
+                    let (x, y) = (x + a, y + b);
+                    if x < 0 || y < 0 || x >= m.fw as isize || y >= m.fh as isize {
+                        continue;
+                    }
+                    let r = y as usize * m.fw + x as usize;
+                    if !nodes[r] && m.at[r] != 'o' {
+                        nodes[r] = true;
+                        queue.push(r);
+                    }
                 }
             }
         }
@@ -93,7 +108,7 @@ pub fn plan(m: &Map, cat: &Catalogue) -> Vec<Wild> {
         for j in j0.saturating_sub(OFFSHORE)..(j1 + OFFSHORE).min(m.fh) {
             for i in i0.saturating_sub(OFFSHORE)..(i1 + OFFSHORE).min(m.fw) {
                 let r = j * m.fw + i;
-                if !taken[r] && matches!(m.at[r], 'h' | 'm' | 'c' | 'w' | 'f' | 'd') {
+                if !taken[r] && matches!(m.at[r], 'h' | 'm' | 'c' | 'w' | 'f' | 'd' | 'v' | 'p') {
                     taken[r] = true;
                     w.nodes[r] = true;
                     let p = Vec2::new(i as f32, j as f32) / 4.0;
@@ -156,15 +171,16 @@ pub fn lay(wilds: &[Wild], cat: &Catalogue, field: &mut crate::conditions::Field
 }
 
 /// The kinds of ground over the map for the ground's shader (sites.rs `SiteGrid::over_map`): over
-/// each real place's land, as cold as each spot is against the place's months, and fresh ground
-/// elsewhere.
+/// each real place's land, as cold as each spot is against the place's months, the floodplain told
+/// from the desert where its river waters it (`Place::floods`), and fresh ground elsewhere.
 pub fn sites_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> crate::sites::SiteGrid {
     let started = std::time::Instant::now();
-    let boxes: Vec<([f32; 2], [f32; 2], f32)> = wilds
+    let boxes: Vec<([f32; 2], [f32; 2], f32, bool)> = wilds
         .iter()
         .map(|w| {
             let [lo, hi] = w.painted();
-            (lo.to_array(), hi.to_array(), cat.places[w.place].station())
+            let place = &cat.places[w.place];
+            (lo.to_array(), hi.to_array(), place.station(), place.floods)
         })
         .collect();
     let grid = crate::sites::SiteGrid::over_map(g, g.w, g.h, &boxes);
@@ -185,9 +201,9 @@ pub struct Grown {
     /// where they stand, for its animals to keep out of, and the forks of those a koala sits in
     pub thicket: Thicket,
     /// the flowers of the plants drawn with them (isostate-gen flora.rs `Form::blossoms`: the
-    /// wattle's), apart by the plant and by how much colder than the place's months the land
-    /// under them is, so that each is shown in its own weeks (`Place::bloom`): later on the
-    /// hills, earlier in the warm valleys
+    /// wattle's, and the date palm's fruit), apart by the plant and by how much colder than the
+    /// place's months the land under them is, so that each is shown in its own weeks
+    /// (`Place::bloom`): later on the hills, earlier in the warm valleys
     pub blossom: Vec<Blossom>,
 }
 
@@ -614,7 +630,8 @@ mod tests {
     /// A real place's land's plants (`plants`) on the showcase's ground, as the stage grows them.
     fn grow(w: &Wild, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> Grown {
         let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-        let site = |x: f32, z: f32| crate::sites::site_at(g, x, z);
+        let floods = cat.places[w.place].floods;
+        let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, floods);
         let station = cat.places[w.place].station();
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
         plants(w, cat, pal, &site, &ground, &cold)
@@ -649,7 +666,7 @@ mod tests {
         let cat = Catalogue::standard();
         let wilds = plan(&m, cat);
         let names: Vec<&str> = wilds.iter().map(|w| cat.places[w.place].name.as_str()).collect();
-        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Ballarat", "Sundarbans"]);
+        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Ballarat", "Sundarbans", "Cairo"]);
         for w in &wilds {
             assert!(w.covers(w.mark.x, w.mark.y), "{}", w.name);
             // an island of some size, apart from the rest: none of the fair's, the land of
@@ -668,13 +685,35 @@ mod tests {
         // ridges, its valleys, the wet hollow and its river; Pittsburgh its hills, the rivers'
         // floodplains, the marsh and the rivers; Ballarat its hills, its cones, its plain, the
         // reedbeds and the swamp, the lake and the river and its creeks; the Sundarbans its delta's
-        // land and its basins
+        // land and its basins; Cairo the Nile's floodplain, the Mokattam's and Tura's plateau, the
+        // desert's terraces, its higher desert and the marsh by the river (the Nile itself is the
+        // sea's, open to it at both ends)
         let has = |w: &Wild, c: char| m.at.iter().zip(&w.nodes).any(|(&a, &b)| b && a == c);
-        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr", "hwfr", "hmwf~r", "df"]) {
+        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr", "hwfr", "hmwf~r", "df", "vpchf"]) {
             for c in kinds.chars() {
                 assert!(has(w, c), "{}: no {c:?}", w.name);
             }
         }
+        // the Nile runs through Cairo's island from the sea in the north to the sea in the south,
+        // so that the bank its mark stands on is but part of its land: the rest, the west bank and
+        // the river's islands, is reached across the river
+        let cairo = wilds.iter().find(|w| w.name == "Cairo").unwrap();
+        let k = m.names.iter().find(|(_, n)| n == "Cairo").map(|(k, _)| *k).unwrap();
+        let mut bank = vec![false; m.fw * m.fh];
+        let mut queue = vec![k];
+        bank[k] = true;
+        while let Some(q) = queue.pop() {
+            let (i, j) = (q % m.fw, q / m.fw);
+            for (x, y) in [(i + 1, j), (i.wrapping_sub(1), j), (i, j + 1), (i, j.wrapping_sub(1))] {
+                if x < m.fw && y < m.fh && !bank[y * m.fw + x] && m.at[y * m.fw + x] != 'o' {
+                    bank[y * m.fw + x] = true;
+                    queue.push(y * m.fw + x);
+                }
+            }
+        }
+        let (mine, all) = (bank.iter().filter(|&&b| b).count(), cairo.nodes.iter().filter(|&&b| b).count());
+        assert!(mine * 3 < all * 2, "Cairo: the mark's bank is {mine} nodes of its {all}");
+        assert!(bank.iter().zip(&cairo.nodes).all(|(&b, &c)| !b || c), "Cairo: its mark's bank all its own");
     }
 
     /// Each real place's land has its own conditions, over its own box, toned toward the ground they
@@ -689,7 +728,11 @@ mod tests {
         fair.biomes.lay(cat, &mut field);
         let districts = field.places.len();
         lay(&fair.wilds, cat, &mut field);
-        assert_eq!(field.places.len(), districts + fair.wilds.len(), "each place once, whatever its cells");
+        // each place once, whatever its cells: Cairo, the hot desert's district on the land of
+        // biomes and a real place's island too, is one place laid on both
+        let both: Vec<&str> = fair.wilds.iter().filter(|w| fair.biomes.districts.iter().any(|d| d.place == w.place)).map(|w| w.name.as_str()).collect();
+        assert_eq!(both, ["Cairo"]);
+        assert_eq!(field.places.len(), districts + fair.wilds.len() - both.len(), "each place once, whatever its cells");
         for w in &fair.wilds {
             let place = &cat.places[w.place];
             assert_eq!(field.at(w.mark.x, w.mark.y), Some((place, TONED)), "{}", w.name);
@@ -771,7 +814,7 @@ mod tests {
         let r = super::super::replay(&m, &fair);
         let g = crate::world::build_ground(&r);
         let cat = Catalogue::standard();
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, false);
         let grown = |name: &str| {
             let w = fair.wilds.iter().find(|w| w.name == name).unwrap();
             let Grown { counts, sites, thicket, .. } = grow(w, cat, &look.palette, &g);
@@ -850,7 +893,7 @@ mod tests {
         let cat = Catalogue::standard();
         let w = &fair.wilds[0];
         let place = &cat.places[w.place];
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let Grown { sites, thicket, .. } = grow(w, cat, &look.palette, &g);
         let [summer, winter] = animals(w, cat, &site, &sites, &cold, &thicket);
@@ -934,7 +977,7 @@ mod tests {
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Pittsburgh").expect("Pittsburgh is on the map");
         let place = &cat.places[w.place];
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let Grown { counts, sites, thicket, .. } = grow(w, cat, &look.palette, &g);
         let n = |name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"))];
@@ -1016,7 +1059,7 @@ mod tests {
         let w = fair.wilds.iter().find(|w| w.name == "Sundarbans").expect("the Sundarbans is on the map");
         let place = &cat.places[w.place];
         assert!(place.tides && !place.has_winter(), "the tides come up its channels, and it has no winter");
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let Grown { counts, sites, thicket, .. } = grow(w, cat, &look.palette, &g);
         let n = |name: &str| counts[cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"))];
@@ -1114,7 +1157,7 @@ mod tests {
         let w = fair.wilds.iter().find(|w| w.name == "Ballarat").expect("Ballarat is on the map");
         let place = &cat.places[w.place];
         assert!(!place.has_winter(), "none of its months under 2 °C");
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
         let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
         let Grown { counts, sites, thicket, blossom, .. } = grow(w, cat, &look.palette, &g);
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
@@ -1222,14 +1265,151 @@ mod tests {
         }
     }
 
-    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale and the Sundarbans, every
-    /// one drawn, a mother with her cubs or one alone; the capybaras at Ouro Preto in groups by the
-    /// water, their young among them; neither at another's place (Pittsburgh's otter is another
-    /// animal, and Ballarat has none); none with antlers; and no winter's set where the place has
-    /// no winter. The otters are so few at Örnsköldsvik and at
+    /// Cairo grows the Nile's trees on the ground its river waters and the desert's shrubs off it
+    /// (Lexi, 7 December 2026: "and Cairo from the second one"). The floodplain, watered the year
+    /// round by the river and its canals (`living::Place::floods`), is moist ground the most of it,
+    /// shore along the river and its islands, and wet in the marsh; the desert beyond its edges is
+    /// rock on the scarps of the Mokattam and Tura and in Wadi Degla, dry and fresh on the terraces
+    /// and the plateaus' tops. On the watered ground the date palm the most, the sunt and the
+    /// tamarisk with it and the safsaf willow by the water; on the desert the saltbush alone, and
+    /// none of the valley's trees, which want water its rain does not give; none of another
+    /// realm's (the cactus is the Americas'). The dates, the only fruit drawn, ripen in sets by
+    /// the land's coldness: from the middle of August on the warmest of the watered ground, by the
+    /// shore, a week or two later on the coldest, the marsh's, and none left by November. It
+    /// keeps the year round, having no winter, the golden
+    /// wolf's families, the Egyptian mongoose on the watered ground, a mother now and then with
+    /// her young behind her, the Cape hare most on the desert, and the fox; none of another
+    /// realm's, and neither the rabbit nor the macaque, which want more rain than Cairo's.
+    #[test]
+    fn cairo_grows_the_nile_s_trees_on_its_watered_ground_and_the_desert_s_shrubs_off_it() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let w = fair.wilds.iter().find(|w| w.name == "Cairo").expect("Cairo is on the map");
+        let place = &cat.places[w.place];
+        assert!(place.floods && !place.tides && !place.has_winter(), "the Nile waters its floodplain, and it has no winter");
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
+        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
+        let Grown { counts, sites, thicket, blossom, .. } = grow(w, cat, &look.palette, &g);
+        let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let n = |name: &str| counts[at(name)];
+        let said: Vec<String> = cat.plants.iter().zip(&counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect();
+        eprintln!("Cairo: {}; {said:?}", kinds_of_ground(&sites));
+        // every kind of ground; the floodplain's watered ground a good part of the land but not
+        // the most part of it, its moist ground the most of that; rock on the scarps
+        for s in Site::ALL {
+            assert!(sites[s.index()] > 0, "no {} ground: {}", s.name(), kinds_of_ground(&sites));
+        }
+        let all: usize = sites.iter().sum();
+        let share = |s: Site| sites[s.index()] as f32 / all as f32;
+        let watered = [Site::Moist, Site::Wet, Site::Shore];
+        let desert = [Site::Rock, Site::Dry, Site::Fresh];
+        let land_watered: f32 = watered.iter().map(|&s| share(s)).sum();
+        assert!((0.3..0.55).contains(&land_watered), "{land_watered} of it watered: {}", kinds_of_ground(&sites));
+        assert!(share(Site::Moist) > share(Site::Shore) + share(Site::Wet), "{}", kinds_of_ground(&sites));
+        assert!(share(Site::Rock) > 0.03, "{}", kinds_of_ground(&sites));
+        // the valley's trees on the watered ground and the desert's shrubs off it, each of them,
+        // and nothing else; the date palm the most of the trees (the shrubs, on the more of the
+        // land, are more)
+        let ours = ["date palm", "sunt", "tamarisk", "safsaf willow", "saltbush and creosote"];
+        for name in ours {
+            assert!(n(name) > 0, "no {name}: {said:?}");
+        }
+        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
+            assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
+        }
+        assert!(ours[..4].iter().all(|&t| n(t) <= n("date palm")), "{said:?}");
+        let c = place.climate();
+        for s in Site::ALL {
+            let kept = cat.living_kept_on(&c, s);
+            let off: &[&str] = if watered.contains(&s) { &["saltbush and creosote"] } else { &ours[..4] };
+            for name in off {
+                assert_eq!(kept[at(name)], 0.0, "{name} on {} ground", s.name());
+            }
+        }
+        // as thickly grown as all of its plants would have it, the share of those left out given
+        // to the rest
+        as_thickly_grown(cat, place, &sites, counts.iter().sum(), &said);
+        // the dates, the only fruit drawn, in sets by the land's coldness, each a half degree
+        // apart: the shore's warmest, the marsh's coldest
+        let palm = at("date palm");
+        let bands: Vec<f32> = blossom.iter().map(|b| b.cold).collect();
+        eprintln!("Cairo: the dates in sets {bands:?}");
+        assert!(blossom.iter().all(|b| b.plant == palm && !b.mesh.is_empty()), "{bands:?}");
+        assert!(bands.windows(2).all(|p| p[1] - p[0] >= BLOSSOM_COLD - 1e-4), "{bands:?}");
+        let (first, last) = (bands[0], *bands.last().unwrap());
+        assert!(last - first >= 1.0, "{bands:?}");
+        // none while the months still warm, to the middle of August; on the warmest land in the
+        // third week of August, not yet on the coldest; on all of it in the middle of September;
+        // gone from the warmest by the middle of October, not yet from the coldest; and from all of
+        // it by the middle of November
+        let blooms = cat.plants[palm].blooms.unwrap();
+        // (the phase of the year on a day of a month: 0 is the 21st of December)
+        let day = |month: usize, d: f32| {
+            let before: f32 = [31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0][..month - 1].iter().sum();
+            ((10.0 + before + d) / 365.0).rem_euclid(1.0)
+        };
+        let out = |m: usize, d: f32, cold: f32| place.bloom(blooms, day(m, d), cold) >= 0.5;
+        for (m, d) in [(6, 15.0), (7, 15.0), (8, 5.0)] {
+            assert!(bands.iter().all(|&b| !out(m, d, b)), "dates on {d} {m}: {bands:?}");
+        }
+        assert!(out(8, 22.0, first) && !out(8, 22.0, last), "{bands:?}");
+        assert!(bands.iter().all(|&b| out(9, 15.0, b)), "{bands:?}");
+        assert!(!out(10, 15.0, first) && out(10, 15.0, last), "{bands:?}");
+        assert!(bands.iter().all(|&b| !out(11, 15.0, b)), "{bands:?}");
+        // the animals: as many as their densities and the land say, give or take what of the land
+        // is less their home; none of another realm's, nor those that want more rain
+        let [summer, winter] = animals(w, cat, &site, &sites, &cold, &thicket);
+        assert!(winter.beasts.is_empty(), "no winter at Cairo, so no winter's set");
+        let km2: f32 = land_km2(&sites).iter().sum();
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
+        let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
+        eprintln!("Cairo: the year round {} on {km2:.0} km²", herd(&summer));
+        let living = ["golden wolf", "egyptian mongoose", "cape hare", "fox"];
+        for name in living {
+            let a = &cat.animals[k(name)];
+            let full = a.density * km2 / a.drawn;
+            let got = summer.counts[k(name)] as f32;
+            assert!(got > 0.25 * full && got < 1.1 * full, "{name}: {got} drawn, {full} at most: {}", herd(&summer));
+        }
+        for (i, a) in cat.animals.iter().enumerate() {
+            if !living.contains(&a.name.as_str()) {
+                assert_eq!(summer.counts[i], 0, "{}: {}", a.name, herd(&summer));
+            }
+        }
+        // all on the land, clear of the trees, none in a tree, no male drawn apart
+        assert!(summer.beasts.iter().all(|b| b.perched.is_none() && !b.male && site(b.at.x, b.at.y).is_some() && thicket.clear(b.at, b.round())));
+        // the mongooses on the watered ground, few off it; the hares most on the desert, more of
+        // them than of the land
+        let on = |name: &str, kinds: &[Site]| {
+            let mine: Vec<Vec2> = summer.beasts.iter().filter(|b| b.kind == k(name)).map(|b| b.at).collect();
+            mine.iter().filter(|p| site(p.x, p.y).is_some_and(|s| kinds.contains(&s))).count() as f32 / mine.len() as f32
+        };
+        assert!(on("egyptian mongoose", &watered) > 0.85, "{} of the mongooses on the watered ground", on("egyptian mongoose", &watered));
+        assert!(on("cape hare", &desert) > 1.0 - land_watered, "{} of the hares on {} of the land, the desert", on("cape hare", &desert), 1.0 - land_watered);
+        // the wolves in their families, some; the mongooses' young behind their mothers
+        let (wolf, mongoose) = (k("golden wolf"), k("egyptian mongoose"));
+        assert!(summer.beasts.iter().any(|b| b.kind == wolf && b.leader.is_some()), "the wolves all alone");
+        assert!(summer.beasts.iter().filter(|b| b.kind == wolf).all(|b| b.size >= 0.85), "no wolf cubs drawn: they keep to the den");
+        assert!(summer.beasts.iter().any(|b| b.kind == mongoose && b.size < 0.85 && b.leader.is_some()), "no young mongooses");
+        for name in ["cape hare", "fox"] {
+            assert!(summer.beasts.iter().filter(|b| b.kind == k(name)).all(|b| b.leader.is_none()), "{name}s not alone");
+        }
+    }
+
+    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale, the Sundarbans and Cairo,
+    /// every one drawn, a mother with her cubs or one alone; the capybaras at Ouro Preto in groups
+    /// by the water, their young among them; neither at another's place (Pittsburgh's otter is
+    /// another animal, and Ballarat has none); none with antlers; and no winter's set where the
+    /// place has no winter. The otters are so few at Örnsköldsvik and at
     /// Coalbrookdale, one to every sixty square kilometres of their land or so, that they are left
     /// out of both (`living::SCARCE`): they are looked at here as they would be were every animal
-    /// kept. The Sundarbans, its land all channels' banks and tidal basins, keeps them.
+    /// kept. The Sundarbans, its land all channels' banks and tidal basins, keeps them; Cairo,
+    /// whose months they would take, has too little water's edge for them to be kept, the Nile's
+    /// banks and its islands' alone.
     #[test]
     fn the_otters_and_the_capybaras_keep_by_the_water() {
         let look = crate::look::Look::standard();
@@ -1239,9 +1419,9 @@ mod tests {
         let g = crate::world::build_ground(&r);
         let cat = Catalogue::standard();
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
-        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z);
         for w in &fair.wilds {
             let place = &cat.places[w.place];
+            let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.floods);
             let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
             let Grown { sites, thicket, .. } = grow(w, cat, &look.palette, &g);
             // as the catalogue has them the otters are too few to set down but in the
@@ -1282,7 +1462,9 @@ mod tests {
             }
             let count = |name: &str| summer.counts[k(name)];
             match place.name.as_str() {
-                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" => {
+                // (Cairo's along the Nile's banks and its islands' edges; the capybara the
+                // Americas' alone)
+                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Cairo" => {
                     assert!(count("otter") >= 4 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
                     // every one drawn, alone or a mother and her cubs, the cubs smaller
                     let otters: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("otter")).collect();

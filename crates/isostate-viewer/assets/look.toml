@@ -781,6 +781,23 @@ wattle_flowers = "#f0c419"
 # the drooping sheoak, grey-green, on a dark fissured stem
 sheoak = "#6c7b5c"
 sheoak_bark = "#4b4038"
+# Cairo's. The date palm: its feather-leaves a stiff grey-green, the oldest,
+# hanging lowest, duller and yellower; its stem grey-brown, rough with the old
+# leaves' bases; and its dates, ripening on orange stalks, red for some kinds
+# (the Zaghloul) and yellow for others (the Samani)
+date_palm = "#71845a"
+date_palm_old = "#8e8a5c"
+date_palm_stem = "#8a7a62"
+date_stalk = "#d88a2e"
+dates_red = "#a8321f"
+dates_yellow = "#d8a62a"
+# the sunt, the Nile acacia: a dense dark green, on a near-black, fissured stem
+sunt = "#425b31"
+sunt_bark = "#2f2823"
+# the tamarisk: fine twigs of a soft grey-green, a little blue, on thin
+# reddish-brown stems
+tamarisk = "#6f8a78"
+tamarisk_bark = "#7a5040"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -879,6 +896,23 @@ echidna_spines = "#d8c58f"
 # the rabbit: grey-brown, white under its tail and its belly
 rabbit = "#8a7a65"
 rabbit_white = "#e9e3d7"
+# Cairo's. The golden wolf: grizzled yellow-grey and buff, a darker saddle over
+# its back, its ears and legs rufous, its throat and belly cream, the tip of
+# its tail black
+golden_wolf = "#a8926b"
+golden_wolf_saddle = "#6f6352"
+golden_wolf_legs = "#b27b47"
+golden_wolf_pale = "#e5dbc5"
+golden_wolf_dark = "#2a241f"
+# the Egyptian mongoose: grizzled grey-brown, its legs, its muzzle and the
+# tuft at its tail's end near black
+mongoose = "#7f7666"
+mongoose_dark = "#352e28"
+# the Cape hare: sandy grey-brown, white under its tail, the top of its tail
+# and the tips of its ears black
+cape_hare = "#a39276"
+cape_hare_white = "#ece6da"
+cape_hare_dark = "#221d19"
 
 [water]
 river = "#5d9fc4"

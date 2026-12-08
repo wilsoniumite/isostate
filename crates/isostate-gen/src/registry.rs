@@ -363,8 +363,10 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// kangaroo, where its males are drawn apart), in winter grazing, and in a step (a hop, for those
 /// that hop); and the young, at the least size the showcase draws them (a moose calf, a roe fawn,
 /// an otter's cub, a young capybara, a white-tailed fawn, a chital fawn, a striped piglet, a young
-/// macaque, a tiger's cub, a kangaroo's joey at foot, a young wombat; a wallaby's joey and a
-/// rabbit's kits are finer than the far view draws, and the showcase draws none).
+/// macaque, a tiger's cub, a kangaroo's joey at foot, a young wombat, a young mongoose behind its
+/// mother; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// showcase draws none, nor the golden wolf's pups, which keep to the den, nor the hare's
+/// leverets, which lie out alone).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
@@ -386,6 +388,7 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("tiger cub", Form::Tiger, 0.75),
         ("kangaroo joey", Form::Kangaroo, 0.75),
         ("young wombat", Form::Wombat, 0.65),
+        ("young mongoose", Form::Mongoose, 0.6),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }

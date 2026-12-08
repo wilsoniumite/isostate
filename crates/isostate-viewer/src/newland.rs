@@ -165,6 +165,9 @@ pub struct NewLand {
     pub middles: std::sync::OnceLock<Vec<(f32, f32)>>,
 }
 
+/// The core's code for a flood plain in `NewLand::wet` (`landwater::WET_PLAIN`).
+pub const WET_PLAIN: u8 = 1;
+
 /// The core's code for marsh in `NewLand::wet` (`landwater::WET_MARSH`).
 pub const WET_MARSH: u8 = 2;
 

@@ -299,6 +299,16 @@ pub struct Flora {
     pub wattle_flowers: Colour,
     pub sheoak: Colour,
     pub sheoak_bark: Colour,
+    pub date_palm: Colour,
+    pub date_palm_old: Colour,
+    pub date_palm_stem: Colour,
+    pub date_stalk: Colour,
+    pub dates_red: Colour,
+    pub dates_yellow: Colour,
+    pub sunt: Colour,
+    pub sunt_bark: Colour,
+    pub tamarisk: Colour,
+    pub tamarisk_bark: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
@@ -361,6 +371,16 @@ pub struct Fauna {
     pub echidna_spines: Colour,
     pub rabbit: Colour,
     pub rabbit_white: Colour,
+    pub golden_wolf: Colour,
+    pub golden_wolf_saddle: Colour,
+    pub golden_wolf_legs: Colour,
+    pub golden_wolf_pale: Colour,
+    pub golden_wolf_dark: Colour,
+    pub mongoose: Colour,
+    pub mongoose_dark: Colour,
+    pub cape_hare: Colour,
+    pub cape_hare_white: Colour,
+    pub cape_hare_dark: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

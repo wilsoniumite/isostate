@@ -1,11 +1,12 @@
 //! A real place's animals walking about the showcase (Lexi, 4 December 2026: "make them move
 //! around a bit"). Each grazes a while with its head down, looks up a while, and now and then walks
 //! off to another spot not far from where it was set down (`ways`), turning toward it as it goes,
-//! its legs in step (fauna.rs `Animal::stride`), or hopping, the kangaroos, the wallabies and the
-//! rabbits (fauna.rs `Form::hops`). The rest of a group keep with its first: when it walks off they
-//! follow to where they stood by it. They walk only where the way is land and clear of the trees
-//! (wilds.rs `Thicket`), and they lean with the ground under them. A koala stays in the fork it
-//! was set in (wilds.rs `Beast::perched`), drowsing with its head bowed and looking up now and then.
+//! its legs in step (fauna.rs `Animal::stride`), or hopping, the kangaroos, the wallabies, the
+//! rabbits and the hares (fauna.rs `Form::hops`). The rest of a group keep with its first: when it
+//! walks off they follow to where they stood by it. They walk only where the way is land and clear
+//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them. A koala stays in
+//! the fork it was set in (wilds.rs `Beast::perched`), drowsing with its head bowed and looking up
+//! now and then.
 //!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
@@ -79,6 +80,12 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Echidna => (4.0, 0.3),
         // a few hops at a time, out from the cover and back
         Form::Rabbit => (4.0, 1.2),
+        // a family trotting the fields' edges and the desert's, far and steadily
+        Form::GoldenWolf => (10.0, 0.8),
+        // along the canals' banks, quick and low, the young in a file behind
+        Form::Mongoose => (7.0, 0.9),
+        // a few long hops from one patch of scrub to the next
+        Form::CapeHare => (6.0, 1.3),
     }
 }
 
@@ -260,10 +267,10 @@ fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
     }
 }
 
-/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, and clear
-/// of the trees.
+/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, of any
+/// kind (whether a river waters it or not is no matter: `sites::site_at`), and clear of the trees.
 fn may_stand(p: Vec2, round: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
-    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y).is_some() && thicket.clear(p, round)
+    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y, false).is_some() && thicket.clear(p, round)
 }
 
 /// Whether an animal may walk straight from one spot to another: clear of the trees all the way,

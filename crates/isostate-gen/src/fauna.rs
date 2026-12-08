@@ -1,7 +1,8 @@
 //! The wild animals (Lexi, 4 December 2026: "Add foxes, moose, and deer"; 7 December: "Add otter
 //! and capybara", and with "Add Pittsburgh next" its white-tailed deer and raccoon; with the
 //! Sundarbans its chital, wild boar, macaque, tiger, fishing cat and water monitor; 8 December,
-//! with Ballarat, its kangaroo, swamp wallaby, koala, wombat, echidna and rabbit), for the
+//! with Ballarat, its kangaroo, swamp wallaby, koala, wombat, echidna and rabbit; and with Cairo its
+//! golden wolf, Egyptian mongoose and Cape hare), for the
 //! showcase's real places: the viewer's catalogue of living things
 //! (`assets/living.toml`) says where each lives and when, and the showcase walks them about.
 //! Each is a handful of blocks, as plain as the
@@ -116,10 +117,22 @@ pub enum Form {
     /// grey-brown, its long ears up, or down to graze with its ears laid back, the white of its
     /// tail showing; hopping, its hind feet pushing off behind it
     Rabbit,
+    /// the African golden wolf (Canis lupaster), the "jackal" of Egypt: a lanky, long-legged dog,
+    /// taller than the fox, grizzled yellow-grey and buff with a darker saddle, its ears and legs
+    /// rufous, its throat and belly cream, its bushy tail hanging and tipped black
+    GoldenWolf,
+    /// the Egyptian mongoose (Herpestes ichneumon): long and low on short dark legs, grizzled
+    /// grey-brown, its small pointed head held up to watch or down to nose the ground, its ears
+    /// small and round, its tail as long as its body, trailing low behind to a black tuft
+    Mongoose,
+    /// the Cape hare (Lepus capensis): longer in the leg and the ear than the rabbit and higher at
+    /// the shoulder, sandy grey-brown, its long ears tipped black, its tail black above and white
+    /// below; hopping as the rabbit does
+    CapeHare,
 }
 
 impl Form {
-    pub const ALL: [Form; 19] = [
+    pub const ALL: [Form; 22] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -139,6 +152,9 @@ impl Form {
         Form::Wombat,
         Form::Echidna,
         Form::Rabbit,
+        Form::GoldenWolf,
+        Form::Mongoose,
+        Form::CapeHare,
     ];
 
     pub fn name(self) -> &'static str {
@@ -162,6 +178,9 @@ impl Form {
             Form::Wombat => "common wombat",
             Form::Echidna => "echidna",
             Form::Rabbit => "rabbit",
+            Form::GoldenWolf => "golden wolf",
+            Form::Mongoose => "egyptian mongoose",
+            Form::CapeHare => "cape hare",
         }
     }
 
@@ -178,9 +197,10 @@ impl Form {
         self.antlered() || matches!(self, Form::WildBoar | Form::Kangaroo)
     }
 
-    /// Whether it hops (`Animal::stride` is a hop's): the kangaroo, the wallaby and the rabbit.
+    /// Whether it hops (`Animal::stride` is a hop's): the kangaroo, the wallaby, the rabbit and the
+    /// hare.
     pub fn hops(self) -> bool {
-        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit)
+        matches!(self, Form::Kangaroo | Form::SwampWallaby | Form::Rabbit | Form::CapeHare)
     }
 
     /// Whether it sits up in a tree's fork and never walks (the showcase sets it in one of the
@@ -224,6 +244,9 @@ impl Form {
                 Form::Wombat => 0.0136,
                 Form::Echidna => 0.0058,
                 Form::Rabbit => 0.0064,
+                Form::GoldenWolf => 0.024,
+                Form::Mongoose => 0.02,
+                Form::CapeHare => 0.0076,
             }
     }
 }
@@ -904,6 +927,100 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.ear(root, facing, toward, [0.0011, 0.001, 0.0016], shade(coat, 1.15), shade(coat, 0.95));
             }
         }
+        Form::GoldenWolf => {
+            let coat = var(*f.golden_wolf);
+            let (saddle, rufous, pale, dark) = (*f.golden_wolf_saddle, *f.golden_wolf_legs, *f.golden_wolf_pale, *f.golden_wolf_dark);
+            // long in the leg, a little higher at the shoulders than the hips
+            b.legs([0.004, -0.0042], 0.0012, 0.0064, -0.001, 0.0013, 0.0019 * step, shade(rufous, 0.95));
+            let trunk = Trunk { from: v(-0.0056, 0.0074, 0.0), to: v(0.0048, 0.0077, 0.0), a: [0.0032, 0.0034], b: [0.0034, 0.0038] };
+            b.trunk(&trunk, coat);
+            // the darker saddle over its back and down the top of its sides, the cream under its
+            // belly and at its throat
+            b.mark(trunk.back(patch([0.12, 0.86], [-1.0, 1.0])), saddle);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.16, 0.82], [0.35, 1.0])), saddle);
+            }
+            b.lump(v(-0.0042, 0.0059, 0.0), v(0.0036, 0.006, 0.0), 0.0028, 0.0012, pale);
+            b.lump(v(0.0042, 0.0068, 0.0), v(0.0058, 0.008, 0.0), 0.0026, 0.0022, pale);
+            // the head, watching or nosing the ground, on its neck, and its long muzzle, blunter
+            // than the fox's
+            let head = Head::between([v(0.0068, 0.0102, 0.0), v(0.0084, 0.0055, 0.0)], [-0.3, -1.15], 0.0062, h);
+            b.limb(v(0.004, 0.008, 0.0), head.at(0.3, 0.0, 0.0), 0.0024, 0.0026, coat);
+            b.taper(head.at(-0.08, 0.0, 0.0), head.at(0.55, -0.0003, 0.0), [0.0032, 0.0028], [0.0026, 0.0022], coat);
+            b.taper(head.at(0.45, -0.0006, 0.0), head.at(1.0, -0.0009, 0.0), [0.0019, 0.0018], [0.0014, 0.0013], shade(coat, 1.04));
+            // the ears, upright and pointed, pale inside and rufous behind
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.15, 0.0008, 0.0009 * side);
+                let toward = (Vec3::Y * 0.85 + head.up * 0.2 + out * 0.3).normalize();
+                b.ear(root, (head.dir + out * 0.25).normalize(), toward, [0.0017, 0.0011, 0.003], pale, rufous);
+            }
+            // the bushy tail, hanging, its tip black
+            let (root, tip) = (v(-0.0048, 0.0076, 0.0), v(-0.0096, 0.0036, 0.0));
+            let along = (tip - root).normalize();
+            b.taper(root, tip, [0.0024, 0.0024], [0.0027, 0.0027], coat);
+            b.taper(tip, tip + along * 0.0019, [0.0027, 0.0027], [0.0014, 0.0014], dark);
+        }
+        Form::Mongoose => {
+            // (as fine as the far view draws its young behind their mother, at 0.6)
+            let coat = var(*f.mongoose);
+            let dark = *f.mongoose_dark;
+            b.legs([0.0026, -0.0032], 0.0009, 0.0026, -0.001, 0.0015, 0.0012 * step, dark);
+            // the long low body, a little higher at the hips, coarse and grizzled
+            b.taper(v(-0.0046, 0.0032, 0.0), v(0.0034, 0.003, 0.0), [0.0026, 0.0028], [0.0024, 0.0026], coat);
+            // the small pointed head, held up to watch on its neck or down to nose the ground, its
+            // muzzle dark (its ears, small, round and close to its head, are finer than the far
+            // view draws)
+            let head = Head::between([v(0.0048, 0.0052, 0.0), v(0.0052, 0.0026, 0.0)], [-0.2, -1.0], 0.0034, h);
+            b.limb(v(0.0026, 0.0034, 0.0), head.at(0.3, 0.0, 0.0), 0.0019, 0.0021, coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(0.5, -0.0002, 0.0), [0.0024, 0.0023], [0.0021, 0.002], coat);
+            b.spike(head.at(0.45, -0.0003, 0.0), head.at(1.0, -0.0005, 0.0), [0.0017, 0.0016], shade(dark, 1.3));
+            // the tail, as long as its body, trailing low behind, and its black tuft, which closes
+            // its end
+            let (root, tip) = (v(-0.0042, 0.0034, 0.0), v(-0.0102, 0.0016, 0.0));
+            let along = (tip - root).normalize();
+            b.limb(root, tip, 0.0018, 0.0018, coat);
+            b.spike(tip - along * 0.0001, tip + along * 0.0019, [0.002, 0.002], dark);
+        }
+        Form::CapeHare => {
+            let coat = var(*f.cape_hare);
+            let (white, dark) = (*f.cape_hare_white, *f.cape_hare_dark);
+            // crouched higher than the rabbit, or in a hop: off the ground in the air, its long
+            // hind feet pushing off behind it and landing under it, its fore feet reaching ahead
+            let hop = step != 0.0;
+            let up = Vec3::Y * if hop && step.abs() < 0.9 { 0.0014 } else { 0.0 };
+            let t = (step + 1.0) * 0.5;
+            let (heel, toe, fore) = if hop {
+                (v(-0.0032, 0.0013, 0.0).lerp(v(-0.0021, 0.0005, 0.0), t), v(-0.0054, -0.0003, 0.0).lerp(v(0.0014, -0.0002, 0.0), t), v(0.003, 0.001, 0.0).lerp(v(0.0024, -0.0003, 0.0), t))
+            } else {
+                (v(-0.0024, 0.0005, 0.0), v(0.0008, 0.0001, 0.0), v(0.0019, -0.0003, 0.0))
+            };
+            for side in [1.0, -1.0] {
+                let z = Vec3::Z * 0.0011 * side;
+                b.spike(heel + up + z, toe + up + z, [0.0012, 0.0012], shade(coat, 0.9));
+                b.limb(v(-0.0013, 0.0021, 0.0) + up + z * 0.9, heel + up + z, 0.0013, 0.0013, coat);
+                b.limb(v(0.0012, 0.0021, 0.0) + up + z * 0.7, fore + up + z * 0.7, 0.0012, 0.0012, shade(coat, 0.95));
+            }
+            // the body, higher at the shoulders than the rabbit's, and its tail, white below and
+            // black above
+            b.taper(v(-0.0031, 0.0019, 0.0) + up, v(0.0015, 0.0023, 0.0) + up, [0.0029, 0.0028], [0.0022, 0.0022], coat);
+            let tail = Trunk { from: v(-0.0041, 0.0021, 0.0) + up, to: v(-0.0026, 0.0026, 0.0) + up, a: [0.0014, 0.0013], b: [0.0014, 0.0013] };
+            b.trunk(&tail, white);
+            b.mark(tail.back(patch([0.0, 1.0], [-1.0, 1.0])), dark);
+            // the head, watching or down to the grass, and the long ears up, or laid back along it
+            // as it grazes, their tips black
+            let head = Head::between([v(0.0016, 0.0035, 0.0) + up, v(0.0021, 0.0018, 0.0) + up], [-0.4, -1.2], 0.0023, h);
+            b.taper(head.at(-0.35, 0.0, 0.0), head.at(1.0, -0.0002, 0.0), [0.0017, 0.0017], [0.0013, 0.0013], shade(coat, 1.04));
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.15, 0.0006, 0.0006 * side);
+                let toward = (Vec3::Y * (0.9 - 0.65 * h) - Vec3::X * (0.15 + 0.8 * h) + out * 0.2).normalize();
+                let facing = (Vec3::X * (0.9 - 0.6 * h) + Vec3::Y * (0.15 + 0.8 * h) + out * 0.3).normalize();
+                // (its black tip, finer than the far view draws as a part of its own, is the ear
+                // shading to black toward its point)
+                b.ear_tipped(root, facing, toward, [0.0012, 0.0009, 0.0027], shade(coat, 1.15), shade(coat, 0.95), dark);
+            }
+        }
     }
 }
 
@@ -1138,7 +1255,19 @@ impl Body<'_> {
     /// foot `wide` across and `deep` front to back, reaching `long` along `toward`. Its front, the
     /// inside of the ear (`inner`), faces `facing`; its back (`back`) is two faces meeting in a
     /// ridge. Its foot is in the head.
-    fn ear(&mut self, root: Vec3, facing: Vec3, toward: Vec3, [wide, deep, long]: [f32; 3], inner: Rgba, back: Rgba) {
+    fn ear(&mut self, root: Vec3, facing: Vec3, toward: Vec3, dims: [f32; 3], inner: Rgba, back: Rgba) {
+        self.ear_with(root, facing, toward, dims, inner, back, None);
+    }
+
+    /// An ear (`ear`) that shades from its foot to another colour at its point: a hare's, black
+    /// at the tip.
+    #[allow(clippy::too_many_arguments)]
+    fn ear_tipped(&mut self, root: Vec3, facing: Vec3, toward: Vec3, dims: [f32; 3], inner: Rgba, back: Rgba, tip: Rgba) {
+        self.ear_with(root, facing, toward, dims, inner, back, Some(tip));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ear_with(&mut self, root: Vec3, facing: Vec3, toward: Vec3, [wide, deep, long]: [f32; 3], inner: Rgba, back: Rgba, tip_col: Option<Rgba>) {
         let across = toward.cross(facing).normalize_or_zero();
         let (l, r) = (root + across * (wide * 0.5), root - across * (wide * 0.5));
         let behind = root - facing * deep;
@@ -1146,7 +1275,9 @@ impl Body<'_> {
         let inside = (l + r + behind + tip) * 0.25;
         for (p, col) in [([l, r, tip], inner), ([r, behind, tip], back), ([behind, l, tip], shade(back, 0.92))] {
             let toward = (p[0] + p[1] + p[2]) / 3.0 - inside;
-            self.tri_toward(p, toward, col);
+            // (the point is each face's third corner)
+            let p = p.map(|v| self.put(v));
+            self.m.tri_toward(p, [col, col, tip_col.unwrap_or(col)], self.q * toward);
         }
     }
 
@@ -1218,6 +1349,9 @@ mod tests {
                 Form::Wombat => (0.008..0.012, 0.018..0.024),
                 Form::Echidna => (0.0035..0.0055, 0.0075..0.0105),
                 Form::Rabbit => (0.0055..0.0085, 0.008..0.011),
+                Form::GoldenWolf => (0.017..0.025, 0.033..0.042),
+                Form::Mongoose => (0.008..0.012, 0.026..0.034),
+                Form::CapeHare => (0.0075..0.011, 0.0095..0.0135),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -1246,9 +1380,9 @@ mod tests {
         assert!(height(Form::Tiger) > 1.15 * height(Form::WildBoar) && height(Form::WildBoar) > 1.5 * height(Form::Macaque));
         assert!(height(Form::Fox) > 1.1 * height(Form::Macaque));
         // the fishing cat as tall as a fox at the shoulder; the water monitor, its head up, lower
-        // than all but Ballarat's three low ones, and longer than the fox and the fishing cat by
-        // half
-        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit);
+        // than all but Ballarat's three low ones and Cairo's mongoose and hare, and longer than the
+        // fox and the fishing cat by half
+        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare);
         assert!(height(Form::FishingCat) > 1.3 * height(Form::WaterMonitor) && Form::ALL.into_iter().all(|f| f == Form::WaterMonitor || low(f) || height(f) > height(Form::WaterMonitor)));
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
@@ -1264,12 +1398,18 @@ mod tests {
         };
         assert!(Form::ALL.into_iter().filter(|&f| f != Form::Moose && f != Form::Tiger).all(|f| length(Form::Tiger) > 1.2 * length(f)));
         assert!(length(Form::WaterMonitor) > 1.3 * length(Form::Fox) && length(Form::WaterMonitor) > 1.5 * length(Form::FishingCat));
+        // Cairo's: the golden wolf taller than the fox by a good deal, and longer; the mongoose as
+        // long as the otter and lower than the fox by a third; the hare, its ears up, taller than
+        // the rabbit by a third, and longer
+        assert!(height(Form::GoldenWolf) > 1.2 * height(Form::Fox) && length(Form::GoldenWolf) > 1.05 * length(Form::Fox));
+        assert!(height(Form::Mongoose) < 0.7 * height(Form::Fox) && (length(Form::Mongoose) / length(Form::Otter) - 1.0).abs() < 0.15);
+        assert!(height(Form::CapeHare) > 1.3 * height(Form::Rabbit) && length(Form::CapeHare) > 1.1 * length(Form::Rabbit));
         // only the deer carry antlers; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size
         assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital]);
         assert_eq!(Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(), [Form::WildBoar, Form::Kangaroo]);
-        // the macropods and the rabbit hop; the koala alone sits in the trees
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit]);
+        // the macropods, the rabbit and the hare hop; the koala alone sits in the trees
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.hops()).collect::<Vec<_>>(), [Form::Kangaroo, Form::SwampWallaby, Form::Rabbit, Form::CapeHare]);
         assert_eq!(Form::ALL.into_iter().filter(|f| f.perches()).collect::<Vec<_>>(), [Form::Koala]);
         let boar = |male| built(Animal { male, ..Animal::standing(Form::WildBoar) }).pos.len();
         assert!(boar(true) > boar(false));

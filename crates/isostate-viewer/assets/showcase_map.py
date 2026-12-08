@@ -64,6 +64,19 @@ island is set below, in nodes (x across, y down), with what it is for:
                              to the river; Canadian Creek coming in from the Canadian Forest;
                              Winter Swamp out on the plain; and the two cones, Mount Warrenheip to
                              the east and Mount Buninyong to the south-south-east
+  Cairo                      CAIRO, an island of its own south of the Sundarbans' and Ballarat's:
+                             the Nile's valley at the head of the Delta in miniature, the river
+                             through the island from the sea in the south to the sea in the north,
+                             parting round Warraq, Gezira and Roda, so that the island is both its
+                             banks (the seas stand for the river above and below, its pool held
+                             level by the Delta Barrage); its floodplain (v), low and level, wide
+                             on the west bank to the foot of the desert's terraces, the Giza
+                             plateau and Saqqara's (c), and narrow on the east under the Mokattam
+                             and the Tura hills (p), the eastern desert's plateau running on
+                             behind them and Wadi Degla cut through it; the gravel terraces of
+                             Abbassia and Heliopolis to the north-east and Gebel Ahmar on them;
+                             the Abu Rawash hills to the north-west and the higher desert west of
+                             Giza (h); and a backwater's marsh on the west bank below Warraq
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -78,7 +91,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 452
+W, H = 212, 548
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -226,6 +239,39 @@ WINTER_SWAMP = dict(cx=154, cy=399, rx=1.6, ry=1.3)
 WARRENHEIP = dict(cx=183, cy=407, rx=4, ry=4)
 BUNINYONG = dict(cx=175, cy=425, rx=4.5, ry=4)
 BL_MARK = (166, 404)
+# Cairo (Lexi, 7 December 2026: "and Cairo from the second one"): the island's body (middle,
+# half-widths, how ragged its coast), the desert's terraces wherever nothing else is drawn on it
+# (the gravel of Abbassia and Heliopolis, the Giza plateau and Saqqara's), the city on the east
+# bank about Gezira and Roda and the Delta Barrage beyond the north coast; the Nile, a line of
+# points from the sea in the north up the island to the sea in the south, a node wide, so that it
+# runs through the island and the island is both its banks (the place's land is reached across it,
+# wilds.rs `plan`; beyond the island it goes on south, really, from the Sudan's and Ethiopia's
+# hills); its islands, each with the river a node wide either side of it (middle, half-widths:
+# Warraq, Gezira and Roda, from the north); the floodplain's edges, a line of points each from
+# north to south: the west bank's, wide, to the foot of the Abu Rawash hills, the Giza plateau and
+# Saqqara's, and the east bank's, narrow, under the terraces, the Mokattam and the Tura hills; the
+# plateaus (middle, half-widths): the Mokattam over the old city, the Tura hills south of it to
+# Helwan, and the eastern desert's plateau running on behind them to the east coast; Wadi Degla cut
+# through them from its mouth at Maadi (lines of points: its lower reach down to the terraces'
+# height, its upper reach the higher desert's); the higher desert west of Giza and Saqqara, and the
+# Abu Rawash hills to the north-west (middle, half-widths); Gebel Ahmar, the red hill, on the
+# terraces at the Mokattam's north end; the backwater's marsh on the west bank below Warraq; and
+# where its mark stands, on the east bank by the old city
+CAIRO = dict(cx=104, cy=495, rx=32, ry=36, ragged=0.05)
+NILE = [(101, 448), (101, 462), (102, 472), (103, 482), (103, 492), (104, 500), (106, 508), (108, 516), (109, 523), (111, 533), (112, 540)]
+NILE_ISLANDS = [dict(cx=101.5, cy=473, rx=1.5, ry=4), dict(cx=103.5, cy=484, rx=1.0, ry=3.5), dict(cx=103, cy=495, rx=0.6, ry=3)]
+VALLEY_WEST = [(78, 448), (78, 466), (80, 476), (83, 486), (86, 496), (90, 506), (94, 516), (97, 526), (99, 540)]
+VALLEY_EAST = [(113, 448), (113, 468), (112, 476), (110, 486), (109, 496), (111, 506), (113, 516), (114, 526), (115, 540)]
+MOKATTAM = dict(cx=118, cy=495, rx=8, ry=11.5)
+TURA = dict(cx=122, cy=520, rx=9, ry=15)
+EASTERN_PLATEAU = dict(cx=130, cy=505, rx=11, ry=24)
+WADI_DEGLA = [(111, 506), (117, 506), (124, 505)]
+WADI_DEGLA_UP = [(124, 505), (131, 503), (139, 502)]
+WESTERN_DESERT = dict(cx=73, cy=508, rx=6, ry=20)
+ABU_RAWASH = dict(cx=74, cy=472, rx=7, ry=11)
+GEBEL_AHMAR = dict(cx=117, cy=480, rx=2.5, ry=2)
+CAIRO_MARSH = dict(cx=97, cy=469, rx=2.5, ry=1.6)
+CA_MARK = (107, 489)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -255,6 +301,7 @@ NAMES = [
     ("V", "Pittsburgh"),
     ("W", "Sundarbans"),
     ("Z", "Ballarat"),
+    ("O", "Cairo"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -278,14 +325,16 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   o sea              x lowland           w wood
 #   b low flat shore   c cliff             h hills
 #   d delta: low land a metre or two over the tides
+#   v a river's floodplain, low and level, a few metres over the river
 #   m mountains        ~ lake              r river (to the sea or a lake)
+#   p a plateau of rock, high over the land round it, its scarp steep
 #   f marsh            T a town's ground   D the fair's ground (everything
 #                                            is set out on it)
 #   g the land of biomes: level ground, set out in a district for each of
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's and Z's are, gives the island it stands on that
+# (living.toml), as K's, L's, P's, V's, W's, Z's and O's are, gives the island it stands on that
 # place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -649,6 +698,58 @@ def make():
     lake(WENDOUREE, "wf")
     for river in (YARROWEE, GNARR_CREEK, CANADIAN_CREEK):
         line(river, "r", 0, on="hwfm")
+    # Cairo, the Nile's valley in miniature: the desert's terraces and plateaus either side of the
+    # floodplain, and the river down it, parting round its islands
+    ca = CAIRO
+    # (square-shouldered, so that its north and south coasts cross the valley and the deserts
+    # either side of it whole)
+    for y in range(H):
+        for x in range(W):
+            dx, dy = abs(x - ca["cx"]) / ca["rx"], abs(y - ca["cy"]) / ca["ry"]
+            if (dx ** 4 + dy ** 4) ** 0.25 < 1.0 + ca["ragged"] * noise(x, y, 2.4) and g[y][x] == "o":
+                g[y][x] = "c"
+
+    def edge(points, y):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            if y0 <= y <= y1:
+                return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+        return None
+
+    blob(ABU_RAWASH, "h", "c", 1.7)
+    blob(WESTERN_DESERT, "h", "c", 3.3)
+    blob(MOKATTAM, "p", "c", 3.1, 0.1)
+    blob(TURA, "p", "c", 7.4, 0.1)
+    blob(EASTERN_PLATEAU, "p", "c", 6.2)
+    blob(GEBEL_AHMAR, "h", "c", 9.9, 0.1)
+    # the floodplain, between its edges, a little ragged
+    for y in range(H):
+        west, east = edge(VALLEY_WEST, y), edge(VALLEY_EAST, y)
+        if west is None:
+            continue
+        for x in range(W):
+            if g[y][x] in "chp" and west + 0.8 * noise(x, y, 4.6) < x < east + 0.8 * noise(x, y, 8.1):
+                g[y][x] = "v"
+    # Wadi Degla, a node wide, from its mouth on the floodplain up through the plateau to the
+    # island's east coast: its floor the terraces' height by its mouth, rising as the hills do
+    # further up
+    line(WADI_DEGLA, "c", 0, on="ph")
+    line(WADI_DEGLA_UP, "h", 0, on="p")
+    # the river, a node wide, and a node either side of each of its islands, the two arms meeting
+    # the river again a node beyond each of the island's ends (the row there water from one arm to
+    # the other), so that neither is a pond of its own
+    line(NILE, "o", 0, on="vcph")
+    for isle in NILE_ISLANDS:
+        land = [(x, y) for y in range(H) for x in range(W) if math.hypot((x - isle["cx"]) / isle["rx"], (y - isle["cy"]) / isle["ry"]) < 1.0]
+        arms = {(x + dx, y) for x, y in land for dx in (-1, 1) if (x + dx, y) not in land}
+        ends = [y for _, y in land]
+        for tip, beyond in ((min(ends), min(ends) - 1), (max(ends), max(ends) + 1)):
+            across = [x for x, y in arms if y == tip]
+            arms |= {(x, beyond) for x in range(min(across), max(across) + 1)}
+        for x, y in arms:
+            put(x, y, "o")
+        for x, y in land:
+            put(x, y, "v")
+    blob(CAIRO_MARSH, "f", "v", 5.6, 0.1)
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -656,6 +757,7 @@ def make():
              PT_MARK, SB_MARK, (WREKIN["cx"], WREKIN["cy"]), (SEVERN[5][0], SEVERN[5][1] + 3), (ITACOLOMI["cx"], ITACOLOMI["cy"]), (SERRA[2][0], SERRA[2][1]),
              POINT_MARK, MT_WASHINGTON_MARK, SAGAR_MARK]
     marks.insert(marks.index(SB_MARK) + 1, BL_MARK)
+    marks.insert(marks.index(BL_MARK) + 1, CA_MARK)
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)

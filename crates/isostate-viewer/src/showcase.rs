@@ -37,8 +37,9 @@
 //!   climate of a real place (biomes.rs, and the catalogue of living things,
 //!   `living.rs`);
 //! - a real place's own land: an island whose mark names a place of that
-//!   catalogue (the map's Örnsköldsvik), which grows the place's plants, each
-//!   on its kind of ground by the lie of the land (wilds.rs, and `sites.rs`);
+//!   catalogue (the map's Örnsköldsvik, Cairo and the rest), which grows the
+//!   place's plants, each on its kind of ground by the lie of the land (wilds.rs,
+//!   and `sites.rs`), and keeps its animals;
 //! - drawing it all, the labels and the card: stage.rs.
 //!
 //! A new thing to show (city parks, say) is a sheet in `isostate-gen`'s
@@ -75,9 +76,11 @@ pub const LEGEND: &[(char, &str)] = &[
     ('w', "lowland wood"),
     ('b', "a low, flat shore: beach and dunes"),
     ('d', "a delta's land, low and level, a metre or two over the tides that come up its channels"),
+    ('v', "a river's floodplain, low and level, a few metres over the river"),
     ('c', "high ground at the sea's edge: a cliff"),
     ('h', "hills"),
     ('m', "mountains"),
+    ('p', "a plateau of rock standing high over the land round it, its scarp steep"),
     ('~', "a lake"),
     ('r', "a river, from its far end to the sea or a lake; a branch off it, a stream that joins it"),
     ('f', "marsh: a fen inland, a saltmarsh by the sea"),
@@ -230,6 +233,13 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             // (a delta's floor: the Sundarbans' stands 0.9 to 2.1 m over the sea, and its basins,
             // the marsh in the middle of each island, lower)
             'd' => 1.0 + rough(k),
+            // (a river's floodplain: the Nile's at Cairo stands some 23 m over the sea, 4 to 6 m
+            // over the river's pool)
+            'v' => LEVEL + rough(k),
+            // (a plateau: the Mokattam rises to 205 m over the sea, its scarp some 180 m over
+            // the floodplain, drawn a little lower; not eased into the land round it, as hills
+            // are, so that its scarp stays steep)
+            'p' => 120.0 + 50.0 * rough(k),
             // (set again once the rivers are laid: a little over the tide, or the river nearest)
             'f' => 0.3,
             'c' => 28.0 + 10.0 * rough(k),
@@ -426,8 +436,17 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         height[k] = if by_sea { 0.3 } else if river < f32::MAX { river + 0.25 } else { LEVEL - 0.5 };
     }
     let (w, h) = (m.w(), m.h());
-    // the swatch of marsh: its nodes wet, to its square's edges
-    let mut wet: Vec<u8> = m.at.iter().map(|&c| if c == 'f' { crate::newland::WET_MARSH } else { 0 }).collect();
+    // the swatch of marsh: its nodes wet, to its square's edges; and a river's floodplain its
+    // flood plain
+    let mut wet: Vec<u8> = m
+        .at
+        .iter()
+        .map(|&c| match c {
+            'f' => crate::newland::WET_MARSH,
+            'v' => crate::newland::WET_PLAIN,
+            _ => 0,
+        })
+        .collect();
     // a river through a fen runs through marsh, not through a strip of dry ground of its own
     for k in 0..fw * fh {
         let (i, j) = (k % fw, k / fw);

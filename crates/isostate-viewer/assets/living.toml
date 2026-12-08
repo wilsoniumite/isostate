@@ -80,14 +80,28 @@
 # mangrove grows nowhere the tides do not come (living.rs `Habit::Mangrove`,
 # `Catalogue::living_on`).
 #
+# A place may say `floods = true`: a river waters its floodplain the year
+# round, whatever the rain, in a land too dry to grow anything else (Cairo's
+# Nile, which brings the water of Ethiopia's and East Africa's rains to a land
+# of 25 mm a year). Its floodplain is all moist ground, wet ground and shores,
+# green the year round, and the land off it is the desert's, rock, dry and
+# fresh ground (sites.rs); a plant of a dry land, which asks for a climate
+# drier than a forest's (its `wetness` at most under 1), keeps off the watered
+# ground, as the desert's shrubs keep to the desert a step from the Nile's
+# fields. So the trees of a river's floodplain in a dry land ask for no rain:
+# their ground holds them to it. As the river has watered it since the canals
+# and the High Dam held its water up the year round: the old flood, which rose
+# from June and covered the basins from August to October, is not drawn. A
+# place has the tides or the floods, not both.
+#
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
 # ash, willow, yew, holly, hawthorn, hazel; ipe, cecropia, candeia, cerrado
 # tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore; sundari,
 # keora, baen, gewa, golpata, hental, goran; smooth gum, stringybark,
-# peppermint, swamp gum, blackwood, wattle, sheoak). `size` is the least and
-# the most, 1 being the woods' trees.
+# peppermint, swamp gum, blackwood, wattle, sheoak; date palm, sunt,
+# tamarisk). `size` is the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -183,10 +197,33 @@
 # keep them in south-eastern Australia's cool, wet hills: none in the dry
 # inland or the tropics.
 #
+# Cairo's (Lexi, 7 December 2026: "and Cairo from the second one") are set so
+# that its land comes out as the Nile's valley at the head of the Delta is
+# beside its fields: the date palm the most of its trees, in lines along the
+# fields' edges and the canals and in groves; the sunt, the Nile acacia, along
+# the canals and the drains (Egypt's drug authority: "only occasionally seen by
+# canals near the Nile" today, more before); the Nile tamarisk's thickets by
+# the river and in the drains; and the safsaf willow on the banks, "sometimes
+# even partially submerged" (drawn as the willow). Few trees on the watered
+# ground at all, a sixth or so of it, the rest fields; none off it, where the
+# desert's shrubs are few on the gravel and the plateaus' tops (the saltbush
+# stands for Wadi Degla's Atriplex, Zygophyllum and Zilla). Most trees in the
+# valley today are planted (the casuarina and the eucalypt windbreaks, the
+# street figs and mahoganies, the orchards) and are left out; so is the
+# sycamore fig, a few old trees that no longer seed, their fig wasp gone from
+# Egypt, and Christ's thorn and the desert's acacia, too few by the city; the
+# doum palm is Upper Egypt's, and the papyrus gone from the river since the
+# nineteenth century. Their limits keep them in the dry, hot lands from the
+# Sahara to the Indus: none where the year is wet (`dry_months`) or the winter
+# cold.
+#
 # A plant drawn with its flowers over its crown (the wattle) says when it is in
 # flower, `blooms`: as the months warm through those temperatures (°C), as a
 # flower of the ground does (below), and later on land colder than the place's
-# months (living.rs `Place::bloom`).
+# months (living.rs `Place::bloom`). One drawn with its fruit (the date palm's
+# dates) says when it is in fruit, the higher first: as the months cool through
+# those temperatures, from the summer's warmest, and later on colder land,
+# which the summer's warmth takes the longer to ripen.
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -566,19 +603,27 @@ warmest = [16, 27]
 wetness = [0.5, 99]
 dry_months = [2, 7]
 
+# (the Americas' alone: none in the Sahara's or Arabia's deserts, Cairo's
+# among them, where the prickly pear is planted for hedges and its fruit)
 [[plant]]
 name = "cactus"
 form = "cactus"
 cover = 0.05
 size = [0.8, 1.2]
+realms = ["nearctic", "neotropic"]
 coldest = [5, 99]
 warmest = [20, 99]
 wetness = [0, 0.2]
 
+# The desert's shrubs: far apart on its gravel, sand and terraces, and a third
+# as thick on its scarps and cliffs, whose bare rock holds the little rain the
+# least (a guess). At Cairo they stand for the Sahara's own: the saltbush there
+# (Atriplex), the bean-caper (Zygophyllum) and the spiny Zilla.
 [[plant]]
 name = "saltbush and creosote"
 form = "dry shrub"
 cover = 0.15
+sites = { rock = 0.05 }
 size = [0.8, 1.3]
 coldest = [-20, 99]
 warmest = [15, 99]
@@ -920,15 +965,85 @@ warmest = [13, 24]
 wetness = [0.35, 99]
 dry_months = [0, 6]
 
+# Cairo's (Lexi, 7 December 2026: "and Cairo from the second one"): the trees of
+# the Nile's floodplain, where the river and not the rain waters the ground
+# (a place's `floods`, above). None asks for rain: each wants a long, hot
+# summer, a mild winter and a dry year, and only the watered ground holds it.
+#
+# The date palm (Phoenix dactylifera), the valley's commonest tree: in lines
+# along the fields' edges and the canals, in groves by the villages (the palm
+# woods of Mit Rahina and Badrashin south of Giza), and seeding itself in the
+# drains; 15 to 25 m, its trunk roughened by the old leaves' bases and often
+# leaning, an open crown of grey-green feather leaves. Its dates hang under the
+# crown from the summer's end, red or yellow as they ripen (the Zaghloul red,
+# the Samani yellow), picked fresh from August to October. From the Sahara to
+# the Indus: it needs a warmest month over 25 °C to grow and a hot, dry summer
+# to ripen its fruit, and no rain where its roots reach water.
+[[plant]]
+name = "date palm"
+form = "date palm"
+cover = 0
+sites = { moist = 0.1, wet = 0.02, shore = 0.08 }
+size = [0.85, 1.15]
+realms = ["palearctic", "afrotropic", "indomalaya"]
+coldest = [10, 99]
+warmest = [25, 99]
+dry_months = [8, 12]
+blooms = [31, 24]
+
+# The sunt, the Nile acacia (Vachellia nilotica), along the canals and the
+# drains, a dense dark crown on a near-black, fissured trunk, gold with its
+# flowers' balls; grown once along every canal of the valley, now "only
+# occasionally seen by canals near the Nile". From the Sahel to India.
+[[plant]]
+name = "sunt"
+form = "sunt"
+cover = 0
+sites = { moist = 0.04, shore = 0.06 }
+size = [0.8, 1.1]
+realms = ["palearctic", "afrotropic", "indomalaya"]
+coldest = [10, 99]
+warmest = [25, 99]
+dry_months = [5, 12]
+
+# The Nile tamarisk (Tamarix nilotica), a feathery grey-green shrub of a tree
+# "beside the river and the irrigation channels", in thickets on the banks, the
+# islands' low ends and the salty drains, a few on the fields' edges.
+[[plant]]
+name = "tamarisk"
+form = "tamarisk"
+cover = 0
+sites = { moist = 0.02, wet = 0.06, shore = 0.1 }
+size = [0.8, 1.2]
+realms = ["palearctic", "afrotropic"]
+coldest = [7, 99]
+warmest = [25, 99]
+dry_months = [6, 12]
+
+# The safsaf willow (Salix mucronata), on the banks and the islands' edges,
+# "sometimes even partially submerged": a twiggy, drooping crown of narrow
+# light-green leaves, drawn as the willow. From Egypt and Arabia south to the
+# Cape.
+[[plant]]
+name = "safsaf willow"
+form = "willow"
+cover = 0
+sites = { wet = 0.08, shore = 0.06 }
+size = [0.7, 0.95]
+realms = ["palearctic", "afrotropic"]
+coldest = [5, 99]
+warmest = [24, 99]
+dry_months = [6, 12]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
-# (living.rs's test). The months are rounded normals: Singapore, Cairo,
-# London, Rome and Yakutsk as the globe's tests have them
-# (isostate-globe/tests/climate.rs); the others approximate, from published
-# normals (Bamako, Kashgar from WorldClim 2.1 1970-2000, Astrakhan,
-# Utqiagvik and Summit Camp from 1991-2020 where found, the rest rounded),
-# good to a degree or so and a few millimetres.
+# (living.rs's test). The months are rounded normals: Singapore, London, Rome
+# and Yakutsk as the globe's tests have them (isostate-globe/tests/climate.rs);
+# the others approximate, from published normals (Bamako, Kashgar from
+# WorldClim 2.1 1970-2000, Astrakhan, Utqiagvik and Summit Camp from 1991-2020
+# where found, the rest rounded), good to a degree or so and a few
+# millimetres. Cairo's are its own station's, as a real place's are (below).
 #
 # Örnsköldsvik stands for no biome of the land of biomes (the boreal forest's
 # is Yakutsk's): it is the first real place the showcase shows as itself, on
@@ -987,6 +1102,23 @@ dry_months = [0, 6]
 # in late winter and spring; no month under 2 °C, so no winter for its
 # animals, though frost comes on some 45 mornings a year. It stands on the
 # hills' sandstone: the plain's basalt has no rock of its own here yet.
+#
+# Cairo (Lexi, 7 December 2026: "and Cairo from the second one") is both: the
+# land of biomes' hot desert, as it was, and a real place on an island of its
+# own, the Nile's valley at the head of the Delta between the desert's
+# plateaus, the Mokattam's limestone to the east and the Giza plateau's to the
+# west. Its months are the WMO's normals for 1991-2020 at Cairo International
+# Airport (station 62366, 74 m, 30.13 N, on the desert's terrace at
+# Heliopolis, some 16 km east of the river), as NOAA keeps them and
+# Wikipedia's climate box gives them, the mean of each month's mean highest
+# and lowest (Infoclimat's own normals for the station agreeing within a few
+# tenths); before, the land of biomes had the globe's test's rounder and
+# older months, a degree or so cooler in the summer. 25 mm of rain in the
+# year, most of it from November to March, and on 11 days: by the globe's rule
+# the hot desert (BWh). What grows on it is the river's: the Nile, held up by
+# the Delta Barrage downstream at 16 to 17.5 m over the sea, waters its
+# floodplain the year round (`floods`), some 4 to 6 m over the river, and the
+# desert begins where the river's water ends.
 
 [[place]]
 name = "Singapore"
@@ -1007,10 +1139,20 @@ realm = "afrotropic"
 [[place]]
 name = "Cairo"
 biome = "hot desert"
-latitude = 30.0
-temperature = [14.0, 15.0, 18.0, 21.0, 25.0, 27.0, 28.0, 28.0, 26.0, 24.0, 19.0, 15.0]
-rain = [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 3, 6]
+latitude = 30.05
+# the airport's height, where the months were kept, 74 m up on the desert's
+# terrace; the showcase's island is the river's valley and the plateaus either
+# side of it, its sea standing for the river's pool at 17 m (`base`), so that
+# the floodplain, a few metres over the river, is a third of a degree warmer
+# than the months, and the plateaus' tops, 120 to 170 m over it as the island
+# has them, a half to three quarters of a degree colder
+height = 74
+base = 17
+temperature = [14.5, 15.8, 18.5, 22.0, 25.8, 28.4, 29.4, 29.6, 28.1, 25.0, 20.3, 16.1]
+rain = [4.8, 3.8, 6.3, 1.3, 0.2, 0, 0, 0, 0, 0.7, 4.3, 3.4]
+rock = "limestone"
 realm = "palearctic"
+floods = true
 
 [[place]]
 name = "Kashgar"
@@ -1253,8 +1395,8 @@ realms = ["australasia"]
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
 # deer, fox, otter, capybara, white-tailed deer, raccoon, chital, wild boar,
 # rhesus macaque, tiger, fishing cat, water monitor, eastern grey kangaroo,
-# swamp wallaby, koala, common wombat, echidna, rabbit). One drawn animal stands
-# for ten that live there
+# swamp wallaby, koala, common wombat, echidna, rabbit, golden wolf, egyptian
+# mongoose, cape hare). One drawn animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
 # so few that one in ten would leave most of a place without one is drawn
@@ -1483,7 +1625,9 @@ warmest = [12, 35]
 # them young, and drops the keora's leaves and fruit to the deer under it.
 # About twenty to the square kilometre where it is most at home (Bangladesh's
 # census, 37; at Katka, 16). It needs a warm summer: from Afghanistan and
-# northern China to the Bay.
+# northern China to the Bay; and the monsoon's woods, not a desert's (none in
+# the dry west of its realm, where the rain is under a third or so of what the
+# sun would take up: so none at Cairo, whose months it would take).
 [[animal]]
 name = "rhesus macaque"
 form = "rhesus macaque"
@@ -1498,6 +1642,7 @@ young_share = 0.35
 realms = ["indomalaya", "palearctic"]
 coldest = [-5, 28]
 warmest = [20, 35]
+wetness = [0.3, 99]
 
 # The tiger of the Sundarbans swims the channels between the islands and lies
 # up in the hental and the goran, a small tiger (three tigresses weighed 77 kg
@@ -1668,7 +1813,9 @@ warmest = [9, 34]
 # after the myxomatosis of 1950 and the calicivirus of 1995 (before them, plagues
 # of hundreds). Several about a warren on the grass and the dry slopes; its kits
 # keep to the burrow, and are too small to draw. Its warrens want a long summer:
-# none on the High Coast.
+# none on the High Coast. And grass the year round: fewer where the rain is
+# under a sixth of what the sun would take up, as in Australia's dry heart, and
+# none in the Sahara's or Egypt's deserts, never let go in the Nile's valley.
 [[animal]]
 name = "rabbit"
 form = "rabbit"
@@ -1681,4 +1828,79 @@ winter_group = [1, 8]
 realms = ["palearctic", "australasia"]
 coldest = [-10, 20]
 warmest = [10, 32]
+wetness = [0.15, 99]
 growing = [1500, 99999]
+
+# Lexi, 7 December 2026: "and Cairo from the second one". Cairo's.
+#
+# The densities are reasoned round numbers again, not counts read for this:
+# none could be found for the Nile's valley. Its animals have no winter: none
+# of its months is under 2 °C. The Nile fox, the red fox's Egyptian race, "the
+# most common medium-sized carnivore in Egypt", is the catalogue's fox above,
+# on the fields' and the desert's edges, the canals' banks and in the wadis;
+# drawn as it is, a little slighter and sandier than the High Coast's, which
+# the far view does not tell apart. Left out: the jungle cat of the reeds and
+# the cane, too few over the whole land (some 0.06 to the square kilometre);
+# the dorcas gazelle, the fennec, Rüppell's fox and the striped hyena, gone
+# from the desert by the city or never there (none of them in the catalogue);
+# and the hippopotamus, its last in Egypt killed in the Delta in 1817, and the
+# Nile crocodile, gone below Aswan by about 1900. The otter and the tiger would
+# take Cairo's months, but are under the line (living.rs `SCARCE`): the
+# otter on so little water as the island has, the tiger anywhere.
+#
+# The African golden wolf (Canis lupaster), Egypt's jackal, on the fields'
+# edges and the waste ground, the desert's edge, the scarps and the cliffs,
+# where it dens in the Mokattam's quarries and the old tombs: the Balkans'
+# golden jackals keep from a group to a few to every ten square kilometres,
+# up to some to every two, and Israel's by the villages ranges of six or so.
+# Some 0.4 to the square kilometre where it is most at home. A pair, and the
+# last year's young that stay to help; the pups keep to the den.
+[[animal]]
+name = "golden wolf"
+form = "golden wolf"
+density = 0.4
+summer = { rock = 0.8, dry = 0.7, fresh = 0.7, moist = 1.0, wet = 0.3, shore = 0.6 }
+winter = { rock = 0.8, dry = 0.7, fresh = 0.7, moist = 1.0, wet = 0.3, shore = 0.6 }
+# a pair, and the young that stay with them
+group = [1, 4]
+winter_group = [1, 4]
+realms = ["palearctic", "afrotropic"]
+coldest = [8, 28]
+warmest = [24, 35]
+
+# The Egyptian mongoose, the ichneumon, out by day on the canals' banks, in
+# the reeds and along the fields by the water, never far from it: in Spain's
+# Doñana some 1.2 grown ones to the square kilometre, two with the young;
+# Egypt's canal banks its best ground, so two where it is most at home. Alone
+# or in pairs, or a mother leading her young in a file behind her, most of
+# them born from May to July (Spain's).
+[[animal]]
+name = "egyptian mongoose"
+form = "egyptian mongoose"
+density = 2.0
+summer = { fresh = 0.05, moist = 1.0, wet = 0.9, shore = 1.0 }
+winter = { fresh = 0.05, moist = 1.0, wet = 0.9, shore = 1.0 }
+# alone, a pair, or a mother and her young
+group = [1, 4]
+winter_group = [1, 4]
+young = 0.6
+realms = ["palearctic", "afrotropic"]
+coldest = [6, 28]
+warmest = [22, 35]
+
+# The Cape hare, the desert's hare, small and sandy-grey with long black-tipped
+# ears, on the gravel plains and in the wadis by the scrub and along the
+# cultivation's edge: some one to the square kilometre where it is most at
+# home. Alone; its leverets lie out alone, born the year round.
+[[animal]]
+name = "cape hare"
+form = "cape hare"
+density = 1.0
+summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
+winter = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["palearctic", "afrotropic"]
+coldest = [5, 28]
+warmest = [22, 36]
