@@ -56,18 +56,21 @@ pub struct MapAsk {
 }
 
 /// The whole planet's map, at the small map's right: by height, as the planet
-/// is kept; by climate, each place the colour of its biome; or by coal, the
-/// coalfields within a mine's reach dark on pale land.
+/// is kept; by climate, each place the colour of its biome; by coal, the
+/// coalfields within a mine's reach dark on pale land; or by realm, each place
+/// the colour of the region whose living things are its own, a realm's regions
+/// shades of its hue (`realm::Region::colour`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlanetView {
     #[default]
     Height,
     Climate,
     Coal,
+    Realms,
 }
 
 /// The views, with their names on the page.
-pub const PLANET_VIEWS: [(PlanetView, &str); 3] = [(PlanetView::Height, "Height"), (PlanetView::Climate, "Climate"), (PlanetView::Coal, "Coal")];
+pub const PLANET_VIEWS: [(PlanetView, &str); 4] = [(PlanetView::Height, "Height"), (PlanetView::Climate, "Climate"), (PlanetView::Coal, "Coal"), (PlanetView::Realms, "Realms")];
 
 /// A map made.
 #[derive(Clone, Debug)]
@@ -245,8 +248,8 @@ pub fn draw_globe(world: &World, sites: &[usize], a: &isostate_core::globeland::
 }
 
 /// The whole planet small at the map's right, from its map by height
-/// (`Area::map_rgb`) or, by climate and by coal, from its views (by height
-/// where they are not kept); with a region's outline (in fractions of the
+/// (`Area::map_rgb`) or, by climate, by coal and by realm, from its views (by
+/// height where they are not kept); with a region's outline (in fractions of the
 /// map) where there is one.
 fn draw_planet(rgb: &mut Vec<Rgb>, map_rgb: &[u8], outline: Option<&[(f32, f32)]>, view: PlanetView, views: Option<&isostate_core::globeland::Views>) {
     let (map_w, map_h) = (isostate_core::globeland::MAP_W, isostate_core::globeland::MAP_H);
@@ -266,6 +269,10 @@ fn draw_planet(rgb: &mut Vec<Rgb>, map_rgb: &[u8], outline: Option<&[(f32, f32)]
                 }
                 (PlanetView::Coal, Some(v)) if v.land[k] == 1 => {
                     if v.coal[k] > 0 { mix([0.62, 0.58, 0.52], COAL, (v.coal[k] as f32 / 120.0).clamp(0.35, 1.0)) } else { [0.86, 0.84, 0.78] }
+                }
+                (PlanetView::Realms, Some(v)) if v.land[k] == 1 && v.region.get(k).is_some_and(|&r| r > 0) => {
+                    let c = isostate_core::globeland::realm::Region::of_u8(v.region[k] - 1).map_or([200, 200, 200], |g| g.colour());
+                    [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0]
                 }
                 _ => by_height(k),
             };
@@ -716,13 +723,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// The whole planet by climate and by coal, where its views are kept; by
-    /// height where they are not.
+    /// The whole planet by climate, by coal and by realm, where its views are
+    /// kept; by height where they are not.
     #[test]
-    fn the_planet_is_drawn_by_height_climate_or_coal() {
+    fn the_planet_is_drawn_by_height_climate_coal_or_realm() {
         let (w, h) = (isostate_core::globeland::MAP_W, isostate_core::globeland::MAP_H);
         let map: Vec<u8> = (0..w * h).flat_map(|_| [10u8, 20, 200]).collect();
-        let mut v = isostate_core::globeland::Views { land: vec![1; w * h], koppen: vec![0; w * h], coal: vec![0; w * h] };
+        let mut v = isostate_core::globeland::Views { land: vec![1; w * h], koppen: vec![0; w * h], coal: vec![0; w * h], region: vec![0; w * h] };
         v.coal[0] = 200;
         let draw = |view, views: Option<&isostate_core::globeland::Views>| {
             let mut rgb = vec![BARE; MAP_W * MAP_H];
@@ -738,6 +745,15 @@ mod tests {
         let mut first = vec![BARE; MAP_W * MAP_H];
         draw_planet(&mut first, &map, None, PlanetView::Coal, Some(&v));
         assert!(first[MAP_W - PLANET_W][0] < 0.4, "the coal is dark: {:?}", first[MAP_W - PLANET_W]);
+        // by realm, each place its region's colour; where no region is kept, by height
+        use isostate_core::globeland::realm::Region;
+        assert_eq!(draw(PlanetView::Realms, Some(&v)), height, "no region kept: by height");
+        v.region = vec![Region::Mediterranean as u8 + 1; w * h];
+        let med = Region::Mediterranean.colour();
+        assert!((draw(PlanetView::Realms, Some(&v))[1] - med[1] as f32 / 255.0).abs() < 1e-6);
+        assert_ne!(Region::Mediterranean.colour(), Region::SaharaArabia.colour());
+        v.region = Vec::new();
+        assert_eq!(draw(PlanetView::Realms, Some(&v)), height, "views with no regions: by height");
     }
 
     #[test]

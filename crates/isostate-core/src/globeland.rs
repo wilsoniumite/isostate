@@ -46,7 +46,7 @@ use isostate_globe::flat::{self, Flat, Frame};
 use isostate_globe::{Settings, Worn};
 /// The globe's knobs, what a knob is, and the planet's progress line, for the
 /// viewer, which reads the globe through the core.
-pub use isostate_globe::{KNOBS, knobs::Knob, progress};
+pub use isostate_globe::{KNOBS, knobs::Knob, progress, realm};
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
@@ -65,7 +65,7 @@ pub const WILD: usize = 1;
 /// The version of what is kept on disk: raised by hand whenever the globe
 /// crate or this file changes what an `Area` holds, so that a kept planet
 /// made by an older rule is made again.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// The switch and the globe's knobs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -194,6 +194,10 @@ pub struct Months {
     pub runoff_mm: Vec<[f32; 12]>,
     /// The Köppen class (`isostate_globe::Koppen as u8`).
     pub koppen: Vec<u8>,
+    /// The region of its realm whose living things are its own
+    /// (`realm::Region as u8`, 255 where the planet has sea at the cell's middle): the
+    /// catalogue's `Place::region`, so that a cell grows its own part of the world's plants.
+    pub region: Vec<u8>,
     /// The cell's middle's latitude, degrees north.
     pub lat_deg: Vec<f32>,
 }
@@ -537,6 +541,7 @@ impl Area {
                 rain_mm: f.rain_mm.clone(),
                 runoff_mm: f.runoff_mm.clone(),
                 koppen: f.koppen.iter().map(|&k| k as u8).collect(),
+                region: f.region.clone(),
                 lat_deg,
             },
             lat_deg: f.area.lat.to_degrees(),
@@ -1038,25 +1043,28 @@ pub fn chosen(p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> O
     by.into_iter().map(|(_, k)| frame(tries[k].0, tries[k].1)).find(|a| fits(a))
 }
 
-/// The whole planet seen three ways, for the start page's map of it: on the
+/// The whole planet seen four ways, for the start page's map of it: on the
 /// small map's pixels (`MAP_W` by `MAP_H`, longitude across, latitude down),
 /// whether each is land, its climate's class (`Koppen as u8`, which
-/// `biome_colour` reads), and its coal within 300 m of the worn ground (0 to
-/// 255, as `Area::coal` grades it). Made with the planet and kept beside its
-/// regions (`planet-7-873c31272021cc03.views`, 86 KB), and carried with the
-/// release's planet.
+/// `biome_colour` reads), its coal within 300 m of the worn ground (0 to
+/// 255, as `Area::coal` grades it), and the region of its realm whose living
+/// things are its own (0 at sea, else 1 and `realm::Region as u8`). Made with
+/// the planet and kept beside its regions (`planet-7-873c31272021cc03.views`,
+/// 86 KB), and carried with the release's planet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Views {
     pub land: Vec<u8>,
     pub koppen: Vec<u8>,
     pub coal: Vec<u8>,
+    pub region: Vec<u8>,
 }
 
 impl Views {
     pub fn of(p: &isostate_globe::Planet, w: &Worn) -> Views {
         use isostate_globe::grid::from_lat_lon;
         let n = MAP_W * MAP_H;
-        let mut v = Views { land: vec![0; n], koppen: vec![0; n], coal: vec![0; n] };
+        let mut v = Views { land: vec![0; n], koppen: vec![0; n], coal: vec![0; n], region: vec![0; n] };
+        let realms = realm::of(p, &w.climate);
         for py in 0..MAP_H {
             let lat = (90.0 - (py as f64 + 0.5) * 180.0 / MAP_H as f64).to_radians();
             for px in 0..MAP_W {
@@ -1067,6 +1075,7 @@ impl Views {
                 if !w.sea[c] {
                     v.land[i] = 1;
                     v.coal[i] = w.within(p, c, isostate_globe::rock::Rich::Coal, isostate_globe::rock::NEAR_M as f32);
+                    v.region[i] = realms.byte_at(q);
                 }
             }
         }
@@ -1082,7 +1091,7 @@ pub fn views_to_bytes(v: &Views) -> Vec<u8> {
     for x in [FORMAT as u64, MAP_W as u64, MAP_H as u64] {
         o.u64(x);
     }
-    for b in [&v.land, &v.koppen, &v.coal] {
+    for b in [&v.land, &v.koppen, &v.coal, &v.region] {
         o.bytes(b);
     }
     let sum = fnv(&o.0, FNV0);
@@ -1100,8 +1109,8 @@ pub fn views_from_bytes(b: &[u8]) -> Option<Views> {
     if (i.u64()?, i.u64()?, i.u64()?) != (FORMAT as u64, MAP_W as u64, MAP_H as u64) {
         return None;
     }
-    let v = Views { land: i.bytes()?, koppen: i.bytes()?, coal: i.bytes()? };
-    [&v.land, &v.koppen, &v.coal].iter().all(|x| x.len() == MAP_W * MAP_H).then_some(v)
+    let v = Views { land: i.bytes()?, koppen: i.bytes()?, coal: i.bytes()?, region: i.bytes()? };
+    [&v.land, &v.koppen, &v.coal, &v.region].iter().all(|x| x.len() == MAP_W * MAP_H).then_some(v)
 }
 
 /// The views of the planet of island `seed` under the knobs `g`: kept beside
@@ -1277,6 +1286,7 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     o.months(&a.months.rain_mm);
     o.months(&a.months.runoff_mm);
     o.bytes(&a.months.koppen);
+    o.bytes(&a.months.region);
     o.f32s(&a.months.lat_deg);
     o.bytes(&a.map_rgb);
     o.f32s(&a.outline.iter().flat_map(|p| [p.0, p.1]).collect::<Vec<f32>>());
@@ -1327,7 +1337,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         lakes.push(AreaLake { level_m, area_km2, depth_m, x: xy[0], y: xy[1], outlet: os[0], outflow, salt: os[1] != 0 });
     }
     let (inn, inq) = (i.u32s()?, i.f32s()?);
-    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, lat_deg: i.f32s()? };
+    let months = Months { w, h, temp_c: i.months()?, rain_mm: i.months()?, runoff_mm: i.months()?, koppen: i.bytes()?, region: i.bytes()?, lat_deg: i.f32s()? };
     let map_rgb = i.bytes()?;
     let ol = i.f32s()?;
     let nf = i.u64()? as usize;
@@ -1369,7 +1379,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     // every array the length its grid says
     let (n, cells) = (a.fw() * a.fh(), w * h);
     let nodes_ok = [a.sea.len(), a.ground_m.len(), a.laid_m.len(), a.ice_m.len(), a.rock.len(), a.coal.len(), a.iron.len(), a.rcv.len(), a.end.len(), a.surface_m.len(), a.q.len(), a.area_km2.len(), a.lake.len()].iter().all(|&l| l == n);
-    let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.lat_deg.len()].iter().all(|&l| l == cells);
+    let cells_ok = [a.months.temp_c.len(), a.months.rain_mm.len(), a.months.runoff_mm.len(), a.months.koppen.len(), a.months.region.len(), a.months.lat_deg.len()].iter().all(|&l| l == cells);
     (nodes_ok && cells_ok && a.map_rgb.len() == map_w * map_h * 3).then_some(a)
 }
 

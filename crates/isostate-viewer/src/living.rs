@@ -2420,6 +2420,20 @@ mod tests {
         assert!(Catalogue::read(&format!("{place}region = \"narnia\"\n")).unwrap_err().contains("narnia"));
     }
 
+    /// The regions are the globe's, by name and realm, in its order: a spot of the globe says its
+    /// region as a place of the catalogue does (`isostate_globe::realm`).
+    #[test]
+    fn the_regions_are_the_globes() {
+        use isostate_core::globeland::realm;
+        assert_eq!(Region::ALL.len(), realm::Region::ALL.len());
+        for (a, b) in Region::ALL.iter().zip(realm::Region::ALL) {
+            assert_eq!((a.name(), a.realm().name()), (b.name(), b.realm().name()));
+        }
+        for (a, b) in Realm::ALL.iter().zip(realm::Realm::ALL) {
+            assert_eq!(a.name(), b.name());
+        }
+    }
+
     /// A mild winter's trees shed all the same, and a frostless place's go by its dry season.
     #[test]
     fn coalbrookdale_s_trees_shed_in_its_mild_winter_and_ouro_preto_s_in_its_dry_one() {

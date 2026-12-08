@@ -148,7 +148,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         }
                         w if w.starts_with("view:") => {
                             let name = &w["view:".len()..];
-                            pic.view = Some(island_map::PLANET_VIEWS.iter().position(|(_, n)| n.eq_ignore_ascii_case(name)).ok_or_else(|| format!("--page-shot: {w}: the planet's views are height, climate and coal"))?);
+                            pic.view = Some(island_map::PLANET_VIEWS.iter().position(|(_, n)| n.eq_ignore_ascii_case(name)).ok_or_else(|| format!("--page-shot: {w}: the planet's views are height, climate, coal and realms"))?);
                             pic.island = true;
                         }
                         w if w.starts_with("island:") => {
@@ -1203,7 +1203,7 @@ enum Press {
     Reset,
     /// make the planet of the region chosen (a minute)
     Make,
-    /// draw the whole planet by height, climate or coal (`island_map::PLANET_VIEWS`)
+    /// draw the whole planet by height, climate, coal or realm (`island_map::PLANET_VIEWS`)
     View(usize),
     More,
     Copy,
@@ -1617,7 +1617,7 @@ pub const RESET_SAYS: &str = "Reset puts every planet setting back to its usual 
 pub const AREA_SAYS: &str = "The dry land of the region, lakes and sea left out.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
-pub const PLANET_SAYS: &str = "The whole planet, drawn by height, by climate or by coal. Click or drag on it to move the region there. Sea under the region moves it to the nearest coast.";
+pub const PLANET_SAYS: &str = "The whole planet, drawn by height, climate, coal or the realms of its plants and animals. Click or drag on it to move the region there. Sea under the region moves it to the nearest coast.";
 pub const MAKE_SAYS: &str = "A planet takes about a minute to make, once. It is then stored beside the saved games.";
 
 /// The tooltip of setting `i`: its term's own, from the glossary, with its
@@ -1663,7 +1663,7 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
             body.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|m| {
                 // (a click or a drag on the planet at its right puts the region there: `map_click`)
                 m.spawn((ImageNode::new(map), Node { width: Val::Px(island_map::MAP_W as f32), height: Val::Px(island_map::MAP_H as f32), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() }, BackgroundColor(Color::srgb(0.86, 0.88, 0.84)), Interaction::default(), RelativeCursorPosition::default(), MapImage));
-                // the planet's three views, and Make planet while the planet waits for it
+                // the planet's four views, and Make planet while the planet waits for it
                 m.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }).with_children(|v| {
                     v.spawn((ui::text(f, "Planet", 13.0, MUTED), Node { margin: UiRect::right(Val::Px(2.0)), ..default() }, tip("Planet", PLANET_SAYS)));
                     for (i, (_, name)) in island_map::PLANET_VIEWS.iter().enumerate() {

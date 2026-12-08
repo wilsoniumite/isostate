@@ -270,6 +270,9 @@ pub struct Flat {
     pub rain_mm: Vec<[f32; 12]>,
     pub runoff_mm: Vec<[f32; 12]>,
     pub koppen: Vec<Koppen>,
+    /// Cell: the region of its realm whose living things are its own, at its middle
+    /// (`realm::Region as u8`, 255 where the planet has sea there).
+    pub region: Vec<u8>,
     /// What the hand-over changed to make the water line up: dry nodes the
     /// planet's ways cut down (how many cuts, the deepest, m), and dry nodes
     /// raised to the water's surface by the flood (how many, the most, m).
@@ -1423,6 +1426,14 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
             (t, r, run, k)
         })
         .collect();
+    // each cell's region, at its middle
+    let realms = crate::realm::of(p, &w.climate);
+    let region: Vec<u8> = (0..cw * ch)
+        .map(|c| {
+            let mid = point(((c % cw) as f64 + 0.5) * frame.cell_m / 1000.0, ((c / cw) as f64 + 0.5) * frame.cell_m / 1000.0);
+            realms.at(mid).map_or(u8::MAX, |g| g as u8)
+        })
+        .collect();
     times.push(("climate".to_string(), tc.elapsed().as_secs_f64()));
     times.push(("all".to_string(), t0.elapsed().as_secs_f64()));
 
@@ -1455,6 +1466,7 @@ pub fn hand_over_by(p: &Planet, w: &Worn, a: &Area, frame: &Frame, rules: Rules)
         rain_mm: cl.iter().map(|v| v.1).collect(),
         runoff_mm: cl.iter().map(|v| v.2).collect(),
         koppen: cl.iter().map(|v| v.3).collect(),
+        region,
         cut,
         raised,
         raised_m,
@@ -1858,7 +1870,7 @@ impl Flat {
                 eat(&self.rain_mm[c][m].to_bits().to_le_bytes());
                 eat(&self.runoff_mm[c][m].to_bits().to_le_bytes());
             }
-            eat(&[self.koppen[c] as u8]);
+            eat(&[self.koppen[c] as u8, self.region[c]]);
         }
         h
     }
