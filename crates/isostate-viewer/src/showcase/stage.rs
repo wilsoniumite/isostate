@@ -107,7 +107,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -228,7 +228,9 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
-        let (model, counts, sites, thicket) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
+        let station = cat.places[w.place].station();
+        let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
+        let super::wilds::Grown { model, counts, sites, thicket, blossom } = super::wilds::plants(w, cat, &look.0.palette, &site, &ground, &cold);
         let mut green = model.green;
         // where the place's broadleaves keep their leaves the year round (the tides water the
         // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
@@ -260,11 +262,17 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
                 e.insert(crate::OwnYear(y));
             }
         }
+        // the flowers of the trees drawn with them (the wattles' gold), each plant's on land of
+        // each coldness under a set of its own, shown in its weeks (`wild_blossom`); drawn as the
+        // evergreens are, near and far (`crate::show_trees`)
+        for b in blossom {
+            let Some(blooms) = cat.plants[b.plant].blooms else { continue };
+            let set = commands.spawn((Transform::default(), Visibility::Hidden, WildBlossom { place: w.place, blooms, cold: b.cold })).id();
+            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(b.mesh))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen, ChildOf(set)));
+        }
         // its animals, a set for its summer and one for its winter, shown by its own months
         // (`wild_animals_by_season`), in a matt paint of their own, walking about among the trees
         // (roam.rs)
-        let station = cat.places[w.place].station();
-        let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
         let [summer, winter] = super::wilds::animals(w, cat, &site, &sites, &cold, &thicket);
         let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
@@ -300,6 +308,26 @@ fn wild_animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::
     for (set, mut vis) in &mut sets {
         let want = if cat.places[set.place].winter_at(ph) == set.winter { Visibility::Inherited } else { Visibility::Hidden };
         vis.set_if_neq(want);
+    }
+}
+
+/// The flowers of a real place's plants of one kind on its land of one coldness (wilds.rs
+/// `Blossom`): when its months warm through `blooms`, `cold` degrees colder than the place's.
+#[derive(Component)]
+struct WildBlossom {
+    place: usize,
+    blooms: [f32; 2],
+    cold: f32,
+}
+
+/// A real place's trees' flowers shown while they are out by its own months (`Place::bloom`):
+/// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills.
+fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
+    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let cat = crate::living::Catalogue::standard();
+    for (set, mut vis) in &mut sets {
+        let out = cat.places[set.place].bloom(set.blooms, ph, set.cold) >= 0.5;
+        vis.set_if_neq(if out { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 

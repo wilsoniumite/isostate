@@ -216,13 +216,16 @@ pub enum Habit {
     Deciduous,
     /// a conifer: moss under it and its needles, or on poor dry ground in the cold the heath
     Conifer,
-    /// an evergreen broadleaf: a dark forest floor
+    /// an evergreen broadleaf: a dark forest floor (Ballarat's messmate and peppermint forests,
+    /// their floor of litter, bracken and shrubs, and the blackwood's dark gullies)
     Evergreen,
     /// the dwarf shrubs: the ground's cover themselves, the heath's
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
-    /// olive's open crown, the desert's shrubs and cacti, the canela-de-ema on its rock
+    /// olive's open crown, the desert's shrubs and cacti, the canela-de-ema on its rock; and of
+    /// Ballarat's, the manna gum, the swamp gum and the wattle of the grassy woodland, their thin
+    /// crowns over the kangaroo grass, and the sheoak on its stony rises
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -237,9 +240,9 @@ pub fn habit(form: Form) -> Habit {
     match form {
         Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::Maple | Form::TulipTree | Form::Sycamore => Habit::Deciduous,
         Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew | Form::Hemlock => Habit::Conifer,
-        Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern => Habit::Evergreen,
+        Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern | Form::Stringybark | Form::Peppermint | Form::Blackwood => Habit::Evergreen,
         Form::DwarfShrub => Habit::Heath,
-        Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia => Habit::Open,
+        Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia | Form::SmoothGum | Form::SwampGum | Form::Wattle | Form::Sheoak => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -361,6 +364,9 @@ pub struct Plant {
     pub growing: Option<[f32; 2]>,
     pub wetness: Option<[f32; 2]>,
     pub dry_months: Option<[f32; 2]>,
+    /// where its form is drawn with its flowers (flora.rs `Form::blossoms`), the months it is in
+    /// flower: as they warm through these (°C), as a flower of the ground's are (`Place::bloom`)
+    pub blooms: Option<[f32; 2]>,
 }
 
 /// A wild animal of the catalogue.
@@ -508,6 +514,20 @@ impl Place {
         month_at(&self.temperature, phase)
     }
 
+    /// How far a plant or a flower that is in flower as the months warm through `blooms` (°C) is
+    /// in flower at a phase of the year, 0 to 1, on land `cold` degrees colder than the place's
+    /// months (sites.rs `cold_at`): in flower while the months warm, from the first mark to the
+    /// second, coming out over its first two degrees and over by the second. As the ground's
+    /// shader has its flower's drifts bloom (terrain.wesl `conditions_ground`): Ballarat's
+    /// wattles are gold from late July to the middle of October, a month later on its hills.
+    pub fn bloom(&self, [from, to]: [f32; 2], phase: f32, cold: f32) -> f32 {
+        if !warming(&self.temperature, phase) {
+            return 0.0;
+        }
+        let t = self.temperature_at(phase) - cold;
+        smoothstep(from, from + 2.0, t) * (1.0 - smoothstep(to - 2.0, to, t))
+    }
+
     /// When the broadleaf trees come into leaf here, turn, are gold and are bare, from its
     /// months (`Leafing`), or none where they do not go through the year so. Where the winter
     /// is cold (the coldest month under `Leafing::MILD`) they go by its warmth, and a mild
@@ -611,6 +631,14 @@ fn month_at(months: &[f32; 12], phase: f32) -> f32 {
     let a = (f as i32).rem_euclid(12) as usize;
     let t = mp - f;
     months[a] + (months[(a + 1) % 12] - months[a]) * t
+}
+
+/// Whether twelve months are warming at a phase of the year: the month after the middle it is past
+/// warmer than that month (as the ground's shader reads it: terrain.wesl `conditions_ground`).
+fn warming(months: &[f32; 12], phase: f32) -> bool {
+    let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
+    let a = (mp.floor() as i32).rem_euclid(12) as usize;
+    months[(a + 1) % 12] > months[a]
 }
 
 /// A year of the leaves from something read through it (`at`, by the phase of the year): out where
@@ -779,6 +807,7 @@ struct PlantRow {
     growing: Option<[f32; 2]>,
     wetness: Option<[f32; 2]>,
     dry_months: Option<[f32; 2]>,
+    blooms: Option<[f32; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -823,7 +852,14 @@ impl Catalogue {
                 return Err(format!("the plant \"{}\" has a cover of {c}: it is a share, 0 to 1", p.name));
             }
             let realms = p.realms.iter().map(|r| realm_named(r, &format!("the plant \"{}\"", p.name))).collect::<Result<Vec<_>, _>>()?;
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months });
+            // a plant drawn with its flowers says when it is in flower, and only one drawn so
+            match (form.blossoms(), p.blooms) {
+                (true, None) => return Err(format!("the plant \"{}\" is drawn as \"{}\", with its flowers, and says not when it is in flower (blooms)", p.name, p.form)),
+                (false, Some(_)) => return Err(format!("the plant \"{}\" says when it is in flower (blooms), but \"{}\" is drawn without flowers", p.name, p.form)),
+                (_, Some([a, b])) if a >= b => return Err(format!("the plant \"{}\" is in flower from {a} to {b} °C: the lower first", p.name)),
+                _ => {}
+            }
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, blooms: p.blooms });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -1728,6 +1764,180 @@ mod tests {
         }
     }
 
+    /// Ballarat's land comes out as the goldfields' woods are (Lexi, 7 December 2026: "go for 2
+    /// and 7 from list one"): the messmate and the peppermints the most of the dry ridges'
+    /// forest, the sheoak on the stony rises, the manna gum the most of the flats and the creeks'
+    /// woodland, the swamp gum of the wet flats, the blackwood in the gullies and along the
+    /// creeks, the wattles under them all. Its own trees alone: Europe's, whose climate it is as
+    /// much as theirs (the English oak would grow there, and is planted in its streets), none;
+    /// and Ballarat's at none of Europe's places, whose climates would suit them.
+    #[test]
+    fn at_ballarat_the_messmate_holds_the_ridges_the_manna_gum_the_flats_and_the_swamp_gum_the_wet() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Ballarat").expect("Ballarat is in the catalogue");
+        // Cfb: a cool summer, no month cold, the rain the year round with a little more in the
+        // winter and March the driest
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::TemperateForest);
+        let c = place.climate();
+        assert!(c.coldest > 6.0 && c.coldest < 8.0 && c.warmest > 18.0 && c.warmest < 20.0 && (2400.0..3000.0).contains(&c.growing) && c.dry_months <= 1.0 && c.wetness > 0.8, "{c:?}");
+        assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Australasia), "sandstone", 35.0, false));
+        let ours = ["messmate and scentbark", "manna gum and candlebark", "peppermints", "swamp gum and yarra gum", "blackwood", "silver and black wattle", "sheoaks"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Ballarat");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        for name in ours {
+            assert_eq!(plant(name).realms, [Realm::Australasia], "{name}");
+            assert!(plant(name).suits(&c) > 0.5, "{name}");
+        }
+        // the English oak and the ash would grow there by its months, and London's months would
+        // grow the messmate and the manna gum; but each grows its own
+        let london = cat.place("London").unwrap().climate();
+        for (name, at, home) in [("oak and beech", c, london), ("ash", c, london), ("messmate and scentbark", london, c), ("manna gum and candlebark", london, c)] {
+            assert!(plant(name).suits(&Climate { realm: None, ..at }) > 0.5, "{name}: its climate suits it");
+            assert_eq!(plant(name).suits(&at), 0.0, "{name}");
+            assert!(plant(name).suits(&home) > 0.5, "{name}");
+        }
+        // the dry ridges the messmate's the most, and the peppermints' next
+        assert!(dry.iter().all(|x| x.1 <= share(&dry, "messmate and scentbark")) && share(&dry, "messmate and scentbark") > 0.12, "{dry:?}");
+        assert!(share(&dry, "peppermints") > 0.08 && share(&dry, "silver and black wattle") > 0.04 && share(&dry, "sheoaks") > 0.02, "{dry:?}");
+        // the stony rises open sheoak woods, thin over the rock
+        assert!(rock.iter().all(|x| x.1 <= share(&rock, "sheoaks")) && share(&rock, "sheoaks") > 0.08 && sum(&rock) < 0.25, "{rock:?}");
+        // the flats and the valleys the manna gum's the most, and the creeks' banks
+        for s in [&fresh, &moist, &shore] {
+            assert!(s.iter().all(|x| x.1 <= share(s, "manna gum and candlebark")) && share(s, "manna gum and candlebark") > 0.05, "{s:?}");
+        }
+        assert!(share(&moist, "blackwood") > 0.05 && share(&moist, "swamp gum and yarra gum") > 0.05 && share(&moist, "messmate and scentbark") > 0.05, "{moist:?}");
+        assert!(share(&shore, "swamp gum and yarra gum") > 0.07 && share(&shore, "blackwood") > 0.05, "{shore:?}");
+        // the wet flats the swamp gum's, thinly wooded over the sedges
+        assert!(wet.iter().all(|x| x.1 <= share(&wet, "swamp gum and yarra gum")) && share(&wet, "swamp gum and yarra gum") > 0.05 && sum(&wet) < 0.2, "{wet:?}");
+        // the sheoak keeps to the rises and the ridges, the swamp gum and the blackwood to the
+        // low ground
+        for s in [&fresh, &moist, &wet, &shore] {
+            assert_eq!(share(s, "sheoaks"), 0.0, "{s:?}");
+        }
+        for s in [&rock, &dry] {
+            assert_eq!(share(s, "swamp gum and yarra gum") + share(s, "blackwood"), 0.0, "{s:?}");
+        }
+        // the moist forest the thickest, the rises the thinnest
+        assert!(sum(&moist) > sum(&dry) && sum(&dry) > sum(&fresh) && sum(&fresh) > sum(&rock), "{} {} {} {}", sum(&moist), sum(&dry), sum(&fresh), sum(&rock));
+        // and none of them at any of Europe's places
+        for name in ["London", "Rome", "Coalbrookdale"] {
+            for s in on_each(name) {
+                for ours in ours {
+                    assert_eq!(share(&s, ours), 0.0, "{ours} at {name}");
+                }
+            }
+        }
+        // its year's warmth turns no tree of its: its eucalypts, its wattles, its blackwood and its
+        // sheoaks are all evergreen
+        for name in ours {
+            assert!(matches!(habit(plant(name).form), Habit::Evergreen | Habit::Open), "{name}");
+        }
+    }
+
+    /// The wattles are gold with their flowers as the months warm out of the winter (Lexi, 7
+    /// December 2026: "go for 2 and 7 from list one"): from late July to the middle of October at
+    /// the station, the silver wattle's season, and later on its hills, a degree colder; not in
+    /// the summer, nor as the year cools through the same warmth in the autumn. The murnong's
+    /// yellow daisies carpet its grassy ground after them, from late September into November, as
+    /// the bluebells do the Severn's woods in April and May. A plant drawn with its flowers says
+    /// when it is in flower, and only one drawn so.
+    #[test]
+    fn at_ballarat_the_wattles_flower_in_late_winter_and_the_murnong_in_spring() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Ballarat").unwrap();
+        let wattle = cat.plants.iter().find(|p| p.name == "silver and black wattle").unwrap();
+        let blooms = wattle.blooms.expect("the wattle says when it is in flower");
+        assert!(wattle.form.blossoms());
+        for p in cat.plants.iter().filter(|p| p.name != "silver and black wattle") {
+            assert!(p.blooms.is_none() && !p.form.blossoms(), "{}", p.name);
+        }
+        let gold = |d: f32, cold: f32| place.bloom(blooms, d, cold);
+        for d in [day(8, 1.0), day(8, 15.0), day(9, 1.0), day(9, 15.0), day(10, 1.0)] {
+            assert!(gold(d, 0.0) >= 0.5, "in flower on day {:.0}: {}", d * 365.0, gold(d, 0.0));
+        }
+        for d in [day(1, 15.0), day(3, 1.0), day(5, 15.0), day(6, 15.0), day(7, 10.0), day(11, 1.0), day(12, 15.0)] {
+            assert!(gold(d, 0.0) < 0.5, "not in flower on day {:.0}: {}", d * 365.0, gold(d, 0.0));
+        }
+        // May and June are as warm as August and September, but cooling: none in flower
+        assert!(place.temperature_at(day(5, 20.0)) > place.temperature_at(day(8, 15.0)) && gold(day(5, 20.0), 0.0) == 0.0);
+        // a degree colder, later: not yet in flower in early August, and still in late October
+        assert!(gold(day(8, 1.0), 1.0) < 0.5 && gold(day(8, 1.0), 0.0) >= 0.5);
+        assert!(gold(day(10, 20.0), 1.0) >= 0.5 && gold(day(10, 20.0), 0.0) < 0.5);
+        // the murnong's carpet, Ballarat's flower of the ground, of the grassy ground, not the
+        // wet; the bluebells Europe's alone
+        let (murnong, suits) = cat.flower_of(place).expect("Ballarat's ground flowers");
+        assert_eq!(murnong.name, "murnong");
+        assert!(suits > 0.5);
+        let cover = cat.covering(place);
+        assert!(cover[Site::Fresh.index()].flowers > 0.5 && cover[Site::Dry.index()].flowers > 0.3 && cover[Site::Wet.index()].flowers == 0.0 && cover[Site::Rock.index()].flowers == 0.0, "{cover:?}");
+        let bluebells = cat.flowers.iter().find(|f| f.name == "bluebells").unwrap();
+        assert!(bluebells.suits_place(&Place { realm: None, ..place.clone() }) > 0.5 && bluebells.suits_place(place) == 0.0);
+        assert_eq!(cat.flower_of(cat.place("Coalbrookdale").unwrap()).unwrap().0.name, "bluebells");
+        let daisies = |d: f32| place.bloom(murnong.blooms, d, 0.0);
+        for d in [day(10, 1.0), day(10, 15.0), day(10, 31.0)] {
+            assert!(daisies(d) >= 0.5, "in flower on day {:.0}: {}", d * 365.0, daisies(d));
+        }
+        for d in [day(1, 15.0), day(4, 15.0), day(8, 15.0), day(9, 10.0), day(11, 25.0)] {
+            assert!(daisies(d) < 0.5, "not in flower on day {:.0}: {}", d * 365.0, daisies(d));
+        }
+        // a plant drawn with its flowers and saying not when, one drawn without them saying when,
+        // and a season the wrong way round, are each said
+        let row = |form: &str| format!("[[plant]]\nname = \"x\"\nform = \"{form}\"\ncover = 0.5\nsize = [1, 1]\n");
+        assert!(Catalogue::read(&row("wattle")).unwrap_err().contains("blooms"));
+        assert!(Catalogue::read(&format!("{}blooms = [6, 12]\n", row("spruce"))).unwrap_err().contains("without flowers"));
+        assert!(Catalogue::read(&format!("{}blooms = [12, 6]\n", row("wattle"))).unwrap_err().contains("the lower first"));
+        assert_eq!(Catalogue::read(&format!("{}blooms = [6, 12]\n", row("wattle"))).unwrap().plants[0].blooms, Some([6.0, 12.0]));
+    }
+
+    /// Ballarat's animals (Lexi, 7 December 2026: "go for 2 and 7 from list one"): the eastern
+    /// grey kangaroo, the swamp wallaby, the koala, the wombat and the echidna, Australia's own;
+    /// and the fox and the rabbit, Europe's, let go in Victoria for the hunt in the 1850s and
+    /// 1860s and everywhere since. The rabbit at Coalbrookdale too, Iberia's but England's since
+    /// the Normans, and not on the High Coast, whose summer is too short for it; none of
+    /// Ballarat's own at any other place, nor the white-tailed deer or the raccoon at Ballarat,
+    /// whose climate would suit them.
+    #[test]
+    fn at_ballarat_the_kangaroo_the_wallaby_the_koala_the_wombat_and_the_echidna() {
+        let cat = Catalogue::standard();
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let place = cat.place("Ballarat").unwrap();
+        assert_eq!(at(place), ["fox", "eastern grey kangaroo", "swamp wallaby", "koala", "common wombat", "echidna", "rabbit"]);
+        let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
+        for name in ["white-tailed deer", "raccoon"] {
+            assert!(animal(name).suits(&place.climate()) > 0.5 && animal(name).suits_place(place) == 0.0, "{name}");
+        }
+        let natives = ["eastern grey kangaroo", "swamp wallaby", "koala", "common wombat", "echidna"];
+        for other in cat.places.iter().filter(|p| p.name != "Ballarat") {
+            for name in natives {
+                assert_eq!(animal(name).suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+        }
+        let rabbit = animal("rabbit");
+        assert!(rabbit.suits_place(cat.place("Coalbrookdale").unwrap()) > 0.5 && rabbit.suits_place(cat.place("London").unwrap()) > 0.5);
+        assert_eq!(rabbit.suits_place(cat.place("Örnsköldsvik").unwrap()), 0.0, "the High Coast's summer too short for it");
+        assert_eq!(rabbit.suits_place(cat.place("Pittsburgh").unwrap()), 0.0, "Pittsburgh's rabbit is the cottontail");
+        // the koala lives in the eucalypts, and keeps off the stony rises and the dry ridges'
+        // sheoak; the wombat the fewest, about one to every three square kilometres of its
+        // forest, but kept; on Ballarat's land, the showcase's, every one kept
+        let koala = animal("koala");
+        assert!(koala.home(Site::Moist, false) > koala.home(Site::Dry, false) && koala.home(Site::Rock, false) == 0.0);
+        let land = [6.0, 30.0, 26.0, 20.0, 4.0, 4.0];
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, ["fox", "eastern grey kangaroo", "swamp wallaby", "koala", "common wombat", "echidna", "rabbit"]);
+        assert!(animal("common wombat").density < 0.5);
+        // the kangaroos in mobs, the joeys with them; the wallaby, the koala and the echidna alone
+        let roo = animal("eastern grey kangaroo");
+        assert!(roo.group[1] >= 10 && roo.young.is_some_and(|y| y > 0.5) && roo.males > 0.0);
+        for name in ["swamp wallaby", "koala", "echidna"] {
+            assert_eq!(animal(name).group, [1, 1], "{name}");
+        }
+    }
+
     /// A plant of named realms grows only in places of them: London's climate would suit the
     /// tulip tree and the hickory, and Pittsburgh's the English oak and the hazel, but each grows
     /// its own. So every place names its realm (one that did not would take the trees of every
@@ -1821,7 +2031,8 @@ mod tests {
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
         assert_eq!(at(op), ["capybara"]);
         assert_eq!(at(orn), ["moose", "roe deer", "fox", "otter"]);
-        assert_eq!(at(coal), ["roe deer", "fox", "otter"]);
+        // (and the rabbit at Coalbrookdale, England's since the Normans; not on the High Coast)
+        assert_eq!(at(coal), ["roe deer", "fox", "otter", "rabbit"]);
         // at Pittsburgh the red fox, the white-tailed deer and the raccoon; not the roe deer or
         // the otter (Europe's: its otter is the North American river otter), nor the moose (its
         // summer too hot); and neither of Pittsburgh's own at the other three
@@ -2075,7 +2286,7 @@ mod tests {
         // as many of it to a square kilometre however large the land
         assert_eq!(animals(&cat, orn, &land.map(|v| v * 40.0)), ["moose", "roe deer", "fox"]);
         let (coal, op) = (cat.place("Coalbrookdale").unwrap(), cat.place("Ouro Preto").unwrap());
-        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox"]);
+        assert_eq!(animals(&cat, coal, &[17.0, 27.0, 40.0, 12.0, 1.0, 3.0]), ["roe deer", "fox", "rabbit"]);
         // an animal as common as ten to the square kilometre added to the High Coast's: by its
         // share of the animals the fox would be fewer than one in twenty of them, but as many
         // foxes live there as before, and they are kept

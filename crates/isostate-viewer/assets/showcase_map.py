@@ -55,6 +55,15 @@ island is set below, in nodes (x across, y down), with what it is for:
                              between them and the blind creeks off them, so that its south is
                              islands; each island's middle a basin of marsh, its banks along the
                              water; and Sagar Island at the Hooghly's mouth to the west
+  Ballarat                   BALLARAT, an island of its own east of the Sundarbans': the Victorian
+                             goldfields in miniature, the Ordovician hills east of the Yarrowee
+                             and the basalt plain west of it; the river coming down from Gong Gong
+                             in the north-east through the town and away south past Magpie and
+                             Cambrian Hill to the sea (beyond the island it becomes the Leigh);
+                             Lake Wendouree on the plain in its reedbeds, and Gnarr Creek from it
+                             to the river; Canadian Creek coming in from the Canadian Forest;
+                             Winter Swamp out on the plain; and the two cones, Mount Warrenheip to
+                             the east and Mount Buninyong to the south-south-east
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -196,6 +205,27 @@ SB_BANKS, SB_CREEK_BANKS = 2, 1
 SAGAR = dict(cx=22, cy=429, rx=4.5, ry=6)
 MURIGANGA = [(27, 420), (27, 438)]
 SB_MARK, SAGAR_MARK = (70, 413), (22, 429)
+# Ballarat (Lexi, 7 December 2026: "go for 2 and 7 from list one"): the island's body (middle,
+# half-widths, how ragged its coast), the town's middle at Sturt Street and Lydiard Street standing
+# at (165, 405); the plain's eastern edge, a line of points from north to south (the basalt west of
+# it, the Ordovician hills east: along the Yarrowee through the town, then away west of it, the
+# river's lower valley cut in the hills); the Yarrowee, a line of points from its head at Gong Gong
+# down to the sea; the creeks, each a line of points ending on it: Gnarr Creek from Lake Wendouree
+# (rising in the lake, it leaves it by a node straight below it) and Canadian Creek from the
+# Canadian Forest; the lake (middle, squares of its half-widths: some 240 ha) and its reedbeds round
+# it, Winter Swamp out on the plain, and the cones (middle, half-widths: Mount Warrenheip 9 km
+# east of the town, Mount Buninyong 11 km south-south-east); and where its marks stand
+BALLARAT = dict(cx=167, cy=410, rx=34, ry=28, ragged=0.10)
+BL_PLAIN = [(166, 370), (166, 403), (167, 404), (167, 408), (166, 412), (160, 417), (154, 425), (151, 450)]
+YARROWEE = [(178, 399), (174, 401), (170, 403), (167, 404), (167, 408), (166, 412), (163, 417), (160, 422), (158, 427), (157, 432), (156, 438), (155, 446)]
+GNARR_CREEK = [(163, 404), (163, 405), (164, 406), (166, 406), (167, 407)]
+CANADIAN_CREEK = [(176, 413), (173, 411), (170, 409), (167, 408)]
+WENDOUREE = dict(cx=162, cy=403, rx2=3.6, ry2=3.2)
+WENDOUREE_REEDS = dict(cx=162, cy=403, rx=2.6, ry=2.4)
+WINTER_SWAMP = dict(cx=154, cy=399, rx=1.6, ry=1.3)
+WARRENHEIP = dict(cx=183, cy=407, rx=4, ry=4)
+BUNINYONG = dict(cx=175, cy=425, rx=4.5, ry=4)
+BL_MARK = (166, 404)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D)
@@ -224,6 +254,7 @@ NAMES = [
     ("P", "Ouro Preto"),
     ("V", "Pittsburgh"),
     ("W", "Sundarbans"),
+    ("Z", "Ballarat"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -232,6 +263,7 @@ NAMES = [
     ("X", "The Point"),
     ("Y", "Mount Washington"),
     ("M", "Sagar Island"),
+    ("N", "Mount Buninyong"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -253,7 +285,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's and W's are, gives the island it stands on that
+# (living.toml), as K's, L's, P's, V's, W's and Z's are, gives the island it stands on that
 # place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -594,12 +626,37 @@ def make():
     for (x, y), d in steps().items():
         if d > SB_CREEK_BANKS and broad.get((x, y), d) > SB_BANKS and g[y][x] == "d":
             g[y][x] = "f"
+    # Ballarat, the goldfields in miniature: the Ordovician hills, the basalt plain west of the
+    # Yarrowee, the cones, the lake in its reedbeds and the swamp on the plain, and the river and
+    # its creeks
+    bl = BALLARAT
+    blob(bl, "h", "o", 4.8, bl["ragged"])
+
+    def plain_edge(y):
+        for (x0, y0), (x1, y1) in zip(BL_PLAIN, BL_PLAIN[1:]):
+            if y0 <= y <= y1:
+                return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+        return -1
+
+    for y in range(H):
+        for x in range(W):
+            if g[y][x] == "h" and x < plain_edge(y) and math.hypot((x - bl["cx"]) / bl["rx"], (y - bl["cy"]) / bl["ry"]) < 1.3:
+                g[y][x] = "w"
+    blob(WARRENHEIP, "m", "h", 2.6, 0.1)
+    blob(BUNINYONG, "m", "h", 5.1, 0.1)
+    blob(WENDOUREE_REEDS, "f", "w", 3.9, 0.1)
+    blob(WINTER_SWAMP, "f", "w", 6.4, 0.1)
+    lake(WENDOUREE, "wf")
+    for river in (YARROWEE, GNARR_CREEK, CANADIAN_CREEK):
+        line(river, "r", 0, on="hwfm")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
              (ISLAND["cx"], ISLAND["cy"]), (ROCK[0], ROCK[1] + 1), HC_MARK, CB_MARK, OP_MARK,
              PT_MARK, SB_MARK, (WREKIN["cx"], WREKIN["cy"]), (SEVERN[5][0], SEVERN[5][1] + 3), (ITACOLOMI["cx"], ITACOLOMI["cy"]), (SERRA[2][0], SERRA[2][1]),
              POINT_MARK, MT_WASHINGTON_MARK, SAGAR_MARK]
+    marks.insert(marks.index(SB_MARK) + 1, BL_MARK)
+    marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

@@ -85,8 +85,9 @@
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
 # ash, willow, yew, holly, hawthorn, hazel; ipe, cecropia, candeia, cerrado
 # tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore; sundari,
-# keora, baen, gewa, golpata, hental, goran). `size` is the least and the
-# most, 1 being the woods' trees.
+# keora, baen, gewa, golpata, hental, goran; smooth gum, stringybark,
+# peppermint, swamp gum, blackwood, wattle, sheoak). `size` is the least and
+# the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -157,6 +158,35 @@
 # from the Bay's deltas to New Guinea's and Australia's: the sundari, the
 # keora and the hental, the Bay's own, out of the cooler coasts, and the baen
 # down to New Zealand's.
+#
+# Ballarat's (Lexi, 7 December 2026: "go for 2 and 7 from list one") are set
+# so that its land comes out as its woods were before the gold rush of 1851
+# turned the ground over (the state's vegetation benchmarks for the Central
+# Victorian Uplands and the Victorian Volcanic Plain, the City of Ballarat's
+# koala plan of 2006, and the eucalypts recorded round the town in GBIF, today's
+# remnants, which favour the forests left on the poor hills over the plain's
+# woodland, cleared first): the messmate and the scentbark, the tallest, the
+# most of the dry forests of the ridges and with the peppermints on their
+# slopes; the manna gum and the candlebark, the koala's trees, the most of the
+# creek flats, the valleys and the plain's grassy woodland; the swamp gum and the
+# Yarra gum (Ballarat holds nearly half of the Yarra gum's records) on the wet
+# flats and round the swamps; the blackwood, the most recorded tree round the
+# town but under the eucalypts, in the gullies and along the creeks; the silver
+# and the black wattle everywhere under them, gold with flowers from late July to
+# October as the months warm through 6 to 12.5 °C (the silver's: Victoria's
+# specimens of it in flower peak in September, the black's, paler, in October
+# and November); and the sheoaks on the stony rises and the crests. The trees
+# are few on the plain's ordinary ground, which was grassland and grassy
+# woodland, a fifth of it under them, and close on the moist ground. The yellow
+# box, the river red gum and the snow gum, a few in a hundred of its eucalypts,
+# and the tree ferns of the wet ranges to the east are left out. Their limits
+# keep them in south-eastern Australia's cool, wet hills: none in the dry
+# inland or the tropics.
+#
+# A plant drawn with its flowers over its crown (the wattle) says when it is in
+# flower, `blooms`: as the months warm through those temperatures (°C), as a
+# flower of the ground does (below), and later on land colder than the place's
+# months (living.rs `Place::bloom`).
 #
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
@@ -779,6 +809,117 @@ size = [0.85, 1.2]
 realms = ["indomalaya", "australasia"]
 coldest = [18, 28]
 
+# Ballarat's woods, the tallest first. The messmate (Eucalyptus obliqua) and
+# the scentbark (E. aromaphloia), with the brown stringybark drawn as them:
+# rough, stringy bark right up into the limbs and a dense crown; the most of the
+# dry forests of the ridges, and with the peppermints and the manna gum on the
+# moist lower slopes and in the gullies. From Tasmania to the New South Wales
+# tablelands and the Mount Lofty Ranges; Ballarat is the scentbark's heart.
+[[plant]]
+name = "messmate and scentbark"
+form = "stringybark"
+cover = 0
+sites = { rock = 0.018, dry = 0.16, fresh = 0.044, moist = 0.0825 }
+size = [0.9, 1.15]
+realms = ["australasia"]
+coldest = [1, 12]
+warmest = [12, 22]
+wetness = [0.7, 99]
+dry_months = [0, 4]
+
+# The manna gum (E. viminalis) and the candlebark (E. rubida): smooth white
+# bark over a short rough stocking, shed in ribbons that hang from the forks,
+# and long hanging leaves in an open crown; the creek flats', the valleys' and
+# the plain's grassy woodland's, and the koala's tree.
+[[plant]]
+name = "manna gum and candlebark"
+form = "smooth gum"
+cover = 0
+sites = { dry = 0.033, fresh = 0.059, moist = 0.186, wet = 0.014, shore = 0.137 }
+size = [0.9, 1.15]
+realms = ["australasia"]
+coldest = [-1, 12]
+warmest = [11, 22]
+wetness = [0.65, 99]
+dry_months = [0, 4]
+
+# The narrow-leaf peppermint (E. radiata) on the sheltered slopes and in the
+# gullies, and the broad-leaved (E. dives) on the dry, stony upper slopes: grey,
+# finely fibrous bark and soft crowns of fine leaves that smell of peppermint.
+[[plant]]
+name = "peppermints"
+form = "peppermint"
+cover = 0
+sites = { rock = 0.018, dry = 0.133, fresh = 0.038, moist = 0.096 }
+size = [0.85, 1.1]
+realms = ["australasia"]
+coldest = [0, 10]
+warmest = [12, 22]
+wetness = [0.7, 99]
+dry_months = [0, 3]
+
+# The swamp gum (E. ovata) and the Yarra gum (E. yarraensis), on the poorly
+# drained flats and round the swamps, and along the creeks: a smooth, pale stem
+# over a rough foot and a dense, dark crown.
+[[plant]]
+name = "swamp gum and yarra gum"
+form = "swamp gum"
+cover = 0
+sites = { fresh = 0.03, moist = 0.122, wet = 0.077, shore = 0.113 }
+size = [0.8, 1.05]
+realms = ["australasia"]
+coldest = [2, 11]
+warmest = [13, 21]
+wetness = [0.65, 99]
+dry_months = [0, 4]
+
+# The blackwood (Acacia melanoxylon), dark and dense, in the gullies and
+# along the creeks, under the eucalypts: from Tasmania to the Queensland
+# tablelands.
+[[plant]]
+name = "blackwood"
+form = "blackwood"
+cover = 0
+sites = { fresh = 0.017, moist = 0.139, wet = 0.025, shore = 0.101 }
+size = [0.8, 1.0]
+realms = ["australasia"]
+coldest = [1, 17]
+warmest = [11, 24]
+wetness = [0.75, 99]
+dry_months = [0, 4]
+
+# The silver wattle (A. dealbata) along the creeks and in the moist forest, and
+# the black (A. mearnsii) on the drier slopes and in the grassy woodland, small
+# trees under the eucalypts on every kind of ground; gold with the silver's
+# flowers from late July to October.
+[[plant]]
+name = "silver and black wattle"
+form = "wattle"
+cover = 0
+sites = { rock = 0.009, dry = 0.091, fresh = 0.031, moist = 0.119, wet = 0.008, shore = 0.056 }
+size = [0.75, 1.0]
+realms = ["australasia"]
+coldest = [0, 12]
+warmest = [11, 22]
+wetness = [0.65, 99]
+dry_months = [0, 4]
+blooms = [6, 12.5]
+
+# The drooping sheoak (Allocasuarina verticillata) on the basalt's stony rises
+# and the cones, and the black sheoak (A. littoralis) on the dry ridges: low,
+# dark trees of fine, jointed, hanging branchlets.
+[[plant]]
+name = "sheoaks"
+form = "sheoak"
+cover = 0
+sites = { rock = 0.11, dry = 0.0625 }
+size = [0.8, 1.05]
+realms = ["australasia"]
+coldest = [3, 14]
+warmest = [13, 24]
+wetness = [0.35, 99]
+dry_months = [0, 6]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -831,6 +972,21 @@ coldest = [18, 28]
 # (710 feet) by the locks and dams below. By the globe's rule it is the
 # temperate forest too (January a little under nought: Dfa by the stricter of
 # Köppen's lines and Cfa by the other).
+#
+# Ballarat, the goldfields' town on the Yarrowee in Victoria's central
+# highlands (Lexi, 7 December 2026: "go for 2 and 7 from list one"), where the
+# Ordovician sandstone and slate of the hills, their quartz reefs holding the
+# gold, meet the basalt plain of the Newer Volcanics to the west, and the
+# scoria cones of Warrenheip and Buninyong stand over both. Its months are the
+# Bureau of Meteorology's normals for 1991-2020 at Ballarat Aerodrome (station
+# 089002, 435 m, 37.51 S, on the plain 7 km north-west of the town, about level
+# with its centre), the mean of each month's mean highest and lowest, as
+# Discover Ballarat's table gives them, the Wikipedia climate box agreeing with
+# every cell of it that could be read. By the globe's rule it is the temperate
+# forest (Cfb: the coldest month 6.8 °C, the warmest 18.9), its rain the most
+# in late winter and spring; no month under 2 °C, so no winter for its
+# animals, though frost comes on some 45 mornings a year. It stands on the
+# hills' sandstone: the plain's basalt has no rock of its own here yet.
 
 [[place]]
 name = "Singapore"
@@ -976,6 +1132,22 @@ rock = "silt"
 realm = "indomalaya"
 tides = true
 
+[[place]]
+name = "Ballarat"
+biome = "temperate forest"
+latitude = -37.56
+# the aerodrome's height, where the months were kept, 435 m up on the plain
+# north-west of the town; the showcase's island is the goldfields' hills, the
+# Yarrowee's valley and the plain's edge, its shore standing for the valley's
+# floor below the town at about 400 m (`base`), so that the cones' tops are two
+# degrees colder than the months
+height = 435
+base = 400
+temperature = [18.9, 18.7, 16.4, 12.7, 9.7, 7.5, 6.8, 7.5, 9.3, 11.6, 14.3, 16.4]
+rain = [45, 40, 32, 42, 50, 60, 61, 67, 69, 54, 55, 46]
+rock = "sandstone"
+realm = "australasia"
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -1032,6 +1204,21 @@ wetness = [0.7, 99]
 dry_months = [0, 1]
 realms = ["palearctic"]
 
+# The murnong, the yam daisy (Microseris walteri), whose yellow flowers carpeted
+# the plains' grassland and the grassy woodland of south-eastern Australia in
+# spring, a staple of the Wadawurrung's, with the bulbine lily, the milkmaids and
+# the early Nancy: GBIF's specimens of it round Ballarat in flower peak in
+# October, as the months warm through 9 to 14.5 °C. The squatters' sheep ate
+# out its carpets within a few years of 1838; the island is the land before.
+[[flower]]
+name = "murnong"
+sites = { dry = 0.5, fresh = 0.8, moist = 0.3 }
+blooms = [9, 14.5]
+coldest = [0, 12]
+warmest = [13, 24]
+wetness = [0.45, 99]
+realms = ["australasia"]
+
 # ---- The wild animals ----
 #
 # Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
@@ -1065,7 +1252,8 @@ realms = ["palearctic"]
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
 # deer, fox, otter, capybara, white-tailed deer, raccoon, chital, wild boar,
-# rhesus macaque, tiger, fishing cat, water monitor). One drawn animal stands
+# rhesus macaque, tiger, fishing cat, water monitor, eastern grey kangaroo,
+# swamp wallaby, koala, common wombat, echidna, rabbit). One drawn animal stands
 # for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
@@ -1128,7 +1316,9 @@ winter = { rock = 0.4, dry = 0.8, fresh = 0.8, moist = 0.8, wet = 0.8, shore = 1
 # alone: its cubs keep to the den
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["palearctic", "nearctic"]
+# (and Australia's, the same animal: let go for the hunt near Geelong and
+# Ballarat in the 1870s, and over all Victoria by the 1890s)
+realms = ["palearctic", "nearctic", "australasia"]
 coldest = [-40, 25]
 warmest = [4, 32]
 
@@ -1364,3 +1554,131 @@ winter_group = [1, 1]
 realms = ["indomalaya"]
 coldest = [15, 29]
 warmest = [26, 31]
+
+# Lexi, 7 December 2026: "go for 2 and 7 from list one". Ballarat's.
+#
+# The densities are reasoned round numbers for south-eastern Australia's
+# grassy woodland and forest, not counts read for this (none could be found
+# for the town's own hills); GBIF's records round the town show which are
+# about and how keenly each is looked for, not how many. Its animals have no
+# winter: none of its months is under 2 °C.
+#
+# The eastern grey kangaroo grazes the plain's grass and the grassy woodland,
+# most at dusk, and lies up by day in the forest's shade: some tens to the
+# square kilometre over the south-east's mix of woodland and pasture (in 1750,
+# with the dingo and the Wadawurrung's hunters, likely fewer), in mobs of a few
+# to a dozen, the big bucks with the does and their joeys. A buck stands half
+# again as tall as a doe. Its joey leaves the pouch at eleven months and keeps
+# at foot until eighteen, half its mother's length; drawn three quarters of it,
+# as the far view draws no less (isostate-gen registry.rs).
+[[animal]]
+name = "eastern grey kangaroo"
+form = "eastern grey kangaroo"
+density = 20.0
+summer = { rock = 0.1, dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.5 }
+winter = { rock = 0.1, dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.5 }
+# a mob, the bucks among the does and their joeys at foot
+group = [2, 12]
+winter_group = [2, 12]
+young = 0.75
+young_share = 0.25
+males = 0.3
+realms = ["australasia"]
+coldest = [0, 25]
+warmest = [12, 30]
+
+# The swamp wallaby, dark, keeps to the forest's thick undergrowth, the gullies
+# and the swamps' edges, the most recorded mammal round the town: about ten to
+# the square kilometre, by home ranges of ten to twenty hectares overlapping.
+# Alone; its joey, in the pouch until eight or nine months, is too small for
+# the far view to draw.
+[[animal]]
+name = "swamp wallaby"
+form = "swamp wallaby"
+density = 10.0
+summer = { rock = 0.2, dry = 0.7, fresh = 0.5, moist = 1.0, wet = 0.6, shore = 0.6 }
+winter = { rock = 0.2, dry = 0.7, fresh = 0.5, moist = 1.0, wet = 0.6, shore = 0.6 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["australasia"]
+coldest = [2, 24]
+warmest = [14, 29]
+
+# The koala lives in the manna gum, the most of the creek flats and the valleys,
+# and eats the messmate, the peppermint and the swamp gum too, asleep in a fork
+# most of the day: in most of Victoria's forests fewer than one to the hectare
+# (the City of Ballarat's koala plan), and some five to the square kilometre
+# where it is most at home. Alone: a mother's joey on her back through the
+# spring is not drawn. Nearly gone from Victoria by the 1920s, and back since
+# from the islands' koalas; Mount Buninyong and the Canadian Forest are where
+# the town's are seen.
+[[animal]]
+name = "koala"
+form = "koala"
+density = 5.0
+summer = { dry = 0.3, fresh = 0.6, moist = 1.0, wet = 0.2, shore = 0.8 }
+winter = { dry = 0.3, fresh = 0.6, moist = 1.0, wet = 0.2, shore = 0.8 }
+# alone, in a tree
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["australasia"]
+coldest = [3, 21]
+warmest = [15, 31]
+
+# The common wombat burrows in the creeks' banks and the slopes and grazes the
+# grassy flats at night: some two to the square kilometre in the forests of the
+# ranges east and west of the town, and few in its own hills (twenty of GBIF's
+# records round it against fifteen hundred in the country about), so a third
+# of one here, about on the line of those left out (living.rs `SCARCE`). Alone,
+# or a mother and her young at heel.
+[[animal]]
+name = "common wombat"
+form = "common wombat"
+density = 0.3
+summer = { rock = 0.2, dry = 0.6, fresh = 0.6, moist = 1.0, wet = 0.1, shore = 0.5 }
+winter = { rock = 0.2, dry = 0.6, fresh = 0.6, moist = 1.0, wet = 0.1, shore = 0.5 }
+# alone, or a mother and her young
+group = [1, 2]
+winter_group = [1, 2]
+young = 0.65
+realms = ["australasia"]
+coldest = [-3, 12]
+warmest = [9, 23]
+
+# The short-beaked echidna hunts the ants and the termites everywhere, the
+# most on the dry and the ordinary ground: some two to the square kilometre.
+# Alone; its puggle keeps to a nursery burrow.
+[[animal]]
+name = "echidna"
+form = "echidna"
+density = 2.0
+summer = { rock = 0.6, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.1, shore = 0.3 }
+winter = { rock = 0.6, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.1, shore = 0.3 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["australasia"]
+coldest = [-3, 27]
+warmest = [9, 34]
+
+# The European rabbit, Iberia's, brought to Britain by the Normans and let go
+# at Barwon Park near Winchelsea at Christmas 1859, at Ballarat within a few
+# years: some twenty to the square kilometre where it is most at home today,
+# after the myxomatosis of 1950 and the calicivirus of 1995 (before them, plagues
+# of hundreds). Several about a warren on the grass and the dry slopes; its kits
+# keep to the burrow, and are too small to draw. Its warrens want a long summer:
+# none on the High Coast.
+[[animal]]
+name = "rabbit"
+form = "rabbit"
+density = 20.0
+summer = { rock = 0.4, dry = 0.9, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.5 }
+winter = { rock = 0.4, dry = 0.9, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.5 }
+# several about a warren
+group = [1, 8]
+winter_group = [1, 8]
+realms = ["palearctic", "australasia"]
+coldest = [-10, 20]
+warmest = [10, 32]
+growing = [1500, 99999]

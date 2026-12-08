@@ -256,6 +256,8 @@ silt = "#8a8271"
 [ground_cover.flowers]
 # Each flower that carpets the ground in its season (living.toml `[[flower]]`).
 bluebells = "#6f62cf"
+# the murnong's yellow daisies over the plains' grass in spring
+murnong = "#e2c23a"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -749,6 +751,36 @@ hental_stem = "#6c5c46"
 # the goran, a glossy yellowish green, on its brown stilt roots
 goran = "#6e9c3f"
 goran_bark = "#7d6450"
+# Ballarat's eucalypts, their crowns the grey-olive green of gum leaves: the
+# manna gum, light and soft, its stem smooth and cream-white above a rough grey
+# stocking (which the ribbons of its shed bark hanging from the forks are a
+# shade lighter than)
+smooth_gum = "#7c9463"
+smooth_gum_bark = "#e4ddcd"
+smooth_gum_stocking = "#8a8172"
+# the messmate, a dark glossy green, its stem in rough, stringy brown-grey
+# bark
+stringybark = "#4f6a43"
+stringybark_bark = "#6f604f"
+# the peppermint, a dull green, on a grey fibrous stem
+peppermint = "#6b8458"
+peppermint_bark = "#8b857a"
+# the swamp gum, dark and glossy, its stem smooth and pale grey over a rough
+# grey foot
+swamp_gum = "#4a6b40"
+swamp_gum_bark = "#c6c1b4"
+swamp_gum_base = "#7c766c"
+# the blackwood, a dense dark green, on a dark grey-brown furrowed stem
+blackwood = "#36502f"
+blackwood_bark = "#4b4139"
+# the silver wattle, silvery grey-green, on a smooth grey-green stem, and its
+# flowers, bright golden yellow
+wattle = "#8ea38c"
+wattle_bark = "#7c8474"
+wattle_flowers = "#f0c419"
+# the drooping sheoak, grey-green, on a dark fissured stem
+sheoak = "#6c7b5c"
+sheoak_bark = "#4b4038"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -822,6 +854,31 @@ fishing_cat_pale = "#d2c9b4"
 # the water monitor: dark grey, banded pale yellow across its back and tail
 monitor = "#3e3d36"
 monitor_bands = "#c9b56b"
+# Ballarat's. The eastern grey kangaroo: soft grey-brown, pale grey-white
+# under its belly and its chest, its paws, its feet and the tip of its tail
+# dark
+kangaroo = "#8b7b69"
+kangaroo_pale = "#d5ccbd"
+kangaroo_dark = "#3a312b"
+# the swamp wallaby: dark brown, nearly black, its belly and chest rusty
+# orange, its paws, feet and tail darker still
+swamp_wallaby = "#4c3d30"
+swamp_wallaby_belly = "#b0713b"
+swamp_wallaby_dark = "#241d18"
+# the koala: grey, its bib and the fringes of its round ears white, its big
+# nose black
+koala = "#8d8a84"
+koala_white = "#ebe7df"
+koala_nose = "#1f1c1a"
+# the common wombat: grey-brown and coarse, its broad bare nose dark
+wombat = "#6c6052"
+wombat_nose = "#2c2622"
+# the echidna: dark brown fur under cream-yellow spines
+echidna = "#3c3026"
+echidna_spines = "#d8c58f"
+# the rabbit: grey-brown, white under its tail and its belly
+rabbit = "#8a7a65"
+rabbit_white = "#e9e3d7"
 
 [water]
 river = "#5d9fc4"

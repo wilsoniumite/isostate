@@ -18,7 +18,7 @@ use crate::mesh::MeshBuf;
 use crate::palette::Palette;
 use crate::site::Site;
 
-/// What trees and bushes are built into: three buffers, as the viewer draws
+/// What trees and bushes are built into: four buffers, as the viewer draws
 /// each its own way through the year.
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Greenery {
@@ -30,15 +30,20 @@ pub struct Greenery {
     /// the bare limbs of the broadleaf trees, drawn only while the leaves
     /// are down. They are flat blades seen from both sides.
     pub bare: MeshBuf,
+    /// the flowers of a tree that is covered in them for a few weeks of the
+    /// year, over its crown (the wattle's gold in late winter): drawn only
+    /// while it is in flower, by its place's months (the viewer's catalogue,
+    /// `Plant::blooms`)
+    pub blossom: MeshBuf,
 }
 
 impl Greenery {
-    pub fn parts(&self) -> [&MeshBuf; 3] {
-        [&self.evergreen, &self.leaves, &self.bare]
+    pub fn parts(&self) -> [&MeshBuf; 4] {
+        [&self.evergreen, &self.leaves, &self.bare, &self.blossom]
     }
 
-    pub fn parts_mut(&mut self) -> [&mut MeshBuf; 3] {
-        [&mut self.evergreen, &mut self.leaves, &mut self.bare]
+    pub fn parts_mut(&mut self) -> [&mut MeshBuf; 4] {
+        [&mut self.evergreen, &mut self.leaves, &mut self.bare, &mut self.blossom]
     }
 
     pub fn is_empty(&self) -> bool {

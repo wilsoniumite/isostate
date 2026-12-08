@@ -32,6 +32,15 @@
 //! higher ground; and the goran, a thicket of shrubs on their stilt roots. Their breathing roots
 //! stand a hand or two out of the mud, finer than any view draws, and are not drawn.
 //!
+//! And Ballarat's (Lexi, 7 December 2026: "go for 2 and 7 from list one"), the eucalypt woods of
+//! the Victorian goldfields' hills and the grassy woodland of the basalt plain: the manna gum,
+//! smooth and white above a rough grey stocking, its bark hanging in ribbons from the forks, the
+//! koala's tree; the messmate, rough and stringy to its small branches; the peppermint, grey and
+//! fibrous under a soft, weeping crown; the swamp gum of the wet flats, dense and dark; the
+//! blackwood, a dark, dense wattle; the silver wattle, feathery and grey-green, and gold with its
+//! flowers in late winter (`Greenery::blossom`); and the drooping sheoak of the stony rises.
+//! Every one of them is evergreen. A koala sits in a eucalypt's fork (`Form::fork`).
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -136,10 +145,32 @@ pub enum Form {
     Hental,
     /// the goran: a dense bush on a cone of small stilt roots, in thickets
     Goran,
+    /// a smooth-barked gum (the manna gum, the candlebark): a tall stem, rough and grey at its
+    /// foot and smooth and white above, forking into pale limbs, each with a clump of hanging
+    /// leaves, the sky through the crown between them; ribbons of shed bark hang from the forks
+    SmoothGum,
+    /// a stringybark (the messmate, the scentbark): a straight stem in thick, rough, brown-grey bark
+    /// up into its limbs, and a denser, darker crown than the smooth gum's
+    Stringybark,
+    /// a peppermint (the narrow-leaf and the broad-leaved): a grey, fibrous stem and a soft crown
+    /// of fine, dull green leaves, its clumps hanging
+    Peppermint,
+    /// the swamp gum of the wet flats: a smooth, pale grey stem over a rough foot, and a dense,
+    /// dark, glossy crown, lower than the manna gum's
+    SwampGum,
+    /// the blackwood: a straight, dark, furrowed stem and a dense, dark crown, taller than it is
+    /// broad
+    Blackwood,
+    /// a wattle (the silver, the black): a slender stem forking low under a rounded crown of
+    /// feathery, silvery grey-green leaves, gold all over with its flowers in late winter
+    Wattle,
+    /// the drooping sheoak of the stony rises: a short dark stem and a crown of fine grey-green
+    /// branchlets hanging round it
+    Sheoak,
 }
 
 impl Form {
-    pub const ALL: [Form; 41] = [
+    pub const ALL: [Form; 48] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -181,6 +212,13 @@ impl Form {
         Form::Golpata,
         Form::Hental,
         Form::Goran,
+        Form::SmoothGum,
+        Form::Stringybark,
+        Form::Peppermint,
+        Form::SwampGum,
+        Form::Blackwood,
+        Form::Wattle,
+        Form::Sheoak,
     ];
 
     /// The name the catalogue knows it by.
@@ -227,6 +265,13 @@ impl Form {
             Form::Golpata => "golpata",
             Form::Hental => "hental",
             Form::Goran => "goran",
+            Form::SmoothGum => "smooth gum",
+            Form::Stringybark => "stringybark",
+            Form::Peppermint => "peppermint",
+            Form::SwampGum => "swamp gum",
+            Form::Blackwood => "blackwood",
+            Form::Wattle => "wattle",
+            Form::Sheoak => "sheoak",
         }
     }
 
@@ -257,7 +302,47 @@ impl Form {
                 | Form::Gewa
         )
     }
+
+    /// Whether it is drawn with its flowers over its crown (`Greenery::blossom`), which the viewer
+    /// shows only in the weeks it is in flower (the catalogue's `blooms`): the wattle's gold.
+    pub fn blossoms(self) -> bool {
+        self == Form::Wattle
+    }
+
+    /// Where a koala sits in it (`Perch`), for the eucalypts it lives in and eats (the manna gum
+    /// most, and the messmate, the peppermint and the swamp gum): in the fork, where the stem
+    /// divides into its limbs, out of the wind and the sun under the crown.
+    pub fn perch(self) -> Option<Perch> {
+        let (high, stem, facing) = match self {
+            // (between the limbs that go up behind and to the far side, clear of the ribbons of
+            // bark that hang either side of the fork and of the lower limb's clump)
+            Form::SmoothGum => (SMOOTH_GUM_FORK, 0.004, 3.38),
+            Form::Stringybark => (STRINGYBARK_FORK, 0.0048, 1.14),
+            Form::Peppermint => (PEPPERMINT_FORK, 0.00433, 2.22),
+            Form::SwampGum => (SWAMP_GUM_FORK, 0.00452, 1.64),
+            _ => return None,
+        };
+        Some(Perch { high, stem, facing })
+    }
 }
+
+/// Where a koala sits in a eucalypt's fork, at the tree's size 1 (`Form::perch`): how high the
+/// fork is, how far the stem's side stands from its middle there (between its corners and its
+/// flats: its back against it), and which way from the stem it sits, from the way the tree is
+/// turned (`Plant::turn`): in the widest gap between the limbs that go up from the fork, facing
+/// out of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Perch {
+    pub high: f32,
+    pub stem: f32,
+    pub facing: f32,
+}
+
+/// The heights of the eucalypts' forks, at size 1 (`Form::perch`).
+const SMOOTH_GUM_FORK: f32 = 0.066;
+const STRINGYBARK_FORK: f32 = 0.064;
+const PEPPERMINT_FORK: f32 = 0.052;
+const SWAMP_GUM_FORK: f32 = 0.05;
 
 /// One plant.
 #[derive(Clone, Copy, Debug)]
@@ -804,6 +889,129 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 b.ball(at + Vec3::Y * 0.013 * k * s + lean * 0.012 * k * s, 0.011 * k * s, 0.007 * k * s, 5, 2, shade(c, 1.07), t + 1.7 + i as f32);
             }
         }
+        Form::SmoothGum => {
+            // a tall stem, rough and grey at its foot (the manna gum's stocking) and smooth and
+            // white above, where the old bark has peeled away; it forks into three pale limbs,
+            // each ending in a clump of hanging leaves, the clumps apart, so that the sky shows
+            // through the crown and the white limbs show in it; and a lower clump on a limb of
+            // its own
+            let (stocking, white) = (*f.smooth_gum_stocking, *f.smooth_gum_bark);
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0085 * s, 0.0068 * s, 0.022 * s, 5, stocking, None);
+            b.frustum(p + Vec3::Y * 0.02 * s, 0.0068 * s, 0.0042 * s, 0.05 * s, 5, white, None);
+            let fork = p + Vec3::Y * SMOOTH_GUM_FORK * s;
+            let c = var(*f.smooth_gum, 5.3);
+            let ends = [
+                fork + Vec3::Y * 0.036 * s + lean * 0.024 * s + side * 0.006 * s,
+                fork + Vec3::Y * 0.044 * s - lean * 0.014 * s + side * 0.016 * s,
+                fork + Vec3::Y * 0.03 * s - lean * 0.006 * s - side * 0.024 * s,
+            ];
+            for (i, &end) in ends.iter().enumerate() {
+                b.beam(fork - Vec3::Y * 0.004 * s, end, (0.0034 - 0.0004 * i as f32) * s, white);
+                b.ball(end + Vec3::Y * 0.006 * s, (0.024 - 0.002 * i as f32) * s, 0.013 * s, 6, 2, shade(c, 0.94 + 0.06 * i as f32), t + i as f32 * 1.3);
+            }
+            let low = p + Vec3::Y * 0.05 * s;
+            let low_end = low + lean * 0.022 * s - side * 0.006 * s + Vec3::Y * 0.012 * s;
+            b.beam(low, low_end, 0.0022 * s, white);
+            b.ball(low_end + Vec3::Y * 0.004 * s, 0.015 * s, 0.009 * s, 5, 2, shade(c, 0.9), t + 4.1);
+            // the ribbons of shed bark hanging from the fork (as broad as the far view draws)
+            for k in [-1.0f32, 1.0] {
+                let at = fork - Vec3::Y * 0.002 * s + side * 0.0042 * k * s + lean * 0.002 * s;
+                two_sided(b, [at, at + side * 0.0026 * k * s, at + side * 0.0022 * k * s - Vec3::Y * 0.016 * s, at - Vec3::Y * 0.018 * s], shade(stocking, 1.1));
+            }
+        }
+        Form::Stringybark => {
+            // a straight stem in thick, rough, brown-grey bark up into its limbs, and a denser,
+            // darker crown than the smooth gum's, its clumps closer together
+            let bark = *f.stringybark_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.009 * s, 0.005 * s, 0.07 * s, 5, bark, None);
+            let fork = p + Vec3::Y * STRINGYBARK_FORK * s;
+            let c = var(*f.stringybark, 4.4);
+            let ends = [
+                fork + Vec3::Y * 0.032 * s + lean * 0.02 * s,
+                fork + Vec3::Y * 0.038 * s - lean * 0.012 * s + side * 0.014 * s,
+                fork + Vec3::Y * 0.028 * s - lean * 0.008 * s - side * 0.018 * s,
+            ];
+            for (i, &end) in ends.iter().enumerate() {
+                b.beam(fork - Vec3::Y * 0.004 * s, end, 0.003 * s, shade(bark, 0.95));
+                b.ball(end + Vec3::Y * 0.004 * s, 0.027 * s, 0.016 * s, 6, 2, shade(c, 0.95 + 0.05 * i as f32), t + i as f32 * 1.7);
+            }
+            b.ball(fork + Vec3::Y * 0.044 * s, 0.03 * s, 0.017 * s, 6, 2, shade(c, 1.04), t + 0.4);
+        }
+        Form::Peppermint => {
+            // a grey, fibrous stem forking into a soft crown of fine, dull leaves, its clumps
+            // hanging: each a bell open beneath under a rounded top, the one over the fork the
+            // largest
+            let bark = *f.peppermint_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0075 * s, 0.0045 * s, 0.058 * s, 5, bark, None);
+            let fork = p + Vec3::Y * PEPPERMINT_FORK * s;
+            let c = var(*f.peppermint, 3.1);
+            let clumps = [(Vec3::ZERO, 0.03, 0.03), (lean * 0.026 + side * 0.008, 0.024, 0.02), (-lean * 0.014 - side * 0.022, 0.022, 0.024)];
+            for (i, &(off, r, up)) in clumps.iter().enumerate() {
+                let at = fork + off * s + Vec3::Y * up * s;
+                if i > 0 {
+                    b.beam(fork - Vec3::Y * 0.003 * s, at, 0.0026 * s, bark);
+                }
+                let k = shade(c, 0.95 + 0.05 * i as f32);
+                b.frustum_turned(at - Vec3::Y * 0.014 * s, r * 1.05 * s, r * 0.8 * s, 0.016 * s, 7, t + i as f32, 0.0, shade(k, 0.92), None);
+                b.ball(at + Vec3::Y * 0.004 * s, r * s, 0.013 * s, 6, 2, k, t + i as f32 * 1.9);
+            }
+        }
+        Form::SwampGum => {
+            // a rough grey foot, a smooth pale stem mottled where its bark has shed in patches,
+            // and a dense, dark, glossy crown, lower and rounder than the manna gum's
+            let (foot, pale) = (*f.swamp_gum_base, *f.swamp_gum_bark);
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0085 * s, 0.007 * s, 0.016 * s, 5, foot, None);
+            b.frustum(p + Vec3::Y * 0.014 * s, 0.007 * s, 0.0048 * s, 0.04 * s, 5, pale, None);
+            let fork = p + Vec3::Y * SWAMP_GUM_FORK * s;
+            let c = var(*f.swamp_gum, 4.9);
+            for (i, (out, up)) in [(lean * 0.02 + side * 0.01, 0.026), (-lean * 0.018 + side * 0.006, 0.03), (-side * 0.02, 0.022)].into_iter().enumerate() {
+                b.beam(fork - Vec3::Y * 0.004 * s, fork + out * s + Vec3::Y * up * s, 0.0032 * s, pale);
+                b.ball(fork + out * s + Vec3::Y * (up + 0.006) * s, 0.026 * s, 0.017 * s, 6, 2, shade(c, 0.94 + 0.05 * i as f32), t + i as f32 * 1.4);
+            }
+            b.ball(fork + Vec3::Y * 0.042 * s, 0.03 * s, 0.016 * s, 6, 2, shade(c, 1.05), t + 0.7);
+        }
+        Form::Blackwood => {
+            // a straight, dark, furrowed stem and a dense, dark crown, taller than it is broad
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.006 * s, 0.003 * s, 0.06 * s, 4, *f.blackwood_bark, None);
+            let c = var(*f.blackwood, 4.8);
+            b.ball(p + Vec3::Y * 0.058 * s, 0.03 * s, 0.034 * s, 6, 3, c, t);
+            b.ball(p + Vec3::Y * 0.086 * s + lean * 0.003 * s, 0.018 * s, 0.016 * s, 5, 2, shade(c, 1.07), t + 0.8);
+        }
+        Form::Wattle => {
+            // a small tree, a slender stem forking low under a rounded crown of feathery,
+            // silvery grey-green leaves; in late winter gold all over with its flowers, drawn just
+            // over the leaves (`blossom`, shown in its weeks)
+            let bark = *f.wattle_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0042 * s, 0.0026 * s, 0.03 * s, 4, bark, None);
+            let c = var(*f.wattle, 5.7);
+            let top = p + Vec3::Y * 0.05 * s;
+            let second = top + lean * 0.022 * s - side * 0.008 * s - Vec3::Y * 0.006 * s;
+            b.ball(top, 0.034 * s, 0.024 * s, 7, 3, c, t);
+            b.ball(second, 0.02 * s, 0.015 * s, 6, 2, shade(c, 1.06), t + 1.3);
+            let gold = *f.wattle_flowers;
+            green.blossom.ball(top + Vec3::Y * 0.001 * s, 0.0355 * s, 0.0252 * s, 7, 3, gold, t);
+            green.blossom.ball(second + Vec3::Y * 0.001 * s, 0.0212 * s, 0.016 * s, 6, 2, shade(gold, 1.05), t + 1.3);
+        }
+        Form::Sheoak => {
+            // a short dark stem and a rounded crown of fine grey-green branchlets that hang down
+            // round it, as a weeping tree's do
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.005 * s, 0.003 * s, 0.034 * s, 4, *f.sheoak_bark, None);
+            let c = var(*f.sheoak, 3.6);
+            b.frustum_turned(p + Vec3::Y * 0.02 * s, 0.026 * s, 0.018 * s, 0.028 * s, 7, t, 0.0, shade(c, 0.92), None);
+            b.ball(p + Vec3::Y * 0.05 * s, 0.024 * s, 0.018 * s, 6, 3, c, t + 0.6);
+        }
     }
 }
 
@@ -833,6 +1041,7 @@ mod tests {
             assert!(!g.evergreen.is_empty(), "{} has nothing that stays", form.name());
             assert_eq!(!g.leaves.is_empty(), form.sheds(), "{}: leaves", form.name());
             assert_eq!(!g.bare.is_empty(), form.sheds(), "{}: bare limbs", form.name());
+            assert_eq!(!g.blossom.is_empty(), form.blossoms(), "{}: flowers", form.name());
             // trees stand about as tall as the woods' broadleaf, shrubs low
             // (a column sinks a little below its base, so the height is read from the ground up)
             let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
@@ -844,6 +1053,20 @@ mod tests {
                 Form::Hazel => assert!((0.03..0.07).contains(&tall), "{} is {tall} tall", form.name()),
                 _ => assert!((0.06..0.2).contains(&tall), "{} is {tall} tall", form.name()),
             }
+            // a eucalypt's fork is where its stem divides: the stem reaches up to it, beside the
+            // upright through its foot, and its crown is above it (the koala in it: fauna.rs)
+            if let Some(Perch { high: fork, .. }) = form.perch() {
+                let near = g.evergreen.pos.iter().any(|q| q[0].hypot(q[2]) < 0.006 && (q[1] - fork).abs() < 0.004);
+                assert!(near && fork < 0.7 * tall && fork > 0.35 * tall, "{}: its fork at {fork}, {tall} tall", form.name());
+            }
         }
+        // the wattle's flowers are over its crown, a little larger, so that they hide it while
+        // they are out
+        let mut g = Greenery::default();
+        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Wattle, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
+        let (crown, gold) = (g.evergreen.bounds().unwrap(), g.blossom.bounds().unwrap());
+        assert!(gold.1.y > crown.1.y && gold.1.x > crown.1.x && gold.0.x < crown.0.x, "{crown:?} {gold:?}");
+        // the koala's trees are the eucalypts
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.perch().is_some()).collect::<Vec<_>>(), [Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum]);
     }
 }

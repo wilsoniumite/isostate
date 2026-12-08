@@ -1,9 +1,11 @@
 //! A real place's animals walking about the showcase (Lexi, 4 December 2026: "make them move
 //! around a bit"). Each grazes a while with its head down, looks up a while, and now and then walks
 //! off to another spot not far from where it was set down (`ways`), turning toward it as it goes,
-//! its legs in step (fauna.rs `Animal::stride`). The rest of a group keep with its first: when it
-//! walks off they follow to where they stood by it. They walk only where the way is land and clear
-//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them.
+//! its legs in step (fauna.rs `Animal::stride`), or hopping, the kangaroos, the wallabies and the
+//! rabbits (fauna.rs `Form::hops`). The rest of a group keep with its first: when it walks off they
+//! follow to where they stood by it. They walk only where the way is land and clear of the trees
+//! (wilds.rs `Thicket`), and they lean with the ground under them. A koala stays in the fork it
+//! was set in (wilds.rs `Beast::perched`), drowsing with its head bowed and looking up now and then.
 //!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
@@ -65,6 +67,18 @@ fn ways(form: Form) -> (f32, f32) {
         Form::FishingCat => (8.0, 0.6),
         // out on the mud, slowly, and still for long whiles
         Form::WaterMonitor => (5.0, 0.3),
+        // a mob grazing over the open ground, hopping from one patch to the next
+        Form::Kangaroo => (8.0, 1.0),
+        // browsing alone along the edge of the thick ground
+        Form::SwampWallaby => (6.0, 0.9),
+        // never: it stays in its fork (`Beast::perched`)
+        Form::Koala => (0.0, 0.1),
+        // trundling to its next patch of grass
+        Form::Wombat => (5.0, 0.4),
+        // nosing along for ants, slowly
+        Form::Echidna => (4.0, 0.3),
+        // a few hops at a time, out from the cover and back
+        Form::Rabbit => (4.0, 1.2),
     }
 }
 
@@ -134,12 +148,15 @@ impl Roamer {
         self.left = if grazing { 4.0 + 8.0 * self.roll() } else { 1.5 + 3.5 * self.roll() };
     }
 
-    /// The pose it is in now.
+    /// The pose it is in now: one that hops goes through its hop's four poses in turn, pushing off,
+    /// in the air rising and falling, and landing (fauna.rs `Animal::stride`).
     fn pose(&self) -> usize {
         if self.head > 0.75 {
             GRAZING
         } else if self.head > 0.25 {
             HALF
+        } else if matches!(self.doing, Doing::Walking(_)) && self.b.form.hops() {
+            3 + ((self.gait * 4.0) as usize).min(3)
         } else if matches!(self.doing, Doing::Walking(_)) {
             let s = (self.gait * std::f32::consts::TAU).sin();
             match s {
@@ -226,8 +243,11 @@ impl Roaming {
 }
 
 /// Where an animal is drawn: on the ground under its middle, leaning with it from its hind feet
-/// to its fore, turned its way, at its size.
+/// to its fore, turned its way, at its size; or one in a tree, level in its fork.
 fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
+    if let Some(y) = r.b.perched {
+        return Transform { translation: Vec3::new(r.at.x, y, r.at.y), rotation: Quat::from_rotation_y(-r.heading), scale: Vec3::splat(r.b.size) };
+    }
     let fore = Vec2::from_angle(r.heading);
     let half = 0.4 * r.length();
     let (front, back) = (r.at + fore * half, r.at - fore * half);
@@ -318,8 +338,14 @@ fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Ve
                 return;
             }
             // off somewhere now and then: the first of a group or one alone anywhere near where
-            // it was set down, the rest of a group a little way about
-            let off = if r.b.leader.is_none() { 0.5 } else { 0.12 };
+            // it was set down, the rest of a group a little way about (but never one in a tree)
+            let off = if r.b.perched.is_some() {
+                0.0
+            } else if r.b.leader.is_none() {
+                0.5
+            } else {
+                0.12
+            };
             if r.roll() < off {
                 let (home, far) = if r.b.leader.is_none() { (r.b.at, roam * length) } else { (r.at, 1.5 * length) };
                 for _ in 0..6 {
@@ -360,16 +386,16 @@ mod tests {
     use super::*;
 
     fn walker(form: Form) -> Roamer {
-        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO };
+        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
         Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0 }
     }
 
-    /// An animal walking turns toward where it walks, steps its legs through the poses of a step,
-    /// gets there at about its pace, and grazes or looks about once there; with its head down it
-    /// lifts it before it sets off.
+    /// An animal walking turns toward where it walks, steps its legs through the poses of a step
+    /// (or hops through them), gets there at about its pace, and grazes or looks about once there;
+    /// with its head down it lifts it before it sets off.
     #[test]
     fn an_animal_walks_to_its_spot_in_step_and_rests_there() {
-        for form in Form::ALL {
+        for form in Form::ALL.into_iter().filter(|f| !f.perches()) {
             let mut r = walker(form);
             let length = r.length();
             let to = Vec2::new(0.0, 3.0 * length);
@@ -397,6 +423,38 @@ mod tests {
             assert!(t > 3.0 / speed && t < 3.0 / speed + 4.0, "{form:?} took {t} s");
             assert!(matches!(r.doing, Doing::Grazing | Doing::Looking));
         }
+    }
+
+    /// A koala stays in its fork: it never walks off, whatever its dice say, but bows its head to
+    /// drowse and lifts it to look about, and it is drawn level at the fork's height, not on the
+    /// ground. One that hops goes through its hop's poses in their order: pushing off, rising,
+    /// falling, landing.
+    #[test]
+    fn a_koala_stays_in_its_fork_and_a_kangaroo_hops() {
+        let mut r = walker(Form::Koala);
+        r.b.perched = Some(0.07);
+        r.b.at = Vec2::new(1.0, 2.0);
+        r.at = r.b.at;
+        let (mut drowsing, mut looking) = (0, 0);
+        for _ in 0..(30 * 600) {
+            step(&mut r, None, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| true);
+            assert!(!matches!(r.doing, Doing::Walking(_)) && r.at == r.b.at);
+            drowsing += usize::from(r.pose() == GRAZING);
+            looking += usize::from(r.pose() == STANDING);
+        }
+        assert!(drowsing > 30 * 100 && looking > 30 * 30, "{drowsing} frames drowsing, {looking} looking about");
+        let t = placed(&r, &|_, _| 0.0);
+        assert_eq!(t.translation, Vec3::new(1.0, 0.07, 2.0));
+        assert!(t.rotation.angle_between(Quat::from_rotation_y(-r.heading)) < 1e-5);
+        let mut roo = walker(Form::Kangaroo);
+        roo.doing = Doing::Walking(Vec2::new(10.0, 0.0));
+        let hop: Vec<usize> = (0..8)
+            .map(|k| {
+                roo.gait = (k as f32 + 0.5) / 8.0;
+                roo.pose()
+            })
+            .collect();
+        assert_eq!(hop, [3, 3, 4, 4, 5, 5, 6, 6]);
     }
 
     /// A mother walks off and her young follows to where it stood by her; neither walks where it

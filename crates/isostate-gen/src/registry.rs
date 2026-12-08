@@ -359,10 +359,12 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
-/// The wild animals (fauna.rs): each grown, in summer a male (with antlers or tusks, where its males
-/// are drawn apart), in winter grazing, and in a step; and the young, at the least size the
-/// showcase draws them (a moose calf, a roe fawn, an otter's cub, a young capybara, a white-tailed
-/// fawn, a chital fawn, a striped piglet, a young macaque, a tiger's cub).
+/// The wild animals (fauna.rs): each grown, in summer a male (with antlers or tusks, or a big
+/// kangaroo, where its males are drawn apart), in winter grazing, and in a step (a hop, for those
+/// that hop); and the young, at the least size the showcase draws them (a moose calf, a roe fawn,
+/// an otter's cub, a young capybara, a white-tailed fawn, a chital fawn, a striped piglet, a young
+/// macaque, a tiger's cub, a kangaroo's joey at foot, a young wombat; a wallaby's joey and a
+/// rabbit's kits are finer than the far view draws, and the showcase draws none).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
@@ -382,6 +384,8 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("wild boar piglet", Form::WildBoar, 0.55),
         ("young macaque", Form::Macaque, 0.75),
         ("tiger cub", Form::Tiger, 0.75),
+        ("kangaroo joey", Form::Kangaroo, 0.75),
+        ("young wombat", Form::Wombat, 0.65),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }
@@ -501,13 +505,14 @@ mod tests {
     use super::*;
     use crate::scale::{self, measure};
 
-    /// What of a specimen is measured: what is built of it, or for a plant what is grown.
+    /// What of a specimen is measured: what is built of it, or for a plant what is grown (its
+    /// flowers too, where it is drawn in flower).
     fn built(m: &Model, class: Class) -> crate::mesh::MeshBuf {
         if class != Class::Plant {
             return m.solid.clone();
         }
         let mut all = crate::mesh::MeshBuf::default();
-        for b in [&m.green.evergreen, &m.green.leaves, &m.green.bare] {
+        for b in m.green.parts() {
             all.merge(b);
         }
         all
