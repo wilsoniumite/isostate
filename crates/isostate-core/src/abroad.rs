@@ -72,12 +72,20 @@ pub struct AbroadParams {
     /// the lorry reached the colonies of settlement within a few years of the
     /// old countries (from memory).
     pub lag: i64,
+    /// A table of years in the form of `data/abroad.toml`, read in place of
+    /// the one built in, so that another world's ideas abroad can be tried
+    /// without building again (docs/worlds/README.md). Empty is the one built
+    /// in. It is laid on the content as the run begins (`tree::content`), and
+    /// it is not written into a run's params.json while it is empty, so a run
+    /// without it is the run it was to the byte.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 impl Default for AbroadParams {
     /// Off: the island alone, the isolated state.
     fn default() -> AbroadParams {
-        AbroadParams { ideas: false, sea: 105.0, lag: 5 }
+        AbroadParams { ideas: false, sea: 105.0, lag: 5, file: String::new() }
     }
 }
 
@@ -110,14 +118,25 @@ pub fn table() -> &'static Table {
     T.get_or_init(|| table_from(ABROAD_TOML).expect("embedded data/abroad.toml is valid"))
 }
 
-/// The year abroad knows idea `t` of the tree, if it does.
+/// The table a run under `P` reads: the file `P.abroad.file` names, or the one
+/// built in.
+pub fn table_for(P: &Params) -> Result<Table, String> {
+    if P.abroad.file.is_empty() {
+        return Ok(table().clone());
+    }
+    let text = std::fs::read_to_string(&P.abroad.file).map_err(|e| format!("abroad: {}: {e}", P.abroad.file))?;
+    table_from(&text).map_err(|e| format!("{e} (in {})", P.abroad.file))
+}
+
+/// The year abroad knows idea `t` of the tree, if it does: the content's own
+/// table (`Content::abroad`), the one built in unless the run gave a file.
 pub fn idea_year(C: &Content, t: usize) -> Option<i64> {
-    table().idea.get(&C.tech_name[t]).copied()
+    C.abroad.idea.get(&C.tech_name[t]).copied()
 }
 
 /// The year abroad has use `u` of the tasks rule, if it does.
 pub fn use_year(C: &Content, u: usize) -> Option<i64> {
-    table().uses.get(&C.tasks.uses[u].name).copied()
+    C.abroad.uses.get(&C.tasks.uses[u].name).copied()
 }
 
 /// Abroad's know of an idea it has known since `since`, in `year`: nothing

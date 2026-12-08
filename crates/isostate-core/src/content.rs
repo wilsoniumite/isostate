@@ -135,6 +135,10 @@ pub struct Content {
     /// them (`data/tasks.toml`), filled by `default_content`; empty in a
     /// content read from a file alone.
     pub tasks: crate::tasks::TaskTable,
+    /// The year abroad knows each idea and each use (docs/rules/abroad.md):
+    /// `data/abroad.toml` as built in, or the file `abroad.file` names, laid
+    /// as the run begins (`tree::content`). Read only while ideas come by sea.
+    pub abroad: crate::abroad::Table,
 }
 
 /// When a good begins (the content's `begins`, docs/rules/goods.md).
@@ -494,6 +498,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
         tasks: Default::default(),
+        abroad: crate::abroad::table().clone(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);

@@ -71,12 +71,34 @@ pub struct TreeParams {
     /// 1770), so a clock that counts stone dug runs at a third of the speed
     /// and the first canal came nine years late. 1 leaves the clock alone.
     pub canal_stone: f64,
+    /// Goods, sectors, methods and inventions of the tree's stages 1 and on,
+    /// by name, that are left out of the run as if they were of a stage not
+    /// laid: whatever names a good left out (an input, a plant's line, a
+    /// threshold, a row of the needs or of heat, a machine for tasks) is dropped
+    /// without complaint, as for a good of a later stage, and a method that
+    /// makes a good left out is left out with it. Another world's way of taking
+    /// away what ours has (docs/worlds/README.md): electricity, say. A name that
+    /// is not among the tree's stages 1 and on is refused. Left out of the
+    /// params' file while empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub leave_out: Vec<String>,
+    /// A file in the form of `data/content.toml` laid over the tree once the
+    /// tree is laid, by the same rules: an entry whose name the tree has
+    /// changes only the keys it writes, and a new name is added, a name
+    /// `leave_out` took out of the tree too, which the world then lays whole.
+    /// An entry that says no stage is of stage 1, and only stages up to `stage`
+    /// are laid.
+    /// Another world's way of changing and adding to ours, in a file of its
+    /// differences alone (docs/worlds/README.md). Empty is none. Left out of
+    /// the params' file while empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub world: String,
 }
 
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0 }
+        TreeParams { stage: 0, file: String::new(), seed_trades: true, plant_waits: false, canal_stone: 1.0, leave_out: Vec::new(), world: String::new() }
     }
 }
 
@@ -323,12 +345,42 @@ pub fn lay(base: &Content, over: &str, stage: u32) -> Result<Content, String> {
 /// without the ideas of medicine, so that with the game's people off nothing a
 /// run makes reads them.
 pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<Content, String> {
+    lay_world(base, over, stage, cures, &[], None)
+}
+
+/// As [`lay_with`], for another world (docs/worlds/README.md): the entries
+/// `leave` names are left out of the tree as if of a stage not laid
+/// (`TreeParams::leave_out`), and the file `world`, if any, is laid over the
+/// tree once it is laid (`TreeParams::world`).
+pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[String], world: Option<&str>) -> Result<Content, String> {
     if stage == 0 {
         return Ok(base.clone());
     }
     let over: Overlay = toml::from_str(over).map_err(|e| format!("tree: {e}"))?;
     let mut raw = raw_of(base);
-    lay_raw(&mut raw, &over, (1, stage), 1, "tree", cures)?;
+    // every name left out is an entry of the tree's stages 1 and on, so that a
+    // name mistyped is not taken for a world without it
+    let in_tree = |n: &str| {
+        over.meta.goods.iter().filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+            || over.sector.iter().filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+            || over.method.iter().chain(&over.tech).filter(|o| stage_of(o.stage, 1) >= 1).any(|o| o.name == n)
+    };
+    if let Some(n) = leave.iter().find(|n| !in_tree(n)) {
+        return Err(format!("tree.leave_out: {n:?} is not a good, sector, method or invention of the tree's stages 1 and on"));
+    }
+    let mut skip: BTreeSet<String> = leave.iter().cloned().collect();
+    with_their_makers(&mut skip, &over);
+    lay_raw(&mut raw, &over, (1, stage), 1, "tree", cures, &skip, &skip)?;
+    if let Some(text) = world {
+        let world: Overlay = toml::from_str(text).map_err(|e| format!("world: {e}"))?;
+        // the world's own entries are all laid, a name left out of the tree
+        // too; a good the tree has and did not lay (left out, or of a later
+        // stage) is as a later stage's to the world, unless the world lays it
+        // itself: whatever names it is dropped
+        let gone: BTreeSet<String> =
+            skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
+        lay_raw(&mut raw, &world, (1, stage), 1, "world", cures, &BTreeSet::new(), &gone)?;
+    }
     let mut C = content_from_raw(&raw).map_err(|e| format!("tree: {e}"))?;
     C.stage = stage;
     // tasks (docs/rules/tasks.md): the game's table, laid again on the new
@@ -365,21 +417,33 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
         method: Vec::new(),
         tech: Vec::new(),
     };
-    lay_raw(&mut raw, &over, (0, 0), 0, "content", false)?;
+    lay_raw(&mut raw, &over, (0, 0), 0, "content", false, &BTreeSet::new(), &BTreeSet::new())?;
     content_from_raw(&raw)
 }
 
 /// The entries of `over` whose stage is within `(lo, hi)` laid over `raw`, in
 /// the order written; `bare` is the stage of an entry that says none. Errors
 /// begin with `who`. An idea of medicine is laid only with `cures`.
-fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, cures: bool) -> Result<(), String> {
+/// A method that makes a good in `skip` joins it there: a world without the good
+/// has no works that makes it.
+fn with_their_makers(skip: &mut BTreeSet<String>, over: &Overlay) {
+    let makers: Vec<String> = over.method.iter().filter(|o| o.output.as_ref().is_some_and(|g| skip.contains(g))).map(|o| o.name.clone()).collect();
+    skip.extend(makers);
+}
+
+/// Lays `over`'s entries of stages `lo` to `hi` over `raw`. An entry whose name
+/// is in `skip` is not laid (`TreeParams::leave_out`), and a good in `gone` is
+/// as a good of a later stage to what names it: dropped without complaint. The
+/// content's own lays and the tree's built in give both empty.
+#[allow(clippy::too_many_arguments)]
+fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32, who: &str, cures: bool, skip: &BTreeSet<String>, gone: &BTreeSet<String>) -> Result<(), String> {
     let laid = |s: Option<u32>| (lo..=hi).contains(&stage_of(s, bare));
     let missing = |what: &str, name: &str, key: &str| format!("{who}: the new {what} {name:?} has no {key}");
 
     // goods: a new one goes after the old ones; one of a later stage does not
     // exist yet, and whatever names it below is dropped without complaint
-    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage, bare) > hi).map(|g| g.name.as_str()).collect();
-    for g in over.meta.goods.iter().filter(|g| laid(g.stage)) {
+    let later: BTreeSet<&str> = over.meta.goods.iter().filter(|g| stage_of(g.stage, bare) > hi).map(|g| g.name.as_str()).chain(gone.iter().map(|s| s.as_str())).collect();
+    for g in over.meta.goods.iter().filter(|g| laid(g.stage) && !skip.contains(&g.name)) {
         match raw.meta.goods.iter_mut().find(|r| r.name == g.name) {
             Some(r) => {
                 r.label = g.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -450,7 +514,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         }
     }
 
-    for o in over.sector.iter().filter(|o| laid(o.stage)) {
+    for o in over.sector.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name)) {
         match raw.sector.iter_mut().find(|r| r.name == o.name) {
             Some(r) => {
                 r.label = o.label.clone().unwrap_or(std::mem::take(&mut r.label));
@@ -484,7 +548,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
         Ok(out)
     };
     for (list, kind, over_list) in [(&mut raw.method, "method", &over.method), (&mut raw.tech, "invention", &over.tech)] {
-        for o in over_list.iter().filter(|o| laid(o.stage) && (cures || o.medicine.is_none())) {
+        for o in over_list.iter().filter(|o| laid(o.stage) && !skip.contains(&o.name) && (cures || o.medicine.is_none())) {
             let what = format!("the {kind} {:?}", o.name);
             let r = match list.iter().position(|r| r.name == o.name) {
                 Some(k) => &mut list[k],
@@ -609,19 +673,39 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
 /// The content a run under `P` is played on: the one given, with the tree's
 /// stages of `data/content.toml` (or of `P.tree.file`) laid over it up to
 /// `P.tree.stage`. Content that already carries that stage (or a later one) is
-/// returned as it is.
+/// not laid again. Either way the files of another world are laid last
+/// (`files`): the table of years abroad and the machines for tasks.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
-        return Ok(C);
+        return files(P, C);
     }
     // the ideas of medicine only while the people are played (docs/rules/medicine.md)
     let cures = crate::ages::played(P);
-    if P.tree.file.is_empty() {
-        lay_with(&C, DEFAULT_CONTENT_TOML, P.tree.stage, cures)
+    let read = |what: &str, path: &str| std::fs::read_to_string(path).map_err(|e| format!("{what}: {path}: {e}"));
+    let world = if P.tree.world.is_empty() { None } else { Some(read("tree.world", &P.tree.world)?) };
+    let laid = if P.tree.file.is_empty() {
+        lay_world(&C, DEFAULT_CONTENT_TOML, P.tree.stage, cures, &P.tree.leave_out, world.as_deref())?
     } else {
-        let text = std::fs::read_to_string(&P.tree.file).map_err(|e| format!("tree: {}: {e}", P.tree.file))?;
-        lay_with(&C, &text, P.tree.stage, cures)
+        lay_world(&C, &read("tree", &P.tree.file)?, P.tree.stage, cures, &P.tree.leave_out, world.as_deref())?
+    };
+    files(P, laid)
+}
+
+/// The tables a run may read from files of its own in place of those built in
+/// (docs/worlds/README.md): the years abroad knows each idea (`abroad.file`)
+/// and the machines for tasks (`tasks.file`), laid by name on the content as it
+/// stands. With neither file the content is returned as it was given. The
+/// machines are laid only on a content that has the tasks' table, as the one
+/// built in is (`lay_with`).
+pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
+    if !P.abroad.file.is_empty() {
+        C.abroad = crate::abroad::table_for(P)?;
     }
+    if !P.tasks.file.is_empty() && !C.tasks.is_empty() {
+        let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
+        C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
+    }
+    Ok(C)
 }
 
 /// The game's content at a stage of the tree: `default_content()` with the
