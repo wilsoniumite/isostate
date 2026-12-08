@@ -17,11 +17,15 @@ against `main`'s (f6df60c), 0 of 1,278 facts differ. `tests/worlds.rs` has
 eleven tests, and reads every world kept in `data/worlds/` whole.
 
 The core's tests, in a cloud container (8 December): the whole set at once ran
-out of the container's memory and time, so it was run a program at a time.
-Of the 84 programs, 48 have been run to the end: 39 pass (the core's own, the doc tests, `worlds`, `abroad` and the like), and of those run one at a time `tree`, `tasks` and `edits` pass; the other 36 are being run. Every test that fails there fails on `main` too, built from its own
-checkout in the same container, with the same words: the tests' frozen island
-moves on that machine, and with it every hash taken elsewhere (the fault is in
-backlog/for-the-bugfix-round.md). The golden game's hashes, both starts and both
+out of the container's memory and time, so what did not finish was run again
+a program at a time. 74 of the 84 programs pass, `worlds`, `tree`, `tasks`, `abroad`
+and `edits` among them; 11 tests in 10 programs fail (`test_island`,
+`golden_game`'s two, `power`, `sweep`, `carriage`, `people`, `carting`,
+`courses`, `prices`, `works`). Every test that fails there fails on `main` too, built from its own
+checkout in the same container, with the same words. The tests' frozen island
+moves on that machine, and the globe's land, which shares its water and cells,
+very likely with it, so every hash taken elsewhere moves too; not traced (the
+fault is in backlog/for-the-bugfix-round.md). The golden game's hashes, both starts and both
 centuries, and stage one's are the same to the bit as `main`'s there, which is
 what "a run without the files is the run it was" needs. The gate, on its own
 machine, is the judge of the hashes themselves.
