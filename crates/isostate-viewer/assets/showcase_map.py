@@ -98,6 +98,19 @@ island is set below, in nodes (x across, y down), with what it is for:
                              the Parana do Careiro and the varzea beyond it, with their lakes in
                              their floating meadows (the seas stand for the rivers at their low
                              water)
+  the Serengeti              the Serengeti (SE_AT), an island of its own east of Manaus's and
+                             south-east of Cairo's: Seronera and the plains south and south-east
+                             of it in miniature, the land squeezed to seven tenths of its size
+                             each way; the woodland about Seronera, low (w), the hills north and
+                             west of it (h), the black-cotton flats in the valleys' bottoms (f)
+                             and Lake Magadi's in its hollow; the Orangi from the east past Banagi
+                             into Retima's hippo pool, the Grumeti out of it to the west, the
+                             Seronera from the plains past Seronera into the pool, the Mbalageti
+                             west past Lake Magadi and Moru, and the streams that join them; the
+                             short-grass plains on the volcanic ash and its hardpan, a high plain
+                             (e) rising south-east to Naabi Hill; and the kopjes (k), the Masai
+                             kopjes by Seronera, Moru's, Simba's, Gol's and Naabi Hill (the seas
+                             stand for the land falling away north and west to the Orangi)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -347,6 +360,59 @@ LAGO_DO_REI = dict(cx=65, cy=57, rx2=20, ry2=3)
 MA_MEADOWS = 1
 MA_MARK, MEETING_MARK, DUCKE_MARK, CAREIRO_MARK = (27, 45), (51, 53), (48, 10), (73, 55)
 
+# the Serengeti (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"):
+# Seronera and the plains south and south-east of it in miniature, 76 by 92 nodes (38 km by 46
+# km), the land about it squeezed to seven tenths of its size each way and its far east, the Gol
+# kopjes', brought in to the island's east coast; its corner put down at SE_AT, and everything below
+# in the window's own nodes, x east and y south from its north-west corner. Where each thing
+# stands is where GBIF's records name it (8 December 2026: the herbarium sheets' and the
+# observers' "Seronera", "Retima Hippo Pool, Orangi River", "Banagi", "NW escarpment of Nyaraswiga
+# plateau", "Makoma Hill", "Pools of Masai Kopjes", "NW side of Lake Magadi", "Moru Kopjes",
+# "biggest of Simba kopjes", "Gol Kopjes", "Naabi Hill"), from Seronera, 1,516 m up: the ground
+# falls north and west to the Orangi at some 1,350 m, which the island's sea stands for (the sea
+# given the Seronera valley's floor's 1,500 m, the place's `base` in living.toml: the island's
+# heights are squeezed with its land), and rises south-east across the plains to 1,650 m and more
+# by Naabi Hill. The island's body (how ragged its
+# coast); where the high plain begins (`SE_PLAIN`, a line from its south-west end to its north-east
+# one, the plain to the south-east of it, and how far that edge wanders, in nodes): the short-grass
+# plains on the volcanic ash and its hardpan, which rise from the Simba kopjes to Naabi Hill (`e`
+# on the map); the hills, a nest of them north and west of Seronera, wooded (Nyaraswiga, Banagi's
+# north of the Orangi, Makoma, and the ridges toward the Western Corridor); the black-cotton flats
+# in the valleys' bottoms north and west of Seronera and down the Mbalageti, where the whistling
+# thorn grows, and Lake Magadi's in its hollow; Lake Magadi and Retima's pool (middle, squares of
+# half-widths); the rivers, each a line of points from its head down, all on the low ground: the
+# Orangi from the east past Banagi into Retima's pool, the Grumeti out of it to the west, the
+# Seronera from the plains past Seronera into the pool from the south, the Mbalageti from the
+# plains' edge below the Simba kopjes west past Lake Magadi and Moru, the streams that join them,
+# and a stream of the woodland's to the west coast (the drainage lines that cut the woodland north
+# and west of Seronera, and keep its thickets); the kopjes, granite tors standing out of the plains
+# (`k` on the map): the Masai kopjes by Seronera, Moru's, the biggest, at the plains' edge, Simba's
+# on the road south, Gol's out on the short grass, Naabi Hill, and a tor or two on the hills; and
+# where the marks stand
+SE_AT = (124, 548)
+SE = dict(w=76, h=92, ragged=0.04)
+SE_PLAIN, SE_PLAIN_RAGGED = [(18, 92), (76, 43)], 1.0
+SE_HILLS = [dict(cx=27, cy=19, rx=4, ry=3), dict(cx=52, cy=4, rx=7, ry=2.5), dict(cx=14, cy=38, rx=3, ry=3), dict(cx=4, cy=22, rx=2.5, ry=5),
+            dict(cx=18, cy=52, rx=4, ry=2), dict(cx=70, cy=26, rx=3, ry=4)]
+BLACK_COTTON = [dict(cx=12, cy=27, rx=3.5, ry=5), dict(cx=9, cy=37, rx=3, ry=3), dict(cx=25, cy=27, rx=4.5, ry=2.5), dict(cx=14, cy=63, rx=5, ry=2.5),
+                dict(cx=7, cy=51, rx=4.5, ry=3.5), dict(cx=24, cy=47, rx=3, ry=2.5), dict(cx=50, cy=22, rx=3, ry=2), dict(cx=18, cy=15, rx=3, ry=2.5),
+                dict(cx=58, cy=18, rx=4, ry=2), dict(cx=21, cy=57, rx=2.5, ry=3)]
+MAGADI_FLATS, MAGADI = dict(cx=38, cy=64, rx=4.5, ry=2.8), dict(cx=38, cy=64, rx2=6, ry2=2)
+RETIMA = dict(cx=32, cy=12, rx2=1.5, ry2=0.6)
+ORANGI = [(68, 18), (62, 15), (56, 13), (50, 11), (44, 10), (38, 12), (33, 12)]
+GRUMETI = [(31, 12), (26, 12), (20, 9), (14, 8), (8, 6), (-3, 6)]
+SERONERA = [(58, 52), (52, 47), (47, 42), (43, 37), (40, 33), (39, 28), (40, 22), (37, 18), (34, 16), (32, 15), (32, 12)]
+MBALAGETI = [(44, 67), (42, 69), (36, 68), (28, 67), (20, 66), (12, 66), (5, 65), (-3, 65)]
+SE_STREAMS = [[(16, 30), (22, 27), (28, 25), (34, 24), (39, 24)], [(36, 58), (38, 50), (40, 44), (41, 38), (42, 36)],
+              [(66, 38), (64, 30), (60, 22), (56, 16), (54, 13)], [(8, 40), (10, 30), (13, 22), (16, 14), (18, 9)],
+              [(23, 84), (26, 76), (28, 70), (28, 67)], [(74, 8), (68, 11), (63, 14)], [(4, 14), (9, 12), (14, 9)],
+              [(54, 34), (52, 26), (49, 18), (47, 11)], [(24, 50), (22, 56), (20, 62), (20, 66)]]
+SE_WEST = [(16, 46), (10, 50), (4, 52), (-3, 52)]
+KOPJES = [[(44, 44), (45, 45), (43, 46)], [(31, 74), (32, 73), (34, 75), (30, 77), (33, 78), (35, 72), (29, 75)],
+          [(52, 69), (53, 70), (54, 68)], [(68, 72), (70, 71), (72, 73), (69, 75), (73, 70)],
+          [(61, 85), (62, 85), (61, 86), (62, 86), (63, 86), (62, 87), (60, 86)], [(26, 18), (51, 3)]]
+SE_MARK, RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK = (37, 32), (32, 11), (43, 64), (36, 75), (64, 86)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -379,6 +445,7 @@ NAMES = [
     ("Z", "Ballarat"),
     ("O", "Cairo"),
     ("Á", "Manaus"),
+    ("Ú", "Serengeti"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -391,6 +458,10 @@ NAMES = [
     ("É", "The meeting of the waters"),
     ("Í", "The Ducke reserve"),
     ("Ó", "Careiro"),
+    ("Ü", "Retima hippo pool"),
+    ("Ö", "Lake Magadi"),
+    ("Ä", "The Moru kopjes"),
+    ("Å", "Naabi Hill"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -412,11 +483,14 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   p a plateau of rock, high over the land round it, its scarp steep
 #   f marsh            T a town's ground   D the fair's ground (everything
 #                                            is set out on it)
+#   e a high plain: level ground rising gently from where it meets the land
+#     round it, some 4.5 m to the node, to 110 m, and down to the sea's shore
+#   k a kopje: a tor of granite standing 22 to 62 m over the land round it
 #   g the land of biomes: level ground, set out in a district for each of
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's and Á's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's and Ú's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -908,6 +982,42 @@ def make():
         brush(at([(x, y, 1.0) for x, y in creek[-MA_MOUTHS - 1:]]), "a", "hc")
     for creek in (TARUMA, ACARA, MINDU, QUARENTA, ALEIXO, PURAQUEQUARA, IPIRANGA):
         line(at(creek), "r", 0, on="hcaf")
+    # the Serengeti, Seronera and the plains in miniature: the land about Seronera, low and wooded,
+    # and the high plain rising from it to the south-east; the hills north and west of Seronera;
+    # the black-cotton flats; Lake Magadi in its hollow and Retima's pool; the rivers, kept to the
+    # low ground (a river laid over the high plain would stand over the land it went on to); and
+    # the kopjes, last, on the plain and on the hills
+    sx, sy = SE_AT
+
+    def se(points):
+        return [(sx + x, sy + y) for x, y in points]
+
+    def se_d(d):
+        return dict(d, cx=sx + d["cx"], cy=sy + d["cy"])
+
+    cx, cy, rx, ry = sx + SE["w"] / 2, sy + SE["h"] / 2, SE["w"] / 2, SE["h"] / 2
+    (px0, py0), (px1, py1) = SE_PLAIN
+    span = math.hypot(px1 - px0, py1 - py0)
+    for y in range(sy - 3, sy + SE["h"] + 3):
+        for x in range(sx - 3, sx + SE["w"] + 3):
+            dx, dy = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+            if (dx ** 6 + dy ** 6) ** (1 / 6) < 1.0 + SE["ragged"] * noise(x, y, 3.7) and g[y][x] == "o":
+                # how far into the plain, south-east of its edge, in nodes
+                into = ((x - sx - px0) * (py0 - py1) + (y - sy - py0) * (px1 - px0)) / span
+                g[y][x] = "e" if into > SE_PLAIN_RAGGED * noise(x, y, 5.9) else "w"
+    for i, d in enumerate(SE_HILLS):
+        blob(se_d(d), "h", "w", 2.9 + i, 0.12)
+    for i, d in enumerate(BLACK_COTTON):
+        blob(se_d(d), "f", "w", 6.3 + i, 0.15)
+    blob(se_d(MAGADI_FLATS), "f", "w", 1.7, 0.1)
+    lake(se_d(MAGADI), "f")
+    lake(se_d(RETIMA), "w")
+    for river in [ORANGI, GRUMETI, SERONERA, MBALAGETI, SE_WEST] + SE_STREAMS:
+        line(se(river), "r", 0, on="wf")
+    for kopjes in KOPJES:
+        for x, y in se(kopjes):
+            if g[y][x] in "weh":
+                g[y][x] = "k"
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -917,8 +1027,10 @@ def make():
     marks.insert(marks.index(SB_MARK) + 1, BL_MARK)
     marks.insert(marks.index(BL_MARK) + 1, CA_MARK)
     marks.insert(marks.index(CA_MARK) + 1, (mx + MA_MARK[0], my + MA_MARK[1]))
+    marks.insert(marks.index((mx + MA_MARK[0], my + MA_MARK[1])) + 1, (sx + SE_MARK[0], sy + SE_MARK[1]))
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
+    marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

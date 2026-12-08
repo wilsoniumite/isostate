@@ -836,6 +836,35 @@ arapari_bark = "#7a7064"
 jauari = "#4c6e3c"
 jauari_under = "#a9b3a3"
 jauari_stem = "#4a4038"
+# The Serengeti's (living.toml). The whistling thorn: small leaves of a dark
+# green on grey to blackish stems
+whistling_thorn = "#4f6238"
+whistling_thorn_bark = "#3b3733"
+# the yellow fever tree: bright green leaves, and its powdery bark
+# sulphur-yellow to lime-green, on its limbs as on its stem
+fever_tree = "#76a046"
+fever_tree_bark = "#bcbc58"
+# the sausage tree: a dense, dark green crown on a smooth grey stem; its
+# fruit grey-brown, on rope-like stalks
+sausage_tree = "#3d5c2c"
+sausage_tree_bark = "#8c8882"
+sausage = "#806f58"
+sausage_stalk = "#5d5744"
+# the sycamore fig: a dark green crown on a smooth stem, yellowish to
+# orange-tinged grey-green
+sycamore_fig = "#3c6030"
+sycamore_fig_bark = "#a69f76"
+# the candelabra tree: its succulent arms a dull green, on a grey stem
+candelabra = "#5b833e"
+candelabra_trunk = "#88877c"
+# the corkwood: small leaves of a fresh green; its bark grey-green, peeling
+# to green beneath
+corkwood = "#7b9a4d"
+corkwood_bark = "#8e9978"
+# the wild date palm: its feather leaves a glossy, bright green; its stems
+# brown with the bases of the old leaves
+wild_date_palm = "#4f8232"
+wild_date_palm_stem = "#6b5844"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -980,6 +1009,69 @@ peccary_collar = "#b9ae98"
 # the spectacled caiman: olive-grey, banded dark across its back and tail
 caiman = "#646448"
 caiman_bands = "#383829"
+# The Serengeti's (living.toml). The wildebeest, the white-bearded one of
+# the migration: slate grey, banded darker down its neck and forequarters,
+# its face, mane, tail and legs black-brown, its beard white
+wildebeest = "#6a6b68"
+wildebeest_dark = "#24211f"
+wildebeest_beard = "#dcd8cc"
+# the horns of the wildebeest, the buffalo, the impala and the gazelle:
+# dark grey-black
+horn = "#36302b"
+# the plains zebra: white, striped black, its mane, muzzle and switch black
+zebra = "#ebe6da"
+zebra_stripes = "#1c1a18"
+# Thomson's gazelle: sandy fawn, the broad band along its flank and its tail
+# black, its belly and its rump white
+thomsons_gazelle = "#b98a55"
+thomsons_band = "#2a2420"
+thomsons_white = "#efeadf"
+# the impala: a red-brown saddle over tan flanks, white beneath, the lines
+# down its thighs and the tips of its ears black
+impala = "#a5602f"
+impala_flank = "#c9a27a"
+impala_white = "#eee8dc"
+impala_dark = "#231d19"
+# the African buffalo: the old bulls near black, the cows dark brown, the
+# calves red-brown
+buffalo = "#2b2826"
+buffalo_cow = "#46372d"
+buffalo_calf = "#6e4a32"
+# the Masai giraffe: jagged chestnut patches on cream, the tassel of its tail
+# and the tufts of its horns black
+giraffe = "#e3cfa4"
+giraffe_patch = "#6b3a22"
+giraffe_dark = "#2b2420"
+# the African elephant: grey-brown with the dust it bathes in (its tusks are
+# the boar's ivory, above)
+elephant = "#8a7b70"
+# the warthog: grey and near bare, its mane of long bristles and the tuft of
+# its tail dark brown, its snout darker
+warthog = "#6f665d"
+warthog_mane = "#4a3d31"
+warthog_snout = "#3a3330"
+# the hippopotamus: purplish grey-brown, pink low on its sides, at its jaw
+# and inside its ears
+hippo = "#6f625f"
+hippo_pink = "#b0857a"
+# the lion: tawny, paler at its belly and its muzzle, the male's mane dark,
+# the backs of its ears and the tuft of its tail black
+lion = "#b8935f"
+lion_pale = "#dcc9a5"
+lion_mane = "#4b3322"
+lion_dark = "#2a221c"
+# the spotted hyena: sandy grey-yellow, its spots dark, its muzzle, its crest
+# and the end of its tail darker still
+hyena = "#a89a7c"
+hyena_spots = "#3b2f26"
+hyena_dark = "#2a2420"
+# the ostrich, the Masai one: the cock black with white plumes, his neck and
+# thighs pink; the hen grey-brown, her neck and legs grey
+ostrich = "#1f1c1a"
+ostrich_white = "#ecebe6"
+ostrich_pink = "#c98c86"
+ostrich_hen = "#8a7b6a"
+ostrich_hen_neck = "#a69d90"
 
 [water]
 river = "#5d9fc4"

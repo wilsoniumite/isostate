@@ -94,6 +94,30 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Peccary => (6.0, 0.5),
         // still at the water's edge for long whiles, and a slow few lengths now and then
         Form::Caiman => (3.0, 0.2),
+        // the Serengeti's: a herd grazing on as it goes, in files over the plains
+        Form::Wildebeest => (8.0, 0.6),
+        // a family grazing among the wildebeest
+        Form::Zebra => (7.0, 0.6),
+        // grazing the short grass, quick between bites
+        Form::ThomsonsGazelle => (6.0, 0.8),
+        // a herd grazing and browsing along the woods' edges
+        Form::Impala => (6.0, 0.7),
+        // a herd grazing slowly, never far from the water
+        Form::Buffalo => (5.0, 0.45),
+        // unhurried, from one thorn tree to the next
+        Form::Giraffe => (6.0, 0.4),
+        // a family browsing slowly through the woods
+        Form::Elephant => (6.0, 0.35),
+        // trotting from one patch of short grass to the next
+        Form::Warthog => (6.0, 0.7),
+        // still in and by the water for long whiles; it grazes far only at night
+        Form::Hippo => (3.0, 0.25),
+        // lying up for most of the day, and a slow few lengths now and then
+        Form::Lion => (4.0, 0.35),
+        // loping far over the plains
+        Form::Hyena => (10.0, 0.8),
+        // striding over the open grass, pecking as it goes
+        Form::Ostrich => (8.0, 0.8),
     }
 }
 
@@ -189,12 +213,13 @@ impl Roamer {
     }
 }
 
-/// The animals of one real place at one time of year: its summer or its winter, or its low water
-/// or its high water (`lean`: `living::Place::lean_at`).
+/// The animals of one real place at one time of year: its summer or its winter, its low water or
+/// its high water, or the rains or the dry season (`lean`: `living::Place::lean_at`); or the whole
+/// year (none), those that keep the same ground through a dry season.
 struct Roamers {
     place: usize,
     wild: usize,
-    lean: bool,
+    lean: Option<bool>,
     beasts: Vec<Roamer>,
 }
 
@@ -224,7 +249,7 @@ impl Roaming {
     /// A real place's animals at a time of year, spawned under `parent`, each standing where it
     /// was set down.
     #[allow(clippy::too_many_arguments)]
-    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, lean: bool, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
+    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, lean: Option<bool>, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
         let mut beasts = Vec::with_capacity(herd.len());
         for b in herd {
             let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
@@ -319,7 +344,7 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
     let Roaming { herds, thickets, looks, .. } = &mut *roaming;
     for herd in herds.iter_mut() {
         let place = &cat.places[herd.place];
-        if place.lean_at(ph) != herd.lean {
+        if herd.lean.is_some_and(|l| place.lean_at(ph) != l) {
             continue;
         }
         let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };

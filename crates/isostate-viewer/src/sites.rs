@@ -36,6 +36,12 @@
 //! and the Solimões' at Manaus, some ten metres from November to June; Lexi, 8 December 2026),
 //! the land lower than they stand at their highest is under them for weeks or months of the year:
 //! wet ground, the flooded forest's, but for its shores, the banks along the low water.
+//!
+//! Where a place's level ground lies on a hardpan over some height (`living::Place::hardpan`: the
+//! Serengeti's south-eastern plains, on the volcanic ash of the Crater Highlands set into a crust
+//! of lime; Lexi, 8 December 2026), what would be fresh ground over it is dry (`pan_at`): the
+//! short grass's thin soil over the crust, which holds some 100 mm of water and which the dry
+//! months dry through (de Wit 1978).
 
 use crate::living::{Site, Waters};
 use crate::world::{self, grid_at, Ground};
@@ -111,16 +117,48 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
         return Some(Site::Shore);
     }
     let (grade, rise) = shape(g, x, z);
-    let tidal = sea < MOIST_WATER && grid_at(&laid.metres, g.gw, g.gh, x, z) < TIDE_REACH;
+    let metres = grid_at(&laid.metres, g.gw, g.gh, x, z);
+    let tidal = sea < MOIST_WATER && metres < TIDE_REACH;
     Some(if grade > ROCK_GRADE || rise > ROCK_RISE {
         Site::Rock
     } else if grade > DRY_GRADE || rise > DRY_RISE {
         Site::Dry
     } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 || tidal {
         Site::Moist
+    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 {
+        // the thin soil over a hardpan, which the dry months dry through (`pan_at`)
+        Site::Dry
     } else {
         Site::Fresh
     })
+}
+
+/// How level the ground must be for a hardpan to lie under it (`pan_at`): steeper than the first
+/// of `PAN_GRADE` (one in a hundred), or standing over or lying under the land round it by more
+/// than the first of `PAN_RISE` (metres), the less of it, and none by the second. The ash the
+/// Serengeti's hardpan set from lay on the level plains; the rain took it off the slopes, the
+/// hills and the kopjes, and gathered it in the hollows with the soil it washed down.
+pub const PAN_GRADE: [f32; 2] = [0.01, 0.03];
+pub const PAN_RISE: [f32; 2] = [1.0, 3.0];
+
+/// How far a spot of a place's land lies on its hardpan (`living::Place::hardpan`, in `waters`
+/// over the showcase's sea), 0 to 1: as far as its metres are from the hardpan's lower height to
+/// its upper, on level ground (`PAN_GRADE`, `PAN_RISE`); none where the place has none. Its trees
+/// thin out as far (showcase/wilds.rs `plants`), and fresh ground over halfway is dry
+/// (`site_at`).
+pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
+    if waters.hardpan.is_none() || g.laid.is_none() {
+        return 0.0;
+    }
+    let (grade, rise) = shape(g, x, z);
+    pan_of(waters.hardpan, metres_at(g, x, z), grade, rise)
+}
+
+/// The same from a spot's metres and its lie (`shape`).
+fn pan_of(hardpan: Option<[f32; 2]>, metres: f32, grade: f32, rise: f32) -> f32 {
+    let Some([lo, hi]) = hardpan else { return 0.0 };
+    let level = (1.0 - crate::living::smoothstep(PAN_GRADE[0], PAN_GRADE[1], grade)) * (1.0 - crate::living::smoothstep(PAN_RISE[0], PAN_RISE[1], rise.abs()));
+    crate::living::smoothstep(lo, hi, metres) * level
 }
 
 /// How many metres a spot of the map (in cells) stands over the sea, as the land keeps them
@@ -314,5 +352,20 @@ mod tests {
         for v in [0.1, 2.3, 7.77, 11.9] {
             assert!((back(half_bits(v)) - v).abs() < v * 1e-3, "{v}");
         }
+    }
+
+    /// A hardpan lies under the level ground over its heights (`pan_at`): all of it over the
+    /// upper, none under the lower, halfway between; and none on a slope, on a crest or in a
+    /// hollow, nor where the place has none.
+    #[test]
+    fn a_hardpan_lies_under_the_level_ground_over_its_heights() {
+        let pan = Some([30.0, 60.0]);
+        assert_eq!((pan_of(pan, 70.0, 0.0, 0.0), pan_of(pan, 20.0, 0.0, 0.0)), (1.0, 0.0));
+        assert!((pan_of(pan, 45.0, 0.0, 0.0) - 0.5).abs() < 1e-6);
+        // a slope of one in twenty, a crest and a hollow five metres over and under the land
+        // round them, and a gentle swell of half a metre on a slope of one in two hundred
+        assert_eq!((pan_of(pan, 70.0, 0.05, 0.0), pan_of(pan, 70.0, 0.0, 5.0), pan_of(pan, 70.0, 0.0, -5.0)), (0.0, 0.0, 0.0));
+        assert_eq!(pan_of(pan, 70.0, 0.005, 0.5), 1.0);
+        assert_eq!(pan_of(None, 70.0, 0.0, 0.0), 0.0);
     }
 }

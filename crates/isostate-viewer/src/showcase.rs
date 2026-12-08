@@ -82,6 +82,8 @@ pub const LEGEND: &[(char, &str)] = &[
     ('h', "hills"),
     ('m', "mountains"),
     ('p', "a plateau of rock standing high over the land round it, its scarp steep"),
+    ('e', "a high plain: level ground rising gently from where it meets the land round it, and down to the sea's shore"),
+    ('k', "a kopje: a tor of granite standing over the land round it"),
     ('~', "a lake"),
     ('r', "a river, from its far end to the sea or a lake; a branch off it, a stream that joins it"),
     ('f', "marsh: a fen inland, a saltmarsh by the sea"),
@@ -94,6 +96,20 @@ pub const LEGEND: &[(char, &str)] = &[
 pub const YEAR: i32 = 1880;
 /// How high the fair's ground and the towns' stand, metres.
 pub const LEVEL: f32 = 4.0;
+/// A high plain's height (`e`; Lexi, 8 December 2026, "Add Amazon, Serengeti, Andalusia, and
+/// Mongolia"): metres at its foot, where it meets the land round it; how much it rises in each
+/// node (500 m) it lies from there; its top; and how much it falls in each node of its last ones
+/// down to the sea's shore. The Serengeti's plains rise from Seronera's valley, some 1,520 m up,
+/// to 1,734 m at Naabi Hill, 47 km south-east, one in two hundred and twenty; on the island one
+/// in a hundred and ten, twice as steep, its land being squeezed, and level enough still for the
+/// hardpan under them (sites.rs `PAN_GRADE`), from 6 m over the island's sea to 110 m.
+/// Its fall to the shore, over its last node, is a bank down to the sea, steep and narrow, so that
+/// the plain keeps its level ground, and its hardpan, to the coast.
+pub const PLAIN: [f32; 4] = [6.0, 4.5, 110.0, 90.0];
+/// How far a kopje (`k`) stands over the land round it, metres, from the first to the second: the
+/// Serengeti's granite tors, ten to sixty metres over the plains, Moru's highest; drawn from the
+/// height at which the top of one is bare rock (sites.rs `ROCK_RISE`).
+pub const KOPJE: [f32; 2] = [22.0, 62.0];
 
 /// A map read from its text.
 #[derive(Clone, Debug)]
@@ -253,11 +269,32 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
+            // (a high plain and a kopje: set below, from the land round them)
+            'e' | 'k' => LEVEL,
             'T' | 'D' | 'g' => LEVEL,
             'r' => LEVEL,
             _ => 0.0,
         })
         .collect();
+    // a high plain: rising from its foot, the land round it that is neither plain nor kopje (the
+    // sea none of it), `PLAIN` metres to each node it lies from there, to its top, and coming down
+    // to the sea's shore over its last nodes; a little rough
+    let around = |k: usize, want: &dyn Fn(char) -> bool| {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)].iter().any(|&(a, b)| want(m.get(i + a, j + b)))
+    };
+    let plain: Vec<usize> = (0..n).filter(|&k| m.at[k] == 'e').collect();
+    if !plain.is_empty() {
+        let foot: Vec<(f32, f32)> = (0..n).filter(|&k| !matches!(m.at[k], 'o' | '~' | 'e' | 'k') && around(k, &|c| c == 'e')).map(xy).collect();
+        let shore: Vec<(f32, f32)> = (0..n).filter(|&k| m.at[k] == 'o' && around(k, &|c| c == 'e')).map(xy).collect();
+        let [low, rise, top, fall] = PLAIN;
+        let nearest = |at: (f32, f32), of: &[(f32, f32)]| of.iter().map(|&(x, y)| (x - at.0).hypot(y - at.1)).fold(f32::MAX, f32::min);
+        for k in plain {
+            let up = (low + rise * nearest(xy(k), &foot)).min(top);
+            let down = LEVEL + fall * (nearest(xy(k), &shore) - 1.0);
+            height[k] = up.min(down) + 2.0 * rough(k);
+        }
+    }
     // hills and mountains eased into what is round them, twice, so they are no blocks
     for _ in 0..2 {
         let was = height.clone();
@@ -267,13 +304,31 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             let mut count = 0.0;
             for (a, b) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let c = m.get(i + a, j + b);
-                if !wet(c) {
+                // (a kopje on a hill is set over it below, not eased into it)
+                if !wet(c) && c != 'k' {
                     sum += was[((j + b) * fw as isize + i + a) as usize];
                     count += 1.0;
                 }
             }
             height[k] = sum / count;
         }
+    }
+    // a kopje: `KOPJE` metres over the land round it (all but the sea, the lakes and the other
+    // kopjes within two nodes), not eased, so that it stands steep out of the plain
+    let [over, most] = KOPJE;
+    for k in (0..n).filter(|&k| m.at[k] == 'k') {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        let (mut sum, mut count) = (0.0, 0.0);
+        for b in -2..=2isize {
+            for a in -2..=2isize {
+                let c = m.get(i + a, j + b);
+                if c != 'k' && !wet(c) {
+                    sum += height[((j + b) * fw as isize + i + a) as usize];
+                    count += 1.0;
+                }
+            }
+        }
+        height[k] = if count > 0.0 { sum / count } else { LEVEL } + over + (most - over) * rough(k);
     }
     // the sea, deeper the further from land: a few metres by the shore, to eighty
     let mut dist = vec![u32::MAX; n];

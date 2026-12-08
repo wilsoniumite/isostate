@@ -364,9 +364,14 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// that hop); and the young, at the least size the showcase draws them (a moose calf, a roe fawn,
 /// an otter's cub, a young capybara, a white-tailed fawn, a chital fawn, a striped piglet, a young
 /// macaque, a tiger's cub, a kangaroo's joey at foot, a young wombat, a young mongoose behind its
-/// mother; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// mother; in the Serengeti a wildebeest's calf, a zebra's foal, an impala's lamb, a buffalo's
+/// calf, a giraffe's calf, an elephant's calf, a warthog's piglet, a hippo's calf and a lion's
+/// cub, each without its horns, its tail and whatever else of it is finer than the far view draws
+/// at its size; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
 /// showcase draws none, nor the golden wolf's pups, which keep to the den, nor the hare's
-/// leverets, which lie out alone).
+/// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
+/// its first weeks, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
+/// finer than the far view draws).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
@@ -389,6 +394,15 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("kangaroo joey", Form::Kangaroo, 0.75),
         ("young wombat", Form::Wombat, 0.65),
         ("young mongoose", Form::Mongoose, 0.6),
+        ("wildebeest calf", Form::Wildebeest, 0.6),
+        ("zebra foal", Form::Zebra, 0.6),
+        ("impala lamb", Form::Impala, 0.65),
+        ("buffalo calf", Form::Buffalo, 0.6),
+        ("giraffe calf", Form::Giraffe, 0.55),
+        ("elephant calf", Form::Elephant, 0.45),
+        ("warthog piglet", Form::Warthog, 0.55),
+        ("hippo calf", Form::Hippo, 0.5),
+        ("lion cub", Form::Lion, 0.6),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }

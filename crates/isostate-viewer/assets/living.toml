@@ -623,18 +623,25 @@ coldest = [2, 18]
 wetness = [0.3, 1.3]
 dry_months = [2, 12]
 
+# The acacias of the hot savannas, the Sahel's and the Sudan's (Bamako's): a
+# warmest month over 26 °C. East Africa's highland savannas, under 22 °C in
+# every month at the Serengeti's 1,500 m, have their own trees, each on its
+# own ground (the Serengeti's, at the end).
 [[plant]]
 name = "acacia"
 form = "acacia"
 cover = 0.3
 size = [0.8, 1.15]
 coldest = [15.5, 99]
+warmest = [26, 99]
 wetness = [0.2, 1.0]
 dry_months = [4, 12]
 
 # The palms of the Old World's tropics; the Americas' are their own (the
 # Amazon's patauá, açaí, buriti and jauari, and Ouro Preto's macaúba and
-# jerivá, at the end).
+# jerivá, at the end). The lowlands', a warmest month over 25 °C: the
+# Serengeti's one palm is the wild date palm of its rivers, with a row of its
+# own (at the end).
 [[plant]]
 name = "palm"
 form = "palm"
@@ -643,6 +650,7 @@ sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
 realms = ["palearctic", "afrotropic", "indomalaya", "australasia", "oceania"]
 coldest = [12, 99]
+warmest = [25, 99]
 wetness = [0.6, 99]
 
 # The canela-de-ema (a vellozia): a forked, fibrous stem with tufts of
@@ -1296,6 +1304,285 @@ coldest = [12, 99]
 warmest = [16, 26]
 wetness = [0.6, 99]
 
+# ---- the Serengeti's ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia".
+# The trees of the highland savanna about Seronera, 1,500 m up, warm the year
+# round and dry from June to September, Africa's own (`realms`), each on its
+# own kind of ground: the kopjes' candelabra trees and rock figs, the stony
+# crests' corkwoods and gum arabic, the woodland's umbrella thorns with the
+# desert date among them, the splendid and the red thorn in the hollows, the
+# black clay flats' whistling thorn, and the rivers' fever trees, sausage
+# trees, sycamore figs and wild date palms. The tallest first, as everywhere.
+#
+# How much of each kind of ground they cover, and their shares of it, are a
+# reading of the accounts of the Serengeti's woody plants (Herlocker 1976, the
+# park's woody vegetation; Pellew 1983, the umbrella thorn's woodlands; Jager
+# 1982, the woodlands' soils, whose poorly drained black clays have the
+# whistling thorn and Vachellia seyal; Reed and others 2009, its woody cover)
+# and of how often each tree is recorded about Seronera in GBIF (from 2.15 to
+# 2.95° S and 34.55 to 35.35° E: the sausage tree 88 times, the candelabra
+# tree 59, the umbrella thorn 49, the wild date palm 22, the fever tree 15, the
+# whistling thorn 13, the red thorn 12, the corkwoods 10, the desert date 7),
+# not a survey's plots: a third of the kopjes under trees, a fifth of the stony
+# crests, a seventh of the woodland's ordinary ground and of the black clay, a
+# third of the hollows and the drainage lines, and half the rivers' banks; and
+# none on the plains of ash, whose hardpan no root goes through (the place's
+# `hardpan`, below). The shrubs among them (the Grewia, the Croton, the
+# sickle-bush, the Albizia, the Euclea) are not drawn, and the trees drawn
+# have their share of the ground. Their limits keep them in Africa's highland
+# savannas and on its rivers: none where a month is under 10 °C, and the
+# umbrella thorn, the whistling thorn and the fever tree out of the hot
+# lowlands, whose acacias are the acacia's (above).
+
+# The sycamore fig (Ficus sycomorus), 15 to 25 m: a massive, buttressed trunk,
+# yellowish grey-green and flaking, forking low into thick limbs under a dense,
+# rounded crown wider than it is tall, its figs in clusters on the trunk and
+# the limbs, ripening yellow to red several times a year (too small to draw). A
+# sixth of the rivers' trees, along the Seronera, the Orangi and the Mbalageti
+# and at the springs under the kopjes, and a few of the hollows': few but huge,
+# three records in the park in GBIF. From Senegal to Ethiopia and south to
+# Limpopo and KwaZulu-Natal, in Madagascar and in Yemen, and in a dry land only
+# on its ground water; Egypt's and the Levant's were planted long ago (Cairo's
+# few old ones no longer seed, their fig wasp gone).
+[[plant]]
+name = "sycamore fig"
+form = "sycamore fig"
+cover = 0
+sites = { moist = 0.0242, shore = 0.0925 }
+size = [0.9, 1.15]
+realms = ["afrotropic"]
+coldest = [14, 28]
+warmest = [18, 33]
+wetness = [0.3, 99]
+dry_months = [0, 8]
+
+# The kopjes' figs: the common wild fig (Ficus thonningii), the red-leaved rock
+# fig (Ficus ingens), coppery with its new leaves, and the hairy rock fig
+# (Ficus glumosa), their roots splitting the granite and holding to its faces:
+# a third of the kopjes' trees, with the candelabra trees and the corkwoods
+# (GBIF has a few of each in the park). Drawn as the sycamore fig, smaller.
+# The common wild fig's range, from Guinea and Ethiopia to the Eastern Cape,
+# up to 2,500 m.
+[[plant]]
+name = "rock figs"
+form = "sycamore fig"
+cover = 0
+sites = { rock = 0.1232 }
+size = [0.6, 0.85]
+realms = ["afrotropic"]
+coldest = [11, 27]
+warmest = [16, 30]
+wetness = [0.45, 99]
+dry_months = [0, 7]
+
+# The yellow fever tree (Vachellia xanthophloea), 10 to 25 m: smooth, powdery
+# bark, sulphur-yellow to lime-green, on a stem forking into limbs that rise
+# steeply under an open crown of bright green leaves (its golden balls of
+# flowers, about August to November, not drawn). Where the water lies near the
+# surface: along the Seronera River, round the lakes and in the swampy
+# hollows, two fifths of the rivers' trees and a few of the hollows' (GBIF: 15
+# records about Seronera). From Kenya south to KwaZulu-Natal, up to 2,000 m,
+# Naivasha's and Nakuru's at 1,900 m the coldest, and on its ground water where
+# the rain is little (Amboseli's springs, at 350 mm).
+[[plant]]
+name = "fever tree"
+form = "fever tree"
+cover = 0
+sites = { moist = 0.0497, shore = 0.2378 }
+size = [0.85, 1.15]
+realms = ["afrotropic"]
+coldest = [14, 24]
+warmest = [17, 29]
+wetness = [0.25, 99]
+dry_months = [2, 8]
+
+# The sausage tree (Kigelia africana), 10 to 20 m: a thick, short, smooth grey
+# trunk under a dense, rounded, spreading crown of big rough leaves, and its
+# fruit, grey-brown, half a metre to a metre long and five to ten kilograms,
+# hanging under the crown on stalks a metre or more long from about November
+# to the middle of the year: drawn hanging through the rains (`blooms`), and
+# not in the dry season, when the tree's flowers hang there instead, dark
+# maroon bells that open at night for the bats (July to October; GBIF's
+# photographs of it in the park are the most then), not drawn. The most
+# recorded tree about Seronera in GBIF (88 records), the leopard's tree of the
+# Seronera valley: a fifth of the rivers' trees and a few of the hollows'.
+# Tropical Africa's, from Senegal and Eritrea to Botswana and KwaZulu-Natal;
+# where the rain is little, only along the rivers.
+[[plant]]
+name = "sausage tree"
+form = "sausage tree"
+cover = 0
+sites = { moist = 0.0523, shore = 0.1783 }
+size = [0.85, 1.1]
+realms = ["afrotropic"]
+coldest = [14, 28]
+warmest = [18, 32]
+wetness = [0.35, 99]
+dry_months = [0, 7]
+blooms = "in the rains"
+
+# The umbrella thorn (Vachellia tortilis, East Africa's spirocarpa), 4 to 15 m
+# and the odd one 20: the flat crown, wider than it is tall, on a single grey,
+# fissured trunk, its pods coiled into tight spirals. The commonest tree of the
+# woodland about Seronera and Moru, on the well-drained, sandy and ashy ground
+# (Pellew 1983: its woodlands' decline under the elephants, the giraffes and
+# the fires, and their return since), three fifths of the ordinary ground's
+# trees and a quarter of the stony crests' (GBIF: 49 records about Seronera).
+# Drawn as the acacia. The species reaches from Senegal to Arabia and the
+# Cape; its limits here are East Africa's highland savannas', where no month's
+# mean is over about 25 °C, the hot lowlands' acacias being the acacia's
+# (above).
+[[plant]]
+name = "umbrella thorn"
+form = "acacia"
+cover = 0
+sites = { dry = 0.0492, fresh = 0.0874 }
+size = [0.75, 1.1]
+realms = ["afrotropic"]
+coldest = [11, 27]
+warmest = [16, 25]
+wetness = [0.25, 1.1]
+dry_months = [3, 9]
+
+# The splendid thorn (Vachellia robusta), 5 to 20 m, a dark, rounded crown on a
+# dark, rough trunk, and the red thorn (Vachellia gerrardii), 5 to 12 m, its
+# bark grey to red-brown and its twigs grey with hairs: on the drainage lines,
+# the deep moist soils and the black clay's edges, nearly half the hollows'
+# trees, a fifth of the ordinary ground's and a few of the banks' (GBIF: 5
+# and 12 records about Seronera). Drawn as the sunt, the Nile acacia, whose crown is as dark. From
+# Ethiopia and Kenya to South Africa.
+[[plant]]
+name = "splendid and red thorn"
+form = "sunt"
+cover = 0
+sites = { fresh = 0.0348, moist = 0.2206, shore = 0.0543 }
+size = [0.8, 1.1]
+realms = ["afrotropic"]
+coldest = [10, 26]
+warmest = [16, 29]
+wetness = [0.3, 1.1]
+dry_months = [3, 8]
+
+# The candelabra tree (Euphorbia candelabrum), 6 to 15 m: a short, thick grey
+# trunk carrying a rounded crown of upright, jointed, four- and five-angled
+# green branches, leafless and green the year round, its latex white and
+# poisonous. The kopjes' tree, two fifths of their trees, and the second most
+# recorded plant about Seronera in GBIF (59 records, as Euphorbia ingens, the
+# name its observers give it; East Africa's floras call the Serengeti's
+# Euphorbia candelabrum). From Sudan and Somalia to Tanzania, 600 to 2,300 m up.
+[[plant]]
+name = "candelabra tree"
+form = "candelabra tree"
+cover = 0
+sites = { rock = 0.1686 }
+size = [0.75, 1.1]
+realms = ["afrotropic"]
+coldest = [11, 27]
+warmest = [17, 30]
+wetness = [0.35, 1.2]
+dry_months = [3, 8]
+
+# The desert date (Balanites aegyptiaca), 6 to 10 m: a dense, rounded crown of
+# grey-green leaves and drooping green twigs with long green spines, its fruit
+# a date's, ripening yellow. Everywhere among the acacias, the most on the
+# loams, the black clay's edges and the drainage lines: a quarter of the
+# hollows' trees, a sixth of the ordinary ground's, and a few on the crests and
+# the black clay (GBIF: 7 records about Seronera, and 3 of Balanites glabra).
+# Drawn as the olive, its crown as grey and dense. The Sahel's and the Sudan's
+# commonest tree, so that Bamako's savanna on the land of biomes has a few as
+# well, and the Jordan valley's; few south of Tanzania.
+[[plant]]
+name = "desert date"
+form = "olive"
+cover = 0
+sites = { dry = 0.0129, fresh = 0.0271, moist = 0.1415, wet = 0.009 }
+size = [0.75, 1.0]
+realms = ["afrotropic", "palearctic"]
+coldest = [14, 28]
+warmest = [18, 36]
+wetness = [0.1, 1.1]
+dry_months = [3, 11]
+
+# The wild date palm (Phoenix reclinata): a clump of slender, leaning stems, 4
+# to 10 m, from one root, rough with the old leaves' bases, each under a head
+# of arching, glossy green feather leaves (its small orange dates, ripening
+# brown from about December to March, too small to draw). At the Seronera
+# River's pools and on its banks and at the springs, a sixth of the rivers'
+# trees (GBIF: 22 records about Seronera). Tropical and southern Africa's, from
+# Senegal and Ethiopia to the Eastern Cape, and Madagascar's: the Serengeti's
+# one palm (GBIF has one doum palm in the park).
+[[plant]]
+name = "wild date palm"
+form = "wild date palm"
+cover = 0
+sites = { shore = 0.1721 }
+size = [0.8, 1.2]
+realms = ["afrotropic"]
+coldest = [12, 27]
+warmest = [16, 31]
+wetness = [0.4, 99]
+dry_months = [0, 7]
+
+# The corkwoods (Commiphora africana, schimperi, eminii and kataf, the myrrh's
+# kin), 2 to 6 m: a short, stout trunk, its grey-green bark peeling in papery
+# flakes over a green underbark, a few stiff limbs under a small, open crown
+# of small leaves, bare from about June to October. On the kopjes' rock and the
+# grit about their feet and on the stony crests, with the gum arabic (the
+# Senegalia and Commiphora bushland of the drier ridges, Herlocker 1976): a
+# fifth of the kopjes' trees, nearly a third of the crests', and a few on the
+# ordinary ground (GBIF: 10 records about Seronera).
+[[plant]]
+name = "corkwood"
+form = "corkwood"
+cover = 0
+sites = { rock = 0.1014, dry = 0.0655, fresh = 0.0093 }
+size = [0.8, 1.15]
+realms = ["afrotropic"]
+coldest = [12, 28]
+warmest = [18, 35]
+wetness = [0.15, 1.1]
+dry_months = [3, 10]
+
+# The gum arabic tree (Senegalia senegal) and the hook thorn (Senegalia
+# mellifera), shrubs and small trees of 2 to 6 m, many-stemmed, their prickles
+# hooked, their small grey-green leaves shed in the dry season: the bushland
+# of the stony crests, two fifths of their trees (GBIF about Seronera: the hook
+# thorn 19 records, the gum arabic 4). Drawn as the corkwood, as low, open and
+# bare in the dry season. From the Sahel and Arabia to East Africa and the
+# Kalahari.
+[[plant]]
+name = "gum arabic and hook thorn"
+form = "corkwood"
+cover = 0
+sites = { dry = 0.0981 }
+size = [0.7, 1.0]
+realms = ["afrotropic"]
+coldest = [10, 28]
+warmest = [18, 36]
+wetness = [0.1, 1.0]
+dry_months = [3, 11]
+
+# The whistling thorn (Vachellia drepanolobium), a shrub of 2 to 4 m: a few
+# thin, blackish stems from one root, its paired white spines swollen at their
+# bases into the hollow galls its ants live in, whose holes the wind whistles
+# through. On the black cracking clays of the valleys' floors, wet in the
+# rains, nearly the only woody plant where it grows, with Vachellia seyal
+# among it, drawn with it (Jager 1982: the two of the poorly drained soils);
+# 13 records about Seronera in GBIF. East Africa's alone, from Sudan and
+# Ethiopia to Tanzania, nearly all of it 1,000 to 2,000 m up.
+[[plant]]
+name = "whistling thorn"
+form = "whistling thorn"
+cover = 0
+sites = { wet = 0.1423 }
+size = [0.75, 1.2]
+realms = ["afrotropic"]
+coldest = [14, 25]
+warmest = [16, 28]
+wetness = [0.3, 1.2]
+dry_months = [2, 7]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -1400,6 +1687,37 @@ wetness = [0.6, 99]
 # to December may be a little low. The low water is the island's sea (`base`).
 # It stands on the Alter do Chão Formation's soft sandstones and clays, the
 # floodplains on the rivers' silt (its rock: "sandstone").
+#
+# The Serengeti (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia") is the highland savanna of the Serengeti National Park about
+# Seronera, where the woodland meets the plains: the umbrella thorns' wooded
+# grassland about the research station, the rivers' trees, the granite kopjes,
+# and the treeless plains of volcanic ash to the south-east, where the
+# wildebeest, the zebras and the gazelles of the migration spend the rains. No
+# station of the WMO's is near (the nearest with 1991-2020 normals is Musoma's,
+# on Lake Victoria's shore 150 km north-west and 370 m lower), so its months
+# are Seronera's as the Serengeti's research gives them, not a station's
+# normals over one span: the mean of each month's mean highest and lowest, the
+# lowest 16 °C from October to March, 14.5 in April and September and 13 from
+# May to August, and the highest a steady 27 to 28 (Serengeti III, Sinclair and
+# others 2008), month by month the mean of that and of the CRU's grid about
+# Seronera (weather2travel's tables, 25 to 28), 26.3 to 27.8; and its rain 760
+# mm, the mean of the Seronera gauge's 740 (Ogutu and others 2024) and the
+# Serengeti's 781 of 1960-1994 (Mduma, Sinclair and Hilborn 1999), shared out
+# over the months as the grid shares its 840. Good to a degree and to some tens
+# of millimetres. The short rains in November and December, a lull in January
+# and February, the long rains from March to May, the most in April, and the
+# dry season from June to September, four dry months, October on the edge: by
+# the globe's rule the savanna (Aw: the coldest month 19.7 °C, the warmest
+# 21.9; the days warm the year round, and the dry season's nights cool). Its
+# dry season is the lean part of its year (living.rs `Place::has_dry_season`),
+# when the migration has gone north and west off its plains. The plains' ash,
+# from the Crater Highlands' volcanoes (Kerimasi, some 150,000 years ago, and
+# Oldoinyo Lengai's since), has set into a crust of lime a few decimetres down
+# that no root goes through (`hardpan`): the plains are treeless for it, and
+# not for their rain, which grows trees at 450 mm elsewhere in East Africa (de
+# Wit 1978; Belsky 1990). It stands on the craton's old granites and gneisses,
+# which stand out of the plains as the kopjes (its rock: "granite").
 
 [[place]]
 name = "Singapore"
@@ -1587,6 +1905,31 @@ rock = "sandstone"
 realm = "neotropic"
 rises = [2.4, 4.4, 6.4, 8.3, 9.6, 10.2, 9.3, 6.4, 2.8, 0.4, 0.1, 0.9]
 
+[[place]]
+name = "Serengeti"
+biome = "savanna"
+latitude = -2.444
+# Seronera, 1,516 m up (the middle of GBIF's 207 records there that give a
+# height); the island's sea stands for the Seronera valley's floor about the
+# station, 1,500 m (`base`), so that the plains, rising to the south-east, are
+# colder than the months by half a degree and more
+height = 1516
+base = 1500
+temperature = [21.9, 21.9, 21.9, 20.7, 19.7, 19.7, 19.7, 19.9, 20.9, 21.9, 21.7, 21.7]
+rain = [73, 90, 110, 124, 62, 21, 8, 17, 31, 46, 90, 88]
+rock = "granite"
+realm = "afrotropic"
+# the level ground's hardpan, on the island's heights (its high plain rises
+# from 1,506 m at its foot, 4.5 m to the node: showcase.rs's `PLAIN`): from
+# 1,510 m, a node into the plain, its trees thin out, the soil over the
+# hardpan the thinner the further in, and from 1,525 m, two kilometres in,
+# they are gone and the short grass alone stands on it; as the real plains'
+# trees begin at their edge by Moru and Seronera and are gone over the
+# short-grass plains to the east, where the hardpan lies a few decimetres
+# down (de Wit 1978). The real plains rise from Seronera's 1,520 m to 1,734 m
+# at Naabi Hill, the island's, squeezed as its land is, to 1,610 m
+hardpan = [1510, 1525]
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -1669,12 +2012,17 @@ realms = ["australasia"]
 #                 (the kinds are the plants': rock, dry, fresh, moist, wet and
 #                 shore); a kind left out is none of its home
 #   winter        and in the place's winter (its months under 2 °C: living.rs
-#                 `WINTER_BELOW`)
+#                 `WINTER_BELOW`); as in summer if it is left out
+#   dry           and in the place's dry season, where it has one (below), if
+#                 it keeps other ground then: `dry = {}` for one that is gone
+#                 from the place in it (the Serengeti's wildebeest); as in
+#                 summer if it is left out
 #   winter_cold   in winter, the share of them left for each degree a spot is
 #                 colder than the place's months: the higher the land, the
 #                 deeper and longer its snow (1 if it is left out)
 #   group         how many keep together in summer, the least and the most
-#   winter_group  and in winter
+#                 (and in a dry season)
+#   winter_group  and in winter (as in summer if it is left out)
 #   young         in summer a mother's young go with her, at this size (1
 #                 grown); left out where they are not drawn
 #   young_share   of a group in summer, the share after its first that are
@@ -1700,18 +2048,30 @@ realms = ["australasia"]
 # rhesus macaque, tiger, fishing cat, water monitor, eastern grey kangaroo,
 # swamp wallaby, koala, common wombat, echidna, rabbit, golden wolf, egyptian
 # mongoose, cape hare, pied tamarin, red howler, squirrel monkey, sloth,
-# agouti, collared peccary, spectacled caiman). One drawn animal stands for ten that live there
+# agouti, collared peccary, spectacled caiman, wildebeest, plains zebra,
+# thomson's gazelle, impala, african buffalo, masai giraffe, african
+# elephant, warthog, hippopotamus, lion, spotted hyena, ostrich). One drawn
+# animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
 # so few that one in ten would leave most of a place without one is drawn
-# otherwise (`drawn`), and its line on the place's label says so.
+# otherwise (`drawn`), and its line on the place's label says so; and one so
+# many that one in ten would crowd it still, the Serengeti's grazers in their
+# hundreds of thousands, one for a hundred.
 #
 # A place with no month under 2 °C (Coalbrookdale, Ouro Preto) has no winter:
 # its animals keep as in summer the year round. But where its river rises over
 # its land (`rises`, Manaus), its two parts of the year are its low water and
 # its high: `summer` is where an animal keeps at the low water, and `winter`
 # at the high, when it keeps off the land under the water (but those of the
-# trees, which sit on in the flooded forest's crowns).
+# trees, which sit on in the flooded forest's crowns). And where it has a dry
+# season (living.rs `Place::has_dry_season`: no winter and no rising river,
+# three dry months in a row or more and some months that are not dry, as at
+# the Serengeti, at Ouro Preto and in the Sundarbans), its two parts of the
+# year are the rains and the dry season: `summer` is where an animal keeps in
+# the rains, and `dry` where it keeps in the dry season, if it says. One that
+# does not say keeps the same ground the year round and is set down once for
+# it, walking about through both (living.rs `Animal::dry`).
 #
 # The densities are round numbers for the forests of central Norrland, from
 # what is generally written of them and not from a count read for this: about
@@ -2190,7 +2550,11 @@ warmest = [24, 35]
 # Doñana some 1.2 grown ones to the square kilometre, two with the young;
 # Egypt's canal banks its best ground, so two where it is most at home. Alone
 # or in pairs, or a mother leading her young in a file behind her, most of
-# them born from May to July (Spain's).
+# them born from May to July (Spain's). It lives in the Serengeti too, by its
+# rivers and swamps, but few: GBIF has 4 records of it about Seronera against
+# 202 of the banded mongoose and 179 of the dwarf (neither drawn). Its density
+# is the same wherever it lives, and cannot say so; a warmest month of 24 °C
+# or more keeps it out of the highland savanna instead, as a stand-in.
 [[animal]]
 name = "egyptian mongoose"
 form = "egyptian mongoose"
@@ -2203,12 +2567,16 @@ winter_group = [1, 4]
 young = 0.6
 realms = ["palearctic", "afrotropic"]
 coldest = [6, 28]
-warmest = [22, 35]
+warmest = [24, 35]
 
 # The Cape hare, the desert's hare, small and sandy-grey with long black-tipped
 # ears, on the gravel plains and in the wadis by the scrub and along the
 # cultivation's edge: some one to the square kilometre where it is most at
-# home. Alone; its leverets lie out alone, born the year round.
+# home. Alone; its leverets lie out alone, born the year round. And the
+# Serengeti's, on its open plains, with the African savanna hare (Lepus
+# victoriae) of the long grass and the woodland drawn with it, the two as like
+# as the far view draws them (GBIF about Seronera: 10 and 17 records); a
+# density for neither was found, so the same one as Egypt's.
 [[animal]]
 name = "cape hare"
 form = "cape hare"
@@ -2220,7 +2588,7 @@ group = [1, 1]
 winter_group = [1, 1]
 realms = ["palearctic", "afrotropic"]
 coldest = [5, 28]
-warmest = [22, 36]
+warmest = [20, 36]
 
 # ---- Manaus's (the Amazon's) ----
 #
@@ -2392,3 +2760,337 @@ group = [1, 3]
 winter_group = [1, 3]
 realms = ["neotropic"]
 coldest = [20, 99]
+
+# ---- the Serengeti's ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia". The
+# big animals of the plains and the woodland about Seronera, with the golden
+# wolf of its plains (a row of its own, after Egypt's above) and the hares,
+# the Cape hare's row. Their densities are round numbers from the ecosystem's
+# counts and the studies of each, as they are generally quoted, and not counts
+# read for this (TAWIRI's census reports could not be reached): the
+# ecosystem's numbers over the 25,000 km² or so the wildebeest range over
+# (Sinclair 1979), and more where each is most at home. The rains are their
+# `summer` and the dry season their `dry`: the wildebeest go off the island's
+# plains in it, north and west to the Western Corridor and the Mara, and come
+# back with the short rains, most of the zebras with them; the Thomson's
+# gazelles go from the short grass to the long about Seronera, the buffalo and
+# the elephants down to the rivers, and the hyenas after the herds. The rest
+# keep the same ground the year round, and are set down once for it (living.rs
+# `Animal::dry`). The giraffe and the elephant are drawn smaller than life
+# beside the others (fauna.rs), their heads among the acacias' crowns as they
+# are. Left out for want of a model of their own as yet: the topi, the kongoni,
+# the eland and Grant's gazelle, the black-backed jackal, the leopard, the
+# olive baboon, the hyraxes, the klipspringer, the waterbuck and the reedbuck,
+# the Nile crocodile and the Nile monitor; and as too few here, under one to
+# ten square kilometres: the cheetah, the black rhino (a few tens, guarded at
+# Moru) and the wild dog (gone from the park in 1991, seen now and then since).
+
+# The wildebeest, the white-bearded gnu (Connochaetes taurinus mearnsi), slate
+# grey and banded darker over its forequarters, its face, its mane and its tail
+# black and a white beard at its throat: some 1.3 million over the ecosystem,
+# on the south-eastern plains from about December to April, some 250 to the
+# km² over the short grass on the mean and thousands to the km² in the herds,
+# calving there together in February, four in five of the calves within three
+# weeks (Sinclair, Mduma and Arcese 2000). From May they leave in long columns
+# past Moru, Simba and Seronera for the Western Corridor and the north, and none
+# are on the island in the dry season; they come back past Seronera with the
+# short rains. GBIF's records of them, as a share of all the mammals' each
+# month (where people see them, not how many there are), are the most on the
+# southern plains from December to March and in the Western Corridor in June.
+# On the long grass and in the woodland about Seronera fewer in the rains,
+# some forty to the km², the herds passing through in its first weeks and its
+# last. So many that one drawn stands for a hundred: herds of five to twenty
+# drawn, the calves at foot and the bulls among them.
+[[animal]]
+name = "wildebeest"
+form = "wildebeest"
+density = 250.0
+summer = { dry = 1.0, fresh = 0.15, moist = 0.1, shore = 0.3 }
+# gone north and west
+dry = {}
+# a herd, its calves and its bulls among it
+group = [5, 20]
+young = 0.55
+young_share = 0.2
+males = 0.3
+drawn = 100.0
+realms = ["afrotropic"]
+coldest = [10, 27]
+warmest = [17, 30]
+wetness = [0.2, 1.2]
+dry_months = [2, 9]
+
+# The plains zebra (Equus quagga boehmi, Grant's zebra), striped black and
+# white to its hooves: some 200,000 over the ecosystem and as many since the
+# 1970s (Grange and others 2004), on the plains with the wildebeest in the
+# rains, some thirty to the km² where they are most, and going north and west
+# ahead of them from May; a few stay about Seronera through the dry season,
+# some two to the km² of its woodland's grass and its hollows. A stallion and
+# his mares and their foals, kept together for years, five to eight, the
+# families joining into big herds on the move. So many in the rains that one
+# drawn stands for a hundred, as for the wildebeest.
+[[animal]]
+name = "plains zebra"
+form = "plains zebra"
+density = 30.0
+summer = { dry = 1.0, fresh = 0.7, moist = 0.3, shore = 0.3 }
+dry = { fresh = 0.07, moist = 0.07, shore = 0.05 }
+# families, joined into herds
+group = [2, 6]
+young = 0.6
+young_share = 0.2
+males = 0.15
+drawn = 100.0
+realms = ["afrotropic"]
+coldest = [8, 27]
+warmest = [17, 31]
+wetness = [0.2, 1.3]
+dry_months = [2, 9]
+
+# Thomson's gazelle (Eudorcas thomsonii), small and sandy, a broad black band
+# along its flank: a few hundred thousand over the ecosystem, fewer than the
+# 600,000 of the 1970s (Campbell and Borner 1995), on the plains' short grass
+# in the rains behind the wildebeest, some sixty to the km² where they are
+# most, and on the long grass and the woodland's edges about Seronera in the
+# dry season, a third as many: GBIF's records of them are the most on the
+# southern plains in March and about Seronera in July and August. In herds of
+# tens, massing in hundreds, and the bucks each alone on his ground; the fawns
+# lie hidden on their own for their first weeks, and are not drawn. It drinks
+# little. So many that one drawn stands for a hundred.
+[[animal]]
+name = "thomson's gazelle"
+form = "thomson's gazelle"
+density = 60.0
+summer = { dry = 1.0, fresh = 0.25 }
+dry = { dry = 0.2, fresh = 0.33, moist = 0.13 }
+# a herd, or a buck alone
+group = [1, 12]
+drawn = 100.0
+realms = ["afrotropic"]
+coldest = [12, 24]
+warmest = [16, 27]
+wetness = [0.2, 1.1]
+dry_months = [2, 8]
+
+# The impala (Aepyceros melampus), red-brown over tan, the rams with long,
+# lyre-shaped horns: on the woodland's edges, the drainage lines and the
+# Seronera valley, never far from water and not out on the open plains, some
+# twenty to the km² where they are most, the year round. Herds of ewes and
+# their lambs, born early in the rains, with a ram holding them; the other rams
+# in herds of their own. Some thousands about the island's woodland, so that
+# one drawn stands for a hundred, as for the grazers of the plains.
+[[animal]]
+name = "impala"
+form = "impala"
+density = 20.0
+summer = { fresh = 0.3, moist = 1.0, shore = 0.8 }
+# a herd of ewes and their lambs, a ram with it, or a ram alone
+group = [1, 5]
+young = 0.5
+young_share = 0.25
+males = 0.1
+drawn = 100.0
+realms = ["afrotropic"]
+coldest = [10, 28]
+warmest = [18, 32]
+wetness = [0.25, 1.3]
+dry_months = [2, 9]
+
+# The African buffalo (Syncerus caffer), the bulls near black and the cows
+# dark brown: some 65,000 over the ecosystem in the 1970s (Sinclair 1977),
+# fewer after the poaching of the 1980s and some 40,000 to 60,000 since, in
+# herds of hundreds on the long green grass near water, some six to the km²
+# where they are most, and down to the rivers and the swamps in the dry season.
+# The old bulls keep apart in twos and threes by the wallows. The calves are
+# born in the rains.
+[[animal]]
+name = "african buffalo"
+form = "african buffalo"
+density = 6.0
+summer = { fresh = 0.3, moist = 1.0, wet = 0.2, shore = 0.75 }
+dry = { moist = 0.55, wet = 0.15, shore = 1.0 }
+# a herd, its bulls among it, or a bull alone
+group = [1, 25]
+young = 0.5
+young_share = 0.15
+males = 0.2
+realms = ["afrotropic"]
+coldest = [10, 28]
+warmest = [16, 32]
+wetness = [0.3, 99]
+dry_months = [0, 8]
+
+# The Masai giraffe (Giraffa tippelskirchi), cream patched with jagged chestnut
+# down to its knees: browsing the umbrella thorns, the splendid thorns and the
+# desert dates of the woodland about Seronera, seldom far out on the open
+# plains, a half to one and a half to the km² there (after Pellew 1983), the
+# year round; 691 records about Seronera in GBIF. In loose groups of a few
+# that join and part, the bulls roaming alone; the calves hide for a week or
+# three, then keep together in a nursery. Drawn smaller than life (fauna.rs).
+[[animal]]
+name = "masai giraffe"
+form = "masai giraffe"
+density = 1.0
+summer = { dry = 0.1, fresh = 0.55, moist = 1.0, shore = 0.3 }
+# a loose group, or a bull alone
+group = [1, 3]
+young = 0.5
+young_share = 0.3
+males = 0.2
+realms = ["afrotropic"]
+coldest = [14, 27]
+warmest = [17, 31]
+wetness = [0.2, 1.2]
+dry_months = [2, 9]
+
+# The African elephant (Loxodonta africana): about 6,000 on the Serengeti's
+# side of the ecosystem by TAWIRI's count of 2014 and 1,500 in the Mara, the
+# most in the north, the Western Corridor and about Moru, fewer about Seronera;
+# a half to one to the km² where they are most. Over the woodland and its
+# hollows in the rains, along the rivers in the dry season. A family of cows
+# and their calves led by the oldest, five to twenty; the bulls alone or a few
+# together. Drawn smaller than life (fauna.rs).
+[[animal]]
+name = "african elephant"
+form = "african elephant"
+density = 0.6
+summer = { fresh = 0.45, moist = 1.0, wet = 0.4, shore = 0.5 }
+dry = { fresh = 0.25, moist = 1.0, wet = 0.1, shore = 1.0 }
+# a family, or a bull alone
+group = [1, 3]
+young = 0.45
+young_share = 0.3
+realms = ["afrotropic"]
+coldest = [10, 30]
+warmest = [17, 34]
+wetness = [0.15, 99]
+dry_months = [0, 10]
+
+# The common warthog (Phacochoerus africanus), grey and near bare with a dark
+# mane, kneeling to graze the short grass near cover and water, its tail
+# straight up when it runs: one or two to the km² where it is most, the year
+# round, sleeping in old aardvarks' burrows. A sow and her young, two to four
+# born late in the dry season, which keep to the burrow for their first six
+# weeks; the boars alone.
+[[animal]]
+name = "warthog"
+form = "warthog"
+density = 1.5
+summer = { dry = 0.1, fresh = 0.55, moist = 1.0, shore = 0.4 }
+# a sow and her young, or one alone
+group = [1, 3]
+young = 0.5
+realms = ["afrotropic"]
+coldest = [10, 28]
+warmest = [17, 33]
+wetness = [0.15, 1.5]
+dry_months = [1, 10]
+
+# The hippopotamus (Hippopotamus amphibius), in the rivers' pools by day, the
+# Seronera's and the Orangi's at Retima, said to hold some 200, and out on the
+# banks to graze at night, a few kilometres from the water at most: drawn on
+# the banks. GBIF's records of them gather on the Seronera River and at Retima.
+# Some ten to the km² of the island's shores; pods of ten to thirty, a bull
+# with each, the calves born in the water.
+[[animal]]
+name = "hippopotamus"
+form = "hippopotamus"
+density = 10.0
+summer = { fresh = 0.03, moist = 0.1, shore = 1.0 }
+# a pod, a bull with it
+group = [1, 3]
+young = 0.4
+young_share = 0.25
+males = 0.1
+realms = ["afrotropic"]
+coldest = [12, 30]
+warmest = [18, 34]
+wetness = [0.15, 99]
+dry_months = [0, 10]
+
+# The lion (Panthera leo), some 3,000 in the park by the Serengeti Lion
+# Project's counts, and the most recorded mammal about Seronera in GBIF (1,363
+# records): prides of lionesses and their cubs, with a coalition of males,
+# holding the rivers and where they meet in the woodland, where they are the
+# thickest (Mosser and others 2009), and the kopjes out on the plains; out onto
+# the plains after the herds in the rains, on the game that stays in the dry
+# season. Some 0.3 to the km² where they are most, fewer on the open plains.
+[[animal]]
+name = "lion"
+form = "lion"
+density = 0.3
+summer = { rock = 1.0, dry = 0.5, fresh = 0.8, moist = 1.0, wet = 0.3, shore = 1.0 }
+dry = { rock = 1.0, dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.3, shore = 1.0 }
+# a pride, its males with it, or a male alone
+group = [1, 3]
+young = 0.5
+young_share = 0.3
+males = 0.15
+realms = ["afrotropic"]
+coldest = [8, 30]
+warmest = [16, 35]
+wetness = [0.1, 1.5]
+dry_months = [1, 11]
+
+# The spotted hyena (Crocuta crocuta): some 7,500 over the ecosystem (Hofer and
+# East 1995), in clans of tens about their dens on the plains and at the
+# kopjes' feet, some 0.7 to the km² of the central plains, hunting alone or a
+# few together; in the dry season many of the mothers go 40 to 70 km from the
+# dens to where the herds are and back, and fewer are about. The cubs keep to
+# the den.
+[[animal]]
+name = "spotted hyena"
+form = "spotted hyena"
+density = 0.7
+summer = { rock = 0.4, dry = 1.0, fresh = 0.8, moist = 0.3 }
+dry = { rock = 0.3, dry = 0.4, fresh = 0.7, moist = 0.6 }
+# alone, or a few of the clan
+group = [1, 2]
+realms = ["afrotropic"]
+coldest = [8, 30]
+warmest = [16, 35]
+wetness = [0.05, 1.5]
+dry_months = [1, 12]
+
+# The ostrich, the Masai one (Struthio camelus massaicus), the cock black and
+# white, his neck and thighs pink, the hen grey-brown: on the open plains and
+# the bushed grassland the year round, some 0.3 to the km² where it is most;
+# 3,030 records about Seronera in GBIF, most of them birdwatchers' on the
+# plains south of Seronera and at Naabi. A few together, a cock with them, the
+# chicks of several broods in a crèche behind them.
+[[animal]]
+name = "ostrich"
+form = "ostrich"
+density = 0.3
+summer = { dry = 1.0, fresh = 0.7, moist = 0.1 }
+# a few, a cock with them, or one alone
+group = [1, 4]
+young = 0.35
+young_share = 0.4
+males = 0.3
+realms = ["afrotropic"]
+coldest = [8, 30]
+warmest = [16, 36]
+wetness = [0.05, 1.2]
+dry_months = [3, 12]
+
+# The golden wolf of East Africa's highland plains, the Serengeti's "golden
+# jackal" (Moehlman 1983, 1987): a pair holding a small ground of the short
+# grass, the last year's young staying to help raise the pups, born as the
+# herds come to the plains, about December and January; some 0.3 to 1 to the
+# km² of the short-grass plains (GBIF: 127 records about Seronera, the most
+# toward Naabi and the Gol kopjes), a little out onto the long grass in the dry
+# season. A row of its own for its ground here; Egypt's, a warmer land's, is
+# above.
+[[animal]]
+name = "golden wolf"
+form = "golden wolf"
+density = 0.5
+summer = { rock = 0.2, dry = 1.0, fresh = 0.25 }
+dry = { rock = 0.2, dry = 1.0, fresh = 0.65 }
+# a pair, and the young that stay with them
+group = [1, 4]
+realms = ["afrotropic"]
+coldest = [8, 28]
+warmest = [12, 22]
