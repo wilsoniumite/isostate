@@ -11,6 +11,8 @@
 #   b low flat shore   c cliff             h hills
 #   d delta: low land a metre or two over the tides
 #   v a river's floodplain, low and level, a few metres over the river
+#   a a river's floodplain that its waters come up over in their season,
+#     two to nine metres over their low water
 #   m mountains        ~ lake              r river (to the sea or a lake)
 #   p a plateau of rock, high over the land round it, its scarp steep
 #   f marsh            T a town's ground   D the fair's ground (everything
@@ -19,14 +21,14 @@
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's and O's are, gives the island it stands on that
-# place's plants, each on its kind of ground (showcase/wilds.rs).
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's and Á's are, gives the island it stands on
+# that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
 # stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
-# A digit, or a capital letter other than T and D, names the place it
-# stands on (it is ground of the kind to its left); its name is given on a
-# line like the ones below.
+# A digit, or a capital letter other than T and D (of any alphabet: Á, Ñ
+# and Ö as well as A, N and O), names the place it stands on (it is ground
+# of the kind to its left); its name is given on a line like the ones below.
 
 1 = The L-bend
 2 = A creek's end at a bend
@@ -53,6 +55,7 @@ V = Pittsburgh
 W = Sundarbans
 Z = Ballarat
 O = Cairo
+Á = Manaus
 Q = The Wrekin
 R = The Severn's gorge
 S = Itacolomi
@@ -61,6 +64,9 @@ X = The Point
 Y = Mount Washington
 M = Sagar Island
 N = Mount Buninyong
+É = The meeting of the waters
+Í = The Ducke reserve
+Ó = Careiro
 
 o
 o
@@ -596,6 +602,106 @@ oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooocccccccccccccvvvvvvvvvvvvvovvvpppppppp
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooccccccccccoooooovvvvvvvvovvvvpppp
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooovvvv
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+oooooooooooooooooooooooooooooooooooooooohhhhhhhh
+ooooooooooooooooooooooooooooooooooohhhhhhhhhhhhhhhhhhhhoooooooooohhhhhhhhh
+ooooooooooooooooooooooooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+oooooooooooooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ooooooooooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ooooooooooooohhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhh
+oooooooooooohhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhh
+ooooooooooohhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhh
+oooooooooohhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhrrrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhh
+oooooooooohhhhhhhhrhhhhhhhhhhhhhhhhhhhhrrrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhh
+ooooooooohhhhhhhhhrhhhhhhhhhhhhhhhhhrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhh
+ooooooooohhhhhhhhhrhhhhhhhhhhhhhhrrrhhhhhhhhhhhhhhhhhhhhÍhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhhhhrrrhhhhhhhhhrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrhrhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhhhhrhhrrrrrrrrrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrrhhrrhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrrrrrhhhhhhrhhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrrhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhharahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhhaoahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhhaaoahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhh
+ooooooohhhhhhhhaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhh
+ooooooohhhhhhhhaoahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhharahhhhhhhhhhhhhhhhhhhh
+ooooooohhhhhhhaaoahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhaoahhhhhhhhhhhhhhhhhhhh
+ooooooohhhhhhhaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaoahhhhhhhhhhhhhhhhhhhh
+ooooooohhhhhhhaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhaoahhhhhhhhhhhhhhhhhhhh
+oooooooohhhhhhaoahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhhhhhhh
+oooooooocccccaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhhhhhhh
+oooooooocccccaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhhhhhh
+oooooooocccccaooahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhhhhhh
+oooooooocccccaooachhhhhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhhhhhh
+ooooooooooooooooaccchhhhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhaoooahhhhhhhhhhhhhhhhhhc
+ooooooooooooooooacccchhhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhhhhhccccc
+ooooooooooooooooocccchhhhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhhhhhcccccccc
+oooooooooooooooooocccchhhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhhhhcccccccccccc
+oooooooooooooooooooccchhhhhhhhhhhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaooahhhccccccccccccc
+ooooooooooooooooooooccchhhhhhhhhhhhhhhhhhrhhhhhhhhhhrhhhhhhhhhhhhhhhhhhhhhaoooacccccccccccc
+oooooooooooooooooooooccchhhhhhhhhhhhhhhhrhhhhhhhhhhrhhhhhrhhhhhhhhhhhhhhhhaoooaccccccccc
+oooooooooooooooooooooocchhhhhhhhhhhhhhhhrhhhhhhhhhrhhhhhhrhhhhhhhhhhhhhhhhaoooacccccc
+ooooooooooooooooooooooccchhhhhhhhhhhhharhhhhhhhhhhrhhhhhhrhhhhhhhhhhhhhccccaooaccc
+oooooooooooooooooooooooccchhhhhhhhhhharahhhhhhhharhhhhhhhhrhhhhhhhhhcccccccaooa
+ooooooooooooooooooooooooccchhhhhhhhharahhhhhhhharahhhhhhharahhhhhcccccccccc
+oooooooooooooooooooooooocccchhhhhhhhrahhhhhhhharahhhhhhhhaoahhhccccccccc
+ooooooooooooooooooooooooocccchhhhhharhhhhhhhharahhhhhhhhhaoahcccccccc
+oooooooooooooooooooooooooocccchhhharahhhhhhharahhhhhhhhhhaooacccccoooooooooooooooooooooooooooooa
+ooooooooooooooooooooooooooocccccharahhhhhhharahhhhhhhhhhcaooacccoooooooooooooooooooooooooooaaaaa
+oooooooooooooooooooooooooooocccccarhhhhhhharahhhhhhhhcccccaoaccoooooooooooooooooooooooooaaaaaaaa
+ooooooooooooooooooooooooooooocccarachhhhharahhhhccccccccccaoaoooooooooooooooooooooooooaaaaaaaaaa
+ooooooooooooooooooooooooooooooocracÁcccccracccccccccccccccaooooooooooooooooooooooooaaaaaaaaaaaaa
+oooooooooooooooooooooooooooooooooaccccccarcccccccccccccccooooooooooooooooooooooooaaaaaaaaaaaaaaa
+ooooooccoooooooooooooooooooooooooooccccaracccccccccccccoooooooooooooooooooooooaaaaaaaaaaaaaaaaaa
+oooooocccccoooooooooooooooooooooooooooaracccccccccoooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaa
+oooooocccccccoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooccccccccccoooooooooooooooooooooooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooocccccccccccccccoooooooooooooooooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooccccccccccccccccccccccoooooooooooooooooooooooooooooooaaoooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooccccccccccccccccccccccaaaaaaaooooooooooooooooooooooaaÉooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooccccccccccccccccccccccaaaaaaaaaaaaaaaaooooooooooffffaaoooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooocccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaf~~faooooooaaaaafffffffaaaaÓaaaaaaaaaaaaaa
+ooooooocccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaff~~faoooooaaaaff~~~~~~~faaaaaaaaaaaaaaaaaa
+ooooooocccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaffffooooooaaaaf~~~~~~~~~faaaaaaaaaaaaaaaa
+ooooooocccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaoooooaaaaaff~~~~~~~faaaaaaaaaaaaaaaaa
+ooooooooccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaooooooaaaaaaafffffffaaaaaaaaaaaaaaaaaa
+ooooooooccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaoooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooooocccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ooooooooocccccccccccccccccccaaaaaafffffffaaaaaaaaaaaaaaooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooooooocccccccccccccccccaaaaaafff~~~ffffaaaaaaaaaaaaooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooooooocccccccccccccccccaaaaaff~~~~~~~ffaaaaaaaaaaaooooooooooaaaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooooooooccccccccccccccccaaaaaf~~~~~~~~~ffaaaaaaaaaooooooooooooooooooooooaaaaa
+oooooooooooocccccccccccccccaaaaaff~~~~~~~ffaaaaaaaaaaoooooooaaaaaaaooooooooooooooooooooaa
+oooooooooooooocccccccccccccaaaaaffff~~~ffffaaaaaaaaaooaooooaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooooooooooooocccccccccccaaaaaaafffffffaaaaaaaaaaaoaaaoooaaaaaaaaaaaaaaaaaaaaaaaaa
+oooooooooooooooooooooocccccaaaaaaaaaaaaaaaaaaaaaaaaooaaaoooaaaaaaaaaaaaaaaaaaaaaaa
+ooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaoooaooooaaaaaaaaaaaaaaaaaaa
+oooooooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaooooooooooooooooooaaa
+oooooooooooooooooooooooooooooooooooooooaaaaaaaaa
+o
 o
 o
 o

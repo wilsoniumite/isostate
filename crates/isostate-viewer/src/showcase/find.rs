@@ -270,6 +270,10 @@ mod tests {
         assert!(find(&all, "the L-bend").is_some_and(|i| all[i].within == bay));
         let (bay, land) = (&all[bay.unwrap()], all.iter().find(|f| f.what == What::Biomes).unwrap());
         assert!(bay.hi.y < land.lo.y, "the water bay reaches down to {}, the land of biomes begins at {}", bay.hi.y, land.lo.y);
+        // and south of the fair: its lake's mark was once put by another lake's numbers (the map's
+        // maker reused a name), up among the fair's districts, and the stop framed them as well
+        let fair = all.iter().filter(|f| f.what == What::District).fold(f32::MIN, |a, f| a.max(f.hi.y));
+        assert!(bay.lo.y > fair, "the water bay reaches up to {}, the fair's districts down to {}", bay.lo.y, fair);
         // each thing lies in what it is in
         for f in &all {
             if let Some(p) = f.within {

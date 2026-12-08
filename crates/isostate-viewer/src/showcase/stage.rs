@@ -227,8 +227,8 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     for (wild, w) in show.fair.wilds.iter().enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let floods = cat.places[w.place].floods;
-        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z, floods);
+        let waters = cat.places[w.place].waters();
+        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z, waters);
         let station = cat.places[w.place].station();
         let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
         let super::wilds::Grown { model, counts, sites, thicket, blossom } = super::wilds::plants(w, cat, &look.0.palette, &site, &ground, &cold);
@@ -272,43 +272,48 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             let set = commands.spawn((Transform::default(), Visibility::Hidden, WildBlossom { place: w.place, blooms, cold: b.cold })).id();
             commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(b.mesh))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen, ChildOf(set)));
         }
-        // its animals, a set for its summer and one for its winter, shown by its own months
-        // (`wild_animals_by_season`), in a matt paint of their own, walking about among the trees
-        // (roam.rs)
-        let [summer, winter] = super::wilds::animals(w, cat, &site, &sites, &cold, &thicket);
-        let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());
+        // its animals, a set for its summer and one for its winter, or for its low water and its
+        // high water, shown by its own months (`wild_animals_by_season`), in a matt paint of their
+        // own, walking about among the trees (roam.rs)
+        let metres = |x: f32, z: f32| crate::sites::metres_at(&data.g, x, z);
+        let [first, lean] = super::wilds::animals(w, cat, &site, &metres, &sites, &cold, &thicket);
+        let (in_first, in_lean) = (first.counts.clone(), lean.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
-        for (herd, winter) in [(summer, false), (winter, true)] {
+        for (herd, lean) in [(first, false), (lean, true)] {
             if !herd.beasts.is_empty() {
-                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, winter })).id();
-                roaming.add(&mut commands, parent, w.place, wild, winter, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
+                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, lean })).id();
+                roaming.add(&mut commands, parent, w.place, wild, lean, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
             }
         }
         roaming.keep_out(wild, thicket);
         let land: usize = sites.iter().sum();
-        let lives = super::wilds::what_lives(cat, &in_summer, &in_winter, cat.places[w.place].has_winter());
+        let seasons = cat.places[w.place].seasons();
+        let lives = super::wilds::what_lives(cat, &in_first, &in_lean, seasons);
         let words = format!("{}\nthe ground: {}\n{}{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"), lives.iter().map(|l| format!("\n{l}")).collect::<String>());
         label(&mut commands, &font.0, &words, Vec3::new(w.mark.x, ground_y(&data, w.mark), w.mark.y), Kind::Place, 13.0);
         let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);
         label(&mut commands, &font.0, &w.name, Vec3::new(top.x, 0.0, top.y), Kind::District, 18.0);
-        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {} animals in summer, {} in winter, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), in_summer.iter().sum::<usize>(), in_winter.iter().sum::<usize>(), started.elapsed().as_secs_f32());
+        let [one, two] = seasons.unwrap_or(["the year round", "in no other part of it"]);
+        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {} animals {one}, {} {two}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), in_first.iter().sum::<usize>(), in_lean.iter().sum::<usize>(), started.elapsed().as_secs_f32());
     }
 }
 
-/// A real place's animals for its summer or for its winter (`super::wilds::animals`).
+/// A real place's animals for its summer or for its winter, or for its low water or its high
+/// water (`lean`: `super::wilds::animals`).
 #[derive(Component)]
 struct WildAnimals {
     place: usize,
-    winter: bool,
+    lean: bool,
 }
 
 /// A real place's animals shown as its own months have them: the winter's set while the place is
-/// in its winter (`Place::winter_at`), the summer's the rest of the year.
+/// in its winter, or the high water's while its waters are high (`Place::lean_at`), the other the
+/// rest of the year.
 fn wild_animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildAnimals, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
     for (set, mut vis) in &mut sets {
-        let want = if cat.places[set.place].winter_at(ph) == set.winter { Visibility::Inherited } else { Visibility::Hidden };
+        let want = if cat.places[set.place].lean_at(ph) == set.lean { Visibility::Inherited } else { Visibility::Hidden };
         vis.set_if_neq(want);
     }
 }

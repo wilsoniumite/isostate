@@ -94,6 +94,18 @@
 # from June and covered the basins from August to October, is not drawn. A
 # place has the tides or the floods, not both.
 #
+# A place may say `rises`, how high its river stands over its lowest land in
+# the middle of each month, metres, January first, where it comes up over the
+# land in a season (Manaus's Rio Negro, some ten metres from its low water in
+# November to its high in June). The showcase's sea stands for the low water
+# (`base`), and the land lower than the water at its highest is the flooded
+# forest's, wet ground, under the water in its months: drawn standing over it
+# as deep as it stands, its trees up out of it, and its animals off it while
+# the water is over half its rise, but for those of the trees, which keep to
+# its crowns. A place without a winter that says `rises` has its animals' two
+# parts of the year at its low water and at its high (their `summer` and
+# `winter`, below). Not with the tides or the floods.
+#
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
@@ -101,7 +113,8 @@
 # tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore; sundari,
 # keora, baen, gewa, golpata, hental, goran; smooth gum, stringybark,
 # peppermint, swamp gum, blackwood, wattle, sheoak; date palm, sunt,
-# tamarisk). `size` is the least and the most, 1 being the woods' trees.
+# tamarisk; samauma, angelim, matamata, buriti, acai, arapari, jauari,
+# capitari). `size` is the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -217,6 +230,36 @@
 # Sahara to the Indus: none where the year is wet (`dry_months`) or the winter
 # cold.
 #
+# Manaus's (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia") are set so that its land comes out as the forests round the town
+# are, the terra firme's north of the Rio Negro and the flooded forests along
+# it and the Solimões (the Ducke reserve's flora, Ribeiro and others 1999; the
+# commonest families of the Manaus forests' trees, Oliveira and Mori 1999; the
+# palms from the plateaus down to the valleys, Kahn and de Castro 1985; the Jaú
+# igapó's plots in GBIF; the Marchantaria várzea's succession, Worbes and
+# others 1992; and Flora e Funga do Brasil's kinds of vegetation for each
+# tree): the matamatás and the abiuranas, the commonest of its trees, closing
+# over the plateaus' clay and the slopes, the angelim and the piquiá standing
+# out over them; the patauá and the bacaba among them, and the açaí and the
+# buriti thick in the valleys' swamps; and on the land the river rises over,
+# the flooded forest, the arapari and the macacarecuia the most of it, the
+# samaúma over the várzea and the capitari pink on its bare limbs at the low
+# water, with the jauari palms and the embaúbas along the banks. Nearly all
+# its land is under trees, as it is: a few in a hundred of the plateaus open,
+# in the gaps where a tree has fallen, and more of the banks, where the
+# beaches and the mud come out at the low water. A wet ground of the game's
+# is one ground, so the valleys' palm swamps and the river's flooded forest
+# are drawn as one, their trees mixed. Left out: the tucumã and the inajá of
+# the city's cleared ground, the rubber tree and the Pará's açaí, which are
+# planted here, the city's own trees, and the giant water lily, which is on
+# the lakes and not the land. Their limits keep them in the hot, wet lowlands
+# from the Guianas to Bolivia, the buriti out to the Cerrado's veredas, where
+# its ground holds the water through a dry season. As its months are
+# Singapore's, near enough, the rainforest giant and the palm that stood for
+# every wet tropic's are the Old World's now, and the Atlantic forest and the
+# tree fern the cooler highlands', so that the Amazon grows its own; Ouro
+# Preto's palms, the macaúba and the jerivá, have a row of their own.
+#
 # A plant drawn with its flowers over its crown (the wattle) says when it is in
 # flower, `blooms`: as the months warm through those temperatures (°C), as a
 # flower of the ground does (below), and later on land colder than the place's
@@ -242,11 +285,15 @@
 # its own, each only where it is common. The rest below are kept here as they
 # are, and come back as they were when those two are set to nought.
 
+# The lowlands' rainforest of the Old World's tropics, the dipterocarps of
+# Singapore's: the Amazon has its own (Manaus's, at the end), and so names
+# none of the Americas (Lexi, 8 December 2026: "Add Amazon").
 [[plant]]
 name = "rainforest giant"
 form = "rainforest giant"
 cover = 0.9
 size = [1.0, 1.4]
+realms = ["afrotropic", "indomalaya", "australasia", "oceania"]
 coldest = [15.5, 99]
 # the lowlands' rainforest, warm the year round: the cooler highlands' forest
 # is lower (the Atlantic forest's, below)
@@ -257,7 +304,8 @@ dry_months = [0, 3]
 # The Atlantic forest of Brazil's highlands, about Ouro Preto: broad crowns,
 # lower than the lowland giants, thick in the valleys and thinning to the
 # campo on the dry ridges. Some of it sheds in the dry winter (the ipê,
-# below); these are the trees that keep their leaves.
+# below); these are the trees that keep their leaves. The highlands': no
+# month over 24 °C (the Amazon's lowland forest is Manaus's own, at the end).
 [[plant]]
 name = "atlantic forest"
 form = "rainforest giant"
@@ -266,6 +314,7 @@ sites = { rock = 0.02, dry = 0.08, moist = 0.75, wet = 0.04, shore = 0.45 }
 size = [0.6, 0.9]
 realms = ["neotropic"]
 coldest = [12, 99]
+warmest = [10, 24]
 wetness = [1.1, 99]
 dry_months = [0, 4]
 
@@ -539,7 +588,9 @@ coldest = [-45, 10]
 growing = [400, 99999]
 wetness = [0.4, 99]
 
-# The tree ferns of the Atlantic forest's damp valleys and stream banks.
+# The tree ferns of the Atlantic forest's damp valleys and stream banks: of
+# the cool, wet highlands of every tropic, few in the hot lowlands (no month
+# over 26 °C).
 [[plant]]
 name = "tree fern"
 form = "tree fern"
@@ -547,6 +598,7 @@ cover = 0.03
 sites = { rock = 0, dry = 0, moist = 0.25, wet = 0.04, shore = 0.15 }
 size = [0.8, 1.2]
 coldest = [8, 99]
+warmest = [10, 26]
 wetness = [1.1, 99]
 dry_months = [0, 4]
 
@@ -580,12 +632,16 @@ coldest = [15.5, 99]
 wetness = [0.2, 1.0]
 dry_months = [4, 12]
 
+# The palms of the Old World's tropics; the Americas' are their own (the
+# Amazon's patauá, açaí, buriti and jauari, and Ouro Preto's macaúba and
+# jerivá, at the end).
 [[plant]]
 name = "palm"
 form = "palm"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
+realms = ["palearctic", "afrotropic", "indomalaya", "australasia", "oceania"]
 coldest = [12, 99]
 wetness = [0.6, 99]
 
@@ -1035,6 +1091,211 @@ coldest = [5, 99]
 warmest = [24, 99]
 dry_months = [6, 12]
 
+# ---- Manaus's (the Amazon's) ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia".
+# The tallest first, as everywhere, so the emergents and the palms go before
+# the matamatás that close the canopy round them.
+
+# The samaúma (Ceiba pentandra), the várzea's emergent, 40 to 60 m over the
+# floodplain's forest on huge plank buttresses, its trunk grey-green and
+# smooth, its crown broad, flat and in tiers; bare at the low water, about
+# August to October, flowering then for the bats, its capsules splitting to
+# float their white kapok over the banks. Few to the hectare but huge, on the
+# high várzea's levees (Wittmann and others 2002). Flora e Funga do Brasil has
+# it native in seventeen states, in the várzea; the samaúmas in Manaus's
+# squares are planted (GBIF's specimens from the Praça da Polícia and the
+# Passeio do Mindu), the wild ones the floodplain's. Native through the
+# American tropics, and West Africa's silk-cotton tree, which the catalogue
+# does not draw there yet. None in the cool highlands.
+[[plant]]
+name = "samaúma"
+form = "samauma"
+cover = 0
+sites = { wet = 0.06, shore = 0.04 }
+size = [0.95, 1.1]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [0.5, 99]
+dry_months = [0, 6]
+
+# The angelim-vermelho (Dinizia excelsa), the Amazon's tallest tree, 45 to 60
+# m and once 88, its feathery crown broad and flat high over the plateaus'
+# canopy on a massive buttressed trunk, reddish and flaking; with the piquiá
+# (Caryocar villosum) and the castanha-de-macaco (Cariniana micrantha), the
+# terra firme's other emergents: one to four big trees to the hectare, a few in
+# a hundred of the crowns, on the clay and the slopes and none on the land the
+# river floods. GBIF has 65 angelims round Manaus, 26 of them in Ducke, most
+# of them visitors' photographs of a tree they are shown. The Brazil nut, an
+# emergent too, is left out: its groves are south of the Amazon, and Ducke has
+# two of its records.
+[[plant]]
+name = "angelim and piquiá"
+form = "angelim"
+cover = 0.06
+sites = { rock = 0.02, dry = 0.04, moist = 0.02, wet = 0, shore = 0 }
+size = [1.0, 1.15]
+realms = ["neotropic"]
+coldest = [22, 99]
+wetness = [0.9, 99]
+dry_months = [0, 4]
+
+# The buriti (Mauritia flexuosa), the great fan palm, 20 to 35 m, its round
+# crown of huge fans over a smooth grey stem, its maroon, scaly fruit hanging
+# in bunches; in pure stands, the buritizais, where the ground is waterlogged
+# the year round, the valleys' wettest floors and the backs of the floodplain
+# (Kahn and de Castro 1985). Flora e Funga do Brasil has it in the palm
+# swamps, the igapó and the gallery forests from Acre to São Paulo; GBIF has 50
+# records round Manaus, 10 in Ducke, and none within 50 km of Ouro Preto. Its
+# limits are its ground's water and not the rain's: it lines the Cerrado's
+# veredas through five dry months and more.
+[[plant]]
+name = "buriti"
+form = "buriti"
+cover = 0
+sites = { moist = 0.03, wet = 0.14, shore = 0.03 }
+size = [0.9, 1.1]
+realms = ["neotropic"]
+coldest = [19, 99]
+wetness = [0.5, 99]
+dry_months = [0, 7]
+
+# The patauá (Oenocarpus bataua), the valleys' big feather palm, 15 to 25 m,
+# its leaves' bases hung with black fibres and its fruit a horse's tail of
+# purple-black, oily drupes, one of the Amazon's commonest trees (ter Steege
+# and others 2013); and the bacaba (Oenocarpus bacaba), smaller, of the
+# plateaus and the slopes. Drawn as the palm. Few on the plateaus, where the
+# palms are most of them small, under the canopy, and the most in the valleys:
+# a tenth or more of the moist ground's crowns and of the swamps' (Kahn and
+# de Castro 1985). GBIF has 22 patauás and, in Ducke, 14 bacabas.
+[[plant]]
+name = "patauá and bacaba"
+form = "palm"
+cover = 0.03
+sites = { rock = 0.01, dry = 0.07, moist = 0.16, wet = 0.1, shore = 0 }
+size = [0.9, 1.2]
+realms = ["neotropic"]
+coldest = [19, 99]
+wetness = [1.0, 99]
+dry_months = [0, 3]
+
+# The açaí (Euterpe precatoria), the açaí-da-mata: a slender palm of one
+# smooth grey stem, 10 to 20 m, a green crownshaft under its drooping leaves
+# and its purple-black fruit, the single commonest tree of the Amazon by its
+# stems (ter Steege and others 2013); in the valleys and the swamps, a tenth of
+# their crowns. GBIF has 54 records round Manaus. (The Pará's many-stemmed
+# açaí, Euterpe oleracea, is native from Amapá to Tocantins and not to
+# Amazonas: round Manaus it is planted, all 23 of its nearest records people's
+# photographs in the city.)
+[[plant]]
+name = "açaí"
+form = "acai"
+cover = 0.006
+sites = { rock = 0, dry = 0, moist = 0.14, wet = 0.12, shore = 0.02 }
+size = [0.85, 1.1]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+
+# The matamatás (Eschweilera coriacea and its kin, Lecythidaceae) and the
+# abiuranas (Pouteria, Sapotaceae), with the breus, the legumes and the
+# Chrysobalanaceae among them: the canopy of the terra firme, 20 to 35 m, dark
+# rounded crowns on straight grey trunks, the most common family of the Manaus
+# forests' trees by stems the matamatás' (Oliveira and Mori 1999), and
+# Eschweilera coriacea one of the Amazon's commonest species (ter Steege and
+# others 2013). The plateaus' clay and the slopes all but closed, nineteen
+# parts in twenty under trees and the rest the gaps where one has fallen; the
+# valleys' edges a little less; a few on the crags, and the swamp trees of the
+# wet ground (the anani, the ucuúba) and a few on the banks. Their forks are
+# where the monkeys and the sloths sit.
+[[plant]]
+name = "matamatá and abiurana"
+form = "matamata"
+cover = 0.97
+sites = { rock = 0.3, dry = 0.86, moist = 0.92, wet = 0.1, shore = 0.06 }
+size = [0.85, 1.1]
+realms = ["neotropic"]
+coldest = [22, 99]
+wetness = [1.0, 99]
+dry_months = [0, 4]
+
+# The capitari (Handroanthus barbatus), the igapó's ipê, 10 to 20 m, pink to
+# magenta with its trumpets on its bare crown about the low water, September to
+# November: the floodplain's one showy flowering. In five of the Jaú igapó's
+# ten one-hectare plots (GBIF), 21 records round Manaus. Drawn bare and in
+# flower in its dry season, as the ipê is at Ouro Preto.
+[[plant]]
+name = "capitari"
+form = "capitari"
+cover = 0
+sites = { wet = 0.1, shore = 0.07 }
+size = [0.85, 1.1]
+realms = ["neotropic"]
+coldest = [22, 99]
+wetness = [0.8, 99]
+dry_months = [0, 5]
+
+# The flooded forest's own: the arapari (Macrolobium acaciifolium), short
+# trunked under a wide umbrella of fine, acacia-like leaves, its bark dark
+# below the high water's mark, in eight of the Jaú igapó's ten plots (GBIF);
+# and the macacarecuia (Eschweilera tenuifolia), the lowest igapó's, a thick,
+# twisted, often hollow trunk under water eight to ten months a year,
+# branching low into a wide crown, trees of several hundred years; with the
+# Swartzia, the Aldina, the seringa-barriguda and the piranheira among them.
+# The arapari sheds its leaves at the top of the flood and flushes again under
+# water (Parolin and others 2004): drawn in leaf, its weeks bare not drawn.
+# Four parts in five of the floodplain's crowns, under the samaúmas, between
+# the palms, and the river's banks among the embaúbas and the jauaris. Their
+# forks are low over the water, where the squirrel monkeys sit.
+[[plant]]
+name = "arapari and macacarecuia"
+form = "arapari"
+cover = 0
+sites = { wet = 0.7, shore = 0.2 }
+size = [0.8, 1.05]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [0.6, 99]
+dry_months = [0, 5]
+
+# The jauari (Astrocaryum jauari), a clump of spiny palm stems, 10 to 20 m,
+# along both rivers' banks, under water for months, its fruit eaten by the
+# fish at the high water: a seventh of the banks' trees, the most of them on
+# the Negro's (GBIF's specimen "North bank of Rio Negro, 20 km above Rio
+# Tarumã. Black water; flooded"), and some of the floodplain's.
+[[plant]]
+name = "jauari"
+form = "jauari"
+cover = 0
+sites = { wet = 0.08, shore = 0.22 }
+size = [0.85, 1.15]
+realms = ["neotropic"]
+coldest = [22, 99]
+wetness = [0.9, 99]
+dry_months = [0, 5]
+
+# Ouro Preto's palms, which the palm stood for till the Amazon's round: the
+# macaúba (Acrocomia aculeata), spiny, on the open ground and the forest's
+# edges, and the jerivá (Syagrus romanzoffiana), feathery, in the Atlantic
+# forest and by its streams; GBIF has 19 and 9 records within some 50 km of the
+# town (the guaricana, Geonoma schottiana, 47, is a small palm under the
+# forest by the streams, and the cerrado's Syagrus flexuosa, 13, a low one in
+# the grass: neither is drawn). As the palm was there: a few in a hundred of
+# the ordinary ground and of the banks, and the most in the wet hollows. The
+# highlands' and the south's, where no month is hot (the lowlands have the
+# Amazon's own).
+[[plant]]
+name = "macaúba and jerivá"
+form = "palm"
+cover = 0.12
+sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
+size = [0.85, 1.15]
+realms = ["neotropic"]
+coldest = [12, 99]
+warmest = [16, 26]
+wetness = [0.6, 99]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -1119,6 +1380,26 @@ dry_months = [6, 12]
 # the Delta Barrage downstream at 16 to 17.5 m over the sea, waters its
 # floodplain the year round (`floods`), some 4 to 6 m over the river, and the
 # desert begins where the river's water ends.
+#
+# Manaus (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia") is the Amazon rainforest where the Rio Negro meets the Solimões:
+# the terra firme's plateaus and valleys north of the rivers, and the flooded
+# forests along them, the igapó on the Negro's black water and the várzea on
+# the Solimões's brown. Its months are INMET's normals for 1991-2020 at its
+# station 82331 (61 m, 3.10 S, on the terra firme in the city, 4 km north of
+# the port, kept since 1910), the mean of each month's mean highest and lowest
+# (INMET's own daily mean is some 0.7 °C cooler; the dry month, the biome and
+# every limit come out the same). 2,362 mm of rain, the most from December to
+# May; one dry month, August, by a millimetre or two: by the globe's rule the
+# rainforest (Am, on Af's edge: 1981-2010's normals give Af). Its river rises
+# over its lowest land (`rises`): the Negro at the port a mean 10.5 m a year
+# over 1902-2024, from its low water about the start of November, some 11 m
+# over the sea, to its high about the 20th of June, some 21 m, a sketch of a
+# mean year from those two (a half cosine up and down), not a measured series;
+# the river is said to fall fast through October, so the sketch's September
+# to December may be a little low. The low water is the island's sea (`base`).
+# It stands on the Alter do Chão Formation's soft sandstones and clays, the
+# floodplains on the rivers' silt (its rock: "sandstone").
 
 [[place]]
 name = "Singapore"
@@ -1290,6 +1571,22 @@ rain = [45, 40, 32, 42, 50, 60, 61, 67, 69, 54, 55, 46]
 rock = "sandstone"
 realm = "australasia"
 
+[[place]]
+name = "Manaus"
+biome = "rainforest"
+latitude = -3.10
+# INMET's station 82331, 61 m up on the terra firme in the city; the island's
+# sea stands for the Rio Negro's low water, about 11 m above the sea (the
+# port's gauge reads 17.6 m then, its zero some 6.8 m above the sea's), and the
+# river rises over the land from it some 10 m by June
+height = 61
+base = 11
+temperature = [27.45, 27.35, 27.45, 27.5, 27.7, 27.85, 28.1, 28.85, 29.3, 29.3, 28.7, 28.0]
+rain = [305.6, 296.8, 320.9, 331.0, 233.3, 117.2, 67.1, 56.1, 79.0, 113.9, 188.0, 253.5]
+rock = "sandstone"
+realm = "neotropic"
+rises = [2.4, 4.4, 6.4, 8.3, 9.6, 10.2, 9.3, 6.4, 2.8, 0.4, 0.1, 0.9]
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -1391,19 +1688,30 @@ realms = ["australasia"]
 #                 above); left out, it lives wherever its climate suits it
 #   drawn         how many that live one drawn stands for (10 if it is left
 #                 out, below)
+#   grazes        true for one that grazes the open ground's grass (the
+#                 capybara): its home on each kind of ground is then only as
+#                 much of it as is open there, not under the trees of a wood
+#                 or a forest (living.rs `Catalogue::open_on`), so that it is
+#                 many where its banks are meadow and few where the forest
+#                 comes down to the water; false if it is left out
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
 # deer, fox, otter, capybara, white-tailed deer, raccoon, chital, wild boar,
 # rhesus macaque, tiger, fishing cat, water monitor, eastern grey kangaroo,
 # swamp wallaby, koala, common wombat, echidna, rabbit, golden wolf, egyptian
-# mongoose, cape hare). One drawn animal stands for ten that live there
+# mongoose, cape hare, pied tamarin, red howler, squirrel monkey, sloth,
+# agouti, collared peccary, spectacled caiman). One drawn animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
 # so few that one in ten would leave most of a place without one is drawn
 # otherwise (`drawn`), and its line on the place's label says so.
 #
 # A place with no month under 2 °C (Coalbrookdale, Ouro Preto) has no winter:
-# its animals keep as in summer the year round.
+# its animals keep as in summer the year round. But where its river rises over
+# its land (`rises`, Manaus), its two parts of the year are its low water and
+# its high: `summer` is where an animal keeps at the low water, and `winter`
+# at the high, when it keeps off the land under the water (but those of the
+# trees, which sit on in the flooded forest's crowns).
 #
 # The densities are round numbers for the forests of central Norrland, from
 # what is generally written of them and not from a count read for this: about
@@ -1508,7 +1816,15 @@ warmest = [8, 32]
 # which is near the water now and then (it seldom goes far from the water). A
 # group of a male, his females and some others, with the young among them (a
 # third of a group and more after a litter of four or so), and in the dry
-# season the groups gather at the water that is left.
+# season the groups gather at the water that is left. It grazes, and its ten
+# are a river's with grassy banks: where the forest comes down to the water it
+# is fewer, by as much as the banks are under the trees (`grazes`; Lexi, 8
+# December 2026: "Add Amazon"). Ouro Preto's banks are seven tenths under
+# their embaúbas, tree ferns and palms, so they keep a group or so where open
+# banks would keep three (GBIF has four records within some 25 km of the town
+# and fifteen within 50). The Amazon's capybaras are the várzea's meadows' and
+# its floating grass's, and few by Manaus, which hunts them: GBIF has three
+# records round the town, all in the city.
 [[animal]]
 name = "capybara"
 form = "capybara"
@@ -1523,6 +1839,7 @@ young_share = 0.35
 realms = ["neotropic"]
 coldest = [8, 28]
 warmest = [18, 32]
+grazes = true
 
 # Lexi, 7 December 2026: "Add Pittsburgh next".
 #
@@ -1904,3 +2221,174 @@ winter_group = [1, 1]
 realms = ["palearctic", "afrotropic"]
 coldest = [5, 28]
 warmest = [22, 36]
+
+# ---- Manaus's (the Amazon's) ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia". The
+# animals people see round Manaus and in the Ducke reserve (GBIF's records,
+# most of them iNaturalist's): its primates, its sloths, its agoutis and its
+# caimans, with the collared peccary of the forest beyond the town. Their
+# densities are those counted in Ducke where there are counts (Rodrigues and
+# Vidal 2011, Neotropical Primates 18) and round numbers for the central
+# Amazon otherwise. Its low water is their `summer` and its high their
+# `winter`: at the high water the ground animals leave the flooded forest for
+# the terra firme, and the animals of the trees stay in its crowns over the
+# water (Haugaasen and Peres 2005, 2007). The monkeys and the sloth are drawn
+# sitting in a fork, as the koala is, and never walk; the young are not drawn
+# apart. Left out: the jaguar, the puma, the tapir, the giant and the
+# neotropical otters (each under one to ten square kilometres here, the
+# otters a family or two to some kilometres of river), the white-lipped
+# peccary and the brockets (gone from the forests round the town, hunted); the
+# capuchins, the sakis, the paca, the two-toed sloth, the dwarf and the black
+# caimans, the tortoise, the river turtles and the iguana, which have no model
+# of their own yet; and the river's dolphins and manatee, in the water.
+
+# The pied tamarin (Saguinus bicolor), the sauim-de-coleira, Manaus's own:
+# its whole range some 7,500 km² round the town, Rio Preto da Eva and
+# Itacoatiara, and it is critically endangered, pressed by the city and by the
+# red-handed tamarin spreading from the east. A bare black head with big ears,
+# white shoulders and arms, a brown back and hind parts; in groups of some
+# five, one female breeding and the others carrying her twins: a group to the
+# km² of Ducke at 5.26 a group (Rodrigues and Vidal 2011). The most recorded of
+# the town's primates, 239 records in GBIF. On the plateaus, the slopes and
+# the forest's edges, little in the flooded forest.
+[[animal]]
+name = "pied tamarin"
+form = "pied tamarin"
+density = 5.3
+summer = { dry = 0.8, fresh = 1.0, moist = 0.9, wet = 0.4, shore = 0.3 }
+winter = { dry = 0.8, fresh = 1.0, moist = 0.9, wet = 0.4, shore = 0.3 }
+# a group, one female breeding
+group = [3, 8]
+winter_group = [3, 8]
+realms = ["neotropic"]
+coldest = [25, 28]
+warmest = [27, 30]
+
+# The red howler, the guariba (the Guianan Alouatta macconnelli north of the
+# Negro, Alouatta seniculus south of it), coppery red, the males' throats
+# swollen round the bone that makes their roar at dawn, the forest's sound: in
+# troops of four to nine, with one or two grown males, in the upper canopy of
+# every forest and the thickest in the várzea; 0.66 troops to the km² of
+# Ducke, some six to a troop (Rodrigues and Vidal 2011). GBIF has 106 records
+# round Manaus, 50 in Ducke.
+[[animal]]
+name = "red howler"
+form = "red howler"
+density = 4.0
+summer = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.8 }
+winter = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.8 }
+# a troop, one or two grown males among it
+group = [4, 9]
+winter_group = [4, 9]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [0.8, 99]
+
+# The squirrel monkeys (Saimiri: sciureus, ustus and cassiquiarensis, by the
+# rivers they live along), the macaco-de-cheiro, small, an olive-grey back,
+# yellow-orange arms and legs, a white mask under a dark cap and a black
+# muzzle: in troops of twenty to fifty and more, several males among them,
+# along the banks and in the flooded forests, where there are tens to more
+# than a hundred to the km² (Haugaasen and Peres 2005), and not on the
+# plateaus: 182 records round the town and the rivers, none in Ducke (GBIF).
+# A troop's monkeys each take a seat of their own in a fork, three to a tree,
+# so where the seats near it run out it is drawn the fewer: two in three or
+# so, the floodplain's drawn trees being fewer than its real ones.
+[[animal]]
+name = "squirrel monkey"
+form = "squirrel monkey"
+density = 30.0
+summer = { fresh = 0.1, moist = 0.5, wet = 1.0, shore = 1.0 }
+winter = { fresh = 0.1, moist = 0.5, wet = 1.0, shore = 1.0 }
+# a troop, males among it
+group = [20, 40]
+winter_group = [20, 40]
+realms = ["neotropic"]
+coldest = [22, 99]
+wetness = [0.9, 99]
+
+# The sloths, the preguiça: the pale-throated three-toed sloth (Bradypus
+# tridactylus) north of the Amazon and in Ducke, the brown-throated (Bradypus
+# variegatus) along the rivers, and Linnaeus's two-toed sloth (Choloepus
+# didactylus) by night; drawn as the three-toed, a shaggy grey-brown ball with
+# a pale face, high in the canopy, often in the embaúbas. Alone, a young one
+# clinging to its mother for months. Some tens to the km² by the older counts,
+# the várzea's the most, though the counts differ tenfold: about ten here.
+# GBIF has 224 records round Manaus.
+[[animal]]
+name = "sloth"
+form = "sloth"
+density = 10.0
+summer = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.9 }
+winter = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.9 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [0.8, 99]
+
+# The red-rumped agouti (Dasyprocta leporina), the cutia: a long-legged rodent
+# the size of a hare, grizzled brown in front and bright orange-red over the
+# rump, alone or a pair, out by day on the forest's floor, burying the seeds
+# it does not eat. The ground animal most seen round the town: GBIF has 92
+# records, 11 in Ducke. Some five to twenty to the km² (Peres and Palacios
+# 2007). Into the flooded forest for its fallen fruit at the low water, and on
+# the terra firme at the high.
+[[animal]]
+name = "agouti"
+form = "agouti"
+density = 10.0
+summer = { dry = 0.8, fresh = 1.0, moist = 0.8, wet = 0.4, shore = 0.1 }
+winter = { dry = 0.8, fresh = 1.0, moist = 0.8, wet = 0.2, shore = 0.1 }
+# alone or a pair
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["neotropic"]
+coldest = [20, 99]
+wetness = [0.8, 99]
+
+# The collared peccary (Pecari tajacu), the caititu: grizzled grey-black, a
+# pale collar from the shoulder round the throat, small tusks, in herds of five
+# to fifteen with their males, rooting through the litter for fruit, seeds and
+# roots, the young running with the herd within days of their birth. Two to six
+# to the km² in the central Amazon's poor forests (Peres 1996); fewer by the
+# town, which hunts it (GBIF: three records round Manaus, none in Ducke), so
+# here a forest's beyond the town's. Out on the dry floodplain for the fallen
+# fruit at the low water, back on the terra firme at the high. The most
+# widespread of its family, from Arizona to Argentina, Minas Gerais's highland
+# among them (GBIF has 17 records within some 50 km of Ouro Preto).
+[[animal]]
+name = "collared peccary"
+form = "collared peccary"
+density = 4.0
+summer = { dry = 0.6, fresh = 1.0, moist = 0.9, wet = 0.5, shore = 0.3 }
+winter = { dry = 0.6, fresh = 1.0, moist = 0.9, wet = 0.2, shore = 0.3 }
+# a herd, its males with it
+group = [5, 15]
+winter_group = [5, 15]
+realms = ["nearctic", "neotropic"]
+coldest = [8, 28]
+warmest = [20, 34]
+
+# The spectacled caiman (Caiman crocodilus), the jacaretinga, olive to
+# grey-brown with dark bands, a bony ridge between its eyes: the commonest
+# caiman of the lakes, the igapó and the várzea, 96.5 in a hundred of those
+# counted in the Anavilhanas (Da Silveira and others 1997), and the most
+# recorded reptile round Manaus (GBIF: 394). At the water's edge, basking on
+# the banks and the logs, alone or a few; into the flooded forest at the high
+# water, where it is in the water and not drawn, so fewer are drawn then.
+# Some few to tens to a kilometre of shore: about fifteen to the km² of its
+# ground here.
+[[animal]]
+name = "spectacled caiman"
+form = "spectacled caiman"
+density = 15.0
+summer = { moist = 0.1, wet = 0.5, shore = 1.0 }
+winter = { moist = 0.1, wet = 0.8, shore = 1.0 }
+# alone or a few
+group = [1, 3]
+winter_group = [1, 3]
+realms = ["neotropic"]
+coldest = [20, 99]

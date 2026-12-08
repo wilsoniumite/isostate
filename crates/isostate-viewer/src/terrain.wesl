@@ -215,12 +215,13 @@ struct LandPaint {
 
 // The ground worked out from the land's conditions (conditions.rs; Lexi, 7
 // December 2026: "conditions -> ground rather than conditions -> biome ->
-// ground"). Where the map has them, each cell's are numbers in a texture of
-// FIELD_LAYERS layers, each the map's size, laid FIELD_ACROSS to a row
-// (conditions.rs `image`):
-//   0      how far the ground is its own (nought where the cell has no
-//          conditions), the temperatures its flower blooms between, °C, and
-//          whether the tides come (1) or not (0)
+// ground"). Where the map has them, they are numbers in a texture
+// (conditions.rs `image`): a texel to each of the map's cells, its first
+// number the row of its place's numbers below them, counted from one (nought
+// where the cell has none: `field_cell`), and under the map's cells a row to
+// each place, of 26 layers side by side (`field_layer`):
+//   0      how far the ground is its own, the temperatures its flower blooms
+//          between, °C, and whether the tides come (1) or not (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
@@ -230,7 +231,11 @@ struct LandPaint {
 //          `Catalogue::covering`), and how much of it greens as the
 //          broadleaves leaf
 //   16-21  each one's colour at rest, and how far its flower carpets it
-//   22     the flower's colour
+//   22     the flower's colour, and where the place's waters rise over its
+//          land in a season (living.rs `Place::rises`: the Rio Negro's at
+//          Manaus), how high they stand at their highest, as drawn
+//          (newland `units`), nought where they do not
+//   23-25  how high they stand in each month, as drawn, four to a texel
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
@@ -243,9 +248,11 @@ struct GroundField {
 @group(constants::MATERIAL_BIND_GROUP) @binding(113) var<uniform> ground_field: GroundField;
 @group(constants::MATERIAL_BIND_GROUP) @binding(114) var field_tex: texture_2d<f32>;
 
-// How many of the field's layers are laid side by side in a row of its texture
-// (conditions.rs ACROSS).
-const FIELD_ACROSS: i32 = 6;
+// A metre, as the ground is drawn above the first few metres over the sea
+// (newland `rise`: RELIEF 3 over a cell's 2,000 m): how deep a place's risen
+// waters stand before they hide the ground under them.
+const FLOOD_METRE: f32 = 0.0015;
+
 
 // The kinds of ground over the map where they are worked out (sites.rs
 // `SiteGrid`, eight texels to a cell, read between them): how dry (fresh 0,
@@ -1417,19 +1424,19 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     return mix(fen, sm, sp.salt);
 }
 
-// The cell of the field a spot is in, or -1 across where the map has no
-// conditions (conditions.rs).
+// The row of the field's numbers of the place whose conditions the cell a spot
+// is in has, or -1 across where the map has none there (conditions.rs `image`).
 fn field_cell(p: vec2<f32>) -> vec2<i32> {
     if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
         return vec2<i32>(-1, -1);
     }
-    return vec2<i32>(floor(p));
+    let row = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).x)) - 1;
+    return vec2<i32>(row, row);
 }
 
-// A layer of the field at a cell.
+// A layer of a place's numbers in the field, by its row (`field_cell`).
 fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
-    let n = vec2<i32>(ground_field.size.xy);
-    return textureLoad(field_tex, c + vec2<i32>(l % FIELD_ACROSS, l / FIELD_ACROSS) * n, 0);
+    return textureLoad(field_tex, vec2<i32>(l, i32(ground_field.size.y) + c.x), 0);
 }
 
 // A kind of ground of a cell (0 rock, 1 dry, 2 fresh, 3 moist, 4 wet, 5
@@ -2181,6 +2188,38 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         water = mix(water, sea_paint.foam.rgb, clamp(white, 0.0, 1.0));
         col = mix(col, water, painted);
         pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), painted));
+    }
+    // Where the place's waters rise over its land in a season (the field's layers 22 to 25:
+    // living.rs `Place::rises`; the Rio Negro's and the Solimões' at Manaus, some ten metres from
+    // November to June, Lexi, 8 December 2026), the ground lower than they stand in the month is
+    // under them: painted as their water, in the colour the river's own channels are drawn in (the
+    // sea's shallows), over the ground, which it hides as it deepens to a metre or so (the black
+    // water and the white are both as dark as that), level and still. The trees stand up out of it,
+    // as the flooded forest's do.
+    if (tc.x >= 0 && sea_side < 1.0) {
+        let high = field_layer(tc, 22).w;
+        if (high > 0.0 && h < high + hf) {
+            var level: array<f32, 12>;
+            for (var q = 0; q < 3; q++) {
+                let l4 = field_layer(tc, 23 + q);
+                level[q * 4] = l4.x;
+                level[q * 4 + 1] = l4.y;
+                level[q * 4 + 2] = l4.z;
+                level[q * 4 + 3] = l4.w;
+            }
+            // (between the months' middles, as the ground's months are read: `conditions_ground`)
+            let mp = fract(ph + 0.976) * 12.0 - 0.5;
+            let f = floor(mp);
+            let a = (i32(f) + 12) % 12;
+            let now = mix(level[a], level[(a + 1) % 12], mp - f);
+            let under = clamp((now - h) / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
+            if (under > 0.0) {
+                let deep = smoothstep(0.0, FLOOD_METRE, now - h);
+                let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
+                col = mix(col, water, under);
+                pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
+            }
+        }
     }
     // a map overlay, when one is chosen; without one nothing here runs
     if (ground.overlay > 0.0) {

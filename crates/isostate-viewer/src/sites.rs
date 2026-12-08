@@ -31,8 +31,13 @@
 //! and else moist ground but for its rock, watered all of it (`living::watered`); off it the
 //! desert, rock, dry or fresh by its lie, its hollows and its banks no moister for the water
 //! below them, which never reaches them.
+//!
+//! Where a place's waters rise over its land in a season (`living::Place::rises`: the Rio Negro's
+//! and the Solimões' at Manaus, some ten metres from November to June; Lexi, 8 December 2026),
+//! the land lower than they stand at their highest is under them for weeks or months of the year:
+//! wet ground, the flooded forest's, but for its shores, the banks along the low water.
 
-use crate::living::Site;
+use crate::living::{Site, Waters};
 use crate::world::{self, grid_at, Ground};
 
 /// How near the water a spot is the shore, in cells (100 m).
@@ -66,10 +71,12 @@ pub const FLOODED: f32 = 0.2;
 const CELL_M: f32 = 2000.0;
 
 /// The kind of ground at a spot of the map (in cells), or none where there is no ground (under
-/// the sea or a lake, in a river) or the land keeps no metres (the old island's); `floods`, whether
-/// the spot is of a place whose river waters its floodplain (`living::Place::floods`), and if so it
-/// is the floodplain's or the desert's (the module's note).
-pub fn site_at(g: &Ground, x: f32, z: f32, floods: bool) -> Option<Site> {
+/// the sea or a lake, in a river) or the land keeps no metres (the old island's); `waters`, what
+/// the waters of the place the spot is of do to its land (`living::Place::waters`): where its
+/// river waters its floodplain (`living::Place::floods`) the spot is the floodplain's or the
+/// desert's, and where they rise over it in a season (`living::Place::rises`) it is wet under them
+/// (the module's note).
+pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     let laid = g.laid.as_ref()?;
     if laid.metres.len() != g.gw * g.gh || world::height_at(g, x, z) <= 0.0 {
         return None;
@@ -82,7 +89,10 @@ pub fn site_at(g: &Ground, x: f32, z: f32, floods: bool) -> Option<Site> {
     if grid_at(&laid.marsh, g.gw, g.gh, x, z) > 0.5 {
         return Some(Site::Wet);
     }
-    if floods {
+    if waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises {
+        return Some(if sea < SHORE || water < SHORE { Site::Shore } else { Site::Wet });
+    }
+    if waters.floods {
         let (grade, rise) = shape(g, x, z);
         let flooded = world::flood_at(g, x, z) > FLOODED;
         return Some(if flooded && (sea < SHORE || water < SHORE) {
@@ -111,6 +121,15 @@ pub fn site_at(g: &Ground, x: f32, z: f32, floods: bool) -> Option<Site> {
     } else {
         Site::Fresh
     })
+}
+
+/// How many metres a spot of the map (in cells) stands over the sea, as the land keeps them
+/// between its nodes; nought where it keeps none (the old island's).
+pub fn metres_at(g: &Ground, x: f32, z: f32) -> f32 {
+    match g.laid.as_ref() {
+        Some(laid) if laid.metres.len() == g.gw * g.gh => grid_at(&laid.metres, g.gw, g.gh, x, z),
+        _ => 0.0,
+    }
 }
 
 /// The lie of the land at a spot: how steep it is (metres up for each metre along, over 100 m
@@ -176,9 +195,11 @@ pub struct SiteGrid {
 impl SiteGrid {
     /// The kinds of ground over a map of `w` by `h` cells, worked out over each box of it (in
     /// cells, from the first corner to the far one) as the land of a place whose months were kept
-    /// so many metres up and whose river does or does not water its floodplain (`site_at`; the
-    /// first box a texel is in), and fresh where no box is.
-    pub fn over_map(g: &Ground, w: usize, h: usize, boxes: &[([f32; 2], [f32; 2], f32, bool)]) -> SiteGrid {
+    /// so many metres up and whose waters do what they do to its land (`site_at`; the first box a
+    /// texel is in), and fresh where no box is. The wet ground under the waters that rise over the
+    /// land in a season (`living::Place::rises`), which is no marsh's, is counted moist: the
+    /// ground they leave, damp and dark with their silt.
+    pub fn over_map(g: &Ground, w: usize, h: usize, boxes: &[([f32; 2], [f32; 2], f32, Waters)]) -> SiteGrid {
         use rayon::prelude::*;
         if boxes.is_empty() {
             return SiteGrid::default();
@@ -190,19 +211,20 @@ impl SiteGrid {
             .map(|k| {
                 let (i, j) = (k % w, k / w);
                 let (x0, z0) = (i as f32 * step, j as f32 * step);
-                let Some(&(_, _, station, floods)) = boxes.iter().find(|(lo, hi, _, _)| x0 + step > lo[0] && z0 + step > lo[1] && x0 < hi[0] && z0 < hi[1]) else {
+                let Some(&(_, _, station, waters)) = boxes.iter().find(|(lo, hi, _, _)| x0 + step > lo[0] && z0 + step > lo[1] && x0 < hi[0] && z0 < hi[1]) else {
                     return [0.0; 4];
                 };
                 let (mut dry, mut moist, mut shore, mut cold, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
                 for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
                     let (x, z) = (x0 + a * step, z0 + b * step);
-                    let site = site_at(g, x, z, floods);
+                    let site = site_at(g, x, z, waters);
                     cold += cold_at(g, x, z, site, station);
                     n += 1.0;
                     match site {
                         Some(Site::Rock) => dry += 1.0,
                         Some(Site::Dry) => dry += 0.5,
                         Some(Site::Moist) => moist += 1.0,
+                        Some(Site::Wet) if !g.laid.as_ref().is_some_and(|l| grid_at(&l.marsh, g.gw, g.gh, x, z) > 0.5) => moist += 1.0,
                         Some(Site::Shore) | None => shore += 1.0,
                         _ => {}
                     }

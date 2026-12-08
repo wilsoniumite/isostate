@@ -33,7 +33,7 @@ pub mod passing;
 mod passing_tests;
 pub mod shore;
 
-pub use ground::{ground_as, metres, rise, Laid, CELL_M, RELIEF};
+pub use ground::{ground_as, metres, rise, units, Laid, CELL_M, RELIEF};
 
 use bevy::math::Vec2;
 

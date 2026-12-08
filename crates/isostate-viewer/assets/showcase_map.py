@@ -77,6 +77,27 @@ island is set below, in nodes (x across, y down), with what it is for:
                              Abbassia and Heliopolis to the north-east and Gebel Ahmar on them;
                              the Abu Rawash hills to the north-west and the higher desert west of
                              Giza (h); and a backwater's marsh on the west bank below Warraq
+  Manaus                     MANAUS, an island of its own south-west of Cairo's: the Amazon where
+                             its waters meet, in miniature, a window 44 km by 36 km from 60.15 to
+                             59.75 W and 2.92 to 3.25 S, its rivers and lakes where GBIF's records
+                             of their fishes, river dolphins and water lilies lie; the Rio Negro
+                             coming in from the west, wide above the city, narrowing past it on
+                             its north bank to the meeting, the Solimoes coming up to it from the
+                             south-south-west, and the Amazon going on east-north-east from it;
+                             the terra firme north of them (h), the city's lower ground along the
+                             bank (c, its bluffs) and the Ducke reserve's plateau and valleys to
+                             the north-east, cut by the igarapes: the Taruma-Acu's drowned valley
+                             to the west with the Acara from the reserve's west side, the Mindu
+                             and the Quarenta through the city, the Aleixo's inlet, and the
+                             Puraquequara's drowned valley to the east with the Ipiranga from the
+                             reserve's east side, the igapo along the drowned reaches (a); the
+                             terra firme of the land between the rivers (c), Iranduba's, to the
+                             south-west; and the floodplain (a) that the rivers come up over in
+                             their season: the Janauari's and the Catalao's in the land between,
+                             Marchantaria in the Solimoes, Careiro island between the Amazon and
+                             the Parana do Careiro and the varzea beyond it, with their lakes in
+                             their floating meadows (the seas stand for the rivers at their low
+                             water)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -91,7 +112,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 548
+W, H = 212, 648
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -272,9 +293,64 @@ ABU_RAWASH = dict(cx=74, cy=472, rx=7, ry=11)
 GEBEL_AHMAR = dict(cx=117, cy=480, rx=2.5, ry=2)
 CAIRO_MARSH = dict(cx=97, cy=469, rx=2.5, ry=1.6)
 CA_MARK = (107, 489)
+# Manaus (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"): a window of the
+# land about the meeting of the waters, 88 by 72 nodes (44 km by 36 km: 60.15 to 59.75 W, 2.92 to
+# 3.25 S, a node half a kilometre each way), its corner put down at MA_AT; everything below in the
+# window's own nodes, x east and y south from its north-west corner. The rivers and lakes are where
+# GBIF's records of their fishes, the two river dolphins and the giant water lily lie (8 December
+# 2026: some 2,650 records in the window, among them "Rio Negro, 12.3 km downstream from the
+# Taruma-Acu", "Encontro das aguas", "Lago Catalao", "Rio Solimoes, near Vila de Careiro", "Rio
+# Amazonas, 11 milhas abaixo do Negro" and "Lago Janauari"), the land where the records of its
+# plants and the places they name are (Compensa, the Centro, Educandos, the Ceasa's port, Cacau
+# Pirera, the Ducke reserve's streams). The island's body (how ragged its coast: square-shouldered,
+# so that its coasts cross the rivers whole); the north bank of the Rio Negro and of the Amazon
+# below the meeting, the city's (`MA_NORTH`, points (x, y) from west to east: the Taruma-Acu's
+# mouth, Ponta Negra, the bridge's north end at Compensa, the port, Educandos, the Ceasa, the
+# Aleixo's inlet, the Puraquequara's mouth), and their south bank (`MA_SOUTH`: Cacau Pirera at the
+# bridge's south end, the Costa do Janauari, the Catalao's point at the meeting, then across the
+# Solimoes' mouth to Careiro island's north shore), the Negro some 10 km wide above the city, 4 at
+# the bridge and 3 at the port; how far in from the north bank the terra firme's lower ground
+# reaches (`MA_LOW`, the city's bluffs); the Solimoes between its west and east banks (`SOLIMOES`,
+# points (y, west, east) from the meeting south), Marchantaria in it, and the Parana do Careiro off
+# it to the east, south of Careiro island (points (x, y, half-width)); where the land between the
+# rivers' terra firme, Iranduba's, gives way to the floodplain (`MA_UPLAND`, points (y, x)); the
+# igarapes, each a line of points from its head down, the drowned ones' water (`*_RIA`, points (x,
+# y, half-width), the igapo a node beyond it either side) and their streams above it: the
+# Taruma-Acu, and the Acara from the Ducke reserve's west side into it; the Mindu and the Quarenta
+# through the city, the floodplain's at their mouths (their last `MA_MOUTHS` points); the Aleixo's
+# inlet; the Puraquequara, and the Ipiranga from the reserve's east side into it; the floodplain's
+# lakes (middle, squares of half-widths), each in its floating meadows (nodes round it): the
+# Catalao at the meeting, the Janauari in the land between, the Rei on Careiro; and where the marks
+# stand
+MA_AT = (8, 560)
+MA = dict(w=88, h=72, ragged=0.04)
+MA_NORTH = [(-6, 28), (3, 28), (6, 29), (9, 31), (12, 33.5), (15, 38), (18, 41), (22, 44.5), (26, 46.5), (30, 48), (38, 48.5), (46, 47), (50, 45),
+            (54, 43), (58, 41), (64, 39.5), (70, 37.5), (80, 34), (94, 30)]
+MA_SOUTH = [(-6, 46), (0, 47), (6, 49.5), (12, 50.5), (17, 51), (24, 52.5), (30, 53.5), (38, 54.5), (45, 54), (50, 52.5), (52, 51), (57, 50.5),
+            (62, 49.5), (70, 46.5), (80, 42.5), (94, 38.5)]
+MA_LOW = 4
+SOLIMOES = [(48, 53, 58), (52, 52.5, 57.5), (56, 50.5, 55.5), (60, 48.5, 53.5), (64, 45.5, 51.5), (68, 43, 50.5), (72, 41.5, 50), (78, 41, 50)]
+MARCHANTARIA = dict(cx=46, cy=68.5, rx=1.4, ry=2.5)
+PARANA_DO_CAREIRO = [(51, 64, 0.8), (56, 65, 0.8), (62, 65.5, 0.8), (70, 66, 0.8), (80, 65, 0.8), (94, 64, 0.8)]
+MA_UPLAND = [(46, 21), (60, 19), (78, 18)]
+TARUMA, TARUMA_RIA = [(11, 4), (10, 10), (9, 16)], [(9, 16, 0.6), (7, 23, 0.9), (6, 29, 1.3)]
+ACARA = [(45, 5), (39, 7), (32, 8), (26, 10), (20, 12), (15, 12), (10, 11)]
+MINDU = [(44, 22), (40, 26), (35, 31), (30, 37), (26, 42), (24, 46)]
+QUARENTA = [(44, 33), (40, 38), (35, 43), (31, 48)]
+ALEIXO, ALEIXO_RIA = [(49, 34), (50, 39)], [(50, 39, 0.5), (51, 44, 0.8)]
+PURAQUEQUARA, PURAQUEQUARA_RIA = [(72, 4), (70, 12), (68, 20)], [(68, 20, 0.6), (67, 28, 1.0), (68, 34, 1.2), (69, 38.5, 1.3)]
+IPIRANGA = [(50, 20), (54, 16), (58, 13), (63, 13), (67, 11), (70, 12)]
+MA_MOUTHS = 2
+CATALAO = dict(cx=47.5, cy=55.5, rx2=2.5, ry2=1.0)
+JANAUARI = dict(cx=29, cy=65, rx2=20, ry2=5)
+LAGO_DO_REI = dict(cx=65, cy=57, rx2=20, ry2=3)
+MA_MEADOWS = 1
+MA_MARK, MEETING_MARK, DUCKE_MARK, CAREIRO_MARK = (27, 45), (51, 53), (48, 10), (73, 55)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
-# then capital letters the legend has no use for (not T or D)
+# then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
+# December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
+# or Ö as well as A, N or O
 NAMES = [
     ("1", "The L-bend"),
     ("2", "A creek's end at a bend"),
@@ -302,6 +378,7 @@ NAMES = [
     ("W", "Sundarbans"),
     ("Z", "Ballarat"),
     ("O", "Cairo"),
+    ("Á", "Manaus"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -311,6 +388,9 @@ NAMES = [
     ("Y", "Mount Washington"),
     ("M", "Sagar Island"),
     ("N", "Mount Buninyong"),
+    ("É", "The meeting of the waters"),
+    ("Í", "The Ducke reserve"),
+    ("Ó", "Careiro"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -326,6 +406,8 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   b low flat shore   c cliff             h hills
 #   d delta: low land a metre or two over the tides
 #   v a river's floodplain, low and level, a few metres over the river
+#   a a river's floodplain that its waters come up over in their season,
+#     two to nine metres over their low water
 #   m mountains        ~ lake              r river (to the sea or a lake)
 #   p a plateau of rock, high over the land round it, its scarp steep
 #   f marsh            T a town's ground   D the fair's ground (everything
@@ -334,14 +416,14 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's and O's are, gives the island it stands on that
-# place's plants, each on its kind of ground (showcase/wilds.rs).
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's and Á's are, gives the island it stands on
+# that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
 # stream that joins it. Marsh is a fen inland and a saltmarsh by the sea.
-# A digit, or a capital letter other than T and D, names the place it
-# stands on (it is ground of the kind to its left); its name is given on a
-# line like the ones below.
+# A digit, or a capital letter other than T and D (of any alphabet: Á, Ñ
+# and Ö as well as A, N and O), names the place it stands on (it is ground
+# of the kind to its left); its name is given on a line like the ones below.
 """
 
 
@@ -750,6 +832,82 @@ def make():
         for x, y in land:
             put(x, y, "v")
     blob(CAIRO_MARSH, "f", "v", 5.6, 0.1)
+    # Manaus, the Amazon where its waters meet in miniature: the terra firme north of the rivers
+    # and its lower ground along their bank, the land between the rivers' terra firme and the
+    # floodplain the rivers come up over; the rivers between their banks; the floodplain's lakes in
+    # their floating meadows; and the igarapes down to the rivers, the drowned ones' water and
+    # igapo, the others' mouths the floodplain's
+    mx, my = MA_AT
+
+    def at(points):
+        return [(mx + x, my + y, *rest) for x, y, *rest in points]
+
+    def along(points, t):
+        # a line of points (t, v, ...) read at t, straight from one to the next and level beyond
+        # its ends
+        if t <= points[0][0]:
+            return list(points[0][1:])
+        for (t0, *v0), (t1, *v1) in zip(points, points[1:]):
+            if t <= t1:
+                f = (t - t0) / (t1 - t0)
+                return [a + (b - a) * f for a, b in zip(v0, v1)]
+        return list(points[-1][1:])
+
+    def brush(points, c, on, more=0.0):
+        # a round brush along a line of points (x, y, half-width), the width going over evenly
+        # from one point to the next, so that a reach is as wide aslant as straight (the square
+        # one of `line` widens it as it slants)
+        for (x0, y0, w0), (x1, y1, w1) in zip(points, points[1:]):
+            dx, dy = x1 - x0, y1 - y0
+            reach = max(w0, w1) + more + 1
+            for y in range(math.floor(min(y0, y1) - reach), math.ceil(max(y0, y1) + reach) + 1):
+                for x in range(math.floor(min(x0, x1) - reach), math.ceil(max(x0, x1) + reach) + 1):
+                    f = min(1.0, max(0.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+                    near = math.hypot(x - x0 - f * dx, y - y0 - f * dy) <= w0 + (w1 - w0) * f + more
+                    if near and 0 <= x < W and 0 <= y < H and g[y][x] in on:
+                        g[y][x] = c
+
+    cx, cy, rx, ry = mx + MA["w"] / 2, my + MA["h"] / 2, MA["w"] / 2, MA["h"] / 2
+    for y in range(my - 3, my + MA["h"] + 3):
+        for x in range(mx - 3, mx + MA["w"] + 3):
+            dx, dy = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+            if (dx ** 6 + dy ** 6) ** (1 / 6) < 1.0 + MA["ragged"] * noise(x, y, 5.3) and g[y][x] == "o":
+                lx, ly = x - mx, y - my
+                (north,), (south,), (upland,) = along(MA_NORTH, lx), along(MA_SOUTH, lx), along(MA_UPLAND, ly)
+                # the terra firme north of the rivers, high, and its lower ground along the bank;
+                # the rivers; the land between the rivers' terra firme, west, and the floodplain
+                if ly < north + 0.4 * noise(x, y, 2.2):
+                    g[y][x] = "h" if ly < north - MA_LOW + 0.8 * noise(x, y, 6.6) else "c"
+                elif ly <= south + 0.4 * noise(x, y, 8.8):
+                    g[y][x] = "o"
+                else:
+                    g[y][x] = "c" if lx < upland + 0.8 * noise(x, y, 1.1) else "a"
+    # the Solimoes, from the south up to the meeting, Marchantaria in it, and the Parana do Careiro
+    for y in range(my + SOLIMOES[0][0], my + MA["h"] + 3):
+        west, east = along(SOLIMOES, y - my)
+        for x in range(mx + math.floor(west) - 1, mx + math.ceil(east) + 2):
+            if west + 0.4 * noise(x, y, 4.1) < x - mx < east + 0.4 * noise(x, y, 7.9) and g[y][x] in "ca":
+                g[y][x] = "o"
+    blob(dict(cx=mx + MARCHANTARIA["cx"], cy=my + MARCHANTARIA["cy"], rx=MARCHANTARIA["rx"], ry=MARCHANTARIA["ry"]), "a", "o", 3.4, 0.1)
+    brush(at(PARANA_DO_CAREIRO), "o", "a")
+    # the floodplain's lakes in their floating meadows (marsh, low: under the rivers' water but at
+    # their lowest; `lago`, for `lk` is still the tideway's lake, whose mark is put by it below)
+    for lago in (CATALAO, JANAUARI, LAGO_DO_REI):
+        d = dict(cx=mx + lago["cx"], cy=my + lago["cy"], rx2=lago["rx2"], ry2=lago["ry2"])
+        meadow = dict(cx=d["cx"], cy=d["cy"], rx=math.sqrt(d["rx2"]) + MA_MEADOWS, ry=math.sqrt(d["ry2"]) + MA_MEADOWS)
+        blob(meadow, "f", "a", 2.7, 0.1)
+        lake(d, "af")
+    # the igarapes: the drowned valleys' igapo a node beyond their water either side, and their
+    # water; the city's streams' mouths the floodplain's; and the streams, down to the water
+    rias = (TARUMA_RIA, ALEIXO_RIA, PURAQUEQUARA_RIA)
+    for ria in rias:
+        brush(at(ria), "a", "hc", more=1.0)
+    for ria in rias:
+        brush(at(ria), "o", "hca")
+    for creek in (MINDU, QUARENTA):
+        brush(at([(x, y, 1.0) for x, y in creek[-MA_MOUTHS - 1:]]), "a", "hc")
+    for creek in (TARUMA, ACARA, MINDU, QUARENTA, ALEIXO, PURAQUEQUARA, IPIRANGA):
+        line(at(creek), "r", 0, on="hcaf")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -758,7 +916,9 @@ def make():
              POINT_MARK, MT_WASHINGTON_MARK, SAGAR_MARK]
     marks.insert(marks.index(SB_MARK) + 1, BL_MARK)
     marks.insert(marks.index(BL_MARK) + 1, CA_MARK)
+    marks.insert(marks.index(CA_MARK) + 1, (mx + MA_MARK[0], my + MA_MARK[1]))
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
+    marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 
@@ -770,13 +930,13 @@ def make():
 def main(argv):
     text = make()
     if "--check" in argv:
-        if MAP.read_text() == text:
+        if MAP.read_text(encoding="utf-8") == text:
             print(f"{MAP} is what showcase_map.py makes")
             return 0
         print(f"{MAP} is not what showcase_map.py makes: drawn on by hand since, or the script changed")
         return 1
     out = Path(argv[argv.index("--out") + 1]) if "--out" in argv else MAP
-    out.write_text(text)
+    out.write_text(text, encoding="utf-8")
     print(f"wrote {out}: {W} by {H} nodes, {W // 4} by {H // 4} cells")
     return 0
 

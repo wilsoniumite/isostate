@@ -798,6 +798,44 @@ sunt_bark = "#2f2823"
 # reddish-brown stems
 tamarisk = "#6f8a78"
 tamarisk_bark = "#7a5040"
+# Manaus's (living.toml). The samaúma: a light, fresh green crown over a
+# smooth grey-green stem; bare about the low water, its pods splitting on
+# their white kapok
+samauma = "#5d8a45"
+samauma_bark = "#9aa08a"
+samauma_kapok = "#ece8dc"
+# the angelim: fine, feathery leaves of a light yellow-green, over a
+# reddish-brown stem that flakes in plates
+angelim = "#7fa356"
+angelim_bark = "#7a5a46"
+# the canopy's trees, drawn as the matamatá: a dark glossy green, and its
+# neighbours of other kinds a brighter green and an olive; its stem a
+# fissured grey-brown
+matamata = "#2f5228"
+matamata_bright = "#4a7a32"
+matamata_olive = "#5a6b38"
+matamata_bark = "#6e655a"
+# the buriti: great fan leaves of a mid green on a smooth grey stem, the
+# dead leaves hanging brown, and the scaly fruit a deep maroon
+buriti = "#6a9446"
+buriti_stem = "#8d8a80"
+buriti_dead = "#8a6a44"
+buriti_fruit = "#6b2a22"
+# the açaí: drooping feather leaves of a mid green, a slender pale grey stem,
+# its crownshaft a brighter green, its fruit purple-black
+acai = "#4f7f3a"
+acai_stem = "#9a9a90"
+acai_shaft = "#6e9a3e"
+acai_fruit = "#3a2238"
+# the flooded forest's trees, drawn as the arapari: fine leaves of a mid
+# green over a grey-brown stem, darker below the flood's mark
+arapari = "#6a8a48"
+arapari_bark = "#7a7064"
+# the jauari: stiff leaves dark green above and silvery beneath, on dark
+# stems ringed with black spines
+jauari = "#4c6e3c"
+jauari_under = "#a9b3a3"
+jauari_stem = "#4a4038"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -913,6 +951,35 @@ mongoose_dark = "#352e28"
 cape_hare = "#a39276"
 cape_hare_white = "#ece6da"
 cape_hare_dark = "#221d19"
+# Manaus's (living.toml). The pied tamarin: its head bare and black, its
+# neck, shoulders and arms white, its back, hind parts and tail brown
+tamarin = "#6e5038"
+tamarin_white = "#ebe5d6"
+tamarin_face = "#1d1917"
+# the red howler: coppery red all over, its bare face black
+howler = "#9a4a24"
+howler_face = "#241a16"
+# the squirrel monkey: olive-grey, its arms and legs yellow-orange, its face
+# a white mask, its cap, muzzle and the tip of its tail black
+squirrel_monkey = "#7c7a5c"
+squirrel_monkey_limbs = "#d29a34"
+squirrel_monkey_face = "#ece8dc"
+squirrel_monkey_dark = "#221e1a"
+# the sloth: shaggy grey-brown, a little green with the algae in its coat,
+# its face pale
+sloth = "#857b64"
+sloth_face = "#d6ccae"
+# the agouti: grizzled brown before, its rump bright orange-red
+agouti = "#6c5034"
+agouti_rump = "#bc6428"
+# the collared peccary: grizzled grey-black, its legs, crest and snout near
+# black, its collar pale
+peccary = "#4b4641"
+peccary_dark = "#272320"
+peccary_collar = "#b9ae98"
+# the spectacled caiman: olive-grey, banded dark across its back and tail
+caiman = "#646448"
+caiman_bands = "#383829"
 
 [water]
 river = "#5d9fc4"

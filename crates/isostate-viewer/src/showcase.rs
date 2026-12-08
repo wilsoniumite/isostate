@@ -77,6 +77,7 @@ pub const LEGEND: &[(char, &str)] = &[
     ('b', "a low, flat shore: beach and dunes"),
     ('d', "a delta's land, low and level, a metre or two over the tides that come up its channels"),
     ('v', "a river's floodplain, low and level, a few metres over the river"),
+    ('a', "a river's floodplain that its waters come up over in their season, two to nine metres over their low water"),
     ('c', "high ground at the sea's edge: a cliff"),
     ('h', "hills"),
     ('m', "mountains"),
@@ -122,9 +123,10 @@ impl Map {
 
 /// Whether a character on a map marks a place to name: a digit, or a capital letter the legend
 /// has no use for (the digits alone ran out: Lexi, 3 December 2026, the water bay "missing some
-/// examples").
+/// examples"), and of any alphabet, Á, Ñ or Ö as well as A, N or O (the plain ones ran out too:
+/// Lexi, 8 December 2026, "Add Amazon, Serengeti, Andalusia, and Mongolia").
 fn is_mark(c: char) -> bool {
-    c.is_ascii_digit() || c.is_ascii_uppercase() && !LEGEND.iter().any(|&(l, _)| l == c)
+    c.is_ascii_digit() || c.is_uppercase() && !LEGEND.iter().any(|&(l, _)| l == c)
 }
 
 /// Read a map. Lines starting `#` are notes; a line `1 = The L-bend` names
@@ -236,6 +238,12 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             // (a river's floodplain: the Nile's at Cairo stands some 23 m over the sea, 4 to 6 m
             // over the river's pool)
             'v' => LEVEL + rough(k),
+            // (a floodplain the river comes up over for months each year, as the Amazon's várzea
+            // does at Manaus, some ten metres from its low water to its high: from two to nine
+            // metres over the low water, its higher ground, the levees, under the water the
+            // shortest while and its lowest the longest, so that the flood comes in over it
+            // little by little: living.rs `Place::rises`)
+            'a' => 2.0 + 7.0 * rough(k),
             // (a plateau: the Mokattam rises to 205 m over the sea, its scarp some 180 m over
             // the floodplain, drawn a little lower; not eased into the land round it, as hills
             // are, so that its scarp stays steep)
@@ -443,7 +451,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         .iter()
         .map(|&c| match c {
             'f' => crate::newland::WET_MARSH,
-            'v' => crate::newland::WET_PLAIN,
+            'v' | 'a' => crate::newland::WET_PLAIN,
             _ => 0,
         })
         .collect();
@@ -725,6 +733,10 @@ mod tests {
         assert_eq!(m.names, vec![(1, "A tideway".to_string())]);
         assert_eq!(m.at[4..8], ['x', 'T', 'D', 'x']);
         assert!(parse("D = no\nxxxx\n").is_err());
+        // and a capital letter of any alphabet: an accented one is a node like any other
+        let m = parse("Ñ = Doñana\nxxÑx\nxxxx\n").unwrap();
+        assert_eq!((m.fw, m.names.clone()), (4, vec![(2, "Doñana".to_string())]));
+        assert_eq!(m.at[0..4], ['x', 'x', 'x', 'x']);
     }
 
     #[test]

@@ -188,10 +188,39 @@ pub enum Form {
     /// a tamarisk of the banks and the salty ground: a few thin reddish-brown stems from one root,
     /// leaning out, each under a soft plume of fine grey-green twigs
     Tamarisk,
+    /// the samaúma (Ceiba pentandra), the Amazon floodplain's giant: a smooth grey-green stem on
+    /// tall plank buttresses, its great limbs going out level under a broad, flat crown in
+    /// tiers, high over the forest round it; bare at the low water
+    Samauma,
+    /// the angelim-vermelho (Dinizia excelsa) and the terra firme's other emergents: a straight
+    /// reddish-brown stem on buttresses, clear of limbs to the canopy's top, and over it a few
+    /// big limbs under a broad, flat crown of fine, feathery, light green leaves
+    Angelim,
+    /// the matamatá (Eschweilera) and the terra firme's other canopy trees: a straight stem on
+    /// small buttresses forking under a dense, rounded crown, its leaves leathery and dark, of
+    /// many greens from tree to tree as the canopy's many kinds are
+    Matamata,
+    /// the buriti (Mauritia flexuosa), the palm of the swamps: a tall, smooth grey stem and a
+    /// round head of huge fan leaves, the dead ones hanging brown under it, and bunches of
+    /// scaly maroon fruit
+    Buriti,
+    /// the açaí (Euterpe precatoria): a slender grey stem, a green crownshaft, and a light head
+    /// of arching leaves whose leaflets hang down from them
+    Acai,
+    /// the arapari (Macrolobium acaciifolium) and the flooded forest's other trees: a short,
+    /// thick, leaning stem, darker below the line its high water leaves on it, branching low into
+    /// a wide, flat crown of fine leaves
+    Arapari,
+    /// the jauari (Astrocaryum jauari) of the rivers' banks: a clump of slim spiny stems leaning
+    /// out over the water, each with a head of stiff, ragged feather leaves, silvery beneath
+    Jauari,
+    /// the capitari (Handroanthus barbatus), the flooded forest's ipê: a crooked stem leaning
+    /// over the water and an open crown, bare at the low water and then pink with flowers
+    Capitari,
 }
 
 impl Form {
-    pub const ALL: [Form; 51] = [
+    pub const ALL: [Form; 59] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -243,6 +272,14 @@ impl Form {
         Form::DatePalm,
         Form::Sunt,
         Form::Tamarisk,
+        Form::Samauma,
+        Form::Angelim,
+        Form::Matamata,
+        Form::Buriti,
+        Form::Acai,
+        Form::Arapari,
+        Form::Jauari,
+        Form::Capitari,
     ];
 
     /// The name the catalogue knows it by.
@@ -299,6 +336,14 @@ impl Form {
             Form::DatePalm => "date palm",
             Form::Sunt => "sunt",
             Form::Tamarisk => "tamarisk",
+            Form::Samauma => "samauma",
+            Form::Angelim => "angelim",
+            Form::Matamata => "matamata",
+            Form::Buriti => "buriti",
+            Form::Acai => "acai",
+            Form::Arapari => "arapari",
+            Form::Jauari => "jauari",
+            Form::Capitari => "capitari",
         }
     }
 
@@ -327,6 +372,8 @@ impl Form {
                 | Form::TulipTree
                 | Form::Sycamore
                 | Form::Gewa
+                | Form::Samauma
+                | Form::Capitari
         )
     }
 
@@ -343,33 +390,47 @@ impl Form {
         self == Form::DatePalm
     }
 
-    /// Where a koala sits in it (`Perch`), for the eucalypts it lives in and eats (the manna gum
-    /// most, and the messmate, the peppermint and the swamp gum): in the fork, where the stem
-    /// divides into its limbs, out of the wind and the sun under the crown.
+    /// Where an animal of the trees sits in it (`Perch`), in the fork, where the stem divides into
+    /// its limbs, out of the wind and the sun under the crown: a koala in the eucalypts it lives
+    /// in and eats (the manna gum most, and the messmate, the peppermint and the swamp gum); the
+    /// Amazon's monkeys and sloths in the plateau forest's canopy trees and the flooded forest's
+    /// (the matamatá and the arapari: the emergents' forks are too high, over the canopy, and
+    /// the palms have none). A gum's fork has room for one koala, and a koala keeps a tree to
+    /// itself; the Amazon's trees fork into three limbs, and a monkey may sit in each gap between
+    /// them, so that a troop of squirrel monkeys, twenty to forty, sits in a few crowns together,
+    /// as a troop does, and not in as many trees as there are monkeys.
     pub fn perch(self) -> Option<Perch> {
-        let (high, stem, facing) = match self {
+        let (high, stem, gaps): (f32, f32, &'static [f32]) = match self {
             // (between the limbs that go up behind and to the far side, clear of the ribbons of
             // bark that hang either side of the fork and of the lower limb's clump)
-            Form::SmoothGum => (SMOOTH_GUM_FORK, 0.004, 3.38),
-            Form::Stringybark => (STRINGYBARK_FORK, 0.0048, 1.14),
-            Form::Peppermint => (PEPPERMINT_FORK, 0.00433, 2.22),
-            Form::SwampGum => (SWAMP_GUM_FORK, 0.00452, 1.64),
+            Form::SmoothGum => (SMOOTH_GUM_FORK, 0.004, &[3.38]),
+            Form::Stringybark => (STRINGYBARK_FORK, 0.0048, &[1.14]),
+            Form::Peppermint => (PEPPERMINT_FORK, 0.00433, &[2.22]),
+            Form::SwampGum => (SWAMP_GUM_FORK, 0.00452, &[1.64]),
+            // (in each gap of their three limbs, facing out of it: the widest first, between the
+            // one toward the lean and the next round from it. The arapari's limbs spread low and
+            // wide, and the gaps' middles are clear of them; the matamatá's rise steeper, and a
+            // grown sloth in a young tree's fork wants some 60 degrees from the limb round from
+            // it one way and 54 from the one the other way, so its seats are where it is clear of
+            // both, two or three degrees off the middles. The limbs' ways are in `plant`.)
+            Form::Matamata => (MATAMATA_FORK, 0.0036, &[1.132, 3.25, 5.289]),
+            Form::Arapari => (ARAPARI_FORK, 0.0045, &[1.078, 3.202, 5.266]),
             _ => return None,
         };
-        Some(Perch { high, stem, facing })
+        Some(Perch { high, stem, gaps })
     }
 }
 
-/// Where a koala sits in a eucalypt's fork, at the tree's size 1 (`Form::perch`): how high the
-/// fork is, how far the stem's side stands from its middle there (between its corners and its
-/// flats: its back against it), and which way from the stem it sits, from the way the tree is
-/// turned (`Plant::turn`): in the widest gap between the limbs that go up from the fork, facing
-/// out of it.
+/// Where an animal of the trees sits in a tree's fork, at the tree's size 1 (`Form::perch`): how
+/// high the fork is, how far the stem's side stands from its middle there (between its corners
+/// and its flats: its back against it), and which ways from the stem one may sit, from the way
+/// the tree is turned (`Plant::turn`): in the gaps between the limbs that go up from the fork,
+/// facing out of them, one to a gap.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Perch {
     pub high: f32,
     pub stem: f32,
-    pub facing: f32,
+    pub gaps: &'static [f32],
 }
 
 /// The heights of the eucalypts' forks, at size 1 (`Form::perch`).
@@ -1134,8 +1195,284 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             }
             green.evergreen.ball(p + Vec3::Y * 0.052 * s, 0.017 * s, 0.014 * s, 6, 2, shade(c, 1.05), t + 0.5);
         }
+        Form::Samauma => {
+            // the floodplain's emergent, rising far over the other trees: a smooth grey-green stem
+            // over great plank buttresses, a few near-level limbs at its top under a very broad,
+            // flat crown in tiers. Bare about the low water, when it flowers and its pods split on
+            // the white kapok that carries its seeds off over the water (`bare`: the twigs, and
+            // the kapok at their ends)
+            let bark = *f.samauma_bark;
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.011 * s, 0.0065 * s, 0.135 * s, 6, bark, None);
+            buttresses(b, p, s, t, pl.tint, 5, [0.034, 0.026, 0.008], bark);
+            let top = p + Vec3::Y * 0.13 * s;
+            let c = var(*f.samauma, 4.3);
+            let kapok = *f.samauma_kapok;
+            for i in 0..SAMAUMA_LIMBS {
+                let a = t + i as f32 * std::f32::consts::TAU / SAMAUMA_LIMBS as f32 + 0.25 * (i % 2) as f32;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let reach = (0.055 + 0.024 * (pl.tint * 3.7 + i as f32 * 0.43).fract()) * s;
+                let end = top + out * reach + Vec3::Y * 0.014 * s;
+                green.evergreen.beam(top - Vec3::Y * 0.004 * s, end, 0.0042 * s, shade(bark, 0.95));
+                // in leaf: a flat clump of its crown over the limb's end
+                green.leaves.ball(end + Vec3::Y * 0.004 * s, 0.028 * s, 0.01 * s, 6, 2, shade(c, 0.93 + 0.04 * (i % 3) as f32), t + i as f32 * 1.3);
+                // bare: its twigs up and out from the limb's end, the kapok on them
+                for (k, (o, u)) in [(out * 0.012 + side * 0.004, 0.016), (-out * 0.004 + side * 0.011, 0.014), (out * 0.003 - side * 0.012, 0.018)].into_iter().enumerate() {
+                    let tip = end + o * s + Vec3::Y * u * s;
+                    green.bare.beam(end, tip, 0.0018 * s, shade(bark, 0.9));
+                    if (i + k) % 2 == 0 {
+                        green.bare.ball(tip, 0.0042 * s, 0.003 * s, 5, 2, shade(kapok, 0.95 + 0.03 * k as f32), t + k as f32);
+                    }
+                }
+            }
+            // the crown's broad flat top, over the limbs
+            green.leaves.ball(top + Vec3::Y * 0.022 * s, 0.062 * s, 0.014 * s, 8, 2, c, t + 0.4);
+        }
+        Form::Angelim => {
+            // the plateau forest's emergent (the angelim-vermelho, the tallest tree of the Amazon,
+            // and the castanheira drawn with it): a straight reddish-brown stem on buttresses, bare
+            // of limbs for most of its height, then a few big limbs rising out to a broad crown high
+            // over the canopy, of flat clumps of fine, feathery, light green leaves
+            let bark = *f.angelim_bark;
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0095 * s, 0.0055 * s, 0.128 * s, 5, bark, None);
+            buttresses(b, p, s, t + 0.6, pl.tint, 4, [0.024, 0.02, 0.007], bark);
+            let top = p + Vec3::Y * 0.124 * s;
+            let c = var(*f.angelim, 5.3);
+            for i in 0..4 {
+                let a = t + 0.3 + i as f32 * std::f32::consts::FRAC_PI_2 + 0.35 * ((pl.tint * 7.0 + i as f32 * 0.41).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let up = 0.026 + 0.006 * (pl.tint * 5.0 + i as f32 * 0.7).fract();
+                let end = top + out * (0.04 + 0.008 * (pl.tint * 3.0 + i as f32 * 0.37).fract()) * s + Vec3::Y * up * s;
+                b.beam(top - Vec3::Y * 0.006 * s, end, 0.0042 * s, shade(bark, 0.96));
+                b.ball(end + Vec3::Y * 0.006 * s, 0.032 * s, 0.011 * s, 7, 2, shade(c, 0.94 + 0.04 * (i % 3) as f32), t + i as f32 * 1.3);
+            }
+            b.ball(top + Vec3::Y * 0.036 * s, 0.03 * s, 0.012 * s, 7, 2, shade(c, 1.05), t + 0.6);
+        }
+        Form::Matamata => {
+            // the plateau forest's canopy tree (the matamatá, of the commonest trees in all the
+            // Amazon, and the abiuranas, breus and macucus drawn with it, the same build): a
+            // straight grey-brown stem on small buttresses up to a fork, a few limbs, and a dense,
+            // rounded crown of dark glossy leaves; its neighbours each a green of their own, the
+            // canopy's many kinds side by side
+            let bark = *f.matamata_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.006 * s, 0.0036 * s, MATAMATA_FORK * s, 5, bark, None);
+            buttresses(b, p, s, t + 0.9, pl.tint, 3, [0.014, 0.012, 0.004], bark);
+            let fork = p + Vec3::Y * MATAMATA_FORK * s;
+            let kinds = [*f.matamata, *f.matamata_bright, *f.matamata_olive];
+            let c = var(kinds[(pl.tint * 7.0) as usize % 3], 3.3);
+            let ends = [(lean + side * 0.03) * 0.018 + Vec3::Y * 0.024, (-lean * 0.56 + side * 0.83) * 0.018 + Vec3::Y * 0.028, (-lean * 0.46 - side * 0.89) * 0.017 + Vec3::Y * 0.022];
+            for (i, off) in ends.into_iter().enumerate() {
+                let end = fork + off * s;
+                b.beam(fork - Vec3::Y * 0.004 * s, end, 0.0028 * s, shade(bark, 0.96));
+                b.ball(end + Vec3::Y * 0.008 * s, 0.024 * s, 0.015 * s, 6, 2, shade(c, 0.93 + 0.05 * i as f32), t + i as f32 * 1.5);
+            }
+            // (the crown over the fork high enough to sit under: a monkey, a sloth)
+            b.ball(fork + Vec3::Y * 0.044 * s, 0.04 * s, 0.024 * s, 7, 3, c, t);
+        }
+        Form::Buriti => {
+            // the swamps' palm: a tall, straight, smooth grey stem and a round head of great fan
+            // leaves on long stalks, the young rising, the grown spreading, the old hanging, each
+            // pleated; the dead ones hang brown against the stem under the head; and on the female
+            // trees, half of them, bunches of its scaly maroon fruit hang under the leaves
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0062 * s, 0.0052 * s, BURITI_HEAD * s, 5, *f.buriti_stem, None);
+            let top = p + Vec3::Y * BURITI_HEAD * s;
+            let c = var(*f.buriti, 4.1);
+            // (how far each leaf's stalk rises from the level, in turn, and the leaves spaced
+            // round the head by the golden angle, as a palm's are)
+            let rise = [0.9f32, 0.35, -0.15, 0.6, 0.1, -0.35];
+            for i in 0..BURITI_LEAVES {
+                let a = t + i as f32 * 2.399_963;
+                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let (sr, cr) = rise[i % rise.len()].sin_cos();
+                let dir = out * cr + Vec3::Y * sr;
+                let end = top + dir * 0.022 * s;
+                b.beam(top, end, 0.0018 * s, shade(c, 0.85));
+                fan(b, end, dir, across, 0.026 * s, shade(c, 0.95 + 0.03 * (i % 3) as f32));
+            }
+            // the dead leaves, hanging against the stem
+            for i in 0..2 {
+                let a = t + 1.0 + i as f32 * std::f32::consts::PI;
+                let (out, across) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let dir = (out * 0.3 - Vec3::Y).normalize();
+                let end = top - Vec3::Y * 0.002 * s + dir * 0.012 * s;
+                b.beam(top - Vec3::Y * 0.002 * s, end, 0.0018 * s, *f.buriti_dead);
+                fan(b, end, dir, across, 0.018 * s, shade(*f.buriti_dead, 0.94 + 0.06 * i as f32));
+            }
+            if (pl.tint * 23.0).fract() < 0.5 {
+                for i in 0..2 {
+                    let a = t + 2.4 + i as f32 * 2.6;
+                    let out = Vec3::new(a.cos(), 0.0, a.sin());
+                    let from = top + out * 0.004 * s - Vec3::Y * 0.002 * s;
+                    let end = top + out * 0.012 * s - Vec3::Y * 0.012 * s;
+                    b.beam(from, end, 0.0018 * s, shade(*f.buriti_dead, 0.9));
+                    b.ball(end - Vec3::Y * 0.006 * s, 0.0055 * s, 0.009 * s, 5, 3, shade(*f.buriti_fruit, 0.95 + 0.05 * i as f32), t + i as f32);
+                }
+            }
+        }
+        Form::Acai => {
+            // the slender palm of the valleys (the açaí, by its stems the commonest tree of all the
+            // Amazon): a thin, smooth grey stem bending a little as it rises, a bright green
+            // shaft at its top where the leaves' sheaths wrap it, and a small head of arching
+            // feather leaves, their leaflets hanging from them in a fringe; and under the shaft a
+            // bunch of its small purple-black fruit
+            let b = &mut green.evergreen;
+            let pts = [p, p + Vec3::Y * 0.034 * s + lean * 0.002 * s, p + Vec3::Y * 0.064 * s + lean * 0.006 * s, p + Vec3::Y * ACAI_HEAD * s + lean * 0.012 * s];
+            for w in pts.windows(2) {
+                b.beam(w[0], w[1], 0.0034 * s, *f.acai_stem);
+            }
+            let top = pts[3];
+            b.frustum(top, 0.0024 * s, 0.002 * s, 0.012 * s, 5, *f.acai_shaft, None);
+            let head = top + Vec3::Y * 0.012 * s;
+            let c = var(*f.acai, 3.9);
+            for i in 0..ACAI_LEAVES {
+                let a = t + i as f32 * std::f32::consts::TAU / ACAI_LEAVES as f32 + 0.2 * (i % 2) as f32;
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                // its midrib up and out, then arching down
+                let mid = head + out * 0.014 * s + Vec3::Y * 0.008 * s;
+                let tip = head + out * 0.026 * s - Vec3::Y * 0.004 * s;
+                // (the midrib finer than the far view draws, the leaflets hanging either side of its
+                // line)
+                let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
+                for (from, to) in [(head, mid), (mid, tip)] {
+                    for w in [-1.0f32, 1.0] {
+                        let off = side * 0.003 * w * s - Vec3::Y * 0.008 * s;
+                        two_sided(b, [from, to, to + off, from + off], shade(k, 0.93 + 0.07 * w.max(0.0)));
+                    }
+                }
+            }
+            b.ball(top + lean * 0.004 * s - Vec3::Y * 0.004 * s, 0.004 * s, 0.006 * s, 5, 3, *f.acai_fruit, t);
+        }
+        Form::Arapari => {
+            // the flooded forest's tree (the arapari, and the macacarecuia of the lowest igapó
+            // drawn with it): a short, thick grey-brown stem, darker below where the water stands
+            // on it for months of each year, forking low into a few limbs that spread wide under a
+            // broad, flat umbrella of fine leaves
+            let bark = *f.arapari_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0065 * s, 0.0055 * s, ARAPARI_WET * s, 5, shade(bark, 0.72), None);
+            b.frustum(p + Vec3::Y * ARAPARI_WET * s, 0.0055 * s, 0.0045 * s, (ARAPARI_FORK - ARAPARI_WET) * s, 5, bark, None);
+            let fork = p + Vec3::Y * ARAPARI_FORK * s;
+            let c = var(*f.arapari, 4.7);
+            let ends = [lean * 0.034 + Vec3::Y * 0.016, (-lean * 0.55 + side * 0.83) * 0.03 + Vec3::Y * 0.02, (-lean * 0.45 - side * 0.9) * 0.032 + Vec3::Y * 0.018];
+            for (i, off) in ends.into_iter().enumerate() {
+                let end = fork + off * s;
+                b.beam(fork - Vec3::Y * 0.004 * s, end, 0.0034 * s, shade(bark, 0.96));
+                b.ball(end + Vec3::Y * 0.007 * s, 0.026 * s, 0.009 * s, 6, 2, shade(c, 0.93 + 0.05 * i as f32), t + i as f32 * 1.7);
+            }
+            b.ball(fork + Vec3::Y * 0.03 * s, 0.03 * s, 0.01 * s, 7, 2, shade(c, 1.04), t + 0.5);
+        }
+        Form::Jauari => {
+            // the spiny palm of the rivers' banks, under water for months of each year: a clump of
+            // stems from one root, leaning out, ringed dark and pale where their black spines grow
+            // in bands, each under a head of stiff feather leaves, dark green above and silvery
+            // beneath
+            let (stem, under) = (*f.jauari_stem, *f.jauari_under);
+            let c = var(*f.jauari, 4.4);
+            let b = &mut green.evergreen;
+            let stems = 4 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..stems {
+                let a = t + i as f32 * std::f32::consts::TAU / stems as f32 + 0.3 * ((pl.tint * 9.0 + i as f32 * 0.53).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let high = (0.046 + 0.016 * (pl.tint * 6.1 + i as f32 * 0.29).fract()) * s;
+                let mut at = p + out * 0.002 * s;
+                for r in 0..JAUARI_RINGS {
+                    let k = (r + 1) as f32 / JAUARI_RINGS as f32;
+                    let next = p + out * (0.002 + 0.01 * k) * s + Vec3::Y * high * k;
+                    b.beam(at, next, 0.0028 * s, shade(stem, if r % 2 == 0 { 1.0 } else { 1.35 }));
+                    at = next;
+                }
+                let top = at;
+                for j in 0..6 {
+                    let la = a + 0.4 + j as f32 * std::f32::consts::TAU / 6.0;
+                    let (lo, ls) = (Vec3::new(la.cos(), 0.0, la.sin()), Vec3::new(-la.sin(), 0.0, la.cos()) * 0.004 * s);
+                    let mid = top + lo * 0.014 * s + Vec3::Y * 0.006 * s;
+                    let tip = top + lo * 0.026 * s - Vec3::Y * 0.002 * s;
+                    let k = shade(c, 0.93 + 0.04 * ((i + j) % 3) as f32);
+                    // (wound so the first faces down, its silver, and the second up, its green)
+                    let q = [top - ls * 0.3, mid - ls, mid + ls, top + ls * 0.3];
+                    b.quad(q[0], q[1], q[2], q[3], under);
+                    b.quad(q[3], q[2], q[1], q[0], k);
+                    b.tri(mid - ls, tip, mid + ls, shade(under, 0.95));
+                    b.tri(mid + ls, tip, mid - ls, shade(k, 0.95));
+                }
+            }
+        }
+        Form::Capitari => {
+            // the igapó's ipê (the pau-d'arco of the flooded forest): smaller than the hills' ipê,
+            // a short stem and a rounded crown, bare about the low water, when it flowers pink to
+            // magenta all over, a cluster at the end of each limb: the floodplain's one showy
+            // flowering
+            let bark = *f.ipe_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            green.evergreen.frustum(p, 0.0055 * s, 0.003 * s, 0.05 * s, 4, bark, None);
+            let c = var(*f.ipe, 3.8);
+            green.leaves.ball(p + Vec3::Y * 0.064 * s + lean * 0.008 * s, 0.028 * s, 0.017 * s, 6, 3, c, t);
+            green.leaves.ball(p + Vec3::Y * 0.058 * s - lean * 0.014 * s + side * 0.01 * s, 0.02 * s, 0.014 * s, 5, 2, shade(c, 0.94), t + 1.7);
+            let reach = s * 0.72;
+            limbs(&mut green.bare, p, reach, t, bark);
+            let bloom = *f.ipe_pink;
+            for (i, tip) in limb_tips(p, reach, t).into_iter().enumerate() {
+                green.bare.ball(tip, 0.011 * s, 0.008 * s, 5, 2, shade(bloom, 0.94 + 0.04 * (i % 3) as f32), t + i as f32);
+            }
+            green.bare.ball(p + Vec3::Y * 0.066 * s, 0.018 * s, 0.011 * s, 6, 2, shade(bloom, 0.9), t);
+        }
     }
 }
+
+/// How many limbs the samaúma's crown spreads on.
+const SAMAUMA_LIMBS: usize = 6;
+
+/// The matamatá's and the arapari's forks, at size 1 (`Form::perch`), and how high the water
+/// leaves its mark on the arapari's stem.
+const MATAMATA_FORK: f32 = 0.068;
+const ARAPARI_FORK: f32 = 0.034;
+const ARAPARI_WET: f32 = 0.02;
+
+/// The buriti's stem, at size 1: how high its head is; and how many leaves it has.
+const BURITI_HEAD: f32 = 0.1;
+const BURITI_LEAVES: usize = 11;
+
+/// The açaí's stem, at size 1: how high its shaft starts; and how many leaves it has.
+const ACAI_HEAD: f32 = 0.09;
+const ACAI_LEAVES: usize = 8;
+
+/// How many lengths, dark and pale by turns, the jauari's stems are drawn in.
+const JAUARI_RINGS: usize = 5;
+
+/// The planks a tree of the rainforest stands on round its foot (the samaúma, the angelim, the
+/// matamatá): `n` of them, `[high, out, in]` at size 1: how high up the stem each reaches, how far
+/// out over the ground, and how far in from the middle its inner side is.
+#[allow(clippy::too_many_arguments)]
+fn buttresses(b: &mut crate::mesh::MeshBuf, p: Vec3, s: f32, t: f32, tint: f32, n: usize, [high, out, inner]: [f32; 3], bark: Rgba) {
+    for i in 0..n {
+        let a = t + 0.4 + i as f32 * std::f32::consts::TAU / n as f32 + 0.3 * ((tint * 11.0 + i as f32 * 0.37).fract() - 0.5);
+        let dir = Vec3::new(a.cos(), 0.0, a.sin());
+        let reach = out * (0.85 + 0.3 * (tint * 5.0 + i as f32 * 0.61).fract());
+        let foot = p - Vec3::Y * 0.002 * s;
+        two_sided_tri(b, [p + dir * inner * s + Vec3::Y * high * s, foot + dir * (inner + reach) * s, foot + dir * inner * 0.8 * s], shade(bark, 0.92));
+    }
+}
+
+/// A fan leaf (the buriti's): a half-round of pleats from the end of its stalk at `at`, its
+/// middle along `dir`, `across` square to it, folded up and down by turns.
+fn fan(b: &mut crate::mesh::MeshBuf, at: Vec3, dir: Vec3, across: Vec3, r: f32, c: Rgba) {
+    let n = dir.cross(across).normalize_or_zero();
+    let edge = |j: usize| {
+        let a = -std::f32::consts::FRAC_PI_2 + j as f32 * std::f32::consts::PI / FAN_PLEATS as f32;
+        at + (dir * a.cos() + across * a.sin()) * r + n * r * if j % 2 == 0 { 0.1 } else { -0.1 }
+    };
+    for j in 0..FAN_PLEATS {
+        two_sided_tri(b, [at, edge(j), edge(j + 1)], shade(c, if j % 2 == 0 { 1.0 } else { 0.86 }));
+    }
+}
+
+/// How many pleats a fan leaf (`fan`) is drawn in.
+const FAN_PLEATS: usize = 7;
 
 /// The date palm's stem, at size 1: how high its head is, and how many rings of old leaves' bases
 /// it is drawn in; and how many bunches of dates hang under its head.
@@ -1210,7 +1547,33 @@ mod tests {
         assert_eq!(kinds.len(), 2, "{kinds:?}");
         assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm]);
         assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
-        // the koala's trees are the eucalypts
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.perch().is_some()).collect::<Vec<_>>(), [Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum]);
+        // the koala's trees are the eucalypts; the monkeys' and the sloth's the Amazon's canopy
+        // tree and its flooded forest's
+        assert_eq!(
+            Form::ALL.into_iter().filter(|f| f.perch().is_some()).collect::<Vec<_>>(),
+            [Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum, Form::Matamata, Form::Arapari]
+        );
+        // the arapari's stem is darker below the flood's mark than over it, and the mark is
+        // under its fork
+        let mut g = Greenery::default();
+        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Arapari, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
+        let light = |lo: f32, hi: f32| {
+            let c: Vec<_> = g.evergreen.pos.iter().zip(&g.evergreen.col).filter(|(q, _)| q[0].hypot(q[2]) < 0.007 && q[1] > lo && q[1] < hi).map(|(_, c)| c[0] + c[1] + c[2]).collect();
+            c.iter().sum::<f32>() / c.len() as f32
+        };
+        // (its foot's ring, sunk in the ground, and its top's at the fork: a column's corners are
+        // at its ends)
+        assert!(ARAPARI_WET < ARAPARI_FORK && light(-0.03, -0.01) < 0.85 * light(0.033, 0.035), "{} {}", light(-0.03, -0.01), light(0.033, 0.035));
+        // the buriti's fans spread round its head, wider than its stem is tall; half the trees,
+        // the females, carry its fruit
+        let mut fruit = 0;
+        for tint in [0.1, 0.3, 0.5, 0.7, 0.9, 0.13, 0.33, 0.57] {
+            let mut g = Greenery::default();
+            plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Buriti, size: 1.0, tint, turn: 0.7 }, &pal);
+            let (lo, hi) = g.evergreen.bounds().unwrap();
+            assert!(hi.x - lo.x > 0.07 && hi.z - lo.z > 0.07 && hi.y > BURITI_HEAD + 0.02, "{lo:?} {hi:?}");
+            fruit += g.evergreen.col.iter().any(|c| c[0] > 2.5 * c[1] && c[0] > 2.5 * c[2]) as usize;
+        }
+        assert!((2..=6).contains(&fruit), "{fruit} of 8 in fruit");
     }
 }

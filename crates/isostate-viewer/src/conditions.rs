@@ -7,8 +7,10 @@
 //! kind of ground there is covered (living.rs `Catalogue::covering`: so much woods' floor, so much
 //! grass, bare rock, mire, earth, ice), and the look file says each cover's colour as it grows and
 //! as it rests (`[ground_cover]`). Mixed here, they are laid for the ground's shader in a texture of
-//! numbers, cell by cell (`image`): the months, how far each has the water to grow in, and each
-//! kind of ground's colours. The shader reads them as numbers and nothing else (terrain.wesl
+//! numbers (`image`): the months, how far each has the water to grow in, each kind of ground's
+//! colours, and where the waters rise over the land in a season how high they stand in each month,
+//! once for each place, and each cell the place it is of. The shader reads them as numbers and
+//! nothing else (terrain.wesl
 //! `conditions_ground`): it has no biome, no place and no palette of its own, and the field holds
 //! as many places as the map has cells, so a new place, or a climate that changes across the
 //! land, is new numbers and not new code.
@@ -25,16 +27,21 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crate::living::{Catalogue, Cover, Place, Site};
 use crate::look::GroundCover;
 
-/// The layers of the field's texture, each of four numbers to a cell (terrain.wesl
-/// `GroundField` says what each is), and how many are laid side by side in a row of it.
-pub const LAYERS: usize = 23;
-pub const ACROSS: usize = 6;
+/// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
+/// `GroundField` says what each is).
+pub const LAYERS: usize = 26;
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
 /// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest (with
 /// how far its flower carpets it).
 pub const GREEN: usize = 10;
 pub const REST: usize = 16;
+/// The layer of the flower's colour, whose fourth number is how high the place's waters stand at
+/// their highest, as drawn (`newland::units`), where they rise over its land in a season, and the
+/// first of the three layers of how high they stand in each month, four to a layer, January first
+/// (`Place::rises`; all nought where they do not).
+pub const FLOWER: usize = 22;
+pub const RISES: usize = 23;
 
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
@@ -102,7 +109,8 @@ impl Field {
 /// A place's layers, as every cell of its conditions has them (but the first number, how far the
 /// ground is its own, which is the cell's): the months, their water, each kind of ground's colours
 /// mixed from the covers' (sRGB, as the look's colours go to the shaders) by the shares its
-/// conditions give each, and its flower's.
+/// conditions give each, its flower's, and how high its waters stand where they rise over its land
+/// in a season.
 pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4]; LAYERS] {
     let mut l = [[0.0f32; 4]; LAYERS];
     // its flower, if one lives there and the look has its colour
@@ -110,7 +118,17 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     if let Some((f, colour)) = flower {
         l[0] = [0.0, f.blooms[0], f.blooms[1], 0.0];
         let s = colour.srgb();
-        l[LAYERS - 1] = [s[0], s[1], s[2], 0.0];
+        l[FLOWER] = [s[0], s[1], s[2], 0.0];
+    }
+    // where its waters rise over its land in a season (`Place::rises`), how high they stand in each
+    // month and at their highest, over the island's sea (which stands for their low water), as the
+    // ground is drawn (`newland::units`): the shader paints the ground lower than they stand in the
+    // month as under them
+    if let Some(r) = place.rises {
+        for m in 0..12 {
+            l[RISES + m / 4][m % 4] = crate::newland::units(r[m]);
+        }
+        l[FLOWER][3] = crate::newland::units(place.high_water());
     }
     // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
     // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand
@@ -152,9 +170,14 @@ pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) 
     [[g[0], g[1], g[2]], [r[0], r[1], r[2]]]
 }
 
-/// The field as the ground's shader reads it (terrain.wesl `GroundField`): its layers side by side,
-/// `ACROSS` to a row, each the map's cells, as half floats, read cell by cell; one texel of none
-/// where the map has no conditions.
+/// The field as the ground's shader reads it (terrain.wesl `GroundField`), as half floats read
+/// texel by texel: a texel to each of the map's cells, its first number which row of places' numbers
+/// it has, counted from one (nought where the cell has no conditions), and under the map's cells a
+/// row to each place laid with each share of its own (`Field::lay`'s `toned`, the first layer's
+/// first number), its `LAYERS` layers side by side. Each place's numbers are kept once and not with
+/// each of its cells: laid with every cell, as until the Amazon's waters asked for three layers
+/// more (Lexi, 8 December 2026), the showcase's field took some 1.6 MB and would have taken 2.0 MB,
+/// where it takes 0.07 MB. One texel of none where the map has no conditions.
 pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
     let half = |texels: &[[f32; 4]]| -> Vec<u8> { texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect() };
     let (tw, th, data) = if field.is_empty() {
@@ -162,17 +185,34 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
     } else {
         let per: Vec<[[f32; 4]; LAYERS]> = field.places.iter().map(|p| layers(p, cat, cover)).collect();
         let (w, h) = (field.w, field.h);
-        let (tw, th) = (w * ACROSS, h * LAYERS.div_ceil(ACROSS));
-        let mut texels = vec![[0.0f32; 4]; tw * th];
+        // a row to each place laid with each share of its own, and each cell's row
+        let mut rows: Vec<(usize, f32)> = Vec::new();
+        let mut row_of = vec![0.0f32; w * h];
         for (c, cell) in field.cells.iter().enumerate() {
             let Some((k, toned)) = *cell else { continue };
-            let (x, z) = (c % w, c / w);
+            let r = match rows.iter().position(|&(j, t)| j == k && t == toned) {
+                Some(r) => r,
+                None => {
+                    rows.push((k, toned));
+                    rows.len() - 1
+                }
+            };
+            row_of[c] = (r + 1) as f32;
+        }
+        let (tw, th) = (w.max(LAYERS), h + rows.len());
+        let mut texels = vec![[0.0f32; 4]; tw * th];
+        for z in 0..h {
+            for x in 0..w {
+                texels[z * tw + x][0] = row_of[z * w + x];
+            }
+        }
+        for (r, &(k, toned)) in rows.iter().enumerate() {
             for (n, layer) in per[k].iter().enumerate() {
                 let mut v = *layer;
                 if n == 0 {
                     v[0] = toned;
                 }
-                texels[(z + (n / ACROSS) * h) * tw + x + (n % ACROSS) * w] = v;
+                texels[(h + r) * tw + n] = v;
             }
         }
         (tw, th, half(&texels))
@@ -225,9 +265,22 @@ mod tests {
         assert_eq!(field.at(9.5, 7.5).unwrap().1, 1.0);
         assert!(field.at(0.5, 0.5).is_none() && field.at(-1.0, 3.0).is_none());
         assert_eq!(size(&field), Vec4::new(10.0, 8.0, 0.0, 0.0));
-        // the texture: the layers side by side, the cell's own toned first
+        // the texture: a texel to each cell, its row counted from one (nought where it has none),
+        // and under them a row to each place laid with each share of its own (here two), its layers
+        // side by side, its share of its own first
         let img = image(&field, cat, &look.ground_cover);
-        assert_eq!((img.width(), img.height()), (10 * ACROSS as u32, 8 * LAYERS.div_ceil(ACROSS) as u32));
+        assert_eq!((img.width(), img.height()), (LAYERS as u32, 8 + 2));
+        // (each number as the half float's bits it is kept as)
+        let data = img.data.as_ref().unwrap();
+        let first = |x: u32, y: u32| {
+            let at = ((y * img.width() + x) * 8) as usize;
+            u16::from_le_bytes([data[at], data[at + 1]])
+        };
+        let h = crate::sites::half_bits;
+        assert_eq!((first(2, 2), first(9, 7), first(0, 0)), (h(1.0), h(2.0), h(0.0)));
+        assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
+        // the months, as the catalogue has them
+        assert_eq!(first(1, 8), h(coal.temperature[0]));
     }
 
     /// The colours each kind of ground comes to at the three places, which the round before this

@@ -191,8 +191,8 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "farmsteads", about: "A farmstead seen from its yard: lowland and upland, arable and pasture down the rows; six seeds across.", land: Land::Pasture, build: farmsteads },
     Sheet { name: "trees", about: "Trees and bushes: broadleaf, conifer, hedgerow tree and heath bush down the rows; sizes across (a tree has no age yet). With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Pasture, build: trees },
     Sheet { name: "woods", about: "A patch of lowland wood and of upland wood, with a tree at every slot as the island has them. With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Wood, build: woods },
-    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; the High Coast's Scots pine, aspen, grey alder and rowan; the Severn gorge's ash, willow, yew, holly, hawthorn and hazel; Ouro Preto's ipê, embaúba, candeia, cerrado tree, tree fern and canela-de-ema; Pittsburgh's maple, tulip tree, hemlock and sycamore; the Sundarbans' mangroves, the sundari, keora, baen and gewa, the golpata (the nipa palm), the hental and the goran; and Ballarat's gums, the smooth gum (its manna gum and candlebark), the stringybark (its messmate), the peppermint and the swamp gum, with its blackwood, wattle and sheoak; and Cairo's date palm, sunt (the Nile acacia) and tamarisk. Three sizes of each, the wattle at its largest in flower and the date palm at its largest with its dates, as the showcase draws them in their weeks. With --season 0 the larch, the birch, the aspen, the alder, the rowan, the ash, the willow, the hawthorn, the hazel, the cerrado tree, the maple, the tulip tree, the sycamore and the gewa are bare, and the ipê bare and in flower.", land: Land::Pasture, build: flora },
-    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat), the otter (watching, nosing the water's edge, her cub walking, and in winter, its coat the same), the capybara (watching, grazing, walking, and a young one), the white-tailed deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey-brown winter coat), the raccoon (watching, nosing the ground, walking, and in winter, its coat the same), and the Sundarbans' four: the chital (a stag, a hind grazing, her fawn walking, a stag grazing; its spotted coat the same the year round), the wild boar (a boar with his tusks, a sow rooting, her striped piglet walking, a boar trotting), the rhesus macaque (watching, foraging, walking, and a young one) and the tiger (watching, a tigress drinking, her cub walking, a tiger walking), with the fishing cat (watching, at the water's edge, walking) and the water monitor (watching, nosing the mud, walking); and Ballarat's six: the eastern grey kangaroo (a buck, half again as tall as a doe, a doe grazing, a doe in the air in a hop, her joey at foot), the swamp wallaby (watching, grazing, pushing off and landing), the koala (alone, and in the fork of each of the four gums it lives in, drowsing in two, as the showcase sets it), the common wombat (watching, grazing, walking, and a young one), the echidna (watching, its snout in the ground, walking) and the rabbit, there since 1859 (watching, grazing, pushing off, and in the air); and Cairo's three: the golden wolf (watching, nosing the ground, trotting), the Egyptian mongoose (watching, nosing the ground, walking, and her young one) and the Cape hare (watching, grazing, pushing off, and in the air). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
+    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; the High Coast's Scots pine, aspen, grey alder and rowan; the Severn gorge's ash, willow, yew, holly, hawthorn and hazel; Ouro Preto's ipê, embaúba, candeia, cerrado tree, tree fern and canela-de-ema; Pittsburgh's maple, tulip tree, hemlock and sycamore; the Sundarbans' mangroves, the sundari, keora, baen and gewa, the golpata (the nipa palm), the hental and the goran; Ballarat's gums, the smooth gum (its manna gum and candlebark), the stringybark (its messmate), the peppermint and the swamp gum, with its blackwood, wattle and sheoak; Cairo's date palm, sunt (the Nile acacia) and tamarisk; and Manaus's, the terra firme's matamatá (its canopy trees) and angelim (its emergents), the floodplain's samaúma, arapari (the flooded forest's trees) and capitari (its ipê), and the buriti, açaí and jauari palms of its swamps and banks (its patauá is the palm). Three sizes of each, the wattle at its largest in flower and the date palm at its largest with its dates, as the showcase draws them in their weeks. With --season 0 the larch, the birch, the aspen, the alder, the rowan, the ash, the willow, the hawthorn, the hazel, the cerrado tree, the maple, the tulip tree, the sycamore, the gewa and the samaúma are bare, and the ipê and the capitari bare and in flower.", land: Land::Pasture, build: flora },
+    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat), the otter (watching, nosing the water's edge, her cub walking, and in winter, its coat the same), the capybara (watching, grazing, walking, and a young one), the white-tailed deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey-brown winter coat), the raccoon (watching, nosing the ground, walking, and in winter, its coat the same), and the Sundarbans' four: the chital (a stag, a hind grazing, her fawn walking, a stag grazing; its spotted coat the same the year round), the wild boar (a boar with his tusks, a sow rooting, her striped piglet walking, a boar trotting), the rhesus macaque (watching, foraging, walking, and a young one) and the tiger (watching, a tigress drinking, her cub walking, a tiger walking), with the fishing cat (watching, at the water's edge, walking) and the water monitor (watching, nosing the mud, walking); Ballarat's six: the eastern grey kangaroo (a buck, half again as tall as a doe, a doe grazing, a doe in the air in a hop, her joey at foot), the swamp wallaby (watching, grazing, pushing off and landing), the koala (alone, and in the fork of each of the four gums it lives in, drowsing in two, as the showcase sets it), the common wombat (watching, grazing, walking, and a young one), the echidna (watching, its snout in the ground, walking) and the rabbit, there since 1859 (watching, grazing, pushing off, and in the air); Cairo's three: the golden wolf (watching, nosing the ground, trotting), the Egyptian mongoose (watching, nosing the ground, walking, and her young one) and the Cape hare (watching, grazing, pushing off, and in the air); and Manaus's seven: the pied tamarin, the red howler and the squirrel monkey (each alone, watching and looking down, then in a matamatá's fork, and three in an arapari's, one in each of the seats between its fork's three limbs, as the showcase seats a troop), the sloth (alone, watching and asleep, asleep in a matamatá's fork, and in an arapari's), the agouti (watching, nosing for fallen fruit, walking), the collared peccary (watching, rooting, trotting) and the spectacled caiman (watching, its snout on the mud, walking). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
     Sheet { name: "heath", about: "Two patches of heath, fifteen slots each: gorse and broom at about one slot in six (and a tree at one in thirty: none here).", land: Land::Heath, build: heath },
     Sheet { name: "fences", about: "A family's fence round a field, in four colours a family might have (the banners themselves are the interface's): timber rails stained toward the colour, and post caps painted in it.", land: Land::Pasture, build: fences },
     Sheet { name: "bridges", about: "A road bridge: a lane's and a main road's down the rows; wider rivers across (water drawn flat and matt here).", land: Land::Pasture, build: bridges },
@@ -1238,7 +1238,7 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     // the biomes' in three rows, the warm, the temperate and the cold, and each real place's in
     // a row or two after them, no row wider than one picture holds at the distance a new game
     // opens at (the viewer's lab layout test); more than nine rows run to a second picture
-    let rows: [&[Form]; 14] = [
+    let rows: [&[Form]; 17] = [
         &[Form::RainforestGiant, Form::Palm, Form::Acacia, Form::Cactus, Form::DryShrub],
         &[Form::Olive, Form::Cypress, Form::Oak, Form::Pine],
         &[Form::Spruce, Form::Larch, Form::Birch, Form::DwarfShrub, Form::Juniper],
@@ -1253,6 +1253,10 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
         &[Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum],
         &[Form::Blackwood, Form::Wattle, Form::Sheoak],
         &[Form::DatePalm, Form::Sunt, Form::Tamarisk],
+        // Manaus's: the terra firme's, the floodplain's, and the palms of its swamps and banks
+        &[Form::Matamata, Form::Angelim],
+        &[Form::Samauma, Form::Arapari, Form::Capitari],
+        &[Form::Buriti, Form::Acai, Form::Jauari],
     ];
     rows.iter()
         .map(|forms| {
@@ -1286,7 +1290,7 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::fauna::{animal, Animal, Form};
     let one = |form: Form, size: f32, head: f32, coat: f32, male: bool| Animal { size, turn: 0.5, head, coat, male, ..Animal::standing(form) };
-    let rows: [&[(&str, Animal)]; 21] = [
+    let rows: [&[(&str, Animal)]; 24] = [
         &[
             ("a moose bull, summer", one(Form::Moose, 1.0, 0.0, 0.0, true)),
             ("a moose cow, grazing", one(Form::Moose, 0.95, 1.0, 0.0, false)),
@@ -1409,29 +1413,82 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             ("one pushing off", Animal { stride: -1.0, ..one(Form::CapeHare, 1.0, 0.0, 0.0, false) }),
             ("one in the air", Animal { stride: 0.55, ..one(Form::CapeHare, 1.0, 0.0, 0.0, false) }),
         ],
+        &[
+            ("an agouti", one(Form::Agouti, 1.0, 0.0, 0.0, false)),
+            ("one nosing for\nfallen fruit", one(Form::Agouti, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Agouti, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a collared peccary", one(Form::Peccary, 1.0, 0.0, 0.0, false)),
+            ("one rooting", one(Form::Peccary, 1.0, 1.0, 0.0, false)),
+            ("one trotting", Animal { stride: -1.0, ..one(Form::Peccary, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a spectacled caiman", one(Form::Caiman, 1.0, 0.0, 0.0, false)),
+            ("one, its snout\non the mud", one(Form::Caiman, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Caiman, 0.9, 0.0, 0.0, false) }),
+        ],
     ];
     let mut cells: Vec<Vec<Cell>> = rows.iter().map(|row| row.iter().map(|&(name, a)| Cell::new(name, move |m, site| animal(&mut m.solid, site, &a, pal))).collect()).collect();
-    // the koala in the forks of the four gums it lives in, as the showcase sets it (flora.rs
-    // `Form::perch`): turned most of the way to the camera, its gum turned to match
-    let in_fork = |name: &'static str, gum: crate::flora::Form, head: f32| {
+    // the animals of the trees in the forks of the trees they live in, as the showcase seats them
+    // (flora.rs `Form::perch`): turned most of the way to the camera, the tree turned to match;
+    // one in each of the first of its fork's seats for each head given (a gum's fork has one
+    // seat, the matamatá's and the arapari's three, one in each gap between its limbs)
+    let in_fork = |name: &'static str, form: Form, tree: crate::flora::Form, heads: &'static [f32]| {
         Cell::new(name, move |m, site| {
-            let perch = gum.perch().expect("a gum with a fork");
-            let h = 1.2;
-            crate::flora::plant(&mut m.green, site, &crate::flora::Plant { form: gum, size: 1.0, tint: 0.5, turn: h - perch.facing }, pal);
-            let out = perch.stem + Form::Koala.seat();
-            let at = site.origin + Vec3::new(h.cos() * out, perch.high, h.sin() * out);
-            animal(&mut m.solid, &Site::level(at, 0.0), &Animal { turn: h, head, ..Animal::standing(Form::Koala) }, pal);
+            let perch = tree.perch().expect("a tree with a fork");
+            let turn = 1.2 - perch.gaps[0];
+            crate::flora::plant(&mut m.green, site, &crate::flora::Plant { form: tree, size: 1.0, tint: 0.5, turn }, pal);
+            let out = perch.stem + form.seat();
+            for (k, (&gap, &head)) in perch.gaps.iter().zip(heads).enumerate() {
+                let facing = turn + gap;
+                let at = site.origin + Vec3::new(facing.cos() * out, perch.high, facing.sin() * out);
+                animal(&mut m.solid, &Site::level(at, 0.0), &Animal { turn: facing, head, tint: 0.5 + 0.2 * k as f32, ..Animal::standing(form) }, pal);
+            }
         })
     };
+    let alone = |name: &'static str, form: Form, head: f32| Cell::new(name, move |m, site| animal(&mut m.solid, site, &one(form, 1.0, head, 0.0, false), pal));
+    use crate::flora::Form as Tree;
     let koala = vec![
-        Cell::new("a koala", move |m, site| animal(&mut m.solid, site, &one(Form::Koala, 1.0, 0.0, 0.0, false), pal)),
-        in_fork("in a manna gum's\nfork", crate::flora::Form::SmoothGum, 0.0),
-        in_fork("in a messmate's\nfork, drowsing", crate::flora::Form::Stringybark, 1.0),
-        in_fork("in a peppermint's\nfork", crate::flora::Form::Peppermint, 0.0),
-        in_fork("in a swamp gum's\nfork, drowsing", crate::flora::Form::SwampGum, 1.0),
+        alone("a koala", Form::Koala, 0.0),
+        in_fork("in a manna gum's\nfork", Form::Koala, Tree::SmoothGum, &[0.0]),
+        in_fork("in a messmate's\nfork, drowsing", Form::Koala, Tree::Stringybark, &[1.0]),
+        in_fork("in a peppermint's\nfork", Form::Koala, Tree::Peppermint, &[0.0]),
+        in_fork("in a swamp gum's\nfork, drowsing", Form::Koala, Tree::SwampGum, &[1.0]),
     ];
     // after the kangaroo's and the wallaby's, as the catalogue has them
     cells.insert(15, koala);
+    // Manaus's four of the trees, after Cairo's three and before its three of the ground, as the
+    // catalogue has them: each alone, in a matamatá's fork, and with two of its troop or its kind
+    // in the arapari's other two seats
+    let amazon = [
+        vec![
+            alone("a pied tamarin", Form::Tamarin, 0.0),
+            alone("one looking down", Form::Tamarin, 1.0),
+            in_fork("in a matamatá's\nfork", Form::Tamarin, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::Tamarin, Tree::Arapari, &[0.0, 1.0, 0.0]),
+        ],
+        vec![
+            alone("a red howler", Form::Howler, 0.0),
+            alone("one, its head\nbowed", Form::Howler, 1.0),
+            in_fork("in a matamatá's\nfork", Form::Howler, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::Howler, Tree::Arapari, &[1.0, 0.0, 1.0]),
+        ],
+        vec![
+            alone("a squirrel monkey", Form::SquirrelMonkey, 0.0),
+            alone("one looking down", Form::SquirrelMonkey, 1.0),
+            in_fork("in a matamatá's\nfork", Form::SquirrelMonkey, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::SquirrelMonkey, Tree::Arapari, &[0.0, 0.0, 1.0]),
+        ],
+        vec![
+            alone("a sloth", Form::Sloth, 0.0),
+            alone("one asleep", Form::Sloth, 1.0),
+            in_fork("in a matamatá's\nfork, asleep", Form::Sloth, Tree::Matamata, &[1.0]),
+            in_fork("in an arapari's\nfork", Form::Sloth, Tree::Arapari, &[0.0]),
+        ],
+    ];
+    let at = cells.len() - 3;
+    cells.splice(at..at, amazon);
     cells
 }
 

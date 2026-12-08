@@ -4,9 +4,9 @@
 //! its legs in step (fauna.rs `Animal::stride`), or hopping, the kangaroos, the wallabies, the
 //! rabbits and the hares (fauna.rs `Form::hops`). The rest of a group keep with its first: when it
 //! walks off they follow to where they stood by it. They walk only where the way is land and clear
-//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them. A koala stays in
-//! the fork it was set in (wilds.rs `Beast::perched`), drowsing with its head bowed and looking up
-//! now and then.
+//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them. A koala, a monkey
+//! or a sloth stays in the fork it was set in (wilds.rs `Beast::perched`), drowsing with its head
+//! bowed and looking up now and then.
 //!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
@@ -86,6 +86,14 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Mongoose => (7.0, 0.9),
         // a few long hops from one patch of scrub to the next
         Form::CapeHare => (6.0, 1.3),
+        // never: the monkeys and the sloth stay in their forks, as the koala does
+        Form::Tamarin | Form::Howler | Form::SquirrelMonkey | Form::Sloth => (0.0, 0.1),
+        // trotting from one fallen fruit to the next, and still between
+        Form::Agouti => (7.0, 0.9),
+        // a herd rooting through the litter together
+        Form::Peccary => (6.0, 0.5),
+        // still at the water's edge for long whiles, and a slow few lengths now and then
+        Form::Caiman => (3.0, 0.2),
     }
 }
 
@@ -129,6 +137,8 @@ struct Roamer {
     /// its own numbers, counted on
     id: i32,
     dice: i32,
+    /// hidden under its place's risen waters (`roam`)
+    under: bool,
 }
 
 impl Roamer {
@@ -179,11 +189,12 @@ impl Roamer {
     }
 }
 
-/// The animals of one real place at one time of year.
+/// The animals of one real place at one time of year: its summer or its winter, or its low water
+/// or its high water (`lean`: `living::Place::lean_at`).
 struct Roamers {
     place: usize,
     wild: usize,
-    winter: bool,
+    lean: bool,
     beasts: Vec<Roamer>,
 }
 
@@ -213,7 +224,7 @@ impl Roaming {
     /// A real place's animals at a time of year, spawned under `parent`, each standing where it
     /// was set down.
     #[allow(clippy::too_many_arguments)]
-    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, winter: bool, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
+    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, lean: bool, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
         let mut beasts = Vec::with_capacity(herd.len());
         for b in herd {
             let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
@@ -232,7 +243,7 @@ impl Roaming {
                 }
             };
             let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
-            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0 };
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, under: false };
             r.rest();
             if b.grazing {
                 r.doing = Doing::Grazing;
@@ -245,7 +256,7 @@ impl Roaming {
             r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, ChildOf(parent))).id();
             beasts.push(r);
         }
-        self.herds.push(Roamers { place, wild, winter, beasts });
+        self.herds.push(Roamers { place, wild, lean, beasts });
     }
 }
 
@@ -268,22 +279,34 @@ fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
 }
 
 /// Whether an animal of `round` may stand at a spot of a real place's land: land of it, of any
-/// kind (whether a river waters it or not is no matter: `sites::site_at`), and clear of the trees.
-fn may_stand(p: Vec2, round: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
-    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y, false).is_some() && thicket.clear(p, round)
+/// kind (whether a river waters it or not is no matter: `sites::site_at`), out of its waters where
+/// they have risen over it (`water`, how many metres over its lowest land they stand now: nought
+/// where they do not rise), and clear of the trees.
+fn may_stand(p: Vec2, round: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y, crate::living::Waters::default()).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
+}
+
+/// Whether a spot of a real place's land is under its waters, which stand `water` metres over its
+/// lowest land now (`living::Place::water_at`).
+fn under_water(p: Vec2, water: f32, g: &crate::world::Ground) -> bool {
+    water > 0.0 && crate::sites::metres_at(g, p.x, p.y) < water
 }
 
 /// Whether an animal may walk straight from one spot to another: clear of the trees all the way,
-/// and land at every length of it.
-fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+/// and land out of the waters at every length of it.
+#[allow(clippy::too_many_arguments)]
+fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
     let n = (from.distance(to) / length.max(1e-4)).ceil().max(1.0) as usize;
-    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, w, g, thicket))
+    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, water, w, g, thicket))
 }
 
 /// The animals of the real places walking about: those of the time of year the place is in
-/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame.
+/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame. Where the
+/// place's waters rise over its land in a season (`living::Place::rises`), none walks into them,
+/// and one they have risen over is hidden until they go down off it again: never drawn standing in
+/// the water (one up a tree stays there over it).
 #[allow(clippy::too_many_arguments)]
-pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, mut drawn: Query<(&mut Transform, &mut Mesh3d), With<Walker>>) {
+pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
     let Some(mut roaming) = roaming else { return };
     let dt = time.delta_secs().min(0.1);
     if dt <= 0.0 || roaming.herds.is_empty() {
@@ -295,22 +318,35 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
     let Roaming { herds, thickets, looks, .. } = &mut *roaming;
     for herd in herds.iter_mut() {
-        if cat.places[herd.place].winter_at(ph) != herd.winter {
+        let place = &cat.places[herd.place];
+        if place.lean_at(ph) != herd.lean {
             continue;
         }
         let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };
+        let water = place.water_at(ph);
         // where the first of each group means to be, before any of them moves
         let aims: Vec<(Vec2, bool)> = herd.beasts.iter().map(|r| r.aim()).collect();
-        let stand = |p: Vec2, round: f32| may_stand(p, round, w, g, thicket);
-        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, w, g, thicket);
+        let stand = |p: Vec2, round: f32| may_stand(p, round, water, w, g, thicket);
+        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, w, g, thicket);
         for r in herd.beasts.iter_mut() {
+            // hidden while the waters stand over it, shown again when they have gone down
+            let under = r.b.perched.is_none() && under_water(r.at, water, g);
+            if under != r.under {
+                r.under = under;
+                if let Ok((_, _, mut vis)) = drawn.get_mut(r.entity) {
+                    *vis = if under { Visibility::Hidden } else { Visibility::Inherited };
+                }
+            }
+            if under {
+                continue;
+            }
             let before = (r.at, r.heading, r.head);
             step(r, r.b.leader.map(|l| aims[l]), dt, &stand, &walk);
             let pose = r.pose();
             if (r.at, r.heading, r.head) == before && pose == r.pose {
                 continue;
             }
-            let Ok((mut t, mut mesh)) = drawn.get_mut(r.entity) else { continue };
+            let Ok((mut t, mut mesh, _)) = drawn.get_mut(r.entity) else { continue };
             *t = placed(r, &ground);
             if pose != r.pose {
                 r.pose = pose;
@@ -394,7 +430,7 @@ mod tests {
 
     fn walker(form: Form) -> Roamer {
         let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
-        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0 }
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, under: false }
     }
 
     /// An animal walking turns toward where it walks, steps its legs through the poses of a step
