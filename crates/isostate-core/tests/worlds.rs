@@ -238,3 +238,16 @@ fn the_steam_world_is_read_whole() {
     assert_eq!(names, ["hoist", "tractor", "combine", "office_machines", "office_computing", "moving_line", "automatic_machine", "lorry"]);
     assert!(P.tasks.tending);
 }
+
+#[test]
+fn the_still_world_is_read_whole() {
+    // every key of its params.toml is a parameter of the game (the reader refuses any other)
+    let P = world_params("still");
+    assert_eq!(P.discovery_rate, 0.0);
+    assert_eq!(P.money.growth, 0.0);
+    assert_eq!(P.urban_density_growth, 0.0);
+    assert_eq!(P.towns.d_old_growth, 0.0);
+    assert!(!P.tasks.enabled);
+    assert!(P.state.book_from > 10_000 && P.city.from > 10_000 && P.highways.trunk_from > 10_000);
+    played(&P).unwrap();
+}
