@@ -700,20 +700,33 @@ pub fn kinds_of_ground(sites: &[usize; 6]) -> String {
     there.iter().map(|&(s, n)| format!("{} {}%", s.name(), ((n * 100) as f32 / all.max(1) as f32).round())).collect::<Vec<_>>().join(", ")
 }
 
+/// A real place's land's plants (`plants`) on the showcase's ground `g`, its kinds of ground, its
+/// hardpan and how cold each spot of it is read off the ground (sites.rs): as the stage grows them
+/// (stage.rs `grow_wilds`), the tests try them and `--places` counts them (report.rs).
+pub fn grow(w: &Wild, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> Grown {
+    let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
+    let waters = cat.places[w.place].waters();
+    let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
+    let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
+    let station = cat.places[w.place].station();
+    let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+    plants(w, cat, pal, &site, &pan, &ground, &cold)
+}
+
+/// A real place's animals (`animals`) on the showcase's ground `g`, among the plants `grow` has
+/// grown there.
+pub fn keep(w: &Wild, cat: &Catalogue, g: &crate::world::Ground, grown: &Grown) -> [Herd; 3] {
+    let waters = cat.places[w.place].waters();
+    let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
+    let metres = |x: f32, z: f32| crate::sites::metres_at(g, x, z);
+    let station = cat.places[w.place].station();
+    let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
+    animals(w, cat, &site, &metres, &grown.sites, &cold, &grown.thicket)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A real place's land's plants (`plants`) on the showcase's ground, as the stage grows them.
-    fn grow(w: &Wild, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> Grown {
-        let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
-        let waters = cat.places[w.place].waters();
-        let site = |x: f32, z: f32| crate::sites::site_at(g, x, z, waters);
-        let pan = |x: f32, z: f32| crate::sites::pan_at(g, x, z, waters);
-        let station = cat.places[w.place].station();
-        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(g, x, z, Some(s), station);
-        plants(w, cat, pal, &site, &pan, &ground, &cold)
-    }
 
     /// A real place's land as thickly grown as all of its plants would have it, the share of those
     /// left out given to the rest: as many of its slots (`Grown::sites`) grow a plant by the

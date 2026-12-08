@@ -41,7 +41,6 @@ fn made_up(height: impl Fn(Vec2) -> f32, lake: impl Fn(Vec2) -> bool, level: f32
         lake_cell: vec![false; W * H],
         shore: vec![false; W * H],
         estuary: vec![false; W * H],
-        true_rivers: false,
         middles: Default::default(),
     };
     let mut r = bare_run(1, W, H, vec![1; W * H], vec![0; W * H], vec![0; W * H], vec![-1; W * H], &[], Some(land));

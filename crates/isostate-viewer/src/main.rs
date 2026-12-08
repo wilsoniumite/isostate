@@ -192,6 +192,9 @@ struct Args {
     town: Option<String>,
     /// print everything at the showcase and where it is, and stop
     list: bool,
+    /// print what the showcase grows and keeps at each of its places, and stop
+    /// (showcase/report.rs)
+    places: bool,
     /// the family game was asked for (`--family`): a start with somebody at the window is
     /// otherwise a sandbox
     family: bool,
@@ -296,6 +299,8 @@ it was left, behind a short card (Go on, or Begin again). --family plays the fam
   --showcase           the showcase island: everything the game can draw set out on a
                        hand-drawn island (showcase.txt), with no game and only the seasons
   --list               print everything at the showcase and where it is, and stop
+  --places             print what the showcase grows and keeps at each of its places, the
+                       months they go by, and what covers each kind of ground, and stop
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
@@ -551,6 +556,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         go: None,
         town: None,
         list: false,
+        places: false,
         family: false,
         to: None,
         pick: None,
@@ -644,6 +650,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--bare" => a.bare = true,
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
+            "--places" => { a.places = true; a.showcase = true; }
             "--family" => a.family = true,
             "--families" => {
                 a.families = number(opt, &next(i)?)?;
@@ -1377,6 +1384,10 @@ fn main() {
         if args.list {
             println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
             print!("{}", showcase::find::list(&show.found));
+            std::process::exit(0);
+        }
+        if args.places {
+            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
             std::process::exit(0);
         }
     }
@@ -4510,7 +4521,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settlers", "--ideas-by-sea", "--load", "--save", "--keep", "--sandbox", "--family", "--families", "--to", "--advance", "--demo", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--strip", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }

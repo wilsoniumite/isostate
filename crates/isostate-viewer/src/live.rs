@@ -838,9 +838,7 @@ impl Board {
         let stat = iso::live_static(&sim.st, &sim.content);
         let method_group: Vec<Option<Group>> = stat.methods.iter().map(|m| m.group).collect();
         // what the content says of its goods and its trades, for the Markets panel and the decisions
-        // (the rivers as the planet ran them: on a piece of a globe, no meanders of the core's, `island::Island::true_rivers`)
-        let true_rivers = iso::island::Island::read(&sim.params).true_rivers == Some(true);
-        let mut r = shell(&stat, &sim.content, sim.params.seed, true_rivers);
+        let mut r = shell(&stat, &sim.content, sim.params.seed);
         for (g, kind) in r.header.goods.iter_mut().zip(good_kinds(&sim.content)) {
             g.kind = Some(kind);
         }
@@ -1746,7 +1744,7 @@ fn done(game: &Game, begun: &[usize], back: Option<&Back>, r: Result<String, Str
 }
 
 /// A replay with the island and nothing else, every year still to come.
-fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64, true_rivers: bool) -> Replay {
+fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Replay {
     let (w, h) = (stat.W, stat.H);
     let n = w * h;
     let ny = (stat.end_year - stat.start_year + 1).max(1) as usize;
@@ -1832,7 +1830,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64, true_riv
             b
         },
         // the second island generator's land, in a game played on it (newland.rs)
-        land: stat.land.as_deref().map(|lf| std::sync::Arc::new(crate::newland::NewLand { true_rivers, ..crate::newland::NewLand::from_core(lf, w, h) })),
+        land: stat.land.as_deref().map(|lf| std::sync::Arc::new(crate::newland::NewLand::from_core(lf, w, h))),
         // the ground's fields and the sectors' goods now; the rest by the year (`holds_year`)
         holds: replay::Holds {
             sectors: content.sector_name.iter().cloned().zip(content.sector_good.iter().copied()).collect(),

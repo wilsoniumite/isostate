@@ -56,6 +56,7 @@ use crate::world::{self, FARM, HEATH, PASTURE, URBAN, WOOD};
 pub mod biomes;
 pub mod fair;
 pub mod find;
+pub mod report;
 pub mod roam;
 pub mod stage;
 pub mod wilds;
@@ -534,8 +535,6 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
     let lake_cell = (0..w * h).map(|c| (0..16).filter(|&q| lake[((c / w) * 4 + q / 4) * fw + (c % w) * 4 + q % 4] != 0).count() >= 8).collect();
     NewLand {
         w,
-        // (the showcase's rivers are drawn as they are made)
-        true_rivers: false,
         h,
         fine: 4,
         fw,

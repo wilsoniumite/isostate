@@ -1113,8 +1113,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             }
             Some(std::sync::Arc::new(crate::newland::NewLand {
                 w,
-                // (a recorded run is drawn with the drawing's own bends: its rules are not read here)
-                true_rivers: false,
                 h,
                 fine: lh.fine,
                 fw: lh.fw,

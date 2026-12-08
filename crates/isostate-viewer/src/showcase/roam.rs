@@ -10,7 +10,8 @@
 //!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
-//! size alone, and its mesh is changed only when its pose is.
+//! size alone, and its mesh is changed only when its pose is. One too small to make out from the
+//! camera is left out of the drawing, and its shadow with it (`LEAST_PIXELS`).
 
 use bevy::prelude::*;
 use isostate_gen::fauna::{animal, Animal, Form};
@@ -161,8 +162,9 @@ struct Roamer {
     /// its own numbers, counted on
     id: i32,
     dice: i32,
-    /// hidden under its place's risen waters (`roam`)
-    under: bool,
+    /// left out of the drawing: under its place's risen waters, or too small to make out from the
+    /// camera (`roam`)
+    hidden: bool,
 }
 
 impl Roamer {
@@ -268,7 +270,7 @@ impl Roaming {
                 }
             };
             let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
-            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, under: false };
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, hidden: false };
             r.rest();
             if b.grazing {
                 r.doing = Doing::Grazing;
@@ -325,18 +327,40 @@ fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, w: &super
     thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, water, w, g, thicket))
 }
 
+/// How few pixels long an animal may be drawn before it is left out of the drawing, in every pass:
+/// shorter, it is a speck the camera cannot make out. Drawn all the same, every place's animals went
+/// into every view and into the sun's shadows over the whole showcase wherever the camera stood
+/// (`crate::look`'s `[shadows]`): a tenth to a fifth of the showcase's frames' time here with no
+/// graphics card, most of it their shadows (the fifty-seventh round). On a picture 750 pixels high an elephant is
+/// left out from some 100 cells off, a wildebeest from 70 and a hare from 16, as the trees have all
+/// faded out from 56 (`crate::tree_fade::gone_beyond`).
+pub const LEAST_PIXELS: f32 = 1.0;
+
+/// Whether an animal standing at `at` is too small to make out (`LEAST_PIXELS`) from a camera at
+/// `cam` whose pixels are `per` cells wide for each cell of distance
+/// (`crate::tree_fade::pixel_per_cell`).
+fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
+    at.distance(cam) * per * LEAST_PIXELS > r.length()
+}
+
 /// The animals of the real places walking about: those of the time of year the place is in
 /// (`stage::wild_animals_by_season` shows them), each a step of its own each frame. Where the
 /// place's waters rise over its land in a season (`living::Place::rises`), none walks into them,
 /// and one they have risen over is hidden until they go down off it again: never drawn standing in
-/// the water (one up a tree stays there over it).
+/// the water (one up a tree stays there over it). One too small to make out from the camera is
+/// left out of the drawing until it is near enough (`LEAST_PIXELS`), walking about all the same.
 #[allow(clippy::too_many_arguments)]
-pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
+pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
     let Some(mut roaming) = roaming else { return };
     let dt = time.delta_secs().min(0.1);
     if dt <= 0.0 || roaming.herds.is_empty() {
         return;
     }
+    // where the camera is, and how wide its pixels are for each cell of distance
+    let sight = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
+        Projection::Perspective(p) => Some((tf.translation(), crate::tree_fade::pixel_per_cell(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
+        _ => None,
+    });
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
     let g = &data.g;
@@ -354,13 +378,14 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
         let stand = |p: Vec2, round: f32| may_stand(p, round, water, w, g, thicket);
         let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, w, g, thicket);
         for r in herd.beasts.iter_mut() {
-            // hidden while the waters stand over it, shown again when they have gone down
+            // hidden while the waters stand over it, shown again when they have gone down; and
+            // while it is too small to make out from the camera
             let under = r.b.perched.is_none() && under_water(r.at, water, g);
-            if under != r.under {
-                r.under = under;
-                if let Ok((_, _, mut vis)) = drawn.get_mut(r.entity) {
-                    *vis = if under { Visibility::Hidden } else { Visibility::Inherited };
-                }
+            let Ok((mut t, mut mesh, mut vis)) = drawn.get_mut(r.entity) else { continue };
+            let far = sight.is_some_and(|(cam, per)| out_of_sight(r, t.translation, cam, per));
+            if (under || far) != r.hidden {
+                r.hidden = under || far;
+                *vis = if r.hidden { Visibility::Hidden } else { Visibility::Inherited };
             }
             if under {
                 continue;
@@ -371,7 +396,6 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
             if (r.at, r.heading, r.head) == before && pose == r.pose {
                 continue;
             }
-            let Ok((mut t, mut mesh, _)) = drawn.get_mut(r.entity) else { continue };
             *t = placed(r, &ground);
             if pose != r.pose {
                 r.pose = pose;
@@ -455,7 +479,23 @@ mod tests {
 
     fn walker(form: Form) -> Roamer {
         let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
-        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, under: false }
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, hidden: false }
+    }
+
+    /// An animal too small to make out from the camera is left out of the drawing (`LEAST_PIXELS`):
+    /// on a picture 750 pixels high an elephant from some 100 cells off, a hare from 16; a calf
+    /// sooner than its mother.
+    #[test]
+    fn an_animal_too_small_to_make_out_is_left_out() {
+        let per = crate::tree_fade::pixel_per_cell(30f32.to_radians(), 750.0);
+        let far = |r: &Roamer, d: f32| out_of_sight(r, Vec3::ZERO, Vec3::new(0.0, d, 0.0), per);
+        let elephant = walker(Form::Elephant);
+        assert!(!far(&elephant, 90.0) && far(&elephant, 105.0));
+        let hare = walker(Form::CapeHare);
+        assert!(!far(&hare, 14.0) && far(&hare, 18.0));
+        let mut calf = walker(Form::Elephant);
+        calf.b.size = 0.5;
+        assert!(far(&calf, 60.0) && !far(&elephant, 60.0));
     }
 
     /// An animal walking turns toward where it walks, steps its legs through the poses of a step

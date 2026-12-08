@@ -19,8 +19,9 @@
 //!     decide:N        click option N of the open decision, counting from 0
 //!     wait:SECONDS    let the game run
 //!     frames:N        let N frames pass
-//!     settle          wait until nothing is being worked out, no order is out
-//!                     and the scenery shows the year on the clock
+//!     settle          wait until nothing is being worked out, no order is out,
+//!                     the scenery shows the year on the clock and the camera
+//!                     has come to rest where it was sent
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
 //!                     clock stood, how far the season moved and how long the
 //!                     frames' work took (those a month or a year came in apart)
@@ -63,7 +64,8 @@
 //!     scroll:PIXELS   scroll the side panel down this far
 //!     card:PIXELS     scroll the card of what was clicked down this far (a
 //!                     town's ideas stand under its rows)
-//!     shot:PATH       save a picture (cut to --crop, where it is given)
+//!     shot:PATH       save a picture (cut to --crop, where it is given), and go
+//!                     on once it is on the disk
 //!     time:SECONDS    hold the water still at this moment of its clock, as
 //!                     --time does (terrain.rs `WaterClock`); time:off lets it
 //!                     follow the game's clock again
@@ -281,7 +283,23 @@ pub struct Script {
     closing: Option<u32>,
     /// the part of each picture kept (`--crop`)
     crop: Option<crate::Crop>,
+    /// whether the picture in hand is on the disk (`shot`)
+    written: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// where the camera stood and the way it looked in the frame before (`settle`)
+    eye_was: Option<(Vec3, Vec3)>,
 }
+
+/// How far the camera may move from one frame to the next and still be at rest (`settle`), as a
+/// share of its distance from the middle of the view, and how far it may turn, in radians: a
+/// tenth of a pixel or so at 750 pixels high. After a camera's move the view's height eases to
+/// the ground about the middle (`view_level`) and the eye's least tilt is let go of (`next_floor`),
+/// over some frames.
+const EYE_STILL: f32 = 1e-4;
+
+/// How many frames a picture is waited for, at the most, before the script goes on (`shot`): it is
+/// on the disk two or three frames after the frame it was taken of, which is the frame the step
+/// began in, whatever the steps after it do.
+const SHOT_WAIT: u32 = 8;
 
 fn key_code(name: &str) -> Option<KeyCode> {
     let n = name.to_ascii_lowercase();
@@ -449,7 +467,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if steps.iter().any(|s| matches!(s, Step::Scenery(_))) {
         crate::PRINT_YEAR_MESHES.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None })
         .add_systems(PostStartup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>, cams: Query<Entity, With<MainCam>>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -1097,6 +1115,16 @@ fn step(world: &mut World, sc: &mut Script) {
                     sc.begun = true;
                     sc.until = now + 120.0;
                 }
+                // (the camera come to rest where it was sent)
+                // (the way it looks, as a unit vector, which a turn moves by its angle in radians)
+                let eye = world.query_filtered::<&Transform, With<MainCam>>().iter(world).next().map(|t| (t.translation, t.forward().as_vec3()));
+                let dist = world.resource::<Orbit>().dist;
+                let still = match (eye, sc.eye_was) {
+                    (Some((at, looks)), Some((was, looked))) => at.distance(was) <= EYE_STILL * dist && looks.distance(looked) <= EYE_STILL,
+                    (None, _) => true,
+                    _ => false,
+                };
+                sc.eye_was = eye;
                 let game = world.resource::<Game>();
                 // (a sandbox's run on lets go of the clock for a frame between one year and the next)
                 let running = world.get_resource::<crate::sandbox::Sandbox>().is_some_and(|s| s.running());
@@ -1105,7 +1133,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 // (and a take back pressed, until its answer has come and been taken in)
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
                 // (and a note's picture written)
-                let quiet = !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                let quiet = still && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && game.marks_built() && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }
@@ -1432,7 +1460,9 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Shot(path) => {
                 if !sc.begun {
                     sc.begun = true;
-                    sc.frames = 8;
+                    sc.frames = SHOT_WAIT;
+                    let written = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                    sc.written = written.clone();
                     // a picture whose directory is not there would be made and then not written
                     if let Some(parent) = std::path::Path::new(&path).parent().filter(|p| !p.as_os_str().is_empty()) {
                         if let Err(e) = std::fs::create_dir_all(parent) {
@@ -1441,14 +1471,22 @@ fn step(world: &mut World, sc: &mut Script) {
                     }
                     match sc.crop {
                         None => {
-                            world.spawn(Screenshot::image(sc.image.clone())).observe(save_to_disk(path));
+                            let mut save = save_to_disk(path);
+                            world.spawn(Screenshot::image(sc.image.clone())).observe(move |c: On<bevy::render::view::screenshot::ScreenshotCaptured>| {
+                                save(c);
+                                written.store(true, std::sync::atomic::Ordering::Release);
+                            });
                         }
                         Some(crop) => {
-                            world.spawn(Screenshot::image(sc.image.clone())).observe(move |c: On<bevy::render::view::screenshot::ScreenshotCaptured>| crate::write_pictures(&path, std::slice::from_ref(&c.image), Some(crop)));
+                            world.spawn(Screenshot::image(sc.image.clone())).observe(move |c: On<bevy::render::view::screenshot::ScreenshotCaptured>| {
+                                crate::write_pictures(&path, std::slice::from_ref(&c.image), Some(crop));
+                                written.store(true, std::sync::atomic::Ordering::Release);
+                            });
                         }
                     }
                 }
-                done = sc.frames == 0;
+                // on as soon as the picture is on the disk, or after SHOT_WAIT frames as before
+                done = sc.written.load(std::sync::atomic::Ordering::Acquire) || sc.frames == 0;
                 sc.frames = sc.frames.saturating_sub(1);
             }
         }

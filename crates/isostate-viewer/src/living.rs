@@ -189,6 +189,29 @@ impl Cover {
     pub fn index(self) -> usize {
         self as usize
     }
+
+    /// Its name, as the look file's `[ground_cover]` has it (`look::GroundCover::of`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Cover::Meadow => "meadow",
+            Cover::DryGrass => "dry grass",
+            Cover::Tundra => "tundra",
+            Cover::Woodland => "woodland",
+            Cover::Forest => "forest",
+            Cover::Moss => "moss",
+            Cover::Heath => "heath",
+            Cover::Mire => "mire",
+            Cover::Fen => "fen",
+            Cover::Damp => "damp",
+            Cover::EarthGrey => "grey earth",
+            Cover::EarthPale => "pale earth",
+            Cover::EarthBrown => "brown earth",
+            Cover::EarthRed => "red earth",
+            Cover::Ice => "ice",
+            Cover::Rock => "rock",
+            Cover::Mud => "mud",
+        }
+    }
 }
 
 /// How many covers there are (`Cover`).
@@ -845,6 +868,12 @@ pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 /// shader's, terrain.wesl `conditions_ground`).
 pub fn warm_enough(temperature: f32) -> f32 {
     smoothstep(-2.0, 8.0, temperature)
+}
+
+/// The phase of the year at the middle of a month (0 January), where `month_at` reads that
+/// month's own value.
+pub fn middle_of(month: usize) -> f32 {
+    ((month as f32 + 0.5) / 12.0 - 0.976).rem_euclid(1.0)
 }
 
 /// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read between
