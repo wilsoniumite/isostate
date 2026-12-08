@@ -15,7 +15,8 @@
 //! time's part A the rivers wearing every era of the plates, the crust
 //! rebounding as it is unloaded, so that the land's shape has a history (`deep`);
 //! stage 5a the played area laid flat on the core's grid, as plain data the
-//! core can take in (`flat`). It depends on no crate of ours,
+//! core can take in (`flat`); and the land sectioned into the realms and
+//! regions whose living things are their own (`realm`). It depends on no crate of ours,
 //! so that the core can depend on it when an area of the globe is played.
 //!
 //! ```no_run
@@ -38,6 +39,7 @@ pub mod noise;
 pub mod picture;
 pub mod plates;
 pub mod progress;
+pub mod realm;
 pub mod rock;
 pub mod wear;
 
