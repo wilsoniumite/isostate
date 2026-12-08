@@ -117,15 +117,18 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         _ => None,
     };
     let vehicles = add(&mut out, What::Vehicles, "The vehicles at rest".into(), fair.depot.0, fair.depot.1, 1.6, None);
-    let bay = (!names.is_empty()).then(|| {
-        let (lo, hi) = names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
+    // the water bay: the places the map names, but for those on a real place's land, which are
+    // that place's (the Wrekin, Sagar Island), and stood over with it; the box round them all had
+    // the bay framed from the land of biomes down to the Sundarbans
+    let on_wild = |p: Vec2| fair.wilds.iter().position(|w| w.covers(p.x, p.y));
+    let bay_names: Vec<Vec2> = names.iter().map(|(p, _)| *p).filter(|p| on_wild(*p).is_none()).collect();
+    let bay = (!bay_names.is_empty()).then(|| {
+        let (lo, hi) = bay_names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), p| (a.min(*p), b.max(*p)));
         add(&mut out, What::Bay, "The water bay".into(), lo, hi, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0), None)
     });
     let land = &fair.biomes;
     let biomes = (!land.districts.is_empty()).then(|| add(&mut out, What::Biomes, "The land of biomes".into(), land.lo, land.hi, whole(land.lo, land.hi, 4.0, 40.0), None));
-    for w in &fair.wilds {
-        add(&mut out, What::Wild, w.name.clone(), w.lo, w.hi, whole(w.lo, w.hi, 4.0, 40.0), None);
-    }
+    let wilds: Vec<usize> = fair.wilds.iter().map(|w| add(&mut out, What::Wild, w.name.clone(), w.lo, w.hi, whole(w.lo, w.hi, 4.0, 40.0), None)).collect();
     for (name, at) in towns {
         add(&mut out, What::Town, format!("{name}, and what moves"), *at, *at, 6.0, None);
     }
@@ -150,7 +153,7 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         add(&mut out, What::Vehicle, name.to_string(), p - DEPOT * 0.15, p + DEPOT * 0.15, 0.8, Some(vehicles));
     }
     for (at, name) in names {
-        add(&mut out, What::Place, name.clone(), *at, *at, 3.0, bay);
+        add(&mut out, What::Place, name.clone(), *at, *at, 3.0, on_wild(*at).map_or(bay, |k| Some(wilds[k])));
     }
     out
 }
@@ -256,6 +259,17 @@ mod tests {
             assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Örnsköldsvik" && all[i].is_stop()), "{words}");
         }
         assert_eq!(all.iter().filter(|f| f.name == "Örnsköldsvik").count(), 1);
+        // a real place's other marks are its own and not the water bay's, which is framed over the
+        // showcase island's coast alone, north of the land of biomes
+        let bay = all.iter().position(|f| f.what == What::Bay);
+        let wild = |name: &str| all.iter().position(|f| f.what == What::Wild && f.name == name);
+        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans")] {
+            let i = find(&all, mark).unwrap_or_else(|| panic!("{mark} is not found"));
+            assert_eq!((all[i].what, all[i].within), (What::Place, wild(place)), "{mark}");
+        }
+        assert!(find(&all, "the L-bend").is_some_and(|i| all[i].within == bay));
+        let (bay, land) = (&all[bay.unwrap()], all.iter().find(|f| f.what == What::Biomes).unwrap());
+        assert!(bay.hi.y < land.lo.y, "the water bay reaches down to {}, the land of biomes begins at {}", bay.hi.y, land.lo.y);
         // each thing lies in what it is in
         for f in &all {
             if let Some(p) = f.within {

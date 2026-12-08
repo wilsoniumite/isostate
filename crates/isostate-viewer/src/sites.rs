@@ -14,11 +14,14 @@
 //!   crest, whose soil the weather has taken): rock;
 //! - steeper than `DRY_GRADE`, or standing `DRY_RISE` over the land round it: dry;
 //! - lying `MOIST_FALL` under the land round it, or near the water, or on a river's valley
-//!   floor: moist;
+//!   floor, or near the sea and low enough that the highest tides reach it (`TIDE_REACH`): moist;
 //! - else fresh, the ordinary ground of a slope.
 //!
 //! "The land round it" is the mean of the ground `AROUND` off, eight ways: what a hollow lies
-//! under and a crest stands over. The measures are set for the showcase's Örnsköldsvik, whose
+//! under and a crest stands over. Where one of the eight falls on the sea it is the water's face
+//! that counts, not the sea's floor: a bank stands over the water beside it, and a delta's land,
+//! a few metres up between channels ten metres deep, is no crest (the Sundarbans, Lexi, 7
+//! December 2026). The measures are set for the showcase's Örnsköldsvik, whose
 //! hills stand some 50 to 450 m (wilds.rs's test says what share of its land each kind of ground
 //! comes to); land of a steeper or a gentler lie, as the globe's will be, may want them set again.
 
@@ -41,6 +44,11 @@ pub const DRY_RISE: f32 = 3.0;
 /// cells: 300 m).
 pub const MOIST_FALL: f32 = 6.0;
 pub const MOIST_WATER: f32 = 0.15;
+/// Moist ground too: as near the sea as `MOIST_WATER` and lying less than this many metres over
+/// it, the land the spring tides and the storms' flood (a delta's: the Sundarbans' floor, one to
+/// two metres up, goes under them for a few hundred metres back from its channels; Lexi, 7
+/// December 2026). A rocky coast's land, standing higher, is no moister for the sea beside it.
+pub const TIDE_REACH: f32 = 3.0;
 
 /// The metres of a cell's side.
 const CELL_M: f32 = 2000.0;
@@ -64,11 +72,12 @@ pub fn site_at(g: &Ground, x: f32, z: f32) -> Option<Site> {
         return Some(Site::Shore);
     }
     let (grade, rise) = shape(g, x, z);
+    let tidal = sea < MOIST_WATER && grid_at(&laid.metres, g.gw, g.gh, x, z) < TIDE_REACH;
     Some(if grade > ROCK_GRADE || rise > ROCK_RISE {
         Site::Rock
     } else if grade > DRY_GRADE || rise > DRY_RISE {
         Site::Dry
-    } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 {
+    } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 || tidal {
         Site::Moist
     } else {
         Site::Fresh
@@ -76,7 +85,8 @@ pub fn site_at(g: &Ground, x: f32, z: f32) -> Option<Site> {
 }
 
 /// The lie of the land at a spot: how steep it is (metres up for each metre along, over 100 m
-/// either side) and how many metres it stands over the land round it (under nought: lies under).
+/// either side) and how many metres it stands over the land round it (under nought: lies under),
+/// the sea round it counted at its face.
 pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
     let Some(laid) = g.laid.as_ref() else { return (0.0, 0.0) };
     let m = |x: f32, z: f32| grid_at(&laid.metres, g.gw, g.gh, x, z);
@@ -86,7 +96,7 @@ pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
     let round: f32 = (0..8)
         .map(|k| {
             let a = k as f32 * std::f32::consts::FRAC_PI_4;
-            m(x + AROUND * a.cos(), z + AROUND * a.sin())
+            m(x + AROUND * a.cos(), z + AROUND * a.sin()).max(0.0)
         })
         .sum::<f32>()
         / 8.0;

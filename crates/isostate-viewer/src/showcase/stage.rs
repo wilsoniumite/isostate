@@ -229,7 +229,15 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
         let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
         let (model, counts, sites, thicket) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
-        let green = model.green;
+        let mut green = model.green;
+        // where the place's broadleaves keep their leaves the year round (the tides water the
+        // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
+        // the evergreens, and their bare limbs not at all
+        if cat.places[w.place].ever_in_leaf() {
+            let leaves = std::mem::take(&mut green.leaves);
+            green.evergreen.append(leaves);
+            green.bare = Default::default();
+        }
         if !green.evergreen.is_empty() {
             commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
         }

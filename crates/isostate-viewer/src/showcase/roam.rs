@@ -29,7 +29,7 @@ const SHADES: usize = 3;
 
 /// An animal in one of its poses (`POSES`), at the size of the lab, facing along x.
 fn posed(b: &Beast, shade: usize, pose: usize) -> Animal {
-    let mut a = Animal { antlers: b.antlers, coat: if b.winter { 1.0 } else { 0.0 }, tint: (shade as f32 + 0.5) / SHADES as f32, ..Animal::standing(b.form) };
+    let mut a = Animal { male: b.male, coat: if b.winter { 1.0 } else { 0.0 }, tint: (shade as f32 + 0.5) / SHADES as f32, ..Animal::standing(b.form) };
     match pose {
         STANDING => {}
         HALF => a.head = 0.5,
@@ -53,6 +53,18 @@ fn ways(form: Form) -> (f32, f32) {
         Form::WhiteTailedDeer => (6.0, 0.55),
         // along the banks, feeling in the water as it goes
         Form::Raccoon => (7.0, 0.6),
+        // a herd browsing along the forest's edges and the banks
+        Form::Chital => (6.0, 0.6),
+        // a sow and her piglets rooting about, or a boar alone
+        Form::WildBoar => (6.0, 0.5),
+        // a troop foraging over the ground under the trees
+        Form::Macaque => (5.0, 0.7),
+        // a tiger walking its ground, far and slowly
+        Form::Tiger => (12.0, 0.45),
+        // along the creeks' banks
+        Form::FishingCat => (8.0, 0.6),
+        // out on the mud, slowly, and still for long whiles
+        Form::WaterMonitor => (5.0, 0.3),
     }
 }
 
@@ -181,7 +193,7 @@ impl Roaming {
         let mut beasts = Vec::with_capacity(herd.len());
         for b in herd {
             let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
-            let key = (b.form, b.winter, b.antlers, shade);
+            let key = (b.form, b.winter, b.male, shade);
             let looks = match self.keys.iter().position(|k| *k == key) {
                 Some(i) => i,
                 None => {
@@ -348,7 +360,7 @@ mod tests {
     use super::*;
 
     fn walker(form: Form) -> Roamer {
-        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, antlers: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO };
+        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO };
         Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0 }
     }
 

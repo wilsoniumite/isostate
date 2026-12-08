@@ -23,6 +23,15 @@
 //! beech and the black cherry drawn as it; the tulip tree, the tallest of them, in the coves; the
 //! eastern hemlock, dark in the ravines; and the sycamore, its white limbs along the rivers.
 //!
+//! And the Sundarbans' (Lexi, 7 December 2026: "go for 2 and 7 from list one"), the mangrove
+//! forest of the Ganges' delta, where the tides come up the channels twice a day: the sundari, the
+//! forest's own tree, buttressed and dense, its leaves silver underneath; the keora, the pioneer of
+//! the new mudbanks, its branchlets hanging; the baen, grey-green and spreading, by the sea; the
+//! gewa, the commonest, which sheds its leaves in the dry season; the golpata, the nipa palm, its
+//! fronds rising straight from the mud with no stem; the hental, a clump of short spiny palms on the
+//! higher ground; and the goran, a thicket of shrubs on their stilt roots. Their breathing roots
+//! stand a hand or two out of the mud, finer than any view draws, and are not drawn.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -113,10 +122,24 @@ pub enum Form {
     Hemlock,
     /// the sycamore of the riversides: a massive stem, brown below and white above, and white limbs under a broad open crown, bare in winter
     Sycamore,
+    /// the sundari of the Sundarbans: a grey stem on plank buttresses under a dense round crown, dark green and silver underneath
+    Sundari,
+    /// the keora, the pioneer of the delta's new mud: a tall pale crown with its branchlets hanging
+    Keora,
+    /// the baen (Avicennia) of the mudbanks by the sea: a short crooked stem under a broad grey-green crown
+    Baen,
+    /// the gewa: a grey stem and an open crown, bare for a while in the dry season
+    Gewa,
+    /// the golpata, the nipa palm: no stem, its long fronds rising straight from the mud
+    Golpata,
+    /// the hental, the mangrove's date palm: a clump of short spiny stems, each with a head of stiff fronds
+    Hental,
+    /// the goran: a dense bush on a cone of small stilt roots, in thickets
+    Goran,
 }
 
 impl Form {
-    pub const ALL: [Form; 34] = [
+    pub const ALL: [Form; 41] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -151,6 +174,13 @@ impl Form {
         Form::TulipTree,
         Form::Hemlock,
         Form::Sycamore,
+        Form::Sundari,
+        Form::Keora,
+        Form::Baen,
+        Form::Gewa,
+        Form::Golpata,
+        Form::Hental,
+        Form::Goran,
     ];
 
     /// The name the catalogue knows it by.
@@ -190,6 +220,13 @@ impl Form {
             Form::TulipTree => "tulip tree",
             Form::Hemlock => "hemlock",
             Form::Sycamore => "sycamore",
+            Form::Sundari => "sundari",
+            Form::Keora => "keora",
+            Form::Baen => "baen",
+            Form::Gewa => "gewa",
+            Form::Golpata => "golpata",
+            Form::Hental => "hental",
+            Form::Goran => "goran",
         }
     }
 
@@ -217,6 +254,7 @@ impl Form {
                 | Form::Maple
                 | Form::TulipTree
                 | Form::Sycamore
+                | Form::Gewa
         )
     }
 }
@@ -647,6 +685,125 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             green.leaves.ball(l2 + Vec3::Y * 0.006 * s, 0.026 * s, 0.018 * s, 6, 2, shade(c, 1.05), t + 2.7);
             limbs(&mut green.bare, p + Vec3::Y * 0.02 * s, s, t, white);
         }
+        Form::Sundari => {
+            // a grey stem standing on plank buttresses, and a dense round crown, dark green over the
+            // silver of its leaves' undersides, which shows where the crown is lifted
+            let bark = *f.sundari_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0075 * s, 0.0038 * s, 0.078 * s, 5, bark, None);
+            for i in 0..4 {
+                let a = t + 0.4 + i as f32 * std::f32::consts::FRAC_PI_2;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                two_sided_tri(b, [p + out * 0.006 * s + Vec3::Y * 0.016 * s, p + out * 0.006 * s, p + out * 0.017 * s - Vec3::Y * 0.001 * s], shade(bark, 0.92));
+            }
+            let c = var(*f.sundari, 4.3);
+            b.ball(p + Vec3::Y * 0.058 * s + lean * 0.004 * s, 0.054 * s, 0.012 * s, 7, 2, *f.sundari_under, t + 0.6);
+            b.ball(p + Vec3::Y * 0.08 * s, 0.06 * s, 0.036 * s, 7, 3, c, t);
+            b.ball(p + Vec3::Y * 0.074 * s + lean * 0.04 * s + side * 0.014 * s, 0.03 * s, 0.022 * s, 6, 2, shade(c, 1.06), t + 1.4);
+        }
+        Form::Keora => {
+            // a slim stem up into a tall crown of pale, narrow leaves whose branchlets hang down
+            // round it as a weeping tree's do: a bell, open beneath, its hem level where the deer
+            // reach up to browse it, and a bough's fall to one side lower
+            let bark = *f.keora_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let b = &mut green.evergreen;
+            b.frustum(p, 0.0062 * s, 0.003 * s, 0.09 * s, 4, bark, None);
+            let c = var(*f.keora, 5.6);
+            b.frustum_turned(p + Vec3::Y * 0.046 * s, 0.027 * s, 0.017 * s, 0.04 * s, 7, t, 0.0, shade(c, 0.93), None);
+            b.ball(p + Vec3::Y * 0.05 * s, 0.024 * s, 0.006 * s, 7, 2, shade(c, 0.72), t + 0.3);
+            let bough = p + Vec3::Y * 0.052 * s + lean * 0.014 * s + side * 0.006 * s;
+            b.frustum_turned(bough, 0.016 * s, 0.01 * s, 0.026 * s, 6, t + 0.5, 0.0, shade(c, 0.98), None);
+            b.ball(p + Vec3::Y * 0.09 * s, 0.021 * s, 0.022 * s, 6, 3, c, t);
+            b.ball(p + Vec3::Y * 0.105 * s + lean * 0.004 * s, 0.012 * s, 0.011 * s, 5, 2, shade(c, 1.06), t + 0.9);
+        }
+        Form::Baen => {
+            // a crooked stem, smooth and grey, forking under a broad, flat crown, grey-green (its
+            // leaves are pale beneath), wider than it is tall
+            let bark = *f.baen_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            let knee = p + Vec3::Y * 0.022 * s + lean * 0.006 * s;
+            let fork = knee + Vec3::Y * 0.016 * s - lean * 0.003 * s;
+            let b = &mut green.evergreen;
+            b.beam(p, knee, 0.0075 * s, bark);
+            b.beam(knee, fork, 0.0065 * s, bark);
+            for (out, up) in [(lean * 0.018 + side * 0.004, 0.016), (-lean * 0.012 - side * 0.012, 0.018)] {
+                b.beam(fork, fork + out * s + Vec3::Y * up * s, 0.0045 * s, bark);
+            }
+            let c = var(*f.baen, 3.8);
+            b.ball(fork + Vec3::Y * 0.026 * s, 0.058 * s, 0.024 * s, 7, 2, c, t);
+            b.ball(fork + Vec3::Y * 0.02 * s + lean * 0.04 * s, 0.03 * s, 0.016 * s, 6, 2, shade(c, 0.93), t + 1.2);
+            b.ball(fork + Vec3::Y * 0.034 * s - lean * 0.012 * s - side * 0.02 * s, 0.028 * s, 0.015 * s, 5, 2, shade(c, 1.07), t + 2.5);
+        }
+        Form::Gewa => {
+            // a grey stem leaning a little, and a spreading crown of a few clumps, as broad as a
+            // maple's though lower; it sheds its leaves in the dry season, red and yellow as they go
+            let bark = *f.gewa_bark;
+            let side = Vec3::new(-sin, 0.0, cos);
+            green.evergreen.frustum(p, 0.006 * s, 0.0028 * s, 0.062 * s, 4, bark, None);
+            let c = var(*f.gewa, 6.4);
+            green.leaves.ball(p + Vec3::Y * 0.064 * s + lean * 0.004 * s, 0.048 * s, 0.027 * s, 6, 2, c, t);
+            green.leaves.ball(p + Vec3::Y * 0.054 * s + lean * 0.04 * s - side * 0.012 * s, 0.03 * s, 0.02 * s, 5, 2, shade(c, 0.93), t + 1.1);
+            green.leaves.ball(p + Vec3::Y * 0.058 * s - lean * 0.028 * s + side * 0.03 * s, 0.029 * s, 0.02 * s, 5, 2, shade(c, 1.06), t + 2.3);
+            limbs(&mut green.bare, p, s * 0.75, t, bark);
+        }
+        Form::Golpata => {
+            // no stem: its long fronds rise steeply straight out of the mud and arch over, and in
+            // their midst a round head of brown fruit
+            let b = &mut green.evergreen;
+            let frond = var(*f.golpata, 4.9);
+            for i in 0..8 {
+                let a = t + i as f32 * std::f32::consts::TAU / 8.0 + 0.2 * (i % 2) as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let side = Vec3::new(-a.sin(), 0.0, a.cos()) * 0.0045 * s;
+                let reach = (0.9 + 0.12 * (i % 3) as f32) * s;
+                let mid = p + out * 0.01 * reach + Vec3::Y * 0.03 * reach;
+                let tip = p + out * 0.03 * reach + Vec3::Y * 0.036 * reach;
+                let k = shade(frond, 0.9 + 0.07 * (i % 3) as f32);
+                two_sided(b, [p - side * 0.5, mid - side, mid + side, p + side * 0.5], k);
+                two_sided_tri(b, [mid - side, tip, mid + side], shade(k, 0.94));
+            }
+            b.ball(p + Vec3::Y * 0.004 * s, 0.006 * s, 0.005 * s, 5, 2, *f.golpata_fruit, t);
+        }
+        Form::Hental => {
+            // a clump of short stems, rough with old leaf bases, each with a head of stiff,
+            // yellowish fronds, spined
+            let b = &mut green.evergreen;
+            let (stem, c) = (*f.hental_stem, var(*f.hental, 3.4));
+            let stems = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..stems {
+                let a = t + i as f32 * std::f32::consts::TAU / stems as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let high = (0.02 + 0.007 * ((i + 1) % 3) as f32) * s;
+                let top = p + out * (0.004 + 0.003 * (i % 2) as f32) * s + Vec3::Y * high;
+                b.beam(p + out * 0.002 * s, top, 0.0036 * s, stem);
+                for k in 0..6 {
+                    let fa = a + k as f32 * std::f32::consts::TAU / 6.0;
+                    let fo = Vec3::new(fa.cos(), 0.0, fa.sin());
+                    let fs = Vec3::new(-fa.sin(), 0.0, fa.cos()) * 0.0028 * s;
+                    let mid = top + fo * 0.007 * s + Vec3::Y * 0.006 * s;
+                    let tip = top + fo * 0.015 * s + Vec3::Y * 0.002 * s;
+                    let kc = shade(c, 0.9 + 0.06 * (k % 3) as f32);
+                    two_sided(b, [top - fs * 0.5, mid - fs, mid + fs, top + fs * 0.5], kc);
+                    two_sided_tri(b, [mid - fs, tip, mid + fs], shade(kc, 0.94));
+                }
+            }
+        }
+        Form::Goran => {
+            // a thicket: three bushes close together, each a cone of small stilt roots under a
+            // dense, glossy crown, so that where it grows the ground is shut in under it
+            let b = &mut green.evergreen;
+            let c = var(*f.goran, 4.6);
+            for i in 0..3 {
+                let a = t + 0.3 + i as f32 * std::f32::consts::TAU / 3.0;
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * (0.02 + 0.005 * (i % 2) as f32) * s;
+                let k = 1.0 - 0.12 * (i % 2) as f32;
+                b.frustum(at, 0.007 * k * s, 0.002 * k * s, 0.007 * k * s, 5, *f.goran_bark, None);
+                b.ball(at + Vec3::Y * 0.015 * k * s, 0.022 * k * s, 0.009 * k * s, 6, 2, shade(c, 0.96 + 0.05 * i as f32), t + i as f32);
+                b.ball(at + Vec3::Y * 0.013 * k * s + lean * 0.012 * k * s, 0.011 * k * s, 0.007 * k * s, 5, 2, shade(c, 1.07), t + 1.7 + i as f32);
+            }
+        }
     }
 }
 
@@ -680,7 +837,8 @@ mod tests {
             // (a column sinks a little below its base, so the height is read from the ground up)
             let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
             match form {
-                Form::DryShrub | Form::DwarfShrub | Form::Vellozia => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                Form::Golpata | Form::Hental => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Hazel => assert!((0.03..0.07).contains(&tall), "{} is {tall} tall", form.name()),

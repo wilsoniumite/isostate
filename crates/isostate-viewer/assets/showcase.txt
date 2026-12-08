@@ -9,6 +9,7 @@
 #
 #   o sea              x lowland           w wood
 #   b low flat shore   c cliff             h hills
+#   d delta: low land a metre or two over the tides
 #   m mountains        ~ lake              r river (to the sea or a lake)
 #   f marsh            T a town's ground   D the fair's ground (everything
 #                                            is set out on it)
@@ -16,7 +17,7 @@
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's and V's are, gives the island it stands on that
+# (living.toml), as K's, L's, P's, V's and W's are, gives the island it stands on that
 # place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -47,12 +48,14 @@ K = Örnsköldsvik
 L = Coalbrookdale
 P = Ouro Preto
 V = Pittsburgh
+W = Sundarbans
 Q = The Wrekin
 R = The Severn's gorge
 S = Itacolomi
 U = The Serra de Ouro Preto
 X = The Point
 Y = Mount Washington
+M = Sagar Island
 
 o
 o
@@ -425,6 +428,78 @@ oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohhhhhhhhhhhhhhhhh
 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohhhhhhhhhhhh
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohhh
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+o
+ooooooooooooooooooooooooooooooooooooooooooooooooooooooooodddddddddddddddddddddddddddddddddddddd
+ooooooooooooooooooooooooooooooooooooooooooooooooooddddddddddddddddddddddddddddddddddddddddddddddddd
+ooooooooooooooooooooooooooooooooooooooodddddddddddddoddddffffffffffffddodffffffffffffdodfffffffdddddd
+oooooooooooooooooooooooooooooooooodddddddddddddddooodfffffdffffffdfddoodffffdfffffdfddodfffffffffffddddd
+oooooooooooooooooooooooooooooooodddddddoddffdddoodddfffffdodddffdddooddffffdoddffdddoodfffffffffffdffddddd
+ooooooooooooooooooooooooooooooodddfffffdooddoooddfffffffffdoooddoooddfffffffdooddoooddfffffffffffdodfddd
+ooooooooooooooooooooooooooooooddfffffffdddoododdffffffffffddddoododdfffffffffddoododdffffffffddffdoddooodddd
+oooooooooooooooooooooooooooooddfffffdfdooddddoddfffffffffdodffddoddfffffffffdoddddoddfffffffdoodffdoododdffdd
+ooooooooooooooooooooooooooooodddffddodfddoddddoddffdffffffdoddddoddffdfffffffdoodddoddfffddffddodddddoddffdfdd
+ooooooooooooooooooooooooooooooooddoodffffdooododdfdodffffffdoododdfddodfffffffddoododdffdoodfffdooododdfddodfdd
+ooooooooooooooooooooooooooooodddooddffffffdddoooddodffffffffddoooddoodffffffffffddooodddoddfffffdddoooddoodffdd
+ooooooooooooooooooooooooooooddffddffffffffffddodoodffffffffffddodooddffffffffffffddodooodfffffffffddodooddffffdd
+ooooooooooooooooooooooooooooddfffffffffffffddoddddfffffffffffddodddfffddffffffffddodddddffffffffffddodddfffdfddd
+ooooooooooooooooooooooooooooddfffffffffffffddoddodffffffffffffddoddffdoodfffffffddodddodffffffffffddoddffddod
+oooooooooooooooooooooooooooooddfffffffdffffddoddodffffffffffdfddoddddoddffddffffddoddodfffffffffdffddodddooooddd
+oooooooooooooooooooooooooooooddffffffdoddfddodoodffffffffffdodddodooodfffdoodffddodoodfffffffffdodfddodoododdfdd
+oooooooooooooooooooooooooooooddfffffffdooddoooddfffffffffffdoddooodddfffffddodddoooddfffffffffffdoddoooddfdfffdd
+oooooooooooooooooooooooooooooddffffffffddoododdfffffffffffffdoododdfffffffffdooododdfffffffffffffdoododdffffffdd
+oooooooooooooooooooooooooooooddffffffffdfdddoddffffffffddffffddoddffffWfffffdddddoddfffffffffffdffddoddfffffffdd
+oooooooooooooooooooooooooooooddfffffffdoddddoddfffffffdoodfffddoddfffffffffdoddfddoddfffffffffdodfddoddfffffffdd
+oooooooooooooooooooooooooooooddffffffffdoodddoddfffddffddodddddoddffdfffffffdoodddoddfdffffffffdodddoddffddfffdd
+oooooooooooooooooooooooooooooddfddffffffddoododdffdoodfffdooododdfddodfffffffddoododddodfffffffdoododdffdoodffdd
+ooooooooooooooooooooooooooooodddooddffffffddooodddoddfffffdddoooddoodffffffffffddoooddodffffffffddooodddoddffdd
+ooooooooooooooooooooooooooooooooddoodffffffddodoooddffffffffddodooddffffffffffffddodoodffffffffffddodooodffffdd
+ooooooooooooooooooooooooooooodddffddodffffddodddooooddfffffdddodddfffdfffffffffddodddddddffffffffddoddddffdffdd
+oooooooooooooooooooooooooooooddfffffdfffffddooooodddoodddddooooddffddodffffffffddodddooooddfffffddddoddfddodfdd
+oooooooooooooooooooooooooooooddfffffddfffdddoddodfffddoooooddddodddoodffffdfffdddooooodddoodddddooooodddooodddd
+ooooooooooooooooooooooooooooooddfffdoodfddooooodffffffddddodddoooooddffffdoddddoooooodfffddooooodddooooodddoodd
+ooooooooooooooooooooooooooooooddffffddodddoooddfffffffffffdoddoooddfffffffdooddooodddffffffddddodddoooddfffdd
+ooooooooooooooooooooodddooooooddffffffdoooooooddfffffffffffdoooooddffffffffddooooooddffffffffffdooooooddfffffdd
+oooooooooooooooooooodddddoooooddfffffffdddooooddfffffffffdfddoooodddddfffffddddooooddffffffffdffddooooddffffdd
+oooooooooooooooooooddfffddooooddffffffdodddoooddffffffffdodddoooddooooddffdoodddoooddfffffffdodfddoooddfffffdd
+oooooooooooooooooooddfffddoooooddffdfffdoodoooodddfffffdfdodooooooddddoodddddoooooooddfdffffddoddooooddfdffdd
+ooooooooooooooooooddffffddoooooddfdodfffddoooooddodfffdoddoooooodddoooddoooooooooooodddodffdoddoooooodddoddd
+ooooooooooooooooooddffMfddooooooddfdodffffddooododfffdodffddooodddodddoddddddddddoooddodffdodffddoooddooddd
+ooooooooooooooooooddffffddooooooodddodffffddooooodfffdodffddoooooodffdodfffffdfddooooodfffdodffddoooooddd
+oooooooooooooooooooddfffddoooooooodddodddddooooddddddodfffddooooddfddddodddddddddoooddddfdodfffddoooddd
+oooooooooooooooooooddfffddoooooooooooodddddooooddddddoddddddoooodddddddodddddoddooooddddddodddddd
+oooooooooooooooooooodddddooooooooooooooooooooooooooooodddddddooodddoooooooooooooooooooooddodddddd
+oooooooooooooooooooooddd
+o
+o
+o
+o
+o
+o
+o
+o
 o
 o
 o

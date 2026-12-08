@@ -235,6 +235,11 @@ earth_red = "#a0704a"
 # the ice of a land that never thaws (its snow lies over it)
 ice = "#eef3f7"
 ice_rest = "#cfe0ea"
+# the mud the salt tides cover and leave twice a day, the dark grey of wet
+# silt with a green film of algae on it: a delta's shores and wet ground, the
+# band the tides cover and the channels' shallow beds (terrain.wesl), and the
+# mangroves' floor wherever they stand
+mud = "#58584a"
 
 [ground_cover.rocks]
 # Each rock of the catalogue of living things (living.toml `[[rock]]`), as
@@ -245,6 +250,8 @@ limestone = "#a49c86"
 quartzite = "#958772"
 # the Pittsburgh coal measures' sandstone: buff, weathering a yellowish brown
 sandstone = "#9a8668"
+# a delta's river-laid silt, grey as the Ganges brings it down
+silt = "#8a8271"
 
 [ground_cover.flowers]
 # Each flower that carpets the ground in its season (living.toml `[[flower]]`).
@@ -718,6 +725,30 @@ hemlock = "#2c4a3a"
 sycamore = "#6c9646"
 sycamore_bark = "#8b7d6b"
 sycamore_white = "#e9e5da"
+# The Sundarbans' mangroves: the sundari, dark green, its leaves silver-grey
+# underneath, on a grey stem
+sundari = "#33583a"
+sundari_under = "#97a593"
+sundari_bark = "#7d7a71"
+# the keora, a pale, light green, on a grey-brown stem
+keora = "#8aac5e"
+keora_bark = "#6f6558"
+# the baen (Avicennia), grey-green, its stem smooth and pale grey
+baen = "#6d8463"
+baen_bark = "#a29d92"
+# the gewa, a fresh green, on a grey stem
+gewa = "#5c8f43"
+gewa_bark = "#8a857a"
+# the golpata, the nipa palm, a bright green, and its head of brown fruit
+golpata = "#5a9a3c"
+golpata_fruit = "#6b4a2e"
+# the hental, the mangrove's date palm: stiff, yellowish green fronds on rough
+# stems
+hental = "#7f9a4a"
+hental_stem = "#6c5c46"
+# the goran, a glossy yellowish green, on its brown stilt roots
+goran = "#6e9c3f"
+goran_bark = "#7d6450"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -757,6 +788,40 @@ white_tail = "#eee9df"
 raccoon = "#8a8378"
 raccoon_mask = "#2a2623"
 raccoon_pale = "#ddd8cc"
+# the chital, the spotted deer: golden red-brown with its white spots the
+# year round, a dark line down its back and a dark muzzle, white under its
+# belly, at its throat and under its tail (its antlers are the moose's
+# colour, above)
+chital = "#b3682e"
+chital_white = "#f1ebdf"
+chital_dark = "#4b3223"
+# the wild boar: dark grey-brown and bristly, its crest, legs and tail
+# darker, its snout grey and the boar's tusks ivory; the piglets red-brown
+# with pale stripes
+boar = "#4f4740"
+boar_dark = "#2b2622"
+boar_snout = "#71655c"
+tusk = "#e8dfca"
+boar_piglet = "#86613f"
+boar_stripes = "#d3bd8e"
+# the rhesus macaque: grey-brown at the shoulders, golden orange at the
+# hips, its bare face and its ears pink
+macaque = "#8d7b63"
+macaque_rump = "#b0834f"
+macaque_face = "#d6958a"
+# the tiger: orange, its stripes near black, white under its belly, low on
+# its chest, at its muzzle and its cheeks and inside its ears
+tiger = "#cc6a28"
+tiger_stripes = "#1f1915"
+tiger_white = "#efe8da"
+# the fishing cat: olive grey, its spots and the lines over its neck dark,
+# its muzzle and its belly pale
+fishing_cat = "#7f7b67"
+fishing_cat_spots = "#2b2723"
+fishing_cat_pale = "#d2c9b4"
+# the water monitor: dark grey, banded pale yellow across its back and tail
+monitor = "#3e3d36"
+monitor_bands = "#c9b56b"
 
 [water]
 river = "#5d9fc4"

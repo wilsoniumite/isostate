@@ -359,19 +359,30 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
-/// The wild animals (fauna.rs): each grown, in summer with antlers, in winter grazing, and in a
-/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn, an
-/// otter's cub, a young capybara, a white-tailed fawn).
+/// The wild animals (fauna.rs): each grown, in summer a male (with antlers or tusks, where its males
+/// are drawn apart), in winter grazing, and in a step; and the young, at the least size the
+/// showcase draws them (a moose calf, a roe fawn, an otter's cub, a young capybara, a white-tailed
+/// fawn, a chital fawn, a striped piglet, a young macaque, a tiger's cub).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
     for form in Form::ALL {
-        let poses = [("summer", Animal { antlers: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
+        let poses = [("summer", Animal { male: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
         for (pose, a) in poses {
             out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
         }
     }
-    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6), ("otter cub", Form::Otter, 0.7), ("young capybara", Form::Capybara, 0.6), ("white-tailed fawn", Form::WhiteTailedDeer, 0.6)] {
+    for (name, form, size) in [
+        ("moose calf", Form::Moose, 0.65),
+        ("roe fawn", Form::RoeDeer, 0.6),
+        ("otter cub", Form::Otter, 0.7),
+        ("young capybara", Form::Capybara, 0.6),
+        ("white-tailed fawn", Form::WhiteTailedDeer, 0.6),
+        ("chital fawn", Form::Chital, 0.7),
+        ("wild boar piglet", Form::WildBoar, 0.55),
+        ("young macaque", Form::Macaque, 0.75),
+        ("tiger cub", Form::Tiger, 0.75),
+    ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }
     out

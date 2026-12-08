@@ -220,6 +220,7 @@ pub struct GroundCover {
     pub earth_red: Colour,
     pub ice: Colour,
     pub ice_rest: Colour,
+    pub mud: Colour,
     pub rocks: std::collections::BTreeMap<String, Colour>,
     pub flowers: std::collections::BTreeMap<String, Colour>,
 }
@@ -246,6 +247,7 @@ impl GroundCover {
             Cover::EarthRed => [self.earth_red; 2],
             Cover::Ice => [self.ice, self.ice_rest],
             Cover::Rock => [self.rock(rock); 2],
+            Cover::Mud => [self.mud; 2],
         }
     }
 

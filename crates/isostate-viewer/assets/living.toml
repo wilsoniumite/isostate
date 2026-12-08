@@ -63,13 +63,30 @@
 # its own trees. A plant or an animal that names none lives wherever its
 # climate suits it (the larch is Siberia's, and North America's tamarack). A
 # place that named none would take every part of the world's, so each does.
+# Brazil's trees (the Atlantic forest, the ipê, the embaúba, the candeia, the
+# cerrado's trees and the canela-de-ema) name theirs, and the Mediterranean's
+# (its pine, the olive and holm oak, the cypress) theirs, so that another
+# part of the world of the same months does not grow them: Singapore's
+# district of the land of biomes grows its own giants, and not the Atlantic
+# forest it grew till the Sundarbans' round.
+#
+# A place may say `tides = true`: it is a delta the sea's tides come up
+# through, low land all of it. They cover its shores and its wet ground with
+# salt water and leave them twice a day, mud between the trees, and the rest
+# at the spring tides and in the floods of the rains, so that the salt is in
+# all its ground. Only the mangroves stand on any of it, and the palms and the
+# shrubs that grow with them above the daily tides (the Sundarbans' months
+# would grow the palm and the acacia too, but its salt keeps them off); and a
+# mangrove grows nowhere the tides do not come (living.rs `Habit::Mangrove`,
+# `Catalogue::living_on`).
 #
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
 # larch, birch, dwarf shrub, scots pine, aspen, grey alder, rowan, juniper;
 # ash, willow, yew, holly, hawthorn, hazel; ipe, cecropia, candeia, cerrado
-# tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore). `size` is
-# the least and the most, 1 being the woods' trees.
+# tree, tree fern, vellozia; maple, tulip tree, hemlock, sycamore; sundari,
+# keora, baen, gewa, golpata, hental, goran). `size` is the least and the
+# most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -123,6 +140,24 @@
 # from the Great Lakes to the Gulf: the tulip tree out of the long winters and
 # the hemlock out of the hot lowlands.
 #
+# The Sundarbans' (Lexi, 7 December 2026: "go for 2 and 7 from list one") are
+# set so that its land comes out as the forest's inventories have it: the
+# sundari, the gewa and the goran over nineteen parts in twenty of the forest
+# (Iftekhar and Saenger, 2008, of Bangladesh's inventories from 1926 to 1997),
+# the sundari the most of the big trees, on the ground the daily tides do not
+# reach, and the gewa the most of all, on every kind of ground; the goran's
+# thickets on the higher ground and in the saline basins; the keora and the
+# baen, the pioneers, on the new mud of the banks, and the golpata in the
+# creeks' edges where the water is fresher; the hental on the highest ground;
+# and the passur and the kankra (drawn as the sundari) along the channels. A
+# delta of the eighteenth century's, before the clearing began about 1781 and
+# fresher than today's, as its north was, between the Bangladesh forest's
+# fresh east, where the sundari is half the trees, and India's salt west and
+# centre, where the baen is the most. Their limits keep each where it grows,
+# from the Bay's deltas to New Guinea's and Australia's: the sundari, the
+# keora and the hental, the Bay's own, out of the cooler coasts, and the baen
+# down to New Zealand's.
+#
 # For now a plant that would be fewer than one in twenty of what grows on a
 # kind of ground is left out of that ground (living.rs `RARE`), and an animal
 # of which fewer than one would live to every ten square kilometres of a
@@ -162,6 +197,7 @@ form = "rainforest giant"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.08, moist = 0.75, wet = 0.04, shore = 0.45 }
 size = [0.6, 0.9]
+realms = ["neotropic"]
 coldest = [12, 99]
 wetness = [1.1, 99]
 dry_months = [0, 4]
@@ -233,6 +269,7 @@ name = "mediterranean pine"
 form = "scots pine"
 cover = 0.25
 size = [0.8, 1.15]
+realms = ["palearctic"]
 coldest = [0, 12]
 growing = [600, 99999]
 wetness = [0.3, 99]
@@ -314,6 +351,7 @@ form = "ipe"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.06, moist = 0.08, wet = 0, shore = 0.05 }
 size = [0.7, 1.0]
+realms = ["neotropic"]
 coldest = [12, 99]
 wetness = [0.6, 99]
 dry_months = [2, 6]
@@ -326,6 +364,7 @@ form = "cecropia"
 cover = 0.05
 sites = { rock = 0, dry = 0.01, moist = 0.1, wet = 0.02, shore = 0.25 }
 size = [0.7, 1.0]
+realms = ["neotropic"]
 coldest = [12, 99]
 wetness = [0.9, 99]
 dry_months = [0, 5]
@@ -338,6 +377,7 @@ form = "candeia"
 cover = 0.06
 sites = { rock = 0.06, dry = 0.28, moist = 0.02, wet = 0, shore = 0.02 }
 size = [0.75, 1.05]
+realms = ["neotropic"]
 coldest = [8, 18]
 warmest = [16, 23]
 wetness = [0.6, 99]
@@ -351,6 +391,7 @@ form = "cerrado tree"
 cover = 0.05
 sites = { rock = 0.03, dry = 0.2, moist = 0, wet = 0, shore = 0 }
 size = [0.75, 1.1]
+realms = ["neotropic"]
 coldest = [12, 99]
 wetness = [0.45, 99]
 dry_months = [3, 7]
@@ -447,6 +488,7 @@ name = "olive and holm oak"
 form = "olive"
 cover = 0.35
 size = [0.8, 1.1]
+realms = ["palearctic"]
 coldest = [3, 18]
 growing = [1500, 99999]
 wetness = [0.3, 1.3]
@@ -457,6 +499,7 @@ name = "cypress"
 form = "cypress"
 cover = 0.08
 size = [0.8, 1.1]
+realms = ["palearctic"]
 coldest = [2, 18]
 wetness = [0.3, 1.3]
 dry_months = [2, 12]
@@ -487,6 +530,7 @@ form = "vellozia"
 cover = 0
 sites = { rock = 0.35, dry = 0.12 }
 size = [0.8, 1.3]
+realms = ["neotropic"]
 coldest = [10, 99]
 warmest = [16, 27]
 wetness = [0.5, 99]
@@ -633,6 +677,108 @@ coldest = [-12, 14]
 growing = [1300, 99999]
 wetness = [0.5, 99]
 
+# The Sundarbans' mangroves, the tallest first. The sundari, the forest's own
+# tree (and its name's, by one reading), on the ground the daily tides do not
+# reach and in the fresh back-swamps; it wants the fresher water, and thins out
+# where the soil is saltier, so the Bay's deltas from Odisha's to Myanmar's
+# are its whole range.
+[[plant]]
+name = "sundari"
+form = "sundari"
+cover = 0.33
+sites = { rock = 0, dry = 0.05, moist = 0.35, wet = 0.12, shore = 0 }
+size = [0.8, 1.1]
+realms = ["indomalaya"]
+coldest = [18, 27]
+warmest = [27, 32]
+wetness = [0.9, 99]
+
+# The keora (Sonneratia apetala), the pioneer of the new mudbanks, a tall pale
+# crown with its branchlets hanging, browsed level underneath by the deer.
+[[plant]]
+name = "keora"
+form = "keora"
+cover = 0
+sites = { moist = 0.031, wet = 0.034, shore = 0.3 }
+size = [0.85, 1.1]
+realms = ["indomalaya"]
+coldest = [17, 27]
+warmest = [27, 32]
+
+# The passur (Xylocarpus), dark-barked, and the kankra (Bruguiera) on its
+# knee roots, along the channels: drawn as the sundari, as broad-crowned and
+# dark, and lower.
+[[plant]]
+name = "passur and kankra"
+form = "sundari"
+cover = 0.075
+sites = { rock = 0, dry = 0, moist = 0.19, wet = 0.118, shore = 0.114 }
+size = [0.65, 0.9]
+realms = ["indomalaya", "australasia", "afrotropic", "oceania"]
+coldest = [15, 28]
+warmest = [24, 32]
+
+# The baen (Avicennia: the officinal, the grey and the white), grey-green and
+# spreading over a carpet of pencil roots, on the mud nearest the sea; the
+# grey mangrove is the widest ranging of them all, from the Red Sea to New
+# Zealand.
+[[plant]]
+name = "baen"
+form = "baen"
+cover = 0
+sites = { moist = 0.059, wet = 0.107, shore = 0.403 }
+size = [0.85, 1.15]
+realms = ["indomalaya", "australasia", "afrotropic", "palearctic"]
+coldest = [10, 28]
+warmest = [22, 35]
+
+# The gewa (Excoecaria), the commonest tree of the forest, on every kind of
+# ground; it sheds its leaves, red and yellow, for a while in the dry season.
+[[plant]]
+name = "gewa"
+form = "gewa"
+cover = 0.532
+sites = { rock = 0, dry = 0.158, moist = 0.625, wet = 0.597, shore = 0.135 }
+size = [0.8, 1.05]
+realms = ["indomalaya", "australasia", "oceania"]
+coldest = [13, 28]
+warmest = [24, 32]
+dry_months = [0, 8]
+
+# The golpata, the nipa palm, in the creeks' and the rivers' muddy edges where
+# the water is fresher: the region's thatch.
+[[plant]]
+name = "golpata"
+form = "golpata"
+cover = 0
+sites = { moist = 0.444, wet = 0.074, shore = 0.469 }
+size = [0.85, 1.15]
+realms = ["indomalaya", "australasia", "oceania"]
+coldest = [18, 99]
+wetness = [1.0, 99]
+
+# The hental, the mangrove's date palm, in clumps and belts on the highest
+# ground and the raised banks, where the tigers lie up.
+[[plant]]
+name = "hental"
+form = "hental"
+cover = 0.31
+sites = { rock = 0, dry = 0.5, moist = 0.2, wet = 0, shore = 0 }
+size = [0.8, 1.2]
+realms = ["indomalaya"]
+coldest = [18, 28]
+
+# The goran (Ceriops), the low thickets of the higher ground and of the saltier
+# basins, and the forest's firewood.
+[[plant]]
+name = "goran"
+form = "goran"
+cover = 0.75
+sites = { rock = 0, dry = 0.625, moist = 0.625, wet = 0.8, shore = 0 }
+size = [0.85, 1.2]
+realms = ["indomalaya", "australasia"]
+coldest = [18, 28]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -667,6 +813,15 @@ wetness = [0.5, 99]
 # town is said to have, within a fraction. By the globe's rule both are the
 # temperate forest (Cfb and Cwb: no month below nought); what grows on them
 # is told apart by their months, Ouro Preto's dry winter and frostless year.
+# The Sundarbans, the mangrove forest of the Ganges' delta, where the tides
+# come up its channels twice a day, is the fifth (Lexi, 7 December 2026: "go
+# for 2 and 7 from list one"). Its months are IMD's normals for 1991-2020 at
+# Sagar Island (observatory 42903, 3 m, 21.65 N, at the Hooghly's mouth on
+# the forest's south-west), the mean of each month's mean highest and lowest.
+# By the globe's rule it is the savanna (Aw: the coldest month 20 °C, and the
+# winter dry), and what grows on it is the tides' and not the rains': a closed
+# forest of mangroves.
+#
 # Pittsburgh, where the Allegheny and the Monongahela meet to make the Ohio,
 # is the Allegheny plateau's broadleaf woods on the coal measures' sandstone
 # and shale, its hills some 150 to 200 m above its rivers. Its months are
@@ -808,6 +963,19 @@ rain = [75, 67, 80, 84, 97, 105, 108, 89, 84, 72, 73, 72]
 rock = "sandstone"
 realm = "nearctic"
 
+[[place]]
+name = "Sundarbans"
+biome = "savanna"
+# the middle of the forest; its months are Sagar Island's, kept 3 m up at the
+# Hooghly's mouth, and its floor stands one to two metres over the sea
+latitude = 21.9
+height = 3
+temperature = [20.3, 23.7, 27.1, 28.6, 29.6, 29.4, 28.8, 28.5, 28.6, 27.8, 25.3, 22.0]
+rain = [14, 18, 25, 37, 156, 260, 353, 322, 292, 226, 41, 6]
+rock = "silt"
+realm = "indomalaya"
+tides = true
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -816,8 +984,9 @@ realm = "nearctic"
 # weathers to a thin soil the grass holds (Coalbrookdale's edges: the ash and
 # the yew over a grey-green turf); granite and quartzite stay bare (the High
 # Coast's crests, the campo rupestre's ridges); Pittsburgh's sandstone and
-# shale take as much as any other. "stone" is any other. Their
-# colours are the look file's ([ground_cover.rocks]).
+# shale take as much as any other; a delta's silt, laid by its rivers and no
+# rock at all, is soil through. "stone" is any other. Their colours are the
+# look file's ([ground_cover.rocks]).
 
 [[rock]]
 name = "stone"
@@ -838,6 +1007,10 @@ turf = 0.1
 [[rock]]
 name = "sandstone"
 turf = 0.3
+
+[[rock]]
+name = "silt"
+turf = 1.0
 
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an
@@ -881,13 +1054,19 @@ realms = ["palearctic"]
 #   young_share   of a group in summer, the share after its first that are
 #                 young: 1 (left out), a mother and her young; less, a herd
 #                 with its young among it
-#   realms        the parts of the world it lives in (the places' `realm`,
+#   males         of a group's grown ones after its first, the share that are
+#                 males, where they keep with the herd (the chital's stags);
+#                 left out, they keep apart, and one alone is a male half the
+#                 time (a buck with his antlers, a boar with his tusks)
+#   realms       the parts of the world it lives in (the places' `realm`,
 #                 above); left out, it lives wherever its climate suits it
 #   drawn         how many that live one drawn stands for (10 if it is left
 #                 out, below)
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
-# deer, fox, otter, capybara, white-tailed deer, raccoon). One drawn animal stands for ten that live there
+# deer, fox, otter, capybara, white-tailed deer, raccoon, chital, wild boar,
+# rhesus macaque, tiger, fishing cat, water monitor). One drawn animal stands
+# for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
 # so few that one in ten would leave most of a place without one is drawn
@@ -1060,3 +1239,128 @@ winter_group = [1, 1]
 realms = ["nearctic"]
 coldest = [-18, 28]
 warmest = [15, 32]
+
+# Lexi, 7 December 2026: "go for 2 and 7 from list one". The Sundarbans'.
+#
+# The chital, the spotted deer, spotted white the year round, grazes the
+# meadows, the levees and the keora's banks, and the mud by the creeks at low
+# tide, in herds of ten to thirty with two or three stags among them, and
+# browses the keora's crowns level at the height it can reach. Bangladesh's
+# census of 2023 found some 140,000 in its half, about 34 to the square
+# kilometre of its land, and India's counts from boats along the channels
+# four or five: about twenty where it is most at home, between the two.
+[[animal]]
+name = "chital"
+form = "chital"
+density = 20.0
+summer = { dry = 1.0, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
+winter = { dry = 1.0, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
+# a herd, its stags and hinds and their fawns among them: two or three stags to
+# a herd of twenty
+group = [8, 24]
+winter_group = [8, 24]
+young = 0.7
+young_share = 0.2
+males = 0.15
+realms = ["indomalaya"]
+coldest = [10, 28]
+warmest = [24, 35]
+
+# The wild boar, the Indian race, roots in the mud of the forest's floor
+# everywhere, most where the tides come seldom, in sounders of a few sows and
+# their striped piglets. About eight to the square kilometre (Bangladesh's
+# census, eleven; at Katka, eight). The Eurasian boar is the same animal, but
+# it was hunted out of Britain by the seventeenth century and out of Sweden by
+# the eighteenth, and is only coming back to either since, so for now this one
+# is the Bay's alone.
+[[animal]]
+name = "wild boar"
+form = "wild boar"
+density = 8.0
+summer = { dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.5 }
+winter = { dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.5 }
+# a sow or two and their piglets, or a boar alone
+group = [1, 10]
+winter_group = [1, 10]
+young = 0.55
+young_share = 0.5
+realms = ["indomalaya"]
+coldest = [-20, 28]
+warmest = [12, 35]
+
+# The rhesus macaque keeps to the trees of the banks and the keora, in troops
+# of some twenty (23 on average over 41 troops of the south-west), a third of
+# them young, and drops the keora's leaves and fruit to the deer under it.
+# About twenty to the square kilometre where it is most at home (Bangladesh's
+# census, 37; at Katka, 16). It needs a warm summer: from Afghanistan and
+# northern China to the Bay.
+[[animal]]
+name = "rhesus macaque"
+form = "rhesus macaque"
+density = 20.0
+summer = { dry = 0.5, fresh = 0.7, moist = 1.0, wet = 0.5, shore = 1.0 }
+winter = { dry = 0.5, fresh = 0.7, moist = 1.0, wet = 0.5, shore = 1.0 }
+# a troop, and its young among it
+group = [12, 28]
+winter_group = [12, 28]
+young = 0.75
+young_share = 0.35
+realms = ["indomalaya", "palearctic"]
+coldest = [-5, 28]
+warmest = [20, 35]
+
+# The tiger of the Sundarbans swims the channels between the islands and lies
+# up in the hental and the goran, a small tiger (three tigresses weighed 77 kg
+# on average). About three to every hundred square kilometres (Bangladesh's
+# count of 2024, 2.6; India's of 2022, 4.3), one to every thirty: under the
+# line of one to every ten (living.rs `SCARCE`), so it is left out of the
+# land, as the otter is of the High Coast's, though it is drawn (and each
+# would be). Alone, or a tigress and her cubs. From the Amur to Sumatra, where
+# the summer is warm.
+[[animal]]
+name = "tiger"
+form = "tiger"
+density = 0.045
+summer = { dry = 1.0, fresh = 1.0, moist = 1.0, wet = 0.8, shore = 0.8 }
+winter = { dry = 1.0, fresh = 1.0, moist = 1.0, wet = 0.8, shore = 0.8 }
+# alone, or a tigress and her cubs
+group = [1, 3]
+winter_group = [1, 3]
+young = 0.75
+drawn = 1
+realms = ["indomalaya", "palearctic"]
+coldest = [-25, 28]
+warmest = [19, 34]
+
+# The fishing cat hunts the creeks' banks and the mud, twice a house cat's
+# size: 44 to every hundred square kilometres on Lothian Island, some 0.15 to
+# the square kilometre over West Bengal's forest by its count of 2022. So few
+# that each is drawn; alone, its kittens kept to the den.
+[[animal]]
+name = "fishing cat"
+form = "fishing cat"
+density = 0.4
+summer = { fresh = 0.2, moist = 0.4, wet = 1.0, shore = 1.0 }
+winter = { fresh = 0.2, moist = 0.4, wet = 1.0, shore = 1.0 }
+# alone: its kittens keep to the den
+group = [1, 1]
+winter_group = [1, 1]
+drawn = 1
+realms = ["indomalaya"]
+coldest = [12, 28]
+warmest = [26, 35]
+
+# The water monitor, two metres of it with its tail, along the banks and in
+# the mud of the creeks: about six to the square kilometre by Bangladesh's
+# census, scarcer on India's side. Alone.
+[[animal]]
+name = "water monitor"
+form = "water monitor"
+density = 8.0
+summer = { fresh = 0.2, moist = 0.5, wet = 0.8, shore = 1.0 }
+winter = { fresh = 0.2, moist = 0.5, wet = 0.8, shore = 1.0 }
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["indomalaya"]
+coldest = [15, 29]
+warmest = [26, 31]

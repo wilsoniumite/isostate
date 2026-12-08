@@ -108,10 +108,13 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     // its flower, if one lives there and the look has its colour
     let flower = cat.flower_of(place).and_then(|(f, _)| cover.flowers.get(&f.name).map(|c| (f, *c)));
     if let Some((f, colour)) = flower {
-        l[0] = [0.0, f.blooms[0], f.blooms[1], 1.0];
+        l[0] = [0.0, f.blooms[0], f.blooms[1], 0.0];
         let s = colour.srgb();
         l[LAYERS - 1] = [s[0], s[1], s[2], 0.0];
     }
+    // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
+    // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand
+    l[0][3] = if place.tides { 1.0 } else { 0.0 };
     let water = place.water_year();
     for m in 0..12 {
         l[1 + m / 4][m % 4] = place.temperature[m];

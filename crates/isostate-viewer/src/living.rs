@@ -160,6 +160,9 @@ pub enum Cover {
     Ice,
     /// the bare rock, in its own colour (the place's `rock`)
     Rock,
+    /// the grey mud the tides cover and leave twice a day: the open ground of a tidal place's
+    /// shore and wet ground (`Place::tides`), and the mangroves' floor (`Habit::Mangrove`)
+    Mud,
 }
 
 impl Cover {
@@ -180,6 +183,7 @@ impl Cover {
         Cover::EarthRed,
         Cover::Ice,
         Cover::Rock,
+        Cover::Mud,
     ];
 
     pub fn index(self) -> usize {
@@ -188,7 +192,7 @@ impl Cover {
 }
 
 /// How many covers there are (`Cover`).
-pub const COVERS: usize = 16;
+pub const COVERS: usize = 17;
 
 /// How a kind of ground at a place is covered (`Catalogue::covering`): each cover's share of it
 /// as it grows and as it rests, in `Cover`'s order, each summing to 1 (the two differ: the grass
@@ -220,6 +224,12 @@ pub enum Habit {
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
     /// olive's open crown, the desert's shrubs and cacti, the canela-de-ema on its rock
     Open,
+    /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
+    /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
+    /// (`Place::tides`), and there nothing else does, the salt being in all the ground (the
+    /// mangroves themselves, and the palms and the shrubs that grow with them above the daily
+    /// tides: the hental, the goran)
+    Mangrove,
 }
 
 /// The habit of a plant drawn as a form (every form of flora.rs says, so a new one must).
@@ -230,6 +240,7 @@ pub fn habit(form: Form) -> Habit {
         Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern => Habit::Evergreen,
         Form::DwarfShrub => Habit::Heath,
         Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia => Habit::Open,
+        Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
 
@@ -377,6 +388,10 @@ pub struct Animal {
     /// of a group in summer, the share after its first that are young: 1, a mother and her young
     /// (a doe and her fawns), or less, a herd with its young among it (the capybara's)
     pub young_share: f32,
+    /// of a group's grown ones after its first, the share that are males, where the males keep
+    /// with the herd (the chital's stags among its hinds); nought where they keep apart, a lone one
+    /// being a male half the time (`fauna::Form::males_apart`: a buck, a boar)
+    pub males: f32,
     /// how many that live one drawn stands for: `DRAWN`, but where so few live that one in ten
     /// would leave most of a place without any (the otter's, one to some kilometres of water;
     /// though so few are left out of a place where fewer than one would live to every ten square
@@ -448,6 +463,12 @@ pub struct Place {
     pub rock: String,
     /// its part of the world, for its animals and flowers, if the catalogue says
     pub realm: Option<Realm>,
+    /// whether the sea's tides come up its waters (false where the catalogue does not say): a
+    /// delta's, low land all of it, whose shores and wet ground the salt tide covers and leaves
+    /// twice a day, and the rest at the spring tides and in the floods of the rains, so that the
+    /// salt is in all its ground; only the mangroves stand on it (`Habit::Mangrove`), and the open
+    /// ground the daily tides leave is mud (`Cover::Mud`)
+    pub tides: bool,
 }
 
 /// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
@@ -457,9 +478,9 @@ pub struct Place {
 pub const WINTER_BELOW: f32 = 2.0;
 
 impl Place {
-    /// Its climate, worked out from its months, and its realm with it.
+    /// Its climate, worked out from its months, and its realm and tides with it.
     pub fn climate(&self) -> Climate {
-        Climate { realm: self.realm, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
+        Climate { realm: self.realm, tides: self.tides, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
     }
 
     /// How high its months were kept above the showcase's sea where the place is shown as itself
@@ -492,18 +513,30 @@ impl Place {
     /// is cold (the coldest month under `Leafing::MILD`) they go by its warmth, and a mild
     /// winter's trees shed all the same: each mark is set no lower than the coldest month lets
     /// the year pass it (Coalbrookdale's coldest month is 4.3 °C; its oaks are bare by early
-    /// December). Where it is not they go by the dry season (`Place::dry_year`). None where the
-    /// year is never warm enough to leaf in, or never cold or dry enough to shed in.
+    /// December). Where it is not they go by the dry season (`Place::dry_year`), but where the
+    /// tides come (`Place::tides`): they water the ground through the dry season, and by its rule,
+    /// which goes by the rain alone, the Sundarbans' gewa would be bare from the middle of December
+    /// to June, where it is leafless for a few weeks about March, before it flowers. None where the
+    /// year is never warm enough to leaf in, or never cold or dry enough to shed in, or the tides
+    /// keep its dry season from it (`Place::ever_in_leaf`).
     pub fn leafing(&self) -> Option<Leafing> {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         if coldest >= Leafing::MILD {
-            return self.dry_year();
+            return if self.tides { None } else { self.dry_year() };
         }
         let bare = Leafing::BARE.max(coldest + 1.0);
         let gold = Leafing::GOLD.max(bare + 1.5);
         let turn = Leafing::TURN.max(gold + 1.0);
         let out = Leafing::OUT.max(bare + 1.0);
         year_of(|phase| self.temperature_at(phase), [out, turn, gold, bare])
+    }
+
+    /// Whether its broadleaves keep their leaves the year round: no month cools them to shed
+    /// (`Leafing::MILD`), and they have no year of their leaves (`leafing`), the dry season being
+    /// none or the tides watering the ground through it. A place too cold to leaf in has none
+    /// either, and is not so.
+    pub fn ever_in_leaf(&self) -> bool {
+        self.leafing().is_none() && self.temperature.iter().all(|&t| t >= Leafing::MILD)
     }
 
     /// The broadleaves' year by the dry season, where the winter is too mild to shed in (Ouro
@@ -709,6 +742,8 @@ struct AnimalRow {
     young: Option<f32>,
     #[serde(default = "one")]
     young_share: f32,
+    #[serde(default)]
+    males: f32,
     #[serde(default = "drawn")]
     drawn: f32,
     #[serde(default)]
@@ -760,6 +795,8 @@ struct PlaceRow {
     base: f32,
     rock: Option<String>,
     realm: Option<String>,
+    #[serde(default)]
+    tides: bool,
 }
 
 /// The rock a place stands on where the catalogue does not say.
@@ -806,7 +843,7 @@ impl Catalogue {
                 Some(r) => Some(realm_named(r, &format!("the place \"{}\"", p.name))?),
                 None => None,
             };
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, tides: p.tides });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -848,6 +885,9 @@ impl Catalogue {
             if !(0.0..=1.0).contains(&a.young_share) {
                 return Err(format!("the animal \"{}\" has {} of its group young: it is a share, 0 to 1", a.name, a.young_share));
             }
+            if !(0.0..=1.0).contains(&a.males) {
+                return Err(format!("the animal \"{}\" has {} of its herd males: it is a share, 0 to 1", a.name, a.males));
+            }
             if a.drawn.is_nan() || a.drawn < 1.0 {
                 return Err(format!("the animal \"{}\" is drawn one for {}: one stands for one or more", a.name, a.drawn));
             }
@@ -862,6 +902,7 @@ impl Catalogue {
                 winter_group: a.winter_group,
                 young: a.young,
                 young_share: a.young_share,
+                males: a.males,
                 drawn: a.drawn,
                 realms,
                 coldest: a.coldest,
@@ -895,8 +936,12 @@ impl Catalogue {
     }
 
     /// The same on a kind of ground: how well the climate suits each plant, times its cover there.
+    /// Where the tides come (`Climate::tides`) all the ground is theirs, the shore and the wet
+    /// ground covered by the salt water and left twice a day and the rest at the spring tides, and
+    /// only the mangroves stand on any of it: the Sundarbans' months would grow the palm and the
+    /// acacia as well, on its ground above the daily tides, but its salt keeps them off.
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        self.plants.iter().map(|p| p.suits(c) * p.cover[site.index()]).collect()
+        self.plants.iter().map(|p| if c.tides && habit(p.form) != Habit::Mangrove { 0.0 } else { p.suits(c) * p.cover[site.index()] }).collect()
     }
 
     /// The chances on each kind of ground in turn, in `Site`'s order.
@@ -1013,7 +1058,9 @@ impl Catalogue {
     /// - on the rock, its bare face, but for the turf its rock holds where grass grows; on wet
     ///   ground the mire, or the fen as the summer lengthens (1,000 to 2,200 degree-days); on the
     ///   shore the open ground's grass, and its banks cut to bare earth where a month's rain
-    ///   comes to 150 to 300 mm; moist ground with `DAMP` of it the darker growth of the hollows;
+    ///   comes to 150 to 300 mm; where the tides come (`Place::tides`), the shore and the wet
+    ///   ground mud, under the mangroves and between them, as the mangroves' floor is wherever
+    ///   they stand; moist ground with `DAMP` of it the darker growth of the hollows;
     /// - and ice over all where no month thaws (the warmest from 2 to -2 °C).
     pub fn covering(&self, place: &Place) -> [Covering; 6] {
         let c = place.climate();
@@ -1052,13 +1099,14 @@ impl Catalogue {
                 rest[cover.index()] += r;
             };
             // the plants' floors
-            let (mut deciduous, mut conifer, mut evergreen, mut heath) = (0.0, 0.0, 0.0, 0.0);
+            let (mut deciduous, mut conifer, mut evergreen, mut heath, mut mangrove) = (0.0, 0.0, 0.0, 0.0, 0.0);
             for (p, s) in self.plants.iter().zip(self.shares_on(&c, site)) {
                 match habit(p.form) {
                     Habit::Deciduous => deciduous += s,
                     Habit::Conifer => conifer += s,
                     Habit::Evergreen => evergreen += s,
                     Habit::Heath => heath += s,
+                    Habit::Mangrove => mangrove += s,
                     Habit::Open => {}
                 }
             }
@@ -1070,10 +1118,17 @@ impl Catalogue {
             add(Cover::Heath, conifer * heathy + heath, conifer * heathy + heath);
             add(Cover::Forest, evergreen, evergreen * (1.0 - shed));
             add(Cover::Woodland, 0.0, evergreen * shed);
+            // (the mangroves stand in the tide's mud, all of their floor whatever the ground)
+            add(Cover::Mud, mangrove, mangrove);
             // the open ground
-            let open = (1.0 - deciduous - conifer - evergreen - heath).max(0.0);
+            let open = (1.0 - deciduous - conifer - evergreen - heath - mangrove).max(0.0);
             let mut grass = open;
             match site {
+                // the tides' shore and wet ground, mud they cover and leave twice a day
+                Site::Shore | Site::Wet if c.tides => {
+                    add(Cover::Mud, open, open);
+                    grass = 0.0;
+                }
                 Site::Rock => {
                     add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
                     grass = open * turf;
@@ -1176,14 +1231,16 @@ pub const DAMP: f32 = 0.35;
 
 /// How soft each limit's edge is: a plant is at home inside its limits and thins out over
 /// this much beyond each.
-pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None };
+pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, tides: false };
 
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
     /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`).
     pub fn suits(&self, c: &Climate) -> f32 {
         let grows = self.realms.is_empty() || c.realm.is_none_or(|r| self.realms.contains(&r));
-        if grows { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
+        // (a mangrove stands in the salt tide's mud, and grows nowhere the tides do not come)
+        let tidal = c.tides || habit(self.form) != Habit::Mangrove;
+        if grows && tidal { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
 }
 
@@ -1218,6 +1275,10 @@ pub struct Climate {
     /// that names its realms grows in no other (`Plant::suits`); none, as of bare months
     /// (`Climate::of`), and every plant grows where its climate suits it
     pub realm: Option<Realm>,
+    /// whether the sea's tides come up its waters, where it is a place's that says
+    /// (`Place::tides`): the mangroves grow only where they do, and alone on every kind of ground
+    /// there (`Catalogue::living_on`)
+    pub tides: bool,
 }
 
 const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
@@ -1234,7 +1295,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, tides: false }
     }
 }
 
@@ -1598,6 +1659,75 @@ mod tests {
         assert!(l.bare > day(11, 10.0) && l.bare < day(12, 5.0), "{said}");
     }
 
+    /// The Sundarbans' land comes out as the delta's forest is (Lexi, 7 December 2026: "go for 2
+    /// and 7 from list one"): the mangroves alone on every kind of ground, the salt of its tides
+    /// keeping off the palm and the acacia that its months would grow; the gewa and the sundari
+    /// the most, the goran under them and the most of the basins, the keora, the baen and the
+    /// golpata on the shore's new mud, the hental on the higher ground. A mangrove grows nowhere the
+    /// tides do not come, whatever its months; and where they come, the dry season does not bare
+    /// the trees, the tides watering the ground through it.
+    #[test]
+    fn at_the_sundarbans_the_mangroves_alone_the_gewa_and_the_sundari_the_most() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Sundarbans").expect("the Sundarbans is in the catalogue");
+        // Aw: no month cold, the monsoon's rain from June to October and its winter dry
+        assert_eq!(biome_of(&place.temperature, &place.rain, true), Biome::Savanna);
+        let c = place.climate();
+        assert!(c.tides && c.coldest > 18.0 && c.warmest > 28.0 && c.dry_months >= 4.0 && c.rain > 1500.0, "{c:?}");
+        assert_eq!((place.realm, place.rock.as_str(), place.has_winter()), (Some(Realm::Indomalaya), "silt", false));
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Sundarbans");
+        let mangroves = ["sundari", "keora", "passur and kankra", "baen", "gewa", "golpata", "hental", "goran"];
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || mangroves.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        // its months without its tides would grow the palm and, thinly, the acacia (its rain is a
+        // little over the acacia's), and no mangrove; and with them, each of its own
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let no_tides = Climate { tides: false, ..c };
+        assert!(plant("palm").suits(&no_tides) > 0.5 && plant("acacia").suits(&no_tides) > 0.1);
+        for name in mangroves {
+            assert_eq!(plant(name).suits(&no_tides), 0.0, "{name}");
+            assert!(plant(name).suits(&c) > 0.5, "{name}");
+        }
+        // nor at Singapore, the land of biomes' rainforest, whose months suit the mangroves too
+        let [_, _, sg_fresh, _, sg_wet, sg_shore] = on_each("Singapore");
+        for s in [&sg_fresh, &sg_wet, &sg_shore] {
+            for name in mangroves {
+                assert_eq!(share(s, name), 0.0, "{name}: {s:?}");
+            }
+        }
+        // no rock on a delta's silt to speak of, and its dry ground the hental's and the goran's
+        assert!(sum(&rock) < 0.05 && share(&dry, "hental") + share(&dry, "goran") > 0.5, "{rock:?} {dry:?}");
+        // the gewa and the sundari the most of the higher and the moist ground
+        for s in [&fresh, &moist] {
+            let most = share(s, "gewa").max(share(s, "sundari"));
+            assert!(s.iter().all(|x| x.1 <= most) && share(s, "gewa") > 0.15 && share(s, "sundari") > 0.1, "{s:?}");
+        }
+        // the basins the gewa's the most, and then the goran's thickets
+        assert!(wet.iter().all(|x| x.1 <= share(&wet, "gewa")) && wet.iter().filter(|x| x.1 > share(&wet, "goran")).count() == 1 && share(&wet, "goran") > 0.15, "{wet:?}");
+        // the shore's new mud the keora's, the baen's and the golpata's
+        assert!(share(&shore, "keora") + share(&shore, "baen") + share(&shore, "golpata") > 0.5, "{shore:?}");
+        // the hental on the higher ground: none on the shore or in the basins, and on the moist
+        // ground too few to be kept there (`RARE`)
+        assert!(share(&wet, "hental") == 0.0 && share(&shore, "hental") == 0.0 && share(&fresh, "hental") > 0.05 && share(&dry, "hental") > 0.3);
+        let hental = cat.plants.iter().position(|p| p.name == "hental").unwrap();
+        assert!(!cat.common_plants(&c, Site::Moist)[hental] && cat.common_plants(&c, Site::Fresh)[hental]);
+        // by the dry season's rule, which goes by the rain alone, its gewa would turn early in
+        // November and be bare from the middle of December to June; but the tides water its
+        // ground through the dry season, and its broadleaves are in leaf the year round, as
+        // Singapore's are, where a place too cold to leaf in has none
+        let by_rain = place.dry_year().expect("its dry season would bare it");
+        let said = format!("{by_rain:?}: days {:.0} {:.0}", by_rain.bare.fract() * 365.0, by_rain.out * 365.0);
+        assert!(by_rain.bare.fract() > day(12, 1.0) && by_rain.out > day(5, 20.0) && by_rain.out < day(6, 30.0), "{said}");
+        assert!(place.leafing().is_none() && place.ever_in_leaf());
+        assert!(cat.place("Singapore").unwrap().ever_in_leaf());
+        for name in ["Ouro Preto", "Pittsburgh", "Summit Camp"] {
+            assert!(!cat.place(name).unwrap().ever_in_leaf(), "{name}");
+        }
+    }
+
     /// A plant of named realms grows only in places of them: London's climate would suit the
     /// tulip tree and the hickory, and Pittsburgh's the English oak and the hazel, but each grows
     /// its own. So every place names its realm (one that did not would take the trees of every
@@ -1705,8 +1835,9 @@ mod tests {
         let animal = "[[animal]]\nname = \"x\"\nform = \"otter\"\ndensity = 1\nsummer = {}\nwinter = {}\ngroup = [1, 1]\nwinter_group = [1, 1]\n";
         assert!(Catalogue::read(&format!("{animal}drawn = 0.5\n")).unwrap_err().contains("one for 0.5"));
         assert!(Catalogue::read(&format!("{animal}young_share = 1.5\n")).unwrap_err().contains("share"));
+        assert!(Catalogue::read(&format!("{animal}males = 2\n")).unwrap_err().contains("of its herd males"));
         let one = Catalogue::read(animal).unwrap();
-        assert_eq!((one.animals[0].drawn, one.animals[0].young_share), (DRAWN, 1.0));
+        assert_eq!((one.animals[0].drawn, one.animals[0].young_share, one.animals[0].males), (DRAWN, 1.0, 0.0));
         // a place of no realm takes any; a wrong realm or rock is said, and a place that names
         // no rock stands on "stone"
         let anywhere = Place { realm: None, ..op.clone() };

@@ -270,7 +270,8 @@ mod tests {
     /// A district leaves out a plant that would be fewer than one in twenty of its plants
     /// (`living::RARE`; Lexi, 7 December 2026: "a few of the trees in some biomes"): London's grows
     /// its oak, ash, birch and hazel and none of the seven kinds that would each be about a
-    /// hundredth, Singapore's its giants alone (the palm, the embaúba and the tree fern left out),
+    /// hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
+    /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
     /// Rome's its pines, olives and cypresses, Yakutsk's its larch and birch, Astrakhan's its
     /// saltbush; and each as thickly as with all of them.
     #[test]
@@ -280,7 +281,7 @@ mod tests {
         let pal = Palette::standard();
         let slots = (b.side as usize * SLOTS).pow(2) as f32;
         for (d, kinds) in [
-            (0, &["rainforest giant", "atlantic forest"][..]),
+            (0, &["rainforest giant"][..]),
             (4, &["saltbush and creosote"][..]),
             (5, &["mediterranean pine", "olive and holm oak", "cypress"][..]),
             (6, &["oak and beech", "ash", "birch", "hazel"][..]),

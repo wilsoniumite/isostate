@@ -74,6 +74,7 @@ pub const LEGEND: &[(char, &str)] = &[
     ('x', "lowland, farmed and grazed"),
     ('w', "lowland wood"),
     ('b', "a low, flat shore: beach and dunes"),
+    ('d', "a delta's land, low and level, a metre or two over the tides that come up its channels"),
     ('c', "high ground at the sea's edge: a cliff"),
     ('h', "hills"),
     ('m', "mountains"),
@@ -226,6 +227,9 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         .map(|k| match m.at[k] {
             'x' | 'w' => LEVEL + 1.5 * rough(k),
             'b' => 1.2,
+            // (a delta's floor: the Sundarbans' stands 0.9 to 2.1 m over the sea, and its basins,
+            // the marsh in the middle of each island, lower)
+            'd' => 1.0 + rough(k),
             // (set again once the rivers are laid: a little over the tide, or the river nearest)
             'f' => 0.3,
             'c' => 28.0 + 10.0 * rough(k),

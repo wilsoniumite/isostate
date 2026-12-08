@@ -219,7 +219,8 @@ struct LandPaint {
 // FIELD_LAYERS layers, each the map's size, laid FIELD_ACROSS to a row
 // (conditions.rs `image`):
 //   0      how far the ground is its own (nought where the cell has no
-//          conditions), and the temperatures its flower blooms between, °C
+//          conditions), the temperatures its flower blooms between, °C, and
+//          whether the tides come (1) or not (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
@@ -2006,9 +2007,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let landk = max(max(clamp((hd - 0.022) / hdf + 0.5, 0.0, 1.0), smoothstep(0.35, 0.75, in.uv.x)), banks) * (1.0 - sea_side);
     let wetk = mix(clamp((-0.004 - h) / hf + 0.5, 0.0, 1.0), sea_side, ground.sea_shore);
     let depth_w = clamp(-hd, 0.0, 1.0);
+    // where the tides come (the field's first layer, its fourth number: conditions.rs `layers`),
+    // the ground they cover and leave twice a day is the shore's own, the Sundarbans' grey mud, and
+    // not the look's sand: the band under the tide, and the channels' shallow beds under the water
+    // (the shore's colour at rest, layer 16 + 5)
+    var tide = 0.0;
+    var tide_mud = vec3<f32>(0.0);
+    let tc = field_cell(p);
+    if (tc.x >= 0) {
+        tide = field_layer(tc, 0).w;
+        if (tide > 0.0) {
+            tide_mud = field_layer(tc, 21).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
+        }
+    }
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
-        mix(paint.seabed_sand.rgb, paint.seabed_shelf.rgb, depth_w / 0.12),
+        mix(mix(paint.seabed_sand.rgb, 0.8 * tide_mud, tide), paint.seabed_shelf.rgb, depth_w / 0.12),
         depth_w < 0.12,
     );
     let nrm = normalize(in.world_normal);
@@ -2027,6 +2041,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let dry_sand = max(smoothstep(0.0, 0.012, hd), smoothstep(0.004, 0.02, s) * ground.sea_shore);
         var top = mix(paint.beach_wet.rgb, paint.beach.rgb, dry_sand);
         top = mix(top, paint.shingle.rgb, smoothstep(0.5, 1.2, slope) * (1.0 - ground.soft_shore));
+        // (the tides' mud, darker where the water has just left it)
+        top = mix(top, tide_mud * mix(0.8, 1.0, dry_sand), tide);
         // a marsh's shore is mud, not sand (and where there is no marsh, which is most of the
         // island, its noise is not worked out: Lexi 111)
         if (in.uv.y > 0.3) {
