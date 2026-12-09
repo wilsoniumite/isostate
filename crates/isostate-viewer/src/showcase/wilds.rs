@@ -940,7 +940,7 @@ mod tests {
         for name in ["juniper", "grey alder", "bog shrubs"] {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
-        for name in ["aspen", "rowan", "oak and beech", "larch", "olive and holm oak", "palm"] {
+        for name in ["aspen", "rowan", "oak", "beech", "larch", "olive and holm oak", "palm"] {
             assert_eq!(n(name), 0, "{name}: {said:?}");
         }
         // as thickly grown as all of its plants would have it, the share of those left out given
@@ -984,9 +984,9 @@ mod tests {
         for kind in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore] {
             assert!(sites[kind.index()] > 0, "no {} ground: {}", kind.name(), kinds_of_ground(&sites));
         }
-        let most = n(&counts, "oak and beech").max(n(&counts, "ash"));
+        let most = n(&counts, "oak").max(n(&counts, "ash"));
         assert!(counts.iter().all(|&c| c <= most), "{s:?}");
-        for name in ["oak and beech", "ash", "birch", "hazel", "yew", "juniper", "hawthorn", "alder", "willow"] {
+        for name in ["oak", "beech", "ash", "birch", "hazel", "yew", "juniper", "hawthorn", "alder", "willow"] {
             assert!(n(&counts, name) > 0, "no {name}: {s:?}");
         }
         for name in ["holly", "aspen", "rowan", "spruce", "pine", "grey alder", "atlantic forest", "candeia", "olive and holm oak"] {
@@ -1006,7 +1006,7 @@ mod tests {
         }
         // (the palm of the Old World's warm lands, and the Amazon's trees, whose lowland heat Ouro
         // Preto's highland never has)
-        for name in ["oak and beech", "ash", "spruce", "pine", "birch", "rainforest giant", "palm", "matamatá and abiurana", "patauá and bacaba", "açaí", "buriti"] {
+        for name in ["oak", "beech", "pequi and pau-terra", "ash", "spruce", "pine", "birch", "rainforest giant", "palm", "matamatá and abiurana", "patauá and bacaba", "açaí", "buriti"] {
             assert_eq!(n(&counts, name), 0, "{name}: {s:?}");
         }
         let ours = [k("capybara"), k("collared peccary")];
