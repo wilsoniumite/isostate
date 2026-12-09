@@ -87,6 +87,15 @@
 //! high sands, low and grey-white. The Phoenician juniper of the dune crests is the juniper, the
 //! tamarisk of the banks Cairo's, and the wild olive the olive. Every one of them is evergreen.
 //!
+//! And Hustai's (the same request, its Mongolia), the forest-steppe of the Khentii's foothills
+//! by the Tuul: the Siberian elm of the valleys and the rocky slopes, alone or a few together on
+//! the open steppe, a short, crooked dark stem forking low under a broad, uneven crown of small
+//! dark leaves; and the caragana of the stony slopes and the steppe, the pea shrub, a low, open
+//! clump of stiff, spiny stems under small tufts of pale grey-green leaves, yellow all over with
+//! its flowers at the start of the summer (the spiraea drawn with it). Both shed their leaves for
+//! the long winter. The birch woods of the slopes that face from the sun are the birch, the
+//! laurel poplar of the Tuul's banks the aspen, and its willows the willow.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -302,10 +311,20 @@ pub enum Form {
     /// a low, rounded bush of grey-white felted leaves; the rosemary, the lavender and the dune's
     /// other low shrubs drawn with it
     Halimium,
+    /// the Siberian elm (Ulmus pumila) of the forest-steppe's valleys and rocky slopes: a short,
+    /// crooked, dark grey stem forking low into three limbs that rise and spread under a broad,
+    /// uneven crown of small dark leaves, a clump over each limb and one over the fork; bare in
+    /// the winter
+    Elm,
+    /// the caragana (Caragana microphylla), the pea shrub of the steppe and its stony slopes: a
+    /// low, open clump of stiff, spiny grey-brown stems from one root, leaning out, under small
+    /// tufts of pale grey-green leaves; yellow all over with its flowers at the start of the
+    /// summer; bare in the winter. The spiraea of the rocks drawn with it
+    Caragana,
 }
 
 impl Form {
-    pub const ALL: [Form; 71] = [
+    pub const ALL: [Form; 73] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -377,6 +396,8 @@ impl Form {
         Form::Lentisk,
         Form::BesomHeath,
         Form::Halimium,
+        Form::Elm,
+        Form::Caragana,
     ];
 
     /// The name the catalogue knows it by.
@@ -453,6 +474,8 @@ impl Form {
             Form::Lentisk => "lentisk",
             Form::BesomHeath => "besom heath",
             Form::Halimium => "halimium",
+            Form::Elm => "elm",
+            Form::Caragana => "caragana",
         }
     }
 
@@ -484,15 +507,17 @@ impl Form {
                 | Form::Samauma
                 | Form::Capitari
                 | Form::Corkwood
+                | Form::Elm
+                | Form::Caragana
         )
     }
 
     /// Whether it is drawn with its flowers over its crown, or its fruit (`Greenery::blossom`),
     /// which the viewer shows only in the weeks it is in flower or its fruit ripens (the
     /// catalogue's `blooms`): the wattle's gold, the date palm's bunches of dates and the sausage
-    /// tree's sausages (`fruits`).
+    /// tree's sausages (`fruits`); and the caragana's yellow, as the steppe's summer begins.
     pub fn blossoms(self) -> bool {
-        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree)
+        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana)
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
@@ -1797,8 +1822,59 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             b.ball(p + Vec3::Y * 0.005 * s, 0.0092 * s, 0.0055 * s, 6, 2, c, t);
             b.ball(p + Vec3::Y * 0.004 * s + lean * 0.008 * s, 0.0062 * s, 0.0042 * s, 5, 2, shade(c, 0.92), t + 1.9);
         }
+        Form::Elm => {
+            // the Siberian elm: a short, stout, dark grey stem, crooked (in two lengths, the
+            // upper one bent back), forking low into three limbs that rise and spread; a clump of
+            // small dark leaves over each limb's end and a broad one over the fork, uneven; bare,
+            // a fan of twigs at each limb's end
+            let bark = *f.elm_bark;
+            let knee = p + Vec3::Y * 0.014 * s + lean * 0.003 * s;
+            let fork = knee + Vec3::Y * ELM_FORK_ABOVE_KNEE * s - lean * 0.002 * s;
+            green.evergreen.beam(p, knee, 0.0068 * s, shade(bark, 0.92));
+            green.evergreen.beam(knee, fork, 0.0058 * s, bark);
+            let c = var(*f.elm, 4.3);
+            for i in 0..3 {
+                let a = t + i as f32 * std::f32::consts::TAU / 3.0 + 0.4 * ((pl.tint * 7.0 + i as f32 * 0.41).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let reach = (0.016 + 0.004 * (pl.tint * 3.0 + i as f32 * 0.53).fract()) * s;
+                let end = fork + out * reach + Vec3::Y * (0.02 + 0.003 * (i % 2) as f32) * s;
+                green.evergreen.beam(fork - Vec3::Y * 0.003 * s, end, 0.0034 * s, shade(bark, 1.06));
+                green.leaves.ball(end + Vec3::Y * 0.008 * s, 0.018 * s, 0.013 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.4);
+                for j in 0..3 {
+                    let b = a + (j as f32 - 1.0) * 0.5;
+                    let twig = Vec3::new(b.cos(), 0.0, b.sin());
+                    green.bare.beam(end, end + twig * 0.007 * s + Vec3::Y * 0.011 * s, 0.0018 * s, shade(bark, 1.12));
+                }
+            }
+            green.leaves.ball(fork + Vec3::Y * 0.04 * s, 0.024 * s, 0.016 * s, 6, 3, c, t + 0.5);
+        }
+        Form::Caragana => {
+            // the caragana: four to six stiff, thin stems from one root, leaning out, and two
+            // small tufts of pale grey-green leaves on them; at the start of the summer yellow all
+            // over, its flowers drawn just over the leaves (`blossom`, shown in its weeks); bare,
+            // the stems' spiny tips
+            let bark = *f.caragana_bark;
+            let n = 4 + (pl.tint * 7.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.3 * ((pl.tint * 11.0 + i as f32 * 0.37).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let tip = p + out * (0.005 + 0.0015 * (i % 2) as f32) * s + Vec3::Y * (0.008 + 0.0015 * (i % 3) as f32) * s;
+                green.evergreen.beam(p, tip, 0.002 * s, bark);
+                green.bare.beam(tip, tip + out * 0.0025 * s + Vec3::Y * 0.0035 * s, 0.002 * s, shade(bark, 1.1));
+            }
+            let c = var(*f.caragana, 5.1);
+            let (top, second) = (p + Vec3::Y * 0.008 * s, p + Vec3::Y * 0.006 * s + lean * 0.005 * s);
+            green.leaves.ball(top, 0.0075 * s, 0.0042 * s, 6, 2, c, t);
+            green.leaves.ball(second, 0.005 * s, 0.0032 * s, 5, 2, shade(c, 0.93), t + 1.7);
+            let gold = *f.caragana_flowers;
+            green.blossom.ball(top + Vec3::Y * 0.0004 * s, 0.0079 * s, 0.0045 * s, 6, 2, gold, t);
+            green.blossom.ball(second + Vec3::Y * 0.0003 * s, 0.0054 * s, 0.0035 * s, 5, 2, shade(gold, 1.05), t + 1.7);
+        }
     }
 }
+
+/// How far the Siberian elm's fork is above the knee in its stem, at size 1 (the knee at 0.014).
+const ELM_FORK_ABOVE_KNEE: f32 = 0.012;
 
 /// The stone pine's fork, at size 1, where its crown begins.
 const STONE_PINE_FORK: f32 = 0.062;
@@ -1916,7 +1992,7 @@ mod tests {
             // (a column sinks a little below its base, so the height is read from the ground up)
             let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
             match form {
-                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium | Form::Caragana => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
                 Form::Golpata | Form::Hental => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
@@ -1941,6 +2017,11 @@ mod tests {
         plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Wattle, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
         let (crown, gold) = (g.evergreen.bounds().unwrap(), g.blossom.bounds().unwrap());
         assert!(gold.1.y > crown.1.y && gold.1.x > crown.1.x && gold.0.x < crown.0.x, "{crown:?} {gold:?}");
+        // and the caragana's over its leaves, likewise, a low shrub's
+        let mut g = Greenery::default();
+        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form: Form::Caragana, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
+        let (leaves, gold) = (g.leaves.bounds().unwrap(), g.blossom.bounds().unwrap());
+        assert!(gold.1.y > leaves.1.y && gold.1.x > leaves.1.x && gold.0.x < leaves.0.x && gold.1.y < 0.015, "{leaves:?} {gold:?}");
         // the date palm's dates hang under its head, within its reach and below its heart, and
         // over the most of its stem; both kinds, red and yellow, are drawn
         let mut kinds = std::collections::HashSet::new();

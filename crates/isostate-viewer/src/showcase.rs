@@ -82,6 +82,7 @@ pub const LEGEND: &[(char, &str)] = &[
     ('c', "high ground at the sea's edge: a cliff"),
     ('h', "hills"),
     ('m', "mountains"),
+    ('j', "a mountain's flanks: rising evenly from their foot, the hills round them, to their crests"),
     ('p', "a plateau of rock standing high over the land round it, its scarp steep"),
     ('e', "a high plain: level ground rising gently from where it meets the land round it, and down to the sea's shore"),
     ('k', "a kopje: a tor of granite standing over the land round it"),
@@ -111,6 +112,16 @@ pub const LEVEL: f32 = 4.0;
 /// Its fall to the shore, over its last node, is a bank down to the sea, steep and narrow, so that
 /// the plain keeps its level ground, and its hardpan, to the coast.
 pub const PLAIN: [f32; 4] = [6.0, 4.5, 110.0, 90.0];
+/// A mountain's flanks (`j`; Lexi, 8 December 2026, "Add Amazon, Serengeti, Andalusia, and
+/// Mongolia"): how much they rise in each node (500 m) they lie from their foot, where they meet
+/// the land round them, over the hills' height (`h`), and how far over it they rise at the most.
+/// A mountain (`m`) is a block of high ground eased into the land round it over a node or two, its
+/// flanks a narrow step; these rise the whole way from their foot to their crests, so that a face
+/// a few kilometres broad turns one way. Hustai's ridges rise some 300 to 600 m over the steppe in
+/// two to four kilometres, one in six or seven, their north and east faces under the birch (sites.rs
+/// `shade_of`); on the island, its heights squeezed and its land stretched, one in seven over a
+/// node, to 330 m over the hills.
+pub const FLANK: [f32; 2] = [70.0, 330.0];
 /// How far a kopje (`k`) stands over the land round it, metres, from the first to the second: the
 /// Serengeti's granite tors, ten to sixty metres over the plains, Moru's highest; drawn from the
 /// height at which the top of one is bare rock (sites.rs `ROCK_RISE`).
@@ -330,6 +341,8 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
+            // (a mountain's flanks: the hills', rising from their foot, below)
+            'j' => 45.0 + 90.0 * rough(k),
             // (a high plain, a kopje, sands and dunes: set below, from the land round them)
             'e' | 'k' | 's' | 'u' => LEVEL,
             'T' | 'D' | 'g' => LEVEL,
@@ -356,10 +369,19 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             height[k] = up.min(down) + 2.0 * rough(k);
         }
     }
+    // a mountain's flanks: rising from their foot, the land round them (the sea none of it),
+    // `FLANK` metres to each node they lie from there, over the hills' height
+    if m.at.iter().any(|&c| c == 'j') {
+        let foot = reach(fw, fh, &|k| m.at[k] != 'j');
+        let [rise, most] = FLANK;
+        for k in (0..n).filter(|&k| m.at[k] == 'j') {
+            height[k] += (rise * foot[k]).min(most);
+        }
+    }
     // hills and mountains eased into what is round them, twice, so they are no blocks
     for _ in 0..2 {
         let was = height.clone();
-        for k in (0..n).filter(|&k| matches!(m.at[k], 'h' | 'm')) {
+        for k in (0..n).filter(|&k| matches!(m.at[k], 'h' | 'm' | 'j')) {
             let (i, j) = ((k % fw) as isize, (k / fw) as isize);
             let mut sum = 0.0;
             let mut count = 0.0;
@@ -811,7 +833,7 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
             'T' => (URBAN, URBAN, 255),
             'D' | 'g' => (PASTURE, PASTURE, 255),
             'h' => if odd { (PASTURE, HEATH, 153) } else { (PASTURE, WOOD, 128) },
-            'm' => if odd { (HEATH, WOOD, 179) } else { (HEATH, HEATH, 255) },
+            'm' | 'j' => if odd { (HEATH, WOOD, 179) } else { (HEATH, HEATH, 255) },
             _ => match (r.terrain[c], odd) {
                 (1, false) => (FARM, PASTURE, 153),
                 (1, true) => (FARM, WOOD, 179),

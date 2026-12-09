@@ -121,6 +121,17 @@ island is set below, in nodes (x across, y down), with what it is for:
                              caños; the lagoons on the sands; the Guadalquivir on the east and a
                              strip of its left bank's marsh beyond it (the seas stand for the
                              land going on east and north)
+  Hustai                     Hustai (HU_AT), an island of its own east of Doñana's and south of
+                             the Serengeti's: Hustai Nuruu, the forest-steppe's national park,
+                             at about its own size; the steppe's rolling hills all over it (h),
+                             its granite ridge from the south-west to Khushuut in the north-
+                             east, with spurs running north-west from it, all of them broad
+                             flanks rising from the hills to their crests (j), whose north-east
+                             faces hold its birch woods, and tors on its crest (k); the Tuul's
+                             floodplain along the south and east coasts (v), with its oxbows and
+                             a marsh, and the streams down the valleys to it and to the north
+                             coast (the seas stand for the Tuul on the south and east and for
+                             the land going on north and west)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -476,6 +487,49 @@ DN_LAGOONS = [dict(cx=19, cy=58, rx2=3, ry2=1.5), dict(cx=16.5, cy=59.5, rx2=1.2
               dict(cx=18, cy=38, rx2=1.2, ry2=1.2), dict(cx=23, cy=48, rx2=1.5, ry2=1.5), dict(cx=35, cy=82, rx2=1.5, ry2=1.2)]
 DN_MARK, ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK = (25, 56), (18, 30), (26, 70), (40, 70), (20, 60)
 
+# Hustai (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"): Hustai Nuruu,
+# the national park on the forest-steppe's southern edge some 100 km west-south-west of
+# Ulaanbaatar, 88 by 76 nodes (44 km by 38 km, about the park's own size: 506 km² within its bounds,
+# and the steppe going on round it); its corner put down at HU_AT, and everything below in the
+# window's own nodes, x east and y south from its north-west corner. Where each thing stands is
+# where the park's papers and GBIF's records name it (8 December 2026: the West forest's and the
+# East forest's birch on the north- and east-facing slopes, Verhoeven and others 2018; the takhi's
+# harems in the valleys of the park's middle and south; the research camp in the south by the
+# Tuul), the rest drawn by hand between them. The island's body (how ragged its coast), the steppe
+# all over it, rolling hills (`h`) from the Tuul's valley floor, about 1,180 m, the island's sea and
+# the place's `base` in living.toml, to some 1,400 m; the granite ridge (`HU_RIDGE`, a line of
+# points from its south-west end to its north-east one, `HU_RIDGE_WIDTH` nodes either side of it),
+# Hustai Nuruu, running south-west to north-east across the park's north and middle to Khushuut, its
+# highest, 1,842 m (`KHUSHUUT`, middle and half-widths), and its spurs running north-west from it
+# (`HU_SPURS`, each a line of points from the ridge down, as broad as it), all of them a
+# mountain's flanks (`j`, showcase.rs `FLANK`), rising from the hills the whole way to their crests
+# so that their faces are kilometres broad, whose north-east faces over some 1,500 m hold the birch
+# woods (sites.rs `shade_of`), each spur's a grove a kilometre or so deep: the island's heights are
+# squeezed to some two thirds of the land's, its crests up to 440 m over its sea, and the place's
+# `shaded` heights with them; the granite's tors on the crest (`k`); the Tuul's floodplain, the land within
+# `HU_TUUL_WIDTH` nodes of the coast on the south and the east (south-east of the line from the
+# island's north-east corner to its south-west one), with its oxbows (middle, squares of
+# half-widths) and a marsh among its willows (middle, half-widths); and the streams down the
+# valleys to it, each a line of points from its head down with its valley's floor, low and level,
+# `HU_VALLEY` nodes either side of it (the Khustai stream past the research camp, the Turgen from
+# the ridge's east end, and a stream of the north side's to the north coast); and where the marks
+# stand. Left out: the Moltsog Els dunes south of the camp, a few km² of the wind's sand by the Tuul
+HU_AT = (112, 656)
+HU = dict(w=88, h=76, ragged=0.05)
+HU_RIDGE = [(6, 52), (16, 46), (26, 41), (38, 36), (50, 29), (60, 22), (68, 16), (74, 12)]
+HU_RIDGE_WIDTH = 3
+KHUSHUUT = dict(cx=62, cy=19, rx=10, ry=7)
+HU_SPURS = [[(18, 45), (12, 38), (8, 32)], [(34, 38), (27, 30), (23, 23)], [(50, 29), (44, 21), (41, 14)]]
+HU_TORS = [(14, 47), (27, 41), (38, 36), (52, 28), (64, 18), (65, 17), (70, 14), (27, 30)]
+HU_TUUL_WIDTH = 4
+HU_OXBOWS = [dict(cx=44, cy=73, rx2=4, ry2=0.7), dict(cx=84, cy=58, rx2=0.7, ry2=3), dict(cx=62, cy=72, rx2=2.5, ry2=0.7)]
+HU_MARSH = dict(cx=24, cy=73, rx=3.5, ry=1.6)
+HU_VALLEY = 1
+KHUSTAI = [(34, 40), (34, 48), (36, 56), (38, 62), (38, 68), (37, 74), (37, 80)]
+TURGEN = [(70, 22), (72, 30), (74, 38), (76, 44), (82, 47), (92, 49)]
+HU_NORTH = [(40, 32), (36, 24), (36, 14), (38, 6), (39, -3)]
+HU_MARK, KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK = (40, 52), (64, 17), (54, 72), (13, 37)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -510,6 +564,7 @@ NAMES = [
     ("Á", "Manaus"),
     ("Ú", "Serengeti"),
     ("Ñ", "Doñana"),
+    ("Ç", "Hustai"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -530,6 +585,9 @@ NAMES = [
     ("Ò", "Cerro de los Ánsares"),
     ("Ù", "Lucio del Rey"),
     ("Ì", "Laguna de Santa Olalla"),
+    ("Ê", "Khushuut"),
+    ("Ô", "The Tuul"),
+    ("Û", "The West forest"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -548,6 +606,8 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   a a river's floodplain that its waters come up over in their season,
 #     two to nine metres over their low water
 #   m mountains        ~ lake              r river (to the sea or a lake)
+#   j a mountain's flanks: rising evenly from their foot, the hills round
+#     them, some 70 m to the node, to their crests
 #   p a plateau of rock, high over the land round it, its scarp steep
 #   f marsh            T a town's ground   D the fair's ground (everything
 #                                            is set out on it)
@@ -565,7 +625,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's and Ñ's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's and Ç's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -1167,6 +1227,44 @@ def make():
         lake(dict(d, cx=dx0 + d["cx"], cy=dy0 + d["cy"]), "suw")
     for river in (PARTIDO, ROCINA, MADRE, CANO_GUADIAMAR, CANO_TRAVIESO, GUADIAMAR):
         line(dn(river), "r", 0, on="suwlnb")
+    # Hustai, Hustai Nuruu in the forest-steppe: the steppe's hills all over the island's body; the
+    # Tuul's floodplain along the south and east coasts; the ridge, its spurs and Khushuut, a
+    # mountain's flanks; the streams' valleys and the streams (none over the flanks); the oxbows
+    # and the marsh; and the tors, last, on the crest
+    hx0, hy0 = HU_AT
+
+    def hu(points):
+        return [(hx0 + x, hy0 + y) for x, y in points]
+
+    cx, cy, rx, ry = hx0 + HU["w"] / 2, hy0 + HU["h"] / 2, HU["w"] / 2, HU["h"] / 2
+    body = []
+    for y in range(hy0 - 3, hy0 + HU["h"] + 3):
+        for x in range(hx0 - 3, hx0 + HU["w"] + 3):
+            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+            if (ex ** 6 + ey ** 6) ** (1 / 6) < 1.0 + HU["ragged"] * noise(x, y, 8.3) and g[y][x] == "o":
+                g[y][x] = "h"
+                body.append((x, y))
+    reach = HU_TUUL_WIDTH + 2
+    for x, y in body:
+        lx, ly = x + 0.5 - hx0, y + 0.5 - hy0
+        if lx / HU["w"] + ly / HU["h"] < 1.0 + 0.08 * noise(x, y, 2.6):
+            continue
+        sea = min((math.hypot(a, b) for b in range(-reach, reach + 1) for a in range(-reach, reach + 1) if g[y + b][x + a] == "o"), default=99)
+        if sea <= HU_TUUL_WIDTH + 0.8 * noise(x, y, 5.2):
+            g[y][x] = "v"
+    for ridge in [HU_RIDGE] + HU_SPURS:
+        line(hu(ridge), "j", HU_RIDGE_WIDTH, on="h")
+    blob(dict(KHUSHUUT, cx=hx0 + KHUSHUUT["cx"], cy=hy0 + KHUSHUUT["cy"]), "j", "h", 4.1, 0.15)
+    for stream in (KHUSTAI, TURGEN, HU_NORTH):
+        line(hu(stream[1:]), "v", HU_VALLEY, on="h")
+    blob(dict(HU_MARSH, cx=hx0 + HU_MARSH["cx"], cy=hy0 + HU_MARSH["cy"]), "f", "v", 7.1, 0.1)
+    for d in HU_OXBOWS:
+        lake(dict(d, cx=hx0 + d["cx"], cy=hy0 + d["cy"]), "v")
+    for stream in (KHUSTAI, TURGEN, HU_NORTH):
+        line(hu(stream), "r", 0, on="hvf")
+    for x, y in hu(HU_TORS):
+        if g[y][x] == "j":
+            g[y][x] = "k"
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -1178,10 +1276,12 @@ def make():
     marks.insert(marks.index(CA_MARK) + 1, (mx + MA_MARK[0], my + MA_MARK[1]))
     marks.insert(marks.index((mx + MA_MARK[0], my + MA_MARK[1])) + 1, (sx + SE_MARK[0], sy + SE_MARK[1]))
     marks.insert(marks.index((sx + SE_MARK[0], sy + SE_MARK[1])) + 1, (dx0 + DN_MARK[0], dy0 + DN_MARK[1]))
+    marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, (hx0 + HU_MARK[0], hy0 + HU_MARK[1]))
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
     marks += [(dx0 + x, dy0 + y) for x, y in (ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK)]
+    marks += [(hx0 + x, hy0 + y) for x, y in (KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK)]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

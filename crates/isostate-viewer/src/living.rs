@@ -260,7 +260,8 @@ pub enum Habit {
     /// palm, the sunt and the tamarisk over its watered fields and banks; and the Serengeti's, the
     /// whistling thorn over the black clay's grass, the fever tree over the swampy hollows' and
     /// the rivers', the candelabra tree and the corkwood on the kopjes' rock; and Doñana's, the
-    /// cork oak over the vera's grazed lawns and the lentisk's thickets on the sand
+    /// cork oak over the vera's grazed lawns and the lentisk's thickets on the sand; and Hustai's,
+    /// the Siberian elm, alone or a few together, and the caragana over the steppe's grass
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -282,6 +283,7 @@ pub fn habit(form: Form) -> Habit {
         Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia | Form::SmoothGum | Form::SwampGum | Form::Wattle | Form::Sheoak | Form::DatePalm | Form::Sunt | Form::Tamarisk => Habit::Open,
         Form::WhistlingThorn | Form::FeverTree | Form::CandelabraTree | Form::Corkwood => Habit::Open,
         Form::CorkOak | Form::Lentisk => Habit::Open,
+        Form::Elm | Form::Caragana => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -720,18 +722,32 @@ pub struct Place {
     /// trees (sites.rs `pan_at`); the level ground from halfway between the two heights is dry
     /// ground, the short grass's (sites.rs `site_at`)
     pub hardpan: Option<[f32; 2]>,
+    /// the heights over which its slopes that face from the afternoon's sun hold a forest, metres
+    /// above the sea, from where the forest begins on the steepest of them to where it stands on
+    /// all of them (none where the catalogue does not say): the forest-steppe's, as Hustai's, whose
+    /// months are too dry for a forest on its open ground, and whose birch woods stand on its
+    /// upper north- and east-facing slopes, where the sun is lowest on them and their ground
+    /// freezes deepest and thaws through the summer, watering the trees in the dry spells (Lexi, 8
+    /// December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"). Those slopes are its fresh
+    /// ground, and its other ground that would be fresh is dry, the steppe's (sites.rs `site_at`)
+    pub shaded: Option<[f32; 2]>,
 }
 
 /// What a place's waters do to its land, for its kinds of ground (sites.rs `site_at`): whether its
 /// river waters its floodplain the year round (`Place::floods`), and how high its waters rise over
 /// its lowest land in their season (`Place::high_water`; nought where they do not). And what lies
 /// under it, which no water goes through: the heights of its hardpan (`Place::hardpan`) over the
-/// showcase's sea where the place is shown as itself (`Place::base`), if it has one.
+/// showcase's sea where the place is shown as itself (`Place::base`), if it has one. And which of
+/// its slopes the sun leaves the coolest: the heights over the showcase's sea over which they hold
+/// a forest (`Place::shaded`), if it says, and whether it is south of the equator, where they face
+/// south and east (sites.rs `shade_of`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waters {
     pub floods: bool,
     pub rises: f32,
     pub hardpan: Option<[f32; 2]>,
+    pub shaded: Option<[f32; 2]>,
+    pub south: bool,
 }
 
 /// A place's waters are high, for its animals (`Place::high_water_at`), while they stand over this
@@ -783,9 +799,10 @@ impl Place {
     }
 
     /// What its waters do to its land, for its kinds of ground (`Waters`), and the heights of its
-    /// hardpan over the showcase's sea.
+    /// hardpan and of its shaded slopes' forest over the showcase's sea.
     pub fn waters(&self) -> Waters {
-        Waters { floods: self.floods, rises: self.high_water(), hardpan: self.hardpan.map(|h| h.map(|m| m - self.base)) }
+        let over = |h: Option<[f32; 2]>| h.map(|h| h.map(|m| m - self.base));
+        Waters { floods: self.floods, rises: self.high_water(), hardpan: over(self.hardpan), shaded: over(self.shaded), south: self.latitude < 0.0 }
     }
 
     /// How high its waters stand over its lowest land at a phase of the year, metres (`rises`,
@@ -1266,6 +1283,7 @@ struct PlaceRow {
     floods: bool,
     rises: Option<[f32; 12]>,
     hardpan: Option<[f32; 2]>,
+    shaded: Option<[f32; 2]>,
 }
 
 /// The rock a place stands on where the catalogue does not say.
@@ -1381,13 +1399,15 @@ impl Catalogue {
                     return Err(format!("the place \"{}\" says both that its waters rise over its land in a season and that {other}: one or the other", p.name));
                 }
             }
-            // a hardpan's heights, the lower first
-            if let Some([lo, hi]) = p.hardpan {
-                if !(lo.is_finite() && hi.is_finite() && lo < hi) {
-                    return Err(format!("the place \"{}\" has its hardpan from {lo} to {hi} m: the lower first", p.name));
+            // a hardpan's heights, and its shaded slopes' forest's, the lower first
+            for (h, what) in [(p.hardpan, "its hardpan"), (p.shaded, "the forest on its shaded slopes")] {
+                if let Some([lo, hi]) = h {
+                    if !(lo.is_finite() && hi.is_finite() && lo < hi) {
+                        return Err(format!("the place \"{}\" has {what} from {lo} to {hi} m: the lower first", p.name));
+                    }
                 }
             }
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, floods: p.floods, rises: p.rises, hardpan: p.hardpan });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, floods: p.floods, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -1476,7 +1496,7 @@ impl Catalogue {
         for st in file.station {
             let region = Region::named(&st.region).ok_or_else(|| format!("the station \"{}\" is in \"{}\", which is none of {}", st.name, st.region, Region::ALL.map(|g| g.name()).join(", ")))?;
             let biome = biome_of(&st.temperature, &st.rain, st.latitude >= 0.0);
-            stations.push(Place { name: st.name, biome, latitude: st.latitude, temperature: st.temperature, rain: st.rain, height: 0.0, base: 0.0, rock: STONE.to_string(), realm: Some(region.realm()), region: Some(region), tides: false, floods: false, rises: None, hardpan: None });
+            stations.push(Place { name: st.name, biome, latitude: st.latitude, temperature: st.temperature, rain: st.rain, height: 0.0, base: 0.0, rock: STONE.to_string(), realm: Some(region.realm()), region: Some(region), tides: false, floods: false, rises: None, hardpan: None, shaded: None });
         }
         Ok(Catalogue { plants, places, animals, rocks, flowers, stations })
     }
@@ -2481,9 +2501,9 @@ mod tests {
         let wattle = cat.plants.iter().find(|p| p.name == "silver and black wattle").unwrap();
         let blooms = wattle.blooms.expect("the wattle says when it is in flower");
         assert!(wattle.form.blossoms());
-        // (and Cairo's date palm and the Serengeti's sausage tree, each drawn with its fruit, the
-        // only others: below)
-        for p in cat.plants.iter().filter(|p| !["silver and black wattle", "date palm", "sausage tree"].contains(&p.name.as_str())) {
+        // (and Cairo's date palm and the Serengeti's sausage tree, each drawn with its fruit, and
+        // Hustai's caragana, yellow with its pea flowers, the only others: below, and wilds.rs)
+        for p in cat.plants.iter().filter(|p| !["silver and black wattle", "date palm", "sausage tree", "caragana and spiraea"].contains(&p.name.as_str())) {
             assert!(p.blooms.is_none() && !p.form.blossoms(), "{}", p.name);
         }
         let gold = |d: f32, cold: f32| place.shows(blooms, d, cold);
@@ -3077,6 +3097,91 @@ mod tests {
         }
     }
 
+    /// Hustai (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"): the
+    /// forest-steppe's southern edge, steppe by the globe's rule (BSk), its winter long, hard and
+    /// nearly dry and its rain in the summer's storms, May dry. On its rock and its dry ground the
+    /// caragana and the spiraea the most, the elm a few; on its fresh ground, its shaded slopes
+    /// (`Place::shaded`), the birch the most, and on no other ground but a few on the rock; on its
+    /// moist ground the elm, the willows and the caragana, the poplar a few; on its shores the
+    /// Siberian willows the most and the poplar after them; nothing else: none of the larch, the
+    /// spruce, the pine and the aspen of Bogd Khan's mountains, which its dry May and its rain keep
+    /// off, nor the broadleaf woods' alder and willow, nor the desert's saltbush, whose limits'
+    /// soft edges would have let them in. The caragana yellow with its flowers from May into
+    /// June and not after; the stellera over the steppe in June. Its animals: the takhi, the
+    /// maral, the marmot, the Mongolian gazelle, the corsac, the tolai hare and the fox, every one
+    /// kept on the showcase's land, the otter too few on it; the marmot asleep in winter; none of
+    /// its own at another real place.
+    #[test]
+    fn at_hustai_the_birch_holds_the_shaded_slopes_the_caragana_the_steppe_and_the_willows_the_tuul() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Hustai").expect("Hustai is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Steppe);
+        let c = place.climate();
+        assert!(c.coldest < -21.0 && (19.0..19.5).contains(&c.warmest) && (220.0..235.0).contains(&c.rain) && c.dry_months == 1.0, "{c:?}");
+        assert_eq!((place.realm, place.region, place.rock.as_str(), place.has_winter(), place.has_dry_season()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "granite", true, false));
+        assert_eq!(place.shaded, Some([1390.0, 1490.0]));
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let ours = ["laurel poplar", "asian white birch", "siberian elm", "siberian willows", "caragana and spiraea"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Hustai");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
+        assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
+        assert!(most(&dry, "caragana and spiraea") && share(&dry, "siberian elm") > 0.0, "{dry:?}");
+        assert!(most(&fresh, "asian white birch") && share(&fresh, "asian white birch") / sum(&fresh) > 0.8, "{fresh:?}");
+        for s in [&dry, &moist, &wet, &shore] {
+            assert_eq!(share(s, "asian white birch"), 0.0, "{s:?}");
+        }
+        assert!(share(&rock, "asian white birch") > 0.0, "{rock:?}");
+        assert!(["siberian elm", "siberian willows", "caragana and spiraea", "laurel poplar"].iter().all(|n| share(&moist, n) > 0.0), "{moist:?}");
+        assert!(most(&shore, "siberian willows") && share(&shore, "laurel poplar") > share(&shore, "siberian elm"), "{shore:?}");
+        // none of the forest's trees of the mountains by Ulaanbaatar, nor the broadleaf woods' or
+        // the desert's that the soft edges of their limits let in before they named their regions
+        for name in ["larch", "spruce", "pine", "aspen", "juniper", "alder", "willow", "saltbush and creosote"] {
+            assert_eq!(plant(name).suits(&c), 0.0, "{name}");
+        }
+        // the caragana yellow with its pea flowers as the months warm through 8 to 15 °C, from
+        // May into June, and not as they cool through the same warmth in September
+        let caragana = plant("caragana and spiraea");
+        let blooms = caragana.blooms.expect("the caragana says when it is in flower");
+        for (m, d, out) in [(4, 15.0, false), (5, 15.0, true), (6, 1.0, true), (7, 1.0, false), (8, 15.0, false), (9, 15.0, false)] {
+            assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
+        }
+        // the stellera over the steppe in June
+        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        assert_eq!((flower.name.as_str(), suits), ("stellera", 1.0));
+        for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (7, 20.0, false), (8, 15.0, false)] {
+            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+        }
+        // the animals: its seven, and the otter, whose months and region it has, too few on its
+        // land to be kept
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let seven = ["fox", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"];
+        assert_eq!(at(place), ["fox", "otter", "takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"]);
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
+        // on the showcase's land, as much of each kind of ground as it has, every one kept
+        let land = [174.0, 1155.0, 21.0, 256.0, 0.0, 23.0];
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, seven);
+        // the marmot asleep in its burrow in winter, the rest about
+        let winter = cat.homes(place, true);
+        assert!(winter[k("tarbagan marmot")].iter().all(|&h| h == 0.0));
+        assert!(seven.iter().filter(|&&n| n != "tarbagan marmot").all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
+        // none of its own at another real place's island
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana"];
+        for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
+            for name in ["takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"] {
+                assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+            for name in ours {
+                assert_eq!(plant(name).suits(&other.climate()), 0.0, "{name} at {}", other.name);
+            }
+        }
+    }
+
     /// A plant of named realms grows only in places of them: London's climate would suit the
     /// tulip tree and the hickory, and Pittsburgh's the English oak and the hazel, but each grows
     /// its own. So every place names its realm (one that did not would take the trees of every
@@ -3499,7 +3604,7 @@ mod tests {
         let cat = Catalogue::read(&format!("{row}{rises}")).unwrap();
         let place = &cat.places[0];
         assert_eq!(place.high_water(), 10.0);
-        assert_eq!(place.waters(), Waters { floods: false, rises: 10.0, hardpan: None });
+        assert_eq!(place.waters(), Waters { floods: false, rises: 10.0, hardpan: None, shaded: None, south: true });
         // the middle of June and of November, and halfway between June's and July's middles
         let mid = |m: f32| ((m + 0.5) / 12.0 - 0.976).rem_euclid(1.0);
         assert!((place.water_at(mid(5.0)) - 10.0).abs() < 1e-4 && place.water_at(mid(10.0)).abs() < 1e-4);
@@ -3513,7 +3618,7 @@ mod tests {
         // a place whose waters do not rise has none of it
         let none = Catalogue::read(row).unwrap();
         assert_eq!((none.places[0].high_water(), none.places[0].water_at(0.3), none.places[0].has_lean()), (0.0, 0.0, false));
-        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters::default(), None));
+        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters { south: true, ..Waters::default() }, None));
         // a month under nought, waters that never rise, and the tides or a river's floods as well
         assert!(Catalogue::read(&format!("{row}rises = [3.5, 5, 6.5, 8, 9.5, 10, 9, 7, 4.5, 2, -1, 1.5]\n")).unwrap_err().contains("nought or more"));
         assert!(Catalogue::read(&format!("{row}rises = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n")).unwrap_err().contains("some month's more"));
@@ -3600,6 +3705,22 @@ mod tests {
         assert_eq!((cat.places[0].hardpan, cat.places[0].waters().hardpan), (Some([1530.0, 1600.0]), Some([30.0, 100.0])));
         assert_eq!(Catalogue::read(&row).unwrap().places[0].waters().hardpan, None);
         assert!(Catalogue::read(&format!("{row}hardpan = [1600, 1530]\n")).unwrap_err().contains("the lower first"));
+    }
+
+    /// A place's shaded slopes' forest (`Place::shaded`) is read, its heights over the showcase's
+    /// sea in its waters (`Waters::shaded`), with the hemisphere it is in, and said wrong where the
+    /// higher comes first.
+    #[test]
+    fn a_place_s_shaded_slopes_are_read_and_wrong_ones_said() {
+        let row = "[[place]]\nname = \"x\"\nbiome = \"steppe\"\nlatitude = 47.7\ntemperature = [-21,-16,-6,3,10,16,19,17,10,1,-10,-19]\nrain = [2,2,3,8,18,37,66,54,23,8,5,3]\nbase = 1180\n";
+        let cat = Catalogue::read(&format!("{row}shaded = [1500, 1650]\n")).unwrap();
+        let waters = cat.places[0].waters();
+        assert_eq!((cat.places[0].shaded, waters.shaded, waters.south), (Some([1500.0, 1650.0]), Some([320.0, 470.0]), false));
+        assert_eq!(Catalogue::read(row).unwrap().places[0].waters().shaded, None);
+        assert!(Catalogue::read(&format!("{row}shaded = [1650, 1500]\n")).unwrap_err().contains("the lower first"));
+        // south of the equator
+        let south = Catalogue::read(&row.replace("latitude = 47.7", "latitude = -47.7")).unwrap();
+        assert!(south.places[0].waters().south);
     }
 
     #[test]

@@ -263,6 +263,9 @@ murnong = "#e2c23a"
 # the halimiums' and the gorse's yellow over Doñana's sands, January to
 # April
 halimium = "#e8c534"
+# the stellera's heads over Hustai's steppe in June, wine-red buds opening
+# white: pink-white from a step off
+stellera = "#e6bfc6"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -884,6 +887,15 @@ lentisk = "#3c5631"
 besom_heath = "#33432f"
 # the halimium of the monte blanco: grey-white felted leaves
 halimium = "#a6a98f"
+# Hustai's. The Siberian elm: small leaves, a dark, rather dull green; its
+# bark dark grey, rough and furrowed
+elm = "#4a6136"
+elm_bark = "#5a554e"
+# the caragana: small, pale grey-green leaflets on grey-brown stems, and in
+# June the yellow of its pea flowers
+caragana = "#869a6a"
+caragana_bark = "#7b6a55"
+caragana_flowers = "#eec43a"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1111,6 +1123,35 @@ lynx_pale = "#e5d9c1"
 badger = "#8f8d87"
 badger_black = "#25221f"
 badger_white = "#ede9e1"
+# Hustai's (living.toml). The takhi: dun, paler and longer-haired in winter;
+# its mane, its lower legs, the line along its back and its tail's long
+# hair dark; its belly and muzzle mealy pale
+takhi = "#b78a55"
+takhi_winter = "#c2a67f"
+takhi_dark = "#3a2c22"
+takhi_pale = "#e2d4b6"
+# the maral: greyer than the red deer, grey-brown in winter, its neck dark
+# brown and the big patch over its rump yellowish
+maral = "#93694a"
+maral_winter = "#877a67"
+maral_neck = "#4d392b"
+maral_rump = "#e0cc98"
+# the tarbagan marmot: grizzled sandy buff, the top of its head and the end
+# of its tail dark, its muzzle pale
+marmot = "#a68a61"
+marmot_dark = "#4c3c2d"
+marmot_pale = "#cdb995"
+# the Mongolian gazelle: pale orange-buff in summer, paler and greyer in
+# winter, its belly and the heart over its rump white
+mongolian_gazelle = "#c79a63"
+mongolian_gazelle_winter = "#cbb79a"
+mongolian_gazelle_white = "#efeadf"
+# the corsac: grey-ochre, its winter coat pale grey-buff; its chin, throat
+# and chest pale; the end of its brush dark
+corsac = "#a88a67"
+corsac_winter = "#c0b09a"
+corsac_pale = "#e6dccb"
+corsac_dark = "#3d332b"
 
 [water]
 river = "#5d9fc4"

@@ -127,6 +127,16 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Lynx => (8.0, 0.45),
         // nosing along the sands for rabbits' nests, slowly
         Form::Badger => (5.0, 0.35),
+        // Hustai's: a harem grazing on over the valleys' floors and the steppe, the stallion behind
+        Form::Takhi => (7.0, 0.55),
+        // hinds and their calves browsing along the birch woods' edges, out and back into them
+        Form::Maral => (7.0, 0.5),
+        // never far from its burrow: a few lengths out to graze and back, still for long whiles
+        Form::Marmot => (2.5, 0.35),
+        // a herd grazing as it goes over the flats, quick between bites
+        Form::MongolianGazelle => (8.0, 0.8),
+        // trotting over the steppe from one marmot burrow to the next
+        Form::Corsac => (9.0, 0.6),
     }
 }
 

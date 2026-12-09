@@ -265,11 +265,14 @@ mod tests {
         for words in ["Doñana", "donana", "DOÑANA"] {
             assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Doñana" && all[i].is_stop()), "{words}");
         }
+        for words in ["Hustai", "hustai"] {
+            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Hustai" && all[i].is_stop()), "{words}");
+        }
         // a real place's other marks are its own and not the water bay's, which is framed over the
         // showcase island's coast alone, north of the land of biomes
         let bay = all.iter().position(|f| f.what == What::Bay);
         let wild = |name: &str| all.iter().position(|f| f.what == What::Wild && f.name == name);
-        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana")] {
+        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana"), ("Khushuut", "Hustai"), ("The Tuul", "Hustai"), ("The West forest", "Hustai")] {
             let i = find(&all, mark).unwrap_or_else(|| panic!("{mark} is not found"));
             assert_eq!((all[i].what, all[i].within), (What::Place, wild(place)), "{mark}");
         }

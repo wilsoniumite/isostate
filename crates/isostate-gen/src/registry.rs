@@ -367,8 +367,10 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// mother; in the Serengeti a wildebeest's calf, a zebra's foal, an impala's lamb, a buffalo's
 /// calf, a giraffe's calf, an elephant's calf, a warthog's piglet, a hippo's calf and a lion's
 /// cub, each without its horns, its tail and whatever else of it is finer than the far view draws
-/// at its size, and at Doñana a red deer's calf, a fallow fawn and a lynx's kitten, likewise; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
-/// showcase draws none, nor the golden wolf's pups, which keep to the den, nor the hare's
+/// at its size, and at Doñana a red deer's calf, a fallow fawn and a lynx's kitten, likewise, and at
+/// Hustai a takhi's foal, a maral's calf and a Mongolian gazelle's fawn, three-quarters grown as
+/// by the autumn; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// showcase draws none, nor the marmot's pups, nor the golden wolf's pups, which keep to the den, nor the hare's
 /// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
 /// its first weeks, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
 /// finer than the far view draws).
@@ -406,6 +408,9 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("red deer calf", Form::RedDeer, 0.6),
         ("fallow fawn", Form::FallowDeer, 0.6),
         ("lynx kitten", Form::Lynx, 0.6),
+        ("takhi foal", Form::Takhi, 0.6),
+        ("maral calf", Form::Maral, 0.6),
+        ("gazelle fawn", Form::MongolianGazelle, 0.75),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }

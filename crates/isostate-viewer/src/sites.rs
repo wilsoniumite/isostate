@@ -42,6 +42,14 @@
 //! of lime; Lexi, 8 December 2026), what would be fresh ground over it is dry (`pan_at`): the
 //! short grass's thin soil over the crust, which holds some 100 mm of water and which the dry
 //! months dry through (de Wit 1978).
+//!
+//! Where a place's slopes that face from the afternoon's sun hold a forest over some height and
+//! nothing else of it does (`living::Place::shaded`: the forest-steppe's, Hustai's birch woods on
+//! its upper north- and east-facing slopes; Lexi, 8 December 2026), those slopes are its fresh
+//! ground, whatever their lie but the steepest (`shade_of`, `SHADE_ROCK_GRADE`), and what would
+//! be fresh ground off them is dry, the steppe's: its months are too dry for a forest on its open
+//! ground, and the slopes the sun is lowest on keep the frozen ground that thaws through the
+//! summer and waters their trees.
 
 use crate::living::{Site, Waters};
 use crate::world::{self, grid_at, Ground};
@@ -119,18 +127,52 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     let (grade, rise) = shape(g, x, z);
     let metres = grid_at(&laid.metres, g.gw, g.gh, x, z);
     let tidal = sea < MOIST_WATER && metres < TIDE_REACH;
-    Some(if grade > ROCK_GRADE || rise > ROCK_RISE {
+    let shaded = waters.shaded.is_some() && shade_of(waters, metres, slope_at(g, x, z));
+    Some(if shaded && grade <= SHADE_ROCK_GRADE {
+        // a slope that faces from the afternoon's sun, the forest-steppe's woods', however it
+        // lies but the steepest (`shade_of`)
+        Site::Fresh
+    } else if grade > ROCK_GRADE || rise > ROCK_RISE {
         Site::Rock
     } else if grade > DRY_GRADE || rise > DRY_RISE {
         Site::Dry
     } else if rise < -MOIST_FALL || water < MOIST_WATER || world::flood_at(g, x, z) > 0.4 || tidal {
         Site::Moist
-    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 {
-        // the thin soil over a hardpan, which the dry months dry through (`pan_at`)
+    } else if pan_of(waters.hardpan, metres, grade, rise) > 0.5 || waters.shaded.is_some() {
+        // the thin soil over a hardpan, which the dry months dry through (`pan_at`); or the
+        // forest-steppe's open ground off its shaded slopes, the steppe's
         Site::Dry
     } else {
         Site::Fresh
     })
+}
+
+/// Of a place whose slopes that face from the afternoon's sun hold a forest over some heights
+/// (`living::Place::shaded`), how far a slope must fall toward the north-east (south of the
+/// equator, the south-east) to be one of them, over the upper of those heights: one in sixteen,
+/// as steep as a north or an east face of one in eleven. Between the two heights it must fall the
+/// more steeply the lower it is, twice as steeply halfway, so that the forest's lower edge comes
+/// down the steepest of them; under the lower, none is.
+pub const SHADE_FALL: f32 = 0.0625;
+
+/// How steep one of those slopes may be and still be the forest's, not rock: one in two and a
+/// half. Its lie does not make it rock (`ROCK_RISE`), as it would elsewhere: the woods on Hustai's
+/// north and east faces reach up to the ridges' crests, whose slopes stand over the land round
+/// them, their soil held under the trees and the snow.
+pub const SHADE_ROCK_GRADE: f32 = 0.4;
+
+/// Whether a spot of a place's land is one of its shaded slopes (`living::Place::shaded`, in
+/// `waters` over the showcase's sea), from its metres and its slope (`slope_at`): its fall toward
+/// the north-east, or the south-east south of the equator, at least `SHADE_FALL` over its upper
+/// height and more below it. The afternoon's sun, in the south-west (the north-west), is the
+/// hotter, so of the faces turned from the sun the eastern keep the cooler: Hustai's West forest
+/// stands on north- and east-facing slopes, its East forest on east-facing ones (Verhoeven et al.
+/// 2018). None where the place has none.
+pub fn shade_of(waters: Waters, metres: f32, slope: [f32; 2]) -> bool {
+    let Some([lo, hi]) = waters.shaded else { return false };
+    let toward = if waters.south { [1.0, 1.0] } else { [1.0, -1.0] }.map(|v: f32| v * std::f32::consts::FRAC_1_SQRT_2);
+    let fall = -(slope[0] * toward[0] + slope[1] * toward[1]);
+    fall * crate::living::smoothstep(lo, hi, metres) > SHADE_FALL
 }
 
 /// How level the ground must be for a hardpan to lie under it (`pan_at`): steeper than the first
@@ -170,15 +212,23 @@ pub fn metres_at(g: &Ground, x: f32, z: f32) -> f32 {
     }
 }
 
+/// Which way and how steeply the land rises at a spot: metres up for each metre east and each
+/// metre south (the map's x and its z, its rows going south), over 100 m either side.
+pub fn slope_at(g: &Ground, x: f32, z: f32) -> [f32; 2] {
+    let Some(laid) = g.laid.as_ref() else { return [0.0; 2] };
+    let m = |x: f32, z: f32| grid_at(&laid.metres, g.gw, g.gh, x, z);
+    let d = 0.05;
+    [(m(x + d, z) - m(x - d, z)) / (2.0 * d * CELL_M), (m(x, z + d) - m(x, z - d)) / (2.0 * d * CELL_M)]
+}
+
 /// The lie of the land at a spot: how steep it is (metres up for each metre along, over 100 m
-/// either side) and how many metres it stands over the land round it (under nought: lies under),
-/// the sea round it counted at its face.
+/// either side: `slope_at`) and how many metres it stands over the land round it (under nought:
+/// lies under), the sea round it counted at its face.
 pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
     let Some(laid) = g.laid.as_ref() else { return (0.0, 0.0) };
     let m = |x: f32, z: f32| grid_at(&laid.metres, g.gw, g.gh, x, z);
-    let d = 0.05;
-    let (dx, dz) = (m(x + d, z) - m(x - d, z), m(x, z + d) - m(x, z - d));
-    let grade = dx.hypot(dz) / (2.0 * d * CELL_M);
+    let [sx, sz] = slope_at(g, x, z);
+    let grade = sx.hypot(sz);
     let round: f32 = (0..8)
         .map(|k| {
             let a = k as f32 * std::f32::consts::FRAC_PI_4;
@@ -367,5 +417,31 @@ mod tests {
         assert_eq!((pan_of(pan, 70.0, 0.05, 0.0), pan_of(pan, 70.0, 0.0, 5.0), pan_of(pan, 70.0, 0.0, -5.0)), (0.0, 0.0, 0.0));
         assert_eq!(pan_of(pan, 70.0, 0.005, 0.5), 1.0);
         assert_eq!(pan_of(None, 70.0, 0.0, 0.0), 0.0);
+    }
+
+    /// A place's shaded slopes (`shade_of`) are those that fall toward the north-east, or the
+    /// south-east south of the equator, steeply enough over the upper of its heights, more
+    /// steeply between them and none under the lower; a slope facing the afternoon's sun is none,
+    /// nor any where the place has none.
+    #[test]
+    fn the_shaded_slopes_face_from_the_afternoon_s_sun() {
+        let north = Waters { shaded: Some([300.0, 450.0]), ..Waters::default() };
+        // a fall of one in eight to the north (the land rising to the south, the map's z), to the
+        // east, to the north-east, and to the south-west, over the upper height
+        let (to_north, to_east, to_north_east, to_south_west) = ([0.0, 0.125], [-0.125, 0.0], [-0.0884, 0.0884], [0.0884, -0.0884]);
+        for slope in [to_north, to_east, to_north_east] {
+            assert!(shade_of(north, 500.0, slope), "{slope:?}");
+        }
+        assert!(!shade_of(north, 500.0, to_south_west));
+        // a gentler fall to the north, one in twelve, is too gentle to the north-east by a little
+        assert!(!shade_of(north, 500.0, [0.0, 0.083]));
+        // halfway between the heights only a fall of more than one in eight to the north-east is,
+        // and under the lower none
+        assert!(!shade_of(north, 375.0, [-0.08, 0.08]) && shade_of(north, 375.0, [-0.1, 0.1]));
+        assert!(!shade_of(north, 250.0, [-0.2, 0.2]));
+        // south of the equator the south-east's
+        let south = Waters { south: true, ..north };
+        assert!(shade_of(south, 500.0, [-0.0884, -0.0884]) && !shade_of(south, 500.0, to_north_east));
+        assert!(!shade_of(Waters::default(), 500.0, to_north_east));
     }
 }

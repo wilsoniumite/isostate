@@ -120,6 +120,20 @@
 # what grows or lives at a place of the showcase. The stations at the end of
 # the file are what show where each region stands.
 #
+# Hustai's round kept the forest's trees off the forest-steppe's open ground
+# by the spring drought that keeps them off the real one: the larch, the
+# spruce, the aspen, the grey alder and the common juniper grow nowhere a
+# month is dry by its rain and its warmth, as Hustai's May is (Ulaanbaatar's
+# months, 75 km east and a fifth wetter, keep them on Bogd Khan's slopes), and
+# the Scots pine nowhere the year's rain is under 0.6 of what the sun would
+# take up. The palearctic's birch was narrowed to Europe, the Mediterranean
+# and Siberia (Central Asia's is the Asian white birch, at the end), and the
+# moose to Europe, Siberia, China and Japan and the nearctic. Elsewhere it
+# took the common juniper's few out of the land of biomes' Mediterranean scrub
+# (as at Rome, whose summer is dry: the olive's share from 27% to 26%), and
+# the juniper, the aspen and the grey alder out of Beijing's, at the stations
+# (five months dry: its oak and its pines stay); nothing else changed.
+#
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
 # salt water and leave them twice a day, mud between the trees, and the rest
@@ -166,7 +180,8 @@
 # tamarisk; samauma, angelim, matamata, buriti, acai, arapari, jauari,
 # capitari; sycamore fig, sausage tree, fever tree, candelabra tree,
 # corkwood, wild date palm, whistling thorn; stone pine, cork oak,
-# lentisk, besom heath, halimium). `size` is the least and the most, 1 being the woods' trees.
+# lentisk, besom heath, halimium; elm, caragana). `size` is the least and the most, 1 being the
+# woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -406,7 +421,9 @@ realms = ["palearctic"]
 coldest = [-32.5, -2]
 growing = [350, 99999]
 wetness = [0.5, 99]
-dry_months = [0, 2]
+# none where a month is dry: the Siberian spruce keeps to the streams of Bogd
+# Khan's valleys by Ulaanbaatar, and is none of Hustai's, whose May is dry
+dry_months = [0, 0]
 
 [[plant]]
 name = "larch"
@@ -417,6 +434,10 @@ realms = ["palearctic"]
 coldest = [-99, -20]
 growing = [350, 99999]
 wetness = [0.3, 99]
+# none where a month is dry: at the forest-steppe's edge the spring drought,
+# when the larch comes into leaf, keeps it to the north slopes' frozen ground
+# (Dulamsuren and others), and Hustai, whose May is dry, has none of it
+dry_months = [0, 0]
 
 [[plant]]
 name = "pine"
@@ -429,7 +450,10 @@ realms = ["europe", "mediterranean", "siberia", "central asia"]
 # summer wet, as in England's lowlands, the broadleaves shade it out
 coldest = [-30, 0]
 growing = [600, 99999]
-wetness = [0.3, 99]
+# and where the year's rain is under 0.6 of what the sun would take up, the
+# steppe's, only on the sands' ground water and the mountains' north slopes,
+# which no rule here follows: none at Hustai, a few on Bogd Khan's north side
+wetness = [0.6, 99]
 dry_months = [0, 4]
 
 # The Mediterranean's pines (the stone pine, the Aleppo pine), where the
@@ -456,28 +480,30 @@ dry_months = [2, 6]
 
 # The common alder, of the broadleaf woods' rivers, brooks and fens: the grey
 # alder's form, of a milder climate. It and the willow stand before the birch
-# on the wet ground, as the fens' carr does.
+# on the wet ground, as the fens' carr does. Not Central Asia's, whose rivers
+# keep their own willows and poplars (Hustai's, at the end), and where only the
+# soft edge of its limits (living.rs `EDGES`) would have let it in at all.
 [[plant]]
 name = "alder"
 form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.22, wet = 0.3, shore = 0.4 }
 size = [0.85, 1.15]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean", "siberia", "china and japan"]
 coldest = [-20, 10]
 growing = [1400, 99999]
 wetness = [0.55, 99]
 dry_months = [0, 2]
 
 # The crack willow and the osiers of the broadleaf woods' riversides, many of
-# them pollarded.
+# them pollarded; as the alder, not Central Asia's.
 [[plant]]
 name = "willow"
 form = "willow"
 cover = 0
 sites = { moist = 0.04, wet = 0.3, shore = 0.4 }
 size = [0.8, 1.1]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean", "siberia", "china and japan"]
 coldest = [-20, 10]
 growing = [1400, 99999]
 wetness = [0.55, 99]
@@ -491,7 +517,8 @@ form = "birch"
 cover = 0.25
 sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
 size = [0.7, 1.0]
-realms = ["europe", "mediterranean", "siberia", "central asia"]
+# (Central Asia's is the Asian white birch, Hustai's, at the end)
+realms = ["europe", "mediterranean", "siberia"]
 coldest = [-50, 6]
 growing = [250, 99999]
 wetness = [0.4, 99]
@@ -509,6 +536,8 @@ realms = ["palearctic"]
 coldest = [-40, 4]
 growing = [400, 99999]
 wetness = [0.45, 99]
+# as the larch: none of Hustai's (GBIF: once in the park)
+dry_months = [0, 0]
 
 # The grey alder, of the north's shores and streams.
 [[plant]]
@@ -521,6 +550,9 @@ realms = ["palearctic"]
 coldest = [-30, 0]
 growing = [400, 99999]
 wetness = [0.5, 99]
+# none where a month is dry: none along the Tuul (GBIF: no alder about
+# Ulaanbaatar or Hustai), whose banks are the willows' and the poplars'
+dry_months = [0, 0]
 
 # The ipê, the Atlantic forest's and the cerrado's: it sheds its leaves in
 # the dry winter and flowers yellow on the bare crown before the rains.
@@ -653,6 +685,9 @@ realms = ["palearctic"]
 coldest = [-45, 7]
 growing = [400, 99999]
 wetness = [0.4, 99]
+# none where a month is dry: on Bogd Khan's crags, not over Hustai's steppe
+# (GBIF: once in the park)
+dry_months = [0, 0]
 
 # The tree ferns of the Atlantic forest's damp valleys and stream banks: of
 # the cool, wet highlands of every tropic, few in the hot lowlands (no month
@@ -763,14 +798,17 @@ wetness = [0, 0.2]
 # The desert's shrubs: far apart on its gravel, sand and terraces, and a third
 # as thick on its scarps and cliffs, whose bare rock holds the little rain the
 # least (a guess). At Cairo they stand for the Sahara's own: the saltbush there
-# (Atriplex), the bean-caper (Zygophyllum) and the spiny Zilla.
+# (Atriplex), the bean-caper (Zygophyllum) and the spiny Zilla. None where the
+# winter is as hard as Mongolia's steppe's, whose shrubs are the caraganas'
+# (Hustai's, at the end): a coldest month under -15 °C, which the soft edge
+# of its limits (living.rs `EDGES`) would have let it into at -20.
 [[plant]]
 name = "saltbush and creosote"
 form = "dry shrub"
 cover = 0.15
 sites = { rock = 0.05 }
 size = [0.8, 1.3]
-coldest = [-20, 99]
+coldest = [-15, 99]
 warmest = [15, 99]
 wetness = [0, 0.35]
 
@@ -2193,6 +2231,43 @@ region = "mediterranean"
 # metre or two over the sea; the island's a few decimetres)
 rises = [0.6, 0.7, 0.7, 0.65, 0.45, 0.1, 0, 0, 0, 0, 0.15, 0.4]
 
+# Hustai (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia"): Hustai Nuruu, the national park on the forest-steppe's southern
+# edge some 100 km west-south-west of Ulaanbaatar, where the takhi, the
+# Przewalski's horse, was first brought back from 1992; its granite ridge
+# running south-west to north-east to Khushuut's 1,842 m, the steppe's valleys
+# about it and the Tuul along its south and east. Its months are Ulaanbaatar's
+# (JMA's normals for station 44292, 1991-2020, 1,306 m up, 75 km east-north-east
+# of the park's middle), its rain Ulaanbaatar's scaled to the park's own 228
+# mm a year, eight-tenths of it: the winter long, cold and nearly dry, the snow
+# thin and blown off the ridges, and the rain in the summer's storms, two-thirds
+# of it from June to August. May, at 10 °C and 18 mm, is dry: the forest-
+# steppe's spring drought, which keeps the forest's trees off its open ground
+# (`shaded`, below). By the globe's rule the steppe (BSk). Good to a degree and
+# a fifth of the rain.
+[[place]]
+name = "Hustai"
+biome = "steppe"
+latitude = 47.7
+# the months kept at Ulaanbaatar's 1,306 m; the island's sea stands for the
+# Tuul's valley floor along the park's south and east, about 1,180 m (`base`),
+# so that the island's valleys are nearly a degree warmer than the months and
+# its ridge's top three and a half colder
+height = 1306
+base = 1180
+temperature = [-21.4, -16.2, -6.1, 3.1, 10.3, 16.3, 19.1, 16.8, 10.2, 1.1, -10.4, -19.0]
+rain = [1.5, 2.3, 3.3, 7.5, 17.6, 36.9, 65.5, 54.4, 23.2, 7.9, 5.4, 2.6]
+rock = "granite"
+region = "central asia"
+# the heights over which its slopes that face from the afternoon's sun hold its
+# birch woods (sites.rs `shade_of`): the West forest, some 1,700 ha on north-
+# and east-facing slopes about 1,700 m up, and the East forest, 300 ha on
+# east-facing ones about 1,600 m (Verhoeven and others 2018); none under
+# 1,500 m, where the steppe is unbroken. Squeezed as the island's heights are:
+# its crests stand 441 m over its sea where Khushuut stands 662 m over the
+# Tuul, so that 1,500 m is the island's 1,390 and 1,650 its 1,490
+shaded = [1390, 1490]
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -2285,6 +2360,22 @@ coldest = [8, 13]
 warmest = [22, 27]
 dry_months = [4, 6]
 realms = ["mediterranean"]
+
+# Hustai's: the stellera (Stellera chamaejasme) over the steppe in June, its
+# round heads of small flowers wine-red outside and white within, pink and
+# white from a step off, on the dry steppe most, where the grazing has thinned
+# the grass, and spreading with it; with the pinks, the coral lily and the
+# goniolimon after it into July. GBIF's records of it about Hustai and
+# Ulaanbaatar peak in June (89, and 47 in July, 16 in May), as the months warm
+# through 13 to 18 °C. Poisonous, so the horses leave it.
+[[flower]]
+name = "stellera"
+sites = { dry = 0.4, fresh = 0.1, moist = 0.15 }
+blooms = [12.5, 18.5]
+coldest = [-35, -8]
+warmest = [14, 24]
+wetness = [0.25, 0.9]
+realms = ["central asia"]
 
 # ---- The wild animals ----
 #
@@ -2385,7 +2476,9 @@ winter_cold = 0.35
 group = [1, 3]
 winter_group = [1, 4]
 young = 0.65
-realms = ["palearctic", "nearctic"]
+# not Central Asia's steppe: Hustai's months would take it, but the nearest
+# are in the Khentii's forests to the north-east
+realms = ["europe", "siberia", "china and japan", "nearctic"]
 coldest = [-35, 1]
 warmest = [10, 20]
 dry_months = [0, 1]
@@ -4187,6 +4280,296 @@ coldest = [5, 28]
 warmest = [20, 36]
 
 # ---------------------------------------------------------------------------
+# Hustai's (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia").
+#
+# The forest-steppe's own. Hustai's months are too dry for a forest on its
+# open ground, and its woods keep to the slopes that face from the
+# afternoon's sun, north and east, over 1,500 m (the place's `shaded`,
+# sites.rs `shade_of`): those are its fresh ground, and the rest of its open
+# ground is dry, the steppe's, its valleys' floors and its hollows moist. Of
+# the forest's trees only the white birch stands there: none of the larch, the
+# spruce, the Scots pine and the aspen of Bogd Khan's mountains by Ulaanbaatar,
+# 75 km east (GBIF: none in the park but an aspen and a pine), which its dry
+# May and its year's rain keep off (their rows, above). The elm stands in its
+# rocky draws and on its valleys' sides, the poplars and the willows along the
+# Tuul, and the steppe's shrubs on its rock and its dry ground. Grass and
+# shrub are 88 % of the park (Wallis de Vries and others 1996), the birch woods
+# 4 %; each plant's share of each kind of ground is a reading of those, of
+# the park's plant communities, and of how often each is recorded about it in
+# GBIF (47.55 to 47.95 N, 105.65 to 106.15 E: the caraganas 20 times, the
+# spiraea 19, the elm 15, the birch 14, the almond 10, the willows 3, and the
+# poplars, the Tuul's below the park, none in it). Their limits keep them to
+# Central Asia's cold continental steppe, a winter colder than -8 °C: none at
+# Astrakhan's or Kashgar's months, which stand for the steppe and the cold
+# desert on the land of biomes. The tallest first.
+
+# The laurel poplar (Populus laurifolia), with the fragrant poplar (P.
+# suaveolens), 15 to 20 m: grey bark, furrowed when old, and glossy leaves
+# that turn yellow in September; the tall trees of the Tuul's gallery forest,
+# among its willows on the banks and the older gravel bars, few on the
+# island's reach of it. Drawn as the aspen. From the Altai and Kazakhstan's
+# east to Mongolia and Siberia's south, where the winter is long and hard; a
+# river's tree in a dry land, which asks for no rain.
+[[plant]]
+name = "laurel poplar"
+form = "aspen"
+cover = 0
+sites = { moist = 0.01, wet = 0.02, shore = 0.1 }
+size = [1.0, 1.3]
+realms = ["central asia"]
+coldest = [-35, -8]
+warmest = [14, 26]
+growing = [900, 99999]
+
+# The Asian white birch (Betula platyphylla), 10 to 15 m, less in the dying
+# stands: white bark marked dark, a light, open crown, its leaves out in late
+# May and yellow in September. Hustai's only forest tree: on its shaded
+# slopes over 1,500 m, its fresh ground, and a few on their rock. Thinning: in
+# the West forest 63 % of the trees dead, of the thawing of the frozen ground
+# under them and the red deer's browsing, and so less than a closed wood. From
+# Siberia's east and Mongolia to Japan.
+[[plant]]
+name = "asian white birch"
+form = "birch"
+cover = 0
+sites = { rock = 0.02, fresh = 0.55 }
+size = [0.65, 0.95]
+realms = ["central asia"]
+coldest = [-35, -8]
+warmest = [14, 24]
+growing = [700, 99999]
+wetness = [0.35, 99]
+
+# The Siberian elm (Ulmus pumila), 3 to 10 m here, gnarled and often bushy,
+# alone or in loose groups: dark grey, fissured bark and small dark leaves,
+# yellow in autumn, its winged seeds flying in May before the leaves. "Very
+# resistant to drought and severe cold": the park's tree after the birch, in
+# the rocky draws and on the valleys' sides of its south and its north (GBIF:
+# 15 records), a few out on the steppe alone, and along the Tuul with the
+# willows. Drawn as an elm of its own. From Kazakhstan and Mongolia to
+# northern China and Korea.
+[[plant]]
+name = "siberian elm"
+form = "elm"
+cover = 0
+sites = { rock = 0.03, dry = 0.006, moist = 0.03, shore = 0.05 }
+size = [0.7, 1.1]
+realms = ["central asia"]
+coldest = [-35, -8]
+warmest = [15, 28]
+growing = [900, 99999]
+wetness = [0.15, 99]
+
+# The Siberian willows (Salix viminalis, S. rorida, S. schwerinii and their
+# kin), tall shrubs and small trees of 3 to 8 m, S. rorida's shoots bloomed
+# blue-grey: the thickets of the Tuul's banks and gravel bars, the most of its
+# shores' cover, and by the springs and in the marshy meadows; their catkins
+# out in April and May with the leaves. Drawn as the willow. Siberia's and
+# Central Asia's, as hardy as the poplar; the willow's row above is the
+# broadleaf woods', where the winter is milder.
+[[plant]]
+name = "siberian willows"
+form = "willow"
+cover = 0
+sites = { moist = 0.03, wet = 0.15, shore = 0.4 }
+size = [0.55, 0.85]
+realms = ["central asia"]
+coldest = [-40, -8]
+warmest = [13, 26]
+growing = [700, 99999]
+
+# The pea shrubs of the steppe (Caragana microphylla and C. pygmaea), 0.3 to
+# 1 m, spiny and grey-green, their yellow pea flowers out from May to July,
+# with the spiraea (Spiraea aquilegifolia), white in May and June, the
+# long-stalked almond (Prunus pedunculata), pink in May, and the cotoneaster
+# drawn with them: the most on the rocky slopes and about the tors, few over
+# the open steppe and the valleys, and some at the birch woods' edges. Drawn
+# as a caragana of their own, yellow with its flowers as the months warm from
+# 8 to 15 °C (`blooms`): at Hustai from the middle of May to the middle of
+# June. Of the steppes from the Altai and Mongolia to Inner Mongolia and
+# Manchuria.
+[[plant]]
+name = "caragana and spiraea"
+form = "caragana"
+cover = 0
+sites = { rock = 0.15, dry = 0.06, fresh = 0.04, moist = 0.03 }
+size = [0.8, 1.2]
+realms = ["central asia"]
+coldest = [-35, -8]
+warmest = [15, 26]
+wetness = [0.15, 0.9]
+blooms = [8, 15]
+
+# Hustai's animals. The takhi, brought back from the zoos' herds from 1992,
+# some 380 in 34 harems and their bachelors by now; the maral, Mongolia's red
+# deer, some 1,300 from about 50 in 1992; the tarbagan marmot, over 20,000 from
+# 9,000; and the Mongolian gazelle, back in the park's south from the east
+# since about 2018 (the park's own counts). With them the corsac and the
+# catalogue's red fox, and the tolai hare. Left out: the wolf, 20 to 50 in two
+# or three packs over some 1,200 km², too few to keep (living.rs `SCARCE`);
+# the argali, a few lone ones; Pallas's cat, some 0.15 to the km² over central
+# Mongolia and twice recorded in the park; and the boar, the musk deer, the
+# moose and the lynx of the forests to the north and east, none in it.
+
+# The takhi, Przewalski's horse (Equus ferus przewalskii), stockier than a
+# horse, 1.2 to 1.45 m at the shoulder: dun, its belly and its muzzle mealy
+# white, its legs and the stripe along its back dark, its thick black mane
+# standing upright, its winter coat paler and shaggy. Gone from the wild from
+# 1969 till the reintroductions; some 380 over the park's 506 km², 0.75 to the
+# km², and twice that about the valleys of its middle and its south, on the
+# steppe and the tussock grass of the valleys' floors, down to the streams to
+# drink and up on the ridges in the summer's hottest hours, where the wind
+# keeps the flies off; in winter where the wind has blown the snow off. The
+# island, its steppe the same all over, takes the park's mean, a little more
+# on the dry ground and the valleys' floors they keep to. A
+# stallion, his mares and their foals, two to seventeen (7.7 on the mean),
+# together the year round; the other stallions in bachelor bands or alone.
+# The foals born in May and June, following their mothers from their first day.
+[[animal]]
+name = "takhi"
+form = "takhi"
+density = 0.85
+summer = { rock = 0.15, dry = 1.0, fresh = 0.2, moist = 0.9, wet = 0.2, shore = 0.5 }
+winter = { rock = 0.2, dry = 1.0, fresh = 0.3, moist = 0.5, shore = 0.2 }
+winter_cold = 0.9
+# a stallion, his mares and their foals
+group = [2, 12]
+winter_group = [2, 12]
+young = 0.6
+young_share = 0.3
+males = 0.1
+realms = ["central asia"]
+coldest = [-30, -6]
+warmest = [15, 28]
+wetness = [0.1, 0.9]
+
+# The maral, the red deer of Mongolia (the Asian wapiti, Cervus canadensis
+# sibiricus), larger than Europe's, the stag 1.45 to 1.65 m at the shoulder and
+# the hind 1.3 to 1.5: yellow-brown in summer and greyer in winter, its head,
+# neck and legs dark, a big pale yellow rump patch and a short tail, a mane on
+# its neck, and the stag's antlers six-tined. Some 1,300 over the park, from
+# about 50 in 1992, two and a half to the km² and four or five about the birch
+# woods and the shrubby valleys of its north and its middle, where it browses
+# the birch and grazes the valleys less than the horses do. The hinds and their
+# calves in herds of a few to thirty, more together in winter; the stags apart
+# but in the rut, from late August into October; the calves born in May and
+# June. Drawn as a red deer of its own, Europe's grown larger and paler.
+[[animal]]
+name = "maral"
+form = "maral"
+density = 4.5
+summer = { rock = 0.2, dry = 0.3, fresh = 1.0, moist = 0.9, wet = 0.3, shore = 0.4 }
+winter = { rock = 0.2, dry = 0.5, fresh = 1.0, moist = 0.7, wet = 0.1, shore = 0.3 }
+winter_cold = 0.75
+# hinds and their calves, a stag among them in the rut
+group = [2, 20]
+winter_group = [5, 30]
+young = 0.6
+young_share = 0.3
+males = 0.1
+realms = ["central asia", "siberia"]
+coldest = [-35, -6]
+warmest = [12, 24]
+wetness = [0.3, 99]
+
+# The tarbagan, the Mongolian marmot (Marmota sibirica), 36 to 50 cm and 5 to 8
+# kg: grizzled buff, its head dark brown to black from its nose to behind its
+# eyes, its tail tipped dark. Over 20,000 in the park, from 9,000 in 1992, in
+# colonies over two-fifths of it, some 100 to the km² where they live
+# (Kolesnikov and others 2009: 70 families to the km² in the park, 33 outside),
+# on the steppe's slopes and the valleys' sides, each family's burrow ringed
+# with bare earth; none in the woods. The island has no colonies apart, its
+# steppe the same all over, so that it takes the park's mean, its 20,000 over
+# its 506 km², some 45 to the km² of the dry ground they keep to. A pair and their young of up to three
+# years. Asleep in their burrows from October to April: none about in winter.
+# So many that one drawn stands for a hundred. Its pups, out of the burrow in
+# June, are finer than the far view draws, and none are drawn.
+[[animal]]
+name = "tarbagan marmot"
+form = "marmot"
+density = 45.0
+summer = { rock = 0.3, dry = 1.0, fresh = 0.1, moist = 0.6 }
+winter = {}
+group = [1, 4]
+drawn = 100.0
+realms = ["central asia", "siberia"]
+coldest = [-32, -8]
+warmest = [14, 24]
+wetness = [0.15, 0.9]
+
+# The Mongolian gazelle, the dzeren (Procapra gutturosa), some 0.55 to 0.85 m
+# at the shoulder: light brown with a pinkish cast in summer, paler and longer
+# in winter, a white, heart-shaped rump patch parted by a dark line, the
+# buck's horns lyre-shaped and his throat swelling in the rut. Of eastern
+# Mongolia's great herds; some 500 to 600 back in the park's south, on the open
+# flats by the Tuul (GBIF's records there run from May to October), about four
+# to the km² there. The island keeps no south of its own for them, and takes
+# the park's mean: its 550 over its 506 km², some 1.3 to the km² of their
+# open ground. In herds of tens in summer and a hundred and more in
+# winter; the fawns born in June and July, keeping up with their mothers after
+# a few days, drawn at three-quarters grown, as they are by the autumn (a
+# newborn is finer than the far view draws).
+[[animal]]
+name = "mongolian gazelle"
+form = "mongolian gazelle"
+density = 1.3
+summer = { dry = 1.0, fresh = 0.05, moist = 0.6, shore = 0.2 }
+winter = { dry = 1.0, moist = 0.3 }
+winter_cold = 0.8
+# a herd, its bucks among it
+group = [4, 20]
+winter_group = [10, 40]
+young = 0.75
+young_share = 0.25
+males = 0.15
+realms = ["central asia"]
+coldest = [-30, -8]
+warmest = [16, 26]
+wetness = [0.1, 0.9]
+
+# The corsac (Vulpes corsac), the steppe's small fox, 45 to 60 cm and 2 to 3
+# kg: grey-ochre, its breast and belly white, its legs rusty, its tail
+# grey-brown and black at the tip, its winter coat straw-grey tipped silver.
+# The park's most recorded carnivore (GBIF: 26 records), some 0.2 to the km²
+# (at Ikh Nart, in the Gobi's edge), on the open steppe, its den often an old
+# marmot burrow; a pair for life, the cubs out of the den in May. Drawn as a
+# fox of its own, smaller and greyer. From the lower Volga's steppes to
+# Mongolia's and Manchuria's.
+[[animal]]
+name = "corsac"
+form = "corsac"
+density = 0.3
+summer = { rock = 0.3, dry = 1.0, fresh = 0.3, moist = 0.6, wet = 0.1, shore = 0.2 }
+winter = { rock = 0.3, dry = 1.0, fresh = 0.3, moist = 0.6, wet = 0.1, shore = 0.2 }
+# a pair
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["central asia"]
+coldest = [-30, -2]
+warmest = [18, 30]
+wetness = [0.1, 0.8]
+
+# The tolai hare (Lepus tolai), 40 to 59 cm: sandy yellow to grey-brown, pure
+# white below, its tail white with a black stripe over it, pale rings about
+# its eyes and black tips to its ears. Ten of GBIF's fifteen records about
+# Ulaanbaatar are the park's; no count of it found, so a round number, a few
+# to the km² as such hares are on the steppe. Long counted the Cape hare's,
+# and drawn as it.
+[[animal]]
+name = "tolai hare"
+form = "cape hare"
+density = 2.0
+summer = { rock = 0.3, dry = 1.0, fresh = 0.4, moist = 0.7, wet = 0.1, shore = 0.4 }
+winter = { rock = 0.3, dry = 1.0, fresh = 0.4, moist = 0.7, wet = 0.1, shore = 0.4 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["central asia"]
+coldest = [-30, -6]
+warmest = [16, 30]
+
+# ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
 # combat the unrealistic blending of biomes, then add the interim animals and
 # plants that could be useful (like lacking American fir?)").
@@ -4455,3 +4838,17 @@ region = "new zealand"
 latitude = -42.7
 temperature = [15.6, 15.9, 14.5, 12.3, 9.8, 7.8, 7.2, 8.0, 9.4, 10.9, 12.5, 14.4]
 rain = [260, 190, 250, 240, 250, 230, 210, 230, 240, 290, 260, 280]
+
+# Central Asia's forest-steppe on its mountains: Ulaanbaatar (JMA's normals
+# for 44292, 1991-2020), at the foot of Bogd Khan Uul, whose north faces hold
+# the larch and the Siberian pine and its valleys the spruce, over the Tuul
+# 75 km upstream of Hustai: Hustai's months, but a fifth more rain and no dry
+# month, which keep the forest's trees that Hustai's leave out. None of the
+# forest-steppe's shaded slopes are read at a station, so its trees stand on
+# every kind of its ground.
+[[station]]
+name = "Ulaanbaatar"
+region = "central asia"
+latitude = 47.9
+temperature = [-21.4, -16.2, -6.1, 3.1, 10.3, 16.3, 19.1, 16.8, 10.2, 1.1, -10.4, -19.0]
+rain = [1.8, 2.8, 4.0, 9.1, 21.4, 44.9, 79.8, 66.2, 28.3, 9.6, 6.6, 3.2]
