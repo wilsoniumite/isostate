@@ -869,6 +869,8 @@ Her words are at the foot. A probe is building.
     - left: at a mouth the river's blue goes over to the sea's pale shallows across 500 m (if it reads wrong, the sea should read deeper along a mouth's channel); narrow rivers have one tone, with no vertex down their middle; a fall is a ramp under its white ribbon, not a step; the reeds by Sandmere's outlet read as a grey-green blotch; the banks use the fen's colours until the look's `water.river_bank` is in the ground's paint (look.rs, after Lexi's branch lands); 19 pools and islets under 16 m left out on island 7; a river entering at the map's edge, as on globe land, only reasoned about.
   - **stage 4 not for today's islands.** On the globe's land the planet's own wear has carved the valleys down to the rivers, and the hand-over cuts its ways in, so the trench's cause is gone there. Once the globe is the default (5c), stage 4 is decided by measuring the one ground's banks on globe land, and may not be needed at all.
 
+- **Only true rivers** (her note of 9 December, at the foot): the start page's Rivers setting, *True*, from Lexi's forty-second round, keeps the planet's own course and lays none of the core's meanders on it (`land.wander` 0). She thinks it right, and that *Meandering* could go; she means to look at the rivers closely and redo them herself, so it is taken up then, not on its own.
+
 ## Version 0.3.0 (her note of 5 December)
 
 She has played the globe. Her words are at the foot of this section. The game now centres on a piece of a globe, the old islands go, and 0.3.0 is to be released this week, with up to 95 per cent of the week's usage for it (75 per cent when it began).
@@ -981,6 +983,8 @@ Her rounds 31 to 40 landed on 5 December (d844e32), with one mend from the merge
 
 - Her catalogue of living things (`assets/living.toml`) is ready to be read from a played globe area's own climate (`globeland::season`). That is the next step for dry land to look dry, after 0.3.0.
 - Her census (`--census`) counted what five games on the old islands built. It is taken again on the globe after 0.3.0.
+
+**Stella's word to Lexi, 9 December** (her words at the foot): living things placed by the planet's own history, their spreading, migration and a family tree of kinds, is Lexi's to take up now if she likes it, a stretch goal; and nothing is to be built on the Rivers setting, which may go when Stella redoes the rivers ([backlog/for-lexi.md](backlog/for-lexi.md), 7 and 8).
 
 ### Her open notes, ranked
 
@@ -1613,3 +1617,9 @@ After the outline (plants of their age, a market that sets how many, a big plant
 > hmm, I quite like your ideas, they sound quite good indeed. Two seeds differing is actually good. I suppose the smoothness is there to avoid collapse, but presumably we can have other methods to make the market smooth so that our plants and works can actually be quite discreet, up to and hopefully including one day having 10 year nuclear power plant builds. I'm sure the list of possible investigations, thoughts, rebuilds is quite long already, but if you can fit this one in in a good place that would be nice. Should it be merged with anything else to make for perhaps a bigger rebuild?
 
 Filed above as step 5 of the order toward a stable core, "Capital as a market, built of plants", merged with the market for capital and taking in works.md's room, sister works and cell's limit, the study of 26 November's stages, combined works, history's ground a hand, the small squares' stages 7 and 8 and the look's works' yards, each of which points there. It comes after step 4. Nothing is started.
+
+**9 December 2026, on Lexi's branch** (after reading her forty-second round, true rivers, and her fifty-ninth, the realms sectioned into regions):
+
+> Hmm I thin true rivers makes sense and it makes me think we could go further and just cut non true rivers out. But I've been meaning to take a closer look at rivers and redo them anyways. For animals, sounds like we could do something fun with the planet gen no? Place species at different times in different places, sim migration, maybe even sim a little genealogy? I think that'd be really fun. Opens the door for custom species and things which might be a fun aside for the alternate worlds stuff on the other branch. A bit of a stretch goal for me, I'll be spending my tokens on the core, but if Lexi likes that idea she can work on it already now.
+
+Filed on [backlog/for-lexi.md](backlog/for-lexi.md), 7 (living things from the planet's own history, Lexi's if she likes it) and 8 (only true rivers), under "Water and ground" (the rivers redone, hers), and in one line under "Lexi's notes". Whether the realms' globe and start page part (`claude/realms-biome-sectioning-dtejyh`) is taken in, or made moot by 7, she is still thinking about.
