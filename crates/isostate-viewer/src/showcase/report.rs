@@ -62,7 +62,7 @@ fn months(out: &mut String, cat: &Catalogue, p: &Place) {
     let realm = p.realm.map_or(String::new(), |r| format!(", of {}", r.name()));
     let kept = if p.height > 0.0 || p.base > 0.0 { format!("; its months kept at {:.0} m, the sea standing for {:.0} m", p.height, p.base) } else { String::new() };
     let _ = writeln!(out, "{}: {} at {latitude}{realm}, on {}{kept}", p.name, p.biome.name(), p.rock);
-    let _ = writeln!(out, "its year: {:.1} to {:.1} °C, {:.1} the mean; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.mean, c.rain, c.wetness, c.growing, if c.dry_months == 1.0 { "1 month".to_string() } else { format!("{} months", c.dry_months) });
+    let _ = writeln!(out, "its year: {:.1} to {:.1} °C, {:.1} the mean; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.mean, c.rain, c.wetness, c.growing, dry(&c));
     row(out, "", |m| MONTHS[m].to_string());
     row(out, "°C", |m| format!("{:.1}", p.temperature[m]));
     row(out, "rain, mm", |m| format!("{:.0}", p.rain[m]));
@@ -148,7 +148,7 @@ fn stations(out: &mut String, cat: &Catalogue) {
         let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
         let region = p.region.map_or("no region", |g| g.name());
         let _ = writeln!(out, "{}: {} at {latitude}, of {region}", p.name, p.biome.name());
-        let _ = writeln!(out, "  its year: {:.1} to {:.1} °C; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.rain, c.wetness, c.growing, if c.dry_months == 1.0 { "1 month".to_string() } else { format!("{} months", c.dry_months) });
+        let _ = writeln!(out, "  its year: {:.1} to {:.1} °C; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.rain, c.wetness, c.growing, dry(&c));
         for s in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet] {
             let _ = writeln!(out, "  {}: {}", s.name(), shares(cat, &c, s));
         }
@@ -158,6 +158,13 @@ fn stations(out: &mut String, cat: &Catalogue) {
 }
 
 /// A part of the year's name in a word, as `Place::seasons` names it ("in the dry season": dry).
+/// How many months are dry, to a tenth (`Climate::dry_months`, counted by how far each is under
+/// Gaussen's line).
+fn dry(c: &Climate) -> String {
+    let n = (c.dry_months * 10.0).round() / 10.0;
+    if n == 1.0 { "1 month".to_string() } else { format!("{n} months") }
+}
+
 fn short(name: &str) -> &str {
     name.split_whitespace().find(|w| !matches!(*w, "in" | "at" | "the")).unwrap_or(name)
 }

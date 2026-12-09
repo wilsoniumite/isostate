@@ -203,10 +203,11 @@
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
 # trees' coldest month of 15.5 °C, the temperate broadleaves' -17 to 15.5 and
-# 1,200 degree-days (where the oak and beech end: they are at home from 1,400,
-# so that at Örnsköldsvik's 1,130 there are none, as there are not), the
-# boreal evergreens' -32.5 to -2 and 600, the boreal deciduous trees' 350. The
-# rest are rounded from what each plant is known for.
+# 1,200 degree-days (the oak and the ash end higher, at 1,400, the limes
+# norrlandicus of Sweden, and are at home from 1,600: at Örnsköldsvik's 1,130
+# there are none, as there are not, and at Uppsala's 1,450 a few under the
+# spruce), the boreal evergreens' -32.5 to -2 and 600, the boreal deciduous
+# trees' 350. The rest are rounded from what each plant is known for.
 #
 # The covers on each kind of ground of the High Coast's trees (the Scots
 # pine, spruce, birch, aspen, grey alder, rowan and juniper) are set so that
@@ -400,18 +401,61 @@ realms = ["eastern brazil"]
 coldest = [12, 99]
 warmest = [10, 24]
 wetness = [1.1, 99]
-dry_months = [0, 4]
+# a dry season of three months and a half at most: where it is longer the
+# cerrado has the land (Brasília's four), and this forest the streams
+dry_months = [0, 3.5]
 
+# The cerrado's own woodland, the cerrado proper of Brazil's central plateau
+# (Brasília): the pequi (Caryocar brasiliense), the pau-terra (Qualea), the
+# sucupira and the barbatimão, low, twisted and thick-barked, a tree every few
+# metres over the grass, where the dry season is four months and more and the
+# Atlantic forest keeps to the streams (the gallery forests). Drawn as the
+# cerrado tree. Ouro Preto's three dry months keep it off its land, whose
+# cerrado trees are few and on its dry ridges (the cerrado tree, below).
 [[plant]]
-name = "oak and beech"
+name = "pequi and pau-terra"
+form = "cerrado tree"
+cover = 0.35
+sites = { rock = 0.1, dry = 0.4, moist = 0.1, wet = 0, shore = 0.05 }
+size = [0.75, 1.1]
+realms = ["eastern brazil"]
+coldest = [15, 99]
+wetness = [0.6, 99]
+dry_months = [4, 7]
+
+# The oak (the pedunculate and the sessile, Quercus robur and petraea), the
+# most of the woods from Wales to the Baltic, into winters of -15 °C, and in
+# Sweden to the limes norrlandicus (1,400 degree-days) with the ash: few under
+# the spruce at Uppsala's 1,450, at home from 1,600 (the header). With the
+# beech, its own row since the sixty-sixth round: their covers together are
+# the one row's they were.
+[[plant]]
+name = "oak"
 form = "oak"
-cover = 0.6
-sites = { rock = 0.14, dry = 0.25, moist = 0.25, wet = 0.02, shore = 0.08 }
+cover = 0.45
+sites = { rock = 0.11, dry = 0.2, moist = 0.18, wet = 0.02, shore = 0.06 }
 size = [0.85, 1.2]
 realms = ["europe", "mediterranean"]
 coldest = [-17, 15.5]
-growing = [1400, 99999]
+growing = [1600, 99999]
 wetness = [0.55, 99]
+dry_months = [0, 1]
+
+# The beech (Fagus sylvatica), smooth and grey, the deepest shade of the
+# woods: where the winter is milder than the oak's and the year wetter. Its
+# eastern and northern edge is about where the coldest month's mean is a
+# degree or two under freezing (eastern Poland, southern Sweden), so none at
+# Uppsala's -3.5 °C. Drawn as the oak.
+[[plant]]
+name = "beech"
+form = "oak"
+cover = 0.3
+sites = { rock = 0.035, dry = 0.08, moist = 0.1, wet = 0, shore = 0.02 }
+size = [0.9, 1.25]
+realms = ["europe", "mediterranean"]
+coldest = [0, 15.5]
+growing = [1600, 99999]
+wetness = [0.7, 99]
 dry_months = [0, 1]
 
 # The ash: tall and open, the last into leaf. Most on the limestone and in
@@ -424,7 +468,7 @@ sites = { rock = 0.14, dry = 0.4, moist = 0.5, wet = 0.05, shore = 0.1 }
 size = [0.9, 1.2]
 realms = ["europe", "mediterranean"]
 coldest = [-16, 8]
-growing = [1400, 99999]
+growing = [1600, 99999]
 wetness = [0.6, 99]
 dry_months = [0, 1]
 
@@ -439,7 +483,8 @@ coldest = [-32.5, -2]
 growing = [350, 99999]
 wetness = [0.5, 99]
 # none where a month is dry: the Siberian spruce keeps to the streams of Bogd
-# Khan's valleys by Ulaanbaatar, and is none of Hustai's, whose May is dry
+# Khan's valleys by Ulaanbaatar, whose May is all but dry, and is none of
+# Hustai's, whose May is dry
 dry_months = [0, 0]
 
 [[plant]]
@@ -448,13 +493,17 @@ form = "larch"
 cover = 0.7
 size = [0.8, 1.15]
 realms = ["palearctic"]
-coldest = [-99, -20]
+# the larch of the ground frozen the year round under its summer's thaw,
+# where the coldest month is -25 °C and colder (Yakutsk's -39): the thaw
+# waters it through a dry month, as Yakutsk's May to July are all but dry.
+# Where the winter is milder the spring drought, when the larch comes into
+# leaf, keeps it to the north slopes' frozen ground (Dulamsuren and others):
+# Hustai, whose winter is -21 °C and whose May is dry, has none of it on its
+# open ground
+coldest = [-99, -25]
 growing = [350, 99999]
 wetness = [0.3, 99]
-# none where a month is dry: at the forest-steppe's edge the spring drought,
-# when the larch comes into leaf, keeps it to the north slopes' frozen ground
-# (Dulamsuren and others), and Hustai, whose May is dry, has none of it
-dry_months = [0, 0]
+dry_months = [0, 1]
 
 [[plant]]
 name = "pine"
@@ -1832,6 +1881,24 @@ realms = ["mediterranean"]
 coldest = [7, 14]
 warmest = [22, 28]
 dry_months = [3, 7]
+
+# The argan (Argania spinosa) and the thuya (Tetraclinis articulata): the
+# argan a thorny, gnarled tree like an olive, 4 to 10 m, the thuya a small
+# cypress; the open woods of Morocco's hot, dry plains and foothills about
+# Marrakech and the Souss, where the summer's months are over 27 °C and the
+# year's rain is 200 to 400 mm, and none of Doñana's or Rome's. Drawn as the
+# olive.
+[[plant]]
+name = "argan and thuya"
+form = "olive"
+cover = 0.3
+sites = { rock = 0.15, dry = 0.3, moist = 0.2, wet = 0, shore = 0.05 }
+size = [0.6, 0.9]
+realms = ["mediterranean"]
+coldest = [9, 16]
+warmest = [27, 34]
+wetness = [0.15, 0.6]
+dry_months = [4, 9]
 
 # The besom heath (Erica scoparia), 1 to 2.5 m, upright and broom-like, very
 # dark green: the monte negro of the damp hollows, where the water table
@@ -3669,7 +3736,8 @@ realms = ["palearctic"]
 coldest = [-20, 28]
 warmest = [12, 35]
 wetness = [0.3, 99]
-dry_months = [2, 8]
+# a summer's drought, and not Hustai's May, all but dry (its 1.5 dry months)
+dry_months = [2.5, 8]
 
 # The Iberian lynx, tawny and boldly spotted black, its face ruffed and its
 # ears tufted, its short tail tipped black: 133 in Doñana and the Aljarafe in
@@ -4059,7 +4127,11 @@ dry_months = [3, 7]
 # (Santiago), drawn as the acacia; and New Zealand's podocarps, the rimu, the
 # tōtara and the kahikatea (Dacrydium, Podocarpus, Dacrycarpus), drawn as the
 # hemlock, whose nodding leader the rimu has. The pampas (Buenos Aires) grow
-# grass, and none of these.
+# grass, and none of these. Between Santiago and Valdivia, about Talca and
+# Concepción, a summer of three dry months grows both: the deciduous southern
+# beeches, the roble and the hualo (N. obliqua, N. glauca), among the peumo
+# and the quillay, so the one row goes to three dry months and the other from
+# three.
 [[plant]]
 name = "coihue and southern beech"
 form = "cork oak"
@@ -4070,7 +4142,7 @@ realms = ["patagonia", "new zealand"]
 coldest = [0, 10]
 warmest = [11, 19]
 wetness = [1.0, 99]
-dry_months = [0, 2]
+dry_months = [0, 3]
 
 [[plant]]
 name = "lenga and ñire"
@@ -4094,7 +4166,7 @@ realms = ["patagonia"]
 coldest = [5, 12]
 warmest = [17, 24]
 wetness = [0.3, 1.3]
-dry_months = [4, 9]
+dry_months = [3, 9]
 
 [[plant]]
 name = "espino"
@@ -4194,6 +4266,24 @@ coldest = [9, 15]
 warmest = [19, 26]
 wetness = [0.6, 1.3]
 dry_months = [4, 6]
+
+# The mallee (Eucalyptus dumosa, socialis, oleosa and their kin): eucalypts
+# of many stems from one swollen root, 3 to 8 m, a low grey-green canopy over
+# sand and spinifex, between the woodlands of the wetter south (Ballarat) and
+# the mulga of the dry centre (Alice Springs): Mildura's and the Murray's
+# mallee country, on 250 to 450 mm of rain and a long dry summer. Drawn as
+# the peppermint, smaller.
+[[plant]]
+name = "mallee"
+form = "peppermint"
+cover = 0.35
+sites = { rock = 0.15, dry = 0.3, moist = 0.25, wet = 0.05, shore = 0.05 }
+size = [0.45, 0.7]
+realms = ["australia"]
+coldest = [6, 13]
+warmest = [20, 27]
+wetness = [0.2, 0.55]
+dry_months = [5, 11]
 
 [[plant]]
 name = "mulga"
@@ -5204,3 +5294,89 @@ region = "central asia"
 latitude = 47.9
 temperature = [-21.4, -16.2, -6.1, 3.1, 10.3, 16.3, 19.1, 16.8, 10.2, 1.1, -10.4, -19.0]
 rain = [1.8, 2.8, 4.0, 9.1, 21.4, 44.9, 79.8, 66.2, 28.3, 9.6, 6.6, 3.2]
+
+# ---------------------------------------------------------------------------
+# The stations between the places (the sixty-sixth round; Lexi, 9 December
+# 2026: "how can we do a good job interpreting cities between our existing
+# ones?"). A real town of a region a place of the catalogue stands in, between
+# two of its places or beyond one, whose land is known: what the catalogue
+# grows there is held to it (living.rs's test of them), so that a climate
+# between the places is grown as the world grows it and not only as the
+# places' rows reach. Their months are from memory as the stations' above.
+
+# Between the High Coast and Coalbrookdale: the hemiboreal forest of Uppland,
+# spruce and pine with the oak, the ash and the hazel few among them.
+[[station]]
+name = "Uppsala"
+region = "europe"
+latitude = 59.9
+temperature = [-3.3, -3.5, -0.2, 5.0, 10.4, 14.9, 17.8, 16.4, 11.6, 6.1, 1.8, -1.6]
+rain = [40, 29, 28, 31, 40, 60, 70, 70, 50, 55, 50, 45]
+
+# Between Coalbrookdale and Doñana: Aquitaine's oak woods (and the Landes'
+# maritime pine on their sands, which the catalogue does not grow on stone).
+[[station]]
+name = "Bordeaux"
+region = "europe"
+latitude = 44.8
+temperature = [6.6, 7.5, 10.3, 12.5, 16.2, 19.6, 21.7, 21.6, 18.6, 14.9, 10.1, 7.1]
+rain = [87, 71, 65, 78, 80, 62, 50, 56, 84, 93, 110, 106]
+
+# The Meseta's holm oak (the encinar and its dehesas) and stone pine.
+[[station]]
+name = "Madrid"
+region = "mediterranean"
+latitude = 40.4
+temperature = [6.3, 7.9, 11.2, 12.9, 16.7, 22.2, 25.6, 25.1, 20.9, 15.1, 9.9, 6.9]
+rain = [33, 35, 25, 45, 48, 21, 11, 10, 28, 49, 56, 40]
+
+# Between Doñana and Cairo: the argan and the thuya of Morocco's hot plains.
+[[station]]
+name = "Marrakech"
+region = "mediterranean"
+latitude = 31.6
+temperature = [12.0, 13.6, 16.3, 18.0, 21.6, 24.8, 29.0, 29.0, 25.5, 21.0, 16.4, 13.0]
+rain = [32, 38, 38, 39, 24, 7, 2, 3, 6, 24, 41, 31]
+
+# Between Cairo and the Serengeti: the desert's edge at the Niles' meeting,
+# its scrub away from the rivers.
+[[station]]
+name = "Khartoum"
+region = "sahara and arabia"
+latitude = 15.6
+temperature = [23.2, 25.0, 28.7, 31.9, 34.5, 34.3, 32.1, 31.5, 32.5, 32.4, 28.1, 24.5]
+rain = [0, 0, 0, 0, 4, 5, 46, 75, 25, 5, 1, 0]
+
+# Below the Serengeti's highland: Tsavo's hot lowland thorn bush, the acacia's
+# (the umbrella thorn's row being the highland's).
+[[station]]
+name = "Voi"
+region = "east africa"
+latitude = -3.4
+temperature = [27.1, 27.8, 27.8, 26.6, 25.0, 23.6, 22.6, 22.8, 23.9, 25.4, 25.6, 26.2]
+rain = [40, 30, 75, 110, 30, 5, 3, 5, 10, 30, 110, 80]
+
+# South of Yakutsk, by Lake Baikal: the southern taiga, Scots pine with the
+# spruce and the birch, its winter too mild for the frozen ground's larch.
+[[station]]
+name = "Irkutsk"
+region = "siberia"
+latitude = 52.3
+temperature = [-17.8, -15.4, -6.9, 2.0, 9.1, 15.0, 18.0, 15.6, 8.5, 1.0, -8.0, -15.6]
+rain = [13, 8, 10, 18, 37, 80, 125, 100, 50, 21, 17, 17]
+
+# Between Manaus and Ouro Preto: the cerrado of the central plateau.
+[[station]]
+name = "Brasília"
+region = "eastern brazil"
+latitude = -15.8
+temperature = [21.7, 22.0, 21.9, 21.6, 20.3, 19.3, 19.4, 21.2, 22.6, 22.4, 21.6, 21.6]
+rain = [207, 181, 220, 124, 34, 4, 2, 16, 49, 153, 229, 247]
+
+# Between Ballarat and Alice Springs: the Murray's mallee.
+[[station]]
+name = "Mildura"
+region = "australia"
+latitude = -34.2
+temperature = [24.4, 24.1, 21.1, 16.9, 13.1, 10.4, 9.8, 11.3, 14.2, 17.4, 20.5, 22.8]
+rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]

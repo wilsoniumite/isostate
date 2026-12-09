@@ -845,8 +845,8 @@ impl Place {
 
     /// Whether it has a dry season, for its animals (`dry_at`): neither a winter nor waters that
     /// rise over its land, which are its lean part where it has them (`has_lean`), but months
-    /// dry by Gaussen's line (rain in mm under twice the mean in °C, as `Climate::of` counts them)
-    /// `DRY_SEASON` or more of them in a row round the year, and wet months besides. The
+    /// dry by Gaussen's line (rain in mm under twice the mean in °C), whole months, `DRY_SEASON`
+    /// or more of them in a row round the year, and wet months besides. The
     /// Serengeti's June to September, when the wildebeest have gone off its plains to the north
     /// and the west; Ouro Preto's June to August and the Sundarbans' November to April too, whose
     /// animals keep the same ground the year round. Not Ballarat's, whose March alone is dry,
@@ -1950,7 +1950,8 @@ pub struct Climate {
     pub growing: f32,
     /// the year's rain over its evaporation (Thornthwaite's)
     pub wetness: f32,
-    /// months whose rain (mm) is under twice their mean (°C)
+    /// how many months are dry: under Gaussen's line, their rain (mm) under twice their mean
+    /// (°C), each by how far (`DRY_WIDTH`)
     pub dry_months: f32,
     /// the part of the world it is of, where it is a place's that says (`Place::realm`): a plant
     /// that names its realms grows in no other (`Plant::suits`); none, as of bare months
@@ -1975,6 +1976,17 @@ const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 
 /// The tilt of the axis, degrees: the globe's (`Settings`), Earth's.
 const TILT: f32 = 23.44;
 
+/// How far a month's rain goes from all wet to all dry about Gaussen's line, mm (`Climate::of`):
+/// a month on the line is half a dry month, one 5 mm under it a whole one and one 5 mm over it
+/// none. Counted whole, a month crossing the line by a millimetre took a plant whose limit it
+/// was out at once, or let it in: Ulaanbaatar's spruce and larch forest stood on its May being
+/// 0.8 mm wetter than the line, and Hustai's steppe on its May being 3 mm drier. Counted by how
+/// far, a climate that changes a little changes what grows a little (the sixty-sixth round's
+/// transects, Lexi, 9 December 2026: "how can we do a good job interpreting cities between our
+/// existing ones?"). About as fine as the normals' rain is known, so that no place of the
+/// catalogue's months counts more than a little otherwise.
+pub const DRY_WIDTH: f32 = 10.0;
+
 impl Climate {
     pub fn of(latitude: f32, t: &[f32; 12], p: &[f32; 12]) -> Climate {
         let coldest = t.iter().cloned().fold(f32::MAX, f32::min);
@@ -1984,7 +1996,7 @@ impl Climate {
         let growing = (0..12).map(|m| (t[m] - 5.0).max(0.0) * DAYS[m]).sum();
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
-        let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
+        let dry_months = (0..12).map(|m| ((2.0 * t[m] - p[m]) / DRY_WIDTH + 0.5).clamp(0.0, 1.0)).sum();
         Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, floods: false, sand: false }
     }
 }
@@ -2170,14 +2182,14 @@ mod tests {
     fn each_place_grows_what_it_is_known_for() {
         let s = shares_at("Singapore");
         assert!(share(&s, "rainforest giant") > 0.8, "{s:?}");
-        assert!(share(&s, "acacia") == 0.0 && share(&s, "oak and beech") == 0.0, "{s:?}");
+        assert!(share(&s, "acacia") == 0.0 && share(&s, "oak") == 0.0, "{s:?}");
         let s = shares_at("Bamako");
         assert!(share(&s, "acacia") > 0.15 && share(&s, "rainforest giant") == 0.0, "{s:?}");
         // the desert's shrubs; no cactus (the Americas' alone: Cairo is palearctic), and no tree
         // away from the river's water, not even its own date palm
         let s = shares_at("Cairo");
         assert!(share(&s, "saltbush and creosote") > 0.1 && share(&s, "cactus") == 0.0, "{s:?}");
-        let trees: f32 = ["rainforest giant", "oak and beech", "spruce", "larch", "pine", "birch", "olive and holm oak", "acacia", "palm", "date palm", "sunt", "tamarisk"].iter().map(|p| share(&s, p)).sum();
+        let trees: f32 = ["rainforest giant", "oak", "beech", "spruce", "larch", "pine", "birch", "olive and holm oak", "acacia", "palm", "date palm", "sunt", "tamarisk"].iter().map(|p| share(&s, p)).sum();
         assert_eq!(trees, 0.0, "no trees in the desert away from water: {s:?}");
         // no cactus in Asia's cold deserts, the winter kills it: their own shrubs, the Tarim's,
         // and not the Americas' and the Sahara's
@@ -2188,15 +2200,16 @@ mod tests {
         // the steppe's grass, the camelthorn where it gives out and a little of the sands'
         // saxaul and calligonum, but not the shrubs of the desert's water under the land
         let s = shares_at("Astrakhan");
-        assert!(share(&s, "oak and beech") == 0.0 && s.iter().map(|x| x.1).sum::<f32>() < 0.2, "the steppe is grass: {s:?}");
+        assert!(share(&s, "oak") == 0.0 && s.iter().map(|x| x.1).sum::<f32>() < 0.2, "the steppe is grass: {s:?}");
         assert!(share(&s, "camelthorn") > 0.05 && share(&s, "saxaul") < share(&s, "camelthorn") / 8.0, "{s:?}");
         assert!(share(&s, "saltcedar") == 0.0 && share(&s, "nitre bush and saltworts") == 0.0, "{s:?}");
         // the Mediterranean's dry summer keeps the deciduous oak out and lets the olive in
         let s = shares_at("Rome");
-        assert!(share(&s, "olive and holm oak") > 0.2 && share(&s, "oak and beech") == 0.0 && share(&s, "cypress") > 0.0, "{s:?}");
-        // the oak the most of an English wood, the ash with it, the hazel under them
+        assert!(share(&s, "olive and holm oak") > 0.2 && share(&s, "oak") + share(&s, "beech") == 0.0 && share(&s, "cypress") > 0.0, "{s:?}");
+        // the oak the most of an English wood, the beech and the ash with it, the hazel under them
         let s = shares_at("London");
-        assert!(share(&s, "oak and beech") > 0.5 && share(&s, "ash") > 0.08 && share(&s, "hazel") > 0.03, "{s:?}");
+        assert!(s.iter().all(|x| x.1 <= share(&s, "oak")) && share(&s, "oak") + share(&s, "beech") > 0.5, "{s:?}");
+        assert!(share(&s, "ash") > 0.08 && share(&s, "hazel") > 0.03, "{s:?}");
         assert!(share(&s, "olive and holm oak") == 0.0 && share(&s, "pine") == 0.0 && share(&s, "mediterranean pine") == 0.0, "{s:?}");
         // Yakutsk's winter is too cold for spruce: larch and birch
         let s = shares_at("Yakutsk");
@@ -2222,7 +2235,7 @@ mod tests {
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             // no oak this far north (its line is at the Dalälven, three degrees south), nor the
             // English wood's other trees with it, no larch (Siberia's), nothing of other climates
-            for gone in ["oak and beech", "ash", "alder", "willow", "yew", "holly", "hawthorn", "hazel", "larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"] {
+            for gone in ["oak", "beech", "ash", "alder", "willow", "yew", "holly", "hawthorn", "hazel", "larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"] {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
             }
         }
@@ -2267,13 +2280,13 @@ mod tests {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
             }
         }
-        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak and beech")) && share(&fresh, "ash") > 0.08 && share(&fresh, "hazel") > 0.05, "{fresh:?}");
+        assert!(fresh.iter().all(|x| x.1 <= share(&fresh, "oak")) && share(&fresh, "beech") > 0.08 && share(&fresh, "ash") > 0.08 && share(&fresh, "hazel") > 0.05, "{fresh:?}");
         assert!(share(&dry, "ash") > 0.2 && share(&dry, "yew") > 0.02 && share(&dry, "hawthorn") > 0.02, "{dry:?}");
         assert!(moist.iter().all(|x| x.1 <= share(&moist, "ash")) && share(&moist, "alder") > 0.04, "{moist:?}");
         // the crests and the steep edges open woods, as Benthall Edge and the Wrekin's slopes
         // are: the oak, the ash and the yew the most on them, and the trees fewer than on the
         // ordinary slopes
-        let crest = ["oak and beech", "ash", "yew"];
+        let crest = ["oak", "ash", "yew"];
         assert!(crest.iter().all(|n| share(&rock, n) > 0.1) && rock.iter().filter(|x| !crest.contains(&x.0.as_str())).all(|x| x.1 < 0.08), "the oak, the ash and the yew on the crests: {rock:?}");
         assert!(sum(&rock) < 0.6 && sum(&rock) < sum(&fresh) - 0.2, "the crests more open than the slopes: {rock:?} {fresh:?}");
         assert!(share(&wet, "alder") + share(&wet, "willow") > 0.35 && share(&shore, "alder") > 0.2 && share(&shore, "willow") > 0.1, "{wet:?} {shore:?}");
@@ -2303,7 +2316,7 @@ mod tests {
         assert_eq!(cat.place("Coalbrookdale").unwrap().station(), 72.0);
         let [rock, dry, fresh, moist, wet, shore] = on_each("Ouro Preto");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
-            for gone in ["rainforest giant", "oak and beech", "ash", "alder", "willow", "birch", "yew", "holly", "hawthorn", "hazel", "spruce", "pine", "mediterranean pine", "olive and holm oak", "acacia", "cactus", "palm"] {
+            for gone in ["rainforest giant", "oak", "beech", "ash", "alder", "willow", "birch", "yew", "holly", "hawthorn", "hazel", "spruce", "pine", "mediterranean pine", "olive and holm oak", "acacia", "cactus", "palm"] {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
             }
             for gone in ["samaúma", "angelim and piquiá", "buriti", "patauá and bacaba", "açaí", "matamatá and abiurana", "capitari", "arapari and macacarecuia", "jauari"] {
@@ -2341,7 +2354,7 @@ mod tests {
         // the palearctic's own, whole or by its regions
         let palearctic = |p: &&Plant| p.realms == [Realm::Palearctic] || p.realms.is_empty() && !p.regions.is_empty() && p.regions.iter().all(|g| g.realm() == Realm::Palearctic);
         let europe: Vec<&str> = cat.plants.iter().filter(palearctic).map(|p| p.name.as_str()).collect();
-        assert!(europe.len() >= 15 && europe.contains(&"oak and beech") && europe.contains(&"hazel"), "{europe:?}");
+        assert!(europe.len() >= 15 && europe.contains(&"oak") && europe.contains(&"beech") && europe.contains(&"hazel"), "{europe:?}");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for gone in europe.iter().chain(&["larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"]) {
                 assert_eq!(share(s, gone), 0.0, "{gone}: {s:?}");
@@ -2481,7 +2494,7 @@ mod tests {
         // the English oak and the ash would grow there by its months, and London's months would
         // grow the messmate and the manna gum; but each grows its own
         let london = cat.place("London").unwrap().climate();
-        for (name, at, home) in [("oak and beech", c, london), ("ash", c, london), ("messmate and scentbark", london, c), ("manna gum and candlebark", london, c)] {
+        for (name, at, home) in [("oak", c, london), ("beech", c, london), ("ash", c, london), ("messmate and scentbark", london, c), ("manna gum and candlebark", london, c)] {
             assert!(plant(name).suits(&Climate { realm: None, ..at }) > 0.5, "{name}: its climate suits it");
             assert_eq!(plant(name).suits(&at), 0.0, "{name}");
             assert!(plant(name).suits(&home) > 0.5, "{name}");
@@ -2793,7 +2806,7 @@ mod tests {
         // Af: hot the year round, one month's rain short of 60 mm (August's 56)
         assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Rainforest);
         let c = place.climate();
-        assert!(c.coldest > 27.0 && c.warmest < 30.0 && c.rain > 2000.0 && c.dry_months == 1.0 && c.wetness > 1.2, "{c:?}");
+        assert!(c.coldest > 27.0 && c.warmest < 30.0 && c.rain > 2000.0 && (0.5..1.0).contains(&c.dry_months) && c.wetness > 1.2, "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Neotropic), "sandstone", 50.0, false));
         assert!(!place.floods && !place.tides && !c.floods && !c.tides && place.has_lean());
         // its river at its lowest in November and highest in June, ten metres between; high (over
@@ -2934,7 +2947,7 @@ mod tests {
         // Aw: warm the year round, four months short of rain
         assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Savanna);
         let c = place.climate();
-        assert!(c.coldest > 19.0 && c.warmest < 22.5 && (700.0..820.0).contains(&c.rain) && c.dry_months == 4.0, "{c:?}");
+        assert!(c.coldest > 19.0 && c.warmest < 22.5 && (700.0..820.0).contains(&c.rain) && (4.0..4.5).contains(&c.dry_months), "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station(), place.has_winter()), (Some(Realm::Afrotropic), "granite", 16.0, false));
         assert!(place.has_dry_season() && place.seasons() == Some(["in the rains", "in the dry season"]));
         assert_eq!(place.waters().hardpan, Some([10.0, 25.0]));
@@ -2982,8 +2995,9 @@ mod tests {
             assert_eq!(place.shows(Blooms::Rains, day(m, d), 0.0) >= 0.5, hung, "on {d} {m}");
         }
         // none of its trees at another real place's island; of the land of biomes' places Bamako's
-        // months alone take any, the Sahel's four, which grow there too
-        let sahel = ["sycamore fig", "desert date", "corkwood", "gum arabic and hook thorn"];
+        // months alone take any, the Sahel's four and a few of the sausage tree and the wild date
+        // palm (its dry months 7.6), all of which grow in West Africa too
+        let sahel = ["sycamore fig", "sausage tree", "desert date", "wild date palm", "corkwood", "gum arabic and hook thorn"];
         for other in cat.places.iter().filter(|p| p.name != "Serengeti") {
             let there: Vec<&str> = ours.into_iter().filter(|n| plant(n).suits(&other.climate()) > 0.0).collect();
             let want: &[&str] = if other.name == "Bamako" { &sahel } else { &[] };
@@ -3145,7 +3159,7 @@ mod tests {
         let place = cat.place("Hustai").expect("Hustai is in the catalogue");
         assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Steppe);
         let c = place.climate();
-        assert!(c.coldest < -21.0 && (19.0..19.5).contains(&c.warmest) && (220.0..235.0).contains(&c.rain) && c.dry_months == 1.0, "{c:?}");
+        assert!(c.coldest < -21.0 && (19.0..19.5).contains(&c.warmest) && (220.0..235.0).contains(&c.rain) && (1.0..2.0).contains(&c.dry_months), "{c:?}");
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.has_winter(), place.has_dry_season()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "granite", true, false));
         assert_eq!(place.shaded, Some([1390.0, 1490.0]));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
@@ -3229,7 +3243,7 @@ mod tests {
         let place = cat.place("Tarim").expect("the Tarim is in the catalogue");
         assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::ColdDesert);
         let c = place.climate();
-        assert!(c.coldest < -6.0 && (26.0..27.0).contains(&c.warmest) && (55.0..65.0).contains(&c.rain) && c.dry_months == 9.0, "{c:?}");
+        assert!(c.coldest < -6.0 && (26.0..27.0).contains(&c.warmest) && (55.0..65.0).contains(&c.rain) && (8.5..9.5).contains(&c.dry_months), "{c:?}");
         assert_eq!((place.realm, place.region, place.rock.as_str(), place.floods, place.has_winter()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "sand", true, true));
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
@@ -3298,7 +3312,7 @@ mod tests {
         }
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let (london, pitt) = (cat.place("London").unwrap().climate(), cat.place("Pittsburgh").unwrap().climate());
-        for (name, at, home) in [("tulip tree", london, pitt), ("oak and hickory", london, pitt), ("oak and beech", pitt, london), ("hazel", pitt, london)] {
+        for (name, at, home) in [("tulip tree", london, pitt), ("oak and hickory", london, pitt), ("oak", pitt, london), ("hazel", pitt, london)] {
             assert!(plant(name).suits(&Climate { realm: None, ..at }) > 0.5, "{name}: its climate suits it");
             assert_eq!(plant(name).suits(&at), 0.0, "{name}");
             assert!(plant(name).suits(&home) > 0.5, "{name}");
@@ -3362,7 +3376,7 @@ mod tests {
         // England's broadleaves are not Japan's: a place of China and Japan of London's months
         // takes none of them, nor Europe's bluebells
         let japan = Climate { region: Some(Region::ChinaJapan), ..cat.place("London").unwrap().climate() };
-        for name in ["oak and beech", "ash", "hazel", "holly"] {
+        for name in ["oak", "beech", "ash", "hazel", "holly"] {
             assert!(plant(name).suits(&cat.place("London").unwrap().climate()) > 0.5 && plant(name).suits(&japan) == 0.0, "{name}");
         }
         // a place of a realm but no region takes any of the realm's; of no realm, any
@@ -3641,10 +3655,8 @@ mod tests {
 
     /// A climate between two places' is covered between theirs: blending Coalbrookdale's months
     /// into Ouro Preto's a step at a time, no cover's share leaps, so that land whose conditions
-    /// change across it changes its look gradually, with no border where one palette ends. (But
-    /// where the count of dry months changes, a month at a time as the globe counts them
-    /// (`Climate::of`), the plants that stand there do, and the floors under them with them: a
-    /// quarter of the fresh ground's woodland at most, between these two.)
+    /// change across it changes its look gradually, with no border where one palette ends (the
+    /// dry months counted by how far each is over or under Gaussen's line, `DRY_WIDTH`).
     #[test]
     fn a_climate_between_two_is_covered_between_them() {
         let cat = Catalogue::standard();
@@ -3659,17 +3671,9 @@ mod tests {
         // (fine steps, so that a share that changes steeply but smoothly is told from one that leaps)
         const STEPS: usize = 240;
         let mut last = cat.covering(&mix(0.0));
-        let mut dry_months = mix(0.0).climate().dry_months;
         let mut worst = (0.0f32, 0, String::new());
         for k in 1..=STEPS {
-            let place = mix(k as f32 / STEPS as f32);
-            let now = cat.covering(&place);
-            let stepped = place.climate().dry_months != dry_months;
-            dry_months = place.climate().dry_months;
-            if stepped {
-                last = now;
-                continue;
-            }
+            let now = cat.covering(&mix(k as f32 / STEPS as f32));
             for (s, (x, y)) in last.iter().zip(now.iter()).enumerate() {
                 for i in 0..COVERS {
                     let d = (x.green[i] - y.green[i]).abs().max((x.rest[i] - y.rest[i]).abs());
@@ -3681,6 +3685,98 @@ mod tests {
             last = now;
         }
         assert!(worst.0 < 0.05, "a leap of {:.3} at step {} of {STEPS}: {}", worst.0, worst.1, worst.2);
+    }
+
+    /// The places and stations near each other in a region, their months blended a step at a time
+    /// (Lexi, 9 December 2026: "how can we do a good job interpreting cities between our existing
+    /// ones?"): the land between two that both grow something grows something all the way (no
+    /// step's dry, fresh or moist ground under two fifths as thickly grown as the barer end's, where
+    /// that end is grown a sixth or more), and no plant's share of it leaps from one fine step to
+    /// the next. So that a climate the catalogue does not name, as the globe's are, is grown as the
+    /// two it lies between are, and changes what grows on it gradually: Ballarat's woods go over
+    /// to Mildura's mallee, the Cerrado's trees stand between Ouro Preto's forest and Brasília's,
+    /// and Uppsala's oak is few where Coalbrookdale's is the most of the wood. (Santa Fe to Denver's
+    /// plains and Flagstaff to Phoenix are bare between them as they are at an end.)
+    #[test]
+    fn the_land_between_two_places_grows_as_they_do() {
+        let cat = Catalogue::standard();
+        let named = |n: &str| cat.place(n).or_else(|| cat.stations.iter().find(|s| s.name == n)).unwrap_or_else(|| panic!("no {n}"));
+        const SITES: [Site; 3] = [Site::Dry, Site::Fresh, Site::Moist];
+        const STEPS: usize = 20;
+        const FINE: usize = 500;
+        let mut wrong = vec![];
+        for (a, b) in [
+            ("Örnsköldsvik", "Uppsala"), ("Uppsala", "Coalbrookdale"), ("Coalbrookdale", "Bordeaux"), ("London", "Bordeaux"),
+            ("Madrid", "Doñana"), ("Madrid", "Rome"), ("Rome", "Doñana"), ("Doñana", "Marrakech"),
+            ("Cairo", "Khartoum"), ("Yakutsk", "Irkutsk"),
+            ("Hustai", "Ulaanbaatar"), ("Hustai", "Tarim"), ("Tarim", "Kashgar"), ("Kashgar", "Astrakhan"), ("Hustai", "Astrakhan"),
+            ("Serengeti", "Voi"), ("Ouro Preto", "Brasília"),
+            ("Ballarat", "Mildura"), ("Mildura", "Alice Springs"), ("Ballarat", "Perth"), ("Darwin", "Alice Springs"),
+            ("Pittsburgh", "Quebec City"), ("Pittsburgh", "Atlanta"),
+            ("Seattle", "Sacramento"), ("Sacramento", "Los Angeles"), ("Flagstaff", "Santa Fe"), ("Santa Fe", "Denver"),
+            ("Flagstaff", "Phoenix"), ("Los Angeles", "Phoenix"),
+            ("Fairbanks", "Yellowknife"), ("Yellowknife", "Churchill"), ("Churchill", "Goose Bay"), ("Fairbanks", "Utqiagvik"),
+            ("Sapporo", "Tokyo"), ("Tokyo", "Shanghai"), ("Beijing", "Shanghai"),
+            ("Santiago", "Valdivia"), ("Valdivia", "Punta Arenas"),
+            ("Johannesburg", "Kimberley"), ("Christchurch", "Hokitika"),
+        ] {
+            let (pa, pb) = (named(a), named(b));
+            let g = pa.region.unwrap_or_else(|| panic!("{a} names no region"));
+            assert_eq!(pb.region, Some(g), "{a} and {b} are of one region");
+            // their months blended, of their region and of none of their tides', rivers' or sands'
+            let between = |t: f32| {
+                let at = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * t);
+                let latitude = pa.latitude + (pb.latitude - pa.latitude) * t;
+                Climate { realm: Some(g.realm()), region: Some(g), ..Climate::of(latitude, &at(&pa.temperature, &pb.temperature), &at(&pa.rain, &pb.rain)) }
+            };
+            for site in SITES {
+                let grown = |t: f32| cat.shares_on(&between(t), site).iter().sum::<f32>();
+                let ends = grown(0.0).min(grown(1.0));
+                let (low, at) = (0..=STEPS).map(|k| (grown(k as f32 / STEPS as f32), k)).min_by(|x, y| x.0.total_cmp(&y.0)).unwrap();
+                if ends >= 0.15 && low < 0.4 * ends {
+                    wrong.push(format!("{a} to {b}, {}: {low:.2} grown at {at}/{STEPS}, the ends {ends:.2}", site.name()));
+                }
+                let mut last = cat.shares_on(&between(0.0), site);
+                for k in 1..=FINE {
+                    let now = cat.shares_on(&between(k as f32 / FINE as f32), site);
+                    if let Some(i) = (0..now.len()).find(|&i| (now[i] - last[i]).abs() > 0.05) {
+                        wrong.push(format!("{a} to {b}, {}: {} leaps {:.3} to {:.3} at {k}/{FINE}", site.name(), cat.plants[i].name, last[i], now[i]));
+                        break;
+                    }
+                    last = now;
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// The stations between the places (Lexi, 9 December 2026: "how can we do a good job
+    /// interpreting cities between our existing ones?"), each of a land whose plants are known,
+    /// grow the most of what grows there: Uppsala's spruce on its fresh ground and its pine on
+    /// its dry, Bordeaux's oak, Madrid's holm oak, Marrakech's argan, Khartoum's thorn scrub (the
+    /// saltbush and creosote's row of the deserts' edges), Voi's acacia, Irkutsk's pine, the
+    /// Cerrado's trees at Brasília and Mildura's mallee.
+    #[test]
+    fn a_station_between_the_places_grows_what_grows_there() {
+        let cat = Catalogue::standard();
+        for (name, site, most) in [
+            ("Uppsala", Site::Fresh, "spruce"),
+            ("Uppsala", Site::Dry, "pine"),
+            ("Bordeaux", Site::Fresh, "oak"),
+            ("Madrid", Site::Fresh, "olive and holm oak"),
+            ("Marrakech", Site::Dry, "argan and thuya"),
+            ("Khartoum", Site::Dry, "saltbush and creosote"),
+            ("Voi", Site::Fresh, "acacia"),
+            ("Irkutsk", Site::Dry, "pine"),
+            ("Brasília", Site::Dry, "pequi and pau-terra"),
+            ("Brasília", Site::Fresh, "pequi and pau-terra"),
+            ("Mildura", Site::Dry, "mallee"),
+        ] {
+            let station = cat.stations.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no station {name}"));
+            let shares = cat.shares_on(&station.climate(), site);
+            let i = (0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap();
+            assert_eq!(cat.plants[i].name, most, "{name}, {}: {shares:?}", site.name());
+        }
     }
 
     #[test]
@@ -3858,7 +3954,7 @@ mod tests {
         assert_eq!(common(&[0.0, 0.0]), [false, false]);
         let names = |kept: &[bool]| -> Vec<String> { cat.plants.iter().zip(kept).filter(|&(_, &k)| k).map(|(p, _)| p.name.clone()).collect() };
         let london = cat.place("London").unwrap().climate();
-        assert_eq!(names(&cat.common_plants(&london, Site::Fresh)), ["oak and beech", "ash", "birch", "hazel"]);
+        assert_eq!(names(&cat.common_plants(&london, Site::Fresh)), ["oak", "beech", "ash", "birch", "hazel"]);
         // the shares the chances come to (`shares_on`)
         let shares_of = |chances: &[f32]| -> Vec<f32> {
             let mut left = 1.0;
@@ -3876,10 +3972,10 @@ mod tests {
         let sum = |v: &[f32]| v.iter().sum::<f32>();
         assert!((sum(&after) - sum(&before)).abs() < 1e-4, "as thickly grown: {} then {}", sum(&before), sum(&after));
         let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap();
-        let (oak, ash) = (at("oak and beech"), at("ash"));
+        let (oak, ash) = (at("oak"), at("ash"));
         assert!((after[ash] / after[oak] - before[ash] / before[oak]).abs() < 1e-4);
         for (p, (a, b)) in cat.plants.iter().zip(after.iter().zip(&before)) {
-            if ["oak and beech", "ash", "birch", "hazel"].contains(&p.name.as_str()) {
+            if ["oak", "beech", "ash", "birch", "hazel"].contains(&p.name.as_str()) {
                 assert!(a > b, "{}: {b} then {a}", p.name);
             } else {
                 assert_eq!(*a, 0.0, "{}", p.name);

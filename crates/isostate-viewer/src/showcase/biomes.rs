@@ -263,13 +263,13 @@ mod tests {
         let (m2, c2) = plants(&b.districts[6], cat, &pal, &|_, _| 0.0);
         assert_eq!(c1, c2);
         assert_eq!(m1.green.leaves.triangles(), m2.green.leaves.triangles());
-        assert!(what_grows(cat, &c1, slots)[0].starts_with("oak and beech"));
+        assert!(what_grows(cat, &c1, slots)[0].starts_with("oak"));
         assert_eq!(what_grows(cat, &ice, slots), vec!["nothing grows".to_string()]);
     }
 
     /// A district leaves out a plant that would be fewer than one in twenty of its plants
     /// (`living::RARE`; Lexi, 7 December 2026: "a few of the trees in some biomes"): London's grows
-    /// its oak, ash, birch and hazel and none of the seven kinds that would each be about a
+    /// its oak, beech, ash, birch and hazel and none of the seven kinds that would each be about a
     /// hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
     /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
     /// Rome's its pines, olives, cypresses and lentisk, Yakutsk's its larch and birch, Astrakhan's its
@@ -286,7 +286,7 @@ mod tests {
             (4, &["saxaul", "camelthorn", "calligonum"][..]),
             // (Rome's coast's macchia has Doñana's lentisk)
             (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),
-            (6, &["oak and beech", "ash", "birch", "hazel"][..]),
+            (6, &["oak", "beech", "ash", "birch", "hazel"][..]),
             (7, &["larch", "birch"][..]),
         ] {
             let name = b.districts[d].name(cat);
