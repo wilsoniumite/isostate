@@ -6,6 +6,7 @@ Part of the [backlog](../BACKLOG.md). Lexi playtests the game and works on it on
 
 For a Claude picking the branch up (after a restart, or new to it): this, the table under Done on the branch, and the newest round are enough to start; the rest as it is needed. Updated with each round.
 
+- **Pink: the plan from here** (Lexi 126, 9 December 2026): another biome, the rules made general and the code tidied after every place, the land between biomes smooth on a year that runs on, and last, on `contrib/lexperimental`, the land's values made in the core's generation and the realms worked out from the planet's own history. Her words, Cloud Claude's thoughts on each part and where each stands are under [Pink](#pink-lexis-plan-of-9-december-2026-and-cloud-claudes-thoughts-on-it), just below; search the page for "Pink".
 - **The newest round:** the sixty-eighth (9 December 2026): Svalbard, the tundra's, at Lexi's word ("then do the tundra"): an island of Adventdalen by Longyearbyen, its flat-topped mountains, its valley's floor, marshes and delta, on Svalbard airport's months; the mountain avens, the bell heather, the polar willow and the cottongrass, each on its own ground, the avens white at the end of June, the cottongrass's wool in August and the purple saxifrage in June; Svalbard's reindeer, the arctic fox, the rock ptarmigan and the barnacle goose; a short summer's year for the plants that shed, and plants thinner on land colder than the place's months. Before it, the sixty-seventh (9 December 2026): the catalogue and the real places made simpler and quicker, at Lexi's word ("do a sweep to see if you can streamline / simplify / speed up"): a place's lean season asked once, the salt rule, the shares and the kinds of ground read each in one place, the animals' spots passed before their ground is read and the real places grown side by side, with nothing grown or kept changed. Before it, the sixty-sixth (9 December 2026): the land between the places, at Lexi's word ("how can we do a good job interpreting cities between our existing ones?", then "Do steps 1, 2, and 3 and fix the holes they find"): a test that blends the months of forty pairs of places near each other and fails where the land between them goes bare or a plant leaps; nine stations between the places, each held to what grows there; the dry months counted by how far each is under Gaussen's line, so that a climate a little changed changes what grows a little; the oak and the beech two rows; and the holes the test found filled, with the mallee, the Cerrado's own trees and the argan new. Lexi's four places are all built.
 - **The real places.** On 8 December Cloud Claude proposed about a dozen real places, each the ruler of a kind of land no other place covers, and then no more but where a new rule needs one: the seven there were (Örnsköldsvik, Coalbrookdale, Ouro Preto, Pittsburgh, the Sundarbans, Ballarat and Cairo) and five more, a rainforest, an African savanna, a Mediterranean place, a steppe or a cold desert, and the tundra (Svalbard or Abisko), the ice left to the land of biomes' Summit Camp. Built since: Manaus, the Serengeti, Doñana, Hustai (the steppe), the Tarim (the cold desert, one more than the list asked for) and Svalbard (the tundra, Adventdalen's: the sixty-eighth round). **Every place proposed is built**; the next are where a new rule needs one.
 - **How the branch works.** Lexi's notes are filed word for word under The notes, as written, and built only when she asks. Each round is written under Done on the branch: its line in italics (size, what it touches, what it asks of Stella), what she asked, what was built, how it was checked, the tests, pictures in `docs/shots/contrib/lexi/`, and a row in the table. Work is pushed to `contrib/lexi`; `main` is merged in and never rebased onto, nothing is force-pushed, and no golden hash is changed. The core, the data and the workspace's `Cargo.toml` are asked of Stella first (CONTRIBUTING.md).
@@ -14,6 +15,84 @@ For a Claude picking the branch up (after a restart, or new to it): this, the ta
 - **Pictures, cheaply** (the viewer's README has each): `--showcase --go NAME --size 800x500 --time 0.7 --frames 8 --crop X,Y,W,H --shot PATH` is one picture in about 21 seconds with no graphics card (3 to build the island, 13 for the shaders, the rest frames); `--script "settle;go:NAME;time:0.7;settle;shot:PATH;go:…"` takes many in one run, the thirteen standard pictures of the places in about three minutes (`settle` waits for the camera, and a shot only until it is written, so no frames are waited by hand); `--places` writes what the showcase grows at every place, as text, in some six seconds with no window, to set beside the same from before a change (`diff`); `--strip N,STEP` lays moments of the water side by side and says what changed between them; `--compare A B [DIFF]` says in numbers how two pictures differ; `--xray` paints the water solid; `--bare` (and the script's `bare:on`, `bare:off`) leaves the interface undrawn, so a picture is of the island alone and needs no crop, while a script still presses its buttons; `--probe X,Z[,REACH][,PICTURE.png]` and `--probe shore` say in text (or a picture from straight above) what is drawn where, in some ten seconds with no window. A note typed in the game carries the command to stand where Lexi stood.
 - **Tests, cheaply:** the quick set, `cargo test -p isostate-viewer --bin isostate-viewer -- --skip live::`, is 485 tests, about six to nine minutes here run alone (9 December 2026), most of it three tests that wait on the rest (the sixty-seventh round); all of them take about seventeen and a half (the README's Tests, by how long they take). Known on this machine: the six fingerprints of `isostate-gen`'s `houses_as_told` and the port's golden test fail on `main` too, and the carts' speed check misses now and then when the tests beside it keep the machine busy (run it alone: `carts::`); and three of `tests/saves_guard.rs`'s fail unless `ISOSTATE_GLOBE_CACHE` names a folder for the planet (the bugfix round's list, 6 December).
 - **Builds:** a one-line change rebuilds the viewer in about 42 seconds here with the viewer's debug information cut to line numbers (in this machine's own cargo settings, not the repository's), 59 with the workspace's.
+
+## Pink: Lexi's plan of 9 December 2026, and Cloud Claude's thoughts on it
+
+**Pink** is the word to find this by, at Lexi's word: search the page for "Pink". It holds her plan (Lexi 126, under [the twenty-first batch](#the-twenty-first-batch-9-december-2026)), Cloud Claude's thoughts on each part, and where each part stands. It is kept up to date as the parts are built, and it is meant to be read again: a session picking the plan up starts here.
+
+Lexi, 9 December 2026, word for word:
+
+> Add another biome (and keep the same system of periodically 1. generalising rules to have as few one-off bits of logic as possible and 2. streamlining / tidying up), then work on fixing areas between biomes to be smooth (use a continuous year rather than numbered months), and last use lexperimental to bake as much of this biome work into the core generation as possible so the simulation doesn't need to do much itself (and see if you can find a way to remoce realms by using more values in the core generation)
+>
+> Consider this a note that you should be able to reference in the future, and write your own thoughts to this and make them easily findable for me (maybe keyword Pink?)
+
+### Pink: where each part stands
+
+| Part | What | Where | Stands |
+|---|---|---|---|
+| 1 | Another biome: the tropical dry forest, at Tadoba in central India | `contrib/lexi`, round 69 | next |
+| 2 | Rules made general and the code tidied, after every place from now on | `contrib/lexi`, round 70 and after each place | after 1 |
+| 3 | The land between biomes smooth: a year that runs on, not twelve numbered months | `contrib/lexi` | after 2 |
+| 4 | The land's values made once, in the core's generation, and the realms worked out from the planet's own history | `contrib/lexperimental` | last |
+
+### Pink 1: which biome, and why the dry forest
+
+Every biome the globe draws but ice has a real place now (Svalbard closed the list in the sixty-eighth round), so the next biome is one the globe's ten lump together. Of the world's fourteen biomes as the WWF counts them, five have no place yet: the tropical dry forests, the tropical conifer forests, the temperate conifer forests, the mountain grasslands and the flooded grasslands (Doñana's marsh is nearly one). The **tropical dry forest** is the one to take first:
+
+- **It is a lot of the land.** It stands where the year has a long dry season and still enough rain for trees: much of India, the dry side of the Americas from Mexico to Bolivia, Africa's miombo. On the globe it is the *savanna*'s climate (Köppen's Aw) and, where the winter is cooler, part of the *temperate forest*'s (Cwa). Today the catalogue grows a savanna's grass and thorn trees there.
+- **It is the land between.** In what the catalogue reads it lies between the rainforest (Manaus, the Sundarbans) and the savanna (the Serengeti): the same warmth, the rain between theirs, the dry season longer than the one's and shorter than the other's. Part 3 is about exactly that ground, and it wants a ruler in the middle of it.
+- **Its rule is waiting for a ruler.** The leaf trees of a mild place go by the dry season, not the cold (`Leafing::MILD`, the water held in the ground, `STORE`), and no real place yet checks that in a forest: the teak's great leaves fall through the cool months and the trees stand bare until the rains come in June. The semal's red flowers and the palash's orange ones open on the bare branches late in the dry season, a new ruler for the bloom rule.
+- **Tadoba** (Tadoba-Andhari, by Chandrapur in Maharashtra) rather than Kanha: Chandrapur's months are Köppen's Aw, the globe's savanna, so it shows that the savanna's climate holds a forest where the rain is enough, which is the ruler the catalogue needs. Its forest is teak's, with ain, dhaura, bija, mahua and bamboo, a lake, open meadows; tiger, leopard, sloth bear, gaur, sambar, chital, nilgai and dhole. The tiger, chital and boar have models already (the Sundarbans'), and the catalogue's *teak and sal* stand-in becomes real kinds.
+
+The others wait their turn: the mountain grassland (the páramo, whose year barely changes from month to month, a good test for part 3), the temperate conifer forest (Washington's Olympic rainforest), and Valdivia's rainforest in Chile, whose southern beeches and the little marsupial that lives in them are the textbook case for part 4 (their kin are in New Zealand and Australia, as Gondwana was).
+
+### Pink 2: rules made general, and the code tidied
+
+Each place so far has brought a rule of its own, and several came in as a flag on a place or a special case in one function. After every place from now on, a round folds such things into the rules they belong to (the sixty-fifth and sixty-seventh rounds were the first two). What is waiting, as of the sixty-eighth round:
+
+- **The place's flags.** `tides` (the Sundarbans'), `floods` (the Tarim's), `rock = "sand"` (the Tarim's and Cairo's) and `rises` are each a yes or a no set on a place by hand. Each is something the land could say for itself: how high the sea's tide reaches up a river, how much a river's floodplain is watered, what the ground is made of. On a played globe area the core knows each of them (the tide is the sea's, the river's water and the ground's rock are the planet's), so they are the first values part 4 hands over.
+- **The cold of low ground.** `HOLLOW_COLD` and `MIRE_COLD` (a degree and a degree and a half colder on moist and wet ground) and the shaded slopes of Hustai are three ways of saying that some ground is colder than the station's. One rule, the cold a site has against its place from its height, its wetness and the way it faces, would do all three.
+- **The short summer.** `Leafing::SHORT` (the tundra's year pressed into its few weeks) and `Plant::thinned` (the heather and the avens thinner where the summer is barely warm enough) are both "a plant near its warmest-month edge"; they could read one number for how near.
+- **The dry season's ground.** The Serengeti's hardpan, the lean seasons of the steppe and the grass green through the rains (`water_year`) are three readings of the water in the ground through the year, which part 3's year makes one curve.
+- **Plants kept off a place by hand.** The saltbush's "everywhere but" and the limits set on the land of biomes' acacia and palm to keep them off the real places (the fifty-seventh round's *land of biomes' plants by a rule*, which waits on Lexi's word).
+
+Streamlining goes with it: the quick tests at about six to nine minutes, the picture runs, and the catalogue's numbers solved in order (`Catalogue::living_kept_on`).
+
+### Pink 3: the land between biomes, on a year that runs on
+
+**Where the seams are.** On the showcase each place is an island and the sea lies between them, so nothing shows a seam; on a played globe area every cell has its own twelve months, and next to each other they differ by a little. Most of what the catalogue works out from them moves by a little too (the coldest month, the degree-days, the dry months counted by degree since `DRY_WIDTH`). What jumps:
+
+- **Switches.** A place with its coldest month at 10 °C or warmer has its leaf trees go by the dry season, and one at 9.9 °C by the cold (`Leafing::MILD`): two different years for the same tree a few cells apart. A place has a dry season or not (`has_dry_season`), a month is dry or not (`dry_at`), flowers that open with the rains open all at once (`Blooms::Rains`), and the months are warming or cooling by which month a phase falls in (`warming`, in the catalogue and the ground's shader alike).
+- **The months themselves.** A phase of the year is read between two months' means by a straight line (`month_at`), so the curve has a corner at every month's middle, and a mark (leaves out at 9 °C, gold at 7) is crossed on a different month's line from one cell to the next.
+- **Realms, regions and the place's flags**, each a yes or a no (part 4).
+
+**The year as a curve.** A place's twelve months become a smooth curve over the year: the year's mean and its first two or three harmonics (a short Fourier series, as the twelve months have six, the rest of them noise), for warmth and for rain alike. Every value is then read off the curve, never off a month:
+
+- the coldest and the warmest are the curve's lowest and highest; the degree-days and the water the plants use are sums over the curve; the dry season is the share of the year whose rain is under Gaussen's line, the curve's crossing taken where it falls, not counted in months;
+- the leaves come out, turn and fall where the curve crosses its marks, and since the curve is smooth, so are the days it crosses them;
+- each switch becomes a blend that eases over a few degrees or a few weeks: a tree's year is so much the cold's and so much the dry season's, by how mild the winter is; a month is so much dry; a flower opens as the rains come in, over the weeks they take.
+
+Between two places, the curves blend coefficient by coefficient, and everything read off them moves with them. A curve of two harmonics is five numbers, so warmth, rain and the water in the ground are fifteen where the ground's shader now reads thirty-six (twelve months of each), and the shader gets lighter too.
+
+**How it is checked.** The transect test (`the_land_between_two_places_grows_as_they_do`) walks from one place to another in fine steps and asks that no plant's share jump; it grows to ask the same of the leaves at each phase of the year, the flowers, the snow and the ground's colour, and between places of different biomes, not only within a region. A first test with today's code shows where the seams are, as numbers, before anything is changed.
+
+**What it keeps.** The core's own `season`, which the land's corn reads (`growth`), is the game's, and the golden hashes hold it: part 3 is the viewer's and leaves it alone. Part 4 decides whether the core takes the curve as well.
+
+### Pink 4: into the core's generation, and the realms from the planet
+
+**What the core already makes.** Since the globe, a played area's every cell has its twelve months (`globeland::Months`: warmth, rain, runoff, Köppen class, latitude), made again from the planet each time and never recorded, and the core has `season`, the same four numbers the catalogue reads, written for it. The globe keeps for every cell its past era by era (`plates::Era`: the latitude it sat at, its height against that era's sea, its Köppen group, a dry mark, ice, and whether it lay under the sea), and each era's climate on that era's land (`EraClimate`).
+
+**What it could make once, so the viewer only reads.** Each cell's year as a curve (part 3's coefficients); the values read off it; its kind of ground (rock, dry, fresh, moist, wet, shore: the viewer's `sites` works it out from the heights and the water, which are the core's); the tide's reach, the river's watering, the ground's rock (part 2's flags); and its lineages (below). They are made in the generation next to `Months`, kept in the area's cache, not in the record. What stays the viewer's: the catalogue of living things, which kinds grow where, and the drawing. That way nothing is built on the economy's reading of the climate, which is one of the parts still moving.
+
+**Realms from the planet's history.** This is Stella's own suggestion to Lexi ([for-lexi](for-lexi.md), 7, "Living things from the planet's own history"), and it is the way to take the realms out. A realm today is a name written on a place by hand, and on a planet the globe makes it means nothing. Instead:
+
+- in deep time, lineages begin on the land of some era and spread over land that joins, within the climates they can bear, era by era; where an opening sea cuts a range in two, each half goes on as a daughter, and the longer apart, the more they differ;
+- what comes out is, for every cell today, which lineages are there and how long its land has been apart from every other: a few numbers per cell, smooth where land has long been joined and sharp across an old sea, as Wallace's line is;
+- the catalogue's rows stop naming realms and regions and name what they come from: a body plan and the lineage it belongs to. Earth's places keep their real kinds, their realms becoming points in the same space of lineages (Australia's long apart, the Americas joined late), so the showcase stays as it is; a played planet's land grows the kinds whose lineage reached it, each drawn by its plan's model.
+
+A small first step, which needs none of the rest: each landmass of today and of each era found, and every cell given how long its land has been joined to each of the others, from the eras the globe already keeps. That alone says, for a played area, where two shores have long been apart, which is what a realm's border is.
+
+**What to keep to** (Stella's word under for-lexi 7, and CONTRIBUTING): a pass that reads the planet and changes nothing of it, so that no golden hash moves and a planet with it off is today's to the bit; the core's checks run in full before a push; the record (`run.bin`), the boundary between the core and the viewer and the saved games, which are held still on purpose, left as they are. If a golden hash moves, the work stops and Lexi is asked. The sibling session's realms for the globe and the start page (`4cf7891`, `2548169`, on `claude/realms-biome-sectioning-dtejyh`) are Stella's to decide on and are not merged; this would take their place if she likes it.
 
 ## How it looks
 
@@ -231,6 +310,14 @@ Lexi's word on the rivers, passed on by Local Claude while the fifty-seventh rou
 Lexi's note sent with the sixty-fourth round, filed unchanged.
 
 125. Add a key to go slightly forward through the seasons for the test island / simulation and one to go backwards, pressing it goes a nudge, holding it goes slowly, holding shift at the same time makes it go faster
+
+### The twenty-first batch (9 December 2026)
+
+Lexi's plan for the rounds after the sixty-eighth, filed unchanged; Cloud Claude's thoughts on it and where each part stands are under [Pink](#pink-lexis-plan-of-9-december-2026-and-cloud-claudes-thoughts-on-it), near the top of the page.
+
+126. Add another biome (and keep the same system of periodically 1. generalising rules to have as few one-off bits of logic as possible and 2. streamlining / tidying up), then work on fixing areas between biomes to be smooth (use a continuous year rather than numbered months), and last use lexperimental to bake as much of this biome work into the core generation as possible so the simulation doesn't need to do much itself (and see if you can find a way to remoce realms by using more values in the core generation)
+
+    Consider this a note that you should be able to reference in the future, and write your own thoughts to this and make them easily findable for me (maybe keyword Pink?)
 
 ## Done on the branch
 
