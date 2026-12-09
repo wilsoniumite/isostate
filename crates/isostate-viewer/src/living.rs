@@ -307,6 +307,8 @@ pub struct Flower {
     pub sites: [f32; 6],
     pub blooms: [f32; 2],
     pub realms: Vec<Realm>,
+    /// the regions it grows in, of realms it does not name whole (`Region`)
+    pub regions: Vec<Region>,
     pub coldest: Option<[f32; 2]>,
     pub warmest: Option<[f32; 2]>,
     pub growing: Option<[f32; 2]>,
@@ -318,8 +320,7 @@ impl Flower {
     /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm (as an
     /// animal's, `Animal::suits_place`).
     pub fn suits_place(&self, place: &Place) -> f32 {
-        let lives = self.realms.is_empty() || place.realm.is_none_or(|r| self.realms.contains(&r));
-        if lives { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], &place.climate()) } else { 0.0 }
+        if lives_at(&self.realms, &self.regions, place.realm, place.region) { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], &place.climate()) } else { 0.0 }
     }
 }
 
@@ -360,6 +361,139 @@ impl Realm {
     }
 }
 
+/// The sections of a realm whose animals and plants are their own (as Holt and others' regions,
+/// 2013, are of Wallace's realms): a realm is wide, and the same months in it hold other kinds at
+/// either end (Rome's would take the Egyptian mongoose and the golden wolf, which are the Sahara's
+/// and Arabia's, and Wales's oak is not Japan's). A place names its region, and with it its realm
+/// (`Place::region`); an animal or a plant may name regions among its realms (`Plant::regions`),
+/// and then lives only in those of that realm. The globe's land is sectioned into the same
+/// regions (`isostate_globe::realm`), by their names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Region {
+    Europe,
+    Mediterranean,
+    Siberia,
+    CentralAsia,
+    SaharaArabia,
+    ChinaJapan,
+    EasternNorthAmerica,
+    WesternNorthAmerica,
+    NorthAmericanArctic,
+    CentralAmerica,
+    Amazonia,
+    EasternBrazil,
+    Patagonia,
+    WestAfrica,
+    Congo,
+    EastAfrica,
+    SouthernAfrica,
+    Madagascar,
+    India,
+    Indochina,
+    Sundaland,
+    NewGuinea,
+    Australia,
+    NewZealand,
+    Pacific,
+    Antarctica,
+}
+
+impl Region {
+    pub const ALL: [Region; 26] = [
+        Region::Europe,
+        Region::Mediterranean,
+        Region::Siberia,
+        Region::CentralAsia,
+        Region::SaharaArabia,
+        Region::ChinaJapan,
+        Region::EasternNorthAmerica,
+        Region::WesternNorthAmerica,
+        Region::NorthAmericanArctic,
+        Region::CentralAmerica,
+        Region::Amazonia,
+        Region::EasternBrazil,
+        Region::Patagonia,
+        Region::WestAfrica,
+        Region::Congo,
+        Region::EastAfrica,
+        Region::SouthernAfrica,
+        Region::Madagascar,
+        Region::India,
+        Region::Indochina,
+        Region::Sundaland,
+        Region::NewGuinea,
+        Region::Australia,
+        Region::NewZealand,
+        Region::Pacific,
+        Region::Antarctica,
+    ];
+
+    /// Its name, as the catalogue and the globe have it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Region::Europe => "europe",
+            Region::Mediterranean => "mediterranean",
+            Region::Siberia => "siberia",
+            Region::CentralAsia => "central asia",
+            Region::SaharaArabia => "sahara and arabia",
+            Region::ChinaJapan => "china and japan",
+            Region::EasternNorthAmerica => "eastern north america",
+            Region::WesternNorthAmerica => "western north america",
+            Region::NorthAmericanArctic => "north american arctic",
+            Region::CentralAmerica => "central america",
+            Region::Amazonia => "amazonia",
+            Region::EasternBrazil => "eastern brazil",
+            Region::Patagonia => "patagonia",
+            Region::WestAfrica => "west africa",
+            Region::Congo => "congo",
+            Region::EastAfrica => "east africa",
+            Region::SouthernAfrica => "southern africa",
+            Region::Madagascar => "madagascar",
+            Region::India => "india",
+            Region::Indochina => "indochina",
+            Region::Sundaland => "sundaland",
+            Region::NewGuinea => "new guinea",
+            Region::Australia => "australia",
+            Region::NewZealand => "new zealand",
+            Region::Pacific => "pacific",
+            Region::Antarctica => "antarctica",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Region> {
+        Region::ALL.into_iter().find(|r| r.name() == name)
+    }
+
+    /// The realm it is a section of.
+    pub fn realm(self) -> Realm {
+        use Region::*;
+        match self {
+            Europe | Mediterranean | Siberia | CentralAsia | SaharaArabia | ChinaJapan => Realm::Palearctic,
+            EasternNorthAmerica | WesternNorthAmerica | NorthAmericanArctic => Realm::Nearctic,
+            CentralAmerica | Amazonia | EasternBrazil | Patagonia => Realm::Neotropic,
+            WestAfrica | Congo | EastAfrica | SouthernAfrica | Madagascar => Realm::Afrotropic,
+            India | Indochina | Sundaland => Realm::Indomalaya,
+            NewGuinea | Australia | NewZealand => Realm::Australasia,
+            Pacific => Realm::Oceania,
+            Antarctica => Realm::Antarctic,
+        }
+    }
+}
+
+/// Whether what names `realms` and `regions` lives at a place of `realm` and `region`: anywhere,
+/// where it names neither or the place has no realm; else in a realm it names whole, or in a region
+/// it names (where the place says no region, any of the realm's).
+pub fn lives_at(realms: &[Realm], regions: &[Region], realm: Option<Realm>, region: Option<Region>) -> bool {
+    let Some(realm) = realm else { return true };
+    if realms.is_empty() && regions.is_empty() || realms.contains(&realm) {
+        return true;
+    }
+    match region {
+        Some(g) => regions.contains(&g),
+        None => regions.iter().any(|g| g.realm() == realm),
+    }
+}
+
 impl Site {
     pub const ALL: [Site; 6] = [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore];
 
@@ -397,6 +531,8 @@ pub struct Plant {
     /// the realms it grows in, as an animal's (`Animal::realms`); none, wherever its climate suits
     /// it
     pub realms: Vec<Realm>,
+    /// the regions it grows in, of realms it does not name whole (`Region`)
+    pub regions: Vec<Region>,
     /// what it asks of the climate, each the least and the most (`Climate`'s fields)
     pub coldest: Option<[f32; 2]>,
     pub warmest: Option<[f32; 2]>,
@@ -473,6 +609,8 @@ pub struct Animal {
     pub drawn: f32,
     /// the realms it lives in; none, wherever its climate suits it
     pub realms: Vec<Realm>,
+    /// the regions it lives in, of realms it does not name whole (`Region`)
+    pub regions: Vec<Region>,
     /// what it asks of the climate, as a plant does (`Plant`)
     pub coldest: Option<[f32; 2]>,
     pub warmest: Option<[f32; 2]>,
@@ -499,7 +637,7 @@ impl Animal {
 
     /// Whether it lives in a place's part of the world: any, where either says none.
     pub fn lives_in(&self, place: &Place) -> bool {
-        self.realms.is_empty() || place.realm.is_none_or(|r| self.realms.contains(&r))
+        lives_at(&self.realms, &self.regions, place.realm, place.region)
     }
 
     /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm.
@@ -544,6 +682,9 @@ pub struct Place {
     pub rock: String,
     /// its part of the world, for its animals and flowers, if the catalogue says
     pub realm: Option<Realm>,
+    /// the section of its realm, if the catalogue says (`Region`): Rome's the Mediterranean, Cairo's
+    /// the Sahara and Arabia
+    pub region: Option<Region>,
     /// whether the sea's tides come up its waters (false where the catalogue does not say): a
     /// delta's, low land all of it, whose shores and wet ground the salt tide covers and leaves
     /// twice a day, and the rest at the spring tides and in the floods of the rains, so that the
@@ -619,7 +760,7 @@ impl Place {
     /// Its climate, worked out from its months, and its realm, tides and floods with it, and
     /// whether it stands on the sand.
     pub fn climate(&self) -> Climate {
-        Climate { realm: self.realm, tides: self.tides, floods: self.floods, sand: self.rock == SAND, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
+        Climate { realm: self.realm, region: self.region, tides: self.tides, floods: self.floods, sand: self.rock == SAND, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
     }
 
     /// How high its months were kept above the showcase's sea where the place is shown as itself
@@ -1101,6 +1242,7 @@ struct PlaceRow {
     base: f32,
     rock: Option<String>,
     realm: Option<String>,
+    region: Option<String>,
     #[serde(default)]
     tides: bool,
     #[serde(default)]
@@ -1121,6 +1263,27 @@ fn realm_named(name: &str, who: &str) -> Result<Realm, String> {
     Realm::named(name).ok_or_else(|| format!("{who} lives in \"{name}\", which is none of {}", Realm::ALL.map(|r| r.name()).join(", ")))
 }
 
+/// What a plant, a flower or an animal names in its `realms`, each a realm whole or a region of one
+/// (`Region`), parted: the realms and the regions. A region of a realm it names whole as well is
+/// said to be wrong, as is a name that is neither.
+fn ranges_named(names: &[String], who: &str) -> Result<(Vec<Realm>, Vec<Region>), String> {
+    let (mut realms, mut regions) = (Vec::new(), Vec::new());
+    for name in names {
+        match (Realm::named(name), Region::named(name)) {
+            (Some(r), _) => realms.push(r),
+            (None, Some(g)) => regions.push(g),
+            (None, None) => {
+                let all: Vec<&str> = Realm::ALL.map(|r| r.name()).into_iter().chain(Region::ALL.map(|g| g.name())).collect();
+                return Err(format!("{who} lives in \"{name}\", which is none of {}", all.join(", ")));
+            }
+        }
+    }
+    if let Some(g) = regions.iter().find(|g| realms.contains(&g.realm())) {
+        return Err(format!("{who} lives in \"{}\" and in all of \"{}\", which holds it: one or the other", g.name(), g.realm().name()));
+    }
+    Ok((realms, regions))
+}
+
 impl Catalogue {
     /// Read a catalogue from its text, saying what is wrong with it if anything is.
     pub fn read(text: &str) -> Result<Catalogue, String> {
@@ -1139,7 +1302,7 @@ impl Catalogue {
             if let Some(c) = cover.iter().map(|c| c * p.sand).find(|c| !(0.0..=1.0).contains(c)) {
                 return Err(format!("the plant \"{}\" has a cover of {c} on the sand ({} of its cover): it is a share, 0 to 1", p.name, p.sand));
             }
-            let realms = p.realms.iter().map(|r| realm_named(r, &format!("the plant \"{}\"", p.name))).collect::<Result<Vec<_>, _>>()?;
+            let (realms, regions) = ranges_named(&p.realms, &format!("the plant \"{}\"", p.name))?;
             // a plant drawn with its flowers says when it is in flower, and only one drawn so: as
             // the months warm, the lower first; one drawn with its fruit (the date palm's dates)
             // when it is in fruit, as they cool, the higher first; or either in its place's rains
@@ -1158,7 +1321,7 @@ impl Catalogue {
                 }
                 _ => {}
             }
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms });
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -1178,6 +1341,17 @@ impl Catalogue {
                 Some(r) => Some(realm_named(r, &format!("the place \"{}\"", p.name))?),
                 None => None,
             };
+            // a place's region says its realm, and where it says both they agree
+            let region = match &p.region {
+                Some(g) => Some(Region::named(g).ok_or_else(|| format!("the place \"{}\" is in \"{g}\", which is none of {}", p.name, Region::ALL.map(|g| g.name()).join(", ")))?),
+                None => None,
+            };
+            if let (Some(r), Some(g)) = (realm, region)
+                && g.realm() != r
+            {
+                return Err(format!("the place \"{}\" is in \"{}\", which is of \"{}\", not \"{}\"", p.name, g.name(), g.realm().name(), r.name()));
+            }
+            let realm = realm.or(region.map(Region::realm));
             if p.tides && p.floods {
                 return Err(format!("the place \"{}\" says both that the sea's tides come up its waters and that a river waters its floodplain: one or the other", p.name));
             }
@@ -1196,7 +1370,7 @@ impl Catalogue {
                     return Err(format!("the place \"{}\" has its hardpan from {lo} to {hi} m: the lower first", p.name));
                 }
             }
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, tides: p.tides, floods: p.floods, rises: p.rises, hardpan: p.hardpan });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, floods: p.floods, rises: p.rises, hardpan: p.hardpan });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -1211,8 +1385,8 @@ impl Catalogue {
             if f.blooms[0] >= f.blooms[1] {
                 return Err(format!("the flower \"{}\" blooms from {} to {} °C: the lower first", f.name, f.blooms[0], f.blooms[1]));
             }
-            let realms = f.realms.iter().map(|r| realm_named(r, &format!("the flower \"{}\"", f.name))).collect::<Result<Vec<_>, _>>()?;
-            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
+            let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
+            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -1240,7 +1414,7 @@ impl Catalogue {
                 None => None,
             };
             let winter_group = a.winter_group.unwrap_or(a.group);
-            let realms = a.realms.iter().map(|r| realm_named(r, &format!("the animal \"{}\"", a.name))).collect::<Result<Vec<_>, _>>()?;
+            let (realms, regions) = ranges_named(&a.realms, &format!("the animal \"{}\"", a.name))?;
             for (what, [lo, hi]) in [("group", a.group), ("winter_group", winter_group)] {
                 if lo == 0 || hi < lo {
                     return Err(format!("the animal \"{}\" keeps in a {what} of {lo} to {hi}: at least one, and the least first", a.name));
@@ -1270,6 +1444,7 @@ impl Catalogue {
                 males: a.males,
                 drawn: a.drawn,
                 realms,
+                regions,
                 coldest: a.coldest,
                 warmest: a.warmest,
                 growing: a.growing,
@@ -1673,13 +1848,13 @@ pub const DAMP: f32 = 0.35;
 
 /// How soft each limit's edge is: a plant is at home inside its limits and thins out over
 /// this much beyond each.
-pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, tides: false, floods: false, sand: false };
+pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, region: None, tides: false, floods: false, sand: false };
 
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
     /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`).
     pub fn suits(&self, c: &Climate) -> f32 {
-        let grows = self.realms.is_empty() || c.realm.is_none_or(|r| self.realms.contains(&r));
+        let grows = lives_at(&self.realms, &self.regions, c.realm, c.region);
         // (a mangrove stands in the salt tide's mud, and grows nowhere the tides do not come)
         let tidal = c.tides || habit(self.form) != Habit::Mangrove;
         if grows && tidal { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
@@ -1717,6 +1892,9 @@ pub struct Climate {
     /// that names its realms grows in no other (`Plant::suits`); none, as of bare months
     /// (`Climate::of`), and every plant grows where its climate suits it
     pub realm: Option<Realm>,
+    /// the section of its realm, where it is a place's that says (`Place::region`): a plant that
+    /// names regions of the realm grows only in those
+    pub region: Option<Region>,
     /// whether the sea's tides come up its waters, where it is a place's that says
     /// (`Place::tides`): the mangroves grow only where they do, and alone on every kind of ground
     /// there (`Catalogue::living_on`)
@@ -1743,7 +1921,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, tides: false, floods: false, sand: false }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, floods: false, sand: false }
     }
 }
 
@@ -2079,7 +2257,9 @@ mod tests {
         assert!(c.coldest < 0.0 && c.warmest > 22.0 && (2500.0..3000.0).contains(&c.growing) && c.dry_months == 0.0 && c.wetness > 1.2, "{c:?}");
         assert_eq!((place.realm, place.rock.as_str(), place.station()), (Some(Realm::Nearctic), "sandstone", 151.0));
         let [rock, dry, fresh, moist, wet, shore] = on_each("Pittsburgh");
-        let europe: Vec<&str> = cat.plants.iter().filter(|p| p.realms == [Realm::Palearctic]).map(|p| p.name.as_str()).collect();
+        // the palearctic's own, whole or by its regions
+        let palearctic = |p: &&Plant| p.realms == [Realm::Palearctic] || p.realms.is_empty() && !p.regions.is_empty() && p.regions.iter().all(|g| g.realm() == Realm::Palearctic);
+        let europe: Vec<&str> = cat.plants.iter().filter(palearctic).map(|p| p.name.as_str()).collect();
         assert!(europe.len() >= 15 && europe.contains(&"oak and beech") && europe.contains(&"hazel"), "{europe:?}");
         for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
             for gone in europe.iter().chain(&["larch", "rainforest giant", "atlantic forest", "ipê", "embaúba", "candeia", "cerrado tree", "tree fern", "olive and holm oak", "mediterranean pine", "cypress", "acacia", "palm", "canela-de-ema", "cactus", "saltbush and creosote", "dwarf willow and birch"]) {
@@ -2212,7 +2392,9 @@ mod tests {
         }
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         for name in ours {
-            assert_eq!(plant(name).realms, [Realm::Australasia], "{name}");
+            // Australia's, and the sheoaks New Guinea's too
+            let regions: &[Region] = if name == "sheoaks" { &[Region::Australia, Region::NewGuinea] } else { &[Region::Australia] };
+            assert_eq!((plant(name).realms.as_slice(), plant(name).regions.as_slice()), (&[][..], regions), "{name}");
             assert!(plant(name).suits(&c) > 0.5, "{name}");
         }
         // the English oak and the ash would grow there by its months, and London's months would
@@ -2475,13 +2657,16 @@ mod tests {
         assert!(ripe(day(10, 17.0), 1.0) >= 0.5 && ripe(day(10, 17.0), 0.0) < 0.5);
         // the animals: its own three and the fox
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        assert_eq!(at(place), ["fox", "otter", "tiger", "golden wolf", "egyptian mongoose", "cape hare"]);
+        assert_eq!(at(place), ["fox", "golden wolf", "egyptian mongoose", "cape hare"]);
         let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
+        // the otter and the tiger would take its months, but neither is of the Sahara and Arabia
+        for name in ["otter", "tiger"] {
+            assert!(animal(name).suits(&Climate { realm: None, ..c }) > 0.5 && animal(name).suits_place(place) == 0.0, "{name}: not of its region");
+        }
         for name in ["rabbit", "rhesus macaque"] {
             assert!(animal(name).suits(&Climate { wetness: 1.0, ..c }) > 0.5 && animal(name).suits_place(place) == 0.0, "{name}: too dry for it");
         }
-        // on the showcase's land, as much of each kind of ground as it has, the otter and the
-        // tiger too few to keep
+        // on the showcase's land, as much of each kind of ground as it has, the four kept
         let land = [7.0, 12.0, 38.0, 42.0, 0.15, 1.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
         assert_eq!(kept, ["fox", "golden wolf", "egyptian mongoose", "cape hare"]);
@@ -2755,11 +2940,10 @@ mod tests {
         let land = [42.0, 295.0, 1082.0, 125.0, 75.0, 35.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
         assert_eq!(kept, fourteen);
-        // none of its own at another real place's island, but the Cape hare, Cairo's too and
-        // standing for Doñana's Iberian hare
+        // none of its own at another real place's island, but the Cape hare, Cairo's too
         for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
             for name in fourteen {
-                assert_eq!(cat.animals[k(name)].suits_place(other) > 0.0, name == "cape hare" && ["Cairo", "Doñana"].contains(&other.name.as_str()), "{name} at {}", other.name);
+                assert_eq!(cat.animals[k(name)].suits_place(other) > 0.0, name == "cape hare" && other.name == "Cairo", "{name} at {}", other.name);
             }
         }
     }
@@ -2834,19 +3018,21 @@ mod tests {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         assert!(cat.flower_of(cat.place("Rome").unwrap()).is_none(), "none at Rome: its three dry months");
-        // the animals: its nine, and the otter and the tiger, whose months it has, too few on its
-        // land to be kept (below); none of the roe deer, the macaque or the golden wolf
+        // the animals: its eight, and the otter, whose months it has, too few on its land to be
+        // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
+        // names its region, the tiger, whose months it has, nor the Cape hare, which is the
+        // Sahara's and the savanna's
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        let nine = ["fox", "rabbit", "egyptian mongoose", "cape hare", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
-        assert_eq!(at(place), ["fox", "otter", "tiger", "rabbit", "egyptian mongoose", "cape hare", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"]);
-        for name in ["roe deer", "rhesus macaque", "golden wolf"] {
+        let eight = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
+        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"]);
+        for name in ["roe deer", "rhesus macaque", "golden wolf", "tiger", "cape hare"] {
             assert!(cat.animals.iter().filter(|a| a.name == name).all(|a| a.suits_place(place) == 0.0), "{name}");
         }
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
         // on the showcase's land, as much of each kind of ground as it has, every one kept
         let land = [0.0, 115.0, 510.0, 140.0, 485.0, 15.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, nine);
+        assert_eq!(kept, eight);
         // the deer and the boar out on the dried marsh at the low water and on the sands at the
         // high; the lynx on the cotos and the vera the year round
         let (low, high) = (cat.homes(place, false), cat.homes(place, true));
@@ -2899,6 +3085,66 @@ mod tests {
         let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
         assert!(Catalogue::read(&format!("{row}realms = [\"atlantis\"]\n")).unwrap_err().contains("atlantis"));
         assert_eq!(Catalogue::read(&format!("{row}realms = [\"nearctic\", \"palearctic\"]\n")).unwrap().plants[0].realms, [Realm::Nearctic, Realm::Palearctic]);
+    }
+
+    /// A realm is wide, and the same months at either end of it hold other kinds: Rome's would
+    /// take the Cape hare, which is the Sahara's. So every place names a region of its realm, and
+    /// what names regions lives only in those.
+    #[test]
+    fn a_realm_is_sectioned_into_regions() {
+        let cat = Catalogue::standard();
+        for place in &cat.places {
+            let g = place.region.unwrap_or_else(|| panic!("{} names no region", place.name));
+            assert_eq!(Some(g.realm()), place.realm, "{}", place.name);
+        }
+        let region = |name: &str| cat.place(name).unwrap().region;
+        assert_eq!((region("Rome"), region("Cairo"), region("Kashgar"), region("London")), (Some(Region::Mediterranean), Some(Region::SaharaArabia), Some(Region::CentralAsia), Some(Region::Europe)));
+        let animal = |name: &str| cat.animals.iter().find(|a| a.name == name).unwrap_or_else(|| panic!("no animal {name}"));
+        let (rome, cairo) = (cat.place("Rome").unwrap(), cat.place("Cairo").unwrap());
+        // Rome's months would take it, and its region does not
+        let hare = animal("cape hare");
+        assert!(hare.suits(&Climate { realm: None, ..rome.climate() }) > 0.0 && hare.suits_place(rome) == 0.0);
+        assert!(hare.suits_place(cairo) > 0.0);
+        // (the golden wolf's hottest month, 27 °C and more since Doñana's round, keeps it from
+        // Rome's months by itself)
+        let wolf = animal("golden wolf");
+        assert!(wolf.suits(&Climate { realm: None, ..rome.climate() }) == 0.0 && wolf.suits_place(cairo) > 0.0);
+        // the Egyptian mongoose is the Mediterranean's too, Iberia's, the Maghreb's and the
+        // Levant's: a region is too coarse to tell Italy from Iberia, so Rome's months take it
+        // with Doñana's. The land of biomes draws no animals, so it is not seen there
+        let mongoose = animal("egyptian mongoose");
+        assert_eq!(mongoose.regions, [Region::SaharaArabia, Region::Mediterranean]);
+        assert!(mongoose.suits_place(cat.place("Doñana").unwrap()) > 0.0 && mongoose.suits_place(cairo) > 0.0);
+        // the Mediterranean's trees in the Mediterranean, the Sahara's not
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        for name in ["olive and holm oak", "cypress", "mediterranean pine"] {
+            assert_eq!((plant(name).realms.as_slice(), plant(name).regions.as_slice()), (&[][..], &[Region::Mediterranean][..]), "{name}");
+        }
+        assert!(plant("date palm").regions == [Region::SaharaArabia] && plant("date palm").suits(&rome.climate()) == 0.0);
+        // England's broadleaves are not Japan's: a place of China and Japan of London's months
+        // takes none of them, nor Europe's bluebells
+        let japan = Climate { region: Some(Region::ChinaJapan), ..cat.place("London").unwrap().climate() };
+        for name in ["oak and beech", "ash", "hazel", "holly"] {
+            assert!(plant(name).suits(&cat.place("London").unwrap().climate()) > 0.5 && plant(name).suits(&japan) == 0.0, "{name}");
+        }
+        // a place of a realm but no region takes any of the realm's; of no realm, any
+        assert!(lives_at(&[], &[Region::Mediterranean], Some(Realm::Palearctic), None));
+        assert!(!lives_at(&[], &[Region::Mediterranean], Some(Realm::Nearctic), None));
+        assert!(lives_at(&[], &[Region::Mediterranean], None, Some(Region::Europe)));
+        assert!(lives_at(&[Realm::Palearctic], &[], Some(Realm::Palearctic), Some(Region::Europe)));
+        assert!(lives_at(&[], &[], Some(Realm::Nearctic), Some(Region::EasternNorthAmerica)));
+        // the catalogue says what is wrong
+        let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
+        let read = |more: &str| Catalogue::read(&format!("{row}{more}"));
+        assert!(read("realms = [\"atlantis\"]\n").unwrap_err().contains("sahara and arabia"));
+        assert!(read("realms = [\"palearctic\", \"europe\"]\n").unwrap_err().contains("one or the other"));
+        let p = read("realms = [\"nearctic\", \"europe\"]\n").unwrap();
+        assert_eq!((p.plants[0].realms.as_slice(), p.plants[0].regions.as_slice()), (&[Realm::Nearctic][..], &[Region::Europe][..]));
+        let place = "[[place]]\nname = \"P\"\nbiome = \"steppe\"\nlatitude = 40\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n";
+        let p = Catalogue::read(&format!("{place}region = \"central asia\"\n")).unwrap();
+        assert_eq!((p.places[0].realm, p.places[0].region), (Some(Realm::Palearctic), Some(Region::CentralAsia)));
+        assert!(Catalogue::read(&format!("{place}realm = \"nearctic\"\nregion = \"central asia\"\n")).unwrap_err().contains("not \"nearctic\""));
+        assert!(Catalogue::read(&format!("{place}region = \"narnia\"\n")).unwrap_err().contains("narnia"));
     }
 
     /// A mild winter's trees shed all the same, and a frostless place's go by its dry season.

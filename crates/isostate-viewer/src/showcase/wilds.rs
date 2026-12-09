@@ -1115,7 +1115,7 @@ mod tests {
         for name in ["tulip tree", "sycamore and cottonwood", "sugar maple and beech", "hemlock", "red maple and black cherry", "silver maple and box-elder", "black willow"] {
             assert!(n(name) > 0, "no {name}: {said:?}");
         }
-        for p in cat.plants.iter().filter(|p| p.realms != [crate::living::Realm::Nearctic]) {
+        for p in cat.plants.iter().filter(|p| !crate::living::lives_at(&p.realms, &p.regions, place.realm, place.region)) {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
         // the rare left out of a kind of ground, and not of the others
@@ -1527,18 +1527,18 @@ mod tests {
         }
     }
 
-    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale, the Sundarbans and Cairo,
+    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale, the Sundarbans and Doñana,
     /// every one drawn, a mother with her cubs or one alone; the capybaras at Ouro Preto and at
     /// Manaus in groups by the water, their young among them; neither at another's place
-    /// (Pittsburgh's otter is another animal, and Ballarat has none); none with antlers; and no
+    /// (Pittsburgh's otter is another animal, Ballarat has none, and the otter does not name the
+    /// Sahara and Arabia among its regions, so not Cairo's); none with antlers; and no
     /// second set where the place has neither a winter nor a high water (Manaus's own test looks
     /// at its high water). The otters are so few at Örnsköldsvik and at
     /// Coalbrookdale, one to every sixty square kilometres of their land or so, that they are left
     /// out of both (`living::SCARCE`): they are looked at here as they would be were every animal
-    /// kept. The Sundarbans, its land all channels' banks and tidal basins, keeps them; Cairo,
-    /// whose months they would take, has too little water's edge for them to be kept, the Nile's
-    /// banks and its islands' alone; and Doñana, its marsh's floor wet ground that keeps few, one
-    /// to every twelve square kilometres of its land.
+    /// kept. The Sundarbans, its land all channels' banks and tidal basins, keeps them; Doñana does
+    /// not, its marsh's floor wet ground that keeps few, one to every twelve square kilometres of
+    /// its land.
     #[test]
     fn the_otters_and_the_capybaras_keep_by_the_water() {
         let look = crate::look::Look::standard();
@@ -1605,18 +1605,19 @@ mod tests {
             }
             let count = |name: &str| summer.counts[k(name)];
             match place.name.as_str() {
-                // (Cairo's along the Nile's banks and its islands' edges, Doñana's on the marsh's
-                // floor, along its caños and its lucios; the capybara the Americas' alone)
-                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Cairo" | "Doñana" => {
+                // (Doñana's on the marsh's floor, along its caños and its lucios; the capybara the
+                // Americas' alone)
+                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Doñana" => {
                     assert!(count("otter") >= 4 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
                     // every one drawn, alone or a mother and her cubs, the cubs smaller
                     let otters: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("otter")).collect();
                     assert!(otters.iter().all(|b| b.leader.is_some() == (b.size < 0.85)), "{}: the first grown, the rest cubs", w.name);
                 }
                 // the otter of its rivers is the North American river otter, another animal
-                // (and Ballarat's rivers have none: the rakali, the water rat, is not drawn; and
-                // East Africa's otters are Africa's own, other animals too)
-                "Pittsburgh" | "Ballarat" | "Serengeti" => assert!(count("otter") == 0 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts),
+                // (and Ballarat's rivers have none: the rakali, the water rat, is not drawn; East
+                // Africa's otters are Africa's own, other animals too; and the otter is not of the
+                // Sahara and Arabia, its region, so not of Cairo's Nile)
+                "Pittsburgh" | "Ballarat" | "Serengeti" | "Cairo" => assert!(count("otter") == 0 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts),
                 // (Manaus's along the floodplain's banks and in its swamps, fewer where the forest
                 // closes over their grass)
                 "Manaus" => {
@@ -1945,7 +1946,7 @@ mod tests {
     /// old dunes' crests dry; its own plants alone, the stone pine the most of them and of the fresh
     /// ground, the halimium the dry crests', the heath and gorse the hollows'; as thickly grown as
     /// its plants would have it; none drawn in flower (the halimium's yellow is the ground's,
-    /// `Place::bloom`). Its nine animals on the land at the low water and at the high, none on the
+    /// `Place::bloom`). Its eight animals on the land at the low water and at the high, none on the
     /// marsh's floor under the high water; the deer and the boar out on the marsh's grazing at the
     /// low water and back on the sands at the high, the lynx in the scrub at both; as many as their
     /// densities and the land say at the low water, give or take what coming in groups makes of it.
@@ -2012,9 +2013,9 @@ mod tests {
         let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         let km2 = land_km2(&sites);
         eprintln!("Doñana: at low water {}, at high water {}, on {:.0} km² ({km2:?})", herd(&low), herd(&high), km2.iter().sum::<f32>());
-        let nine = ["fox", "rabbit", "egyptian mongoose", "cape hare", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
+        let eight = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
         for (i, a) in cat.animals.iter().enumerate() {
-            let ours = nine.iter().any(|n| k(n) == i);
+            let ours = eight.iter().any(|n| k(n) == i);
             assert_eq!((low.counts[i] > 0, high.counts[i] > 0), (ours, ours), "{}: at low water {}, at high water {}", a.name, herd(&low), herd(&high));
         }
         // each on the land, clear of the plants, and at the high water off the land under it
@@ -2029,7 +2030,7 @@ mod tests {
         // as many as their densities and the land say at the low water, give or take what coming
         // in groups makes of it (as `the_otters_and_the_capybaras_keep_by_the_water` has it)
         let homes = cat.homes(place, false);
-        for name in nine {
+        for name in eight {
             let (i, a) = (k(name), &cat.animals[k(name)]);
             let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[i][s.index()] * a.suits_place(place) / a.drawn).sum();
             let got = low.counts[i] as f32;
@@ -2070,8 +2071,8 @@ mod tests {
         let lives = what_lives(cat, &low.counts, &high.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 10, "{lives:?}");
-        for name in nine {
+        assert_eq!(lives.len(), 9, "{lives:?}");
+        for name in eight {
             let i = k(name);
             assert!(lives.contains(&format!("{name} {} at low water, {} at high water", low.counts[i], high.counts[i])), "{name}: {lives:?}");
         }

@@ -76,6 +76,33 @@
 # district of the land of biomes grows its own giants, and not the Atlantic
 # forest it grew till the Sundarbans' round.
 #
+# A realm is wide, and the same months at either end of it hold other kinds:
+# Rome's would take the Egyptian mongoose, the Cape hare and the golden wolf,
+# which are the Sahara's, and Wales's oak is not Japan's. So each realm is
+# sectioned into regions (living.rs `Region`, after Holt and others' regions
+# of 2013), and a place says `region`, which says its realm with it:
+#   palearctic   "europe", "mediterranean", "siberia", "central asia",
+#                "sahara and arabia", "china and japan"
+#   nearctic     "eastern north america", "western north america",
+#                "north american arctic"
+#   neotropic    "central america", "amazonia", "eastern brazil", "patagonia"
+#   afrotropic   "west africa", "congo", "east africa", "southern africa",
+#                "madagascar"
+#   indomalaya   "india", "indochina", "sundaland"
+#   australasia  "new guinea", "australia", "new zealand"
+#   oceania      "pacific"
+#   antarctic    "antarctica"
+# A plant or an animal may name regions among its `realms`, and then lives
+# only in those of that realm: the olive, the holm oak, the cypress and the
+# Mediterranean's pine in the Mediterranean; England's broadleaves and the roe
+# deer in Europe and the Mediterranean's hills; the date palm, the sunt, the
+# tamarisk and the safsaf willow, the golden wolf, the mongoose and the Cape
+# hare of the palearctic only in the Sahara and Arabia; the tiger and the
+# macaque of the palearctic only in China and Japan (the Amur's, and China's
+# north). A region it names may not be of a realm it names whole. The globe's
+# land is sectioned into the same regions (isostate-globe's realm.rs), so a
+# spot of the globe says its region as a place here does.
+#
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
 # salt water and leave them twice a day, mud between the trees, and the rest
@@ -320,7 +347,7 @@ form = "rainforest giant"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.08, moist = 0.75, wet = 0.04, shore = 0.45 }
 size = [0.6, 0.9]
-realms = ["neotropic"]
+realms = ["eastern brazil"]
 coldest = [12, 99]
 warmest = [10, 24]
 wetness = [1.1, 99]
@@ -332,7 +359,7 @@ form = "oak"
 cover = 0.6
 sites = { rock = 0.14, dry = 0.25, moist = 0.25, wet = 0.02, shore = 0.08 }
 size = [0.85, 1.2]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-17, 15.5]
 growing = [1400, 99999]
 wetness = [0.55, 99]
@@ -346,7 +373,7 @@ form = "ash"
 cover = 0.3
 sites = { rock = 0.14, dry = 0.4, moist = 0.5, wet = 0.05, shore = 0.1 }
 size = [0.9, 1.2]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-16, 8]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -402,7 +429,7 @@ cover = 0.25
 sites = { dry = 0.05, moist = 0.04, wet = 0, shore = 0.015 }
 sand = 1.2
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [0, 12]
 growing = [600, 99999]
 wetness = [0.3, 99]
@@ -510,7 +537,7 @@ form = "candeia"
 cover = 0.06
 sites = { rock = 0.06, dry = 0.28, moist = 0.02, wet = 0, shore = 0.02 }
 size = [0.75, 1.05]
-realms = ["neotropic"]
+realms = ["eastern brazil"]
 coldest = [8, 18]
 warmest = [16, 23]
 wetness = [0.6, 99]
@@ -524,7 +551,7 @@ form = "cerrado tree"
 cover = 0.05
 sites = { rock = 0.03, dry = 0.2, moist = 0, wet = 0, shore = 0 }
 size = [0.75, 1.1]
-realms = ["neotropic"]
+realms = ["eastern brazil"]
 coldest = [12, 99]
 wetness = [0.45, 99]
 dry_months = [3, 7]
@@ -536,7 +563,7 @@ form = "yew"
 cover = 0.02
 sites = { rock = 0.18, dry = 0.12, moist = 0.01, wet = 0, shore = 0 }
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-8, 10]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -549,7 +576,7 @@ form = "holly"
 cover = 0.05
 sites = { rock = 0.01, dry = 0.04, moist = 0.03, wet = 0, shore = 0 }
 size = [0.75, 1.1]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-1, 10]
 growing = [1400, 99999]
 wetness = [0.7, 99]
@@ -562,7 +589,7 @@ form = "hawthorn"
 cover = 0.05
 sites = { rock = 0.08, dry = 0.12, moist = 0.02, wet = 0.01, shore = 0.04 }
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-15, 10]
 growing = [1400, 99999]
 wetness = [0.5, 99]
@@ -574,7 +601,7 @@ form = "rowan"
 cover = 0.04
 sites = { rock = 0.02, wet = 0.01 }
 size = [0.75, 1.05]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-35, 6]
 growing = [300, 99999]
 wetness = [0.45, 99]
@@ -587,7 +614,7 @@ form = "hazel"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.25, moist = 0.4, wet = 0.02, shore = 0.04 }
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-15, 8]
 growing = [1400, 99999]
 wetness = [0.6, 99]
@@ -635,7 +662,7 @@ cover = 0.35
 sites = { dry = 0.04, wet = 0, shore = 0 }
 sand = 0.15
 size = [0.8, 1.1]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [3, 18]
 growing = [1500, 99999]
 wetness = [0.3, 1.3]
@@ -650,7 +677,7 @@ name = "cypress"
 form = "cypress"
 cover = 0.08
 size = [0.8, 1.1]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [2, 18]
 wetness = [0.3, 1.3]
 dry_months = [2, 4]
@@ -695,7 +722,7 @@ form = "vellozia"
 cover = 0
 sites = { rock = 0.35, dry = 0.12 }
 size = [0.8, 1.3]
-realms = ["neotropic"]
+realms = ["eastern brazil"]
 coldest = [10, 99]
 warmest = [16, 27]
 wetness = [0.5, 99]
@@ -764,7 +791,7 @@ form = "tulip tree"
 cover = 0.15
 sites = { rock = 0, dry = 0.025, moist = 0.25, wet = 0, shore = 0 }
 size = [1.0, 1.2]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-7, 16]
 growing = [1800, 99999]
 wetness = [0.8, 99]
@@ -787,7 +814,7 @@ form = "oak"
 cover = 0.39
 sites = { rock = 0.28, dry = 0.52, moist = 0.1, wet = 0.025, shore = 0 }
 size = [0.85, 1.15]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-13, 13]
 growing = [1300, 99999]
 wetness = [0.55, 99]
@@ -799,7 +826,7 @@ form = "maple"
 cover = 0.35
 sites = { rock = 0, dry = 0.05, moist = 0.53, wet = 0, shore = 0 }
 size = [0.9, 1.15]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-18, 10]
 growing = [1000, 99999]
 wetness = [0.7, 99]
@@ -811,7 +838,7 @@ form = "hemlock"
 cover = 0
 sites = { rock = 0.08, moist = 0.33 }
 size = [0.9, 1.2]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-12, 6]
 warmest = [14, 25]
 growing = [800, 99999]
@@ -823,7 +850,7 @@ form = "maple"
 cover = 0.7
 sites = { rock = 0.17, dry = 0.47, moist = 0.54, wet = 0.21, shore = 0 }
 size = [0.75, 1.0]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-18, 15]
 growing = [800, 99999]
 wetness = [0.5, 99]
@@ -834,7 +861,7 @@ form = "maple"
 cover = 0
 sites = { wet = 0.26, shore = 0.49 }
 size = [0.85, 1.1]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-15, 11]
 growing = [1200, 99999]
 wetness = [0.5, 99]
@@ -845,7 +872,7 @@ form = "willow"
 cover = 0
 sites = { wet = 0.24, shore = 0.32 }
 size = [0.85, 1.1]
-realms = ["nearctic"]
+realms = ["eastern north america"]
 coldest = [-12, 14]
 growing = [1300, 99999]
 wetness = [0.5, 99]
@@ -901,7 +928,7 @@ form = "baen"
 cover = 0
 sites = { moist = 0.059, wet = 0.107, shore = 0.403 }
 size = [0.85, 1.15]
-realms = ["indomalaya", "australasia", "afrotropic", "palearctic"]
+realms = ["indomalaya", "australasia", "afrotropic", "sahara and arabia"]
 coldest = [10, 28]
 warmest = [22, 35]
 
@@ -964,7 +991,7 @@ form = "stringybark"
 cover = 0
 sites = { rock = 0.018, dry = 0.16, fresh = 0.044, moist = 0.0825 }
 size = [0.9, 1.15]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [1, 12]
 warmest = [12, 22]
 wetness = [0.7, 99]
@@ -980,7 +1007,7 @@ form = "smooth gum"
 cover = 0
 sites = { dry = 0.033, fresh = 0.059, moist = 0.186, wet = 0.014, shore = 0.137 }
 size = [0.9, 1.15]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [-1, 12]
 warmest = [11, 22]
 wetness = [0.65, 99]
@@ -995,7 +1022,7 @@ form = "peppermint"
 cover = 0
 sites = { rock = 0.018, dry = 0.133, fresh = 0.038, moist = 0.096 }
 size = [0.85, 1.1]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [0, 10]
 warmest = [12, 22]
 wetness = [0.7, 99]
@@ -1010,7 +1037,7 @@ form = "swamp gum"
 cover = 0
 sites = { fresh = 0.03, moist = 0.122, wet = 0.077, shore = 0.113 }
 size = [0.8, 1.05]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [2, 11]
 warmest = [13, 21]
 wetness = [0.65, 99]
@@ -1025,7 +1052,7 @@ form = "blackwood"
 cover = 0
 sites = { fresh = 0.017, moist = 0.139, wet = 0.025, shore = 0.101 }
 size = [0.8, 1.0]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [1, 17]
 warmest = [11, 24]
 wetness = [0.75, 99]
@@ -1041,7 +1068,7 @@ form = "wattle"
 cover = 0
 sites = { rock = 0.009, dry = 0.091, fresh = 0.031, moist = 0.119, wet = 0.008, shore = 0.056 }
 size = [0.75, 1.0]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [0, 12]
 warmest = [11, 22]
 wetness = [0.65, 99]
@@ -1057,7 +1084,7 @@ form = "sheoak"
 cover = 0
 sites = { rock = 0.11, dry = 0.0625 }
 size = [0.8, 1.05]
-realms = ["australasia"]
+realms = ["australia", "new guinea"]
 coldest = [3, 14]
 warmest = [13, 24]
 wetness = [0.35, 99]
@@ -1083,7 +1110,7 @@ form = "date palm"
 cover = 0
 sites = { moist = 0.1, wet = 0.02, shore = 0.08 }
 size = [0.85, 1.15]
-realms = ["palearctic", "afrotropic", "indomalaya"]
+realms = ["sahara and arabia", "afrotropic", "indomalaya"]
 coldest = [10, 99]
 warmest = [25, 99]
 dry_months = [8, 12]
@@ -1100,7 +1127,7 @@ form = "sunt"
 cover = 0
 sites = { moist = 0.04, shore = 0.06 }
 size = [0.8, 1.1]
-realms = ["palearctic", "afrotropic", "indomalaya"]
+realms = ["sahara and arabia", "afrotropic", "indomalaya"]
 coldest = [10, 99]
 warmest = [27, 99]
 dry_months = [5, 12]
@@ -1114,7 +1141,7 @@ form = "tamarisk"
 cover = 0
 sites = { moist = 0.02, wet = 0.06, shore = 0.1 }
 size = [0.8, 1.2]
-realms = ["palearctic", "afrotropic"]
+realms = ["sahara and arabia", "afrotropic"]
 coldest = [7, 99]
 warmest = [25, 99]
 dry_months = [6, 12]
@@ -1129,7 +1156,7 @@ form = "willow"
 cover = 0
 sites = { wet = 0.08, shore = 0.06 }
 size = [0.7, 0.95]
-realms = ["palearctic", "afrotropic"]
+realms = ["sahara and arabia", "afrotropic"]
 coldest = [5, 99]
 warmest = [24, 99]
 dry_months = [6, 12]
@@ -1178,7 +1205,7 @@ form = "angelim"
 cover = 0.06
 sites = { rock = 0.02, dry = 0.04, moist = 0.02, wet = 0, shore = 0 }
 size = [1.0, 1.15]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.9, 99]
 dry_months = [0, 4]
@@ -1198,7 +1225,7 @@ form = "buriti"
 cover = 0
 sites = { moist = 0.03, wet = 0.14, shore = 0.03 }
 size = [0.9, 1.1]
-realms = ["neotropic"]
+realms = ["amazonia", "eastern brazil"]
 coldest = [19, 99]
 wetness = [0.5, 99]
 dry_months = [0, 7]
@@ -1217,7 +1244,7 @@ form = "palm"
 cover = 0.03
 sites = { rock = 0.01, dry = 0.07, moist = 0.16, wet = 0.1, shore = 0 }
 size = [0.9, 1.2]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [19, 99]
 wetness = [1.0, 99]
 dry_months = [0, 3]
@@ -1236,7 +1263,7 @@ form = "acai"
 cover = 0.006
 sites = { rock = 0, dry = 0, moist = 0.14, wet = 0.12, shore = 0.02 }
 size = [0.85, 1.1]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
@@ -1258,7 +1285,7 @@ form = "matamata"
 cover = 0.97
 sites = { rock = 0.3, dry = 0.86, moist = 0.92, wet = 0.1, shore = 0.06 }
 size = [0.85, 1.1]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [1.0, 99]
 dry_months = [0, 4]
@@ -1274,7 +1301,7 @@ form = "capitari"
 cover = 0
 sites = { wet = 0.1, shore = 0.07 }
 size = [0.85, 1.1]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.8, 99]
 dry_months = [0, 5]
@@ -1297,7 +1324,7 @@ form = "arapari"
 cover = 0
 sites = { wet = 0.7, shore = 0.2 }
 size = [0.8, 1.05]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [0.6, 99]
 dry_months = [0, 5]
@@ -1313,7 +1340,7 @@ form = "jauari"
 cover = 0
 sites = { wet = 0.08, shore = 0.22 }
 size = [0.85, 1.15]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [22, 99]
 wetness = [0.9, 99]
 dry_months = [0, 5]
@@ -1334,7 +1361,7 @@ form = "palm"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
-realms = ["neotropic"]
+realms = ["eastern brazil", "central america"]
 coldest = [12, 99]
 warmest = [16, 26]
 wetness = [0.6, 99]
@@ -1426,7 +1453,7 @@ form = "fever tree"
 cover = 0
 sites = { moist = 0.0497, shore = 0.2378 }
 size = [0.85, 1.15]
-realms = ["afrotropic"]
+realms = ["east africa", "southern africa"]
 coldest = [14, 24]
 warmest = [17, 29]
 wetness = [0.25, 99]
@@ -1512,7 +1539,7 @@ form = "candelabra tree"
 cover = 0
 sites = { rock = 0.1686 }
 size = [0.75, 1.1]
-realms = ["afrotropic"]
+realms = ["east africa"]
 coldest = [11, 27]
 warmest = [17, 30]
 wetness = [0.35, 1.2]
@@ -1533,7 +1560,7 @@ form = "olive"
 cover = 0
 sites = { dry = 0.0129, fresh = 0.0271, moist = 0.1415, wet = 0.009 }
 size = [0.75, 1.0]
-realms = ["afrotropic", "palearctic"]
+realms = ["afrotropic", "sahara and arabia"]
 coldest = [14, 28]
 warmest = [18, 36]
 wetness = [0.1, 1.1]
@@ -1612,7 +1639,7 @@ form = "whistling thorn"
 cover = 0
 sites = { wet = 0.1423 }
 size = [0.75, 1.2]
-realms = ["afrotropic"]
+realms = ["east africa"]
 coldest = [14, 25]
 warmest = [16, 28]
 wetness = [0.3, 1.2]
@@ -1668,7 +1695,7 @@ form = "cork oak"
 cover = 0
 sites = { fresh = 0.05, moist = 0.13 }
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [5, 13]
 warmest = [20, 26]
 wetness = [0.5, 99]
@@ -1687,7 +1714,7 @@ form = "juniper"
 cover = 0
 sites = { dry = 0.035, fresh = 0.08, shore = 0.02 }
 size = [0.7, 1.1]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [8, 14]
 warmest = [21, 27]
 wetness = [0.2, 1.0]
@@ -1705,7 +1732,7 @@ form = "tamarisk"
 cover = 0
 sites = { moist = 0.02, wet = 0.03, shore = 0.06 }
 size = [0.8, 1.2]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [8, 14]
 warmest = [22, 28]
 dry_months = [4, 8]
@@ -1722,7 +1749,7 @@ form = "lentisk"
 cover = 0
 sites = { dry = 0.05, fresh = 0.18, moist = 0.25, shore = 0.02 }
 size = [0.8, 1.2]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [7, 14]
 warmest = [22, 28]
 dry_months = [3, 7]
@@ -1739,7 +1766,7 @@ form = "besom heath"
 cover = 0
 sites = { fresh = 0.02, moist = 0.4 }
 size = [0.8, 1.2]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [4, 12]
 warmest = [18, 26]
 wetness = [0.5, 99]
@@ -1758,7 +1785,7 @@ form = "halimium"
 cover = 0
 sites = { dry = 0.42, fresh = 0.4, moist = 0.12, shore = 0.03 }
 size = [0.8, 1.2]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [8, 13]
 warmest = [22, 27]
 dry_months = [4, 6]
@@ -1905,7 +1932,7 @@ biome = "rainforest"
 latitude = 1.35
 temperature = [26.5, 27.0, 27.5, 28.0, 28.3, 28.3, 27.9, 27.9, 27.6, 27.6, 27.0, 26.5]
 rain = [234, 115, 170, 154, 171, 130, 158, 175, 169, 193, 256, 287]
-realm = "indomalaya"
+region = "sundaland"
 
 [[place]]
 name = "Bamako"
@@ -1913,7 +1940,7 @@ biome = "savanna"
 latitude = 12.65
 temperature = [25.0, 28.0, 31.0, 32.4, 31.5, 28.8, 26.6, 26.0, 26.6, 27.8, 27.3, 25.0]
 rain = [0.4, 0.5, 3, 15, 50, 135, 239, 260, 180, 55, 4, 0.5]
-realm = "afrotropic"
+region = "west africa"
 
 [[place]]
 name = "Cairo"
@@ -1930,7 +1957,7 @@ base = 17
 temperature = [14.5, 15.8, 18.5, 22.0, 25.8, 28.4, 29.4, 29.6, 28.1, 25.0, 20.3, 16.1]
 rain = [4.8, 3.8, 6.3, 1.3, 0.2, 0, 0, 0, 0, 0.7, 4.3, 3.4]
 rock = "limestone"
-realm = "palearctic"
+region = "sahara and arabia"
 floods = true
 
 [[place]]
@@ -1939,7 +1966,7 @@ biome = "cold desert"
 latitude = 39.5
 temperature = [-5, -1, 7, 15, 20, 23, 25, 24, 19, 12, 4, -3]
 rain = [3, 5, 9, 10, 16, 10, 10, 15, 10, 4, 3, 2]
-realm = "palearctic"
+region = "central asia"
 
 [[place]]
 name = "Astrakhan"
@@ -1947,7 +1974,7 @@ biome = "steppe"
 latitude = 46.35
 temperature = [-4.4, -3.6, 2.6, 11.4, 18.6, 23.6, 25.9, 24.1, 17.6, 10.0, 2.7, -2.0]
 rain = [16, 13, 15, 19, 26, 24, 18, 15, 19, 17, 19, 19]
-realm = "palearctic"
+region = "central asia"
 
 [[place]]
 name = "Rome"
@@ -1955,7 +1982,7 @@ biome = "mediterranean scrub"
 latitude = 41.9
 temperature = [8.0, 9.0, 11.0, 14.0, 18.0, 22.0, 25.0, 25.0, 21.0, 17.0, 12.0, 9.0]
 rain = [67, 73, 58, 81, 53, 34, 19, 37, 73, 113, 115, 81]
-realm = "palearctic"
+region = "mediterranean"
 
 [[place]]
 name = "London"
@@ -1963,7 +1990,7 @@ biome = "temperate forest"
 latitude = 51.5
 temperature = [5.0, 5.0, 7.0, 9.0, 13.0, 16.0, 18.0, 18.0, 15.0, 12.0, 8.0, 6.0]
 rain = [55, 41, 42, 44, 49, 45, 45, 50, 49, 69, 59, 55]
-realm = "palearctic"
+region = "europe"
 
 [[place]]
 name = "Yakutsk"
@@ -1971,7 +1998,7 @@ biome = "boreal forest"
 latitude = 62.0
 temperature = [-39.0, -34.0, -20.0, -5.0, 7.0, 16.0, 19.0, 15.0, 6.0, -8.0, -28.0, -37.0]
 rain = [9, 8, 6, 9, 18, 32, 39, 39, 23, 17, 15, 10]
-realm = "palearctic"
+region = "siberia"
 
 [[place]]
 name = "Utqiagvik"
@@ -1979,7 +2006,7 @@ biome = "tundra"
 latitude = 71.3
 temperature = [-24.2, -24.4, -23.0, -15.5, -5.0, 2.0, 5.0, 3.6, -0.6, -8.8, -17.0, -22.5]
 rain = [4, 4, 4, 4, 5, 9, 25, 28, 20, 14, 8, 6]
-realm = "nearctic"
+region = "north american arctic"
 
 [[place]]
 name = "Summit Camp"
@@ -1987,7 +2014,7 @@ biome = "ice"
 latitude = 72.6
 temperature = [-39.1, -39.2, -38.4, -31.6, -21.0, -13.5, -10.5, -13.5, -21.5, -30.0, -35.5, -38.0]
 rain = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
-realm = "nearctic"
+region = "north american arctic"
 
 [[place]]
 name = "Örnsköldsvik"
@@ -1999,7 +2026,7 @@ height = 107
 temperature = [-5.6, -5.8, -1.8, 2.9, 8.4, 13.1, 16.1, 14.3, 9.9, 3.7, 0.0, -3.4]
 rain = [52, 37, 34, 33, 38, 48, 78, 79, 60, 71, 67, 60]
 rock = "granite"
-realm = "palearctic"
+region = "europe"
 
 [[place]]
 name = "Coalbrookdale"
@@ -2009,7 +2036,7 @@ height = 72
 temperature = [4.3, 4.6, 6.3, 8.6, 11.5, 14.4, 16.3, 16.0, 13.7, 10.4, 6.9, 4.5]
 rain = [57, 43, 43, 47, 54, 59, 58, 64, 61, 69, 61, 66]
 rock = "limestone"
-realm = "palearctic"
+region = "europe"
 
 [[place]]
 name = "Ouro Preto"
@@ -2024,7 +2051,7 @@ base = 1000
 temperature = [21.0, 21.1, 20.5, 19.0, 16.8, 15.8, 15.4, 16.5, 17.6, 19.2, 19.6, 20.4]
 rain = [291, 156, 178, 65, 39, 18, 12, 19, 76, 127, 209, 270]
 rock = "quartzite"
-realm = "neotropic"
+region = "eastern brazil"
 
 [[place]]
 name = "Pittsburgh"
@@ -2038,7 +2065,7 @@ base = 216
 temperature = [-1.8, -0.3, 4.3, 10.8, 16.2, 20.8, 22.9, 22.1, 18.3, 11.9, 5.9, 0.9]
 rain = [75, 67, 80, 84, 97, 105, 108, 89, 84, 72, 73, 72]
 rock = "sandstone"
-realm = "nearctic"
+region = "eastern north america"
 
 [[place]]
 name = "Sundarbans"
@@ -2050,7 +2077,7 @@ height = 3
 temperature = [20.3, 23.7, 27.1, 28.6, 29.6, 29.4, 28.8, 28.5, 28.6, 27.8, 25.3, 22.0]
 rain = [14, 18, 25, 37, 156, 260, 353, 322, 292, 226, 41, 6]
 rock = "silt"
-realm = "indomalaya"
+region = "india"
 tides = true
 
 [[place]]
@@ -2067,7 +2094,7 @@ base = 400
 temperature = [18.9, 18.7, 16.4, 12.7, 9.7, 7.5, 6.8, 7.5, 9.3, 11.6, 14.3, 16.4]
 rain = [45, 40, 32, 42, 50, 60, 61, 67, 69, 54, 55, 46]
 rock = "sandstone"
-realm = "australasia"
+region = "australia"
 
 [[place]]
 name = "Manaus"
@@ -2082,7 +2109,7 @@ base = 11
 temperature = [27.45, 27.35, 27.45, 27.5, 27.7, 27.85, 28.1, 28.85, 29.3, 29.3, 28.7, 28.0]
 rain = [305.6, 296.8, 320.9, 331.0, 233.3, 117.2, 67.1, 56.1, 79.0, 113.9, 188.0, 253.5]
 rock = "sandstone"
-realm = "neotropic"
+region = "amazonia"
 rises = [2.4, 4.4, 6.4, 8.3, 9.6, 10.2, 9.3, 6.4, 2.8, 0.4, 0.1, 0.9]
 
 [[place]]
@@ -2098,7 +2125,7 @@ base = 1500
 temperature = [21.9, 21.9, 21.9, 20.7, 19.7, 19.7, 19.7, 19.9, 20.9, 21.9, 21.7, 21.7]
 rain = [73, 90, 110, 124, 62, 21, 8, 17, 31, 46, 90, 88]
 rock = "granite"
-realm = "afrotropic"
+region = "east africa"
 # the level ground's hardpan, on the island's heights (its high plain rises
 # from 1,506 m at its foot, 4.5 m to the node: showcase.rs's `PLAIN`): from
 # 1,510 m, a node into the plain, its trees thin out, the soil over the
@@ -2138,7 +2165,7 @@ height = 5
 temperature = [10.0, 11.4, 13.7, 15.1, 18.2, 21.8, 24.8, 24.8, 22.4, 18.5, 13.9, 11.2]
 rain = [71, 50, 38, 48, 29, 8, 3, 4, 26, 68, 79, 101]
 rock = "sand"
-realm = "palearctic"
+region = "mediterranean"
 # the marsh's water over its lowest land, metres, January first: the winter's
 # rain over its evaporation, stored from October and running out in June,
 # scaled to the lucios' 0.7 m at the highest (the real marsh's floor stands a
@@ -2205,7 +2232,7 @@ coldest = [-1, 8]
 warmest = [13, 20]
 wetness = [0.7, 99]
 dry_months = [0, 1]
-realms = ["palearctic"]
+realms = ["europe"]
 
 # The murnong, the yam daisy (Microseris walteri), whose yellow flowers carpeted
 # the plains' grassland and the grassy woodland of south-eastern Australia in
@@ -2220,7 +2247,7 @@ blooms = [9, 14.5]
 coldest = [0, 12]
 warmest = [13, 24]
 wetness = [0.45, 99]
-realms = ["australasia"]
+realms = ["australia"]
 
 # Doñana's: the yellow of the halimiums, the jerguen and the gorse over its
 # sands from January to April (the yellow halimium's 249 flowering records
@@ -2236,7 +2263,7 @@ blooms = [9, 15.5]
 coldest = [8, 13]
 warmest = [22, 27]
 dry_months = [4, 6]
-realms = ["palearctic"]
+realms = ["mediterranean"]
 
 # ---- The wild animals ----
 #
@@ -2350,7 +2377,7 @@ winter_cold = 0.3
 group = [1, 3]
 winter_group = [2, 6]
 young = 0.6
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-12, 10]
 # a summer under about 24 °C: in the south of Iberia it keeps to the sierras'
 # cooler heights (Cádiz's cork oak hills), and is none of Doñana's mammals
@@ -2400,7 +2427,7 @@ group = [1, 3]
 winter_group = [1, 3]
 young = 0.7
 drawn = 1
-realms = ["palearctic", "indomalaya"]
+realms = ["europe", "mediterranean", "siberia", "central asia", "china and japan", "indomalaya"]
 coldest = [-35, 27]
 warmest = [8, 32]
 
@@ -2464,7 +2491,7 @@ winter_cold = 0.5
 group = [1, 3]
 winter_group = [2, 8]
 young = 0.6
-realms = ["nearctic"]
+realms = ["nearctic", "central america"]
 coldest = [-25, 27]
 warmest = [14, 32]
 
@@ -2484,7 +2511,7 @@ winter = { rock = 0.1, dry = 0.25, fresh = 0.4, moist = 0.8, wet = 0.9, shore = 
 # alone: its kits keep to the den
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["nearctic"]
+realms = ["nearctic", "central america"]
 coldest = [-18, 28]
 warmest = [15, 32]
 
@@ -2510,7 +2537,7 @@ winter_group = [8, 24]
 young = 0.7
 young_share = 0.2
 males = 0.15
-realms = ["indomalaya"]
+realms = ["india"]
 coldest = [10, 28]
 warmest = [24, 35]
 
@@ -2558,7 +2585,7 @@ group = [12, 28]
 winter_group = [12, 28]
 young = 0.75
 young_share = 0.35
-realms = ["indomalaya"]
+realms = ["indomalaya", "china and japan"]
 coldest = [-5, 28]
 warmest = [20, 35]
 wetness = [0.3, 99]
@@ -2582,7 +2609,7 @@ group = [1, 3]
 winter_group = [1, 3]
 young = 0.75
 drawn = 1
-realms = ["indomalaya", "palearctic"]
+realms = ["indomalaya", "china and japan"]
 coldest = [-25, 28]
 warmest = [19, 34]
 
@@ -2647,7 +2674,7 @@ winter_group = [2, 12]
 young = 0.75
 young_share = 0.25
 males = 0.3
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [0, 25]
 warmest = [12, 30]
 
@@ -2665,7 +2692,7 @@ winter = { rock = 0.2, dry = 0.7, fresh = 0.5, moist = 1.0, wet = 0.6, shore = 0
 # alone
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [2, 24]
 warmest = [14, 29]
 
@@ -2686,7 +2713,7 @@ winter = { dry = 0.3, fresh = 0.6, moist = 1.0, wet = 0.2, shore = 0.8 }
 # alone, in a tree
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [3, 21]
 warmest = [15, 31]
 
@@ -2706,7 +2733,7 @@ winter = { rock = 0.2, dry = 0.6, fresh = 0.6, moist = 1.0, wet = 0.1, shore = 0
 group = [1, 2]
 winter_group = [1, 2]
 young = 0.65
-realms = ["australasia"]
+realms = ["australia"]
 coldest = [-3, 12]
 warmest = [9, 23]
 
@@ -2722,7 +2749,7 @@ winter = { rock = 0.6, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.1, shore = 0
 # alone
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["australasia"]
+realms = ["australia", "new guinea"]
 coldest = [-3, 27]
 warmest = [9, 34]
 
@@ -2744,7 +2771,7 @@ winter = { rock = 0.4, dry = 0.9, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0
 # several about a warren
 group = [1, 8]
 winter_group = [1, 8]
-realms = ["palearctic", "australasia"]
+realms = ["europe", "mediterranean", "australia", "new zealand"]
 coldest = [-10, 20]
 warmest = [10, 32]
 wetness = [0.15, 99]
@@ -2785,7 +2812,7 @@ winter = { rock = 0.8, dry = 0.7, fresh = 0.7, moist = 1.0, wet = 0.3, shore = 0
 # a pair, and the young that stay with them
 group = [1, 4]
 winter_group = [1, 4]
-realms = ["palearctic", "afrotropic"]
+realms = ["sahara and arabia", "afrotropic"]
 coldest = [8, 28]
 warmest = [27, 35]
 
@@ -2809,7 +2836,7 @@ winter = { fresh = 0.05, moist = 1.0, wet = 0.9, shore = 1.0 }
 group = [1, 4]
 winter_group = [1, 4]
 young = 0.6
-realms = ["palearctic", "afrotropic"]
+realms = ["sahara and arabia", "mediterranean", "afrotropic"]
 coldest = [6, 28]
 warmest = [24, 35]
 
@@ -2830,7 +2857,7 @@ winter = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0
 # alone
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["palearctic", "afrotropic"]
+realms = ["sahara and arabia", "afrotropic"]
 coldest = [5, 28]
 warmest = [20, 36]
 
@@ -2873,7 +2900,7 @@ winter = { dry = 0.8, fresh = 1.0, moist = 0.9, wet = 0.4, shore = 0.3 }
 # a group, one female breeding
 group = [3, 8]
 winter_group = [3, 8]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [25, 28]
 warmest = [27, 30]
 
@@ -2893,7 +2920,7 @@ winter = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.8 }
 # a troop, one or two grown males among it
 group = [4, 9]
 winter_group = [4, 9]
-realms = ["neotropic"]
+realms = ["amazonia"]
 coldest = [20, 99]
 wetness = [0.8, 99]
 
@@ -2916,7 +2943,7 @@ winter = { fresh = 0.1, moist = 0.5, wet = 1.0, shore = 1.0 }
 # a troop, males among it
 group = [20, 40]
 winter_group = [20, 40]
-realms = ["neotropic"]
+realms = ["amazonia", "central america"]
 coldest = [22, 99]
 wetness = [0.9, 99]
 
@@ -2937,7 +2964,7 @@ winter = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.9 }
 # alone
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["neotropic"]
+realms = ["amazonia", "eastern brazil", "central america"]
 coldest = [20, 99]
 wetness = [0.8, 99]
 
@@ -3002,7 +3029,7 @@ winter = { moist = 0.1, wet = 0.8, shore = 1.0 }
 # alone or a few
 group = [1, 3]
 winter_group = [1, 3]
-realms = ["neotropic"]
+realms = ["amazonia", "central america"]
 coldest = [20, 99]
 
 # ---- the Serengeti's ----
@@ -3059,7 +3086,7 @@ young = 0.55
 young_share = 0.2
 males = 0.3
 drawn = 100.0
-realms = ["afrotropic"]
+realms = ["east africa", "southern africa"]
 coldest = [10, 27]
 warmest = [17, 30]
 wetness = [0.2, 1.2]
@@ -3086,7 +3113,7 @@ young = 0.6
 young_share = 0.2
 males = 0.15
 drawn = 100.0
-realms = ["afrotropic"]
+realms = ["east africa", "southern africa"]
 coldest = [8, 27]
 warmest = [17, 31]
 wetness = [0.2, 1.3]
@@ -3111,7 +3138,7 @@ dry = { dry = 0.2, fresh = 0.33, moist = 0.13 }
 # a herd, or a buck alone
 group = [1, 12]
 drawn = 100.0
-realms = ["afrotropic"]
+realms = ["east africa"]
 coldest = [12, 24]
 warmest = [16, 27]
 wetness = [0.2, 1.1]
@@ -3135,7 +3162,7 @@ young = 0.5
 young_share = 0.25
 males = 0.1
 drawn = 100.0
-realms = ["afrotropic"]
+realms = ["east africa", "southern africa"]
 coldest = [10, 28]
 warmest = [18, 32]
 wetness = [0.25, 1.3]
@@ -3182,7 +3209,7 @@ group = [1, 3]
 young = 0.5
 young_share = 0.3
 males = 0.2
-realms = ["afrotropic"]
+realms = ["east africa"]
 coldest = [14, 27]
 warmest = [17, 31]
 wetness = [0.2, 1.2]
@@ -3335,7 +3362,7 @@ summer = { rock = 0.2, dry = 1.0, fresh = 0.25 }
 dry = { rock = 0.2, dry = 1.0, fresh = 0.65 }
 # a pair, and the young that stay with them
 group = [1, 4]
-realms = ["afrotropic"]
+realms = ["east africa"]
 coldest = [8, 28]
 warmest = [12, 22]
 
@@ -3388,7 +3415,7 @@ winter_group = [2, 8]
 young = 0.6
 young_share = 0.3
 males = 0.1
-realms = ["palearctic"]
+realms = ["europe", "mediterranean", "central asia"]
 coldest = [-10, 14]
 warmest = [14, 30]
 wetness = [0.3, 99]
@@ -3413,7 +3440,7 @@ winter_group = [3, 12]
 young = 0.6
 young_share = 0.35
 males = 0.05
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-5, 14]
 warmest = [14, 30]
 wetness = [0.3, 99]
@@ -3463,7 +3490,7 @@ group = [1, 3]
 winter_group = [1, 1]
 young = 0.6
 young_share = 1.0
-realms = ["palearctic"]
+realms = ["mediterranean"]
 coldest = [4, 13]
 warmest = [22, 28]
 wetness = [0.3, 99]
@@ -3483,7 +3510,7 @@ winter = { dry = 0.5, fresh = 1.0, moist = 1.0, shore = 0.3 }
 # a pair
 group = [1, 2]
 winter_group = [1, 2]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean"]
 coldest = [-10, 14]
 warmest = [14, 30]
 wetness = [0.3, 99]
