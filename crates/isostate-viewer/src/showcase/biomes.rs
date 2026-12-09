@@ -43,6 +43,11 @@ pub struct District {
 }
 
 impl District {
+    /// How many slots its plants are tried in along each side (`plants`): its slots, this squared.
+    pub fn across(&self) -> usize {
+        (self.hi.x - self.lo.x).round() as usize * SLOTS
+    }
+
     /// Its name: "Rainforest, as at Singapore".
     pub fn name(&self, cat: &Catalogue) -> String {
         format!("{}, as at {}", self.biome.title(), cat.places[self.place].name)
@@ -102,7 +107,6 @@ pub fn plan(m: &Map, cat: &Catalogue) -> Biomes {
 
 impl Biomes {
     /// The district a spot of the map is in, if any (as its conditions are laid on the cells: `lay`).
-    #[allow(dead_code)]
     pub fn at(&self, x: f32, z: f32) -> Option<usize> {
         self.districts.iter().position(|d| x >= d.lo.x && x < d.hi.x && z >= d.lo.y && z < d.hi.y)
     }
@@ -145,7 +149,7 @@ pub fn plants(d: &District, cat: &Catalogue, pal: &Palette, ground: &dyn Fn(f32,
     let mut counts = vec![0; cat.plants.len()];
     // (a district is all ordinary ground)
     let chances = cat.living_kept_on(&cat.places[d.place].climate(), crate::living::Site::Fresh);
-    let n = (d.hi.x - d.lo.x).round() as usize * SLOTS;
+    let n = d.across();
     let seed = 400 + d.biome.index() as i32;
     for j in 0..n {
         for i in 0..n {

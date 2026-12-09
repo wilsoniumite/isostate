@@ -602,13 +602,18 @@ fn herds(w: &Wild, cat: &Catalogue, site: &dyn Fn(f32, f32) -> Option<Site>, met
                 continue;
             }
             let seed = 900 + w.place as i32 * 7 + k as i32 * 31 + if lean { 500 } else { 0 };
+            // the most groups a spot could have, on its best ground and with no snow to thin
+            // them: a spot whose coin is over it is passed before its ground is looked at (where
+            // a winter's snow never thickens them: their `winter_cold` is at most one)
+            let most = a.density * km2 * homes[k].iter().copied().fold(0.0, f32::max) * suits / a.drawn / a.mean_group(winter_rows);
+            let may_pass = !winter || a.winter_cold <= 1.0;
             for j in 0..nz {
                 for i in 0..nx {
                     let id = (j * nx + i) as i32;
                     let coin = |q: i32| crate::world::hash2(id, q, seed);
                     let x = x0 + (i as f32 + 0.5 + 0.9 * (coin(1) - 0.5)) * SPOT;
                     let z = z0 + (j as f32 + 0.5 + 0.9 * (coin(2) - 0.5)) * SPOT;
-                    if !w.covers(x, z) {
+                    if !w.covers(x, z) || may_pass && coin(3) >= most {
                         continue;
                     }
                     let Some(s) = (if a.form.perches() { site(x, z) } else { dry(x, z) }) else { continue };

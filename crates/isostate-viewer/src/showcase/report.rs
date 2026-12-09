@@ -18,8 +18,10 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 /// The report: a part for each real place, in the map's order, one for the land of biomes, and
 /// one for the catalogue's stations, where it has any.
 pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> String {
-    let mut out = String::new();
-    for w in &fair.wilds {
+    use rayon::prelude::*;
+    // each place's part grown and written on its own, and the parts set down in the map's order
+    let parts: Vec<String> = fair.wilds.par_iter().map(|w| {
+        let mut out = String::new();
         let place = &cat.places[w.place];
         let grown = super::wilds::grow(w, cat, pal, g);
         let [first, lean, year] = super::wilds::keep(w, cat, g, &grown);
@@ -36,14 +38,16 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
         }
         grounds(&mut out, cat, place, &grown.sites);
         out.push('\n');
-    }
+        out
+    }).collect();
+    let mut out = parts.concat();
     let land = &fair.biomes;
     if !land.districts.is_empty() {
         let _ = writeln!(out, "== The land of biomes");
         let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
         for d in &land.districts {
             let (_, counts) = super::biomes::plants(d, cat, pal, &ground);
-            let slots = ((d.hi.x - d.lo.x).round() as usize * super::biomes::SLOTS).pow(2);
+            let slots = d.across().pow(2);
             let _ = writeln!(out, "{}: {}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join(", "));
         }
     }
@@ -121,18 +125,7 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
 /// first (`Catalogue::living_kept_on`, each plant taking its chance of the slots the ones before it
 /// in the catalogue left); "none" where none grows.
 fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
-    let mut left = 1.0;
-    let mut shares: Vec<(usize, f32)> = cat
-        .living_kept_on(c, s)
-        .into_iter()
-        .map(|ch| {
-            let share = left * ch;
-            left -= share;
-            share
-        })
-        .enumerate()
-        .filter(|&(_, v)| v >= 0.005)
-        .collect();
+    let mut shares: Vec<(usize, f32)> = crate::living::shares_of(&cat.living_kept_on(c, s)).into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
     shares.sort_by(|a, b| b.1.total_cmp(&a.1));
     if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") }
 }

@@ -224,7 +224,7 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
         spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
         spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)), None);
         spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
-        let slots = ((d.hi.x - d.lo.x).round() as usize * super::biomes::SLOTS).pow(2);
+        let slots = d.across().pow(2);
         let at = Vec2::new(d.middle().x, d.lo.y + 0.3 * (d.hi.y - d.lo.y));
         let words = format!("{}\n{}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join("\n"));
         label(&mut commands, &font.0, &words, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Place, 13.0);
@@ -245,12 +245,20 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     }
     *done = true;
     let cat = crate::living::Catalogue::standard();
-    for (wild, w) in show.fair.wilds.iter().enumerate() {
+    // each place's plants, and its animals set down among them (drawn below), grown on its own
+    // (how long it took kept for the line it is reported in), the places side by side
+    let all: Vec<_> = {
+        use rayon::prelude::*;
+        show.fair.wilds.par_iter().map(|w| {
+            let started = std::time::Instant::now();
+            let grown = super::wilds::grow(w, cat, &look.0.palette, &data.g);
+            let herds = super::wilds::keep(w, cat, &data.g, &grown);
+            (grown, herds, started.elapsed())
+        }).collect()
+    };
+    for (wild, (w, (grown, herds, took))) in show.fair.wilds.iter().zip(all).enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let grown = super::wilds::grow(w, cat, &look.0.palette, &data.g);
-        // its animals, set down among its plants (drawn below)
-        let herds = super::wilds::keep(w, cat, &data.g, &grown);
         let super::wilds::Grown { model, counts, sites, thicket, blossom, .. } = grown;
         let mut green = model.green;
         // where the place's broadleaves keep their leaves the year round (the tides water the
@@ -315,7 +323,7 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             Some([one, two]) if n_first + n_lean > 0 => format!("{n_first} animals {one}, {n_lean} {two}{}", if n_year > 0 { format!(", {n_year} the year round") } else { String::new() }),
             _ => format!("{} animals the year round", n_first + n_year),
         };
-        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), started.elapsed().as_secs_f32());
+        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), (took + started.elapsed()).as_secs_f32());
     }
 }
 
