@@ -2,6 +2,39 @@
 
 Part of the [backlog](../BACKLOG.md). Where Stella writes to Lexi and her Claude: her words as she wrote them, newest first, and under them where each thing stands in the game today. Lexi's own notes are on [her page](from-lexi.md). A Claude working for Lexi reads this at the start of a session ([CONTRIBUTING.md](../../CONTRIBUTING.md), "A session on your branch"). Nothing here has to be built in the order it is written: Lexi picks.
 
+## 9 December 2026
+
+Stella, to Claude on her side, word for word, after reading the forty-second round (true rivers) and the fifty-ninth (the realms sectioned into regions):
+
+> Hmm I thin true rivers makes sense and it makes me think we could go further and just cut non true rivers out. But I've been meaning to take a closer look at rivers and redo them anyways. For animals, sounds like we could do something fun with the planet gen no? Place species at different times in different places, sim migration, maybe even sim a little genealogy? I think that'd be really fun. Opens the door for custom species and things which might be a fun aside for the alternate worlds stuff on the other branch. A bit of a stretch goal for me, I'll be spending my tokens on the core, but if Lexi likes that idea she can work on it already now.
+
+Numbered on from 5 December. 7 is Lexi's to take up now if she likes it; 8 is Stella's, written here so nothing is built on what may go.
+
+### 7. Living things from the planet's own history
+
+*Where it stands.* The catalogue (`living.rs`, `assets/living.toml`) says what lives at a place from its twelve months, and since the fifty-ninth round from its realm and region. The 26 regions are Earth's (Holt and others, 2013), written by hand: on a planet the globe makes, they mean nothing, so the catalogue cannot yet say what lives on a played globe area beyond what its climate allows. The globe already keeps the history such a rule would read. `isostate-globe`'s plates move through the eras (`plates.rs`), and every cell keeps its crust's past, era by era (`Era`): the latitude it sat at, its height against that era's sea, and the climate it sat in (`climate::Past`: its Köppen group, a dry mark, ice, and whether it lay under the sea).
+
+*Claude's suggestion, for Lexi to weigh:* the realms and regions follow from the planet, as Earth's did, rather than being drawn on it.
+
+- **In deep time:** lineages begin on the land of some era, spread over land that joins within the climates they bear, and part where an opening sea cuts a range in two, each half going on as a daughter kind. What comes out is a family tree of kinds and where each lives today, and the realms and regions fall out of it (marsupials in Australia, Wallace's line).
+- **What is drawn:** the catalogue's rows become body plans, and a kind made in deep time is drawn with the model of the plan it came from, as the sixtieth round's stand-ins already are. Earth's places keep their real kinds.
+- **Migration in the game's own years** (the wildebeest's year at the Serengeti) is a second, smaller piece, in the viewer, and could come first.
+- **Kinds of one's own:** once a kind is a body plan, what it bears, and a range, a made-up one is a row of data, which suits the alternate worlds.
+
+*What to keep to.*
+
+- A pass that reads the planet's history and changes nothing of the planet: no golden hash moves, and a planet with it off is the planet of today to the bit. Build it on `contrib/lexperimental`, as it touches `isostate-globe`; Stella's words above are her yes to that.
+- The era's climate is coarse (a Köppen group and a few marks), so the spreading in deep time reads climate as a group, and the twelve months are read only today.
+- Stella's time goes to the core: this one is Lexi's to shape, and a stretch goal, not a step anything waits on.
+
+*Open, for Stella:* the globe's and the start page's part of the realms (`4cf7891`, `2548169`, on `claude/realms-biome-sectioning-dtejyh`) section the globe by Earth's regions. If 7 goes ahead it may take their place; Stella is thinking about it, so they are neither taken in nor parked yet.
+
+### 8. Only true rivers, and the rivers redone
+
+*Where it stands.* The start page's **Rivers**, *Meandering* or *True*, came in the forty-second round: *True* sets the core's `land.wander` to 0, so the planet's own course is kept and no meanders of the core's are laid on it. Stella thinks *True* is right and that *Meandering* could go, and she means to look at the rivers closely and redo them herself.
+
+*For Lexi:* build nothing on the Rivers setting or on the core's meanders; they are likely to go when Stella redoes the rivers.
+
 ## 6 December 2026
 
 Stella, to Claude on her side, word for word:
