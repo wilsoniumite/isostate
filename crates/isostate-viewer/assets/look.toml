@@ -252,12 +252,17 @@ quartzite = "#958772"
 sandstone = "#9a8668"
 # a delta's river-laid silt, grey as the Ganges brings it down
 silt = "#8a8271"
+# the wind's quartz sand of Doñana's dunes, pale and golden
+sand = "#cdbf9c"
 
 [ground_cover.flowers]
 # Each flower that carpets the ground in its season (living.toml `[[flower]]`).
 bluebells = "#6f62cf"
 # the murnong's yellow daisies over the plains' grass in spring
 murnong = "#e2c23a"
+# the halimiums' and the gorse's yellow over Doñana's sands, January to
+# April
+halimium = "#e8c534"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -865,6 +870,20 @@ corkwood_bark = "#8e9978"
 # brown with the bases of the old leaves
 wild_date_palm = "#4f8232"
 wild_date_palm_stem = "#6b5844"
+# Doñana's (living.toml). The stone pine: its needles a rich green, its
+# bark in thick plates, red-brown to orange between dark fissures
+stone_pine = "#48693a"
+stone_pine_bark = "#8c5434"
+# the cork oak: small leaves, dark green over grey beneath; its cork pale
+# grey, furrowed
+cork_oak = "#4c5d3f"
+cork_oak_bark = "#948c7f"
+# the lentisk: dark, glossy leaves
+lentisk = "#3c5631"
+# the besom heath of the monte negro: very dark green
+besom_heath = "#33432f"
+# the halimium of the monte blanco: grey-white felted leaves
+halimium = "#a6a98f"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1072,6 +1091,26 @@ ostrich_white = "#ecebe6"
 ostrich_pink = "#c98c86"
 ostrich_hen = "#8a7b6a"
 ostrich_hen_neck = "#a69d90"
+# Doñana's (living.toml). The red deer: red-brown in summer, grey-brown in
+# winter, its neck darker, a stag's mane darkest; its rump a pale buff
+red_deer = "#8f522f"
+red_deer_winter = "#716153"
+red_deer_neck = "#5e3f2b"
+red_deer_rump = "#d9c59f"
+# the fallow deer: chestnut with white spots in summer, grey-brown in
+# winter; the black about its white rump and on its tail
+fallow_deer = "#a35c2f"
+fallow_deer_winter = "#6b5547"
+fallow_white = "#efe8da"
+fallow_dark = "#2e2520"
+# the Iberian lynx: tawny-yellow, its spots black, its muzzle and ruff pale
+lynx = "#b99258"
+lynx_spots = "#2a221c"
+lynx_pale = "#e5d9c1"
+# the badger: grey above, black legs and belly, the white of its face
+badger = "#8f8d87"
+badger_black = "#25221f"
+badger_white = "#ede9e1"
 
 [water]
 river = "#5d9fc4"

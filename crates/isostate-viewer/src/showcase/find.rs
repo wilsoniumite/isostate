@@ -12,7 +12,7 @@
 //! districts of the land of biomes, the blocks, the swatches, the vehicles and the places of the
 //! water bay, and the things in the blocks last, so a short word finds the larger thing ("coke"
 //! the coke furnace's block). A word is found with or without its marks: "ornskoldsvik" finds
-//! Örnsköldsvik.
+//! Örnsköldsvik, and "donana" Doñana.
 
 use bevy::math::Vec2;
 
@@ -183,17 +183,20 @@ pub fn find(all: &[Found], words: &str) -> Option<usize> {
     order.iter().copied().find(|&i| plain(&all[i].name) == asked || names[i] == asked).or_else(|| order.iter().copied().find(|&i| !words.is_empty() && words.iter().all(|w| names[i].contains(w))))
 }
 
-/// Words in small letters and without their marks, to be matched: "Örnsköldsvik" is "ornskoldsvik".
+/// Words in small letters and without their marks, to be matched: "Örnsköldsvik" is "ornskoldsvik",
+/// "Doñana" "donana".
 fn plain(words: &str) -> String {
     words
         .to_lowercase()
         .chars()
         .map(|c| match c {
-            'å' | 'ä' | 'à' | 'á' | 'â' => 'a',
-            'ö' | 'ø' | 'ó' | 'ô' => 'o',
+            'å' | 'ä' | 'à' | 'á' | 'â' | 'ã' => 'a',
+            'ö' | 'ø' | 'ó' | 'ô' | 'ò' | 'õ' => 'o',
             'é' | 'è' | 'ê' | 'ë' => 'e',
-            'ü' | 'ú' => 'u',
-            'í' | 'ï' => 'i',
+            'ü' | 'ú' | 'ù' => 'u',
+            'í' | 'ï' | 'ì' => 'i',
+            'ñ' => 'n',
+            'ç' => 'c',
             c => c,
         })
         .collect()
@@ -259,11 +262,14 @@ mod tests {
             assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Örnsköldsvik" && all[i].is_stop()), "{words}");
         }
         assert_eq!(all.iter().filter(|f| f.name == "Örnsköldsvik").count(), 1);
+        for words in ["Doñana", "donana", "DOÑANA"] {
+            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Doñana" && all[i].is_stop()), "{words}");
+        }
         // a real place's other marks are its own and not the water bay's, which is framed over the
         // showcase island's coast alone, north of the land of biomes
         let bay = all.iter().position(|f| f.what == What::Bay);
         let wild = |name: &str| all.iter().position(|f| f.what == What::Wild && f.name == name);
-        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans")] {
+        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana")] {
             let i = find(&all, mark).unwrap_or_else(|| panic!("{mark} is not found"));
             assert_eq!((all[i].what, all[i].within), (What::Place, wild(place)), "{mark}");
         }

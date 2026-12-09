@@ -77,6 +77,16 @@
 //! The plains' umbrella thorn is the acacia, its hollows' splendid and red thorn the sunt, and its
 //! desert date the olive. The short-grass plains over the hardpan grow none of them.
 //!
+//! And Doñana's (the same request, its Andalusia), the old dunes and the marsh's edge at the
+//! Guadalquivir's mouth: the stone pine, the umbrella pine, its flat-topped crown high on a bare
+//! stem of red-brown plates, on the fixed sands, and drawn for the Mediterranean's pines as
+//! Rome's are; the cork oak of the vera, the strip of sand along the marsh's edge, its pale grey
+//! corky stem forking low into crooked limbs under a broad, open crown; the lentisk's dense, dark
+//! mounds; the besom heath of the monte negro, the dark scrub of the hollows where the water lies
+//! near, its brooms of upright stems; and the halimium of the monte blanco, the pale scrub of the
+//! high sands, low and grey-white. The Phoenician juniper of the dune crests is the juniper, the
+//! tamarisk of the banks Cairo's, and the wild olive the olive. Every one of them is evergreen.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -270,10 +280,32 @@ pub enum Form {
     /// slender stems from one root, rough and brown with the bases of their old leaves, leaning
     /// out and bending up as they rise, each under a head of arching, glossy green feather leaves
     WildDatePalm,
+    /// the stone pine (Pinus pinea), the umbrella pine of the Mediterranean's old dunes: a stem of
+    /// thick plates, red-brown to orange between dark fissures, bare to where it forks into a few
+    /// limbs that rise and spread under a broad, flat-topped crown, dense and green, as wide as
+    /// the tree is high and shallow
+    StonePine,
+    /// the cork oak (Quercus suber) of the vera: a short, thick stem of pale grey, deeply furrowed
+    /// cork, forking low into crooked limbs that spread wide under a broad, rounded, rather open
+    /// crown of small dark leaves, grey beneath; the vera's old trees low and spreading, and not
+    /// stripped of their cork
+    CorkOak,
+    /// the lentisk (Pistacia lentiscus): a dense, rounded mound of dark, glossy leaves down to the
+    /// ground, wider than it is high, in clumps one against another; myrtle and phillyrea drawn
+    /// with it
+    Lentisk,
+    /// the besom heath (Erica scoparia) of the monte negro, the dark scrub of the damp hollows: a
+    /// clump of upright, broom-like stems from one root, very dark green, each narrowing to its
+    /// tip; the gorse and the heather among it drawn with it
+    BesomHeath,
+    /// the halimium (Halimium halimifolium) of the monte blanco, the pale scrub of the high sands:
+    /// a low, rounded bush of grey-white felted leaves; the rosemary, the lavender and the dune's
+    /// other low shrubs drawn with it
+    Halimium,
 }
 
 impl Form {
-    pub const ALL: [Form; 66] = [
+    pub const ALL: [Form; 71] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -340,6 +372,11 @@ impl Form {
         Form::CandelabraTree,
         Form::Corkwood,
         Form::WildDatePalm,
+        Form::StonePine,
+        Form::CorkOak,
+        Form::Lentisk,
+        Form::BesomHeath,
+        Form::Halimium,
     ];
 
     /// The name the catalogue knows it by.
@@ -411,6 +448,11 @@ impl Form {
             Form::CandelabraTree => "candelabra tree",
             Form::Corkwood => "corkwood",
             Form::WildDatePalm => "wild date palm",
+            Form::StonePine => "stone pine",
+            Form::CorkOak => "cork oak",
+            Form::Lentisk => "lentisk",
+            Form::BesomHeath => "besom heath",
+            Form::Halimium => "halimium",
         }
     }
 
@@ -1673,8 +1715,96 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 }
             }
         }
+        Form::StonePine => {
+            // the stone pine: a stem of thick plates, red-brown between dark fissures low down
+            // and orange where they thin above, bare to its fork; three or four limbs rising and
+            // spreading from it, and over them the umbrella: a broad, flat-topped crown, shallow
+            // and dense, a clump over each limb's end under the dome of the whole
+            let b = &mut green.evergreen;
+            let bark = *f.stone_pine_bark;
+            b.frustum(p, 0.0066 * s, 0.0056 * s, 0.6 * STONE_PINE_FORK * s, 5, shade(bark, 0.82), None);
+            b.frustum(p + Vec3::Y * 0.6 * STONE_PINE_FORK * s, 0.0056 * s, 0.0046 * s, 0.4 * STONE_PINE_FORK * s, 5, bark, None);
+            let fork = p + Vec3::Y * STONE_PINE_FORK * s;
+            let c = var(*f.stone_pine, 4.1);
+            let n = 3 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.3 * ((pl.tint * 13.0 + i as f32 * 0.29).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let reach = (0.024 + 0.005 * (pl.tint * 3.0 + i as f32 * 0.47).fract()) * s;
+                let end = fork + out * reach + Vec3::Y * 0.022 * s;
+                b.beam(fork - Vec3::Y * 0.004 * s, end, 0.0036 * s, shade(bark, 1.12));
+                b.ball(end + Vec3::Y * 0.007 * s, 0.024 * s, 0.0085 * s, 7, 2, shade(c, 0.9 + 0.05 * (i % 3) as f32), t + i as f32 * 1.3);
+            }
+            b.ball(fork + Vec3::Y * 0.033 * s + lean * 0.004 * s, 0.044 * s, 0.0115 * s, 9, 3, c, t + 0.6);
+        }
+        Form::CorkOak => {
+            // the cork oak: a short, thick stem of pale grey cork, furrowed (drawn in lengths of
+            // a darker and a paler grey), forking low into three or four crooked limbs, each
+            // bent once, that go out wide; a clump of small dark leaves over each limb's end and
+            // one over the fork, with the sky between them
+            let b = &mut green.evergreen;
+            let bark = *f.cork_oak_bark;
+            for (k, (y0, h, r0, r1)) in [(0.0, 0.012, 0.0098, 0.0088), (0.012, 0.007, 0.0088, 0.0084), (0.019, CORK_OAK_FORK - 0.019, 0.0084, 0.0074)].into_iter().enumerate() {
+                b.frustum_turned(p + Vec3::Y * y0 * s, r0 * s, r1 * s, h * s, 6, t + 0.3 * k as f32, if k == 0 { 0.02 } else { 0.0 }, shade(bark, [0.9, 1.04, 0.95][k]), None);
+            }
+            let fork = p + Vec3::Y * CORK_OAK_FORK * s;
+            let c = var(*f.cork_oak, 3.7);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 9.0 + i as f32 * 0.37).fract() - 0.5);
+                let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+                let bend = if i % 2 == 0 { 1.0 } else { -1.0 };
+                let knee = fork + out * 0.014 * s + Vec3::Y * 0.011 * s;
+                let end = knee + out * 0.013 * s + side * 0.004 * bend * s + Vec3::Y * 0.011 * s;
+                b.beam(fork - Vec3::Y * 0.004 * s, knee, 0.0052 * s, shade(bark, 0.93));
+                b.beam(knee, end, 0.004 * s, shade(bark, 0.98));
+                b.ball(end + Vec3::Y * 0.008 * s, 0.022 * s, 0.013 * s, 6, 2, shade(c, 0.9 + 0.05 * (i % 3) as f32), t + i as f32 * 1.1);
+            }
+            b.ball(fork + Vec3::Y * 0.04 * s, 0.024 * s, 0.013 * s, 6, 2, shade(c, 1.05), t + 0.2);
+        }
+        Form::Lentisk => {
+            // the lentisk: a dense mound of dark, glossy leaves down to the ground, a big clump
+            // and two or three lesser ones against it, wider than it is high
+            let b = &mut green.evergreen;
+            let c = var(*f.lentisk, 5.9);
+            b.ball(p + Vec3::Y * 0.009 * s, 0.014 * s, 0.01 * s, 7, 3, c, t);
+            let n = 2 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..n {
+                let a = t + 0.8 + i as f32 * std::f32::consts::TAU / n as f32;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                b.ball(p + out * 0.012 * s + Vec3::Y * 0.006 * s, 0.01 * s, 0.0068 * s, 6, 2, shade(c, 0.9 + 0.08 * (i % 2) as f32), t + i as f32 * 2.3);
+            }
+        }
+        Form::BesomHeath => {
+            // the besom heath: five to seven upright brooms from one root, set round it, each
+            // narrowing to its tip, the middle ones the tallest; very dark green
+            let b = &mut green.evergreen;
+            let c = var(*f.besom_heath, 6.7);
+            let n = 5 + (pl.tint * 9.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let r = if i == 0 { 0.0 } else { 0.003 + 0.001 * (i % 2) as f32 };
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * r * s;
+                let high = (0.016 - 0.0024 * (r / 0.004) + 0.002 * (pl.tint * 7.0 + i as f32 * 0.31).fract()) * s;
+                b.frustum(at, 0.0028 * s, 0.0016 * s, high, 5, shade(c, 0.9 + 0.06 * (i % 3) as f32), None);
+            }
+        }
+        Form::Halimium => {
+            // the halimium: a low, rounded bush of grey-white felted leaves, and a lesser clump
+            // against it
+            let b = &mut green.evergreen;
+            let c = var(*f.halimium, 3.4);
+            b.ball(p + Vec3::Y * 0.005 * s, 0.0092 * s, 0.0055 * s, 6, 2, c, t);
+            b.ball(p + Vec3::Y * 0.004 * s + lean * 0.008 * s, 0.0062 * s, 0.0042 * s, 5, 2, shade(c, 0.92), t + 1.9);
+        }
     }
 }
+
+/// The stone pine's fork, at size 1, where its crown begins.
+const STONE_PINE_FORK: f32 = 0.062;
+
+/// The cork oak's fork, at size 1.
+const CORK_OAK_FORK: f32 = 0.024;
 
 /// The fever tree's fork, at size 1.
 const FEVER_TREE_FORK: f32 = 0.05;
@@ -1786,7 +1916,7 @@ mod tests {
             // (a column sinks a little below its base, so the height is read from the ground up)
             let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
             match form {
-                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
                 Form::Golpata | Form::Hental => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
@@ -1854,6 +1984,28 @@ mod tests {
         assert!(high_at([0.0, 0.006]) > high_at([0.008, 0.016]) && high_at([0.008, 0.016]) > high_at([0.02, 0.04]), "{} {} {}", high_at([0.0, 0.006]), high_at([0.008, 0.016]), high_at([0.02, 0.04]));
         let (lo, hi) = built(Form::SycamoreFig).evergreen.bounds().unwrap();
         assert!(hi.x - lo.x > 1.3 * hi.y && hi.z - lo.z > 1.3 * hi.y, "{lo:?} {hi:?}");
+        // Doñana's: the stone pine's umbrella, as wide as the tree is high, shallow and high on
+        // its bare stem (nothing of its green under the fork); the cork oak low and spreading,
+        // wider than it is high, on a stem thicker than the pine's; and of its scrub the lentisk
+        // the widest and the halimium the lowest, under the heath's brooms, which are taller
+        // than they are wide
+        let pine = built(Form::StonePine);
+        let (lo, hi) = pine.evergreen.bounds().unwrap();
+        assert!(hi.x - lo.x > 0.8 * hi.y && hi.z - lo.z > 0.8 * hi.y, "{lo:?} {hi:?}");
+        let bark = *pal.flora.stone_pine_bark;
+        let barky = |c: &Rgba| (0..3).all(|i| (c[i] / bark[i]).ln().abs() < 0.35);
+        let crown_under = pine.evergreen.pos.iter().zip(&pine.evergreen.col).filter(|(_, c)| !barky(c)).map(|(q, _)| q[1]).fold(f32::MAX, f32::min);
+        assert!(crown_under > STONE_PINE_FORK && crown_under > 0.7 * hi.y && hi.y - crown_under < 0.3 * (hi.x - lo.x), "its crown from {crown_under} to {}", hi.y);
+        let (lo, hi) = built(Form::CorkOak).evergreen.bounds().unwrap();
+        assert!(hi.x - lo.x > 1.1 * hi.y && hi.z - lo.z > 1.1 * hi.y, "{lo:?} {hi:?}");
+        let stem = |form: Form| built(form).evergreen.pos.iter().filter(|q| q[1] < -0.015).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
+        assert!(stem(Form::CorkOak) > 1.3 * stem(Form::StonePine), "{} {}", stem(Form::CorkOak), stem(Form::StonePine));
+        let size = |form: Form| {
+            let (lo, hi) = built(form).evergreen.bounds().unwrap();
+            ((hi.x - lo.x).min(hi.z - lo.z), hi.y)
+        };
+        let ((lentisk, _), (heath_wide, heath), (halimium_wide, halimium)) = (size(Form::Lentisk), size(Form::BesomHeath), size(Form::Halimium));
+        assert!(lentisk > heath_wide && lentisk > halimium_wide && heath > heath_wide && halimium < 0.7 * heath, "{lentisk} {heath_wide} {heath} {halimium_wide} {halimium}");
         // the koala's trees are the eucalypts; the monkeys' and the sloth's the Amazon's canopy
         // tree and its flooded forest's
         assert_eq!(

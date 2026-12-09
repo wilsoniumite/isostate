@@ -40,6 +40,12 @@
 # after it to other slots, at every place. A part of the world's own plants
 # (`realms`, below) are listed together, the tallest of them first.
 #
+# A plant may say `sand`, the share of its cover it takes where the place
+# stands on the wind's sand (its `rock`, below, "sand"): less for a plant of
+# the loams and the rock (the holm oak and the olive, thin on Doñana's cotos,
+# which hold little water and less food), more for the sand's own (the stone
+# pine); 1 where it does not say.
+#
 # A place may say `height`, the metres up its months were kept (nought if it
 # does not): a real place's land on the showcase is colder above it (sites.rs).
 # And `base`, the height the showcase's sea stands for where it shows the
@@ -114,7 +120,9 @@
 # keora, baen, gewa, golpata, hental, goran; smooth gum, stringybark,
 # peppermint, swamp gum, blackwood, wattle, sheoak; date palm, sunt,
 # tamarisk; samauma, angelim, matamata, buriti, acai, arapari, jauari,
-# capitari). `size` is the least and the most, 1 being the woods' trees.
+# capitari; sycamore fig, sausage tree, fever tree, candelabra tree,
+# corkwood, wild date palm, whistling thorn; stone pine, cork oak,
+# lentisk, besom heath, halimium). `size` is the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -379,11 +387,20 @@ wetness = [0.3, 99]
 dry_months = [0, 4]
 
 # The Mediterranean's pines (the stone pine, the Aleppo pine), where the
-# summer is dry: the Scots pine's form, as the land of biomes has drawn them.
+# summer is dry: drawn as the stone pine, the umbrella pine of Rome's Appian
+# Way and of Doñana's cotos (till Doñana's round, the Scots pine's form). On
+# Doñana's sands, "the most characteristic species of the fixed and the moving
+# dunes" (the Junta de Andalucía), its stands of half pine cover, and a few on
+# the dunes' crests, in the hollows and by the water; more on the sand than on
+# other ground (`sand`): the 2009 map has the dense pine woods 38 % of the
+# woody sand units. None on the marsh. Much of Doñana's was planted since the
+# eighteenth century, as Rome's were; it is the native pine of both.
 [[plant]]
 name = "mediterranean pine"
-form = "scots pine"
+form = "stone pine"
 cover = 0.25
+sites = { dry = 0.05, moist = 0.04, wet = 0, shore = 0.015 }
+sand = 1.2
 size = [0.8, 1.15]
 realms = ["palearctic"]
 coldest = [0, 12]
@@ -577,6 +594,9 @@ wetness = [0.6, 99]
 dry_months = [0, 1]
 
 # The juniper: in the open pine woods on dry ground, and on the shore's rocks.
+# The common juniper, of the north and the mountains: none where the coldest
+# month is over 10 °C, and few over 7 (Doñana's junipers are the Phoenician
+# juniper and the dunes' prickly juniper, their own row, at the end).
 [[plant]]
 name = "juniper"
 form = "juniper"
@@ -584,7 +604,7 @@ cover = 0.02
 sites = { rock = 0.12, dry = 0.08, moist = 0.01, wet = 0, shore = 0.08 }
 size = [0.8, 1.3]
 realms = ["palearctic"]
-coldest = [-45, 10]
+coldest = [-45, 7]
 growing = [400, 99999]
 wetness = [0.4, 99]
 
@@ -602,10 +622,18 @@ warmest = [10, 26]
 wetness = [1.1, 99]
 dry_months = [0, 4]
 
+# The olive and the holm oak, the evergreen woods and the dehesas of the
+# Mediterranean's loams and rock. On Doñana's sands few (`sand`): the wild olive
+# on the vera and at Coto del Rey, the holm oak all but none in the park (16
+# GBIF records about it against 1,768 on the north-east rim's dehesas), the
+# dune sand too dry for them and the marsh too wet; none on the marsh or the
+# beach.
 [[plant]]
 name = "olive and holm oak"
 form = "olive"
 cover = 0.35
+sites = { dry = 0.04, wet = 0, shore = 0 }
+sand = 0.15
 size = [0.8, 1.1]
 realms = ["palearctic"]
 coldest = [3, 18]
@@ -613,6 +641,10 @@ growing = [1500, 99999]
 wetness = [0.3, 1.3]
 dry_months = [2, 12]
 
+# The Italian cypress, wild in the mountains of Crete, the Aegean and
+# Anatolia and planted about Rome since the Etruscans; in Spain only ever
+# planted, in the cemeteries and the gardens. A summer of at most four dry
+# months stands in for the lands it grows in: Doñana's five keep it out.
 [[plant]]
 name = "cypress"
 form = "cypress"
@@ -621,7 +653,7 @@ size = [0.8, 1.1]
 realms = ["palearctic"]
 coldest = [2, 18]
 wetness = [0.3, 1.3]
-dry_months = [2, 12]
+dry_months = [2, 4]
 
 # The acacias of the hot savannas, the Sahel's and the Sudan's (Bamako's): a
 # warmest month over 26 °C. East Africa's highland savannas, under 22 °C in
@@ -641,7 +673,9 @@ dry_months = [4, 12]
 # Amazon's patauá, açaí, buriti and jauari, and Ouro Preto's macaúba and
 # jerivá, at the end). The lowlands', a warmest month over 25 °C: the
 # Serengeti's one palm is the wild date palm of its rivers, with a row of its
-# own (at the end).
+# own (at the end). And a coldest month over 14 °C, none at 11 °C or under:
+# Doñana's one palm, the dwarf fan palm, is a shrub of the sands' edges, and
+# few.
 [[plant]]
 name = "palm"
 form = "palm"
@@ -649,7 +683,7 @@ cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
 realms = ["palearctic", "afrotropic", "indomalaya", "australasia", "oceania"]
-coldest = [12, 99]
+coldest = [14, 99]
 warmest = [25, 99]
 wetness = [0.6, 99]
 
@@ -1058,7 +1092,8 @@ blooms = [31, 24]
 # The sunt, the Nile acacia (Vachellia nilotica), along the canals and the
 # drains, a dense dark crown on a near-black, fissured trunk, gold with its
 # flowers' balls; grown once along every canal of the valley, now "only
-# occasionally seen by canals near the Nile". From the Sahel to India.
+# occasionally seen by canals near the Nile". From the Sahel to India, where
+# the summer is hot (a warmest month of 27 °C or more): none in Iberia.
 [[plant]]
 name = "sunt"
 form = "sunt"
@@ -1067,7 +1102,7 @@ sites = { moist = 0.04, shore = 0.06 }
 size = [0.8, 1.1]
 realms = ["palearctic", "afrotropic", "indomalaya"]
 coldest = [10, 99]
-warmest = [25, 99]
+warmest = [27, 99]
 dry_months = [5, 12]
 
 # The Nile tamarisk (Tamarix nilotica), a feathery grey-green shrub of a tree
@@ -1583,6 +1618,151 @@ warmest = [16, 28]
 wetness = [0.3, 1.2]
 dry_months = [2, 7]
 
+# ---- Doñana's ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia".
+# The woods and the scrub of Doñana's sands, of the vera at the marsh's edge
+# and of its banks; the Mediterranean's pine (above), drawn as the stone pine,
+# the most of their trees, and the olive and holm oak few on the sand. Each on
+# its own ground: the cork oak on the vera and in the hollows, the Phoenician
+# juniper on the dunes' crests and the fixed sand, the tamarisk on the banks
+# and at the marsh's edge, the lentisk the most of the scrub under the pines
+# and on the vera, the besom heath and the gorse of the monte negro in the
+# damp hollows, and the halimium and the rosemary of the monte blanco on the
+# dry sand. The tallest first, as everywhere.
+#
+# How much of each kind of ground they cover, and their shares of it, are a
+# reading of the plots and the relevés about Doñana (the shrubs' intercepts
+# along the transects of the Reserva Biológica's sands, and the SIVIM relevés:
+# the pine stands half pine and a sixth lentisk, the monte negro's plots
+# two-thirds shrub, the monte blanco's under half), of the 2009 vegetation map
+# (the dense pine woods 38 %, the junipers 12 % and the scrub 49 % of the woody
+# sand units) and of how often each is recorded about it in GBIF (36.78 to
+# 37.15 N, 6.60 to 6.15 W: the stone pine 19,957 times, the lentisk 9,865, the
+# rosemary 9,464, the halimium 8,460, the Phoenician juniper 14,141, the cork
+# oak 1,327, the besom heath 972, the tamarisks 77): on the dry sand of the
+# dunes and the monte blanco about a tenth under trees and two-fifths under
+# scrub, on the fixed sand of the cotos two-fifths under trees and a third
+# under scrub, in the hollows and on the vera a fifth and a half, on the marsh
+# none but the tamarisk at its edges, and on the beach and the banks little.
+# Left out: the narrow-leafed ash, the white poplar and the willows of the
+# streams (their leaves go by the ground water, which no rule here follows),
+# the planted eucalyptus and maritime pine, the invasive ice plant, and the
+# rice and the strawberries of the drained marsh and the rim. Their limits
+# keep them in the Mediterranean's west, and the halimium, the Phoenician
+# juniper and the tamarisk out of Rome's three dry months; the lentisk is
+# Rome's coast's too, and its scrub there, and the cork oak and the heath are
+# too few there to keep (living.rs `RARE`).
+
+# The cork oak (Quercus suber), 8 to 15 m: a short, thick stem of pale grey,
+# deeply furrowed cork, rust-red where it was stripped, forking low into
+# crooked limbs under a broad, rather open crown of small dark leathery
+# leaves. The vera's old trees, low and spreading over its grazed lawns, carry
+# the heronries of the spoonbills and the egrets; Coto del Rey's and La
+# Rocina's woods. On the ground water of the vera and the hollows, a few on
+# the fixed sand. From Iberia and the Maghreb to Italy, where the summer is dry
+# but not long so: two to four months, five where the ground water holds it.
+[[plant]]
+name = "cork oak"
+form = "cork oak"
+cover = 0
+sites = { fresh = 0.05, moist = 0.13 }
+size = [0.8, 1.15]
+realms = ["palearctic"]
+coldest = [5, 13]
+warmest = [20, 26]
+wetness = [0.5, 99]
+dry_months = [2, 5]
+
+# The Phoenician juniper (Juniperus turbinata), 2 to 6 m, conical and
+# wind-shaped, its tiny scale leaves dark yellow-green, its berries dark
+# red-brown: the sabinares of the stabilized dunes' crests and the fixed sand
+# (60 % juniper in their stands, 1,117 ha in 2009), with the prickly juniper
+# of the seaward dunes drawn with it. Drawn as the juniper. On the coasts of
+# the Mediterranean and of Atlantic Iberia and Morocco, where the winter is
+# mild and the summer long and dry: none on Rome's months.
+[[plant]]
+name = "phoenician juniper"
+form = "juniper"
+cover = 0
+sites = { dry = 0.035, fresh = 0.08, shore = 0.02 }
+size = [0.7, 1.1]
+realms = ["palearctic"]
+coldest = [8, 14]
+warmest = [21, 27]
+wetness = [0.2, 1.0]
+dry_months = [4, 7]
+
+# The African tamarisk (Tamarix africana), with the French and the Canary
+# tamarisks, 2 to 5 m: dark purple-brown bark and feathery grey-green scale
+# leaves, white to pale pink spikes in March and April. On the brackish banks
+# of the caños and the lagoons and at the marsh's edge (44 % tamarisk in its
+# relevés), few. Drawn as Cairo's. On the western Mediterranean's coasts,
+# where the summer is dry four months or more.
+[[plant]]
+name = "african tamarisk"
+form = "tamarisk"
+cover = 0
+sites = { moist = 0.02, wet = 0.03, shore = 0.06 }
+size = [0.8, 1.2]
+realms = ["palearctic"]
+coldest = [8, 14]
+warmest = [22, 28]
+dry_months = [4, 8]
+
+# The lentisk (Pistacia lentiscus), 1 to 4 m, dense and rounded, its pinnate
+# leaves dark and glossy, its berries red turning black from August to
+# January: the most of the scrub under the stone pines (a sixth of the pine
+# stands) and on the vera and the old dunes (46 % in its own relevés), less
+# on the dry sand. From the Canaries round the Mediterranean, where the
+# winter is mild.
+[[plant]]
+name = "lentisk"
+form = "lentisk"
+cover = 0
+sites = { dry = 0.05, fresh = 0.18, moist = 0.25, shore = 0.02 }
+size = [0.8, 1.2]
+realms = ["palearctic"]
+coldest = [7, 14]
+warmest = [22, 28]
+dry_months = [3, 7]
+
+# The besom heath (Erica scoparia), 1 to 2.5 m, upright and broom-like, very
+# dark green: the monte negro of the damp hollows, where the water table
+# comes near (a tenth of the plots, 46 % in its relevés), with the gorse
+# (Ulex australis), the heather, the mock privet and the myrtle drawn with
+# it. Of the western Mediterranean and the Atlantic, where the summer is dry
+# two to four months, five where the ground water holds it.
+[[plant]]
+name = "heath and gorse"
+form = "besom heath"
+cover = 0
+sites = { fresh = 0.02, moist = 0.4 }
+size = [0.8, 1.2]
+realms = ["palearctic"]
+coldest = [4, 12]
+warmest = [18, 26]
+wetness = [0.5, 99]
+dry_months = [2, 5]
+
+# The halimium (Halimium halimifolium), 0.5 to 1.5 m, its leaves grey-white
+# with felt: the monte blanco of the dry sand, with the yellow halimium, the
+# rosemary, the jerguen, the rock roses and the lavender drawn with it; the
+# most of the dunes' and the dry sand's scrub, a fifth of the cotos' and a
+# few in the hollows. Doñana's sands are its home (more than half of Spain's
+# records of it are about Doñana): on the coasts of Iberia, Morocco and Italy
+# where the summer is dry four to six months.
+[[plant]]
+name = "halimium and rosemary"
+form = "halimium"
+cover = 0
+sites = { dry = 0.42, fresh = 0.4, moist = 0.12, shore = 0.03 }
+size = [0.8, 1.2]
+realms = ["palearctic"]
+coldest = [8, 13]
+warmest = [22, 27]
+dry_months = [4, 6]
+
 # Ten places, one for each of the globe's biomes for drawing (isostate-globe's
 # climate::Biome), each standing for its biome on the showcase's land of
 # biomes. `biome` is checked against the globe's own rule from Köppen's classes
@@ -1930,6 +2110,41 @@ realm = "afrotropic"
 # at Naabi Hill, the island's, squeezed as its land is, to 1,610 m
 hardpan = [1510, 1525]
 
+# Doñana (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
+# Mongolia"), the Guadalquivir's last marsh and the sands between it and the
+# Atlantic, in lower Andalusia: its months are AEMET's normals for Huelva,
+# Ronda Este (4642E, 1984-2010, 18 m up, 40 km west-north-west of El Rocío),
+# a degree cooler, as the Palacio de Doñana's own record has them (1978-2024:
+# 17.3 °C the year, January 9.9 and July 24.7), and Huelva's rain, 525 mm, the
+# Palacio's too. Good to half a degree and some tens of millimetres. The rain
+# from October to April, the most in December, and the summer dry from May to
+# September, five dry months: by the globe's rule the mediterranean scrub
+# (Csa). Its marsh, the marisma, is cut off from the river's tides by its
+# levee, and floods with the winter's rain and the streams that come down
+# from the north (`rises`, over its lowest land; the EBD's samples of the
+# marsh's fishes and crayfish, taken only where it holds water, put its water
+# from November or December to May or June, highest from January to April,
+# and gone from July to October): its water year a sheet of shallow water with
+# the vetas standing out of it, and then cracked clay. The sands are the wind's,
+# laid over the old estuary's clays within the last two thousand years (its
+# rock: "sand").
+[[place]]
+name = "Doñana"
+biome = "mediterranean scrub"
+latitude = 37.0
+# the Palacio, on the vera at the marsh's edge, about 5 m up; the island's sea
+# is the Atlantic's
+height = 5
+temperature = [10.0, 11.4, 13.7, 15.1, 18.2, 21.8, 24.8, 24.8, 22.4, 18.5, 13.9, 11.2]
+rain = [71, 50, 38, 48, 29, 8, 3, 4, 26, 68, 79, 101]
+rock = "sand"
+realm = "palearctic"
+# the marsh's water over its lowest land, metres, January first: the winter's
+# rain over its evaporation, stored from October and running out in June,
+# scaled to the lucios' 0.7 m at the highest (the real marsh's floor stands a
+# metre or two over the sea; the island's a few decimetres)
+rises = [0.6, 0.7, 0.7, 0.65, 0.45, 0.1, 0, 0, 0, 0, 0.15, 0.4]
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -1939,8 +2154,10 @@ hardpan = [1510, 1525]
 # the yew over a grey-green turf); granite and quartzite stay bare (the High
 # Coast's crests, the campo rupestre's ridges); Pittsburgh's sandstone and
 # shale take as much as any other; a delta's silt, laid by its rivers and no
-# rock at all, is soil through. "stone" is any other. Their colours are the
-# look file's ([ground_cover.rocks]).
+# rock at all, is soil through; and the wind's sand, Doñana's dunes and cotos,
+# quartz that barely weathers, stays bare on the dunes and keeps a thin scrub
+# and no turf on the sands. "stone" is any other. Their colours are the look
+# file's ([ground_cover.rocks]).
 
 [[rock]]
 name = "stone"
@@ -1965,6 +2182,10 @@ turf = 0.3
 [[rock]]
 name = "silt"
 turf = 1.0
+
+[[rock]]
+name = "sand"
+turf = 0.15
 
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an
@@ -2000,6 +2221,22 @@ coldest = [0, 12]
 warmest = [13, 24]
 wetness = [0.45, 99]
 realms = ["australasia"]
+
+# Doñana's: the yellow of the halimiums, the jerguen and the gorse over its
+# sands from January to April (the yellow halimium's 249 flowering records
+# in GBIF and iNaturalist: a fifth in January, three-tenths in February, a
+# quarter in March, an eighth in April), as its months warm through 9 to
+# 15.5 °C: most on the dry sand of the monte blanco, less on the cotos, a few
+# in the hollows. The white water-crowfoot that flowers over the flooded
+# marsh in the same months is under its water, as the showcase draws it.
+[[flower]]
+name = "halimium"
+sites = { dry = 0.45, fresh = 0.25, moist = 0.05 }
+blooms = [9, 15.5]
+coldest = [8, 13]
+warmest = [22, 27]
+dry_months = [4, 6]
+realms = ["palearctic"]
 
 # ---- The wild animals ----
 #
@@ -2115,7 +2352,9 @@ winter_group = [2, 6]
 young = 0.6
 realms = ["palearctic"]
 coldest = [-12, 10]
-warmest = [12, 26]
+# a summer under about 24 °C: in the south of Iberia it keeps to the sierras'
+# cooler heights (Cádiz's cork oak hills), and is none of Doñana's mammals
+warmest = [12, 22.5]
 
 [[animal]]
 name = "fox"
@@ -2304,7 +2543,10 @@ warmest = [12, 35]
 # census, 37; at Katka, 16). It needs a warm summer: from Afghanistan and
 # northern China to the Bay; and the monsoon's woods, not a desert's (none in
 # the dry west of its realm, where the rain is under a third or so of what the
-# sun would take up: so none at Cairo, whose months it would take).
+# sun would take up: so none at Cairo, whose months it would take). Only the
+# Indomalayan realm's: its palearctic edge (Afghanistan's, the Taihang's) is
+# none of the catalogue's places, and the realm would take it to Doñana's,
+# where there are no macaques (Gibraltar's are another, the Barbary macaque).
 [[animal]]
 name = "rhesus macaque"
 form = "rhesus macaque"
@@ -2316,7 +2558,7 @@ group = [12, 28]
 winter_group = [12, 28]
 young = 0.75
 young_share = 0.35
-realms = ["indomalaya", "palearctic"]
+realms = ["indomalaya"]
 coldest = [-5, 28]
 warmest = [20, 35]
 wetness = [0.3, 99]
@@ -2531,7 +2773,9 @@ growing = [1500, 99999]
 # golden jackals keep from a group to a few to every ten square kilometres,
 # up to some to every two, and Israel's by the villages ranges of six or so.
 # Some 0.4 to the square kilometre where it is most at home. A pair, and the
-# last year's young that stay to help; the pups keep to the den.
+# last year's young that stay to help; the pups keep to the den. Of North
+# Africa's hot summers (a warmest month of 27 °C or more): none in Iberia,
+# whose months, Doñana's, would otherwise take it.
 [[animal]]
 name = "golden wolf"
 form = "golden wolf"
@@ -2543,7 +2787,7 @@ group = [1, 4]
 winter_group = [1, 4]
 realms = ["palearctic", "afrotropic"]
 coldest = [8, 28]
-warmest = [24, 35]
+warmest = [27, 35]
 
 # The Egyptian mongoose, the ichneumon, out by day on the canals' banks, in
 # the reeds and along the fields by the water, never far from it: in Spain's
@@ -3094,3 +3338,153 @@ group = [1, 4]
 realms = ["afrotropic"]
 coldest = [8, 28]
 warmest = [12, 22]
+
+# ---- Doñana's ----
+#
+# Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia".
+# The animals of Doñana's sands, its vera and its marsh: the red deer, the
+# fallow deer, the wild boar, the Iberian lynx and the badger here, with the
+# catalogue's fox, rabbit and Egyptian mongoose (above; Doñana's mongooses are
+# the ones whose density the catalogue has) and its Cape hare standing for the
+# Iberian hare, as like it as the far view draws them. The densities are the
+# Estación Biológica de Doñana's counts where there are counts: the ungulates'
+# transects since 2005 (in 2013 the red deer 6.3, the fallow 3.9 and the boar
+# 5.7 to the square kilometre over the park), the deer twice as thick at
+# Coto del Rey as in the south. Its high water is their `winter`, the marsh
+# under its sheet of water from December to May, and its low water their
+# `summer`, the marsh dried to pasture and cracked clay: at the high water
+# the deer, the boar and the rabbits keep to the sands, the scrub, the pine
+# woods and the vera, and at the low water go out to the vera and the dried
+# marsh, where the grass is (the EBD's account of their ground by season).
+# A summer dry for two months or more keeps the deer, the boar and the badger
+# to the catalogue's Mediterranean places, as a stand-in: they live in
+# Britain's and Sweden's woods too (the red deer and the fallow on Britain's
+# moors and in its parks, not about the Severn Gorge; the boar hunted out of
+# both and only coming back; the badger at Coalbrookdale and on the High
+# Coast), each a row of its own there one day. Left out: the marismeño horses
+# and the marismeña cattle, the marsh's livestock; the genet, too small and
+# out at night; the otter, too few on so little water; and the marsh's birds,
+# the flamingos, the spoonbills and the greylag geese of its winters, which
+# the showcase draws none of.
+
+# The red deer, Iberia's small race, the stag 1.05 to 1.2 m at the shoulder
+# and his antlers thin, the hind a little smaller: red-brown in summer and
+# grey-brown in winter, a buff rump. About twelve to the square kilometre
+# where it is most at home, at Coto del Rey (from the EBD's 2014 counts there,
+# with the park's 6.3), some 4,000 in the park since 2014. The hinds and their
+# calves in herds of a few to ten, larger on the marsh's edge in summer; the
+# stags in their own herds but in the rut (the berrea, from late August to
+# early October), when a stag holds his hinds; the calves born in May and
+# June.
+[[animal]]
+name = "red deer"
+form = "red deer"
+density = 12.0
+summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.7, shore = 0.6 }
+winter = { dry = 0.4, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.3 }
+# hinds and their calves, a stag among them in the rut
+group = [3, 12]
+winter_group = [2, 8]
+young = 0.6
+young_share = 0.3
+males = 0.1
+realms = ["palearctic"]
+coldest = [-10, 14]
+warmest = [14, 30]
+wetness = [0.3, 99]
+dry_months = [2, 8]
+
+# The fallow deer, brought to Iberia by the Romans and Doñana's for
+# centuries: chestnut and spotted white in summer, plain grey-brown in
+# winter, its white rump framed in black, the buck's antlers broad and flat.
+# About four to the square kilometre (3.9 over the park in 2013, fewer by
+# 2020), most on the vera. The does and their fawns in herds of a few to ten,
+# more together in winter; the bucks apart but in the rut, in October and
+# November.
+[[animal]]
+name = "fallow deer"
+form = "fallow deer"
+density = 4.0
+summer = { dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.4, shore = 0.5 }
+winter = { dry = 0.3, fresh = 1.0, moist = 1.0, wet = 0.1, shore = 0.3 }
+# does and their fawns
+group = [2, 8]
+winter_group = [3, 12]
+young = 0.6
+young_share = 0.35
+males = 0.05
+realms = ["palearctic"]
+coldest = [-5, 14]
+warmest = [14, 30]
+wetness = [0.3, 99]
+dry_months = [2, 8]
+
+# The wild boar of Europe, the Bay's own animal (above): on the vera and in
+# the scrub at the high water, rooting on the wet ground; at the low water out
+# on the marsh's edge and the drying lucios, digging the castañuela's tubers.
+# About eight to the square kilometre where it is most at home (5.7 over the
+# park in 2013, and rising). A sow or two and their piglets, or a boar alone.
+[[animal]]
+name = "wild boar"
+form = "wild boar"
+density = 8.0
+summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.8, shore = 0.8 }
+winter = { dry = 0.3, fresh = 1.0, moist = 1.0, wet = 0.3, shore = 0.5 }
+# a sow or two and their piglets, or a boar alone
+group = [1, 10]
+winter_group = [1, 10]
+young = 0.55
+young_share = 0.5
+realms = ["palearctic"]
+coldest = [-20, 28]
+warmest = [12, 35]
+wetness = [0.3, 99]
+dry_months = [2, 8]
+
+# The Iberian lynx, tawny and boldly spotted black, its face ruffed and its
+# ears tufted, its short tail tipped black: 133 in Doñana and the Aljarafe in
+# the census of 2025, from 38 grown ones in 2004 to 2008. Fewer than one to
+# every ten square kilometres over the whole of the real land the island
+# stands for, but some 0.25 to the square kilometre over the ground it holds,
+# the scrub and the pasture of Coto del Rey and the vera, where the rabbits
+# are (its tracks eight times as thick at Matasgordas as over the park), and
+# 0.8 there once: kept by the catalogue's rule (living.rs `SCARCE`), and so
+# few drawn, on the cotos and the vera. Alone, or a mother and her kittens,
+# born in March and April and with her till the winter. Iberia's alone, of
+# the Mediterranean's scrub, where the winter is mild and the summer dry.
+[[animal]]
+name = "iberian lynx"
+form = "iberian lynx"
+density = 0.25
+summer = { dry = 0.3, fresh = 1.0, moist = 1.0, wet = 0.1 }
+winter = { dry = 0.3, fresh = 1.0, moist = 1.0, wet = 0.1 }
+# alone, or a mother and her kittens
+group = [1, 3]
+winter_group = [1, 1]
+young = 0.6
+young_share = 1.0
+realms = ["palearctic"]
+coldest = [4, 13]
+warmest = [22, 28]
+wetness = [0.3, 99]
+dry_months = [3, 7]
+
+# The badger, grey-backed, black-legged, its face striped black and white:
+# Doñana's in pairs, on rabbit kittens most of all, each pair's ground one to
+# eight square kilometres, everywhere on the sands, the most in the monte
+# negro and the pines. Some 0.5 to the square kilometre (Mediterranean
+# Spain's 0.23 to 0.67). Its cubs keep to the sett.
+[[animal]]
+name = "badger"
+form = "badger"
+density = 0.5
+summer = { dry = 0.5, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.3 }
+winter = { dry = 0.5, fresh = 1.0, moist = 1.0, shore = 0.3 }
+# a pair
+group = [1, 2]
+winter_group = [1, 2]
+realms = ["palearctic"]
+coldest = [-10, 14]
+warmest = [14, 30]
+wetness = [0.3, 99]
+dry_months = [2, 8]

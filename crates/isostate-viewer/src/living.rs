@@ -158,7 +158,8 @@ pub enum Cover {
     EarthRed,
     /// the ice of a land that never thaws
     Ice,
-    /// the bare rock, in its own colour (the place's `rock`)
+    /// the bare rock, in its own colour (the place's `rock`), and the wind's sand on the dry ground
+    /// that stands on it (Doñana's dunes)
     Rock,
     /// the grey mud the tides cover and leave twice a day: the open ground of a tidal place's
     /// shore and wet ground (`Place::tides`), and the mangroves' floor (`Habit::Mangrove`)
@@ -248,7 +249,8 @@ pub enum Habit {
     /// drawn in leaf the year round, the sausage tree's few weeks bare at the dry season's end
     /// not drawn)
     Evergreen,
-    /// the dwarf shrubs: the ground's cover themselves, the heath's
+    /// the dwarf shrubs: the ground's cover themselves, the heath's (and Doñana's scrub on its
+    /// sands, the besom heath's and the halimium's, the monte negro and the monte blanco)
     Heath,
     /// a plant that makes no floor of its own, standing over the open ground's grass or earth:
     /// the savanna's acacia, the cerrado's twisted trees and the candeia in their grass, the
@@ -257,7 +259,8 @@ pub enum Habit {
     /// crowns over the kangaroo grass, and the sheoak on its stony rises; and the Nile's, the date
     /// palm, the sunt and the tamarisk over its watered fields and banks; and the Serengeti's, the
     /// whistling thorn over the black clay's grass, the fever tree over the swampy hollows' and
-    /// the rivers', the candelabra tree and the corkwood on the kopjes' rock
+    /// the rivers', the candelabra tree and the corkwood on the kopjes' rock; and Doñana's, the
+    /// cork oak over the vera's grazed lawns and the lentisk's thickets on the sand
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -271,13 +274,14 @@ pub enum Habit {
 pub fn habit(form: Form) -> Habit {
     match form {
         Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::Maple | Form::TulipTree | Form::Sycamore | Form::Samauma | Form::Capitari => Habit::Deciduous,
-        Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew | Form::Hemlock => Habit::Conifer,
+        Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew | Form::Hemlock | Form::StonePine => Habit::Conifer,
         Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern | Form::Stringybark | Form::Peppermint | Form::Blackwood => Habit::Evergreen,
         Form::Angelim | Form::Matamata | Form::Buriti | Form::Acai | Form::Arapari | Form::Jauari => Habit::Evergreen,
         Form::SausageTree | Form::SycamoreFig | Form::WildDatePalm => Habit::Evergreen,
-        Form::DwarfShrub => Habit::Heath,
+        Form::DwarfShrub | Form::BesomHeath | Form::Halimium => Habit::Heath,
         Form::Acacia | Form::Cactus | Form::DryShrub | Form::Olive | Form::Candeia | Form::CerradoTree | Form::Vellozia | Form::SmoothGum | Form::SwampGum | Form::Wattle | Form::Sheoak | Form::DatePalm | Form::Sunt | Form::Tamarisk => Habit::Open,
         Form::WhistlingThorn | Form::FeverTree | Form::CandelabraTree | Form::Corkwood => Habit::Open,
+        Form::CorkOak | Form::Lentisk => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -399,6 +403,11 @@ pub struct Plant {
     pub growing: Option<[f32; 2]>,
     pub wetness: Option<[f32; 2]>,
     pub dry_months: Option<[f32; 2]>,
+    /// the share of its cover it takes where the place stands on the wind's sand (`Climate::sand`):
+    /// less for a plant of the loams and the rock, as the holm oak and the olive are thin on
+    /// Doñana's cotos, which hold little water and less food; more for the sand's own, as its
+    /// stone pine; 1 for most
+    pub sand: f32,
     /// where its form is drawn with its flowers (flora.rs `Form::blossoms`), the months it is in
     /// flower, or in fruit (`Blooms`, `Place::shows`)
     pub blooms: Option<Blooms>,
@@ -607,9 +616,10 @@ pub const DRY_SEASON: usize = 3;
 pub const WINTER_BELOW: f32 = 2.0;
 
 impl Place {
-    /// Its climate, worked out from its months, and its realm, tides and floods with it.
+    /// Its climate, worked out from its months, and its realm, tides and floods with it, and
+    /// whether it stands on the sand.
     pub fn climate(&self) -> Climate {
-        Climate { realm: self.realm, tides: self.tides, floods: self.floods, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
+        Climate { realm: self.realm, tides: self.tides, floods: self.floods, sand: self.rock == SAND, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
     }
 
     /// How high its months were kept above the showcase's sea where the place is shown as itself
@@ -1063,6 +1073,8 @@ struct PlantRow {
     growing: Option<[f32; 2]>,
     wetness: Option<[f32; 2]>,
     dry_months: Option<[f32; 2]>,
+    #[serde(default = "one")]
+    sand: f32,
     blooms: Option<BloomsRow>,
 }
 
@@ -1100,6 +1112,10 @@ struct PlaceRow {
 /// The rock a place stands on where the catalogue does not say.
 pub const STONE: &str = "stone";
 
+/// The wind's sand, a rock of the catalogue's: a place on it has its plants take their share of
+/// their cover there (`Plant::sand`).
+pub const SAND: &str = "sand";
+
 /// A realm of the catalogue's by its name, or what is wrong with it (`who` is what names it).
 fn realm_named(name: &str, who: &str) -> Result<Realm, String> {
     Realm::named(name).ok_or_else(|| format!("{who} lives in \"{name}\", which is none of {}", Realm::ALL.map(|r| r.name()).join(", ")))
@@ -1120,6 +1136,9 @@ impl Catalogue {
             if let Some(c) = cover.iter().find(|c| !(0.0..=1.0).contains(*c)) {
                 return Err(format!("the plant \"{}\" has a cover of {c}: it is a share, 0 to 1", p.name));
             }
+            if let Some(c) = cover.iter().map(|c| c * p.sand).find(|c| !(0.0..=1.0).contains(c)) {
+                return Err(format!("the plant \"{}\" has a cover of {c} on the sand ({} of its cover): it is a share, 0 to 1", p.name, p.sand));
+            }
             let realms = p.realms.iter().map(|r| realm_named(r, &format!("the plant \"{}\"", p.name))).collect::<Result<Vec<_>, _>>()?;
             // a plant drawn with its flowers says when it is in flower, and only one drawn so: as
             // the months warm, the lower first; one drawn with its fruit (the date palm's dates)
@@ -1139,7 +1158,7 @@ impl Catalogue {
                 }
                 _ => {}
             }
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, blooms });
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -1290,13 +1309,16 @@ impl Catalogue {
     /// river waters the ground (`watered`), a plant of a dry land, which asks for a climate drier
     /// than a forest's (`Plant::wetness`, its most under 1), does not stand on it: the desert's
     /// shrubs keep to the desert, as they do at the edge of the Nile's fields, a step from them.
+    /// On the wind's sand (`Climate::sand`) each takes its share of its cover there
+    /// (`Plant::sand`): Doñana's cotos grow the stone pine, and the holm oak and the olive thinly.
     pub fn living_on(&self, c: &Climate, site: Site) -> Vec<f32> {
         self.plants
             .iter()
             .map(|p| {
                 let salt = c.tides && habit(p.form) != Habit::Mangrove;
                 let too_wet = watered(c, site) && p.wetness.is_some_and(|[_, most]| most < 1.0);
-                if salt || too_wet { 0.0 } else { p.suits(c) * p.cover[site.index()] }
+                let sand = if c.sand { p.sand } else { 1.0 };
+                if salt || too_wet { 0.0 } else { p.suits(c) * p.cover[site.index()] * sand }
             })
             .collect()
     }
@@ -1454,7 +1476,9 @@ impl Catalogue {
     ///   grey in the cold and pale in the heat where it is dry, brown in the cold and red in the
     ///   heat where it is wet (the mean from 10 to 22 °C, its rain from 0.3 to 0.9 of its
     ///   evaporation);
-    /// - on the rock, its bare face, but for the turf its rock holds where grass grows; on wet
+    /// - on the rock, its bare face, but for the turf its rock holds where grass grows, and so on
+    ///   the dry ground where the place stands on the wind's sand (`Climate::sand`: Doñana's
+    ///   dunes and the monte blanco's open sand); on wet
     ///   ground the mire, or the fen as the summer lengthens (1,000 to 2,200 degree-days); on the
     ///   shore the open ground's grass, and its banks cut to bare earth where a month's rain
     ///   comes to 150 to 300 mm; where the tides come (`Place::tides`), the shore and the wet
@@ -1537,7 +1561,13 @@ impl Catalogue {
                     add(Cover::Mud, open, open);
                     grass = 0.0;
                 }
+                // (the wind's sand is its own soil: on the dunes and the dry sand as bare as on
+                // the rock, but for the thin turf it holds)
                 Site::Rock => {
+                    add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
+                    grass = open * turf;
+                }
+                Site::Dry if c.sand => {
                     add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
                     grass = open * turf;
                 }
@@ -1643,7 +1673,7 @@ pub const DAMP: f32 = 0.35;
 
 /// How soft each limit's edge is: a plant is at home inside its limits and thins out over
 /// this much beyond each.
-pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, tides: false, floods: false };
+pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, tides: false, floods: false, sand: false };
 
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
@@ -1694,6 +1724,9 @@ pub struct Climate {
     /// whether a river waters its floodplain the year round, where it is a place's that says
     /// (`Place::floods`): its moist ground, wet ground and shores are watered (`watered`)
     pub floods: bool,
+    /// whether it stands on the wind's sand, where it is a place's that says (`Place::rock`,
+    /// `SAND`): each plant takes its share of its cover there (`Plant::sand`)
+    pub sand: bool,
 }
 
 const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
@@ -1710,7 +1743,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).filter(|&m| p[m] < 2.0 * t[m]).count() as f32;
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, tides: false, floods: false }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, tides: false, floods: false, sand: false }
     }
 }
 
@@ -2690,7 +2723,7 @@ mod tests {
         }
         // none of its trees at another real place's island; of the land of biomes' places Bamako's
         // months alone take any, the Sahel's four, which grow there too
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus"];
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Doñana"];
         let sahel = ["sycamore fig", "desert date", "corkwood", "gum arabic and hook thorn"];
         for other in cat.places.iter().filter(|p| p.name != "Serengeti") {
             let there: Vec<&str> = ours.into_iter().filter(|n| plant(n).suits(&other.climate()) > 0.0).collect();
@@ -2722,10 +2755,114 @@ mod tests {
         let land = [42.0, 295.0, 1082.0, 125.0, 75.0, 35.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
         assert_eq!(kept, fourteen);
-        // none of its own at another real place's island, but the Cape hare, Cairo's too
+        // none of its own at another real place's island, but the Cape hare, Cairo's too and
+        // standing for Doñana's Iberian hare
         for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
             for name in fourteen {
-                assert_eq!(cat.animals[k(name)].suits_place(other) > 0.0, name == "cape hare" && other.name == "Cairo", "{name} at {}", other.name);
+                assert_eq!(cat.animals[k(name)].suits_place(other) > 0.0, name == "cape hare" && ["Cairo", "Doñana"].contains(&other.name.as_str()), "{name} at {}", other.name);
+            }
+        }
+    }
+
+    /// Doñana (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"): the
+    /// mediterranean scrub by the globe's rule, on the wind's sand, its marsh's high water its
+    /// lean part of the year. Its own plants, each on its own ground, and as much of each ground
+    /// under trees and under scrub as the plots and the vegetation map have it: on the dry sand of
+    /// the dunes and the monte blanco the halimium the most, a tenth under trees and two-fifths
+    /// under scrub; on the fixed sand of the cotos the stone pine (the Mediterranean's pine) the
+    /// most, two-fifths under trees and a third under scrub; in the hollows and on the vera the
+    /// heath, the lentisk and the cork oak, a fifth under trees and half under scrub; on the marsh
+    /// the tamarisk alone, a few; the olive and holm oak few on the sand, as the sand would have
+    /// it (`Plant::sand`), and Rome's on its stone as before; no cypress, no common juniper, no
+    /// palm and no sunt. Its dry sand's open ground bare. Its flower the halimium's yellow, from
+    /// January to April. Its animals: the red deer, the fallow deer, the wild boar, the Iberian
+    /// lynx and the badger with the fox, the rabbit, the Egyptian mongoose and the Cape hare,
+    /// every one kept on the showcase's land, the deer and the boar out on the marsh at the low
+    /// water and back on the sands at the high; not the roe deer, the rhesus macaque or the
+    /// golden wolf, whose months these would be but for their limits; none of its own at another
+    /// real place.
+    #[test]
+    fn at_donana_the_stone_pine_holds_the_cotos_the_halimium_the_dunes_and_the_heath_the_hollows() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Doñana").expect("Doñana is in the catalogue");
+        // Csa: the rain in the winter, five months dry
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::MediterraneanScrub);
+        let c = place.climate();
+        assert!(c.coldest == 10.0 && (24.0..25.5).contains(&c.warmest) && (500.0..550.0).contains(&c.rain) && c.dry_months == 5.0, "{c:?}");
+        assert_eq!((place.realm, place.rock.as_str(), c.sand, place.has_winter(), place.has_dry_season()), (Some(Realm::Palearctic), "sand", true, false, false));
+        assert!(place.rises.is_some() && place.seasons() == Some(["at low water", "at high water"]));
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let ours = ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Doñana");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
+        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
+        // as much of each ground under trees and under scrub as Doñana's (research §3.8)
+        let trees = |s: &[(String, f32)]| ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper"].iter().map(|n| share(s, n)).sum::<f32>();
+        let scrub = |s: &[(String, f32)]| sum(s) - trees(s);
+        assert!(most(&dry, "halimium and rosemary") && (0.05..0.12).contains(&trees(&dry)) && (0.35..0.45).contains(&scrub(&dry)), "{dry:?}");
+        assert!(most(&fresh, "mediterranean pine") && (0.35..0.45).contains(&trees(&fresh)) && (0.3..0.4).contains(&scrub(&fresh)), "{fresh:?}");
+        assert!(most(&moist, "heath and gorse") && (0.15..0.25).contains(&trees(&moist)) && (0.4..0.55).contains(&scrub(&moist)), "{moist:?}");
+        assert!(of(&moist, "cork oak") > 0.15 && of(&moist, "lentisk") > 0.25, "{moist:?}");
+        assert!(trees(&wet) == 0.0 && of(&wet, "african tamarisk") == 1.0 && sum(&wet) < 0.05, "{wet:?}");
+        assert!(trees(&shore) < 0.06 && sum(&shore) < 0.2, "{shore:?}");
+        // the olive and holm oak few on the sand, and at Rome, on stone, as before; the pine more
+        let rome = cat.place("Rome").unwrap().climate();
+        assert!(!rome.sand && share(&shares_at("Rome"), "olive and holm oak") > 0.2 && share(&fresh, "olive and holm oak") < 0.06, "{fresh:?}");
+        assert_eq!((plant("olive and holm oak").sand, plant("mediterranean pine").sand, plant("lentisk").sand), (0.15, 1.2, 1.0));
+        let on_stone = Climate { sand: false, ..c };
+        let without = cat.shares_on(&on_stone, Site::Fresh);
+        let olive = cat.plants.iter().position(|p| p.name == "olive and holm oak").unwrap();
+        assert!(without[olive] > 4.0 * share(&fresh, "olive and holm oak"), "{} off the sand", without[olive]);
+        // none of the cypress, the common juniper, the palm or the sunt, whose months these
+        // would nearly be
+        for name in ["cypress", "juniper", "palm", "sunt", "tamarisk"] {
+            assert_eq!(plant(name).suits(&c), 0.0, "{name}");
+        }
+        // its dry sand's open ground bare, the sand's own colour, and its fresh ground's not
+        let covering = cat.covering(place);
+        let (d, f) = (&covering[Site::Dry.index()], &covering[Site::Fresh.index()]);
+        assert!(d.green[Cover::Rock.index()] > 0.3 && f.green[Cover::Rock.index()] == 0.0, "{d:?}");
+        // the halimium's yellow over the sands from January to April
+        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        assert_eq!((flower.name.as_str(), suits), ("halimium", 1.0));
+        for (m, d, out) in [(1, 15.0, true), (2, 15.0, true), (3, 15.0, true), (5, 15.0, false), (7, 15.0, false), (10, 15.0, false), (12, 15.0, false)] {
+            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+        }
+        assert!(cat.flower_of(cat.place("Rome").unwrap()).is_none(), "none at Rome: its three dry months");
+        // the animals: its nine, and the otter and the tiger, whose months it has, too few on its
+        // land to be kept (below); none of the roe deer, the macaque or the golden wolf
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let nine = ["fox", "rabbit", "egyptian mongoose", "cape hare", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
+        assert_eq!(at(place), ["fox", "otter", "tiger", "rabbit", "egyptian mongoose", "cape hare", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"]);
+        for name in ["roe deer", "rhesus macaque", "golden wolf"] {
+            assert!(cat.animals.iter().filter(|a| a.name == name).all(|a| a.suits_place(place) == 0.0), "{name}");
+        }
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
+        // on the showcase's land, as much of each kind of ground as it has, every one kept
+        let land = [0.0, 115.0, 510.0, 140.0, 485.0, 15.0];
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, nine);
+        // the deer and the boar out on the dried marsh at the low water and on the sands at the
+        // high; the lynx on the cotos and the vera the year round
+        let (low, high) = (cat.homes(place, false), cat.homes(place, true));
+        for name in ["red deer", "fallow deer", "wild boar"] {
+            let (l, h) = (&low[k(name)], &high[k(name)]);
+            assert!(l[Site::Wet.index()] > 2.0 * h[Site::Wet.index()] && h[Site::Fresh.index()] > l[Site::Fresh.index()], "{name}: {l:?} {h:?}");
+        }
+        assert_eq!(low[k("iberian lynx")], high[k("iberian lynx")]);
+        // none of its own at another real place's island, nor at Rome
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti"];
+        for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
+            for name in ["red deer", "fallow deer", "wild boar", "iberian lynx", "badger"] {
+                assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+            for name in ["cork oak", "phoenician juniper", "african tamarisk", "lentisk", "heath and gorse", "halimium and rosemary"] {
+                assert_eq!(plant(name).suits(&other.climate()), 0.0, "{name} at {}", other.name);
             }
         }
     }
@@ -3045,7 +3182,7 @@ mod tests {
         }
         // the catalogue's places: Ouro Preto's and the Sundarbans' dry seasons, the rest none
         let standard = Catalogue::standard();
-        for (name, has) in [("Ouro Preto", true), ("Sundarbans", true), ("Ballarat", false), ("Cairo", false), ("Coalbrookdale", false), ("Örnsköldsvik", false), ("Pittsburgh", false), ("Manaus", false)] {
+        for (name, has) in [("Ouro Preto", true), ("Sundarbans", true), ("Ballarat", false), ("Cairo", false), ("Coalbrookdale", false), ("Örnsköldsvik", false), ("Pittsburgh", false), ("Manaus", false), ("Doñana", false)] {
             assert_eq!(standard.place(name).unwrap().has_dry_season(), has, "{name}");
         }
         // a winter's place keeps its winter for its lean part, however dry its months

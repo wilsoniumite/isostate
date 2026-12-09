@@ -111,6 +111,16 @@ island is set below, in nodes (x across, y down), with what it is for:
                              (e) rising south-east to Naabi Hill; and the kopjes (k), the Masai
                              kopjes by Seronera, Moru's, Simba's, Gol's and Naabi Hill (the seas
                              stand for the land falling away north and west to the Orangi)
+  Doñana                     Doñana (DN_AT), an island of its own south-west of the
+                             Serengeti's: the Guadalquivir's last marsh and the sands between
+                             it and the Atlantic in miniature, at nine tenths of its size each
+                             way; the fixed sands, the cotos (s), rising west and north; the mobile
+                             dunes behind the south-west beach (u), ridges with their corrales
+                             between; the vera along the marsh's edge (w); the marsh's floor
+                             (l) that the winter's water comes up over, its lucios (n) and its
+                             caños; the lagoons on the sands; the Guadalquivir on the east and a
+                             strip of its left bank's marsh beyond it (the seas stand for the
+                             land going on east and north)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -125,7 +135,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 648
+W, H = 212, 752
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -413,6 +423,59 @@ KOPJES = [[(44, 44), (45, 45), (43, 46)], [(31, 74), (32, 73), (34, 75), (30, 77
           [(61, 85), (62, 85), (61, 86), (62, 86), (63, 86), (62, 87), (60, 86)], [(26, 18), (51, 3)]]
 SE_MARK, RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK = (37, 32), (32, 11), (43, 64), (36, 75), (64, 86)
 
+# Doñana (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"): the
+# Guadalquivir's last marsh and the sands between it and the Atlantic in miniature, the land from
+# 6.60 to 6.10 W and from Punta de Malandar, 36.805 N, to 37.27 N at nine tenths of its size each
+# way, 90 by 94 nodes; its corner put down at DN_AT, and everything below in the window's own
+# nodes, x east and y south from its north-west corner, two to the miniature's kilometre. Where
+# each thing stands is where GBIF's records name it (8 December 2026: the ends of the EBD's beach
+# census at Matalascañas, Torre Carbonero, Torre Zalabar and Punta de Malandar, "Laguna de Santa
+# Olalla", "Laguna del Sopetón", "Laguna del Hondón", "Lucio del Rey", "Lucio de Marilópez",
+# "Caño Travieso, Leo Biaggi", "Caño Guadiamar, Muro de la FAO", "Arroyo del Partido"); the vera
+# and the marsh's northern edge are drawn by hand between them. The beach (`DN_COAST`, a line of
+# points from the west coast past Matalascañas, Torre Carbonero and Torre Zalabar to Punta de
+# Malandar), facing south-west; the mobile dunes behind it (`DN_DUNES`, from and to where along
+# the beach, by x: Matalascañas to past Torre Zalabar, where Cerro del Trigo reaches the marsh),
+# ridges along it a node wide with their corrales between, out to `DN_DUNE_DEPTH` nodes from it;
+# the fixed sands everywhere else on the Doñana bank (`s`), the cotos, with their pines and
+# scrub, rising west and north away from the low ground; the vera, the sands' foot at the
+# marsh's edge, a band `DN_VERA_WIDTH` nodes wide (`DN_VERA`, a line of points from El Rocío
+# south past Martinazo, the Palacio, the Hondón and Marismillas to the river's mouth, the marsh
+# east of it; `DN_MARSH_NORTH`, a line of points from El Rocío east to the river, the marsh south
+# of it), with its pools behind it; the marsh (`l`), its lucios (`n`, the basins where its water
+# stands longest; middle and half-widths) and its caños (lines of points, each from its head
+# down): the Caño Guadiamar to the river by Rompido Grande, the Caño Travieso into it, and the
+# Madre de las Marismas into it from El Rocío, where La Rocina comes in from the west and El
+# Partido from the north; the Guadiamar from the north coast past Entremuros to the river; the
+# lagoons on the sands and the vera's pools (middle, squares of half-widths): Santa Olalla and
+# Dulce, Sopetón, the Hondón, El Acebuche, Mimbrales and Pajosas, Martinazo's and Marismillas';
+# the Guadalquivir (`DN_RIVER`, points (x, y, width) of its west bank from its mouth up to the
+# north coast), and beyond it a strip of the left bank's marsh (`DN_LEFT_BANK` nodes wide: the
+# Lebrija and Trebujena marshes as they were before they were drained), so that it reads as the
+# river it is (the seas beyond stand for the land going on east and north); and where the marks
+# stand
+DN_AT = (8, 650)
+DN = dict(w=90, h=94, ragged=0.04)
+DN_COAST = [(-4, 49), (0, 51), (11, 58), (21, 68), (27, 79), (40, 93), (41, 97)]
+DN_DUNES, DN_DUNE_DEPTH = (11, 30), 7.5
+DN_VERA = [(18, 28), (26, 48), (26, 56), (29, 67), (34, 76), (38, 84), (46, 90)]
+DN_VERA_WIDTH = 2
+DN_MARSH_NORTH = [(18, 28), (32, 30), (40, 22), (48, 16), (80, 10), (95, 9)]
+DN_RIVER = [(42, 97, 4.0), (42, 93, 4.0), (51, 74, 2.5), (60, 54, 2.0), (80, 10, 2.0), (85, -3, 2.0)]
+DN_LEFT_BANK = 3
+LUCIOS = [dict(cx=40.5, cy=70, rx=2.5, ry=1.5), dict(cx=35, cy=71, rx=1.8, ry=1.2), dict(cx=38, cy=77, rx=2, ry=1.3),
+          dict(cx=43, cy=48, rx=2.2, ry=1.4), dict(cx=50, cy=53, rx=1.6, ry=1.2), dict(cx=56.5, cy=54, rx=1.4, ry=1.2), dict(cx=41, cy=40, rx=1.6, ry=1.2)]
+CANO_GUADIAMAR = [(45, 30), (39, 32), (34, 39), (38, 50), (42, 73), (39, 82), (44, 86), (48, 86)]
+CANO_TRAVIESO = [(50, 40), (47, 48), (44, 55), (41, 59)]
+MADRE = [(18, 28), (24, 32), (29, 35), (34, 39)]
+ROCINA = [(3, 20), (9, 22), (14, 24), (18, 28)]
+PARTIDO = [(22, 3), (21, 10), (20, 17), (19, 23), (18, 27)]
+GUADIAMAR = [(43, 3), (46, 10), (50, 18), (55, 28), (57, 34), (60, 40), (65, 44)]
+DN_LAGOONS = [dict(cx=19, cy=58, rx2=3, ry2=1.5), dict(cx=16.5, cy=59.5, rx2=1.2, ry2=1.2), dict(cx=24, cy=62, rx2=1.5, ry2=1.5),
+              dict(cx=26, cy=67, rx2=1.5, ry2=1.2), dict(cx=6, cy=44, rx2=1.5, ry2=1.5), dict(cx=15, cy=35, rx2=1.5, ry2=1.5),
+              dict(cx=18, cy=38, rx2=1.2, ry2=1.2), dict(cx=23, cy=48, rx2=1.5, ry2=1.5), dict(cx=35, cy=82, rx2=1.5, ry2=1.2)]
+DN_MARK, ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK = (25, 56), (18, 30), (26, 70), (40, 70), (20, 60)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -446,6 +509,7 @@ NAMES = [
     ("O", "Cairo"),
     ("Á", "Manaus"),
     ("Ú", "Serengeti"),
+    ("Ñ", "Doñana"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -462,6 +526,10 @@ NAMES = [
     ("Ö", "Lake Magadi"),
     ("Ä", "The Moru kopjes"),
     ("Å", "Naabi Hill"),
+    ("È", "El Rocío"),
+    ("Ò", "Cerro de los Ánsares"),
+    ("Ù", "Lucio del Rey"),
+    ("Ì", "Laguna de Santa Olalla"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -486,11 +554,18 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #   e a high plain: level ground rising gently from where it meets the land
 #     round it, some 4.5 m to the node, to 110 m, and down to the sea's shore
 #   k a kopje: a tor of granite standing 22 to 62 m over the land round it
+#   u dunes: ridges of sand along a beach, 10 to 22 m over the hollows
+#     between them
+#   s sands: old dunes fixed by their scrub and pines, rising gently away
+#     from the low ground and the water
+#   l a marsh's floor that the winter's water comes up over: level, a few
+#     decimetres over the sea
+#   n a lucio: the lowest of a marsh's floor, where its water stands longest
 #   g the land of biomes: level ground, set out in a district for each of
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's and Ú's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's and Ñ's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -1018,6 +1093,80 @@ def make():
         for x, y in se(kopjes):
             if g[y][x] in "weh":
                 g[y][x] = "k"
+    # Doñana, the Guadalquivir's last marsh and the sands between it and the Atlantic in
+    # miniature: the island's body north-east of the beach and west of the river, the fixed sands
+    # all over it; the marsh east of the vera and south of its northern edge, the vera's band
+    # along both; the mobile dunes behind the beach; the beach; the river and the strip of the
+    # left bank's marsh beyond it; the lucios; the lagoons and the vera's pools; and the caños and
+    # the streams
+    dx0, dy0 = DN_AT
+
+    def dn(points):
+        return [(dx0 + x, dy0 + y) for x, y in points]
+
+    def across(points, at, key=0):
+        # a line of points read at `at` along its first number (key 0) or its second (key 1),
+        # straight from one point to the next, and level beyond its ends
+        pts = sorted(points, key=lambda q: q[key])
+        if at <= pts[0][key]:
+            return pts[0][1 - key]
+        for a, b in zip(pts, pts[1:]):
+            if at <= b[key]:
+                f = (at - a[key]) / ((b[key] - a[key]) or 1)
+                return a[1 - key] + (b[1 - key] - a[1 - key]) * f
+        return pts[-1][1 - key]
+
+    def off_line(points, x, y):
+        # how far a spot is from a line of points, in nodes, and the x of the nearest spot on it
+        best = (1e9, 0.0)
+        for (x0, y0, *_), (x1, y1, *_) in zip(points, points[1:]):
+            ex, ey = x1 - x0, y1 - y0
+            f = min(1.0, max(0.0, ((x - x0) * ex + (y - y0) * ey) / (ex * ex + ey * ey)))
+            best = min(best, (math.hypot(x - x0 - f * ex, y - y0 - f * ey), x0 + f * ex))
+        return best
+
+    cx, cy, rx, ry = dx0 + DN["w"] / 2, dy0 + DN["h"] / 2, DN["w"] / 2, DN["h"] / 2
+    for y in range(dy0 - 3, dy0 + DN["h"] + 3):
+        for x in range(dx0 - 3, dx0 + DN["w"] + 3):
+            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+            if (ex ** 6 + ey ** 6) ** (1 / 6) >= 1.0 + DN["ragged"] * noise(x, y, 6.9) or g[y][x] != "o":
+                continue
+            lx, ly = x - dx0, y - dy0
+            bank = across(DN_RIVER, ly, 1)
+            wide = across([(q[1], q[2]) for q in DN_RIVER], ly)
+            if ly > across(DN_COAST, lx) + 0.3 * noise(x, y, 1.9):
+                continue
+            if lx < bank:
+                vera, north = across(DN_VERA, ly, 1), across(DN_MARSH_NORTH, lx)
+                if lx >= vera and ly >= north:
+                    g[y][x] = "l"
+                elif lx >= vera - DN_VERA_WIDTH and ly >= north - DN_VERA_WIDTH:
+                    g[y][x] = "w"
+                else:
+                    g[y][x] = "s"
+            elif lx >= bank + wide and lx < bank + wide + DN_LEFT_BANK + 0.6 * noise(x, y, 4.4):
+                g[y][x] = "l"
+    # the mobile dunes: ridges along the beach a node wide, every other node out from it, with the
+    # corrales between them the sands'
+    for y in range(dy0, dy0 + DN["h"]):
+        for x in range(dx0, dx0 + DN["w"]):
+            if g[y][x] != "s":
+                continue
+            d, along = off_line(DN_COAST, x - dx0 + 0.5, y - dy0 + 0.5)
+            if DN_DUNES[0] <= along <= DN_DUNES[1] and 0.6 < d < DN_DUNE_DEPTH and int(d + 0.4 + 0.25 * noise(x, y, 3.1)) % 2 == 1:
+                g[y][x] = "u"
+    # the beach: the land along the sea on the south-west, a node wide
+    for y in range(dy0, dy0 + DN["h"] + 3):
+        for x in range(dx0 - 3, dx0 + DN["w"]):
+            if g[y][x] in "suwl" and off_line(DN_COAST, x - dx0 + 0.5, y - dy0 + 0.5)[0] < 2.0:
+                if any(g[y + b][x + a] == "o" for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    g[y][x] = "b"
+    for i, d in enumerate(LUCIOS):
+        blob(dict(d, cx=dx0 + d["cx"], cy=dy0 + d["cy"]), "n", "l", 2.3 + i, 0.15)
+    for d in DN_LAGOONS:
+        lake(dict(d, cx=dx0 + d["cx"], cy=dy0 + d["cy"]), "suw")
+    for river in (PARTIDO, ROCINA, MADRE, CANO_GUADIAMAR, CANO_TRAVIESO, GUADIAMAR):
+        line(dn(river), "r", 0, on="suwlnb")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -1028,9 +1177,11 @@ def make():
     marks.insert(marks.index(BL_MARK) + 1, CA_MARK)
     marks.insert(marks.index(CA_MARK) + 1, (mx + MA_MARK[0], my + MA_MARK[1]))
     marks.insert(marks.index((mx + MA_MARK[0], my + MA_MARK[1])) + 1, (sx + SE_MARK[0], sy + SE_MARK[1]))
+    marks.insert(marks.index((sx + SE_MARK[0], sy + SE_MARK[1])) + 1, (dx0 + DN_MARK[0], dy0 + DN_MARK[1]))
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
+    marks += [(dx0 + x, dy0 + y) for x, y in (ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK)]
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

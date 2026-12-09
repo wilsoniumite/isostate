@@ -272,7 +272,7 @@ mod tests {
     /// its oak, ash, birch and hazel and none of the seven kinds that would each be about a
     /// hundredth, Singapore's its giant alone (the palm and the tree fern left out, and Brazil's
     /// Atlantic forest and embaúba not of its part of the world: `Plant::realms`),
-    /// Rome's its pines, olives and cypresses, Yakutsk's its larch and birch, Astrakhan's its
+    /// Rome's its pines, olives, cypresses and lentisk, Yakutsk's its larch and birch, Astrakhan's its
     /// saltbush; and each as thickly as with all of them.
     #[test]
     fn each_district_leaves_out_its_rare_plants() {
@@ -283,7 +283,8 @@ mod tests {
         for (d, kinds) in [
             (0, &["rainforest giant"][..]),
             (4, &["saltbush and creosote"][..]),
-            (5, &["mediterranean pine", "olive and holm oak", "cypress"][..]),
+            // (Rome's coast's macchia has Doñana's lentisk)
+            (5, &["mediterranean pine", "olive and holm oak", "cypress", "lentisk"][..]),
             (6, &["oak and beech", "ash", "birch", "hazel"][..]),
             (7, &["larch", "birch"][..]),
         ] {

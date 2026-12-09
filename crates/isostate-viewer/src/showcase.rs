@@ -85,6 +85,10 @@ pub const LEGEND: &[(char, &str)] = &[
     ('p', "a plateau of rock standing high over the land round it, its scarp steep"),
     ('e', "a high plain: level ground rising gently from where it meets the land round it, and down to the sea's shore"),
     ('k', "a kopje: a tor of granite standing over the land round it"),
+    ('u', "dunes: ridges of sand along a beach, standing over the hollows between them"),
+    ('s', "sands: old dunes fixed by their scrub and pines, rising gently away from the low ground and the water"),
+    ('l', "a marsh's floor that the winter's water comes up over: level, a few decimetres over the sea"),
+    ('n', "a lucio: the lowest of a marsh's floor, where its water stands longest"),
     ('~', "a lake"),
     ('r', "a river, from its far end to the sea or a lake; a branch off it, a stream that joins it"),
     ('f', "marsh: a fen inland, a saltmarsh by the sea"),
@@ -111,6 +115,29 @@ pub const PLAIN: [f32; 4] = [6.0, 4.5, 110.0, 90.0];
 /// Serengeti's granite tors, ten to sixty metres over the plains, Moru's highest; drawn from the
 /// height at which the top of one is bare rock (sites.rs `ROCK_RISE`).
 pub const KOPJE: [f32; 2] = [22.0, 62.0];
+/// How far a dune's ridge (`u`) stands over the land round it, metres, from the first to the
+/// second (Lexi, 8 December 2026, "Add Amazon, Serengeti, Andalusia, and Mongolia"): Doñana's
+/// mobile dunes, whose crests stand some 12 to 25 m over the corrales between them, the ridges
+/// a kilometre or so apart. A ridge a node wide with its corrales either side stands half as far
+/// over the land 800 m round it, dry ground and not rock (sites.rs `ROCK_RISE`), and the corrales
+/// lie under it, moist where they lie lowest, as the real ones' pines stand in the damp.
+pub const DUNE: [f32; 2] = [10.0, 22.0];
+/// The sands' heights (`s`): metres at their foot, where they meet the low ground and the water;
+/// how much they rise in each node they lie from there; how rough they are, in metres, from a
+/// few nodes off; and how much they fall in each node of their last ones down to the sea's shore.
+/// Doñana's cotos stand some 10 to 35 m, rising west and north away from the marsh to El Abalario's
+/// 40 to 100 m, and fall to the marsh at the vera, its foot, 3 to 10 m up (GBIF's records' heights,
+/// 8 December 2026).
+pub const SANDS: [f32; 4] = [6.0, 0.7, 14.0, 8.0];
+/// The old dunes the sands (`s`) were laid in: metres from their crests to their hollows' floors
+/// at the most, and nodes from one crest to the next. Doñana's cotos lie in the ridges the wind
+/// laid them in, running north-west to south-east along the Atlantic's coast, their crests the
+/// dry sand's (the monte blanco's halimium and rosemary) and their hollows near the ground water
+/// (the monte negro's heath, the navazos), some metres apart and a kilometre and more from crest
+/// to crest; some stretches more marked than others. The land drawn between the nodes rounds
+/// them off: their crests come to a tenth of the island's land as dry ground (sites.rs
+/// `DRY_RISE`), as Doñana's dunes and dry sand are of its land.
+pub const OLD_DUNES: [f32; 2] = [16.0, 3.4];
 
 /// A map read from its text.
 #[derive(Clone, Debug)]
@@ -233,6 +260,31 @@ fn wet(c: char) -> bool {
     c == 'o' || c == '~'
 }
 
+/// How far each node of a map `fw` by `fh` nodes lies from the nearest node `from` takes, in
+/// nodes (a node itself so taken, nought; and no farther than the map's breadth where none is):
+/// the land's distance from its foot, for the sands' heights (`SANDS`).
+fn reach(fw: usize, fh: usize, from: &dyn Fn(usize) -> bool) -> Vec<f32> {
+    let far = (fw + fh) as f32;
+    let mut d: Vec<f32> = (0..fw * fh).map(|k| if from(k) { 0.0 } else { far }).collect();
+    let diagonal = std::f32::consts::SQRT_2;
+    // two sweeps, down and back up, each node taking its neighbours' distance and the step
+    for pass in 0..2 {
+        for t in 0..fw * fh {
+            let k = if pass == 0 { t } else { fw * fh - 1 - t };
+            let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+            let s = if pass == 0 { -1 } else { 1 };
+            for (a, b, step) in [(s, 0, 1.0), (-1, s, diagonal), (0, s, 1.0), (1, s, diagonal)] {
+                let (u, v) = (i + a, j + b);
+                if u >= 0 && v >= 0 && u < fw as isize && v < fh as isize {
+                    let q = v as usize * fw + u as usize;
+                    d[k] = d[k].min(d[q] + step);
+                }
+            }
+        }
+    }
+    d
+}
+
 /// The map's nodes made the new land: heights by the legend, a little rough
 /// on the hills; the sea deepening away from the shore; a lake's bed under
 /// its water; each river a line from its far end to the sea.
@@ -265,13 +317,21 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             // the floodplain, drawn a little lower; not eased into the land round it, as hills
             // are, so that its scarp stays steep)
             'p' => 120.0 + 50.0 * rough(k),
+            // (a marsh's floor that the winter's water comes up over: Doñana's marisma, level
+            // and a few decimetres over the sea, its vetas, the old levees and bars, the highest
+            // of it, standing out of the water at its highest, and its lucios the lowest; the
+            // real marsh stands a metre or two over the Atlantic, which does not matter for its
+            // ground, its water being the winter's rain and not the sea's: living.rs
+            // `Place::rises`)
+            'l' => 0.05 + 0.85 * rough(k),
+            'n' => 0.02 + 0.06 * rough(k),
             // (set again once the rivers are laid: a little over the tide, or the river nearest)
             'f' => 0.3,
             'c' => 28.0 + 10.0 * rough(k),
             'h' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
-            // (a high plain and a kopje: set below, from the land round them)
-            'e' | 'k' => LEVEL,
+            // (a high plain, a kopje, sands and dunes: set below, from the land round them)
+            'e' | 'k' | 's' | 'u' => LEVEL,
             'T' | 'D' | 'g' => LEVEL,
             'r' => LEVEL,
             _ => 0.0,
@@ -324,6 +384,40 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             for a in -2..=2isize {
                 let c = m.get(i + a, j + b);
                 if c != 'k' && !wet(c) {
+                    sum += height[((j + b) * fw as isize + i + a) as usize];
+                    count += 1.0;
+                }
+            }
+        }
+        height[k] = if count > 0.0 { sum / count } else { LEVEL } + over + (most - over) * rough(k);
+    }
+    // sands: rising from their foot, the low ground and the water (all but the sands, the dunes
+    // and the sea), `SANDS` metres to each node they lie from there, rough but at their foot, and
+    // coming down to the sea's shore over their last nodes; then the dunes' ridges, `DUNE` metres
+    // over the land round them (all but the sea, the lakes and the other ridges within two nodes)
+    if m.at.iter().any(|&c| c == 's') {
+        let low = reach(fw, fh, &|k| !matches!(m.at[k], 's' | 'u' | 'o'));
+        let sea = reach(fw, fh, &|k| m.at[k] == 'o');
+        let [foot, rise, rough_m, fall] = SANDS;
+        let [ridge, apart] = OLD_DUNES;
+        for k in (0..n).filter(|&k| m.at[k] == 's') {
+            // the old dunes' ridges, north-west to south-east, more marked in some stretches
+            let (x, y) = xy(k);
+            let across = (x - y) * std::f32::consts::FRAC_1_SQRT_2 / apart + 0.25 * world::vnoise(x * 0.15, y * 0.15, 709);
+            let marked = 0.5 + 0.5 * world::vnoise(x * 0.12, y * 0.12, 711);
+            let dunes = 0.5 * ridge * marked * (std::f32::consts::TAU * across).cos();
+            let up = foot + rise * low[k] + rough_m * rough(k) * (low[k] / 4.0).min(1.0) + dunes * (low[k] / 3.0).min(1.0);
+            height[k] = up.min(LEVEL + fall * (sea[k] - 1.0));
+        }
+    }
+    let [over, most] = DUNE;
+    for k in (0..n).filter(|&k| m.at[k] == 'u') {
+        let (i, j) = ((k % fw) as isize, (k / fw) as isize);
+        let (mut sum, mut count) = (0.0, 0.0);
+        for b in -2..=2isize {
+            for a in -2..=2isize {
+                let c = m.get(i + a, j + b);
+                if c != 'u' && !wet(c) {
                     sum += height[((j + b) * fw as isize + i + a) as usize];
                     count += 1.0;
                 }
@@ -432,6 +526,11 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         path
     };
     let node_pt = |k: usize| Vec2::new(xy(k).0 / 4.0, xy(k).1 / 4.0);
+    // the land along each node's banks: the lowest of the land round it, but the rivers, the sea,
+    // the lakes and the marsh (`f`, set from the river below); none where there is none
+    let bank: Vec<f32> = (0..n)
+        .map(|k| step(k, &EIGHT).into_iter().filter(|&q| !matches!(m.at[q], 'r' | 'f' | 'o' | '~')).map(|q| height[q]).fold(f32::MAX, f32::min))
+        .collect();
     let mut flow = vec![0.0f32; n];
     let mut lines: Vec<Line> = Vec::new();
     let mut seen = vec![false; n];
@@ -468,7 +567,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         };
         let stem = way_back(&back, source.unwrap_or(*order.last().unwrap()));
         let main = lines.len();
-        lay_river(&stem, water, end, false, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &node_pt, &step);
+        lay_river(&stem, water, end, false, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &bank, &node_pt, &step);
         // the streams that join it, each from its own far end
         let on_stem: std::collections::HashSet<usize> = stem.iter().copied().collect();
         let mut left: std::collections::HashSet<usize> = patch.iter().copied().filter(|k| !on_stem.contains(k)).collect();
@@ -476,7 +575,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             let (back, order) = ways(start, &|q| left.contains(&q));
             let joins = step(start, &EIGHT).into_iter().find(|q| on_stem.contains(q)).unwrap();
             let way = way_back(&back, *order.last().unwrap());
-            lay_river(&way, joins, End::River(main), true, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &node_pt, &step);
+            lay_river(&way, joins, End::River(main), true, &mut lines, &mut lakes, &mut height, &mut flow, &lake, &bank, &node_pt, &step);
             for k in order {
                 left.remove(&k);
             }
@@ -507,7 +606,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         .iter()
         .map(|&c| match c {
             'f' => crate::newland::WET_MARSH,
-            'v' | 'a' => crate::newland::WET_PLAIN,
+            'v' | 'a' | 'l' | 'n' => crate::newland::WET_PLAIN,
             _ => 0,
         })
         .collect();
@@ -570,6 +669,7 @@ fn lay_river(
     height: &mut [f32],
     flow: &mut [f32],
     lake: &[u8],
+    bank: &[f32],
     node_pt: &dyn Fn(usize) -> Vec2,
     step: &dyn Fn(usize, &[(isize, isize)]) -> Vec<usize>,
 ) {
@@ -599,12 +699,23 @@ fn lay_river(
     }
     let count = pts.len();
     let t = |i: usize| i as f32 / (count - 1).max(1) as f32;
-    let level: Vec<f32> = (0..count).map(|i| top + (end_level - top) * t(i)).collect();
+    let mut level: Vec<f32> = (0..count).map(|i| top + (end_level - top) * t(i)).collect();
+    // its water never standing over the land along its banks (`BANK`), nor rising on its way
+    // down, nor falling below where it ends: a caño across Doñana's marsh, whose floor stands
+    // a few decimetres over the sea, runs at the sea's level and not on a bank of its own
+    for (i, &k) in path.iter().enumerate() {
+        let at = i + lead;
+        let mut l = level[at].min(bank[k] - BANK);
+        if at > 0 {
+            l = l.min(level[at - 1]);
+        }
+        level[at] = l.max(end_level);
+    }
     let (w0, w1, f0, f1) = if stream { (4.0, 10.0, 0.5, 4.0) } else { (6.0, 28.0, 1.0, 15.0) };
     for (i, &k) in path.iter().enumerate() {
         let l = level[i + lead];
         flow[k] = f0 + (f1 - f0) * t(i + lead);
-        height[k] = height[k].min(l + 1.0).max(l + 0.3);
+        height[k] = height[k].min(l + 1.0).max(l + 0.3).min(bank[k].max(l + 0.3));
     }
     lines.push(Line {
         width: (0..count).map(|i| w0 + (w1 - w0) * t(i)).collect(),
@@ -614,6 +725,10 @@ fn lay_river(
         end,
     });
 }
+
+/// How far under the land along its banks a river's water stands at the most, metres
+/// (`lay_river`).
+const BANK: f32 = 0.3;
 
 /// The towns' names, in the order their ground comes on the map, top row first.
 pub const TOWN_NAMES: &[&str] = &["Showhaven", "Fairfield", "Sampleby", "Gallery Bay"];
@@ -758,6 +873,44 @@ pub fn replay(m: &Map, fair: &fair::Fair) -> Replay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every river on the built-in map runs on to the sea or a lake: a river that reaches
+    /// neither is not laid (`land`) and stands as a bank of land at the map's level, as the caños
+    /// across Doñana's marsh did while the Lucio del Rey's mark stood on one of them and cut it.
+    #[test]
+    fn every_river_on_the_map_reaches_the_sea_or_a_lake() {
+        let m = parse(STANDARD_MAP).unwrap();
+        let land = land(&m, &fair::Fair::default());
+        let (fw, fh) = (m.fw as isize, m.fh as isize);
+        let at = |x: isize, y: isize| if x < 0 || y < 0 || x >= fw || y >= fh { None } else { Some((y * fw + x) as usize) };
+        let mut seen = vec![false; m.at.len()];
+        let mut cut = Vec::new();
+        for start in (0..m.at.len()).filter(|&k| m.at[k] == 'r') {
+            if seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            let (mut patch, mut i) = (vec![start], 0);
+            while i < patch.len() {
+                let (x, y) = ((patch[i] % m.fw) as isize, (patch[i] / m.fw) as isize);
+                i += 1;
+                for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                    if let Some(q) = at(x + a, y + b).filter(|&q| m.at[q] == 'r' && !seen[q]) {
+                        seen[q] = true;
+                        patch.push(q);
+                    }
+                }
+            }
+            let ends = patch.iter().any(|&k| {
+                let (x, y) = ((k % m.fw) as isize, (k / m.fw) as isize);
+                [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(a, b)| at(x + a, y + b).is_some_and(|q| m.at[q] == 'o' || land.lake[q] != 0))
+            });
+            if !ends {
+                cut.push((start % m.fw, start / m.fw, patch.len()));
+            }
+        }
+        assert!(cut.is_empty(), "rivers (node x, y and how many nodes) that reach neither the sea nor a lake: {cut:?}");
+    }
 
     #[test]
     fn the_built_in_map_reads_and_makes_an_island() {

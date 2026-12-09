@@ -119,6 +119,14 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Hyena => (10.0, 0.8),
         // striding over the open grass, pecking as it goes
         Form::Ostrich => (8.0, 0.8),
+        // Doñana's: a herd of hinds grazing along the vera's edge, out of the cover and back
+        Form::RedDeer => (7.0, 0.55),
+        // a herd grazing the vera's lawns and the scrub's clearings
+        Form::FallowDeer => (6.0, 0.6),
+        // a lynx stalking along the scrub's edge, slowly, and still for long whiles
+        Form::Lynx => (8.0, 0.45),
+        // nosing along the sands for rabbits' nests, slowly
+        Form::Badger => (5.0, 0.35),
     }
 }
 
