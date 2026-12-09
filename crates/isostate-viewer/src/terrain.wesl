@@ -1471,10 +1471,16 @@ fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> 
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
 // longer (a dry cold place lies bare, as Kashgar does; a cold one keeps all its
-// winter's snow, as Yakutsk does). In spring a deep winter's snow takes a while
-// to melt: it lies until the month is a few degrees above freezing (four, for
-// some 250 mm of water in it, as a Swedish coast's winter has), and the month
-// the thaw is in still counts the winter's snow before it.
+// winter's snow, as Yakutsk does). A month about freezing, from 2 °C over it to
+// 2 under, keeps the more of what falls in it and of what lay before it the
+// colder it is, so that the snow deepens up a hill as its months there go
+// under freezing, and not all at once at the height where one of them does
+// (Hustai's October, a degree over freezing in its valleys and two under on its
+// ridge, drew the snow on its flanks with a hard edge). In spring a deep
+// winter's snow takes a while to melt: it lies until the month is a few degrees
+// above freezing (four, for some 250 mm of water in it, as a Swedish coast's
+// winter has), and the month the thaw is in still counts the winter's snow
+// before it.
 fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let p = sp.p;
     let head = field_layer(cell, 0);
@@ -1511,15 +1517,20 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let grow = mix(water[a], water[b], ft) * smoothstep(-2.0, 8.0, t);
     let thawing = temp[b] > temp[a];
     var fallen = mix(rain[a], rain[b], ft);
+    // (each month back, as far as it was under freezing, adds what fell in it
+    // and keeps what fell before it)
+    var keep = 1.0;
     for (var q = 0; q < 12; q++) {
         let m = (a - q + 12) % 12;
-        if (temp[m] - cold >= 0.0) {
-            if (q == 0 && thawing) {
-                continue;
-            }
+        let lies = smoothstep(2.0, -2.0, temp[m] - cold);
+        fallen += rain[m] * lies * keep;
+        if (q == 0 && thawing) {
+            continue;
+        }
+        keep *= lies;
+        if (keep < 0.01) {
             break;
         }
-        fallen += rain[m];
     }
     let melt = select(0.0, clamp(0.25 * sqrt(fallen), 0.0, 4.0), thawing);
     let snow = smoothstep(1.0 + melt, -3.0 + melt, t) * smoothstep(4.0, 24.0, fallen);
