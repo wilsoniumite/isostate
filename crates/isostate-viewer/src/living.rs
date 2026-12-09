@@ -1127,6 +1127,10 @@ pub struct Catalogue {
     pub animals: Vec<Animal>,
     pub rocks: Vec<Rock>,
     pub flowers: Vec<Flower>,
+    /// Real towns' months in the regions no place of the catalogue stands in, drawn nowhere: what
+    /// the catalogue would grow and keep there is read off them (`--places`), so that a region with
+    /// none of its own plants is seen before the globe grows it.
+    pub stations: Vec<Place>,
 }
 
 #[derive(Deserialize)]
@@ -1142,6 +1146,19 @@ struct File {
     rock: Vec<Rock>,
     #[serde(default)]
     flower: Vec<FlowerRow>,
+    #[serde(default)]
+    station: Vec<StationRow>,
+}
+
+/// A station: a town's months and its region, and nothing else.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationRow {
+    name: String,
+    region: String,
+    latitude: f32,
+    temperature: [f32; 12],
+    rain: [f32; 12],
 }
 
 #[derive(Deserialize)]
@@ -1453,7 +1470,15 @@ impl Catalogue {
                 grazes: a.grazes,
             });
         }
-        Ok(Catalogue { plants, places, animals, rocks, flowers })
+        // a station is a place of its months alone, its biome theirs by the globe's rule, on the
+        // catalogue's stone
+        let mut stations = Vec::new();
+        for st in file.station {
+            let region = Region::named(&st.region).ok_or_else(|| format!("the station \"{}\" is in \"{}\", which is none of {}", st.name, st.region, Region::ALL.map(|g| g.name()).join(", ")))?;
+            let biome = biome_of(&st.temperature, &st.rain, st.latitude >= 0.0);
+            stations.push(Place { name: st.name, biome, latitude: st.latitude, temperature: st.temperature, rain: st.rain, height: 0.0, base: 0.0, rock: STONE.to_string(), realm: Some(region.realm()), region: Some(region), tides: false, floods: false, rises: None, hardpan: None });
+        }
+        Ok(Catalogue { plants, places, animals, rocks, flowers, stations })
     }
 
     /// The catalogue the game has built in.
@@ -1957,9 +1982,8 @@ pub fn thornthwaite(t: &[f32; 12], latitude: f32) -> [f32; 12] {
 
 /// The biome of a climate by the globe's rule: Köppen's class (`climate::classify`, after Beck
 /// and others, 2018) and the biome for drawing it is one of (`Biome::of`). The summer half is
-/// April to September in the north. (Nothing calls it yet: the showcase's districts are given their
-/// biome, and the test holds each to this rule; a spot of the globe will be given its biome by it.)
-#[allow(dead_code)]
+/// April to September in the north. (The showcase's districts are given their biome, and the test
+/// holds each to this rule; a station is given its biome by it, as a spot of the globe will be.)
 pub fn biome_of(t: &[f32; 12], p: &[f32; 12], north: bool) -> Biome {
     let tmin = t.iter().cloned().fold(f32::MAX, f32::min);
     let tmax = t.iter().cloned().fold(f32::MIN, f32::max);
@@ -3018,13 +3042,13 @@ mod tests {
             assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
         }
         assert!(cat.flower_of(cat.place("Rome").unwrap()).is_none(), "none at Rome: its three dry months");
-        // the animals: its eight, and the otter, whose months it has, too few on its land to be
+        // the animals: its nine, and the otter, whose months it has, too few on its land to be
         // kept (below); none of the roe deer, the macaque or the golden wolf, nor, now that it
         // names its region, the tiger, whose months it has, nor the Cape hare, which is the
-        // Sahara's and the savanna's
+        // Sahara's and the savanna's: its hare is the Iberian hare's row, drawn as the Cape hare
         let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
-        let eight = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
-        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"]);
+        let nine = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"];
+        assert_eq!(at(place), ["fox", "otter", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"]);
         for name in ["roe deer", "rhesus macaque", "golden wolf", "tiger", "cape hare"] {
             assert!(cat.animals.iter().filter(|a| a.name == name).all(|a| a.suits_place(place) == 0.0), "{name}");
         }
@@ -3032,7 +3056,7 @@ mod tests {
         // on the showcase's land, as much of each kind of ground as it has, every one kept
         let land = [0.0, 115.0, 510.0, 140.0, 485.0, 15.0];
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
-        assert_eq!(kept, eight);
+        assert_eq!(kept, nine);
         // the deer and the boar out on the dried marsh at the low water and on the sands at the
         // high; the lynx on the cotos and the vera the year round
         let (low, high) = (cat.homes(place, false), cat.homes(place, true));
@@ -3077,10 +3101,14 @@ mod tests {
                 assert_eq!(share(s, &p.name), 0.0, "{}: {s:?}", p.name);
             }
         }
-        // the larch names none: Siberia's, and as well the tamarack of a nearctic place of the
-        // same months
+        // the larch is Siberia's, and no longer stands for the tamarack of a nearctic place of the
+        // same months: the tamarack is a row of its own, a stand-in of the North American boreal
+        // forest's (drawn as the larch), on Fairbanks's wet ground
         let yakutsk = cat.place("Yakutsk").unwrap().climate();
-        assert!(plant("larch").realms.is_empty() && plant("larch").suits(&Climate { realm: Some(Realm::Nearctic), ..yakutsk }) > 0.5);
+        assert!(plant("larch").realms == [Realm::Palearctic] && plant("larch").suits(&yakutsk) > 0.5);
+        assert_eq!(plant("larch").suits(&Climate { realm: Some(Realm::Nearctic), region: None, ..yakutsk }), 0.0);
+        let fairbanks = cat.stations.iter().find(|s| s.name == "Fairbanks").expect("Fairbanks's station").climate();
+        assert!(plant("tamarack").suits(&fairbanks) > 0.5 && plant("larch").suits(&fairbanks) == 0.0);
         // a wrong realm is said
         let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
         assert!(Catalogue::read(&format!("{row}realms = [\"atlantis\"]\n")).unwrap_err().contains("atlantis"));
@@ -3111,9 +3139,11 @@ mod tests {
         assert!(wolf.suits(&Climate { realm: None, ..rome.climate() }) == 0.0 && wolf.suits_place(cairo) > 0.0);
         // the Egyptian mongoose is the Mediterranean's too, Iberia's, the Maghreb's and the
         // Levant's: a region is too coarse to tell Italy from Iberia, so Rome's months take it
-        // with Doñana's. The land of biomes draws no animals, so it is not seen there
+        // with Doñana's. The land of biomes draws no animals, so it is not seen there. (And
+        // Africa's south of the Sahara, all but the Congo's forest, since the stand-ins' round
+        // kept the realm's rows to its regions)
         let mongoose = animal("egyptian mongoose");
-        assert_eq!(mongoose.regions, [Region::SaharaArabia, Region::Mediterranean]);
+        assert!(mongoose.realms.is_empty() && mongoose.regions.starts_with(&[Region::SaharaArabia, Region::Mediterranean]) && !mongoose.regions.contains(&Region::Congo));
         assert!(mongoose.suits_place(cat.place("Doñana").unwrap()) > 0.0 && mongoose.suits_place(cairo) > 0.0);
         // the Mediterranean's trees in the Mediterranean, the Sahara's not
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
@@ -3145,6 +3175,105 @@ mod tests {
         assert_eq!((p.places[0].realm, p.places[0].region), (Some(Realm::Palearctic), Some(Region::CentralAsia)));
         assert!(Catalogue::read(&format!("{place}realm = \"nearctic\"\nregion = \"central asia\"\n")).unwrap_err().contains("not \"nearctic\""));
         assert!(Catalogue::read(&format!("{place}region = \"narnia\"\n")).unwrap_err().contains("narnia"));
+    }
+
+    /// The stations (Lexi, 9 December 2026: "then add the interim animals and plants that could be
+    /// useful (like lacking American fir?)"): a real town's months and its region, drawn nowhere,
+    /// that say what the catalogue grows and keeps in a region no place of it stands in. Each
+    /// names a region of its realm and is of its months' biome. The most of its ground is a
+    /// stand-in of its own region where the region has one (none yet of the pampa's or of
+    /// Madagascar's highland); the Douglas fir of the Pacific's wet and not of Denver's plains,
+    /// the fynbos of the Cape and not of the highveld. Its animals are its own region's: the
+    /// moose not in Arizona's dry pines nor the koala at Perth, and the stand-ins at none of the
+    /// showcase's islands but Doñana, whose hare is the Iberian hare's row.
+    #[test]
+    fn a_station_grows_its_own_region_s_stand_ins() {
+        let cat = Catalogue::standard();
+        assert!(cat.stations.len() >= 30, "{} stations", cat.stations.len());
+        let station = |name: &str| cat.stations.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no station {name}"));
+        for s in &cat.stations {
+            let g = s.region.unwrap_or_else(|| panic!("{} names no region", s.name));
+            assert_eq!(s.realm, Some(g.realm()), "{}", s.name);
+            assert_eq!(s.biome, biome_of(&s.temperature, &s.rain, s.latitude >= 0.0), "{}", s.name);
+            assert!(cat.place(&s.name).is_none(), "{} is a place of the catalogue's too", s.name);
+        }
+        // the plant that has the most of a kind of its ground, if any has any
+        let most_on = |name: &str, site: Site| -> Option<&str> {
+            let shares = cat.shares_on(&station(name).climate(), site);
+            let i = (0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b]))?;
+            (shares[i] > 0.0).then(|| cat.plants[i].name.as_str())
+        };
+        for (name, site, most) in [
+            ("Fairbanks", Site::Fresh, "white and black spruce"),
+            ("Goose Bay", Site::Fresh, "white and black spruce"),
+            ("Seattle", Site::Fresh, "douglas fir"),
+            ("Sacramento", Site::Dry, "chamise and manzanita"),
+            ("Flagstaff", Site::Dry, "ponderosa and jeffrey pine"),
+            ("Santa Fe", Site::Dry, "pinyon and juniper"),
+            ("Phoenix", Site::Fresh, "mesquite and palo verde"),
+            ("Tokyo", Site::Fresh, "evergreen oaks and camphor"),
+            ("Beijing", Site::Dry, "mongolian and konara oak"),
+            ("Guatemala City", Site::Dry, "ocote pine and highland oak"),
+            ("Santiago", Site::Fresh, "quillay and peumo"),
+            ("Valdivia", Site::Fresh, "coihue and southern beech"),
+            ("Punta Arenas", Site::Fresh, "lenga and ñire"),
+            ("Cape Town", Site::Fresh, "proteas and ericas"),
+            ("Kimberley", Site::Dry, "sweet thorn"),
+            ("Perth", Site::Fresh, "jarrah and marri"),
+            ("Hokitika", Site::Fresh, "coihue and southern beech"),
+        ] {
+            assert_eq!(most_on(name, site), Some(most), "{name}, {}", site.name());
+            let p = cat.plants.iter().find(|p| p.name == most).unwrap();
+            assert!(p.regions.contains(&station(name).region.unwrap()), "{most} names {name}'s region");
+        }
+        for name in ["Buenos Aires", "Antananarivo"] {
+            assert_eq!(most_on(name, Site::Fresh), None, "{name}");
+        }
+        let share = |name: &str, plant: &str| -> f32 {
+            let i = cat.plants.iter().position(|p| p.name == plant).unwrap();
+            Site::ALL.into_iter().map(|s| cat.shares_on(&station(name).climate(), s)[i]).fold(0.0, f32::max)
+        };
+        assert_eq!(share("Denver", "douglas fir"), 0.0, "the plains grow grass");
+        assert!(Site::ALL.into_iter().all(|s| most_on("Johannesburg", s) != Some("proteas and ericas")), "the highveld is not the Cape");
+        assert_eq!(share("Fairbanks", "larch"), 0.0, "the tamarack is the nearctic's larch");
+        // the animals: each its own region's
+        let at = |name: &str| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(station(name)) > 0.5).map(|a| a.name.as_str()).collect() };
+        for (name, has, not) in [
+            ("Fairbanks", &["moose", "coyote"][..], &[][..]),
+            ("Flagstaff", &["coyote"], &["moose"]),
+            ("Santa Fe", &["coyote", "pronghorn"], &["moose"]),
+            ("Denver", &["pronghorn"], &["moose"]),
+            ("Phoenix", &["coyote"], &[]),
+            ("Tokyo", &["sika"], &[]),
+            ("Kimberley", &["springbok"], &[]),
+            ("Antananarivo", &["bushpig"], &[]),
+            ("Hokitika", &["red deer", "rabbit"], &[]),
+            ("Punta Arenas", &["red deer"], &[]),
+            ("Perth", &["eastern grey kangaroo"], &["koala", "swamp wallaby"]),
+        ] {
+            let here = at(name);
+            for a in has {
+                assert!(here.contains(a), "{a} at {name}: {here:?}");
+            }
+            for a in not {
+                assert!(!here.contains(a), "no {a} at {name}: {here:?}");
+            }
+        }
+        // the stand-ins at none of the showcase's islands, but the Iberian hare at Doñana
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana"];
+        let stand_in = |a: &Animal| ["coyote", "pronghorn", "springbok", "sika", "bushpig", "iberian hare"].contains(&a.name.as_str()) || a.name == "red deer" && a.regions.contains(&Region::NewZealand);
+        assert_eq!(cat.animals.iter().filter(|a| stand_in(a)).count(), 7);
+        for place in islands.map(|n| cat.place(n).unwrap()) {
+            for a in cat.animals.iter().filter(|a| stand_in(a)) {
+                let ours = a.name == "iberian hare" && place.name == "Doñana";
+                assert_eq!(a.suits_place(place) > 0.0, ours, "{} at {}", a.name, place.name);
+            }
+        }
+        // a station of a region the catalogue does not know is said
+        let row = "[[station]]\nname = \"S\"\nlatitude = 40\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n";
+        assert!(Catalogue::read(&format!("{row}region = \"narnia\"\n")).unwrap_err().contains("narnia"));
+        let c = Catalogue::read(&format!("{row}region = \"siberia\"\n")).unwrap();
+        assert_eq!((c.stations[0].realm, c.stations[0].region, c.places.len()), (Some(Realm::Palearctic), Some(Region::Siberia), 0));
     }
 
     /// A mild winter's trees shed all the same, and a frostless place's go by its dry season.

@@ -1946,11 +1946,13 @@ mod tests {
     /// old dunes' crests dry; its own plants alone, the stone pine the most of them and of the fresh
     /// ground, the halimium the dry crests', the heath and gorse the hollows'; as thickly grown as
     /// its plants would have it; none drawn in flower (the halimium's yellow is the ground's,
-    /// `Place::bloom`). Its eight animals on the land at the low water and at the high, none on the
+    /// `Place::bloom`). Its nine animals on the land at the low water and at the high, none on the
     /// marsh's floor under the high water; the deer and the boar out on the marsh's grazing at the
     /// low water and back on the sands at the high, the lynx in the scrub at both; as many as their
     /// densities and the land say at the low water, give or take what coming in groups makes of it.
-    /// Its label says how many at the low water and at the high.
+    /// Its label says how many at the low water and at the high. (Its hare is the Iberian hare's
+    /// row since the stand-ins' round, drawn as the Cape hare, which the regions keep to Africa
+    /// and Arabia.)
     #[test]
     fn donana_grows_its_pines_and_scrub_on_the_sands_and_keeps_its_deer_by_the_marsh_s_water() {
         let look = crate::look::Look::standard();
@@ -2013,9 +2015,9 @@ mod tests {
         let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
         let km2 = land_km2(&sites);
         eprintln!("Doñana: at low water {}, at high water {}, on {:.0} km² ({km2:?})", herd(&low), herd(&high), km2.iter().sum::<f32>());
-        let eight = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger"];
+        let nine = ["fox", "rabbit", "egyptian mongoose", "red deer", "fallow deer", "wild boar", "iberian lynx", "badger", "iberian hare"];
         for (i, a) in cat.animals.iter().enumerate() {
-            let ours = eight.iter().any(|n| k(n) == i);
+            let ours = nine.iter().any(|n| k(n) == i);
             assert_eq!((low.counts[i] > 0, high.counts[i] > 0), (ours, ours), "{}: at low water {}, at high water {}", a.name, herd(&low), herd(&high));
         }
         // each on the land, clear of the plants, and at the high water off the land under it
@@ -2030,7 +2032,7 @@ mod tests {
         // as many as their densities and the land say at the low water, give or take what coming
         // in groups makes of it (as `the_otters_and_the_capybaras_keep_by_the_water` has it)
         let homes = cat.homes(place, false);
-        for name in eight {
+        for name in nine {
             let (i, a) = (k(name), &cat.animals[k(name)]);
             let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[i][s.index()] * a.suits_place(place) / a.drawn).sum();
             let got = low.counts[i] as f32;
@@ -2071,8 +2073,8 @@ mod tests {
         let lives = what_lives(cat, &low.counts, &high.counts, &vec![0; cat.animals.len()], place.seasons());
         eprintln!("{lives:?}");
         assert_eq!(lives[0], "animals, one drawn for 10:");
-        assert_eq!(lives.len(), 9, "{lives:?}");
-        for name in eight {
+        assert_eq!(lives.len(), 10, "{lives:?}");
+        for name in nine {
             let i = k(name);
             assert!(lives.contains(&format!("{name} {} at low water, {} at high water", low.counts[i], high.counts[i])), "{name}: {lives:?}");
         }

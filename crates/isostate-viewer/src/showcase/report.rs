@@ -1,5 +1,6 @@
 //! `--places`: what the showcase grows and keeps at each of its real places and in each district
-//! of the land of biomes, and the months they go by, written out with no window. A round that
+//! of the land of biomes, and the months they go by, written out with no window; and what the
+//! catalogue would grow and take at each of its stations, which are drawn nowhere. A round that
 //! changes the catalogue or its rules writes it before and after, and the two side by side show
 //! what the change did at every place at once, before a picture is taken; a new place's ground,
 //! plants and animals are read off it while they are tuned.
@@ -9,12 +10,13 @@ use std::fmt::Write;
 use isostate_gen::Palette;
 
 use super::fair::Fair;
-use crate::living::{middle_of, Catalogue, Cover, Leafing, Place, Site};
+use crate::living::{middle_of, Catalogue, Climate, Cover, Leafing, Place, Site};
 
 /// The months, January first, at the head of the report's columns.
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/// The report: a part for each real place, in the map's order, and one for the land of biomes.
+/// The report: a part for each real place, in the map's order, one for the land of biomes, and
+/// one for the catalogue's stations, where it has any.
 pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> String {
     let mut out = String::new();
     for w in &fair.wilds {
@@ -44,6 +46,10 @@ pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Gro
             let slots = ((d.hi.x - d.lo.x).round() as usize * super::biomes::SLOTS).pow(2);
             let _ = writeln!(out, "{}: {}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join(", "));
         }
+    }
+    if !cat.stations.is_empty() {
+        out.push('\n');
+        stations(&mut out, cat);
     }
     out
 }
@@ -107,21 +113,47 @@ fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
         let covers = covers.iter().map(|(cv, v)| format!("{} {:.0}%", cv.name(), v * 100.0)).collect::<Vec<_>>().join(", ");
         let flower = if has_flower { format!(", the flower {:.2}", k.flowers) } else { String::new() };
         let _ = writeln!(out, "  {} ({:.0}%): {covers}; greening with the broadleaves {:.2}{flower}", s.name(), (n * 100) as f32 / all.max(1) as f32, k.woods);
-        let mut left = 1.0;
-        let mut shares: Vec<(usize, f32)> = cat
-            .living_kept_on(&c, s)
-            .into_iter()
-            .map(|ch| {
-                let share = left * ch;
-                left -= share;
-                share
-            })
-            .enumerate()
-            .filter(|&(_, v)| v >= 0.005)
-            .collect();
-        shares.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let plants = if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") };
-        let _ = writeln!(out, "    {plants}");
+        let _ = writeln!(out, "    {}", shares(cat, &c, s));
+    }
+}
+
+/// Of every hundred slots of a kind of ground of a climate, how many grow each plant, the most
+/// first (`Catalogue::living_kept_on`, each plant taking its chance of the slots the ones before it
+/// in the catalogue left); "none" where none grows.
+fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
+    let mut left = 1.0;
+    let mut shares: Vec<(usize, f32)> = cat
+        .living_kept_on(c, s)
+        .into_iter()
+        .map(|ch| {
+            let share = left * ch;
+            left -= share;
+            share
+        })
+        .enumerate()
+        .filter(|&(_, v)| v >= 0.005)
+        .collect();
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") }
+}
+
+/// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of
+/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant; and
+/// the animals its months and its region would take (`Animal::suits_place`, more than half), before the
+/// land and how much of each kind of ground it has say which are kept.
+fn stations(out: &mut String, cat: &Catalogue) {
+    let _ = writeln!(out, "== Elsewhere: the catalogue's stations, drawn nowhere");
+    for p in &cat.stations {
+        let c = p.climate();
+        let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
+        let region = p.region.map_or("no region", |g| g.name());
+        let _ = writeln!(out, "{}: {} at {latitude}, of {region}", p.name, p.biome.name());
+        let _ = writeln!(out, "  its year: {:.1} to {:.1} °C; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.rain, c.wetness, c.growing, if c.dry_months == 1.0 { "1 month".to_string() } else { format!("{} months", c.dry_months) });
+        for s in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet] {
+            let _ = writeln!(out, "  {}: {}", s.name(), shares(cat, &c, s));
+        }
+        let animals: Vec<&str> = cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect();
+        let _ = writeln!(out, "  animals: {}", if animals.is_empty() { "none".to_string() } else { animals.join(", ") });
     }
 }
 
@@ -173,8 +205,9 @@ mod tests {
         assert_eq!(leaves_at(&y, middle_of(0)), "bare");
     }
 
-    /// The report has a part for each of the map's real places and one for the land of biomes,
-    /// with a line for each of its districts; and a place's months are in twelve columns.
+    /// The report has a part for each of the map's real places, one for the land of biomes, with a
+    /// line for each of its districts, and one for the catalogue's stations; and a place's months
+    /// are in twelve columns.
     #[test]
     fn every_place_has_its_part() {
         let look = crate::look::Look::standard();
@@ -187,6 +220,7 @@ mod tests {
         let parts: Vec<&str> = report.lines().filter(|l| l.starts_with("== ")).collect();
         let mut names: Vec<String> = fair.wilds.iter().map(|w| format!("== {}", w.name)).collect();
         names.push("== The land of biomes".to_string());
+        names.push("== Elsewhere: the catalogue's stations, drawn nowhere".to_string());
         assert_eq!(parts, names);
         for d in &fair.biomes.districts {
             assert!(report.lines().any(|l| l.starts_with(&format!("{}: ", d.name(cat)))), "{}", d.name(cat));

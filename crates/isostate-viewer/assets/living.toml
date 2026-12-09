@@ -67,7 +67,8 @@
 # Brazil's foxes are other animals; and Pittsburgh's months would grow the
 # English oak and hazel as well as Coalbrookdale's do, but its woods are of
 # its own trees. A plant or an animal that names none lives wherever its
-# climate suits it (the larch is Siberia's, and North America's tamarack). A
+# climate suits it (the larch is Siberia's; North America's tamarack is a
+# stand-in of its own, near the end of the file). A
 # place that named none would take every part of the world's, so each does.
 # Brazil's trees (the Atlantic forest, the ipê, the embaúba, the candeia, the
 # cerrado's trees and the canela-de-ema) name theirs, and the Mediterranean's
@@ -102,6 +103,22 @@
 # north). A region it names may not be of a realm it names whole. The globe's
 # land is sectioned into the same regions (isostate-globe's realm.rs), so a
 # spot of the globe says its region as a place here does.
+#
+# The stand-ins' round narrowed what had been left wide to the regions where
+# it lives, so that a region no place stands in grows none of another's: the
+# larch to the palearctic and the dwarf willow and birch to the two northern
+# realms; the tree fern to the tropics' regions and realms and to China and
+# Japan; the embaúba to the Neotropic's tropics; the palearctic's pine and
+# birch to Europe, the Mediterranean, Siberia and Central Asia; the
+# savanna's trees and animals of the afrotropic to its mainland, not
+# Madagascar (and those of the open country not to the Congo's forest); the
+# fox of australasia to Australia, not New Zealand; and the collared peccary
+# of the nearctic to its west. Their months were narrowed as well: the oak and
+# hickory, the white-tailed deer and the raccoon to winters no colder than
+# their ranges', the spruce to two dry months at the most, and the moose, the
+# koala and the swamp wallaby as their own comments say. None of it changed
+# what grows or lives at a place of the showcase. The stations at the end of
+# the file are what show where each region stands.
 #
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
@@ -389,12 +406,14 @@ realms = ["palearctic"]
 coldest = [-32.5, -2]
 growing = [350, 99999]
 wetness = [0.5, 99]
+dry_months = [0, 2]
 
 [[plant]]
 name = "larch"
 form = "larch"
 cover = 0.7
 size = [0.8, 1.15]
+realms = ["palearctic"]
 coldest = [-99, -20]
 growing = [350, 99999]
 wetness = [0.3, 99]
@@ -405,7 +424,7 @@ form = "scots pine"
 cover = 0.25
 sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
 size = [0.8, 1.15]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean", "siberia", "central asia"]
 # the north's and the mountains' Scots pine: where the winter is mild and the
 # summer wet, as in England's lowlands, the broadleaves shade it out
 coldest = [-30, 0]
@@ -472,7 +491,7 @@ form = "birch"
 cover = 0.25
 sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
 size = [0.7, 1.0]
-realms = ["palearctic"]
+realms = ["europe", "mediterranean", "siberia", "central asia"]
 coldest = [-50, 6]
 growing = [250, 99999]
 wetness = [0.4, 99]
@@ -524,7 +543,7 @@ form = "cecropia"
 cover = 0.05
 sites = { rock = 0, dry = 0.01, moist = 0.1, wet = 0.02, shore = 0.25 }
 size = [0.7, 1.0]
-realms = ["neotropic"]
+realms = ["amazonia", "eastern brazil", "central america"]
 coldest = [12, 99]
 wetness = [0.9, 99]
 dry_months = [0, 5]
@@ -644,6 +663,7 @@ form = "tree fern"
 cover = 0.03
 sites = { rock = 0, dry = 0, moist = 0.25, wet = 0.04, shore = 0.15 }
 size = [0.8, 1.2]
+realms = ["amazonia", "eastern brazil", "central america", "afrotropic", "indomalaya", "australasia", "oceania", "china and japan"]
 coldest = [8, 99]
 warmest = [10, 26]
 wetness = [1.1, 99]
@@ -759,6 +779,7 @@ name = "dwarf willow and birch"
 form = "dwarf shrub"
 cover = 0.5
 size = [0.8, 1.3]
+realms = ["palearctic", "nearctic"]
 warmest = [2, 12]
 
 # The low shrubs of the north's open mires: dwarf birch, heather, bog
@@ -815,7 +836,7 @@ cover = 0.39
 sites = { rock = 0.28, dry = 0.52, moist = 0.1, wet = 0.025, shore = 0 }
 size = [0.85, 1.15]
 realms = ["eastern north america"]
-coldest = [-13, 13]
+coldest = [-10, 13]
 growing = [1300, 99999]
 wetness = [0.55, 99]
 dry_months = [0, 2]
@@ -1477,7 +1498,7 @@ form = "sausage tree"
 cover = 0
 sites = { moist = 0.0523, shore = 0.1783 }
 size = [0.85, 1.1]
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [14, 28]
 warmest = [18, 32]
 wetness = [0.35, 99]
@@ -1501,7 +1522,7 @@ form = "acacia"
 cover = 0
 sites = { dry = 0.0492, fresh = 0.0874 }
 size = [0.75, 1.1]
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [11, 27]
 warmest = [16, 25]
 wetness = [0.25, 1.1]
@@ -1520,7 +1541,7 @@ form = "sunt"
 cover = 0
 sites = { fresh = 0.0348, moist = 0.2206, shore = 0.0543 }
 size = [0.8, 1.1]
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [10, 26]
 warmest = [16, 29]
 wetness = [0.3, 1.1]
@@ -1560,7 +1581,7 @@ form = "olive"
 cover = 0
 sites = { dry = 0.0129, fresh = 0.0271, moist = 0.1415, wet = 0.009 }
 size = [0.75, 1.0]
-realms = ["afrotropic", "sahara and arabia"]
+realms = ["sahara and arabia", "west africa", "congo", "east africa", "southern africa"]
 coldest = [14, 28]
 warmest = [18, 36]
 wetness = [0.1, 1.1]
@@ -1619,7 +1640,7 @@ form = "corkwood"
 cover = 0
 sites = { dry = 0.0981 }
 size = [0.7, 1.0]
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [10, 28]
 warmest = [18, 36]
 wetness = [0.1, 1.0]
@@ -2349,7 +2370,9 @@ realms = ["mediterranean"]
 # the edges, the meadows and the coast, where the snow lies least, and its
 # does and fawns of the summer gather into small herds in winter; the fox
 # hunts everywhere, along the shore most of all, and over the frozen mires for
-# voles in winter.
+# voles in winter. The moose asks a year with no more than one dry month, the
+# boreal forest's and the mires', so not the dry pine country of Arizona and
+# New Mexico, whose winters are as cold as southern Sweden's.
 
 [[animal]]
 name = "moose"
@@ -2365,6 +2388,7 @@ young = 0.65
 realms = ["palearctic", "nearctic"]
 coldest = [-35, 1]
 warmest = [10, 20]
+dry_months = [0, 1]
 
 [[animal]]
 name = "roe deer"
@@ -2394,7 +2418,7 @@ group = [1, 1]
 winter_group = [1, 1]
 # (and Australia's, the same animal: let go for the hunt near Geelong and
 # Ballarat in the 1870s, and over all Victoria by the 1890s)
-realms = ["palearctic", "nearctic", "australasia"]
+realms = ["palearctic", "nearctic", "australia"]
 coldest = [-40, 25]
 warmest = [4, 32]
 
@@ -2492,7 +2516,7 @@ group = [1, 3]
 winter_group = [2, 8]
 young = 0.6
 realms = ["nearctic", "central america"]
-coldest = [-25, 27]
+coldest = [-18, 27]
 warmest = [14, 32]
 
 # The raccoon lives from southern Canada to Panama, along the streams and the
@@ -2512,7 +2536,7 @@ winter = { rock = 0.1, dry = 0.25, fresh = 0.4, moist = 0.8, wet = 0.9, shore = 
 group = [1, 1]
 winter_group = [1, 1]
 realms = ["nearctic", "central america"]
-coldest = [-18, 28]
+coldest = [-15, 28]
 warmest = [15, 32]
 
 # Lexi, 7 December 2026: "go for 2 and 7 from list one". The Sundarbans'.
@@ -2682,7 +2706,8 @@ warmest = [12, 30]
 # and the swamps' edges, the most recorded mammal round the town: about ten to
 # the square kilometre, by home ranges of ten to twenty hectares overlapping.
 # Alone; its joey, in the pouch until eight or nine months, is too small for
-# the far view to draw.
+# the far view to draw. Eastern Australia's too, from Cape York to Victoria,
+# so kept as the koala is from the deserts and the west.
 [[animal]]
 name = "swamp wallaby"
 form = "swamp wallaby"
@@ -2695,6 +2720,8 @@ winter_group = [1, 1]
 realms = ["australia"]
 coldest = [2, 24]
 warmest = [14, 29]
+wetness = [0.5, 99]
+dry_months = [0, 5]
 
 # The koala lives in the manna gum, the most of the creek flats and the valleys,
 # and eats the messmate, the peppermint and the swamp gum too, asleep in a fork
@@ -2703,7 +2730,10 @@ warmest = [14, 29]
 # where it is most at home. Alone: a mother's joey on her back through the
 # spring is not drawn. Nearly gone from Victoria by the 1920s, and back since
 # from the islands' koalas; Mount Buninyong and the Canadian Forest are where
-# the town's are seen.
+# the town's are seen. It is eastern Australia's, from Queensland to Victoria
+# and South Australia's south-east: a wet enough year with five dry months at
+# the most keeps it from the deserts and from Perth's long dry summer, whose
+# jarrah has none.
 [[animal]]
 name = "koala"
 form = "koala"
@@ -2716,6 +2746,8 @@ winter_group = [1, 1]
 realms = ["australia"]
 coldest = [3, 21]
 warmest = [15, 31]
+wetness = [0.4, 99]
+dry_months = [0, 5]
 
 # The common wombat burrows in the creeks' banks and the slopes and grazes the
 # grassy flats at night: some two to the square kilometre in the forests of the
@@ -2812,7 +2844,7 @@ winter = { rock = 0.8, dry = 0.7, fresh = 0.7, moist = 1.0, wet = 0.3, shore = 0
 # a pair, and the young that stay with them
 group = [1, 4]
 winter_group = [1, 4]
-realms = ["sahara and arabia", "afrotropic"]
+realms = ["sahara and arabia", "west africa", "east africa"]
 coldest = [8, 28]
 warmest = [27, 35]
 
@@ -2836,7 +2868,7 @@ winter = { fresh = 0.05, moist = 1.0, wet = 0.9, shore = 1.0 }
 group = [1, 4]
 winter_group = [1, 4]
 young = 0.6
-realms = ["sahara and arabia", "mediterranean", "afrotropic"]
+realms = ["sahara and arabia", "mediterranean", "west africa", "east africa", "southern africa"]
 coldest = [6, 28]
 warmest = [24, 35]
 
@@ -2857,7 +2889,7 @@ winter = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0
 # alone
 group = [1, 1]
 winter_group = [1, 1]
-realms = ["sahara and arabia", "afrotropic"]
+realms = ["sahara and arabia", "west africa", "east africa", "southern africa"]
 coldest = [5, 28]
 warmest = [20, 36]
 
@@ -2997,7 +3029,10 @@ wetness = [0.8, 99]
 # here a forest's beyond the town's. Out on the dry floodplain for the fallen
 # fruit at the low water, back on the terra firme at the high. The most
 # widespread of its family, from Arizona to Argentina, Minas Gerais's highland
-# among them (GBIF has 17 records within some 50 km of Ouro Preto).
+# among them (GBIF has 17 records within some 50 km of Ouro Preto). Its regions
+# are the west of North America and the Neotropic, so the months of California
+# and of central Chile take it too, which are winter rain's and have none: the
+# catalogue counts the dry months and not which half of the year they fall in.
 [[animal]]
 name = "collared peccary"
 form = "collared peccary"
@@ -3007,7 +3042,7 @@ winter = { dry = 0.6, fresh = 1.0, moist = 0.9, wet = 0.2, shore = 0.3 }
 # a herd, its males with it
 group = [5, 15]
 winter_group = [5, 15]
-realms = ["nearctic", "neotropic"]
+realms = ["western north america", "neotropic"]
 coldest = [8, 28]
 warmest = [20, 34]
 
@@ -3186,7 +3221,7 @@ group = [1, 25]
 young = 0.5
 young_share = 0.15
 males = 0.2
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [10, 28]
 warmest = [16, 32]
 wetness = [0.3, 99]
@@ -3232,7 +3267,7 @@ dry = { fresh = 0.25, moist = 1.0, wet = 0.1, shore = 1.0 }
 group = [1, 3]
 young = 0.45
 young_share = 0.3
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [10, 30]
 warmest = [17, 34]
 wetness = [0.15, 99]
@@ -3252,7 +3287,7 @@ summer = { dry = 0.1, fresh = 0.55, moist = 1.0, shore = 0.4 }
 # a sow and her young, or one alone
 group = [1, 3]
 young = 0.5
-realms = ["afrotropic"]
+realms = ["west africa", "east africa", "southern africa"]
 coldest = [10, 28]
 warmest = [17, 33]
 wetness = [0.15, 1.5]
@@ -3274,7 +3309,7 @@ group = [1, 3]
 young = 0.4
 young_share = 0.25
 males = 0.1
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [12, 30]
 warmest = [18, 34]
 wetness = [0.15, 99]
@@ -3298,7 +3333,7 @@ group = [1, 3]
 young = 0.5
 young_share = 0.3
 males = 0.15
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [8, 30]
 warmest = [16, 35]
 wetness = [0.1, 1.5]
@@ -3318,7 +3353,7 @@ summer = { rock = 0.4, dry = 1.0, fresh = 0.8, moist = 0.3 }
 dry = { rock = 0.3, dry = 0.4, fresh = 0.7, moist = 0.6 }
 # alone, or a few of the clan
 group = [1, 2]
-realms = ["afrotropic"]
+realms = ["west africa", "congo", "east africa", "southern africa"]
 coldest = [8, 30]
 warmest = [16, 35]
 wetness = [0.05, 1.5]
@@ -3340,7 +3375,7 @@ group = [1, 4]
 young = 0.35
 young_share = 0.4
 males = 0.3
-realms = ["afrotropic"]
+realms = ["west africa", "east africa", "southern africa"]
 coldest = [8, 30]
 warmest = [16, 36]
 wetness = [0.05, 1.2]
@@ -3515,3 +3550,908 @@ coldest = [-10, 14]
 warmest = [14, 30]
 wetness = [0.3, 99]
 dry_months = [2, 8]
+
+# ---------------------------------------------------------------------------
+# The stand-ins (Lexi, 9 December 2026: "then add the interim animals and
+# plants that could be useful (like lacking American fir?)").
+#
+# Once a plant names its region, a region no place of the catalogue stands in
+# grows only what names its whole realm, or no realm, and most of those were
+# narrowed in the same round to where they belong: the North American boreal
+# forest had only the Siberian larch, California and Chile nothing, Japan the
+# birch and Tokyo's laurel forest none of its own. A stand-in is a region's
+# own plant, real and common there, drawn with the model of the catalogue's
+# that looks most like it, until a place of that region is built with its own
+# models and numbers. Its limits are its range's months as near as can be
+# recalled, and its shares no more than enough to make the station's woods
+# read as they should (the stations, at the end of the file, say what each
+# grows); none of them grows at a place of the showcase, whose plants are as
+# they were. They go at the end of the list, so each takes its share of what
+# the catalogue's plants before it leave, the region's tallest first.
+
+# The North American boreal forest and the St Lawrence's woods: white spruce
+# (Picea glauca) on the better ground and black spruce (P. mariana) on the
+# poor and in the bogs, drawn as the spruce; the balsam fir (Abies balsamea)
+# of the wet east and the subalpine fir (A. lasiocarpa) of the Rockies, as
+# narrow a spire, drawn as the spruce too; jack pine (Pinus banksiana) and
+# lodgepole pine (P. contorta) on the sands and the burns; paper birch
+# (Betula papyrifera); trembling aspen (Populus tremuloides) and balsam poplar;
+# the tamarack (Larix laricina) in the bogs; and the speckled and the green
+# alder along the water. The forest runs to Alaska's interior (Fairbanks) and
+# to Hudson Bay's tree line (Churchill), wetter and with fir to the east (Goose
+# Bay), and gives way to the hardwoods south of the St Lawrence (Quebec City).
+# None of them as warm as Pittsburgh, whose coldest month is 2.5 °C under.
+[[plant]]
+name = "white and black spruce"
+form = "spruce"
+cover = 0.5
+sites = { rock = 0.1, dry = 0.3, moist = 0.6, wet = 0.45, shore = 0.3 }
+size = [0.8, 1.2]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-35, -8]
+growing = [300, 99999]
+wetness = [0.4, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "balsam and subalpine fir"
+form = "spruce"
+cover = 0.2
+sites = { rock = 0.05, dry = 0.05, moist = 0.35, wet = 0.1, shore = 0.1 }
+size = [0.75, 1.1]
+realms = ["north american arctic", "eastern north america", "western north america"]
+coldest = [-25, -5]
+growing = [500, 99999]
+wetness = [0.8, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "jack and lodgepole pine"
+form = "scots pine"
+cover = 0.15
+sites = { rock = 0.3, dry = 0.6, moist = 0.03, wet = 0.05, shore = 0.1 }
+size = [0.75, 1.1]
+realms = ["north american arctic", "eastern north america", "western north america"]
+coldest = [-30, -6]
+growing = [500, 99999]
+wetness = [0.3, 99]
+
+[[plant]]
+name = "paper birch"
+form = "birch"
+cover = 0.15
+sites = { rock = 0.03, dry = 0.08, moist = 0.25, wet = 0.15, shore = 0.15 }
+size = [0.7, 1.0]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-35, -6]
+growing = [400, 99999]
+wetness = [0.4, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "trembling aspen and balsam poplar"
+form = "aspen"
+cover = 0.15
+sites = { rock = 0.03, dry = 0.15, moist = 0.2, wet = 0.05, shore = 0.1 }
+size = [0.75, 1.05]
+realms = ["north american arctic", "eastern north america", "western north america"]
+coldest = [-35, -6]
+growing = [500, 99999]
+wetness = [0.35, 99]
+
+[[plant]]
+name = "tamarack"
+form = "larch"
+cover = 0
+sites = { fresh = 0.03, moist = 0.1, wet = 0.45, shore = 0.05 }
+size = [0.7, 1.0]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-32, -7]
+growing = [350, 99999]
+wetness = [0.4, 99]
+
+[[plant]]
+name = "speckled and green alder"
+form = "grey alder"
+cover = 0
+sites = { moist = 0.1, wet = 0.15, shore = 0.4 }
+size = [0.6, 0.9]
+realms = ["north american arctic", "eastern north america"]
+coldest = [-35, -6]
+growing = [350, 99999]
+wetness = [0.4, 99]
+
+# Western North America: the ponderosa and the Jeffrey pine (Pinus ponderosa,
+# P. jeffreyi) of the high plateaus' and the mountains' dry side (Flagstaff),
+# drawn as the Scots pine, its bark as orange and plated; the Douglas fir
+# (Pseudotsuga menziesii), drawn as the spruce, and the western hemlock (Tsuga
+# heterophylla) and the western red cedar (Thuja plicata), drawn as the
+# hemlock, of the wet north-west (Seattle), whose two dry summer months they
+# have; California's coast live oak (Quercus agrifolia), evergreen and
+# spreading, drawn as the cork oak, the blue oak and the valley oak (Q.
+# douglasii, Q. lobata) of its Central Valley's edges (Sacramento), drawn as
+# the oak, and its chaparral of chamise and manzanita (Adenostoma, Arctostaphylos)
+# on the dry slopes, drawn as the lentisk; the pinyon pines and the junipers
+# (Pinus edulis, Juniperus monosperma and osteosperma) of the plateaus a
+# step drier and lower than the ponderosa (Santa Fe), drawn as the juniper; and
+# the desert's mesquite and palo verde (Prosopis, Parkinsonia) in its washes
+# (Phoenix), into Mexico, drawn as the acacia. The plains between (Denver)
+# grow grass, and none of these: the pinyon asks two dry months, the Douglas
+# fir a wetter year.
+[[plant]]
+name = "ponderosa and jeffrey pine"
+form = "scots pine"
+cover = 0.4
+sites = { rock = 0.25, dry = 0.5, moist = 0.2, wet = 0.05, shore = 0.1 }
+size = [0.85, 1.2]
+realms = ["western north america"]
+coldest = [-6, 4]
+warmest = [15, 23]
+wetness = [0.7, 1.15]
+dry_months = [1, 5]
+
+[[plant]]
+name = "douglas fir"
+form = "spruce"
+cover = 0.45
+sites = { rock = 0.15, dry = 0.4, moist = 0.35, wet = 0.1, shore = 0.2 }
+size = [0.95, 1.3]
+realms = ["western north america"]
+coldest = [-2, 9]
+warmest = [13, 24]
+wetness = [0.8, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "western hemlock and red cedar"
+form = "hemlock"
+cover = 0.3
+sites = { rock = 0.05, dry = 0.05, moist = 0.6, wet = 0.4, shore = 0.2 }
+size = [0.9, 1.25]
+realms = ["western north america"]
+coldest = [-3, 8]
+warmest = [12, 21]
+wetness = [1.1, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "coast live oak"
+form = "cork oak"
+cover = 0.25
+sites = { rock = 0.05, dry = 0.15, moist = 0.45, wet = 0.1, shore = 0.1 }
+size = [0.8, 1.1]
+realms = ["western north america"]
+coldest = [6, 16]
+warmest = [17, 26]
+wetness = [0.3, 1.2]
+dry_months = [4, 9]
+
+[[plant]]
+name = "blue and valley oak"
+form = "oak"
+cover = 0.2
+sites = { rock = 0.05, dry = 0.2, moist = 0.35, wet = 0.15, shore = 0.05 }
+size = [0.8, 1.15]
+realms = ["western north america"]
+coldest = [4, 12]
+warmest = [20, 28]
+wetness = [0.35, 1.0]
+dry_months = [5, 9]
+
+[[plant]]
+name = "chamise and manzanita"
+form = "lentisk"
+cover = 0.35
+sites = { rock = 0.3, dry = 0.55, fresh = 0.35, moist = 0.15, wet = 0, shore = 0.15 }
+size = [0.8, 1.1]
+realms = ["western north america"]
+coldest = [4, 16]
+warmest = [17, 27]
+wetness = [0.25, 1.1]
+dry_months = [4, 9]
+
+[[plant]]
+name = "pinyon and juniper"
+form = "juniper"
+cover = 0.3
+sites = { rock = 0.3, dry = 0.4, fresh = 0.3, moist = 0.15, wet = 0, shore = 0 }
+size = [0.8, 1.2]
+realms = ["western north america"]
+coldest = [-7, 3]
+warmest = [17, 26]
+wetness = [0.25, 0.7]
+dry_months = [2, 7]
+
+[[plant]]
+name = "mesquite and palo verde"
+form = "acacia"
+cover = 0.2
+sites = { rock = 0.1, dry = 0.15, fresh = 0.2, moist = 0.4, wet = 0.2, shore = 0.2 }
+size = [0.7, 1.0]
+realms = ["western north america", "central america"]
+coldest = [7, 22]
+warmest = [26, 36]
+wetness = [0.08, 0.6]
+dry_months = [6, 12]
+
+# The South's pines: the loblolly and the longleaf (Pinus taeda, P. palustris)
+# of the coastal plain and the piedmont (Atlanta), drawn as the Scots pine,
+# with the oaks and the hickories; as cold as Pittsburgh's none of them.
+[[plant]]
+name = "loblolly and longleaf pine"
+form = "scots pine"
+cover = 0.3
+sites = { rock = 0.2, dry = 0.5, fresh = 0.35, moist = 0.2, wet = 0.15, shore = 0.15 }
+size = [0.9, 1.25]
+realms = ["eastern north america"]
+coldest = [3, 16]
+warmest = [24, 29]
+growing = [3200, 99999]
+wetness = [0.8, 99]
+dry_months = [0, 2]
+
+# China and Japan, and Indochina's hills: the laurel forest of the warm wet
+# south, evergreen oaks (Castanopsis, Lithocarpus, Quercus glauca) and the
+# camphor and its kin (Cinnamomum, Machilus), drawn as the cork oak, evergreen
+# and spreading (Tokyo, Shanghai); the north's and the hills' deciduous oaks,
+# the Mongolian and the konara oak (Q. mongolica, Q. serrata) and the oriental
+# cork oak, drawn as the oak (Beijing, Sapporo); Japan's and Korea's maples and
+# lindens, drawn as the maple (Sapporo); and the red, the black, the Chinese
+# and the Masson pine (Pinus densiflora, P. thunbergii, P. tabuliformis, P.
+# massoniana) on the dry ridges and the shore, drawn as the Scots pine. The
+# Scots pine and the birch are Europe's, Siberia's and Central Asia's now,
+# and the spruce asks no more than two dry months, so Beijing's dry spring
+# grows no spruce.
+[[plant]]
+name = "evergreen oaks and camphor"
+form = "cork oak"
+cover = 0.45
+sites = { rock = 0.15, dry = 0.3, moist = 0.5, wet = 0.15, shore = 0.2 }
+size = [0.85, 1.2]
+realms = ["china and japan", "indochina"]
+coldest = [2, 14]
+warmest = [23, 30]
+wetness = [1.0, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "mongolian and konara oak"
+form = "oak"
+cover = 0.4
+sites = { rock = 0.25, dry = 0.45, moist = 0.2, wet = 0.05, shore = 0.05 }
+size = [0.8, 1.1]
+realms = ["china and japan"]
+coldest = [-14, 3]
+warmest = [20, 28]
+growing = [1800, 99999]
+wetness = [0.5, 99]
+dry_months = [0, 6]
+
+[[plant]]
+name = "japanese maples and lindens"
+form = "maple"
+cover = 0.3
+sites = { rock = 0.05, dry = 0.1, moist = 0.45, wet = 0.15, shore = 0.05 }
+size = [0.75, 1.0]
+realms = ["china and japan"]
+coldest = [-12, 4]
+growing = [1400, 99999]
+wetness = [0.8, 99]
+dry_months = [0, 3]
+
+[[plant]]
+name = "red and black pines"
+form = "scots pine"
+cover = 0.2
+sites = { rock = 0.4, dry = 0.45, fresh = 0.15, moist = 0.05, wet = 0.05, shore = 0.4 }
+size = [0.8, 1.15]
+realms = ["china and japan", "indochina"]
+coldest = [-10, 16]
+warmest = [20, 30]
+wetness = [0.5, 99]
+dry_months = [0, 6]
+
+# India's monsoon forests: the teak (Tectona grandis) and the sal (Shorea
+# robusta), bare through the hot dry months before the monsoon, drawn as the
+# ipê, which is bare in its dry season too (Nagpur).
+[[plant]]
+name = "teak and sal"
+form = "ipe"
+cover = 0.45
+sites = { rock = 0.2, dry = 0.4, moist = 0.5, wet = 0.15, shore = 0.1 }
+size = [0.85, 1.15]
+realms = ["india", "indochina"]
+coldest = [14, 27]
+warmest = [27, 36]
+wetness = [0.5, 1.6]
+dry_months = [4, 8]
+
+# Central America's highlands: the ocote pines (Pinus oocarpa, P.
+# pseudostrobus) with the highland oaks among them, drawn as the Scots pine
+# (Guatemala City).
+[[plant]]
+name = "ocote pine and highland oak"
+form = "scots pine"
+cover = 0.35
+sites = { rock = 0.3, dry = 0.5, fresh = 0.35, moist = 0.2, wet = 0.05, shore = 0.1 }
+size = [0.85, 1.2]
+realms = ["central america"]
+coldest = [8, 19]
+warmest = [15, 25]
+wetness = [0.6, 99]
+dry_months = [3, 7]
+
+# The far south: the southern beeches, the evergreen coihue (Nothofagus
+# dombeyi) and the ulmo (Eucryphia) of Chile's rainforest (Valdivia) and New
+# Zealand's silver, red and black beech (Lophozonia, Fuscospora), drawn as the
+# cork oak, evergreen and spreading; the deciduous lenga and ñire (N. pumilio,
+# N. antarctica) of the far south (Punta Arenas), drawn as the oak; Chile's
+# matorral of the quillay and the peumo (Quillaja, Cryptocarya), evergreen and
+# leathery, drawn as the olive, and the espino (Vachellia caven) of its plain
+# (Santiago), drawn as the acacia; and New Zealand's podocarps, the rimu, the
+# tōtara and the kahikatea (Dacrydium, Podocarpus, Dacrycarpus), drawn as the
+# hemlock, whose nodding leader the rimu has. The pampas (Buenos Aires) grow
+# grass, and none of these.
+[[plant]]
+name = "coihue and southern beech"
+form = "cork oak"
+cover = 0.55
+sites = { rock = 0.15, dry = 0.35, moist = 0.6, wet = 0.3, shore = 0.2 }
+size = [0.95, 1.3]
+realms = ["patagonia", "new zealand"]
+coldest = [0, 10]
+warmest = [11, 19]
+wetness = [1.0, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "lenga and ñire"
+form = "oak"
+cover = 0.5
+sites = { rock = 0.15, dry = 0.3, moist = 0.55, wet = 0.3, shore = 0.15 }
+size = [0.7, 1.05]
+realms = ["patagonia"]
+coldest = [-5, 4]
+warmest = [8, 15]
+wetness = [0.6, 99]
+dry_months = [0, 2]
+
+[[plant]]
+name = "quillay and peumo"
+form = "olive"
+cover = 0.3
+sites = { rock = 0.1, dry = 0.2, fresh = 0.3, moist = 0.45, wet = 0.1, shore = 0.05 }
+size = [0.75, 1.05]
+realms = ["patagonia"]
+coldest = [5, 12]
+warmest = [17, 24]
+wetness = [0.3, 1.3]
+dry_months = [4, 9]
+
+[[plant]]
+name = "espino"
+form = "acacia"
+cover = 0.2
+sites = { rock = 0.05, dry = 0.3, fresh = 0.3, moist = 0.1, wet = 0, shore = 0 }
+size = [0.6, 0.9]
+realms = ["patagonia"]
+coldest = [5, 12]
+warmest = [18, 25]
+wetness = [0.2, 0.8]
+dry_months = [5, 10]
+
+[[plant]]
+name = "rimu and totara"
+form = "hemlock"
+cover = 0.35
+sites = { rock = 0.05, dry = 0.15, moist = 0.5, wet = 0.4, shore = 0.1 }
+size = [0.9, 1.3]
+realms = ["new zealand"]
+coldest = [3, 12]
+warmest = [14, 22]
+wetness = [0.8, 99]
+dry_months = [0, 2]
+
+# Southern Africa: the Cape's fynbos, its proteas and its ericas, drawn as the
+# besom heath (Cape Town); and the sweet thorn (Vachellia karroo), the
+# commonest thorn of the Karoo's and the highveld's edges and the rivers
+# (Kimberley), drawn as the acacia. The catalogue counts a place's dry months
+# and not which half of the year they fall in, so it cannot tell the Cape's
+# winter rain from the highveld's summer rain: the fynbos is kept to the
+# Cape's mild winters, its coldest month 12 °C or more, and the Serengeti's
+# savanna trees take the Cape's months as well as the bushveld's.
+[[plant]]
+name = "proteas and ericas"
+form = "besom heath"
+cover = 0.45
+sites = { rock = 0.35, dry = 0.55, fresh = 0.5, moist = 0.35, wet = 0.15, shore = 0.2 }
+size = [0.8, 1.2]
+realms = ["southern africa"]
+coldest = [12, 16]
+warmest = [17, 24]
+wetness = [0.4, 99]
+dry_months = [3, 7]
+
+[[plant]]
+name = "sweet thorn"
+form = "acacia"
+cover = 0.2
+sites = { rock = 0.05, dry = 0.2, fresh = 0.2, moist = 0.35, wet = 0.15, shore = 0.2 }
+size = [0.6, 0.95]
+realms = ["southern africa"]
+coldest = [4, 15]
+warmest = [20, 28]
+wetness = [0.25, 1.0]
+dry_months = [3, 9]
+
+# Australia beyond Ballarat: the river red gum (Eucalyptus camaldulensis) and
+# the coolibah along the inland's and the north's watercourses (Alice Springs,
+# Darwin), drawn as the smooth gum; the tropical savanna's Darwin stringybark
+# and woollybutt (E. tetrodonta, E. miniata), drawn as the stringybark
+# (Darwin); the south-west's jarrah and marri (E. marginata, Corymbia
+# calophylla), drawn as the stringybark too (Perth); and the mulga (Acacia
+# aneura) of the dry heart, drawn as the acacia (Alice Springs). None as cool
+# in its summer as Ballarat, whose warmest month is under 19 °C.
+[[plant]]
+name = "river red gum and coolibah"
+form = "smooth gum"
+cover = 0
+sites = { fresh = 0.03, moist = 0.4, wet = 0.3, shore = 0.4 }
+size = [0.9, 1.25]
+realms = ["australia"]
+coldest = [5, 26]
+warmest = [21, 34]
+wetness = [0.1, 1.2]
+
+[[plant]]
+name = "darwin stringybark and woollybutt"
+form = "stringybark"
+cover = 0.45
+sites = { rock = 0.2, dry = 0.4, fresh = 0.5, moist = 0.35, wet = 0.1, shore = 0.1 }
+size = [0.85, 1.2]
+realms = ["australia"]
+coldest = [16, 28]
+warmest = [26, 33]
+wetness = [0.5, 1.5]
+dry_months = [4, 8]
+
+[[plant]]
+name = "jarrah and marri"
+form = "stringybark"
+cover = 0.5
+sites = { rock = 0.25, dry = 0.4, fresh = 0.55, moist = 0.45, wet = 0.15, shore = 0.15 }
+size = [0.9, 1.25]
+realms = ["australia"]
+coldest = [9, 15]
+warmest = [19, 26]
+wetness = [0.6, 1.3]
+dry_months = [4, 6]
+
+[[plant]]
+name = "mulga"
+form = "acacia"
+cover = 0.15
+sites = { rock = 0.1, dry = 0.15, fresh = 0.2, moist = 0.15, wet = 0, shore = 0 }
+size = [0.55, 0.85]
+realms = ["australia"]
+coldest = [6, 20]
+warmest = [25, 34]
+wetness = [0.12, 0.5]
+dry_months = [8, 12]
+
+# The stand-ins' animals. As the plants, each a region's own, real and common
+# there, drawn with the catalogue's model most like it, until a place of its
+# region is built with its own; at the end of the list, so that the animals
+# before them are drawn where they were. Their densities are round numbers,
+# not counts read for this, and their limits their ranges' months as near as
+# can be recalled. None of them is drawn at a place of the showcase but the
+# Iberian hare at Doñana, which the regions took the Cape hare from.
+
+# The coyote (Canis latrans), drawn as the golden wolf, its Old World match in
+# size and in coat: the plains', the deserts' and the West's, from Alaska to
+# Central America, a pair and their grown pups, about one to three square
+# kilometres. Kept by a year no wetter than its evaporation to the range it
+# had before it spread east through the last century, which Pittsburgh's
+# animals were chosen without.
+[[animal]]
+name = "coyote"
+form = "golden wolf"
+density = 0.4
+summer = { rock = 0.6, dry = 1.0, fresh = 0.8, moist = 0.7, wet = 0.3, shore = 0.5 }
+winter = { rock = 0.6, dry = 1.0, fresh = 0.8, moist = 0.7, wet = 0.3, shore = 0.5 }
+# a pair, and the young that stay with them
+group = [1, 4]
+winter_group = [1, 4]
+realms = ["nearctic", "central america"]
+coldest = [-30, 25]
+warmest = [14, 35]
+wetness = [0.05, 1.0]
+
+# The pronghorn (Antilocapra americana), drawn as Thomson's gazelle, as tan
+# and white and as quick: the short-grass plains and the sagebrush of the
+# West, from the Canadian prairie to Mexico, a few to the square kilometre
+# where it is most at home; small herds in summer and bigger ones in winter.
+[[animal]]
+name = "pronghorn"
+form = "thomson's gazelle"
+density = 1.5
+summer = { rock = 0.1, dry = 1.0, fresh = 0.8, moist = 0.3, wet = 0.05 }
+winter = { rock = 0.1, dry = 1.0, fresh = 0.8, moist = 0.3, wet = 0.05 }
+# a herd of does and their fawns, or a buck alone
+group = [1, 8]
+winter_group = [4, 20]
+realms = ["western north america"]
+coldest = [-12, 12]
+warmest = [18, 33]
+wetness = [0.1, 0.8]
+
+# The springbok (Antidorcas marsupialis), drawn as Thomson's gazelle, a
+# gazelle of the same build: the Karoo, the Kalahari's edges and the dry
+# highveld, in herds, a few to the square kilometre.
+[[animal]]
+name = "springbok"
+form = "thomson's gazelle"
+density = 3.0
+summer = { rock = 0.1, dry = 1.0, fresh = 0.7, moist = 0.3 }
+winter = { rock = 0.1, dry = 1.0, fresh = 0.7, moist = 0.3 }
+# a herd, or a ram alone
+group = [1, 20]
+winter_group = [1, 20]
+realms = ["southern africa"]
+coldest = [3, 14]
+warmest = [18, 30]
+wetness = [0.05, 0.75]
+dry_months = [4, 12]
+
+# The sika (Cervus nippon), a small cousin of the red deer, drawn as it: the
+# woods of Japan, from Hokkaido to Kyushu, and of north-east China, spotted in
+# summer, its hinds and calves in small groups.
+[[animal]]
+name = "sika"
+form = "red deer"
+density = 5.0
+summer = { dry = 0.3, fresh = 0.8, moist = 1.0, wet = 0.5, shore = 0.5 }
+winter = { dry = 0.5, fresh = 1.0, moist = 0.8, wet = 0.2, shore = 0.3 }
+# hinds and their calves, a stag among them in the rut
+group = [2, 8]
+winter_group = [2, 12]
+young = 0.6
+young_share = 0.3
+males = 0.15
+realms = ["china and japan"]
+coldest = [-15, 6]
+warmest = [19, 30]
+wetness = [0.5, 99]
+
+# The red deer that people brought to New Zealand from the 1850s and to
+# Argentina's and Chile's Patagonia from the 1900s, wild there since in the
+# beech forests and on the tussock: Europe's own deer, its own model, in a row
+# of its own as Europe's asks the Mediterranean's dry months. New Zealand and
+# southern Chile have none of their own deer, and Patagonia's huemul and pudu
+# no model yet.
+[[animal]]
+name = "red deer"
+form = "red deer"
+density = 4.0
+summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.7, shore = 0.6 }
+winter = { dry = 0.4, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.3 }
+# hinds and their calves, a stag among them in the rut
+group = [3, 12]
+winter_group = [2, 8]
+young = 0.6
+young_share = 0.3
+males = 0.1
+realms = ["new zealand", "patagonia"]
+coldest = [-8, 12]
+warmest = [9, 22]
+wetness = [0.4, 99]
+dry_months = [0, 0]
+
+# The bushpig (Potamochoerus larvatus), and the red river hog (P. porcus) of
+# the Congo's forest, drawn as the wild boar: the thickets, the forests' edges
+# and the reed beds by water of the wetter half of Africa south of the Sahara,
+# and Madagascar's, where people brought it long ago; at night, in a sounder.
+[[animal]]
+name = "bushpig"
+form = "wild boar"
+density = 2.0
+summer = { dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.8, shore = 0.5 }
+winter = { dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.8, shore = 0.5 }
+# a sow and boar and their young
+group = [1, 8]
+winter_group = [1, 8]
+young = 0.5
+young_share = 0.5
+realms = ["congo", "east africa", "southern africa", "madagascar"]
+coldest = [8, 28]
+warmest = [17, 32]
+wetness = [0.95, 99]
+
+# The Iberian hare (Lepus granatensis), drawn as the Cape hare, as like it as
+# the far view draws them; Doñana's, which the Cape hare stood for until the
+# regions kept that to Africa and Arabia. The Cape hare's numbers and limits,
+# so Doñana's hares are as they were drawn in round 58: still too few, as that
+# round's notes say, a tenth of the Iberian hare's about the marsh's edge in a
+# good year.
+[[animal]]
+name = "iberian hare"
+form = "cape hare"
+density = 1.0
+summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
+winter = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["mediterranean"]
+coldest = [5, 28]
+warmest = [20, 36]
+
+# ---------------------------------------------------------------------------
+# The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to
+# combat the unrealistic blending of biomes, then add the interim animals and
+# plants that could be useful (like lacking American fir?)").
+#
+# A station is a real town's months and its region, and nothing else: no island
+# of the showcase stands for it and nothing is drawn of it. `--places` writes
+# what the catalogue would grow on each kind of its ground and which animals
+# its months and its region would take (showcase/report.rs), so that a region
+# with none of its own plants or animals is seen before the globe grows it, and
+# a stand-in row, added for a region till a place of its own is built, is seen
+# to grow where it should and nowhere else. They are the regions no place of
+# the catalogue stands in, a town or more for each of their kinds of country.
+#
+# Their months are from memory, the 1981-2010 and 1991-2020 normals of each
+# town's own station as near as can be recalled: good to a degree or so and a
+# fifth of the rain, which is close enough to say which of the catalogue's
+# rows its climate takes, and no more. None is drawn, so none is held to its
+# own numbers further than that.
+
+# The North American Arctic: the boreal forest of Alaska and Canada and the
+# tundra beyond it (the globe's rule gives the nearctic's long winters to it).
+[[station]]
+name = "Fairbanks"
+region = "north american arctic"
+latitude = 64.8
+temperature = [-21.6, -18.9, -11.7, -0.4, 9.3, 15.6, 16.9, 13.9, 7.6, -3.6, -14.6, -19.2]
+rain = [15, 12, 9, 9, 17, 36, 56, 48, 30, 22, 18, 17]
+
+[[station]]
+name = "Yellowknife"
+region = "north american arctic"
+latitude = 62.5
+temperature = [-25.6, -23.3, -17.3, -5.3, 5.6, 13.5, 17.0, 14.8, 7.6, -1.2, -12.1, -21.6]
+rain = [14, 13, 14, 11, 18, 26, 35, 41, 33, 35, 24, 15]
+
+[[station]]
+name = "Goose Bay"
+region = "north american arctic"
+latitude = 53.3
+temperature = [-17.3, -15.6, -9.3, -1.6, 5.3, 11.0, 15.4, 14.3, 9.2, 2.3, -4.7, -12.9]
+rain = [65, 50, 70, 60, 75, 100, 115, 95, 90, 75, 75, 65]
+
+[[station]]
+name = "Churchill"
+region = "north american arctic"
+latitude = 58.7
+temperature = [-26.0, -24.4, -18.4, -8.6, 0.0, 7.1, 12.7, 12.2, 6.1, -1.4, -11.9, -21.6]
+rain = [18, 13, 18, 22, 31, 46, 57, 66, 57, 43, 31, 20]
+
+# Eastern North America beyond Pittsburgh: the St Lawrence's mixed woods, and
+# the South's pines and oaks.
+[[station]]
+name = "Quebec City"
+region = "eastern north america"
+latitude = 46.8
+temperature = [-12.8, -10.9, -5.0, 3.2, 10.6, 16.2, 19.1, 17.8, 12.6, 5.9, -0.9, -8.4]
+rain = [90, 70, 80, 85, 105, 115, 120, 110, 115, 95, 100, 100]
+
+[[station]]
+name = "Atlanta"
+region = "eastern north america"
+latitude = 33.7
+temperature = [6.9, 8.9, 12.9, 17.0, 21.5, 25.3, 27.0, 26.6, 23.6, 17.8, 12.2, 8.3]
+rain = [107, 117, 122, 92, 92, 102, 120, 99, 95, 87, 104, 106]
+
+# Western North America: the Pacific's wet north-west, California's summer
+# drought, the pines of the high plateaus, the plains and the deserts.
+[[station]]
+name = "Seattle"
+region = "western north america"
+latitude = 47.4
+temperature = [5.4, 6.0, 7.8, 10.2, 13.6, 16.3, 19.4, 19.5, 16.6, 11.7, 7.6, 4.9]
+rain = [141, 89, 95, 67, 49, 39, 15, 23, 38, 90, 162, 141]
+
+[[station]]
+name = "Sacramento"
+region = "western north america"
+latitude = 38.6
+temperature = [8.6, 10.9, 13.2, 15.5, 19.4, 22.8, 24.8, 24.4, 22.9, 18.6, 12.6, 8.4]
+rain = [95, 90, 72, 30, 14, 4, 0, 1, 5, 28, 55, 83]
+
+[[station]]
+name = "Los Angeles"
+region = "western north america"
+latitude = 34.1
+temperature = [14.4, 14.9, 15.9, 17.4, 18.9, 20.7, 23.3, 23.9, 23.4, 21.0, 17.4, 14.3]
+rain = [80, 95, 60, 20, 7, 2, 0, 0, 5, 15, 25, 60]
+
+[[station]]
+name = "Flagstaff"
+region = "western north america"
+latitude = 35.1
+temperature = [-1.5, -0.5, 2.6, 5.6, 10.0, 15.4, 18.9, 17.9, 14.4, 8.3, 2.8, -1.4]
+rain = [55, 55, 50, 25, 15, 10, 70, 75, 50, 40, 40, 50]
+
+[[station]]
+name = "Santa Fe"
+region = "western north america"
+latitude = 35.6
+temperature = [-1.2, 1.2, 4.9, 8.6, 13.6, 18.9, 20.8, 19.6, 16.0, 9.9, 3.6, -0.9]
+rain = [15, 15, 20, 15, 20, 25, 60, 60, 35, 30, 15, 15]
+
+[[station]]
+name = "Denver"
+region = "western north america"
+latitude = 39.7
+temperature = [-0.7, 0.4, 4.6, 8.6, 13.9, 19.6, 23.2, 22.2, 17.5, 10.4, 3.9, -0.8]
+rain = [10, 13, 27, 43, 57, 47, 51, 47, 31, 27, 18, 13]
+
+[[station]]
+name = "Phoenix"
+region = "western north america"
+latitude = 33.4
+temperature = [13.8, 15.6, 18.8, 22.9, 28.1, 33.3, 35.4, 34.8, 31.6, 25.1, 18.1, 13.2]
+rain = [23, 24, 25, 7, 3, 1, 26, 26, 16, 15, 16, 24]
+
+# China and Japan: the deciduous oaks and the pines of the dry north, the
+# laurel forest of the warm wet south, and Hokkaido's mixed woods.
+[[station]]
+name = "Tokyo"
+region = "china and japan"
+latitude = 35.7
+temperature = [5.4, 6.1, 9.4, 14.3, 18.8, 21.9, 25.7, 26.9, 23.3, 18.0, 12.5, 7.7]
+rain = [60, 56, 117, 125, 138, 168, 154, 168, 210, 198, 93, 51]
+
+[[station]]
+name = "Sapporo"
+region = "china and japan"
+latitude = 43.1
+temperature = [-3.2, -2.7, 1.1, 7.3, 13.0, 17.0, 21.1, 22.3, 18.6, 12.1, 5.2, -0.9]
+rain = [108, 92, 78, 55, 56, 60, 90, 127, 142, 110, 114, 115]
+
+[[station]]
+name = "Beijing"
+region = "china and japan"
+latitude = 39.9
+temperature = [-3.1, 0.3, 6.7, 14.8, 20.8, 24.9, 26.7, 25.5, 20.8, 13.7, 5.0, -0.9]
+rain = [2, 5, 9, 26, 29, 71, 176, 182, 49, 19, 6, 2]
+
+[[station]]
+name = "Shanghai"
+region = "china and japan"
+latitude = 31.2
+temperature = [4.8, 6.5, 10.1, 15.4, 20.6, 24.4, 28.6, 28.3, 24.6, 19.5, 13.6, 7.2]
+rain = [75, 60, 95, 80, 95, 210, 150, 210, 90, 60, 55, 45]
+
+# The indomalaya beyond the Sundarbans: the Deccan's teak and Tonkin's hills.
+[[station]]
+name = "Nagpur"
+region = "india"
+latitude = 21.1
+temperature = [21.4, 24.0, 28.1, 32.4, 35.0, 31.6, 27.6, 27.2, 27.8, 26.2, 23.0, 20.6]
+rain = [13, 15, 18, 10, 18, 170, 300, 280, 180, 60, 15, 10]
+
+[[station]]
+name = "Hanoi"
+region = "indochina"
+latitude = 21.0
+temperature = [16.6, 17.4, 20.0, 23.9, 27.5, 29.3, 29.4, 28.8, 27.7, 25.3, 21.9, 18.4]
+rain = [20, 28, 45, 90, 190, 240, 290, 320, 260, 130, 45, 20]
+
+# Central America's highlands, its pines and oaks.
+[[station]]
+name = "Guatemala City"
+region = "central america"
+latitude = 14.6
+temperature = [17.3, 18.0, 19.4, 20.4, 20.8, 20.2, 19.8, 19.9, 19.6, 19.2, 18.3, 17.4]
+rain = [2, 3, 6, 30, 130, 270, 200, 200, 230, 130, 30, 7]
+
+# The neotropic south of the tropics, which the globe's rule gives Patagonia:
+# Chile's summer drought, its rainforest and the beech forest of the far
+# south, and the pampas' grass.
+[[station]]
+name = "Santiago"
+region = "patagonia"
+latitude = -33.4
+temperature = [20.9, 20.3, 18.2, 14.6, 11.4, 8.7, 8.4, 9.8, 12.0, 14.8, 17.6, 19.9]
+rain = [1, 2, 5, 15, 60, 80, 75, 60, 25, 15, 6, 4]
+
+[[station]]
+name = "Valdivia"
+region = "patagonia"
+latitude = -39.8
+temperature = [16.8, 16.4, 14.4, 11.6, 9.4, 7.7, 7.3, 7.6, 9.0, 11.0, 13.2, 15.4]
+rain = [70, 70, 110, 190, 330, 360, 330, 280, 190, 130, 110, 90]
+
+[[station]]
+name = "Punta Arenas"
+region = "patagonia"
+latitude = -53.1
+temperature = [11.2, 10.8, 9.1, 6.7, 4.0, 2.0, 1.6, 2.6, 4.4, 6.6, 8.6, 10.2]
+rain = [37, 31, 39, 40, 46, 39, 36, 37, 33, 27, 29, 34]
+
+[[station]]
+name = "Buenos Aires"
+region = "patagonia"
+latitude = -34.6
+temperature = [24.5, 23.5, 21.6, 17.6, 14.4, 11.6, 10.9, 12.6, 14.5, 17.6, 20.5, 23.0]
+rain = [120, 120, 130, 120, 90, 60, 70, 65, 75, 120, 110, 110]
+
+# Southern Africa: the Cape's winter rain and its fynbos, the highveld's grass
+# and the Karoo's and the Kalahari's thorn.
+[[station]]
+name = "Cape Town"
+region = "southern africa"
+latitude = -33.9
+temperature = [21.4, 21.6, 20.2, 17.8, 15.4, 13.4, 12.6, 13.3, 14.7, 16.6, 18.8, 20.4]
+rain = [15, 17, 20, 41, 69, 93, 82, 77, 40, 30, 14, 17]
+
+[[station]]
+name = "Johannesburg"
+region = "southern africa"
+latitude = -26.2
+temperature = [20.4, 19.9, 18.6, 15.8, 12.6, 9.6, 10.0, 12.7, 16.2, 18.2, 19.0, 20.0]
+rain = [125, 90, 90, 50, 15, 8, 5, 6, 25, 70, 110, 115]
+
+[[station]]
+name = "Kimberley"
+region = "southern africa"
+latitude = -28.7
+temperature = [25.0, 23.9, 21.6, 17.4, 13.3, 10.0, 10.2, 12.8, 16.8, 20.0, 22.4, 24.3]
+rain = [60, 75, 70, 40, 15, 5, 5, 6, 12, 30, 40, 55]
+
+# Madagascar's highlands.
+[[station]]
+name = "Antananarivo"
+region = "madagascar"
+latitude = -18.9
+temperature = [21.2, 21.3, 20.8, 19.6, 17.5, 15.4, 14.6, 15.0, 16.8, 19.0, 20.6, 21.1]
+rain = [290, 260, 180, 55, 20, 8, 8, 10, 15, 60, 170, 290]
+
+# Australia beyond Ballarat: the south-west's winter rain, the tropical north's
+# wet season and the dry heart.
+[[station]]
+name = "Perth"
+region = "australia"
+latitude = -31.9
+temperature = [24.5, 24.9, 22.9, 19.7, 16.4, 14.1, 13.1, 13.6, 14.9, 17.1, 20.0, 22.5]
+rain = [15, 10, 20, 35, 90, 130, 150, 120, 80, 45, 25, 10]
+
+[[station]]
+name = "Darwin"
+region = "australia"
+latitude = -12.4
+temperature = [28.7, 28.4, 28.4, 28.3, 26.8, 25.0, 24.7, 25.7, 27.7, 29.2, 29.4, 29.2]
+rain = [430, 375, 315, 100, 20, 1, 1, 5, 15, 70, 140, 260]
+
+[[station]]
+name = "Alice Springs"
+region = "australia"
+latitude = -23.7
+temperature = [28.9, 27.9, 25.1, 20.3, 15.4, 12.1, 11.8, 14.4, 18.9, 22.8, 25.6, 27.7]
+rain = [40, 45, 30, 15, 15, 15, 10, 8, 8, 20, 25, 40]
+
+# New Zealand: the dry east and the wet west of the South Island.
+[[station]]
+name = "Christchurch"
+region = "new zealand"
+latitude = -43.5
+temperature = [17.4, 17.1, 15.4, 12.4, 9.4, 6.9, 6.3, 7.6, 9.8, 12.1, 13.9, 15.9]
+rain = [45, 40, 50, 50, 65, 60, 70, 60, 45, 50, 50, 55]
+
+[[station]]
+name = "Hokitika"
+region = "new zealand"
+latitude = -42.7
+temperature = [15.6, 15.9, 14.5, 12.3, 9.8, 7.8, 7.2, 8.0, 9.4, 10.9, 12.5, 14.4]
+rain = [260, 190, 250, 240, 250, 230, 210, 230, 240, 290, 260, 280]
