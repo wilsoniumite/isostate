@@ -134,6 +134,22 @@
 # the juniper, the aspen and the grey alder out of Beijing's, at the stations
 # (five months dry: its oak and its pines stay); nothing else changed.
 #
+# The Tarim's round gave the cold desert a place of its own, the poplar
+# forest of the Tarim's middle reach, and a river that floods a land with a
+# winter: its watered ground rests through the months too cold to grow
+# (under some 8 °C, bare below -2 °C) as any other does, where Cairo's,
+# never that cold, is green the year round. It took the saltbush and
+# creosote out of Central Asia (the Tarim's saltworts and nitre bush stand
+# there), kept Hustai's laurel poplar, elm, willows and caraganas, its takhi,
+# marmot, gazelle and tolai hare to a winter colder than -10 °C (the soft
+# edge of a -8 would have let them into the Tarim's -6.5), and the corsac to
+# a land a little wetter than the Tarim's. So the land of biomes' cold
+# desert (Kashgar's months) grows the Tarim's desert shrubs where it grew the
+# saltbush, as the real one does, the camelthorn the most, and its steppe
+# (Astrakhan's) the camelthorn and a few of the sands' saxaul and calligonum
+# over its grass; nothing else at a place of the showcase or a station
+# changed.
+#
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
 # salt water and leave them twice a day, mud between the trees, and the rest
@@ -148,7 +164,8 @@
 # round, whatever the rain, in a land too dry to grow anything else (Cairo's
 # Nile, which brings the water of Ethiopia's and East Africa's rains to a land
 # of 25 mm a year). Its floodplain is all moist ground, wet ground and shores,
-# green the year round, and the land off it is the desert's, rock, dry and
+# green as long as its months are warm enough to grow (Cairo's the year
+# round, the Tarim's from April to October), and the land off it is the desert's, rock, dry and
 # fresh ground (sites.rs); a plant of a dry land, which asks for a climate
 # drier than a forest's (its `wetness` at most under 1), keeps off the watered
 # ground, as the desert's shrubs keep to the desert a step from the Nile's
@@ -180,8 +197,8 @@
 # tamarisk; samauma, angelim, matamata, buriti, acai, arapari, jauari,
 # capitari; sycamore fig, sausage tree, fever tree, candelabra tree,
 # corkwood, wild date palm, whistling thorn; stone pine, cork oak,
-# lentisk, besom heath, halimium; elm, caragana). `size` is the least and the most, 1 being the
-# woods' trees.
+# lentisk, besom heath, halimium; elm, caragana; desert poplar, saltcedar,
+# saxaul). `size` is the least and the most, 1 being the woods' trees.
 #
 # The bioclimatic limits of the trees follow those of the LPJ vegetation
 # model's plant types (Sitch and others, 2003) where it has one: the tropical
@@ -801,13 +818,16 @@ wetness = [0, 0.2]
 # (Atriplex), the bean-caper (Zygophyllum) and the spiny Zilla. None where the
 # winter is as hard as Mongolia's steppe's, whose shrubs are the caraganas'
 # (Hustai's, at the end): a coldest month under -15 °C, which the soft edge
-# of its limits (living.rs `EDGES`) would have let it into at -20.
+# of its limits (living.rs `EDGES`) would have let it into at -20. Nor in
+# Central Asia, whose deserts have their own (the Tarim's, at the end): every
+# region and realm but it.
 [[plant]]
 name = "saltbush and creosote"
 form = "dry shrub"
 cover = 0.15
 sites = { rock = 0.05 }
 size = [0.8, 1.3]
+realms = ["europe", "mediterranean", "siberia", "sahara and arabia", "china and japan", "nearctic", "neotropic", "afrotropic", "indomalaya", "australasia", "oceania", "antarctic"]
 coldest = [-15, 99]
 warmest = [15, 99]
 wetness = [0, 0.35]
@@ -2268,6 +2288,40 @@ region = "central asia"
 # Tuul, so that 1,500 m is the island's 1,390 and 1,650 its 1,490
 shaded = [1390, 1490]
 
+# The Tarim (the cold desert's, the first of the globe's biomes after Lexi's
+# four without a real place of its own): the poplar forest along the Tarim's
+# middle reach by Yuli, on the Taklamakan's northern edge, the largest stand
+# of the desert poplar in the world, some 3,500 km² of it along the river.
+# The river is the melt of the Tian Shan's and the Kunlun's glaciers and
+# snow, and floods in July and August, out over its floodplain; the forest
+# lives on the water that keeps under it, a few metres down within some
+# kilometres of the river, the poplars thinning and dying where it sinks past
+# eight. Its months are Korla's (from memory, 932 m up, 80 km north of the
+# river at the Tian Shan's foot, as the stations at the end of the file are:
+# good to a degree and a fifth of the rain; the climate's own sources could
+# not be reached), the river's reach a little drier still: some 60 mm of rain
+# a year, half of it from June to August, and a winter cold and dry, the
+# dust storms of the spring. By the globe's rule the cold desert (BWk).
+# `floods`: the river waters its floodplain the year round, as the Nile does
+# Cairo's, the summer's flood out over its oxbows and its lowest land not
+# drawn. The desert's sand blown onto the river's silt and over the old
+# channels (its rock: "sand").
+[[place]]
+name = "Tarim"
+biome = "cold desert"
+latitude = 41.2
+# the months kept at Korla's 932 m; the island's sea stands for the river at
+# Yuli, about 880 m (`base`), so that the floodplain is a third of a degree
+# warmer than the months and the dunes' crests, 30 to 60 m over it, about as
+# warm as they
+height = 932
+base = 880
+temperature = [-6.5, -1.5, 7.2, 15.1, 20.6, 24.6, 26.4, 25.1, 19.9, 11.5, 2.8, -4.4]
+rain = [1.5, 1.7, 2.3, 3.4, 6.6, 13.6, 12.3, 9.0, 5.4, 2.0, 1.4, 1.5]
+rock = "sand"
+region = "central asia"
+floods = true
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -2377,6 +2431,25 @@ warmest = [14, 24]
 wetness = [0.25, 0.9]
 realms = ["central asia"]
 
+# The Tarim's: the luobuma (Poacynum pictum and P. hendersonii, Apocynum's
+# kin), a shrubby herb of half a metre to a metre and a half, its small bell
+# flowers pink to rose-red in loose heads at the tips of its stems from June
+# into August, in wide stands on the salty meadows of the floodplain under
+# the poplars and about the tamarisks; GBIF's second commonest plant about
+# the middle Tarim (94 records, after the tamarisks' 254), and the fibre the
+# river's people spun. In flower as the months warm through 21 to 28 °C: at
+# the Tarim from the start of June to the middle of July (its later flowers,
+# into August, not drawn). Half the floodplain's moist ground carpeted, as its
+# meadows are. Of the deserts' rivers from the Caspian to Gansu.
+[[flower]]
+name = "luobuma"
+sites = { moist = 0.5, wet = 0.1, shore = 0.05 }
+blooms = [21, 28]
+coldest = [-15, 4]
+warmest = [22, 34]
+dry_months = [6, 12]
+realms = ["central asia"]
+
 # ---- The wild animals ----
 #
 # Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
@@ -2426,7 +2499,9 @@ realms = ["central asia"]
 # mongoose, cape hare, pied tamarin, red howler, squirrel monkey, sloth,
 # agouti, collared peccary, spectacled caiman, wildebeest, plains zebra,
 # thomson's gazelle, impala, african buffalo, masai giraffe, african
-# elephant, warthog, hippopotamus, lion, spotted hyena, ostrich). One drawn
+# elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, red deer,
+# fallow deer, iberian lynx, badger, takhi, maral, marmot, mongolian gazelle,
+# corsac, yarkand deer, goitered gazelle). One drawn
 # animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
@@ -4300,8 +4375,8 @@ warmest = [20, 36]
 # GBIF (47.55 to 47.95 N, 105.65 to 106.15 E: the caraganas 20 times, the
 # spiraea 19, the elm 15, the birch 14, the almond 10, the willows 3, and the
 # poplars, the Tuul's below the park, none in it). Their limits keep them to
-# Central Asia's cold continental steppe, a winter colder than -8 °C: none at
-# Astrakhan's or Kashgar's months, which stand for the steppe and the cold
+# Central Asia's cold continental steppe, a winter colder than -10 °C: none at
+# Astrakhan's, Kashgar's or the Tarim's months, which stand for the steppe and the cold
 # desert on the land of biomes. The tallest first.
 
 # The laurel poplar (Populus laurifolia), with the fragrant poplar (P.
@@ -4318,7 +4393,7 @@ cover = 0
 sites = { moist = 0.01, wet = 0.02, shore = 0.1 }
 size = [1.0, 1.3]
 realms = ["central asia"]
-coldest = [-35, -8]
+coldest = [-35, -10]
 warmest = [14, 26]
 growing = [900, 99999]
 
@@ -4356,7 +4431,7 @@ cover = 0
 sites = { rock = 0.03, dry = 0.006, moist = 0.03, shore = 0.05 }
 size = [0.7, 1.1]
 realms = ["central asia"]
-coldest = [-35, -8]
+coldest = [-35, -10]
 warmest = [15, 28]
 growing = [900, 99999]
 wetness = [0.15, 99]
@@ -4375,7 +4450,7 @@ cover = 0
 sites = { moist = 0.03, wet = 0.15, shore = 0.4 }
 size = [0.55, 0.85]
 realms = ["central asia"]
-coldest = [-40, -8]
+coldest = [-40, -10]
 warmest = [13, 26]
 growing = [700, 99999]
 
@@ -4396,7 +4471,7 @@ cover = 0
 sites = { rock = 0.15, dry = 0.06, fresh = 0.04, moist = 0.03 }
 size = [0.8, 1.2]
 realms = ["central asia"]
-coldest = [-35, -8]
+coldest = [-35, -10]
 warmest = [15, 26]
 wetness = [0.15, 0.9]
 blooms = [8, 15]
@@ -4440,7 +4515,7 @@ young = 0.6
 young_share = 0.3
 males = 0.1
 realms = ["central asia"]
-coldest = [-30, -6]
+coldest = [-30, -10]
 warmest = [15, 28]
 wetness = [0.1, 0.9]
 
@@ -4494,7 +4569,7 @@ winter = {}
 group = [1, 4]
 drawn = 100.0
 realms = ["central asia", "siberia"]
-coldest = [-32, -8]
+coldest = [-32, -10]
 warmest = [14, 24]
 wetness = [0.15, 0.9]
 
@@ -4524,7 +4599,7 @@ young = 0.75
 young_share = 0.25
 males = 0.15
 realms = ["central asia"]
-coldest = [-30, -8]
+coldest = [-30, -10]
 warmest = [16, 26]
 wetness = [0.1, 0.9]
 
@@ -4548,7 +4623,7 @@ winter_group = [1, 2]
 realms = ["central asia"]
 coldest = [-30, -2]
 warmest = [18, 30]
-wetness = [0.1, 0.8]
+wetness = [0.2, 0.8]
 
 # The tolai hare (Lepus tolai), 40 to 59 cm: sandy yellow to grey-brown, pure
 # white below, its tail white with a black stripe over it, pale rings about
@@ -4566,8 +4641,285 @@ winter = { rock = 0.3, dry = 1.0, fresh = 0.4, moist = 0.7, wet = 0.1, shore = 0
 group = [1, 1]
 winter_group = [1, 1]
 realms = ["central asia"]
-coldest = [-30, -6]
+coldest = [-30, -10]
 warmest = [16, 30]
+
+# The Tarim's plants (the cold desert's; living.toml's place "Tarim"): the
+# tugai, the forest of the desert's rivers, as GBIF has the middle Tarim's
+# plants (40.5 to 42 N, 84 to 88.5 E: the tamarisks 254 times, the desert
+# poplar 88, the saxaul 55, the camelthorn 49, the calligonum 46, the Russian
+# olive 40, the nitre bush 33, the salt tree 31, the licorice 29, the
+# saltworts 47) and as the river's surveys have it: the poplar the forest's
+# one tree, open, a fifth to a half of the floodplain's ground under its
+# crowns, the tamarisks the most of its shrubs, under the poplars and in
+# thickets on the banks and the salty flats, and the licorice and the luobuma
+# (the flower, above) its meadows; off the floodplain the desert's shrubs on
+# the flats where the water is still within reach of their roots, the
+# tamarisks on the mounds of sand they gather, the camelthorn, the nitre bush
+# and the saltworts, and on the dunes the saxaul and the calligonum, a few to
+# the hectare, and then nothing. Their limits keep them to Central Asia's
+# deserts, from the Caspian to the Gobi's edge: where the year is dry eight
+# months and more, or six for those that also grow by the Caspian's
+# semi-desert, where the steppe's grass gives out (the camelthorn the
+# steppe's shrub of the land of biomes, as at Astrakhan, in the saltbush and
+# creosote's place, the deserts' of the Americas and the Sahara, kept out of
+# Central Asia; the saltcedar and the nitre bush, which keep to the desert's
+# water under the land, to the eight). The tallest first.
+
+# The desert poplar, the toghrak (Populus euphratica), 10 to 15 m: a stout,
+# leaning, deeply furrowed grey stem and a broad, open crown, its leaves
+# narrow as a willow's on the young shoots and broad and toothed on the old,
+# a grey, dull green, gold in October. Its seed falls on the mud the flood
+# leaves, and its roots run out and send up new trees; "a thousand years
+# alive, a thousand standing dead, a thousand fallen before it rots", the
+# river's people say. The forest's one tree, over the floodplain's terraces,
+# thickest a step back from the banks, and the young ones on the new
+# sandbars; few in the reeds. A river's tree that asks for no rain, from
+# Morocco and the Euphrates to Inner Mongolia; here Central Asia's.
+[[plant]]
+name = "desert poplar"
+form = "desert poplar"
+cover = 0
+sites = { moist = 0.4, wet = 0.06, shore = 0.2 }
+size = [0.75, 1.15]
+realms = ["central asia"]
+coldest = [-14, 4]
+warmest = [22, 34]
+growing = [2600, 99999]
+dry_months = [8, 12]
+
+# The Russian olive (Elaeagnus angustifolia), 5 to 7 m: a crooked, often
+# many-stemmed small tree, thorny, its narrow leaves silver-grey, its small
+# yellow flowers scenting the river in May and June. Along the banks and the
+# oxbows among the poplars, a few. Drawn as the olive. From the Caspian and
+# Anatolia to Central Asia's rivers and oases.
+[[plant]]
+name = "russian olive"
+form = "olive"
+cover = 0
+sites = { moist = 0.03, shore = 0.05 }
+size = [0.55, 0.8]
+realms = ["central asia"]
+coldest = [-15, 4]
+warmest = [21, 34]
+dry_months = [6, 12]
+
+# The tamarisks (Tamarix ramosissima, T. hispida, T. leptostachya and their
+# kin, six in GBIF's records about the middle Tarim), 2 to 5 m: thickets of
+# thin red-brown stems under plumes of scale-leaved twigs, which they shed
+# for the winter, pink with their flowers from May to September. The most of
+# the river's shrubs: under the poplars, in thickets on the banks and the
+# salty flats, and out on the desert's edge, each on the mound of sand it has
+# gathered round it, several metres high, where the water is within its
+# roots' reach. Drawn as a saltcedar of its own, the tamarisk's shape, bare
+# in the winter and pink as the months warm from 17 °C to the year's
+# warmest (`blooms`): at the Tarim from the start of May to the middle of
+# July (their later flowers not drawn). Cairo's tamarisk is the Nile's, of a
+# mild winter.
+[[plant]]
+name = "saltcedar"
+form = "saltcedar"
+cover = 0
+sites = { fresh = 0.06, moist = 0.12, wet = 0.1, shore = 0.3 }
+size = [0.55, 0.85]
+realms = ["central asia"]
+coldest = [-18, 4]
+warmest = [21, 34]
+dry_months = [8, 12]
+blooms = [17, 28]
+
+# The saxaul (Haloxylon ammodendron), 2 to 5 m: a small, gnarled tree of the
+# sands with no leaves, its jointed green twigs hanging in loose crowns, its
+# wood the hardest in the desert. A few to the hectare on the sand off the
+# river, the most on the old dunes and the flats between them, and fewer on
+# the bare dunes. From the Caspian to the Gobi's sands; none where the year
+# is wetter than the deserts', Astrakhan's semi-desert only a little.
+[[plant]]
+name = "saxaul"
+form = "saxaul"
+cover = 0
+sites = { rock = 0.01, dry = 0.04, fresh = 0.06 }
+size = [0.8, 1.2]
+realms = ["central asia"]
+coldest = [-18, 4]
+warmest = [21, 34]
+growing = [2400, 99999]
+wetness = [0, 0.2]
+
+# The camelthorn (Alhagi sparsifolia and A. pseudalhagi), 0.4 to 1 m: a
+# spiny green shrub of the floodplain's edge and the desert's flats, its
+# roots down fifteen metres and more to the water; red-purple pea flowers in
+# summer, and the camels' summer grazing. The most of the shrubs on the flats
+# off the river, and a few on the sand. Drawn as the dry shrub. From the
+# Caspian and Anatolia to Central Asia's deserts.
+[[plant]]
+name = "camelthorn"
+form = "dry shrub"
+cover = 0
+sites = { dry = 0.03, fresh = 0.15 }
+size = [0.5, 0.8]
+realms = ["central asia"]
+coldest = [-18, 4]
+warmest = [21, 34]
+wetness = [0, 0.35]
+dry_months = [6, 12]
+
+# The licorice (Glycyrrhiza inflata and G. uralensis) and the salt tree
+# (Halimodendron halodendron), half a metre to two: the licorice's pinnate
+# leaves in thick stands on the floodplain's meadows, and the salt tree, a
+# spiny, silvery shrub, pink-purple in May, on its salty ground and at the
+# poplars' feet. Drawn as the dry shrub. Of Central Asia's river valleys,
+# where the floods water the ground.
+[[plant]]
+name = "licorice and salt tree"
+form = "dry shrub"
+cover = 0
+sites = { moist = 0.08, wet = 0.02, shore = 0.02 }
+size = [0.5, 0.9]
+realms = ["central asia"]
+coldest = [-18, 4]
+warmest = [21, 34]
+dry_months = [6, 12]
+
+# The nitre bush and the saltworts (Nitraria tangutorum and N. sibirica, the
+# Caspian saltwort Halostachys caspica, Kalidium and the black wolfberry,
+# Lycium ruthenicum), low, fleshy, grey-green shrubs half a metre to a metre
+# and a half: the nitre bush on the mounds of sand it gathers, the saltworts
+# on the salt crusts of the flats where the water lies near under the desert.
+# Drawn as the dry shrub. From the Caspian to the Gobi.
+[[plant]]
+name = "nitre bush and saltworts"
+form = "dry shrub"
+cover = 0
+sites = { rock = 0.02, dry = 0.02, fresh = 0.08 }
+size = [0.6, 1.0]
+realms = ["central asia"]
+coldest = [-20, 4]
+warmest = [21, 34]
+wetness = [0, 0.3]
+dry_months = [8, 12]
+
+# The calligonum (Calligonum mongolicum, C. roborowskii and their kin), 1 to
+# 2 m: a broom of leafless, jointed, pale green twigs on the sand, its fruits
+# bristling red in May and June; the shrub of the dunes, which it holds as
+# the saxaul does. A few on the dunes' sand and the sandy flats, the last
+# shrub before the bare dunes. Drawn as the dry shrub. From the Caspian's
+# sands to the Gobi's.
+[[plant]]
+name = "calligonum"
+form = "dry shrub"
+cover = 0
+sites = { dry = 0.04, fresh = 0.02 }
+size = [0.7, 1.1]
+realms = ["central asia"]
+coldest = [-18, 4]
+warmest = [21, 34]
+wetness = [0, 0.25]
+dry_months = [6, 12]
+
+# The Tarim's animals: the Yarkand deer, the river's red deer, some thousands
+# along the Tarim and its feeders; the goitered gazelle of the desert's edge;
+# the Yarkand hare, the basin's own; and the wild boar of the reeds and the
+# thickets; with the catalogue's red fox. Left out: the wolf and the jungle
+# cat, too few to keep (living.rs `SCARCE`); the wild camel, of the Lop Nur's
+# desert far to the east; and the Caspian tiger, the last of which were shot
+# in the Tarim's tugai in the 1910s. The numbers are round ones from what is
+# generally written of them; no survey of the reach was read for this.
+
+# The Yarkand deer (Cervus hanglu yarkandensis), the Tarim red deer, 1.2 to
+# 1.3 m at the shoulder: pale sandy grey-fawn, greyer in winter, a big
+# whitish patch over its rump, its neck darker, the stag's antlers four or
+# five tines to a side with no bez. Of the poplar forest and the tamarisk
+# thickets, out to the reeds and the banks to graze and drink at dusk; down
+# to a few hundred in the 1980s and some thousands again since the reserves
+# along the river (the Tarim Huyanglin's among them), one or two to the km²
+# of the forest. Hinds and their calves in groups of a few to ten, larger in
+# winter; the stags apart but in the rut, in September; the calves born in
+# June. Drawn as a red deer of its own, the Iberian one's size and paler. Out
+# onto the desert's edge beyond the forest very little (its fresh ground, so
+# much more of the land than the floodplain that a little of it would take a
+# third of the deer), a little more in winter.
+[[animal]]
+name = "yarkand deer"
+form = "yarkand deer"
+density = 1.5
+summer = { fresh = 0.05, moist = 1.0, wet = 0.6, shore = 0.6 }
+winter = { fresh = 0.1, moist = 1.0, wet = 0.4, shore = 0.4 }
+# hinds and their calves, a stag among them in the rut
+group = [2, 8]
+winter_group = [3, 12]
+young = 0.6
+young_share = 0.3
+males = 0.1
+realms = ["central asia"]
+coldest = [-15, 4]
+warmest = [21, 32]
+dry_months = [8, 12]
+
+# The goitered gazelle, the jeyran (Gazella subgutturosa), 0.6 to 0.8 m at
+# the shoulder: sandy fawn over a white belly, paler in winter, its white
+# rump round a black tail it holds up as it runs, the buck's horns black and
+# lyre-shaped and his throat swelling in the rut. Of the desert's flats and
+# its sandy edges, along the forest's margins and out among the tamarisks'
+# mounds and the saxaul, down to the river to drink; a few to the ten km².
+# The does and their fawns in small groups, a few together in summer and
+# tens in winter; the fawns, born in May, lie hidden their first weeks, and
+# none are drawn. From the Caucasus and Arabia's north to the Gobi; here
+# Central Asia's, where the year is a desert's.
+[[animal]]
+name = "goitered gazelle"
+form = "goitered gazelle"
+density = 0.5
+summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.3, shore = 0.1 }
+winter = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, shore = 0.1 }
+# a few does, or a buck alone; more together in winter, the bucks among them
+group = [1, 6]
+winter_group = [4, 15]
+males = 0.15
+realms = ["central asia"]
+coldest = [-16, 6]
+warmest = [21, 34]
+wetness = [0, 0.2]
+
+# The Yarkand hare (Lepus yarkandensis), 35 to 43 cm: sandy grey-brown, white
+# below, smaller and paler than the tolai hare; the Tarim basin's own, in the
+# poplar forest, the tamarisk thickets and the reeds' edges, and out on the
+# desert's flats as far as their shrubs go. A few to the km². Drawn as the
+# Cape hare.
+[[animal]]
+name = "yarkand hare"
+form = "cape hare"
+density = 3.0
+summer = { dry = 0.3, fresh = 0.8, moist = 1.0, wet = 0.3, shore = 0.5 }
+winter = { dry = 0.3, fresh = 0.8, moist = 1.0, wet = 0.3, shore = 0.5 }
+# alone
+group = [1, 1]
+winter_group = [1, 1]
+realms = ["central asia"]
+coldest = [-12, 2]
+warmest = [22, 32]
+dry_months = [8, 12]
+
+# The wild boar of Central Asia's desert rivers (Sus scrofa nigripes), in the
+# reeds and the thickets of the floodplain, rooting along the oxbows and the
+# banks; a few to the km² of the forest, fewer than in Europe's woods. A sow
+# or two and their piglets, or a boar alone. The palearctic's row, above,
+# asks for a wetter year.
+[[animal]]
+name = "wild boar"
+form = "wild boar"
+density = 2.0
+summer = { fresh = 0.1, moist = 1.0, wet = 0.8, shore = 0.7 }
+winter = { fresh = 0.1, moist = 1.0, wet = 0.6, shore = 0.5 }
+# a sow or two and their piglets, or a boar alone
+group = [1, 8]
+winter_group = [1, 8]
+young = 0.55
+young_share = 0.5
+realms = ["central asia"]
+coldest = [-15, 4]
+warmest = [21, 34]
+dry_months = [8, 12]
 
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to

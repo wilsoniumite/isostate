@@ -132,6 +132,18 @@ island is set below, in nodes (x across, y down), with what it is for:
                              a marsh, and the streams down the valleys to it and to the north
                              coast (the seas stand for the Tuul on the south and east and for
                              the land going on north and west)
+  the Tarim                  the Tarim (TA_AT), an island of its own south of Doñana's: the
+                             poplar forest along the Tarim's middle reach by Yuli, on the
+                             Taklamakan's northern edge, at about its own size; the river, a
+                             node wide, from the sea on the west to the sea on the east, its
+                             floodplain either side of it (v), broad on the north and narrow on
+                             the south, with its oxbows, a reed marsh by one of them (f) and the
+                             channel from it to the river; the desert's plain north of the
+                             floodplain (w) with a few patches of sand on it (s); and the
+                             Taklamakan's sands south of it (s), rising away from the river, and
+                             its dunes' ridges further in (u), north-west to south-east (the seas
+                             stand for the river going on west and east and for the desert going
+                             on round it)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -146,7 +158,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 752
+W, H = 212, 844
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -531,6 +543,46 @@ HU_NORTH = [(40, 32), (36, 24), (36, 14), (38, 6), (39, -3)]
 HU_STREAMS = (KHUSTAI, TURGEN, HU_NORTH)
 HU_MARK, KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK = (40, 52), (64, 17), (54, 72), (13, 37)
 
+# The Tarim (the cold desert's, the first of the globe's biomes after Lexi's four without a real
+# place of its own): the poplar forest along the Tarim's middle reach by Yuli, on the Taklamakan's
+# northern edge, 96 by 72 nodes (48 km by 36 km); its corner put down at TA_AT, and everything below
+# in the window's own nodes, x east and y south from its north-west corner. Where each thing stands
+# is where the river's papers and GBIF's records put it (9 December 2026: the desert poplar's,
+# the saltcedar's and the licorice's records along the river and within a few kilometres of it,
+# the saxaul's, the calligonum's and the nitre bush's off it on the sand), the rest drawn by hand
+# between them. The island's body (how ragged its coast); the river (`TA_RIVER`, a line of points
+# from the sea on the west to the sea on the east, a node wide and each node of it touching the
+# next along a side, so that the water runs on through the island and its land is reached across
+# it, wilds.rs `plan`; the island's sea stands for the river at Yuli, about 880 m, the place's
+# `base` in living.toml), its bends drawn where it turns some kilometres one way and the next;
+# its floodplain either side of it (`v`), which its summer flood and the water under it keep, the
+# poplars' (`TA_FLOODPLAIN`: nodes north of the river and south of it, and how ragged its edges,
+# in nodes), broad on the north, where the river has wandered over the plain these thousand years
+# and left its old channels, and narrow on the south, where the desert's sand comes down to the
+# bank; its oxbows (middle, squares of half-widths), a reed marsh about the western one (middle,
+# half-widths) and the channel from that oxbow through the marsh to the river, a line of points
+# from the oxbow down; the
+# desert's plain north of the floodplain beyond the flood's reach (`w`, as level, but dry), the
+# saltcedar's, the camelthorn's and the nitre bush's, and the patches of sand on it, blown up into
+# low hills (`s`, middle, half-widths); the Taklamakan's sands south of the floodplain (`s`), rising
+# away from the river, and the ridges of its dunes (`u`) from `TA_DUNES` nodes into them on, a
+# node or two wide and `TA_DUNES[1]` nodes from one to the next along the river, running north-west
+# to south-east across the north-east wind, as the eastern Taklamakan's do, winding a little and
+# broken here and there; and where the marks
+# stand. Left out: the dead poplars where the water under the land has sunk, downstream of Yuli,
+# and the Konqi river to the north
+TA_AT = (8, 758)
+TA = dict(w=96, h=72, ragged=0.05)
+TA_RIVER = [(-5, 31), (4, 29), (10, 31), (15, 35), (21, 37), (27, 34), (32, 30), (38, 31), (43, 35), (49, 39), (55, 38), (60, 34),
+            (66, 31), (72, 33), (77, 37), (83, 40), (89, 38), (95, 35), (101, 35)]
+TA_FLOODPLAIN = (12, 4, 2.0)
+TA_OXBOWS = [dict(cx=22, cy=30, rx2=4, ry2=0.7), dict(cx=63, cy=26, rx2=3, ry2=0.7), dict(cx=86, cy=34, rx2=0.7, ry2=2.5)]
+TA_MARSH = dict(cx=24, cy=31.5, rx=4.5, ry=2)
+TA_CHANNEL = [(24, 30), (25, 32), (25, 34)]
+TA_NORTH_SANDS = [dict(cx=32, cy=9, rx=7, ry=4), dict(cx=72, cy=12, rx=9, ry=4)]
+TA_DUNES = (7, 4)
+TA_MARK, TAKLAMAKAN_MARK, OXBOW_MARK, EDGE_MARK = (40, 27), (50, 60), (62, 27), (52, 14)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -566,6 +618,7 @@ NAMES = [
     ("Ú", "Serengeti"),
     ("Ñ", "Doñana"),
     ("Ç", "Hustai"),
+    ("Ý", "Tarim"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -589,6 +642,9 @@ NAMES = [
     ("Ê", "Khushuut"),
     ("Ô", "The Tuul"),
     ("Û", "The West forest"),
+    ("Â", "The Taklamakan"),
+    ("Î", "An oxbow lake"),
+    ("Ë", "The desert's edge"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -626,7 +682,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's and Ç's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's, Ç's and Ý's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -1269,6 +1325,52 @@ def make():
     for x, y in hu(HU_TORS):
         if g[y][x] == "j":
             g[y][x] = "k"
+    # the Tarim, its poplar forest by Yuli on the Taklamakan's edge: the island's body, the desert's
+    # plain on the north, the floodplain along the river, the sands on the south; the patches of
+    # sand on the plain; the dunes' ridges in the sands; the marsh and the oxbows; the river, its
+    # nodes touching along their sides; and the channel from the marsh to it
+    tx0, ty0 = TA_AT
+
+    def ta(points):
+        return [(tx0 + x, ty0 + y) for x, y in points]
+
+    def ta_d(d):
+        return dict(d, cx=tx0 + d["cx"], cy=ty0 + d["cy"])
+
+    north, south, ragged = TA_FLOODPLAIN
+    into, apart = TA_DUNES
+    cx, cy, rx, ry = tx0 + TA["w"] / 2, ty0 + TA["h"] / 2, TA["w"] / 2, TA["h"] / 2
+    for y in range(ty0 - 3, ty0 + TA["h"] + 3):
+        for x in range(tx0 - 3, tx0 + TA["w"] + 3):
+            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+            if (ex ** 6 + ey ** 6) ** (1 / 6) >= 1.0 + TA["ragged"] * noise(x, y, 9.4) or g[y][x] != "o":
+                continue
+            lx, ly = x - tx0, y - ty0
+            river = across(TA_RIVER, lx)
+            if ly < river - north - ragged * noise(x, y, 3.3):
+                g[y][x] = "w"
+            elif ly <= river + south + 0.6 * ragged * noise(x, y, 7.2):
+                g[y][x] = "v"
+            elif ly > river + south + into and (lx - ly + 2.5 * noise(x, y, 5.8)) % apart < 2.0 and noise(1.7 * x, 1.7 * y, 2.2) > -0.9:
+                g[y][x] = "u"
+            else:
+                g[y][x] = "s"
+    for i, d in enumerate(TA_NORTH_SANDS):
+        blob(ta_d(d), "s", "w", 6.6 + i, 0.2)
+    blob(ta_d(TA_MARSH), "f", "v", 8.8, 0.1)
+    for d in TA_OXBOWS:
+        lake(ta_d(d), "vf")
+    river = ta(TA_RIVER)
+    for (x0, y0), (x1, y1) in zip(river, river[1:]):
+        steps = max(abs(x1 - x0), abs(y1 - y0))
+        last = None
+        for i in range(steps + 1):
+            x, y = round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps)
+            if last and x != last[0] and y != last[1]:
+                put(x, last[1], "o")
+            put(x, y, "o")
+            last = (x, y)
+    line(ta(TA_CHANNEL), "r", 0, on="vf")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -1281,11 +1383,13 @@ def make():
     marks.insert(marks.index((mx + MA_MARK[0], my + MA_MARK[1])) + 1, (sx + SE_MARK[0], sy + SE_MARK[1]))
     marks.insert(marks.index((sx + SE_MARK[0], sy + SE_MARK[1])) + 1, (dx0 + DN_MARK[0], dy0 + DN_MARK[1]))
     marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, hu([HU_MARK])[0])
+    marks.insert(marks.index(hu([HU_MARK])[0]) + 1, ta([TA_MARK])[0])
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
     marks += [(dx0 + x, dy0 + y) for x, y in (ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK)]
     marks += hu((KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK))
+    marks += ta((TAKLAMAKAN_MARK, OXBOW_MARK, EDGE_MARK))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

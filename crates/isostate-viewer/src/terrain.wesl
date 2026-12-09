@@ -221,7 +221,9 @@ struct LandPaint {
 // where the cell has none: `field_cell`), and under the map's cells a row to
 // each place, of 26 layers side by side (`field_layer`):
 //   0      how far the ground is its own, the temperatures its flower blooms
-//          between, °C, and whether the tides come (1) or not (0)
+//          between, °C, and whether the tides come (1), or a river waters its
+//          floodplain the year round (-1: living.rs `Place::floods`), or
+//          neither (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
@@ -1514,7 +1516,8 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let a = (i32(f) + 12) % 12;
     let b = (a + 1) % 12;
     let t = mix(temp[a], temp[b], ft) - cold;
-    let grow = mix(water[a], water[b], ft) * smoothstep(-2.0, 8.0, t);
+    let warm = smoothstep(-2.0, 8.0, t);
+    let grow = mix(water[a], water[b], ft) * warm;
     let thawing = temp[b] > temp[a];
     var fallen = mix(rain[a], rain[b], ft);
     // (each month back, as far as it was under freezing, adds what fell in it
@@ -1536,14 +1539,20 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
     let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
     let g_open = clamp(grow + 0.3 * (n - 0.5), 0.0, 1.0);
-    let g_woods = g_open * smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
+    let leafing = smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
+    let g_woods = g_open * leafing;
+    // (the moist ground, the wet and the shores of a place whose river waters its floodplain the
+    // year round, living.rs `watered`: as far as the month is warm enough, whatever the rain, the
+    // edge ragged by a degree and a half either way, so that Cairo's, never under 14 °C, is wholly)
+    let g_watered = select(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), head.w < 0.0);
+    let g_watered_woods = g_watered * leafing;
     // fresh into dry into rock, with the rock coming through in slabs; the
     // moist hollows
     var c = kind_of_ground(cell, 2, g_open, g_woods);
     c = mix(c, kind_of_ground(cell, 1, g_open, g_woods), smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
     let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
     c = mix(c, kind_of_ground(cell, 0, g_open, g_woods), smoothstep(0.62, 0.8, slabs));
-    c = mix(c, kind_of_ground(cell, 3, g_open, g_woods), smoothstep(0.2, 0.7, k.g));
+    c = mix(c, kind_of_ground(cell, 3, g_watered, g_watered_woods), smoothstep(0.2, 0.7, k.g));
     var col = c.rgb;
     // the flower in drifts, as far as it carpets this ground, while the months
     // warm through its bloom
@@ -1553,8 +1562,8 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
         col = mix(col, field_layer(cell, 22).rgb, c.a * bloom * drift);
     }
     // the shore, and the marsh's wet ground
-    col = mix(col, kind_of_ground(cell, 5, g_open, g_woods).rgb, smoothstep(0.3, 0.8, k.b));
-    col = mix(col, kind_of_ground(cell, 4, g_open, g_woods).rgb, smoothstep(0.25, 0.6, sp.marsh));
+    col = mix(col, kind_of_ground(cell, 5, g_watered, g_watered_woods).rgb, smoothstep(0.3, 0.8, k.b));
+    col = mix(col, kind_of_ground(cell, 4, g_watered, g_watered_woods).rgb, smoothstep(0.25, 0.6, sp.marsh));
     col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
     col = mix(lc, col, head.x);
     // the snow, a little less on the crests' bare rock, which the wind sweeps

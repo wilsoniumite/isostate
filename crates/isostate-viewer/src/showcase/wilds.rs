@@ -783,7 +783,7 @@ mod tests {
         let cat = Catalogue::standard();
         let wilds = plan(&m, cat);
         let names: Vec<&str> = wilds.iter().map(|w| cat.places[w.place].name.as_str()).collect();
-        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Ballarat", "Sundarbans", "Cairo", "Serengeti", "Manaus", "Doñana", "Hustai"]);
+        assert_eq!(names, ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Ballarat", "Sundarbans", "Cairo", "Serengeti", "Manaus", "Doñana", "Hustai", "Tarim"]);
         for w in &wilds {
             assert!(w.covers(w.mark.x, w.mark.y), "{}", w.name);
             // an island of some size, apart from the rest: none of the fair's, the land of
@@ -812,9 +812,11 @@ mod tests {
         // dunes behind the beach, the vera along the marsh's edge, the marsh's floor and its
         // lucios, the lagoons on the sands and the caños (the Guadalquivir the sea's); Hustai the
         // steppe's hills, its ridge and spurs (a mountain's flanks), the tors on them, the Tuul's floodplain and the valleys' floors,
-        // the oxbows, the marsh and the streams (the Tuul the sea's)
+        // the oxbows, the marsh and the streams (the Tuul the sea's); the Tarim its floodplain, the
+        // desert's plain, the sands and the dunes' ridges, the reed marsh, the oxbows and the channel
+        // from one of them to the river (the river itself the sea's, open to it at both ends)
         let has = |w: &Wild, c: char| m.at.iter().zip(&w.nodes).any(|(&a, &b)| b && a == c);
-        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr", "hwfr", "hmwf~r", "df", "vpchf", "wehkf~r", "hcaf~r", "suwblnr~", "hjkv~fr"]) {
+        for (w, kinds) in wilds.iter().zip(["hf~rc", "hmwf~r", "hmwfr", "hwfr", "hmwf~r", "df", "vpchf", "wehkf~r", "hcaf~r", "suwblnr~", "hjkv~fr", "vwsuf~r"]) {
             for c in kinds.chars() {
                 assert!(has(w, c), "{}: no {c:?}", w.name);
             }
@@ -1545,8 +1547,8 @@ mod tests {
         }
     }
 
-    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale, the Sundarbans, Doñana and
-    /// Hustai, every one drawn, a mother with her cubs or one alone; the capybaras at Ouro Preto and at
+    /// The otters along the water's edge at Örnsköldsvik, Coalbrookdale, the Sundarbans, Doñana,
+    /// Hustai and the Tarim, every one drawn, a mother with her cubs or one alone; the capybaras at Ouro Preto and at
     /// Manaus in groups by the water, their young among them; neither at another's place
     /// (Pittsburgh's otter is another animal, Ballarat has none, and the otter does not name the
     /// Sahara and Arabia among its regions, so not Cairo's); none with antlers; and no
@@ -1557,7 +1559,8 @@ mod tests {
     /// kept. The Sundarbans, its land all channels' banks and tidal basins, keeps them; Doñana does
     /// not, its marsh's floor wet ground that keeps few, one to every twelve square kilometres of
     /// its land; nor Hustai, whose Tuul is the sea along its south and east coasts and whose
-    /// streams are few, one to every hundred square kilometres of its land or so.
+    /// streams are few, one to every hundred square kilometres of its land or so; nor the Tarim,
+    /// whose shores are a narrow strip along its one river.
     #[test]
     fn the_otters_and_the_capybaras_keep_by_the_water() {
         let look = crate::look::Look::standard();
@@ -1611,19 +1614,24 @@ mod tests {
                     if mine.is_empty() {
                         continue;
                     }
-                    // most by the water: on the shore and the wet ground, or a step from it
+                    // most by the water: on the shore and the wet ground, or a step from it, two
+                    // in three of them at the least (the Tarim's three, were they kept, two by its
+                    // river and one out on its floodplain, kilometres broad and with no brook
+                    // through it, that the otter's very little of the moist ground makes more of
+                    // than elsewhere)
                     let by_water = |p: Vec2| (0..9).any(|t| site(p.x + 0.35 * (t % 3) as f32 - 0.35, p.y + 0.35 * (t / 3) as f32 - 0.35).is_none_or(|s| matches!(s, Site::Shore | Site::Wet)));
                     let near = mine.iter().filter(|b| by_water(b.at)).count();
-                    assert!(near * 10 >= mine.len() * 7, "{}: {near} of {} {name}s by the water", w.name, mine.len());
+                    assert!(near * 3 >= mine.len() * 2, "{}: {near} of {} {name}s by the water", w.name, mine.len());
                     assert!(mine.iter().all(|b| !b.male));
                 }
             }
             let count = |name: &str| summer.counts[k(name)];
             match place.name.as_str() {
-                // (Doñana's on the marsh's floor, along its caños and its lucios, and Hustai's along
-                // the Tuul; the capybara the Americas' alone)
-                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Doñana" | "Hustai" => {
-                    assert!(count("otter") >= 4 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
+                // (Doñana's on the marsh's floor, along its caños and its lucios, Hustai's along
+                // the Tuul, and the Tarim's along its river, a few, its shores a narrow strip; the
+                // capybara the Americas' alone)
+                "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Doñana" | "Hustai" | "Tarim" => {
+                    assert!(count("otter") >= 3 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
                     // every one drawn, alone or a mother and her cubs, the cubs smaller
                     let otters: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("otter")).collect();
                     assert!(otters.iter().all(|b| b.leader.is_some() == (b.size < 0.85)), "{}: the first grown, the rest cubs", w.name);
@@ -2213,6 +2221,142 @@ mod tests {
             let i = k(name);
             let drawn = if name == "tarbagan marmot" { ", one drawn for 100" } else { "" };
             assert!(lives.contains(&format!("{name} {} in summer, {} in winter{drawn}", summer.counts[i], winter.counts[i])), "{name}: {lives:?}");
+        }
+    }
+
+    /// The Tarim on the showcase (the cold desert's, the first of the globe's biomes after Lexi's
+    /// four without a real place of its own): the poplar forest along the Tarim's middle reach by
+    /// Yuli, its year a cold dry winter and a hot dry summer, the river watering its floodplain the
+    /// year round (`living::Place::floods`), no high water over its land and no dry season of the
+    /// rains' kind. Its floodplain moist, its banks the shore, the reed marsh by the western oxbow
+    /// wet; off it the desert: the plain on the north fresh, as the sands' hollows on the south
+    /// are, and the dunes' ridges dry, the Taklamakan's mark among them. Its own plants alone, each
+    /// of them: the desert poplar the most of the moist ground's and on none of the desert's; the
+    /// saltcedar the most of the shore's; the camelthorn the most of the fresh ground's; the saxaul
+    /// and the calligonum on the dunes; as thickly grown as its plants would have it; the saltcedar
+    /// drawn in flower, the only one. Its five animals in summer and in winter, all of them about
+    /// the year round; as many as their densities and the land say in summer, give or take what
+    /// coming in groups makes of it; the Yarkand deer on the floodplain the most, its stags with
+    /// their antlers in summer and none drawn apart in winter; the gazelle's bucks with their horns
+    /// the year round, off the floodplain the most. Its label says how many in summer and in winter.
+    #[test]
+    fn the_tarim_grows_its_poplars_on_the_floodplain_and_its_saxaul_on_the_dunes() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let w = fair.wilds.iter().find(|w| w.name == "Tarim").expect("the Tarim is on the map");
+        let place = &cat.places[w.place];
+        let c = place.climate();
+        assert!(place.has_winter() && !place.has_dry_season() && place.rises.is_none() && place.floods, "a winter, no dry season, no high water, and its river watering its floodplain");
+        let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, place.waters());
+        let metres = |x: f32, z: f32| crate::sites::metres_at(&g, x, z);
+        let cold = |x: f32, z: f32, s: Site| crate::sites::cold_at(&g, x, z, Some(s), place.station());
+        let Grown { counts, sites, thicket, blossom, .. } = grow(w, cat, &look.palette, &g);
+        let at = |name: &str| cat.plants.iter().position(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let n = |name: &str| counts[at(name)];
+        let said: Vec<String> = cat.plants.iter().zip(&counts).filter(|(_, c)| **c > 0).map(|(p, c)| format!("{} {c}", p.name)).collect();
+        eprintln!("the Tarim: {}; {said:?}", kinds_of_ground(&sites));
+        // the desert's fresh ground the most; the floodplain's moist ground and the dunes' dry
+        // ground each a good part; the shore and the marsh's wet ground a little; the rock next to
+        // none, the sand having none
+        let all: usize = sites.iter().sum();
+        let share = |s: Site| sites[s.index()] as f32 / all as f32;
+        assert!(share(Site::Fresh) > 0.4 && Site::ALL.iter().all(|&s| s == Site::Fresh || share(s) < share(Site::Fresh)), "{}", kinds_of_ground(&sites));
+        assert!(share(Site::Moist) > 0.15 && share(Site::Dry) > 0.1, "{}", kinds_of_ground(&sites));
+        assert!(share(Site::Shore) > 0.003 && share(Site::Wet) > 0.0005 && share(Site::Rock) < 0.01, "{}", kinds_of_ground(&sites));
+        // the marks: the Taklamakan's among the dunes, dry ground within a quarter of a
+        // kilometre; the oxbow's by its water, its shore or the water itself; the desert's edge on
+        // the plain's fresh ground; the place's own among the poplars, on the floodplain
+        let mark = |name: &str| {
+            let k = m.names.iter().find(|(_, n)| n == name).map(|(k, _)| *k).unwrap_or_else(|| panic!("no mark {name}"));
+            Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0
+        };
+        let near = |name: &str| -> Vec<Option<Site>> {
+            let p = mark(name);
+            (0..25).map(|t| site(p.x + 0.0625 * (t % 5) as f32 - 0.125, p.y + 0.0625 * (t / 5) as f32 - 0.125)).collect()
+        };
+        for (name, want) in [("The Taklamakan", &[Some(Site::Dry)][..]), ("An oxbow lake", &[None, Some(Site::Shore)]), ("The desert's edge", &[Some(Site::Fresh)]), ("Tarim", &[Some(Site::Moist)])] {
+            assert!(near(name).iter().any(|s| want.contains(s)), "by {name}'s mark: {:?}", near(name));
+        }
+        // its own plants, each of them, and nothing else
+        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
+        for name in ours {
+            assert!(n(name) > 0, "no {name}: {said:?}");
+        }
+        for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
+            assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
+        }
+        // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
+        let most_on = |s: Site| {
+            let shares = cat.shares_on(&c, s);
+            cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
+        };
+        assert_eq!([Site::Fresh, Site::Moist, Site::Shore].map(most_on), ["camelthorn", "desert poplar", "saltcedar"].map(String::from));
+        let poplar = at("desert poplar");
+        for s in Site::ALL {
+            assert_eq!(cat.shares_on(&c, s)[poplar] > 0.0, matches!(s, Site::Moist | Site::Wet | Site::Shore), "the poplar on {}", s.name());
+        }
+        for name in ["saxaul", "calligonum"] {
+            assert!(cat.shares_on(&c, Site::Dry)[at(name)] > 0.0, "{name} on the dunes");
+        }
+        as_thickly_grown(cat, place, &sites, counts.iter().sum(), &said);
+        assert!(!blossom.is_empty() && blossom.iter().all(|b| b.plant == at("saltcedar") && !b.mesh.is_empty()), "the saltcedar's flowers, the only ones");
+        assert_eq!(thicket.roosts(), 0, "none to sit in");
+        // the animals in summer and in winter
+        let [summer, winter, _] = animals(w, cat, &site, &metres, &sites, &cold, &thicket);
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name}"));
+        let herd = |h: &Herd| format!("{:?}", cat.animals.iter().zip(&h.counts).filter(|(_, n)| **n > 0).map(|(a, n)| format!("{} {n}", a.name)).collect::<Vec<_>>());
+        let km2 = land_km2(&sites);
+        eprintln!("the Tarim: in summer {}, in winter {}, on {:.0} km² ({km2:?})", herd(&summer), herd(&winter), km2.iter().sum::<f32>());
+        let five = ["fox", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"];
+        for (i, a) in cat.animals.iter().enumerate() {
+            let ours = five.iter().any(|n| k(n) == i);
+            assert_eq!((summer.counts[i] > 0, winter.counts[i] > 0), (ours, ours), "{}: in summer {}, in winter {}", a.name, herd(&summer), herd(&winter));
+        }
+        for h in [&summer, &winter] {
+            for b in &h.beasts {
+                assert!(b.perched.is_none() && site(b.at.x, b.at.y).is_some() && thicket.clear(b.at, b.round()), "{}", cat.animals[b.kind].name);
+            }
+        }
+        // as many as their densities and the land say in summer, give or take what coming in
+        // groups makes of it (as `the_otters_and_the_capybaras_keep_by_the_water` has it)
+        let homes = cat.homes(place, false);
+        for name in five {
+            let (i, a) = (k(name), &cat.animals[k(name)]);
+            let (full, spread) = as_many_as(a, place, &km2, &homes[i], false);
+            let got = summer.counts[i] as f32;
+            eprintln!("  {name}: {got} drawn in summer, {full:.1} said, give or take {spread:.1}; {} in winter", winter.counts[i]);
+            assert!(within(got, (full, spread)), "{name}: {got} drawn, {full} said, give or take {spread}");
+        }
+        // the deer on the floodplain the most, the gazelle off it the most
+        let on_floodplain = |name: &str, h: &Herd| {
+            let mine: Vec<&Beast> = h.beasts.iter().filter(|b| b.kind == k(name)).collect();
+            let wet = mine.iter().filter(|b| matches!(site(b.at.x, b.at.y), Some(Site::Moist | Site::Wet | Site::Shore))).count();
+            (wet, mine.len())
+        };
+        let (deer, all_deer) = on_floodplain("yarkand deer", &summer);
+        assert!(deer * 3 > all_deer * 2, "{deer} of {all_deer} deer on the floodplain");
+        let (gazelles, all_gazelles) = on_floodplain("goitered gazelle", &summer);
+        assert!(gazelles * 2 < all_gazelles, "{gazelles} of {all_gazelles} gazelles on the floodplain");
+        // the deer's stags with their antlers in summer, none drawn apart in winter; the
+        // gazelle's bucks with their horns at both
+        assert!(summer.beasts.iter().any(|b| b.kind == k("yarkand deer") && b.male), "no Yarkand stag in summer");
+        assert!(winter.beasts.iter().all(|b| !(b.kind == k("yarkand deer") && b.male)), "a Yarkand stag drawn with antlers in winter");
+        for h in [&summer, &winter] {
+            assert!(h.beasts.iter().any(|b| b.kind == k("goitered gazelle") && b.male), "no gazelle buck");
+        }
+        assert!(winter.beasts.iter().all(|b| b.winter) && summer.beasts.iter().all(|b| !b.winter));
+        // its label: how many in summer and in winter
+        let lives = what_lives(cat, &summer.counts, &winter.counts, &vec![0; cat.animals.len()], place.seasons());
+        eprintln!("{lives:?}");
+        assert_eq!(lives[0], "animals, one drawn for 10:");
+        assert_eq!(lives.len(), 6, "{lives:?}");
+        for name in five {
+            let i = k(name);
+            assert!(lives.contains(&format!("{name} {} in summer, {} in winter", summer.counts[i], winter.counts[i])), "{name}: {lives:?}");
         }
     }
 }

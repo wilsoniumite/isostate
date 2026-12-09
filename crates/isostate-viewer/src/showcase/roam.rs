@@ -137,6 +137,11 @@ fn ways(form: Form) -> (f32, f32) {
         Form::MongolianGazelle => (8.0, 0.8),
         // trotting over the steppe from one marmot burrow to the next
         Form::Corsac => (9.0, 0.6),
+        // the Tarim's: hinds and their calves browsing along the poplar forest's edges and the
+        // reeds', out and back into them
+        Form::YarkandDeer => (7.0, 0.5),
+        // a few together browsing the scrub and grazing the flats, far between the bushes
+        Form::GoiteredGazelle => (9.0, 0.8),
     }
 }
 

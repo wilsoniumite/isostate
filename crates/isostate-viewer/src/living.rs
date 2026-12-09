@@ -238,7 +238,8 @@ pub enum Habit {
     /// a broadleaf that sheds: the herbs of its floor green as it leafs and lie under its fallen
     /// leaves out of leaf (and the Amazon's two that stand bare at the low water, the samaúma and
     /// the capitari, over the floodplain's floor of silt and the herbs that come up on it as the
-    /// water goes down)
+    /// water goes down; and the Tarim's desert poplar, its fallen leaves and the silt under it, the
+    /// reeds and the licorice coming up through them as it leafs)
     Deciduous,
     /// a conifer: moss under it and its needles, or on poor dry ground in the cold the heath
     Conifer,
@@ -261,7 +262,9 @@ pub enum Habit {
     /// whistling thorn over the black clay's grass, the fever tree over the swampy hollows' and
     /// the rivers', the candelabra tree and the corkwood on the kopjes' rock; and Doñana's, the
     /// cork oak over the vera's grazed lawns and the lentisk's thickets on the sand; and Hustai's,
-    /// the Siberian elm, alone or a few together, and the caragana over the steppe's grass
+    /// the Siberian elm, alone or a few together, and the caragana over the steppe's grass; and the
+    /// Tarim's, the saltcedar over the floodplain's grass and the desert's earth, and the saxaul on
+    /// its earth and sand
     Open,
     /// a mangrove: it stands in the mud the salt tides cover and leave, its roots up out of it to
     /// breathe, and the mud is its floor on any kind of ground; it grows only where the tides come
@@ -274,7 +277,7 @@ pub enum Habit {
 /// The habit of a plant drawn as a form (every form of flora.rs says, so a new one must).
 pub fn habit(form: Form) -> Habit {
     match form {
-        Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::Maple | Form::TulipTree | Form::Sycamore | Form::Samauma | Form::Capitari => Habit::Deciduous,
+        Form::Oak | Form::Birch | Form::Aspen | Form::GreyAlder | Form::Rowan | Form::Ash | Form::Willow | Form::Hawthorn | Form::Hazel | Form::Ipe | Form::Maple | Form::TulipTree | Form::Sycamore | Form::Samauma | Form::Capitari | Form::DesertPoplar => Habit::Deciduous,
         Form::Pine | Form::ScotsPine | Form::Spruce | Form::Larch | Form::Cypress | Form::Juniper | Form::Yew | Form::Hemlock | Form::StonePine => Habit::Conifer,
         Form::RainforestGiant | Form::Palm | Form::Holly | Form::Cecropia | Form::TreeFern | Form::Stringybark | Form::Peppermint | Form::Blackwood => Habit::Evergreen,
         Form::Angelim | Form::Matamata | Form::Buriti | Form::Acai | Form::Arapari | Form::Jauari => Habit::Evergreen,
@@ -284,6 +287,7 @@ pub fn habit(form: Form) -> Habit {
         Form::WhistlingThorn | Form::FeverTree | Form::CandelabraTree | Form::Corkwood => Habit::Open,
         Form::CorkOak | Form::Lentisk => Habit::Open,
         Form::Elm | Form::Caragana => Habit::Open,
+        Form::Saltcedar | Form::Saxaul => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -2088,7 +2092,7 @@ mod tests {
 
     /// The real places with islands of their own on the showcase's map but the one named.
     fn islands_but<'a>(cat: &'a Catalogue, but: &str) -> Vec<&'a Place> {
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai"];
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai", "Tarim"];
         islands.into_iter().filter(|&n| n != but).map(|n| cat.place(n).unwrap()).collect()
     }
 
@@ -2172,11 +2176,18 @@ mod tests {
         assert!(share(&s, "saltbush and creosote") > 0.1 && share(&s, "cactus") == 0.0, "{s:?}");
         let trees: f32 = ["rainforest giant", "oak and beech", "spruce", "larch", "pine", "birch", "olive and holm oak", "acacia", "palm", "date palm", "sunt", "tamarisk"].iter().map(|p| share(&s, p)).sum();
         assert_eq!(trees, 0.0, "no trees in the desert away from water: {s:?}");
-        // no cactus in Asia's cold deserts: the winter kills it
+        // no cactus in Asia's cold deserts, the winter kills it: their own shrubs, the Tarim's,
+        // and not the Americas' and the Sahara's
         let s = shares_at("Kashgar");
-        assert!(share(&s, "saltbush and creosote") > 0.1 && share(&s, "cactus") == 0.0, "{s:?}");
+        assert!(share(&s, "camelthorn") > 0.1 && share(&s, "saxaul") > 0.0 && share(&s, "cactus") == 0.0 && share(&s, "saltbush and creosote") == 0.0, "{s:?}");
+        // and no tree away from the rivers' water, not even the desert poplar
+        assert_eq!(share(&s, "desert poplar") + share(&s, "russian olive"), 0.0, "{s:?}");
+        // the steppe's grass, the camelthorn where it gives out and a little of the sands'
+        // saxaul and calligonum, but not the shrubs of the desert's water under the land
         let s = shares_at("Astrakhan");
         assert!(share(&s, "oak and beech") == 0.0 && s.iter().map(|x| x.1).sum::<f32>() < 0.2, "the steppe is grass: {s:?}");
+        assert!(share(&s, "camelthorn") > 0.05 && share(&s, "saxaul") < share(&s, "camelthorn") / 8.0, "{s:?}");
+        assert!(share(&s, "saltcedar") == 0.0 && share(&s, "nitre bush and saltworts") == 0.0, "{s:?}");
         // the Mediterranean's dry summer keeps the deciduous oak out and lets the olive in
         let s = shares_at("Rome");
         assert!(share(&s, "olive and holm oak") > 0.2 && share(&s, "oak and beech") == 0.0 && share(&s, "cypress") > 0.0, "{s:?}");
@@ -2524,9 +2535,10 @@ mod tests {
         let wattle = cat.plants.iter().find(|p| p.name == "silver and black wattle").unwrap();
         let blooms = wattle.blooms.expect("the wattle says when it is in flower");
         assert!(wattle.form.blossoms());
-        // (and Cairo's date palm and the Serengeti's sausage tree, each drawn with its fruit, and
-        // Hustai's caragana, yellow with its pea flowers, the only others: below, and wilds.rs)
-        for p in cat.plants.iter().filter(|p| !["silver and black wattle", "date palm", "sausage tree", "caragana and spiraea"].contains(&p.name.as_str())) {
+        // (and Cairo's date palm and the Serengeti's sausage tree, each drawn with its fruit,
+        // Hustai's caragana, yellow with its pea flowers, and the Tarim's saltcedar, pink with
+        // its, the only others: below, and wilds.rs)
+        for p in cat.plants.iter().filter(|p| !["silver and black wattle", "date palm", "sausage tree", "caragana and spiraea", "saltcedar"].contains(&p.name.as_str())) {
             assert!(p.blooms.is_none() && !p.form.blossoms(), "{}", p.name);
         }
         let gold = |d: f32, cold: f32| place.shows(blooms, d, cold);
@@ -3194,6 +3206,84 @@ mod tests {
         // none of its own at another real place's island
         for other in islands_but(cat, "Hustai") {
             for name in ["takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"] {
+                assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+            for name in ours {
+                assert_eq!(plant(name).suits(&other.climate()), 0.0, "{name} at {}", other.name);
+            }
+        }
+    }
+
+    /// The Tarim (the cold desert's, the first of the globe's biomes after Lexi's four without a
+    /// real place of its own): the poplar forest along the Tarim's middle reach by Yuli, the cold
+    /// desert by the globe's rule (BWk), its winter cold and nearly dry, some 60 mm of rain a year
+    /// and nine months dry, and its river watering its floodplain the year round (`Place::floods`).
+    /// On the floodplain's moist ground the desert poplar the most, the saltcedar and the licorice
+    /// with it; on its shores the saltcedar the most, the poplar after it and the Russian olive a
+    /// few; off it, on the desert's fresh ground, the camelthorn the most, with the nitre bush, the
+    /// saltcedar and the saxaul; on its dry ground, the dunes' ridges, the saxaul and the
+    /// calligonum; the poplar on none of the desert's ground; nothing else: none of Hustai's trees
+    /// and shrubs, nor the saltbush and the creosote of the other deserts, which the soft edges of
+    /// their climates' limits would have let in. The saltcedar pink from May to the summer's peak;
+    /// the luobuma's pink over the floodplain in June. Its animals: the Yarkand deer, the goitered
+    /// gazelle, the Yarkand hare, the wild boar and the fox, every one kept on the showcase's land
+    /// and about in winter, the otter too few on it (its shores a narrow strip along the river, as
+    /// Hustai's are along the Tuul); none of its own at another real place.
+    #[test]
+    fn at_the_tarim_the_poplar_holds_the_floodplain_the_saltcedar_its_banks_and_the_saxaul_the_sand() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Tarim").expect("the Tarim is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::ColdDesert);
+        let c = place.climate();
+        assert!(c.coldest < -6.0 && (26.0..27.0).contains(&c.warmest) && (55.0..65.0).contains(&c.rain) && c.dry_months == 9.0, "{c:?}");
+        assert_eq!((place.realm, place.region, place.rock.as_str(), place.floods, place.has_winter()), (Some(Realm::Palearctic), Some(Region::CentralAsia), "sand", true, true));
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let ours = ["desert poplar", "russian olive", "saltcedar", "saxaul", "camelthorn", "licorice and salt tree", "nitre bush and saltworts", "calligonum"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Tarim");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
+        assert!(most(&moist, "desert poplar") && share(&moist, "saltcedar") > 0.0 && share(&moist, "licorice and salt tree") > 0.0, "{moist:?}");
+        assert!(most(&shore, "saltcedar") && share(&shore, "desert poplar") > share(&shore, "russian olive") && share(&shore, "russian olive") > 0.0, "{shore:?}");
+        assert!(most(&fresh, "camelthorn") && ["nitre bush and saltworts", "saltcedar", "saxaul"].iter().all(|n| share(&fresh, n) > 0.0), "{fresh:?}");
+        assert!(share(&dry, "saxaul") > 0.0 && share(&dry, "calligonum") > 0.0, "{dry:?}");
+        for s in [&rock, &dry, &fresh] {
+            assert_eq!(share(s, "desert poplar"), 0.0, "{s:?}");
+        }
+        // none of Hustai's, nor the other deserts' saltbush and creosote
+        for name in ["saltbush and creosote", "laurel poplar", "siberian elm", "siberian willows", "caragana and spiraea", "asian white birch"] {
+            assert_eq!(plant(name).suits(&c), 0.0, "{name}");
+        }
+        // the saltcedar pink as the months warm through 17 °C to the summer's peak, from May into
+        // July, and not as they cool through the same warmth in September
+        let blooms = plant("saltcedar").blooms.expect("the saltcedar says when it is in flower");
+        for (m, d, out) in [(4, 15.0, false), (5, 15.0, true), (6, 15.0, true), (8, 15.0, false), (9, 15.0, false)] {
+            assert_eq!(place.shows(blooms, day(m, d), 0.0) >= 0.5, out, "on {d} {m}");
+        }
+        // the luobuma's over the floodplain in June
+        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        assert_eq!((flower.name.as_str(), suits), ("luobuma", 1.0));
+        for (m, d, out) in [(5, 15.0, false), (6, 15.0, true), (8, 15.0, false)] {
+            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+        }
+        // the animals: its five, and the otter, whose months and region it has, too few on its
+        // land to be kept; the five on the showcase's land, as much of each kind of ground as it
+        // has, every one kept and about in winter
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let five = ["fox", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"];
+        assert_eq!(at(place), ["fox", "otter", "yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"]);
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name} here"));
+        let land = [1.6, 270.0, 940.0, 351.0, 5.8, 11.3];
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, five);
+        let winter = cat.homes(place, true);
+        assert!(five.iter().all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
+        // none of its own at another real place's island
+        for other in islands_but(cat, "Tarim") {
+            for name in ["yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"] {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
             for name in ours {
