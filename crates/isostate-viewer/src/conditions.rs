@@ -131,8 +131,19 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[FLOWER][3] = crate::newland::units(place.high_water());
     }
     // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
-    // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand
-    l[0][3] = if place.tides { 1.0 } else { 0.0 };
+    // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand;
+    // or whether a river waters its floodplain the year round (`Place::floods`), under nought: the
+    // shader grows its watered ground (living.rs `watered`) as far as the month is warm enough,
+    // whatever the rain, so that it never rests for drought and rests for the cold as the rest of
+    // the land does (the Tarim's floodplain dull through its frozen winter, as green as Cairo's
+    // fields through its summer)
+    l[0][3] = if place.tides {
+        1.0
+    } else if place.floods {
+        -1.0
+    } else {
+        0.0
+    };
     let water = place.water_year();
     for m in 0..12 {
         l[1 + m / 4][m % 4] = place.temperature[m];
@@ -140,7 +151,6 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
         l[7 + m / 4][m % 4] = water[m];
     }
     let colours = Cover::ALL.map(|c| cover.of(c, &place.rock).map(|c| c.srgb()));
-    let climate = place.climate();
     for (s, c) in cat.covering(place).iter().enumerate() {
         let (mut green, mut rest) = ([0.0f32; 3], [0.0f32; 3]);
         for (i, [g, r]) in colours.iter().enumerate() {
@@ -148,12 +158,6 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
                 green[j] += c.green[i] * g[j];
                 rest[j] += c.rest[i] * r[j];
             }
-        }
-        // the ground a river waters the year round never rests (living.rs `watered`): its colour
-        // at rest is its colour as it grows, so that the shader, which rests it as far as the
-        // place's rain leaves it dry, shows it green whatever the month
-        if crate::living::watered(&climate, Site::ALL[s]) {
-            rest = green;
         }
         l[GREEN + s] = [green[0], green[1], green[2], c.woods];
         l[REST + s] = [rest[0], rest[1], rest[2], if flower.is_some() { c.flowers } else { 0.0 }];
@@ -316,9 +320,13 @@ mod tests {
     }
 
     /// Cairo's ground a step from the desert to the river's fields (living.rs `watered`): its
-    /// floodplain's moist ground, wet ground and shores green, the same at rest as growing, and its
-    /// fresh and dry ground the desert's pale bare earth; the same months without the river grow
-    /// nothing green on the moist ground or the shores (a marsh is a fen's reeds wherever it is).
+    /// floodplain's moist ground, wet ground and shores green as they grow, which the shader grows
+    /// whatever the rain as far as the month is warm enough (the place's first layer's fourth
+    /// number under nought), and every one of Cairo's months is; its fresh and dry ground the
+    /// desert's pale bare earth; the same months without the river grow nothing green on the moist
+    /// ground or the shores (a marsh is a fen's reeds wherever it is). And the Tarim's floodplain,
+    /// watered as Cairo's is, rests for the cold all the same: its frozen winter's months too cold
+    /// to grow in, its grass dull at rest.
     #[test]
     fn cairo_s_watered_ground_is_green_the_year_round_and_its_desert_pale() {
         let (cat, look) = (Catalogue::standard(), Look::standard());
@@ -328,8 +336,14 @@ mod tests {
         let greenish = |c: [f32; 3]| c[1] > c[0] + 0.05 && c[1] > c[2] + 0.05;
         for site in [Site::Moist, Site::Wet, Site::Shore] {
             let [g, r] = colour(cairo, site);
-            assert!(greenish(g) && g == r, "{site:?}: {} at rest {}", hex(g), hex(r));
+            assert!(greenish(g), "{site:?}: {} at rest {}", hex(g), hex(r));
         }
+        // (the shader's `warm`, from -2 to 8 °C, its edge ragged by a degree and a half)
+        assert!(layers(cairo, cat, &look.ground_cover)[0][3] < 0.0 && cairo.temperature.iter().all(|&t| t >= 10.0));
+        let tarim = cat.place("Tarim").unwrap();
+        assert!(layers(tarim, cat, &look.ground_cover)[0][3] < 0.0 && tarim.temperature.iter().filter(|&&t| t < -2.0).count() >= 2);
+        let [g, r] = colour(tarim, Site::Moist);
+        assert!(greenish(g) && !greenish(r), "the Tarim's moist ground: {} at rest {}", hex(g), hex(r));
         // the desert: pale, its red over its green and its green over its blue, as sand is
         let sandy = |c: [f32; 3]| c[0] > 0.6 && c[0] >= c[1] && c[1] >= c[2];
         for site in [Site::Fresh, Site::Dry] {

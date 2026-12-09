@@ -266,6 +266,11 @@ halimium = "#e8c534"
 # the stellera's heads over Hustai's steppe in June, wine-red buds opening
 # white: pink-white from a step off
 stellera = "#e6bfc6"
+# the luobuma's small bells over the Tarim's floodplain meadows in June and
+# July, pink to rose-red: drawn a bluer pink than theirs, as a rose-red or a
+# light rose at half over the meadow's green comes out a dull brown or beige,
+# where this comes out the dusty rose of a flowering meadow seen from above
+luobuma = "#f058b8"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -896,6 +901,20 @@ elm_bark = "#5a554e"
 caragana = "#869a6a"
 caragana_bark = "#7b6a55"
 caragana_flowers = "#eec43a"
+# the Tarim's. The desert poplar: leaves of a dull grey-green, a little blue,
+# gold in the autumn (the viewer's turning); its bark grey-brown, deeply
+# furrowed
+desert_poplar = "#718a68"
+desert_poplar_bark = "#766a5c"
+# the saltcedar: fine twigs of a soft green, greener than Cairo's tamarisk,
+# on red-brown stems; its flowers in plumes, pink
+saltcedar = "#71906a"
+saltcedar_bark = "#7d4a3a"
+saltcedar_flowers = "#d88aa6"
+# the saxaul: leafless, jointed twigs of an olive green on a pale grey,
+# twisted stem
+saxaul = "#7f8c52"
+saxaul_bark = "#9a9184"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1152,6 +1171,18 @@ corsac = "#a88a67"
 corsac_winter = "#c0b09a"
 corsac_pale = "#e6dccb"
 corsac_dark = "#3d332b"
+# the Tarim's. The Yarkand deer: pale, a sandy grey-fawn, greyer in winter;
+# its neck brown and the big patch over its rump whitish
+yarkand_deer = "#a68e6c"
+yarkand_deer_winter = "#968a78"
+yarkand_deer_neck = "#6a5643"
+yarkand_deer_rump = "#e6dcc6"
+# the goitered gazelle: sandy fawn, paler in its winter coat; its belly and
+# rump white, its tail black
+goitered_gazelle = "#b9925f"
+goitered_gazelle_winter = "#c8b294"
+goitered_gazelle_white = "#efebe2"
+goitered_gazelle_tail = "#2a2420"
 
 [water]
 river = "#5d9fc4"

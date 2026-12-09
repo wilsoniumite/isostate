@@ -96,6 +96,15 @@
 //! the long winter. The birch woods of the slopes that face from the sun are the birch, the
 //! laurel poplar of the Tuul's banks the aspen, and its willows the willow.
 //!
+//! And the Tarim's (the cold desert's, after Lexi's four), the poplar forest on the river's
+//! banks at the Taklamakan's edge, the tugai: the desert poplar, its stout, gnarled grey stem
+//! leaning and forking low into crooked limbs under a broad, open crown of grey-green leaves in
+//! clumps, gold in the autumn; the saltcedar of the floodplain, Cairo's tamarisk's shape, but
+//! bare in the winter and pink all over with its flowers through the summer; and the saxaul of
+//! the sands off the river, a small, crooked tree of leafless green twigs, which hang in thin,
+//! loose crowns from its gnarled limbs. The Russian olive of the banks is the olive, and the
+//! camelthorn, the licorice, the saltwort and the nitre bush the dry shrub.
+//!
 //! Which of them grows where is not decided here: the viewer's catalogue of
 //! living things (`isostate-viewer/assets/living.toml`, `living.rs`) reads a
 //! place's climate and names a form by its `name` (Lexi, 4 December 2026: a
@@ -321,10 +330,25 @@ pub enum Form {
     /// tufts of pale grey-green leaves; yellow all over with its flowers at the start of the
     /// summer; bare in the winter. The spiraea of the rocks drawn with it
     Caragana,
+    /// the desert poplar (Populus euphratica) of the Tarim's banks, the tugai's tree: a stout,
+    /// gnarled grey-brown stem, leaning, forking low into two or three crooked limbs that rise
+    /// and spread, each under an uneven clump of grey-green leaves, and a thin clump over the
+    /// fork: a broad, open crown with the sky through it; gold in the autumn, bare in the winter
+    DesertPoplar,
+    /// the saltcedar (Tamarix ramosissima) of the Tarim's floodplain and the salt flats by it:
+    /// the tamarisk's shape, a few thin reddish stems from one root under soft plumes of fine
+    /// grey-green twigs, but bare in the winter, and pink all over with its flowers through the
+    /// summer
+    Saltcedar,
+    /// the saxaul (Haloxylon ammodendron) of the sands off the river: a small tree of the
+    /// deserts, its short, pale grey stem twisted, forking into gnarled limbs that lean out, each
+    /// under a loose, thin crown of jointed green twigs hanging round it; leafless, and green the
+    /// year round
+    Saxaul,
 }
 
 impl Form {
-    pub const ALL: [Form; 73] = [
+    pub const ALL: [Form; 76] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -398,6 +422,9 @@ impl Form {
         Form::Halimium,
         Form::Elm,
         Form::Caragana,
+        Form::DesertPoplar,
+        Form::Saltcedar,
+        Form::Saxaul,
     ];
 
     /// The name the catalogue knows it by.
@@ -476,6 +503,9 @@ impl Form {
             Form::Halimium => "halimium",
             Form::Elm => "elm",
             Form::Caragana => "caragana",
+            Form::DesertPoplar => "desert poplar",
+            Form::Saltcedar => "saltcedar",
+            Form::Saxaul => "saxaul",
         }
     }
 
@@ -509,15 +539,18 @@ impl Form {
                 | Form::Corkwood
                 | Form::Elm
                 | Form::Caragana
+                | Form::DesertPoplar
+                | Form::Saltcedar
         )
     }
 
     /// Whether it is drawn with its flowers over its crown, or its fruit (`Greenery::blossom`),
     /// which the viewer shows only in the weeks it is in flower or its fruit ripens (the
     /// catalogue's `blooms`): the wattle's gold, the date palm's bunches of dates and the sausage
-    /// tree's sausages (`fruits`); and the caragana's yellow, as the steppe's summer begins.
+    /// tree's sausages (`fruits`); the caragana's yellow, as the steppe's summer begins; and the
+    /// saltcedar's pink, through the Tarim's summer.
     pub fn blossoms(self) -> bool {
-        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana)
+        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar)
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
@@ -1314,24 +1347,8 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             // the crown's flat top over them
             b.ball(fork + Vec3::Y * 0.034 * s, 0.042 * s, 0.013 * s, 7, 2, c, t);
         }
-        Form::Tamarisk => {
-            // a few thin reddish-brown stems from one root, leaning out, each under a soft plume
-            // of fine grey-green twigs hanging a little round it, and the plumes run together over
-            // the middle: a big shrub, or a small tree
-            let bark = *f.tamarisk_bark;
-            let c = var(*f.tamarisk, 5.1);
-            let stems = 3 + (pl.tint * 7.0) as usize % 2;
-            for i in 0..stems {
-                let a = t + i as f32 * std::f32::consts::TAU / stems as f32;
-                let out = Vec3::new(a.cos(), 0.0, a.sin());
-                let tip = p + out * 0.012 * s + Vec3::Y * (0.032 + 0.005 * (i % 2) as f32) * s;
-                green.evergreen.beam(p + out * 0.002 * s, tip, 0.003 * s, bark);
-                let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
-                green.evergreen.frustum_turned(tip - Vec3::Y * 0.013 * s, 0.015 * s, 0.009 * s, 0.016 * s, 6, a, 0.0, shade(k, 0.9), None);
-                green.evergreen.ball(tip + Vec3::Y * 0.005 * s, 0.014 * s, 0.012 * s, 6, 2, k, t + i as f32);
-            }
-            green.evergreen.ball(p + Vec3::Y * 0.052 * s, 0.017 * s, 0.014 * s, 6, 2, shade(c, 1.05), t + 0.5);
-        }
+        Form::Tamarisk => tamarisk(green, p, pl, *f.tamarisk_bark, var(*f.tamarisk, 5.1), None),
+        Form::Saltcedar => tamarisk(green, p, pl, *f.saltcedar_bark, var(*f.saltcedar, 5.1), Some(*f.saltcedar_flowers)),
         Form::Samauma => {
             // the floodplain's emergent, rising far over the other trees: a smooth grey-green stem
             // over great plank buttresses, a few near-level limbs at its top under a very broad,
@@ -1870,6 +1887,94 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
             green.blossom.ball(top + Vec3::Y * 0.0004 * s, 0.0079 * s, 0.0045 * s, 6, 2, gold, t);
             green.blossom.ball(second + Vec3::Y * 0.0003 * s, 0.0054 * s, 0.0035 * s, 5, 2, shade(gold, 1.05), t + 1.7);
         }
+        Form::DesertPoplar => {
+            // the desert poplar: a stout, gnarled grey-brown stem, leaning (in two lengths, the
+            // upper one bent back), forking low into two or three crooked limbs that rise and
+            // spread, each bent at an elbow, under an uneven clump of grey-green leaves and a
+            // lesser one at the elbow; a thin clump over the fork, the sky through the crown;
+            // bare, a fan of twigs at each limb's end
+            let bark = *f.desert_poplar_bark;
+            let knee = p + Vec3::Y * 0.022 * s + lean * 0.007 * s;
+            let fork = knee + Vec3::Y * 0.016 * s - lean * 0.003 * s;
+            green.evergreen.beam(p, knee, 0.0088 * s, shade(bark, 0.9));
+            green.evergreen.beam(knee, fork, 0.0072 * s, bark);
+            let c = var(*f.desert_poplar, 3.7);
+            let n = 2 + (pl.tint * 5.0) as usize % 2;
+            for i in 0..n {
+                let a = t + 0.9 + i as f32 * std::f32::consts::TAU / n as f32 + 0.5 * ((pl.tint * 9.0 + i as f32 * 0.31).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let elbow = fork + out * 0.013 * s + Vec3::Y * 0.014 * s;
+                let end = elbow + out * (0.01 + 0.004 * (i % 2) as f32) * s + Vec3::Y * (0.016 + 0.004 * ((i + 1) % 2) as f32) * s;
+                green.evergreen.beam(fork - Vec3::Y * 0.003 * s, elbow, 0.0042 * s, shade(bark, 1.04));
+                green.evergreen.beam(elbow, end, 0.003 * s, shade(bark, 1.08));
+                green.leaves.ball(end + Vec3::Y * 0.006 * s, 0.018 * s, 0.011 * s, 6, 2, shade(c, 0.92 + 0.06 * (i % 2) as f32), t + i as f32 * 1.3);
+                green.leaves.ball(elbow + out * 0.004 * s + Vec3::Y * 0.004 * s, 0.01 * s, 0.007 * s, 5, 2, shade(c, 0.87), t + i as f32 * 2.1);
+                for j in 0..3 {
+                    let b = a + (j as f32 - 1.0) * 0.55;
+                    let twig = Vec3::new(b.cos(), 0.0, b.sin());
+                    green.bare.beam(end, end + twig * 0.008 * s + Vec3::Y * 0.011 * s, 0.0018 * s, shade(bark, 1.12));
+                }
+            }
+            green.leaves.ball(fork + Vec3::Y * 0.04 * s, 0.014 * s, 0.009 * s, 5, 2, shade(c, 1.05), t + 0.7);
+        }
+        Form::Saxaul => {
+            // the saxaul: a short, pale grey stem, twisted (in two lengths, bent), forking into
+            // three or four gnarled limbs that lean out, each under a loose, thin crown of jointed
+            // green twigs hanging round it (an open skirt under a flat tuft), the sky between
+            // them; leafless, and green the year round
+            let bark = *f.saxaul_bark;
+            let b = &mut green.evergreen;
+            let knee = p + Vec3::Y * 0.008 * s - lean * 0.003 * s;
+            let fork = knee + Vec3::Y * 0.007 * s + lean * 0.004 * s;
+            b.beam(p, knee, 0.0042 * s, shade(bark, 0.9));
+            b.beam(knee, fork, 0.0036 * s, bark);
+            let c = var(*f.saxaul, 6.1);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32 + 0.4 * ((pl.tint * 13.0 + i as f32 * 0.29).fract() - 0.5);
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let end = fork + out * (0.012 + 0.003 * (i % 2) as f32) * s + Vec3::Y * (0.014 + 0.003 * (i % 3) as f32) * s;
+                b.beam(fork - Vec3::Y * 0.002 * s, end, 0.0022 * s, shade(bark, 1.05));
+                let k = shade(c, 0.9 + 0.06 * (i % 3) as f32);
+                b.frustum_turned(end - Vec3::Y * 0.012 * s, 0.011 * s, 0.006 * s, 0.013 * s, 5, a, 0.0, shade(k, 0.88), None);
+                b.ball(end + Vec3::Y * 0.003 * s, 0.01 * s, 0.006 * s, 5, 2, k, t + i as f32 * 1.7);
+            }
+        }
+    }
+}
+
+/// The tamarisks' shape, Cairo's and the Tarim's saltcedar's: a few thin reddish-brown stems from
+/// one root, leaning out, each under a soft plume of fine grey-green twigs hanging a little round
+/// it, and the plumes run together over the middle: a big shrub, or a small tree. Cairo's is
+/// evergreen; the saltcedar, with its `flowers`, sheds its twigs for the winter (the plumes then
+/// in `leaves`, and a few bare twigs at each stem's tip) and is pink with its flowers through the
+/// summer, drawn just over the plumes (`blossom`, shown in its weeks).
+fn tamarisk(green: &mut Greenery, p: Vec3, pl: &Plant, bark: Rgba, c: Rgba, flowers: Option<Rgba>) {
+    let (s, t) = (pl.size, pl.turn);
+    let stems = 3 + (pl.tint * 7.0) as usize % 2;
+    for i in 0..stems {
+        let a = t + i as f32 * std::f32::consts::TAU / stems as f32;
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let tip = p + out * 0.012 * s + Vec3::Y * (0.032 + 0.005 * (i % 2) as f32) * s;
+        green.evergreen.beam(p + out * 0.002 * s, tip, 0.003 * s, bark);
+        let k = shade(c, 0.92 + 0.05 * (i % 3) as f32);
+        let plumes = if flowers.is_some() { &mut green.leaves } else { &mut green.evergreen };
+        plumes.frustum_turned(tip - Vec3::Y * 0.013 * s, 0.015 * s, 0.009 * s, 0.016 * s, 6, a, 0.0, shade(k, 0.9), None);
+        plumes.ball(tip + Vec3::Y * 0.005 * s, 0.014 * s, 0.012 * s, 6, 2, k, t + i as f32);
+        if let Some(pink) = flowers {
+            green.blossom.ball(tip + Vec3::Y * 0.0055 * s, 0.0148 * s, 0.0128 * s, 6, 2, shade(pink, 0.94 + 0.05 * (i % 3) as f32), t + i as f32);
+            for j in 0..3 {
+                let b = a + (j as f32 - 1.0) * 0.6;
+                let twig = Vec3::new(b.cos(), 0.0, b.sin());
+                green.bare.beam(tip, tip + twig * 0.008 * s + Vec3::Y * 0.009 * s, 0.0018 * s, shade(bark, 1.1));
+            }
+        }
+    }
+    let middle = p + Vec3::Y * 0.052 * s;
+    let plumes = if flowers.is_some() { &mut green.leaves } else { &mut green.evergreen };
+    plumes.ball(middle, 0.017 * s, 0.014 * s, 6, 2, shade(c, 1.05), t + 0.5);
+    if let Some(pink) = flowers {
+        green.blossom.ball(middle + Vec3::Y * 0.0006 * s, 0.0178 * s, 0.0148 * s, 6, 2, pink, t + 0.5);
     }
 }
 
@@ -1999,7 +2104,8 @@ mod tests {
                 Form::Hazel => assert!((0.03..0.07).contains(&tall), "{} is {tall} tall", form.name()),
                 // (the Serengeti's small ones: the whistling thorn, two to four metres, and the
                 // corkwood, to six, as high as an umbrella thorn's lowest limbs)
-                Form::WhistlingThorn | Form::Corkwood => assert!((0.03..0.06).contains(&tall), "{} is {tall} tall", form.name()),
+                // (the Tarim's saxaul, two to five metres)
+                Form::WhistlingThorn | Form::Corkwood | Form::Saxaul => assert!((0.03..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 // (and the wild date palm, four to ten metres)
                 Form::WildDatePalm => assert!((0.035..0.07).contains(&tall), "{} is {tall} tall", form.name()),
                 _ => assert!((0.06..0.2).contains(&tall), "{} is {tall} tall", form.name()),
