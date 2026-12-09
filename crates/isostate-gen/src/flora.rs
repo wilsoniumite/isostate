@@ -346,10 +346,23 @@ pub enum Form {
     /// under a loose, thin crown of jointed green twigs hanging round it; leafless, and green the
     /// year round
     Saxaul,
+    /// Svalbard's marsh: the cottongrass and the tundragrass, tufts of fine upright leaves from a
+    /// darker sheaf, green in the summer and straw after it; the cottongrass's white heads of
+    /// wool over them on thin stalks as the summer ends
+    Cottongrass,
+    /// the arctic bell heather (Cassiope tetragona): a dense tuft of upright shoots, each a cord
+    /// of small dark green leaves, over a low cushion; evergreen
+    BellHeather,
+    /// the mountain avens (Dryas): a prostrate mat of small dark leaves, lobed, and white flowers
+    /// dotted over it in the summer's first weeks; evergreen
+    Avens,
+    /// the polar willow: its stems creeping over the ground, and a few small mats of round,
+    /// glossy leaves on them, yellow at the summer's end; bare, the stems' tips
+    PolarWillow,
 }
 
 impl Form {
-    pub const ALL: [Form; 76] = [
+    pub const ALL: [Form; 80] = [
         Form::Oak,
         Form::Pine,
         Form::RainforestGiant,
@@ -426,6 +439,10 @@ impl Form {
         Form::DesertPoplar,
         Form::Saltcedar,
         Form::Saxaul,
+        Form::Cottongrass,
+        Form::BellHeather,
+        Form::Avens,
+        Form::PolarWillow,
     ];
 
     /// The name the catalogue knows it by.
@@ -507,6 +524,10 @@ impl Form {
             Form::DesertPoplar => "desert poplar",
             Form::Saltcedar => "saltcedar",
             Form::Saxaul => "saxaul",
+            Form::Cottongrass => "cottongrass",
+            Form::BellHeather => "bell heather",
+            Form::Avens => "avens",
+            Form::PolarWillow => "polar willow",
         }
     }
 
@@ -542,23 +563,27 @@ impl Form {
                 | Form::Caragana
                 | Form::DesertPoplar
                 | Form::Saltcedar
+                | Form::Cottongrass
+                | Form::PolarWillow
         )
     }
 
     /// Whether it is drawn with its flowers over its crown, or its fruit (`Greenery::blossom`),
     /// which the viewer shows only in the weeks it is in flower or its fruit ripens (the
     /// catalogue's `blooms`): the wattle's gold, the date palm's bunches of dates and the sausage
-    /// tree's sausages (`fruits`); the caragana's yellow, as the steppe's summer begins; and the
-    /// saltcedar's pink, through the Tarim's summer.
+    /// tree's sausages (`fruits`); the caragana's yellow, as the steppe's summer begins; the
+    /// saltcedar's pink, through the Tarim's summer; and at Svalbard the mountain avens' white,
+    /// in the summer's first weeks, and the cottongrass's wool (`fruits`) at its end.
     pub fn blossoms(self) -> bool {
-        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar)
+        matches!(self, Form::Wattle | Form::DatePalm | Form::SausageTree | Form::Caragana | Form::Saltcedar | Form::Cottongrass | Form::Avens)
     }
 
     /// Whether what it shows in its weeks (`blossoms`) is its fruit and not its flowers: the date
     /// palm's dates, which hang on it while they ripen, as the months cool after the summer; the
-    /// sausage tree's, which hang on it from the short rains to the middle of the year.
+    /// sausage tree's, which hang on it from the short rains to the middle of the year; and the
+    /// cottongrass's heads, the white wool of its seeds, from late July into September.
     pub fn fruits(self) -> bool {
-        matches!(self, Form::DatePalm | Form::SausageTree)
+        matches!(self, Form::DatePalm | Form::SausageTree | Form::Cottongrass)
     }
 
     /// Where an animal of the trees sits in it (`Perch`), in the fork, where the stem divides into
@@ -1933,6 +1958,81 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 b.ball(end + Vec3::Y * 0.003 * s, 0.01 * s, 0.006 * s, 5, 2, k, t + i as f32 * 1.7);
             }
         }
+        Form::Cottongrass => {
+            // the marsh's cottongrass and tundragrass: three tufts of fine, upright leaves, a hand
+            // high, from a darker sheaf at their foot the year round; the leaves green through the
+            // summer and straw at its end (`leaves`), short straw through the winter (`bare`); and
+            // over them from late July the cottongrass's white heads on their stalks out of the
+            // tuft (`blossom`, shown in their weeks), each stalk a slender spike from the tuft's
+            // foot, as fine as the far view draws
+            let c = var(*f.cottongrass, 4.7);
+            let straw = *f.cottongrass_straw;
+            for i in 0..3 {
+                let a = t + i as f32 * 2.1;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let at = p + out * if i == 0 { 0.0 } else { 0.0055 * s };
+                let high = (0.0075 + 0.0015 * (pl.tint * 5.0 + i as f32 * 0.37).fract()) * s;
+                green.evergreen.frustum_turned(at, 0.0028 * s, 0.0023 * s, 0.0022 * s, 5, a, 0.001 * s, shade(straw, 0.75), Some(shade(straw, 0.8)));
+                green.leaves.frustum_turned(at, 0.0026 * s, 0.0, high, 5, a, 0.0, shade(c, 0.92 + 0.05 * i as f32), None);
+                green.bare.frustum_turned(at, 0.0024 * s, 0.0, 0.0034 * s, 5, a, 0.0, straw, None);
+                for k in 0..2 {
+                    let b = a + 1.3 + k as f32 * 2.6;
+                    let foot = at + Vec3::new(b.cos(), 0.0, b.sin()) * 0.0011 * s;
+                    let stalk = high + (0.0026 + 0.0012 * k as f32) * s;
+                    green.blossom.frustum_turned(foot, 0.0014 * s, 0.0, stalk, 3, b, 0.0, shade(c, 0.85), None);
+                    green.blossom.ball(foot + Vec3::Y * stalk, 0.0022 * s, 0.002 * s, 5, 2, *f.cottongrass_wool, b);
+                }
+            }
+        }
+        Form::BellHeather => {
+            // the arctic bell heather: a dense tuft of upright shoots, each a cord of small dark
+            // leaves (drawn as a slender spire, as fine as the far view draws), the middle ones the
+            // tallest, over a low dark cushion at their foot
+            let b = &mut green.evergreen;
+            let c = var(*f.bell_heather, 5.9);
+            b.ball(p + Vec3::Y * 0.0015 * s, 0.0058 * s, 0.0024 * s, 6, 2, shade(c, 0.88), t);
+            let n = 5 + (pl.tint * 11.0) as usize % 3;
+            for i in 0..n {
+                let a = t + i as f32 * 2.4;
+                let r = if i == 0 { 0.0 } else { (0.0018 + 0.0011 * (i % 3) as f32) * s };
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * r;
+                let high = (0.0076 - 0.0011 * (i % 3) as f32 + 0.001 * (pl.tint * 7.0 + i as f32 * 0.29).fract()) * s;
+                b.frustum_turned(at, 0.0016 * s, 0.0, high, 4, a, 0.0, shade(c, 0.94 + 0.05 * (i % 3) as f32), None);
+            }
+        }
+        Form::Avens => {
+            // the mountain avens: a prostrate mat of small dark leaves over the ground, and a
+            // lesser one against it; in its weeks its white flowers dotted over them on short
+            // stalks (`blossom`), from the middle of June into July
+            let b = &mut green.evergreen;
+            let c = var(*f.avens, 3.3);
+            b.ball(p + Vec3::Y * 0.0006 * s, 0.0085 * s, 0.0019 * s, 7, 2, c, t);
+            b.ball(p + lean * 0.0062 * s + Vec3::Y * 0.0005 * s, 0.0055 * s, 0.0016 * s, 6, 2, shade(c, 0.93), t + 1.7);
+            let white = *f.avens_flowers;
+            for i in 0..5 {
+                let a = t + i as f32 * 2.39;
+                let r = (0.0022 + 0.0045 * (pl.tint * 13.0 + i as f32 * 0.43).fract()) * s;
+                let at = p + Vec3::new(a.cos(), 0.0, a.sin()) * r + Vec3::Y * 0.0026 * s;
+                green.blossom.ball(at, 0.0022 * s, 0.0007 * s, 5, 2, shade(white, 0.95 + 0.05 * (i % 2) as f32), a);
+            }
+        }
+        Form::PolarWillow => {
+            // the polar willow: the tangle of its stems creeping over the ground (the year round,
+            // too fine to draw one by one: a low brown mat), and on it three or four small mats of
+            // round, glossy leaves a few centimetres high (`leaves`), yellow at the end of August;
+            // bare, the stems' tips standing out of the tangle where the leaves were
+            let stem = *f.polar_willow_stem;
+            let c = var(*f.polar_willow, 2.9);
+            green.evergreen.ball(p, 0.0062 * s, 0.0009 * s, 6, 2, stem, t);
+            let n = 3 + (pl.tint * 7.0) as usize % 2;
+            for i in 0..n {
+                let a = t + i as f32 * std::f32::consts::TAU / n as f32;
+                let end = p + Vec3::new(a.cos(), 0.0, a.sin()) * (0.0045 + 0.0012 * (i % 2) as f32) * s;
+                green.leaves.ball(end + Vec3::Y * 0.0004 * s, 0.0032 * s, 0.0012 * s, 5, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), a);
+                green.bare.frustum_turned(end, 0.0017 * s, 0.0, 0.0017 * s, 3, a, 0.0, shade(stem, 1.1), None);
+            }
+            green.leaves.ball(p + Vec3::Y * 0.0005 * s, 0.003 * s, 0.0013 * s, 5, 2, c, t);
+        }
     }
 }
 
@@ -2099,6 +2199,10 @@ mod tests {
             let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
             match form {
                 Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium | Form::Caragana => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
+                // (Svalbard's, a hand high and less: lower than the tundra's dwarf willow and
+                // birch, the avens and the polar willow lowest, flat on the ground)
+                Form::Cottongrass | Form::BellHeather => assert!(tall < 0.018, "{} is {tall} tall", form.name()),
+                Form::Avens | Form::PolarWillow => assert!(tall < 0.004, "{} is {tall} tall", form.name()),
                 Form::Golpata | Form::Hental => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Cactus => assert!((0.04..0.09).contains(&tall), "{} is {tall} tall", form.name()),
                 Form::Juniper => assert!((0.025..0.06).contains(&tall), "{} is {tall} tall", form.name()),
@@ -2143,7 +2247,7 @@ mod tests {
             kinds.insert(g.blossom.col.iter().any(|c| c[0] > 4.0 * c[1]));
         }
         assert_eq!(kinds.len(), 2, "{kinds:?}");
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.fruits()).collect::<Vec<_>>(), [Form::DatePalm, Form::SausageTree, Form::Cottongrass]);
         assert!(Form::ALL.into_iter().all(|f| !f.fruits() || f.blossoms()));
         // the sausage tree's fruit hangs in the open under its crown, within its spread: its
         // tops in the crown's underside, its ends below the crown, over the ground

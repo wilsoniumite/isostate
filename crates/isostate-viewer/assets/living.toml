@@ -150,6 +150,29 @@
 # over its grass; nothing else at a place of the showcase or a station
 # changed.
 #
+# Svalbard's round gave the tundra a place of its own, Adventdalen by
+# Longyearbyen in the high Arctic, and two rules for a summer barely over
+# freezing: a plant that loses its leaves keeps a year as short as the
+# summer it has, its leaves out, turned and fallen within a few weeks of the
+# warmest month (living.rs `Leafing::SHORT`), and a plant grows thinner on
+# land colder than its least summer asks, as Svalbard's plateaus are, some
+# two and a half degrees colder than its valley's floor (`Plant::thinned`,
+# the Arctic's subzones thinning out toward the polar desert). It narrowed
+# the dwarf willow and birch and the fox to a summer warmer than some 9 °C,
+# the low shrubs' subzone E, leaving the high Arctic to its prostrate shrubs
+# and to the arctic fox; and the birch to a warmest month of some 10 °C, the
+# tree line's, and the otter to the same, the high Arctic's waters frozen
+# eight months of the year. So the land of biomes' tundra (Utqiagvik's months)
+# grows the bell heather, the polar willow and the mountain avens where it
+# grew the dwarf willow and birch, and its shrubs keep a year of their own;
+# Churchill, at the stations, has the reindeer, the arctic fox and the rock
+# ptarmigan with its moose and its fox, and its trees' shares a point more,
+# where the avens, too few there to be drawn, gives its share to the rest;
+# Hustai's shore, sheltered by Svalbard's island to its south, has a
+# little marsh where it had none, and its plants and animals a few more or
+# fewer for it (1929 plants for 1920, 308 maral in summer for 315); nothing
+# else at a place of the showcase or a station changed.
+#
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
 # salt water and leave them twice a day, mud between the trees, and the rest
@@ -576,7 +599,9 @@ wetness = [0.55, 99]
 dry_months = [0, 2]
 
 # The birch, the boreal forest's and, as the silver and the downy birch, the
-# broadleaf woods' on their poorer ground: not where the summer is dry.
+# broadleaf woods' on their poorer ground: not where the summer is dry, nor
+# where its warmest month is under some 10 °C, the tree line's (the mountain
+# birch's in Lapland; Svalbard's 7 °C grows no tree).
 [[plant]]
 name = "birch"
 form = "birch"
@@ -586,6 +611,7 @@ size = [0.7, 1.0]
 # (Central Asia's is the Asian white birch, Hustai's, at the end)
 realms = ["europe", "mediterranean", "siberia"]
 coldest = [-50, 6]
+warmest = [10, 99]
 growing = [250, 99999]
 wetness = [0.4, 99]
 dry_months = [0, 2]
@@ -881,13 +907,18 @@ coldest = [-15, 99]
 warmest = [15, 99]
 wetness = [0, 0.35]
 
+# The low shrubs of the Arctic's warmer edge, the dwarf birch (Betula nana)
+# and the shrub willows to the knee and higher: where the summer is warmer
+# than some 9 °C, the Circumpolar Arctic Vegetation Map's subzone E (the CAVM
+# Team, 2003), between the forest and the high Arctic's prostrate shrubs (at
+# the end, Svalbard's), which they shade out where they meet.
 [[plant]]
 name = "dwarf willow and birch"
 form = "dwarf shrub"
 cover = 0.5
 size = [0.8, 1.3]
 realms = ["palearctic", "nearctic"]
-warmest = [2, 12]
+warmest = [9, 12]
 
 # The low shrubs of the north's open mires: dwarf birch, heather, bog
 # rosemary; on wet ground only.
@@ -2389,6 +2420,39 @@ rock = "sand"
 region = "central asia"
 floods = true
 
+# Svalbard (the tundra's, the second of the globe's biomes after Lexi's four
+# to get a real place of its own): Adventdalen, the broad valley that runs
+# some 30 km east from Longyearbyen at 78° N on Spitsbergen, its braided river
+# over a gravel floor two to four kilometres wide to its delta and tidal flats
+# at the head of Adventfjorden, an arm of Isfjorden; between flat-topped
+# mountains of level-bedded sandstone and shale, 450 to 1,050 m, their sides
+# stepped in cliffs and scree, their tops bare. Its ground is frozen a hundred
+# metres down and thaws a metre in the summer. The middle Arctic tundra
+# (bioclimatic subzone C), the warmest of Svalbard's: the mountain avens'
+# heath on the dry ridges and terraces, the bell heather's on the slopes the
+# snow shelters, the moss tundra and the polar willow on the valley's floor
+# and in its snowbeds, the cottongrass's marsh on its wettest ground, and the
+# fell-field on the plateaus, under a twentieth of it plants. Its months are
+# MET Norway's normals for Svalbard lufthavn (1991-2020, 28 m up at the
+# fjord's mouth, as yr.no prints them, six of them checked against MET's own
+# monthly bulletins): a long, dark winter, the sun under the horizon from late
+# October to the middle of February and over it from late April to late
+# August, four months above freezing, July at 7 °C, and some 220 mm of rain
+# and snow a year, an Arctic desert's, the ground wet all the same over the
+# frozen ground under it. By the globe's rule the tundra (ET).
+[[place]]
+name = "Svalbard"
+biome = "tundra"
+latitude = 78.2
+# the airport's height, where the months were kept; the island's sea is
+# Adventfjorden's, so that its plateaus, 380 to 470 m up (the real ones 450 to
+# 1,050), are two and a half to three degrees colder than the months
+height = 28
+temperature = [-10.9, -11.6, -12.0, -8.8, -2.2, 3.6, 7.0, 6.0, 2.0, -3.8, -6.4, -9.2]
+rain = [21, 18, 16, 9, 8, 9, 20, 23, 27, 19, 23, 25]
+rock = "sandstone"
+region = "europe"
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -2517,6 +2581,21 @@ warmest = [22, 34]
 dry_months = [6, 12]
 realms = ["central asia"]
 
+# Svalbard's: the purple saxifrage (Saxifraga oppositifolia), the first to
+# flower, its mats and cushions of small dark leaves purple-pink all over in
+# the weeks after the snow goes: early to the middle of June about
+# Adventdalen (GBIF's records of it there peak in June, 221 of its 462, as no
+# other plant's do), as the months warm through 0 to 5 °C, and later on the
+# colder land. On the gravel and the dry ridges most, among the mountain
+# avens, and a few over the plateaus' fell-field and the screes. Of the whole
+# Arctic, and the high mountains south to the Alps.
+[[flower]]
+name = "purple saxifrage"
+sites = { rock = 0.3, dry = 0.45, fresh = 0.12 }
+blooms = [0, 5]
+warmest = [2, 10]
+realms = ["palearctic", "nearctic"]
+
 # ---- The wild animals ----
 #
 # Lexi, 4 December 2026: "Add foxes, moose, and deer". An animal says what
@@ -2568,7 +2647,8 @@ realms = ["central asia"]
 # thomson's gazelle, impala, african buffalo, masai giraffe, african
 # elephant, warthog, hippopotamus, lion, spotted hyena, ostrich, red deer,
 # fallow deer, iberian lynx, badger, takhi, maral, marmot, mongolian gazelle,
-# corsac, yarkand deer, goitered gazelle). One drawn
+# corsac, yarkand deer, goitered gazelle, reindeer, arctic fox, ptarmigan,
+# barnacle goose). One drawn
 # animal stands for ten that live there
 # (living.rs `DRAWN`): they are drawn larger than the game's horses, so as to
 # be seen among the trees, and as many as live would crowd the land. An animal
@@ -2655,7 +2735,10 @@ winter_group = [1, 1]
 # Ballarat in the 1870s, and over all Victoria by the 1890s)
 realms = ["palearctic", "nearctic", "australia"]
 coldest = [-40, 25]
-warmest = [4, 32]
+# a summer warmer than some 9 °C, the low Arctic's shrub tundra and south: it
+# leaves the high Arctic to the arctic fox (Svalbard's, at the end), which it
+# drives out where they meet, and is none of Svalbard's
+warmest = [9, 32]
 
 # Lexi, 7 December 2026: "Add otter and capybara".
 #
@@ -2688,7 +2771,10 @@ young = 0.7
 drawn = 1
 realms = ["europe", "mediterranean", "siberia", "central asia", "china and japan", "indomalaya"]
 coldest = [-35, 27]
-warmest = [8, 32]
+# (to the Arctic's coasts where the summer is some 10 °C, Finnmark's and the
+# Kola's, and not the high Arctic's, whose waters are frozen eight months of
+# the year: Svalbard has none)
+warmest = [10, 32]
 
 # The capybara, the largest of the rodents, lives in groups by the water from
 # Panama to the Río de la Plata, in the Llanos, the Pantanal and along the
@@ -5010,6 +5096,199 @@ realms = ["central asia"]
 coldest = [-15, 4]
 warmest = [21, 34]
 dry_months = [8, 12]
+
+# Svalbard's plants (Adventdalen's: the place, above), the high Arctic's own,
+# each of the whole Arctic and so of the palearctic and the nearctic both: as
+# the summer, the warmest month's mean, goes from some 9 °C to 3, the
+# Circumpolar Arctic Vegetation Map's subzones D to B (the CAVM Team, 2003),
+# the low shrubs (the dwarf willow and birch, above) give way to the dwarf
+# shrubs that grow in mats and tufts a hand high and less, and those thin out
+# to the polar willow and the cottongrass alone, as the plateaus' fell-field
+# is. The real Adventdalen's covers are no survey's, but the communities'
+# ground is (the Svalbard flora's and the Endalen plots' papers): the mountain
+# avens' heath on the dry ridges, the terraces and the fans, the bell
+# heather's on the slopes the snow lies on through the winter, the moss
+# tundra and the snowbeds' polar willow on the moist ground, and the marsh's
+# cottongrass and tundragrass on the wet; the shares here are a guess at a
+# patch of each, the moss and the lichens between them the ground's own
+# (living.rs `Catalogue::covering`: the cold's sedge, and the heath where
+# the dwarf shrubs grow).
+
+# The marsh's: Scheuchzer's cottongrass (Eriophorum scheuchzeri) and Fisher's
+# tundragrass (Dupontia fisheri), with the sedges (Carex subspathacea on the
+# delta's brackish edge, which the geese's grubbing has spread), 10 to 40 cm:
+# fine leaves in tufts on the wettest ground, green from June and straw from
+# September, the cottongrass's heads of white wool over them from late July
+# into September, as the months cool (its seeds', so shown as a fruit is:
+# isostate-gen flora.rs `Form::fruits`). The most of the wet marsh's and the
+# delta's, some of the moist ground's. Of the whole Arctic, and of the boreal
+# mires where the summer is warmer, under their own shrubs and trees.
+[[plant]]
+name = "cottongrass"
+form = "cottongrass"
+cover = 0
+sites = { moist = 0.12, wet = 0.45, shore = 0.15 }
+size = [0.8, 1.2]
+realms = ["palearctic", "nearctic"]
+warmest = [2, 12]
+blooms = [9, 5]
+
+# The arctic bell heather (Cassiope tetragona), 10 to 20 cm: dense tufts of
+# upright shoots, each a four-sided cord of small, overlapping, dark green
+# leaves, which last four or five years; small cream bells in July. The
+# middle Arctic's own, the zonal plant of subzone C: the most of the slopes
+# and hollows the snow lies on through the winter and shelters, which melt
+# out in the middle of June, and fewer where the summer is colder; a few on
+# the marsh's hummocks and the shore's gravel, none in the marsh's water.
+[[plant]]
+name = "bell heather"
+form = "bell heather"
+cover = 0.3
+sites = { rock = 0.02, dry = 0.08, moist = 0.2, wet = 0.02, shore = 0.04 }
+size = [0.8, 1.2]
+realms = ["palearctic", "nearctic"]
+warmest = [5.5, 10]
+
+# The mountain avens (Dryas octopetala, and D. integrifolia in Greenland and
+# the nearctic's Arctic), a prostrate mat of small, scalloped, dark green
+# leaves, white beneath, over a square metre and more of the ground, a few
+# centimetres high: the heath of the dry, wind-blown ridges, the old terraces
+# and the fans, where the snow is thin and goes first. Its flowers white, an
+# inch across, from the middle of June into July, as the months warm through
+# 3.5 to 7.5 °C (the first in Adventdalen's heath from the 12th to the 23rd of
+# June, 2010 to 2013), and its seed heads feathery after them. Some on the
+# river's gravel bars and the shore's, none in the marsh. Of the Arctic, and
+# the mountains to the Alps.
+[[plant]]
+name = "mountain avens"
+form = "avens"
+cover = 0.15
+sites = { rock = 0.08, dry = 0.45, moist = 0.08, wet = 0, shore = 0.1 }
+size = [0.8, 1.25]
+realms = ["palearctic", "nearctic"]
+warmest = [5, 11]
+blooms = [3.5, 7.5]
+
+# The polar willow (Salix polaris, and the nearctic's S. arctica and S.
+# rotundifolia), a willow whose stems creep under the moss and send up a
+# shoot or two of round, glossy leaves a few centimetres high: the snowbeds'
+# shrub, in pure stands where the snow lies into July, and common through the
+# moss tundra and the heaths. In leaf as the snow goes and yellow and red at
+# the end of August, the first of the plants to flower. The last of the
+# shrubs towards the polar desert.
+[[plant]]
+name = "polar willow"
+form = "polar willow"
+cover = 0.2
+sites = { rock = 0.05, dry = 0.1, moist = 0.35, wet = 0.1, shore = 0.05 }
+size = [0.8, 1.2]
+realms = ["palearctic", "nearctic"]
+warmest = [2, 9]
+
+# Svalbard's animals: the reindeer, the arctic fox, the rock ptarmigan and,
+# from May to September, the barnacle goose: the land's only three mammals
+# but for the sibling vole, brought in with the hay to Grumant's bird cliffs
+# and none of Adventdalen's, and the only bird that stays the year. Left out:
+# the polar bear, a visitor off the fjord's ice, under one to a hundred square
+# kilometres (living.rs `SCARCE`); the pink-footed goose, fifty to a hundred
+# and fifty pairs in Adventdalen, its thousands only passing in May; and the
+# seals and the walrus, which are of the water.
+
+# The reindeer (Rangifer tarandus), drawn as Svalbard's own, the smallest:
+# short-legged and round, a short head and short ears, 53 to 70 kg a cow and
+# 65 to 90 a bull from the spring to the autumn; dark grey-brown in summer,
+# its neck and belly paler, and in winter long-coated and nearly white; the
+# bulls and the cows both antlered, the cows keeping theirs through the
+# winter. Five or so to the square kilometre of Adventdalen (1,020 on its 188
+# km² on the mean of the counts from 1997 to 2019, 611 to 1,701), the most of
+# Svalbard's: in summer on the valley's wet meadows and moss tundra, and in
+# winter up on the ridges and the slopes the wind keeps the snow thin on, to a
+# thousand metres. In twos to fives in summer, the calves born in June with
+# their mothers, and from the rut in October through the winter in larger
+# groups, to ten and more. It does not migrate. The row stands for the
+# tundra's reindeer and caribou round the Arctic, as the catalogue's wide rows
+# do.
+[[animal]]
+name = "reindeer"
+form = "reindeer"
+density = 5.5
+summer = { rock = 0.05, dry = 0.35, fresh = 0.6, moist = 1.0, wet = 0.9, shore = 0.4 }
+winter = { rock = 0.4, dry = 1.0, fresh = 0.7, moist = 0.3, wet = 0.1, shore = 0.2 }
+group = [1, 5]
+winter_group = [3, 10]
+young = 0.6
+young_share = 0.35
+realms = ["palearctic", "nearctic"]
+warmest = [2, 12]
+
+# The arctic fox (Vulpes lagopus): smaller than the red fox, short in the
+# muzzle and the legs, its ears short and round, its fur the thickest of any
+# fox's; nearly all of Svalbard's the white morph (84 to 97 in a hundred),
+# brown-grey above and pale below from its moult in May and June, and white
+# again from its moult in the autumn. One or so to ten square kilometres of
+# Adventdalen and Sassendalen's 900, mountains and all, steady since 1997:
+# along the shore, under the bird cliffs, among the geese's nests, on the
+# fjord's ice for the seals' pups in the spring, and at the reindeer's
+# carcasses in the winter. Alone (its cubs keep to the den), and drawn one for
+# five, so few they are. Of the whole Arctic, and Scandinavia's mountains.
+[[animal]]
+name = "arctic fox"
+form = "arctic fox"
+density = 0.2
+summer = { rock = 0.6, dry = 0.8, fresh = 0.7, moist = 0.8, wet = 0.6, shore = 1.0 }
+winter = { rock = 0.3, dry = 0.7, fresh = 0.7, moist = 0.6, wet = 0.5, shore = 1.0 }
+group = [1, 1]
+winter_group = [1, 1]
+drawn = 5
+realms = ["palearctic", "nearctic"]
+warmest = [0, 12]
+
+# The rock ptarmigan (Lagopus muta), Svalbard's race the largest and the only
+# bird that stays the winter: a plump grouse, 35 to 40 cm, its feet feathered;
+# white in winter but for its black tail, and mottled grey-brown in summer,
+# the cock white below into June. One to five cocks to the square kilometre of
+# the valleys about Longyearbyen in the spring (the counts since 2000, the
+# more since about 2014), each with his hen: on the heath's ridges and the
+# stony slopes in summer, the hen with her chicks in July and August (finer
+# than the far view draws: none are drawn), and in winter in flocks, to twenty
+# and more, where the snow is soft enough to dig for the willow and the avens.
+# Of the Arctic and the high mountains round it.
+[[animal]]
+name = "rock ptarmigan"
+form = "ptarmigan"
+density = 6
+summer = { rock = 0.5, dry = 1.0, fresh = 0.8, moist = 0.6, wet = 0.2, shore = 0.1 }
+winter = { rock = 0.3, dry = 0.7, fresh = 1.0, moist = 0.9, wet = 0.3, shore = 0.1 }
+group = [1, 2]
+winter_group = [2, 20]
+realms = ["palearctic", "nearctic"]
+warmest = [1, 12]
+
+# The barnacle goose (Branta leucopsis), small and neat: its face white under
+# a black crown and neck, its breast black, its back barred grey and black and
+# its belly pale. Some 33,000 breed in Svalbard, most on the islets off its
+# coasts and the rest inland, Adventdalen's the easiest to reach, and winter
+# on the Solway Firth: here from the middle of May to the middle of September,
+# and gone in the winter. Grazing the valley's marsh and the delta's flats,
+# the goslings hatched by early July with their parents (three-quarters grown
+# by August, as they are drawn), in flocks of a few
+# tens (25 is the middle of GBIF's counts there in July and August) and up to
+# some hundreds. Of Svalbard, Greenland's east and the Russian Arctic (and of
+# the Baltic's islands of late, in a summer warmer than its limits allow).
+# Eight to the square kilometre of the marsh and the shore is a guess, and
+# none on the heath above them (the families keep to the grazing with the fox
+# about, and the slopes' and the plateaus' few nests are of May and June).
+[[animal]]
+name = "barnacle goose"
+form = "barnacle goose"
+density = 8
+summer = { moist = 0.8, wet = 1.0, shore = 1.0 }
+winter = {}
+group = [6, 40]
+young = 0.75
+young_share = 0.45
+realms = ["europe", "siberia"]
+warmest = [2, 10]
 
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to

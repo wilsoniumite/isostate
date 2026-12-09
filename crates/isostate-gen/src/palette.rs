@@ -366,6 +366,14 @@ pub struct Flora {
     pub saltcedar_flowers: Colour,
     pub saxaul: Colour,
     pub saxaul_bark: Colour,
+    pub cottongrass: Colour,
+    pub cottongrass_straw: Colour,
+    pub cottongrass_wool: Colour,
+    pub bell_heather: Colour,
+    pub avens: Colour,
+    pub avens_flowers: Colour,
+    pub polar_willow: Colour,
+    pub polar_willow_stem: Colour,
 }
 
 /// The wild animals' coats (fauna.rs).
@@ -533,6 +541,22 @@ pub struct Fauna {
     pub goitered_gazelle_winter: Colour,
     pub goitered_gazelle_white: Colour,
     pub goitered_gazelle_tail: Colour,
+    pub reindeer: Colour,
+    pub reindeer_winter: Colour,
+    pub reindeer_pale: Colour,
+    pub reindeer_face: Colour,
+    pub reindeer_velvet: Colour,
+    pub arctic_fox: Colour,
+    pub arctic_fox_winter: Colour,
+    pub arctic_fox_pale: Colour,
+    pub ptarmigan: Colour,
+    pub ptarmigan_winter: Colour,
+    pub ptarmigan_white: Colour,
+    pub ptarmigan_tail: Colour,
+    pub barnacle_goose: Colour,
+    pub barnacle_goose_pale: Colour,
+    pub barnacle_goose_black: Colour,
+    pub barnacle_goose_white: Colour,
 }
 
 #[derive(Deserialize, Clone, Debug)]

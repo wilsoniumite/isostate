@@ -271,6 +271,9 @@ stellera = "#e6bfc6"
 # light rose at half over the meadow's green comes out a dull brown or beige,
 # where this comes out the dusty rose of a flowering meadow seen from above
 luobuma = "#f058b8"
+# the purple saxifrage's cushions over Svalbard's ridges and gravels as the
+# snow goes in June, magenta-purple
+"purple saxifrage" = "#b84fb8"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -915,6 +918,21 @@ saltcedar_flowers = "#d88aa6"
 # twisted stem
 saxaul = "#7f8c52"
 saxaul_bark = "#9a9184"
+# Svalbard's. The cottongrass and the tundragrass: fine leaves of a fresh,
+# yellowish green over a straw-brown sheaf; the cottongrass's heads white wool
+cottongrass = "#86a35c"
+cottongrass_straw = "#a08c64"
+cottongrass_wool = "#f5f3ec"
+# the arctic bell heather: dark green cords, nearly black from a step off
+bell_heather = "#3e5537"
+# the mountain avens: small dark green leaves, white beneath; its flowers
+# white, a little cream
+avens = "#4c6440"
+avens_flowers = "#f3f0e2"
+# the polar willow: round, glossy leaves of a bright green (yellow and red at
+# the end of August, the viewer's turning), on brown creeping stems
+polar_willow = "#6f9d4b"
+polar_willow_stem = "#6b5545"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1183,6 +1201,31 @@ goitered_gazelle = "#b9925f"
 goitered_gazelle_winter = "#c8b294"
 goitered_gazelle_white = "#efebe2"
 goitered_gazelle_tail = "#2a2420"
+# Svalbard's. The reindeer: grey-brown in summer, its face darker and its neck,
+# belly and rump pale; in winter thick and pale all over, grey-white; its
+# antlers dark in their velvet through the summer
+reindeer = "#665949"
+reindeer_winter = "#d5cfc4"
+reindeer_pale = "#cfc6b6"
+reindeer_face = "#4a3f35"
+reindeer_velvet = "#4e443b"
+# the arctic fox, the white form: brown-grey above in summer and buff beneath,
+# and white all over in winter
+arctic_fox = "#6d6050"
+arctic_fox_winter = "#f2f0ea"
+arctic_fox_pale = "#cbbf9f"
+# the rock ptarmigan: mottled grey-brown in summer over white wings and belly,
+# white in winter; its tail black
+ptarmigan = "#7d6a52"
+ptarmigan_winter = "#f4f3ee"
+ptarmigan_white = "#f0eee6"
+ptarmigan_tail = "#1f1c1a"
+# the barnacle goose: grey over its back, barred darker, pale beneath; its
+# neck and breast black and its face white
+barnacle_goose = "#8a8c8e"
+barnacle_goose_pale = "#d8d8d2"
+barnacle_goose_black = "#1e1e1e"
+barnacle_goose_white = "#f2f1ec"
 
 [water]
 river = "#5d9fc4"

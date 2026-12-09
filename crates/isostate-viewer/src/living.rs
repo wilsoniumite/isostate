@@ -288,6 +288,9 @@ pub fn habit(form: Form) -> Habit {
         Form::CorkOak | Form::Lentisk => Habit::Open,
         Form::Elm | Form::Caragana => Habit::Open,
         Form::Saltcedar | Form::Saxaul => Habit::Open,
+        // (Svalbard's: the dwarf shrubs the heath; the cottongrass's floor the marsh's own)
+        Form::BellHeather | Form::Avens | Form::PolarWillow => Habit::Heath,
+        Form::Cottongrass => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -993,16 +996,24 @@ impl Place {
     /// river where it waters the floodplain (`Place::floods`): Cairo's months are dry the year
     /// round, and its trees stand on the river's watered ground, in leaf. None where the year is
     /// never warm enough to leaf in, or never cold or dry enough to shed in, or the tides or the
-    /// river keep its dry season from it (`Place::ever_in_leaf`).
+    /// river keep its dry season from it (`Place::ever_in_leaf`). Where the summer is short and
+    /// cool, each mark is set no higher than its warmest month lets the year reach it (`SHORT`):
+    /// Svalbard's warmest month is 7.0 °C, and its polar willow comes into leaf about the middle of
+    /// June, a fortnight after the snow, and is yellow by the end of August.
     pub fn leafing(&self) -> Option<Leafing> {
         let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         if coldest >= Leafing::MILD {
             return if self.tides || self.floods { None } else { self.dry_year() };
         }
-        let bare = Leafing::BARE.max(coldest + 1.0);
-        let gold = Leafing::GOLD.max(bare + 1.5);
-        let turn = Leafing::TURN.max(gold + 1.0);
-        let out = Leafing::OUT.max(bare + 1.0);
+        let warmest = self.temperature.iter().cloned().fold(f32::MIN, f32::max);
+        let [out_below, turn_below, gold_below, bare_below] = Leafing::SHORT.map(|d| warmest - d);
+        if out_below <= 0.0 {
+            return None;
+        }
+        let bare = Leafing::BARE.max(coldest + 1.0).min(bare_below);
+        let gold = Leafing::GOLD.max(bare + 1.5).min(gold_below);
+        let turn = Leafing::TURN.max(gold + 1.0).min(turn_below);
+        let out = Leafing::OUT.max(bare + 1.0).min(out_below);
         year_of(|phase| self.temperature_at(phase), [out, turn, gold, bare])
     }
 
@@ -1153,6 +1164,13 @@ impl Leafing {
     pub const TURN: f32 = 10.0;
     pub const GOLD: f32 = 7.0;
     pub const BARE: f32 = 4.0;
+    /// How far under its warmest month (°C) a place's leaves at the most come out, turn, are gold
+    /// and are bare, where its summer is too short and cool to reach the marks above (`OUT` and
+    /// the rest): there the dwarf willows and the sedges of the tundra go through their year all
+    /// the same, in the few weeks it gives them, and the marks are pressed into those weeks. None
+    /// where the warmest month is no warmer than the first of these: no leaves come out at all.
+    /// (They press on no place whose warmest month is 13 °C or more.)
+    pub const SHORT: [f32; 4] = [4.0, 1.5, 3.0, 4.5];
     /// A place whose coldest month is this warm (°C) has no winter its broadleaves shed in: they
     /// go by its dry season, if it has one.
     pub const MILD: f32 = 10.0;
@@ -1929,6 +1947,22 @@ impl Plant {
         let salt = (habit(self.form) == Habit::Mangrove) == c.tides;
         if grows && salt { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
+
+    /// Of as many as grow on a place's ground, the share that grows on a spot `cold` degrees
+    /// colder than the place's months (sites.rs `cold_at`): its summer, a place's warmest month
+    /// `warmest`, as much cooler there, eased over the edge of its least warmest month as `suits`
+    /// eases it, of how far the place's own summer suits it. 1 where it asks no least summer, or
+    /// the spot is no colder; never more than 1, so that a warmer spot grows no plant the place's
+    /// months leave out. Svalbard's plateaus, two and a half degrees colder than the valley its
+    /// months were kept in, grow its bell heather and avens thinly and its polar willow and
+    /// cottongrass as the valley does: the plateaus' warmest month is about 4.5 °C, CAVM's
+    /// subzone B, where the polar willow is the one dwarf shrub left.
+    pub fn thinned(&self, warmest: f32, cold: f32) -> f32 {
+        let Some([least, _]) = self.warmest else { return 1.0 };
+        let ease = |t: f32| ((t - least) / EDGES[1] + 1.0).clamp(0.0, 1.0);
+        let here = ease(warmest);
+        if cold <= 0.0 || here <= 0.0 { 1.0 } else { ease(warmest - cold) / here }
+    }
 }
 
 /// How well a climate suits limits (coldest, warmest, growing, wetness and dry months, each the
@@ -2114,7 +2148,7 @@ mod tests {
 
     /// The real places with islands of their own on the showcase's map but the one named.
     fn islands_but<'a>(cat: &'a Catalogue, but: &str) -> Vec<&'a Place> {
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai", "Tarim"];
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai", "Tarim", "Svalbard"];
         islands.into_iter().filter(|&n| n != but).map(|n| cat.place(n).unwrap()).collect()
     }
 
@@ -2222,9 +2256,12 @@ mod tests {
         let s = shares_at("Yakutsk");
         assert!(share(&s, "larch") > 0.5 && share(&s, "birch") > 0.0 && share(&s, "spruce") == 0.0, "{s:?}");
         assert_eq!(share(&s, "saltbush and creosote"), 0.0, "no desert shrubs in the taiga: {s:?}");
+        // the high Arctic's prostrate shrubs (Utqiagvik's summer is the Arctic's subzone C, as
+        // Svalbard's is), and not the low shrubs of its warmer edge, nor a tree
         let s = shares_at("Utqiagvik");
-        assert!(share(&s, "dwarf willow and birch") > 0.3, "{s:?}");
-        assert!(s.iter().filter(|(n, _)| n != "dwarf willow and birch").all(|x| x.1 == 0.0), "no trees on the tundra: {s:?}");
+        let high = ["bell heather", "polar willow", "mountain avens", "cottongrass"];
+        assert!(high.iter().map(|p| share(&s, p)).sum::<f32>() > 0.3 && share(&s, "dwarf willow and birch") == 0.0, "{s:?}");
+        assert!(s.iter().filter(|(n, _)| !high.contains(&n.as_str())).all(|x| x.1 == 0.0), "no trees on the tundra: {s:?}");
         let s = shares_at("Summit Camp");
         assert!(s.iter().all(|x| x.1 == 0.0), "nothing on the ice: {s:?}");
     }
@@ -3298,6 +3335,95 @@ mod tests {
         // none of its own at another real place's island
         for other in islands_but(cat, "Tarim") {
             for name in &five[1..] {
+                assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+            for name in ours {
+                assert_eq!(plant(name).suits(&other.climate()), 0.0, "{name} at {}", other.name);
+            }
+        }
+    }
+
+    /// Svalbard's catalogue: Adventdalen's months, the tundra at 78° N, in Europe's region on
+    /// sandstone, a long winter and a July of 7 °C. On its dry ground the mountain avens the most,
+    /// on its fresh the bell heather, on its moist the polar willow and on its wet the cottongrass;
+    /// nothing else: not the low shrubs of the Arctic's warmer edge, the dwarf willow and birch,
+    /// nor the birch, which the soft edges of their limits would have let in. Its shrubs keep a year
+    /// of their own, pressed into its short summer (`Leafing::SHORT`): out in June, turned in
+    /// August and bare in September. Thinner on land colder than its months (`Plant::thinned`):
+    /// the bell heather and the avens, which want a summer of 5 °C and more, on its plateaus two
+    /// and a half degrees colder; the polar willow and the cottongrass as many, and none more on
+    /// warmer land. The avens in flower at the end of June, the cottongrass's wool from the middle
+    /// of July, and the purple saxifrage over its gravel and ridges in June. Its animals: the
+    /// reindeer, the arctic fox, the rock ptarmigan and in summer the barnacle goose, all kept on
+    /// the showcase's land, the goose gone in winter; none of its own at another real place.
+    #[test]
+    fn at_svalbard_the_avens_holds_the_ridges_the_willow_the_snowbeds_and_the_cottongrass_the_marsh() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Svalbard").expect("Svalbard is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Tundra);
+        let c = place.climate();
+        assert!(c.coldest < -11.0 && (6.5..7.5).contains(&c.warmest) && (200.0..240.0).contains(&c.rain), "{c:?}");
+        assert_eq!((place.realm, place.region, place.rock.as_str(), place.floods, place.has_winter()), (Some(Realm::Palearctic), Some(Region::Europe), "sandstone", false, true));
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        let ours = ["cottongrass", "bell heather", "mountain avens", "polar willow"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Svalbard");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
+            }
+        }
+        assert!(most(&dry, "mountain avens") && most(&fresh, "bell heather"), "{dry:?} {fresh:?}");
+        assert!(most(&moist, "polar willow") && most(&wet, "cottongrass"), "{moist:?} {wet:?}");
+        for name in ["dwarf willow and birch", "birch"] {
+            assert_eq!(plant(name).suits(&c), 0.0, "{name}");
+        }
+        // its shrubs' year, pressed into the weeks its summer gives them
+        let l = place.leafing().expect("its shrubs keep a year of their own");
+        let said = format!("{l:?}: days {:.0} {:.0} {:.0} {:.0}", l.out * 365.0, l.turn * 365.0, l.gold * 365.0, l.bare * 365.0);
+        assert!(l.out > day(6, 1.0) && l.out < day(6, 25.0), "{said}");
+        assert!(l.turn > day(8, 10.0) && l.gold < day(9, 5.0), "{said}");
+        assert!(l.bare > day(9, 1.0) && l.bare < day(9, 25.0), "{said}");
+        // thinner on the plateaus, two and a half degrees colder than the months: the bell heather
+        // and the avens, and not the polar willow and the cottongrass; none more on warmer land
+        let thinned = |name: &str, cold: f32| plant(name).thinned(c.warmest, cold);
+        assert!(thinned("bell heather", 2.5) < 0.6 && thinned("mountain avens", 2.5) < 0.9, "{} {}", thinned("bell heather", 2.5), thinned("mountain avens", 2.5));
+        for name in ours {
+            assert_eq!([thinned(name, 0.0), thinned(name, -2.0)], [1.0, 1.0], "{name}");
+        }
+        assert_eq!([thinned("polar willow", 2.5), thinned("cottongrass", 2.5)], [1.0, 1.0]);
+        // the avens in flower at the end of June, the cottongrass's wool from the middle of July
+        // into August, and the purple saxifrage in June
+        let blooms = |name: &str| plant(name).blooms.unwrap_or_else(|| panic!("the {name} says when it is in flower"));
+        for (name, m, d, out) in [
+            ("mountain avens", 6, 10.0, false),
+            ("mountain avens", 6, 28.0, true),
+            ("mountain avens", 7, 3.0, true),
+            ("mountain avens", 8, 1.0, false),
+            ("cottongrass", 6, 25.0, false),
+            ("cottongrass", 7, 25.0, true),
+            ("cottongrass", 8, 25.0, false),
+        ] {
+            assert_eq!(place.shows(blooms(name), day(m, d), 0.0) >= 0.5, out, "the {name} on {d} {m}");
+        }
+        let (flower, suits) = cat.flower_of(place).expect("a flower");
+        assert_eq!((flower.name.as_str(), suits), ("purple saxifrage", 1.0));
+        for (m, d, out) in [(5, 20.0, false), (6, 10.0, true), (7, 10.0, false)] {
+            assert_eq!(place.bloom(flower.blooms, day(m, d), 0.0) > 0.4, out, "on {d} {m}");
+        }
+        // its four animals, each kept on the showcase's land, and about in winter but the goose
+        let at = |place: &Place| -> Vec<&str> { cat.animals.iter().filter(|a| a.suits_place(place) > 0.5).map(|a| a.name.as_str()).collect() };
+        let four = ["reindeer", "arctic fox", "rock ptarmigan", "barnacle goose"];
+        assert_eq!(at(place), four);
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap_or_else(|| panic!("no {name}"));
+        let land = [165.0, 667.0, 445.0, 99.0, 12.7, 26.1];
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, four);
+        let winter = cat.homes(place, true);
+        assert!(four[..3].iter().all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
+        assert!(winter[k("barnacle goose")].iter().all(|&h| h == 0.0));
+        // none of its own at another real place's island
+        for other in islands_but(cat, "Svalbard") {
+            for name in four {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
             for name in ours {
