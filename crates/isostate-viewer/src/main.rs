@@ -1370,6 +1370,11 @@ fn main() {
         show.fair.biomes.lay(cat, &mut g.conditions);
         showcase::wilds::lay(&show.fair.wilds, cat, &mut g.conditions);
         g.sites = showcase::wilds::sites_grid(&show.fair.wilds, cat, &g);
+        // the report of the real places asks for nothing more of the ground than that
+        if args.places {
+            print!("{}", showcase::report::places(&show.fair, cat, &look.palette, &g));
+            std::process::exit(0);
+        }
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {
@@ -1384,10 +1389,6 @@ fn main() {
         if args.list {
             println!("Everything at the showcase, from {}; where, in cells (x across, z down): its middle, and its size", show.from);
             print!("{}", showcase::find::list(&show.found));
-            std::process::exit(0);
-        }
-        if args.places {
-            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
             std::process::exit(0);
         }
     }

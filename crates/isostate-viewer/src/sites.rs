@@ -84,6 +84,19 @@ pub const FLOODED: f32 = 0.2;
 /// The metres of a cell's side.
 const CELL_M: f32 = 2000.0;
 
+/// Whether a spot of the map (in cells) is ground, of any kind, as `site_at` has it: of a land that
+/// keeps its metres, and out of the sea, the lakes and the rivers; and if it is, how far it is from
+/// the sea's shore and from the nearest water's edge (in cells), which its kind turns on.
+pub fn on_ground(g: &Ground, x: f32, z: f32) -> Option<(f32, f32)> {
+    let laid = g.laid.as_ref()?;
+    if laid.metres.len() != g.gw * g.gh || world::height_at(g, x, z) <= 0.0 {
+        return None;
+    }
+    let sea = laid.sea_shore.at(x, z);
+    let water = world::water_dist(g, x, z);
+    (sea > 0.0 && water > 0.01).then_some((sea, water))
+}
+
 /// The kind of ground at a spot of the map (in cells), or none where there is no ground (under
 /// the sea or a lake, in a river) or the land keeps no metres (the old island's); `waters`, what
 /// the waters of the place the spot is of do to its land (`living::Place::waters`): where its
@@ -91,15 +104,8 @@ const CELL_M: f32 = 2000.0;
 /// desert's, and where they rise over it in a season (`living::Place::rises`) it is wet under them
 /// (the module's note).
 pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
+    let (sea, water) = on_ground(g, x, z)?;
     let laid = g.laid.as_ref()?;
-    if laid.metres.len() != g.gw * g.gh || world::height_at(g, x, z) <= 0.0 {
-        return None;
-    }
-    let sea = laid.sea_shore.at(x, z);
-    let water = world::water_dist(g, x, z);
-    if sea <= 0.0 || water <= 0.01 {
-        return None;
-    }
     if grid_at(&laid.marsh, g.gw, g.gh, x, z) > 0.5 {
         return Some(Site::Wet);
     }
@@ -361,7 +367,9 @@ pub fn half_bits(v: f32) -> u16 {
 /// Each of a grid's four numbers the mean of those within its reach of it (a square of texels
 /// `reach` either way, cut at the edges), a reach for each.
 fn blur(v: &[[f32; 4]], w: usize, h: usize, reach: [usize; 4]) -> Vec<[f32; 4]> {
+    use rayon::prelude::*;
     (0..w * h)
+        .into_par_iter()
         .map(|k| {
             let (i, j) = (k % w, k / w);
             std::array::from_fn(|c| {

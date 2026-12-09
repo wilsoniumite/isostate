@@ -329,11 +329,11 @@ fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
 }
 
 /// Whether an animal of `round` may stand at a spot of a real place's land: land of it, of any
-/// kind (whether a river waters it or not is no matter: `sites::site_at`), out of its waters where
+/// kind (`sites::on_ground`), out of its waters where
 /// they have risen over it (`water`, how many metres over its lowest land they stand now: nought
 /// where they do not rise), and clear of the trees.
 fn may_stand(p: Vec2, round: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
-    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y, crate::living::Waters::default()).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
+    w.covers(p.x, p.y) && crate::sites::on_ground(g, p.x, p.y).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
 }
 
 /// Whether a spot of a real place's land is under its waters, which stand `water` metres over its

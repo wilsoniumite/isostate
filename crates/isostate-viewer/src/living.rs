@@ -8,7 +8,7 @@
 //! months of mean temperature (°C) and rain (mm) at a latitude, which is what
 //! the globe keeps for every spot of the planet (`isostate-globe`'s
 //! climate.rs); from them `Climate::of` works out what a plant asks about,
-//! and `Catalogue::living` says, plant by plant, what share of the ground's
+//! and `Catalogue::living_on` says, plant by plant, what share of the ground's
 //! slots it takes there. The showcase's land of biomes is its first reader
 //! (showcase/biomes.rs); reading the globe is handing it a spot's months.
 //!
@@ -782,9 +782,32 @@ pub fn watered(c: &Climate, site: Site) -> bool {
 }
 
 /// How many dry months in a row a place's year has for them to be a dry season, for its animals
-/// (`Place::has_dry_season`): a season long enough for the grazers to go where the water and the
-/// grass are, as the Serengeti's wildebeest go north and west from June.
+/// (`Place::lean`): a season long enough for the grazers to go where the water and the grass are,
+/// as the Serengeti's wildebeest go north and west from June.
 pub const DRY_SEASON: usize = 3;
+
+/// A place's lean part of the year, when its animals keep otherwise (`Place::lean`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lean {
+    /// its winter: its animals in their winter coats on their winter's ground (`Place::winter_at`)
+    Winter,
+    /// its high water: its animals off the land under it (`Place::high_water_at`)
+    HighWater,
+    /// its dry season: its animals on their ground for it (`Place::dry_at`)
+    DrySeason,
+}
+
+impl Lean {
+    /// What a place's two parts of the year are called, the rest of it and this, as the labels
+    /// say when its animals are there.
+    pub fn seasons(self) -> [&'static str; 2] {
+        match self {
+            Lean::Winter => ["in summer", "in winter"],
+            Lean::HighWater => ["at low water", "at high water"],
+            Lean::DrySeason => ["in the rains", "in the dry season"],
+        }
+    }
+}
 
 /// Below this mean temperature (°C) a place is in its winter, as its animals are: in their
 /// winter coats and on their winter ground. At Örnsköldsvik from about the end of October to the
@@ -843,27 +866,43 @@ impl Place {
         self.rises.is_some() && self.water_at(phase) > HIGH * self.high_water()
     }
 
-    /// Whether it has a dry season, for its animals (`dry_at`): neither a winter nor waters that
-    /// rise over its land, which are its lean part where it has them (`has_lean`), but months
-    /// dry by Gaussen's line (rain in mm under twice the mean in °C), whole months, `DRY_SEASON`
-    /// or more of them in a row round the year, and wet months besides. The
-    /// Serengeti's June to September, when the wildebeest have gone off its plains to the north
-    /// and the west; Ouro Preto's June to August and the Sundarbans' November to April too, whose
-    /// animals keep the same ground the year round. Not Ballarat's, whose March alone is dry,
-    /// nor Cairo's, every month of it dry.
-    pub fn has_dry_season(&self) -> bool {
-        let dry: Vec<bool> = (0..12).map(|m| self.rain[m] < 2.0 * self.temperature[m]).collect();
-        if self.has_winter() || self.rises.is_some() || dry.iter().all(|&d| d) {
-            return false;
+    /// Its lean part of the year, when its animals keep otherwise (`lean_at`), if it has one: its
+    /// winter, where it has one; or else its high water, where its waters rise over its land; or
+    /// else its dry season, where months dry by Gaussen's line (rain in mm under twice the mean in
+    /// °C), whole months, are `DRY_SEASON` or more in a row round the year and there are wet months
+    /// besides. The Serengeti's June to September, when the wildebeest have gone off its plains to
+    /// the north and the west; Ouro Preto's June to August and the Sundarbans' November to April
+    /// too, whose animals keep the same ground the year round. Not Ballarat's, whose March alone is
+    /// dry, nor Cairo's, every month of it dry.
+    pub fn lean(&self) -> Option<Lean> {
+        if self.has_winter() {
+            Some(Lean::Winter)
+        } else if self.rises.is_some() {
+            Some(Lean::HighWater)
+        } else if self.dry_run() >= DRY_SEASON {
+            Some(Lean::DrySeason)
+        } else {
+            None
         }
-        // the longest run of dry months, round the year from a wet one
-        let wet = dry.iter().position(|&d| !d).unwrap_or(0);
+    }
+
+    /// The longest run of its months dry by Gaussen's line, whole months, round the year; none
+    /// where every month is dry, which is no season.
+    fn dry_run(&self) -> usize {
+        let dry: [bool; 12] = std::array::from_fn(|m| self.rain[m] < 2.0 * self.temperature[m]);
+        // round the year from a wet month
+        let Some(wet) = dry.iter().position(|&d| !d) else { return 0 };
         let (mut run, mut most) = (0, 0);
         for k in 1..=12 {
             run = if dry[(wet + k) % 12] { run + 1 } else { 0 };
             most = most.max(run);
         }
-        most >= DRY_SEASON
+        most
+    }
+
+    /// Whether its lean part is a dry season (`lean`), for its animals (`dry_at`).
+    pub fn has_dry_season(&self) -> bool {
+        self.lean() == Some(Lean::DrySeason)
     }
 
     /// Whether it is in its dry season at a phase of the year (`has_dry_season`): its rain under
@@ -873,41 +912,28 @@ impl Place {
         self.has_dry_season() && month_at(&self.rain, phase) < 2.0 * self.temperature_at(phase)
     }
 
-    /// Whether its animals keep otherwise in a hard part of its year (`lean_at`): its winter,
-    /// where it has one, or else its high water, where its waters rise over its land, or else its
-    /// dry season, where it has one (`has_dry_season`).
+    /// Whether it has a lean part of its year (`lean`).
     pub fn has_lean(&self) -> bool {
-        self.has_winter() || self.rises.is_some() || self.has_dry_season()
+        self.lean().is_some()
     }
 
-    /// Whether it is in that part of its year at a phase of it (`has_lean`): its winter where it
-    /// has one, as its animals' winter coats and their winter's ground go by (`winter_at`), and
-    /// else its high water (`high_water_at`), when its animals keep off the land under it, and
-    /// else its dry season (`dry_at`), when they keep to their ground for it.
+    /// Whether it is in its lean part at a phase of the year (`lean`): its winter, as its animals'
+    /// winter coats and their winter's ground go by (`winter_at`); its high water
+    /// (`high_water_at`), when its animals keep off the land under it; or its dry season
+    /// (`dry_at`), when they keep to their ground for it.
     pub fn lean_at(&self, phase: f32) -> bool {
-        if self.has_winter() {
-            self.winter_at(phase)
-        } else if self.rises.is_some() {
-            self.high_water_at(phase)
-        } else {
-            self.dry_at(phase)
+        match self.lean() {
+            Some(Lean::Winter) => self.winter_at(phase),
+            Some(Lean::HighWater) => self.high_water_at(phase),
+            Some(Lean::DrySeason) => self.dry_at(phase),
+            None => false,
         }
     }
 
-    /// What its two parts of the year are called, the rest of it and its lean part (`has_lean`),
-    /// as the labels say when its animals are there: in summer and in winter, at low water and at
-    /// high water, or in the rains and in the dry season; none where it has no lean part, and its
-    /// animals are the same the year round.
+    /// What its two parts of the year are called, the rest of it and its lean part (`Lean::seasons`);
+    /// none where it has no lean part, and its animals are the same the year round.
     pub fn seasons(&self) -> Option<[&'static str; 2]> {
-        if self.has_winter() {
-            Some(["in summer", "in winter"])
-        } else if self.rises.is_some() {
-            Some(["at low water", "at high water"])
-        } else if self.has_dry_season() {
-            Some(["in the rains", "in the dry season"])
-        } else {
-            None
-        }
+        self.lean().map(Lean::seasons)
     }
 
     /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
@@ -1319,6 +1345,25 @@ fn realm_named(name: &str, who: &str) -> Result<Realm, String> {
     Realm::named(name).ok_or_else(|| format!("{who} lives in \"{name}\", which is none of {}", Realm::ALL.map(|r| r.name()).join(", ")))
 }
 
+/// A region of the catalogue's by its name, or what is wrong with it (`who` is what names it).
+fn region_named(name: &str, who: &str) -> Result<Region, String> {
+    Region::named(name).ok_or_else(|| format!("{who} is in \"{name}\", which is none of {}", Region::ALL.map(|g| g.name()).join(", ")))
+}
+
+/// A row's share of each kind of ground (`Site`, in its order), as its table names them, and
+/// `fill` on those it does not; or what is wrong with it (`who` is the row).
+fn by_site(map: &std::collections::BTreeMap<String, f32>, fill: f32, who: &str) -> Result<[f32; 6], String> {
+    let mut out = [fill; 6];
+    for (site, &v) in map {
+        let s = Site::named(site).ok_or_else(|| format!("{who} names the ground \"{site}\", which is none of {}", Site::ALL.map(Site::name).join(", ")))?;
+        if !(0.0..=1.0).contains(&v) {
+            return Err(format!("{who} has {v} of the {site} ground: it is a share, 0 to 1"));
+        }
+        out[s.index()] = v;
+    }
+    Ok(out)
+}
+
 /// What a plant, a flower or an animal names in its `realms`, each a realm whole or a region of one
 /// (`Region`), parted: the realms and the regions. A region of a realm it names whole as well is
 /// said to be wrong, as is a name that is neither.
@@ -1347,11 +1392,7 @@ impl Catalogue {
         let mut plants = Vec::new();
         for p in file.plant {
             let form = Form::named(&p.form).ok_or_else(|| format!("the plant \"{}\" is drawn as \"{}\", which is no form of flora.rs", p.name, p.form))?;
-            let mut cover = [p.cover; 6];
-            for (site, &c) in &p.sites {
-                let s = Site::named(site).ok_or_else(|| format!("the plant \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", p.name))?;
-                cover[s.index()] = c;
-            }
+            let cover = by_site(&p.sites, p.cover, &format!("the plant \"{}\"", p.name))?;
             if let Some(c) = cover.iter().find(|c| !(0.0..=1.0).contains(*c)) {
                 return Err(format!("the plant \"{}\" has a cover of {c}: it is a share, 0 to 1", p.name));
             }
@@ -1393,15 +1434,10 @@ impl Catalogue {
             if !rocks.iter().any(|r| r.name == rock) {
                 return Err(format!("the place \"{}\" stands on \"{rock}\", which is none of the catalogue's rocks ({})", p.name, rocks.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ")));
             }
-            let realm = match &p.realm {
-                Some(r) => Some(realm_named(r, &format!("the place \"{}\"", p.name))?),
-                None => None,
-            };
+            let who = format!("the place \"{}\"", p.name);
+            let realm = p.realm.as_deref().map(|r| realm_named(r, &who)).transpose()?;
             // a place's region says its realm, and where it says both they agree
-            let region = match &p.region {
-                Some(g) => Some(Region::named(g).ok_or_else(|| format!("the place \"{}\" is in \"{g}\", which is none of {}", p.name, Region::ALL.map(|g| g.name()).join(", ")))?),
-                None => None,
-            };
+            let region = p.region.as_deref().map(|g| region_named(g, &who)).transpose()?;
             if let (Some(r), Some(g)) = (realm, region)
                 && g.realm() != r
             {
@@ -1432,14 +1468,7 @@ impl Catalogue {
         }
         let mut flowers = Vec::new();
         for f in file.flower {
-            let mut sites = [0.0; 6];
-            for (site, &v) in &f.sites {
-                let s = Site::named(site).ok_or_else(|| format!("the flower \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", f.name))?;
-                if !(0.0..=1.0).contains(&v) {
-                    return Err(format!("the flower \"{}\" covers {v} of {site}: it is a share, 0 to 1", f.name));
-                }
-                sites[s.index()] = v;
-            }
+            let sites = by_site(&f.sites, 0.0, &format!("the flower \"{}\"", f.name))?;
             if f.blooms[0] >= f.blooms[1] {
                 return Err(format!("the flower \"{}\" blooms from {} to {} °C: the lower first", f.name, f.blooms[0], f.blooms[1]));
             }
@@ -1449,30 +1478,15 @@ impl Catalogue {
         let mut animals = Vec::new();
         for a in file.animal {
             let form = isostate_gen::fauna::Form::named(&a.form).ok_or_else(|| format!("the animal \"{}\" is drawn as \"{}\", which is no form of fauna.rs", a.name, a.form))?;
-            let homes = |map: &std::collections::BTreeMap<String, f32>| -> Result<[f32; 6], String> {
-                let mut h = [0.0; 6];
-                for (site, &v) in map {
-                    let s = Site::named(site).ok_or_else(|| format!("the animal \"{}\" names the ground \"{site}\", which is none of rock, dry, fresh, moist, wet and shore", a.name))?;
-                    if !(0.0..=1.0).contains(&v) {
-                        return Err(format!("the animal \"{}\" is at home on {site} by {v}: it is a share, 0 to 1", a.name));
-                    }
-                    h[s.index()] = v;
-                }
-                Ok(h)
-            };
+            let who = format!("the animal \"{}\"", a.name);
+            let homes = |map| by_site(map, 0.0, &who);
             // in winter as in summer where the catalogue says nothing of its winter; in a dry
             // season by its `dry` row, where it gives one
             let summer = homes(&a.summer)?;
-            let winter = match &a.winter {
-                Some(w) => homes(w)?,
-                None => summer,
-            };
-            let dry = match &a.dry {
-                Some(d) => Some(homes(d)?),
-                None => None,
-            };
+            let winter = a.winter.as_ref().map(homes).transpose()?.unwrap_or(summer);
+            let dry = a.dry.as_ref().map(homes).transpose()?;
             let winter_group = a.winter_group.unwrap_or(a.group);
-            let (realms, regions) = ranges_named(&a.realms, &format!("the animal \"{}\"", a.name))?;
+            let (realms, regions) = ranges_named(&a.realms, &who)?;
             for (what, [lo, hi]) in [("group", a.group), ("winter_group", winter_group)] {
                 if lo == 0 || hi < lo {
                     return Err(format!("the animal \"{}\" keeps in a {what} of {lo} to {hi}: at least one, and the least first", a.name));
@@ -1515,7 +1529,7 @@ impl Catalogue {
         // catalogue's stone
         let mut stations = Vec::new();
         for st in file.station {
-            let region = Region::named(&st.region).ok_or_else(|| format!("the station \"{}\" is in \"{}\", which is none of {}", st.name, st.region, Region::ALL.map(|g| g.name()).join(", ")))?;
+            let region = region_named(&st.region, &format!("the station \"{}\"", st.name))?;
             let biome = biome_of(&st.temperature, &st.rain, st.latitude >= 0.0);
             stations.push(Place { name: st.name, biome, latitude: st.latitude, temperature: st.temperature, rain: st.rain, height: 0.0, base: 0.0, rock: STONE.to_string(), realm: Some(region.realm()), region: Some(region), tides: false, floods: false, rises: None, hardpan: None, shaded: None });
         }
@@ -1529,25 +1543,15 @@ impl Catalogue {
     }
 
     /// The place of the catalogue that stands for a biome.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn place_for(&self, b: Biome) -> Option<&Place> {
         self.places.iter().find(|p| p.biome == b)
     }
 
-    /// For each plant, in order, the chance that it takes a slot of ordinary ground the plants
-    /// before it have left, in a climate: how well the climate suits it, times its cover. (Every
-    /// plant that lives there: the showcase leaves the rare ones out, `living_kept`.)
-    #[allow(dead_code)]
-    pub fn living(&self, c: &Climate) -> Vec<f32> {
-        self.living_on(c, Site::Fresh)
-    }
-
-    /// The same on a kind of ground: how well the climate suits each plant, times its cover there.
-    /// Where the tides come (`Climate::tides`) all the ground is theirs, the shore and the wet
-    /// ground covered by the salt water and left twice a day and the rest at the spring tides, and
-    /// only the mangroves stand on any of it: the Sundarbans' months would grow the palm and the
-    /// acacia as well, on its ground above the daily tides, but its salt keeps them off. Where a
-    /// river waters the ground (`watered`), a plant of a dry land, which asks for a climate drier
+    /// For each plant, in order, the chance that it takes a slot of a kind of ground the plants
+    /// before it have left, in a climate: how well the climate suits it (`Plant::suits`), times its
+    /// cover there. (Every plant that lives there: the showcase leaves the rare ones out,
+    /// `living_kept`.) Where a river waters the ground (`watered`), a plant of a dry land, which asks for a climate drier
     /// than a forest's (`Plant::wetness`, its most under 1), does not stand on it: the desert's
     /// shrubs keep to the desert, as they do at the edge of the Nile's fields, a step from them.
     /// On the wind's sand (`Climate::sand`) each takes its share of its cover there
@@ -1556,18 +1560,11 @@ impl Catalogue {
         self.plants
             .iter()
             .map(|p| {
-                let salt = c.tides && habit(p.form) != Habit::Mangrove;
                 let too_wet = watered(c, site) && p.wetness.is_some_and(|[_, most]| most < 1.0);
                 let sand = if c.sand { p.sand } else { 1.0 };
-                if salt || too_wet { 0.0 } else { p.suits(c) * p.cover[site.index()] * sand }
+                if too_wet { 0.0 } else { p.suits(c) * p.cover[site.index()] * sand }
             })
             .collect()
-    }
-
-    /// The chances on each kind of ground in turn, in `Site`'s order.
-    #[allow(dead_code)]
-    pub fn living_on_each(&self, c: &Climate) -> [Vec<f32>; 6] {
-        Site::ALL.map(|s| self.living_on(c, s))
     }
 
     /// Which plants a kind of ground keeps in a climate (`common`): of all that would stand on it
@@ -1575,6 +1572,7 @@ impl Catalogue {
     /// its own, however much or little of it a place has (Lexi, 7 December 2026: "Yes, do judge
     /// each ground on its own"): of the High Coast's months the grey alder is a sixth of what grows
     /// on the shore and is kept there, though too rare to keep on any other ground.
+    #[cfg(test)]
     pub fn common_plants(&self, c: &Climate, s: Site) -> Vec<bool> {
         common(&self.shares_on(c, s))
     }
@@ -1584,7 +1582,8 @@ impl Catalogue {
     /// it given to the plants kept there, in proportion to theirs, so that the woods are no thinner
     /// for it.
     pub fn living_kept_on(&self, c: &Climate, s: Site) -> Vec<f32> {
-        let (shares, kept) = (self.shares_on(c, s), self.common_plants(c, s));
+        let shares = self.shares_on(c, s);
+        let kept = common(&shares);
         let all: f32 = shares.iter().sum();
         let of_kept: f32 = shares.iter().zip(&kept).filter(|&(_, &k)| k).map(|(&v, _)| v).sum();
         let more = if of_kept > 0.0 { all / of_kept } else { 0.0 };
@@ -1660,31 +1659,22 @@ impl Catalogue {
         self.places.iter().find(|p| p.name == name)
     }
 
-    /// What stands on a slot: each plant in turn takes it with its chance (`living`), by a
+    /// What stands on a slot: each plant in turn takes it with its chance (`living_kept`), by a
     /// number of the slot's own for each (`coin(i)`, 0 to 1); the first that does stands.
     pub fn pick(&self, chances: &[f32], coin: impl Fn(usize) -> f32) -> Option<usize> {
         chances.iter().enumerate().find(|&(i, &ch)| ch > 0.0 && coin(i) < ch).map(|(i, _)| i)
     }
 
-    /// The share of the ground's slots each plant comes to stand on, in order, once the
+    /// The share of ordinary ground's slots each plant comes to stand on, in order, once the
     /// ones before it have taken theirs.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn shares(&self, c: &Climate) -> Vec<f32> {
         self.shares_on(c, Site::Fresh)
     }
 
-    /// The same on a kind of ground.
-    #[allow(dead_code)]
+    /// The same on a kind of ground (`shares_of` its chances, `living_on`).
     pub fn shares_on(&self, c: &Climate, site: Site) -> Vec<f32> {
-        let mut left = 1.0;
-        self.living_on(c, site)
-            .into_iter()
-            .map(|ch| {
-                let s = left * ch;
-                left -= s;
-                s
-            })
-            .collect()
+        shares_of(&self.living_on(c, site))
     }
 
     /// The flower that carpets a place's ground in its season, and how well the place suits it:
@@ -1804,13 +1794,9 @@ impl Catalogue {
                     add(Cover::Mud, open, open);
                     grass = 0.0;
                 }
-                // (the wind's sand is its own soil: on the dunes and the dry sand as bare as on
-                // the rock, but for the thin turf it holds)
-                Site::Rock => {
-                    add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
-                    grass = open * turf;
-                }
-                Site::Dry if c.sand => {
+                // the rock, and the wind's sand, its own soil: on the dunes and the dry sand as bare
+                // as on the rock, but for the thin turf it holds
+                Site::Rock | Site::Dry if site == Site::Rock || c.sand => {
                     add(Cover::Rock, open * (1.0 - turf), open * (1.0 - turf));
                     grass = open * turf;
                 }
@@ -1887,6 +1873,21 @@ pub fn common(would: &[f32]) -> Vec<bool> {
     would.iter().map(|&n| n > 0.0 && n >= RARE * all).collect()
 }
 
+/// The share of a kind of ground's slots each plant comes to stand on, in the catalogue's order,
+/// from their chances (`Catalogue::pick`): each its chance of what the ones before it have left.
+/// The other way round from `chances_for`.
+pub fn shares_of(chances: &[f32]) -> Vec<f32> {
+    let mut left = 1.0f32;
+    chances
+        .iter()
+        .map(|&ch| {
+            let s = left * ch;
+            left -= s;
+            s
+        })
+        .collect()
+}
+
 /// The chances, in the catalogue's order, that give the plants these shares of a kind of ground's
 /// slots (`Catalogue::pick`): each its share of what the ones before it have left.
 fn chances_for(shares: &[f32]) -> Vec<f32> {
@@ -1910,31 +1911,37 @@ pub const FLOOR: [f32; 6] = [0.3, 1.0, 1.0, 1.0, 0.3, 0.5];
 /// How much of moist ground is the hollows' darker growth (`Cover::Damp`).
 pub const DAMP: f32 = 0.35;
 
-/// How soft each limit's edge is: a plant is at home inside its limits and thins out over
-/// this much beyond each.
-pub const EDGES: Climate = Climate { coldest: 3.0, warmest: 2.0, mean: 0.0, rain: 0.0, growing: 200.0, wetness: 0.12, dry_months: 1.0, realm: None, region: None, tides: false, floods: false, sand: false };
+/// How soft each limit's edge is, of the coldest month, the warmest, the degree-days, the wetness
+/// and the dry months (`within`): a plant is at home inside its limits and thins out over this
+/// much beyond each.
+pub const EDGES: [f32; 5] = [3.0, 2.0, 200.0, 0.12, 1.0];
 
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
     /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`).
+    /// Where the tides come (`Climate::tides`) all the ground is theirs, the shore and the wet
+    /// ground covered by the salt water and left twice a day and the rest at the spring tides, and
+    /// only the mangroves stand on any of it, which stand nowhere else: the Sundarbans' months
+    /// would grow the palm and the acacia as well, on its ground above the daily tides, but its
+    /// salt keeps them off.
     pub fn suits(&self, c: &Climate) -> f32 {
         let grows = lives_at(&self.realms, &self.regions, c.realm, c.region);
-        // (a mangrove stands in the salt tide's mud, and grows nowhere the tides do not come)
-        let tidal = c.tides || habit(self.form) != Habit::Mangrove;
-        if grows && tidal { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
+        let salt = (habit(self.form) == Habit::Mangrove) == c.tides;
+        if grows && salt { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
 }
 
 /// How well a climate suits limits (coldest, warmest, growing, wetness and dry months, each the
 /// least and the most or none), 0 to 1: each limit eased over its edge (`EDGES`).
 fn within(limits: [Option<[f32; 2]>; 5], c: &Climate) -> f32 {
-    let limit = |range: Option<[f32; 2]>, v: f32, edge: f32| -> f32 {
-        let Some([lo, hi]) = range else { return 1.0 };
-        let ease = |d: f32| (d / edge + 1.0).clamp(0.0, 1.0);
-        ease(v - lo).min(ease(hi - v))
-    };
-    let [coldest, warmest, growing, wetness, dry_months] = limits;
-    limit(coldest, c.coldest, EDGES.coldest) * limit(warmest, c.warmest, EDGES.warmest) * limit(growing, c.growing, EDGES.growing) * limit(wetness, c.wetness, EDGES.wetness) * limit(dry_months, c.dry_months, EDGES.dry_months)
+    let at = [c.coldest, c.warmest, c.growing, c.wetness, c.dry_months];
+    (0..5)
+        .map(|i| {
+            let Some([lo, hi]) = limits[i] else { return 1.0 };
+            let ease = |d: f32| (d / EDGES[i] + 1.0).clamp(0.0, 1.0);
+            ease(at[i] - lo).min(ease(hi - at[i]))
+        })
+        .product()
 }
 
 /// What a plant asks of a climate, worked out from its twelve months.
