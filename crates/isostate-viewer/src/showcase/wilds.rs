@@ -761,6 +761,22 @@ mod tests {
         assert!((drawn as f32 - kept).abs() < 3.0 * spread, "{}: {drawn} drawn, {kept:.0} would be, give or take {spread:.0}: {said:?}", place.name);
     }
 
+    /// How many of an animal its density says on a place's land (`km2` of each kind of ground, the
+    /// share of each it keeps to `homes`), and the spread of the count that coming in groups of its
+    /// sizes (in winter or not) makes of it: that of a count of groups, as many as the mean group
+    /// goes into it, each of the square of a size. A count drawn is as said within two and a half
+    /// times that, and one more (`within`).
+    fn as_many_as(a: &crate::living::Animal, place: &crate::living::Place, km2: &[f32; 6], homes: &[f32; 6], winter: bool) -> (f32, f32) {
+        let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[s.index()] * a.suits_place(place) / a.drawn).sum();
+        let [lo, hi] = if winter { a.winter_group } else { a.group };
+        let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
+        (full, (full / a.mean_group(winter) * square).sqrt())
+    }
+
+    fn within(got: f32, (full, spread): (f32, f32)) -> bool {
+        (got - full).abs() <= 2.5 * spread + 1.0
+    }
+
     #[test]
     fn the_map_s_real_places_are_islands_of_their_own() {
         let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
@@ -1567,7 +1583,7 @@ mod tests {
             assert_eq!(as_is.counts[k("capybara")] > 0, ["Ouro Preto", "Manaus"].contains(&place.name.as_str()), "{}: {:?}", w.name, as_is.counts);
             let [first, winter, year] = herds(w, cat, &site, &|x, z| crate::sites::metres_at(&g, x, z), &vec![true; cat.animals.len()], &cold, &thicket);
             let summer = if dry_season { year } else { first };
-            let km2 = |s: Site| land_km2(&sites)[s.index()];
+            let km2 = land_km2(&sites);
             // a second set where the place has a winter or a high water, and none where it has
             // neither (a dry season's, of the animals that keep other ground in it, the
             // Serengeti's own test looks at)
@@ -1586,16 +1602,12 @@ mod tests {
                     let mine: Vec<&Beast> = h.beasts.iter().filter(|b| b.kind == k(name)).collect();
                     // as many as its density on each kind of ground says, drawn as it says
                     let home = &cat.homes(place, winter)[k(name)];
-                    let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2(s) * home[s.index()] * a.suits_place(place) / a.drawn).sum();
+                    let (full, spread) = as_many_as(a, place, &km2, home, winter);
                     let kinds: Vec<String> = Site::ALL.into_iter().map(|s| format!("{} {}", s.name(), mine.iter().filter(|b| site(b.at.x, b.at.y) == Some(s)).count())).collect();
                     eprintln!("{} ({}): {name} {} drawn, {full:.1} said; on {kinds:?}; land {}", w.name, if winter { "winter" } else { "summer" }, mine.len(), kinds_of_ground(&sites));
-                    // give or take what coming in groups makes of it: two and a half times the
-                    // spread of a count of groups of its sizes
+                    // give or take what coming in groups makes of it (`as_many_as`)
                     let n = mine.len() as f32;
-                    let [lo, hi] = if winter { a.winter_group } else { a.group };
-                    let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
-                    let spread = (full / a.mean_group(winter) * square).sqrt();
-                    assert!((n - full).abs() <= 2.5 * spread + 1.0, "{}: {n} {name}s drawn, {full} said, give or take {spread}", w.name);
+                    assert!(within(n, (full, spread)), "{}: {n} {name}s drawn, {full} said, give or take {spread}", w.name);
                     if mine.is_empty() {
                         continue;
                     }
@@ -1739,13 +1751,10 @@ mod tests {
         let homes = cat.homes(place, false);
         for name in eight {
             let (i, a) = (k(name), &cat.animals[k(name)]);
-            let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[i][s.index()] * a.suits_place(place) / a.drawn).sum();
+            let (full, spread) = as_many_as(a, place, &km2, &homes[i], false);
             let got = low.counts[i] as f32;
-            let [lo, hi] = a.group;
-            let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
-            let spread = (full / a.mean_group(false) * square).sqrt();
             eprintln!("  {name}: {got} drawn at low water, {full:.1} said, give or take {spread:.1}; {} at high water", high.counts[i]);
-            assert!((got - full).abs() <= 2.5 * spread + 1.0, "{name}: {got} drawn, {full} said, give or take {spread}");
+            assert!(within(got, (full, spread)), "{name}: {got} drawn, {full} said, give or take {spread}");
             if a.form.perches() {
                 let most = if name == "squirrel monkey" { 0.6 } else { 0.75 };
                 assert!(got > most * full, "{name}: {got} seated of {full}");
@@ -1902,13 +1911,10 @@ mod tests {
             let (i, a) = (k(name), &cat.animals[k(name)]);
             let sets = if movers.contains(name) { vec![(&rains, &in_rains[i], "in the rains"), (&dry, &in_dry[i], "in the dry season")] } else { vec![(&year, &in_rains[i], "the year round")] };
             for (h, homes, when) in sets {
-                let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[s.index()] * a.suits_place(place) / a.drawn).sum();
+                let (full, spread) = as_many_as(a, place, &km2, homes, false);
                 let got = h.counts[i] as f32;
-                let [lo, hi] = a.group;
-                let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
-                let spread = (full / a.mean_group(false) * square).sqrt();
                 eprintln!("  {name} {when}: {got} drawn, {full:.1} said, give or take {spread:.1}");
-                assert!((got - full).abs() <= 2.5 * spread + 1.0, "{name} {when}: {got} drawn, {full} said, give or take {spread}");
+                assert!(within(got, (full, spread)), "{name} {when}: {got} drawn, {full} said, give or take {spread}");
             }
         }
         // in the rains the wildebeest the most of them, and most of them on the high plain's
@@ -2037,13 +2043,10 @@ mod tests {
         let homes = cat.homes(place, false);
         for name in nine {
             let (i, a) = (k(name), &cat.animals[k(name)]);
-            let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[i][s.index()] * a.suits_place(place) / a.drawn).sum();
+            let (full, spread) = as_many_as(a, place, &km2, &homes[i], false);
             let got = low.counts[i] as f32;
-            let [lo, hi] = a.group;
-            let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
-            let spread = (full / a.mean_group(false) * square).sqrt();
             eprintln!("  {name}: {got} drawn at low water, {full:.1} said, give or take {spread:.1}; {} at high water", high.counts[i]);
-            assert!((got - full).abs() <= 2.5 * spread + 1.0, "{name}: {got} drawn, {full} said, give or take {spread}");
+            assert!(within(got, (full, spread)), "{name}: {got} drawn, {full} said, give or take {spread}");
         }
         // the red deer, the fallow deer and the boar out on the marsh's grazing at the low water
         // and back on the sands at the high; the lynx in the scrub, the fresh and the moist ground,
@@ -2184,13 +2187,10 @@ mod tests {
         let homes = cat.homes(place, false);
         for name in seven {
             let (i, a) = (k(name), &cat.animals[k(name)]);
-            let full: f32 = Site::ALL.into_iter().map(|s| a.density * km2[s.index()] * homes[i][s.index()] * a.suits_place(place) / a.drawn).sum();
+            let (full, spread) = as_many_as(a, place, &km2, &homes[i], false);
             let got = summer.counts[i] as f32;
-            let [lo, hi] = a.group;
-            let square = (lo..=hi).map(|s| (s * s) as f32).sum::<f32>() / (hi - lo + 1) as f32;
-            let spread = (full / a.mean_group(false) * square).sqrt();
             eprintln!("  {name}: {got} drawn in summer, {full:.1} said, give or take {spread:.1}; {} in winter", winter.counts[i]);
-            assert!((got - full).abs() <= 2.5 * spread + 1.0, "{name}: {got} drawn, {full} said, give or take {spread}");
+            assert!(within(got, (full, spread)), "{name}: {got} drawn, {full} said, give or take {spread}");
         }
         // the takhi in harems, a stallion's or a bachelor band, foals among them in summer
         let takhi: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("takhi")).collect();

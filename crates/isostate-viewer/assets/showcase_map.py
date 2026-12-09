@@ -528,6 +528,7 @@ HU_VALLEY = 1
 KHUSTAI = [(34, 40), (34, 48), (36, 56), (38, 62), (38, 68), (37, 74), (37, 80)]
 TURGEN = [(70, 22), (72, 30), (74, 38), (76, 44), (82, 47), (92, 49)]
 HU_NORTH = [(40, 32), (36, 24), (36, 14), (38, 6), (39, -3)]
+HU_STREAMS = (KHUSTAI, TURGEN, HU_NORTH)
 HU_MARK, KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK = (40, 52), (64, 17), (54, 72), (13, 37)
 
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
@@ -1236,6 +1237,9 @@ def make():
     def hu(points):
         return [(hx0 + x, hy0 + y) for x, y in points]
 
+    def hu_d(d):
+        return dict(d, cx=hx0 + d["cx"], cy=hy0 + d["cy"])
+
     cx, cy, rx, ry = hx0 + HU["w"] / 2, hy0 + HU["h"] / 2, HU["w"] / 2, HU["h"] / 2
     body = []
     for y in range(hy0 - 3, hy0 + HU["h"] + 3):
@@ -1254,13 +1258,13 @@ def make():
             g[y][x] = "v"
     for ridge in [HU_RIDGE] + HU_SPURS:
         line(hu(ridge), "j", HU_RIDGE_WIDTH, on="h")
-    blob(dict(KHUSHUUT, cx=hx0 + KHUSHUUT["cx"], cy=hy0 + KHUSHUUT["cy"]), "j", "h", 4.1, 0.15)
-    for stream in (KHUSTAI, TURGEN, HU_NORTH):
+    blob(hu_d(KHUSHUUT), "j", "h", 4.1, 0.15)
+    for stream in HU_STREAMS:
         line(hu(stream[1:]), "v", HU_VALLEY, on="h")
-    blob(dict(HU_MARSH, cx=hx0 + HU_MARSH["cx"], cy=hy0 + HU_MARSH["cy"]), "f", "v", 7.1, 0.1)
+    blob(hu_d(HU_MARSH), "f", "v", 7.1, 0.1)
     for d in HU_OXBOWS:
-        lake(dict(d, cx=hx0 + d["cx"], cy=hy0 + d["cy"]), "v")
-    for stream in (KHUSTAI, TURGEN, HU_NORTH):
+        lake(hu_d(d), "v")
+    for stream in HU_STREAMS:
         line(hu(stream), "r", 0, on="hvf")
     for x, y in hu(HU_TORS):
         if g[y][x] == "j":
@@ -1276,12 +1280,12 @@ def make():
     marks.insert(marks.index(CA_MARK) + 1, (mx + MA_MARK[0], my + MA_MARK[1]))
     marks.insert(marks.index((mx + MA_MARK[0], my + MA_MARK[1])) + 1, (sx + SE_MARK[0], sy + SE_MARK[1]))
     marks.insert(marks.index((sx + SE_MARK[0], sy + SE_MARK[1])) + 1, (dx0 + DN_MARK[0], dy0 + DN_MARK[1]))
-    marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, (hx0 + HU_MARK[0], hy0 + HU_MARK[1]))
+    marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, hu([HU_MARK])[0])
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
     marks += [(dx0 + x, dy0 + y) for x, y in (ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK)]
-    marks += [(hx0 + x, hy0 + y) for x, y in (KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK)]
+    marks += hu((KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

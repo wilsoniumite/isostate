@@ -2746,6 +2746,7 @@ mod tests {
         // of their ears), then the deer, then the capybara and the fox (the capybara the higher at
         // the back, the fox by its ears), and lowest of all the otter, its head up
         let height = |form| span(&built(Animal::standing(form)), 1).1;
+        let male_height = |form| span(&built(Animal { male: true, ..Animal::standing(form) }), 1).1;
         assert!(height(Form::Moose) > 1.4 * height(Form::RoeDeer) && height(Form::RoeDeer) > 1.5 * height(Form::Fox));
         assert!(height(Form::RoeDeer) > 1.5 * height(Form::Capybara) && height(Form::Capybara) > height(Form::Fox));
         assert!(height(Form::Fox) > 1.3 * height(Form::Otter));
@@ -2767,7 +2768,7 @@ mod tests {
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
         // lower than the fox, the rabbit lower than the wombat, and the echidna the lowest of all
-        let buck = span(&built(Animal { male: true, ..Animal::standing(Form::Kangaroo) }), 1).1;
+        let buck = male_height(Form::Kangaroo);
         assert!(height(Form::Kangaroo) > 1.3 * height(Form::Fox) && buck > 1.25 * height(Form::Kangaroo));
         assert!(height(Form::SwampWallaby) < 0.8 * height(Form::Kangaroo) && height(Form::SwampWallaby) > height(Form::Fox) * 0.9);
         assert!(height(Form::Wombat) < 0.7 * height(Form::Fox) && height(Form::Rabbit) < 0.8 * height(Form::Wombat));
@@ -2815,7 +2816,7 @@ mod tests {
         // lioness; the hyena lower and shorter than the lioness, and the warthog the lowest of
         // the twelve, lower than the hyena by a fifth
         assert!(height(Form::ThomsonsGazelle) < 0.8 * height(Form::Impala) && length(Form::ThomsonsGazelle) < 0.8 * length(Form::Impala));
-        assert!(span(&built(Animal { male: true, ..Animal::standing(Form::Impala) }), 1).1 > 1.15 * height(Form::Impala));
+        assert!(male_height(Form::Impala) > 1.15 * height(Form::Impala));
         let lion = |male| {
             let (back, front) = span(&built(Animal { male, ..Animal::standing(Form::Lion) }), 0);
             front - back
@@ -2826,7 +2827,7 @@ mod tests {
         // Doñana's: the red deer's hind taller and longer than the fallow doe by a fifth, and the
         // stag a third again as tall with his antlers; the lynx taller than the fox by a third, on
         // its long legs, and shorter; the badger lower than the fox by a third
-        let stag = span(&built(Animal { male: true, ..Animal::standing(Form::RedDeer) }), 1).1;
+        let stag = male_height(Form::RedDeer);
         assert!(height(Form::RedDeer) > 1.2 * height(Form::FallowDeer) && length(Form::RedDeer) > 1.2 * length(Form::FallowDeer));
         assert!(stag > 1.3 * height(Form::RedDeer));
         assert!(height(Form::Lynx) > 1.3 * height(Form::Fox) && length(Form::Lynx) < length(Form::Fox));
@@ -2836,10 +2837,9 @@ mod tests {
         // with his longer antlers; the Mongolian gazelle about as tall as Thomson's and longer;
         // the corsac lower and shorter than the red fox; the marmot lower than the fox by half,
         // and longer than the rabbit
-        let stags = |form| span(&built(Animal { male: true, ..Animal::standing(form) }), 1).1;
         assert!(height(Form::Takhi) < height(Form::Zebra) && length(Form::Takhi) < length(Form::Zebra));
         assert!(height(Form::Maral) > 1.15 * height(Form::RedDeer) && length(Form::Maral) > 1.15 * length(Form::RedDeer));
-        assert!(stags(Form::Maral) > 1.2 * stag);
+        assert!(male_height(Form::Maral) > 1.2 * stag);
         assert!((height(Form::MongolianGazelle) / height(Form::ThomsonsGazelle) - 1.0).abs() < 0.15 && length(Form::MongolianGazelle) > length(Form::ThomsonsGazelle));
         assert!(height(Form::Corsac) < height(Form::Fox) && length(Form::Corsac) < 0.95 * length(Form::Fox));
         assert!(height(Form::Marmot) < 0.6 * height(Form::Fox) && length(Form::Marmot) > length(Form::Rabbit));

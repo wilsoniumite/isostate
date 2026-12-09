@@ -738,16 +738,32 @@ pub struct Place {
 /// its lowest land in their season (`Place::high_water`; nought where they do not). And what lies
 /// under it, which no water goes through: the heights of its hardpan (`Place::hardpan`) over the
 /// showcase's sea where the place is shown as itself (`Place::base`), if it has one. And which of
-/// its slopes the sun leaves the coolest: the heights over the showcase's sea over which they hold
-/// a forest (`Place::shaded`), if it says, and whether it is south of the equator, where they face
-/// south and east (sites.rs `shade_of`).
+/// its slopes the sun leaves the coolest and over what heights they hold a forest
+/// (`Place::shaded`), if it says.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Waters {
     pub floods: bool,
     pub rises: f32,
     pub hardpan: Option<[f32; 2]>,
-    pub shaded: Option<[f32; 2]>,
-    pub south: bool,
+    pub shaded: Option<Shade>,
+}
+
+/// A place's slopes that the sun leaves the coolest (`Place::shaded`, sites.rs `shade_of`): the
+/// heights over the showcase's sea over which they hold a forest, and which way they fall, from
+/// the afternoon's sun (a length of one along the map's x, east, and its z, south).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shade {
+    pub heights: [f32; 2],
+    pub toward: [f32; 2],
+}
+
+impl Shade {
+    /// Over those heights, at a place at that latitude: toward the north-east, or south of the
+    /// equator the south-east.
+    pub fn new(heights: [f32; 2], latitude: f32) -> Shade {
+        let toward = [1.0, if latitude < 0.0 { 1.0 } else { -1.0 }].map(|v| v * std::f32::consts::FRAC_1_SQRT_2);
+        Shade { heights, toward }
+    }
 }
 
 /// A place's waters are high, for its animals (`Place::high_water_at`), while they stand over this
@@ -802,7 +818,8 @@ impl Place {
     /// hardpan and of its shaded slopes' forest over the showcase's sea.
     pub fn waters(&self) -> Waters {
         let over = |h: Option<[f32; 2]>| h.map(|h| h.map(|m| m - self.base));
-        Waters { floods: self.floods, rises: self.high_water(), hardpan: over(self.hardpan), shaded: over(self.shaded), south: self.latitude < 0.0 }
+        let shaded = over(self.shaded).map(|heights| Shade::new(heights, self.latitude));
+        Waters { floods: self.floods, rises: self.high_water(), hardpan: over(self.hardpan), shaded }
     }
 
     /// How high its waters stand over its lowest land at a phase of the year, metres (`rises`,
@@ -2069,6 +2086,12 @@ mod tests {
         s.iter().find(|(n, _)| n == plant).unwrap_or_else(|| panic!("no plant {plant}")).1
     }
 
+    /// The real places with islands of their own on the showcase's map but the one named.
+    fn islands_but<'a>(cat: &'a Catalogue, but: &str) -> Vec<&'a Place> {
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai"];
+        islands.into_iter().filter(|&n| n != but).map(|n| cat.place(n).unwrap()).collect()
+    }
+
     /// The phase of the year of a day of it (0 the winter's solstice, 21 December).
     fn day(month: usize, d: f32) -> f32 {
         let before: f32 = [31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0][..month - 1].iter().sum();
@@ -2952,7 +2975,6 @@ mod tests {
         }
         // none of its trees at another real place's island; of the land of biomes' places Bamako's
         // months alone take any, the Sahel's four, which grow there too
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Doñana"];
         let sahel = ["sycamore fig", "desert date", "corkwood", "gum arabic and hook thorn"];
         for other in cat.places.iter().filter(|p| p.name != "Serengeti") {
             let there: Vec<&str> = ours.into_iter().filter(|n| plant(n).suits(&other.climate()) > 0.0).collect();
@@ -2985,7 +3007,7 @@ mod tests {
         let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
         assert_eq!(kept, fourteen);
         // none of its own at another real place's island, but the Cape hare, Cairo's too
-        for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
+        for other in islands_but(cat, "Serengeti") {
             for name in fourteen {
                 assert_eq!(cat.animals[k(name)].suits_place(other) > 0.0, name == "cape hare" && other.name == "Cairo", "{name} at {}", other.name);
             }
@@ -3086,8 +3108,7 @@ mod tests {
         }
         assert_eq!(low[k("iberian lynx")], high[k("iberian lynx")]);
         // none of its own at another real place's island, nor at Rome
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti"];
-        for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
+        for other in islands_but(cat, "Doñana") {
             for name in ["red deer", "fallow deer", "wild boar", "iberian lynx", "badger"] {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
@@ -3171,8 +3192,7 @@ mod tests {
         assert!(winter[k("tarbagan marmot")].iter().all(|&h| h == 0.0));
         assert!(seven.iter().filter(|&&n| n != "tarbagan marmot").all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
         // none of its own at another real place's island
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana"];
-        for other in cat.places.iter().filter(|p| islands.contains(&p.name.as_str())) {
+        for other in islands_but(cat, "Hustai") {
             for name in ["takhi", "maral", "tarbagan marmot", "mongolian gazelle", "corsac", "tolai hare"] {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
@@ -3365,10 +3385,9 @@ mod tests {
             }
         }
         // the stand-ins at none of the showcase's islands, but the Iberian hare at Doñana
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana"];
         let stand_in = |a: &Animal| ["coyote", "pronghorn", "springbok", "sika", "bushpig", "iberian hare"].contains(&a.name.as_str()) || a.name == "red deer" && a.regions.contains(&Region::NewZealand);
         assert_eq!(cat.animals.iter().filter(|a| stand_in(a)).count(), 7);
-        for place in islands.map(|n| cat.place(n).unwrap()) {
+        for place in islands_but(cat, "") {
             for a in cat.animals.iter().filter(|a| stand_in(a)) {
                 let ours = a.name == "iberian hare" && place.name == "Doñana";
                 assert_eq!(a.suits_place(place) > 0.0, ours, "{} at {}", a.name, place.name);
@@ -3604,7 +3623,7 @@ mod tests {
         let cat = Catalogue::read(&format!("{row}{rises}")).unwrap();
         let place = &cat.places[0];
         assert_eq!(place.high_water(), 10.0);
-        assert_eq!(place.waters(), Waters { floods: false, rises: 10.0, hardpan: None, shaded: None, south: true });
+        assert_eq!(place.waters(), Waters { floods: false, rises: 10.0, hardpan: None, shaded: None });
         // the middle of June and of November, and halfway between June's and July's middles
         let mid = |m: f32| ((m + 0.5) / 12.0 - 0.976).rem_euclid(1.0);
         assert!((place.water_at(mid(5.0)) - 10.0).abs() < 1e-4 && place.water_at(mid(10.0)).abs() < 1e-4);
@@ -3618,7 +3637,7 @@ mod tests {
         // a place whose waters do not rise has none of it
         let none = Catalogue::read(row).unwrap();
         assert_eq!((none.places[0].high_water(), none.places[0].water_at(0.3), none.places[0].has_lean()), (0.0, 0.0, false));
-        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters { south: true, ..Waters::default() }, None));
+        assert_eq!((none.places[0].waters(), none.places[0].seasons()), (Waters::default(), None));
         // a month under nought, waters that never rise, and the tides or a river's floods as well
         assert!(Catalogue::read(&format!("{row}rises = [3.5, 5, 6.5, 8, 9.5, 10, 9, 7, 4.5, 2, -1, 1.5]\n")).unwrap_err().contains("nought or more"));
         assert!(Catalogue::read(&format!("{row}rises = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n")).unwrap_err().contains("some month's more"));
@@ -3708,19 +3727,22 @@ mod tests {
     }
 
     /// A place's shaded slopes' forest (`Place::shaded`) is read, its heights over the showcase's
-    /// sea in its waters (`Waters::shaded`), with the hemisphere it is in, and said wrong where the
-    /// higher comes first.
+    /// sea in its waters (`Waters::shaded`), falling away from the afternoon's sun in the hemisphere
+    /// it is in, and said wrong where the higher comes first.
     #[test]
     fn a_place_s_shaded_slopes_are_read_and_wrong_ones_said() {
         let row = "[[place]]\nname = \"x\"\nbiome = \"steppe\"\nlatitude = 47.7\ntemperature = [-21,-16,-6,3,10,16,19,17,10,1,-10,-19]\nrain = [2,2,3,8,18,37,66,54,23,8,5,3]\nbase = 1180\n";
         let cat = Catalogue::read(&format!("{row}shaded = [1500, 1650]\n")).unwrap();
         let waters = cat.places[0].waters();
-        assert_eq!((cat.places[0].shaded, waters.shaded, waters.south), (Some([1500.0, 1650.0]), Some([320.0, 470.0]), false));
+        let r = std::f32::consts::FRAC_1_SQRT_2;
+        assert_eq!((cat.places[0].shaded, waters.shaded), (Some([1500.0, 1650.0]), Some(Shade { heights: [320.0, 470.0], toward: [r, -r] })));
         assert_eq!(Catalogue::read(row).unwrap().places[0].waters().shaded, None);
         assert!(Catalogue::read(&format!("{row}shaded = [1650, 1500]\n")).unwrap_err().contains("the lower first"));
         // south of the equator
         let south = Catalogue::read(&row.replace("latitude = 47.7", "latitude = -47.7")).unwrap();
-        assert!(south.places[0].waters().south);
+        assert_eq!(south.places[0].waters().shaded, None);
+        let south = Catalogue::read(&format!("{row}shaded = [1500, 1650]\n").replace("latitude = 47.7", "latitude = -47.7")).unwrap();
+        assert_eq!(south.places[0].waters().shaded.map(|s| s.toward), Some([r, r]));
     }
 
     #[test]

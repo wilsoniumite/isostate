@@ -51,7 +51,7 @@
 //! ground, and the slopes the sun is lowest on keep the frozen ground that thaws through the
 //! summer and waters their trees.
 
-use crate::living::{Site, Waters};
+use crate::living::{Shade, Site, Waters};
 use crate::world::{self, grid_at, Ground};
 
 /// How near the water a spot is the shore, in cells (100 m).
@@ -107,7 +107,7 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
         return Some(if sea < SHORE || water < SHORE { Site::Shore } else { Site::Wet });
     }
     if waters.floods {
-        let (grade, rise) = shape(g, x, z);
+        let (grade, rise, _) = shape(g, x, z);
         let flooded = world::flood_at(g, x, z) > FLOODED;
         return Some(if flooded && (sea < SHORE || water < SHORE) {
             Site::Shore
@@ -124,11 +124,10 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     if sea < SHORE || water < SHORE {
         return Some(Site::Shore);
     }
-    let (grade, rise) = shape(g, x, z);
+    let (grade, rise, slope) = shape(g, x, z);
     let metres = grid_at(&laid.metres, g.gw, g.gh, x, z);
     let tidal = sea < MOIST_WATER && metres < TIDE_REACH;
-    let shaded = waters.shaded.is_some() && shade_of(waters, metres, slope_at(g, x, z));
-    Some(if shaded && grade <= SHADE_ROCK_GRADE {
+    Some(if grade <= SHADE_ROCK_GRADE && shade_of(waters, metres, slope) {
         // a slope that faces from the afternoon's sun, the forest-steppe's woods', however it
         // lies but the steepest (`shade_of`)
         Site::Fresh
@@ -169,8 +168,7 @@ pub const SHADE_ROCK_GRADE: f32 = 0.4;
 /// stands on north- and east-facing slopes, its East forest on east-facing ones (Verhoeven et al.
 /// 2018). None where the place has none.
 pub fn shade_of(waters: Waters, metres: f32, slope: [f32; 2]) -> bool {
-    let Some([lo, hi]) = waters.shaded else { return false };
-    let toward = if waters.south { [1.0, 1.0] } else { [1.0, -1.0] }.map(|v: f32| v * std::f32::consts::FRAC_1_SQRT_2);
+    let Some(Shade { heights: [lo, hi], toward }) = waters.shaded else { return false };
     let fall = -(slope[0] * toward[0] + slope[1] * toward[1]);
     fall * crate::living::smoothstep(lo, hi, metres) > SHADE_FALL
 }
@@ -192,7 +190,7 @@ pub fn pan_at(g: &Ground, x: f32, z: f32, waters: Waters) -> f32 {
     if waters.hardpan.is_none() || g.laid.is_none() {
         return 0.0;
     }
-    let (grade, rise) = shape(g, x, z);
+    let (grade, rise, _) = shape(g, x, z);
     pan_of(waters.hardpan, metres_at(g, x, z), grade, rise)
 }
 
@@ -222,10 +220,10 @@ pub fn slope_at(g: &Ground, x: f32, z: f32) -> [f32; 2] {
 }
 
 /// The lie of the land at a spot: how steep it is (metres up for each metre along, over 100 m
-/// either side: `slope_at`) and how many metres it stands over the land round it (under nought:
-/// lies under), the sea round it counted at its face.
-pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
-    let Some(laid) = g.laid.as_ref() else { return (0.0, 0.0) };
+/// either side) and how many metres it stands over the land round it (under nought: lies under),
+/// the sea round it counted at its face; and which way it rises (`slope_at`).
+pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32, [f32; 2]) {
+    let Some(laid) = g.laid.as_ref() else { return (0.0, 0.0, [0.0; 2]) };
     let m = |x: f32, z: f32| grid_at(&laid.metres, g.gw, g.gh, x, z);
     let [sx, sz] = slope_at(g, x, z);
     let grade = sx.hypot(sz);
@@ -236,7 +234,7 @@ pub fn shape(g: &Ground, x: f32, z: f32) -> (f32, f32) {
         })
         .sum::<f32>()
         / 8.0;
-    (grade, m(x, z) - round)
+    (grade, m(x, z) - round, [sx, sz])
 }
 
 /// The air's lapse rate: degrees colder for each metre up (6.5 °C a kilometre, the standard
@@ -425,7 +423,7 @@ mod tests {
     /// nor any where the place has none.
     #[test]
     fn the_shaded_slopes_face_from_the_afternoon_s_sun() {
-        let north = Waters { shaded: Some([300.0, 450.0]), ..Waters::default() };
+        let north = Waters { shaded: Some(Shade::new([300.0, 450.0], 47.7)), ..Waters::default() };
         // a fall of one in eight to the north (the land rising to the south, the map's z), to the
         // east, to the north-east, and to the south-west, over the upper height
         let (to_north, to_east, to_north_east, to_south_west) = ([0.0, 0.125], [-0.125, 0.0], [-0.0884, 0.0884], [0.0884, -0.0884]);
@@ -440,7 +438,7 @@ mod tests {
         assert!(!shade_of(north, 375.0, [-0.08, 0.08]) && shade_of(north, 375.0, [-0.1, 0.1]));
         assert!(!shade_of(north, 250.0, [-0.2, 0.2]));
         // south of the equator the south-east's
-        let south = Waters { south: true, ..north };
+        let south = Waters { shaded: Some(Shade::new([300.0, 450.0], -47.7)), ..north };
         assert!(shade_of(south, 500.0, [-0.0884, -0.0884]) && !shade_of(south, 500.0, to_north_east));
         assert!(!shade_of(Waters::default(), 500.0, to_north_east));
     }

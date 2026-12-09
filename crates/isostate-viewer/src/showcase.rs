@@ -339,10 +339,9 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
             // (set again once the rivers are laid: a little over the tide, or the river nearest)
             'f' => 0.3,
             'c' => 28.0 + 10.0 * rough(k),
-            'h' => 45.0 + 90.0 * rough(k),
+            // (and a mountain's flanks: the hills', rising from their foot, below)
+            'h' | 'j' => 45.0 + 90.0 * rough(k),
             'm' => 220.0 + 260.0 * rough(k),
-            // (a mountain's flanks: the hills', rising from their foot, below)
-            'j' => 45.0 + 90.0 * rough(k),
             // (a high plain, a kopje, sands and dunes: set below, from the land round them)
             'e' | 'k' | 's' | 'u' => LEVEL,
             'T' | 'D' | 'g' => LEVEL,
@@ -371,10 +370,11 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
     }
     // a mountain's flanks: rising from their foot, the land round them (the sea none of it),
     // `FLANK` metres to each node they lie from there, over the hills' height
-    if m.at.iter().any(|&c| c == 'j') {
+    let flanks: Vec<usize> = (0..n).filter(|&k| m.at[k] == 'j').collect();
+    if !flanks.is_empty() {
         let foot = reach(fw, fh, &|k| m.at[k] != 'j');
         let [rise, most] = FLANK;
-        for k in (0..n).filter(|&k| m.at[k] == 'j') {
+        for k in flanks {
             height[k] += (rise * foot[k]).min(most);
         }
     }

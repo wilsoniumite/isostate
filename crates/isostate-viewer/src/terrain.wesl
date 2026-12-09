@@ -1518,16 +1518,13 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let thawing = temp[b] > temp[a];
     var fallen = mix(rain[a], rain[b], ft);
     // (each month back, as far as it was under freezing, adds what fell in it
-    // and keeps what fell before it)
+    // and keeps what fell before it; the month the thaw is in keeps it all)
     var keep = 1.0;
     for (var q = 0; q < 12; q++) {
         let m = (a - q + 12) % 12;
         let lies = smoothstep(2.0, -2.0, temp[m] - cold);
         fallen += rain[m] * lies * keep;
-        if (q == 0 && thawing) {
-            continue;
-        }
-        keep *= lies;
+        keep *= select(lies, 1.0, q == 0 && thawing);
         if (keep < 0.01) {
             break;
         }

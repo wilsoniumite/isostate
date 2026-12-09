@@ -258,16 +258,12 @@ mod tests {
         assert!(find(&all, "ice").is_some_and(|i| all[i].name == "Ice, as at Summit Camp"));
         assert_eq!(all.iter().filter(|f| f.what == What::Biome).count(), 10);
         // a real place's land, by its name with or without its marks, and not among the water bay's
-        for words in ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"] {
-            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Örnsköldsvik" && all[i].is_stop()), "{words}");
+        for (place, words) in [("Örnsköldsvik", ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"]), ("Doñana", ["Doñana", "donana", "DOÑANA"]), ("Hustai", ["Hustai", "hustai", "HUSTAI"])] {
+            for words in words {
+                assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == place && all[i].is_stop()), "{words}");
+            }
         }
         assert_eq!(all.iter().filter(|f| f.name == "Örnsköldsvik").count(), 1);
-        for words in ["Doñana", "donana", "DOÑANA"] {
-            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Doñana" && all[i].is_stop()), "{words}");
-        }
-        for words in ["Hustai", "hustai"] {
-            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Hustai" && all[i].is_stop()), "{words}");
-        }
         // a real place's other marks are its own and not the water bay's, which is framed over the
         // showcase island's coast alone, north of the land of biomes
         let bay = all.iter().position(|f| f.what == What::Bay);
