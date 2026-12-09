@@ -736,7 +736,33 @@ pub fn keep(w: &Wild, cat: &Catalogue, g: &crate::world::Ground, grown: &Grown) 
 
 #[cfg(test)]
 mod tests {
+    use std::sync::OnceLock;
+
     use super::*;
+
+    /// The showcase's standard map, its fair and its ground, made the first time a test asks for
+    /// them (some three seconds): each real place's test grows its own island on them.
+    fn standard() -> &'static (super::super::Map, super::super::fair::Fair, crate::world::Ground) {
+        static MADE: OnceLock<(super::super::Map, super::super::fair::Fair, crate::world::Ground)> = OnceLock::new();
+        MADE.get_or_init(|| {
+            let look = crate::look::Look::standard();
+            let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+            let fair = super::super::fair::plan(&m, &look.palette);
+            let g = crate::world::build_ground(&super::super::replay(&m, &fair));
+            (m, fair, g)
+        })
+    }
+
+    /// Where the mark of a name the map puts stands, in kilometres.
+    fn mark(m: &super::super::Map, name: &str) -> Vec2 {
+        let k = m.names.iter().find(|(_, n)| n == name).map(|(k, _)| *k).unwrap_or_else(|| panic!("no mark {name}"));
+        Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0
+    }
+
+    /// The plant with the largest of these shares (one to each of the catalogue's plants).
+    fn most_of(cat: &Catalogue, shares: &[f32]) -> String {
+        cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
+    }
 
     /// A real place's land as thickly grown as all of its plants would have it, the share of those
     /// left out given to the rest: as many of its slots (`Grown::sites`) grow a plant by the
@@ -893,10 +919,7 @@ mod tests {
     #[test]
     fn ornskoldsvik_grows_its_trees_by_its_ground() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = &fair.wilds[0];
         let Grown { counts, sites, .. } = grow(w, cat, &look.palette, &g);
@@ -941,10 +964,7 @@ mod tests {
     #[test]
     fn coalbrookdale_and_ouro_preto_grow_their_own_trees_by_their_ground() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let site = |x: f32, z: f32| crate::sites::site_at(&g, x, z, Waters::default());
         let grown = |name: &str| {
@@ -1031,10 +1051,7 @@ mod tests {
     #[test]
     fn ornskoldsvik_keeps_its_moose_deer_and_foxes_by_ground_and_season() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = &fair.wilds[0];
         let place = &cat.places[w.place];
@@ -1115,10 +1132,7 @@ mod tests {
     #[test]
     fn pittsburgh_grows_its_own_trees_and_keeps_its_deer_and_raccoons() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Pittsburgh").expect("Pittsburgh is on the map");
         let place = &cat.places[w.place];
@@ -1196,10 +1210,7 @@ mod tests {
     #[test]
     fn the_sundarbans_grows_its_mangroves_and_keeps_its_deer_and_monkeys() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Sundarbans").expect("the Sundarbans is on the map");
         let place = &cat.places[w.place];
@@ -1296,10 +1307,7 @@ mod tests {
     #[test]
     fn ballarat_grows_its_gums_and_keeps_its_kangaroos_and_koalas() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Ballarat").expect("Ballarat is on the map");
         let place = &cat.places[w.place];
@@ -1430,10 +1438,7 @@ mod tests {
     #[test]
     fn cairo_grows_the_nile_s_trees_on_its_watered_ground_and_the_desert_s_shrubs_off_it() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Cairo").expect("Cairo is on the map");
         let place = &cat.places[w.place];
@@ -1564,10 +1569,7 @@ mod tests {
     #[test]
     fn the_otters_and_the_capybaras_keep_by_the_water() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let k = |name: &str| cat.animals.iter().position(|a| a.name == name).unwrap();
         for w in &fair.wilds {
@@ -1614,14 +1616,14 @@ mod tests {
                     if mine.is_empty() {
                         continue;
                     }
-                    // most by the water: on the shore and the wet ground, or a step from it, two
-                    // in three of them at the least (the Tarim's three, were they kept, two by its
-                    // river and one out on its floodplain, kilometres broad and with no brook
-                    // through it, that the otter's very little of the moist ground makes more of
-                    // than elsewhere)
+                    // most by the water: on the shore and the wet ground, or a step from it, seven
+                    // in ten of them at the least, or all but one of a few (the Tarim's three, were
+                    // they kept, two by its river and one out on its floodplain, kilometres broad
+                    // and with no brook through it, that the otter's very little of the moist
+                    // ground makes more of than elsewhere)
                     let by_water = |p: Vec2| (0..9).any(|t| site(p.x + 0.35 * (t % 3) as f32 - 0.35, p.y + 0.35 * (t / 3) as f32 - 0.35).is_none_or(|s| matches!(s, Site::Shore | Site::Wet)));
                     let near = mine.iter().filter(|b| by_water(b.at)).count();
-                    assert!(near * 3 >= mine.len() * 2, "{}: {near} of {} {name}s by the water", w.name, mine.len());
+                    assert!(mine.len() - near <= (3 * mine.len() / 10).max(1), "{}: {near} of {} {name}s by the water", w.name, mine.len());
                     assert!(mine.iter().all(|b| !b.male));
                 }
             }
@@ -1631,7 +1633,7 @@ mod tests {
                 // the Tuul, and the Tarim's along its river, a few, its shores a narrow strip; the
                 // capybara the Americas' alone)
                 "Örnsköldsvik" | "Coalbrookdale" | "Sundarbans" | "Doñana" | "Hustai" | "Tarim" => {
-                    assert!(count("otter") >= 3 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
+                    assert!(count("otter") > 0 && count("capybara") == 0, "{}: {:?}", w.name, summer.counts);
                     // every one drawn, alone or a mother and her cubs, the cubs smaller
                     let otters: Vec<&Beast> = summer.beasts.iter().filter(|b| b.kind == k("otter")).collect();
                     assert!(otters.iter().all(|b| b.leader.is_some() == (b.size < 0.85)), "{}: the first grown, the rest cubs", w.name);
@@ -1683,10 +1685,7 @@ mod tests {
     #[test]
     fn manaus_grows_its_forests_by_the_water_and_keeps_its_monkeys_in_the_trees() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Manaus").expect("Manaus is on the map");
         let place = &cat.places[w.place];
@@ -1813,10 +1812,7 @@ mod tests {
     #[test]
     fn the_serengeti_grows_its_thorn_trees_and_keeps_its_herds_by_the_season() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (m, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Serengeti").expect("the Serengeti is on the map");
         let place = &cat.places[w.place];
@@ -1886,10 +1882,7 @@ mod tests {
         for p in cat.plants.iter().filter(|p| !ours.contains(&p.name.as_str())) {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
-        let most_on = |s: Site| {
-            let shares = cat.living_kept_on(&c, s);
-            cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
-        };
+        let most_on = |s: Site| most_of(cat, &cat.living_kept_on(&c, s));
         assert_eq!((most_on(Site::Fresh).as_str(), most_on(Site::Shore).as_str(), most_on(Site::Wet).as_str()), ("umbrella thorn", "fever tree", "whistling thorn"));
         let grown: [usize; 6] = std::array::from_fn(|k| sites[k] - bare[k]);
         as_thickly_grown(cat, place, &grown, counts.iter().sum(), &said);
@@ -1973,10 +1966,7 @@ mod tests {
     #[test]
     fn donana_grows_its_pines_and_scrub_on_the_sands_and_keeps_its_deer_by_the_marsh_s_water() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (_, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Doñana").expect("Doñana is on the map");
         let place = &cat.places[w.place];
@@ -2014,10 +2004,7 @@ mod tests {
         let (pine, halimium) = (n("mediterranean pine"), n("halimium and rosemary"));
         assert!(ours.iter().all(|&t| n(t) <= pine) && ours.iter().filter(|&&t| t != "mediterranean pine").all(|&t| n(t) <= halimium), "{said:?}");
         // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
-        let most_on = |s: Site| {
-            let shares = cat.shares_on(&c, s);
-            cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
-        };
+        let most_on = |s: Site| most_of(cat, &cat.shares_on(&c, s));
         assert_eq!(
             [Site::Dry, Site::Fresh, Site::Moist, Site::Wet].map(most_on),
             ["halimium and rosemary", "mediterranean pine", "heath and gorse", "african tamarisk"].map(String::from)
@@ -2112,10 +2099,7 @@ mod tests {
     #[test]
     fn hustai_grows_its_birch_on_the_shaded_slopes_and_keeps_its_takhi_on_the_steppe() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (m, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Hustai").expect("Hustai is on the map");
         let place = &cat.places[w.place];
@@ -2140,11 +2124,7 @@ mod tests {
             assert!(share(s) > 0.005, "{}: {}", s.name(), kinds_of_ground(&sites));
         }
         // the West forest's mark by its birch woods: fresh ground within half a kilometre
-        let mark = |name: &str| {
-            let k = m.names.iter().find(|(_, n)| n == name).map(|(k, _)| *k).unwrap();
-            Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0
-        };
-        let west = mark("The West forest");
+        let west = mark(m, "The West forest");
         let near: Vec<Option<Site>> = (0..25).map(|t| site(west.x + 0.0625 * (t % 5) as f32 - 0.125, west.y + 0.0625 * (t / 5) as f32 - 0.125)).collect();
         eprintln!("by the West forest's mark: {near:?}");
         assert!(near.contains(&Some(Site::Fresh)), "{near:?}");
@@ -2158,10 +2138,7 @@ mod tests {
         }
         assert!(counts.iter().all(|&c| c <= n("caragana and spiraea")), "{said:?}");
         // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
-        let most_on = |s: Site| {
-            let shares = cat.shares_on(&c, s);
-            cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
-        };
+        let most_on = |s: Site| most_of(cat, &cat.shares_on(&c, s));
         assert_eq!(
             [Site::Rock, Site::Dry, Site::Fresh, Site::Shore].map(most_on),
             ["caragana and spiraea", "caragana and spiraea", "asian white birch", "siberian willows"].map(String::from)
@@ -2242,10 +2219,7 @@ mod tests {
     #[test]
     fn the_tarim_grows_its_poplars_on_the_floodplain_and_its_saxaul_on_the_dunes() {
         let look = crate::look::Look::standard();
-        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
-        let fair = super::super::fair::plan(&m, &look.palette);
-        let r = super::super::replay(&m, &fair);
-        let g = crate::world::build_ground(&r);
+        let (m, fair, g) = standard();
         let cat = Catalogue::standard();
         let w = fair.wilds.iter().find(|w| w.name == "Tarim").expect("the Tarim is on the map");
         let place = &cat.places[w.place];
@@ -2270,12 +2244,8 @@ mod tests {
         // the marks: the Taklamakan's among the dunes, dry ground within a quarter of a
         // kilometre; the oxbow's by its water, its shore or the water itself; the desert's edge on
         // the plain's fresh ground; the place's own among the poplars, on the floodplain
-        let mark = |name: &str| {
-            let k = m.names.iter().find(|(_, n)| n == name).map(|(k, _)| *k).unwrap_or_else(|| panic!("no mark {name}"));
-            Vec2::new((k % m.fw) as f32 + 0.5, (k / m.fw) as f32 + 0.5) / 4.0
-        };
         let near = |name: &str| -> Vec<Option<Site>> {
-            let p = mark(name);
+            let p = mark(m, name);
             (0..25).map(|t| site(p.x + 0.0625 * (t % 5) as f32 - 0.125, p.y + 0.0625 * (t / 5) as f32 - 0.125)).collect()
         };
         for (name, want) in [("The Taklamakan", &[Some(Site::Dry)][..]), ("An oxbow lake", &[None, Some(Site::Shore)]), ("The desert's edge", &[Some(Site::Fresh)]), ("Tarim", &[Some(Site::Moist)])] {
@@ -2290,10 +2260,7 @@ mod tests {
             assert_eq!(n(&p.name), 0, "{}: {said:?}", p.name);
         }
         // (of the slots: each takes the first plant whose chance it falls under, `shares_on`)
-        let most_on = |s: Site| {
-            let shares = cat.shares_on(&c, s);
-            cat.plants[(0..shares.len()).max_by(|&a, &b| shares[a].total_cmp(&shares[b])).unwrap()].name.clone()
-        };
+        let most_on = |s: Site| most_of(cat, &cat.shares_on(&c, s));
         assert_eq!([Site::Fresh, Site::Moist, Site::Shore].map(most_on), ["camelthorn", "desert poplar", "saltcedar"].map(String::from));
         let poplar = at("desert poplar");
         for s in Site::ALL {

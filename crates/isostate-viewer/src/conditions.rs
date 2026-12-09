@@ -338,7 +338,7 @@ mod tests {
             let [g, r] = colour(cairo, site);
             assert!(greenish(g), "{site:?}: {} at rest {}", hex(g), hex(r));
         }
-        // (the shader's `warm`, from -2 to 8 °C, its edge ragged by a degree and a half)
+        // (the shader's `g_watered`, from -2 to 8 °C, its edge ragged by a degree and a half)
         assert!(layers(cairo, cat, &look.ground_cover)[0][3] < 0.0 && cairo.temperature.iter().all(|&t| t >= 10.0));
         let tarim = cat.place("Tarim").unwrap();
         assert!(layers(tarim, cat, &look.ground_cover)[0][3] < 0.0 && tarim.temperature.iter().filter(|&&t| t < -2.0).count() >= 2);

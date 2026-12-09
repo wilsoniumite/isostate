@@ -1726,8 +1726,10 @@ impl Catalogue {
     ///   ground mud, under the mangroves and between them, as the mangroves' floor is wherever
     ///   they stand; moist ground with `DAMP` of it the darker growth of the hollows;
     /// - on the ground a river waters the year round (`watered`), no drought: never too dry for a
-    ///   cover, a dry season's grass or a brown litter, and never resting, green the year round
-    ///   (Cairo's fields, sown again as each crop comes off, a step from the desert's bare earth);
+    ///   cover, a dry season's grass or a brown litter, so that it rests only for the cold, as the
+    ///   shader has it (terrain.wesl `g_watered`), and where no month is cold, as at Cairo, is
+    ///   green the year round (its fields, sown again as each crop comes off, a step from the
+    ///   desert's bare earth);
     /// - and ice over all where no month thaws (the warmest from 2 to -2 °C).
     pub fn covering(&self, place: &Place) -> [Covering; 6] {
         let c = place.climate();
@@ -1841,10 +1843,6 @@ impl Catalogue {
                 woods *= 1.0 - share;
                 green[cover.index()] += share;
                 rest[cover.index()] += share;
-            }
-            // (and never resting)
-            if watered {
-                rest = green;
             }
             let (gs, rs) = (green.iter().sum::<f32>(), rest.iter().sum::<f32>());
             Covering {
@@ -2088,6 +2086,11 @@ mod tests {
 
     fn share(s: &[(String, f32)], plant: &str) -> f32 {
         s.iter().find(|(n, _)| n == plant).unwrap_or_else(|| panic!("no plant {plant}")).1
+    }
+
+    /// Whether the plant has as large a share as any.
+    fn most(s: &[(String, f32)], plant: &str) -> bool {
+        s.iter().all(|x| x.1 <= share(s, plant))
     }
 
     /// The real places with islands of their own on the showcase's map but the one named.
@@ -2526,8 +2529,8 @@ mod tests {
     /// the station, the silver wattle's season, and later on its hills, a degree colder; not in
     /// the summer, nor as the year cools through the same warmth in the autumn. The murnong's
     /// yellow daisies carpet its grassy ground after them, from late September into November, as
-    /// the bluebells do the Severn's woods in April and May. A plant drawn with its flowers says
-    /// when it is in flower, and only one drawn so.
+    /// the bluebells do the Severn's woods in April and May. (A plant drawn with its flowers says
+    /// when it is in flower, and only one drawn so: the catalogue will not load otherwise.)
     #[test]
     fn at_ballarat_the_wattles_flower_in_late_winter_and_the_murnong_in_spring() {
         let cat = Catalogue::standard();
@@ -2535,12 +2538,6 @@ mod tests {
         let wattle = cat.plants.iter().find(|p| p.name == "silver and black wattle").unwrap();
         let blooms = wattle.blooms.expect("the wattle says when it is in flower");
         assert!(wattle.form.blossoms());
-        // (and Cairo's date palm and the Serengeti's sausage tree, each drawn with its fruit,
-        // Hustai's caragana, yellow with its pea flowers, and the Tarim's saltcedar, pink with
-        // its, the only others: below, and wilds.rs)
-        for p in cat.plants.iter().filter(|p| !["silver and black wattle", "date palm", "sausage tree", "caragana and spiraea", "saltcedar"].contains(&p.name.as_str())) {
-            assert!(p.blooms.is_none() && !p.form.blossoms(), "{}", p.name);
-        }
         let gold = |d: f32, cold: f32| place.shows(blooms, d, cold);
         for d in [day(8, 1.0), day(8, 15.0), day(9, 1.0), day(9, 15.0), day(10, 1.0)] {
             assert!(gold(d, 0.0) >= 0.5, "in flower on day {:.0}: {}", d * 365.0, gold(d, 0.0));
@@ -2955,7 +2952,6 @@ mod tests {
         }
         // each ground's trees, as shares of what grows on it
         let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
-        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
         assert!(most(&rock, "candelabra tree") && of(&rock, "rock figs") > 0.25 && of(&rock, "corkwood") > 0.15, "{rock:?}");
         assert!(most(&dry, "gum arabic and hook thorn") && of(&dry, "corkwood") > 0.2 && of(&dry, "umbrella thorn") > 0.15, "{dry:?}");
         assert!(most(&fresh, "umbrella thorn") && of(&fresh, "umbrella thorn") > 0.5 && of(&fresh, "splendid and red thorn") > 0.15 && of(&fresh, "desert date") > 0.1, "{fresh:?}");
@@ -3062,7 +3058,6 @@ mod tests {
             }
         }
         let of = |s: &[(String, f32)], name: &str| share(s, name) / sum(s);
-        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
         // as much of each ground under trees and under scrub as Doñana's (research §3.8)
         let trees = |s: &[(String, f32)]| ["mediterranean pine", "olive and holm oak", "cork oak", "phoenician juniper"].iter().map(|n| share(s, n)).sum::<f32>();
         let scrub = |s: &[(String, f32)]| sum(s) - trees(s);
@@ -3161,7 +3156,6 @@ mod tests {
                 assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
-        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
         assert!(most(&rock, "caragana and spiraea") && share(&rock, "siberian elm") > 0.0, "{rock:?}");
         assert!(most(&dry, "caragana and spiraea") && share(&dry, "siberian elm") > 0.0, "{dry:?}");
         assert!(most(&fresh, "asian white birch") && share(&fresh, "asian white birch") / sum(&fresh) > 0.8, "{fresh:?}");
@@ -3245,7 +3239,6 @@ mod tests {
                 assert!(*x == 0.0 || ours.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
-        let most = |s: &[(String, f32)], name: &str| s.iter().all(|x| x.1 <= share(s, name));
         assert!(most(&moist, "desert poplar") && share(&moist, "saltcedar") > 0.0 && share(&moist, "licorice and salt tree") > 0.0, "{moist:?}");
         assert!(most(&shore, "saltcedar") && share(&shore, "desert poplar") > share(&shore, "russian olive") && share(&shore, "russian olive") > 0.0, "{shore:?}");
         assert!(most(&fresh, "camelthorn") && ["nitre bush and saltworts", "saltcedar", "saxaul"].iter().all(|n| share(&fresh, n) > 0.0), "{fresh:?}");
@@ -3283,7 +3276,7 @@ mod tests {
         assert!(five.iter().all(|n| winter[k(n)].iter().any(|&h| h > 0.0)));
         // none of its own at another real place's island
         for other in islands_but(cat, "Tarim") {
-            for name in ["yarkand deer", "goitered gazelle", "yarkand hare", "wild boar"] {
+            for name in &five[1..] {
                 assert_eq!(cat.animals[k(name)].suits_place(other), 0.0, "{name} at {}", other.name);
             }
             for name in ours {

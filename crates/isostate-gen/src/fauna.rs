@@ -1578,23 +1578,10 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0003, 0.0), [0.0026, 0.003], [0.0017, 0.0018], shade(coat, 1.04));
             b.lump(head.at(0.04, -0.0013, 0.0), head.at(0.38, -0.0014, 0.0), 0.0018, 0.0014, white);
             // its ears, up and out, white inside
-            for side in [1.0, -1.0] {
-                let out = Vec3::Z * side;
-                let root = head.at(0.08, 0.0007, 0.0009 * side);
-                let toward = (Vec3::Y * 0.6 + head.up * 0.25 + out * 0.6 - head.dir * 0.15).normalize();
-                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0016, 0.0011, 0.0027], white, shade(coat, 0.9));
-            }
+            b.gazelle_ears(&head, [0.0016, 0.0011, 0.0027], white, shade(coat, 0.9));
             if a.male {
-                let horn = *f.horn;
-                for side in [1.0, -1.0] {
-                    // ringed, rising up and back from the brow, their tips turned forward
-                    let out = Vec3::Z * side;
-                    let root = head.at(0.2, 0.0009, 0.0006 * side);
-                    let mid = root + head.up * 0.0032 - head.dir * 0.0014 + out * 0.0005;
-                    let tip = mid + head.up * 0.0026 + head.dir * 0.0007 + out * 0.0001;
-                    b.taper(root - head.up * 0.0006, mid, [0.0014, 0.0014], [0.0013, 0.0013], horn);
-                    b.spike(mid, tip, [0.0013, 0.0013], horn);
-                }
+                // ringed, rising up and back from the brow, their tips turned forward
+                b.gazelle_horns(&head, 0.0006, [0.0032, 0.0014, 0.0005], [0.0026, 0.0007, 0.0001], 0.0013, *f.horn);
             }
         }
         Form::Impala => {
@@ -2011,30 +1998,28 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.spike(head.at(0.5, -0.0003, 0.0), head.at(1.0, -0.0004, 0.0), [0.0016, 0.0013], shade(bare, 0.85));
         }
         Form::RedDeer | Form::Maral | Form::YarkandDeer => {
-            // (the maral drawn as the red deer, a fifth again as large, in its own colours, with
-            // a larger patch over its rump and its own antlers; the Yarkand deer as the red deer,
-            // in its pale colours, with the maral's patch, and its stags' crowns a fork)
-            let maral = a.form == Form::Maral;
+            // the red deer, and drawn as it the maral and the Yarkand deer: each kind's size; its
+            // colours (its summer coat and its winter one, its neck's, its rump patch's); whether
+            // its patch is the larger, reaching further onto its haunches; and its stags'
+            // antlers, the maral's own (none) or the red deer's with so many points at the top of
+            // each beam (the Yarkand deer's a fork)
+            let (big, [summer, winter, neck, rump], larger_patch, top_points) = match a.form {
+                Form::Maral => (MARAL, [*f.maral, *f.maral_winter, *f.maral_neck, *f.maral_rump], true, None),
+                Form::YarkandDeer => (1.0, [*f.yarkand_deer, *f.yarkand_deer_winter, *f.yarkand_deer_neck, *f.yarkand_deer_rump], true, Some(2)),
+                _ => (1.0, [*f.red_deer, *f.red_deer_winter, *f.red_deer_neck, *f.red_deer_rump], false, Some(3)),
+            };
             let young = a.size < YOUNG;
             let stag = a.male && !young;
-            if maral {
-                b.s *= MARAL;
-            }
+            b.s *= big;
             if stag {
                 b.s *= RED_STAG;
             }
-            let (summer, winter, neck, rump) = match a.form {
-                Form::Maral => (*f.maral, *f.maral_winter, *f.maral_neck, *f.maral_rump),
-                Form::YarkandDeer => (*f.yarkand_deer, *f.yarkand_deer_winter, *f.yarkand_deer_neck, *f.yarkand_deer_rump),
-                _ => (*f.red_deer, *f.red_deer_winter, *f.red_deer_neck, *f.red_deer_rump),
-            };
             let coat = var(mix(summer, winter, a.coat));
             let dark = mix(neck, shade(winter, 0.8), a.coat);
             b.legs([0.0068, -0.0071], 0.0022, 0.0124, -0.0012, 0.0021, 0.0028 * step, shade(coat, 0.82));
             b.taper(v(-0.0094, 0.0141, 0.0), v(0.0078, 0.0147, 0.0), [0.0055, 0.0059], [0.0059, 0.0064], coat);
-            // the pale buff patch over its rump, and the short tail on it (the maral's patch
-            // larger, and reaching further onto its haunches, as the Yarkand deer's)
-            if a.form != Form::RedDeer {
+            // the pale buff patch over its rump, and the short tail on it
+            if larger_patch {
                 b.lump(v(-0.0105, 0.0141, 0.0), v(-0.0081, 0.0144, 0.0), 0.0052, 0.005, rump);
             } else {
                 b.lump(v(-0.0104, 0.0141, 0.0), v(-0.0087, 0.0143, 0.0), 0.0046, 0.0046, rump);
@@ -2057,7 +2042,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 let toward = (Vec3::Y * 0.6 + head.up * 0.25 + out * 0.65 - head.dir * 0.2).normalize();
                 b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0024, 0.0014, 0.0042], rump, shade(coat, 0.9));
             }
-            if stag && maral {
+            if stag && top_points.is_none() {
                 let horn = *f.antler;
                 for side in [1.0, -1.0] {
                     // each beam long, up and swept well back from the top of the head and out;
@@ -2078,7 +2063,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                         b.spike(top, top + head.up * up + head.dir * ahead + out * wide, [0.0011, 0.0011], horn);
                     }
                 }
-            } else if stag {
+            } else if let Some(points) = top_points.filter(|_| stag) {
                 let horn = *f.antler;
                 for side in [1.0, -1.0] {
                     // each beam up and back from the top of the head and out, bending forward
@@ -2096,7 +2081,6 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                     let trez = root + (mid - root) * 0.6;
                     b.spike(trez, trez + head.dir * 0.0032 + head.up * 0.0014 + out * 0.0004, [0.0011, 0.0011], horn);
                     let crown = [(0.0028, 0.0012, 0.0004), (0.0022, -0.0016, 0.0006), (0.0018, 0.0002, -0.0016)];
-                    let points = if a.form == Form::YarkandDeer { 2 } else { 3 };
                     for &(up, ahead, wide) in &crown[..points] {
                         b.spike(top, top + head.up * up + head.dir * ahead + out * wide, [0.0011, 0.0011], horn);
                     }
@@ -2327,24 +2311,11 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0003, 0.0), [0.0028, 0.0032], [0.0019, 0.002], shade(coat, 1.04));
             b.lump(head.at(0.04, -0.0013, 0.0), head.at(0.38, -0.0014, 0.0), 0.002, 0.0015, white);
             // its ears, up and out, smaller than the Serengeti gazelles', white inside
-            for side in [1.0, -1.0] {
-                let out = Vec3::Z * side;
-                let root = head.at(0.08, 0.0007, 0.0009 * side);
-                let toward = (Vec3::Y * 0.6 + head.up * 0.25 + out * 0.6 - head.dir * 0.15).normalize();
-                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0015, 0.001, 0.0022], white, shade(coat, 0.9));
-            }
+            b.gazelle_ears(&head, [0.0015, 0.001, 0.0022], white, shade(coat, 0.9));
             if a.male {
-                let horn = *f.horn;
-                for side in [1.0, -1.0] {
-                    // ringed, rising up and back from the brow and out, their tips turned up and
-                    // in: a lyre
-                    let out = Vec3::Z * side;
-                    let root = head.at(0.2, 0.0009, 0.0007 * side);
-                    let mid = root + head.up * 0.003 - head.dir * 0.0016 + out * 0.0011;
-                    let tip = mid + head.up * 0.0022 - head.dir * 0.0002 - out * 0.0006;
-                    b.taper(root - head.up * 0.0006, mid, [0.0014, 0.0014], [0.0012, 0.0012], horn);
-                    b.spike(mid, tip, [0.0012, 0.0012], horn);
-                }
+                // ringed, rising up and back from the brow and out, their tips turned up and in:
+                // a lyre
+                b.gazelle_horns(&head, 0.0007, [0.003, 0.0016, 0.0011], [0.0022, -0.0002, -0.0006], 0.0012, *f.horn);
             }
         }
         Form::Corsac => {
@@ -2401,24 +2372,11 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0003, 0.0), [0.0026, 0.003], [0.0017, 0.0018], shade(coat, 1.04));
             b.lump(head.at(0.04, -0.0013, 0.0), head.at(0.38, -0.0014, 0.0), 0.0018, 0.0014, white);
             // its ears, up and out, white inside
-            for side in [1.0, -1.0] {
-                let out = Vec3::Z * side;
-                let root = head.at(0.08, 0.0007, 0.0009 * side);
-                let toward = (Vec3::Y * 0.6 + head.up * 0.25 + out * 0.6 - head.dir * 0.15).normalize();
-                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.0016, 0.0011, 0.0027], white, shade(coat, 0.9));
-            }
+            b.gazelle_ears(&head, [0.0016, 0.0011, 0.0027], white, shade(coat, 0.9));
             if a.male {
-                let horn = *f.horn;
-                for side in [1.0, -1.0] {
-                    // long and ringed, a lyre: up and back from the brow and out, then up again,
-                    // their tips turned in and forward
-                    let out = Vec3::Z * side;
-                    let root = head.at(0.2, 0.0009, 0.0006 * side);
-                    let mid = root + head.up * 0.0036 - head.dir * 0.0019 + out * 0.0013;
-                    let tip = mid + head.up * 0.003 + head.dir * 0.0006 - out * 0.0007;
-                    b.taper(root - head.up * 0.0006, mid, [0.0014, 0.0014], [0.0012, 0.0012], horn);
-                    b.spike(mid, tip, [0.0012, 0.0012], horn);
-                }
+                // long and ringed, a lyre: up and back from the brow and out, then up again, their
+                // tips turned in and forward
+                b.gazelle_horns(&head, 0.0006, [0.0036, 0.0019, 0.0013], [0.003, 0.0006, -0.0007], 0.0012, *f.horn);
             }
         }
     }
@@ -2675,6 +2633,31 @@ impl Body<'_> {
     /// foot `wide` across and `deep` front to back, reaching `long` along `toward`. Its front, the
     /// inside of the ear (`inner`), faces `facing`; its back (`back`) is two faces meeting in a
     /// ridge. Its foot is in the head.
+    /// A gazelle's ears, up and out from the top of its head (Thomson's, the Mongolian's and the
+    /// goitered gazelle's, each its own size).
+    fn gazelle_ears(&mut self, head: &Head, dims: [f32; 3], inner: Rgba, back: Rgba) {
+        for side in [1.0, -1.0] {
+            let out = Vec3::Z * side;
+            let root = head.at(0.08, 0.0007, 0.0009 * side);
+            let toward = (Vec3::Y * 0.6 + head.up * 0.25 + out * 0.6 - head.dir * 0.15).normalize();
+            self.ear(root, (head.dir + out * 0.4).normalize(), toward, dims, inner, back);
+        }
+    }
+
+    /// A gazelle buck's horns from the brow, `apart` out either side of the middle: each up to a
+    /// bend `mid` up, back and out from its root, and on from there to its tip `tip` up, forward
+    /// and out (back, in or down where under nought), `thick` across but at the root.
+    fn gazelle_horns(&mut self, head: &Head, apart: f32, mid: [f32; 3], tip: [f32; 3], thick: f32, horn: Rgba) {
+        for side in [1.0, -1.0] {
+            let out = Vec3::Z * side;
+            let root = head.at(0.2, 0.0009, apart * side);
+            let bend = root + head.up * mid[0] - head.dir * mid[1] + out * mid[2];
+            let end = bend + head.up * tip[0] + head.dir * tip[1] + out * tip[2];
+            self.taper(root - head.up * 0.0006, bend, [0.0014, 0.0014], [thick, thick], horn);
+            self.spike(bend, end, [thick, thick], horn);
+        }
+    }
+
     fn ear(&mut self, root: Vec3, facing: Vec3, toward: Vec3, dims: [f32; 3], inner: Rgba, back: Rgba) {
         self.ear_with(root, facing, toward, dims, inner, back, None);
     }
