@@ -142,6 +142,15 @@ fn ways(form: Form) -> (f32, f32) {
         Form::YarkandDeer => (7.0, 0.5),
         // a few together browsing the scrub and grazing the flats, far between the bushes
         Form::GoiteredGazelle => (9.0, 0.8),
+        // Svalbard's: a few grazing slowly over the valley's meadows and the ridges, sparing
+        // themselves, and still for long whiles
+        Form::Reindeer => (5.0, 0.4),
+        // trotting along the shore and over the tundra, nosing for nests and carcasses
+        Form::ArcticFox => (9.0, 0.65),
+        // walking a few lengths over the heath, pecking at its buds, and still for long whiles
+        Form::Ptarmigan => (2.5, 0.4),
+        // a flock grazing slowly over the marsh, a step and a bite
+        Form::BarnacleGoose => (3.0, 0.6),
     }
 }
 

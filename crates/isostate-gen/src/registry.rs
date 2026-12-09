@@ -369,11 +369,11 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
 /// cub, each without its horns, its tail and whatever else of it is finer than the far view draws
 /// at its size, and at Doñana a red deer's calf, a fallow fawn and a lynx's kitten, likewise, and at
 /// Hustai a takhi's foal, a maral's calf and a Mongolian gazelle's fawn, three-quarters grown as
-/// by the autumn, and at the Tarim a Yarkand deer's calf; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// by the autumn, and at the Tarim a Yarkand deer's calf, and on Svalbard a reindeer's calf and a barnacle goose's gosling, three-quarters grown by August; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
 /// showcase draws none, nor the marmot's pups, nor the golden wolf's pups, which keep to the den, nor the hare's
 /// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
 /// its first weeks, nor a goitered gazelle's, which lies hidden likewise, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
-/// finer than the far view draws).
+/// nor the ptarmigan's, finer than the far view draws).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
@@ -412,6 +412,8 @@ fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
         ("maral calf", Form::Maral, 0.6),
         ("gazelle fawn", Form::MongolianGazelle, 0.75),
         ("yarkand deer calf", Form::YarkandDeer, 0.6),
+        ("reindeer calf", Form::Reindeer, 0.6),
+        ("gosling", Form::BarnacleGoose, 0.75),
     ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }

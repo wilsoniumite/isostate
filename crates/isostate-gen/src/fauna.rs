@@ -276,10 +276,28 @@ pub enum Form {
     /// horns long, black and ringed, a lyre, up and back and out, their tips turned in and
     /// forward, and their throats swollen
     GoiteredGazelle,
+    /// the Svalbard reindeer (Rangifer tarandus platyrhynchus) of Adventdalen: short in the leg
+    /// and stocky, its head short; grey-brown in summer, its neck, belly and rump pale, and in
+    /// winter thick and pale all over; both sexes antlered, the bulls' beams up and back and
+    /// forward again at their tops, a shovel of a brow tine over the face, in velvet through the
+    /// summer and shed by midwinter, the cows' slender and kept through the winter
+    Reindeer,
+    /// the arctic fox (Vulpes lagopus): smaller than the red fox and lower, short in the leg, its
+    /// muzzle short and its ears small and round, its brush thick; brown-grey above and pale
+    /// beneath in summer, and white all over in winter (Svalbard's mostly the white form)
+    ArcticFox,
+    /// the Svalbard rock ptarmigan (Lagopus muta hyperborea), the only land bird to stay the
+    /// winter: a plump grouse on short feathered legs, mottled grey-brown in summer over white
+    /// wings and belly, white all over in winter; its tail black the year round
+    Ptarmigan,
+    /// the barnacle goose (Branta leucopsis) of Svalbard's summer: a small goose, grey and barred
+    /// black and white over its back, pale beneath; its neck and breast black and its face white,
+    /// under a black crown
+    BarnacleGoose,
 }
 
 impl Form {
-    pub const ALL: [Form; 52] = [
+    pub const ALL: [Form; 56] = [
         Form::Moose,
         Form::RoeDeer,
         Form::Fox,
@@ -332,6 +350,10 @@ impl Form {
         Form::Corsac,
         Form::YarkandDeer,
         Form::GoiteredGazelle,
+        Form::Reindeer,
+        Form::ArcticFox,
+        Form::Ptarmigan,
+        Form::BarnacleGoose,
     ];
 
     pub fn name(self) -> &'static str {
@@ -388,13 +410,18 @@ impl Form {
             Form::Corsac => "corsac",
             Form::YarkandDeer => "yarkand deer",
             Form::GoiteredGazelle => "goitered gazelle",
+            Form::Reindeer => "reindeer",
+            Form::ArcticFox => "arctic fox",
+            Form::Ptarmigan => "ptarmigan",
+            Form::BarnacleGoose => "barnacle goose",
         }
     }
 
     /// Whether its males carry antlers, which are shed in winter: the moose's bulls and the deer's
-    /// bucks and stags.
+    /// bucks and stags, and the reindeer's bulls (its cows, drawn apart from them by their slighter
+    /// antlers, keep theirs through the winter).
     pub fn antlered(self) -> bool {
-        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer)
+        matches!(self, Form::Moose | Form::RoeDeer | Form::WhiteTailedDeer | Form::Chital | Form::RedDeer | Form::FallowDeer | Form::Maral | Form::YarkandDeer | Form::Reindeer)
     }
 
     /// Whether its males are drawn otherwise than its females (`Animal::male`): those with antlers,
@@ -496,6 +523,11 @@ impl Form {
                 // (a hind's, as the Iberian red deer's)
                 Form::YarkandDeer => 0.031,
                 Form::GoiteredGazelle => 0.02,
+                // (a cow's: a bull's antlers reach a little further forward)
+                Form::Reindeer => 0.025,
+                Form::ArcticFox => 0.018,
+                Form::Ptarmigan => 0.0058,
+                Form::BarnacleGoose => 0.0106,
             }
     }
 }
@@ -2379,6 +2411,162 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
                 b.gazelle_horns(&head, 0.0006, [0.0036, 0.0019, 0.0013], [0.003, 0.0006, -0.0007], 0.0012, *f.horn);
             }
         }
+        Form::Reindeer => {
+            let young = a.size < YOUNG;
+            let coat = var(mix(*f.reindeer, *f.reindeer_winter, a.coat));
+            let pale = mix(*f.reindeer_pale, shade(*f.reindeer_winter, 1.06), a.coat);
+            let legs = mix(shade(*f.reindeer, 0.8), shade(*f.reindeer_winter, 0.85), a.coat);
+            // short, thick legs under a deep, stocky body
+            b.legs([0.0058, -0.006], 0.0021, 0.009, -0.0012, 0.0021, 0.0024 * step, legs);
+            b.taper(v(-0.0082, 0.0108, 0.0), v(0.0066, 0.0112, 0.0), [0.0058, 0.0064], [0.006, 0.0068], coat);
+            // the pale of its belly and its rump, and the short tail
+            b.lump(v(-0.0052, 0.0081, 0.0), v(0.0042, 0.0083, 0.0), 0.005, 0.0016, pale);
+            b.lump(v(-0.0092, 0.0108, 0.0), v(-0.0076, 0.011, 0.0), 0.0044, 0.0046, pale);
+            if !young {
+                b.taper(v(-0.0092, 0.0128, 0.0), v(-0.01, 0.0114, 0.0), [0.0019, 0.0015], [0.0016, 0.0013], pale);
+            }
+            // the thick neck, paler than the body, and the long hair under the throat; the short
+            // head, held up to watch or down to the grasses and the lichens, darker
+            let head = Head::between([v(0.0102, 0.0184, 0.0), v(0.0116, 0.0062, 0.0)], [-0.7, -1.45], 0.0056, h);
+            b.limb(v(0.0056, 0.0118, 0.0), head.at(0.35, 0.0, 0.0), 0.0034, 0.0044, mix(pale, coat, 0.45));
+            b.lump(v(0.0072, 0.0098, 0.0), head.at(0.1, -0.0022, 0.0), 0.0034, 0.0034, pale);
+            let face = mix(*f.reindeer_face, shade(coat, 0.9), 0.25 + 0.5 * a.coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(1.0, -0.0005, 0.0), [0.0034, 0.0038], [0.0026, 0.0028], face);
+            // its ears, short and round, out to the sides
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.1, 0.0009, 0.0013 * side);
+                let toward = (Vec3::Y * 0.45 + head.up * 0.2 + out * 0.8 - head.dir * 0.25).normalize();
+                b.ear(root, (head.dir + out * 0.4).normalize(), toward, [0.002, 0.0014, 0.0026], pale, shade(coat, 0.9));
+            }
+            if !young {
+                // in velvet through the summer, hard and pale in the winter
+                let horn = mix(*f.reindeer_velvet, *f.antler, a.coat);
+                for side in [1.0, -1.0] {
+                    let out = Vec3::Z * side;
+                    let root = head.at(0.2, 0.0012, 0.0009 * side);
+                    if a.male {
+                        // each beam up and well back from the top of the head and out, then on up
+                        // and forward at its top into a palm of points; a tine back from its bend,
+                        // the bez forward low over the brow, and the brow tine a shovel down over
+                        // the face on the near side, a single point on the other
+                        let bend = root + head.up * 0.0042 - head.dir * 0.0048 + out * 0.0024;
+                        let high = bend + head.up * 0.0052 - head.dir * 0.0016 + out * 0.0016;
+                        let top = high + head.up * 0.002 + head.dir * 0.0032 + out * 0.0002;
+                        b.limb(root - head.up * 0.0006, bend, 0.0013, 0.0013, horn);
+                        b.limb(bend, high, 0.0012, 0.0012, horn);
+                        b.limb(high, top, 0.0011, 0.0011, horn);
+                        b.tri(high, top, top + head.up * 0.0018 - head.dir * 0.0008, horn);
+                        for (up, ahead) in [(0.0016, 0.0012), (0.0006, 0.0018)] {
+                            b.spike(top, top + head.up * up + head.dir * ahead, [0.001, 0.001], horn);
+                        }
+                        b.spike(bend, bend - head.dir * 0.0022 + head.up * 0.0012, [0.0011, 0.0011], horn);
+                        let bez = root + (bend - root) * 0.45;
+                        b.spike(bez, bez + head.dir * 0.0036 + head.up * 0.0016, [0.0011, 0.0011], horn);
+                        let brow = root + (bend - root) * 0.12;
+                        if side > 0.0 {
+                            b.tri(brow, brow + head.dir * 0.0046 + head.up * 0.0004 - out * 0.0008, brow + head.dir * 0.0036 + head.up * 0.0026 - out * 0.0004, horn);
+                        } else {
+                            b.spike(brow, brow + head.dir * 0.0036 + head.up * 0.0008, [0.001, 0.001], horn);
+                        }
+                    } else {
+                        // a cow's beam slender, up and back and a little forward at its top, a
+                        // tine back from its bend and a short brow tine
+                        let bend = root + head.up * 0.0036 - head.dir * 0.0024 + out * 0.0016;
+                        let top = bend + head.up * 0.0028 + head.dir * 0.0012 + out * 0.0006;
+                        b.limb(root - head.up * 0.0005, bend, 0.001, 0.001, horn);
+                        b.spike(bend, top, [0.0011, 0.0011], horn);
+                        b.spike(bend, bend - head.dir * 0.0014 + head.up * 0.0016, [0.001, 0.001], horn);
+                        let brow = root + (bend - root) * 0.2;
+                        b.spike(brow, brow + head.dir * 0.0024 + head.up * 0.0008, [0.001, 0.001], horn);
+                    }
+                }
+            }
+        }
+        Form::ArcticFox => {
+            let coat = var(mix(*f.arctic_fox, *f.arctic_fox_winter, a.coat));
+            let pale = mix(*f.arctic_fox_pale, *f.arctic_fox_winter, a.coat);
+            let legs = mix(shade(*f.arctic_fox, 0.85), *f.arctic_fox_winter, a.coat);
+            // low on its short legs, its body thick in its fur, and the paler underside
+            b.legs([0.0029, -0.003], 0.0011, 0.0034, -0.001, 0.0012, 0.0014 * step, legs);
+            b.taper(v(-0.0041, 0.0046, 0.0), v(0.0036, 0.0047, 0.0), [0.0032, 0.0032], [0.0033, 0.0034], coat);
+            b.lump(v(-0.0026, 0.0034, 0.0), v(0.0042, 0.0042, 0.0), 0.0027, 0.0016, pale);
+            // the round head, watching or nosing the ground, and its short muzzle
+            let head = Head::between([v(0.0051, 0.0068, 0.0), v(0.006, 0.0034, 0.0)], [-0.3, -1.15], 0.0042, h);
+            b.limb(v(0.0031, 0.0051, 0.0), head.at(0.3, 0.0, 0.0), 0.0022, 0.0022, coat);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(0.6, -0.0003, 0.0), [0.003, 0.0027], [0.0024, 0.002], coat);
+            b.spike(head.at(0.5, -0.0004, 0.0), head.at(1.0, -0.0005, 0.0), [0.0015, 0.0013], mix(coat, pale, 0.4));
+            // the small round ears, close to the head
+            for side in [1.0, -1.0] {
+                let out = Vec3::Z * side;
+                let root = head.at(0.15, 0.0007, 0.0009 * side);
+                let toward = (Vec3::Y * 0.7 + head.up * 0.2 + out * 0.5 - head.dir * 0.15).normalize();
+                b.ear(root, (head.dir + out * 0.3).normalize(), toward, [0.0016, 0.0011, 0.0017], pale, shade(coat, 0.9));
+            }
+            // the thick brush, low, near as long as the body
+            let (root, tip) = (v(-0.0036, 0.0045, 0.0), v(-0.0082, 0.0022, 0.0));
+            let along = (tip - root).normalize();
+            b.taper(root, tip, [0.0026, 0.0026], [0.0034, 0.0034], coat);
+            b.taper(tip, tip + along * 0.0016, [0.0034, 0.0034], [0.0018, 0.0018], coat);
+        }
+        Form::Ptarmigan => {
+            // mottled grey-brown above in summer over its white wings and belly, and white all
+            // over in winter but for its tail, black the year round; its short bill finer than
+            // the far view draws
+            let body = var(mix(*f.ptarmigan, *f.ptarmigan_winter, a.coat));
+            let (white, black) = (*f.ptarmigan_white, *f.ptarmigan_tail);
+            // two short legs, feathered white to the toes, the near one forward in a step
+            for (z, sign) in [(0.0005, 1.0), (-0.0005, -1.0)] {
+                b.limb(v(0.0002, 0.0015, z), v(0.0002 + 0.0008 * step * sign, -0.0005, z * 1.2), 0.001, 0.001, white);
+            }
+            // the plump body, its breast forward, the white of its belly and its folded wings,
+            // and the tail fanned behind, black, its coverts over the most of it in the body's
+            // colour, so that the black shows at its end and its sides (a winter's flock on the
+            // ground white, but for a dark edge here and there)
+            let trunk = Trunk { from: v(-0.0018, 0.002, 0.0), to: v(0.0015, 0.0019, 0.0), a: [0.0018, 0.0017], b: [0.002, 0.0019] };
+            b.trunk(&trunk, body);
+            b.lump(v(-0.001, 0.0013, 0.0), v(0.0011, 0.0013, 0.0), 0.0016, 0.0011, white);
+            for side in [1.0, -1.0] {
+                b.mark(trunk.side(side, patch([0.06, 0.6], [-0.9, 0.5])), white);
+            }
+            b.taper(v(-0.0018, 0.0022, 0.0), v(-0.0032, 0.0025, 0.0), [0.0015, 0.0013], [0.0018, 0.0012], black);
+            b.taper(v(-0.0016, 0.0025, 0.0), v(-0.0028, 0.0029, 0.0), [0.0017, 0.0013], [0.0019, 0.0013], body);
+            // the small round head on its short neck, up to watch or down to peck
+            let head = Head::between([v(0.0016, 0.0036, 0.0), v(0.0024, 0.0012, 0.0)], [-0.2, -1.2], 0.0016, h);
+            b.limb(v(0.001, 0.0023, 0.0), head.at(0.25, 0.0, 0.0), 0.0013, 0.0013, body);
+            b.taper(head.at(-0.15, 0.0, 0.0), head.at(0.75, -0.0001, 0.0), [0.0014, 0.0014], [0.0014, 0.0014], body);
+        }
+        Form::BarnacleGoose => {
+            let young = a.size < YOUNG;
+            // grey over its back and folded wings, barred black and white, finer than the far view
+            // draws: the grey they make together
+            let grey = var(*f.barnacle_goose);
+            // a gosling's black and white still dull, greyed
+            let dull = |c: Rgba| if young { mix(c, grey, 0.4) } else { c };
+            let (black, white, pale) = (dull(*f.barnacle_goose_black), dull(*f.barnacle_goose_white), *f.barnacle_goose_pale);
+            // two black legs, the near one forward in a step
+            for (z, sign) in [(0.0007, 1.0), (-0.0007, -1.0)] {
+                b.limb(v(0.0, 0.0026, z), v(0.0002 + 0.001 * step * sign, -0.0006, z * 1.2), 0.0013, 0.0013, black);
+            }
+            // the body, level, pale beneath and white under the tail, and the short black tail
+            let trunk = Trunk { from: v(-0.0031, 0.0033, 0.0), to: v(0.002, 0.0032, 0.0), a: [0.0022, 0.0018], b: [0.0023, 0.0023] };
+            b.trunk(&trunk, grey);
+            b.lump(v(-0.0024, 0.0023, 0.0), v(0.0012, 0.0023, 0.0), 0.0021, 0.0014, pale);
+            b.lump(v(-0.004, 0.003, 0.0), v(-0.0025, 0.0029, 0.0), 0.0017, 0.0017, white);
+            if !young {
+                b.taper(v(-0.003, 0.0038, 0.0), v(-0.0047, 0.004, 0.0), [0.0016, 0.0013], [0.0014, 0.0013], black);
+            }
+            // the black breast and the long black neck, up to watch or down to graze, and the
+            // white face under the black crown (a gosling's head grey all over); its short bill
+            // finer than the far view draws
+            b.lump(v(0.0011, 0.0031, 0.0), v(0.0025, 0.0033, 0.0), 0.0022, 0.0022, black);
+            let head = Head::between([v(0.0038, 0.0083, 0.0), v(0.0051, 0.001, 0.0)], [-0.1, -1.3], 0.0022, h);
+            b.limb(v(0.0018, 0.0038, 0.0), head.at(0.2, -0.0001, 0.0), 0.0012, 0.0013, black);
+            b.taper(head.at(-0.1, 0.0, 0.0), head.at(0.85, -0.0001, 0.0), [0.0016, 0.0018], [0.0016, 0.0015], white);
+            if !young {
+                b.lump(head.at(-0.2, 0.0005, 0.0), head.at(0.5, 0.0005, 0.0), 0.0017, 0.0012, black);
+            }
+        }
     }
 }
 
@@ -2796,6 +2984,11 @@ mod tests {
                 // his horns
                 Form::YarkandDeer => (0.058..0.075, 0.046..0.06),
                 Form::GoiteredGazelle => (0.029..0.04, 0.026..0.034),
+                // Svalbard's: the reindeer's bull with his antlers
+                Form::Reindeer => (0.04..0.054, 0.037..0.05),
+                Form::ArcticFox => (0.011..0.0155, 0.024..0.032),
+                Form::Ptarmigan => (0.0048..0.0068, 0.0072..0.0098),
+                Form::BarnacleGoose => (0.0115..0.0155, 0.013..0.018),
             };
             assert!(tall.contains(&hi), "{form:?} stands {hi} high");
             assert!(length.contains(&long), "{form:?} is {long} long");
@@ -2827,16 +3020,18 @@ mod tests {
         // the fishing cat as tall as a fox at the shoulder; the water monitor, its head up, lower
         // than all but Ballarat's three low ones and Cairo's mongoose and hare, and longer than the
         // fox and the fishing cat by half
-        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot);
+        let low = |f: Form| matches!(f, Form::Wombat | Form::Echidna | Form::Rabbit | Form::Mongoose | Form::CapeHare | Form::Tamarin | Form::SquirrelMonkey | Form::Agouti | Form::Caiman | Form::Badger | Form::Marmot | Form::Ptarmigan);
         assert!(height(Form::FishingCat) > 1.3 * height(Form::WaterMonitor) && Form::ALL.into_iter().all(|f| f == Form::WaterMonitor || low(f) || height(f) > height(Form::WaterMonitor)));
         // Ballarat's: the grey kangaroo's doe sitting up a good deal taller than the fox, and her
         // buck a third as large again; the swamp wallaby lower than her by a fifth; the wombat
         // lower than the fox, the rabbit lower than the wombat, and the echidna the lowest of all
+        // but Svalbard's ptarmigan, a little taller than it
         let buck = male_height(Form::Kangaroo);
         assert!(height(Form::Kangaroo) > 1.3 * height(Form::Fox) && buck > 1.25 * height(Form::Kangaroo));
         assert!(height(Form::SwampWallaby) < 0.8 * height(Form::Kangaroo) && height(Form::SwampWallaby) > height(Form::Fox) * 0.9);
         assert!(height(Form::Wombat) < 0.7 * height(Form::Fox) && height(Form::Rabbit) < 0.8 * height(Form::Wombat));
-        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || height(f) > 1.4 * height(Form::Echidna)));
+        assert!(Form::ALL.into_iter().all(|f| f == Form::Echidna || f == Form::Ptarmigan || height(f) > 1.4 * height(Form::Echidna)));
+        assert!(height(Form::Ptarmigan) > 1.1 * height(Form::Echidna));
         let length = |form| {
             let (back, front) = span(&built(Animal::standing(form)), 0);
             front - back
@@ -2914,12 +3109,21 @@ mod tests {
         assert!((height(Form::YarkandDeer) / height(Form::RedDeer) - 1.0).abs() < 0.03 && (length(Form::YarkandDeer) / length(Form::RedDeer) - 1.0).abs() < 0.03);
         assert!(male_height(Form::YarkandDeer) < male_height(Form::Maral) && male_height(Form::YarkandDeer) > 1.25 * height(Form::YarkandDeer));
         assert!(height(Form::GoiteredGazelle) > 1.05 * height(Form::ThomsonsGazelle) && (length(Form::GoiteredGazelle) / length(Form::ThomsonsGazelle) - 1.0).abs() < 0.1);
-        // only the deer carry antlers; the wild boar's boars are drawn apart by their tusks, the
+        // Svalbard's: the reindeer's cow, on her short legs, lower than the Iberian red deer's hind
+        // even with her antlers, and shorter by a sixth; her bull taller by a fifth with his; the
+        // arctic fox lower than the red fox by a sixth, and shorter; the barnacle goose, its neck
+        // up, as tall as the arctic fox and half as long; the ptarmigan lower than the rabbit
+        assert!(height(Form::Reindeer) < height(Form::RedDeer) && length(Form::Reindeer) < 0.85 * length(Form::RedDeer));
+        assert!(male_height(Form::Reindeer) > 1.2 * height(Form::Reindeer));
+        assert!(height(Form::ArcticFox) < 0.85 * height(Form::Fox) && length(Form::ArcticFox) < 0.9 * length(Form::Fox));
+        assert!((height(Form::BarnacleGoose) / height(Form::ArcticFox) - 1.0).abs() < 0.1 && length(Form::BarnacleGoose) < 0.6 * length(Form::ArcticFox));
+        assert!(height(Form::Ptarmigan) < height(Form::Rabbit));
+        // only the deer carry antlers, the reindeer's cows as well as its bulls; the wild boar's boars are drawn apart by their tusks, the
         // grey kangaroo's bucks by their size; in the Serengeti the gazelle's bucks and the
         // impala's rams by their horns, the buffalo's bulls by the boss of theirs, the elephant's
         // by their size and their tusks, the lions by their manes and the ostrich's cocks by
         // their black and white
-        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer]);
+        assert_eq!(Form::ALL.into_iter().filter(|f| f.antlered()).collect::<Vec<_>>(), [Form::Moose, Form::RoeDeer, Form::WhiteTailedDeer, Form::Chital, Form::RedDeer, Form::FallowDeer, Form::Maral, Form::YarkandDeer, Form::Reindeer]);
         assert_eq!(
             Form::ALL.into_iter().filter(|f| f.males_apart() && !f.antlered()).collect::<Vec<_>>(),
             [Form::WildBoar, Form::Kangaroo, Form::ThomsonsGazelle, Form::Impala, Form::Buffalo, Form::Elephant, Form::Lion, Form::Ostrich, Form::MongolianGazelle, Form::GoiteredGazelle]

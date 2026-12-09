@@ -144,6 +144,20 @@ island is set below, in nodes (x across, y down), with what it is for:
                              its dunes' ridges further in (u), north-west to south-east (the seas
                              stand for the river going on west and east and for the desert going
                              on round it)
+  Svalbard                   Svalbard (SV_AT), an island of its own east of the Tarim's and south
+                             of Hustai's: Adventdalen by Longyearbyen, in the high Arctic's
+                             tundra, at about its own size, its valley a little shorter; the
+                             flat-topped mountains all over it, their flanks rising from the sea
+                             and the valleys to their plateaus (j), the fell-field's;
+                             Adventfjorden from the sea on the north; the valley's floor (v), its
+                             gravel and its moss tundra, from the fjord's head east to the
+                             valley's head, with its wet marshes (f), and its lower slopes, its
+                             terraces and fans, along it and along the fjord (h); the delta at
+                             the fjord's head (d), its tidal flats, and the lagoon behind it; the
+                             side valleys, Longyeardalen, Endalen, Todalen and Bolterdalen on the
+                             south and one on the north; and the Adventelva down the floor to the
+                             fjord, and the side valleys' streams (the seas stand for Isfjorden
+                             on the north and for the land going on round it)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -584,6 +598,48 @@ TA_NORTH_SANDS = [dict(cx=32, cy=9, rx=7, ry=4), dict(cx=72, cy=12, rx=9, ry=4)]
 TA_DUNES = (7, 4)
 TA_MARK, TAKLAMAKAN_MARK, OXBOW_MARK, EDGE_MARK = (40, 27), (50, 60), (62, 27), (52, 14)
 
+# Svalbard (the tundra's, the second of the globe's biomes after Lexi's four to get a real place of
+# its own): Adventdalen by Longyearbyen, at 78° N on Spitsbergen, 84 by 74 nodes (42 km by 37 km);
+# its corner put down at SV_AT, and everything below in the window's own nodes, x east and y south
+# from its north-west corner. Where each thing stands is where the papers put it (Adventfjorden
+# some 7 km long and 4 km wide; the valley some 30 km from the fjord to its head, its floor two to
+# four kilometres wide; Endalen some 4 km east of the town, Todalen some 3 km west of Bolterdalen,
+# and Bolterdalen some 8 km long), the rest drawn by hand between them. The island's body, all of
+# it a mountain's flanks (`j`) to begin with: the flat-topped mountains of level-bedded sandstone
+# and shale, their flanks rising from the sea and the valleys to their plateaus (the real ones 450
+# to 1,050 m, these 380 to 470: showcase.rs `FLANK`), the fell-field's; Adventfjorden cut into it
+# from the sea on the north (`SV_FJORD`, a line of points to its head, and how many nodes either
+# side of each point on to the next it is); the valley's floor (`SV_FLOOR`, a line of points from
+# the fjord's head up to the valley's head, and how many nodes either side of each), low and
+# level, the braided river's gravel and the moss tundra's, and its lower slopes, its terraces and
+# its fans either side of the floor and of the fjord (`h`, `SV_SLOPES` nodes further); the delta at
+# the fjord's head (`d`, middle, half-widths), its tidal flats a metre or two over the tides, and
+# the lagoon behind it (middle, squares of half-widths); the side valleys, Longyeardalen, Endalen,
+# Todalen and Bolterdalen on the south and one on the north, each a line of points from its head
+# down, cut into the mountains `SV_SIDE` nodes either side of it; the wet marshes on the valley's
+# floor (middle, half-widths); the Adventelva from the valley's head down the floor and over the
+# delta to the fjord, and the side valleys' streams down to it, or Longyeardalen's to the fjord;
+# and where the marks stand. Left out: the glaciers at the side valleys' heads (Longyearbreen,
+# Larsbreen, Scott Turnerbreen), the town and its airport, the river's braids over its gravel (a
+# channel here), the pingos on the valley's floor and the ice-wedge polygons on its terraces
+SV_AT = (116, 744)
+SV = dict(w=84, h=74, ragged=0.05)
+SV_FJORD = [(14, -4, 3), (17, 4, 3), (21, 10, 2), (24, 15, 1), (26, 18, 1)]
+SV_FLOOR = [(26, 19, 3), (36, 22, 3), (46, 25, 3), (56, 28, 2), (64, 30, 2), (70, 32, 1)]
+SV_SLOPES = 3
+SV_DELTA = dict(cx=29, cy=19, rx=4.5, ry=3)
+SV_LAGOON = dict(cx=32, cy=17, rx2=1.5, ry2=0.5)
+SV_MARSHES = [dict(cx=37, cy=23.5, rx=5.5, ry=2), dict(cx=50, cy=27, rx=4.5, ry=1.8), dict(cx=61, cy=30, rx=3.5, ry=1.4)]
+SV_SIDE = 1
+LONGYEARDALEN = [(20, 32), (21, 26), (23, 20), (23, 17)]
+ENDALEN = [(32, 34), (31, 28), (31, 21)]
+TODALEN = [(39, 38), (39, 31), (40, 23)]
+BOLTERDALEN = [(46, 42), (45, 34), (45, 25)]
+SV_NORTH = [(55, 9), (54, 17), (53, 27)]
+SV_STREAMS = (LONGYEARDALEN, ENDALEN, TODALEN, BOLTERDALEN, SV_NORTH)
+SV_RIVER = [(71, 32), (64, 30), (56, 28), (46, 25), (36, 22), (30, 20), (26, 18)]
+SV_MARK, DELTA_MARK, PLATABERGET_MARK, ENDALEN_MARK, HIORTHFJELLET_MARK = (42, 26), (29, 21), (8, 18), (33, 30), (32, 7)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -620,6 +676,7 @@ NAMES = [
     ("Ñ", "Doñana"),
     ("Ç", "Hustai"),
     ("Ý", "Tarim"),
+    ("Ø", "Svalbard"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -646,6 +703,10 @@ NAMES = [
     ("Â", "The Taklamakan"),
     ("Î", "An oxbow lake"),
     ("Ë", "The desert's edge"),
+    ("Æ", "The Adventelva's delta"),
+    ("Õ", "Platåberget"),
+    ("Ï", "Endalen"),
+    ("Ã", "Hiorthfjellet"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -683,7 +744,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's, Ç's and Ý's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's, Ç's, Ý's and Ø's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -1363,6 +1424,33 @@ def make():
         lake(ta_d(d), "vf")
     line(ta(TA_RIVER), "o", touching=True)
     line(ta(TA_CHANNEL), "r", 0, on="vf")
+    # Svalbard, Adventdalen by Longyearbyen: the island's body, the mountains' flanks; the lower
+    # slopes along the fjord and the valley, and the fjord and the valley's floor in them; the
+    # delta and its lagoon; the side valleys cut into the mountains; the marshes on the floor; and
+    # the river and the streams
+    sv, sv_d = partial(moved, SV_AT), partial(moved_d, SV_AT)
+
+    for x, y in inside(SV_AT, SV, 5.7):
+        g[y][x] = "j"
+
+    def reach(points, c, wider, on):
+        # a line of points (x, y, nodes either side), each stretch as wide as its first point
+        for a, b in zip(sv(points), sv(points[1:])):
+            line([a[:2], b[:2]], c, a[2] + wider, on=on)
+
+    reach(SV_FJORD, "h", SV_SLOPES, "j")
+    reach(SV_FLOOR, "h", SV_SLOPES, "j")
+    reach(SV_FJORD, "o", 0, None)
+    reach(SV_FLOOR, "v", 0, "jh")
+    blob(sv_d(SV_DELTA), "d", "jhv", 3.9, 0.12)
+    lake(sv_d(SV_LAGOON), "d")
+    for stream in SV_STREAMS:
+        line(sv(stream), "h", SV_SIDE, on="j")
+    for i, d in enumerate(SV_MARSHES):
+        blob(sv_d(d), "f", "v", 4.4 + i, 0.15)
+    line(sv(SV_RIVER), "r", 0, on="vfdh")
+    for stream in SV_STREAMS:
+        line(sv(stream), "r", 0, on="jhvfd")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -1376,12 +1464,14 @@ def make():
     marks.insert(marks.index((sx + SE_MARK[0], sy + SE_MARK[1])) + 1, (dx0 + DN_MARK[0], dy0 + DN_MARK[1]))
     marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, hu([HU_MARK])[0])
     marks.insert(marks.index(hu([HU_MARK])[0]) + 1, ta([TA_MARK])[0])
+    marks.insert(marks.index(ta([TA_MARK])[0]) + 1, sv([SV_MARK])[0])
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
     marks += [(dx0 + x, dy0 + y) for x, y in (ROCIO_MARK, ANSARES_MARK, REY_MARK, OLALLA_MARK)]
     marks += hu((KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK))
     marks += ta((TAKLAMAKAN_MARK, OXBOW_MARK, EDGE_MARK))
+    marks += sv((DELTA_MARK, PLATABERGET_MARK, ENDALEN_MARK, HIORTHFJELLET_MARK))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 
