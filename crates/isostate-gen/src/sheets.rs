@@ -1238,7 +1238,7 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     // the biomes' in three rows, the warm, the temperate and the cold, and each real place's in
     // a row or two after them, no row wider than one picture holds at the distance a new game
     // opens at (the viewer's lab layout test); more than nine rows run to a second picture
-    let rows: [&[Form]; 23] = [
+    let rows: &[&[Form]] = &[
         &[Form::RainforestGiant, Form::Palm, Form::Acacia, Form::Cactus, Form::DryShrub],
         &[Form::Olive, Form::Cypress, Form::Oak, Form::Pine],
         &[Form::Spruce, Form::Larch, Form::Birch, Form::DwarfShrub, Form::Juniper],
@@ -1301,7 +1301,7 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::fauna::{animal, Animal, Form};
     let one = |form: Form, size: f32, head: f32, coat: f32, male: bool| Animal { size, turn: 0.5, head, coat, male, ..Animal::standing(form) };
-    let rows: [&[(&str, Animal)]; 24] = [
+    let rows: &[&[(&str, Animal)]] = &[
         &[
             ("a moose bull, summer", one(Form::Moose, 1.0, 0.0, 0.0, true)),
             ("a moose cow, grazing", one(Form::Moose, 0.95, 1.0, 0.0, false)),
@@ -1443,7 +1443,7 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     // the Serengeti's twelve, after all the rest, as the catalogue has them: the grazers, the
     // browsers, the pig and the hippo, the hunters and the ostrich; each young one without its
     // horns and its tail, which are finer than the far view draws at its size (fauna::YOUNG)
-    let serengeti: [&[(&str, Animal)]; 12] = [
+    let serengeti: &[&[(&str, Animal)]] = &[
         &[
             ("a wildebeest", one(Form::Wildebeest, 1.0, 0.0, 0.0, false)),
             ("one grazing", one(Form::Wildebeest, 1.0, 1.0, 0.0, false)),
@@ -1578,7 +1578,7 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     cells.extend(serengeti.iter().map(row_of));
     // Doñana's four: the red deer and the fallow deer as the deer before them, the fallow deer in
     // its spotted summer coat and its plain winter one; the lynx; and the badger
-    let donana: [&[(&str, Animal)]; 4] = [
+    let donana: &[&[(&str, Animal)]] = &[
         &[
             ("a red deer stag", one(Form::RedDeer, 1.0, 0.0, 0.0, true)),
             ("a hind, grazing", one(Form::RedDeer, 1.0, 1.0, 0.0, false)),
@@ -1607,7 +1607,7 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     // Hustai's five: the takhi; the maral as the red deer before it, its stag with his
     // six-pointed antlers; the tarbagan marmot; the Mongolian gazelle, a buck with his horns,
     // and a doe in her winter coat; and the corsac
-    let hustai: [&[(&str, Animal)]; 5] = [
+    let hustai: &[&[(&str, Animal)]] = &[
         &[
             ("a takhi", one(Form::Takhi, 1.0, 0.0, 0.0, false)),
             ("one grazing", one(Form::Takhi, 1.0, 1.0, 0.0, false)),
@@ -1642,7 +1642,7 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     // the Tarim's two: the Yarkand deer as the red deer before it, its stag with his
     // four-pointed antlers; and the goitered gazelle, a buck with his horns and his swollen
     // throat, one walking with its tail up, and a doe in her winter coat
-    let tarim: [&[(&str, Animal)]; 2] = [
+    let tarim: &[&[(&str, Animal)]] = &[
         &[
             ("a yarkand\ndeer stag", one(Form::YarkandDeer, 1.0, 0.0, 0.0, true)),
             ("a hind, grazing", one(Form::YarkandDeer, 1.0, 1.0, 0.0, false)),

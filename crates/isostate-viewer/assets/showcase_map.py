@@ -153,6 +153,7 @@ everything has come to stand.
 """
 import math
 import sys
+from functools import partial
 from pathlib import Path
 
 MAP = Path(__file__).resolve().parent / "showcase.txt"
@@ -863,15 +864,25 @@ def make():
             if d < 1.0 + o["ragged"] * noise(x, y, 6.1) and g[y][x] == "o" and x > BIOMES[2] + 8:
                 g[y][x] = "h"
 
-    def line(points, c, width=0, on=None, wide=False):
+    def line(points, c, width=0, on=None, wide=False, touching=False):
+        # (touching: where a step goes across and along at once, the node beside it as well, so
+        # that the line's nodes touch along their sides, as a river's must for the water to run
+        # on down it: the Tarim's)
+        def paint(x, y):
+            for dy in range(-width, width + 1):
+                for dx in range(-width, width + 1 + (1 if wide else 0)):
+                    if 0 <= x + dx < W and 0 <= y + dy < H and (on is None or g[y + dy][x + dx] in on):
+                        g[y + dy][x + dx] = c
+
         for (x0, y0), (x1, y1) in zip(points, points[1:]):
             steps = max(abs(x1 - x0), abs(y1 - y0))
+            last = None
             for i in range(steps + 1):
                 x, y = round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps)
-                for dy in range(-width, width + 1):
-                    for dx in range(-width, width + 1 + (1 if wide else 0)):
-                        if 0 <= x + dx < W and 0 <= y + dy < H and (on is None or g[y + dy][x + dx] in on):
-                            g[y + dy][x + dx] = c
+                if touching and last and x != last[0] and y != last[1]:
+                    paint(x, last[1])
+                paint(x, y)
+                last = (x, y)
 
     for hh in HC_HEIGHTS:
         for y in range(H):
@@ -914,17 +925,43 @@ def make():
                 if ((x - sk["cx"]) / sk["rx"]) ** 2 + ((y - sk["cy"]) / sk["ry"]) ** 2 < 1 and g[y][x] == "o":
                     g[y][x] = "h"
     # Coalbrookdale, the Severn's gorge in miniature: wooded hills cut by the river
+    def near(cx, cy, rx, ry):
+        # the nodes of the map within rx and ry of a spot
+        for y in range(max(0, math.floor(cy - ry)), min(H, math.ceil(cy + ry) + 1)):
+            for x in range(max(0, math.floor(cx - rx)), min(W, math.ceil(cx + rx) + 1)):
+                yield x, y
+
     def blob(d, c, on, seed, ragged=0.15):
-        for y in range(H):
-            for x in range(W):
-                if math.hypot((x - d["cx"]) / d["rx"], (y - d["cy"]) / d["ry"]) + ragged * noise(x, y, seed) < 1.0 and g[y][x] in on:
-                    g[y][x] = c
+        # (the noise is at most 1.6 either way, so the blob is no wider than its radii by 1.6
+        # times its raggedness)
+        k = 1.0 + 1.6 * ragged
+        for x, y in near(d["cx"], d["cy"], d["rx"] * k, d["ry"] * k):
+            if g[y][x] in on and math.hypot((x - d["cx"]) / d["rx"], (y - d["cy"]) / d["ry"]) + ragged * noise(x, y, seed) < 1.0:
+                g[y][x] = c
 
     def lake(d, on):
-        for y in range(H):
-            for x in range(W):
-                if (x - d["cx"]) ** 2 / d["rx2"] + (y - d["cy"]) ** 2 / d["ry2"] < 1 and g[y][x] in on:
-                    g[y][x] = "~"
+        for x, y in near(d["cx"], d["cy"], math.sqrt(d["rx2"]), math.sqrt(d["ry2"])):
+            if g[y][x] in on and (x - d["cx"]) ** 2 / d["rx2"] + (y - d["cy"]) ** 2 / d["ry2"] < 1:
+                g[y][x] = "~"
+
+    def moved(at, points):
+        # a line of points (x, y, ...) from an island's corner, on the map
+        return [(at[0] + x, at[1] + y, *rest) for x, y, *rest in points]
+
+    def moved_d(at, d):
+        # a shape (a blob's or a lake's) from an island's corner, on the map
+        return dict(d, cx=at[0] + d["cx"], cy=at[1] + d["cy"])
+
+    def inside(at, box, seed):
+        # the nodes of an island's body still under the sea as they come: a square box["w"] by
+        # box["h"] from its corner with its corners rounded (the sixth power's circle), its edge
+        # ragged by box["ragged"]
+        cx, cy, rx, ry = at[0] + box["w"] / 2, at[1] + box["h"] / 2, box["w"] / 2, box["h"] / 2
+        for y in range(at[1] - 3, at[1] + box["h"] + 3):
+            for x in range(at[0] - 3, at[0] + box["w"] + 3):
+                ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
+                if (ex ** 6 + ey ** 6) ** (1 / 6) < 1.0 + box["ragged"] * noise(x, y, seed) and g[y][x] == "o":
+                    yield x, y
 
     cb = COALBROOKDALE
     blob(cb, "h", "o", 9.3, cb["ragged"])
@@ -1105,8 +1142,7 @@ def make():
     # igapo, the others' mouths the floodplain's
     mx, my = MA_AT
 
-    def at(points):
-        return [(mx + x, my + y, *rest) for x, y, *rest in points]
+    at = partial(moved, MA_AT)
 
     def along(points, t):
         # a line of points (t, v, ...) read at t, straight from one to the next and level beyond
@@ -1133,33 +1169,29 @@ def make():
                     if near and 0 <= x < W and 0 <= y < H and g[y][x] in on:
                         g[y][x] = c
 
-    cx, cy, rx, ry = mx + MA["w"] / 2, my + MA["h"] / 2, MA["w"] / 2, MA["h"] / 2
-    for y in range(my - 3, my + MA["h"] + 3):
-        for x in range(mx - 3, mx + MA["w"] + 3):
-            dx, dy = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
-            if (dx ** 6 + dy ** 6) ** (1 / 6) < 1.0 + MA["ragged"] * noise(x, y, 5.3) and g[y][x] == "o":
-                lx, ly = x - mx, y - my
-                (north,), (south,), (upland,) = along(MA_NORTH, lx), along(MA_SOUTH, lx), along(MA_UPLAND, ly)
-                # the terra firme north of the rivers, high, and its lower ground along the bank;
-                # the rivers; the land between the rivers' terra firme, west, and the floodplain
-                if ly < north + 0.4 * noise(x, y, 2.2):
-                    g[y][x] = "h" if ly < north - MA_LOW + 0.8 * noise(x, y, 6.6) else "c"
-                elif ly <= south + 0.4 * noise(x, y, 8.8):
-                    g[y][x] = "o"
-                else:
-                    g[y][x] = "c" if lx < upland + 0.8 * noise(x, y, 1.1) else "a"
+    for x, y in inside(MA_AT, MA, 5.3):
+        lx, ly = x - mx, y - my
+        (north,), (south,), (upland,) = along(MA_NORTH, lx), along(MA_SOUTH, lx), along(MA_UPLAND, ly)
+        # the terra firme north of the rivers, high, and its lower ground along the bank;
+        # the rivers; the land between the rivers' terra firme, west, and the floodplain
+        if ly < north + 0.4 * noise(x, y, 2.2):
+            g[y][x] = "h" if ly < north - MA_LOW + 0.8 * noise(x, y, 6.6) else "c"
+        elif ly <= south + 0.4 * noise(x, y, 8.8):
+            g[y][x] = "o"
+        else:
+            g[y][x] = "c" if lx < upland + 0.8 * noise(x, y, 1.1) else "a"
     # the Solimoes, from the south up to the meeting, Marchantaria in it, and the Parana do Careiro
     for y in range(my + SOLIMOES[0][0], my + MA["h"] + 3):
         west, east = along(SOLIMOES, y - my)
         for x in range(mx + math.floor(west) - 1, mx + math.ceil(east) + 2):
             if west + 0.4 * noise(x, y, 4.1) < x - mx < east + 0.4 * noise(x, y, 7.9) and g[y][x] in "ca":
                 g[y][x] = "o"
-    blob(dict(cx=mx + MARCHANTARIA["cx"], cy=my + MARCHANTARIA["cy"], rx=MARCHANTARIA["rx"], ry=MARCHANTARIA["ry"]), "a", "o", 3.4, 0.1)
+    blob(moved_d(MA_AT, MARCHANTARIA), "a", "o", 3.4, 0.1)
     brush(at(PARANA_DO_CAREIRO), "o", "a")
     # the floodplain's lakes in their floating meadows (marsh, low: under the rivers' water but at
     # their lowest; `lago`, for `lk` is still the tideway's lake, whose mark is put by it below)
     for lago in (CATALAO, JANAUARI, LAGO_DO_REI):
-        d = dict(cx=mx + lago["cx"], cy=my + lago["cy"], rx2=lago["rx2"], ry2=lago["ry2"])
+        d = moved_d(MA_AT, lago)
         meadow = dict(cx=d["cx"], cy=d["cy"], rx=math.sqrt(d["rx2"]) + MA_MEADOWS, ry=math.sqrt(d["ry2"]) + MA_MEADOWS)
         blob(meadow, "f", "a", 2.7, 0.1)
         lake(d, "af")
@@ -1181,22 +1213,14 @@ def make():
     # the kopjes, last, on the plain and on the hills
     sx, sy = SE_AT
 
-    def se(points):
-        return [(sx + x, sy + y) for x, y in points]
+    se, se_d = partial(moved, SE_AT), partial(moved_d, SE_AT)
 
-    def se_d(d):
-        return dict(d, cx=sx + d["cx"], cy=sy + d["cy"])
-
-    cx, cy, rx, ry = sx + SE["w"] / 2, sy + SE["h"] / 2, SE["w"] / 2, SE["h"] / 2
     (px0, py0), (px1, py1) = SE_PLAIN
     span = math.hypot(px1 - px0, py1 - py0)
-    for y in range(sy - 3, sy + SE["h"] + 3):
-        for x in range(sx - 3, sx + SE["w"] + 3):
-            dx, dy = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
-            if (dx ** 6 + dy ** 6) ** (1 / 6) < 1.0 + SE["ragged"] * noise(x, y, 3.7) and g[y][x] == "o":
-                # how far into the plain, south-east of its edge, in nodes
-                into = ((x - sx - px0) * (py0 - py1) + (y - sy - py0) * (px1 - px0)) / span
-                g[y][x] = "e" if into > SE_PLAIN_RAGGED * noise(x, y, 5.9) else "w"
+    for x, y in inside(SE_AT, SE, 3.7):
+        # how far into the plain, south-east of its edge, in nodes
+        into = ((x - sx - px0) * (py0 - py1) + (y - sy - py0) * (px1 - px0)) / span
+        g[y][x] = "e" if into > SE_PLAIN_RAGGED * noise(x, y, 5.9) else "w"
     for i, d in enumerate(SE_HILLS):
         blob(se_d(d), "h", "w", 2.9 + i, 0.12)
     for i, d in enumerate(BLACK_COTTON):
@@ -1218,8 +1242,7 @@ def make():
     # the streams
     dx0, dy0 = DN_AT
 
-    def dn(points):
-        return [(dx0 + x, dy0 + y) for x, y in points]
+    dn, dn_d = partial(moved, DN_AT), partial(moved_d, DN_AT)
 
     def across(points, at, key=0):
         # a line of points read at `at` along its first number (key 0) or its second (key 1),
@@ -1242,27 +1265,22 @@ def make():
             best = min(best, (math.hypot(x - x0 - f * ex, y - y0 - f * ey), x0 + f * ex))
         return best
 
-    cx, cy, rx, ry = dx0 + DN["w"] / 2, dy0 + DN["h"] / 2, DN["w"] / 2, DN["h"] / 2
-    for y in range(dy0 - 3, dy0 + DN["h"] + 3):
-        for x in range(dx0 - 3, dx0 + DN["w"] + 3):
-            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
-            if (ex ** 6 + ey ** 6) ** (1 / 6) >= 1.0 + DN["ragged"] * noise(x, y, 6.9) or g[y][x] != "o":
-                continue
-            lx, ly = x - dx0, y - dy0
-            bank = across(DN_RIVER, ly, 1)
-            wide = across([(q[1], q[2]) for q in DN_RIVER], ly)
-            if ly > across(DN_COAST, lx) + 0.3 * noise(x, y, 1.9):
-                continue
-            if lx < bank:
-                vera, north = across(DN_VERA, ly, 1), across(DN_MARSH_NORTH, lx)
-                if lx >= vera and ly >= north:
-                    g[y][x] = "l"
-                elif lx >= vera - DN_VERA_WIDTH and ly >= north - DN_VERA_WIDTH:
-                    g[y][x] = "w"
-                else:
-                    g[y][x] = "s"
-            elif lx >= bank + wide and lx < bank + wide + DN_LEFT_BANK + 0.6 * noise(x, y, 4.4):
+    for x, y in inside(DN_AT, DN, 6.9):
+        lx, ly = x - dx0, y - dy0
+        bank = across(DN_RIVER, ly, 1)
+        wide = across([(q[1], q[2]) for q in DN_RIVER], ly)
+        if ly > across(DN_COAST, lx) + 0.3 * noise(x, y, 1.9):
+            continue
+        if lx < bank:
+            vera, north = across(DN_VERA, ly, 1), across(DN_MARSH_NORTH, lx)
+            if lx >= vera and ly >= north:
                 g[y][x] = "l"
+            elif lx >= vera - DN_VERA_WIDTH and ly >= north - DN_VERA_WIDTH:
+                g[y][x] = "w"
+            else:
+                g[y][x] = "s"
+        elif lx >= bank + wide and lx < bank + wide + DN_LEFT_BANK + 0.6 * noise(x, y, 4.4):
+            g[y][x] = "l"
     # the mobile dunes: ridges along the beach a node wide, every other node out from it, with the
     # corrales between them the sands'
     for y in range(dy0, dy0 + DN["h"]):
@@ -1279,9 +1297,9 @@ def make():
                 if any(g[y + b][x + a] == "o" for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                     g[y][x] = "b"
     for i, d in enumerate(LUCIOS):
-        blob(dict(d, cx=dx0 + d["cx"], cy=dy0 + d["cy"]), "n", "l", 2.3 + i, 0.15)
+        blob(dn_d(d), "n", "l", 2.3 + i, 0.15)
     for d in DN_LAGOONS:
-        lake(dict(d, cx=dx0 + d["cx"], cy=dy0 + d["cy"]), "suw")
+        lake(dn_d(d), "suw")
     for river in (PARTIDO, ROCINA, MADRE, CANO_GUADIAMAR, CANO_TRAVIESO, GUADIAMAR):
         line(dn(river), "r", 0, on="suwlnb")
     # Hustai, Hustai Nuruu in the forest-steppe: the steppe's hills all over the island's body; the
@@ -1290,20 +1308,12 @@ def make():
     # and the marsh; and the tors, last, on the crest
     hx0, hy0 = HU_AT
 
-    def hu(points):
-        return [(hx0 + x, hy0 + y) for x, y in points]
+    hu, hu_d = partial(moved, HU_AT), partial(moved_d, HU_AT)
 
-    def hu_d(d):
-        return dict(d, cx=hx0 + d["cx"], cy=hy0 + d["cy"])
-
-    cx, cy, rx, ry = hx0 + HU["w"] / 2, hy0 + HU["h"] / 2, HU["w"] / 2, HU["h"] / 2
     body = []
-    for y in range(hy0 - 3, hy0 + HU["h"] + 3):
-        for x in range(hx0 - 3, hx0 + HU["w"] + 3):
-            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
-            if (ex ** 6 + ey ** 6) ** (1 / 6) < 1.0 + HU["ragged"] * noise(x, y, 8.3) and g[y][x] == "o":
-                g[y][x] = "h"
-                body.append((x, y))
+    for x, y in inside(HU_AT, HU, 8.3):
+        g[y][x] = "h"
+        body.append((x, y))
     reach = HU_TUUL_WIDTH + 2
     for x, y in body:
         lx, ly = x + 0.5 - hx0, y + 0.5 - hy0
@@ -1331,45 +1341,27 @@ def make():
     # nodes touching along their sides; and the channel from the marsh to it
     tx0, ty0 = TA_AT
 
-    def ta(points):
-        return [(tx0 + x, ty0 + y) for x, y in points]
-
-    def ta_d(d):
-        return dict(d, cx=tx0 + d["cx"], cy=ty0 + d["cy"])
+    ta, ta_d = partial(moved, TA_AT), partial(moved_d, TA_AT)
 
     north, south, ragged = TA_FLOODPLAIN
     into, apart = TA_DUNES
-    cx, cy, rx, ry = tx0 + TA["w"] / 2, ty0 + TA["h"] / 2, TA["w"] / 2, TA["h"] / 2
-    for y in range(ty0 - 3, ty0 + TA["h"] + 3):
-        for x in range(tx0 - 3, tx0 + TA["w"] + 3):
-            ex, ey = abs(x + 0.5 - cx) / rx, abs(y + 0.5 - cy) / ry
-            if (ex ** 6 + ey ** 6) ** (1 / 6) >= 1.0 + TA["ragged"] * noise(x, y, 9.4) or g[y][x] != "o":
-                continue
-            lx, ly = x - tx0, y - ty0
-            river = across(TA_RIVER, lx)
-            if ly < river - north - ragged * noise(x, y, 3.3):
-                g[y][x] = "w"
-            elif ly <= river + south + 0.6 * ragged * noise(x, y, 7.2):
-                g[y][x] = "v"
-            elif ly > river + south + into and (lx - ly + 2.5 * noise(x, y, 5.8)) % apart < 2.0 and noise(1.7 * x, 1.7 * y, 2.2) > -0.9:
-                g[y][x] = "u"
-            else:
-                g[y][x] = "s"
+    for x, y in inside(TA_AT, TA, 9.4):
+        lx, ly = x - tx0, y - ty0
+        river = across(TA_RIVER, lx)
+        if ly < river - north - ragged * noise(x, y, 3.3):
+            g[y][x] = "w"
+        elif ly <= river + south + 0.6 * ragged * noise(x, y, 7.2):
+            g[y][x] = "v"
+        elif ly > river + south + into and (lx - ly + 2.5 * noise(x, y, 5.8)) % apart < 2.0 and noise(1.7 * x, 1.7 * y, 2.2) > -0.9:
+            g[y][x] = "u"
+        else:
+            g[y][x] = "s"
     for i, d in enumerate(TA_NORTH_SANDS):
         blob(ta_d(d), "s", "w", 6.6 + i, 0.2)
     blob(ta_d(TA_MARSH), "f", "v", 8.8, 0.1)
     for d in TA_OXBOWS:
         lake(ta_d(d), "vf")
-    river = ta(TA_RIVER)
-    for (x0, y0), (x1, y1) in zip(river, river[1:]):
-        steps = max(abs(x1 - x0), abs(y1 - y0))
-        last = None
-        for i in range(steps + 1):
-            x, y = round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps)
-            if last and x != last[0] and y != last[1]:
-                put(x, last[1], "o")
-            put(x, y, "o")
-            last = (x, y)
+    line(ta(TA_RIVER), "o", touching=True)
     line(ta(TA_CHANNEL), "r", 0, on="vf")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),

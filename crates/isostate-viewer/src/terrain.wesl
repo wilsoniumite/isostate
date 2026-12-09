@@ -1516,8 +1516,7 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let a = (i32(f) + 12) % 12;
     let b = (a + 1) % 12;
     let t = mix(temp[a], temp[b], ft) - cold;
-    let warm = smoothstep(-2.0, 8.0, t);
-    let grow = mix(water[a], water[b], ft) * warm;
+    let grow = mix(water[a], water[b], ft) * smoothstep(-2.0, 8.0, t);
     let thawing = temp[b] > temp[a];
     var fallen = mix(rain[a], rain[b], ft);
     // (each month back, as far as it was under freezing, adds what fell in it
@@ -2034,12 +2033,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // where the tides come (the field's first layer, its fourth number: conditions.rs `layers`),
     // the ground they cover and leave twice a day is the shore's own, the Sundarbans' grey mud, and
     // not the look's sand: the band under the tide, and the channels' shallow beds under the water
-    // (the shore's colour at rest, layer 16 + 5)
+    // (the shore's colour at rest, layer 16 + 5); the same number under nought is a river's floods,
+    // which are not tides, and as a weight would paint the sand twice as bright
     var tide = 0.0;
     var tide_mud = vec3<f32>(0.0);
     let tc = field_cell(p);
     if (tc.x >= 0) {
-        tide = field_layer(tc, 0).w;
+        tide = max(field_layer(tc, 0).w, 0.0);
         if (tide > 0.0) {
             tide_mud = field_layer(tc, 21).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
         }

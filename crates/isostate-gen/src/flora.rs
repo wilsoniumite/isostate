@@ -120,6 +120,7 @@
 use glam::Vec3;
 
 use crate::colour::{shade, Rgba};
+use crate::mesh::MeshBuf;
 use crate::palette::Palette;
 use crate::site::Site;
 use crate::trees::{limb_tips, limbs, tree, Greenery, Species, Tree};
@@ -1857,11 +1858,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 let end = fork + out * reach + Vec3::Y * (0.02 + 0.003 * (i % 2) as f32) * s;
                 green.evergreen.beam(fork - Vec3::Y * 0.003 * s, end, 0.0034 * s, shade(bark, 1.06));
                 green.leaves.ball(end + Vec3::Y * 0.008 * s, 0.018 * s, 0.013 * s, 6, 2, shade(c, 0.92 + 0.05 * (i % 3) as f32), t + i as f32 * 1.4);
-                for j in 0..3 {
-                    let b = a + (j as f32 - 1.0) * 0.5;
-                    let twig = Vec3::new(b.cos(), 0.0, b.sin());
-                    green.bare.beam(end, end + twig * 0.007 * s + Vec3::Y * 0.011 * s, 0.0018 * s, shade(bark, 1.12));
-                }
+                twigs(&mut green.bare, end, a, 0.5, 0.007, 0.011, s, shade(bark, 1.12));
             }
             green.leaves.ball(fork + Vec3::Y * 0.04 * s, 0.024 * s, 0.016 * s, 6, 3, c, t + 0.5);
         }
@@ -1909,11 +1906,7 @@ pub fn plant(green: &mut Greenery, site: &Site, pl: &Plant, pal: &Palette) {
                 green.evergreen.beam(elbow, end, 0.003 * s, shade(bark, 1.08));
                 green.leaves.ball(end + Vec3::Y * 0.006 * s, 0.018 * s, 0.011 * s, 6, 2, shade(c, 0.92 + 0.06 * (i % 2) as f32), t + i as f32 * 1.3);
                 green.leaves.ball(elbow + out * 0.004 * s + Vec3::Y * 0.004 * s, 0.01 * s, 0.007 * s, 5, 2, shade(c, 0.87), t + i as f32 * 2.1);
-                for j in 0..3 {
-                    let b = a + (j as f32 - 1.0) * 0.55;
-                    let twig = Vec3::new(b.cos(), 0.0, b.sin());
-                    green.bare.beam(end, end + twig * 0.008 * s + Vec3::Y * 0.011 * s, 0.0018 * s, shade(bark, 1.12));
-                }
+                twigs(&mut green.bare, end, a, 0.55, 0.008, 0.011, s, shade(bark, 1.12));
             }
             green.leaves.ball(fork + Vec3::Y * 0.04 * s, 0.014 * s, 0.009 * s, 5, 2, shade(c, 1.05), t + 0.7);
         }
@@ -1963,11 +1956,7 @@ fn tamarisk(green: &mut Greenery, p: Vec3, pl: &Plant, bark: Rgba, c: Rgba, flow
         plumes.ball(tip + Vec3::Y * 0.005 * s, 0.014 * s, 0.012 * s, 6, 2, k, t + i as f32);
         if let Some(pink) = flowers {
             green.blossom.ball(tip + Vec3::Y * 0.0055 * s, 0.0148 * s, 0.0128 * s, 6, 2, shade(pink, 0.94 + 0.05 * (i % 3) as f32), t + i as f32);
-            for j in 0..3 {
-                let b = a + (j as f32 - 1.0) * 0.6;
-                let twig = Vec3::new(b.cos(), 0.0, b.sin());
-                green.bare.beam(tip, tip + twig * 0.008 * s + Vec3::Y * 0.009 * s, 0.0018 * s, shade(bark, 1.1));
-            }
+            twigs(&mut green.bare, tip, a, 0.6, 0.008, 0.009, s, shade(bark, 1.1));
         }
     }
     let middle = p + Vec3::Y * 0.052 * s;
@@ -1975,6 +1964,18 @@ fn tamarisk(green: &mut Greenery, p: Vec3, pl: &Plant, bark: Rgba, c: Rgba, flow
     plumes.ball(middle, 0.017 * s, 0.014 * s, 6, 2, shade(c, 1.05), t + 0.5);
     if let Some(pink) = flowers {
         green.blossom.ball(middle + Vec3::Y * 0.0006 * s, 0.0178 * s, 0.0148 * s, 6, 2, pink, t + 0.5);
+    }
+}
+
+/// A fan of three bare twigs from a limb's end, the middle one out along `a` and the others
+/// `spread` either side of it, each `out` out and `up` up at size 1: the Siberian elm's, the
+/// desert poplar's and the saltcedar's.
+#[allow(clippy::too_many_arguments)]
+fn twigs(bare: &mut MeshBuf, end: Vec3, a: f32, spread: f32, out: f32, up: f32, s: f32, bark: Rgba) {
+    for j in 0..3 {
+        let b = a + (j as f32 - 1.0) * spread;
+        let twig = Vec3::new(b.cos(), 0.0, b.sin());
+        bare.beam(end, end + twig * out * s + Vec3::Y * up * s, 0.0018 * s, bark);
     }
 }
 
