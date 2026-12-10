@@ -203,3 +203,12 @@ impl Data {
         thermo::Thermo { el: &self.el, cp: &self.cp }
     }
 }
+
+// Stage 2, principles: materials, templates, needs (docs/designs/matter-principles.md)
+pub mod principles;
+pub mod materials;
+pub mod living;
+pub mod machines;
+pub mod templates;
+pub mod carriage;
+pub mod needs;

@@ -225,10 +225,10 @@ impl Menu {
     }
 
     /// A row of nature's: one that takes no material and brings atoms in from a site or from the
-    /// sky (a mine, a forest, the air and water drawn). Every other row conserves atoms.
+    /// sky (a mine, a forest, a field or a fishery, the air and water drawn). Every other row conserves atoms.
     pub fn from_nature(&self, r: &Row) -> bool {
         let material_in = r.ins.iter().any(|x| !self.goods[x.0].atoms.is_empty());
-        !material_in && (!r.sites.is_empty() || r.class == "free") && matches!(r.class, "mine" | "forest" | "free")
+        !material_in && (!r.sites.is_empty() || r.class == "free") && matches!(r.class, "mine" | "forest" | "free" | "farm")
     }
 
     /// Rows a capability allows.
