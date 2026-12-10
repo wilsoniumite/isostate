@@ -42,6 +42,7 @@ fn made_up(height: impl Fn(Vec2) -> f32, lake: impl Fn(Vec2) -> bool, level: f32
         shore: vec![false; W * H],
         estuary: vec![false; W * H],
         middles: Default::default(),
+        living: None,
     };
     let mut r = bare_run(1, W, H, vec![1; W * H], vec![0; W * H], vec![0; W * H], vec![-1; W * H], &[], Some(land));
     for &(x, y) in track {

@@ -673,6 +673,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         shore: vec![false; w * h],
         estuary: vec![false; w * h],
         middles: Default::default(),
+        living: None,
     }
 }
 

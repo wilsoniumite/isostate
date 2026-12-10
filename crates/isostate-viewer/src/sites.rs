@@ -267,16 +267,30 @@ pub fn cold_at(g: &Ground, x: f32, z: f32, site: Option<Site>, station: f32) -> 
 
 /// Texels of a `SiteGrid` to a cell's side (250 m each).
 pub const PER_CELL: usize = 8;
+
+/// How the kinds of ground of a spot of land with conditions are worked out (`SiteGrid::over_map`):
+/// from the lie of its land, as a place's whose waters do what they do to it (a game's land and the
+/// showcase's real places'); or not at all, its ground fresh and level at a height, metres (the
+/// showcase's land of biomes, each district at the height its place's months were kept at).
+#[derive(Clone, Copy, Debug)]
+pub enum Lie {
+    Sited(Waters),
+    Level(f32),
+}
+
 /// The kinds of ground over the map, as the ground's shader reads them (terrain.wesl
 /// `conditions_ground`, conditions.rs): a texel to every eighth of a cell, each of four numbers: how
 /// dry the ground is (fresh 0, dry a half, rock 1), how much of it is moist, how much is the
-/// shore, and how many degrees colder than its place's months it is (`cold_at`). Each is the mean
-/// of four spots inside the texel, softened over its neighbours, and the shader reads between
-/// texels, so one kind goes into the next over a texel or two. They are kept as half floats and
-/// not bytes: read between texels, a byte's steps of a sixteenth of a degree drew the snow's edge
-/// in the texels' squares. The wet ground is the marsh's, which the ground's mesh carries itself.
-/// Worked out only over the land that asks (the showcase's real places'); fresh, and as cold as
-/// the months, elsewhere. Empty where there is no such land.
+/// shore, and how many degrees colder it is than its place's months would be at the sea
+/// (`cold_at`, from nought: the field's months are brought down to the sea, conditions.rs `layers`,
+/// so that a spot is as warm by its own height whatever place's months it has, and the land
+/// changes from one place's to the next with no step where their months were kept at heights
+/// apart). Each is the mean of four spots inside the texel, softened over its neighbours, and the
+/// shader reads between texels, so one kind goes into the next over a texel or two. They are kept
+/// as half floats and not bytes: read between texels, a byte's steps of a sixteenth of a degree drew
+/// the snow's edge in the texels' squares. The wet ground is the marsh's, which the ground's mesh
+/// carries itself. Worked out only over the land that asks (`Lie`); fresh, and as cold as the sea's
+/// level, elsewhere. Empty where there is no such land.
 #[derive(Clone, Debug, Default)]
 pub struct SiteGrid {
     pub w: usize,
@@ -285,32 +299,41 @@ pub struct SiteGrid {
 }
 
 impl SiteGrid {
-    /// The kinds of ground over a map of `w` by `h` cells, worked out over each box of it (in
-    /// cells, from the first corner to the far one) as the land of a place whose months were kept
-    /// so many metres up and whose waters do what they do to its land (`site_at`; the first box a
-    /// texel is in), and fresh where no box is. The wet ground under the waters that rise over the
-    /// land in a season (`living::Place::rises`), which is no marsh's, is counted moist: the
-    /// ground they leave, damp and dark with their silt.
-    pub fn over_map(g: &Ground, w: usize, h: usize, boxes: &[([f32; 2], [f32; 2], f32, Waters)]) -> SiteGrid {
+    /// The kinds of ground over a map of `w` by `h` cells, worked out over each texel as `lie`
+    /// says for its square (from its first corner to its far one, in cells): as the land of a place
+    /// whose waters do what they do to it (`site_at`), or as level ground (`Lie`), and fresh where it
+    /// says nothing. The wet ground under the waters that rise over the land in a season
+    /// (`living::Place::rises`), which is no marsh's, is counted moist: the ground they leave, damp
+    /// and dark with their silt.
+    pub fn over_map(g: &Ground, w: usize, h: usize, lie: &(dyn Fn([f32; 2], [f32; 2]) -> Option<Lie> + Sync)) -> SiteGrid {
         use rayon::prelude::*;
-        if boxes.is_empty() {
-            return SiteGrid::default();
-        }
         let (w, h) = (w * PER_CELL, h * PER_CELL);
         let step = 1.0 / PER_CELL as f32;
+        let lies: Vec<Option<Lie>> = (0..w * h)
+            .into_par_iter()
+            .map(|k| {
+                let (x0, z0) = ((k % w) as f32 * step, (k / w) as f32 * step);
+                lie([x0, z0], [x0 + step, z0 + step])
+            })
+            .collect();
+        if lies.iter().all(Option::is_none) {
+            return SiteGrid::default();
+        }
         let raw: Vec<[f32; 4]> = (0..w * h)
             .into_par_iter()
             .map(|k| {
                 let (i, j) = (k % w, k / w);
                 let (x0, z0) = (i as f32 * step, j as f32 * step);
-                let Some(&(_, _, station, waters)) = boxes.iter().find(|(lo, hi, _, _)| x0 + step > lo[0] && z0 + step > lo[1] && x0 < hi[0] && z0 < hi[1]) else {
-                    return [0.0; 4];
+                let waters = match lies[k] {
+                    None => return [0.0; 4],
+                    Some(Lie::Level(m)) => return [0.0, 0.0, 0.0, LAPSE * m],
+                    Some(Lie::Sited(waters)) => waters,
                 };
                 let (mut dry, mut moist, mut shore, mut cold, mut n) = (0.0, 0.0, 0.0, 0.0, 0.0);
                 for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
                     let (x, z) = (x0 + a * step, z0 + b * step);
                     let site = site_at(g, x, z, waters);
-                    cold += cold_at(g, x, z, site, station);
+                    cold += cold_at(g, x, z, site, 0.0);
                     n += 1.0;
                     match site {
                         Some(Site::Rock) => dry += 1.0,
@@ -325,9 +348,28 @@ impl SiteGrid {
             })
             .collect();
         // each kind softened over its neighbours, and the cold over more of them, so that where
-        // the snow ends follows the land and not the texels' squares
-        let texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
+        // the snow ends follows the land and not the texels' squares; but level ground's, which is
+        // its place's height's through and through, not
+        let mut texels = blur(&blur(&raw, w, h, [1, 1, 1, 2]), w, h, [0, 0, 0, 2]);
+        for (t, (r, l)) in texels.iter_mut().zip(raw.iter().zip(&lies)) {
+            if matches!(l, Some(Lie::Level(_))) {
+                t[3] = r[3];
+            }
+        }
         SiteGrid { w, h, texels }
+    }
+
+    /// The kinds of ground over every cell of the map with conditions (`Ground::conditions`), each
+    /// worked out as its place's land (a game's: conditions.rs `of_land`).
+    pub fn over_field(g: &Ground) -> SiteGrid {
+        let f = &g.conditions;
+        let waters: Vec<Waters> = f.places.iter().map(|p| p.waters()).collect();
+        let lie = |lo: [f32; 2], hi: [f32; 2]| {
+            let (x, z) = ((0.5 * (lo[0] + hi[0])) as usize, (0.5 * (lo[1] + hi[1])) as usize);
+            let (k, _) = (*f.cells.get(z * f.w + x)?)?;
+            Some(Lie::Sited(waters[k]))
+        };
+        SiteGrid::over_map(g, g.w, g.h, &lie)
     }
 
     /// The four numbers at a spot of the map (in cells), read between texels as the shader reads

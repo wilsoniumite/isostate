@@ -160,6 +160,20 @@ pub struct NewLand {
     pub estuary: Vec<bool>,
     /// where each cell's roads meet (`NewLand::middles`), worked out the first time it is asked for
     pub middles: std::sync::OnceLock<Vec<(f32, f32)>>,
+    /// what each cell's living things grow from, as the core made it, in a game played on a
+    /// planet (none in a recorded run, whose record keeps none, or on the showcase's land)
+    pub living: Option<std::sync::Arc<Living>>,
+}
+
+/// What the core made each cell's living things grow from (conditions.rs `of_land`): its months,
+/// at the height they are reckoned at; the realm and region of its living things, the planet's from
+/// its own history; and the planet's own rock most of its dry ground is (the core's
+/// `Landform::climate`, `Landform::realms`, `Landform::lith`).
+#[derive(Clone, Debug)]
+pub struct Living {
+    pub months: isostate_core::globeland::Months,
+    pub realms: isostate_core::globeland::lineage::Realms,
+    pub lith: Vec<u8>,
 }
 
 /// The core's code for a flood plain in `NewLand::wet` (`landwater::WET_PLAIN`).
@@ -284,6 +298,10 @@ impl NewLand {
             shore: lf.shore.clone(),
             estuary: lf.estuary.clone(),
             middles: Default::default(),
+            living: match (&lf.climate, &lf.realms) {
+                (Some(months), Some(realms)) if lf.lith.len() == w * h => Some(std::sync::Arc::new(Living { months: (**months).clone(), realms: (**realms).clone(), lith: lf.lith.clone() })),
+                _ => None,
+            },
         }
     }
 

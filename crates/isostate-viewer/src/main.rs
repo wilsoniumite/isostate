@@ -1376,6 +1376,13 @@ fn main() {
             print!("{}", showcase::report::places(&show.fair, cat, &look.palette, &g));
             std::process::exit(0);
         }
+    } else if let Some(cells) = r.land.as_ref().and_then(|l| l.living.clone()) {
+        // a game played on a planet: its land's conditions from what the core made each of its
+        // cells of, and its kinds of ground worked out over all of it (Pink 4)
+        let cat = living::Catalogue::standard();
+        g.conditions = world::timed("the land's conditions", || conditions::of_land(&cells, g.w, g.h, cat));
+        g.sites = world::timed("the land's kinds of ground", || sites::SiteGrid::over_field(&g));
+        eprintln!("the land's conditions: {} places over {} cells", g.conditions.places.len(), g.conditions.cells.iter().flatten().count());
     }
     let mut slots = scatter::make_slots(&r, &g);
     if let Some(show) = &showing {

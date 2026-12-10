@@ -15,8 +15,8 @@
 //! realms are its own, where its land has long been apart, and what lives on them is what the
 //! catalogue has for such land: no realm is written on the planet by hand.
 //!
-//! The game's land reads it from round 73 (Pink 4's second step); until then the tests do.
-#![cfg_attr(not(test), allow(dead_code))]
+//! A game's land reads it (conditions.rs `of_land`): each of its cells' living things are those of
+//! the Earth's realm and region that stand for its own.
 
 use isostate_core::globeland::lineage::{self, Realms, Sample};
 

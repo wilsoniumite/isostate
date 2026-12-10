@@ -302,12 +302,16 @@ pub fn habit(form: Form) -> Habit {
 /// A rock the places stand on: what a crest or a crag shows where the weather has taken its soil
 /// (sites.rs), and how much of it a thin turf takes where the climate grows grass (limestone
 /// weathers to a soil the grass holds; granite and quartzite stay bare). Its colour is the look
-/// file's (`[ground_cover.rocks]`, by its name).
+/// file's (`[ground_cover.rocks]`, by its name). A game's land is of the planet's own rocks
+/// (`isostate_globe::rock::Rock`, the core's `Landform::lith`): each of the catalogue's stands for
+/// those it names (`planet`), and stone for any other (`Catalogue::rock_of`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rock {
     pub name: String,
     pub turf: f32,
+    #[serde(default)]
+    pub planet: Vec<String>,
 }
 
 /// A flower that carpets the ground in its season (the bluebells of an English wood): where its
@@ -854,6 +858,15 @@ impl Lean {
 pub const WINTER_BELOW: f32 = 2.0;
 
 impl Place {
+    /// A place of its months alone, kept `height` metres up on the catalogue's `rock`, its biome
+    /// theirs by the globe's rule (`biome_of`), with no waters of its own: a station of the
+    /// catalogue's (`Catalogue::stations`), or a cell of a game's land (conditions.rs `of_land`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn of_months(name: String, latitude: f32, temperature: [f32; 12], rain: [f32; 12], height: f32, rock: String, realm: Option<Realm>, region: Option<Region>) -> Place {
+        let biome = biome_of(&temperature, &rain, latitude >= 0.0);
+        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None }
+    }
+
     /// Its climate, worked out from its months, and its realm and tides with it, and whether it
     /// stands on the sand.
     pub fn climate(&self) -> Climate {
@@ -1777,7 +1790,21 @@ impl Catalogue {
             return Err(format!("the rock \"{}\" has a turf of {}: it is a share, 0 to 1", r.name, r.turf));
         }
         if !rocks.iter().any(|r| r.name == STONE) {
-            rocks.push(Rock { name: STONE.to_string(), turf: 0.3 });
+            rocks.push(Rock { name: STONE.to_string(), turf: 0.3, planet: Vec::new() });
+        }
+        // each of the planet's rocks one of the catalogue's at most
+        let planet: Vec<&str> = isostate_core::globeland::rock::Rock::ALL.iter().map(|r| r.name()).collect();
+        let mut claimed: Vec<&str> = Vec::new();
+        for r in &rocks {
+            for p in &r.planet {
+                if !planet.contains(&p.as_str()) {
+                    return Err(format!("the rock \"{}\" stands for the planet's \"{p}\", which is none of {}", r.name, planet.join(", ")));
+                }
+                if claimed.contains(&p.as_str()) {
+                    return Err(format!("the planet's \"{p}\" is stood for by two of the catalogue's rocks"));
+                }
+                claimed.push(p);
+            }
         }
         let mut places = Vec::new();
         for p in file.place {
@@ -1874,13 +1901,11 @@ impl Catalogue {
                 tides: a.tides,
             });
         }
-        // a station is a place of its months alone, its biome theirs by the globe's rule, on the
-        // catalogue's stone
+        // a station is a place of its months alone, on the catalogue's stone
         let mut stations = Vec::new();
         for st in file.station {
             let region = region_named(&st.region, &format!("the station \"{}\"", st.name))?;
-            let biome = biome_of(&st.temperature, &st.rain, st.latitude >= 0.0);
-            stations.push(Place { name: st.name, biome, latitude: st.latitude, temperature: st.temperature, rain: st.rain, height: 0.0, base: 0.0, rock: STONE.to_string(), realm: Some(region.realm()), region: Some(region), tides: false, rises: None, hardpan: None, shaded: None });
+            stations.push(Place::of_months(st.name, st.latitude, st.temperature, st.rain, 0.0, STONE.to_string(), Some(region.realm()), Some(region)));
         }
         Ok(Catalogue { plants, places, animals, rocks, flowers, stations })
     }
@@ -2002,6 +2027,13 @@ impl Catalogue {
             .map(|(_, s)| s)
             .sum();
         (1.0 - closed).clamp(0.0, 1.0)
+    }
+
+    /// The catalogue's rock that stands for one of the planet's (`isostate_globe::rock::Rock as
+    /// u8`, `Rock::planet`): stone where none names it, or where it is none.
+    pub fn rock_of(&self, planet: u8) -> &str {
+        let Some(name) = isostate_core::globeland::rock::Rock::ALL.get(planet as usize).map(|r| r.name()) else { return STONE };
+        self.rocks.iter().find(|r| r.planet.iter().any(|p| p == name)).map_or(STONE, |r| r.name.as_str())
     }
 
     /// The place of the catalogue of this name, if there is one.
@@ -2539,6 +2571,32 @@ mod tests {
         // a catalogue that is wrong says so
         assert!(Catalogue::read("[[plant]]\nname = \"x\"\nform = \"baobab\"\ncover = 0.5\nsize = [1, 1]\n").unwrap_err().contains("baobab"));
         assert!(Catalogue::read("[[place]]\nname = \"x\"\nbiome = \"swamp\"\nlatitude = 0\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n").unwrap_err().contains("swamp"));
+    }
+
+    /// The planet's rocks (`isostate_globe::rock::Rock`) each stand as one of the catalogue's
+    /// (`Catalogue::rock_of`): its granite and gneiss as granite, its chalk and marble as limestone,
+    /// its river's alluvium and wind's loess as silt, its glaciers' outwash as sand; the rest, and
+    /// the sea, as stone. A rock that names one the planet has not, or one another names, is wrong.
+    #[test]
+    fn the_planet_s_rocks_are_the_catalogue_s() {
+        use isostate_core::globeland::rock::Rock as Planet;
+        let cat = Catalogue::standard();
+        let of = |r: Planet| cat.rock_of(r as u8);
+        assert_eq!([of(Planet::Gneiss), of(Planet::Granite), of(Planet::Chalk), of(Planet::Marble), of(Planet::Quartzite)], ["granite", "granite", "limestone", "limestone", "quartzite"]);
+        assert_eq!([of(Planet::RedBeds), of(Planet::Alluvium), of(Planet::Loess), of(Planet::Outwash)], ["sandstone", "silt", "silt", "sand"]);
+        assert_eq!([of(Planet::Basalt), of(Planet::Till), of(Planet::Slate)], [STONE; 3]);
+        assert_eq!(cat.rock_of(255), STONE);
+        // every rock of the planet's one of the catalogue's, and some of each of the catalogue's but
+        // stone the planet's
+        for r in Planet::ALL {
+            assert!(cat.rocks.iter().any(|c| c.name == of(r)), "{}", r.name());
+        }
+        for c in cat.rocks.iter().filter(|c| c.name != STONE) {
+            assert!(!c.planet.is_empty(), "the catalogue's {} stands for none of the planet's rocks", c.name);
+        }
+        let rock = |planet: &str| format!("[[rock]]\nname = \"granite\"\nturf = 0.1\nplanet = [{planet}]\n");
+        assert!(Catalogue::read(&rock("\"granit\"")).unwrap_err().contains("which is none of"));
+        assert!(Catalogue::read(&format!("{}{}", rock("\"granite\""), rock("\"granite\"").replace("name = \"granite\"", "name = \"sand\""))).unwrap_err().contains("two"));
     }
 
     #[test]

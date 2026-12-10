@@ -224,7 +224,9 @@ struct LandPaint {
 //          between, °C, and whether the tides come (1), or it is a desert,
 //          whose rivers water their floodplains the year round (-1: living.rs
 //          `DESERT`), or neither (0)
-//   1-3    the months' mean temperature, °C, four to a texel, January first
+//   1-3    the months' mean temperature, °C, four to a texel, January first,
+//          brought down to the sea (the kinds of ground say how much colder
+//          each spot is by its own height: sites.rs `SiteGrid`)
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
 //          `Place::water_year`)
@@ -243,7 +245,11 @@ struct LandPaint {
 // numbers and not new code here.
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
-    // has none
+    // has none; how far, in cells, each cell's conditions reach ragged into its
+    // neighbours'; and one where the land is farmed, its plough's fields and
+    // what is dug and built kept in their own classes' colours (a game's land),
+    // nought where every class of it is painted from its conditions (the
+    // showcase's lands, wild through and through)
     size: vec4<f32>,
 }
 
@@ -1428,11 +1434,28 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
 
 // The row of the field's numbers of the place whose conditions the cell a spot
 // is in has, or -1 across where the map has none there (conditions.rs `image`).
+// Where the field says its cells' sides are not the land's (a game's land, a
+// place to each cell: its third number, conditions.rs `Field::ragged`), the
+// spot is read a little way off, so that each cell's place reaches ragged into
+// its neighbours' and no straight side is drawn; but its own cell's where the
+// one read off has none (the sea).
 fn field_cell(p: vec2<f32>) -> vec2<i32> {
     if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
         return vec2<i32>(-1, -1);
     }
-    let row = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).x)) - 1;
+    var row = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).x)) - 1;
+    let r = ground_field.size.z;
+    if (r > 0.0 && row >= 0) {
+        let off = r * vec2<f32>(
+            0.67 * vnoise(p.x * 1.9, p.y * 1.9, 211) + 0.33 * vnoise(p.x * 6.1, p.y * 6.1, 213),
+            0.67 * vnoise(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * vnoise(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
+        );
+        let q = clamp(p + off, vec2<f32>(0.0), ground_field.size.xy - vec2<f32>(0.001));
+        let there = i32(round(textureLoad(field_tex, vec2<i32>(floor(q)), 0).x)) - 1;
+        if (there >= 0) {
+            row = there;
+        }
+    }
     return vec2<i32>(row, row);
 }
 
@@ -2202,13 +2225,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 sp.town_open = ((u32(round(yp.w * 255.0)) >> (sp.close.id & 7u)) & 1u) == 0u;
                 sp.filled = (depth_byte & 128u) != 0u;
             }
-            // (where the land has conditions, its ground worked out from them, as
-            // far as it is its own: the showcase's land of biomes and its real
-            // places' lands; conditions.rs)
+            // (where the land has conditions, its ground worked out from them,
+            // as far as it is its own: the showcase's land of biomes and its
+            // real places' lands, a game's land; conditions.rs. On farmed land
+            // only what grows by itself, its woods, its heath and its pasture's
+            // grass: the plough's fields, and what is dug and built, keep their
+            // own)
             let fc = field_cell(p);
             var toned = 0.0;
-            if (fc.x >= 0) {
+            if (fc.x >= 0 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
                 toned = field_layer(fc, 0).x;
+            }
+            // (a wood its conditions say the floor of, under its trees: where
+            // it reads by its canopy, far off or where its trees have gone into
+            // it, `wood_floor`'s canopy, which they do not say)
+            if (cls == WOOD) {
+                toned *= 1.0 - max(sp.far, sp.gone);
             }
             var lc = vec3<f32>(0.0);
             if (toned < 1.0) {

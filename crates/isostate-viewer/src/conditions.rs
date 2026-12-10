@@ -16,8 +16,12 @@
 //! land, is new numbers and not new code.
 //!
 //! The showcase lays its land of biomes (showcase/biomes.rs, each district its place's) and its
-//! real places' lands (showcase/wilds.rs) in the field; a game's island has none yet, and is
-//! painted by its own classes of ground as it was.
+//! real places' lands (showcase/wilds.rs) in the field; a game played on a planet lays each cell of
+//! its land as a place of what the core made it of (`of_land`: Pink 4, Lexi, 9 December 2026: "bake
+//! as much of this biome work into the core generation as possible"), and the shader paints the
+//! ground of it that grows by itself, its woods, its heath and its pasture's grass, from them
+//! (terrain.wesl). A recorded run, whose record keeps none of it, and the old island have none,
+//! and are painted by their own classes of ground as they were.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageSampler};
@@ -28,7 +32,11 @@ use crate::living::{Catalogue, Cover, Place, Site};
 use crate::look::GroundCover;
 
 /// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
-/// `GroundField` says what each is).
+/// `GroundField` says what each is). Its months' temperatures are brought down to the sea, at the
+/// air's lapse rate from the height they were kept at (`Place::station`), and the kinds of ground
+/// say how much colder each spot of the land is than the sea by its own height (sites.rs
+/// `SiteGrid`): the same warmth at each spot as its place's months and its height over them, but
+/// with nothing to step where two places' months were kept at heights apart.
 pub const LAYERS: usize = 26;
 
 /// The first of the layers of each kind of ground's colour as it grows (with how much of it
@@ -43,10 +51,21 @@ pub const REST: usize = 16;
 pub const FLOWER: usize = 22;
 pub const RISES: usize = 23;
 
+/// How far land that grows by itself has the ground its conditions give it, over the ground of its
+/// class: nearly all, keeping a little of the woods' floor's glades and rides (the showcase's real
+/// places, a game's land).
+pub const TONED: f32 = 0.85;
+
 /// The conditions over the map's cells, where the ground is worked out from them: for each cell,
 /// the place whose conditions it has (by its place in `places`) and how far its ground is its own
-/// over the island's ground of its class (`toned`, 0 to 1: the showcase's real places keep a
-/// little of the woods' floor's glades and rides, its land of biomes none). Empty in a game.
+/// over the island's ground of its class (`toned`, 0 to 1: `TONED`, the showcase's land of biomes
+/// none); how far, in cells, each cell's conditions reach ragged into its neighbours' (none
+/// where the land's places are laid in districts of their own, as the showcase's are; a game's
+/// land is a place to each cell, and its cells' straight sides are not the land's); and whether
+/// the land is farmed, its plough's fields and what is dug and built its people's and kept in the
+/// colours of their own classes, its woods, heath and pasture alone painted from its conditions (a
+/// game's land), or wild through and through, every class of the island's ground on it painted
+/// from them (the showcase's lands, whose fields are the island's map's and no one's).
 #[derive(Clone, Debug, Default)]
 pub struct Field {
     /// the map's cells across and down
@@ -54,12 +73,34 @@ pub struct Field {
     pub h: usize,
     pub places: Vec<Place>,
     pub cells: Vec<Option<(usize, f32)>>,
+    pub ragged: f32,
+    pub farmed: bool,
 }
+
+/// How far a game's land's cells' conditions reach ragged into their neighbours', in cells
+/// (`Field::ragged`).
+pub const RAGGED: f32 = 0.45;
+
+/// The steps a game's land's cells' conditions are told apart by (`of_land`): its months'
+/// temperatures brought down to the sea, °C; their rain, as a share of itself; the height they are
+/// kept at, m; and its latitude, degrees. Cells nearer alike than that share a place: their
+/// ground's colours differ by less than the eye tells, and the field keeps a few hundred places
+/// and not one to each of the map's thousands of cells. Where the land's conditions differ so
+/// widely that there would be more places than the field's texture has rows for (`MAX_PLACES`),
+/// the steps are taken twice as long until there are not.
+pub const STEP_C: f32 = 0.5;
+pub const STEP_RAIN: f32 = 0.1;
+pub const STEP_M: f32 = 50.0;
+pub const STEP_LAT: f32 = 0.5;
+
+/// The most places a field's texture has rows for, under the map's own rows: the graphics
+/// cards' least largest texture (8,192 texels a side), less a map's rows.
+pub const MAX_PLACES: usize = 8192 - 1024;
 
 impl Field {
     /// A field over a map of `w` by `h` cells with no conditions on it yet.
     pub fn new(w: usize, h: usize) -> Field {
-        Field { w, h, places: Vec::new(), cells: vec![None; w * h] }
+        Field { w, h, places: Vec::new(), cells: vec![None; w * h], ragged: 0.0, farmed: false }
     }
 
     /// Whether no cell has conditions.
@@ -96,7 +137,6 @@ impl Field {
     }
 
     /// The conditions at a spot of the map (in cells), and how far the ground there is its own.
-    #[allow(dead_code)]
     pub fn at(&self, x: f32, z: f32) -> Option<(&Place, f32)> {
         if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
             return None;
@@ -143,9 +183,11 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     } else {
         -place.climate().desert
     };
+    // (its months brought down to the sea: sites.rs `SiteGrid`)
     let water = place.water_year();
+    let to_sea = crate::sites::LAPSE * place.station();
     for m in 0..12 {
-        l[1 + m / 4][m % 4] = place.temperature[m];
+        l[1 + m / 4][m % 4] = place.temperature[m] + to_sea;
         l[4 + m / 4][m % 4] = place.rain[m];
         l[7 + m / 4][m % 4] = water[m];
     }
@@ -190,16 +232,14 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
         let (w, h) = (field.w, field.h);
         // a row to each place laid with each share of its own, and each cell's row
         let mut rows: Vec<(usize, f32)> = Vec::new();
+        let mut row_at: std::collections::HashMap<(usize, u32), usize> = std::collections::HashMap::new();
         let mut row_of = vec![0.0f32; w * h];
         for (c, cell) in field.cells.iter().enumerate() {
             let Some((k, toned)) = *cell else { continue };
-            let r = match rows.iter().position(|&(j, t)| j == k && t == toned) {
-                Some(r) => r,
-                None => {
-                    rows.push((k, toned));
-                    rows.len() - 1
-                }
-            };
+            let r = *row_at.entry((k, toned.to_bits())).or_insert_with(|| {
+                rows.push((k, toned));
+                rows.len() - 1
+            });
             row_of[c] = (r + 1) as f32;
         }
         let (tw, th) = (w.max(LAYERS), h + rows.len());
@@ -227,12 +267,61 @@ pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
 }
 
 /// The field's size as the ground's shader reads it (terrain.rs `GroundField`): the map's cells
-/// across and down, or nought where it has no conditions.
+/// across and down, how far its cells' conditions reach ragged into their neighbours'
+/// (`Field::ragged`), and one where the land is farmed (`Field::farmed`); or nought where it has
+/// no conditions.
 pub fn size(field: &Field) -> Vec4 {
     if field.is_empty() {
         Vec4::ZERO
     } else {
-        Vec4::new(field.w as f32, field.h as f32, 0.0, 0.0)
+        Vec4::new(field.w as f32, field.h as f32, field.ragged, field.farmed as u8 as f32)
+    }
+}
+
+/// The conditions of a game's land (Pink 4), from what the core made each of its cells' living
+/// things grow from (`newland::Living`): each cell with dry ground a place of its months, kept at
+/// the height they are reckoned at (`Months::station_m`), on the catalogue's rock that stands for
+/// the planet's that most of it is (`Catalogue::rock_of`), its living things the realm's and the
+/// region's of the Earth's that stand for its own (realms.rs `Matched`), its ground `TONED` its own,
+/// its edges ragged (`RAGGED`), and farmed. Cells alike to within `STEP_C` and the rest share a
+/// place.
+pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalogue) -> Field {
+    let m = &living.months;
+    let matched = crate::realms::Matched::of(&living.realms, cat);
+    let cells: Vec<usize> = (0..w * h).filter(|&c| living.lith.get(c).is_some_and(|&r| r != 255) && c < m.temp_c.len()).collect();
+    let mut coarse = 1.0;
+    loop {
+        let (step_c, step_m, step_lat, step_rain) = (STEP_C * coarse, STEP_M * coarse, STEP_LAT * coarse, (1.0 + STEP_RAIN).powf(coarse).ln());
+        let mut field = Field { ragged: RAGGED, farmed: true, ..Field::new(w, h) };
+        let mut known: std::collections::HashMap<Vec<i32>, usize> = std::collections::HashMap::new();
+        for &c in &cells {
+            // its months brought down to the sea, as the field keeps them, and the height they are
+            // kept at, each to its step
+            let station = (m.station_m[c] / step_m).round();
+            let sea: [i32; 12] = std::array::from_fn(|i| ((m.temp_c[c][i] + crate::sites::LAPSE * m.station_m[c]) / step_c).round() as i32);
+            let rain: [i32; 12] = std::array::from_fn(|i| (m.rain_mm[c][i].max(0.0).ln_1p() / step_rain).round() as i32);
+            let lat = (m.lat_deg[c] / step_lat).round();
+            let rock = cat.rock_of(living.lith[c]);
+            let at = matched.at(&living.realms, c);
+            let key: Vec<i32> = [station as i32, lat as i32, cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32]
+                .into_iter()
+                .chain(at.map_or([-1, -1], |(a, q)| [a as i32, q as i32]))
+                .chain(sea)
+                .chain(rain)
+                .collect();
+            let k = *known.entry(key).or_insert_with(|| {
+                let height = station * step_m;
+                let temperature = sea.map(|t| t as f32 * step_c - crate::sites::LAPSE * height);
+                let rain = rain.map(|r| (r as f32 * step_rain).exp_m1());
+                field.places.push(Place::of_months("the land".to_string(), lat * step_lat, temperature, rain, height, rock.to_string(), at.map(|a| a.0), at.map(|a| a.1)));
+                field.places.len() - 1
+            });
+            field.cells[c] = Some((k, TONED));
+        }
+        if field.places.len() <= MAX_PLACES || coarse >= 64.0 {
+            return field;
+        }
+        coarse *= 2.0;
     }
 }
 
@@ -282,8 +371,83 @@ mod tests {
         let h = crate::sites::half_bits;
         assert_eq!((first(2, 2), first(9, 7), first(0, 0)), (h(1.0), h(2.0), h(0.0)));
         assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
-        // the months, as the catalogue has them
-        assert_eq!(first(1, 8), h(coal.temperature[0]));
+        // the months, as the catalogue has them brought down to the sea from where they were kept
+        assert_eq!(first(1, 8), h(coal.temperature[0] + crate::sites::LAPSE * coal.station()));
+    }
+
+    /// A game's land (`of_land`, on one of the tests' small planets): a place to each cell of dry
+    /// ground and none under the sea; each cell's months, brought down to the sea, its rain and the
+    /// height they are reckoned at its place's to within a step; its rock the catalogue's for the
+    /// planet's; its realm and region the Earth's that stand for its own (realms.rs `Matched`); and
+    /// as many places as the field's texture has rows for.
+    #[test]
+    fn a_game_s_land_is_a_place_to_each_cell_of_what_the_core_made_it() {
+        let cat = Catalogue::standard();
+        let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
+        let living = crate::newland::Living { months: a.months.clone(), realms: a.realms.clone(), lith: a.cell_lith() };
+        let field = of_land(&living, a.w, a.h, cat);
+        let matched = crate::realms::Matched::of(&living.realms, cat);
+        let m = &living.months;
+        let (mut land, mut realms) = (0, 0);
+        for c in 0..a.w * a.h {
+            let Some((k, toned)) = field.cells[c] else {
+                assert_eq!(living.lith[c], 255, "cell {c} of dry ground has no place");
+                continue;
+            };
+            assert_ne!(living.lith[c], 255, "cell {c} under the sea has a place");
+            land += 1;
+            let p = &field.places[k];
+            assert_eq!((toned, p.rock.as_str()), (TONED, cat.rock_of(living.lith[c])));
+            assert_eq!(p.realm.zip(p.region), matched.at(&living.realms, c));
+            realms += p.realm.is_some() as usize;
+            assert!((p.station() - m.station_m[c]).abs() <= 0.5 * STEP_M + 1e-3, "cell {c}: kept at {} for {}", p.station(), m.station_m[c]);
+            assert!((p.latitude - m.lat_deg[c]).abs() <= 0.5 * STEP_LAT + 1e-4);
+            for i in 0..12 {
+                let sea = |t: f32, at: f32| t + crate::sites::LAPSE * at;
+                let (t, want) = (sea(p.temperature[i], p.station()), sea(m.temp_c[c][i], m.station_m[c]));
+                assert!((t - want).abs() <= 0.5 * STEP_C + 1e-3, "cell {c}, month {i}: {t} at the sea for {want}");
+                let (r, want) = (p.rain[i].ln_1p(), m.rain_mm[c][i].max(0.0).ln_1p());
+                assert!((r - want).abs() <= 0.5 * (1.0 + STEP_RAIN).ln() + 1e-4, "cell {c}, month {i}: {} mm of rain for {}", p.rain[i], m.rain_mm[c][i]);
+            }
+        }
+        assert!(land > 0 && realms == land, "{land} cells of land, {realms} with a realm");
+        assert!(field.places.len() <= land.min(MAX_PLACES) && field.ragged == RAGGED && field.farmed);
+        assert_eq!(size(&field), Vec4::new(a.w as f32, a.h as f32, RAGGED, 1.0));
+        eprintln!("{} places over {land} cells of land", field.places.len());
+    }
+
+    /// Cells alike to within the steps share a place, and a land of more unlike cells than the
+    /// field's texture has rows for is told apart by steps twice as long, as few times as will do;
+    /// a land with no realm its places none.
+    #[test]
+    fn alike_cells_share_a_place_and_the_places_fit_the_texture() {
+        let cat = Catalogue::standard();
+        // ninety rows of a hundred cells, each a half degree warmer than the one before it across,
+        // and a tenth wetter than the row before it; the last cell under the sea
+        let (w, h) = (100, 90);
+        let mut months = isostate_core::globeland::Months { w, h, ..Default::default() };
+        for c in 0..w * h {
+            let (t, r) = (-20.0 + 0.5 * (c % w) as f32, 1.1f32.powi((c / w) as i32) - 1.0 + 20.0);
+            months.temp_c.push([t; 12]);
+            months.rain_mm.push([r; 12]);
+            months.lat_deg.push(45.0);
+            months.station_m.push(200.0);
+        }
+        let none = isostate_core::globeland::lineage::NONE;
+        let realms = isostate_core::globeland::lineage::Realms { realm: vec![none; w * h], region: vec![none; w * h], realms: vec![], regions: vec![], joined: vec![] };
+        let mut lith = vec![0u8; w * h];
+        lith[w * h - 1] = 255;
+        // the same cell twice: a field of two cells
+        let two = isostate_core::globeland::Months { w: 2, h: 1, temp_c: vec![months.temp_c[5]; 2], rain_mm: vec![months.rain_mm[5]; 2], lat_deg: vec![45.0; 2], station_m: vec![200.0; 2], ..Default::default() };
+        let pair = of_land(&crate::newland::Living { months: two, realms: isostate_core::globeland::lineage::Realms { realm: vec![none; 2], region: vec![none; 2], ..realms.clone() }, lith: vec![0; 2] }, 2, 1, cat);
+        assert_eq!((pair.places.len(), pair.cells[0].map(|c| c.0), pair.cells[1].map(|c| c.0)), (1, Some(0), Some(0)));
+        // every cell its own at the steps, which is more than the texture holds: the steps twice as
+        // long, and some fifty warmths and forty-five rains
+        let field = of_land(&crate::newland::Living { months, realms, lith }, w, h, cat);
+        assert!(w * h - 1 > MAX_PLACES);
+        assert!(field.places.len() <= MAX_PLACES && field.places.len() > 2000, "{} places", field.places.len());
+        assert!(field.cells[w * h - 1].is_none() && field.cells[..w * h - 1].iter().all(Option::is_some));
+        assert!(field.places.iter().all(|p| p.realm.is_none() && p.region.is_none() && p.rock == cat.rock_of(0)));
     }
 
     /// The colours each kind of ground comes to at the three places, which the round before this

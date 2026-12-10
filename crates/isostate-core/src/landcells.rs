@@ -118,6 +118,16 @@ pub struct Landform {
     /// island, which has rain and runoff but no temperature.
     #[serde(skip)]
     pub climate: Option<Box<crate::globeland::Months>>,
+    /// Cell: the realm and region of its living things, the planet's from its
+    /// own history (`globeland::lineage`; the globe's land only, made again
+    /// from the planet each time and never recorded). None on the island.
+    #[serde(skip)]
+    pub realms: Option<Box<crate::globeland::lineage::Realms>>,
+    /// Cell: the planet's own rock most of its dry ground is, of its
+    /// twenty-one (`isostate_globe::rock::Rock as u8`), 255 where it has no
+    /// dry ground (the globe's land only, never recorded). Empty on the island.
+    #[serde(skip)]
+    pub lith: Vec<u8>,
 }
 
 /// `run.bin`'s code for a river that ends nowhere on the map (`RiverEnd::Land`):
@@ -435,6 +445,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         site: vec![0.0; N],
         wild: Vec::new(),
         climate: None,
+        realms: None,
+        lith: Vec::new(),
     };
     for c in 0..N {
         let nd = n_dry[c].max(1) as f64;

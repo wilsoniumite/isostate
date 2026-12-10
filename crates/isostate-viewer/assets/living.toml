@@ -2536,6 +2536,15 @@ hardpan = [320, 335]
 # quartz that barely weathers, stays bare on the dunes and keeps a thin scrub
 # and no turf on the sands. "stone" is any other. Their colours are the look
 # file's ([ground_cover.rocks]).
+#
+# A game's land is of its planet's own rocks (the core's twenty-one): each rock
+# here stands for those it names (`planet`), and stone for the rest, the
+# basalt and andesite, the shale, slate and schist, the salt, and the ice's
+# till, tillite and moraine. The old basement, gneiss and granite, weathers
+# as granite does; chalk and marble as limestone; the red beds and the coal
+# measures are sandstone and shale; the rivers' alluvium and the wind's loess
+# are soil through, as a delta's silt is; and the meltwater's outwash plains
+# are the sand the ice left.
 
 [[rock]]
 name = "stone"
@@ -2544,26 +2553,32 @@ turf = 0.3
 [[rock]]
 name = "granite"
 turf = 0.1
+planet = ["gneiss", "granite"]
 
 [[rock]]
 name = "limestone"
 turf = 0.5
+planet = ["limestone", "chalk", "marble"]
 
 [[rock]]
 name = "quartzite"
 turf = 0.1
+planet = ["quartzite"]
 
 [[rock]]
 name = "sandstone"
 turf = 0.3
+planet = ["sandstone", "red beds", "coal measures"]
 
 [[rock]]
 name = "silt"
 turf = 1.0
+planet = ["alluvium", "loess"]
 
 [[rock]]
 name = "sand"
 turf = 0.15
+planet = ["outwash"]
 
 # A flower that carpets the ground in its season: where its climate suits it
 # (the same limits as a plant's) and its `realms` are the place's (as an

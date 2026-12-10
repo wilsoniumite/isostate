@@ -1382,6 +1382,24 @@ they were joined. Nothing of the planet changes for it, and no golden hash
 moves; the cache's format is raised to 2 so kept planets are made again
 with them.
 
+**What the land's living things grow from** is carried with them (since the
+seventy-third round, on `contrib/lexperimental`: Pink 4). Each cell's months
+are reckoned at one height, its dry ground's mean, which the globe works
+them out at (`Months::station_m`, m: `isostate_globe::flat::Flat::station_m`);
+ground above it is colder than its months by the planet's lapse of 6.5 °C a
+kilometre, and below it warmer. Each fine node keeps the planet's own rock
+at its surface (`Area::lith`, `isostate_globe::rock::Rock as u8`, 255 under
+the sea), and each cell the one most of its dry nodes are
+(`Area::cell_lith`, the first of the most where two tie; 255 where it has
+none), carried as `Landform::lith`, with the realms as `Landform::realms`
+(`globeland::build`). A cell with dry ground that the planet has sea under,
+and round it (a coast finer than the planet's, an island too small for its
+cells), takes the realm and region of the nearest cell that has one
+(`Area::reach_realms`). Like the climate, neither is written to a save or a
+run's files, and no rule of the game reads them: the viewer's catalogue
+paints the land's ground from them (its conditions, crates/isostate-viewer
+`conditions::of_land`). The cache's format is raised to 3.
+
 **The cache.** A planet takes a minute on all threads, so its area is kept
 as `planet-<island>-<hash>.bin` (9 to 10 MB), the hash of the format, the
 game's version, the island and every setting of the planet. Where: the

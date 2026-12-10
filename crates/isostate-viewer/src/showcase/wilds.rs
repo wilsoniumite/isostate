@@ -170,9 +170,9 @@ impl Wild {
     }
 }
 
-/// How far a real place's ground is the ground its conditions give it (conditions.rs), from the
-/// woods' floor it has: nearly all, keeping a little of the woods' glades and rides.
-pub const TONED: f32 = 0.85;
+/// How far a real place's ground is the ground its conditions give it, from the woods' floor it
+/// has, as a game's land's is (conditions.rs `TONED`).
+pub use crate::conditions::TONED;
 
 impl Wild {
     /// The box its conditions are laid over (`lay`) and its kinds of ground are worked out over
@@ -192,20 +192,26 @@ pub fn lay(wilds: &[Wild], cat: &Catalogue, field: &mut crate::conditions::Field
 }
 
 /// The kinds of ground over the map for the ground's shader (sites.rs `SiteGrid::over_map`): over
-/// each real place's land, as cold as each spot is against the place's months, the floodplain told
-/// from the desert where its river waters it (`living::DESERT`), the land under its waters at their
-/// highest where they rise over it in a season (`Place::rises`), and fresh ground elsewhere.
+/// each real place's land, as cold as each spot is by its height, the floodplain told from the
+/// desert where its river waters it (`living::DESERT`), the land under its waters at their highest
+/// where they rise over it in a season (`Place::rises`); the land of biomes' districts level at the
+/// heights their places' months were kept at (the ground's own conditions, `g.conditions`, laid
+/// first); and fresh ground elsewhere.
 pub fn sites_grid(wilds: &[Wild], cat: &Catalogue, g: &crate::world::Ground) -> crate::sites::SiteGrid {
+    use crate::sites::Lie;
     let started = std::time::Instant::now();
-    let boxes: Vec<([f32; 2], [f32; 2], f32, Waters)> = wilds
+    let boxes: Vec<([f32; 2], [f32; 2], Waters)> = wilds
         .iter()
         .map(|w| {
             let [lo, hi] = w.painted();
-            let place = &cat.places[w.place];
-            (lo.to_array(), hi.to_array(), place.station(), place.waters())
+            (lo.to_array(), hi.to_array(), cat.places[w.place].waters())
         })
         .collect();
-    let grid = crate::sites::SiteGrid::over_map(g, g.w, g.h, &boxes);
+    let lie = |lo: [f32; 2], hi: [f32; 2]| match boxes.iter().find(|(a, b, _)| hi[0] > a[0] && hi[1] > a[1] && lo[0] < b[0] && lo[1] < b[1]) {
+        Some(&(_, _, waters)) => Some(Lie::Sited(waters)),
+        None => g.conditions.at(0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])).map(|(p, _)| Lie::Level(p.station())),
+    };
+    let grid = crate::sites::SiteGrid::over_map(g, g.w, g.h, &lie);
     if !wilds.is_empty() {
         eprintln!("showcase: the kinds of ground of {} real places' lands, {} by {}, in {:.2} s", wilds.len(), grid.w, grid.h, started.elapsed().as_secs_f32());
     }
@@ -1086,19 +1092,21 @@ mod tests {
         // and is colder only where its basins and its moist ground keep the night's cold
         // (`sites::cold_at`). Doñana, the wind's sand, has no rock, and its dry ground is the old
         // dunes' crests, a node or so wide, which the texels' softening brings under a half but in
-        // a few spots
+        // a few spots. (The grid's cold is from the sea's level, as the field's months are kept:
+        // less its place's station's, it is how much colder than its months a spot is.)
         let grid = sites_grid(&fair.wilds, cat, &g);
         assert_eq!((grid.w, grid.h), (g.w * crate::sites::PER_CELL, g.h * crate::sites::PER_CELL));
         for w in &fair.wilds {
             let [lo, hi] = w.painted();
+            let station = crate::sites::LAPSE * cat.places[w.place].station();
             let (mut dry, mut colder, mut warmer) = (0, 0, 0);
             for j in 0..40 {
                 for i in 0..40 {
                     let (x, z) = (lo.x + (hi.x - lo.x) * (i as f32 + 0.5) / 40.0, lo.y + (hi.y - lo.y) * (j as f32 + 0.5) / 40.0);
                     let k = grid.at(x, z);
                     dry += usize::from(k[0] > 0.4);
-                    colder += usize::from(k[3] > 0.5);
-                    warmer += usize::from(k[3] < -0.5);
+                    colder += usize::from(k[3] - station > 0.5);
+                    warmer += usize::from(k[3] - station < -0.5);
                 }
             }
             let up_on_the_hills = w.name == "Pittsburgh";
@@ -1109,9 +1117,11 @@ mod tests {
             };
             assert!(dry_ground && if up_on_the_hills { warmer > 20 } else { colder > 20 }, "{}: {dry} dry, {colder} colder, {warmer} warmer of 1600", w.name);
         }
+        // the land of biomes fresh and level, at the height its district's months were kept
         let b = &fair.biomes;
         let m = (b.lo + b.hi) * 0.5;
-        assert_eq!(grid.at(m.x, m.y), [0.0; 4], "the land of biomes is fresh ground");
+        let (k, level) = (grid.at(m.x, m.y), g.conditions.at(m.x, m.y).map_or(0.0, |(p, _)| crate::sites::LAPSE * p.station()));
+        assert!(k[..3] == [0.0; 3] && (k[3] - level).abs() < 1e-3, "the land of biomes is fresh and level ground: {k:?}, its level {level}");
     }
 
     #[test]
