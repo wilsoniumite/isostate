@@ -177,8 +177,9 @@ the fine grid:
   (1,500 m), which makes the mean step between neighbouring cells what it is
   on the port's island (0.020 against 0.020), since the cost of carting
   uphill reads it. It stops at 1: a cell above 1,500 m reads 1,500 m to
-  everything that reads `h`, unless `land.metres` is on ("What a way reads
-  of the height", below). *Terrain* is from height and from the relief inside the
+  everything that reads `h` except the ways and the carts, which in the
+  game read such a cell in metres (`land.metres`, on since 10 December
+  2026: "What a way reads of the height", below). *Terrain* is from height and from the relief inside the
   cell: mountains above 380 m or with more than 260 m of relief, hills above
   90 m or with more than 50 m, else lowland.
 - *Where water goes*: each cell's largest stream is followed on the fine
@@ -1632,7 +1633,7 @@ measuring tests, `Game::on_old_land`, `on_new_land` and their `_to` forms,
 `Save::island_as_made`, the two golden files of the island maker's economy
 and their ignored tests.
 
-## What a way reads of the height (`land.metres`, off)
+## What a way reads of the height (`land.metres`, on in the game)
 
 *Written 10 December 2026, from main at 4fefb83d.*
 
@@ -1646,7 +1647,8 @@ climbs and falls 2,443 m link by link, from a town at 1,372 m onto a
 plateau at 2,821 m; its route and its locks' bill saw 129 m of that.
 
 **The switch `land.metres`** (a field of the land's numbers, `LandParams`,
-born off): each cell keeps its mean height in metres beside `h`
+born off, on in the game's land, `LandParams::game`, since 10 December
+2026; the test island's land and every other set keep it off): each cell keeps its mean height in metres beside `h`
 (`Landform::metres`: the mean of its dry nodes, a lake cell's water level),
 and every way reads its height through one function,
 `landcells::way_heights`. It gives `h` itself, except that a cell `h` stops
@@ -1661,9 +1663,23 @@ What reads it: the ways' route (`ways::build_graph`: the slope term, and
 `railways.climb`'s grade), the locks' materials (`ways::materials`), a
 canal's feeding (`ways::fed`, `canals.water`'s "a neighbour that stands
 higher"), the carts' cost graph (`transport::build_graph_trains`) and the
-port's rail graph (`transport::rail_build_graph`). Not the terrain, not the
-other readers of `h` (farms, towns, the far view), and not the record's
-`elev` byte, which still stops at 255.
+port's rail graph (`transport::rail_build_graph`), and since it was
+switched on the far view's journeys (`far::journey_paths`), which weigh
+each step of the carts' paths again and read its slope as the carts'
+graph laid it. What still reads `h` as it stops, and why:
+
+- the terrain (lowland, hills, mountains) and the island maker's land
+  classes (`world.rs`): classes of land, read at 1,500 m and below;
+- a gap among the town sites (`landcells.rs`, "a gap: lower than the
+  ground a few cells off"): a class of place, read once when the land is
+  made; a gap above 1,500 m is not looked for, and moving it would move
+  where the towns of 1750 stand;
+- the record's `elev` byte (`record::elev_bytes`), which still stops at
+  255: what the viewer draws, not a price.
+
+No other reader of `h` prices a climb. The farms (`families.rs`), the
+firms (`firms.rs`) and the player's orders (`edits.rs`) read no height at
+all: their `h` is a firm's heat.
 
 **What it does on the gate's eight areas**, to 2050, from each run's record
 (`trans` layer by year, set on each cell's true mean height; canal km from
@@ -1713,6 +1729,26 @@ and `canals.climb` on, "both" is those and `land.metres`:
 switches, read by a script of the piece's own; the sweeps are `sweep --seeds
 gate --rules game --families 6 --start settled,landfall --end-year 2050
 --standing --set land.metres=true`.)
+
+**Switched on in the game, 10 December 2026**, with ferries over standing
+water on (`crossings.standing`), measured on main at cf366ae3 merged. It
+mends a fault and adds no behaviour, so the switch went on alone; the climb
+rules stay off. The game's golden hashes did not move from either start:
+planet 7 has no land above 1,500 m where a way goes. On the gate's eight
+areas, against main: 1,055 of 1,267 facts to 1900 differ settled and 1,042
+of 1,268 from landfall, none starred. The standing check's twelve hold 11
+of 12 settled and 12 of 12 from landfall. The one outside is railway km in
+1900, -16.6 per cent against a tolerance of 13.3, and one area carries it:
+area 23, the highest land of the eight, builds its first railway in 1916
+where main built it in 1869, so its 406 km of 1900 read as nought (-100 per
+cent); the other seven move -4.7 per cent between them. On main, 51 of that
+area's 203 railway cells of 1900 stood above 1,500 m, the highest at
+2,552 m. Towns in 1900, outside before ferries (-9.5 per cent), now move
+-3.0 per cent, inside. The colony's check holds 15 of 24 either way (years
+of hunger after 1900 now met, towns in 1900 over the settled island's 1.51
+against a band to 1.50 now missed). (`sweep --seeds gate --rules game
+--families 6 --end-year 2050 --standing --growth --compare` main's sweep,
+the gate's own command.)
 
 ## What worries me
 
