@@ -774,16 +774,32 @@ fn bridges_on(way: &Way, main: bool, detail: impl Fn(Vec2) -> Detail) -> Vec<Roa
         .collect()
 }
 
-/// The fords or ferries where a way crosses water.
+/// The fords or ferries where a way crosses water. Where the run holds no
+/// crossing for the link (`Crossed::Unbuilt`), each water is a ford or a
+/// ferry by its own width (`fordable`).
 fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
     way.crossings
         .iter()
         .map(|&(at, river, half, level, along)| {
             // a road that crosses aslant has further to go from bank to bank (up to three times as far)
             let reach = half / along.perp_dot(river).abs().max(0.34) + 0.004;
-            RoadFord { at, along, reach, surface: level.max(0.0) + 0.009, main, ferry: crossed == Crossed::Ferry }
+            let ferry = crossed == Crossed::Ferry || (crossed == Crossed::Unbuilt && !fordable(half));
+            RoadFord { at, along, reach, surface: level.max(0.0) + 0.009, main, ferry }
         })
         .collect()
+}
+
+/// Whether a river drawn `half` a cell wide either side of its middle is
+/// forded, by the crossings' own rule (the core's `crossings::links_for`):
+/// its water as a textbook has it (`roads::WIDTH_PER_ROOT_FLOW` times the
+/// root of the flow) no wider than `ford_width`, 25 m. The river is drawn at
+/// the land's width for its flow (`landwater::river_width`, 11 m times the
+/// root), so the flow is read back from the width drawn; a braided river,
+/// drawn 2.2 times as wide, is read as a larger one.
+pub fn fordable(half: f32) -> bool {
+    let drawn = 2.0 * half as f64 * crate::newland::CELL_M as f64;
+    let root_flow = drawn / isostate_core::landwater::river_width(1.0);
+    isostate_core::roads::WIDTH_PER_ROOT_FLOW * root_flow <= isostate_core::crossings::CrossingParams::game().ford_width
 }
 
 /// Where the straight road from `a` to `c` runs over drowned ground (the
@@ -1785,7 +1801,7 @@ pub fn water_check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Vec<
     let (mut left, mut left_main) = (0, 0);
     let (mut wet, mut wet_main, mut roundw, mut round_main, mut over, mut over_main) = (0, 0, 0, 0, 0, 0);
     let (mut bare, mut bare_main, mut bare_len) = (0, 0, 0.0f32);
-    let mut kinds = [0usize; 3];
+    let mut kinds = [0usize; 4];
     let mut extra = 0.0f32;
     let mut faults: Vec<(f32, Vec2, Vec2, bool, bool)> = Vec::new();
     let mut over_lake = 0;
@@ -1855,8 +1871,8 @@ pub fn water_check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Vec<
     let at = |p: Vec2| format!("{:.2},{:.2}", p.x, p.y);
     let year = r.y0 + k as i32;
     let mut out = vec![
-        format!("water {year}: {links} links ({main} main); the picture before left out {left} ({left_main} main); standing water on the way of {wet} ({wet_main} main): {roundw} ({round_main} main) go round on dry ground, {:.1} cells further in all, and {over} ({over_main} main) cross on a causeway ({over_lake} of them over a lake), {:.2} cells of it; of those links, {} also cross a river on a bridge, {} by a ford, {} by a ferry; on standing water with nothing under them: {bare} links ({bare_main} main), {bare_len:.3} cells; every link's way found in {cold:.1} ms with no way round water kept, {warm:.1} ms with them kept",
-            extra, faults.iter().map(|f| f.0).sum::<f32>(), kinds[Crossed::Bridge as usize], kinds[Crossed::Ford as usize], kinds[Crossed::Ferry as usize]),
+        format!("water {year}: {links} links ({main} main); the picture before left out {left} ({left_main} main); standing water on the way of {wet} ({wet_main} main): {roundw} ({round_main} main) go round on dry ground, {:.1} cells further in all, and {over} ({over_main} main) cross on a causeway ({over_lake} of them over a lake), {:.2} cells of it; of those links, {} also cross a river on a bridge, {} by a ford, {} by a ferry, {} with no crossing in the books (forded or ferried by width); on standing water with nothing under them: {bare} links ({bare_main} main), {bare_len:.3} cells; every link's way found in {cold:.1} ms with no way round water kept, {warm:.1} ms with them kept",
+            extra, faults.iter().map(|f| f.0).sum::<f32>(), kinds[Crossed::Bridge as usize], kinds[Crossed::Ford as usize], kinds[Crossed::Ferry as usize], kinds[Crossed::Unbuilt as usize]),
     ];
     for (water, p, mid, is_main, lake) in &faults {
         out.push(format!("  causeway at {} for {:.3} cells over {}, on the link through {}{}", at(*p), water, if *lake { "a lake" } else { "the tide" }, at(*mid), if *is_main { ", a main road" } else { "" }));

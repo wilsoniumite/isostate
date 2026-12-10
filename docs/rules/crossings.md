@@ -116,6 +116,17 @@ a ferry is a timber landing on each bank and the ferry's flat boat. A run
 that keeps no crossings (the old island, a recorded run made before this
 rule) is drawn as before.
 
+A road's course (docs/rules/courses.md) may meet a river where the straight
+line between its meeting places does not, so that the table holds no
+crossing for its link. Until 10 December 2026 the picture bridged such water
+in any year, a stone bridge nobody paid for. Now it draws what the river's
+width allows by this page's rule: a ford where the water is no wider than
+`ford_width` (25 m, at 4.4 m times the root of the flow), else a ferry. The
+flow is read back from the width the river is drawn at (11 m times its
+root), so a river drawn up to 62.5 m wide is forded (the viewer's
+`Replay::crossed`, `Crossed::Unbuilt`, and `network::fordable`). The true
+crossings on the course come with the ways' stage 5.
+
 ## Lakes and tideways
 
 The table of crossings was made for rivers above the tide: a river's line

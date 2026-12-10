@@ -225,6 +225,11 @@ pub struct RoadCheck {
     /// (`trains::road_routes`), so nought
     pub ferries: usize,
     pub on_ferry: (f32, Vec2),
+    /// the rivers crossed by links the run holds no crossing for (`Crossed::Unbuilt`), by a
+    /// ford and by a ferry as each river's width allows (`network::fordable`): no bridge there
+    pub unbuilt: (usize, usize),
+    /// where each of them is, and whether by a ferry
+    pub unbuilt_at: Vec<(Vec2, bool)>,
     /// links that run over water drawn on the map (the sea, or a river's
     /// water) with no bridge or causeway under them there, of them main roads,
     /// and how far, in cells, over a river's water and over the sea
@@ -310,6 +315,12 @@ pub fn check(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadCheck 
         }
         c.links += 1;
         c.bridges += bridges.len();
+        if r.crossed(a, b, k) == crate::replay::Crossed::Unbuilt {
+            for f in network::fords_of(&way, lv == 3, crate::replay::Crossed::Unbuilt) {
+                if f.ferry { c.unbuilt.1 += 1 } else { c.unbuilt.0 += 1 }
+                c.unbuilt_at.push((f.at, f.ferry));
+            }
+        }
         c.causeways += runs.len();
         c.ferries += network::ferries(g, &way).len();
         if lv == 3 {
@@ -579,9 +590,10 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
         let c = check(r, g, cen, k);
         let at = |p: Vec2| format!("{:.2},{:.2}", p.x, p.y);
         eprintln!(
-            "roads {}: {} links ({} main), {} bridges ({} on main roads), {} causeways; over water with nothing under them: {} links ({} main), {:.2} cells over a river's water and {:.2} over the sea, the ribbon under the water's surface for {:.2} of it, on {} links ({} main)",
-            r.y0 + k as i32, c.links, c.main_links, c.bridges, c.main_bridges, c.causeways, c.wet_links, c.wet_main_links, c.wet_river, c.wet_sea, c.drowned, c.drowned_links, c.drowned_main_links
+            "roads {}: {} links ({} main), {} bridges ({} on main roads), {} causeways; where the run holds no crossing, {} fords and {} ferries; over water with nothing under them: {} links ({} main), {:.2} cells over a river's water and {:.2} over the sea, the ribbon under the water's surface for {:.2} of it, on {} links ({} main)",
+            r.y0 + k as i32, c.links, c.main_links, c.bridges, c.main_bridges, c.causeways, c.unbuilt.0, c.unbuilt.1, c.wet_links, c.wet_main_links, c.wet_river, c.wet_sea, c.drowned, c.drowned_links, c.drowned_main_links
         );
+        eprintln!("  where the run holds no crossing: {}", c.unbuilt_at.iter().map(|(p, ferry)| format!("{} at {}", if *ferry { "ferry" } else { "ford" }, at(*p))).collect::<Vec<_>>().join("; "));
         eprintln!("  {} feet of ramps stand above the road they come down to, the highest by {:.4} at {}", c.ramp_steps, c.ramp_step.0, at(c.ramp_step.1));
         for (p, sea, len, under, main) in &c.wet {
             eprintln!("  wet {} at {} for {:.3} cells, the ribbon under the water for {:.3}{}", if *sea { "sea" } else { "river" }, at(*p), len, under, if *main { ", a main road" } else { "" });
