@@ -1,0 +1,19 @@
+# A STEAM WORLD (docs/worlds/steampunk.md): coal and steam are never displaced. Laid over the game's rules
+# with --params; the paths are from the repository's root, where the command is run.
+#
+#   isostate-core sweep --seeds gate --rules game --families 6 --end-year 2050 \
+#       --params data/worlds/steampunk/params.toml --out runs/worlds/steampunk
+
+[tree]
+# no electricity, no electrical goods, no oil and no fertiliser, and with them the station, the electrical
+# works, oil from coal and the nitrogen works
+leave_out = ["electricity", "electricals", "oil", "fertiliser"]
+# what the steam world changes and adds: the steam wagon, the line shaft, clockwork automata, the
+# difference and analytical engines
+world = "data/worlds/steampunk/tree.toml"
+
+[tasks]
+# every machine on coal
+file = "data/worlds/steampunk/tasks.toml"
+# the line shaft and the automata stand behind the tending machines' switch, off under the game's rules
+tending = true

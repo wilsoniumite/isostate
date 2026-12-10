@@ -739,8 +739,9 @@ mod tests {
         assert_eq!(vs[1].number, "0.2.0");
         let page = versions(VERSIONS_MD);
         let newest = page.first().expect("docs/WHATS-NEW.md has a version");
-        // (a patch such as 0.3.1 has a few points, a marked version many)
-        assert!(!newest.points.is_empty() && page.iter().take(2).map(|v| v.points.len()).sum::<usize>() >= 5, "{} points", newest.points.len());
+        // (a patch such as 0.3.1 has a few points, a marked version many, and
+        // the part of the version in the making perhaps one so far)
+        assert!(!newest.points.is_empty() && page.iter().take(3).map(|v| v.points.len()).sum::<usize>() >= 5, "{} points", newest.points.len());
         let kept_out = crate::words::KEPT_OUT;
         for v in &page {
             for (lead, said) in &v.points {

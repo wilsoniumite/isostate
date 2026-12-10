@@ -821,7 +821,9 @@ pub fn facts_json(sw: &Sweep, command: &str, code: Option<&str>) -> Value {
         "code": code,
         "seeds": sw.seeds,
         "keys": sw.keys,
-        "settings": sw.settings.iter().map(|s| json!({"label": s.label, "set": set_object(sw, s), "start": s.start})).collect::<Vec<_>>(),
+        // each setting's whole parameters, as its runs began with them (their seed aside), so that a
+        // reader of the sweep need not know the rules' numbers (tools/long_run.py reads the works' table's size)
+        "settings": sw.settings.iter().map(|s| json!({"label": s.label, "set": set_object(sw, s), "start": s.start, "params": s.params})).collect::<Vec<_>>(),
         "facts": sw.fact_index.iter().map(|(n, g, k)| json!({"name": n, "group": g, "kind": k.as_str()})).collect::<Vec<_>>(),
         "runs": runs,
     })
@@ -865,7 +867,8 @@ fn readme(sw: &Sweep, o: &Options, code: Option<&str>) -> String {
          \x20            series averaged over the year's twelve months (empty where a share had no total)\n\
          facts.csv    one row per run: its stylised facts (empty where a fact has no value, as when a\n\
          \x20            railway was never built), and the methods never built\n\
-         facts.json   the same, one object per run under \"runs\"; what --compare reads\n\
+         facts.json   the same, one object per run under \"runs\"; what --compare reads; and each\n\
+         \x20            setting's whole parameters under \"settings\"\n\
          summary.txt  the table the sweep printed: each fact's mean and [least .. greatest] across seeds\n\
          scorecard.txt  the aims the documents state, each against its fact's mean, with a tolerance from\n\
          \x20            the spread across seeds and a loss (isostate-core scorecard DIR prints it again)\n\
