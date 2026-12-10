@@ -145,6 +145,9 @@ fn main() {
                         }
                         let (mut on_km, mut land_km) = (0.0, 0.0);
                         let mut left = Vec::new();
+                        // (km of stretches of 100 m or more at dry land's price: on a course between the
+                        // table's meeting places, and on one from a place of its own)
+                        let mut left_km = [0.0f64; 2];
                         for r in &runs {
                             let c = r.link as usize / 4;
                             let m = traffic::other_end(W, H, c, r.link as usize % 4);
@@ -155,11 +158,20 @@ fn main() {
                             } else {
                                 land_km += r.metres as f64 / 1000.0;
                                 if r.metres >= 100.0 {
-                                    let why = match li {
-                                        None => "the straight way between its places is dry",
-                                        Some(li) if xs.table.links[li].detour > 0.0 => "the table goes round",
-                                        Some(_) => "the table has only a river on it",
+                                    // whether the course runs between the table's meeting places, or from a place of its own
+                                    let pts = &st.wc.courses[&r.link].pts;
+                                    let (p, q) = (courses::CourseBook::at(pts[0]), courses::CourseBook::at(pts[pts.len() - 1]));
+                                    let mids = m.map(|m| (xs.table.middles[c], xs.table.middles[m]));
+                                    let off = |u: (f32, f32), v: (f32, f32)| (u.0 - v.0).hypot(u.1 - v.1) > 0.02;
+                                    let own = mids.is_some_and(|(mc, mm)| (off(p, mc) || off(q, mm)) && (off(p, mm) || off(q, mc)));
+                                    let why = match (li, own) {
+                                        (None, true) => "the table's straight way is dry, and the course runs from a place of its own",
+                                        (None, false) => "the table's straight way is dry",
+                                        (Some(li), true) if xs.table.links[li].detour > 0.0 => "the table goes round, and the course runs from a place of its own",
+                                        (Some(li), false) if xs.table.links[li].detour > 0.0 => "the table goes round",
+                                        (Some(_), _) => "the table has only a river on it",
                                     };
+                                    left_km[own as usize] += r.metres as f64 / 1000.0;
                                     left.push(format!("      {} of {}: {:.0} m at {:.2},{:.2}, {} ({} to {:?})\n", courses::KINDS[r.kind as usize], r.year, r.metres, r.at.0, r.at.1, why, c, m));
                                 }
                             }
@@ -170,6 +182,7 @@ fn main() {
                             bridge_m / 1000.0,
                             on_km + land_km
                         );
+                        out += &format!("        of it in stretches of 100 m or more: {:.1} km on courses between the table's meeting places, {:.1} km on courses from places of their own\n", left_km[0], left_km[1]);
                         if list {
                             for s in left {
                                 out += &s;
