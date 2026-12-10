@@ -162,21 +162,16 @@ fn short(name: &str) -> &str {
     name.split_whitespace().find(|w| !matches!(*w, "in" | "at" | "the")).unwrap_or(name)
 }
 
-/// Where the broadleaves are in their year at a phase of it (`Leafing`): in leaf, turning, gold
-/// or bare.
+/// Where the broadleaves are in their year at a phase of it (`Leafing`), as the island's are drawn
+/// for it (`Leafing::island_phase`): in leaf, turning, gold or bare. (Through the summer they hold
+/// at its end, the second of `Leafing::ISLAND`, until they turn.)
 fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
-    let mut p = phase.rem_euclid(1.0);
-    if p < y.out {
-        p += 1.0;
-    }
-    if p < y.turn {
-        "leaf"
-    } else if p < y.gold {
-        "turn"
-    } else if p < y.bare {
-        "gold"
-    } else {
-        "bare"
+    let [out, turn, gold, bare] = Leafing::ISLAND;
+    match y.island_phase(phase) {
+        q if q < out || q >= bare => "bare",
+        q if q < turn + 1e-3 => "leaf",
+        q if q < gold => "turn",
+        _ => "gold",
     }
 }
 

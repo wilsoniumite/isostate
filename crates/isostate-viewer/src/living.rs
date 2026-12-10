@@ -800,10 +800,29 @@ pub fn watered(c: &Climate, site: Site) -> f32 {
 /// are at 0.45, UNEP's semi-arid, and none.
 pub const DESERT: f32 = 0.2;
 
-/// How many dry months in a row a place's year has for them to be a dry season, for its animals
-/// (`Place::lean`): a season long enough for the grazers to go where the water and the grass are,
-/// as the Serengeti's wildebeest go north and west from June.
-pub const DRY_SEASON: usize = 3;
+/// How long the dry part of a place's year is to be a dry season, for its animals (`Place::lean`),
+/// months: none where it is as short as the first, all of it where it is as long as the second, and
+/// its driest part between, so that a place whose year is dry a little longer than the next's has
+/// a little longer a dry season, and not three months of one where the next has none (Pink 3,
+/// Lexi, 9 December 2026: "work on fixing areas between biomes to be smooth (use a continuous year
+/// rather than numbered months)"; counted in whole months, the third made a seam). A season long
+/// enough for the grazers to go where the water and the grass are, as the Serengeti's wildebeest
+/// go north and west from June.
+pub const DRY_SEASON: [f32; 2] = [2.0, 3.0];
+/// How long the rest of a place's year is to be its rains, months, to keep a dry season apart
+/// from, by the same degrees: a desert dry the year round has none, its animals the same the year
+/// round, as Cairo's are.
+pub const RAINS: [f32; 2] = [1.0, 2.0];
+/// How far either side of Gaussen's line a moment's rain is (mm in a month) for it to count as
+/// dry or as wet by degrees, in how long a place's year is dry (`Place::dry_mark`): so that a
+/// year whose rain runs along the line for a month or two, as the land between Los Angeles and
+/// Phoenix's in its winter, is not dry for those months or wet for them all at once as it goes
+/// a millimetre either way of it.
+pub const ON_THE_LINE: f32 = 10.0;
+/// How far under `WINTER_BELOW` a place's coldest month is (°C) for its winter to be its animals'
+/// only lean part: a winter of a day or two does not take a long dry season from them at once, and
+/// between the two the dry season goes as the winter deepens.
+pub const DEEP_WINTER: f32 = 4.0;
 
 /// A place's lean part of the year, when its animals keep otherwise (`Place::lean`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -853,8 +872,8 @@ impl Place {
         self.temperature_at(phase) < WINTER_BELOW
     }
 
-    /// Whether it has a winter at all: a month under `WINTER_BELOW` (read between the months'
-    /// middles in a line, the year is never colder than its coldest month). Coalbrookdale's
+    /// Whether it has a winter at all: a month under `WINTER_BELOW` (read off the year's curve,
+    /// the year is never colder than its coldest month: `year_curve`). Coalbrookdale's
     /// coldest is 4.3 °C and Ouro Preto's 15.4: neither has.
     pub fn has_winter(&self) -> bool {
         self.temperature.iter().any(|&t| t < WINTER_BELOW)
@@ -869,9 +888,9 @@ impl Place {
     }
 
     /// How high its waters stand over its lowest land at a phase of the year, metres (`rises`,
-    /// read between the months' middles), or nought where they do not rise.
+    /// read off the year's curve), or nought where they do not rise.
     pub fn water_at(&self, phase: f32) -> f32 {
-        self.rises.map_or(0.0, |r| month_at(&r, phase))
+        self.rises.map_or(0.0, |r| year_at(&r, phase))
     }
 
     /// The most its waters rise over its lowest land in the year, metres, or nought where they do
@@ -887,36 +906,60 @@ impl Place {
 
     /// Its lean part of the year, when its animals keep otherwise (`lean_at`), if it has one: its
     /// winter, where it has one; or else its high water, where its waters rise over its land; or
-    /// else its dry season, where months dry by Gaussen's line (rain in mm under twice the mean in
-    /// °C), whole months, are `DRY_SEASON` or more in a row round the year and there are wet months
-    /// besides. The Serengeti's June to September, when the wildebeest have gone off its plains to
-    /// the north and the west; Ouro Preto's June to August and the Sundarbans' November to April
-    /// too, whose animals keep the same ground the year round. Not Ballarat's, whose March alone is
-    /// dry, nor Cairo's, every month of it dry.
+    /// else its dry season, where its year is dry by Gaussen's line long enough to have one and has
+    /// rains besides (`dry_mark`). The Serengeti's June to September, when the wildebeest have gone off its plains
+    /// to the north and the west; Ouro Preto's June to August and the Sundarbans' November to
+    /// April too, whose animals keep the same ground the year round. Not Ballarat's, whose March
+    /// alone is dry, nor Cairo's, every month of it dry.
     pub fn lean(&self) -> Option<Lean> {
         if self.has_winter() {
             Some(Lean::Winter)
         } else if self.rises.is_some() {
             Some(Lean::HighWater)
-        } else if self.dry_run() >= DRY_SEASON {
+        } else if self.dry_mark().is_some() {
             Some(Lean::DrySeason)
         } else {
             None
         }
     }
 
-    /// The longest run of its months dry by Gaussen's line, whole months, round the year; none
-    /// where every month is dry, which is no season.
-    fn dry_run(&self) -> usize {
-        let dry: [bool; 12] = std::array::from_fn(|m| self.rain[m] < 2.0 * self.temperature[m]);
-        // round the year from a wet month
-        let Some(wet) = dry.iter().position(|&d| !d) else { return 0 };
-        let (mut run, mut most) = (0, 0);
-        for k in 1..=12 {
-            run = if dry[(wet + k) % 12] { run + 1 } else { 0 };
-            most = most.max(run);
+    /// How dry its year is at a phase of it, by Gaussen's line: how far its rain (mm in a month) is
+    /// under twice its mean temperature (°C), both read off the year's curve; dry over nought.
+    pub fn dryness_at(&self, phase: f32) -> f32 {
+        2.0 * self.temperature_at(phase) - self.rain_at(phase)
+    }
+
+    /// How dry its year is to be for it to be in its dry season (`dryness_at`), or none where it
+    /// has none: nought where its year is dry as long as a dry season is (`DRY_SEASON`), its rains
+    /// are as long as rains are (`RAINS`) and its winter is mild enough to leave it one
+    /// (`DEEP_WINTER`), so that all its dry part is its dry season; and, as its dry part, its rains
+    /// or its mildness are short of that, so much higher that its dry season is so much shorter,
+    /// the driest of its dry part, and none at all where any of them is short enough. Its dry part
+    /// is all the time its year is dry, together: where two dry spells come together as the rain
+    /// between them fails, the dry season of the two goes over to that of the one a little at a
+    /// time (Pink 3), where it had gone by each spell's own length; and where its dryness is much
+    /// the same through its dry part, as a desert's edge, its dry season shortens as its rains
+    /// do, a little at a time, and not all at once as it passes the year's dryness.
+    pub fn dry_mark(&self) -> Option<f32> {
+        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
+        let mild = 1.0 - smoothstep(0.0, DEEP_WINTER, WINTER_BELOW - coldest);
+        if mild <= 0.0 {
+            return None;
         }
-        most
+        const STEPS: usize = 96;
+        let o: [f32; STEPS] = std::array::from_fn(|k| self.dryness_at(k as f32 / STEPS as f32));
+        // how many months it is dry
+        let dry = o.iter().map(|&d| smoothstep(-ON_THE_LINE, ON_THE_LINE, d)).sum::<f32>() * 12.0 / STEPS as f32;
+        let kept = smoothstep(DRY_SEASON[0], DRY_SEASON[1], dry) * smoothstep(RAINS[0], RAINS[1], 12.0 - dry) * mild;
+        if kept <= 0.0 {
+            return None;
+        }
+        // so dry that as many steps are drier as its dry season is long
+        let mut by = o;
+        by.sort_by(|a, b| b.total_cmp(a));
+        let n = (kept * dry * STEPS as f32 / 12.0).min((STEPS - 1) as f32);
+        let i = n as usize;
+        Some((by[i] + (by[(i + 1).min(STEPS - 1)] - by[i]) * (n - i as f32)).max(0.0))
     }
 
     /// Whether its lean part is a dry season (`lean`), for its animals (`dry_at`).
@@ -924,11 +967,10 @@ impl Place {
         self.lean() == Some(Lean::DrySeason)
     }
 
-    /// Whether it is in its dry season at a phase of the year (`has_dry_season`): its rain under
-    /// twice its mean temperature, both read between the months' middles. The Serengeti's from
-    /// about the 1st of June to the 10th of October.
+    /// Whether it is in a dry season at a phase of the year: drier than its mark (`dry_mark`). The
+    /// Serengeti's from about the 1st of June to the 12th of October.
     pub fn dry_at(&self, phase: f32) -> bool {
-        self.has_dry_season() && month_at(&self.rain, phase) < 2.0 * self.temperature_at(phase)
+        self.dry_mark().is_some_and(|mark| self.dryness_at(phase) > mark)
     }
 
     /// Whether it has a lean part of its year (`lean`).
@@ -937,15 +979,18 @@ impl Place {
     }
 
     /// Whether it is in its lean part at a phase of the year (`lean`): its winter, as its animals'
-    /// winter coats and their winter's ground go by (`winter_at`); its high water
-    /// (`high_water_at`), when its animals keep off the land under it; or its dry season
-    /// (`dry_at`), when they keep to their ground for it.
+    /// winter coats and their winter's ground go by (`winter_at`), or a dry season where its winter
+    /// is short enough to leave it one (`DEEP_WINTER`); its high water (`high_water_at`), when its
+    /// animals keep off the land under it; or its dry season (`dry_at`), when they keep to their
+    /// ground for it.
     pub fn lean_at(&self, phase: f32) -> bool {
-        match self.lean() {
-            Some(Lean::Winter) => self.winter_at(phase),
-            Some(Lean::HighWater) => self.high_water_at(phase),
-            Some(Lean::DrySeason) => self.dry_at(phase),
-            None => false,
+        // (as `lean` goes, reading the year's dryness once)
+        if self.has_winter() {
+            self.winter_at(phase) || self.dry_at(phase)
+        } else if self.rises.is_some() {
+            self.high_water_at(phase)
+        } else {
+            self.dry_at(phase)
         }
     }
 
@@ -955,16 +1000,22 @@ impl Place {
         self.lean().map(Lean::seasons)
     }
 
-    /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read between the
-    /// months' middles as the ground's shader reads it (terrain.wesl `conditions_ground`).
+    /// The mean temperature at a phase of the year (0 midwinter, 0.5 midsummer), read off the
+    /// year's curve through its months (`year_at`) as the ground's shader reads it (terrain.wesl
+    /// `conditions_ground`).
     pub fn temperature_at(&self, phase: f32) -> f32 {
-        month_at(&self.temperature, phase)
+        year_at(&self.temperature, phase)
+    }
+
+    /// Its rain at a phase of the year, as mm in a month, read off the year's curve.
+    pub fn rain_at(&self, phase: f32) -> f32 {
+        year_at(&self.rain, phase)
     }
 
     /// How far a plant drawn with its flowers or its fruit shows them at a phase of the year, 0 to
     /// 1, on land `cold` degrees colder than the place's months (`Blooms`): by the months' warmth
-    /// (`bloom`), or through the rains, wholly outside the place's dry season and not at all in
-    /// it, wherever its land (`dry_at`). A place with no dry season has the rains the year round.
+    /// (`bloom`), or through the rains, wholly outside the place's dry seasons and not at all in
+    /// them, wherever its land (`dry_at`). A place with no dry season has the rains the year round.
     pub fn shows(&self, blooms: Blooms, phase: f32, cold: f32) -> f32 {
         match blooms {
             Blooms::Warmth(w) => self.bloom(w, phase, cold),
@@ -974,81 +1025,142 @@ impl Place {
 
     /// How far a plant or a flower that is in flower as the months warm through `blooms` (°C) is
     /// in flower at a phase of the year, 0 to 1, on land `cold` degrees colder than the place's
-    /// months (sites.rs `cold_at`): in flower while the months warm, from the first mark to the
-    /// second, coming out over its first two degrees and over by the second. As the ground's
-    /// shader has its flower's drifts bloom (terrain.wesl `conditions_ground`): Ballarat's
+    /// months (sites.rs `cold_at`): in flower while the year rises (`rising`), from the first mark
+    /// to the second, coming out over its first two degrees and over by the second. As the
+    /// ground's shader has its flower's drifts bloom (terrain.wesl `conditions_ground`): Ballarat's
     /// wattles are gold from late July to the middle of October, a month later on its hills.
     ///
     /// A plant whose `blooms` runs from the higher to the lower shows its fruit, not its flowers
-    /// (isostate-gen flora.rs `Form::fruits`): in fruit while the months cool, from the first
+    /// (isostate-gen flora.rs `Form::fruits`): in fruit while the year falls, from the first
     /// mark to the second, coming over its first two degrees and gone by the second; and later on
     /// colder land, which the summer's warmth takes the longer to ripen. Cairo's dates hang red
     /// and yellow from the middle of August, as the year turns from its warmest, to the middle of
     /// October.
     pub fn bloom(&self, [from, to]: [f32; 2], phase: f32, cold: f32) -> f32 {
         if from > to {
-            if warming(&self.temperature, phase) {
-                return 0.0;
-            }
             let t = self.temperature_at(phase) + cold;
-            return smoothstep(from, from - 2.0, t) * (1.0 - smoothstep(to + 2.0, to, t));
-        }
-        if !warming(&self.temperature, phase) {
-            return 0.0;
+            return rising(&self.temperature, phase, false) * smoothstep(from, from - 2.0, t) * (1.0 - smoothstep(to + 2.0, to, t));
         }
         let t = self.temperature_at(phase) - cold;
-        smoothstep(from, from + 2.0, t) * (1.0 - smoothstep(to - 2.0, to, t))
+        rising(&self.temperature, phase, true) * smoothstep(from, from + 2.0, t) * (1.0 - smoothstep(to - 2.0, to, t))
+    }
+
+    /// How far the snow lies on its level ground at a phase of the year, 0 to 1, on land `cold`
+    /// degrees colder than its months, as the ground's shader lays it (terrain.wesl
+    /// `snow_lying`): as deep as has fallen since the year was last above freezing, each month
+    /// back adding what fell in it as far as it was under freezing (from 2 °C over it to 2 under),
+    /// read between the months' middles as far from the one to the next as the year has gone, and
+    /// what is falling now; lying where the year is below freezing, and in a thaw (as fast as the
+    /// year warms: `year_curve`) not until it is a few degrees above, the more the deeper it lies.
+    #[cfg(test)]
+    pub fn snow_at(&self, phase: f32, cold: f32) -> f32 {
+        let (t, r) = (&self.temperature, &self.rain);
+        let [now, rise] = year_curve(t, phase);
+        let thaw = smoothstep(0.0, 1.0, rise);
+        let u = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
+        let a = (u.floor() as i32).rem_euclid(12) as usize;
+        let by = |m: usize| {
+            let (mut fallen, mut keep) = (0.0, 1.0);
+            for q in 0..12 {
+                let i = (m + 12 - q) % 12;
+                let lies = smoothstep(2.0, -2.0, t[i] - cold);
+                fallen += r[i] * lies * keep;
+                keep *= if q == 0 { lies + (1.0 - lies) * thaw } else { lies };
+                if keep < 0.01 {
+                    break;
+                }
+            }
+            fallen
+        };
+        let fallen = self.rain_at(phase) + by(a) + (by((a + 1) % 12) - by(a)) * (u - u.floor());
+        let melt = thaw * (0.25 * fallen.sqrt()).clamp(0.0, 4.0);
+        smoothstep(1.0 + melt, -3.0 + melt, now - cold) * smoothstep(4.0, 24.0, fallen)
     }
 
     /// When the broadleaf trees come into leaf here, turn, are gold and are bare, from its
-    /// months (`Leafing`), or none where they do not go through the year so. Where the winter
-    /// is cold (the coldest month under `Leafing::MILD`) they go by its warmth, and a mild
-    /// winter's trees shed all the same: each mark is set no lower than the coldest month lets
-    /// the year pass it (Coalbrookdale's coldest month is 4.3 °C; its oaks are bare by early
-    /// December). Where it is not they go by the dry season (`Place::dry_year`), but where the
-    /// tides come (`Place::tides`): they water the ground through the dry season, and by its rule,
-    /// which goes by the rain alone, the Sundarbans' gewa would be bare from the middle of December
-    /// to June, where it is leafless for a few weeks about March, before it flowers. None where the
-    /// year is never warm enough to leaf in, or never cold or dry enough to shed in (a desert's,
-    /// whose ground's store never fills: Cairo's trees stand on the river's watered ground, in
-    /// leaf), or the tides keep its dry season from it (`Place::ever_in_leaf`). Where the summer is short and
-    /// cool, each mark is set no higher than its warmest month lets the year reach it (`SHORT`):
-    /// Svalbard's warmest month is 7.0 °C, and its polar willow comes into leaf about the middle of
-    /// June, a fortnight after the snow, and is yellow by the end of August.
+    /// months (`Leafing`), or none where they keep their leaves the year round (`ever_in_leaf`),
+    /// or the year is never warm enough to leaf in. They go by its cold, or by its dry season, or
+    /// so much by each as its winter is mild (`Leafing::MILD`), read as one: each of the two in
+    /// steps from its mark of bare to its mark of turning, the cold's in degrees and the dry
+    /// season's in how full the ground's store of water is (`Place::store_year`), so much of each,
+    /// and its marks so much of each (`Place::leaf_year`). So that the land between a place whose
+    /// trees shed in its winter and one whose trees shed in its dry season goes over from the one
+    /// to the other a little at a time, as its winter grows milder (Pink 3, Lexi, 9 December
+    /// 2026: "work on fixing areas between biomes to be smooth"), where at 10 °C it went over at
+    /// once.
+    ///
+    /// By its cold, a mild winter's trees shed all the same: each mark is set no lower than the
+    /// coldest month lets the year pass it (Coalbrookdale's coldest month is 4.3 °C; its oaks are
+    /// bare by early December); and where the summer is short and cool, each mark is set no higher
+    /// than its warmest month lets the year reach it (`SHORT`): Svalbard's warmest month is 7.0 °C,
+    /// and its polar willow comes into leaf about the middle of June, a fortnight after the snow,
+    /// and is yellow by the end of August. By its dry season, ground watered the year round has no
+    /// dry season, however little the rain: where the tides come (`Place::tides`; by the rain alone
+    /// the Sundarbans' gewa would be bare from the middle of December to June, where it is leafless
+    /// for a few weeks about March, before it flowers), and as far as it is a desert's, whose
+    /// river waters its floodplain (`Climate::desert`: Cairo's trees stand on it, in leaf).
     pub fn leafing(&self) -> Option<Leafing> {
-        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
-        if coldest >= Leafing::MILD {
-            return if self.tides { None } else { self.dry_year() };
+        match self.leaves() {
+            Leaves::Year(year) => Some(year),
+            _ => None,
         }
+    }
+
+    /// Whether its broadleaves keep their leaves the year round (`leafing`): its cold and its dry
+    /// season, read as one, never fall as far as their mark of turning, as at Singapore, at Cairo
+    /// on its river's watered ground, and in the Sundarbans, whose tides water the ground through
+    /// its dry season. A place too cold to leaf in has none, and is not so.
+    pub fn ever_in_leaf(&self) -> bool {
+        self.leaves() == Leaves::Evergreen
+    }
+
+    /// The broadleaves' year by the dry season alone, as where the winter is too mild to shed in
+    /// and nothing waters the ground through it (Ouro Preto's, whose ipê is bare and in flower in
+    /// August): by how full the ground's store of water is (`Leafing::STORE`, `store_year`), the
+    /// leaves turning as the store empties, at their dullest and down as it runs dry, and out as
+    /// the rains fill it again (`Leafing::WET`). None where it never runs low enough to turn them.
+    #[cfg(test)]
+    pub fn dry_year(&self) -> Option<Leafing> {
+        match self.leaf_year(1.0, 0.0) {
+            Leaves::Year(year) => Some(year),
+            _ => None,
+        }
+    }
+
+    fn leaves(&self) -> Leaves {
+        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
+        let mild = smoothstep(Leafing::MILD[0], Leafing::MILD[1], coldest);
+        let watered = if self.tides { 1.0 } else { self.climate().desert };
+        self.leaf_year(mild, watered)
+    }
+
+    /// Its broadleaves' year, `mild` (0 to 1) by its dry season and the rest by its cold, its
+    /// ground `watered` so far the year round (`leafing`).
+    fn leaf_year(&self, mild: f32, watered: f32) -> Leaves {
+        let coldest = self.temperature.iter().cloned().fold(f32::MAX, f32::min);
         let warmest = self.temperature.iter().cloned().fold(f32::MIN, f32::max);
         let [out_below, turn_below, gold_below, bare_below] = Leafing::SHORT.map(|d| warmest - d);
         if out_below <= 0.0 {
-            return None;
+            return Leaves::Bare;
         }
+        // the cold's marks, °C, and the store's, of full; each read in steps from its mark of bare
+        // (nought) to its mark of turning (one)
         let bare = Leafing::BARE.max(coldest + 1.0).min(bare_below);
         let gold = Leafing::GOLD.max(bare + 1.5).min(gold_below);
         let turn = Leafing::TURN.max(gold + 1.0).min(turn_below);
         let out = Leafing::OUT.max(bare + 1.0).min(out_below);
-        year_of(|phase| self.temperature_at(phase), [out, turn, gold, bare])
-    }
-
-    /// Whether its broadleaves keep their leaves the year round: no month cools them to shed
-    /// (`Leafing::MILD`), and they have no year of their leaves (`leafing`), the dry season being
-    /// none or the tides watering the ground through it, or it never ending. A place too cold to leaf in
-    /// has none either, and is not so.
-    pub fn ever_in_leaf(&self) -> bool {
-        self.leafing().is_none() && self.temperature.iter().all(|&t| t >= Leafing::MILD)
-    }
-
-    /// The broadleaves' year by the dry season, where the winter is too mild to shed in (Ouro
-    /// Preto's, whose ipê is bare and in flower in August): by how full the ground's store of water
-    /// is (`Leafing::STORE`), each month's rain going in and its evaporation (Thornthwaite's, as
-    /// `Climate::of` works it out) coming out. The leaves turn as the store empties, are at their
-    /// dullest and are down as it runs dry, and come out as the rains fill it again
-    /// (`Leafing::WET`). None where it never runs that low.
-    pub fn dry_year(&self) -> Option<Leafing> {
-        let middles = self.store_year();
-        year_of(|phase| month_at(&middles, phase), Leafing::WET)
+        let [w_out, w_turn, w_gold, w_bare] = Leafing::WET;
+        let by_cold = |t: f32| ((t - bare) / (turn - bare)).min(Leafing::CAP);
+        let by_store = |s: f32| ((s - w_bare) / (w_turn - w_bare)).min(Leafing::CAP);
+        let store = self.store_year();
+        let drive = |phase: f32| {
+            let cold = by_cold(self.temperature_at(phase));
+            let dry = by_store(year_at(&store, phase));
+            let dry = dry + (Leafing::CAP - dry) * watered;
+            cold + (dry - cold) * mild
+        };
+        let mark = |cold: f32, dry: f32| by_cold(cold) + (by_store(dry) - by_cold(cold)) * mild;
+        year_of(drive, [mark(out, w_out), 1.0, mark(gold, w_gold), 0.0], smoothstep(0.0, Leafing::REACH, out_below))
     }
 
     /// How full the ground's store of water is (`Leafing::STORE`) in the middle of each month,
@@ -1111,59 +1223,210 @@ pub fn warm_enough(temperature: f32) -> f32 {
     smoothstep(-2.0, 8.0, temperature)
 }
 
-/// The phase of the year at the middle of a month (0 January), where `month_at` reads that
+/// The phase of the year at the middle of a month (0 January), where `year_at` reads that
 /// month's own value.
 pub fn middle_of(month: usize) -> f32 {
     ((month as f32 + 0.5) / 12.0 - 0.976).rem_euclid(1.0)
 }
 
-/// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read between
-/// the months' middles.
-fn month_at(months: &[f32; 12], phase: f32) -> f32 {
-    let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
-    let f = mp.floor();
+/// Twelve months' values at a phase of the year (0 midwinter, the 21st of December), read off
+/// the year's curve through them (`year_curve`).
+pub fn year_at(months: &[f32; 12], phase: f32) -> f32 {
+    year_curve(months, phase)[0]
+}
+
+/// The year's curve through twelve months' values at a phase of the year, and how fast it rises
+/// there, in their unit a month (Pink 3, Lexi, 9 December 2026: "use a continuous year rather than
+/// numbered months"): each month's own value at its middle (`middle_of`), and between two middles
+/// a cubic that runs on into the next with no corner at either and never goes past either month's
+/// value (Fritsch and Carlson's, 1980: where the months rise or fall through a middle, it rises or
+/// falls there as the two either side of it do, and where a month is the highest or the lowest of
+/// its neighbours, it is flat there). So the year has no corner at a month's middle, as it had
+/// read in straight lines between them; its lowest is its coldest month's middle; and its rain is
+/// never under nought. The twelve numbers are what the normals give and what the planet's climate
+/// works out (isostate-globe `climate::months_at`), and the curve keeps to each: a curve of their
+/// mean and two or three harmonics (Pink 3's first thought) was off them by as much as 0.75 °C in
+/// Yakutsk's and Svalbard's months of thaw and frost. As the ground's shader reads it
+/// (terrain.wesl `year_curve`).
+pub fn year_curve(months: &[f32; 12], phase: f32) -> [f32; 2] {
+    let u = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
+    let f = u.floor();
+    let t = u - f;
     let a = (f as i32).rem_euclid(12) as usize;
-    let t = mp - f;
-    months[a] + (months[(a + 1) % 12] - months[a]) * t
+    let v = |k: usize| months[(a + k) % 12];
+    let (p0, p1) = (v(0), v(1));
+    let (d0, d1, d2) = (p0 - v(11), p1 - p0, v(2) - p1);
+    let tangent = |x: f32, y: f32| if x * y > 0.0 { 2.0 * x * y / (x + y) } else { 0.0 };
+    let (m0, m1) = (tangent(d0, d1), tangent(d1, d2));
+    let (t2, t3) = (t * t, t * t * t);
+    let value = (2.0 * t3 - 3.0 * t2 + 1.0) * p0 + (t3 - 2.0 * t2 + t) * m0 + (3.0 * t2 - 2.0 * t3) * p1 + (t3 - t2) * m1;
+    let slope = 6.0 * (t2 - t) * (p0 - p1) + (3.0 * t2 - 4.0 * t + 1.0) * m0 + (3.0 * t2 - 2.0 * t) * m1;
+    [value, slope]
 }
 
-/// Whether twelve months are warming at a phase of the year: on the year's own rise, from the
-/// middle of its coldest month to the middle of its warmest (as the ground's shader reads it:
-/// terrain.wesl `conditions_ground`). A year with one rise and one fall warms wherever a month is
-/// warmer than the one before; a monsoon's turns no spring, Tadoba's September half a degree over
-/// its August in the middle of the rains, and its semal flowers on its bare branches in February
-/// and March alone.
-fn warming(months: &[f32; 12], phase: f32) -> bool {
-    let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
-    let a = (mp.floor() as i32).rem_euclid(12) as usize;
-    // (the first of the coldest and of the warmest, as the shader finds them)
-    let lo = (1..12).fold(0, |lo, q| if months[q] < months[lo] { q } else { lo });
-    let hi = (1..12).fold(0, |hi, q| if months[q] > months[hi] { q } else { hi });
-    (a + 12 - lo) % 12 < (hi + 12 - lo) % 12
+/// How far a year's first harmonic swings either way of its mean (°C) for its flowers that open
+/// as it warms to open not at all, and wholly (`rising`): Manaus's swings 0.9 °C, the Serengeti's
+/// 1.2, Darwin's 2.0, Tadoba's 4.8 and Svalbard's 9.3.
+pub const SWING: [f32; 2] = [0.5, 1.5];
+
+/// How fast the year warms (°C a month) for it to be rising wholly (`rising`), from not at all
+/// where it is level: so that a run of months as warm as each other (the Serengeti's January to
+/// March, 21.9 °C each) is neither rising nor falling, and the land beside it, a little warmer
+/// in March, not rising through all of it at once. Doñana's year rises 0.16 °C a month a day
+/// after its coldest month's middle.
+pub const RISING: f32 = 0.1;
+
+/// The year's main swing in twelve months: how far their first harmonic swings either way of their
+/// mean, and the phase of the year at its crest.
+pub fn swing(months: &[f32; 12]) -> (f32, f32) {
+    let (mut a, mut b) = (0.0f32, 0.0f32);
+    for (m, &v) in months.iter().enumerate() {
+        let x = std::f32::consts::TAU * middle_of(m);
+        a += v * x.cos();
+        b += v * x.sin();
+    }
+    (a.hypot(b) / 6.0, (b.atan2(a) / std::f32::consts::TAU).rem_euclid(1.0))
 }
 
-/// A year of the leaves from something read through it (`at`, by the phase of the year): out where
-/// it rises past the first mark, then turning, gold and bare where it falls past the others in turn.
-fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4]) -> Option<Leafing> {
+/// How far twelve months are on the year's rise at a phase of the year (`up`), or on its fall, 0
+/// to 1: as fast as the year's own curve rises there (or falls: `RISING`), on the half of the year
+/// its main swing rises through, from its trough to its crest (or falls through), or within a
+/// month of it; and as far as the year swings at all (`SWING`). Its main swing is its first
+/// harmonic, how it goes once round the year, whose trough and crest may be a fortnight from the
+/// coldest and warmest months' middles (Doñana's coldest month is January, its swing's trough the
+/// 28th): Tadoba's monsoon cools its summer, and its September is half a degree over its August
+/// in the middle of the rains, and its year rises once all the same, from about the end of
+/// November to the end of May, its semal in flower on its bare branches in February and March
+/// alone. And it moves as little as the months do, where the year's coldest or warmest month might be May at one place
+/// and July at the next (Pink 3): a year on the equator, as warm in one month as the next, has no
+/// spring for a flower to open in, nor the land between two places either side of it, and its
+/// flowers that open as the year warms open the less, the less it swings. As the ground's shader
+/// reads it (terrain.wesl `conditions_ground`).
+pub fn rising(months: &[f32; 12], phase: f32, up: bool) -> f32 {
+    const EITHER_SIDE: f32 = 1.0 / 12.0;
+    let (swing, crest) = swing(months);
+    let since = (phase - crest).rem_euclid(1.0);
+    let slope = year_curve(months, phase)[1];
+    let on = if up { since >= 0.5 - EITHER_SIDE || since < EITHER_SIDE } else { since < 0.5 + EITHER_SIDE || since >= 1.0 - EITHER_SIDE };
+    if !on {
+        return 0.0;
+    }
+    smoothstep(0.0, RISING, if up { slope } else { -slope }) * smoothstep(SWING[0], SWING[1], swing)
+}
+
+/// A place's broadleaves through the year (`Place::leafing`): in leaf the year round, bare the
+/// year round, or a year of them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Leaves {
+    Evergreen,
+    Bare,
+    Year(Leafing),
+}
+
+/// A year of the leaves from something read through it (`at`, by the phase of the year, in steps
+/// from its mark of bare, nought, to its mark of turning, one) and its marks of coming out and of
+/// gold in those steps: from where it is lowest in the year, out where it rises past the mark of
+/// coming out, and turning, gold and bare where it falls past those marks for the last time before
+/// it is lowest again (a dip in its summer, as a store of water running low before the rains fill
+/// it, does not turn them, however near it comes to the mark). Where it never
+/// falls to the mark of gold they keep their leaves, and where it never rises to the mark of coming
+/// out they never come out. Each mark goes over to what lies either side of it a little at a time,
+/// so that a year a little drier or colder than the next has its leaves a little longer turned or
+/// bare, and not a season of them where the next has none (Pink 3):
+/// - where it falls only part of the way from gold to bare, the leaves turn only so far, and come
+///   out new as it rises again (`Leafing::depth`);
+/// - where it falls barely under the mark of bare, they come out as it rises again, and wait for
+///   the mark of coming out only where it falls well under it (`Leafing::DEEP`);
+/// - where it never rises to the mark of turning, they turn from its highest;
+/// - where it rises only part of the way from its lowest (or from its mark of coming out) to the
+///   mark of turning, or the summer is only so far warm enough for them (`reach`), their year is
+///   only so far from staying as it lies at its lowest (`Leafing::rise`).
+///
+/// Its lowest is where it starts to rise from it, where it lies there a while (a store of water
+/// run dry: `Place::store_year`).
+fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4], reach: f32) -> Leaves {
     const STEPS: usize = 1460;
-    let at = |k: usize| at(k as f32 / STEPS as f32);
-    // the first step after `from` (round the year) where the reading passes `t`, going up or down
-    let passes = |from: usize, t: f32, up: bool| {
-        (1..=STEPS).map(|d| (from + d) % STEPS).find(|&k| {
-            let (a, b) = (at((k + STEPS - 1) % STEPS), at(k));
-            if up { a < t && b >= t } else { a > t && b <= t }
-        })
+    let g: Vec<f32> = (0..STEPS).map(|k| at(k as f32 / STEPS as f32)).collect();
+    let at = |k: usize| g[k % STEPS];
+    let lowest = g.iter().cloned().fold(f32::MAX, f32::min);
+    // (where it lies a while about its lowest, as flat as it lies, a hundredth of the way from
+    // bare to turning either way: where it rises from there)
+    const FLAT: f32 = 0.01;
+    let low = (0..STEPS).find(|&k| g[k] == lowest).unwrap_or(0);
+    let low = (low..low + STEPS).find(|&k| g[(k + 1) % STEPS] > lowest + FLAT).map_or(low, |k| k % STEPS);
+    if lowest >= gold_at {
+        return Leaves::Evergreen;
+    }
+    // (the steps counted on from the lowest, to the next; where it passes a mark, in a line
+    // between the two steps either side)
+    let end = low + STEPS;
+    // (and out as it rises from its lowest, where it falls no further than the mark of bare: at
+    // its lowest, where it lies there the year round)
+    let deep = ((bare_at - lowest) / Leafing::DEEP).clamp(0.0, 1.0);
+    let out_at = (bare_at + (out_at - bare_at) * deep).max(lowest + FLAT);
+    let out = match (low + 1..=end).find(|&k| at(k - 1) <= out_at && at(k) > out_at) {
+        Some(k) => k as f32 - 1.0 + (at(k - 1) - out_at) / (at(k - 1) - at(k)),
+        None if lowest < bare_at => return Leaves::Bare,
+        None => low as f32,
     };
-    let out = passes(0, out_at, true)?;
-    let turn = passes(out, turn_at, false)?;
-    let gold = passes(turn, gold_at, false)?;
-    let bare = passes(gold, bare_at, false)?;
-    let ph = |k: usize| k as f32 / STEPS as f32;
+    let highest = (out.ceil() as usize..end).max_by(|&a, &b| at(a).total_cmp(&at(b))).unwrap_or(end);
+    let rise = ((at(highest) - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) * reach;
+    // (where it falls past a mark for the last time before it is lowest again; from its highest,
+    // where that is no higher than the mark; never, where it never falls past it)
+    let falls = |t: f32| {
+        (out.floor() as usize + 1..=end)
+            .filter_map(|k| {
+                let (a, b) = (at(k - 1), at(k));
+                (a > t && b <= t).then(|| k as f32 - 1.0 + (a - t) / (a - b))
+            })
+            .last()
+            .unwrap_or(if at(highest) <= t { highest as f32 } else { end as f32 })
+    };
+    let [turn, gold, bare] = [turn_at, gold_at, bare_at].map(falls);
+    let depth = ((gold_at - lowest) / (gold_at - bare_at)).clamp(0.0, 1.0);
+    // the island's phase through the year from the leaves coming out (`Leafing::look`): by the most
+    // the reading has risen to since they came out, from the island's coming out to its summer's
+    // end; and by the most it rises to again before it is lowest, as far under that as it lies,
+    // through the island's gold to its bare, over the steps from turning to gold and from gold to
+    // bare; so far as the year falls (`depth`); and bare, the island's winter going by, from when
+    // they are bare to when they come out again. So a dip it rises from again does not turn them,
+    // and one it rises from only part of the way turns them only so far.
+    let [i_out, i_end, i_gold, i_bare] = Leafing::ISLAND;
+    let summer = Leafing::SUMMER;
+    let [gold_q, fell] = [i_gold, i_bare].map(|q| i_end + (q - i_end) * depth);
+    let up = |g: f32| summer + (i_out + (i_end - i_out) * ((g - out_at) / (turn_at - out_at)).clamp(0.0, 1.0) - summer) * depth;
+    let down = |g: f32, most: f32| {
+        let (from, top) = (up(most), most.min(turn_at));
+        let gone = from + (gold_q - from) * ((top - g.max(gold_at)) / (turn_at - gold_at)).clamp(0.0, 1.0);
+        gone + (fell - gone) * ((top.min(gold_at) - g) / (gold_at - bare_at)).clamp(0.0, 1.0)
+    };
+    let read = |k: f32| at(k as usize) + (at(k as usize + 1) - at(k as usize)) * k.fract();
+    // (the most from each step to the lowest)
+    let base = out.floor() as usize;
+    let mut ahead = vec![f32::MIN; end + 2 - base];
+    for k in (base..=end).rev() {
+        ahead[k - base] = at(k).max(ahead[k + 1 - base]);
+    }
+    let (mut most, mut was) = (read(out), out);
+    let mut leaves = |k: f32| {
+        most = (was as usize + 1..=k as usize).map(at).fold(most.max(read(k)), f32::max);
+        was = k;
+        down(read(k).max(ahead[k as usize + 1 - base]), most)
+    };
+    let mut look = [0.0; Leafing::LOOKS];
+    let fallen = (bare - out) * Leafing::LOOKS as f32 / STEPS as f32;
+    for (j, q) in look.iter_mut().enumerate().take_while(|&(j, _)| (j as f32) < fallen) {
+        *q = leaves(out + j as f32 * STEPS as f32 / Leafing::LOOKS as f32);
+    }
+    // (from bare, through the island's winter to the coming out)
+    let bared = leaves(bare);
+    for j in fallen.ceil() as usize..Leafing::LOOKS {
+        look[j] = bared + (look[0] + 1.0 - bared) * (j as f32 - fallen) / (Leafing::LOOKS as f32 - fallen);
+    }
     // in order round the year from the leaves coming out
-    let unwrap = |k: usize| if k < out { ph(k) + 1.0 } else { ph(k) };
-    let year = Leafing { out: ph(out), turn: unwrap(turn), gold: unwrap(gold), bare: unwrap(bare) };
-    // (and all within the year: bare before they are out again)
-    (year.turn < year.gold && year.gold < year.bare && year.bare < year.out + 1.0).then_some(year)
+    let first = (out / STEPS as f32).rem_euclid(1.0);
+    let ph = |k: f32| first + (k - out) / STEPS as f32;
+    Leaves::Year(Leafing { out: first, turn: ph(turn), gold: ph(gold), bare: ph(bare), depth, rise, look })
 }
 
 /// A place's year of the broadleaf trees, as phases of the year (0 midwinter, 0.5 midsummer; past
@@ -1172,13 +1435,39 @@ fn year_of(at: impl Fn(f32) -> f32, [out_at, turn_at, gold_at, bare_at]: [f32; 4
 /// at `BARE`. At Örnsköldsvik that is about 20 May, 14 and 28 September and 14 October, as its
 /// birches do; at Coalbrookdale about 20 April, 19 October, 14 November and the start of December.
 /// Where the winter is mild they go by the dry season instead (`Place::dry_year`): at Ouro Preto
-/// they turn at the end of May, are down in early August and out again in early October.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// they turn at the end of May, are down in early August and out again in early October. Where
+/// the year never falls as far as bare, they are at their dullest at its lowest (`bare`) and out
+/// again at once (`out`), as far through the island's year of the leaves as it falls (`depth`).
+#[derive(Clone, Copy, PartialEq)]
 pub struct Leafing {
     pub out: f32,
     pub turn: f32,
     pub gold: f32,
     pub bare: f32,
+    /// how far the year falls from its mark of gold to its mark of bare, 0 to 1 (`year_of`): the
+    /// leaves go so far through the island's own year of them from summer's end (`ISLAND`), and
+    /// come out again so far from summer's green to spring's; all the way where it falls as far as
+    /// bare, and hardly at all where it barely falls under gold
+    pub depth: f32,
+    /// how far the year rises after its lowest, 0 to 1 (`year_of`): the leaves go through their
+    /// year so far, and the rest of the way they stay as far turned as it falls, and down where
+    /// it falls as far as bare, the year round; so that a year that barely rises, as a desert's
+    /// whose store of water is empty the year round, has its leaves as it lies, and goes over to
+    /// one with no leaves a little at a time (Pink 3)
+    pub rise: f32,
+    /// the island's phase of its year of the leaves through this one (`LOOKS` of them, from the
+    /// leaves coming out: `island_phase`), at each mark the island's own (`ISLAND`) and between
+    /// two marks as far from the one to the other as the year has gone from the one mark to the
+    /// other: so that a year that lies a while about a mark, as where a summer's warmth and a dry
+    /// season's store both go no further (`CAP`), has its leaves as they are at it, and not
+    /// turning through those months, or not, as it lies a little over the mark or a little under
+    look: [f32; Leafing::LOOKS],
+}
+
+impl std::fmt::Debug for Leafing {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_struct("Leafing").field("out", &self.out).field("turn", &self.turn).field("gold", &self.gold).field("bare", &self.bare).field("depth", &self.depth).field("rise", &self.rise).finish_non_exhaustive()
+    }
 }
 
 impl Leafing {
@@ -1190,35 +1479,58 @@ impl Leafing {
     /// and are bare, where its summer is too short and cool to reach the marks above (`OUT` and
     /// the rest): there the dwarf willows and the sedges of the tundra go through their year all
     /// the same, in the few weeks it gives them, and the marks are pressed into those weeks. None
-    /// where the warmest month is no warmer than the first of these: no leaves come out at all.
+    /// where the warmest month is no warmer than the first of these: no leaves come out at all;
+    /// and over `REACH` more, they go through their year the more, the warmer it is (`rise`).
     /// (They press on no place whose warmest month is 13 °C or more.)
     pub const SHORT: [f32; 4] = [4.0, 1.5, 3.0, 4.5];
-    /// A place whose coldest month is this warm (°C) has no winter its broadleaves shed in: they
-    /// go by its dry season, if it has one.
-    pub const MILD: f32 = 10.0;
+    /// How much warmer than the first of `SHORT` a place's warmest month is (°C) for its leaves to
+    /// go through their whole year: Svalbard's, 7.0 °C, is 3 over it.
+    pub const REACH: f32 = 2.0;
+    /// The coldest months (°C) over which a place's broadleaves go over from shedding in its
+    /// winter to shedding in its dry season, if it has one (`Place::leafing`): wholly by the cold
+    /// at the first, wholly by the dry season at the second, and between them so much by each.
+    /// Coalbrookdale's coldest month is 4.3 °C, Doñana's 10.0, Ouro Preto's 15.4.
+    pub const MILD: [f32; 2] = [8.0, 12.0];
     /// The water the ground holds where the roots are, mm: Thornthwaite and Mather's store, as
     /// a metre of loam holds.
     pub const STORE: f32 = 100.0;
     /// How full the store is, of `STORE`, when the dry season's leaves come out as it fills again,
     /// turn, are at their dullest and are down as it empties.
     pub const WET: [f32; 4] = [0.3, 0.8, 0.45, 0.2];
+    /// The most a moment's warmth or water counts for, in steps from its mark of bare (nought) to
+    /// its mark of turning (one): more of either goes for nothing, so that where the trees go so
+    /// much by the cold and so much by the dry season, a hot summer's warmth does not hide its
+    /// drought from them (`Place::leafing`).
+    pub const CAP: f32 = 1.25;
+    /// How far under the mark of bare a year falls (in the same steps) for its leaves to wait for
+    /// the mark of coming out to come out again: a year that falls barely under it puts them out
+    /// as it rises again, and the less far it falls, the sooner (`year_of`). A cold year falls at
+    /// least a degree under its mark (`Place::leafing`), a sixth or more, and is not touched.
+    pub const DEEP: f32 = 1.0 / 6.0;
     /// The same moments in the island's own year of the leaves (isostate-gen's `trees::in_leaf`
     /// and the foliage's `tint`): out, summer's end, gold, bare.
     pub const ISLAND: [f32; 4] = [0.19, 0.66, 0.78, 0.84];
+    /// A moment of summer's green in the island's year of the leaves: where they keep their leaves
+    /// the year round, and as they come out again where the year has barely fallen under gold
+    /// (`depth`).
+    pub const SUMMER: f32 = 0.45;
+    /// How many moments of the year a place's leaves are looked at (`look`): a day each.
+    pub const LOOKS: usize = 365;
 
     /// The phase of the island's own year at which its broadleaves look as this place's do at a
     /// phase of the year: so that the trees of a real place's land, drawn by the island's leaves,
-    /// come out, turn and fall when the place's do.
+    /// come out, turn and fall when the place's do; as far as its year rises (`rise`), and the rest
+    /// of the way as they stay where it barely rises: from summer's end, as far turned as it falls
+    /// (`depth`), to the middle of the island's winter, bare.
     pub fn island_phase(&self, phase: f32) -> f32 {
-        let mine = [self.out, self.turn, self.gold, self.bare, self.out + 1.0];
-        let theirs = [Self::ISLAND[0], Self::ISLAND[1], Self::ISLAND[2], Self::ISLAND[3], Self::ISLAND[0] + 1.0];
-        let mut p = phase.rem_euclid(1.0);
-        if p < self.out {
-            p += 1.0;
-        }
-        let i = (0..4).find(|&i| p < mine[i + 1]).unwrap_or(3);
-        let t = (p - mine[i]) / (mine[i + 1] - mine[i]).max(1e-6);
-        (theirs[i] + (theirs[i + 1] - theirs[i]) * t).rem_euclid(1.0)
+        let x = (phase - self.out).rem_euclid(1.0) * Self::LOOKS as f32;
+        let j = (x as usize).min(Self::LOOKS - 1);
+        let next = if j + 1 < Self::LOOKS { self.look[j + 1] } else { self.look[0] + 1.0 };
+        let q = self.look[j] + (next - self.look[j]) * (x - j as f32);
+        let end = Self::ISLAND[1];
+        // (round the year from the leaves coming out, as `look` goes)
+        let still = end + (1.0 - end) * self.depth;
+        (still + (q - still) * self.rise).rem_euclid(1.0)
     }
 }
 
@@ -2201,7 +2513,7 @@ mod tests {
         assert!(!leafy(day(5, 1.0)) && !leafy(day(4, 15.0)) && !leafy(day(1, 1.0)) && !leafy(day(11, 1.0)));
         assert!(leafy(day(6, 1.0)) && leafy(day(8, 1.0)) && leafy(day(9, 25.0)));
         let gold = l.island_phase(l.gold);
-        assert!((gold - Leafing::ISLAND[2]).abs() < 1e-4, "{gold}");
+        assert!((gold - Leafing::ISLAND[2]).abs() < 1e-3, "{gold}");
         // round the year without a jump backwards, but at the year's end
         let mut last = l.island_phase(l.out);
         for k in 1..365 {
@@ -3990,6 +4302,144 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// How a place looks through its year, at `YEAR_LOOKS` moments of it: its broadleaves (1 in
+    /// summer's green, a half at their gold, nought bare, the last of their leaves going to
+    /// nought: `Place::leafing`), each of the
+    /// catalogue's plants drawn with its flowers or fruit (`Place::shows`) and each of its flowers of
+    /// the ground (`Place::bloom`), its animals in their lean part or not (`Place::lean_at`), its
+    /// open ground's green (`Place::water_year` as far as the month is warm enough) and its snow on
+    /// level ground, as the ground's shader works them out (terrain.wesl `conditions_ground`).
+    const YEAR_LOOKS: usize = 48;
+    fn year_looks(cat: &Catalogue, place: &Place) -> Vec<(String, [f32; YEAR_LOOKS])> {
+        let at = |p: usize| (p as f32 + 0.5) / YEAR_LOOKS as f32;
+        let mut looks = vec![];
+        let year = place.leafing();
+        let green = place.ever_in_leaf();
+        looks.push(("the broadleaves".to_string(), std::array::from_fn(|p| {
+            // (a year too cold to leaf in is bare the year round)
+            let q = match year {
+                Some(y) => y.island_phase(at(p)),
+                None if green => 0.45,
+                None => 0.0,
+            };
+            let q = q.rem_euclid(1.0);
+            if !(0.19..0.84).contains(&q) { 0.0 } else if q < 0.66 { 1.0 } else if q < 0.78 { 1.0 - 0.5 * (q - 0.66) / 0.12 } else { 0.5 * (0.84 - q) / 0.06 }
+        })));
+        for plant in cat.plants.iter() {
+            if let Some(b) = plant.blooms {
+                looks.push((format!("{} in flower", plant.name), std::array::from_fn(|p| place.shows(b, at(p), 0.0))));
+            }
+        }
+        for f in cat.flowers.iter() {
+            looks.push((format!("{} in flower", f.name), std::array::from_fn(|p| place.bloom(f.blooms, at(p), 0.0))));
+        }
+        looks.push(("the animals' lean part".to_string(), std::array::from_fn(|p| place.lean_at(at(p)) as u8 as f32)));
+        let water = place.water_year();
+        looks.push(("the open ground's green".to_string(), std::array::from_fn(|p| year_at(&water, at(p)) * warm_enough(place.temperature_at(at(p))))));
+        looks.push(("the snow".to_string(), std::array::from_fn(|p| place.snow_at(at(p), 0.0))));
+        looks
+    }
+
+    /// The year between two places, their months blended a step at a time (Pink 3, Lexi, 9
+    /// December 2026: "work on fixing areas between biomes to be smooth (use a continuous year
+    /// rather than numbered months)"): how the land looks through its year changes as gradually
+    /// as its months, between places of one region and between biomes alike. No step of the
+    /// broadleaves, a flower, the animals' seasons, the open ground's green or the snow changes
+    /// how it looks through the year by more than `LEAP`: the mean over the year of how far each
+    /// moment changes, or the moment either side of it, whichever is the less (a day on which
+    /// something starts, moved a little by a step, moves over one of the moments looked at, and
+    /// changes it wholly). A step that changes it more is split (`SPLIT`), and leaps where one of
+    /// its parts still does: where the months change fast, as at a desert's edge, what they do
+    /// changes fast too, and as gradually. Each place's own flags (its tides, its waters' rise, its hardpan and its
+    /// shaded slopes) are Pink 4's, and are left out. One seam is left (`TWO_LOWS`): where the
+    /// land between has a year with two lows about as low as each other, as between Darwin's one
+    /// dry season and Tadoba's, its broadleaves have one year of their own, from the one low or
+    /// the other, and at a step it goes over to the other; a year of the leaves from each low
+    /// would close it.
+    #[test]
+    fn the_year_between_two_places_changes_as_they_do() {
+        let cat = Catalogue::standard();
+        let named = |n: &str| cat.place(n).or_else(|| cat.stations.iter().find(|s| s.name == n)).unwrap_or_else(|| panic!("no {n}"));
+        const FINE: usize = 400;
+        const SPLIT: usize = 16;
+        // (one moment of the 48 changing wholly is 0.021: the first day of a dry season, as the
+        // land starts to have one)
+        const LEAP: f32 = 0.03;
+        const TWO_LOWS: [(&str, &str); 3] = [("Rome", "Marrakech"), ("Ouro Preto", "Johannesburg"), ("Darwin", "Tadoba")];
+        let mut wrong = vec![];
+        for (a, b) in [
+            // of one region, as the plants' test
+            ("Örnsköldsvik", "Uppsala"), ("Uppsala", "Coalbrookdale"), ("Coalbrookdale", "Bordeaux"), ("London", "Bordeaux"),
+            ("Madrid", "Doñana"), ("Madrid", "Rome"), ("Rome", "Doñana"), ("Doñana", "Marrakech"),
+            ("Cairo", "Khartoum"), ("Yakutsk", "Irkutsk"),
+            ("Hustai", "Ulaanbaatar"), ("Hustai", "Tarim"), ("Tarim", "Kashgar"), ("Kashgar", "Astrakhan"), ("Hustai", "Astrakhan"),
+            ("Serengeti", "Voi"), ("Ouro Preto", "Brasília"),
+            ("Ballarat", "Mildura"), ("Mildura", "Alice Springs"), ("Ballarat", "Perth"), ("Darwin", "Alice Springs"),
+            ("Pittsburgh", "Quebec City"), ("Pittsburgh", "Atlanta"),
+            ("Seattle", "Sacramento"), ("Sacramento", "Los Angeles"), ("Flagstaff", "Santa Fe"), ("Santa Fe", "Denver"),
+            ("Flagstaff", "Phoenix"), ("Los Angeles", "Phoenix"),
+            ("Fairbanks", "Yellowknife"), ("Yellowknife", "Churchill"), ("Churchill", "Goose Bay"), ("Fairbanks", "Utqiagvik"),
+            ("Sapporo", "Tokyo"), ("Tokyo", "Shanghai"), ("Beijing", "Shanghai"),
+            ("Santiago", "Valdivia"), ("Valdivia", "Punta Arenas"),
+            ("Johannesburg", "Kimberley"), ("Christchurch", "Hokitika"),
+            ("Tadoba", "Nagpur"),
+            // between biomes
+            ("Svalbard", "Örnsköldsvik"), ("Utqiagvik", "Yakutsk"), ("Örnsköldsvik", "Coalbrookdale"), ("Coalbrookdale", "Doñana"),
+            ("Rome", "Marrakech"), ("Doñana", "Cairo"), ("Hustai", "Coalbrookdale"), ("Astrakhan", "Tarim"),
+            ("Manaus", "Ouro Preto"), ("Manaus", "Brasília"), ("Singapore", "Bamako"), ("Manaus", "Serengeti"),
+            ("Sundarbans", "Tadoba"), ("Tadoba", "Hanoi"), ("Tadoba", "Serengeti"), ("Shanghai", "Hanoi"), ("Beijing", "Hanoi"),
+            ("Atlanta", "Guatemala City"), ("Pittsburgh", "Ballarat"), ("Ouro Preto", "Johannesburg"), ("Darwin", "Tadoba"),
+            ("Cairo", "Bamako"), ("Alice Springs", "Ballarat"), ("Summit Camp", "Svalbard"), ("Yakutsk", "Ulaanbaatar"),
+        ] {
+            let (pa, pb) = (named(a), named(b));
+            let between = |t: f32| {
+                let at = |x: &[f32; 12], y: &[f32; 12]| std::array::from_fn::<f32, 12, _>(|m| x[m] + (y[m] - x[m]) * t);
+                Place {
+                    temperature: at(&pa.temperature, &pb.temperature),
+                    rain: at(&pa.rain, &pb.rain),
+                    latitude: pa.latitude + (pb.latitude - pa.latitude) * t,
+                    tides: false,
+                    rises: None,
+                    hardpan: None,
+                    shaded: None,
+                    ..pa.clone()
+                }
+            };
+            let near = |x: &[f32; YEAR_LOOKS], y: &[f32; YEAR_LOOKS]| (0..YEAR_LOOKS).map(|p| [YEAR_LOOKS - 1, 0, 1].iter().map(|s| (x[p] - y[(p + s) % YEAR_LOOKS]).abs()).fold(f32::MAX, f32::min)).sum::<f32>();
+            let change = |x: &[f32; YEAR_LOOKS], y: &[f32; YEAR_LOOKS]| near(x, y).max(near(y, x)) / YEAR_LOOKS as f32;
+            let mut last = year_looks(cat, &between(0.0));
+            let mut worst: Vec<(f32, usize)> = vec![(0.0, 0); last.len()];
+            for k in 1..=FINE {
+                let now = year_looks(cat, &between(k as f32 / FINE as f32));
+                let steep: Vec<usize> = (0..now.len()).filter(|&i| change(&last[i].1, &now[i].1) > LEAP).collect();
+                let mut most = vec![0.0f32; now.len()];
+                if steep.is_empty() {
+                    (0..now.len()).for_each(|i| most[i] = change(&last[i].1, &now[i].1));
+                } else {
+                    // (split the step, and take its parts' changes)
+                    let mut before = last.clone();
+                    for s in 1..=SPLIT {
+                        let part = year_looks(cat, &between((k - 1) as f32 / FINE as f32 + s as f32 / (FINE * SPLIT) as f32));
+                        (0..now.len()).for_each(|i| most[i] = most[i].max(change(&before[i].1, &part[i].1)));
+                        before = part;
+                    }
+                }
+                for (i, &d) in most.iter().enumerate() {
+                    if d > worst[i].0 {
+                        worst[i] = (d, k);
+                    }
+                }
+                last = now;
+            }
+            for (i, &(d, k)) in worst.iter().enumerate() {
+                if d > LEAP && !(last[i].0 == "the broadleaves" && TWO_LOWS.contains(&(a, b))) {
+                    wrong.push(format!("{a} to {b}: {} leaps {d:.3} at {k}/{FINE}", last[i].0));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} leaps: {wrong:#?}", wrong.len());
+    }
+
     /// The stations between the places (Lexi, 9 December 2026: "how can we do a good job
     /// interpreting cities between our existing ones?"), each of a land whose plants are known,
     /// grow the most of what grows there: Uppsala's spruce on its fresh ground and its pine on
@@ -4031,8 +4481,8 @@ mod tests {
     /// A place's waters that rise over its land in a season (`Place::rises`; Lexi, 8 December
     /// 2026: "Add Amazon") are read month by month and said wrong where a month is under nought,
     /// where they never rise, or where the place says the tides come or a river waters its
-    /// floodplain the year round as well. How high they stand is read between the months' middles;
-    /// they are high over half their rise (`HIGH`), and that is the lean part of the year of a
+    /// floodplain the year round as well. How high they stand is read off the year's curve through
+    /// the months' middles (`year_curve`); they are high over half their rise (`HIGH`), and that is the lean part of the year of a
     /// place with no winter (`Place::lean_at`), its two parts at low water and at high water.
     #[test]
     fn a_place_s_rising_waters_are_read_and_a_wrong_one_said() {
@@ -4043,10 +4493,11 @@ mod tests {
         let place = &cat.places[0];
         assert_eq!(place.high_water(), 10.0);
         assert_eq!(place.waters(), Waters { desert: false, rises: 10.0, hardpan: None, shaded: None });
-        // the middle of June and of November, and halfway between June's and July's middles
+        // the middle of June and of November, and halfway between June's and July's middles, on
+        // the year's curve, which leaves June's high flat: over the straight line's 9.5
         let mid = |m: f32| ((m + 0.5) / 12.0 - 0.976).rem_euclid(1.0);
         assert!((place.water_at(mid(5.0)) - 10.0).abs() < 1e-4 && place.water_at(mid(10.0)).abs() < 1e-4);
-        assert!((place.water_at(mid(5.5)) - 9.5).abs() < 1e-4);
+        assert!((place.water_at(mid(5.5)) - 9.667).abs() < 1e-3, "{}", place.water_at(mid(5.5)));
         // high from March to August, over five metres; a lean part of the year with no winter
         assert!(!place.has_winter() && place.has_lean());
         let high: Vec<bool> = (0..12).map(|m| place.high_water_at(mid(m as f32))).collect();
@@ -4069,12 +4520,12 @@ mod tests {
     const SERONERA: &str = "[[place]]\nname = \"x\"\nbiome = \"savanna\"\nlatitude = -2.4\ntemperature = [21.9,21.9,21.9,20.7,19.7,19.7,19.7,19.9,20.9,21.9,21.7,21.7]\nrain = [73,90,110,124,62,21,8,17,31,46,90,88]\n";
 
     /// A place's dry season, for its animals (`Place::has_dry_season`; Lexi, 8 December 2026:
-    /// "Add Amazon, Serengeti, Andalusia, and Mongolia"): `DRY_SEASON` months or more in a row
-    /// under Gaussen's line, and wet months besides, where it has neither a winter nor waters that
-    /// rise over its land. Seronera's June to September, read between the months' middles from
-    /// about the 1st of June to the 10th of October; Ouro Preto's and the Sundarbans' too. Not
-    /// Ballarat's, whose March alone is dry, nor Cairo's, every month of it dry, nor the lean part
-    /// of a place whose winter or high water is its lean part.
+    /// "Add Amazon, Serengeti, Andalusia, and Mongolia"): its year under Gaussen's line for
+    /// `DRY_SEASON` months or more, and wet besides, where it has neither a winter nor waters that
+    /// rise over its land. Seronera's June to September, read off the year's curve from about the
+    /// 1st of June to the 12th of October; Ouro Preto's and the Sundarbans' too. Not Ballarat's,
+    /// whose March alone is dry, nor Cairo's, every month of it dry, nor the lean part of a place
+    /// whose winter or high water is its lean part.
     #[test]
     fn a_place_s_dry_season_is_read_from_its_months() {
         let cat = Catalogue::read(SERONERA).unwrap();
@@ -4086,12 +4537,12 @@ mod tests {
         let dry: Vec<bool> = (0..12).map(|m| place.dry_at(mid(m as f32))).collect();
         assert_eq!(dry, [false, false, false, false, false, true, true, true, true, false, false, false]);
         assert!((0..12).all(|m| place.lean_at(mid(m as f32)) == dry[m]));
-        // from a little over halfway from May's middle to June's (the 1st of June) to five
-        // sixths of the way from September's to October's (the 10th of October)
-        assert!(!place.dry_at(mid(4.5)) && place.dry_at(mid(4.6)));
-        assert!(place.dry_at(mid(8.8)) && !place.dry_at(mid(8.9)));
-        // two dry months are no dry season, nor are twelve
-        let two = SERONERA.replace("rain = [73,90,110,124,62,21,8,17,31,46,90,88]", "rain = [73,90,110,124,62,41,8,17,51,46,90,88]");
+        // from a little under halfway from May's middle to June's (the 1st of June) to nine
+        // tenths of the way from September's to October's (the 12th of October)
+        assert!(!place.dry_at(mid(4.4)) && place.dry_at(mid(4.5)));
+        assert!(place.dry_at(mid(8.85)) && !place.dry_at(mid(8.95)));
+        // two dry months between wet ones are no dry season, nor are twelve
+        let two = SERONERA.replace("rain = [73,90,110,124,62,21,8,17,31,46,90,88]", "rain = [73,90,110,124,62,80,8,17,80,46,90,88]");
         let all = SERONERA.replace("rain = [73,90,110,124,62,21,8,17,31,46,90,88]", "rain = [3,3,3,3,3,3,3,3,3,3,3,3]");
         for months in [two, all] {
             let p = &Catalogue::read(&months).unwrap().places[0];

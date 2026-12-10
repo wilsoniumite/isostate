@@ -102,6 +102,7 @@ enum Ex {
     Var(String),
     Call(String, Vec<Ex>),
     Member(Box<Ex>, String),
+    Index(Box<Ex>, Box<Ex>),
     Neg(Box<Ex>),
     Not(Box<Ex>),
     Bin(&'static str, Box<Ex>, Box<Ex>),
@@ -321,10 +322,16 @@ impl Parser<'_> {
     }
     fn postfix(&mut self) -> Ex {
         let mut e = self.primary();
-        while self.eat(".") {
-            e = Ex::Member(Box::new(e), self.id());
+        loop {
+            if self.eat(".") {
+                e = Ex::Member(Box::new(e), self.id());
+            } else if self.eat("[") {
+                e = Ex::Index(Box::new(e), Box::new(self.expr()));
+                self.want("]");
+            } else {
+                return e;
+            }
         }
-        e
     }
     fn primary(&mut self) -> Ex {
         match self.peek().clone() {
@@ -407,6 +414,14 @@ impl V {
             ref v => panic!("{v:?} is not a u32"),
         }
     }
+    fn index(&self) -> usize {
+        match *self {
+            V::I(x) => x as usize,
+            V::U(x) => x as usize,
+            V::AI(x) => x as usize,
+            ref v => panic!("{v:?} is not an index"),
+        }
+    }
     pub fn i(&self) -> i32 {
         match *self {
             V::I(x) => x,
@@ -463,6 +478,7 @@ fn coerce(v: V, ty: &str) -> V {
             let el = t.split_once('<').map_or("", |(_, e)| e.trim_end_matches('>'));
             Vec(c.into_iter().map(|x| if el.is_empty() { concrete(x) } else { coerce(x, el) }).collect())
         }
+        (Vec(c), t) if t.starts_with("array<") => Vec(c.into_iter().map(|x| coerce(x, array_of(t).0)).collect()),
         (v, _) => v,
     }
 }
@@ -605,6 +621,12 @@ fn back(like: &V, x: f32) -> V {
     if matches!(like, V::AF(_)) { V::AF(x as f64) } else { V::F(x) }
 }
 
+/// An array type's element and length: `array<f32,12>`, as `Parser::ty` writes it.
+fn array_of(ty: &str) -> (&str, usize) {
+    let (el, n) = ty["array<".len()..ty.len() - 1].rsplit_once(',').unwrap_or_else(|| panic!("{ty} has no length"));
+    (el, n.parse().unwrap_or_else(|_| panic!("{ty}'s length")))
+}
+
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -621,6 +643,9 @@ fn builtin(name: &str, args: Vec<V>) -> Option<V> {
         "floor" => each(&args, &|a| back(&a[0], a[0].f().floor())),
         "fract" => each(&args, &|a| back(&a[0], a[0].f() - a[0].f().floor())),
         "sqrt" => each(&args, &|a| back(&a[0], a[0].f().sqrt())),
+        "cos" => each(&args, &|a| back(&a[0], a[0].f().cos())),
+        "sin" => each(&args, &|a| back(&a[0], a[0].f().sin())),
+        "atan2" => each(&args, &|a| back(&a[0], a[0].f().atan2(a[1].f()))),
         "abs" | "max" | "min" | "clamp" => each(&args, &|a| match (&a[0], name) {
             (V::I(_), _) => {
                 let x: Vec<i32> = a.iter().map(V::i).collect();
@@ -844,6 +869,10 @@ impl Program {
                 let el = t.split_once('<').map_or("f32", |(_, e)| e.trim_end_matches('>'));
                 V::Vec(vec![self.zero(el); n])
             }
+            t if t.starts_with("array<") => {
+                let (el, n) = array_of(t);
+                V::Vec(vec![self.zero(el); n])
+            }
             t => {
                 let fields = self.structs.get(t).unwrap_or_else(|| panic!("no struct {t}"));
                 V::S(t.to_string(), fields.iter().map(|(n, ty)| (n.clone(), self.zero(ty))).collect())
@@ -928,6 +957,18 @@ impl Program {
                 V::Vec(c) => &mut c[swizzle(field.chars().next().unwrap())],
                 v => panic!("{v:?} has no {field}"),
             },
+            Ex::Index(base, k) => {
+                // (the index is worked out before the place it goes into is taken)
+                let k = match &**k {
+                    Ex::Lit(v) => v.clone(),
+                    Ex::Var(n) => scopes.iter().rev().find_map(|s| s.get(n)).cloned().unwrap_or_else(|| panic!("no variable {n}")),
+                    k => panic!("the shader's twin indexes a place only by a name or a number, not {k:?}"),
+                };
+                match Self::place(base, scopes) {
+                    V::Vec(c) => &mut c[k.index()],
+                    v => panic!("{v:?} cannot be indexed"),
+                }
+            }
             e => panic!("cannot assign to {e:?}"),
         }
     }
@@ -974,6 +1015,13 @@ impl Program {
                 }
                 v => panic!("{v:?} has no {field}"),
             },
+            Ex::Index(base, k) => {
+                let k = self.eval(k, scopes).index();
+                match self.eval(base, scopes) {
+                    V::Vec(c) => c.get(k).cloned().unwrap_or_else(|| panic!("index {k} out of {}", c.len())),
+                    v => panic!("{v:?} cannot be indexed"),
+                }
+            }
             Ex::Call(name, args) => {
                 if name == "textureDimensions" {
                     let Ex::Var(t) = &args[0] else { panic!("textureDimensions of {:?}", args[0]) };
@@ -1138,6 +1186,36 @@ mod tests {
             }
         }
         assert!(strips > 40, "{strips} spots on strips");
+    }
+
+    /// The ground's shader reads a real place's months as living.rs does (Pink 3): off the
+    /// year's curve through them and how fast it rises (`year_curve`), how far a flower that
+    /// opens as the year warms is on its rise (`rising`), and how far the snow lies, on level
+    /// ground and on a hill four degrees colder (`snow_lying`, `Place::snow_at`), at each place
+    /// and station of the catalogue through its year.
+    #[test]
+    fn the_shader_reads_the_year_as_the_rust_does() {
+        use crate::living::{self, Catalogue};
+        let p = shader();
+        let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
+        assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
+        let months = |m: &[f32; 12]| V::Vec(m.iter().map(|&x| V::F(x)).collect());
+        let cat = Catalogue::standard();
+        for place in cat.places.iter().chain(cat.stations.iter()) {
+            let (t, r) = (months(&place.temperature), months(&place.rain));
+            for step in 0..61 {
+                let ph = step as f32 / 61.0;
+                let at = format!("{} at {ph:.3}", place.name);
+                let [gpu, cpu] = [p.call("year_curve", vec![t.clone(), V::F(ph)]).v2(), living::year_curve(&place.temperature, ph)];
+                assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's curve, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
+                let (gpu, cpu) = (p.call("rising", vec![t.clone(), V::F(ph)]).f(), living::rising(&place.temperature, ph, true));
+                assert!((gpu - cpu).abs() < 1e-3, "the year's rise, {at}: the shader gives {gpu} and the Rust {cpu}");
+                for cold in [0.0, 4.0] {
+                    let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph)]).f(), place.snow_at(ph, cold));
+                    assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                }
+            }
+        }
     }
 
     #[test]
