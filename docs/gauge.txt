@@ -1,6 +1,6 @@
-# The gauge of elegance at e4d5f903, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
-# 100 switches, 358 numbers in settings, 346 named numbers in the rules' code: the gauge is 804.
-# Measured and not counted: 2148 numbers written inline in the rules' code, 1475 numbers in the content's data files.
+# The gauge of elegance at 090b1b62, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# 101 switches, 358 numbers in settings, 347 named numbers in the rules' code: the gauge is 806.
+# Measured and not counted: 2150 numbers written inline in the rules' code, 1475 numbers in the content's data files.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
 # kind	name	count	where	value	note	doc
 switch	abroad.ideas	1	crates/isostate-core/src/abroad.rs:58	bool		Ideas come by sea: every port has abroad as one more neighbour.
@@ -25,6 +25,7 @@ switch	crossings.enabled	1	crates/isostate-core/src/crossings.rs:83	bool		Crossi
 switch	crossings.standing	1	crates/isostate-core/src/crossings.rs:116	bool		Standing water (a lake, the tide) is crossed as a wide river is (docs/rules/crossings.md, "Lakes and tideways"): where the way between tw...
 switch	engel.enabled	1	crates/isostate-core/src/engel.rs:59	bool		Households' marginal budget shares move with their real income.
 switch	engel.lean	1	crates/isostate-core/src/engel.rs:71	bool		The lean: after `lean_from` the richer set itself moves, a step a year, toward the content's leaned set (`C.shares_lean`: less on shelter...
+switch	firms.by_month	1	crates/isostate-core/src/firms.rs:33	bool		Each works is reviewed in its own month, on its own last twelve months' books and the last twelve months' prices and wages, and none at t...
 switch	frontier.claimed	1	crates/isostate-core/src/frontier.rs:80	bool		Land once taken stays taken: a cell's free share reads the most hands its land has had (`FrontierState::claimed`), not this year's, so a ...
 switch	frontier.enabled	1	crates/isostate-core/src/frontier.rs:50	bool		Births that answer to free land.
 switch	frontier.hamlets	1	crates/isostate-core/src/frontier.rs:69	bool		Towns may be founded at a hamlet's size where the district's land is half free or more.
@@ -568,6 +569,7 @@ constant	machines::BREEDING	3	crates/isostate-core/src/machines.rs:219	("..", 0.
 constant	machines::NITROGEN	2	crates/isostate-core/src/machines.rs:211	("..", 0.6, 0.03)	2 numbers	Nitrogen on the farms: found in a town as the nitrogen works is known there; what it adds to the farm's output, and the chemicals a unit ...
 constant	mines::CELL_LIMIT	1	crates/isostate-core/src/mines.rs:122	0.5		F.
 constant	observer::MILESTONE_CITY	6	crates/isostate-core/src/observer.rs:59	[10_000, 25_000, 50_000, 100_000, 200_000, 400_000]	6 numbers	
+constant	pace::BY_MONTH_FROM	1	crates/isostate-core/src/pace.rs:74	1750		The first year whose months are paced under the review by month (`firms.by_month`): the year the recorded run opens.
 constant	pace::PORT_SHARE	1	crates/isostate-core/src/pace.rs:37	0.25		The share of what is still to come that a works asks for in a month under the port.
 constant	pay::FEWEST_YEARS	1	crates/isostate-core/src/pay.rs:59	1.0		
 constant	pay::FROM	1	crates/isostate-core/src/pay.rs:46	1900		The first year reckoned: hands start where the work is.
@@ -973,28 +975,28 @@ left	owners::OwnersParams::SWITCH	0	crates/isostate-core/src/owners.rs:63	Some("
 left	owners::PUBLIC	0	crates/isostate-core/src/owners.rs:52	3	a code, a size, an index or a step	
 left	owners::SAVERS	0	crates/isostate-core/src/owners.rs:51	2	a code, a size, an index or a step	
 left	pace::PaceParams::SWITCH	0	crates/isostate-core/src/pace.rs:53	Some("..")	not a number	
-left	params::ABSENTEE_CUT	0	crates/isostate-core/src/params.rs:648	0.2	the default of a setting, counted as the setting	
-left	params::AT_START	0	crates/isostate-core/src/params.rs:519	AtStart::Nothing	not a number	Its names fixed when the island is made, which an edit by hand may not set and the Rules tab offers nothing for: they size the run, or ar...
-left	params::FAMILY_BIRTH_RATE	0	crates/isostate-core/src/params.rs:647	0.15	the default of a setting, counted as the setting	
-left	params::FAMILY_BONUS	0	crates/isostate-core/src/params.rs:636	0.08	the default of a setting, counted as the setting	
-left	params::FAMILY_CONS_INCOME	0	crates/isostate-core/src/params.rs:637	0.7	the default of a setting, counted as the setting	
-left	params::FAMILY_CONS_WEALTH	0	crates/isostate-core/src/params.rs:638	0.01	the default of a setting, counted as the setting	
-left	params::FAMILY_MAX_PRICE_RATIO	0	crates/isostate-core/src/params.rs:645	3.0	the default of a setting, counted as the setting	
-left	params::FAMILY_MAX_SHARE	0	crates/isostate-core/src/params.rs:644	0.25	the default of a setting, counted as the setting	
-left	params::FAMILY_RESERVE_MONTHS	0	crates/isostate-core/src/params.rs:643	3.0	the default of a setting, counted as the setting	
-left	params::FAMILY_SEAT_BONUS	0	crates/isostate-core/src/params.rs:646	0.12	the default of a setting, counted as the setting	
-left	params::FAMILY_START_CASH	0	crates/isostate-core/src/params.rs:642	0.004	the default of a setting, counted as the setting	
-left	params::FAMILY_START_SHARE	0	crates/isostate-core/src/params.rs:641	0.03	the default of a setting, counted as the setting	
-left	params::FORGOTTEN	0	crates/isostate-core/src/params.rs:1061	&["..", ".."]	not a number	Settings that are gone and that an old file may still name: a `params.json` or a TOML file that names one reads as if it did not, and its...
-left	params::ISLAND_H	0	crates/isostate-core/src/params.rs:705	84	a code, a size, an index or a step	
-left	params::ISLAND_W	0	crates/isostate-core/src/params.rs:704	120	a code, a size, an index or a step	The map of the tests' frozen island, cells across and down (`test_island`).
-left	params::LAND_RENT_FLOOR	0	crates/isostate-core/src/params.rs:640	0.5	the default of a setting, counted as the setting	
-left	params::Params::AT_START	0	crates/isostate-core/src/params.rs:478	AtStart::These(&["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ])	not a number	
-left	params::RETIRED	0	crates/isostate-core/src/params.rs:1027	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
-left	params::RULES	0	crates/isostate-core/src/params.rs:568	&[said::<crate::prices::PriceParams>(".."), said::<crate::engel::EngelParams>(".."), said::<crate::machines::MachineP...	not a number	Every rule of `Params`, by its field's name, in their order: the one place a rule is listed by name.
-left	params::SWITCH	0	crates/isostate-core/src/params.rs:515	None	not a number	The rule's own switch, by its field's name: `enabled` for most, and the one switch of a rule with no `enabled` (`hands.ration`).
-left	params::UNIVERSITY_GAIN	0	crates/isostate-core/src/params.rs:649	0.25	the default of a setting, counted as the setting	
-left	params::YEARS_PURCHASE	0	crates/isostate-core/src/params.rs:639	25.0	the default of a setting, counted as the setting	
+left	params::ABSENTEE_CUT	0	crates/isostate-core/src/params.rs:653	0.2	the default of a setting, counted as the setting	
+left	params::AT_START	0	crates/isostate-core/src/params.rs:523	AtStart::Nothing	not a number	Its names fixed when the island is made, which an edit by hand may not set and the Rules tab offers nothing for: they size the run, or ar...
+left	params::FAMILY_BIRTH_RATE	0	crates/isostate-core/src/params.rs:652	0.15	the default of a setting, counted as the setting	
+left	params::FAMILY_BONUS	0	crates/isostate-core/src/params.rs:641	0.08	the default of a setting, counted as the setting	
+left	params::FAMILY_CONS_INCOME	0	crates/isostate-core/src/params.rs:642	0.7	the default of a setting, counted as the setting	
+left	params::FAMILY_CONS_WEALTH	0	crates/isostate-core/src/params.rs:643	0.01	the default of a setting, counted as the setting	
+left	params::FAMILY_MAX_PRICE_RATIO	0	crates/isostate-core/src/params.rs:650	3.0	the default of a setting, counted as the setting	
+left	params::FAMILY_MAX_SHARE	0	crates/isostate-core/src/params.rs:649	0.25	the default of a setting, counted as the setting	
+left	params::FAMILY_RESERVE_MONTHS	0	crates/isostate-core/src/params.rs:648	3.0	the default of a setting, counted as the setting	
+left	params::FAMILY_SEAT_BONUS	0	crates/isostate-core/src/params.rs:651	0.12	the default of a setting, counted as the setting	
+left	params::FAMILY_START_CASH	0	crates/isostate-core/src/params.rs:647	0.004	the default of a setting, counted as the setting	
+left	params::FAMILY_START_SHARE	0	crates/isostate-core/src/params.rs:646	0.03	the default of a setting, counted as the setting	
+left	params::FORGOTTEN	0	crates/isostate-core/src/params.rs:1067	&["..", ".."]	not a number	Settings that are gone and that an old file may still name: a `params.json` or a TOML file that names one reads as if it did not, and its...
+left	params::ISLAND_H	0	crates/isostate-core/src/params.rs:710	84	a code, a size, an index or a step	
+left	params::ISLAND_W	0	crates/isostate-core/src/params.rs:709	120	a code, a size, an index or a step	The map of the tests' frozen island, cells across and down (`test_island`).
+left	params::LAND_RENT_FLOOR	0	crates/isostate-core/src/params.rs:645	0.5	the default of a setting, counted as the setting	
+left	params::Params::AT_START	0	crates/isostate-core/src/params.rs:482	AtStart::These(&["..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", ])	not a number	
+left	params::RETIRED	0	crates/isostate-core/src/params.rs:1033	&[("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("..", ".."), ("....	not a number	Settings that are no longer settings, by the dotted name `--set` gives them, and what each became.
+left	params::RULES	0	crates/isostate-core/src/params.rs:572	&[said::<crate::prices::PriceParams>(".."), said::<crate::engel::EngelParams>(".."), said::<crate::machines::MachineP...	not a number	Every rule of `Params`, by its field's name, in their order: the one place a rule is listed by name.
+left	params::SWITCH	0	crates/isostate-core/src/params.rs:519	None	not a number	The rule's own switch, by its field's name: `enabled` for most, and the one switch of a rule with no `enabled` (`hands.ration`).
+left	params::UNIVERSITY_GAIN	0	crates/isostate-core/src/params.rs:654	0.25	the default of a setting, counted as the setting	
+left	params::YEARS_PURCHASE	0	crates/isostate-core/src/params.rs:644	25.0	the default of a setting, counted as the setting	
 left	pay::CLASSES	0	crates/isostate-core/src/pay.rs:49	["..", "..", "..", ".."]	not a number	The classes reckoned, in the order every table here keeps them.
 left	pay::KINDS	0	crates/isostate-core/src/pay.rs:53	["..", ".."]	not a number	The two kinds, plain (hauling and tending) and schooled (clerking and judging), as groups of the classes.
 left	pay::KIND_OF	0	crates/isostate-core/src/pay.rs:54	[&[0, 1], &[2, 3]]	a code, a size, an index or a step	
