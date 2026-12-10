@@ -265,6 +265,11 @@ pub enum Crossed {
     /// through a ford, or by a ferry where the river is too wide to ford
     Ford,
     Ferry,
+    /// the run keeps its crossings and holds none for this link (the course
+    /// meets water its straight line does not): no bridge, and each water
+    /// crossed as its width allows by the crossings' own rule, a ford where
+    /// it is fordable, else a ferry (`network::fords_on`)
+    Unbuilt,
 }
 
 /// Everything the viewer needs from one run, copied into plain vectors.
@@ -782,7 +787,9 @@ impl Replay {
     }
 
     /// How the road between cells `c` and `m` crosses water in year `k`: on
-    /// a bridge where the run built one, or where it kept no crossings at all.
+    /// a bridge where the run built one, or where it kept no crossings at all;
+    /// where it keeps them and holds none for the link, by no bridge nobody
+    /// paid for (`Crossed::Unbuilt`).
     pub fn crossed(&self, c: usize, m: usize, k: usize) -> Crossed {
         let list = &self.header.crossings;
         if list.is_empty() {
@@ -795,8 +802,9 @@ impl Replay {
             Some(l) if l.bridged.is_some_and(|y| y <= year) => Crossed::Bridge,
             Some(l) if l.ferry => Crossed::Ferry,
             Some(_) => Crossed::Ford,
-            // (a way the core found no water on; whatever the picture finds there is bridged)
-            None => Crossed::Bridge,
+            // (a way the core found no water on: whatever water the course meets there is forded
+            // or ferried by its width, never bridged)
+            None => Crossed::Unbuilt,
         }
     }
 
