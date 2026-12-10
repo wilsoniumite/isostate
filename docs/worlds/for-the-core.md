@@ -16,7 +16,10 @@ says what each does). All four are refused as edits in the middle of a run
 (`edits::FIXED_AT_START`) and left out of a run's `params.json` while empty, so a
 run without them is the run it was: seeds 7 and 22 to 1900, the worlds' build
 against `main`'s (f6df60c), 0 of 1,278 facts differ. `tests/worlds.rs` has
-fourteen tests, and reads every world kept in `data/worlds/` whole.
+fourteen tests, and reads every world kept in `data/worlds/` whole. At the
+landing, on Windows (10 December): the gate's eight regions (`--seeds gate`),
+0 of 1,274 facts differ from `main`'s build; islands 1 to 8 from both starts,
+0 differ from the gate's sweeps; every golden hash kept.
 
 The core's tests, in a cloud container (8 December): the whole set at once ran
 out of the container's memory and time, so what did not finish was run again

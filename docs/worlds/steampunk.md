@@ -100,6 +100,12 @@ on all eight). Then the chained real wage is 18.2 times 1750's in 1950 against
 years against 73.5. The railway is the game's (1,950 km in 2050 against
 1,973), as it would be with no airships.
 
+*Measured again on Windows when the worlds landed* (10 December, regions 7
+and 22 to 1950, beside the game on the same two): the chained real wage 20.0
+times 1750's in 1950 against 16.2, higher on both; 887 thousand people
+against 846; 1,774 works against 1,356; machines do 67 per cent of the works'
+clerking against 22. The books balance (goods 1.6e-12, incomes 4.7e-15).
+
 **Where the wealth comes from.** The machines are found about when they were
 aimed, each over decades from one region to another, as the game's own are
 (its electric drive from 1901 to 2038):
