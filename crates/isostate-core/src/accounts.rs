@@ -1158,8 +1158,8 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     }
 
     // ---- households, landlords and families; the markets
-    // (each good's decay as econ::step_month takes it: the port's table, or the content's for a good of the tree,
-    // and all that is left of a good that does not keep, which is then spoiled)
+    // (each good's decay as econ::step_month takes it: the content's, and all that is left of a good that does
+    // not keep, which is then spoiled)
     let decay = crate::tree::month_loss(C, P);
     let hh_got = lg.got((Buyer::Households, Trade::Day)).expect("the households are always asked");
     let lord_got = lg.got((Buyer::Landlords, Trade::Day)).expect("the landlords are always asked");

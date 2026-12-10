@@ -167,11 +167,10 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     st.pexp = st.price.clone();
     st.lam = Mat::zeros(C.NS + 1, N);
-    let guess = [1.3, 0.06, 0.45, 0.06, 0.03, 0.02, 0.03, 0.04, 0.01, 0.0, 0.006, 0.02, 0.02, 0.0, 0.0, 0.05];
     st.inv = Mat::zeros(T, G);
     st.outflow = Mat::zeros(T, G);
-    // tree: a good the port does not have opens with what its content says
-    let guess: Vec<f64> = (0..G).map(|g| crate::tree::stock0(C, g, &guess)).collect();
+    // each good opens with the stock a head its card in the content says
+    let guess: Vec<f64> = (0..G).map(|g| crate::tree::stock0(C, g)).collect();
     for t in 0..T {
         for g in 0..G {
             st.inv[(t, g)] = 2.0 * pop[t] * guess[g];

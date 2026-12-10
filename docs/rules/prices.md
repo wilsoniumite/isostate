@@ -601,7 +601,8 @@ three hundredths to a half picks the same good today.
 
 Which goods that is:
 
-- under the game's content (the port's goods, `P.decay`): **services alone**
+- under the game's content (the port's goods, each good's `decay` on its card
+  in `data/content.toml`, `P.decay` until 10 December 2026): **services alone**
   (0.5 a month). Grain loses 0.03, wool and charcoal 0.01, the rest 0.002 to
   0.005.
 - under the production tree's content (`data/game.toml` on its branch,
@@ -609,9 +610,9 @@ Which goods that is:
   Building work loses exactly a tenth and keeps its markup; beer, 0.06, keeps
   it too. The tree's draft for later stages would add fish (0.12) and dairy,
   meat and garden produce (0.15). The tree reads a good's rate from its
-  content (`tree::decay`), so whoever lands it passes that rate to
-  `prices::mark` at its one call in `econ::step_month`, where the port's
-  `P.decay[g]` is passed now.
+  content (`tree::decay`), and that rate is what `prices::mark` is given at
+  its one call in `econ::step_month` (where the port's `P.decay[g]` was passed
+  when this was written).
 
 **What it did** (sixteen islands, six families, the game's rules, against
 today's game and three histories of it with a number moved by a millionth;
