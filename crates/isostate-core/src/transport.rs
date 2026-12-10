@@ -13,12 +13,75 @@ use crate::world::{HILLS, LOWLAND, MOUNTAINS, NEIGH8, World};
 
 pub const TERRAIN_COST: [f64; 4] = [0.0, 1.0, 1.7, 3.2]; // sea, lowland, hills, mountains
 pub const ROAD_MULT: [f64; 4] = [1.0, 0.7, 0.45, 0.3]; // none, track, road, turnpike
+// (the port's river, sea and harbour, for which no source is written: under
+// `carting.sourced` history's take their place, `Carry::sourced`)
 pub const RIVER_COST: f64 = 0.3;
 pub const SEA_COST: f64 = 0.22;
 pub const RAIL_COST: f64 = 0.07;
 pub const PORT_COST: f64 = 0.6;
 pub const BEACH_COST: f64 = 4.0;
 pub const SLOPE_K: f64 = 8.0;
+
+/// What a load pays by the ways on water, in the cost graph's units: a step
+/// (a cell's width, 2 km) by navigable river, at sea and by canal, and the
+/// charges for getting on to the water and off it again (docs/rules/modes.md).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Carry {
+    /// A step along a navigable river.
+    pub river: f64,
+    /// A step at sea, or on a lake.
+    pub sea: f64,
+    /// Putting a load on a ship at a harbour, and again taking it off.
+    pub port: f64,
+    /// A step of canal.
+    pub canal: f64,
+    /// Putting a load on a canal's boat, and again taking it off (and on a
+    /// train under `haulage.handling`, by the same rule).
+    pub wharf: f64,
+}
+
+/// The port's ways on water, with the game's canals (`canals.cost` and
+/// `canals.wharf`, which `carting::carry` puts in their places).
+pub const CARRY: Carry = Carry { river: RIVER_COST, sea: SEA_COST, port: PORT_COST, canal: 0.13, wharf: 0.4 };
+
+impl Default for Carry {
+    fn default() -> Carry {
+        CARRY
+    }
+}
+
+// carting.sourced (docs/rules/modes.md): history's rates for England and
+// Wales in 1830, in pence (Alvarez-Palau, Bogart, Satchell and Shaw-Taylor,
+// "Transport and urban growth in the First Industrial Revolution", 2024,
+// table 1). A ton-mile by the best turnpike road, by inland water (a river or
+// a canal, its tolls paid) and by the coasting trade; and a ton's fee at a
+// sea port, and for changing between the road and the water.
+const ROAD_PENCE: f64 = 7.5;
+const WATER_PENCE: f64 = 2.0;
+const COAST_PENCE: f64 = 0.168;
+const PORT_PENCE: f64 = 22.9;
+const CHANGE_PENCE: f64 = 13.9;
+/// Miles in a step of the map, 2 km.
+const STEP_MILES: f64 = 2.0 / 1.609_344;
+
+impl Carry {
+    /// History's ratios (`carting.sourced`): the turnpike on lowland is the
+    /// road wagon, and each way on water costs beside it what it cost beside
+    /// the wagon in 1830. A step by river or canal is 0.08, at sea 0.0067; the
+    /// harbour 0.74 and the wharf 0.45 (docs/rules/modes.md, "The table").
+    pub fn sourced() -> Carry {
+        // the wagon's step, and what a penny a ton buys of it
+        let road = TERRAIN_COST[LOWLAND as usize] * ROAD_MULT[3];
+        let per_penny = road / (ROAD_PENCE * STEP_MILES);
+        Carry {
+            river: road * WATER_PENCE / ROAD_PENCE,
+            sea: road * COAST_PENCE / ROAD_PENCE,
+            port: PORT_PENCE * per_penny,
+            canal: road * WATER_PENCE / ROAD_PENCE,
+            wharf: CHANGE_PENCE * per_penny,
+        }
+    }
+}
 
 /// scipy's predecessor value for sources and unreachable nodes.
 pub const NO_PRED: i64 = -9999;
@@ -53,6 +116,8 @@ pub struct Graph {
     pub train: Vec<bool>,
     /// The charge for getting a load on to a train, and again for getting it off.
     pub handling: f64,
+    /// A step by navigable river, as the graph was built with (`Carry::river`).
+    pub river: f64,
 }
 
 impl Graph {
@@ -60,7 +125,7 @@ impl Graph {
         let finite = w.iter().copied().filter(|x| x.is_finite());
         let min_w = finite.clone().fold(f64::INFINITY, f64::min);
         let max_w = finite.fold(0.0, f64::max);
-        Graph { N, W, H, w, railed, min_w, max_w, boat: Vec::new(), wharf: 0.0, train: Vec::new(), handling: 0.0 }
+        Graph { N, W, H, w, railed, min_w, max_w, boat: Vec::new(), wharf: 0.0, train: Vec::new(), handling: 0.0, river: RIVER_COST }
     }
 
     /// canals: whether any cell has a canal, so that searches must look at the water too.
@@ -156,6 +221,13 @@ pub fn build_graph_with(world: &World, road: &[u8], rail: &[u8], port_mask: &[bo
 /// the cells with track (`Graph::train`) at `RAIL_COST` a step, for `handling`
 /// to get on and again to get off. With None it is `build_graph_with`.
 pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], cover: &[f64], road_mult: &[f64; 4], handling: Option<f64>) -> Graph {
+    build_graph_carried(world, road, rail, port_mask, cover, road_mult, handling, &CARRY)
+}
+
+/// `build_graph_trains` with the ways on water at `carry`'s costs: the river,
+/// the sea and the harbour (the canals are laid on later, `canals::float`).
+/// With `CARRY` it is `build_graph_trains`.
+pub fn build_graph_carried(world: &World, road: &[u8], rail: &[u8], port_mask: &[bool], cover: &[f64], road_mult: &[f64; 4], handling: Option<f64>, carry: &Carry) -> Graph {
     let (H, W) = (world.H, world.W);
     let trains = handling.is_some();
     let N = H * W;
@@ -179,7 +251,7 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
             let both_sea = !world.land[a] && !world.land[b];
             let river = both_land && world.navigable[a] && world.navigable[b];
             if river {
-                cost = cost.min(RIVER_COST * step);
+                cost = cost.min(carry.river * step);
             }
             // (handling: with the railway a layer of its own, the ground between two cells with track is ground)
             let on_rail = both_land && rail[a] > 0 && rail[b] > 0 && !trains;
@@ -187,7 +259,7 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
                 cost = RAIL_COST * step;
             }
             if both_sea {
-                cost = SEA_COST * step;
+                cost = carry.sea * step;
                 // land: a lake is not an arm of the sea. Where a lake cell and
                 // a sea cell lie side by side there is a bar of land between
                 // them, and a boat's load is carried over it as over a beach
@@ -199,16 +271,16 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
             }
             if !both_land && !both_sea {
                 let landside = if world.land[a] { a } else { b };
-                cost = if port_mask[landside] { PORT_COST } else { BEACH_COST };
+                cost = if port_mask[landside] { carry.port } else { BEACH_COST };
                 // land: a boat on a navigable river goes on into the lake the
                 // river runs through, and out of it again; and the mouth of a
                 // tideway is a harbour without a town's having to make one
                 if let Some(lf) = &world.landform {
                     let waterside = if world.land[a] { b } else { a };
                     if lf.lake[waterside] && world.navigable[landside] {
-                        cost = cost.min(RIVER_COST * step);
+                        cost = cost.min(carry.river * step);
                     } else if !lf.lake[waterside] && lf.estuary[landside] && world.navigable[landside] {
-                        cost = cost.min(PORT_COST);
+                        cost = cost.min(carry.port);
                     }
                 }
             }
@@ -223,6 +295,7 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
         }
     }
     let mut g = Graph::new(N, W, H, w, railed);
+    g.river = carry.river;
     if let Some(h) = handling {
         let train: Vec<bool> = (0..N).map(|c| world.land[c] && rail[c] > 0).collect();
         if train.iter().any(|&t| t) {
