@@ -65,6 +65,11 @@ pub struct Report {
 }
 
 pub fn solve(p: &Problem) -> (Solution, Report) {
+    solve_limited(p, None)
+}
+
+/// As `solve`, stopping at `max_pivots` (by default fifty for each row and column, and ten thousand).
+pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Report) {
     let t0 = std::time::Instant::now();
     let n = p.cost.len();
     let mg = p.demand.len();
@@ -162,7 +167,7 @@ pub fn solve(p: &Problem) -> (Solution, Report) {
     for (a, &i) in arts.iter().enumerate() {
         head[i] = n + m + a;
     }
-    let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default() };
+    let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000) };
     lp.rep.rows = m;
     lp.rep.cols = n;
     lp.rep.nonzeros = nnz;
@@ -310,6 +315,7 @@ struct Lp {
     xb: Vec<f64>,
     is_basic: Vec<bool>,
     rep: Report,
+    max_pivots: usize,
 }
 
 impl Lp {
@@ -458,7 +464,7 @@ impl Lp {
 
     /// Simplex iterations with costs `c` over the columns below `limit`, until no column prices out.
     fn run(&mut self, c: &[f64], b: &[f64], limit: usize, phase2: bool, pivots: &mut usize) -> Status {
-        let max_pivots = 50 * (self.m + self.n) + 10_000;
+        let max_pivots = self.max_pivots;
         let mut since = 0usize;
         let mut stall = 0usize;
         let mut last_obj = f64::INFINITY;

@@ -231,7 +231,8 @@ impl Spatial {
                     p.cost.push(100.0);
                 }
             }
-            let (sol, _) = sites_lp::solve(&p);
+            // (a knock-out that stalls past 40,000 pivots is let go: it adds no candidates, and is counted)
+            let (sol, _) = sites_lp::solve_limited(&p, Some(40_000));
             let mut active = Vec::new();
             if sol.status == Status::Optimal {
                 for (k, &ri) in rows.iter().enumerate() {
@@ -244,6 +245,7 @@ impl Spatial {
             if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
                 eprintln!("{label}: {:?}, {} pivots, {} x {}, {:.1} s", sol.status, sol.pivots, p.demand.len() + p.cap.len(), p.cost.len(), sol.secs);
             }
+            let label = if sol.status == Status::Optimal { label } else { format!("{label} [{:?} after {} pivots]", sol.status, sol.pivots) };
             aspatial.push((label, sol.objective, sol.secs, active.len()));
             active
         };
