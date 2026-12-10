@@ -2427,7 +2427,7 @@ mod tests {
             assert_eq!(!g.blossom.is_empty(), form.blossoms(), "{}: flowers", form.name());
             // trees stand about as tall as the woods' broadleaf, shrubs low
             // (a column sinks a little below its base, so the height is read from the ground up)
-            let tall = g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
+            let tall = tall(&g);
             match form {
                 Form::DryShrub | Form::DwarfShrub | Form::Vellozia | Form::Goran | Form::Lentisk | Form::BesomHeath | Form::Halimium | Form::Caragana => assert!(tall < 0.03, "{} is {tall} tall", form.name()),
                 // (Svalbard's, a hand high and less: lower than the tundra's dwarf willow and
@@ -2493,38 +2493,33 @@ mod tests {
         // the fever tree's yellow limbs show under its crown, between its stem's top and its
         // clumps; the candelabra tree's arms rise higher toward its middle; the sycamore fig is
         // wider than it is tall
-        let built = |form: Form| {
-            let mut g = Greenery::default();
-            plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
-            g
-        };
-        let fever = built(Form::FeverTree);
+        let fever = built(Form::FeverTree, &pal);
         let yellow = |c: &Rgba| c[0] > 1.3 * c[2] && c[1] > 1.3 * c[2] && c[0] > 0.8 * c[1];
         let limbs = fever.evergreen.pos.iter().zip(&fever.evergreen.col).filter(|(q, c)| q[1] > FEVER_TREE_FORK + 0.02 && q[0].hypot(q[2]) > 0.01 && yellow(c)).count();
         assert!(limbs >= 16, "{limbs} corners of yellow limb out from the stem over its fork");
-        let candelabra = built(Form::CandelabraTree);
+        let candelabra = built(Form::CandelabraTree, &pal);
         let high_at = |r: [f32; 2]| candelabra.evergreen.pos.iter().filter(|q| (r[0]..r[1]).contains(&q[0].hypot(q[2]))).map(|q| q[1]).fold(0.0f32, f32::max);
         assert!(high_at([0.0, 0.006]) > high_at([0.008, 0.016]) && high_at([0.008, 0.016]) > high_at([0.02, 0.04]), "{} {} {}", high_at([0.0, 0.006]), high_at([0.008, 0.016]), high_at([0.02, 0.04]));
-        let (lo, hi) = built(Form::SycamoreFig).evergreen.bounds().unwrap();
+        let (lo, hi) = built(Form::SycamoreFig, &pal).evergreen.bounds().unwrap();
         assert!(hi.x - lo.x > 1.3 * hi.y && hi.z - lo.z > 1.3 * hi.y, "{lo:?} {hi:?}");
         // Doñana's: the stone pine's umbrella, as wide as the tree is high, shallow and high on
         // its bare stem (nothing of its green under the fork); the cork oak low and spreading,
         // wider than it is high, on a stem thicker than the pine's; and of its scrub the lentisk
         // the widest and the halimium the lowest, under the heath's brooms, which are taller
         // than they are wide
-        let pine = built(Form::StonePine);
+        let pine = built(Form::StonePine, &pal);
         let (lo, hi) = pine.evergreen.bounds().unwrap();
         assert!(hi.x - lo.x > 0.8 * hi.y && hi.z - lo.z > 0.8 * hi.y, "{lo:?} {hi:?}");
         let bark = *pal.flora.stone_pine_bark;
         let barky = |c: &Rgba| (0..3).all(|i| (c[i] / bark[i]).ln().abs() < 0.35);
         let crown_under = pine.evergreen.pos.iter().zip(&pine.evergreen.col).filter(|(_, c)| !barky(c)).map(|(q, _)| q[1]).fold(f32::MAX, f32::min);
         assert!(crown_under > STONE_PINE_FORK && crown_under > 0.7 * hi.y && hi.y - crown_under < 0.3 * (hi.x - lo.x), "its crown from {crown_under} to {}", hi.y);
-        let (lo, hi) = built(Form::CorkOak).evergreen.bounds().unwrap();
+        let (lo, hi) = built(Form::CorkOak, &pal).evergreen.bounds().unwrap();
         assert!(hi.x - lo.x > 1.1 * hi.y && hi.z - lo.z > 1.1 * hi.y, "{lo:?} {hi:?}");
-        let stem = |form: Form| built(form).evergreen.pos.iter().filter(|q| q[1] < -0.015).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
+        let stem = |form: Form| built(form, &pal).evergreen.pos.iter().filter(|q| q[1] < -0.015).map(|q| q[0].hypot(q[2])).fold(0.0f32, f32::max);
         assert!(stem(Form::CorkOak) > 1.3 * stem(Form::StonePine), "{} {}", stem(Form::CorkOak), stem(Form::StonePine));
         let size = |form: Form| {
-            let (lo, hi) = built(form).evergreen.bounds().unwrap();
+            let (lo, hi) = built(form, &pal).evergreen.bounds().unwrap();
             ((hi.x - lo.x).min(hi.z - lo.z), hi.y)
         };
         let ((lentisk, _), (heath_wide, heath), (halimium_wide, halimium)) = (size(Form::Lentisk), size(Form::BesomHeath), size(Form::Halimium));
@@ -2565,31 +2560,38 @@ mod tests {
         // the ghost tree and the palash lower, standing alone; the mahua's crown broader than
         // it is tall
         let pal = Palette::standard();
-        let built = |form: Form| {
-            let mut g = Greenery::default();
-            plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.4, turn: 0.7 }, &pal);
-            g
-        };
-        let top = |form: Form| built(form).parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y));
+        let top = |form: Form| tall(&built(form, &pal));
         let (teak, semal, ain, mahua) = (top(Form::Teak), top(Form::Semal), top(Form::Ain), top(Form::Mahua));
         let (ghost, palash) = (top(Form::GhostTree), top(Form::Palash));
         assert!(teak > 1.1 * ain.max(mahua) && semal > 1.1 * ain.max(mahua), "{teak} {semal} {ain} {mahua}");
         assert!(ghost < 0.85 * ain && palash < 0.85 * ain, "{ghost} {palash} {ain}");
-        let (lo, hi) = built(Form::Mahua).leaves.bounds().unwrap();
+        let (lo, hi) = built(Form::Mahua, &pal).leaves.bounds().unwrap();
         assert!(hi.x - lo.x > 1.2 * (hi.y - lo.y), "{lo:?} {hi:?}");
         // the teak's sprays stand up out of its crown's top; the semal's and the palash's flowers
         // are where its leaves are, on the bare crown, the palash's hiding its clumps
         for form in [Form::Teak, Form::Semal, Form::Palash] {
-            let g = built(form);
+            let g = built(form, &pal);
             let ((_, crown), (_, flowers)) = (g.leaves.bounds().unwrap(), g.blossom.bounds().unwrap());
             assert!(flowers.y > crown.y - 0.002, "{}: {flowers:?} {crown:?}", form.name());
+            assert!(form != Form::Teak || g.blossom.bounds().unwrap().0.y > TEAK_CROWN, "{:?}", g.blossom.bounds());
         }
-        let g = built(Form::Teak);
-        assert!(g.blossom.bounds().unwrap().0.y > TEAK_CROWN, "{:?}", g.blossom.bounds());
         // the ghost tree's pale limbs are there the year round, its leaves only in the rains
         // (the colours linear: its bark's #e4dcd2 is about 2.1 in all)
-        let g = built(Form::GhostTree);
+        let g = built(Form::GhostTree, &pal);
         let pale = g.evergreen.col.iter().filter(|c| c[0] + c[1] + c[2] > 1.5).count();
         assert!(pale * 2 > g.evergreen.col.len(), "{pale} of {}", g.evergreen.col.len());
+    }
+
+    /// A plant of a form drawn as the tests draw it: of size 1, its tint and turn the same.
+    fn built(form: Form, pal: &Palette) -> Greenery {
+        let mut g = Greenery::default();
+        plant(&mut g, &Site::level(Vec3::ZERO, 0.0), &Plant { form, size: 1.0, tint: 0.4, turn: 0.7 }, pal);
+        g
+    }
+
+    /// How tall a drawn plant stands, read from the ground up (a column sinks a little below its
+    /// base).
+    fn tall(g: &Greenery) -> f32 {
+        g.parts().into_iter().filter_map(|b| b.bounds()).fold(0.0f32, |a, (_, h)| a.max(h.y))
     }
 }

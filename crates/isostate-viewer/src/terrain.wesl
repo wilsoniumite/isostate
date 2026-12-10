@@ -221,9 +221,9 @@ struct LandPaint {
 // where the cell has none: `field_cell`), and under the map's cells a row to
 // each place, of 26 layers side by side (`field_layer`):
 //   0      how far the ground is its own, the temperatures its flower blooms
-//          between, °C, and whether the tides come (1), or a river waters its
-//          floodplain the year round (-1: living.rs `Place::floods`), or
-//          neither (0)
+//          between, °C, and whether the tides come (1), or it is a desert,
+//          whose rivers water their floodplains the year round (-1: living.rs
+//          `DESERT`), or neither (0)
 //   1-3    the months' mean temperature, °C, four to a texel, January first
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
@@ -1541,9 +1541,10 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let leafing = smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
     let g_woods = g_open * leafing;
     // (the moist ground, the wet and the shores of a place whose river waters its floodplain the
-    // year round, living.rs `watered`: as far as the month is warm enough, whatever the rain, the
-    // edge ragged by a degree and a half either way, so that Cairo's, never under 14 °C, is wholly)
-    let g_watered = select(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), head.w < 0.0);
+    // year round, living.rs `watered`, as far as it is a desert, the head's fourth number under
+    // nought: as far as the month is warm enough, whatever the rain, the edge ragged by a degree
+    // and a half either way, so that Cairo's, never under 14 °C, is wholly)
+    let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), max(-head.w, 0.0));
     let g_watered_woods = g_watered * leafing;
     // fresh into dry into rock, with the rock coming through in slabs; the
     // moist hollows
@@ -2045,8 +2046,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // where the tides come (the field's first layer, its fourth number: conditions.rs `layers`),
     // the ground they cover and leave twice a day is the shore's own, the Sundarbans' grey mud, and
     // not the look's sand: the band under the tide, and the channels' shallow beds under the water
-    // (the shore's colour at rest, layer 16 + 5); the same number under nought is a river's floods,
-    // which are not tides, and as a weight would paint the sand twice as bright
+    // (the shore's colour at rest, layer 16 + 5); the same number under nought is a desert's,
+    // whose rivers' floods are not tides, and as a weight would paint the sand twice as bright
     var tide = 0.0;
     var tide_mud = vec3<f32>(0.0);
     let tc = field_cell(p);

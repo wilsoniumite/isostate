@@ -988,7 +988,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             // the long tail, hanging in a curve, ringed black to its black tip (as many rings as
             // the far view can draw), each ring open where it meets the next and the tip closed
             let (p0, c, p2) = (v(-0.0104, 0.0128, 0.0), v(-0.0172, 0.0122, 0.0), v(-0.0176, 0.0036, 0.0));
-            let curve = |t: f32| p0 * (1.0 - t) * (1.0 - t) + c * (2.0 * t * (1.0 - t)) + p2 * (t * t);
+            let curve = |t: f32| quad(p0, c, p2, t);
             let rings = [(0.0, coat), (0.3, black), (0.42, coat), (0.56, black), (0.68, coat), (0.82, black)];
             for (k, &(t, ring)) in rings.iter().enumerate() {
                 let next = rings.get(k + 1).map_or(1.0, |r| r.0);
@@ -1849,7 +1849,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             let root = head.at(0.75, -0.0016, 0.0);
             let bend = v(0.0232, 0.0128, 0.0).lerp(v(0.0262, 0.0068, 0.0), h);
             let tip = v(0.0236, 0.0038, 0.0).lerp(v(0.029, 0.0011, 0.0), h);
-            let curve = |t: f32| root * (1.0 - t) * (1.0 - t) + bend * (2.0 * t * (1.0 - t)) + tip * (t * t);
+            let curve = |t: f32| quad(root, bend, tip, t);
             for k in 0..6 {
                 let (t0, t1) = (k as f32 / 6.0, (k + 1) as f32 / 6.0);
                 let (w0, w1) = (0.0046 - 0.0022 * t0, 0.0046 - 0.0022 * t1);
@@ -1989,7 +1989,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             }
             // the long tail, hanging in a curve, and its black tuft
             let (p0, c, p2) = (v(-0.0104, 0.0156, 0.0), v(-0.0168, 0.0146, 0.0), v(-0.0176, 0.0058, 0.0));
-            let curve = |t: f32| p0 * (1.0 - t) * (1.0 - t) + c * (2.0 * t * (1.0 - t)) + p2 * (t * t);
+            let curve = |t: f32| quad(p0, c, p2, t);
             for k in 0..4 {
                 b.limb(curve(k as f32 / 4.0), curve((k + 1) as f32 / 4.0), 0.0016, 0.0016, coat);
             }
@@ -2711,7 +2711,7 @@ pub fn animal(solid: &mut MeshBuf, site: &Site, a: &Animal, pal: &Palette) {
             // the long tail, from its root up and back over the rump in an arch and forward over
             // its back, in a few straight lengths; its root is in the body
             let (p0, c, p2) = (v(-0.0034, 0.0068, 0.0), v(-0.0082, 0.0146, 0.0), v(-0.0012, 0.0118, 0.0));
-            let curve = |t: f32| p0 * (1.0 - t) * (1.0 - t) + c * (2.0 * t * (1.0 - t)) + p2 * (t * t);
+            let curve = |t: f32| quad(p0, c, p2, t);
             let lengths = [0.0, 0.3, 0.55, 0.78, 1.0];
             for k in 0..4 {
                 let w = 0.0015 - 0.0001 * k as f32;
@@ -2732,7 +2732,13 @@ const GAUR_BULL: f32 = 1.12;
 
 /// How much larger the sambar is drawn than the Iberian red deer: as the maral, a hind standing
 /// some 1.1 to 1.2 m at the shoulder.
-const SAMBAR: f32 = 1.22;
+const SAMBAR: f32 = MARAL;
+
+/// The point a share `t` of the way along a curve from `p0` to `p2` that bends toward `c` (a
+/// quadratic Bézier's): a tail's, an antler's or a horn's line.
+fn quad(p0: Vec3, c: Vec3, p2: Vec3, t: f32) -> Vec3 {
+    p0 * (1.0 - t) * (1.0 - t) + c * (2.0 * t * (1.0 - t)) + p2 * (t * t)
+}
 
 /// How far a mark stands out from the side it is on (`Trunk::side`): enough that the two are never
 /// drawn as one.

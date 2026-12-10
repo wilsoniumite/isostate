@@ -68,10 +68,25 @@ impl Shot {
 /// The text size a label is set in, and the height of a line of it.
 pub const LABEL_TEXT: f32 = 13.0;
 const LABEL_LINE: f32 = 17.0;
-/// The picture's edges kept clear: the sheet's heading is along the top.
-const CLEAR_TOP: f32 = 96.0;
+/// The picture's edges kept clear: the sheet's heading is along the top, its name, two lines of
+/// what the sheet is (`about_shown`) and two of how the picture was taken.
+const CLEAR_TOP: f32 = 130.0;
 const CLEAR_BOTTOM: f32 = 12.0;
 const CLEAR_SIDE: f32 = 16.0;
+
+/// What a picture's heading says of its sheet: the whole of its `about` where that takes two
+/// lines or fewer at the picture's width (at a label's seven pixels a letter, `label_size`), or
+/// else as much of it as does, to the end of a clause, and "…"; the index page has the whole of
+/// it. The fauna sheet's runs to some forty lines, which covered its first rows.
+pub fn about_shown(about: &str, width: f32) -> String {
+    let most = (((width - 58.0) / 7.0).max(0.0) as usize * 2).saturating_sub(2);
+    if about.chars().count() <= most {
+        return about.to_string();
+    }
+    let head: String = about.chars().take(most).collect();
+    let cut = [": ", "; ", ", ", ". "].iter().filter_map(|b| head.rfind(b)).max().unwrap_or(head.len());
+    format!("{} \u{2026}", &head[..cut])
+}
 
 /// How wide and how tall a label is in the picture, near enough: the
 /// interface font at its label size runs to about seven pixels a letter, and
@@ -423,6 +438,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_heading_says_a_long_sheet_in_two_lines() {
+        let sheet = |name: &str| SHEETS.iter().find(|s| s.name == name).unwrap().about;
+        let fauna = about_shown(sheet("fauna"), 1400.0);
+        assert!(fauna.starts_with("The wild animals (fauna.rs), a row each") && fauna.ends_with('\u{2026}') && fauna.chars().count() <= 382, "{fauna}");
+        // a short one is whole
+        let forms = sheet("forms");
+        assert_eq!(about_shown(forms, 1600.0), forms);
     }
 
     #[test]
