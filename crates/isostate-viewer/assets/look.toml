@@ -933,6 +933,38 @@ avens_flowers = "#f3f0e2"
 # the end of August, the viewer's turning), on brown creeping stems
 polar_willow = "#6f9d4b"
 polar_willow_stem = "#6b5545"
+# Tadoba's (the tropical dry forest's). The teak: huge leaves of a dull,
+# slightly yellow green, rough as sandpaper; its stem's bark a pale
+# grey-brown, fibrous; its sprays of small flowers white, a little cream
+teak = "#7d9450"
+teak_bark = "#8d8172"
+teak_flowers = "#ece6cf"
+# the ain and the dry forest's others: dark, leathery leaves; the bark dark
+# grey, near black, cracked in squares like a crocodile's back
+ain = "#4f6a3a"
+ain_bark = "#3e3a35"
+# the ghost tree, the kulu: big, soft leaves of a fresh green; its bark
+# smooth, papery and white, flushed pink and grey in places
+ghost_tree = "#7a9a52"
+ghost_tree_bark = "#e4dcd2"
+# the solid bamboo: small, feathery leaves of a light, yellowish green; its
+# culms dull green going yellow with age
+bamboo = "#8fa555"
+bamboo_culm = "#8f9a5a"
+# the semal: broad hand-shaped leaves of a mid green; its bark grey, smooth
+# with thorns when young; its big, fleshy flowers crimson
+semal = "#5f7d45"
+semal_bark = "#8a8a7e"
+semal_flowers = "#c8242a"
+# the palash: leaves in threes, leathery, grey-green; its bark grey-brown,
+# rough; its flowers, the flame of the forest, orange-scarlet
+palash = "#6c8048"
+palash_bark = "#6e6258"
+palash_flowers = "#f26a1b"
+# the mahua: thick, leathery leaves of a dark, glossy green; its bark dark
+# grey-brown, cracked
+mahua = "#3f5a33"
+mahua_bark = "#4a433c"
 
 [fauna]
 # The wild animals (isostate-gen's fauna.rs), which the showcase's real
@@ -1226,6 +1258,29 @@ barnacle_goose = "#8a8c8e"
 barnacle_goose_pale = "#d8d8d2"
 barnacle_goose_black = "#1e1e1e"
 barnacle_goose_white = "#f2f1ec"
+# Tadoba's. The sambar: coarse and dark grey-brown the year round, its neck
+# darker (a stag's mane), a little rufous at the rump
+sambar = "#594a3d"
+sambar_neck = "#43372d"
+sambar_rump = "#6e5642"
+# the gaur: the bulls near black, the cows dark brown, the calves golden
+# brown; white stockings, an ash-grey brow and a pale muzzle; the horns pale
+# (their points the horn colour above, dark)
+gaur = "#26201c"
+gaur_cow = "#4b3326"
+gaur_calf = "#9c6d40"
+gaur_socks = "#e4dcc4"
+gaur_pale = "#a39b8e"
+gaur_horn = "#bcb07e"
+# the sloth bear: shaggy black, its muzzle pale grey, a cream V on its chest
+sloth_bear = "#191716"
+sloth_bear_muzzle = "#b3a999"
+sloth_bear_chest = "#e6dcc2"
+# the grey langur: grey above, its head and underparts pale and creamy, its
+# face, hands and feet black
+langur = "#a29d94"
+langur_pale = "#d8d1c0"
+langur_dark = "#1f1c1a"
 
 [water]
 river = "#5d9fc4"

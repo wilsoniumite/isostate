@@ -1554,9 +1554,21 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     c = mix(c, kind_of_ground(cell, 3, g_watered, g_watered_woods), smoothstep(0.2, 0.7, k.g));
     var col = c.rgb;
     // the flower in drifts, as far as it carpets this ground, while the months
-    // warm through its bloom
+    // warm through its bloom: on the year's own rise, from its coldest month to
+    // its warmest (living.rs `warming`)
     if (c.a > 0.0) {
-        let bloom = select(0.0, smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t)), thawing);
+        var lo = 0;
+        var hi = 0;
+        for (var q = 1; q < 12; q++) {
+            if (temp[q] < temp[lo]) {
+                lo = q;
+            }
+            if (temp[q] > temp[hi]) {
+                hi = q;
+            }
+        }
+        let rising = (a - lo + 12) % 12 < (hi - lo + 12) % 12;
+        let bloom = select(0.0, smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t)), rising);
         let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191) + 0.25 * (fine - 0.5));
         col = mix(col, field_layer(cell, 22).rgb, c.a * bloom * drift);
     }
