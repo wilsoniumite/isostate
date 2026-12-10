@@ -9,9 +9,9 @@
 //! - **Its month.** One byte a works (`f_month`). The works standing when the
 //!   recorded run opens in 1750 take their place in the works' table modulo 12,
 //!   so no draw is spent; a works founded later takes the month it was founded
-//!   in. A works founded at the year's end (entry, the families) takes December,
-//!   since the year's end follows December's month, so its first review comes a
-//!   whole twelve months later.
+//!   in. A works founded at the year's end (the families, the hand's edits)
+//!   takes December, since the year's end follows December's month, so its
+//!   first review comes a whole twelve months later.
 //! - **Its books.** `f_profit_acc` is set back to nothing at founding and at each
 //!   review, so it holds exactly the works' own months since. `f_held` counts
 //!   those months. Twelve is the rule; fewer only in the run's first year, when
@@ -25,11 +25,22 @@
 //!   January to December in order, so its mean is the year's mean that the
 //!   year's end reads, to the last digit.
 //!
-//! What stays yearly (for now): entry, the year's room (reset at the year's
-//! end), the settling of ground, the year's lists (`new_firms_year`,
-//! `closed_year`, which the year's months fill and January clears), and the
-//! warm-up, which never runs a month of the recorded run and so reviews at the
-//! year's end as before.
+//! - **Entry, town by town.** Each town has a month too (`town_month`: its
+//!   place in the towns' table times seven, modulo 12), and new works enter it
+//!   at the close of that month, after the month's reviews, at the ring's
+//!   prices and wages (`firms::entry_month`). Within a town entry is as at the
+//!   year's end: its proposals ranked by return, its own pool. Towns share
+//!   nothing in entry but the works' table. The year's end has no entry.
+//! - **The room, a store.** The capacity a town's trade may add (works.md,
+//!   part D) is kept in a store (`room`) that fills by a twelfth of the year's
+//!   room at each month's close, up to one year's room; growth and entry draw
+//!   on it. It opens on what the warm-up's last year left of its room.
+//!
+//! What stays yearly: the settling of ground, the year's lists
+//! (`new_firms_year`, `closed_year`, which the year's months fill and January
+//! clears), the counts of works nearby that entry reads (`same_counts`,
+//! `any_counts`), the families, and the warm-up, which never runs a month of
+//! the recorded run and so reviews and enters at the year's end as before.
 //!
 //! Off is off: nothing here is called, `ByMonth` stays empty, and the run is
 //! the game to the bit.
@@ -58,6 +69,42 @@ pub struct ByMonth {
     pub wage_ring: Vec<Vec<f64>>,
     /// The works the year's reviews have closed so far, for the year's news.
     pub closed: Vec<usize>,
+    /// (T, M): the room's store, the capacity each town's trade may still add
+    /// (works.md, part D). It fills by a twelfth of the year's room a month,
+    /// up to one year's room, and growth and entry draw on it. Empty where
+    /// the room is not rationed.
+    pub room: Mat,
+}
+
+/// The month a town's entry comes in, 0 to 11: its place in the towns' table
+/// times seven, modulo 12. Seven shares no factor with twelve, so the first
+/// twelve towns take the twelve months, and the first six take every other
+/// month; nothing is drawn.
+pub fn town_month(i: usize) -> u8 {
+    ((i * 7) % 12) as u8
+}
+
+/// Capacity `k` taken from the room's store of town `i`'s trade `m` (a new
+/// works, or a standing one's order). Nothing while the store is not kept.
+pub fn draw_room(st: &mut State, i: usize, m: usize, k: f64) {
+    if st.bm.room.rows > 0 {
+        st.bm.room[(i, m)] -= k;
+    }
+}
+
+/// The month's twelfth of each town's year's room goes into its store, which
+/// holds no more than one year's room.
+fn fill_room(st: &mut State, C: &Content, P: &Params) {
+    if st.bm.room.rows == 0 {
+        return;
+    }
+    for i in 0..st.bm.room.rows {
+        for m in 0..C.M {
+            let year = crate::works::year_budget(st, C, P, i, m);
+            let v = &mut st.bm.room[(i, m)];
+            *v = (*v + year / 12.0).min(year);
+        }
+    }
 }
 
 /// Whether the review is by month in the recorded run.
@@ -68,7 +115,7 @@ pub fn on(P: &Params) -> bool {
 /// The recorded run opens: each works standing takes its place in the table
 /// modulo 12 as its month, and the ring is filled with the warm-up's last
 /// year, the year its last review read.
-pub fn start(st: &mut State, P: &Params) {
+pub fn start(st: &mut State, C: &Content, P: &Params) {
     if !on(P) {
         return;
     }
@@ -81,6 +128,17 @@ pub fn start(st: &mut State, P: &Params) {
     st.bm.wage_ring = vec![w; 12];
     st.bm.month = 11;
     st.bm.closed.clear();
+    // the room's store opens on what the warm-up's last year left of its room
+    st.bm.room = Mat::default();
+    if crate::works::rationed(P) && st.works_added.rows > 0 {
+        let mut room = Mat::zeros(st.works_added.rows, st.works_added.cols);
+        for i in 0..room.rows {
+            for m in 0..room.cols {
+                room[(i, m)] = crate::works::room_left(st, C, P, i, m);
+            }
+        }
+        st.bm.room = room;
+    }
 }
 
 /// A works was founded: it takes the month whose books were closed last, and
@@ -150,14 +208,16 @@ pub fn new_towns(st: &mut State, P: &Params, founded: &[usize]) {
 
 /// The close of month `month` (0 for January) of the recorded run, once its
 /// economy has run: the month's prices and wages go into the ring, every works
-/// standing holds one month more of books, and the works whose month it is are
-/// reviewed on their own twelve months. January first clears the year's lists.
+/// standing holds one month more of books, the room's store takes its twelfth,
+/// the works whose month it is are reviewed on their own twelve months, and the
+/// towns whose month it is see their entrants. January first clears the year's
+/// lists.
 pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: usize) {
     if !on(P) {
         return;
     }
     if st.bm.f_month.is_empty() {
-        start(st, P); // a state made without `sim::start_from`
+        start(st, C, P); // a state made without `sim::start_from`
     }
     let k = month % 12;
     st.bm.month = k as u8;
@@ -173,7 +233,9 @@ pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, 
         st.closed_year.clear();
         st.bm.closed.clear();
     }
+    fill_room(st, C, P);
     let (pbar, wbar) = ring_means(st);
     let closed = crate::firms::review_month(st, C, P, rng, year, k as u8, &pbar, &wbar);
     st.bm.closed.extend(closed);
+    crate::firms::entry_month(st, C, P, rng, year, k as u8, &pbar, &wbar);
 }

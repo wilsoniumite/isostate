@@ -27,7 +27,9 @@ use crate::works;
 pub struct FirmsParams {
     /// Each works is reviewed in its own month, on its own last twelve months'
     /// books and the last twelve months' prices and wages, and none at the
-    /// year's end (src/by_month.rs). Off: every works at the year's end.
+    /// year's end; each town's entrants come in the town's own month, and the
+    /// year's room is a store that fills month by month (src/by_month.rs).
+    /// Off: every works reviewed, and every town's entrants, at the year's end.
     pub by_month: bool,
 }
 
@@ -373,6 +375,23 @@ struct Proposal {
 /// New firms where returns are best.
 #[allow(clippy::too_many_arguments)]
 pub fn entry(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>) -> usize {
+    entry_where(st, C, P, rng, year, pbar, wbar, max_new, &|_| true)
+}
+
+/// by month (src/by_month.rs): entry in the towns whose month it is, at the
+/// ring's prices and wages. Within a town, entry is the year's end's.
+#[allow(clippy::too_many_arguments)]
+pub fn entry_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: u8, pbar: &Mat, wbar: &[f64]) -> usize {
+    if !(0..st.T_max).any(|i| st.town_active[i] && crate::by_month::town_month(i) == month) {
+        return 0; // no town's month
+    }
+    entry_where(st, C, P, rng, year, pbar, wbar, None, &|i| crate::by_month::town_month(i) == month)
+}
+
+/// Entry in the towns `due` admits: each town's best proposals, ranked by
+/// their return, drawing on its pool.
+#[allow(clippy::too_many_arguments)]
+fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>, due: &dyn Fn(usize) -> bool) -> usize {
     let mut proposals: Vec<Proposal> = Vec::new();
     let mut n_tm = Mat::zeros(st.T_max, C.M);
     for f in 0..st.F_count {
@@ -381,7 +400,7 @@ pub fn entry(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, 
         }
     }
     for i in 0..st.T_max {
-        if !st.town_active[i] {
+        if !st.town_active[i] || !due(i) {
             continue;
         }
         let cap_n = 2.0 + st.pop[i] / 40000.0;

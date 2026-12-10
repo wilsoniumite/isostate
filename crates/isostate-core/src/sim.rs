@@ -539,10 +539,13 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     land::delta_fields(st, C, P);
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
     crate::far::year(st, C, P, year, &pbar, &wbar);
-    // by month (src/by_month.rs): each works was reviewed in its own month, and
-    // the year's lists hold what its months did; only the year's room and
-    // ground turn here. The warm-up reviews at the year's end, as ever.
-    let closed = if crate::by_month::on(P) && !warm {
+    // by month (src/by_month.rs): each works was reviewed, and each town's
+    // entrants came, in its own month, and the year's lists hold what its months
+    // did; only the ground turns here (and the year's tally of what was added,
+    // which the room's store no longer reads). The warm-up reviews and enters
+    // at the year's end, as ever.
+    let by_month = crate::by_month::on(P) && !warm;
+    let closed = if by_month {
         crate::works::year_room(st, C, P);
         st.bm.closed.clone()
     } else {
@@ -550,7 +553,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         st.closed_year.clear();
         firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar)
     };
-    firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None);
+    if !by_month {
+        firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None);
+    }
     after_transport(st, C, P);
     // harvest: the books close on the year's crop and the coming year's weather is
     // drawn, on the land as it has just been shared out and before the families
@@ -710,7 +715,7 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::squares::open(&mut st, &C, P, y0);
     // by month (src/by_month.rs): each works standing takes its month, and the
     // ring of prices and wages opens on the warm-up's last year
-    crate::by_month::start(&mut st, P);
+    crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)

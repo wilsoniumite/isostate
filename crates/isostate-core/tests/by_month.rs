@@ -106,3 +106,43 @@ fn in_december_the_ring_is_the_years_mean() {
     assert!(p.data == pa.data, "the ring's prices are not the year's");
     assert!(w == wa, "the ring's wages are not the year's");
 }
+
+/// Island 3 under the game's rules with six families and the switch on, played
+/// month by month to 1753. A town's entrants come in its own month and in no
+/// other, none at the year's end (where only the families found works), and
+/// the room's store never holds more than one year's room.
+#[test]
+fn entry_comes_town_by_town_in_its_month_and_the_room_is_a_store() {
+    let mut P = save::params(Rules::Game, 3, 6);
+    P.end_year = Some(1753);
+    P.firms.by_month = true;
+    let mut s = sim::start(&P, Rules::Game.content());
+    assert!(s.st.bm.room.rows > 0, "the room is kept as a store");
+    let mut entrants = 0;
+    while s.year <= s.end_year {
+        for month in 0..12 {
+            let n0 = s.st.F_count;
+            sim::run_month(&mut s, month).expect("money is conserved every month");
+            let st = &s.st;
+            for f in n0..st.F_count {
+                if st.f_reason[f].kind == "new" {
+                    entrants += 1;
+                    let i = st.f_town[f];
+                    assert_eq!(by_month::town_month(i) as usize, month, "works {f} entered town {i} in {}-{month}", s.year);
+                }
+            }
+            for i in 0..st.bm.room.rows {
+                for m in 0..st.bm.room.cols {
+                    let year = works::year_budget(st, &s.content, &s.params, i, m);
+                    assert!(st.bm.room[(i, m)] <= year * (1.0 + 1e-12), "town {i} trade {m} holds more than a year's room in {}-{month}", s.year);
+                }
+            }
+        }
+        let n0 = s.st.F_count;
+        sim::end_year(&mut s);
+        for f in n0..s.st.F_count {
+            assert_eq!(s.st.f_reason[f].kind, "family", "works {f} founded at the turn of {}", s.year - 1);
+        }
+    }
+    assert!(entrants > 0, "no works entered in four years");
+}
