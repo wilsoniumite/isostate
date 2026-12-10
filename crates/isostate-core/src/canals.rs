@@ -274,6 +274,21 @@ fn canal_knows(st: &State, t: usize) -> f64 {
     st.cn.know.get(t).copied().unwrap_or(0.0)
 }
 
+/// The name of the canal's idea in the content under step 4's first stage
+/// (`tree.causes`, docs/rules/causes.md), where the canal is found as every
+/// idea is and not by a survey of its own.
+pub const IDEA: &str = "canal";
+
+/// Whether idea `t` of the content is the canal's.
+pub fn is_idea(C: &Content, t: usize) -> bool {
+    C.tech_name.get(t).is_some_and(|n| n == IDEA)
+}
+
+/// Whether the canal's idea is sought: while canals may be dug.
+pub fn sought(P: &Params) -> bool {
+    P.canals.enabled
+}
+
 /// The know-how: found once, where most coal and stone are dug, and spread
 /// between towns afterwards. Both rules are `tech.rs`'s, for one invention that
 /// is not in the content: the chance of the discovery from the goods handled so
@@ -287,7 +302,21 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
         st.cn.know = vec![0.0; T];
     }
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    if st.cn.found.is_none() {
+    // step 4's first stage (docs/rules/causes.md): the canal is an idea of the
+    // content, found by the one chance on its thresholds or brought by sea
+    // (`tech::discovery`, `abroad::landed`), and its year and town are read
+    // here; the survey below is not made, and its numbers are not read. What
+    // a town knows of it still spreads by the canal's own rule, below.
+    if st.cn.found.is_none() && C.causes {
+        if let Some(t) = (0..C.NT).find(|&t| is_idea(C, t)) {
+            let (y, i) = (st.tech_year[t], st.tech_town[t]);
+            if y >= 0 && y <= year && i >= 0 && (i as usize) < T {
+                let i = i as usize;
+                st.cn.know[i] = st.cn.know[i].max(0.25);
+                st.cn.found = Some((y, i));
+            }
+        }
+    } else if st.cn.found.is_none() {
         let req: Vec<(usize, f64)> = [("coal", P.canals.discover_coal), ("stone", P.canals.discover_stone)]
             .into_iter()
             // tree (docs/rules/tree.md, "In company with the canals"): with builders
@@ -295,8 +324,7 @@ fn knowledge(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Ve
             .filter_map(|(name, x)| C.good_index.get(name).map(|&g| (g, (x * crate::tree::canal_clock(C, P, name)).max(1e-9))))
             .collect();
         let progress = req.iter().map(|&(g, x)| st.cumprod[g] / x).fold(f64::INFINITY, f64::min).max(0.0);
-        let p4 = if progress.is_finite() { progress.powf(4.0) } else { 0.0 };
-        let hz = P.discovery_rate * p4 / (1.0 + p4);
+        let hz = crate::tech::chance(P, progress);
         let rng = st.cn.rng.get_or_insert_with(|| crate::rng::canal_stream(P.seed));
         if !act.is_empty() && random(rng) < hz {
             let w: Vec<f64> = act

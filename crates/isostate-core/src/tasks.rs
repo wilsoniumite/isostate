@@ -399,10 +399,17 @@ struct RawUse {
     life: f64,
     pace: f64,
     cap: f64,
+    /// Nothing is found before this year; 0, any year, where it is left out.
+    /// Not read under `tree.causes`.
+    #[serde(default)]
     found_after: i64,
     /// The year our own history had it: a label, read by nothing in a run.
     #[serde(default)]
     target: Option<i64>,
+    /// Thresholds of its own, which it is found on at a year's turn; none
+    /// where it is left out. Not read under `tree.causes`, where a use is found
+    /// on its idea alone.
+    #[serde(default)]
     discover: BTreeMap<String, f64>,
     /// The thresholds of `discover` are per head of the island's people.
     #[serde(default)]
@@ -500,17 +507,23 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
                 return Err(format!("tasks: {:?} stands behind the switch {s:?}, which is not a switch of the rule (one of {USE_SWITCHES:?})", u.name));
             }
         }
-        let (Some(plant), Some(run), Some(discover)) = (goods(&u.plant), goods(&u.run), goods(&u.discover)) else {
+        // (thresholds of its own are not read under `tree.causes`, so they lay nothing aside there)
+        let discover = if C.causes { Some(Vec::new()) } else { goods(&u.discover) };
+        let (Some(plant), Some(run), Some(discover)) = (goods(&u.plant), goods(&u.run), discover) else {
             continue;
         };
-        // the idea it waits on: not laid where the content lacks it, as a good of a later stage
-        let idea = match &u.idea {
+        // the idea it waits on: not laid where the content lacks it, as a good of a later stage.
+        // Under step 4's first stage (`tree.causes`, docs/rules/causes.md) every use waits on
+        // an idea: one with none named waits on the idea of its own name, which that stage lays
+        let idea = match u.idea.as_ref().or(C.causes.then_some(&u.name)) {
             Some(n) => match (C.M..C.NT).find(|&t| &C.tech_name[t] == n) {
                 Some(t) => Some(t),
                 None => continue,
             },
             None => None,
         };
+        // and under it a use has no floor of its own either
+        let found_after = if C.causes { 0 } else { u.found_after };
         for n in &u.needs {
             if n == &u.name || !raw.uses.iter().any(|v| &v.name == n) {
                 return Err(format!("tasks: {:?} needs {n:?}, which is not another use of the file", u.name));
@@ -556,7 +569,7 @@ pub fn table_from(C: &Content, text: &str) -> Result<TaskTable, String> {
             life: u.life,
             pace: u.pace,
             cap: u.cap,
-            found_after: u.found_after,
+            found_after,
             target: u.target,
             discover,
             discover_per_head: u.discover_per_head,

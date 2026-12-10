@@ -257,11 +257,10 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
                 // the mean wait can be, and the year it gives is the latest it is likely by
                 let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
                 let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, P, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
-                let after = C.tech_after.get(k).copied().unwrap_or(0);
+                let after = crate::tech::sought_from(C, P, k);
                 if pin.is_none() && sought && now >= after && !req.is_empty() {
-                    let p = req.iter().map(|&g| st.cumprod[g] / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
-                    let p4 = p.powf(4.0);
-                    let hz = P.discovery_rate * p4 / (1.0 + p4);
+                    let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
+                    let hz = crate::tech::chance(P, p);
                     if hz >= 0.02 {
                         let wait = (1.0 / hz).round() as i64;
                         let by_year = now - 1 + wait.max(1);

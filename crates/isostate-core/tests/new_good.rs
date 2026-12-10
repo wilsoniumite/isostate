@@ -43,6 +43,12 @@ use isostate_core::sweep::{self, Sweep};
 use isostate_core::util::{pairwise_sum_by, sum_in_order};
 use isostate_core::{default_content, default_params, tree};
 
+/// A good's `begins` that lists it from the first month: an idea known at the
+/// start, the smithy. Until 10 December 2026 the tests wrote `begins = 1750`,
+/// a year; a good no longer begins on a year, and this is the same to the bit
+/// (`Content::good_begun` says yes in every month for both).
+const FROM_START: &str = "\"smithy\"";
+
 /// The test goods, in the form of a line of `goods`; `begins` is said by the caller.
 fn good_lines(n: usize, begins: &str) -> String {
     let mut s = String::new();
@@ -205,7 +211,7 @@ fn differences(a: &Sweep, b: &Sweep) -> (Vec<String>, usize) {
 
 /// Test goods that begin with the run and nothing makes leave the run as it was.
 fn idle_goods(rules: &str, seeds: &str, end: i64) {
-    let lines = good_lines(8, "1750");
+    let lines = good_lines(8, FROM_START);
     let with = game_with(&lines, false);
     let base = game_with("", false);
     assert_eq!(with.G, base.G + 8);
@@ -255,7 +261,7 @@ fn proof_a_good_of_1950_leaves_islands_1_to_8_as_they_were_to_1949() {
 ///   moves up one place;
 /// - `start`: of stage 0, before steel, among the sixteen goods of the start.
 ///
-/// `begins` is the good's `begins` as written (`1750`, or `"test_works_zero"`
+/// `begins` is the good's `begins` as written ([`FROM_START`], or `"test_works_zero"`
 /// for the idea of its method), or `none` for no `begins` at all, a good of
 /// the start. With `method`, a method that could make it is written too, of
 /// stage 1 and before the masons, the first new method of the tree, so that it
@@ -320,7 +326,7 @@ fn one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands() {
     for start in ["settled", "landfall"] {
         let a = sweep_from("game", "2", 1800, start, Some(game_with("", false)));
         for (place, method) in [("end", false), ("middle", false), ("start", false), ("middle", true)] {
-            let b = sweep_from("game", "2", 1800, start, Some(one_good(place, "1750", method)));
+            let b = sweep_from("game", "2", 1800, start, Some(one_good(place, FROM_START, method)));
             let with = if method { " with a method never found" } else { "" };
             hold_equal(&format!("island 2 from {start} to 1800, one idle good at the {place}{with}"), &a, &b);
         }
@@ -329,7 +335,7 @@ fn one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands() {
 
 /// One good at a place, against the content as it is, on the islands, start and
 /// years given: what differs, printed. The experiment of 4 December 2026, run by
-/// name with ZERO_PLACE (end), ZERO_BEGINS (1750), ZERO_METHOD (0), ZERO_SEEDS
+/// name with ZERO_PLACE (end), ZERO_BEGINS ("smithy"), ZERO_METHOD (0), ZERO_SEEDS
 /// (1-8), ZERO_START (settled), ZERO_END (1900):
 ///
 /// ```text
@@ -338,7 +344,7 @@ fn one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands() {
 #[test]
 #[ignore]
 fn one_good_against_main() {
-    let (place, begins, method) = (env("ZERO_PLACE", "end"), env("ZERO_BEGINS", "1750"), env("ZERO_METHOD", "0") == "1");
+    let (place, begins, method) = (env("ZERO_PLACE", "end"), env("ZERO_BEGINS", FROM_START), env("ZERO_METHOD", "0") == "1");
     let (seeds, start, end) = (env("ZERO_SEEDS", "1-8"), env("ZERO_START", "settled"), env("ZERO_END", "1900").parse::<i64>().unwrap());
     let what = format!("one good at the {place}, begins {begins}, method {method}, islands {seeds} from {start} to {end}");
     let a = sweep_from("game", &seeds, end, &start, Some(game_with("", false)));
@@ -359,7 +365,7 @@ fn a_good_that_begins_stands_where_the_file_puts_it() {
     // written before the last of the first sixteen goods, it stays there
     let text = DEFAULT_CONTENT_TOML.replacen(
         "  { name = \"services\",",
-        "  { name = \"late\", label = \"Late\", weight = 1.0, price = 1.0, color = \"#000000\", begins = 1950 },\n  { name = \"services\",",
+        "  { name = \"late\", label = \"Late\", weight = 1.0, price = 1.0, color = \"#000000\", begins = \"bessemer\" },\n  { name = \"services\",",
         1,
     );
     let c = content_from_str(&text).unwrap();
@@ -367,10 +373,16 @@ fn a_good_that_begins_stands_where_the_file_puts_it() {
     let at = plain.gi("services");
     assert_eq!(c.G, plain.G + 1);
     assert_eq!((c.good_name[at].as_str(), c.good_name[at + 1].as_str()), ("late", "services"));
-    assert_eq!(c.good_begins[at], Begins::Year(1950));
+    let bessemer = c.tech_name.iter().position(|n| n == "bessemer").unwrap();
+    assert_eq!(c.good_begins[at], Begins::Idea(bessemer));
     assert!(plain.good_begins.iter().all(|&b| b == Begins::Start));
-    // begun from its year
-    assert!(!c.good_begun(at, 1949, &[]) && c.good_begun(at, 1950, &[]));
+    // begun from the year its idea is found
+    let mut found = vec![-1; c.NT];
+    assert!(!c.good_begun(at, 1950, &found));
+    found[bessemer] = 1856;
+    assert!(!c.good_begun(at, 1855, &found) && c.good_begun(at, 1856, &found));
+    // a good began on a year too until 10 December 2026; the form is refused now
+    assert!(content_from_str(&text.replace("begins = \"bessemer\"", "begins = 1950")).is_err());
     // and in the game's content care (docs/rules/care.md) is the one good that begins later
     let game = game_with("", false);
     let later: Vec<&str> = (0..game.G).filter(|&g| game.good_begins[g] != Begins::Start).map(|g| game.good_name[g].as_str()).collect();
@@ -479,7 +491,7 @@ fn compare(a: &Sim, b: &Sim) -> Vec<String> {
 }
 
 /// PROBE_SEED (2), PROBE_GOODS (8), PROBE_BEGINS
-/// (1750; "none" for goods with no `begins`, which shows the leaks of old),
+/// ("smithy"; "none" for goods with no `begins`, which shows the leaks of old),
 /// PROBE_END (1800), PROBE_PLACE and PROBE_METHOD (one good where
 /// [`one_good`] writes it):
 ///
@@ -492,12 +504,12 @@ fn probe() {
     let seed: u64 = env("PROBE_SEED", "2").parse().unwrap();
     let n: usize = env("PROBE_GOODS", "8").parse().unwrap();
     let end: i64 = env("PROBE_END", "1800").parse().unwrap();
-    let begins = env("PROBE_BEGINS", "1750");
-    let mut lines = good_lines(n, "1750");
+    let begins = env("PROBE_BEGINS", FROM_START);
+    let mut lines = good_lines(n, FROM_START);
     if begins == "none" {
-        lines = lines.replace(", begins = 1750", "");
+        lines = lines.replace(&format!(", begins = {FROM_START}"), "");
     } else {
-        lines = lines.replace("begins = 1750", &format!("begins = {begins}"));
+        lines = lines.replace(&format!("begins = {FROM_START}"), &format!("begins = {begins}"));
     }
     // PROBE_PLACE (end, middle or start) plays one good where `one_good` writes it, with
     // PROBE_METHOD=1 its method too, in place of the eight at the end

@@ -56,11 +56,11 @@ pub struct Good {
     pub begins: Option<Begins>,
 }
 
-/// When a later good begins: a year, or the name of the idea it comes with.
+/// When a later good begins: the name of the idea it comes with. (A good
+/// could begin on a year until 10 December 2026; no record ever said one.)
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(untagged)]
 pub enum Begins {
-    Year(i32),
     Idea(String),
 }
 
@@ -69,7 +69,6 @@ impl Begins {
     pub fn of(c: &isostate_core::content::Content, g: usize) -> Option<Begins> {
         match c.good_begins.get(g).copied().unwrap_or_default() {
             isostate_core::content::Begins::Start => None,
-            isostate_core::content::Begins::Year(y) => Some(Begins::Year(y as i32)),
             isostate_core::content::Begins::Idea(t) => Some(Begins::Idea(c.tech_name[t].clone())),
         }
     }
@@ -1567,13 +1566,12 @@ pub fn made_by(r: &Replay, good: &str, t: usize) -> bool {
 }
 
 /// Whether good `g` has begun by month `t` of the run (docs/rules/goods.md): a
-/// good of the start always has; one of a year from its January; one that comes
-/// with an idea once any of it is made, which is the first the record can tell
-/// of it (the header keeps the ideas' names, not the years they were found).
+/// good of the start always has; one that comes with an idea once any of it is
+/// made, which is the first the record can tell of it (the header keeps the
+/// ideas' names, not the years they were found).
 pub fn begun(r: &Replay, g: usize, t: usize) -> bool {
     match r.header.goods.get(g).and_then(|good| good.begins.as_ref()) {
         None => true,
-        Some(Begins::Year(y)) => r.y0 + (t / 12) as i32 >= *y,
         Some(Begins::Idea(_)) => made_by(r, &r.header.goods[g].name, t),
     }
 }

@@ -79,6 +79,15 @@ Each year, after the island's own finding (`tech::discovery`, unchanged):
 Off, `abroad::sea` is None, the old `tech::diffusion` runs to the bit (a test
 holds it), and nothing is read.
 
+**Under `tree.causes`** (off; step 4's first stage, [causes.md](causes.md),
+10 December 2026) the table is history's, `data/abroad_history.toml`: each
+idea's year of first use anywhere with its source, none read off the game's
+islands or held to a floor. A machine for tasks has no line and no lag: it
+waits on an idea, which comes by sea as every idea does, so `abroad.lag` and
+`use_comes` are not read. And while ideas come by sea the island finds no
+idea of the table before its year there; an idea the table lacks is the
+island's own. The table below is the one read with the switch off.
+
 ## The table
 
 `data/abroad.toml` is made by `examples/abroad_table.rs` from a sweep:

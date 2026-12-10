@@ -1841,6 +1841,115 @@ headline = "A ward that watches the heart at {town}"
 story = "{who} opens a ward at {town} where the heart is watched on a screen day and night, and the old are given pills for the blood pressure. Men who would have died of a stroke at sixty live to see their grandchildren grown."
 
 # ====================================================================================================
+# Step 4, stage 1 (docs/rules/causes.md): ideas laid only under `tree.causes` (`causes = true`), so that
+# with the switch off the content is the content without them. Each machine for tasks that had no idea
+# of its own (data/tasks.toml) is found under the switch at the year's turn after the idea of its own
+# name, and on nothing else; its thresholds move here as they stood on the use, with no year before which
+# it cannot be found. The canal is an idea too, found on the coal and stone its own survey waited on
+# (`canals.discover_coal`, `canals.discover_stone` times the tree's `canal_stone`, 0.35). Like the
+# tending machines' ideas, each draws its numbers from a stream of its own (`rng::idea_stream`) and is
+# sought only while the machine's switch is on (the canal: while canals may be dug). The thresholds are
+# today's numbers, set on the game's own islands, and stage 2 reads every threshold again; `target` is
+# history's year of first use anywhere, as data/abroad_history.toml gives it with its source.
+# ====================================================================================================
+
+# The canal: a cut of still water with locks, where one horse on the towpath draws what sixty draw on the
+# road. Stage 1, as the survey it replaces needed no tree.
+[[tech]]
+name = "canal"
+label = "The canal"
+causes = true
+discover = { coal = 3000000.0, stone = 1050000.0 }
+target = 1681
+stage = 1
+headline = "A canal is surveyed at {town}"
+story = "{who} levels a line across the fields at {town} and shows that a cut lined with puddled clay will hold its water. One horse on a towpath draws what sixty draw on the road. Coal owners begin to count what their carting costs them."
+
+# The hoist's idea: the steam winding engine and crane. Stage 1, as the hoist itself is.
+[[tech]]
+name = "hoist"
+label = "The steam winder"
+causes = true
+discover = { machinery = 4100000.0 }
+target = 1763
+stage = 1
+headline = "A steam winder at the pit head at {town}"
+story = "{who} sets a rotary engine over the shaft at {town} to wind the coal and lift the stone. The horse gin is broken up, and the cage comes up three times as often."
+
+[[tech]]
+name = "electric_drive"
+label = "The electric drive"
+causes = true
+discover = { electricals = 15000.0 }
+target = 1891
+stage = 6
+headline = "Motors on the shafts at {town}"
+story = "{who} puts an electric motor to each group of machines at {town} in place of the one great engine and its belts. A shop that stands idle stops its own motor, and the coal bill falls by a fifth."
+
+[[tech]]
+name = "tractor"
+label = "The tractor"
+causes = true
+discover = { oil = 300.0 }
+target = 1892
+stage = 6
+headline = "An oil tractor in the fields at {town}"
+story = "{who} drives an oil engine on iron wheels into the fields at {town} and drags a plough behind it that four horses could not. It wants no oats and no rest, only oil."
+
+[[tech]]
+name = "cutter"
+label = "The coal cutter"
+causes = true
+discover = { electricals = 600000.0 }
+target = 1887
+stage = 6
+headline = "A cutting machine below ground at {town}"
+story = "{who} sends an electric cutter down the pit at {town}. It undercuts the seam along the whole face in a shift, where the hewers lay on their sides with picks for a week."
+
+[[tech]]
+name = "combine"
+label = "The combine and the milker"
+causes = true
+discover = { oil = 100000.0 }
+target = 1835
+stage = 6
+headline = "A combine in the corn at {town}"
+story = "{who} drives a machine through the wheat at {town} that cuts, threshes and sacks the grain as it goes. In the sheds a pump milks the herd while the cowman watches."
+
+[[tech]]
+name = "office_machines"
+label = "The typewriter and the telephone"
+causes = true
+discover = { electricals = 0.02 }
+per_head = true
+target = 1874
+stage = 6
+headline = "Typewriters in the counting house at {town}"
+story = "{who} fills the counting house at {town} with typewriters, an adding machine and a telephone on every desk. A letter is written in a quarter of the time, and an order comes by wire."
+
+[[tech]]
+name = "office_computing"
+label = "The computer"
+causes = true
+discover = { electricals = 5.4 }
+per_head = true
+target = 1951
+stage = 6
+headline = "A computer keeps the books at {town}"
+story = "{who} installs an electronic computer in a room of its own at {town} and sets it to the wages and the stock. Work that kept a floor of clerks for a week is done overnight."
+
+[[tech]]
+name = "models"
+label = "Models that judge"
+causes = true
+discover = { electricals = 11.6 }
+per_head = true
+target = 2022
+stage = 6
+headline = "A model answers at {town}"
+story = "{who} rents a model at {town} that reads a letter, a drawing or a ledger and answers it in plain words. The judging that took a clerk a morning takes a minute, and the clerk checks it."
+
+# ====================================================================================================
 # THE GROUND A WORKS TAKES (docs/rules/works.md, part I; `works.by_method`)
 #
 # Square metres of ground a hand of the method's plant takes: its buildings, yards, sidings, stock and
