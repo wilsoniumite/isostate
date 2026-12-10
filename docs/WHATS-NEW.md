@@ -2,6 +2,10 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below.
 
+## 0.4.0
+
+**Older saves.** A save from 0.3.1 says its rules changed. Abroad's year for each technology now counts among the rules.
+
 ## 0.3.1
 
 **Make planet.** A planet is made when you press Make planet, under the map, not when a setting turns. Begin makes it first if it is not made. Planet 7 and the planets you have made need no press. In the game: the start page, Planet settings.
