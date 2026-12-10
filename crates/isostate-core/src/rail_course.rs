@@ -297,7 +297,7 @@ fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
         if grade > CART_LIMIT {
             continue;
         }
-        let ways: f32 = far.iter().map(|&o| fd.length_price(&land, p, o).unwrap_or(f32::INFINITY)).sum();
+        let ways: f32 = far.iter().map(|&o| fd.length_price(p, o).unwrap_or(f32::INFINITY)).sum();
         let cost = ways + LEAN * (p.0 - meet.0).hypot(p.1 - meet.1);
         if cost < best.0 {
             best = (cost, p);

@@ -962,8 +962,9 @@ impl Field {
 
     /// What the length of the straight piece from `p` to `q` costs a built
     /// way, its earth aside (`Piece::price`); None where it leaves the box.
-    pub(crate) fn length_price<L: Fine + ?Sized>(&self, l: &L, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
-        self.piece(l, p, q).map(|pc| pc.price)
+    pub(crate) fn length_price(&self, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+        // (the ground is not read: the price of length does not need it)
+        self.piece_by(p, q, |_, _| 0.0).map(|pc| pc.price)
     }
 
     /// The straight piece from `p` to `q`, the ground read on the line.
