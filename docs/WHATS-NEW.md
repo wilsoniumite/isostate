@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Climbs above 1,500 m.** Canals and railways now pay for every metre they climb, above 1,500 m too. No more canals on high plateaus.
 
+**Lakes and the tide.** Carts no longer cross lakes and the tide at dry land's cost. Roads go round, or cross by ferry. From 1878 a parish may pay for a long bridge.
+
 **Older saves.** A save from 0.3.1 says its rules changed. Abroad's year for each technology now counts among the rules.
 
 ## 0.3.1
