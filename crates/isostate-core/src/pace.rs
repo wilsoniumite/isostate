@@ -67,10 +67,25 @@ impl PaceParams {
     }
 }
 
+/// The first year whose months are paced under the review by month
+/// (`firms.by_month`): the year the recorded run opens. With the switch on,
+/// pace is the time to build from the start and `from` is not read; the
+/// warm-up, whose months carry no year, is never paced.
+pub const BY_MONTH_FROM: i64 = 1750;
+
+/// The first year whose months are paced: `from`, or 1750 with the works
+/// reviewed each in its own month. (With the review by month on and pace off,
+/// timber's and bricks' price swing from 1800 is larger than the game's with
+/// pace, on the gate's eight areas and islands 17 to 32 on both starts, so
+/// pace stays, as the time to build from 1750; docs/rules/pace.md.)
+pub fn first_year(P: &Params) -> i64 {
+    if crate::by_month::on(P) { BY_MONTH_FROM } else { P.pace.from }
+}
+
 /// The share of what is still to come of its plant that a works asks the
 /// merchants for this month: the port's quarter, or one part in `months`
 /// once the rule acts.
 pub fn share(st: &State, P: &Params) -> f64 {
     let p = &P.pace;
-    if p.enabled && st.engel.year_now >= p.from && p.months >= 1.0 { 1.0 / p.months } else { PORT_SHARE }
+    if p.enabled && st.engel.year_now >= first_year(P) && p.months >= 1.0 { 1.0 / p.months } else { PORT_SHARE }
 }

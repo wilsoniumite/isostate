@@ -470,6 +470,10 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
+    /// The works' life cycle beyond the port's: each works reviewed in its
+    /// own month (off under the game's rules; see docs/rules/works.md, part K).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub firms: crate::firms::FirmsParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -611,6 +615,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::abroad::AbroadParams>("abroad"),
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
+    said::<crate::firms::FirmsParams>("firms"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -933,6 +938,7 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
+        firms: crate::firms::FirmsParams::default(),
     }
 }
 
