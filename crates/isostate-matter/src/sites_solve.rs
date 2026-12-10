@@ -366,6 +366,11 @@ impl Spatial {
         };
         let mut add_row = |ri: usize, s: usize, gidx: &mut HashMap<(usize, usize), usize>, goods: &mut Vec<(usize, usize)>, cidx: &mut HashMap<(usize, usize), usize>, caps: &mut Vec<(usize, usize)>, cap_val: &mut Vec<f64>| {
             let r = &m.rows[ri];
+            // a row that needs what its site has none of (forest in a desert) does not stand there: a
+            // capacity of nought is a degenerate row of the programme and nothing else
+            if r.sites.iter().any(|&(ms, q)| q > 0.0 && site_cap(ms, s).is_some_and(|c| c <= 0.0)) {
+                return;
+            }
             let mut c: Vec<(usize, f64)> = Vec::new();
             for &(g, q) in &r.outs {
                 let k = *gidx.entry((g, s)).or_insert_with(|| {
@@ -500,6 +505,14 @@ impl Spatial {
                 pcols.push(vec![(k, 1.0)]);
                 scols.push(Vec::new());
                 cost.push(abroad);
+            }
+        }
+        if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+            let mut v: Vec<(f64, String)> = caps.iter().zip(&cap_val).map(|(&(ms, s), &c)| (c, format!("{} at S{s}", m.sites[ms].name))).collect();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            eprintln!("caps: {} from {:?} to {:?}; demand total {:.3e}", v.len(), v.first(), v.last(), dem.iter().sum::<f64>());
+            for x in v.iter().rev().take(5) {
+                eprintln!("  cap {:.3e} {}", x.0, x.1);
             }
         }
         let problem = Problem { cols: pcols, site_cols: scols, cost, demand: dem, cap: cap_val };

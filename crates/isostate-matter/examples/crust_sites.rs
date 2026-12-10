@@ -96,8 +96,8 @@ fn main() {
             println!("  as one place, {label}: {obj:.4e} hours, {act} rows run, {secs:.2} s");
         }
         println!(
-            "  programme: {} rows x {} columns, {} non-zeros; {:?}, {} pivots ({} in phase one), {} reinversions, largest eta file {}; placed in {t_place:.2} s, built in {:.2} s, solved in {:.2} s",
-            rep.rows, rep.cols, rep.nonzeros, sol.status, sol.pivots, rep.phase1_pivots, rep.reinversions, rep.eta_nz, sp.secs_build, sol.secs
+            "  programme: {} rows x {} columns, {} non-zeros; {:?}, {} pivots ({} in phase one), {} reinversions, largest eta file {}, {} restarts; placed in {t_place:.2} s, built in {:.2} s, solved in {:.2} s",
+            rep.rows, rep.cols, rep.nonzeros, sol.status, sol.pivots, rep.phase1_pivots, rep.reinversions, rep.eta_nz, rep.retries, sp.secs_build, sol.secs
         );
         let bal = sp.balance(&sol);
         let abroad: f64 = sp.cols.iter().enumerate().filter(|(_, c)| matches!(c, Col::Abroad { .. })).map(|(j, _)| sol.x[j]).sum();
