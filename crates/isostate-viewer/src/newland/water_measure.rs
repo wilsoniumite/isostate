@@ -25,8 +25,11 @@ use super::{End, NewLand, CELL_M, RELIEF};
 use crate::replay::Replay;
 use crate::world::{self, Ground};
 
-/// Metres in a drawn height of 1, above the shore's stretch.
-const M: f32 = CELL_M / RELIEF;
+/// Metres in a drawn height of 1, above the shore's stretch (and at the relief drawn, `relief`).
+#[allow(non_snake_case)]
+fn M() -> f32 {
+    CELL_M / (RELIEF * super::relief())
+}
 /// A step along a line, in cells (4 m).
 const STEP: f32 = 0.002;
 
@@ -196,7 +199,7 @@ pub fn maybe(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, cen: &[(f32,
             let s = one.water.at(x, z);
             let f = one.water.ground(x, z, &s);
             if f > 0.02 {
-                off.push((one.height(x, z) - f).abs() * M);
+                off.push((one.height(x, z) - f).abs() * M());
             }
         }
         println!("water measure: the mesh against the one function between its vertices, at {} spots on land: half under {:.2} m, 90% under {:.2} m, 99% under {:.2} m, the most {:.1} m", off.len(), pct(&mut off, 0.5), pct(&mut off, 0.9), pct(&mut off, 0.99), pct(&mut off, 1.0));
@@ -424,7 +427,7 @@ fn road_worry(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, cen: &[(f32
                 water += 1;
                 continue;
             }
-            d.push((h - crate::terrain::mesh_height(g, x, z)).abs() * M);
+            d.push((h - crate::terrain::mesh_height(g, x, z)).abs() * M());
         }
         let over = d.iter().filter(|&&v| v > 0.5).count();
         println!(
@@ -455,11 +458,11 @@ fn road_worry(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, cen: &[(f32
         d.retain(|v| v.abs() < 0.02);
         let lift = pct(&mut d.clone(), 0.5);
         let under = d.iter().filter(|&&v| v < 0.0).count();
-        let mut off: Vec<f32> = d.iter().map(|v| (v - lift).abs() * M).collect();
+        let mut off: Vec<f32> = d.iter().map(|v| (v - lift).abs() * M()).collect();
         println!(
             "water measure: road worry, the {what}' vertices: {total}, of which {} within 13 m of the ground drawn; they lie {:.1} m over it at the middle, and stray from that by half under {:.2} m, 90% {:.2} m, 99% {:.2} m; {} ({:.2}%) under the ground drawn, where they are hidden",
             d.len(),
-            lift * M,
+            lift * M(),
             pct(&mut off, 0.5),
             pct(&mut off, 0.9),
             pct(&mut off, 0.99),
@@ -471,11 +474,11 @@ fn road_worry(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, cen: &[(f32
     let d: Vec<f32> = rounds.iter().flat_map(|p| p.pts.iter()).map(|p| p.y - crate::terrain::mesh_height(g, p.x, p.z)).filter(|v| v.abs() < 0.02).collect();
     let lift = pct(&mut d.clone(), 0.5);
     let under = d.iter().filter(|&&v| v < 0.0).count();
-    let mut off: Vec<f32> = d.iter().map(|v| (v - lift).abs() * M).collect();
+    let mut off: Vec<f32> = d.iter().map(|v| (v - lift).abs() * M()).collect();
     println!(
         "water measure: road worry, the carters' rounds' points: {} near the ground, {:.1} m over it at the middle, straying by half under {:.2} m, 99% {:.2} m; {under} under the ground drawn",
         d.len(),
-        lift * M,
+        lift * M(),
         pct(&mut off, 0.5),
         pct(&mut off, 0.99)
     );
