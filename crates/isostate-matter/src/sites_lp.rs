@@ -167,6 +167,25 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
     for (a, &i) in arts.iter().enumerate() {
         head[i] = n + m + a;
     }
+    // a crash: a demand that a structural column meets alone (one positive entry, in that good's
+    // row: a supply from abroad, say) starts with the cheapest such column in the basis in place of
+    // its artificial. Without it phase one priced every column touching a demand alike and wandered
+    // among haulage's degenerate cycles for 700,000 pivots with all its artificials still in.
+    let mut single = vec![usize::MAX; m];
+    for j in 0..n {
+        if start[j + 1] - start[j] == 1 && val[start[j]] > 0.0 {
+            let i = ridx[start[j]] as usize;
+            let per = |j: usize| p.cost[j] * cs[j] / val[start[j]];
+            if single[i] == usize::MAX || per(j) < per(single[i]) {
+                single[i] = j;
+            }
+        }
+    }
+    for &i in &arts {
+        if single[i] != usize::MAX {
+            head[i] = single[i];
+        }
+    }
     let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000) };
     lp.rep.rows = m;
     lp.rep.cols = n;

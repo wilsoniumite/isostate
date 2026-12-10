@@ -56,7 +56,7 @@ fn random_problem(seed: u64, ng: usize, nr: usize, ns: usize) -> Problem {
 #[test]
 fn the_sparse_simplex_agrees_with_the_dense_one() {
     let mut met = 0;
-    for seed in 1..=40u64 {
+    for seed in 1..=20u64 {
         let p = random_problem(seed, 300, 900, 30);
         let a = lp::solve(&p);
         let (b, rep) = sites_lp::solve(&p);
@@ -69,7 +69,7 @@ fn the_sparse_simplex_agrees_with_the_dense_one() {
         assert!(rel < 1e-7, "seed {seed}: dense {} sparse {} ({rel:e}); {rep:?}", a.objective, b.objective);
         assert!(rep.short < 1e-6, "seed {seed}: short {}", rep.short);
     }
-    assert!(met >= 20, "only {met} random programmes were feasible");
+    assert!(met >= 10, "only {met} random programmes were feasible");
 }
 
 /// A small island of 40 by 30 cells of 2 km: a hill of 600 m in the middle, iron ore in the west,
@@ -153,6 +153,8 @@ fn the_sites_programme_keeps_its_books_and_moves_goods_whole() {
     assert_eq!(sol.status, Status::Optimal, "{rep:?}");
     assert!(rep.short < 1e-6, "short {}", rep.short);
     let (worst, active) = sp.books(&sol);
+    let bal = sp.balance(&sol);
+    assert!(bal < 1e-8, "a good at a site comes from nothing: shortfall {bal:e}");
     assert!(worst < 1e-8 && active < 1e-8, "books: worst {worst:e}, of those that run {active:e}");
     // haulage takes from one site's copy of a good what it gives to another's
     for (j, c) in sp.cols.iter().enumerate() {

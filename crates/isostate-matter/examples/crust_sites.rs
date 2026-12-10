@@ -63,9 +63,19 @@ fn main() {
             println!("{name}: no land at {}", path.display());
             continue;
         };
+        let (tally, img) = deposits_map(&d, &land, &ks, deepest, &format!("AREA {name}: DEPOSITS TO {} M, BY FAMILY", isostate_matter::deposits::DEPTHS[deepest].1));
+        img.save(&out.join(format!("deposits-{name}.png"))).unwrap();
+        println!(
+            "\narea {name}: deposits to band {deepest}: {}",
+            tally.iter().filter(|t| t.1 > 0).map(|(f, c, m)| format!("{f} {c} cells {m:.1e} t")).collect::<Vec<_>>().join("; ")
+        );
+        if rest.iter().any(|a| a == "--maps-only") {
+            continue;
+        }
         let t0 = std::time::Instant::now();
         let st = sites::place(&d, &land, &ks, n_sites, &haul);
         let t_place = t0.elapsed().as_secs_f64();
+        eprintln!("  placed {} sites and {} links in {t_place:.1} s", st.sites.len(), st.links.len());
         let sp = Spatial::build(&d, &st, &ks, &ask);
         let (sol, rep) = sp.solve();
         let (worst, active) = if sol.status == Status::Optimal { sp.books(&sol) } else { (f64::NAN, f64::NAN) };
@@ -89,8 +99,10 @@ fn main() {
             "  programme: {} rows x {} columns, {} non-zeros; {:?}, {} pivots ({} in phase one), {} reinversions, largest eta file {}; placed in {t_place:.2} s, built in {:.2} s, solved in {:.2} s",
             rep.rows, rep.cols, rep.nonzeros, sol.status, sol.pivots, rep.phase1_pivots, rep.reinversions, rep.eta_nz, sp.secs_build, sol.secs
         );
-        println!("  books: the largest profit of any column {worst:.1e}, of any that runs {active:.1e}; demand short {:.1e}, negative {:.1e}; hours {:.4e}", rep.short, rep.negative, sol.objective);
-        let _ = writeln!(summary, "{name},{},{},{},{},{},{:?},{},{:.2},{:.2},{:.1e},{:.1e},{:.4e}", st.sites.len(), st.links.len(), rep.rows, rep.cols, rep.nonzeros, sol.status, sol.pivots, sp.secs_build, sol.secs, worst, active, sol.objective);
+        let bal = sp.balance(&sol);
+        let abroad: f64 = sp.cols.iter().enumerate().filter(|(_, c)| matches!(c, Col::Abroad { .. })).map(|(j, _)| sol.x[j]).sum();
+        println!("  books: the largest profit of any column {worst:.1e}, of any that runs {active:.1e}; the largest shortfall of any good at any site {bal:.1e}; demand short {:.1e}, negative {:.1e}; from abroad {abroad:.1e} kg; hours {:.4e}", rep.short, rep.negative, sol.objective);
+        let _ = writeln!(summary, "{name},{tag},{},{},{},{},{},{:?},{},{:.2},{:.2},{:.1e},{:.1e},{bal:.1e},{abroad:.3e},{:.4e}", st.sites.len(), st.links.len(), rep.rows, rep.cols, rep.nonzeros, sol.status, sol.pivots, sp.secs_build, sol.secs, worst, active, sol.objective);
         if sol.status != Status::Optimal {
             continue;
         }
@@ -113,7 +125,7 @@ fn main() {
         img.save(&out.join(format!("sites-{tag}-{name}.png"))).unwrap();
     }
     std::fs::write(out.join(format!("patterns-{tag}.csv")), csv).unwrap();
-    std::fs::write(out.join(format!("summary-{tag}.csv")), summary).unwrap();
+    std::fs::write(out.join(format!("summary-{tag}.csv")), format!("area,tag,sites,links,rows,cols,nonzeros,status,pivots,build_s,solve_s,books_worst,books_active,shortfall,abroad_kg,hours\n{summary}")).unwrap();
 }
 
 fn count_why(st: &Sites) -> String {
@@ -415,4 +427,58 @@ fn draw(sp: &Spatial, st: &Sites, land: &Land, _x: &[f64], a: &Analysis, title: 
 
 fn a_patterns_name(a: &Analysis, k: usize) -> Option<(String, ())> {
     a.patterns.get(k).map(|p| (p.0.clone(), ()))
+}
+
+/// The area's deposits by family: each land cell in the colour of the deposit richest against its
+/// own type's average (the bulk rocks only where nothing else lies), and each family's cells and metal.
+fn deposits_map(d: &Data, land: &Land, ks: &[f64], deepest: usize, title: &str) -> (Vec<(&'static str, usize, f64)>, Image) {
+    let px = 6usize;
+    let nf = crust::FAMILIES.len();
+    let mut tally: Vec<(&'static str, usize, f64)> = crust::FAMILIES.iter().map(|f| (f.0, 0, 0.0)).collect();
+    let cell_km2 = land.cell_km * land.cell_km;
+    let avg: Vec<f64> = d.deposits.iter().map(|t| crust::target_metal_t(d, t, cell_km2).max(1e-12)).collect();
+    let legend = 14 * (nf / 3 + 1) + 8;
+    let mut img = Image::new(land.w * px, land.h * px + 22 + legend, [255, 255, 255]);
+    for c in 0..land.cells() {
+        let (cx, cy) = (c % land.w, c / land.w);
+        let mut seen = vec![false; nf];
+        let mut best: Option<(f64, usize)> = None;
+        for e in land.deposits[c].iter().filter(|e| (e.band as usize) <= deepest) {
+            let ty = &d.deposits[e.ty as usize];
+            let metal = e.xvol_t * ks[e.ty as usize] * d.world.abundance_factor(&ty.element);
+            let f = crust::family(ty);
+            tally[f].2 += metal;
+            if !seen[f] {
+                seen[f] = true;
+                tally[f].1 += 1;
+            }
+            let score = if f == 12 { 1e-9 * metal / avg[e.ty as usize] } else { metal / avg[e.ty as usize] };
+            if best.is_none_or(|b| score > b.0) {
+                best = Some((score, f));
+            }
+        }
+        let col = if land.sea[c] >= 0.5 {
+            [175, 205, 230]
+        } else if land.lake[c] >= 0.5 {
+            [195, 220, 240]
+        } else {
+            match best {
+                Some((_, f)) => crust::FAMILIES[f].1,
+                None => {
+                    let t = (land.ground_m[c] as f64 / 2000.0).clamp(0.0, 1.0);
+                    picture::ramp(&[[225, 230, 215], [200, 200, 190]], t)
+                }
+            }
+        };
+        img.rect((cx * px) as i64, (cy * px + 22) as i64, ((cx + 1) * px) as i64, ((cy + 1) * px + 22) as i64, col);
+    }
+    img.text(4, 4, title, 2, [0, 0, 0]);
+    let y0 = land.h * px + 28;
+    for (k, f) in crust::FAMILIES.iter().enumerate() {
+        let (x, y) = (6 + (k % 3) * 168, y0 + (k / 3) * 14);
+        img.rect(x as i64, y as i64, x as i64 + 10, y as i64 + 10, f.1);
+        img.frame(x as i64, y as i64, x as i64 + 10, y as i64 + 10, [0, 0, 0]);
+        img.text(x + 14, y + 2, &f.0.to_uppercase(), 1, [0, 0, 0]);
+    }
+    (tally, img)
 }

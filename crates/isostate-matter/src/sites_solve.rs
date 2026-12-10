@@ -36,7 +36,7 @@ use crate::capability::Capability;
 use crate::crust;
 use crate::deposits::Ore;
 use crate::haul::{Haulage, Mode};
-use crate::lp::{self, Problem, Status};
+use crate::lp::{self, Problem};
 use crate::menu::{Kind, Menu};
 use crate::sites::Sites;
 use crate::{energy, generate, sites_lp, Data};
@@ -119,6 +119,16 @@ pub fn area_ores(d: &Data, sites: &Sites, ks: &[f64], deepest_band: usize) -> (V
     let mut ores = Vec::new();
     let mut site_of = Vec::new();
     let mut water = Vec::new();
+    let metal_of = |e: &crate::sites_land::CellDeposit| e.xvol_t * ks[e.ty as usize] * d.world.abundance_factor(&d.deposits[e.ty as usize].element);
+    // each type's largest deposit in the area: scraps under a ten-thousandth of it are left in the
+    // ground (they add nothing a programme would take, and their capacities, ten orders of magnitude
+    // below the largest, made the spatial programme's basis ill-conditioned at sixty sites)
+    let mut largest = vec![0.0f64; d.deposits.len()];
+    for site in &sites.sites {
+        for e in site.deposits.iter().filter(|e| (e.band as usize) <= deepest_band) {
+            largest[e.ty as usize] = largest[e.ty as usize].max(metal_of(e));
+        }
+    }
     for (s, site) in sites.sites.iter().enumerate() {
         let mut list: Vec<_> = site.deposits.iter().filter(|e| (e.band as usize) <= deepest_band).collect();
         list.sort_by_key(|e| (e.ty, e.band));
@@ -127,8 +137,8 @@ pub fn area_ores(d: &Data, sites: &Sites, ks: &[f64], deepest_band: usize) -> (V
             if ty.share <= 0.0 {
                 continue;
             }
-            let metal = e.xvol_t * ks[e.ty as usize] * d.world.abundance_factor(&ty.element);
-            if metal <= 0.0 {
+            let metal = metal_of(e);
+            if metal <= 1e-4 * largest[e.ty as usize] {
                 continue;
             }
             for o in crust::ores_of(d, e.ty as usize, metal, e.depth_m as f64, &format!("S{s} ")) {
@@ -153,6 +163,9 @@ impl Spatial {
         d.ores = ores;
         let wanted: Vec<usize> = ask.basket.iter().map(|(s, _)| d.el.idx(s)).collect();
         let (mut m, _) = generate::top_down(&d, &wanted);
+        if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+            eprintln!("menu: {} ores, {} goods, {} rows, {:.1} s", d.ores.len(), m.goods.len(), m.rows.len(), t0.elapsed().as_secs_f64());
+        }
         // mining by depth, in place of stage 1's rows for these ores
         let work = m.goods.iter().position(|g| matches!(g.kind, Kind::Work));
         for r in m.rows.iter_mut() {
@@ -191,110 +204,109 @@ impl Spatial {
                 _ => {}
             }
         }
-        // an isolated state makes only what its own ground holds: each element of the basket is tried
-        // alone, and one the area cannot make at all is left out of the demand (and named)
-        let mut basket = Vec::new();
-        let mut cannot = Vec::new();
-        for (sym, kg) in &ask.basket {
-            let e = d.el.idx(sym);
-            let Some((_, g)) = m.elements().into_iter().find(|x| x.0 == e) else {
-                cannot.push(sym.clone());
-                continue;
-            };
-            let mut one = vec![0.0; m.goods.len()];
-            one[g] = kg * people;
-            let (p, _, _, _) = sites_lp::menu_problem(&pooled, &allowed, &one);
-            if p.cost.is_empty() || sites_lp::solve(&p).0.status != Status::Optimal {
-                cannot.push(sym.clone());
-            } else {
-                basket.push((sym.clone(), *kg));
-            }
-        }
-        let mut demand = vec![0.0; m.goods.len()];
-        for (sym, kg) in &basket {
-            let e = d.el.idx(sym);
-            if let Some((_, g)) = m.elements().into_iter().find(|x| x.0 == e) {
-                demand[g] += kg * people;
-            }
-        }
-        let mut cand: BTreeSet<usize> = BTreeSet::new();
-        let mut aspatial = Vec::new();
-        let mut solve_pooled = |pm: &Menu, label: String, cand: &mut BTreeSet<usize>| -> Vec<usize> {
-            let (mut p, goods, rows, _capped) = sites_lp::menu_problem(pm, &allowed, &demand);
-            // each demanded good from abroad at 100 hours a kg (some thousand times what the area pays
-            // for iron): a feasible start, and a knock-out that leaves an element unmakeable still
-            // tells which rows stand in for the others
-            for (k, &g) in goods.iter().enumerate() {
-                if demand[g] > 0.0 {
-                    p.cols.push(vec![(k, 1.0)]);
-                    p.site_cols.push(Vec::new());
-                    p.cost.push(100.0);
+        let _ = &pooled;
+        // The candidates, by stage 1's cost recursion (the choice of technique: each good's cheapest
+        // row at the prices it sets), not by the programme: each basket element's cheapest chain,
+        // traced from the element back through each row's inputs, with everything allowed and again
+        // with each of the world's inputs and each family of deposits taken away in turn, so that
+        // the second-best ways (coke where charcoal won, one copper ore's chemistry where another's
+        // did) are kept too. (The area as one place was first solved as a programme with
+        // knock-outs; at thirty to sixty sites the sparse simplex lost its feasibility on those
+        // programmes, made hematite from nothing, and stalled past 80,000 pivots on each knock-out.
+        // The recursion takes milliseconds and cannot make anything from nothing.)
+        let el_good = |sym: &str| m.elements().into_iter().find(|x| x.0 == d.el.idx(sym)).map(|x| x.1);
+        let rent = vec![0.0; m.sites.len()];
+        let chains = |al: &[bool]| -> (Vec<usize>, Vec<f64>) {
+            let pr = crate::solve::recursion(&m, al, crate::solve::Joint::Whole, &rent, 20_000);
+            let mut rows = BTreeSet::new();
+            let mut seen = vec![false; m.goods.len()];
+            let mut stack: Vec<usize> = ask.basket.iter().filter_map(|(s, _)| el_good(s)).collect();
+            while let Some(g) = stack.pop() {
+                if seen[g] {
+                    continue;
                 }
-            }
-            // (a knock-out that stalls past 40,000 pivots is let go: it adds no candidates, and is counted)
-            let (sol, _) = sites_lp::solve_limited(&p, Some(40_000));
-            let mut active = Vec::new();
-            if sol.status == Status::Optimal {
-                for (k, &ri) in rows.iter().enumerate() {
-                    if sol.x[k] > 1e-9 * people {
-                        cand.insert(ri);
-                        active.push(ri);
+                seen[g] = true;
+                if let Some(ri) = pr.best[g] {
+                    rows.insert(ri);
+                    for &(h, _) in &m.rows[ri].ins {
+                        stack.push(h);
                     }
                 }
             }
-            if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
-                eprintln!("{label}: {:?}, {} pivots, {} x {}, {:.1} s", sol.status, sol.pivots, p.demand.len() + p.cap.len(), p.cost.len(), sol.secs);
-            }
-            let label = if sol.status == Status::Optimal { label } else { format!("{label} [{:?} after {} pivots]", sol.status, sol.pivots) };
-            aspatial.push((label, sol.objective, sol.secs, active.len()));
-            active
+            let prices = ask.basket.iter().map(|(s, _)| el_good(s).map_or(f64::INFINITY, |g| pr.p[g])).collect();
+            (rows.into_iter().collect(), prices)
         };
-        let first = solve_pooled(&pooled, "the area as one place".into(), &mut cand);
-        // the inputs it used: each deposit type, and the world's sites
-        let mut used_types: BTreeSet<usize> = BTreeSet::new();
+        let t_r = std::time::Instant::now();
+        let (first, first_p) = chains(&allowed);
+        let mut cand: BTreeSet<usize> = first.iter().copied().collect();
+        let mut aspatial = Vec::new();
+        let mut basket = Vec::new();
+        let mut cannot = Vec::new();
+        let mut whole_h = 0.0;
+        for ((sym, kg), p) in ask.basket.iter().zip(&first_p) {
+            if p.is_finite() {
+                basket.push((sym.clone(), *kg));
+                whole_h += p * kg * people;
+            } else {
+                cannot.push(sym.clone());
+            }
+        }
+        aspatial.push(("the area as one place, by the recursion".to_string(), whole_h, t_r.elapsed().as_secs_f64(), first.len()));
+        // the inputs the chains use: the world's sites, and the deposits' families
         let mut used_world: BTreeSet<String> = BTreeSet::new();
+        let mut used_fams: BTreeSet<usize> = BTreeSet::new();
+        let mut used_types: BTreeSet<usize> = BTreeSet::new();
         for &ri in &first {
             for &(s, _) in &m.rows[ri].sites {
-                let name = &m.sites[s].name;
-                if is_world_site(name) {
-                    used_world.insert(name.clone());
+                if is_world_site(&m.sites[s].name) {
+                    used_world.insert(m.sites[s].name.clone());
                 }
             }
             if m.rows[ri].class == "mine" {
                 if let Kind::Ore(i) = m.goods[m.rows[ri].outs[0].0].kind {
+                    used_fams.insert(crust::family(&d.deposits[d.ores[i].deposit]));
                     used_types.insert(d.ores[i].deposit);
                 }
             }
         }
-        for name in used_world.clone() {
-            let mut pm = pooled.clone();
-            for s in pm.sites.iter_mut() {
-                if s.name == name {
-                    s.cap = Some(0.0);
+        let mut outs: Vec<(String, Vec<bool>)> = Vec::new();
+        for name in &used_world {
+            let mut al = allowed.clone();
+            for (ri, r) in m.rows.iter().enumerate() {
+                if r.sites.iter().any(|&(s, _)| &m.sites[s].name == name) {
+                    al[ri] = false;
                 }
             }
-            solve_pooled(&pm, format!("without {name}"), &mut cand);
+            outs.push((name.clone(), al));
         }
-        for &ty in &used_types.clone() {
-            let mut pm = pooled.clone();
-            for (i, o) in d.ores.iter().enumerate() {
-                if o.deposit == ty {
-                    if let Some(&s) = pm.site_index.get(&o.name) {
-                        pm.sites[s].cap = Some(0.0);
+        for &f in &used_fams {
+            let mut al = allowed.clone();
+            for (ri, r) in m.rows.iter().enumerate() {
+                if r.class == "mine" {
+                    if let Kind::Ore(i) = m.goods[r.outs[0].0].kind {
+                        if crust::family(&d.deposits[d.ores[i].deposit]) == f {
+                            al[ri] = false;
+                        }
                     }
-                    let _ = i;
                 }
             }
-            let active = solve_pooled(&pm, format!("without {}", d.deposits[ty].name), &mut cand);
-            for ri in active {
+            outs.push((crust::FAMILIES[f].0.to_string(), al));
+        }
+        for (name, al) in &outs {
+            let t = std::time::Instant::now();
+            let (rows, p) = chains(al);
+            let h: f64 = basket.iter().zip(&p).map(|((_, kg), p)| p * kg * people).sum();
+            for &ri in &rows {
+                cand.insert(ri);
                 if m.rows[ri].class == "mine" {
                     if let Kind::Ore(i) = m.goods[m.rows[ri].outs[0].0].kind {
                         used_types.insert(d.ores[i].deposit);
                     }
                 }
             }
+            aspatial.push((format!("without {name}"), h, t.elapsed().as_secs_f64(), rows.len()));
         }
-        // the site-bound rows: every row of an ore of a type any solve mined
+        // the site-bound rows: every row of an ore of a type any chain mined
         let ore_of_good = |g: usize| -> Option<usize> {
             match m.goods[g].kind {
                 Kind::Ore(i) | Kind::Crushed(i) => Some(i),
@@ -302,13 +314,22 @@ impl Spatial {
             }
         };
         let row_ore = |r: &crate::menu::Row| -> Option<usize> { r.ins.iter().chain(&r.outs).find_map(|x| ore_of_good(x.0)) };
+        // (the fuels', and the families of the basket's elements, whether the pooled solves mined them
+        // or not)
+        let mut keep_fams: BTreeSet<usize> = [0usize].into_iter().collect();
+        for (sym, _) in &basket {
+            if let Some(t) = d.deposits.iter().find(|t| &t.element == sym) {
+                keep_fams.insert(crust::family(t));
+            }
+        }
         let mut bound: Vec<(usize, usize)> = Vec::new();
         for (ri, r) in m.rows.iter().enumerate() {
             if !allowed[ri] {
                 continue;
             }
             if let Some(i) = row_ore(r) {
-                if used_types.contains(&d.ores[i].deposit) {
+                let ty = d.ores[i].deposit;
+                if used_types.contains(&ty) || keep_fams.contains(&crust::family(&d.deposits[ty])) {
                     bound.push((ri, ore_site[i]));
                 }
             }
@@ -387,12 +408,36 @@ impl Spatial {
             }
         }
         // haulage: every material good but the ores, along every link, both ways, by its cheapest mode
+        // what is hauled: what the ground gives (the outputs of the rows of the site-bound ores, past
+        // the ore itself: the concentrates, coal, limestone), what the world's sites give (wood,
+        // charcoal's wood), and the basket's elements. The goods between (a matte, a blister, a
+        // slag) stay where they are made: a chain of works stands together. Hauling every good
+        // both ways made the programme so degenerate that neither solver finished at thirty sites
+        // (the sparse one 670,000 pivots, stage 1's dense one 40,000 in 220 s).
+        let mut primary: BTreeSet<usize> = BTreeSet::new();
+        for &(ri, _) in &bound {
+            for &(g, _) in &m.rows[ri].outs {
+                primary.insert(g);
+            }
+        }
+        for (ri, r) in m.rows.iter().enumerate() {
+            if allowed[ri] && r.sites.iter().any(|&(s, _)| is_world_site(&m.sites[s].name)) {
+                for &(g, _) in &r.outs {
+                    primary.insert(g);
+                }
+            }
+        }
+        for (sym, _) in &basket {
+            if let Some(g) = el_good(sym) {
+                primary.insert(g);
+            }
+        }
         let haulable: BTreeSet<usize> = goods
             .iter()
             .map(|x| x.0)
             .filter(|&g| {
                 let gd = &m.goods[g];
-                !gd.is_energy() && !gd.is_free() && ore_of_good(g).is_none()
+                primary.contains(&g) && !gd.is_energy() && !gd.is_free() && ore_of_good(g).is_none()
             })
             .collect();
         for (li, l) in sites.links.iter().enumerate() {
@@ -454,7 +499,30 @@ impl Spatial {
     }
 
     pub fn solve(&self) -> (lp::Solution, sites_lp::Report) {
+        if std::env::var("MATTER_DENSE").is_ok() {
+            let sol = lp::solve(&self.problem);
+            let rep = sites_lp::Report { rows: self.problem.demand.len() + self.problem.cap.len(), cols: self.problem.cost.len(), ..Default::default() };
+            return (sol, rep);
+        }
         sites_lp::solve(&self.problem)
+    }
+
+    /// The balance of every good at every site at a solution: the largest shortfall of what is made
+    /// and hauled in against what is used, hauled out and bought, relative to the good's
+    /// throughput there (nought if nothing anywhere comes from nothing).
+    pub fn balance(&self, sol: &lp::Solution) -> f64 {
+        let ng = self.problem.demand.len();
+        let mut net = vec![0.0; ng];
+        let mut thru = vec![0.0; ng];
+        for (j, col) in self.problem.cols.iter().enumerate() {
+            if sol.x[j] != 0.0 {
+                for &(k, a) in col {
+                    net[k] += a * sol.x[j];
+                    thru[k] += (a * sol.x[j]).abs();
+                }
+            }
+        }
+        (0..ng).map(|k| (self.problem.demand[k] - net[k]).max(0.0) / thru[k].max(self.problem.demand[k]).max(1e-300)).fold(0.0, f64::max)
     }
 
     /// The books at a solution: every column's profit at the prices and rents, relative to its
