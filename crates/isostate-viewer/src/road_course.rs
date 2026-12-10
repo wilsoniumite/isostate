@@ -454,7 +454,7 @@ fn town(r: &Replay, k: usize, c: usize) -> bool {
 /// (40 m) and over a lake at its water. Returned as the sums (slope times
 /// length, length steeper, length).
 pub fn slope_along(g: &Ground, pts: &[Vec2]) -> (f32, f32, f32) {
-    let relief = if g.laid.is_some() { crate::newland::RELIEF } else { 3.0 };
+    let relief = if g.laid.is_some() { crate::newland::RELIEF * crate::newland::relief() } else { 3.0 };
     let (mut s, mut steep, mut len) = (0.0, 0.0, 0.0);
     for w in pts.windows(2) {
         let k = ((w[0].distance(w[1]) / 0.02).ceil() as usize).max(1);

@@ -59,10 +59,12 @@ pub struct CanalParams {
     /// Promoters may dig canals.
     pub enabled: bool,
     /// Path cost of a cell of canal (a railway is 0.07, a navigable river or a
-    /// turnpike on lowland 0.3, a made road 0.45).
+    /// turnpike on lowland 0.3, a made road 0.45). Not read under
+    /// `carting.sourced`, which takes history's (docs/rules/modes.md).
     pub cost: f64,
     /// The charge for getting a load on to a boat, and again for getting it
-    /// off, in the same units (a quay on the sea is 0.6).
+    /// off, in the same units (a quay on the sea is 0.6). Not read under
+    /// `carting.sourced`, as `cost`.
     pub wharf: f64,
     /// Stone, bricks, timber and clay for a cell of canal (2 km).
     pub stone: f64,
@@ -419,10 +421,10 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
     }
     let W = st.world.W;
     for pr in st.projects.iter().filter(|pr| pr.way == ways::CANAL) {
-        g.wharf = P.canals.wharf;
+        g.wharf = crate::carting::carry(P).wharf;
         for p in pr.cells.windows(2) {
             let step = ((p[0] / W) as f64 - (p[1] / W) as f64).hypot((p[0] % W) as f64 - (p[1] % W) as f64);
-            g.link_boats(p[0], p[1], P.canals.cost * step);
+            g.link_boats(p[0], p[1], crate::carting::carry(P).canal * step);
         }
     }
 }
@@ -446,11 +448,11 @@ pub fn way(st: &State, C: &Content, P: &Params) -> Way {
         id: ways::CANAL,
         // the first canal is news of the first weight; the rest are told modestly
         words: Words { kind: "canal", plan_kind: "canal_plan", noun: "canal", Noun: "Canal", track: "canal", branch: "branch canal", line: "canal", weight: 0.3, branches_weight: 0.25 },
-        run_cost: K.cost,
+        run_cost: crate::carting::carry(P).canal,
         materials,
         rise,
         wages: K.wages.max(1e-9),
-        wharf: Some(K.wharf),
+        wharf: Some(crate::carting::carry(P).wharf),
         // a month at the least: `Project::months` of 0 marks a project of the port's
         build_months: K.build_months.max(1.0),
         build,
@@ -506,11 +508,11 @@ pub fn float(st: &State, P: &Params, g: &mut tr::Graph) {
     if !P.canals.enabled || st.cn.links.is_empty() {
         return;
     }
-    g.wharf = P.canals.wharf;
+    g.wharf = crate::carting::carry(P).wharf;
     let W = st.world.W;
     for l in &st.cn.links {
         let step = ((l.a / W) as f64 - (l.b / W) as f64).hypot((l.a % W) as f64 - (l.b % W) as f64);
-        g.link_boats(l.a, l.b, P.canals.cost * step);
+        g.link_boats(l.a, l.b, crate::carting::carry(P).canal * step);
     }
 }
 
@@ -530,7 +532,7 @@ pub fn plan(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, even
     // its boats carried, and the wharves
     let freight = crate::longrun::freight(st, P);
     if let (Some(note), Some(y)) = (st.cn.book.years.last_mut(), st.cn.years.last()) {
-        note.fares = if y.year == year { freight * (P.canals.cost * y.ton_cells + 2.0 * P.canals.wharf * y.boarded) } else { 0.0 };
+        note.fares = if y.year == year { freight * (crate::carting::carry(P).canal * y.ton_cells + 2.0 * crate::carting::carry(P).wharf * y.boarded) } else { 0.0 };
     }
     st.cn.pair_cells = pair_cells(st);
 }

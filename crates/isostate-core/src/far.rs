@@ -192,7 +192,7 @@ pub fn motor_share(st: &State, t: usize) -> f64 {
 /// step by river, canal, train or sea keeps the cost it has: the motor does
 /// not hasten it. Infinite where `c` is not reckoned.
 pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
-    use crate::transport::{RIVER_COST, ROAD_MULT, SLOPE_K, TERRAIN_COST, step_len};
+    use crate::transport::{ROAD_MULT, SLOPE_K, TERRAIN_COST, step_len};
     let N = st.N;
     let (mut go, mut walk) = (vec![f64::INFINITY; N], vec![f64::INFINITY; N]);
     let T = st.T_max;
@@ -201,6 +201,9 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
         return (st.dcatch.clone(), st.dcatch.clone());
     }
     let (W, wd) = (st.world.W as isize, &st.world);
+    // metres (docs/rules/land.md): the height the carts' graph reads, so a
+    // step's slope is weighed as `transport::build_graph_trains` laid it
+    let hw = crate::landcells::way_heights(wd);
     let lorry = crate::lorry::road_mult(st, P);
     // a square's cost before its road's multiplier, as `transport::build_graph_trains` lays it
     let base = |c: usize| {
@@ -232,10 +235,10 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
                     let by_ground = laid.is_finite() && (d - laid).abs() <= 1e-9 * st.dist[(t, n)].max(1.0) && !g.railed[e];
                     if by_ground && wd.land[p] && wd.land[n] {
                         let step = step_len(k);
-                        let slope = if st.road[p] == 0 { SLOPE_K * (wd.h[p] - wd.h[n]).abs() } else { 0.0 };
+                        let slope = if st.road[p] == 0 { SLOPE_K * (hw[p] - hw[n]).abs() } else { 0.0 };
                         let (bp, bn, lp, ln) = (base(p), base(n), st.road[p] as usize, st.road[n] as usize);
                         let ground = step * 0.5 * (bp * lorry[lp] + bn * lorry[ln]) + slope;
-                        let river = wd.navigable[p] && wd.navigable[n] && RIVER_COST * step < ground;
+                        let river = wd.navigable[p] && wd.navigable[n] && g.river * step < ground;
                         if !river && ground > 0.0 {
                             fg = (step * 0.5 * (bp * by_motor[lp] + bn * by_motor[ln]) + slope) / ground;
                             fw = (step * 0.5 * (bp * ROAD_MULT[lp] + bn * ROAD_MULT[ln]) + slope) / ground;

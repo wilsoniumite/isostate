@@ -74,9 +74,11 @@ pub const FROM: i64 = 1901;
 /// again to take it off: the wharf's charge for putting it on a boat
 /// (`canals.wharf`, 0.4), by the same rule, since lifting a load from a cart
 /// to a wagon is the same work as lifting it to a boat. (The harbour's 0.6,
-/// `transport::PORT_COST`, is a ship's longer loading.)
+/// `transport::PORT_COST`, is a ship's longer loading.) Under `carting.sourced`
+/// it is history's charge for changing between road and water
+/// (docs/rules/modes.md), the wharf's too.
 pub fn station(P: &Params) -> f64 {
-    P.canals.wharf
+    crate::carting::carry(P).wharf
 }
 
 /// `State::hl`: the year the cost graph was last made at the close of, and how
@@ -103,7 +105,9 @@ pub fn on(st: &State, P: &Params) -> bool {
 /// The year's cost graph (`land::update_transport`): the port's, or from 1901
 /// under `haulage.handling` the one whose railway is a layer of its own.
 pub fn build_graph(st: &State, P: &Params, port: &[bool], road_mult: &[f64; 4]) -> tr::Graph {
-    let mut g = tr::build_graph_trains(&st.world, &st.road, &st.rail, port, &st.cover, road_mult, on(st, P).then(|| station(P)));
+    // (carting.sourced, docs/rules/modes.md: the river, the sea and the harbour at history's costs)
+    let carry = crate::carting::carry(P);
+    let mut g = tr::build_graph_carried(&st.world, &st.road, &st.rail, port, &st.cover, road_mult, on(st, P).then(|| station(P)), &carry);
     // highways (docs/rules/highways.md): a trunk road's squares cheaper, a town's streets slow
     crate::highways::graph(st, P, &mut g, road_mult);
     g
