@@ -11,7 +11,10 @@
 //!   years (a year of `WORN_HEAVY` counting `HEAVY_COUNTS`; in the record's
 //!   first years, in every year so far), goes back to grass after
 //!   `WORN_WINDOW` years in which it never did, and a trunk road's or a
-//!   bypass's link stands while `road_segments`' rule joins it. The weight is
+//!   bypass's link stands while `road_segments`' rule joins it. A link once
+//!   drawn stays drawn, as a quiet road, while its road stays made
+//!   (`CourseParams::made_stays`): the railway takes the carting, not the
+//!   road. The weight is
 //!   read as the record's byte keeps it (`traffic::goods_byte`), so that the
 //!   two agree to the link.
 //! - **A cell's place.** The ways through a cell pass at one place, chosen the
@@ -66,19 +69,26 @@ pub struct CourseParams {
     /// (docs/rules/courses.md, "The sea's squares"). Read on a piece of a
     /// globe only: the island maker's land is frozen.
     pub nodes_sea: bool,
+    /// A made road stays drawn: a link once drawn is drawn, as a quiet road,
+    /// while both its cells stay made road (level 2 or 3), though the carts
+    /// no longer wear it, until the economy unmakes it. Off, it goes back to
+    /// grass after the years of wear it lost (`WORN_WINDOW`). Only what is
+    /// drawn moves: the courses are found, and the squares worn, by the
+    /// carts' rule alone (docs/rules/courses.md, "A made road stays drawn").
+    pub made_stays: bool,
 }
 
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {
-        CourseParams { enabled: false, nodes_sea: false }
+        CourseParams { enabled: false, nodes_sea: false, made_stays: false }
     }
 }
 
 impl CourseParams {
     /// The game's courses.
     pub fn game() -> CourseParams {
-        CourseParams { enabled: true, nodes_sea: true }
+        CourseParams { enabled: true, nodes_sea: true, made_stays: true }
     }
 }
 
@@ -244,7 +254,8 @@ pub struct CourseBook {
     heavy: Vec<u32>,
     /// By link: worn now.
     pub worn: Vec<bool>,
-    /// By link: drawn this year (worn, or a state's road `road_segments` joins).
+    /// By link: drawn this year (worn, or a state's road `road_segments` joins; with
+    /// `CourseParams::made_stays`, or drawn last year and still made road).
     pub drawn: Vec<bool>,
     /// By link: the year it was first drawn, 0 never.
     pub first: Vec<i16>,
@@ -785,9 +796,12 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                 let on = |v: &[i32], x: usize| v.get(x).is_some_and(|&t| t != crate::highways::NOT);
                 (on(&st.hw.trunk, c) && on(&st.hw.trunk, m)) || (on(&st.hw.bypass, c) && on(&st.hw.bypass, m))
             };
-            let drawn = lv >= 2 && ((state && joined(st, c, s)) || st.wc.worn[l]);
-            st.wc.drawn[l] = drawn;
-            if drawn {
+            // drawn by the carts' rule; and with `made_stays`, a link drawn last year stays drawn
+            // while its road stays made, as a quiet road. Only the first finds courses, so the
+            // courses and the worn squares are the carts' alone
+            let worn = lv >= 2 && ((state && joined(st, c, s)) || st.wc.worn[l]);
+            st.wc.drawn[l] = worn || (P.courses.made_stays && lv >= 2 && st.wc.drawn[l]);
+            if worn {
                 if st.wc.first[l] == 0 {
                     st.wc.first[l] = year.clamp(i16::MIN as i64, i16::MAX as i64) as i16;
                 }
