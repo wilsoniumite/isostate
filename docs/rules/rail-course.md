@@ -42,30 +42,30 @@ Beside the ways' log and in its layout (`courses::encode_year`): `rail_first` an
 
 ## What it measured
 
-The gate's eight areas from both starts, played to 2050 under the game's rules with six families and the switch on, each beside main's program for its processor time (notes: `.claude/night/reports/go/roads-5b/build.md`).
+The gate's eight areas from both starts, played to 2050 under the game's rules with six families and the switch on, each beside main's program for its processor time (notes: `.claude/night/reports/go/roads-5b/build.md`). Measured on the tree with the ferries and the height in metres on in the game, the corridor at 2 squares.
 
 | | settled 1850 | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
 |---|---|---|---|---|---|
-| links laid (no course: water) | 3,537 (41) | 6,237 (59) | 8,770 (68) | 4,993 (56) | 8,015 (85) |
-| km of line, along the courses | 9,600 | 16,970 | 23,728 | 13,654 | 21,558 |
-| km the promoters counted, 2 km a new cell | 7,026 | 12,404 | 17,290 | 9,874 | 15,822 |
-| earth, m3 a km | 2.44 million | 2.50 million | 2.86 million | 2.32 million | 2.80 million |
-| in tunnel, km (share) | 2,212 (23.0 %) | 3,915 (23.1 %) | 6,865 (28.9 %) | 2,960 (21.7 %) | 6,250 (29.0 %) |
-| the deepest tunnel, m under the ground | 2,554 | 2,554 | 4,800 | 4,010 | 5,327 |
-| on viaducts, km (share) | 1,465 (15.3 %) | 2,785 (16.4 %) | 3,446 (14.5 %) | 1,935 (14.2 %) | 2,780 (12.9 %) |
-| the tallest viaduct, m | 1,366 | 1,429 | 1,429 | 858 | 858 |
-| courses steeper than 1 in 100 / 1 in 37.7 | 15 / 8 | 20 / 9 | 58 / 28 | 19 / 14 | 36 / 24 |
-| the bill, hand-months a km | 22,560 | 22,983 | 26,232 | 21,319 | 25,623 |
-| what the promoters paid, hand-months a km of new cells | 440 | 357 | 287 | 327 | 265 |
+| links laid (no course: water) | 2,817 (28) | 5,726 (55) | 7,999 (71) | 5,271 (68) | 7,631 (85) |
+| km of line, along the courses | 7,670 | 15,708 | 21,825 | 14,279 | 20,563 |
+| km the promoters counted, 2 km a new cell | 5,594 | 11,370 | 15,782 | 10,388 | 15,064 |
+| earth, m3 a km | 2.41 million | 2.42 million | 2.54 million | 2.48 million | 2.74 million |
+| in tunnel, km (share) | 1,815 (23.7 %) | 3,676 (23.4 %) | 5,325 (24.4 %) | 3,570 (25.0 %) | 5,839 (28.4 %) |
+| the deepest tunnel, m under the ground | 1,886 | 3,257 | 4,260 | 3,406 | 5,408 |
+| on viaducts, km (share) | 976 (12.7 %) | 2,108 (13.4 %) | 3,225 (14.8 %) | 1,744 (12.2 %) | 2,588 (12.6 %) |
+| the tallest viaduct, m | 1,067 | 1,067 | 1,912 | 836 | 1,017 |
+| courses steeper than 1 in 100 / 1 in 37.7 | 7 / 3 | 15 / 7 | 49 / 22 | 17 / 8 | 25 / 12 |
+| the bill, hand-months a km | 22,246 | 22,229 | 23,351 | 22,794 | 25,113 |
+| what the promoters paid, hand-months a km of new cells | 439 | 333 | 289 | 334 | 283 |
 
-Planet 6, settled, in 1850: 1,332 km of line, 120 km in tunnel (the deepest 2,548 m under the ground) and 868 km on viaducts (the tallest 1,366 m). The viewer's own finder had 274 km on viaducts, the tallest 1,204 m, and 413 km of inclines: its line climbed where this one, held to 1 in 100, stands on viaducts or goes under.
+Planet 6, settled, in 1850: 1,357 km of line, 426 km in tunnel (the deepest 1,880 m under the ground) and 214 km on viaducts (the tallest 520 m). The viewer's own finder had 274 km on viaducts, the tallest 1,204 m, and 413 km of inclines: where its line climbed, this one, held to 1 in 100, goes under.
 
 What it says:
 
 - **The cells' route is the fault.** Held to a main line's grade between its points, a quarter of the railway is in tunnel and a seventh on viaducts, on every area but the flattest, from both starts. The tunnels are not tunnels: a line a kilometre or more under the ground is the measure of how far the promoters' route over the cells (`ways::build_graph`, a unit of height 40 cells of level line, nothing refusing a grade) climbs past what a railway can. Climbing and falling come to under 8 m a km, since the levels hold the grade and the ground does the rest.
-- **The courses hold their grade.** Of 8,770 courses on the settled start to 2050, 58 are steeper than 1 in 100 and 28 than 1 in 37.7, every one where two points kept by earlier lines lie further apart than the grade climbs (a junction closing a loop).
-- **The bill dwarfs what was paid.** At Gillespie's rate for the earth up to a tunnel's depth and a viaduct's height, a km of these courses costs some 22,000 to 26,000 hand-months to build, about 40 to 130 times what the promoters reckoned for their materials and navvies. Most of it is the earth of the tunnels' and viaducts' stretches, priced to 67 m and 47 m as the brief asked: a stretch in tunnel moves 7,300 m3 a metre at that depth. The materials alone, the length's price, are under 2 per cent of the bill.
-- **Processor time**: main's program and the branch's, side by side on each area and start under one load, summed over the eight areas: 1.075 times on the settled start (612 s against 658 s) and 1.061 on landfall (658 s against 699 s); by area 1.04 to 1.11. Runs of the pairs alone, four areas at once beside other work, swung by 10 per cent either way (1.04 to 1.13 summed).
+- **The courses hold their grade.** Of 7,999 courses on the settled start to 2050, 49 are steeper than 1 in 100 and 22 than 1 in 37.7, every one where two points kept by earlier lines lie further apart than the grade climbs (a junction closing a loop).
+- **The bill dwarfs what was paid.** At Gillespie's rate for the earth up to a tunnel's depth and a viaduct's height, a km of these courses costs some 22,000 to 25,000 hand-months to build, about 40 to 120 times what the promoters reckoned for their materials and navvies. Most of it is the earth of the tunnels' and viaducts' stretches, priced to 67 m and 47 m as the brief asked: a stretch in tunnel moves 7,300 m3 a metre at that depth. The materials alone, the length's price, are under 2 per cent of the bill.
+- **Processor time**: main's program and the branch's, side by side on each area and start, three areas at once, summed over the eight areas: 1.068 times on the settled start (722 s against 771 s) and 1.060 on landfall (763 s against 809 s); by area 1.04 to 1.09. Runs beside other work swung by 10 per cent either way.
 
 **Its time.** `ISOSTATE_RAIL_TIMES=1` prints at each year's end the links sought so far, the levels their searches carried and the seconds they took; `ISOSTATE_RAIL_LINKS=1` prints each link as it is sought. Neither is written to the record.
 
