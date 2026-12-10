@@ -81,12 +81,12 @@ struct PatchworkParams {
     // corner and its far one, in cells; and each square's side, 0 for none
     squares: vec4<f32>,
     square_side: f32,
-    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
-    // (0 leaves the shore where the mesh crosses the tide)
-    sea_shore: f32,
     // how many times taller the hills are drawn than the rules below were written for
     // (newland::relief; 1 as the game comes, and on the old kind of island)
     relief: f32,
+    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
+    // (0 leaves the shore where the mesh crosses the tide)
+    sea_shore: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
