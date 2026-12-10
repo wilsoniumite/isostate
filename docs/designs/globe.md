@@ -1731,3 +1731,39 @@ With `swell_m` (500) they are the three heights that come from numbers rather th
 | copper and gold within 300 m, limestone and chalk at the surface, islands of 50 to 5,000 km², the young ranges' height | the whole planet | none: what an arm may lose, set against today |
 
 Earth's heights are ETOPO1, NOAA's one arc-minute grid of the ice's surface, read at 20,000 points of an equal-area lattice through OpenTopoData's public service. The squares and the regions are SRTM version 3 at 3 arc-seconds, read the same way at 500 m and taken in cells of 2 km as the game takes its own. They are rulers, not targets: no number of the making is to be chosen to bring the land to them.
+
+### The first measure: the arcs at Earth's yield, then the noises off
+
+Three arms on the sixteen areas (planets 1 to 8 and the gate's eight, 14 planets), measured through the whole making and played to 1800:
+
+- **today**, the planet as it comes;
+- **arcs**: `arc_yield_km` 0.8 (Earth's, above), `arc_bump_m` 0, and `rock.arc_km` 0.4 in place of 2, so that an arc needs a fifth of the gain it needed to lay granite, copper and gold;
+- **quiet**: the arcs, and the three noises off (`swell_m`, `rough_m`, `crust_noise_km` at 0).
+
+Means of the eight planets (the whole planet) and of their played areas, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke:
+
+| | today | arcs | quiet | Earth |
+|---|---|---|---|---|
+| land under 200 m | 23.6 / 20.6 % | 27.9 / 25.8 | 34.0 / 29.1 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 56.8 / 54.2 | 68.9 / 59.5 | 56 to 60 |
+| median height | 513 / 572 m | 423 / 453 | 325 / 410 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 2.9 / 2.5 | 1.6 / 2.7 | 6 (11 with the ice sheets) |
+| highest point | 4,831 / 5,364 m | 4,335 / 4,539 | 3,717 / 3,817 | |
+| low links over 53 m | 15.9 / 20.8 % | 12.5 / 12.4 | 5.9 / 5.1 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 47 / 63 | 72 / 60 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 27.6 / 30.6 | 42.9 / 37.5 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 21.7 / 17.7 % | 12.4 / 11.8 | 9.1 / 9.1 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 20.4 / 19.0 m | 14.3 / 14.0 | 11.5 / 11.7 | lowlands 1 to 4, Pennines 16 |
+| copper / gold within 300 m | 0.64 / 0.29 % ; 0.94 / 0.46 | 1.18 / 0.46 ; 2.12 / 0.85 | 1.03 / 0.42 ; 2.18 / 0.86 | |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 15.7 / 13.8 | 12.3 / 10.4 | |
+| islands of 50 to 5,000 km² | 44 / 42 | 32 / 18 | 20 / 18 | |
+
+What it says:
+
+- **The arcs at Earth's yield do most of the work, and alone bring the planet's heights to Earth's**: under 200 m, under 500 m and the median each fall inside or beside Earth's band. They halve the rough low links' lead over the lowlands, cut the farmed land's rough links by two fifths and its broad tilt by 30 per cent, and the level land half as much again.
+- **The noises off take the land further,** past Earth's share under 200 m on planets 1 to 8 (34 against 28 to 30 per cent). Its farmed land tilts less than the Pennines' (11.5 m against 16), still three to ten times the lowlands'.
+- **Mountains go.** Land over 2 km falls from Earth's 6 per cent to 2 or 3, and the highest points by 500 to 1,500 m: the arcs were standing in for the Andes' shortening, which nothing yet makes.
+- **What is lost:** island arcs (44 to 32 and 20 on planets 1 to 8, 42 to 18 on the gate's) and, with the noises, a quarter of the limestone at the surface. Copper and gold are not lost but nearly doubled: `rock.arc_km` 0.4 scales the arcs' threshold by more than their yield fell. 
+- **Each arm is a different planet,** not the same one lowered: the first crust and the arcs move the welds and the splits, so the continents lie elsewhere and the played area is found elsewhere. The comparison is between spreads of planets, not place by place.
+
+The steps after this one add the rivers' load (`wear.delta`, `deep.delta`, `ice.river_fill`), which builds plains that this measure has none of, and measure all the arms together before model 2 is switched on.
