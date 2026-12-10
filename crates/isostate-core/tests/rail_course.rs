@@ -1,0 +1,93 @@
+//! The railway's course (`docs/rules/rail-course.md`): switched off, the
+//! book stays empty and the record has no rail log; switched on, nothing in
+//! the economy, the books or the news moves with it; every cell of line has
+//! its point, every course runs from the point of its link's own cell to its
+//! neighbour's at the levels those points keep, no course climbs steeper than
+//! the grade its search held, and the rail log read back is the book.
+//!
+//! The case is planet 3's piece of a globe to 1850, played under the game's
+//! rules with six families and the switches it leans on set by name
+//! (`railways`, whose promoters lay the lines, and `courses`, `squares` and
+//! `traffic`, whose ground and town's squares the railway reads); the rule
+//! is read by no other, so no other switch matters.
+#![allow(non_snake_case)]
+
+use isostate_core::cli::{events_json, series_csv};
+use isostate_core::courses::{self, CourseBook};
+use isostate_core::*;
+
+fn params(on: bool) -> Params {
+    let mut P = default_params();
+    P.seed = 3;
+    P.n_families = 6;
+    P.end_year = Some(1850);
+    P.railways.enabled = true;
+    P.courses.enabled = true;
+    P.squares.enabled = true;
+    P.traffic.enabled = true;
+    P.ways.rail_course = on;
+    P
+}
+
+#[test]
+fn the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade() {
+    assert!(!default_params().ways.rail_course, "born off");
+    let runs: Vec<RunResult> = std::thread::scope(|sc| {
+        let hs: Vec<_> = [true, false].into_iter().map(|on| sc.spawn(move || sim::run_with(&params(on), default_content(), false, true).expect("money is conserved"))).collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (on, off) = (&runs[0], &runs[1]);
+    // off: nothing kept, nothing recorded, nothing said in params.json
+    assert!(!off.state.rc.kept() && off.state.rc.courses.is_empty() && off.rec.rail_first.is_empty());
+    assert!(!serde_json::to_string(&off.params).unwrap().contains("\"ways\""), "params.json does not mention it");
+    // on: the economy, the books and the news are the same to the bit
+    assert!(series_csv(on) == series_csv(off), "the months (the economy and the books) moved with the railway's course");
+    assert!(events_json(on) == events_json(off), "the news moved with the railway's course");
+    let (st, rc) = (&on.state, &on.state.rc);
+    assert!(rc.kept() && !rc.courses.is_empty(), "planet 3 has railways by 1850");
+    let (w, h) = (st.world.W, st.world.H);
+    // every cell of line, opened or building, has its point
+    for c in 0..st.N {
+        if st.rail[c] > 0 || st.projects.iter().any(|pr| pr.way == ways::RAILWAY && pr.cells.contains(&c)) {
+            assert!(rc.pointed[c] != 0, "cell {c} carries a line and has no point");
+        }
+    }
+    let dm = |k: i32| (k as f32 * 0.25 * 10.0).round() as i16;
+    let (mut found, mut steep) = (0, 0);
+    for (&l, course) in &rc.courses {
+        let (c, m) = ((l / 4) as usize, traffic::other_end(w, h, (l / 4) as usize, (l % 4) as usize).unwrap());
+        assert_eq!(course.pts.first(), Some(&rc.point[c]), "link {l} starts at its own cell's point");
+        assert_eq!(course.pts.last(), Some(&rc.point[m]), "link {l} ends at its neighbour's point");
+        assert_eq!(course.levels.len(), course.pts.len());
+        assert_eq!((course.levels[0], *course.levels.last().unwrap()), (dm(rc.level[c]), dm(rc.level[m])), "link {l} meets its points at their kept levels");
+        let q = &course.q;
+        if q.found {
+            found += 1;
+            let (a, b) = (CourseBook::at(rc.point[c]), CourseBook::at(rc.point[m]));
+            assert!(q.length >= (b.0 - a.0).hypot(b.1 - a.1) * 2000.0 * (1.0 - 1e-3), "link {l} is shorter than the straight line");
+            assert!(q.steepest <= q.held * (1.0 + 1e-3) + 1e-4, "link {l} climbs at {} where its search held {}", q.steepest, q.held);
+            steep += (q.held > railways::RULING as f32 + 1e-4) as usize;
+            assert!(q.bill.is_finite() && q.bill >= q.build * (1.0 - 1e-4), "link {l}'s bill");
+        }
+    }
+    // the rail log, read back year by year, holds the points and the courses the book holds
+    let n = on.rec.rail_first.len() - 1;
+    let (mut points, mut links) = (0usize, 0usize);
+    for k in 0..n {
+        let bytes = &on.rec.rail_log[on.rec.rail_first[k] as usize..on.rec.rail_first[k + 1] as usize];
+        let year = courses::decode_year(bytes).expect("the rail log reads back");
+        for (c, p, _) in &year.places {
+            assert_eq!(rc.point[*c as usize], *p);
+            points += 1;
+        }
+        for (l, drawn, course) in &year.links {
+            let kept = &rc.courses[l];
+            let course = course.as_ref().expect("a course with every link told");
+            assert!(*drawn && course.pts == kept.pts && course.levels == kept.levels, "link {l} as the log tells it");
+            links += 1;
+        }
+    }
+    assert_eq!(links, rc.courses.len(), "every course told once");
+    assert_eq!(points, rc.pointed.iter().filter(|&&y| y != 0).count(), "every point told once");
+    println!("planet 3 to 1850: {} courses, {found} found, {steep} held steeper than 1 in 100, {} links sought, {} levels carried", rc.courses.len(), rc.sought, rc.states);
+}

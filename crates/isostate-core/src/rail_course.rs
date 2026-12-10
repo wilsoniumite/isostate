@@ -445,10 +445,18 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
             let q = quantities(st, &g, got.g);
             let mut pts: Vec<[u16; 2]> = pts.iter().map(|&p| courses::quant(p)).collect();
             let mut levels: Vec<i16> = g.levels.iter().map(|&v| (v * 10.0).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16).collect();
-            // (two points that round to one are kept once, with the first's level)
+            // (two points that round to one are kept once, with the first's level, but the
+            // last point, the neighbour's, is always kept with its own)
             let mut keep = vec![true; pts.len()];
             for i in 1..pts.len() {
                 keep[i] = pts[i] != pts[i - 1];
+            }
+            let last = pts.len() - 1;
+            if !keep[last] {
+                keep[last] = true;
+                if let Some(j) = (1..last).rev().find(|&j| keep[j]) {
+                    keep[j] = false;
+                }
             }
             let mut i = 0;
             pts.retain(|_| (keep[i], i += 1).0);
