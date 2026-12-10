@@ -520,6 +520,30 @@ fn a_record_past_1900_packs_its_towns_in_two_year_steps() {
     assert_eq!(TownBytes::FIRST.res_byte(2_040.0), 255);
 }
 
+/// A record past 2155 (since 10 December 2026) packs `built` in steps as long
+/// as its end year needs, so that no year it plays is past the byte's end: a
+/// run of a thousand years from 1750, to 2749, in steps of five.
+#[test]
+fn a_record_of_a_thousand_years_packs_every_year_it_plays() {
+    use record::TownBytes;
+    assert_eq!(TownBytes::of(BUILT_YEAR0 + 2 * 255), TownBytes::SECOND);
+    assert_eq!(TownBytes::of(BUILT_YEAR0 + 2 * 255 + 1).built_step(), 3);
+    for end in [2156, 2410, 2411, 2749, 5000, 20_000] {
+        let tb = TownBytes::of(end);
+        let step = tb.built_step();
+        assert!(tb.second() && step > 2 && BUILT_YEAR0 + 255 * step >= end && BUILT_YEAR0 + 255 * (step - 1) < end, "{end}: step {step}");
+        let mut last = 0;
+        for year in 1750..=end {
+            let b = tb.built_byte(year);
+            let back = tb.built_year(b).unwrap();
+            assert!(back <= year && year - back < step, "{end}: {year} read back as {back}");
+            assert!(b >= last, "the bytes keep the years' order");
+            last = b;
+        }
+    }
+    assert_eq!(TownBytes::of(2749).built_step(), 5);
+}
+
 #[test]
 fn kept_ground_conserves_money_and_is_deterministic() {
     // six families for forty years; run_with checks the money stock every month

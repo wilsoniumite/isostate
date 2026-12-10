@@ -19,6 +19,26 @@ pub const FIRST_NAMES: &[&str] = &[
     "Obadiah", "Richard", "Samuel", "Sarah", "Thomas", "William", "Zachariah", "Eliza",
 ];
 
+/// How an idea came to the island (`State::tech_way`, `tech_way` in
+/// `run.bin`), by its byte: not yet; known before the start; found on the
+/// island (`discovery`); by sea (`abroad::landed`); by hand (a pin, or found
+/// by an edit). No rule buys an idea yet: when one does, its way is the next
+/// byte.
+pub const WAYS: [&str; 5] = ["none", "start", "found", "sea", "hand"];
+pub const WAY_NONE: u8 = 0;
+pub const WAY_START: u8 = 1;
+pub const WAY_FOUND: u8 = 2;
+pub const WAY_SEA: u8 = 3;
+pub const WAY_HAND: u8 = 4;
+
+/// Marks idea `t` as come by `way`, if the state keeps the ways (a state
+/// made by hand in a test may not).
+pub fn came(st: &mut State, t: usize, way: u8) {
+    if let Some(w) = st.tech_way.get_mut(t) {
+        *w = way;
+    }
+}
+
 pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, year: i64, events: &mut Vec<Event>) -> Vec<usize> {
     let mut found = Vec::new();
     for t in 0..C.NT {
@@ -64,6 +84,9 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if year < C.tech_after.get(t).copied().unwrap_or(0) ||!crate::woods::sought(C, P, t) {
             if pinned == Pinned::Find && crate::woods::sought(C, P, t) {
                 crate::edits::find_pinned(st, C, t, year, events);
+                if st.tech_year[t] == year {
+                    came(st, t, WAY_HAND);
+                }
                 found.push(t);
             }
             continue;
@@ -73,6 +96,9 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if req.is_empty() {
             if pinned == Pinned::Find {
                 crate::edits::find_pinned(st, C, t, year, events);
+                if st.tech_year[t] == year {
+                    came(st, t, WAY_HAND);
+                }
                 found.push(t);
             }
             continue;
@@ -87,6 +113,9 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         if pinned != Pinned::Free {
             if pinned == Pinned::Find {
                 crate::edits::find_pinned(st, C, t, year, events);
+                if st.tech_year[t] == year {
+                    came(st, t, WAY_HAND);
+                }
                 found.push(t);
             }
             continue;
@@ -109,6 +138,7 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             st.know[(i, t)] = st.know[(i, t)].max(0.25);
             st.tech_year[t] = year;
             st.tech_town[t] = i as i64;
+            came(st, t, WAY_FOUND);
             let who = format!("{} {}", FIRST_NAMES[choice_index(rng, FIRST_NAMES.len())], surname(rng));
             let town = st.town_name[i].clone();
             let fill = |s: &str| s.replace("{town}", &town).replace("{who}", &who);

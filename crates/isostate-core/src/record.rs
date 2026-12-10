@@ -21,7 +21,9 @@ pub const LAYERS: [&str; 9] = ["use", "inten", "rent", "trans", "catch", "dist",
 ///
 /// - `built`: the year the cell joined its town less `BUILT_YEAR0`, in steps
 ///   of `TownBytes::built_step` years, held to 1 to 255; 0 where the cell is
-///   not town ground;
+///   not town ground. The step is as long as the run needs, so that no year
+///   it plays is past the byte's end (one year to 1900, two to 2155, three
+///   to 2410, and so on);
 /// - `res`: the cell's residents, in units of `TownBytes::res_unit` people (255
 ///   at the most);
 /// - `works`: the share of the cell under works, 0 to 255, on every cell, town
@@ -98,7 +100,7 @@ pub fn fill_byte(share: f64) -> u8 {
 pub fn park_byte(share: f64) -> u8 {
     to_u8((share.clamp(0.0, 1.0) * 250.0).round_ties_even())
 }
-/// `built` counts years from here.
+/// `built` counts years from here, in steps of `TownBytes::built_step`.
 pub const BUILT_YEAR0: i64 = 1645;
 
 /// The `dens` byte of a town cell built up `d` times its room of 1900.
@@ -125,19 +127,38 @@ pub const RES_UNIT: f64 = 8.0;
 /// 4,080; and the rent byte on the rent over the year's anchor
 /// (`longrun::anchor`), which the record keeps as `rent_scale` so that a
 /// reader can give the rent in money.
+///
+/// A run past 2155 (since 10 December 2026) has the second layout with
+/// `built` in longer steps (`step`): the fewest whole years with which 255
+/// steps from `BUILT_YEAR0` reach its end year, three to 2410, five to 2920
+/// (a run of a thousand years), so that a year the run plays never falls
+/// past the byte's end. Until then a cell that joined its town after 2155
+/// would have been written as 2155. The record says the step in its header
+/// (`meta.built_step`) where it is not the layout's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TownBytes {
     /// 1 or 2; 0 is read as 1.
     pub version: u8,
+    /// Years to one step of `built` where they are not the layout's own (one
+    /// in the first, two in the second); 0: the layout's own.
+    pub step: u8,
 }
 
 impl TownBytes {
-    pub const FIRST: TownBytes = TownBytes { version: 1 };
-    pub const SECOND: TownBytes = TownBytes { version: 2 };
+    pub const FIRST: TownBytes = TownBytes { version: 1, step: 0 };
+    pub const SECOND: TownBytes = TownBytes { version: 2, step: 0 };
 
     /// The layout of a record that ends in `end_year`.
     pub fn of(end_year: i64) -> TownBytes {
-        if end_year <= BUILT_YEAR0 + 255 { TownBytes::FIRST } else { TownBytes::SECOND }
+        if end_year <= BUILT_YEAR0 + 255 {
+            TownBytes::FIRST
+        } else if end_year <= BUILT_YEAR0 + 2 * 255 {
+            TownBytes::SECOND
+        } else {
+            // the fewest whole years a step with which 255 of them reach the end
+            let step = (end_year - BUILT_YEAR0 + 254) / 255;
+            TownBytes { version: 2, step: step.min(255) as u8 }
+        }
     }
 
     pub fn second(self) -> bool {
@@ -146,7 +167,13 @@ impl TownBytes {
 
     /// Years to one step of `built`.
     pub fn built_step(self) -> i64 {
-        if self.second() { 2 } else { 1 }
+        if self.step > 0 {
+            self.step as i64
+        } else if self.second() {
+            2
+        } else {
+            1
+        }
     }
 
     /// People to one step of `res`.
@@ -341,6 +368,18 @@ pub struct Record {
     pub town_births: Vec<f32>,
     pub town_rent: Vec<f32>,
     pub town_y_raised: Vec<f32>,
+    /// The machines for tasks (docs/rules/tasks.md), by year, town and use
+    /// (`[(year * T + town) * U + use]`, U the uses of the content's table;
+    /// empty while the rule is off), as the year's end leaves them, which is
+    /// what the next year's months read (`use_known`): the rungs of the
+    /// use's ladder the town knows, and the use's quality there (not a number
+    /// where it knows none). Read by no rule. Since 10 December 2026, for the
+    /// stages of step 4 ("knowledge and the clock"), which give each use a
+    /// ladder of rungs and each town its own quality; until then a use has one
+    /// rung, itself, known in every town once the island has found it, and
+    /// one quality for the island.
+    pub use_rungs: Vec<u8>,
+    pub use_quality: Vec<f32>,
 }
 
 /// Whether a record keeps the `GROUND_LAYERS`: one past 1900 of a run whose
@@ -396,6 +435,31 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
         town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
         town_y_raised: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
+        use_rungs: vec![0; n_years * T * kept_uses(C, P)],
+        use_quality: vec![f32::NAN; n_years * T * kept_uses(C, P)],
+    }
+}
+
+/// The uses of the machines for tasks the record keeps, by town and year
+/// (`use_rungs`, `use_quality`): every use of the content's table while the
+/// rule is on, none while it is off.
+pub fn kept_uses(C: &Content, P: &Params) -> usize {
+    if P.tasks.enabled { C.tasks.uses.len() } else { 0 }
+}
+
+/// Use `u` in town `t` as the year's end leaves it: the rungs of its ladder
+/// the town knows, and its quality there (not a number where it knows none).
+/// Today a use is one rung, itself, known in a town that stands once the
+/// island has found the use while its switch is on (as `tasks` prices it
+/// there), at the island's one quality (`TasksState::quality`, before
+/// `tasks.dial` and the use's `scale`).
+pub fn use_known(st: &State, C: &Content, P: &Params, t: usize, u: usize) -> (u8, f32) {
+    let known = st.town_active.get(t).copied().unwrap_or(false)
+        && st.tasks.found.get(u).is_some_and(|&y| y >= 0)
+        && C.tasks.uses.get(u).is_some_and(|us| us.allowed(P));
+    match st.tasks.quality.get(u) {
+        Some(&q) if known => (1, q as f32),
+        _ => (0, f32::NAN),
     }
 }
 
@@ -593,6 +657,15 @@ pub fn snapshot(rec: &mut Record, st: &State, C: &Content, P: &Params, k: usize)
             rec.town_births[k * T + t] = a.town_births.get(t).copied().unwrap_or(0.0) as f32;
             rec.town_rent[k * T + t] = a.town_rent.get(t).copied().unwrap_or(f64::NAN) as f32;
             rec.town_y_raised[k * T + t] = a.town_y_raised.get(t).copied().unwrap_or(f64::NAN) as f32;
+        }
+        // the machines for tasks: each use's rungs known and quality in the town
+        let nu = kept_uses(C, P);
+        if rec.use_rungs.len() >= (k * T + t + 1) * nu {
+            for u in 0..nu {
+                let (r, q) = use_known(st, C, P, t, u);
+                rec.use_rungs[(k * T + t) * nu + u] = r;
+                rec.use_quality[(k * T + t) * nu + u] = q;
+            }
         }
     }
     let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
@@ -810,6 +883,16 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         arrays.push(f32_array("town_rent", vec![n_years, T], &rec.town_rent));
         arrays.push(f32_array("town_y_raised", vec![n_years, T], &rec.town_y_raised));
     }
+    // the machines for tasks, by year, town and use (`Record::use_rungs`), where the rule is on
+    let nu = kept_uses(C, P);
+    if nu > 0 && rec.use_rungs.len() == n_years * T * nu {
+        arrays.push(u8_array("use_rungs", vec![n_years, T, nu], rec.use_rungs.clone()));
+        arrays.push(f32_array("use_quality", vec![n_years, T, nu], &rec.use_quality));
+    }
+    // how each idea came (`tech::WAYS`, the names in `meta.tech_ways`), in every record since 10 December 2026
+    if st.tech_way.len() == C.NT {
+        arrays.push(u8_array("tech_way", vec![C.NT], st.tech_way.clone()));
+    }
 
     // store each firm's capacity only over the years it existed
     let mut fk = vec![0.0f32; F * n_years];
@@ -1008,6 +1091,18 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     // a reader takes a record without it for the first
     if rec.town_bytes.second() {
         header["meta"]["town_bytes"] = json!(rec.town_bytes.version);
+    }
+    // and the step of `built` where it is not the layout's own (a run past 2155)
+    if rec.town_bytes.step > 0 {
+        header["meta"]["built_step"] = json!(rec.town_bytes.step);
+    }
+    // what each byte of `tech_way` means
+    if st.tech_way.len() == C.NT {
+        header["meta"]["tech_ways"] = json!(crate::tech::WAYS);
+    }
+    // the machines for tasks: the uses by name, in the order of `use_rungs` and `use_quality`
+    if kept_uses(C, P) > 0 {
+        header["task_uses"] = json!(C.tasks.uses.iter().map(|u| u.name.as_str()).collect::<Vec<_>>());
     }
     if let Some(books) = crate::accounts::header(st) {
         header["accounts"] = books;

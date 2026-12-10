@@ -29,6 +29,8 @@ pub const USE_NAMES: [&str; 12] =
 /// and `yearly`) recomputes the delta fields before anything reads them, so that
 /// pass (one Dijkstra per good) is left to the callers here.
 pub fn update_transport(st: &mut State, _C: &Content, _P: &Params) {
+    // the turn timed (`turn_times`, off unless asked): every call of the year
+    let _timed = crate::turn_times::timer(crate::turn_times::Step::Transport);
     let N = st.N;
     let T = st.T_max;
     let mut port = vec![false; N];
