@@ -1173,7 +1173,10 @@ impl<'a> World<'a> {
             }
         }
         let cover: &[f32] = &self.crust.cover;
-        let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover);
+        // with the delta, its front ends where the crust that does not float
+        // lies deeper than the ice age's fall of the sea, as in the 500 m wear
+        let ocean: Vec<bool> = if d.delta { (0..n).map(|c| !self.crust.kind[c].floats()).collect() } else { Vec::new() };
+        let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover, &ocean, self.s.climate.glacial_sea_m.max(0.0));
         let th = std::time::Instant::now();
         let hollow_after = crate::wear::hollow_share(&self.grid, &out.z);
         flood_s += th.elapsed().as_secs_f64();

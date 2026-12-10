@@ -391,6 +391,7 @@ impl Settings {
             "deep.flex_sea_km" => deep.flex_sea_km,
             "deep.shelf_km" => deep.shelf_km,
             "deep.shelf_top_m" => deep.shelf_top_m,
+            "deep.delta" => deep.delta,
             "deep.pit_m" => deep.pit_m,
             "deep.leave_fine" => deep.leave_fine,
             "deep.fine_rebound" => deep.fine_rebound,

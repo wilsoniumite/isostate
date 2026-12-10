@@ -70,3 +70,28 @@ fn the_delta_moves_only_the_worn_land_and_keeps_its_books() {
     // shelf's edge: the two are not compared)
     assert!(on.books.iter().all(|b| b.front_km3 >= 0.0) && on.books.iter().map(|b| b.front_km3).sum::<f64>() > 0.0, "the front laid nothing");
 }
+
+/// The delta's front in deep time (`deep.delta`, lowland-c): off, the planet
+/// is as it was (the first test); on, it moves the plates' land (deep time's
+/// wear goes into the crust), each era's books still balance (worn = kept on
+/// land + on the front + to the deep + dust, within 1 per cent), and the
+/// front lays something in every era.
+#[test]
+fn the_delta_in_deep_time_moves_the_land_and_keeps_its_books() {
+    let s = small();
+    assert!(s.deep.on && !s.deep.delta);
+    let p = make(3, &s);
+    let mut t = s.clone();
+    t.set("deep.delta", "true").unwrap();
+    let q = make(3, &t);
+    assert_ne!(q.fingerprint(), p.fingerprint(), "the delta in deep time moved nothing");
+    assert_eq!(q.deep_log.len(), s.eras, "one stretch an era");
+    for st in &q.deep_log {
+        let books = st.land_km3 + st.shelf_km3 + st.deep_km3 + st.dust_km3;
+        let off = (books - st.worn_km3).abs() / st.worn_km3;
+        assert!(st.worn_km3 > 0.0 && off < 0.01, "era {}: worn {:.0} km³, laid and lost {:.0} ({:.2}% off)", st.era + 1, st.worn_km3, books, 100.0 * off);
+        assert!(st.shelf_km3 > 0.0, "era {}: the front laid nothing", st.era + 1);
+    }
+    // the 500 m wear runs on the land deep time left
+    assert_ne!(wear(&q).fingerprint(), wear(&p).fingerprint(), "the 500 m wear did not see deep time's deltas");
+}
