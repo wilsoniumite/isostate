@@ -525,6 +525,8 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // towns: a new town's year is its donor's. Here, after whichever rule founds
     // towns has run and while the market areas are still last year's
     towns::new_town_year(st, P, &founded, &mut pbar, &mut wbar);
+    // by month: a new town's last twelve months are that year, as just set
+    crate::by_month::new_towns(st, P, &founded);
     st.prev_catch = st.catch.clone();
     // haulage (docs/rules/haulage.md): the year the cost graph is made at the close of
     crate::haulage::year(st, year);
@@ -552,10 +554,23 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     });
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
     crate::far::year(st, C, P, year, &pbar, &wbar);
-    st.new_firms_year.clear();
-    st.closed_year.clear();
-    let closed = crate::turn_times::time(crate::turn_times::Step::Review, || firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar));
-    crate::turn_times::time(crate::turn_times::Step::Entry, || firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None));
+    // by month (src/by_month.rs): each works was reviewed, and each town's
+    // entrants came, in its own month, and the year's lists hold what its months
+    // did; only the ground turns here (and the year's tally of what was added,
+    // which the room's store no longer reads). The warm-up reviews and enters
+    // at the year's end, as ever.
+    let by_month = crate::by_month::on(P) && !warm;
+    let closed = if by_month {
+        crate::works::year_room(st, C, P);
+        st.bm.closed.clone()
+    } else {
+        st.new_firms_year.clear();
+        st.closed_year.clear();
+        crate::turn_times::time(crate::turn_times::Step::Review, || firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar))
+    };
+    if !by_month {
+        crate::turn_times::time(crate::turn_times::Step::Entry, || firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None));
+    }
     after_transport(st, C, P);
     // harvest: the books close on the year's crop and the coming year's weather is
     // drawn, on the land as it has just been shared out and before the families
@@ -713,6 +728,9 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     // courses (docs/rules/courses.md): the places and courses of the roads that stand
     crate::courses::open(&mut st, &C, P, y0);
     crate::squares::open(&mut st, &C, P, y0);
+    // by month (src/by_month.rs): each works standing takes its month, and the
+    // ring of prices and wages opens on the warm-up's last year
+    crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
     // the turn timed (`turn_times`, off unless asked): from the first recorded month
@@ -726,7 +744,7 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
 pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     // the turn timed (`turn_times`, off unless asked)
     let _timed = crate::turn_times::timer(crate::turn_times::Step::Months);
-    let Sim { st, content: C, params: P, events, year, .. } = sim;
+    let Sim { st, content: C, params: P, events, year, rngs, .. } = sim;
     // state (docs/rules/state.md): last year's acts are news as they come into force
     if month == 0 {
         crate::purse::announce(st, P, *year, events);
@@ -744,6 +762,8 @@ pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
     crate::crossings::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
     // highways (docs/rules/highways.md): the treasury pays its works, and finished ones open
     crate::highways::month(st, C, P, sim.year as f64 + (month as f64 + 0.5) / 12.0, events);
+    // by month (src/by_month.rs): the works whose month it is are reviewed on their own twelve months
+    crate::by_month::month(st, C, P, &mut rngs.firms, sim.year, month);
     st.money_now = econ::money_total(st);
     if sim.check_money {
         check_money(st, sim.year, month)?;

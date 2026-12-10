@@ -19,7 +19,7 @@ the code held, and both golden tests and the gate's sweeps are what they were.
 |---|---|---|---|
 | `ground.from` | 1900 | the ground: room that clears, a town's reach, a square filled whole (from the year after) | [ground.md](ground.md) |
 | `city.from` | 1900 | people follow jobs; work gathers where work is | [city.md](city.md) |
-| `pace.from` | 1901 | a works asks each month for a twelfth of its plant still to come, not a quarter | [pace.md](pace.md) |
+| `pace.from` | 1901 | a works asks each month for a twelfth of its plant still to come, not a quarter; not read with `firms.by_month` on, which paces from 1750 | [pace.md](pace.md) |
 | `engel.lean_from` | 1900 | a well-off household's further shilling leans from shelter and clothing to comfort | [engel.md](engel.md) |
 | `longrun.freight_from` | 1900 (landfall 1750) | carriage that rides on the cost of living | [longrun.md](longrun.md) |
 | `haulage.handling_from` | 1901 | the railway a layer of its own, a station's charge at each end of a haul | [haulage.md](haulage.md) |
@@ -38,6 +38,14 @@ Rules tab lists it with its rule. `tests/years.rs` holds every default and that 
 A thirteenth gate, `who_works.from` (1901, hands counted by age, coming in over ten years), went on 4 December
 2026 with the people kept by town and age: the hands are counted by age from the first month of 1750
 ([who-works.md](who-works.md), [played.md](played.md)).
+
+**The pace of building, with each works in its own month.** With `firms.by_month` on (off under the game's
+rules; [works.md](works.md), part K), every works is reviewed in its own month and each town's entrants come
+in the town's month, so the year's end no longer turns the works' year; and pace is the time to build from
+1750, the first month of the recorded run, whatever `pace.from` says (`pace::first_year`). So the switch
+takes this gate away and keeps the rule behind it, by the rule written before its measure: without pace, the months alone left timber's and bricks' swing
+larger than the game's on both starts ([pace.md](pace.md), "With each works in its own month"). The table below
+measured `pace.from` at 1750 with the year's-end review; the switch's own measure is in pace.md.
 
 The ceiling on yield's year is not a gate on a cause: it is the ceiling's own measure, the best years before it,
 and the ceiling is a tool for sweeps that no set of rules turns on. It stays a year.

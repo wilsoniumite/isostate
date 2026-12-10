@@ -39,6 +39,29 @@ fn a_works_asks_for_a_quarter_until_the_rule_acts_and_a_twelfth_after() {
     assert_eq!(pace::share(&st, &P), 1.0 / 6.0);
 }
 
+/// With the works reviewed each in its own month (`firms.by_month`), pace is
+/// the time to build from 1750, the recorded run's first year, whatever
+/// `from` says; the warm-up's months (which carry no year) are not paced, and
+/// pace off is the port's quarter still.
+#[test]
+fn by_month_paces_from_1750() {
+    let mut P = default_params();
+    P.firms.by_month = true;
+    assert_eq!(pace::first_year(&P), 1750);
+    let mut st = State::default();
+    assert_eq!(pace::share(&st, &P), PORT_SHARE, "the warm-up is not paced");
+    st.engel.year_now = 1749;
+    assert_eq!(pace::share(&st, &P), PORT_SHARE);
+    st.engel.year_now = 1750;
+    assert_eq!(pace::share(&st, &P), 1.0 / 12.0);
+    P.pace.from = 1950;
+    assert_eq!(pace::share(&st, &P), 1.0 / 12.0, "from is not read under the switch");
+    P.pace.enabled = false;
+    assert_eq!(pace::share(&st, &P), PORT_SHARE);
+    P.firms.by_month = false;
+    assert_eq!(pace::first_year(&P), 1950);
+}
+
 /// Island 3 under the game's rules with six families, played to 1775 with the
 /// rule switched on from 1765 (`from` moved early, so that a short run sees it)
 /// and off: the same island to the last digit until 1765, then another, with
