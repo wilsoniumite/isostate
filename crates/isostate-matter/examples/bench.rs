@@ -89,6 +89,14 @@ fn size(rest: &[String], world: &isostate_matter::World) {
         format!("{mb:.2}"), format!("{:.3}", b.gen_s), format!("{rec_s:.5}"), pr.sweeps.to_string()];
     if with_lp {
         let dem = bench::demand(&b, &cap, &cap_name, rest.iter().any(|a| a == "--every-element"));
+        if !rest.iter().any(|a| a == "--keep-walls") {
+            // rows near their wall (a member carrying itself, a self-input past nine tenths of what it
+            // makes) put net coefficients of a thousandth beside ones of a thousand in a column: both
+            // simplexes lose their feasibility on them, the recursion's closed form does not
+            let before = b.menu.rows.len();
+            b.menu.rows.retain(|r| principles::self_share(r) <= 0.9);
+            eprintln!("rows near their wall left out of the programme: {}", before - b.menu.rows.len());
+        }
         let lifted = if rest.iter().any(|a| a == "--all-caps") { 0 } else { bench::lift_caps(&mut b.menu, &dem) };
         eprintln!("capacities lifted (cannot bind): {lifted} of {}", b.menu.sites.len());
         let n_abroad = bench::add_abroad(&mut b.menu, &cap, &dem);

@@ -98,6 +98,10 @@ pub fn carried(m: &Menu, key: &str, g: usize) -> bool {
     if m.goods[g].is_energy() || m.goods[g].is_free() {
         return false;
     }
+    // (MATTER_BENCH_CARRY=elements carries the pure elements alone)
+    if std::env::var("MATTER_BENCH_CARRY").map(|v| v == "elements").unwrap_or(false) {
+        return m.goods[g].element().is_some();
+    }
     key.starts_with("mat:") || key.starts_with("nat:") || m.goods[g].element().is_some()
 }
 
@@ -246,7 +250,7 @@ pub fn demand(b: &Built, cap: &Capability, era: &str, every_element: bool) -> Ve
                 }
             }
         }
-        if b.templates {
+        if b.templates && std::env::var("MATTER_BENCH_NO_NEEDS").is_err() {
             for (_, key, q) in crate::needs::basket(era) {
                 if q > 0.0 {
                     if let Some(g) = m.good(&site_key(key, s)) {
@@ -302,8 +306,10 @@ pub fn add_abroad(m: &mut Menu, cap: &Capability, dem: &[f64]) -> usize {
 /// Next year's sides: each good's demand 2 per cent higher and moved by up to 5 per cent either way, and
 /// each capped site's capacity 3 per cent lower (a year of depletion).
 pub fn next_year(demand: &[f64], cap: &[f64], year: u64) -> (Vec<f64>, Vec<f64>) {
-    let d = demand.iter().enumerate().map(|(i, &q)| q * 1.02 * (1.0 + 0.1 * (unit_hash(i as u64, 1000 + year) - 0.5))).collect();
-    let c = cap.iter().map(|&q| q * 0.97).collect();
+    // (MATTER_BENCH_JITTER sets the spread of demand, 0.1 by default, and a capacity's fall, 0.03)
+    let jit: f64 = std::env::var("MATTER_BENCH_JITTER").ok().and_then(|v| v.parse().ok()).unwrap_or(0.1);
+    let d = demand.iter().enumerate().map(|(i, &q)| q * 1.02 * (1.0 + jit * (unit_hash(i as u64, 1000 + year) - 0.5))).collect();
+    let c = cap.iter().enumerate().map(|(k, &q)| q * (1.0 - 0.3 * jit * (0.5 + unit_hash(k as u64, 2000 + year)))).collect();
     (d, c)
 }
 
