@@ -1,0 +1,89 @@
+# Our history, as a ruler (never a target): the year each element was first got as the element
+# (a metal, even impure, as a smith or a chemist would know it: native metals by first use; the rest by
+# first isolation), negative years before the common era. And the prices of five metals around 1750 and
+# 1900 as multiples of iron's.
+#
+# Sources: Y  the CRC Handbook, 97th edition, section 4 ("The elements": the history of each);
+#             the ancient metals' dates from the archaeology of metallurgy as summarised in the same
+#             and in general histories of technology; uncertain by centuries before 1000 CE.
+#          P1750  London prices about 1750, from the price histories of the period (bar iron about
+#             17 pounds a ton, copper about 120, tin about 75, silver 5s 2d an ounce, gold 3 pounds
+#             17s 10d an ounce): rough, within perhaps a third
+#          P1900  US prices of 1900 in the USGS historical statistics for mineral commodities (Data
+#             Series 140): pig iron 19 dollars a long ton, copper 16.2 cents a pound, tin 29.9 cents,
+#             silver 62 cents an ounce, gold 20.67 dollars an ounce
+#
+sym,year,how,src
+Au,-6000,native,Y
+Cu,-9000,native,Y
+Ag,-4000,smelted from lead,Y
+Pb,-6500,smelted,Y
+Sn,-3000,smelted,Y
+Fe,-1200,smelted,Y
+Hg,-1500,roasted from cinnabar,Y
+S,-2000,native,Y
+C,-3000,charcoal,Y
+Sb,1540,smelted,Y
+As,1250,sublimed,Y
+Bi,1450,smelted,Y
+Zn,1300,distilled,Y
+P,1669,distilled,Y
+Pt,1748,native,Y
+Co,1735,reduced,Y
+Ni,1751,reduced,Y
+H,1766,acid on metal,Y
+N,1772,from air,Y
+O,1774,from mercury oxide,Y
+Cl,1774,from pyrolusite and acid,Y
+Mn,1774,reduced,Y
+Mo,1781,reduced,Y
+Te,1782,reduced,Y
+W,1783,reduced,Y
+Cr,1797,reduced,Y
+Pd,1803,parted,Y
+Rh,1804,parted,Y
+Ir,1803,parted,Y
+Os,1803,parted,Y
+Na,1807,electrolysis,Y
+K,1807,electrolysis,Y
+Ca,1808,electrolysis,Y
+Mg,1808,electrolysis,Y
+Ba,1808,electrolysis,Y
+Sr,1808,electrolysis,Y
+B,1808,reduced by potassium,Y
+I,1811,from kelp,Y
+Cd,1817,reduced,Y
+Se,1817,from acid sludge,Y
+Li,1821,electrolysis,Y
+Si,1823,reduced by potassium,Y
+Zr,1824,reduced by potassium,Y
+Al,1825,reduced by potassium,Y
+Br,1826,from brine,Y
+Be,1828,reduced by potassium,Y
+Th,1828,reduced by potassium,Y
+Y,1828,reduced by potassium,Y
+U,1841,reduced by potassium,Y
+Ru,1844,parted,Y
+Rb,1861,electrolysis,Y
+Tl,1862,electrolysis,Y
+Nb,1864,reduced by hydrogen,Y
+In,1867,electrolysis,Y
+V,1867,reduced by hydrogen,Y
+Ce,1875,electrolysis,Y
+Ga,1875,electrolysis,Y
+Cs,1882,electrolysis,Y
+Ge,1886,reduced by hydrogen,Y
+F,1886,electrolysis,Y
+Ar,1894,from air,Y
+He,1895,from a uranium mineral,Y
+Ne,1898,from air,Y
+Kr,1898,from air,Y
+Xe,1898,from air,Y
+Ta,1903,ductile metal,Y
+Ti,1910,reduced by sodium,Y
+Ra,1910,electrolysis,Y
+La,1923,electrolysis,Y
+Hf,1925,parted from zirconium,Y
+Nd,1925,electrolysis,Y
+Re,1928,from molybdenite,Y
+Sc,1937,electrolysis,Y

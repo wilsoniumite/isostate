@@ -1,0 +1,799 @@
+# Deposit types: each an assemblage of minerals by weight at its typical grade.
+#
+# For each type:
+#   method      how it is got: open_pit, underground, placer, quarry, well, brine, sea, bog
+#   depth_m     the range of depth below the surface that such deposits occupy
+#   tonnage_mt  a typical deposit's ore, millions of tonnes (the median of the grade-tonnage models)
+#   element     the element the type is chiefly worked for and whose abundance scales its endowment
+#   share       the share of that element's crustal mass, within the type's depth range, that sits in deposits
+#               of the type (the endowment rule below); a stated estimate for each type
+#   minerals    the valuable minerals, weight fractions of the ore at the typical grade: a richer or leaner
+#               grade scales them all together
+#   gangue      the rest of the rock, weight fractions: scaled to fill whatever the valuable minerals leave
+#   water       tonnes of water pumped for each tonne of ore at 100 m depth, rising in proportion to depth
+#               (underground workings only; a stated round number for wet and dry ground)
+#
+# The endowment of a generic world (deposits.rs): the crust of a band of depth on the world's land weighs
+# land area x thickness x 2.7 t/m3; the element in deposits of a type in that band is that mass x the
+# element's crustal abundance x its world abundance factor x the type's share. Within the type, ore is split
+# among three grades, rich (twice the typical grade), typical and lean (0.4 times), by the log-linear rule of
+# grade and tonnage with slope two (the tonnage above a grade varies as the grade to the power -2), so that the
+# metal in the three grades is in the ratio 0.5 : 1 : 2.5.
+#
+# Sources: G  the USGS descriptive and grade-tonnage models of mineral deposits (Bulletin 1693, 1986, and
+#   its later updates for the types it lacks); the assemblages simplified to a dozen minerals at most;
+#   ~ the share, the water and an assemblage's proportions are estimates, stated round numbers, meant to be
+#   right within a factor of a few: they matter only where a deposit binds.
+
+[[deposit]]
+name = "porphyry copper"
+method = "open_pit"
+depth_m = [0, 1500]
+tonnage_mt = 250
+element = "Cu"
+share = 2.0e-4
+minerals = [["chalcopyrite", 0.0130], ["bornite", 0.0010], ["molybdenite", 0.0004], ["native gold", 0.0000003]]
+gangue = [["pyrite", 0.03], ["quartz", 0.35], ["orthoclase", 0.22], ["muscovite", 0.15], ["biotite", 0.06], ["kaolinite", 0.05], ["albite", 0.13], ["anhydrite", 0.01]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "volcanogenic massive sulfide"
+method = "underground"
+depth_m = [0, 1200]
+tonnage_mt = 15
+element = "Zn"
+share = 1.5e-4
+minerals = [["chalcopyrite", 0.04], ["sphalerite", 0.08], ["galena", 0.02], ["tetrahedrite", 0.001], ["native gold", 0.000002]]
+gangue = [["pyrite", 0.5], ["quartz", 0.2], ["clinochlore", 0.1], ["barite", 0.03]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "sediment-hosted copper"
+method = "underground"
+depth_m = [100, 1200]
+tonnage_mt = 100
+element = "Cu"
+share = 0.8e-4
+minerals = [["chalcocite", 0.015], ["bornite", 0.01], ["chalcopyrite", 0.005], ["galena", 0.004], ["sphalerite", 0.004]]
+gangue = [["illite", 0.4], ["quartz", 0.25], ["calcite", 0.15], ["dolomite", 0.1], ["pyrite", 0.02]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "copper belt cobalt and copper"
+method = "open_pit"
+depth_m = [0, 800]
+tonnage_mt = 100
+element = "Co"
+share = 1.0e-4
+minerals = [["chalcopyrite", 0.03], ["bornite", 0.01], ["carrollite", 0.004], ["heterogenite", 0.002], ["malachite", 0.005]]
+gangue = [["dolomite", 0.4], ["illite", 0.3], ["quartz", 0.3]]
+water = 1.0
+src = "~G"
+
+[[deposit]]
+name = "oxidised copper"
+method = "open_pit"
+depth_m = [0, 60]
+tonnage_mt = 5
+element = "Cu"
+share = 1.0e-6
+minerals = [["malachite", 0.02], ["azurite", 0.005], ["chrysocolla", 0.01], ["cuprite", 0.003], ["native copper", 0.001]]
+gangue = [["goethite", 0.1], ["quartz", 0.6], ["kaolinite", 0.2]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "native copper in basalt"
+method = "underground"
+depth_m = [0, 1500]
+tonnage_mt = 20
+element = "Cu"
+share = 0.1e-4
+minerals = [["native copper", 0.015]]
+gangue = [["diopside", 0.35], ["anorthite", 0.35], ["calcite", 0.1], ["clinochlore", 0.1], ["quartz", 0.05]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "banded iron formation"
+method = "open_pit"
+depth_m = [0, 500]
+tonnage_mt = 1000
+element = "Fe"
+share = 2.0e-4
+minerals = [["hematite", 0.38], ["magnetite", 0.12], ["goethite", 0.02]]
+gangue = [["quartz", 0.95], ["clinochlore", 0.05]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "ironstone of the coal measures"
+method = "underground"
+depth_m = [0, 600]
+tonnage_mt = 20
+element = "Fe"
+share = 0.1e-4
+minerals = [["siderite", 0.55]]
+gangue = [["kaolinite", 0.2], ["quartz", 0.1], ["calcite", 0.05], ["bituminous coal (dry and ash-free)", 0.05], ["chamosite", 0.05]]
+water = 2.0
+src = "~G"
+
+[[deposit]]
+name = "oolitic ironstone"
+method = "open_pit"
+depth_m = [0, 200]
+tonnage_mt = 300
+element = "Fe"
+share = 0.3e-4
+minerals = [["goethite", 0.35], ["limonite", 0.05], ["siderite", 0.05]]
+gangue = [["chamosite", 0.15], ["calcite", 0.2], ["quartz", 0.15], ["fluorapatite", 0.02], ["kaolinite", 0.03]]
+water = 0.5
+src = "~G"
+
+[[deposit]]
+name = "titaniferous magnetite"
+method = "open_pit"
+depth_m = [0, 500]
+tonnage_mt = 100
+element = "V"
+share = 2.0e-4
+minerals = [["titanomagnetite", 0.45], ["ilmenite", 0.1]]
+gangue = [["anorthite", 0.65], ["diopside", 0.35]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "magmatic nickel sulfide"
+method = "underground"
+depth_m = [0, 2000]
+tonnage_mt = 30
+element = "Ni"
+share = 1.0e-4
+minerals = [["pentlandite", 0.04], ["chalcopyrite", 0.02], ["cubanite", 0.002], ["sperrylite", 0.0000015]]
+gangue = [["pyrrhotite", 0.2], ["enstatite", 0.3], ["olivine", 0.2], ["anorthite", 0.2], ["magnetite", 0.03]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "nickel laterite"
+method = "open_pit"
+depth_m = [0, 60]
+tonnage_mt = 50
+element = "Ni"
+share = 0.5e-4
+minerals = [["nickeliferous goethite", 0.45], ["garnierite", 0.03]]
+gangue = [["serpentine", 0.3], ["quartz", 0.1], ["hematite", 0.05], ["chromite", 0.01], ["kaolinite", 0.06]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "layered intrusion chromite and platinum reef"
+method = "underground"
+depth_m = [0, 2000]
+tonnage_mt = 500
+element = "Pt"
+share = 2.0e-4
+minerals = [["chromite", 0.45], ["pentlandite", 0.003], ["cooperite", 0.000004], ["braggite", 0.000003], ["laurite", 0.000001], ["sperrylite", 0.000001]]
+gangue = [["enstatite", 0.6], ["anorthite", 0.4]]
+water = 0.5
+src = "~G"
+
+[[deposit]]
+name = "podiform chromite"
+method = "underground"
+depth_m = [0, 500]
+tonnage_mt = 1
+element = "Cr"
+share = 0.5e-4
+minerals = [["chromite", 0.4]]
+gangue = [["olivine", 0.5], ["serpentine", 0.5]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "bauxite"
+method = "open_pit"
+depth_m = [0, 30]
+tonnage_mt = 100
+element = "Al"
+share = 1.0e-4
+minerals = [["gibbsite", 0.5], ["boehmite", 0.1], ["diaspore", 0.02]]
+gangue = [["kaolinite", 0.12], ["hematite", 0.12], ["goethite", 0.08], ["anatase", 0.02], ["quartz", 0.04]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "gold placer"
+method = "placer"
+depth_m = [0, 30]
+tonnage_mt = 5
+element = "Au"
+share = 1.0e-4
+minerals = [["native gold", 0.0000005], ["native platinum", 0.00000005]]
+gangue = [["magnetite", 0.01], ["ilmenite", 0.005], ["zircon", 0.001], ["almandine", 0.005], ["quartz", 0.8], ["orthoclase", 0.1], ["kaolinite", 0.08]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "tin placer"
+method = "placer"
+depth_m = [0, 40]
+tonnage_mt = 10
+element = "Sn"
+share = 1.0e-4
+minerals = [["cassiterite", 0.0005], ["monazite", 0.0003], ["xenotime", 0.00005], ["zircon", 0.001], ["ilmenite", 0.005]]
+gangue = [["quartz", 0.8], ["kaolinite", 0.2]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "heavy mineral sands"
+method = "placer"
+depth_m = [0, 50]
+tonnage_mt = 300
+element = "Ti"
+share = 1.0e-4
+minerals = [["ilmenite", 0.03], ["rutile", 0.003], ["leucoxene", 0.003], ["zircon", 0.005], ["monazite", 0.0005]]
+gangue = [["almandine", 0.005], ["quartz", 0.995]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "lode tin"
+method = "underground"
+depth_m = [0, 1000]
+tonnage_mt = 5
+element = "Sn"
+share = 1.0e-4
+minerals = [["cassiterite", 0.01], ["wolframite", 0.001], ["chalcopyrite", 0.005], ["stannite", 0.0005]]
+gangue = [["arsenopyrite", 0.01], ["topaz", 0.05], ["muscovite", 0.15], ["quartz", 0.7], ["fluorite", 0.02]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "tungsten skarn"
+method = "underground"
+depth_m = [0, 1000]
+tonnage_mt = 3
+element = "W"
+share = 1.0e-4
+minerals = [["scheelite", 0.009], ["molybdenite", 0.0005], ["chalcopyrite", 0.002]]
+gangue = [["pyrrhotite", 0.02], ["almandine", 0.3], ["diopside", 0.3], ["calcite", 0.15], ["quartz", 0.1], ["wollastonite", 0.1]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "tungsten vein"
+method = "underground"
+depth_m = [0, 800]
+tonnage_mt = 2
+element = "W"
+share = 0.5e-4
+minerals = [["wolframite", 0.01], ["cassiterite", 0.002], ["molybdenite", 0.0005], ["bismuthinite", 0.0005]]
+gangue = [["quartz", 0.85], ["muscovite", 0.1], ["fluorite", 0.05]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "lead and zinc in limestone"
+method = "underground"
+depth_m = [0, 800]
+tonnage_mt = 10
+element = "Pb"
+share = 1.0e-4
+minerals = [["sphalerite", 0.07], ["galena", 0.03]]
+gangue = [["pyrite", 0.02], ["marcasite", 0.01], ["fluorite", 0.02], ["barite", 0.02], ["dolomite", 0.6], ["calcite", 0.2]]
+water = 2.0
+src = "G"
+
+[[deposit]]
+name = "sedimentary exhalative lead, zinc and silver"
+method = "underground"
+depth_m = [0, 1500]
+tonnage_mt = 50
+element = "Zn"
+share = 1.5e-4
+minerals = [["galena", 0.06], ["sphalerite", 0.12], ["tetrahedrite", 0.001]]
+gangue = [["pyrite", 0.15], ["quartz", 0.3], ["muscovite", 0.15], ["dolomite", 0.15], ["siderite", 0.03]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "zinc oxide ore"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 2
+element = "Zn"
+share = 0.1e-4
+minerals = [["smithsonite", 0.15], ["hemimorphite", 0.05], ["cerussite", 0.02]]
+gangue = [["goethite", 0.1], ["calcite", 0.3], ["quartz", 0.6]]
+water = 0.2
+src = "~G"
+
+[[deposit]]
+name = "silver vein"
+method = "underground"
+depth_m = [0, 1000]
+tonnage_mt = 5
+element = "Ag"
+share = 1.0e-4
+minerals = [["acanthite", 0.001], ["proustite", 0.0003], ["pyrargyrite", 0.0005], ["native silver", 0.0003], ["galena", 0.03], ["sphalerite", 0.03], ["tetrahedrite", 0.002]]
+gangue = [["quartz", 0.7], ["calcite", 0.1], ["rhodochrosite", 0.02], ["pyrite", 0.03], ["kaolinite", 0.15]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "epithermal gold and silver"
+method = "underground"
+depth_m = [0, 600]
+tonnage_mt = 2
+element = "Au"
+share = 0.5e-4
+minerals = [["native gold", 0.000005], ["acanthite", 0.0003], ["calaverite", 0.000003], ["auriferous arsenopyrite", 0.003]]
+gangue = [["pyrite", 0.02], ["quartz", 0.7], ["kaolinite", 0.1], ["alunite", 0.05], ["orthoclase", 0.13]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "orogenic gold"
+method = "underground"
+depth_m = [0, 3000]
+tonnage_mt = 3
+element = "Au"
+share = 1.0e-4
+minerals = [["native gold", 0.000006], ["auriferous arsenopyrite", 0.01]]
+gangue = [["pyrite", 0.01], ["quartz", 0.6], ["clinochlore", 0.15], ["calcite", 0.1], ["albite", 0.1], ["muscovite", 0.04]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "cobalt, nickel, arsenide and silver veins"
+method = "underground"
+depth_m = [0, 800]
+tonnage_mt = 1
+element = "Co"
+share = 0.2e-4
+minerals = [["skutterudite", 0.01], ["cobaltite", 0.005], ["nickeline", 0.005], ["native silver", 0.002], ["native bismuth", 0.001]]
+gangue = [["calcite", 0.4], ["quartz", 0.3], ["dolomite", 0.2], ["loellingite", 0.005]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "mercury"
+method = "underground"
+depth_m = [0, 500]
+tonnage_mt = 1
+element = "Hg"
+share = 1.0e-4
+minerals = [["cinnabar", 0.006], ["native mercury", 0.0002], ["stibnite", 0.001]]
+gangue = [["quartz", 0.5], ["chalcedony", 0.2], ["calcite", 0.1], ["kaolinite", 0.2]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "antimony vein"
+method = "underground"
+depth_m = [0, 500]
+tonnage_mt = 0.5
+element = "Sb"
+share = 1.0e-4
+minerals = [["stibnite", 0.05], ["native gold", 0.000001]]
+gangue = [["quartz", 0.85], ["kaolinite", 0.15]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "molybdenum porphyry"
+method = "open_pit"
+depth_m = [0, 1500]
+tonnage_mt = 300
+element = "Mo"
+share = 2.0e-4
+minerals = [["molybdenite", 0.003]]
+gangue = [["quartz", 0.5], ["orthoclase", 0.3], ["fluorite", 0.02], ["muscovite", 0.18]]
+water = 0.5
+src = "G"
+
+[[deposit]]
+name = "rare-metal pegmatite"
+method = "open_pit"
+depth_m = [0, 300]
+tonnage_mt = 20
+element = "Li"
+share = 0.5e-4
+minerals = [["spodumene", 0.15], ["lepidolite", 0.03], ["petalite", 0.02], ["beryl", 0.005], ["tantalite", 0.0003], ["columbite", 0.0002], ["cassiterite", 0.0005], ["pollucite", 0.002], ["amblygonite", 0.005]]
+gangue = [["albite", 0.3], ["quartz", 0.3], ["muscovite", 0.1], ["orthoclase", 0.3]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "carbonatite"
+method = "open_pit"
+depth_m = [0, 500]
+tonnage_mt = 50
+element = "Ce"
+share = 1.0e-4
+minerals = [["bastnaesite", 0.08], ["monazite", 0.01], ["pyrochlore", 0.006]]
+gangue = [["barite", 0.2], ["calcite", 0.35], ["dolomite", 0.15], ["strontianite", 0.02], ["fluorite", 0.03], ["magnetite", 0.03], ["fluorapatite", 0.04], ["quartz", 0.18]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "ion-adsorption clay"
+method = "open_pit"
+depth_m = [0, 20]
+tonnage_mt = 2
+element = "Y"
+share = 0.5e-4
+minerals = [["xenotime", 0.0012]]
+gangue = [["kaolinite", 0.6], ["quartz", 0.3], ["illite", 0.1]]
+water = 0.0
+src = "~G"
+note = "the rare earths of these clays are held as ions on the clay, which have no formula: drawn as fine xenotime, an estimate"
+
+[[deposit]]
+name = "sandstone uranium"
+method = "underground"
+depth_m = [100, 800]
+tonnage_mt = 5
+element = "U"
+share = 1.0e-4
+minerals = [["uraninite", 0.0012], ["coffinite", 0.0005], ["carnotite", 0.0002]]
+gangue = [["pyrite", 0.01], ["quartz", 0.7], ["orthoclase", 0.15], ["kaolinite", 0.14]]
+water = 2.0
+src = "G"
+
+[[deposit]]
+name = "unconformity uranium"
+method = "underground"
+depth_m = [200, 1000]
+tonnage_mt = 1
+element = "U"
+share = 0.5e-4
+minerals = [["uraninite", 0.02], ["nickeline", 0.005]]
+gangue = [["quartz", 0.5], ["illite", 0.2], ["clinochlore", 0.15], ["kaolinite", 0.15]]
+water = 2.0
+src = "G"
+
+[[deposit]]
+name = "phosphorite"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 500
+element = "P"
+share = 2.0e-3
+minerals = [["francolite", 0.55]]
+gangue = [["calcite", 0.15], ["quartz", 0.2], ["kaolinite", 0.1]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "marine evaporite"
+method = "underground"
+depth_m = [100, 1500]
+tonnage_mt = 1000
+element = "K"
+share = 1.0e-4
+minerals = [["halite", 0.80], ["sylvite", 0.04], ["carnallite", 0.03], ["polyhalite", 0.01]]
+gangue = [["anhydrite", 0.8], ["dolomite", 0.2]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "lithium brine"
+method = "brine"
+depth_m = [0, 300]
+tonnage_mt = 2000
+element = "Li"
+share = 1.0e-4
+minerals = [["dissolved lithium chloride", 0.0043], ["dissolved potassium chloride", 0.015], ["dissolved magnesium chloride", 0.008], ["dissolved boric acid", 0.003], ["dissolved sodium chloride", 0.05]]
+gangue = [["water", 1.0]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "sea water"
+method = "sea"
+depth_m = [0, 0]
+tonnage_mt = 1.0e9
+element = "Mg"
+share = 0.0
+minerals = [["dissolved sodium chloride", 0.0272], ["dissolved magnesium chloride", 0.0038], ["dissolved magnesium sulfate", 0.0017], ["dissolved calcium sulfate", 0.0013], ["dissolved potassium chloride", 0.00076], ["dissolved sodium bromide", 0.000084], ["dissolved boric acid", 0.000025], ["dissolved lithium chloride", 0.0000011], ["dissolved sodium iodide", 0.00000007]]
+gangue = [["water", 1.0]]
+water = 0.0
+src = "~G"
+note = "the sea is not scaled from the crust: its endowment is taken as unbounded (share 0)"
+
+[[deposit]]
+name = "nitrate caliche"
+method = "open_pit"
+depth_m = [0, 5]
+tonnage_mt = 100
+element = "N"
+share = 1.0e-4
+minerals = [["nitratine", 0.07], ["lautarite", 0.0006], ["niter", 0.005]]
+gangue = [["halite", 0.1], ["anhydrite", 0.15], ["quartz", 0.5], ["albite", 0.25]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "borate lake beds"
+method = "open_pit"
+depth_m = [0, 300]
+tonnage_mt = 100
+element = "B"
+share = 1.0e-3
+minerals = [["borax", 0.15], ["kernite", 0.05], ["colemanite", 0.05], ["ulexite", 0.05]]
+gangue = [["montmorillonite", 0.6], ["calcite", 0.4]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "peat bog"
+method = "bog"
+depth_m = [0, 5]
+tonnage_mt = 10
+element = "C"
+share = 1.0e-3
+minerals = [["peat (dry and ash-free)", 0.12]]
+gangue = [["water", 0.85], ["quartz", 0.03]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "lignite field"
+method = "open_pit"
+depth_m = [0, 150]
+tonnage_mt = 1000
+element = "C"
+share = 2.0e-2
+minerals = [["lignite (dry and ash-free)", 0.75]]
+gangue = [["kaolinite", 0.12], ["quartz", 0.08], ["pyrite", 0.02], ["calcite", 0.03]]
+water = 1.0
+src = "~G"
+note = "the coals are taken dry: the water a lignite holds as mined is left out (stated)"
+
+[[deposit]]
+name = "sub-bituminous coal field"
+method = "open_pit"
+depth_m = [0, 300]
+tonnage_mt = 1000
+element = "C"
+share = 2.0e-2
+minerals = [["sub-bituminous coal (dry and ash-free)", 0.82]]
+gangue = [["kaolinite", 0.08], ["quartz", 0.06], ["pyrite", 0.01], ["calcite", 0.03]]
+water = 1.0
+src = "~G"
+
+[[deposit]]
+name = "bituminous coal field"
+method = "underground"
+depth_m = [0, 1200]
+tonnage_mt = 500
+element = "C"
+share = 3.0e-2
+minerals = [["bituminous coal (dry and ash-free)", 0.80]]
+gangue = [["kaolinite", 0.08], ["quartz", 0.05], ["pyrite", 0.03], ["calcite", 0.04]]
+water = 2.0
+src = "~G"
+
+[[deposit]]
+name = "anthracite field"
+method = "underground"
+depth_m = [0, 1500]
+tonnage_mt = 200
+element = "C"
+share = 0.5e-2
+minerals = [["anthracite (dry and ash-free)", 0.85]]
+gangue = [["kaolinite", 0.07], ["quartz", 0.05], ["pyrite", 0.01], ["calcite", 0.02]]
+water = 2.0
+src = "~G"
+
+[[deposit]]
+name = "oil shale"
+method = "open_pit"
+depth_m = [0, 300]
+tonnage_mt = 1000
+element = "C"
+share = 1.0e-2
+minerals = [["kerogen", 0.12]]
+gangue = [["calcite", 0.4], ["quartz", 0.2], ["illite", 0.4]]
+water = 0.5
+src = "~G"
+
+[[deposit]]
+name = "oil field"
+method = "well"
+depth_m = [500, 4000]
+tonnage_mt = 100
+element = "C"
+share = 1.0e-2
+minerals = [["crude oil", 0.3]]
+gangue = [["water", 0.97], ["dissolved sodium chloride", 0.03]]
+water = 0.0
+src = "~G"
+note = "the oil comes up with three or so times its weight of formation water"
+
+[[deposit]]
+name = "natural gas field"
+method = "well"
+depth_m = [1000, 5000]
+tonnage_mt = 50
+element = "C"
+share = 0.5e-2
+minerals = [["methane", 0.80], ["ethane", 0.06], ["propane", 0.03], ["hydrogen sulfide gas", 0.02], ["helium gas", 0.003]]
+gangue = [["nitrogen gas", 0.6], ["carbon dioxide gas", 0.4]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "limestone"
+method = "quarry"
+depth_m = [0, 100]
+tonnage_mt = 1000
+element = "Ca"
+share = 1.0e-2
+minerals = [["calcite", 0.95]]
+gangue = [["dolomite", 0.6], ["quartz", 0.4]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "dolomite rock"
+method = "quarry"
+depth_m = [0, 100]
+tonnage_mt = 500
+element = "Mg"
+share = 2.0e-3
+minerals = [["dolomite", 0.95]]
+gangue = [["calcite", 0.6], ["quartz", 0.4]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "silica sand"
+method = "quarry"
+depth_m = [0, 50]
+tonnage_mt = 100
+element = "Si"
+share = 1.0e-4
+minerals = [["quartz", 0.97]]
+gangue = [["kaolinite", 1.0]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "fireclay and kaolin"
+method = "quarry"
+depth_m = [0, 50]
+tonnage_mt = 50
+element = "Al"
+share = 1.0e-5
+minerals = [["kaolinite", 0.8]]
+gangue = [["quartz", 0.75], ["illite", 0.25]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "fluorspar vein"
+method = "underground"
+depth_m = [0, 600]
+tonnage_mt = 2
+element = "F"
+share = 1.0e-4
+minerals = [["fluorite", 0.4], ["barite", 0.1], ["galena", 0.01]]
+gangue = [["quartz", 0.6], ["calcite", 0.4]]
+water = 1.0
+src = "G"
+
+[[deposit]]
+name = "bedded barite"
+method = "open_pit"
+depth_m = [0, 200]
+tonnage_mt = 5
+element = "Ba"
+share = 1.0e-4
+minerals = [["barite", 0.7]]
+gangue = [["quartz", 0.6], ["kaolinite", 0.4]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "magnesite"
+method = "open_pit"
+depth_m = [0, 200]
+tonnage_mt = 20
+element = "Mg"
+share = 1.0e-4
+minerals = [["magnesite", 0.9]]
+gangue = [["dolomite", 0.5], ["serpentine", 0.5]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "gypsum bed"
+method = "quarry"
+depth_m = [0, 100]
+tonnage_mt = 50
+element = "S"
+share = 1.0e-3
+minerals = [["gypsum", 0.9]]
+gangue = [["anhydrite", 0.5], ["calcite", 0.5]]
+water = 0.0
+src = "~G"
+
+[[deposit]]
+name = "native sulfur in salt domes"
+method = "well"
+depth_m = [100, 1000]
+tonnage_mt = 20
+element = "S"
+share = 1.0e-4
+minerals = [["native sulfur", 0.25]]
+gangue = [["calcite", 0.6], ["anhydrite", 0.4]]
+water = 0.0
+src = "G"
+
+[[deposit]]
+name = "flake graphite"
+method = "open_pit"
+depth_m = [0, 200]
+tonnage_mt = 10
+element = "C"
+share = 1.0e-5
+minerals = [["graphite", 0.1]]
+gangue = [["quartz", 0.4], ["muscovite", 0.3], ["biotite", 0.3]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "cryolite pegmatite"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 1
+element = "F"
+share = 1.0e-7
+minerals = [["cryolite", 0.5], ["siderite", 0.05], ["galena", 0.005], ["sphalerite", 0.005]]
+gangue = [["quartz", 0.5], ["fluorite", 0.1], ["orthoclase", 0.4]]
+water = 0.2
+src = "~G"
+note = "one deposit of the kind was ever worked; kept for the history of aluminium"
+
+[[deposit]]
+name = "celestine bed"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 2
+element = "Sr"
+share = 1.0e-4
+minerals = [["celestine", 0.6]]
+gangue = [["gypsum", 0.5], ["calcite", 0.5]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "beryllium tuff"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 5
+element = "Be"
+share = 0.5e-4
+minerals = [["bertrandite", 0.006]]
+gangue = [["montmorillonite", 0.5], ["quartz", 0.3], ["fluorite", 0.02], ["calcite", 0.18]]
+water = 0.2
+src = "G"
+
+[[deposit]]
+name = "thortveitite pegmatite"
+method = "open_pit"
+depth_m = [0, 100]
+tonnage_mt = 0.1
+element = "Sc"
+share = 1.0e-6
+minerals = [["thortveitite", 0.001], ["beryl", 0.002]]
+gangue = [["albite", 0.4], ["quartz", 0.4], ["orthoclase", 0.2]]
+water = 0.2
+src = "~G"

@@ -2943,6 +2943,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "isostate-matter"
+version = "0.3.1"
+dependencies = [
+ "rayon",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "isostate-viewer"
 version = "0.3.1"
 dependencies = [
