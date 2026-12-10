@@ -241,7 +241,10 @@ pub fn month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, 
     }
     fill_room(st, C, P);
     let (pbar, wbar) = ring_means(st);
-    let closed = crate::firms::review_month(st, C, P, rng, year, k as u8, &pbar, &wbar);
+    // the turn timed (`turn_times`, off unless asked): the month's review and
+    // entry count as the year's, inside the months
+    use crate::turn_times::{time, Step};
+    let closed = time(Step::Review, || crate::firms::review_month(st, C, P, rng, year, k as u8, &pbar, &wbar));
     st.bm.closed.extend(closed);
-    crate::firms::entry_month(st, C, P, rng, year, k as u8, &pbar, &wbar);
+    time(Step::Entry, || crate::firms::entry_month(st, C, P, rng, year, k as u8, &pbar, &wbar));
 }

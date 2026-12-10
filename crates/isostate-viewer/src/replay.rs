@@ -812,10 +812,22 @@ impl Replay {
         self.header.meta.town_bytes >= 2
     }
 
+    /// Years to one step of `built`: one in the first layout, two in the
+    /// second, and more in a run past 2155, the fewest whole years with which
+    /// 255 steps from `BUILT_YEAR0` reach the run's end year (the core's
+    /// `record::TownBytes::of`, which writes that step as `meta.built_step`).
+    fn built_step(&self) -> i32 {
+        if !self.second_layout() {
+            return 1;
+        }
+        let end = self.header.meta.start_year + self.header.meta.n_years as i32 - 1;
+        ((end - BUILT_YEAR0 + 254) / 255).max(2)
+    }
+
     /// The year a `built` byte stands for (the first year of its step); a byte
     /// of 0, not town ground, is read as the year before the first.
     pub fn built_year(&self, b: u8) -> i32 {
-        BUILT_YEAR0 + if self.second_layout() { 2 } else { 1 } * b as i32
+        BUILT_YEAR0 + self.built_step() * b as i32
     }
 
     /// People to one step of `res`.
@@ -1700,6 +1712,10 @@ mod tests {
         assert_eq!(r.joined(0, 0), Some(2001));
         assert_eq!(r.rent_scale(0), 3.0);
         assert_eq!(r.rent_scale(1), 1.0, "a year the record has no scale for is read in 1750's money");
+        // a run past 2155 (the core's record::TownBytes::of): steps as long as
+        // its end year needs, five years for a run of a thousand
+        r.header.meta.n_years = 1000;
+        assert_eq!(r.joined(0, 0), Some(BUILT_YEAR0 + 5 * 178));
     }
 
     #[test]

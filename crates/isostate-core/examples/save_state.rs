@@ -314,8 +314,8 @@ bin_struct!(CanalState { book, links, traffic, pair_cells, trade_acc, years, nav
 bin_struct!(Founding { town, year, kind, port, rail, cells, people, saving });
 bin_struct!(Working { cell, sector, opened, left, hands, out, heap, surface, royalty, cells });
 bin_struct!(ProjectSnap { a, b, done });
-bin_struct!(TownBytes { version });
-bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands, town_births, town_rent, town_y_raised });
+bin_struct!(TownBytes { version, step });
+bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
 bin_struct!(Change { at, tenant, year, face, floor });
 
 /// The series: names, labels and every month so far. The index by name is a
@@ -574,7 +574,7 @@ state_parts! {
     hh_cash: "money", lord_cash: "money", merch_cash: "money", hh_income: "money", lord_income: "money", hh_income_prev: "money", lord_income_prev: "money",
     fund_cash: "money", issued: "money", price: "money", pexp: "money", lam: "money", inv: "money", outflow: "money", fill: "money", wage: "money",
     tools_mult: "money", imp_pc: "money", urban_rent: "money", urban_pop: "money", ag_labor: "money", ind_labor: "money", y_ratio: "money",
-    know: "knowledge", tech_year: "knowledge", tech_town: "knowledge", t_pump: "knowledge", t_wagon: "knowledge", t_rail: "knowledge", t_husb: "knowledge",
+    know: "knowledge", tech_year: "knowledge", tech_town: "knowledge", tech_way: "knowledge", t_pump: "knowledge", t_wagon: "knowledge", t_rail: "knowledge", t_husb: "knowledge",
     t_fmach: "knowledge", forestry_sector: "knowledge", method_Q: "knowledge", method_A: "knowledge",
     y_acc: "accumulators", price_acc: "accumulators", wage_acc: "accumulators", town_prod: "accumulators", town_prod_year: "accumulators",
     cumprod: "accumulators", trade_F: "accumulators", trade_F_year: "accumulators", food_min_acc: "accumulators", projects: "accumulators",

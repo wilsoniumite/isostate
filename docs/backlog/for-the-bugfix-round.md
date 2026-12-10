@@ -893,3 +893,5 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - isostate-gen houses_as_told fails on the cloud machine but passes 6 of 6 on Windows; most likely a floating-point difference between machines; cargo test -p isostate-gen (from night/lexi-land-3, 2026-12-10)
 - Viewer --shots no longer writes contact.png (index.html instead), while the brief and older notes still speak of a contact sheet; shots folder listing (from night/lexi-land-3, 2026-12-10)
 - Island::read skips `wander` on a globe now that true_rivers stands for it; harmless while the core refuses wander there; crates/isostate-core/src/island.rs read() (from night/lexi-land-3, 2026-12-10)
+- isostate-viewer tests/saves_guard.rs: 3 tests fail when ISOSTATE_GLOBE_CACHE is unset, since the planet cache is made in the test's saves folder ('left: [..., planets]'); they pass with it set; not checked on main (from night/g-clock-0-record, 2026-12-10)
+- turn timings: about 22 per cent of a year inside sim::yearly (people, knowledge, roads, traffic, crossings, highways, canals, harvest, families) is not timed apart; seen in times-s1-b.txt (from night/g-clock-0-record, 2026-12-10)

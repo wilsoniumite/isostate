@@ -201,6 +201,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
     }
     st.tech_year = C.tech_known.iter().map(|&k| if k { C.start_year - 100 } else { -1 }).collect();
     st.tech_town = vec![-1; C.NT];
+    st.tech_way = C.tech_known.iter().map(|&k| if k { tech::WAY_START } else { tech::WAY_NONE }).collect();
     st.t_pump = tech_index(C, "steam_pumping");
     st.t_wagon = tech_index(C, "wagonway");
     st.t_rail = tech_index(C, "railway");
@@ -490,7 +491,14 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         None => tech::diffusion(st, C, P),
         Some(sea) => {
             tech::diffusion_with(st, C, P, Some(&sea));
+            // what `landed` finds came by sea (its way, for the record)
+            let before: Vec<bool> = st.tech_year.iter().map(|&y| y >= 0).collect();
             crate::abroad::landed(st, C, &sea, year, events);
+            for t in 0..C.NT {
+                if !before[t] && st.tech_year[t] >= 0 {
+                    tech::came(st, t, tech::WAY_SEA);
+                }
+            }
         }
     }
     st.cell_flow_year = st.cell_flow.clone();
@@ -534,9 +542,16 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     after_transport(st, C, P);
     // city (docs/rules/city.md): after 1900, works are more productive in larger towns
     crate::city::year_scale(st, P, year);
-    firms::update_productivity(st, C, P);
-    land::update_land_use(st, C, P, year, &pbar, &wbar, false);
-    land::delta_fields(st, C, P);
+    crate::turn_times::time(crate::turn_times::Step::Productivity, || firms::update_productivity(st, C, P));
+    // the turn timed (`turn_times`, off unless asked): one refresh of
+    // `same_counts` on its own, read by nothing
+    if crate::turn_times::on() {
+        crate::turn_times::time(crate::turn_times::Step::SameCounts, || std::hint::black_box(firms::same_method_counts(st, C)));
+    }
+    crate::turn_times::time(crate::turn_times::Step::LandUse, || {
+        land::update_land_use(st, C, P, year, &pbar, &wbar, false);
+        land::delta_fields(st, C, P);
+    });
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
     crate::far::year(st, C, P, year, &pbar, &wbar);
     // by month (src/by_month.rs): each works was reviewed, and each town's
@@ -551,10 +566,10 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     } else {
         st.new_firms_year.clear();
         st.closed_year.clear();
-        firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar)
+        crate::turn_times::time(crate::turn_times::Step::Review, || firms::review(st, C, P, &mut rng.firms, year, &pbar, &wbar))
     };
     if !by_month {
-        firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None);
+        crate::turn_times::time(crate::turn_times::Step::Entry, || firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None));
     }
     after_transport(st, C, P);
     // harvest: the books close on the year's crop and the coming year's weather is
@@ -562,7 +577,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // act (they price land on the year's rents)
     harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
     if !warm {
-        rail::plan(st, C, P, &mut rng.rail, year, &pbar, events);
+        crate::turn_times::time(crate::turn_times::Step::RailPlan, || rail::plan(st, C, P, &mut rng.rail, year, &pbar, events));
         rail::plan_spurs(st, C, P, &mut rng.rail, year, &pbar, events);
         // canals (docs/rules/canals.md): their promoters look round too
         crate::canals::plan(st, C, P, year, &pbar, events);
@@ -718,6 +733,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
+    // the turn timed (`turn_times`, off unless asked): from the first recorded month
+    crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
     st.engel.year_now = y0;
     Sim { st, content: C, params: P.clone(), rngs, events: Vec::new(), rec, year: y0, end_year: y1, t: 0, check_money: true }
@@ -725,6 +742,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
 
 /// One month of the recorded run: the economy, railway construction, the money check, the observer.
 pub fn run_month(sim: &mut Sim, month: usize) -> Result<(), String> {
+    // the turn timed (`turn_times`, off unless asked)
+    let _timed = crate::turn_times::timer(crate::turn_times::Step::Months);
     let Sim { st, content: C, params: P, events, year, rngs, .. } = sim;
     // state (docs/rules/state.md): last year's acts are news as they come into force
     if month == 0 {
@@ -843,8 +862,10 @@ pub fn run_year(sim: &mut Sim) -> Result<(), String> {
 /// played a month at a time (`save::Game::month`) calls this after December.
 pub fn end_year(sim: &mut Sim) {
     let year = sim.year;
+    // the turn timed (`turn_times`, off unless asked): the year's line goes to stderr at its end
+    let timed = crate::turn_times::timer(crate::turn_times::Step::YearEnd);
     let Sim { st, content: C, params: P, rngs, events, rec, .. } = sim;
-    yearly(st, C, P, rngs, year, events, false);
+    crate::turn_times::time(crate::turn_times::Step::Yearly, || yearly(st, C, P, rngs, year, events, false));
     // accounts: the year's books close on the year's prices, works and owners
     crate::accounts::close_year(st, C, P, year);
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
@@ -881,9 +902,12 @@ pub fn end_year(sim: &mut Sim) {
     harvest::snapshot(rec, st, P, (year - C.start_year) as usize);
     crate::mines::snapshot(rec, st, P, (year - C.start_year) as usize); // mines: the year's workings
     sim.year += 1;
+    drop(timed);
+    crate::turn_times::year_done(year);
 }
 
 pub fn finish(sim: Sim) -> RunResult {
+    crate::turn_times::run_done();
     let mut events = sim.events;
     events.sort_by(|a, b| a.year.total_cmp(&b.year));
     // chronicle: the marks a live game has reached, on the sorted list

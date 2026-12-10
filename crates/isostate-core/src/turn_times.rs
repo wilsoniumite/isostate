@@ -1,0 +1,163 @@
+//! The year's turn timed, step by step, to stderr (step 4 of the order toward
+//! a stable core, "knowledge and the clock", stage 0).
+//!
+//! Off unless the environment variable `ISOSTATE_TURN_TIMES` is set to
+//! anything but `0` or nothing. Then each recorded year prints one line to
+//! stderr, and each run's end one more with the run's totals:
+//!
+//! ```text
+//! turn 1850: 0.231 s = months 0.140 + year's end 0.091; review 0.010 (4.3%), entry ...
+//! ```
+//!
+//! What is timed is wall time (`std::time::Instant`), so on a busy machine the
+//! seconds swell; the shares of the year move less. The steps are those the
+//! later stages of step 4 change or read: the works' review and entry, the
+//! count of works of each trade near every square (`same_counts`, timed once
+//! more on its own after `firms::update_productivity` makes it, since a review
+//! by month would make it twelve times a year), the cost graph and paths
+//! (`land::update_transport`, every call of the year, the founding of towns'
+//! trials among them), and the railways' planning (`rail::plan`). Two
+//! broader parts are timed for scale: the yearly step (`sim::yearly`) within
+//! the year's end, and the land's use (`land::update_land_use` and
+//! `land::delta_fields`) within the yearly step.
+//!
+//! Nothing here is read by a rule, and nothing reaches the record: a clock in
+//! the record would break the golden test's repeatability. With the switch
+//! off each timed step costs one test of a flag read once.
+
+use std::cell::RefCell;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+/// The steps timed, in the order they are printed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// The year's twelve months (`sim::run_month`, each whole).
+    Months,
+    /// The year's end (`sim::end_year`, whole): the yearly step, the books,
+    /// the gauges, the record.
+    YearEnd,
+    /// `sim::yearly`, inside the year's end: the rest of the year's end is
+    /// the books, the gauges, the chronicle and the record.
+    Yearly,
+    /// `land::update_land_use` and `land::delta_fields`, inside `yearly`.
+    LandUse,
+    /// `firms::review`.
+    Review,
+    /// `firms::entry`.
+    Entry,
+    /// `firms::update_productivity`, which makes `same_counts` among other things.
+    Productivity,
+    /// `firms::same_method_counts` once on its own: one refresh of `same_counts`.
+    SameCounts,
+    /// `land::update_transport`, every call.
+    Transport,
+    /// `rail::plan`.
+    RailPlan,
+}
+
+const N: usize = 10;
+const NAMES: [&str; N] = ["months", "year's end", "yearly", "land use", "review", "entry", "update_productivity", "same_counts", "update_transport", "rail::plan"];
+
+/// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).
+pub fn on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_TURN_TIMES").is_ok_and(|v| !v.is_empty() && v != "0"))
+}
+
+#[derive(Clone, Copy, Default)]
+struct Sums {
+    secs: [f64; N],
+    calls: [u32; N],
+    years: u32,
+}
+
+thread_local! {
+    // each run is played on one thread (a sweep's runs on several), so each
+    // thread keeps its own year and run
+    static YEAR: RefCell<Sums> = RefCell::new(Sums::default());
+    static RUN: RefCell<Sums> = RefCell::new(Sums::default());
+}
+
+fn add(step: Step, secs: f64) {
+    YEAR.with(|y| {
+        let mut y = y.borrow_mut();
+        y.secs[step as usize] += secs;
+        y.calls[step as usize] += 1;
+    });
+}
+
+/// `f`, timed as `step` when the turn is timed.
+pub fn time<R>(step: Step, f: impl FnOnce() -> R) -> R {
+    if !on() {
+        return f();
+    }
+    let t0 = Instant::now();
+    let r = f();
+    add(step, t0.elapsed().as_secs_f64());
+    r
+}
+
+/// A guard that times `step` from now until it is dropped (None when the
+/// turn is not timed).
+pub fn timer(step: Step) -> Option<Guard> {
+    on().then(|| Guard { step, t0: Instant::now() })
+}
+
+pub struct Guard {
+    step: Step,
+    t0: Instant,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        add(self.step, self.t0.elapsed().as_secs_f64());
+    }
+}
+
+/// What was timed before the first recorded month (the island made, the
+/// warm-up) is forgotten.
+pub fn start_run() {
+    if on() {
+        YEAR.with(|y| *y.borrow_mut() = Sums::default());
+        RUN.with(|r| *r.borrow_mut() = Sums::default());
+    }
+}
+
+fn line(head: &str, s: &Sums) -> String {
+    let total = s.secs[Step::Months as usize] + s.secs[Step::YearEnd as usize];
+    let mut out = format!("{head}: {total:.3} s = months {:.3} + year's end {:.3};", s.secs[0], s.secs[1]);
+    for k in 2..N {
+        let share = if total > 0.0 { 100.0 * s.secs[k] / total } else { 0.0 };
+        out.push_str(&format!(" {} {:.4} ({share:.1}%, {} calls)", NAMES[k], s.secs[k], s.calls[k]));
+    }
+    out
+}
+
+/// The year's end: its line to stderr, and the year added to the run's.
+pub fn year_done(year: i64) {
+    if !on() {
+        return;
+    }
+    let y = YEAR.with(|y| std::mem::take(&mut *y.borrow_mut()));
+    eprintln!("{}", line(&format!("turn {year}"), &y));
+    RUN.with(|r| {
+        let mut r = r.borrow_mut();
+        for k in 0..N {
+            r.secs[k] += y.secs[k];
+            r.calls[k] += y.calls[k];
+        }
+        r.years += 1;
+    });
+}
+
+/// The run's end: its totals to stderr.
+pub fn run_done() {
+    if !on() {
+        return;
+    }
+    let r = RUN.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    if r.years > 0 {
+        eprintln!("{}", line(&format!("turn, the run's {} years", r.years), &r));
+    }
+}
