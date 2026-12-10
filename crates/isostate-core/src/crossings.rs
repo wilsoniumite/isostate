@@ -38,6 +38,12 @@
 //! - **The roads of 1750 are inherited with their bridges.** Where a made road
 //!   or a turnpike crosses water in the first recorded year, its bridge was
 //!   built by earlier centuries and stands; a track fords.
+//! - **Standing water, asleep** (`standing`, off in the game's rules too).
+//!   A lake or the tide between two cells' meeting places is a crossing of
+//!   the same table: the way goes round it where that is no dearer
+//!   (`still_water`, over squares of 125 m), else a ferry crosses it at
+//!   `ferry`, never a ford, and a parish bridges it by the same test as a
+//!   river, but no longer than its year's builders made (`longest_span`).
 //!
 //! Nothing else about the roads changes: traffic wears them as before
 //! (`sim::update_roads`). On the old island, which has no fine rivers, the
@@ -99,6 +105,15 @@ pub struct CrossingParams {
     /// What a bridge must save a year in fords' and ferries' charges, on last
     /// year's traffic, over what it costs.
     pub hurdle: f64,
+    /// Standing water (a lake, the tide) is crossed as a wide river is
+    /// (docs/rules/crossings.md, "Lakes and tideways"): where the way between
+    /// two cells crosses some and going round is dearer, it is a ferry at
+    /// `ferry`, which a parish may bridge as it bridges a river where the
+    /// bridge pays and is no longer than its year's builders made
+    /// (`longest_span`); where going round is cheaper, the way goes round and
+    /// costs its extra length. Off, such a way is carted over at dry land's
+    /// price. Born off, in the game's rules too.
+    pub standing: bool,
 }
 
 impl crate::params::Rule for CrossingParams {}
@@ -106,7 +121,7 @@ impl crate::params::Rule for CrossingParams {}
 impl Default for CrossingParams {
     /// Off: what the port runs with.
     fn default() -> CrossingParams {
-        CrossingParams { enabled: false, ford: 0.03, ford_base: 0.0, ford_width: 25.0, ferry: 1.5, bridge_stone: 8.0, wages: 2.0, months: 12.0, rate: 0.02, hurdle: 0.05 }
+        CrossingParams { enabled: false, ford: 0.03, ford_base: 0.0, ford_width: 25.0, ferry: 1.5, bridge_stone: 8.0, wages: 2.0, months: 12.0, rate: 0.02, hurdle: 0.05, standing: false }
     }
 }
 
@@ -117,6 +132,30 @@ impl CrossingParams {
     }
 }
 
+/// The longest bridge over water that builders had made by a year, metres
+/// (read with `CrossingParams::standing` on): a longer way over water is
+/// crossed by a ferry, however busy. Three lengths from history, the
+/// viewer's `network::water_span`, which drew the causeways with them:
+///
+/// - To 1792: 373 m, Westminster Bridge as it opened in 1750, 1,223 feet on
+///   fifteen arches of stone (Berwick's bridge of 1624 over the tidal Tweed
+///   is 1,164 feet).
+/// - From 1793: 1,062 m, the West Boston Bridge over the Charles's tidewater,
+///   3,483 feet on timber piles.
+/// - From 1878, the year of the first Tay Bridge (two miles of iron over a
+///   tideway): any length a link holds.
+pub fn longest_span(year: i64) -> f64 {
+    match year {
+        ..=1792 => 373.0,
+        1793..=1877 => 1062.0,
+        _ => f64::INFINITY,
+    }
+}
+
+/// The `Crossing::river` of a crossing of standing water, whose `seg` is
+/// then the lake's number plus 1, or 0 for the tide.
+pub const STILL: u32 = u32::MAX;
+
 /// One place where a link's straight line crosses a river's line.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Crossing {
@@ -124,7 +163,8 @@ pub struct Crossing {
     pub x: f32,
     pub y: f32,
     /// Which river (its place in `Landform::rivers`) and which of its lengths
-    /// (from point `seg` to the next).
+    /// (from point `seg` to the next); for standing water `STILL`, and `seg`
+    /// the lake's number plus 1, or 0 for the tide.
     pub river: u32,
     pub seg: u32,
     /// How far along the link it lies, 0 at `a` and 1 at `b`.
@@ -144,9 +184,14 @@ pub struct Link {
     /// Its crossings: `Table::crossings[first..first + n]`, in order along it.
     pub first: u32,
     pub n: u32,
-    /// Metres of water crossed in all (textbook widths).
+    /// Metres of water crossed in all (textbook widths, and standing water's
+    /// own length).
     pub span: f32,
-    /// A river on it is too wide to ford, and it is crossed by a ferry.
+    /// Of `span`, the metres of standing water (none while
+    /// `CrossingParams::standing` is off).
+    pub still: f32,
+    /// A river on it is too wide to ford, or standing water lies on it, and
+    /// it is crossed by a ferry.
     pub ferry: bool,
     /// What crossing it costs in the cost graph while it has no bridge.
     pub charge: f32,
@@ -794,6 +839,161 @@ fn arc<L: Fine + ?Sized>(l: &L, r: usize, s0: f32, s1: f32) -> f32 {
     pts.windows(2).map(|w| ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2)).sqrt()).sum()
 }
 
+/// What a way between two meeting places does about standing water
+/// (`still_water`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Still {
+    /// Metres of standing water crossed: none where the way goes round.
+    pub water: f32,
+    /// How much further the way goes than it would over dry land, in cells.
+    pub detour: f32,
+    /// Where it crosses, in cells, how far along the straight line (0 to 1),
+    /// and what: the lake's number plus 1, or 0 for the tide.
+    pub at: (f32, f32),
+    pub t: f32,
+    pub lake: u32,
+}
+
+/// Whether a node lies under standing water: the sea, or a lake.
+fn standing_at<L: Fine + ?Sized>(l: &L, n: usize) -> bool {
+    l.height()[n] <= 0.0 || l.lake(n) > 0
+}
+
+/// Standing water on the way from `a` to `b`, two meeting places: None where
+/// the straight line between them keeps dry (and where going round it costs
+/// no extra length). Else the way is sought over squares of 125 m in the box
+/// a course is sought in (`courses::PAD` round the two), a square being
+/// water where the node nearest its middle is under the sea or a lake (where
+/// the picture draws the water's edge, and the courses' search refuses it):
+/// the shortest dry way round, and the way that crosses least water. The way
+/// goes round where its extra length is no dearer than a ferry's `ferry` and
+/// the ferry's way's own extra length, and crosses on the ferry's way
+/// otherwise. The squares of the two places are dry: a place stands where it
+/// was chosen.
+pub fn still_water<L: Fine + ?Sized>(l: &L, a: (f32, f32), b: (f32, f32), ferry: f64) -> Option<Still> {
+    use crate::courses::{FINE, PAD};
+    let (cw, ch) = l.cells();
+    let f = FINE as f32;
+    let (fw, fh) = ((cw * FINE) as isize, (ch * FINE) as isize);
+    let sq = |p: (f32, f32)| (((p.0 * f).floor() as isize).clamp(0, fw - 1), ((p.1 * f).floor() as isize).clamp(0, fh - 1));
+    let wet = |s: (isize, isize)| standing_at(l, node_at(l, (s.0 as f32 + 0.5) / f, (s.1 as f32 + 0.5) / f));
+    let (sa, sb) = (sq(a), sq(b));
+    // the straight line, read every sixty-fourth of a cell: the water's first and last spot on it
+    let dist = (b.0 - a.0).hypot(b.1 - a.1);
+    let k = ((dist * 64.0).ceil() as usize).max(1);
+    let (mut t0, mut t1) = (f32::INFINITY, f32::NEG_INFINITY);
+    for s in 0..=k {
+        let t = s as f32 / k as f32;
+        let q = sq((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
+        if q != sa && q != sb && wet(q) {
+            t0 = t0.min(t);
+            t1 = t1.max(t);
+        }
+    }
+    if !t0.is_finite() {
+        return None;
+    }
+    // the box and its squares' water
+    let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+    let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
+    let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+    let at = |s: (isize, isize)| (s.1 - y0) as usize * nx + (s.0 - x0) as usize;
+    let mut water = vec![false; nx * ny];
+    for j in 0..ny {
+        for i in 0..nx {
+            let s = (x0 + i as isize, y0 + j as isize);
+            water[j * nx + i] = s != sa && s != sb && wet(s);
+        }
+    }
+    // the way over the squares: each step its length, and its water (half a step at each
+    // end that is water) at `per_water` more a square, refused where `per_water` is None
+    let seek = |per_water: Option<f32>| -> Option<(f32, f32, Vec<usize>)> {
+        use std::collections::BinaryHeap;
+        let n = nx * ny;
+        let (mut cost, mut len, mut wat) = (vec![f32::INFINITY; n], vec![0.0f32; n], vec![0.0f32; n]);
+        let mut pred = vec![usize::MAX; n];
+        let (from, to) = (at(sa), at(sb));
+        cost[from] = 0.0;
+        let mut heap = BinaryHeap::new();
+        heap.push(Near(0.0, from as u32));
+        while let Some(Near(c, u)) = heap.pop() {
+            let u = u as usize;
+            if c > cost[u] {
+                continue;
+            }
+            if u == to {
+                break;
+            }
+            let (ui, uj) = ((u % nx) as isize, (u / nx) as isize);
+            for &(dy, dx) in NEIGH8.iter() {
+                let (vi, vj) = (ui + dx, uj + dy);
+                if vi < 0 || vj < 0 || vi >= nx as isize || vj >= ny as isize {
+                    continue;
+                }
+                let v = vj as usize * nx + vi as usize;
+                let step = if dx != 0 && dy != 0 { std::f32::consts::SQRT_2 } else { 1.0 };
+                let w = 0.5 * step * (water[u] as u8 + water[v] as u8) as f32;
+                let add = match per_water {
+                    None if w > 0.0 => continue,
+                    None => step,
+                    Some(p) => step + p * w,
+                };
+                if cost[u] + add < cost[v] {
+                    cost[v] = cost[u] + add;
+                    len[v] = len[u] + step;
+                    wat[v] = wat[u] + w;
+                    pred[v] = u;
+                    heap.push(Near(cost[v], v as u32));
+                }
+            }
+        }
+        if !cost[to].is_finite() {
+            return None;
+        }
+        let mut path = vec![to];
+        while *path.last().unwrap() != from {
+            path.push(pred[*path.last().unwrap()]);
+        }
+        Some((len[to], wat[to], path))
+    };
+    // the shortest way over dry land were all of it dry, in squares
+    let (dx, dy) = ((sb.0 - sa.0).abs() as f32, (sb.1 - sa.1).abs() as f32);
+    let open = dx.max(dy) + (std::f32::consts::SQRT_2 - 1.0) * dx.min(dy);
+    let round = seek(None).map(|(len, _, _)| (len - open).max(0.0) / f);
+    // (water outweighs any length a box holds, so that the way crosses as little as it can)
+    let (len, wat, path) = seek(Some(1000.0)).expect("a way crossing water is always found");
+    let over = (len - open).max(0.0) / f;
+    if let Some(d) = round {
+        if d as f64 <= ferry + over as f64 {
+            return (d > 0.0).then_some(Still { water: 0.0, detour: d, at: (0.0, 0.0), t: 0.0, lake: 0 });
+        }
+    }
+    // where it crosses: the middle of the water on the straight line, and what water it is
+    let t = 0.5 * (t0 + t1);
+    let mid = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+    let wet_sq = path.iter().copied().find(|&v| water[v]);
+    let lake = wet_sq.map_or(0, |v| {
+        let s = (x0 + (v % nx) as isize, y0 + (v / nx) as isize);
+        l.lake(node_at(l, (s.0 as f32 + 0.5) / f, (s.1 as f32 + 0.5) / f)) as u32
+    });
+    Some(Still { water: wat * CELL_M / f, detour: over, at: mid, t, lake })
+}
+
+/// A square of the search and its cost so far, the least first.
+#[derive(PartialEq)]
+struct Near(f32, u32);
+impl Eq for Near {}
+impl Ord for Near {
+    fn cmp(&self, other: &Near) -> std::cmp::Ordering {
+        other.0.total_cmp(&self.0).then(other.1.cmp(&self.1))
+    }
+}
+impl PartialOrd for Near {
+    fn partial_cmp(&self, other: &Near) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// `table`, with the meeting places given. With `round`, a way whose straight
 /// line crosses the same river an even number of times keeps to its bank and
 /// goes round the meander instead, and one that crosses it an odd number of
@@ -822,7 +1022,9 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                 continue;
             }
             let mut found = cross_line(l, &index, middles[a], middles[b]);
-            if found.is_empty() {
+            // standing water on the way: gone round, or crossed by a ferry
+            let still = if round && C.standing { still_water(l, middles[a], middles[b], C.ferry) } else { None };
+            if found.is_empty() && still.is_none() {
                 continue;
             }
             // going round: by river, the points in order along the way; an even number
@@ -879,8 +1081,22 @@ pub fn links_for<L: Fine + ?Sized>(l: &L, land: &[bool], middles: Vec<(f32, f32)
                     width: true_w as f32,
                 });
             }
+            // (standing water: one ferry, never a ford, and the extra length of the way it takes)
+            let mut n = found.len() as u32;
+            let mut still_m = 0.0f32;
+            if let Some(s) = still {
+                detour += s.detour;
+                if s.water > 0.0 {
+                    still_m = s.water;
+                    span += s.water as f64;
+                    ferry = true;
+                    charge += C.ferry;
+                    crossings.push(Crossing { x: s.at.0, y: s.at.1, river: STILL, seg: s.lake, t: s.t, drawn: s.water, width: s.water });
+                    n += 1;
+                }
+            }
             let li = links.len() as u32;
-            links.push(Link { a: a as u32, b: b as u32, first, n: found.len() as u32, span: span as f32, ferry, charge: charge as f32, detour });
+            links.push(Link { a: a as u32, b: b as u32, first, n, span: span as f32, still: still_m, ferry, charge: charge as f32, detour });
             at[a * 8 + dir(dx, dy)] = li;
             at[b * 8 + dir(-dx, -dy)] = li;
         }
@@ -1028,6 +1244,14 @@ fn link_traffic(st: &State) -> Vec<f64> {
     out
 }
 
+/// Whether link `l`'s water can be bridged in `year`: always while standing
+/// water is not a crossing (`CrossingParams::standing`); with it, where the
+/// link's water is no longer than the year's builders made (`longest_span`).
+/// No river on these islands is so wide; a tideway may be.
+pub fn spannable(X: &CrossingParams, l: &Link, year: i64) -> bool {
+    !X.standing || l.span as f64 <= longest_span(year)
+}
+
 /// The year's crossings, after `sim::update_roads` has measured the year's
 /// traffic: the traffic over each link over water is counted; in the first
 /// recorded year the roads of 1750 are given their bridges; and each parish
@@ -1053,7 +1277,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
             let l = &st.xs.table.links[li];
             let (a, b) = (l.a as usize, l.b as usize);
             let t = if st.catch[a] >= 0 { st.catch[a] } else { st.catch[b] };
-            if t < 0 || l.n == 0 || st.road[a] < 2 || st.road[b] < 2 || st.xs.built[li] != NOT_BUILT {
+            if t < 0 || l.n == 0 || st.road[a] < 2 || st.road[b] < 2 || st.xs.built[li] != NOT_BUILT || !spannable(X, l, year) {
                 continue;
             }
             let p = st.pbar[(t as usize, gs)] * (1.0 + X.wages);
@@ -1075,7 +1299,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     // (link, stone, what it saves over what it costs) by parish
     let mut cand: Vec<Vec<(u32, f64, f64)>> = vec![Vec::new(); T];
     for (li, l) in st.xs.table.links.iter().enumerate() {
-        if l.n == 0 || st.xs.built[li] != NOT_BUILT || working[li] || st.xs.traffic[li] <= 0.0 {
+        if l.n == 0 || st.xs.built[li] != NOT_BUILT || working[li] || st.xs.traffic[li] <= 0.0 || !spannable(X, l, year) {
             continue;
         }
         let (a, b) = (l.a as usize, l.b as usize);
@@ -1203,24 +1427,36 @@ pub fn month(st: &mut State, C: &Content, P: &Params, year_float: f64, events: &
             let share = if span > 0.0 { spent * l.span as f64 / span } else { 0.0 };
             st.xs.bridges.push(Built { link: li, year, town: t, lords, cost: share, span: l.span as f64, inherited: false });
             if l.ferry && ferried.is_none() {
-                ferried = Some((l.a as usize, l.span));
+                // (over standing water: the lake's number plus 1, or 0 for the tide)
+                let still = (l.still > 0.0).then(|| st.xs.table.of(li as usize).iter().find(|c| c.river == STILL).map_or(0, |c| c.seg));
+                ferried = Some((l.a as usize, l.span, still));
             }
         }
         let subs = std::mem::take(&mut pr.subs);
         crate::ways::repay(st, &subs, pr.cash);
         pr.cash = 0.0;
         // a bridge where there was a ferry is news in its town
-        if let Some((cell, span)) = ferried {
-            let mut ev = Event::new(
-                year_float,
-                "bridge",
-                0.2,
-                format!("{} bridges its river", st.town_name[t]),
-                format!(
-                    "The parish of {} has built a bridge of stone over {:.0} m of river, where carts waited for the ferry. It was paid for out of the highway rate.",
-                    st.town_name[t], span
+        if let Some((cell, span, still)) = ferried {
+            let (head, body) = match still {
+                None => (
+                    format!("{} bridges its river", st.town_name[t]),
+                    format!(
+                        "The parish of {} has built a bridge of stone over {:.0} m of river, where carts waited for the ferry. It was paid for out of the highway rate.",
+                        st.town_name[t], span
+                    ),
                 ),
-            );
+                Some(lake) => {
+                    let water = if lake > 0 { ("its lake", "lake") } else { ("the tideway", "tidewater") };
+                    (
+                        format!("{} bridges {}", st.town_name[t], water.0),
+                        format!(
+                            "The parish of {} has built a bridge over {:.0} m of {}, where carts waited for the ferry. It was paid for out of the highway rate.",
+                            st.town_name[t], span, water.1
+                        ),
+                    )
+                }
+            };
+            let mut ev = Event::new(year_float, "bridge", 0.2, head, body);
             ev.town = Some(t);
             ev.cell = Some(cell);
             events.push(ev);
@@ -1330,6 +1566,49 @@ mod tests {
         assert!((t.of(t.between(5, 11, 12).unwrap())[0].x - 2.2).abs() < 1e-6);
         // a link beside the river, or down the valley, crosses nothing
         assert!(t.between(5, 12, 13).is_none() && t.between(5, 11, 16).is_none() && t.between(5, 12, 17).is_none());
+    }
+
+    #[test]
+    fn standing_water_is_ferried_where_there_is_no_way_round_and_gone_round_where_there_is() {
+        // a flat land of 5 by 5 cells with no river drawn (its one stream carries nothing), and
+        // the cells' middles as their meeting places
+        let flat = |height: Vec<f32>| Valley { w: 5, h: 5, height, line: vec![(0.1, 0.1), (0.2, 0.2)], width: vec![1.0; 2], level: vec![10.0; 2], flow: vec![0.0; 2] };
+        let middles: Vec<(f32, f32)> = (0..25).map(|c| ((c % 5) as f32 + 0.5, (c / 5) as f32 + 0.5)).collect();
+        let C = CrossingParams { standing: true, ..CrossingParams::game() };
+        // a tideway down the land, one node wide (x from 2 to 2.25 cells): no way round it
+        let mut h = vec![20.0f32; 400];
+        for j in 0..20 {
+            h[j * 20 + 8] = -2.0;
+        }
+        let t = links_for(&flat(h.clone()), &[true; 25], middles.clone(), &C, true);
+        let l = &t.links[t.between(5, 2 * 5 + 1, 2 * 5 + 2).unwrap()];
+        // a node's water is 500 m wide, crossed straight, by one ferry at the river's ferry's charge
+        assert!(l.ferry && l.n == 1 && (l.still - 500.0).abs() < 1e-3 && (l.span - 500.0).abs() < 1e-3, "{l:?}");
+        assert!((l.charge as f64 - C.ferry).abs() < 1e-6 && l.detour.abs() < 1e-6, "{l:?}");
+        assert_eq!((t.of(t.between(5, 11, 12).unwrap())[0].river, t.of(t.between(5, 11, 12).unwrap())[0].seg), (STILL, 0));
+        // a link beside it crosses nothing, and with the rule off nothing is found at all
+        assert!(t.between(5, 12, 13).is_none() && t.between(5, 10, 11).is_none());
+        let off = links_for(&flat(h), &[true; 25], middles.clone(), &CrossingParams::game(), true);
+        assert!(off.links.is_empty());
+        // a pond of one node just below the way from cell (1, 2) to cell (2, 2): the way goes
+        // round its edge, a little further (two corners of the squares, 0.05 of a cell), no ferry
+        let mut h = vec![20.0f32; 400];
+        h[10 * 20 + 7] = -2.0;
+        let t = links_for(&flat(h), &[true; 25], middles, &C, true);
+        let l = &t.links[t.between(5, 11, 12).unwrap()];
+        assert!(!l.ferry && l.n == 0 && l.still == 0.0 && l.charge == 0.0, "{l:?}");
+        assert!(l.detour > 0.0 && l.detour < 0.1, "{l:?}");
+    }
+
+    #[test]
+    fn a_bridge_over_water_is_no_longer_than_its_years_builders_made() {
+        assert_eq!((longest_span(1750), longest_span(1792), longest_span(1793), longest_span(1877)), (373.0, 373.0, 1062.0, 1062.0));
+        assert_eq!(longest_span(1878), f64::INFINITY);
+        let l = Link { span: 500.0, still: 500.0, ..Link::default() };
+        let on = CrossingParams { standing: true, ..CrossingParams::game() };
+        assert!(!spannable(&on, &l, 1792) && spannable(&on, &l, 1793));
+        // with standing water off, a river is bridged whatever its width, as before
+        assert!(spannable(&CrossingParams::game(), &l, 1750));
     }
 
     /// The crossings of the cheapest way from cell `a` to cell `b` over a flat

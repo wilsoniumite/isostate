@@ -1200,7 +1200,10 @@ away.
   where the carting it saves pays for it; the cells of a valley meet on one
   bank, a way goes round the meanders its straight line cuts, and the
   picture draws a bridge, a ford or a ferry only where the simulation has
-  one. [crossings.md](crossings.md), `crossings.enabled`.
+  one. [crossings.md](crossings.md), `crossings.enabled`. Standing water (a
+  lake, the tide) between two cells is crossed the same way, gone round or
+  ferried and bridged no longer than its year's builders made, behind
+  `crossings.standing`, off in the game's rules too ("Lakes and tideways").
 - **ground** (a stage of the run to 2050; acts only from 1901): a town's
   room is counted by what is built, each cell built up as its rent rises,
   and its house rent clears that room, blended in from 1901 to 1920; a cell
