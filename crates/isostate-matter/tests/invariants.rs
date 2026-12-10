@@ -59,7 +59,9 @@ fn atoms_are_conserved_by_every_row() {
 #[test]
 fn the_stage_has_what_it_promised() {
     let (d, m) = menu();
-    let sourced = d.el.list.iter().filter(|e| e.natural() && !e.src.contains('~')).count();
+    // sourced: the properties and the crustal abundance from the tables, none estimated (an estimate of
+    // a mechanical property alone, ~M, does not count against it)
+    let sourced = d.el.list.iter().filter(|e| e.natural() && !["~C", "~U", "~K"].iter().any(|x| e.src.contains(x))).count();
     assert!(sourced >= 80, "{sourced} elements sourced");
     assert!(d.mins.list.len() >= 150, "{} minerals", d.mins.list.len());
     assert!(d.deposits.len() >= 20, "{} deposit types", d.deposits.len());

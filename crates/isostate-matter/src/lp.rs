@@ -43,6 +43,8 @@ pub enum Status {
 }
 
 const TOL: f64 = 1e-9;
+/// The least entry a pivot may be on: smaller ones are rounding.
+const PIVOT_TOL: f64 = 1e-8;
 
 pub fn solve(p: &Problem) -> Solution {
     let t0 = std::time::Instant::now();
@@ -145,7 +147,7 @@ pub fn solve(p: &Problem) -> Solution {
     price_out(&t, &basis, &mut obj, w, m);
     // what is left of the artificials, against what they began at
     let start = -obj[ncol];
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None, TOL);
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None, TOL, None);
     if st != Status::Optimal || -obj[ncol] > 1e-9 * start.max(1.0) {
         return fail(if st == Status::Optimal { Status::Infeasible } else { st }, n, mg, ms, pivots, t0);
     }
@@ -158,13 +160,16 @@ pub fn solve(p: &Problem) -> Solution {
             }
         }
     }
+    // each column's norm for pricing in phase two: its own cost in the scaled problem (a row's
+    // reduced cost is judged against what the row costs); a column with no cost, by its scale
+    let norm: Vec<f64> = (0..w).map(|j| if j < n { (p.cost[j] * cscale[j]).abs().max(1e-300).max(cscale[j] * 1e-6) } else { 1.0 }).collect();
     // phase two: the cost, artificials barred
     let mut obj = vec![0.0; w];
     for j in 0..n {
         obj[j] = p.cost[j] * cscale[j];
     }
     price_out(&t, &basis, &mut obj, w, m);
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), TOL);
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), TOL, Some(&norm));
     if st != Status::Optimal {
         return fail(st, n, mg, ms, pivots, t0);
     }
@@ -175,12 +180,9 @@ pub fn solve(p: &Problem) -> Solution {
     for j in 0..n {
         cost_s[j] = p.cost[j] * cscale[j];
     }
+    // the rounds rebuild from the first tableau with its lifted sides (the lift moves no reduced
+    // cost); the true sides are put back only for the last solve
     let mut t_true = t_init;
-    for i in 0..mg {
-        if flip[i] {
-            t_true[i * w + ncol] = 0.0;
-        }
-    }
     for _round in 0..6 {
         if trace {
             eprintln!("round at pivot {pivots}, {:.2} s in", t0.elapsed().as_secs_f64());
@@ -229,12 +231,24 @@ pub fn solve(p: &Problem) -> Solution {
         obj = cost_s.clone();
         price_out(&t, &basis, &mut obj, w, m);
         let before = pivots;
-        let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), 1e-13);
-        if st != Status::Optimal {
-            return fail(st, n, mg, ms, pivots, t0);
+        let kept = basis.clone();
+        let obj_before = -obj[ncol];
+        let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), 1e-12, Some(&norm));
+        // a round that fails, or that raises the cost (rounding, not the simplex), is undone
+        if st != Status::Optimal || -obj[ncol] > obj_before + 1e-9 * obj_before.abs().max(1e-12) {
+            if trace {
+                eprintln!("  round undone: {st:?}, cost {obj_before:e} -> {:e}", -obj[ncol]);
+            }
+            basis = kept;
+            break;
         }
         if pivots == before {
             break;
+        }
+    }
+    for i in 0..mg {
+        if flip[i] {
+            t_true[i * w + ncol] = 0.0;
         }
     }
     // the basis factored afresh in the scaled problem, B x_B = b and B' y = c_B, each refined once
@@ -321,7 +335,7 @@ fn pivot(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, _m: usiz
 }
 
 #[allow(clippy::too_many_arguments)]
-fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64) -> Status {
+fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64, norm: Option<&[f64]>) -> Status {
     let limit = 40_000;
     let trace = std::env::var("MATTER_LP_TRACE").is_ok();
     let mut stall = 0;
@@ -331,14 +345,20 @@ fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usi
         let bland = stall > 50;
         // the entering column
         let mut q = None;
+        // a column prices in when its reduced cost, against its norm (in phase two the column's
+        // own cost, so that the test is relative to what the row costs), is below -tol
         let mut best = -tol;
         for j in 0..lim {
-            if obj[j] < best {
+            let d = match norm {
+                Some(nv) => obj[j] / nv[j],
+                None => obj[j],
+            };
+            if d < best {
                 if bland {
                     q = Some(j);
                     break;
                 }
-                best = obj[j];
+                best = d;
                 q = Some(j);
             }
         }
@@ -348,7 +368,7 @@ fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usi
         let mut rbest = f64::INFINITY;
         for i in 0..m {
             let a = t[i * w + q];
-            if a > TOL {
+            if a > PIVOT_TOL {
                 let ratio = t[i * w + ncol].max(0.0) / a;
                 let better = match r {
                     None => true,
