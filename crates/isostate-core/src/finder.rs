@@ -77,6 +77,30 @@ impl LandBox {
     /// The box round `a` and `b`; `own` are the two places' own cells,
     /// `town` tells a town's cell. The ground must be known (`courses::know`).
     pub(crate) fn laid(st: &State, a: (f32, f32), b: (f32, f32), own: [usize; 2], town: &[bool]) -> LandBox {
+        let mut bx = LandBox::flat(st, a, b, own, town);
+        let (w, h) = (st.world.W, st.world.H);
+        let f = FINE as f32;
+        let (x0, y0, nx, ny) = (bx.x0, bx.y0, bx.nx, bx.ny);
+        let lf = st.world.landform.as_deref().expect("the new land");
+        let l = OnLand { lf, w, h };
+        let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
+        let mut h2 = vec![0.0f32; hx * hy];
+        for j in 0..hy {
+            for i in 0..hx {
+                h2[j * hx + i] = if i % 2 == 1 && j % 2 == 1 {
+                    square_at(&st.wc, w, (x0 + (i / 2) as isize) as usize, (y0 + (j / 2) as isize) as usize).0
+                } else {
+                    crossings::metres_at(&l, (x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f)
+                };
+            }
+        }
+        bx.h2 = h2;
+        bx
+    }
+
+    /// The box round `a` and `b` without its heights (`h2` empty): enough
+    /// to price a straight length over it (`Field::length_price`), not to search.
+    pub(crate) fn flat(st: &State, a: (f32, f32), b: (f32, f32), own: [usize; 2], town: &[bool]) -> LandBox {
         let (w, h) = (st.world.W, st.world.H);
         let f = FINE as f32;
         let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
@@ -85,7 +109,6 @@ impl LandBox {
         let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
         let n = nx * ny;
         let sq = |i: usize| ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
-        let ground: Vec<f32> = (0..n).map(|i| square_at(&st.wc, w, sq(i).0, sq(i).1).0).collect();
         let lie = (0..n).map(|i| ground_at(&st.wc, w, sq(i).0, sq(i).1)).collect();
         let town = (0..n)
             .map(|i| {
@@ -97,20 +120,7 @@ impl LandBox {
             let (sx, sy) = ((p.0 * f).floor() as isize, (p.1 * f).floor() as isize);
             (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1).then(|| (sy - y0) as usize * nx + (sx - x0) as usize)
         };
-        let lf = st.world.landform.as_deref().expect("the new land");
-        let l = OnLand { lf, w, h };
-        let (hx, hy) = (2 * nx + 1, 2 * ny + 1);
-        let mut h2 = vec![0.0f32; hx * hy];
-        for j in 0..hy {
-            for i in 0..hx {
-                h2[j * hx + i] = if i % 2 == 1 && j % 2 == 1 {
-                    ground[(j / 2) * nx + i / 2]
-                } else {
-                    crossings::metres_at(&l, (x0 as f32 + 0.5 * i as f32) / f, (y0 as f32 + 0.5 * j as f32) / f)
-                };
-            }
-        }
-        LandBox { x0, y0, x1, y1, nx, ny, lie, town, h2, ends: [at(a), at(b)] }
+        LandBox { x0, y0, x1, y1, nx, ny, lie, town, h2: Vec::new(), ends: [at(a), at(b)] }
     }
 }
 

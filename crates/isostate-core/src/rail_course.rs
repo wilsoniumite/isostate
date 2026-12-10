@@ -248,10 +248,11 @@ fn rail_town(st: &State, bx: &mut LandBox) {
     }
 }
 
-/// The box round `a` and `b` priced by the railway's card, the ground known.
-fn priced(st: &mut State, a: (f32, f32), b: (f32, f32), own: [usize; 2], lp: f32) -> Field {
+/// The box round `a` and `b` priced by the railway's card, the ground known;
+/// `flat`, without its heights (enough to price a straight length).
+fn priced(st: &mut State, a: (f32, f32), b: (f32, f32), own: [usize; 2], lp: f32, flat: bool) -> Field {
     courses::know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
-    let mut bx = LandBox::laid(st, a, b, own, &st.urban);
+    let mut bx = if flat { LandBox::flat(st, a, b, own, &st.urban) } else { LandBox::laid(st, a, b, own, &st.urban) };
     rail_town(st, &mut bx);
     let card = rail_card(st, &bx, lp);
     Field::of(bx, card)
@@ -271,7 +272,7 @@ fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
     for o in far {
         (lo, hi) = ((lo.0.min(o.0), lo.1.min(o.1)), (hi.0.max(o.0), hi.1.max(o.1)));
     }
-    let fd = priced(st, lo, hi, [usize::MAX; 2], 1.0);
+    let fd = priced(st, lo, hi, [usize::MAX; 2], 1.0, true);
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w, h: st.world.H };
     let f = FINE as f32;
@@ -422,7 +423,7 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     let (a, b) = (CourseBook::at(st.rc.point[c]), CourseBook::at(st.rc.point[m]));
     let (ka, kb) = (st.rc.level[c], st.rc.level[m]);
     let t0 = std::time::Instant::now();
-    let mut fd = priced(st, a, b, [c, m], lp);
+    let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
     // (where standing water parts the two points within the corridor, no search is run)
     let (got, fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
