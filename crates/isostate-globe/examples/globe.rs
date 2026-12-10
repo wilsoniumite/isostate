@@ -8,6 +8,9 @@
 //!   with the sea and shaded relief;
 //! - `map-plates.png`: the plates, their boundaries coloured by kind, the hotspots;
 //! - `map-age.png`: the crust's age;
+//! - `map-realms.png`: the realms of the living things, from the planet's
+//!   history (`lineage`), a colour each and their regions lighter and darker,
+//!   and their numbers printed;
 //! - `globe-six.png`: the globe seen from six sides;
 //! - `era-00.png` to `era-NN.png`: the start and the end of each era, and
 //!   `eras.png`, all of them on one sheet: the first draft of the film;
@@ -41,7 +44,8 @@ use std::time::Instant;
 use isostate_globe::area::{self, Area, Holds, Town};
 use isostate_globe::climate::{self, Climate, Group, Koppen};
 use isostate_globe::grid::V3;
-use isostate_globe::picture::{Image, RAIN_STOPS, TEMP_STOPS, age_map, ball, cell_map, field_map, height_colour, koppen_map, map_point, plates_map, relief_map};
+use isostate_globe::lineage::{self, Realms};
+use isostate_globe::picture::{Image, RAIN_STOPS, TEMP_STOPS, age_map, ball, cell_map, field_map, height_colour, koppen_map, map_point, plate_colour, plates_map, relief_map};
 use isostate_globe::{Kind, Planet, Settings, What, make};
 
 fn parse_seeds(s: &str) -> Vec<u64> {
@@ -126,6 +130,31 @@ fn draw_one(p: &Planet, out: &Path) {
     let mut m = age_map(p, w, h);
     label(&mut m, &format!("SEED {} CRUST AGE", p.seed));
     m.save(&out.join("map-age.png")).unwrap();
+    // the realms of the living things, from the planet's history: a colour
+    // each, its regions lighter and darker
+    let r = Realms::of(p, lineage::REALM_MYR, lineage::REGION_MYR);
+    let mut nth = vec![0usize; r.regions.len()];
+    let mut seen = vec![0usize; r.realms.len()];
+    for (g, of) in r.regions.iter().enumerate() {
+        nth[g] = seen[of.realm as usize];
+        seen[of.realm as usize] += 1;
+    }
+    let colour = |c: usize| {
+        (r.realm[c] != lineage::NONE).then(|| {
+            let k = [1.0, 0.82, 1.12, 0.7][nth[r.region[c] as usize] % 4];
+            let b = plate_colour(r.realm[c] as u16);
+            [(b[0] * k).min(255.0) as u8, (b[1] * k).min(255.0) as u8, (b[2] * k).min(255.0) as u8]
+        })
+    };
+    let mut m = cell_map(&p.grid, &colour, &p.grid, &p.height_m, w, h);
+    label(&mut m, &format!("SEED {} REALMS", p.seed));
+    m.save(&out.join("map-realms.png")).unwrap();
+    println!("realms (the land of {} Myr ago; regions of {} Myr ago): {} realms, {} regions", lineage::REALM_MYR, lineage::REGION_MYR, r.realms.len(), r.regions.len());
+    for (a, x) in r.realms.iter().enumerate() {
+        let kin: Vec<String> = (0..r.realms.len()).filter(|&b| b != a && r.joined[a * r.realms.len() + b] != 0).map(|b| format!("{b}:{:0w$b}", r.joined[a * r.realms.len() + b], w = p.settings.eras)).collect();
+        let era = x.era.map_or("the islands'".to_string(), |k| format!("the land of era {k}"));
+        println!("  realm {a}: {:.0} km² at {:+.0}°, {era}, {} regions; joined (today first) with {}", x.area_km2, x.lat_deg, seen[a], if kin.is_empty() { "none".to_string() } else { kin.join(" ") });
+    }
     // six sides: four round the equator from 20 degrees north, and the two poles
     let size = 420;
     let mut sheet = Image::new(3 * size + 40, 2 * size + 30, [22, 24, 30]);

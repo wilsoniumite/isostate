@@ -59,6 +59,7 @@ mod plan;
 mod profile;
 mod ranges;
 mod rails;
+mod realms;
 mod replay;
 mod rivers;
 mod road_course;

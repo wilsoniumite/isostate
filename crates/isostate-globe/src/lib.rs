@@ -34,6 +34,7 @@ pub mod flat;
 pub mod grid;
 pub mod ice;
 pub mod knobs;
+pub mod lineage;
 pub mod noise;
 pub mod picture;
 pub mod plates;

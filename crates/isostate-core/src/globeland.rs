@@ -43,10 +43,12 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use isostate_globe::flat::{self, Flat, Frame};
+use isostate_globe::lineage::Realms;
 use isostate_globe::{Settings, Worn};
-/// The globe's knobs, what a knob is, and the planet's progress line, for the
-/// viewer, which reads the globe through the core.
-pub use isostate_globe::{KNOBS, knobs::Knob, progress};
+/// The globe's knobs, what a knob is, the realms of the living things
+/// (`lineage`) and the planet's progress line, for the viewer, which reads the
+/// globe through the core.
+pub use isostate_globe::{KNOBS, knobs::Knob, lineage, progress};
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
@@ -65,7 +67,7 @@ pub const WILD: usize = 1;
 /// The version of what is kept on disk: raised by hand whenever the globe
 /// crate or this file changes what an `Area` holds, so that a kept planet
 /// made by an older rule is made again.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// The switch and the globe's knobs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -459,6 +461,11 @@ pub struct Area {
     pub outline: Vec<(f32, f32)>,
     /// What the water faults the hand-over found, if any (`Flat::faults`).
     pub faults: Vec<String>,
+    /// The realms of the living things, from the planet's history
+    /// (`isostate_globe::lineage`): each cell's realm and region of the
+    /// planet's (`NONE` where the planet has sea), and the planet's realms. The
+    /// viewer's catalogue reads them; the game does not.
+    pub realms: Realms,
 }
 
 /// The planet's small map's size, pixels.
@@ -506,6 +513,18 @@ impl Area {
         }
         let coal = f.riches.iter().map(|r| r[0]).collect();
         let iron = f.riches.iter().map(|r| r[1]).collect();
+        // each cell's realm and region, the planet's at the cell's middle, or
+        // at a cell beside it where the planet's coast and the area's differ
+        let mut realms = Realms::of(p, lineage::REALM_MYR, lineage::REGION_MYR);
+        let of_planet = (std::mem::take(&mut realms.realm), std::mem::take(&mut realms.region));
+        for y in 0..ch {
+            for x in 0..cw {
+                let pc = p.grid.cell_of(f.point((x as f64 + 0.5) * cell_km, (y as f64 + 0.5) * cell_km));
+                let at = std::iter::once(pc as u32).chain(p.grid.neighbours(pc).sides().iter().copied()).find(|&q| of_planet.0[q as usize] != lineage::NONE).unwrap_or(pc as u32) as usize;
+                realms.realm.push(of_planet.0[at]);
+                realms.region.push(of_planet.1[at]);
+            }
+        }
         Area {
             w: cw,
             h: ch,
@@ -548,6 +567,7 @@ impl Area {
             map_rgb,
             outline,
             faults: f.faults(),
+            realms,
         }
     }
 
@@ -1284,6 +1304,19 @@ pub fn to_bytes(a: &Area) -> Vec<u8> {
     for f in &a.faults {
         o.text(f);
     }
+    let r = &a.realms;
+    o.u32s(&r.realm);
+    o.u32s(&r.region);
+    o.f64s(&r.realms.iter().flat_map(|x| [x.area_km2, x.lat_deg]).collect::<Vec<f64>>());
+    o.u32s(&r.realms.iter().flat_map(|x| [x.era.map_or(u32::MAX, |k| k as u32), x.mass]).collect::<Vec<u32>>());
+    o.u32s(&r.regions.iter().map(|g| g.realm).collect::<Vec<u32>>());
+    o.f64s(&r.regions.iter().map(|g| g.area_km2).collect::<Vec<f64>>());
+    o.u32s(&r.regions.iter().map(|g| g.samples.len() as u32).collect::<Vec<u32>>());
+    let samples: Vec<&lineage::Sample> = r.regions.iter().flat_map(|g| &g.samples).collect();
+    o.f32s(&samples.iter().map(|s| s.lat_deg).collect::<Vec<f32>>());
+    o.months(&samples.iter().map(|s| s.temp_c).collect::<Vec<[f32; 12]>>());
+    o.months(&samples.iter().map(|s| s.rain_mm).collect::<Vec<[f32; 12]>>());
+    o.u32s(&r.joined);
     let sum = fnv(&o.0, FNV0);
     o.u64(sum);
     o.0
@@ -1335,6 +1368,30 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
     for _ in 0..nf.min(10_000) {
         faults.push(i.text()?);
     }
+    let (realm, region, at, keys) = (i.u32s()?, i.u32s()?, i.f64s()?, i.u32s()?);
+    let (of, km2, counts, lats, temps, rains, joined) = (i.u32s()?, i.f64s()?, i.u32s()?, i.f32s()?, i.months()?, i.months()?, i.u32s()?);
+    let all: usize = counts.iter().map(|&k| k as usize).sum();
+    if at.len() != keys.len() || joined.len() != (at.len() / 2).pow(2) || realm.len() != w * h || region.len() != w * h || km2.len() != of.len() || counts.len() != of.len() || [lats.len(), temps.len(), rains.len()] != [all; 3] {
+        return None;
+    }
+    let mut next = 0;
+    let regions = of
+        .iter()
+        .zip(&km2)
+        .zip(&counts)
+        .map(|((&realm, &area_km2), &k)| {
+            let samples = (next..next + k as usize).map(|s| lineage::Sample { lat_deg: lats[s], temp_c: temps[s], rain_mm: rains[s] }).collect();
+            next += k as usize;
+            lineage::Region { realm, area_km2, samples }
+        })
+        .collect();
+    let realms = Realms {
+        realm,
+        region,
+        realms: at.chunks_exact(2).zip(keys.chunks_exact(2)).map(|(a, k)| lineage::Realm { area_km2: a[0], lat_deg: a[1], era: (k[0] != u32::MAX).then_some(k[0] as usize), mass: k[1] }).collect(),
+        regions,
+        joined,
+    };
     let a = Area {
         w,
         h,
@@ -1365,6 +1422,7 @@ pub fn from_bytes(b: &[u8]) -> Option<Area> {
         map_rgb,
         outline: ol.chunks_exact(2).map(|p| (p[0], p[1])).collect(),
         faults,
+        realms,
     };
     // every array the length its grid says
     let (n, cells) = (a.fw() * a.fh(), w * h);

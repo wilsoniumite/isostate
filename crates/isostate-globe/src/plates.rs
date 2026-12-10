@@ -212,6 +212,9 @@ struct Crust {
     origin: Vec<[f32; 3]>,
     /// `eras` records a cell.
     past: Vec<Era>,
+    /// `eras` records a cell: the land it was part of at each era's end
+    /// (`landmasses`), `NONE` where it lay deeper under the sea.
+    mass: Vec<u32>,
     /// Deep time (`deep`, a study), each empty with it off: the worn
     /// surface's departure from the plates' height, m; the volcanoes' peaks
     /// already put into it, m; the rock worn off and laid on so far this era,
@@ -242,6 +245,12 @@ pub struct Planet {
     pub thickness_km: Vec<f32>,
     /// `settings.eras` records for each cell: cell c's are `past[c * eras..(c + 1) * eras]`.
     pub past: Vec<Era>,
+    /// `settings.eras` records for each cell, as `past`: the land its crust was
+    /// part of at each era's end, each piece numbered by the era (`landmasses`,
+    /// joined where the sea between is shallower than `JOINED_M`), `NONE` where
+    /// it lay deeper under the sea. What the realms are worked out from
+    /// (`lineage`); nothing else reads it, and the planet is the same without it.
+    pub mass: Vec<u32>,
     /// Height today against today's sea, metres.
     pub height_m: Vec<f32>,
     pub boundary: Vec<Boundary>,
@@ -395,6 +404,36 @@ struct Found {
 
 const NONE: u32 = u32::MAX;
 
+/// How deep the sea between two pieces of land may be for them to count as one
+/// (`Planet::mass`), m: about as far as the sea falls in an ice age, when the
+/// shelves between are dry land and the living things go over, as between Asia
+/// and Borneo or Australia and New Guinea.
+pub const JOINED_M: f32 = 100.0;
+
+/// The pieces of land on the grid (`land`, a cell each), each numbered by its
+/// first cell, and `NONE` where there is none: cells that share a side are one
+/// piece.
+fn landmasses(grid: &Grid, land: &[bool]) -> Vec<u32> {
+    let mut out = vec![NONE; land.len()];
+    let mut stack = Vec::new();
+    for c in 0..land.len() {
+        if !land[c] || out[c] != NONE {
+            continue;
+        }
+        out[c] = c as u32;
+        stack.push(c as u32);
+        while let Some(a) = stack.pop() {
+            for &b in grid.neighbours(a as usize).sides() {
+                if land[b as usize] && out[b as usize] == NONE {
+                    out[b as usize] = c as u32;
+                    stack.push(b);
+                }
+            }
+        }
+    }
+    out
+}
+
 struct World<'a> {
     s: &'a Settings,
     grid: Grid,
@@ -546,6 +585,7 @@ impl<'a> World<'a> {
             gain: (0..n).into_par_iter().map(|c| old.gain[pick(c)]).collect(),
             origin: (0..n).into_par_iter().map(|c| old.origin[pick(c)]).collect(),
             past: vec![BLANK; n * e],
+            mass: vec![NONE; n * e],
             relief: if old.relief.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.relief[pick(c)]).collect() },
             baked: if old.baked.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.baked[pick(c)]).collect() },
             worn: if old.worn.is_empty() { Vec::new() } else { (0..n).into_par_iter().map(|c| old.worn[pick(c)]).collect() },
@@ -558,6 +598,10 @@ impl<'a> World<'a> {
         new.past.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
             let s = pick(c);
             out.copy_from_slice(&old.past[s * e..(s + 1) * e]);
+        });
+        new.mass.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
+            let s = pick(c);
+            out.copy_from_slice(&old.mass[s * e..(s + 1) * e]);
         });
         if !new.deep.is_empty() {
             new.deep.par_chunks_mut(e).enumerate().for_each(|(c, out)| {
@@ -667,6 +711,7 @@ impl<'a> World<'a> {
                         new.origin[gu] = new.origin[tu];
                         let (src, dst) = (tu * e, gu * e);
                         new.past.copy_within(src..src + e, dst);
+                        new.mass.copy_within(src..src + e, dst);
                         if !new.deep.is_empty() {
                             new.deep.copy_within(src..src + e, dst);
                             new.relief[gu] = new.relief[tu];
@@ -710,6 +755,7 @@ impl<'a> World<'a> {
                             new.cover[gu] = 0.0;
                         }
                         for k in 0..e {
+                            new.mass[gu * e + k] = NONE;
                             new.past[gu * e + k] = if k < era {
                                 Era { lat, what: What::Unmade, height_hm: -40, climate: self.sea_climate[k][(lat as i32 + 90).clamp(0, 180) as usize], gain_qkm: 0 }
                             } else {
@@ -1408,6 +1454,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         gain: vec![0.0; n],
         origin: (0..n).map(|c| f3(grid.centre(c))).collect(),
         past: vec![BLANK; n * e],
+        mass: vec![NONE; n * e],
         relief: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         baked: if s.deep.on { vec![0.0; n] } else { Vec::new() },
         worn: if s.deep.on { vec![0.0; n] } else { Vec::new() },
@@ -1604,6 +1651,11 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
                 let gain_qkm = (gains[c] * 4.0).round().clamp(0.0, 255.0) as u8;
                 past[era] = Era { lat: p[2].clamp(-1.0, 1.0).asin().to_degrees().round() as i8, what, height_hm: (rel / 100.0).round().clamp(-127.0, 127.0) as i8, climate, gain_qkm };
             });
+            // the land at the era's end, each piece numbered, joined where the
+            // sea between is shallow
+            let joined: Vec<bool> = h.iter().map(|&v| v - sea > -JOINED_M).collect();
+            let masses = landmasses(grid, &joined);
+            crust.mass.par_chunks_mut(e).zip(masses.par_iter()).for_each(|(out, &m)| out[era] = m);
             if !crust.cover.is_empty() {
                 // the cover baked by a collision, or buried by an arc's or a
                 // hotspot's lava, wears as the basement does; a rift's floor
@@ -1670,6 +1722,7 @@ pub fn make(seed: u64, s: &Settings) -> Planet {
         age_myr,
         thickness_km: w.crust.thick.clone(),
         past: std::mem::take(&mut w.crust.past),
+        mass: std::mem::take(&mut w.crust.mass),
         height_m,
         boundary,
         plates: w.plates.clone(),

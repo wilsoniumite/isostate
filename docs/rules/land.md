@@ -1365,6 +1365,23 @@ cell `c`, as `months.season(c, tilt_deg)` (`globeland::season`, since stage
 the globe crate does not have: that function is the catalogue's, on another
 branch). Since stage 5c1 the land is read by it.
 
+**The realms of the living things** are carried beside it, and read by the
+viewer's catalogue alone, never by a rule of the game (`Area::realms`,
+since the seventy-second round, on `contrib/lexperimental`: Pink 4 on
+docs/backlog/from-lexi.md). The globe keeps each era's land in pieces
+(`Planet::mass`, joined where the sea is under 100 m, as in an ice age), and
+`isostate_globe::lineage` makes a realm of each piece that held 3% or more of
+the land 100 million years ago, carried to today, and a region within it of
+each piece of 50 million years ago that held 0.5%; land under the sea then,
+or of a smaller piece, takes the realm it was first joined to by the most
+of its area, and land never joined to one is the islands' realm. Each cell
+of the area has its realm and region; each region keeps its land's area
+and 16 of its climates (`lineage::Sample`: latitude, and the months' warmth
+at the cell's own height and rain); and each two realms the eras at which
+they were joined. Nothing of the planet changes for it, and no golden hash
+moves; the cache's format is raised to 2 so kept planets are made again
+with them.
+
 **The cache.** A planet takes a minute on all threads, so its area is kept
 as `planet-<island>-<hash>.bin` (9 to 10 MB), the hash of the format, the
 game's version, the island and every setting of the planet. Where: the
