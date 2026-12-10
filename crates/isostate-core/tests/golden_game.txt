@@ -424,10 +424,12 @@
 # quality by town and year (use_rungs, use_quality, task_uses), so the later
 # era's run.bin moves on both starts; the economy, the books and the news of
 # both eras hold
+# Taken: night/g-ways-kept: a made road stays drawn (courses.made_stays), so
+# the ways log in run.bin says more links are drawn; nothing else moves
 1750-1900 economy  0xba9fad42ac3a7ebc
 1750-1900 books    0xaf4b5a3de9c0b488
 1750-1900 news     0xd495df2190f89fb2
 1901-2050 economy  0xf3b5e722be26e85a
 1901-2050 books    0xe185501e02c74a65
 1901-2050 news     0xab280fd900373800
-1901-2050 run.bin  0xbd2707b15f0797e9
+1901-2050 run.bin  0x79d0cbdf66c83b62
