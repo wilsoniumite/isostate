@@ -953,3 +953,6 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - courses::resistance and courses::road_numbers both write the carter's numbers (open 2, wet 4, worn 1, water refused or FERRY); one should read the other (courses.rs, seen while writing the card) (from night/g-roads-5a, 2026-12-10)
 - finder::walk still rounds a lane's corners with courses::quant, the roads' unit, so the carter's search is not wholly free of the roads' book (finder.rs walk, seen in the refactor) (from night/g-roads-5a, 2026-12-10)
 - courses::regraded_earth prices its box with every road's formation, then swaps in its own link's, so its range of heights is the first's; kept to move no number (courses.rs, seen in the refactor) (from night/g-roads-5a, 2026-12-10)
+- docs/BACKLOG.md names .claude/night/ paths in several In-flight and order-of-work rows (globe-5c2, new land); seen by grep (from night/g-ladders-sources, 2026-12-10)
+- cargo build --profile work -p isostate-core failed once compiling serde_derive in a worktree with the linked seed cache, and passed on retry (from night/g-ladders-sources, 2026-12-10)
+- The skeptics left downloaded sources and extracts in the shared Temp scratchpad (tractor, robot, moving line, combine folders) (from night/g-ladders-sources, 2026-12-10)
