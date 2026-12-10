@@ -188,5 +188,72 @@ fn main() {
         std::fs::create_dir_all(dir).unwrap();
         let mut f = std::fs::File::create(dir.join(format!("card-g{g}.txt"))).unwrap();
         f.write_all(text.as_bytes()).unwrap();
+        picture(&tables, &vgrid, g, &dir.join(format!("matter-4-card-g{g}.png")));
     }
+}
+
+/// The card's table as a picture: hand-months a metre against height (or depth), logarithms both ways,
+/// at 1750, 1850, 1900 and 2000: viaducts solid, banks dashed, rock cuttings dotted, a kilometre of tunnel
+/// as a level line. The core's thresholds (47 m, 67 m) and the 1,204 m viaduct marked.
+fn picture(tables: &[(String, Table)], vgrid: &[f64], g: f64, path: &std::path::Path) {
+    use isostate_matter::picture::{palette, Image};
+    let (w, h) = (1200usize, 780usize);
+    let mut img = Image::new(w, h, [255, 255, 255]);
+    let (x0, y0, x1, y1) = (110i64, 80i64, 1150i64, 660i64);
+    let (lx0, lx1, ly0, ly1) = (0.0f64, 4.0f64, -2.0f64, 4.0f64);
+    let px = |x: f64| x0 + ((x.log10() - lx0) / (lx1 - lx0) * (x1 - x0) as f64) as i64;
+    let py = |y: f64| y1 - ((y.log10().clamp(ly0, ly1) - ly0) / (ly1 - ly0) * (y1 - y0) as f64) as i64;
+    img.text(110, 20, &format!("MATTER'S CARD: HAND-MONTHS A METRE AGAINST HEIGHT OR DEPTH (LOG BOTH WAYS), G = {g}"), 3, [20, 20, 20]);
+    img.text(110, 48, "SOLID: VIADUCT. DASHED: BANK. DOTTED: CUTTING IN ROCK. LEVEL: A KM OF TUNNEL. GREY: THE CORE'S 47 M AND 67 M, AND 1,204 M", 2, [90, 90, 90]);
+    for e in (lx0 as i32)..=(lx1 as i32) {
+        let x = px(10f64.powi(e));
+        img.line(x, y0, x, y1, [228, 228, 228]);
+        img.text(x as usize - 14, y1 as usize + 12, &format!("{} M", 10i64.pow(e as u32)), 2, [60, 60, 60]);
+    }
+    for e in (ly0 as i32)..=(ly1 as i32) {
+        let y = py(10f64.powi(e));
+        img.line(x0, y, x1, y, [228, 228, 228]);
+        img.text(20, y as usize - 6, &format!("1E{e}"), 3, [60, 60, 60]);
+    }
+    for m in [47.0, 67.0, 1204.0] {
+        img.thick(px(m), y0, px(m), y1, 2, [175, 175, 175]);
+    }
+    img.frame(x0, y0, x1, y1, [40, 40, 40]);
+    img.text(520, 720, "HEIGHT OF A VIADUCT OR BANK, DEPTH OF A CUTTING", 3, [40, 40, 40]);
+    let shown = ["1750", "1850", "1900", "2000"];
+    for (si, name) in shown.iter().enumerate() {
+        let Some((_, t)) = tables.iter().find(|t| t.0 == *name) else { continue };
+        let c = palette(si);
+        let curve = |img: &mut Image, xs: &[f64], ys: &[f64], every: usize| {
+            let pts: Vec<(i64, i64)> = xs.iter().zip(ys).filter(|p| p.1.is_finite() && *p.0 <= 10_000.0).map(|(x, y)| (px(*x), py(y / HOURS_A_MONTH))).collect();
+            for (k, w2) in pts.windows(2).enumerate() {
+                if every == 0 || k % 2 == 0 {
+                    img.thick(w2[0].0, w2[0].1, w2[1].0, w2[1].1, if every == 0 { 3 } else { 2 }, c);
+                }
+            }
+            for p in &pts {
+                img.rect(p.0 - 3, p.1 - 3, p.0 + 3, p.1 + 3, c);
+            }
+        };
+        curve(&mut img, vgrid, &t.viaduct, 0);
+        curve(&mut img, &EARTH_H, &t.bank, 1);
+        let rock: Vec<f64> = t.cut_rock.clone();
+        for (x, y) in EARTH_H.iter().zip(&rock) {
+            if y.is_finite() {
+                let (cx, cy) = (px(*x), py(y / HOURS_A_MONTH));
+                img.frame(cx - 4, cy - 4, cx + 4, cy + 4, c);
+            }
+        }
+        let ty = py(t.tunnel[0] / HOURS_A_MONTH);
+        let mut x = x0;
+        while x < x1 {
+            img.line(x, ty, (x + 14).min(x1), ty, c);
+            x += 22;
+        }
+        let ly = 96 + si as i64 * 24;
+        img.rect(140, ly, 170, ly + 12, c);
+        img.text(180, ly as usize, name, 3, c);
+    }
+    img.save(path).unwrap();
+    eprintln!("{}", path.display());
 }
