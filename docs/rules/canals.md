@@ -24,7 +24,10 @@ for a railway. So a load that takes the canal pays 0.8 for its two wharves
 and then well under half the road's rate, which is worth it from about five
 cells of turnpike or three of made road. A cart that only crosses a canal
 pays nothing for it, and a hop of a cell or two stays on the road. The mean
-haul by boat comes out at 44 km.
+haul by boat comes out at 44 km. (These two numbers have no source. Under
+`carting.sourced`, off for now, history's take their place: a cell of canal
+0.08 and the wharf 0.45, beside a step at sea of 0.0067, so that a canal no
+longer carries more cheaply than a ship; [modes.md](modes.md).)
 
 **A canal is joined link by link.** The water runs from cell to cell only
 along the lines that were dug. Two canals in neighbouring cells are not one

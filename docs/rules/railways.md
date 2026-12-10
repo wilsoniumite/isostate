@@ -165,7 +165,10 @@ it was at 40 (`sens-ways.md`). A settings file or a `--set` that names
 The hurdle (`rail_hurdle`, 0.06), the induced traffic (`rail_induced`, 2.5),
 the know-how (`rail_know`) and the running cost of a cell of track
 (`transport::RAIL_COST`) are the port's and are shared with it, so they stay
-settings, held by the port's golden test. Two things about them are worth
+settings, held by the port's golden test. (The running cost, 0.07 a cell
+against a turnpike's 0.3, is history's ratio of about 1845 to within three
+per cent: Hawke's 1.8d a ton-mile beside the best road's 7.5d of 1830, so
+`carting.sourced` leaves it as it is; [modes.md](modes.md).) Two things about them are worth
 knowing before either is turned. **`rail_hurdle` and `rail_induced` are one
 number.** The one decision either takes part in, in the port's promoters and
 the game's alike, is `rail_induced * saving / cost >= rail_hurdle`, so what
