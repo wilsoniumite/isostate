@@ -73,6 +73,12 @@ pub struct Landform {
     pub drowned: f64,
     /// Height in metres that is 1 in `World::h`.
     pub h_ref: f64,
+    /// metres (`LandParams::metres`): cell: its mean height in metres, not
+    /// stopped at `h_ref` as `World::h` is (a land cell's dry ground, a lake
+    /// cell's water, nought at sea). Empty while the rule is off; read through
+    /// `way_heights`.
+    #[serde(skip)]
+    pub metres: Vec<f64>,
 
     /// Cell: mostly lake. Such a cell is water to the economy (`World::land` is false).
     pub lake: Vec<bool>,
@@ -123,6 +129,18 @@ pub struct Landform {
 /// `run.bin`'s code for a river that ends nowhere on the map (`RiverEnd::Land`):
 /// the globe's land only.
 pub const RIVER_END_LAND: i32 = i32::MIN;
+
+/// The height every way reads, in the units of `World::h` (`h_ref` is 1):
+/// `World::h` itself, except that with the rule `land.metres` a cell that
+/// `h` stops at 1 reads its mean height in metres over `h_ref`, so that a
+/// cell at 2,800 m reads 1.87 where `h` reads 1. Below `h_ref` it is `h` to
+/// the bit, so a price per unit of height means what it meant there
+/// (docs/rules/land.md, "What a way reads of the height").
+pub fn way_heights(world: &World) -> std::borrow::Cow<'_, [f64]> {
+    let Some(lf) = world.landform.as_ref().filter(|lf| lf.metres.len() == world.h.len()) else { return std::borrow::Cow::Borrowed(&world.h) };
+    let h_ref = lf.h_ref.max(1.0);
+    std::borrow::Cow::Owned(world.h.iter().zip(&lf.metres).map(|(&h, &m)| if h >= 1.0 && m > h_ref { m / h_ref } else { h }).collect())
+}
 
 impl Landform {
     /// Whether cell `c` is the globe's frontier (always false on the island).
@@ -416,6 +434,7 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         wind: d.wind,
         drowned: wt.drowned,
         h_ref,
+        metres: if P.metres { vec![0.0; N] } else { Vec::new() },
         lake: lake.clone(),
         shore: vec![false; N],
         lake_share: (0..N).map(|c| (n_lake[c] as f64 / k2) as f32).collect(),
@@ -442,6 +461,9 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
             let zc = zsum[c] / nd;
             let rel = if zmax[c] > zmin[c] { zmax[c] - zmin[c] } else { 0.0 };
             h[c] = (zc / h_ref).clamp(0.0, 1.0);
+            if P.metres {
+                lf.metres[c] = zc;
+            }
             terrain[c] = if let Some(ss) = &seasons {
                 crate::globeland::terrain(rel, slope[c] / nd, &ss[c])
             } else if zc > 380.0 || rel > 260.0 {
@@ -473,6 +495,9 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
                 }
             }
             h[c] = (lev / h_ref).clamp(0.0, 1.0);
+            if P.metres {
+                lf.metres[c] = lev;
+            }
         }
     }
 
