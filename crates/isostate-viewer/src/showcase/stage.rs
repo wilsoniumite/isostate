@@ -57,7 +57,7 @@ impl Showcase {
 
 impl Clone for Orbit {
     fn clone(&self) -> Orbit {
-        Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist }
+        Orbit { target: self.target, yaw: self.yaw, pitch: self.pitch, dist: self.dist, floor: self.floor }
     }
 }
 
@@ -107,7 +107,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Levels>()
         .init_resource::<super::roam::Roaming>()
         .add_systems(PostStartup, (spawn_stage, spawn_card).after(ui::setup_hud))
-        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
+        .add_systems(Update, (levels, finish, grow_biomes, grow_wilds, place_leaves, wild_animals_by_season, wild_blossom, super::roam::roam, (card_clicks, season_bar, keys, tour, picks, fly).chain(), season, card_text, place_labels).chain())
         .add_systems(PostUpdate, hide_game_parts);
 }
 
@@ -173,6 +173,33 @@ fn spawn_stage(
     }
 }
 
+/// The side of the squares the showcase's planted trees go to the card in, in cells: a real
+/// place's island is some twenty cells across, so a few dozen squares to an island, and a district
+/// of the land of biomes two. The engine leaves a square out of each view it is out of, the sun's
+/// shadows too, and `crate::show_trees` one too far off for its trees to be seen (Lexi 110), as a
+/// game's trees go by squares (`crate::year::TREE_SQUARE`). Drawn whole, an island's trees went
+/// into every view and every shadow while any of them was near, and the showcase's frames took
+/// two seconds and more here with no graphics card wherever the camera stood.
+pub const TREE_SQUARE: f32 = 4.0;
+
+/// Trees of one kind in squares (`TREE_SQUARE`, cut by `crate::year::cut_squares`), each square a
+/// thing of its own with `with`, and under `parent` where there is one. Drawn together they are
+/// the same triangles.
+fn spawn_squares(commands: &mut Commands, meshes: &mut Assets<Mesh>, trees: Builder, with: impl Bundle + Clone, parent: Option<Entity>) {
+    if trees.is_empty() {
+        return;
+    }
+    for piece in crate::year::cut_squares(trees, TREE_SQUARE, usize::MAX) {
+        if piece.is_empty() {
+            continue;
+        }
+        let mut e = commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(piece))), with.clone()));
+        if let Some(p) = parent {
+            e.insert(ChildOf(p));
+        }
+    }
+}
+
 /// The land of biomes' plants, grown once the trees' materials are made: each district's by the
 /// catalogue's rule from its place's climate (biomes.rs `plants`), and its label with what grows
 /// there.
@@ -194,16 +221,10 @@ fn grow_biomes(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, d
         let (model, counts) = super::biomes::plants(d, cat, &look.0.palette, &ground);
         grown += counts.iter().sum::<usize>();
         let green = model.green;
-        if !green.evergreen.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
-        }
-        if !green.leaves.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)));
-        }
-        if !green.bare.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)));
-        }
-        let slots = ((d.hi.x - d.lo.x).round() as usize * super::biomes::SLOTS).pow(2);
+        spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
+        spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(mats.leaves.clone()), crate::Leaves(0)), None);
+        spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
+        let slots = d.across().pow(2);
         let at = Vec2::new(d.middle().x, d.lo.y + 0.3 * (d.hi.y - d.lo.y));
         let words = format!("{}\n{}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join("\n"));
         label(&mut commands, &font.0, &words, Vec3::new(at.x, ground_y(&data, at), at.y), Kind::Place, 13.0);
@@ -224,15 +245,31 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
     }
     *done = true;
     let cat = crate::living::Catalogue::standard();
-    for (wild, w) in show.fair.wilds.iter().enumerate() {
+    // each place's plants, and its animals set down among them (drawn below), grown on its own
+    // (how long it took kept for the line it is reported in), the places side by side
+    let all: Vec<_> = {
+        use rayon::prelude::*;
+        show.fair.wilds.par_iter().map(|w| {
+            let started = std::time::Instant::now();
+            let grown = super::wilds::grow(w, cat, &look.0.palette, &data.g);
+            let herds = super::wilds::keep(w, cat, &data.g, &grown);
+            (grown, herds, started.elapsed())
+        }).collect()
+    };
+    for (wild, (w, (grown, herds, took))) in show.fair.wilds.iter().zip(all).enumerate() {
         let started = std::time::Instant::now();
         let ground = |x: f32, z: f32| crate::world::height_at(&data.g, x, z).max(0.0);
-        let site = |x: f32, z: f32| crate::sites::site_at(&data.g, x, z);
-        let (model, counts, sites, thicket) = super::wilds::plants(w, cat, &look.0.palette, &site, &ground);
-        let green = model.green;
-        if !green.evergreen.is_empty() {
-            commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.evergreen))), MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen));
+        let super::wilds::Grown { model, counts, sites, thicket, blossom, .. } = grown;
+        let mut green = model.green;
+        // where the place's broadleaves keep their leaves the year round (the tides water the
+        // Sundarbans' ground through its dry season: `Place::ever_in_leaf`), they are drawn with
+        // the evergreens, and their bare limbs not at all
+        if cat.places[w.place].ever_in_leaf() {
+            let leaves = std::mem::take(&mut green.leaves);
+            green.evergreen.append(leaves);
+            green.bare = Default::default();
         }
+        spawn_squares(&mut commands, &mut meshes, green.evergreen, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), None);
         // the broadleaves by the place's own year, where it has one: their leaves under a
         // material of their own, tinted for it (`place_leaves`)
         let year = cat.places[w.place].leafing();
@@ -240,58 +277,98 @@ fn grow_wilds(mut commands: Commands, show: Res<Showcase>, font: Res<UiFont>, da
             (Some(_), Some(m)) => tree_mats.add(m),
             _ => mats.leaves.clone(),
         };
-        if !green.leaves.is_empty() {
-            let mut e = commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.leaves))), MeshMaterial3d(leaves_mat), crate::Leaves(0)));
-            if let Some(y) = year {
-                e.insert(crate::OwnYear(y));
+        match year {
+            Some(y) => {
+                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0), crate::OwnYear(y)), None);
+                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0), crate::OwnYear(y)), None);
+            }
+            None => {
+                spawn_squares(&mut commands, &mut meshes, green.leaves, (MeshMaterial3d(leaves_mat), crate::Leaves(0)), None);
+                spawn_squares(&mut commands, &mut meshes, green.bare, (MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)), None);
             }
         }
-        if !green.bare.is_empty() {
-            let mut e = commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(green.bare))), MeshMaterial3d(mats.bare.clone()), crate::BareLimbs(0)));
-            if let Some(y) = year {
-                e.insert(crate::OwnYear(y));
-            }
+        // the flowers of the trees drawn with them (the wattles' gold) or their fruit (the date
+        // palms' dates, the sausage trees' sausages), each plant's on land of each coldness under
+        // a set of its own, shown in its weeks (`wild_blossom`); drawn as the evergreens are, near
+        // and far (`crate::show_trees`)
+        for b in blossom {
+            let Some(blooms) = cat.plants[b.plant].blooms else { continue };
+            let set = commands.spawn((Transform::default(), Visibility::Hidden, WildBlossom { place: w.place, blooms, cold: b.cold })).id();
+            spawn_squares(&mut commands, &mut meshes, b.mesh, (MeshMaterial3d(mats.evergreen.clone()), crate::Evergreen), Some(set));
         }
-        // its animals, a set for its summer and one for its winter, shown by its own months
-        // (`wild_animals_by_season`), in a matt paint of their own, walking about among the trees
-        // (roam.rs)
-        let station = cat.places[w.place].height;
-        let cold = |x: f32, z: f32, s: crate::living::Site| crate::sites::cold_at(&data.g, x, z, Some(s), station);
-        let [summer, winter] = super::wilds::animals(w, cat, &site, &cold, &thicket);
-        let (in_summer, in_winter) = (summer.counts.clone(), winter.counts.clone());
+        // its animals, a set for its summer and one for its winter, or for its low water and its
+        // high water, or for the rains and the dry season, shown by its own months
+        // (`wild_animals_by_season`), and where it has a dry season one for the whole year of
+        // those that keep the same ground through it; in a matt paint of their own, walking about
+        // among the trees (roam.rs)
+        let [first, lean, year] = herds;
+        let (in_first, in_lean, in_year) = (first.counts.clone(), lean.counts.clone(), year.counts.clone());
         let coat = crate::vertex_coloured(&mut materials, &look.0, look.0.surfaces.foliage);
-        for (herd, winter) in [(summer, false), (winter, true)] {
+        for (herd, lean) in [(first, Some(false)), (lean, Some(true)), (year, None)] {
             if !herd.beasts.is_empty() {
-                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, winter })).id();
-                roaming.add(&mut commands, parent, w.place, wild, winter, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
+                let parent = commands.spawn((Transform::default(), Visibility::Hidden, WildAnimals { place: w.place, lean })).id();
+                roaming.add(&mut commands, parent, w.place, wild, lean, &herd.beasts, &ground, &coat, &mut meshes, &look.0.palette);
             }
         }
         roaming.keep_out(wild, thicket);
         let land: usize = sites.iter().sum();
-        let lives = super::wilds::what_lives(cat, &in_summer, &in_winter);
+        let seasons = cat.places[w.place].seasons();
+        let lives = super::wilds::what_lives(cat, &in_first, &in_lean, &in_year, seasons);
         let words = format!("{}\nthe ground: {}\n{}{}", w.name, super::wilds::kinds_of_ground(&sites), super::biomes::what_grows(cat, &counts, land).join("\n"), lives.iter().map(|l| format!("\n{l}")).collect::<String>());
         label(&mut commands, &font.0, &words, Vec3::new(w.mark.x, ground_y(&data, w.mark), w.mark.y), Kind::Place, 13.0);
         let top = Vec2::new((w.lo.x + w.hi.x) * 0.5, w.lo.y - 1.0);
         label(&mut commands, &font.0, &w.name, Vec3::new(top.x, 0.0, top.y), Kind::District, 18.0);
-        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {} animals in summer, {} in winter, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), in_summer.iter().sum::<usize>(), in_winter.iter().sum::<usize>(), started.elapsed().as_secs_f32());
+        let [n_first, n_lean, n_year] = [&in_first, &in_lean, &in_year].map(|c| c.iter().sum::<usize>());
+        let keeps = match seasons {
+            Some([one, two]) if n_first + n_lean > 0 => format!("{n_first} animals {one}, {n_lean} {two}{}", if n_year > 0 { format!(", {n_year} the year round") } else { String::new() }),
+            _ => format!("{} animals the year round", n_first + n_year),
+        };
+        eprintln!("showcase: {} grew {} plants on {land} slots of land ({}) and keeps {keeps}, in {:.2} s", w.name, counts.iter().sum::<usize>(), super::wilds::kinds_of_ground(&sites), (took + started.elapsed()).as_secs_f32());
     }
 }
 
-/// A real place's animals for its summer or for its winter (`super::wilds::animals`).
+/// A real place's animals for its summer or for its winter, for its low water or its high water,
+/// or for the rains or the dry season (`lean`: `super::wilds::animals`); or for the whole year
+/// (none), those that keep the same ground through a dry season.
 #[derive(Component)]
 struct WildAnimals {
     place: usize,
-    winter: bool,
+    lean: Option<bool>,
 }
 
 /// A real place's animals shown as its own months have them: the winter's set while the place is
-/// in its winter (`Place::winter_at`), the summer's the rest of the year.
+/// in its winter, the high water's while its waters are high, or the dry season's while it is in
+/// it (`Place::lean_at`), the other the rest of the year; the whole year's always.
 fn wild_animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildAnimals, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
     for (set, mut vis) in &mut sets {
-        let want = if cat.places[set.place].winter_at(ph) == set.winter { Visibility::Inherited } else { Visibility::Hidden };
+        let want = if set.lean.is_none_or(|l| cat.places[set.place].lean_at(ph) == l) { Visibility::Inherited } else { Visibility::Hidden };
         vis.set_if_neq(want);
+    }
+}
+
+/// The flowers of a real place's plants of one kind on its land of one coldness (wilds.rs
+/// `Blossom`): when its months warm through `blooms`, `cold` degrees colder than the place's; or
+/// its fruit, when they cool through them; or either through its rains (`living::Blooms`).
+#[derive(Component)]
+struct WildBlossom {
+    place: usize,
+    blooms: crate::living::Blooms,
+    cold: f32,
+}
+
+/// A real place's trees' flowers shown while they are out by its own months (`Place::shows`):
+/// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills;
+/// and their fruit while it hangs, Cairo's dates from the middle of August to the middle of October,
+/// a week or two later in its marsh, and the Serengeti's sausages through its rains, from about
+/// the 10th of October to the end of May.
+fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
+    let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
+    let cat = crate::living::Catalogue::standard();
+    for (set, mut vis) in &mut sets {
+        let out = cat.places[set.place].shows(set.blooms, ph, set.cold) >= 0.5;
+        vis.set_if_neq(if out { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -620,7 +697,7 @@ fn card_clicks(
 fn go(show: &mut Showcase, data: &Data, orbit: &Orbit, stop: usize) {
     let stops = stops(show);
     let Some((_, at, dist)) = stops.get(stop) else { return };
-    let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist };
+    let to = Orbit { target: Vec3::new(at.x, ground_y(data, *at), at.y + dist * 0.08), yaw: orbit.yaw, pitch: orbit.pitch.max(0.55), dist: *dist, floor: 0.0 };
     show.fly = Some((orbit.clone(), to, 0.0));
 }
 
@@ -688,7 +765,7 @@ fn reload(show: &Showcase, orbit: &Orbit, exit: &mut MessageWriter<AppExit>) {
     args.extend(["--at".into(), format!("{:.3},{:.3}", orbit.target.x, orbit.target.z)]);
     args.extend(["--dist".into(), format!("{:.3}", orbit.dist)]);
     args.extend(["--yaw".into(), format!("{:.2}", orbit.yaw.to_degrees())]);
-    args.extend(["--pitch".into(), format!("{:.2}", orbit.pitch.to_degrees())]);
+    args.extend(["--pitch".into(), format!("{:.2}", orbit.tilt().to_degrees())]);
     if let Some(look) = super::look_file() {
         args.extend(["--look".into(), look]);
     }

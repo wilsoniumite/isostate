@@ -515,7 +515,7 @@ impl Where<'_, '_> {
             map_year: r.y0 + k as i32,
             at: (o.target.x, o.target.z),
             yaw: o.yaw.to_degrees(),
-            pitch: o.pitch.to_degrees(),
+            pitch: o.tilt().to_degrees(),
             dist: o.dist,
             chosen,
             panel,

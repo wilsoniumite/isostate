@@ -1,0 +1,234 @@
+//! `--places`: what the showcase grows and keeps at each of its real places and in each district
+//! of the land of biomes, and the months they go by, written out with no window; and what the
+//! catalogue would grow and take at each of its stations, which are drawn nowhere. A round that
+//! changes the catalogue or its rules writes it before and after, and the two side by side show
+//! what the change did at every place at once, before a picture is taken; a new place's ground,
+//! plants and animals are read off it while they are tuned.
+
+use std::fmt::Write;
+
+use isostate_gen::Palette;
+
+use super::fair::Fair;
+use crate::living::{middle_of, Catalogue, Climate, Cover, Leafing, Place, Site};
+
+/// The months, January first, at the head of the report's columns.
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// The report: a part for each real place, in the map's order, one for the land of biomes, and
+/// one for the catalogue's stations, where it has any.
+pub fn places(fair: &Fair, cat: &Catalogue, pal: &Palette, g: &crate::world::Ground) -> String {
+    use rayon::prelude::*;
+    // each place's part grown and written on its own, and the parts set down in the map's order
+    let parts: Vec<String> = fair.wilds.par_iter().map(|w| {
+        let mut out = String::new();
+        let place = &cat.places[w.place];
+        let grown = super::wilds::grow(w, cat, pal, g);
+        let [first, lean, year] = super::wilds::keep(w, cat, g, &grown);
+        let land: usize = grown.sites.iter().sum();
+        let _ = writeln!(out, "== {}", w.name);
+        months(&mut out, cat, place);
+        let _ = writeln!(out, "the ground: {}, of {land} slots", super::wilds::kinds_of_ground(&grown.sites));
+        let _ = writeln!(out, "plants, {} of them:", grown.counts.iter().sum::<usize>());
+        for l in super::biomes::what_grows(cat, &grown.counts, land) {
+            let _ = writeln!(out, "  {l}");
+        }
+        for (i, l) in super::wilds::what_lives(cat, &first.counts, &lean.counts, &year.counts, place.seasons()).iter().enumerate() {
+            let _ = writeln!(out, "{}{l}", if i == 0 { "" } else { "  " });
+        }
+        grounds(&mut out, cat, place, &grown.sites);
+        out.push('\n');
+        out
+    }).collect();
+    let mut out = parts.concat();
+    let land = &fair.biomes;
+    if !land.districts.is_empty() {
+        let _ = writeln!(out, "== The land of biomes");
+        let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
+        for d in &land.districts {
+            let (_, counts) = super::biomes::plants(d, cat, pal, &ground);
+            let slots = d.across().pow(2);
+            let _ = writeln!(out, "{}: {}", d.name(cat), super::biomes::what_grows(cat, &counts, slots).join(", "));
+        }
+    }
+    if !cat.stations.is_empty() {
+        out.push('\n');
+        stations(&mut out, cat);
+    }
+    out
+}
+
+/// A place's months, and what its year makes of them: a line of what it is, a line of its
+/// climate (`Place::climate`), and a column to each month.
+fn months(out: &mut String, cat: &Catalogue, p: &Place) {
+    let c = p.climate();
+    let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
+    let realm = p.realm.map_or(String::new(), |r| format!(", of {}", r.name()));
+    let kept = if p.height > 0.0 || p.base > 0.0 { format!("; its months kept at {:.0} m, the sea standing for {:.0} m", p.height, p.base) } else { String::new() };
+    let _ = writeln!(out, "{}: {} at {latitude}{realm}, on {}{kept}", p.name, p.biome.name(), p.rock);
+    let _ = writeln!(out, "its year: {:.1} to {:.1} °C, {:.1} the mean; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.mean, c.rain, c.wetness, c.growing, dry(&c));
+    row(out, "", |m| MONTHS[m].to_string());
+    row(out, "°C", |m| format!("{:.1}", p.temperature[m]));
+    row(out, "rain, mm", |m| format!("{:.0}", p.rain[m]));
+    // the ground's store of water, of full, and how far each month has the water to grow in
+    let (held, to_grow) = (p.store_year(), p.water_year());
+    row(out, "water held", |m| format!("{:.2}", held[m]));
+    row(out, "water to grow", |m| format!("{:.2}", to_grow[m]));
+    if let Some(rises) = p.rises {
+        row(out, "waters, m", |m| format!("{:.1}", rises[m]));
+    }
+    if let Some([one, two]) = p.seasons() {
+        row(out, "animals", |m| short(if p.lean_at(middle_of(m)) { two } else { one }).to_string());
+    }
+    match p.leafing() {
+        Some(y) => row(out, "broadleaves", |m| leaves_at(&y, middle_of(m)).to_string()),
+        None if p.ever_in_leaf() => row(out, "broadleaves", |_| "leaf".to_string()),
+        None => {}
+    }
+    if let Some((f, suits)) = cat.flower_of(p) {
+        let _ = writeln!(out, "its flower: {}, the place suiting it {suits:.2}", f.name);
+        row(out, "in flower", |m| format!("{:.2}", p.bloom(f.blooms, middle_of(m), 0.0)));
+    }
+}
+
+/// A line of the months' table: its name, and a column to each month.
+fn row(out: &mut String, name: &str, each: impl Fn(usize) -> String) {
+    let _ = writeln!(out, "{name:<14}{}", (0..12).map(|m| format!("{:>7}", each(m))).collect::<String>());
+}
+
+/// What covers each kind of ground the place has as it grows (`Catalogue::covering`), and the
+/// plants' shares of it: of every hundred of its slots, how many each grows, by the chances it
+/// keeps (`Catalogue::living_kept_on`, each taking its chance of the slots the ones before it in
+/// the catalogue left).
+fn grounds(out: &mut String, cat: &Catalogue, p: &Place, sites: &[usize; 6]) {
+    let all: usize = sites.iter().sum();
+    let covering = cat.covering(p);
+    let c = p.climate();
+    let has_flower = cat.flower_of(p).is_some();
+    let _ = writeln!(out, "each kind of ground: what covers it as it grows, and of every hundred slots how many grow each plant");
+    for s in Site::ALL {
+        let n = sites[s.index()];
+        if n == 0 {
+            continue;
+        }
+        let k = &covering[s.index()];
+        let mut covers: Vec<(Cover, f32)> = Cover::ALL.into_iter().map(|cv| (cv, k.green[cv.index()])).filter(|&(_, v)| v >= 0.005).collect();
+        covers.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let covers = covers.iter().map(|(cv, v)| format!("{} {:.0}%", cv.name(), v * 100.0)).collect::<Vec<_>>().join(", ");
+        let flower = if has_flower { format!(", the flower {:.2}", k.flowers) } else { String::new() };
+        let _ = writeln!(out, "  {} ({:.0}%): {covers}; greening with the broadleaves {:.2}{flower}", s.name(), (n * 100) as f32 / all.max(1) as f32, k.woods);
+        let _ = writeln!(out, "    {}", shares(cat, &c, s));
+    }
+}
+
+/// Of every hundred slots of a kind of ground of a climate, how many grow each plant, the most
+/// first (`Catalogue::living_kept_on`, each plant taking its chance of the slots the ones before it
+/// in the catalogue left); "none" where none grows.
+fn shares(cat: &Catalogue, c: &Climate, s: Site) -> String {
+    let mut shares: Vec<(usize, f32)> = crate::living::shares_of(&cat.living_kept_on(c, s)).into_iter().enumerate().filter(|&(_, v)| v >= 0.005).collect();
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if shares.is_empty() { "none".to_string() } else { shares.iter().map(|&(i, v)| format!("{} {:.0}", cat.plants[i].name, v * 100.0)).collect::<Vec<_>>().join(", ") }
+}
+
+/// The catalogue's stations, drawn nowhere: each one's months as a place's are written, and of
+/// every hundred slots of its dry, fresh, moist and wet ground how many would grow each plant; and
+/// the animals its months and its region would take (`Animal::suits_place`, more than half), before the
+/// land and how much of each kind of ground it has say which are kept.
+fn stations(out: &mut String, cat: &Catalogue) {
+    let _ = writeln!(out, "== Elsewhere: the catalogue's stations, drawn nowhere");
+    for p in &cat.stations {
+        let c = p.climate();
+        let latitude = if p.latitude < 0.0 { format!("{:.1}° S", -p.latitude) } else { format!("{:.1}° N", p.latitude) };
+        let region = p.region.map_or("no region", |g| g.name());
+        let _ = writeln!(out, "{}: {} at {latitude}, of {region}", p.name, p.biome.name());
+        let _ = writeln!(out, "  its year: {:.1} to {:.1} °C; {:.0} mm of rain, {:.2} times its evaporation; {:.0} degree-days over 5 °C; {} dry", c.coldest, c.warmest, c.rain, c.wetness, c.growing, dry(&c));
+        for s in [Site::Dry, Site::Fresh, Site::Moist, Site::Wet] {
+            let _ = writeln!(out, "  {}: {}", s.name(), shares(cat, &c, s));
+        }
+        let animals: Vec<&str> = cat.animals.iter().filter(|a| a.suits_place(p) > 0.5).map(|a| a.name.as_str()).collect();
+        let _ = writeln!(out, "  animals: {}", if animals.is_empty() { "none".to_string() } else { animals.join(", ") });
+    }
+}
+
+/// A part of the year's name in a word, as `Place::seasons` names it ("in the dry season": dry).
+/// How many months are dry, to a tenth (`Climate::dry_months`, counted by how far each is under
+/// Gaussen's line).
+fn dry(c: &Climate) -> String {
+    let n = (c.dry_months * 10.0).round() / 10.0;
+    if n == 1.0 { "1 month".to_string() } else { format!("{n} months") }
+}
+
+fn short(name: &str) -> &str {
+    name.split_whitespace().find(|w| !matches!(*w, "in" | "at" | "the")).unwrap_or(name)
+}
+
+/// Where the broadleaves are in their year at a phase of it (`Leafing`): in leaf, turning, gold
+/// or bare.
+fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
+    let mut p = phase.rem_euclid(1.0);
+    if p < y.out {
+        p += 1.0;
+    }
+    if p < y.turn {
+        "leaf"
+    } else if p < y.gold {
+        "turn"
+    } else if p < y.bare {
+        "gold"
+    } else {
+        "bare"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_part_of_the_year_is_named_in_a_word() {
+        assert_eq!(short("in summer"), "summer");
+        assert_eq!(short("at high water"), "high");
+        assert_eq!(short("in the dry season"), "dry");
+    }
+
+    /// Each month's column reads its own month: the middle of July is midsummer's month at
+    /// Örnsköldsvik, its leaves out, and the middle of January its winter, bare.
+    #[test]
+    fn the_months_are_read_at_their_middles() {
+        let cat = Catalogue::standard();
+        let p = cat.place("Örnsköldsvik").expect("the High Coast is in the catalogue");
+        for m in 0..12 {
+            assert!((p.temperature_at(middle_of(m)) - p.temperature[m]).abs() < 0.01, "month {m}");
+        }
+        let y = p.leafing().expect("its broadleaves have a year");
+        assert_eq!(leaves_at(&y, middle_of(6)), "leaf");
+        assert_eq!(leaves_at(&y, middle_of(0)), "bare");
+    }
+
+    /// The report has a part for each of the map's real places, one for the land of biomes, with a
+    /// line for each of its districts, and one for the catalogue's stations; and a place's months
+    /// are in twelve columns.
+    #[test]
+    fn every_place_has_its_part() {
+        let look = crate::look::Look::standard();
+        let m = super::super::parse(super::super::STANDARD_MAP).unwrap();
+        let fair = super::super::fair::plan(&m, &look.palette);
+        let r = super::super::replay(&m, &fair);
+        let g = crate::world::build_ground(&r);
+        let cat = Catalogue::standard();
+        let report = places(&fair, cat, &look.palette, &g);
+        let parts: Vec<&str> = report.lines().filter(|l| l.starts_with("== ")).collect();
+        let mut names: Vec<String> = fair.wilds.iter().map(|w| format!("== {}", w.name)).collect();
+        names.push("== The land of biomes".to_string());
+        names.push("== Elsewhere: the catalogue's stations, drawn nowhere".to_string());
+        assert_eq!(parts, names);
+        for d in &fair.biomes.districts {
+            assert!(report.lines().any(|l| l.starts_with(&format!("{}: ", d.name(cat)))), "{}", d.name(cat));
+        }
+        let temperatures: Vec<&str> = report.lines().filter(|l| l.starts_with("°C ")).collect();
+        assert_eq!(temperatures.len(), fair.wilds.len());
+        for l in temperatures {
+            assert_eq!(l.split_whitespace().count(), 13, "{l}");
+        }
+    }
+}

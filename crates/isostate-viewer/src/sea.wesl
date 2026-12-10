@@ -147,11 +147,42 @@ fn ground_at(p: vec2<f32>) -> f32 {
 // to the world's end, and land at the edge would leave a band of no water to it (Lexi 122);
 // the shore of land at the edge is a quarter of a cell out.
 fn shore_at(p: vec2<f32>) -> f32 {
+    return shore_of(p, shore_texel(p));
+}
+
+// The same, from the shore's texel at the spot as `shore_texel` reads it.
+fn shore_of(p: vec2<f32>, t: vec4<f32>) -> f32 {
     let size = vec2<f32>(textureDimensions(shore_tex));
     let q = p * 16.0;
     let off = length(max(max(-q, q - size), vec2<f32>(0.0))) / 16.0;
-    let s = (textureSampleLevel(shore_tex, shore_sampler, q / size, 0.0).x * 2.0 - 1.0) * 0.5;
+    let s = (t.x * 2.0 - 1.0) * 0.5;
     return clamp(s - 2.0 * off, -0.5, 0.5);
+}
+
+// The shore's texture at a spot, read between its texels on a smooth curve (a cubic B-spline, from
+// four reads each between four texels), so that a shore a few texels across, a rock's, is round and
+// not a polygon (Lexi 120): x the distance as `Shore::texels` packs it, y how near narrow water, z
+// the ground as drawn smoothed (`Shore::rise`).
+fn shore_texel(p: vec2<f32>) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(shore_tex));
+    let q = p * 16.0 - 0.5;
+    let i = floor(q);
+    let f = q - i;
+    let f2 = f * f;
+    let f3 = f2 * f;
+    let w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+    let w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+    let w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+    let w3 = f3 / 6.0;
+    let g0 = w0 + w1;
+    let g1 = w2 + w3;
+    let lo = (i - 0.5 + w1 / g0) / size;
+    let hi = (i + 1.5 + w3 / g1) / size;
+    let a = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(lo.x, lo.y), 0.0);
+    let b = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(hi.x, lo.y), 0.0);
+    let c = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(lo.x, hi.y), 0.0);
+    let d = textureSampleLevel(shore_tex, shore_sampler, vec2<f32>(hi.x, hi.y), 0.0);
+    return g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
 }
 
 // The line of foam at the water's edge, `out` cells out from the shore, a pixel `foot` wide.
@@ -202,12 +233,12 @@ fn to_thread(px: f32, half: f32) -> f32 {
     return smoothstep(0.7, 1.4, px / max(2.0 * half, 1e-5));
 }
 
-// How near the rivers' and lakes' water is, from the third byte of the one ground's shore (terrain.rs
+// How near the rivers' and lakes' water is, from the fourth channel of the one ground's shore (terrain.rs
 // `one_shore_image`): 1 in their water, nought 60 m from it and on any other shore. Where a river
 // comes into the sea there is no line of foam across its mouth.
 fn mouth_at(p: vec2<f32>) -> f32 {
     let size = vec2<f32>(textureDimensions(shore_tex));
-    let inland = 0.125 - 0.25 * textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).z;
+    let inland = 0.125 - 0.25 * textureSampleLevel(shore_tex, shore_sampler, p * 16.0 / size, 0.0).w;
     return 1.0 - smoothstep(0.0, 0.03, inland);
 }
 
@@ -229,15 +260,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // (the game's clock, or the moment the water is held at: `--time`)
     let t = select(globals.time, surface.clock, surface.clock >= 0.0);
     // the sea's smooth shore, and how far it moves across a pixel (for its edge, not jagged)
-    let s = shore_at(p);
+    let st = shore_texel(p);
+    let s = shore_of(p, st);
     let sw = max(fwidth(s), 1e-5);
+    // near it, the ground under the water as drawn smoothed alike every way round (`Shore::rise`),
+    // as the ground paints its bed there (terrain.wesl), not the mesh's own triangles: a rock's
+    // shallows were a square (Lexi 120)
+    let by_rise = sea.shore * (1.0 - smoothstep(0.3, 0.48, abs(s)));
     // (from the water's own level: nought for the sea, a lake's for a lake)
     // The water far off (Lexi 100: "Give water its own LOD, when zoomed out it has similar weird
     // flickering and pixelation like the forests did"): `far` rises as a pixel comes to cover more
     // of the map than the froth's blobs and the shelf's steps can be drawn in. The depth is then
     // the average of five spots across the pixel, not one, so the colours do not crawl.
     let far = smoothstep(0.009, 0.025, foot);
-    let here = max(in.world_position.y - ground_at(p), 0.0);
+    let here = max(in.world_position.y - mix(ground_at(p), st.z, by_rise), 0.0);
     var depth = here;
     if (far > 0.0 && sea.own_depth == 0.0) {
         let o = 0.35 * foot;

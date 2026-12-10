@@ -184,54 +184,96 @@ saltmarsh_winter = "#9c9677"
 saltmarsh_bloom = "#a58fb8"
 mud = "#7b705b"
 
-[biome_ground]
-# The ground of the showcase's land of biomes (terrain.wesl `biome_ground`):
-# each biome's district is painted from the months of a real place's climate
-# (living.toml). Each biome has two colours: its ground where the month is
-# warm and wet enough for things to grow (rain over twice the mean
-# temperature, and warmer than a few degrees), and `_rest` where it is not,
-# dry or cold; the ground goes from one to the other as the months do, and
-# snow lies where the month is below freezing and wet enough. The ice's
-# colours are under its snow.
-rainforest = "#3b6f33"
-rainforest_rest = "#59703a"
-savanna = "#8fa34c"
-savanna_rest = "#c8ac70"
-hot_desert = "#cdb27c"
-hot_desert_rest = "#e0c38c"
-cold_desert = "#b8a984"
-cold_desert_rest = "#c7b28d"
-steppe = "#9aa65a"
-steppe_rest = "#c4b17a"
-mediterranean = "#7d9a4e"
-mediterranean_rest = "#bba56a"
-temperate = "#6f9a46"
-temperate_rest = "#8b8a5c"
-boreal = "#55703d"
-boreal_rest = "#706b4c"
+[ground_cover]
+# What covers the ground where the showcase works it out from the land's
+# conditions (living.rs `Cover`, `Catalogue::covering`; terrain.wesl
+# `conditions_ground`): the land of biomes, and the real places' lands. A
+# spot's ground is a share of each of these, from its months, its kind of
+# ground, its rock and the plants that stand there, and never from what biome
+# or what place it is (Lexi, 7 December 2026: "conditions -> ground rather
+# than conditions -> biome -> ground"), so a new place needs no colours here.
+# Each has its colour as it grows and `_rest` as it rests: for the grass, a
+# month too cold or too dry to grow in.
+#
+# the grass of a land wet the year round, dull in the cold
+meadow = "#6f9a46"
+meadow_rest = "#8b8a5c"
+# the grass of a land with a dry season: green in the rains, straw
+dry_grass = "#8fa34c"
+dry_grass_rest = "#c6ad6e"
+# the cold's sedge and grass, the tundra's and the fell's
 tundra = "#8a8f57"
 tundra_rest = "#8c7d5f"
+# a broadleaf wood's floor: dog's mercury, ramsons and fern while the trees
+# are in leaf, under their brown leaves the rest of the year
+woodland = "#5e7a3a"
+woodland_rest = "#7a5f3e"
+# an evergreen broadleaf forest's dark floor
+forest = "#3b6f33"
+forest_rest = "#59703a"
+# a conifer wood's floor: moss and bilberry, and its needles
+moss = "#4e6a38"
+moss_rest = "#6a5b40"
+# the pale lichen, heather and crowberry of poor dry ground in the cold
+heath = "#8a9066"
+heath_rest = "#88795a"
+# a cold land's mire, its sedge and sphagnum orange out of the summer
+mire = "#9a9658"
+mire_rest = "#a06f45"
+# a warmer land's fen: reeds, sedge and wet grass
+fen = "#6f8a45"
+fen_rest = "#8d7f55"
+# the hollows' ferns and dark moss
+damp = "#34522c"
+damp_rest = "#4a4a30"
+# bare earth: of a cold dry land, a hot dry one, a temperate one, and a hot
+# wet one, which the weather has worked red
+earth_grey = "#c7b28d"
+earth_pale = "#e0c38c"
+earth_brown = "#8b7355"
+earth_red = "#a0704a"
+# the ice of a land that never thaws (its snow lies over it)
 ice = "#eef3f7"
 ice_rest = "#cfe0ea"
-# A real place's land of the boreal forest (the showcase's Örnsköldsvik:
-# showcase/wilds.rs) is painted by its kinds of ground (sites.rs), each with
-# its green and its resting colour as above: the bare granite of the crests,
-# the pale lichen and heather of the dry pine heaths, the moss and bilberry
-# under the spruce on fresh ground, the ferns and dark moss of the moist
-# hollows, the mire's sedge and sphagnum (orange-brown out of the summer), and
-# the shore's meadow.
-boreal_rock = "#7e7b73"
-boreal_rock_rest = "#78746c"
-boreal_dry = "#8a9066"
-boreal_dry_rest = "#88795a"
-boreal_fresh = "#4e6a38"
-boreal_fresh_rest = "#6a5b40"
-boreal_moist = "#3e6233"
-boreal_moist_rest = "#5a5839"
-boreal_mire = "#9a9658"
-boreal_mire_rest = "#a06f45"
-boreal_shore = "#7b9450"
-boreal_shore_rest = "#8f8a62"
+# the mud the salt tides cover and leave twice a day, the dark grey of wet
+# silt with a green film of algae on it: a delta's shores and wet ground, the
+# band the tides cover and the channels' shallow beds (terrain.wesl), and the
+# mangroves' floor wherever they stand
+mud = "#58584a"
+
+[ground_cover.rocks]
+# Each rock of the catalogue of living things (living.toml `[[rock]]`), as
+# its bare face shows on a crest or a crag: "stone" is any other.
+stone = "#8f8778"
+granite = "#7e7b73"
+limestone = "#a49c86"
+quartzite = "#958772"
+# the Pittsburgh coal measures' sandstone: buff, weathering a yellowish brown
+sandstone = "#9a8668"
+# a delta's river-laid silt, grey as the Ganges brings it down
+silt = "#8a8271"
+# the wind's quartz sand of Doñana's dunes, pale and golden
+sand = "#cdbf9c"
+
+[ground_cover.flowers]
+# Each flower that carpets the ground in its season (living.toml `[[flower]]`).
+bluebells = "#6f62cf"
+# the murnong's yellow daisies over the plains' grass in spring
+murnong = "#e2c23a"
+# the halimiums' and the gorse's yellow over Doñana's sands, January to
+# April
+halimium = "#e8c534"
+# the stellera's heads over Hustai's steppe in June, wine-red buds opening
+# white: pink-white from a step off
+stellera = "#e6bfc6"
+# the luobuma's small bells over the Tarim's floodplain meadows in June and
+# July, pink to rose-red: drawn a bluer pink than theirs, as a rose-red or a
+# light rose at half over the meadow's green comes out a dull brown or beige,
+# where this comes out the dusty rose of a flowering meadow seen from above
+luobuma = "#f058b8"
+# the purple saxifrage's cushions over Svalbard's ridges and gravels as the
+# snow goes in June, magenta-purple
+"purple saxifrage" = "#b84fb8"
 
 [sea]
 # The sea's surface, painted by its own shader (src/sea.wesl).
@@ -644,10 +686,289 @@ rowan = "#7ea551"
 rowan_bark = "#6f6658"
 rowan_berries = "#c8371f"
 juniper = "#3f5a44"
+# Coalbrookdale's trees in the Severn's gorge, beside the oak, the birch, the
+# rowan and the juniper: the ash, light and open on a pale stem
+ash = "#7fa555"
+ash_bark = "#9a978c"
+# the willow by the water, grey-green
+willow = "#94a87a"
+willow_bark = "#6e6254"
+# the yew's needles are the churchyard yew's, in [foliage]; its bark is red-brown
+yew_bark = "#7d4733"
+# the holly, dark and glossy, and its berries
+holly = "#2d5636"
+holly_berries = "#c42a1e"
+# the hawthorn and its haws, darker than the rowan's berries; its stem is
+# the woods' bare limb
+hawthorn = "#5d8a3e"
+haws = "#8e2418"
+# the hazel, its stems a shining coppery brown
+hazel = "#73a04a"
+hazel_bark = "#8c6a50"
+# Ouro Preto's, beside the Atlantic forest's own (the rainforest giant) and
+# the palm: the ipê, bare and in flower in the dry season, yellow, or pink
+# for the ipê-roxo
+ipe = "#6a9444"
+ipe_bark = "#6b5d4d"
+ipe_flowers = "#f0c419"
+ipe_pink = "#c95a9a"
+# the embaúba's leaves are silver, on a pale ringed stem
+cecropia = "#a3b596"
+cecropia_stem = "#cfcabc"
+# the candeia of the stony slopes, grey-green
+candeia = "#7f8c68"
+candeia_bark = "#5f5146"
+# the cerrado's twisted trees, in corky bark
+cerrado = "#6e8a3f"
+cerrado_bark = "#55473b"
+tree_fern = "#4c8038"
+tree_fern_stem = "#3a2e26"
+# the canela-de-ema of the quartzite ridges: grey-green tufts on a stem dark
+# as if burnt
+vellozia = "#8b9670"
+vellozia_stem = "#3d3934"
+# Pittsburgh's, beside the oak (its oaks and hickories) and the willow (its
+# black willow): the maple, dense and mid-green on a grey stem, as the sugar
+# maple, the red and the silver, and the beech and the black cherry drawn as
+# it, are
+maple = "#5a8a3c"
+maple_bark = "#7e7b74"
+# the tulip tree, a fresher, yellower green, on a tall grey-brown stem
+tulip_tree = "#79a84a"
+tulip_tree_bark = "#7b7468"
+# the eastern hemlock, dark in the ravines; its stem is the woods' trunk
+hemlock = "#2c4a3a"
+# the sycamore of the riversides: brown low on its stem, white above and on
+# its limbs where the bark flakes away
+sycamore = "#6c9646"
+sycamore_bark = "#8b7d6b"
+sycamore_white = "#e9e5da"
+# The Sundarbans' mangroves: the sundari, dark green, its leaves silver-grey
+# underneath, on a grey stem
+sundari = "#33583a"
+sundari_under = "#97a593"
+sundari_bark = "#7d7a71"
+# the keora, a pale, light green, on a grey-brown stem
+keora = "#8aac5e"
+keora_bark = "#6f6558"
+# the baen (Avicennia), grey-green, its stem smooth and pale grey
+baen = "#6d8463"
+baen_bark = "#a29d92"
+# the gewa, a fresh green, on a grey stem
+gewa = "#5c8f43"
+gewa_bark = "#8a857a"
+# the golpata, the nipa palm, a bright green, and its head of brown fruit
+golpata = "#5a9a3c"
+golpata_fruit = "#6b4a2e"
+# the hental, the mangrove's date palm: stiff, yellowish green fronds on rough
+# stems
+hental = "#7f9a4a"
+hental_stem = "#6c5c46"
+# the goran, a glossy yellowish green, on its brown stilt roots
+goran = "#6e9c3f"
+goran_bark = "#7d6450"
+# Ballarat's eucalypts, their crowns the grey-olive green of gum leaves: the
+# manna gum, light and soft, its stem smooth and cream-white above a rough grey
+# stocking (which the ribbons of its shed bark hanging from the forks are a
+# shade lighter than)
+smooth_gum = "#7c9463"
+smooth_gum_bark = "#e4ddcd"
+smooth_gum_stocking = "#8a8172"
+# the messmate, a dark glossy green, its stem in rough, stringy brown-grey
+# bark
+stringybark = "#4f6a43"
+stringybark_bark = "#6f604f"
+# the peppermint, a dull green, on a grey fibrous stem
+peppermint = "#6b8458"
+peppermint_bark = "#8b857a"
+# the swamp gum, dark and glossy, its stem smooth and pale grey over a rough
+# grey foot
+swamp_gum = "#4a6b40"
+swamp_gum_bark = "#c6c1b4"
+swamp_gum_base = "#7c766c"
+# the blackwood, a dense dark green, on a dark grey-brown furrowed stem
+blackwood = "#36502f"
+blackwood_bark = "#4b4139"
+# the silver wattle, silvery grey-green, on a smooth grey-green stem, and its
+# flowers, bright golden yellow
+wattle = "#8ea38c"
+wattle_bark = "#7c8474"
+wattle_flowers = "#f0c419"
+# the drooping sheoak, grey-green, on a dark fissured stem
+sheoak = "#6c7b5c"
+sheoak_bark = "#4b4038"
+# Cairo's. The date palm: its feather-leaves a stiff grey-green, the oldest,
+# hanging lowest, duller and yellower; its stem grey-brown, rough with the old
+# leaves' bases; and its dates, ripening on orange stalks, red for some kinds
+# (the Zaghloul) and yellow for others (the Samani)
+date_palm = "#71845a"
+date_palm_old = "#8e8a5c"
+date_palm_stem = "#8a7a62"
+date_stalk = "#d88a2e"
+dates_red = "#a8321f"
+dates_yellow = "#d8a62a"
+# the sunt, the Nile acacia: a dense dark green, on a near-black, fissured stem
+sunt = "#425b31"
+sunt_bark = "#2f2823"
+# the tamarisk: fine twigs of a soft grey-green, a little blue, on thin
+# reddish-brown stems
+tamarisk = "#6f8a78"
+tamarisk_bark = "#7a5040"
+# Manaus's (living.toml). The samaúma: a light, fresh green crown over a
+# smooth grey-green stem; bare about the low water, its pods splitting on
+# their white kapok
+samauma = "#5d8a45"
+samauma_bark = "#9aa08a"
+samauma_kapok = "#ece8dc"
+# the angelim: fine, feathery leaves of a light yellow-green, over a
+# reddish-brown stem that flakes in plates
+angelim = "#7fa356"
+angelim_bark = "#7a5a46"
+# the canopy's trees, drawn as the matamatá: a dark glossy green, and its
+# neighbours of other kinds a brighter green and an olive; its stem a
+# fissured grey-brown
+matamata = "#2f5228"
+matamata_bright = "#4a7a32"
+matamata_olive = "#5a6b38"
+matamata_bark = "#6e655a"
+# the buriti: great fan leaves of a mid green on a smooth grey stem, the
+# dead leaves hanging brown, and the scaly fruit a deep maroon
+buriti = "#6a9446"
+buriti_stem = "#8d8a80"
+buriti_dead = "#8a6a44"
+buriti_fruit = "#6b2a22"
+# the açaí: drooping feather leaves of a mid green, a slender pale grey stem,
+# its crownshaft a brighter green, its fruit purple-black
+acai = "#4f7f3a"
+acai_stem = "#9a9a90"
+acai_shaft = "#6e9a3e"
+acai_fruit = "#3a2238"
+# the flooded forest's trees, drawn as the arapari: fine leaves of a mid
+# green over a grey-brown stem, darker below the flood's mark
+arapari = "#6a8a48"
+arapari_bark = "#7a7064"
+# the jauari: stiff leaves dark green above and silvery beneath, on dark
+# stems ringed with black spines
+jauari = "#4c6e3c"
+jauari_under = "#a9b3a3"
+jauari_stem = "#4a4038"
+# The Serengeti's (living.toml). The whistling thorn: small leaves of a dark
+# green on grey to blackish stems
+whistling_thorn = "#4f6238"
+whistling_thorn_bark = "#3b3733"
+# the yellow fever tree: bright green leaves, and its powdery bark
+# sulphur-yellow to lime-green, on its limbs as on its stem
+fever_tree = "#76a046"
+fever_tree_bark = "#bcbc58"
+# the sausage tree: a dense, dark green crown on a smooth grey stem; its
+# fruit grey-brown, on rope-like stalks
+sausage_tree = "#3d5c2c"
+sausage_tree_bark = "#8c8882"
+sausage = "#806f58"
+sausage_stalk = "#5d5744"
+# the sycamore fig: a dark green crown on a smooth stem, yellowish to
+# orange-tinged grey-green
+sycamore_fig = "#3c6030"
+sycamore_fig_bark = "#a69f76"
+# the candelabra tree: its succulent arms a dull green, on a grey stem
+candelabra = "#5b833e"
+candelabra_trunk = "#88877c"
+# the corkwood: small leaves of a fresh green; its bark grey-green, peeling
+# to green beneath
+corkwood = "#7b9a4d"
+corkwood_bark = "#8e9978"
+# the wild date palm: its feather leaves a glossy, bright green; its stems
+# brown with the bases of the old leaves
+wild_date_palm = "#4f8232"
+wild_date_palm_stem = "#6b5844"
+# Doñana's (living.toml). The stone pine: its needles a rich green, its
+# bark in thick plates, red-brown to orange between dark fissures
+stone_pine = "#48693a"
+stone_pine_bark = "#8c5434"
+# the cork oak: small leaves, dark green over grey beneath; its cork pale
+# grey, furrowed
+cork_oak = "#4c5d3f"
+cork_oak_bark = "#948c7f"
+# the lentisk: dark, glossy leaves
+lentisk = "#3c5631"
+# the besom heath of the monte negro: very dark green
+besom_heath = "#33432f"
+# the halimium of the monte blanco: grey-white felted leaves
+halimium = "#a6a98f"
+# Hustai's. The Siberian elm: small leaves, a dark, rather dull green; its
+# bark dark grey, rough and furrowed
+elm = "#4a6136"
+elm_bark = "#5a554e"
+# the caragana: small, pale grey-green leaflets on grey-brown stems, and in
+# June the yellow of its pea flowers
+caragana = "#869a6a"
+caragana_bark = "#7b6a55"
+caragana_flowers = "#eec43a"
+# the Tarim's. The desert poplar: leaves of a dull grey-green, a little blue,
+# gold in the autumn (the viewer's turning); its bark grey-brown, deeply
+# furrowed
+desert_poplar = "#718a68"
+desert_poplar_bark = "#766a5c"
+# the saltcedar: fine twigs of a soft green, greener than Cairo's tamarisk,
+# on red-brown stems; its flowers in plumes, pink
+saltcedar = "#71906a"
+saltcedar_bark = "#7d4a3a"
+saltcedar_flowers = "#d88aa6"
+# the saxaul: leafless, jointed twigs of an olive green on a pale grey,
+# twisted stem
+saxaul = "#7f8c52"
+saxaul_bark = "#9a9184"
+# Svalbard's. The cottongrass and the tundragrass: fine leaves of a fresh,
+# yellowish green over a straw-brown sheaf; the cottongrass's heads white wool
+cottongrass = "#86a35c"
+cottongrass_straw = "#a08c64"
+cottongrass_wool = "#f5f3ec"
+# the arctic bell heather: dark green cords, nearly black from a step off
+bell_heather = "#3e5537"
+# the mountain avens: small dark green leaves, white beneath; its flowers
+# white, a little cream
+avens = "#4c6440"
+avens_flowers = "#f3f0e2"
+# the polar willow: round, glossy leaves of a bright green (yellow and red at
+# the end of August, the viewer's turning), on brown creeping stems
+polar_willow = "#6f9d4b"
+polar_willow_stem = "#6b5545"
+# Tadoba's (the tropical dry forest's). The teak: huge leaves of a dull,
+# slightly yellow green, rough as sandpaper; its stem's bark a pale
+# grey-brown, fibrous; its sprays of small flowers white, a little cream
+teak = "#7d9450"
+teak_bark = "#8d8172"
+teak_flowers = "#ece6cf"
+# the ain and the dry forest's others: dark, leathery leaves; the bark dark
+# grey, near black, cracked in squares like a crocodile's back
+ain = "#4f6a3a"
+ain_bark = "#3e3a35"
+# the ghost tree, the kulu: big, soft leaves of a fresh green; its bark
+# smooth, papery and white, flushed pink and grey in places
+ghost_tree = "#7a9a52"
+ghost_tree_bark = "#e4dcd2"
+# the solid bamboo: small, feathery leaves of a light, yellowish green; its
+# culms dull green going yellow with age
+bamboo = "#8fa555"
+bamboo_culm = "#8f9a5a"
+# the semal: broad hand-shaped leaves of a mid green; its bark grey, smooth
+# with thorns when young; its big, fleshy flowers crimson
+semal = "#5f7d45"
+semal_bark = "#8a8a7e"
+semal_flowers = "#c8242a"
+# the palash: leaves in threes, leathery, grey-green; its bark grey-brown,
+# rough; its flowers, the flame of the forest, orange-scarlet
+palash = "#6c8048"
+palash_bark = "#6e6258"
+palash_flowers = "#f26a1b"
+# the mahua: thick, leathery leaves of a dark, glossy green; its bark dark
+# grey-brown, cracked
+mahua = "#3f5a33"
+mahua_bark = "#4a433c"
 
 [fauna]
-# The wild animals (isostate-gen's fauna.rs), which the showcase's
-# Örnsköldsvik keeps by its ground and its months (living.toml).
+# The wild animals (isostate-gen's fauna.rs), which the showcase's real
+# places keep by their ground and their months (living.toml).
 # the moose: near black-brown, on long pale grey legs; a little greyer in
 # its thick winter coat; the bull's antlers bleached bone
 moose = "#3d2f24"
@@ -665,6 +986,301 @@ fox = "#c4622a"
 fox_winter = "#c97a45"
 fox_white = "#efe6d8"
 fox_dark = "#2b221c"
+# the otter: dark brown the year round, its throat and chest pale
+otter = "#4f3b2a"
+otter_pale = "#bfae94"
+# the capybara: red-brown and coarse, the same the year round, its blunt
+# muzzle darker
+capybara = "#7e5d40"
+capybara_muzzle = "#5b4636"
+# the white-tailed deer: tawny in summer, grey-brown in winter, white at the
+# throat, under the belly and under its tail (its antlers are the moose's
+# colour, above)
+white_tailed_deer = "#a8693f"
+white_tailed_deer_winter = "#7b6b5d"
+white_tail = "#eee9df"
+# the raccoon: grizzled grey, its mask and its tail's rings black, its face
+# and the edges of its ears pale
+raccoon = "#8a8378"
+raccoon_mask = "#2a2623"
+raccoon_pale = "#ddd8cc"
+# the chital, the spotted deer: golden red-brown with its white spots the
+# year round, a dark line down its back and a dark muzzle, white under its
+# belly, at its throat and under its tail (its antlers are the moose's
+# colour, above)
+chital = "#b3682e"
+chital_white = "#f1ebdf"
+chital_dark = "#4b3223"
+# the wild boar: dark grey-brown and bristly, its crest, legs and tail
+# darker, its snout grey and the boar's tusks ivory; the piglets red-brown
+# with pale stripes
+boar = "#4f4740"
+boar_dark = "#2b2622"
+boar_snout = "#71655c"
+tusk = "#e8dfca"
+boar_piglet = "#86613f"
+boar_stripes = "#d3bd8e"
+# the rhesus macaque: grey-brown at the shoulders, golden orange at the
+# hips, its bare face and its ears pink
+macaque = "#8d7b63"
+macaque_rump = "#b0834f"
+macaque_face = "#d6958a"
+# the tiger: orange, its stripes near black, white under its belly, low on
+# its chest, at its muzzle and its cheeks and inside its ears
+tiger = "#cc6a28"
+tiger_stripes = "#1f1915"
+tiger_white = "#efe8da"
+# the fishing cat: olive grey, its spots and the lines over its neck dark,
+# its muzzle and its belly pale
+fishing_cat = "#7f7b67"
+fishing_cat_spots = "#2b2723"
+fishing_cat_pale = "#d2c9b4"
+# the water monitor: dark grey, banded pale yellow across its back and tail
+monitor = "#3e3d36"
+monitor_bands = "#c9b56b"
+# Ballarat's. The eastern grey kangaroo: soft grey-brown, pale grey-white
+# under its belly and its chest, its paws, its feet and the tip of its tail
+# dark
+kangaroo = "#8b7b69"
+kangaroo_pale = "#d5ccbd"
+kangaroo_dark = "#3a312b"
+# the swamp wallaby: dark brown, nearly black, its belly and chest rusty
+# orange, its paws, feet and tail darker still
+swamp_wallaby = "#4c3d30"
+swamp_wallaby_belly = "#b0713b"
+swamp_wallaby_dark = "#241d18"
+# the koala: grey, its bib and the fringes of its round ears white, its big
+# nose black
+koala = "#8d8a84"
+koala_white = "#ebe7df"
+koala_nose = "#1f1c1a"
+# the common wombat: grey-brown and coarse, its broad bare nose dark
+wombat = "#6c6052"
+wombat_nose = "#2c2622"
+# the echidna: dark brown fur under cream-yellow spines
+echidna = "#3c3026"
+echidna_spines = "#d8c58f"
+# the rabbit: grey-brown, white under its tail and its belly
+rabbit = "#8a7a65"
+rabbit_white = "#e9e3d7"
+# Cairo's. The golden wolf: grizzled yellow-grey and buff, a darker saddle over
+# its back, its ears and legs rufous, its throat and belly cream, the tip of
+# its tail black
+golden_wolf = "#a8926b"
+golden_wolf_saddle = "#6f6352"
+golden_wolf_legs = "#b27b47"
+golden_wolf_pale = "#e5dbc5"
+golden_wolf_dark = "#2a241f"
+# the Egyptian mongoose: grizzled grey-brown, its legs, its muzzle and the
+# tuft at its tail's end near black
+mongoose = "#7f7666"
+mongoose_dark = "#352e28"
+# the Cape hare: sandy grey-brown, white under its tail, the top of its tail
+# and the tips of its ears black
+cape_hare = "#a39276"
+cape_hare_white = "#ece6da"
+cape_hare_dark = "#221d19"
+# Manaus's (living.toml). The pied tamarin: its head bare and black, its
+# neck, shoulders and arms white, its back, hind parts and tail brown
+tamarin = "#6e5038"
+tamarin_white = "#ebe5d6"
+tamarin_face = "#1d1917"
+# the red howler: coppery red all over, its bare face black
+howler = "#9a4a24"
+howler_face = "#241a16"
+# the squirrel monkey: olive-grey, its arms and legs yellow-orange, its face
+# a white mask, its cap, muzzle and the tip of its tail black
+squirrel_monkey = "#7c7a5c"
+squirrel_monkey_limbs = "#d29a34"
+squirrel_monkey_face = "#ece8dc"
+squirrel_monkey_dark = "#221e1a"
+# the sloth: shaggy grey-brown, a little green with the algae in its coat,
+# its face pale
+sloth = "#857b64"
+sloth_face = "#d6ccae"
+# the agouti: grizzled brown before, its rump bright orange-red
+agouti = "#6c5034"
+agouti_rump = "#bc6428"
+# the collared peccary: grizzled grey-black, its legs, crest and snout near
+# black, its collar pale
+peccary = "#4b4641"
+peccary_dark = "#272320"
+peccary_collar = "#b9ae98"
+# the spectacled caiman: olive-grey, banded dark across its back and tail
+caiman = "#646448"
+caiman_bands = "#383829"
+# The Serengeti's (living.toml). The wildebeest, the white-bearded one of
+# the migration: slate grey, banded darker down its neck and forequarters,
+# its face, mane, tail and legs black-brown, its beard white
+wildebeest = "#6a6b68"
+wildebeest_dark = "#24211f"
+wildebeest_beard = "#dcd8cc"
+# the horns of the wildebeest, the buffalo, the impala and the gazelle:
+# dark grey-black
+horn = "#36302b"
+# the plains zebra: white, striped black, its mane, muzzle and switch black
+zebra = "#ebe6da"
+zebra_stripes = "#1c1a18"
+# Thomson's gazelle: sandy fawn, the broad band along its flank and its tail
+# black, its belly and its rump white
+thomsons_gazelle = "#b98a55"
+thomsons_band = "#2a2420"
+thomsons_white = "#efeadf"
+# the impala: a red-brown saddle over tan flanks, white beneath, the lines
+# down its thighs and the tips of its ears black
+impala = "#a5602f"
+impala_flank = "#c9a27a"
+impala_white = "#eee8dc"
+impala_dark = "#231d19"
+# the African buffalo: the old bulls near black, the cows dark brown, the
+# calves red-brown
+buffalo = "#2b2826"
+buffalo_cow = "#46372d"
+buffalo_calf = "#6e4a32"
+# the Masai giraffe: jagged chestnut patches on cream, the tassel of its tail
+# and the tufts of its horns black
+giraffe = "#e3cfa4"
+giraffe_patch = "#6b3a22"
+giraffe_dark = "#2b2420"
+# the African elephant: grey-brown with the dust it bathes in (its tusks are
+# the boar's ivory, above)
+elephant = "#8a7b70"
+# the warthog: grey and near bare, its mane of long bristles and the tuft of
+# its tail dark brown, its snout darker
+warthog = "#6f665d"
+warthog_mane = "#4a3d31"
+warthog_snout = "#3a3330"
+# the hippopotamus: purplish grey-brown, pink low on its sides, at its jaw
+# and inside its ears
+hippo = "#6f625f"
+hippo_pink = "#b0857a"
+# the lion: tawny, paler at its belly and its muzzle, the male's mane dark,
+# the backs of its ears and the tuft of its tail black
+lion = "#b8935f"
+lion_pale = "#dcc9a5"
+lion_mane = "#4b3322"
+lion_dark = "#2a221c"
+# the spotted hyena: sandy grey-yellow, its spots dark, its muzzle, its crest
+# and the end of its tail darker still
+hyena = "#a89a7c"
+hyena_spots = "#3b2f26"
+hyena_dark = "#2a2420"
+# the ostrich, the Masai one: the cock black with white plumes, his neck and
+# thighs pink; the hen grey-brown, her neck and legs grey
+ostrich = "#1f1c1a"
+ostrich_white = "#ecebe6"
+ostrich_pink = "#c98c86"
+ostrich_hen = "#8a7b6a"
+ostrich_hen_neck = "#a69d90"
+# Doñana's (living.toml). The red deer: red-brown in summer, grey-brown in
+# winter, its neck darker, a stag's mane darkest; its rump a pale buff
+red_deer = "#8f522f"
+red_deer_winter = "#716153"
+red_deer_neck = "#5e3f2b"
+red_deer_rump = "#d9c59f"
+# the fallow deer: chestnut with white spots in summer, grey-brown in
+# winter; the black about its white rump and on its tail
+fallow_deer = "#a35c2f"
+fallow_deer_winter = "#6b5547"
+fallow_white = "#efe8da"
+fallow_dark = "#2e2520"
+# the Iberian lynx: tawny-yellow, its spots black, its muzzle and ruff pale
+lynx = "#b99258"
+lynx_spots = "#2a221c"
+lynx_pale = "#e5d9c1"
+# the badger: grey above, black legs and belly, the white of its face
+badger = "#8f8d87"
+badger_black = "#25221f"
+badger_white = "#ede9e1"
+# Hustai's (living.toml). The takhi: dun, paler and longer-haired in winter;
+# its mane, its lower legs, the line along its back and its tail's long
+# hair dark; its belly and muzzle mealy pale
+takhi = "#b78a55"
+takhi_winter = "#c2a67f"
+takhi_dark = "#3a2c22"
+takhi_pale = "#e2d4b6"
+# the maral: greyer than the red deer, grey-brown in winter, its neck dark
+# brown and the big patch over its rump yellowish
+maral = "#93694a"
+maral_winter = "#877a67"
+maral_neck = "#4d392b"
+maral_rump = "#e0cc98"
+# the tarbagan marmot: grizzled sandy buff, the top of its head and the end
+# of its tail dark, its muzzle pale
+marmot = "#a68a61"
+marmot_dark = "#4c3c2d"
+marmot_pale = "#cdb995"
+# the Mongolian gazelle: pale orange-buff in summer, paler and greyer in
+# winter, its belly and the heart over its rump white
+mongolian_gazelle = "#c79a63"
+mongolian_gazelle_winter = "#cbb79a"
+mongolian_gazelle_white = "#efeadf"
+# the corsac: grey-ochre, its winter coat pale grey-buff; its chin, throat
+# and chest pale; the end of its brush dark
+corsac = "#a88a67"
+corsac_winter = "#c0b09a"
+corsac_pale = "#e6dccb"
+corsac_dark = "#3d332b"
+# the Tarim's. The Yarkand deer: pale, a sandy grey-fawn, greyer in winter;
+# its neck brown and the big patch over its rump whitish
+yarkand_deer = "#a68e6c"
+yarkand_deer_winter = "#968a78"
+yarkand_deer_neck = "#6a5643"
+yarkand_deer_rump = "#e6dcc6"
+# the goitered gazelle: sandy fawn, paler in its winter coat; its belly and
+# rump white, its tail black
+goitered_gazelle = "#b9925f"
+goitered_gazelle_winter = "#c8b294"
+goitered_gazelle_white = "#efebe2"
+goitered_gazelle_tail = "#2a2420"
+# Svalbard's. The reindeer: grey-brown in summer, its face darker and its neck,
+# belly and rump pale; in winter thick and pale all over, grey-white; its
+# antlers dark in their velvet through the summer
+reindeer = "#665949"
+reindeer_winter = "#d5cfc4"
+reindeer_pale = "#cfc6b6"
+reindeer_face = "#4a3f35"
+reindeer_velvet = "#4e443b"
+# the arctic fox, the white form: brown-grey above in summer and buff beneath,
+# and white all over in winter
+arctic_fox = "#6d6050"
+arctic_fox_winter = "#f2f0ea"
+arctic_fox_pale = "#cbbf9f"
+# the rock ptarmigan: mottled grey-brown in summer over white wings and belly,
+# white in winter; its tail black
+ptarmigan = "#7d6a52"
+ptarmigan_winter = "#f4f3ee"
+ptarmigan_white = "#f0eee6"
+ptarmigan_tail = "#1f1c1a"
+# the barnacle goose: grey over its back, barred darker, pale beneath; its
+# neck and breast black and its face white
+barnacle_goose = "#8a8c8e"
+barnacle_goose_pale = "#d8d8d2"
+barnacle_goose_black = "#1e1e1e"
+barnacle_goose_white = "#f2f1ec"
+# Tadoba's. The sambar: coarse and dark grey-brown the year round, its neck
+# darker (a stag's mane), a little rufous at the rump
+sambar = "#594a3d"
+sambar_neck = "#43372d"
+sambar_rump = "#6e5642"
+# the gaur: the bulls near black, the cows dark brown, the calves golden
+# brown; white stockings, an ash-grey brow and a pale muzzle; the horns pale
+# (their points the horn colour above, dark)
+gaur = "#26201c"
+gaur_cow = "#4b3326"
+gaur_calf = "#9c6d40"
+gaur_socks = "#e4dcc4"
+gaur_pale = "#a39b8e"
+gaur_horn = "#bcb07e"
+# the sloth bear: shaggy black, its muzzle pale grey, a cream V on its chest
+sloth_bear = "#191716"
+sloth_bear_muzzle = "#b3a999"
+sloth_bear_chest = "#e6dcc2"
+# the grey langur: grey above, its head and underparts pale and creamy, its
+# face, hands and feet black
+langur = "#a29d94"
+langur_pale = "#d8d1c0"
+langur_dark = "#1f1c1a"
 
 [water]
 river = "#5d9fc4"
@@ -852,7 +1468,9 @@ thickness = 0.25
 # and on in the game, --no-tilt at the start)
 on = true
 # the lens opening is `focus` divided by the camera's distance, kept between
-# `widest` and `narrowest`; a smaller number blurs more
+# `widest` and `narrowest`; a smaller number blurs more. Nearer than 1.5 cells
+# (the close view) it narrows on with the distance, so what is out of focus
+# close up is blurred no more than it is from 1.5
 focus = 30.0
 widest = 0.8
 narrowest = 3.5
