@@ -19,6 +19,8 @@ pub const RIVER_COST: f64 = 0.3;
 pub const SEA_COST: f64 = 0.22;
 pub const RAIL_COST: f64 = 0.07;
 pub const PORT_COST: f64 = 0.6;
+// (a load landed at a shore with no harbour, and the bar between a lake and
+// the sea: unused under `carting.sourced`, whose landing has a source)
 pub const BEACH_COST: f64 = 4.0;
 pub const SLOPE_K: f64 = 8.0;
 
@@ -38,11 +40,16 @@ pub struct Carry {
     /// Putting a load on a canal's boat, and again taking it off (and on a
     /// train under `haulage.handling`, by the same rule).
     pub wharf: f64,
+    /// Putting a load on a ship, or taking it off, at a shore with no
+    /// harbour: a landing, where boats carry it to a ship lying off.
+    pub beach: f64,
+    /// Carrying a boat's load over the bar of land between a lake and the sea.
+    pub bar: f64,
 }
 
 /// The port's ways on water, with the game's canals (`canals.cost` and
 /// `canals.wharf`, which `carting::carry` puts in their places).
-pub const CARRY: Carry = Carry { river: RIVER_COST, sea: SEA_COST, port: PORT_COST, canal: 0.13, wharf: 0.4 };
+pub const CARRY: Carry = Carry { river: RIVER_COST, sea: SEA_COST, port: PORT_COST, canal: 0.13, wharf: 0.4, beach: BEACH_COST, bar: BEACH_COST };
 
 impl Default for Carry {
     fn default() -> Carry {
@@ -61,6 +68,13 @@ const WATER_PENCE: f64 = 2.0;
 const COAST_PENCE: f64 = 0.168;
 const PORT_PENCE: f64 = 22.9;
 const CHANGE_PENCE: f64 = 13.9;
+// A ton loaded at a shore with no harbour, by boat out to a ship lying off
+// (docs/rules/modes.md, "Landings"): the Tyne's keels in 1829, which carried
+// the coal from the staiths to the colliers at anchor, cost a cargo of 47
+// London chaldrons (60 tons, at 25 cwt 2 qrs 4 lb the chaldron) £6 0s 8d,
+// with the custom house's charges (a witness's account of one cargo, House
+// of Lords committee on the coal trade, March 1830).
+const LANDING_PENCE: f64 = 24.1;
 /// Miles in a step of the map, 2 km.
 const STEP_MILES: f64 = 2.0 / 1.609_344;
 
@@ -68,7 +82,9 @@ impl Carry {
     /// History's ratios (`carting.sourced`): the turnpike on lowland is the
     /// road wagon, and each way on water costs beside it what it cost beside
     /// the wagon in 1830. A step by river or canal is 0.08, at sea 0.0067; the
-    /// harbour 0.74 and the wharf 0.45 (docs/rules/modes.md, "The table").
+    /// harbour 0.74, the wharf 0.45 and a landing with no harbour 0.78
+    /// (docs/rules/modes.md, "The table" and "Landings"). The bar between a
+    /// lake and the sea is two landings, the load taken off and put on again.
     pub fn sourced() -> Carry {
         // the wagon's step, and what a penny a ton buys of it
         let road = TERRAIN_COST[LOWLAND as usize] * ROAD_MULT[3];
@@ -79,6 +95,8 @@ impl Carry {
             port: PORT_PENCE * per_penny,
             canal: road * WATER_PENCE / ROAD_PENCE,
             wharf: CHANGE_PENCE * per_penny,
+            beach: LANDING_PENCE * per_penny,
+            bar: 2.0 * LANDING_PENCE * per_penny,
         }
     }
 }
@@ -265,13 +283,13 @@ pub fn build_graph_carried(world: &World, road: &[u8], rail: &[u8], port_mask: &
                 // them, and a boat's load is carried over it as over a beach
                 if let Some(lf) = &world.landform {
                     if lf.lake[a] != lf.lake[b] {
-                        cost = BEACH_COST;
+                        cost = carry.bar;
                     }
                 }
             }
             if !both_land && !both_sea {
                 let landside = if world.land[a] { a } else { b };
-                cost = if port_mask[landside] { carry.port } else { BEACH_COST };
+                cost = if port_mask[landside] { carry.port } else { carry.beach };
                 // land: a boat on a navigable river goes on into the lake the
                 // river runs through, and out of it again; and the mouth of a
                 // tideway is a harbour without a town's having to make one
