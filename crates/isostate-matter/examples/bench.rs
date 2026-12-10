@@ -225,7 +225,7 @@ fn curves(rest: &[String]) {
         ("programme, cold", "rows", "cold_s"),
         ("programme, next year cold", "rows", "year2_cold_s"),
         ("programme, next year warm", "rows", "warm_s"),
-        ("market to 1 per cent", "rows", "mkt_s"),
+        ("market, all its rounds (none came within 1 %)", "rows", "mkt_s"),
     ];
     let (w, h) = (1200usize, 760usize);
     let mut img = Image::new(w, h, [255, 255, 255]);
@@ -253,9 +253,18 @@ fn curves(rest: &[String]) {
     }
     img.frame(x0, y0, x1, y1, [40, 40, 40]);
     img.text(560, 700, "ROWS OF THE MENU", 3, [40, 40, 40]);
+    img.text(110, 728, "HOLLOW: THE PROGRAMME DID NOT SOLVE (ITS PIVOT LIMIT OR A LOST FEASIBILITY), TIME TO GIVING UP", 2, [90, 90, 90]);
     for (si, (label, xc, yc)) in series.iter().enumerate() {
         let c = palette(si);
-        let mut pts: Vec<(f64, f64)> = rows.iter().filter_map(|r| Some((num(r, xc)?, num(r, yc)?))).filter(|p| p.0 > 0.0 && p.1 > 0.0).collect();
+        // a programme that did not solve is drawn hollow and left out of the line
+        let solved = |r: &Vec<String>| !yc.contains("cold") || r.get(col("cold_status")).is_some_and(|v| v == "optimal");
+        for r in rows.iter().filter(|r| !solved(r)) {
+            if let (Some(x), Some(y)) = (num(r, xc), num(r, yc)) {
+                img.frame(px(x) - 7, py(y) - 7, px(x) + 7, py(y) + 7, c);
+                img.frame(px(x) - 6, py(y) - 6, px(x) + 6, py(y) + 6, c);
+            }
+        }
+        let mut pts: Vec<(f64, f64)> = rows.iter().filter(|r| solved(r)).filter_map(|r| Some((num(r, xc)?, num(r, yc)?))).filter(|p| p.0 > 0.0 && p.1 > 0.0).collect();
         pts.sort_by(|a, b| a.0.total_cmp(&b.0));
         for w2 in pts.windows(2) {
             img.thick(px(w2[0].0), py(w2[0].1), px(w2[1].0), py(w2[1].1), 3, c);

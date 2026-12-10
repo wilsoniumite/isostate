@@ -8,16 +8,27 @@
 //! see. Here a round is a month of that, on a menu's rows:
 //!
 //! 1. Each row's cost a unit of its main good at last round's prices: its inputs,
-//!    hours and rents, less its other outputs at their prices (a by-product is
-//!    sold). Each good's works take the cheapest row known that makes it.
-//! 2. Quantities follow demand: the chosen rows run just enough that every good's
-//!    final demand and every row's inputs are met, by-products first (a few sweeps
-//!    of the quantities, as a month's orders pass down the chain).
-//! 3. A good whose works run moves its price a share `lambda` of the way to its
-//!    cost. A good in surplus whose own works stand idle (a by-product more than
-//!    covers its use) loses a share `lambda` of its price: free disposal, reached
-//!    by excess supply. A site used past its capacity raises its rent, one used
-//!    within it lowers it toward nought.
+//!    hours and rents, less its other outputs at their prices only if `credit` (a
+//!    by-product sold); without it the main good bears the whole cost.
+//! 2. Quantities follow demand by merit order: each good's makers, cheapest first,
+//!    run until the good's final demand and the other rows' inputs are met or the
+//!    site's room is used up, the rest falling to the next (with `theta` > 0 the
+//!    makers share the work by a logit of their costs instead). Up to 400 sweeps of
+//!    the quantities, as a month's orders pass down the chain; a sweep whose
+//!    quantities run away (a loop of rows that makes more of its own inputs) is
+//!    counted as blown.
+//! 3. A good short of its demand raises its price by a share `lambda` of its
+//!    shortage. Otherwise its price moves a share `lambda` toward its marginal cost
+//!    (with `theta`, the share-weighted mean cost). A good in surplus whose own
+//!    works stand idle (a by-product more than covers its use) loses a share
+//!    `lambda` of its price: free disposal, reached by excess supply.
+//! 4. A full site's rent moves toward the Ricardian rent: the good's price less
+//!    the row's cost without rent, against the next maker in the merit order.
+//!
+//! What it showed (docs/designs/matter-core.md, "Computation"): on rows of one
+//! output iron settles within 1 per cent from the 26th round; with joint
+//! products co-produced concentrates decay to nought and no demanded good
+//! settles in 300 rounds, the weighted price error staying near 0.6 to 0.9.
 //!
 //! No price is set from the programme: the market starts with every good at an
 //! hour a unit and every rent at nought.
