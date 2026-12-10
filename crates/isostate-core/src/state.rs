@@ -652,4 +652,8 @@ pub struct State {
     /// Which ways the carts wore, each cell's place and each way's course,
     /// kept for the squares and the record. Read by no rule.
     pub wc: crate::courses::CourseBook,
+    // ---------------- by month (src/by_month.rs; empty while `firms.by_month` is off)
+    /// Each works' month and the months of books it holds, and the last
+    /// twelve months' prices and wages its review reads.
+    pub bm: crate::by_month::ByMonth,
 }

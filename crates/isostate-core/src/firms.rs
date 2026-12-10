@@ -21,6 +21,16 @@ use crate::state::{Reason, State};
 use crate::util::{argmax, argsort, pairwise_sum, round_dp};
 use crate::works;
 
+/// Settings of the works' life cycle that are not the port's.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FirmsParams {
+    /// Each works is reviewed in its own month, on its own last twelve months'
+    /// books and the last twelve months' prices and wages, and none at the
+    /// year's end (src/by_month.rs). Off: every works at the year's end.
+    pub by_month: bool,
+}
+
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
     (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * (1.0 + Q[m] / C.m_Q0[m]).powf(C.m_b[m]))).collect()
 }
@@ -253,6 +263,7 @@ pub fn create_firm(
     st.f_prod[fid] = 1.0;
     st.f_profit_acc[fid] = 0.0;
     st.f_loss_years[fid] = 0;
+    crate::by_month::founded(st, fid); // by month: the month it was founded in
     let nm = match name {
         Some(n) => n,
         None => firm_name(rng, &C.method_name[m], &st.town_name[i]),
@@ -451,9 +462,25 @@ pub fn entry(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, 
 /// Grow profitable firms, shrink idle ones, close the hopeless.
 pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
     let mut alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
-    let mut closed = Vec::new();
     works::new_year(st, C, P, pbar, &mut alive); // works: the year's room, the best earners served first
-    for &fid in &alive {
+    review_these(st, C, P, rng, year, pbar, wbar, &alive)
+}
+
+/// by month (src/by_month.rs): the review of the works whose month is
+/// `month`, the best earners served first, at the ring's prices and wages.
+#[allow(clippy::too_many_arguments)]
+pub fn review_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: u8, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
+    let mut these: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.bm.f_month.get(f) == Some(&month)).collect();
+    works::best_first(st, C, P, pbar, &mut these);
+    review_these(st, C, P, rng, year, pbar, wbar, &these)
+}
+
+/// The review of the works `alive`, in that order: each grows, shrinks or
+/// closes on the books it holds, which are then set back to nothing.
+#[allow(clippy::too_many_arguments)]
+fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], alive: &[usize]) -> Vec<usize> {
+    let mut closed = Vec::new();
+    for &fid in alive {
         let (i, m) = (st.f_town[fid], st.f_method[fid]);
         let K = st.f_K[fid];
         let unit_cap = C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]);
@@ -462,7 +489,8 @@ pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
         let machines = machines_a_unit(st, C, P, fid, pbar);
         let unit_cap_all = if machines > 0.0 { unit_cap + machines } else { unit_cap };
         let capval = K.max(1e-9) * unit_cap_all;
-        let roi = st.f_profit_acc[fid] / capval.max(1e-9);
+        // by month: its own months' profit as a year's (the year's books while off)
+        let roi = crate::by_month::year_profit(st, fid) / capval.max(1e-9);
         let u = st.f_u[fid];
         let building = works::building(P, K, st.f_order_K[fid]);
         if st.f_cash[fid] < 0.0 && year - st.f_born[fid] <= 3 {
@@ -470,7 +498,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
             st.f_cash[fid] += back_firm(st, C, P, fid, need);
         }
         if K > 0.0 {
-            st.f_K[fid] = K * (1.0 - P.depreciation);
+            st.f_K[fid] = K * crate::by_month::kept_after_wear(st, P, fid);
         }
         if roi < 0.0 && u < 0.15 && !building {
             st.f_loss_years[fid] += 1;
@@ -516,9 +544,12 @@ pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
     for &fid in &closed {
         close_firm(st, C, P, fid, year);
     }
-    for &f in &alive {
+    for &f in alive {
         st.f_profit_acc[f] = 0.0;
         st.f_out_acc[f] = 0.0;
+        if let Some(n) = st.bm.f_held.get_mut(f) {
+            *n = 0; // by month: no months of books held after its review
+        }
     }
     closed
 }

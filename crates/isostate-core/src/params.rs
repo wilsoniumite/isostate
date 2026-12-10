@@ -466,6 +466,10 @@ pub struct Params {
     /// (off under every set of rules for now; see docs/rules/carriage.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
+    /// The works' life cycle beyond the port's: each works reviewed in its
+    /// own month (off under the game's rules; see src/by_month.rs).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub firms: crate::firms::FirmsParams,
 }
 
 const FAMILY_BONUS: f64 = 0.08;
@@ -772,6 +776,7 @@ pub fn default_params() -> Params {
         courses: crate::courses::CourseParams::game(),
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
+        firms: crate::firms::FirmsParams::default(),
     }
 }
 
