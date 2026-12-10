@@ -39,7 +39,7 @@
 //! order, so the same planet comes out in any number of threads.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 use std::time::Instant;
 
 use rayon::prelude::*;
@@ -117,6 +117,34 @@ pub struct Wear {
     /// of the eight ways, as stages 4a and 4b did; 1 weighs them by their
     /// slope (Fairfield and Leymarie, 1991); higher, more evenly.
     pub wander: f64,
+    /// A delta's front (`front`), off as the game comes. Off, a river's load
+    /// that reaches the sea fills the sea's first cell to 1 m below the sea
+    /// and the rest is dropped, and what the waves cut is dropped too. On, the
+    /// load builds the sea floor up to the river's flood height above the
+    /// sea, nearest the mouth first, with a front sloping down from it at
+    /// `front_deg`, down to where it meets the sea floor (its foot); the
+    /// waves' cut builds a terrace 2 m under the sea in front of its coast
+    /// the same way. What reaches the ocean floor deeper than the ice age's
+    /// fall of the sea (`Sky::glacial_sea_m`, where the shelves end) passes to
+    /// the deep, booked and not laid. Written into a planet's settings only
+    /// when on, so that a kept planet's name is the same as before it was a
+    /// setting.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub delta: bool,
+    /// The angle the front stands at, degrees: 3, the continental slope's
+    /// mean (1 to 10). Written only when not 3.
+    #[serde(skip_serializing_if = "today::front_deg")]
+    pub front_deg: f64,
+}
+
+/// Settings added after planets were kept by name, at the value each had
+/// before it was a setting (as `Settings`'s own).
+mod today {
+    pub const FRONT_DEG: f64 = 3.0;
+
+    pub fn front_deg(v: &f64) -> bool {
+        *v == FRONT_DEG
+    }
 }
 
 impl Default for Wear {
@@ -147,6 +175,8 @@ impl Default for Wear {
             depth_c: 0.3,
             depth_f: 0.4,
             wander: 1.0,
+            delta: false,
+            front_deg: today::FRONT_DEG,
         }
     }
 }
@@ -845,6 +875,20 @@ struct Level {
     /// With the spill: the dust blown off dry basins and full closed lakes
     /// this step, m³, by the cell it rose from.
     blown: Vec<f64>,
+    /// The 500 m wear with a delta's front (`Wear::delta`), empty otherwise:
+    /// the cells over ocean floor; and how far below the sea of the moment
+    /// such a cell is the deep, m: the ice age's fall of the sea, so that the
+    /// deep begins where the shelves of the ice ages end.
+    ocean: Vec<bool>,
+    deep_m: f64,
+    /// The 500 m wear's books, m³: what the rivers and the waves brought to
+    /// the sea; what the front laid (with the delta off, what filled the
+    /// sea's first cell), and of that what went into the loose cover; and
+    /// what went to the deep or was dropped.
+    to_sea: f64,
+    front: f64,
+    front_sed: f64,
+    deep: f64,
 }
 
 impl Level {
@@ -901,6 +945,12 @@ impl Level {
 
     fn iced(&self, c: usize) -> bool {
         self.ice.get(c).is_some_and(|&h| h > 0.0)
+    }
+
+    /// With the delta, whether a cell is the deep: under the sea, over the
+    /// ocean floor, and deeper than `deep_m`.
+    fn is_deep(&self, c: usize) -> bool {
+        self.ocean.get(c).is_some_and(|&o| o) && self.sea[c] && self.z[c] < -self.deep_m
     }
 }
 
@@ -989,6 +1039,9 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
     let rk = lv.grid.radius_km;
     let iced = |c: usize| ice.is_some_and(|i| i.h[c] > 0.0);
     let mut vol = vec![0.0f64; n];
+    // with the delta: each sea cell a river reaches, its load, m³, and the
+    // discharge into it, m³/s
+    let mut mouths: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
     for &c in &r.order {
         let c = c as usize;
         let a_m2 = lv.grid.area_km2(c) * 1e6;
@@ -1061,10 +1114,9 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
             let lay = (vol[c].max(0.0) / (lv.grid.area_km2(c) * 1e6)).min(if low.is_finite() { (low - lv.z[c]).max(0.0) } else { 0.0 });
             lv.z[c] += lay;
             lv.lay(c, lay, Rock::Alluvium);
-            if !lv.lost.is_empty() {
-                let blown = vol[c].max(0.0) - lay * lv.grid.area_km2(c) * 1e6;
-                lv.blow(c, blown);
-            }
+            // (the 500 m wear drops the rest; its books count it as dust)
+            let blown = vol[c].max(0.0) - lay * lv.grid.area_km2(c) * 1e6;
+            lv.blow(c, blown);
             continue;
         }
         let rc = rc as usize;
@@ -1073,13 +1125,37 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
                 lv.lost[rc] += vol[c].max(0.0);
                 continue;
             }
+            let m3 = vol[c].max(0.0);
+            lv.to_sea += m3;
+            if !lv.ocean.is_empty() {
+                // the delta's front, built once every river has reached the sea
+                let m = mouths.entry(rc as u32).or_insert((0.0, 0.0));
+                m.0 += m3;
+                m.1 += r.q[c].max(0.0) as f64;
+                continue;
+            }
+            let a = lv.grid.area_km2(rc) * 1e6;
             let room = (-1.0 - lv.z[rc]).max(0.0);
-            lv.z[rc] += (vol[c].max(0.0) / (lv.grid.area_km2(rc) * 1e6)).min(room);
+            let fill = (m3 / a).min(room);
+            lv.z[rc] += fill;
+            lv.front += fill * a;
+            lv.deep += m3 - fill * a;
             continue;
         }
         vol[rc] += vol[c];
     }
     lv.load = vol;
+    if !mouths.is_empty() {
+        // each mouth's load builds its front, the mouths in the order of
+        // their cells; its top is the sea plus the flood depth of the rivers
+        // that reach it (one bankfull depth)
+        let tan = ws.front_deg.to_radians().tan();
+        let mut s = Search::new(n);
+        for (&mc, &(m3, q)) in &mouths {
+            let top = ws.depth_c * q.powf(ws.depth_f);
+            front(lv, &mut s, mc as usize, m3, top, tan);
+        }
+    }
     if lv.spill && into_lake.iter().any(|&v| v > 0.0) {
         // deep time's books (part B): each lake fills, its deepest water
         // first, and passes on what it cannot hold down its outlet to the
@@ -1094,10 +1170,9 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
                 floor[l as usize] += lv.grid.area_km2(c) * 1e6;
             }
         }
-        let books = !lv.lost.is_empty();
-        if books {
-            lv.dust += into_lake.iter().zip(&floor).filter(|v| *v.1 > 0.0).map(|v| v.0).sum::<f64>();
-        }
+        // (what the lakes cannot hold is dust, in deep time's books and the
+        // 500 m wear's alike)
+        lv.dust += into_lake.iter().zip(&floor).filter(|v| *v.1 > 0.0).map(|v| v.0).sum::<f64>();
         for c in 0..n {
             let l = r.lake[c];
             if l != NONE && !iced(c) && floor[l as usize] > 0.0 {
@@ -1105,9 +1180,7 @@ fn erode(lv: &mut Level, r: &Routing, erod: &[f32], ws: &Wear, dt: f64, ice: Opt
                 let lay = (into_lake[l as usize] / floor[l as usize]).min((lk.level_m - 0.01 - lv.z[c]).max(0.0));
                 lv.z[c] += lay;
                 lv.lay(c, lay, Rock::Alluvium);
-                if books {
-                    lv.dust -= lay * lv.grid.area_km2(c) * 1e6;
-                }
+                lv.dust -= lay * lv.grid.area_km2(c) * 1e6;
             }
         }
     }
@@ -1235,6 +1308,210 @@ fn spill(lv: &mut Level, r: &Routing, into: &mut [f64]) {
     }
 }
 
+/// What `front` searches with, kept from one mouth to the next: each cell's
+/// distance from the mouth, m, and the round in which it was found and in
+/// which it was settled (so that nothing is cleared between rounds).
+struct Search {
+    round: u32,
+    seen: Vec<u32>,
+    done: Vec<u32>,
+    dist: Vec<f64>,
+    heap: BinaryHeap<Reverse<(u64, u32)>>,
+    /// The cells the front reached in the last round, and their distance
+    /// from the mouth, m.
+    hit: Vec<(u32, f64)>,
+}
+
+impl Search {
+    fn new(n: usize) -> Search {
+        Search { round: 0, seen: vec![0; n], done: vec![0; n], dist: vec![0.0; n], heap: BinaryHeap::new(), hit: Vec::new() }
+    }
+}
+
+/// The ground a front with apex `a` would build from `mouth`: its surface
+/// stands at `top` + `a` - `tan` D, never above `top`, where D is the way
+/// from the mouth over the sea, m, through the cells it stands above. With
+/// `a` above 0 a flat top runs `a` / `tan` m out from the mouth before the
+/// front slopes down; below 0 the front is a cone short of the top. It goes
+/// no further than where it meets the sea floor (its foot), or than the
+/// deep: a cell over the ocean floor deeper than `Level::deep_m` takes what
+/// the front would lay on it (to be booked to the deep, not laid) and passes
+/// nothing on. Leaves the cells it reached and their distances in `s.hit`
+/// and returns the volume, m³.
+fn cone(lv: &Level, s: &mut Search, mouth: usize, top: f64, tan: f64, a: f64) -> f64 {
+    if s.round == u32::MAX {
+        s.seen.iter_mut().for_each(|v| *v = 0);
+        s.done.iter_mut().for_each(|v| *v = 0);
+        s.round = 0;
+    }
+    s.round += 1;
+    let round = s.round;
+    s.hit.clear();
+    s.heap.clear();
+    let rk = lv.grid.radius_km;
+    let h = |d: f64| (top + a - tan * d).min(top);
+    s.seen[mouth] = round;
+    s.dist[mouth] = 0.0;
+    s.heap.push(Reverse((key(0.0), mouth as u32)));
+    let mut vol = 0.0;
+    while let Some(Reverse((_, c))) = s.heap.pop() {
+        let c = c as usize;
+        if s.done[c] == round {
+            continue;
+        }
+        s.done[c] = round;
+        let d0 = s.dist[c];
+        let fill = h(d0) - lv.z[c];
+        if fill > 0.0 {
+            s.hit.push((c as u32, d0));
+            vol += fill * lv.grid.area_km2(c) * 1e6;
+        }
+        if lv.is_deep(c) {
+            continue;
+        }
+        for &d in lv.grid.neighbours(c).all() {
+            let du = d as usize;
+            if !lv.sea[du] || s.done[du] == round {
+                continue;
+            }
+            let nd = d0 + dist_m(&lv.centre, c, du, rk);
+            if h(nd) <= lv.z[du] {
+                continue;
+            }
+            if s.seen[du] != round || nd < s.dist[du] {
+                s.seen[du] = round;
+                s.dist[du] = nd;
+                s.heap.push(Reverse((key(nd), d)));
+            }
+        }
+    }
+    vol
+}
+
+/// What the front with apex `a` would lay on the cells of `hit` at their
+/// distances, m³ (`cone`'s volume, with the ways it found held fixed).
+fn on_list(lv: &Level, hit: &[(u32, f64)], top: f64, tan: f64, a: f64) -> f64 {
+    hit.iter().map(|&(c, d)| ((top + a - tan * d).min(top) - lv.z[c as usize]).max(0.0) * lv.grid.area_km2(c as usize) * 1e6).sum()
+}
+
+/// The apex between `lo` (taking `flo` + the load, below it) and `hi`
+/// (`fhi` + the load, at or above it) at which `vol` takes the load, by false
+/// position (Illinois' way), to `tol` of the load or `tries` tries: the
+/// last `lo` and its shortfall, and the last `hi` and its excess.
+#[allow(clippy::too_many_arguments)]
+fn solve(mut lo: f64, mut flo: f64, mut hi: f64, mut fhi: f64, m3: f64, tol: f64, tries: usize, mut vol: impl FnMut(f64) -> f64) -> (f64, f64, f64, f64) {
+    let mut side = 0;
+    for _ in 0..tries {
+        if -flo <= tol * m3 || hi - lo < 1e-6 {
+            break;
+        }
+        let mut x = (lo * fhi - hi * flo) / (fhi - flo);
+        if !(x > lo && x < hi) {
+            x = 0.5 * (lo + hi);
+        }
+        let f = vol(x) - m3;
+        if f >= 0.0 {
+            hi = x;
+            fhi = f;
+            if side == 1 {
+                flo *= 0.5;
+            }
+            side = 1;
+        } else {
+            lo = x;
+            flo = f;
+            if side == -1 {
+                fhi *= 0.5;
+            }
+            side = -1;
+        }
+    }
+    (lo, flo, hi, fhi)
+}
+
+/// A delta's front (`Wear::delta`): `m3` of load brought to the sea cell
+/// `mouth` builds the sea floor up nearest the mouth first, to `top` m (the
+/// sea plus the flood's depth for a river, so that the cells filled are
+/// land), with a front sloping down from the top at `tan` (`cone`). The apex
+/// is found so that the front takes the load: the volume grows with it, so
+/// it is bracketed (the apex raised by 1 cm, 4 cm, 16 cm...), found on the
+/// cells the bracket's top reached with their ways held fixed, and then
+/// found again with the ways searched afresh (at most six tries, to a
+/// thousandth of the load), by false position each time. What the front lays over the ocean
+/// floor deeper than the ice age's sea (`Level::deep_m`) is booked to the
+/// deep and not laid, as is what is left over: it passes the front's foot to
+/// the fans of the ocean floor.
+fn front(lv: &mut Level, s: &mut Search, mouth: usize, m3: f64, top: f64, tan: f64) {
+    if m3 <= 0.0 {
+        return;
+    }
+    // lo takes less than the load and hi at least all of it
+    let base = lv.z[mouth].min(top) - top;
+    let (mut lo, mut flo) = (base - 1.0e4, -m3);
+    let mut step = 0.01;
+    let mut hi = base + step;
+    let mut fhi;
+    loop {
+        fhi = cone(lv, s, mouth, top, tan, hi) - m3;
+        if fhi >= 0.0 {
+            break;
+        }
+        lo = hi;
+        flo = fhi;
+        step *= 4.0;
+        // a front with its top 4,000 km across has filled the sea it is in
+        if step > 2.0e5 {
+            break;
+        }
+        // the cells this front reached, their ways held, take less at a
+        // higher apex than the search would find: where they take the load
+        // is high enough, if they can
+        let far = s.hit.iter().fold(0.0f64, |m, v| m.max(v.1));
+        let all = tan * far + top + 1.0;
+        let hit = std::mem::take(&mut s.hit);
+        let room = on_list(lv, &hit, top, tan, all) - m3;
+        let next = if room >= 0.0 { solve(hi, fhi, all, room, m3, 1e-3, 60, |x| on_list(lv, &hit, top, tan, x)).2 } else { hi + step };
+        s.hit = hit;
+        hi = next.max(hi + 0.01);
+    }
+    if fhi >= 0.0 {
+        // first on the cells hi reached, their ways held: arithmetic only
+        let hit = std::mem::take(&mut s.hit);
+        let (a, ..) = solve(lo, flo, hi, fhi, m3, 1e-5, 60, |x| on_list(lv, &hit, top, tan, x));
+        s.hit = hit;
+        // then searched afresh: the ways can only be longer, so the volume
+        // at a is no more than the load, and it is taken up to it
+        let fa = cone(lv, s, mouth, top, tan, a) - m3;
+        if fa < 0.0 && a > lo {
+            lo = a;
+            flo = fa;
+        }
+        let (a, ..) = solve(lo, flo, hi, fhi, m3, 1e-3, 4, |x| cone(lv, s, mouth, top, tan, x));
+        lo = a;
+    }
+    cone(lv, s, mouth, top, tan, lo);
+    let mut laid = 0.0;
+    for k in 0..s.hit.len() {
+        let (c, d) = s.hit[k];
+        let c = c as usize;
+        let m = (top + lo - tan * d).min(top) - lv.z[c];
+        let a = lv.grid.area_km2(c) * 1e6;
+        laid += m * a;
+        if lv.is_deep(c) {
+            lv.deep += m * a;
+            continue;
+        }
+        lv.z[c] += m;
+        lv.lay(c, m, Rock::Alluvium);
+        lv.front_sed += m * a;
+        lv.front += m * a;
+        if lv.z[c] > 0.0 {
+            lv.sea[c] = false;
+        }
+    }
+    lv.deep += (m3 - laid).max(0.0);
+}
+
 /// The land sampled up onto a finer grid, with detail added: noise of
 /// `Wear::rough` times the local relief, rougher on hard rock, which is
 /// then filled wherever it made a hollow that was not a lake before.
@@ -1315,6 +1592,12 @@ fn refine(prev: &Level, r: &Routing, erod: &[f32], grid: Grid, ws: &Wear, seed: 
         spill: false,
         spilt: 0.0,
         blown: Vec::new(),
+        ocean: Vec::new(),
+        deep_m: 0.0,
+        to_sea: 0.0,
+        front: 0.0,
+        front_sed: 0.0,
+        deep: 0.0,
         grid,
     }
 }
@@ -1507,6 +1790,12 @@ pub(crate) fn deep_wear(grid: &Grid, z: Vec<f64>, cg: &Grid, run_mm: &[f32], ev_
         spill: d.spill,
         spilt: 0.0,
         blown: if d.spill { vec![0.0; n] } else { Vec::new() },
+        ocean: Vec::new(),
+        deep_m: 0.0,
+        to_sea: 0.0,
+        front: 0.0,
+        front_sed: 0.0,
+        deep: 0.0,
         grid: grid.clone(),
     };
     let dt = if steps > 0 { myr / steps as f64 } else { 0.0 };
@@ -1625,6 +1914,8 @@ pub struct Worn {
     pub levels: Vec<usize>,
     /// What each part took, s on the clock.
     pub times: Vec<(String, f64)>,
+    /// The books of the wear, a line for each grid and one for the flats.
+    pub books: Vec<Books>,
     pub river_q: f32,
     width: (f64, f64),
     depth: (f64, f64),
@@ -1645,6 +1936,33 @@ pub struct Worn {
     /// Whether glacial ice reached the sea, and how many glacial phases there were.
     pub ice_reached_sea: bool,
     pub glacial_phases: usize,
+}
+
+/// The books of one part of the 500 m wear, km³.
+///
+/// - `worn`: rock worn away (by the rivers, the ice, the waves and creep),
+///   beneath what loose cover there was;
+/// - `land`: loose cover laid and kept, less the front's (by the rivers on
+///   their beds, the lakes, the ice's till and moraines, loess, the refill
+///   after an ice age, the flats); net of cover worn off again, so that it
+///   can fall below 0 where the rivers cut into their own plains;
+/// - `to_sea`: what the rivers and the waves brought to the sea;
+/// - `front`: what the delta's front laid (`Wear::delta`); with the delta
+///   off, what filled the sea's first cell, to 1 m under the sea;
+/// - `deep`: what went to the deep and was not laid: with the delta on, what
+///   reached the ocean floor deeper than the ice age's sea and the little the
+///   front's search leaves over; with it off, what the first cell could not
+///   hold and the waves' cut;
+/// - `dust`: what the lakes and dry basins could not hold.
+#[derive(Clone, Debug, Default)]
+pub struct Books {
+    pub what: String,
+    pub worn_km3: f64,
+    pub land_km3: f64,
+    pub to_sea_km3: f64,
+    pub front_km3: f64,
+    pub deep_km3: f64,
+    pub dust_km3: f64,
 }
 
 /// Each cell of a fine grid's cell on a coarser one.
@@ -1714,33 +2032,55 @@ fn end_phase(lv: &mut Level, ph: &Phase, is: &crate::ice::Ice) {
 /// Myr for rock of erodibility 1: each coastal cell free of ice is lowered by
 /// the share of its width the cliff retreats in `dt`, down to 2 m below the
 /// sea at most, so that soft rock is cut into bays while hard rock stands out
-/// as headlands. What the waves take goes out to sea.
+/// as headlands. What the waves take goes out to sea: dropped, or with the
+/// delta (`Wear::delta`) laid by `front` from the deepest sea beside the
+/// cell, as a terrace up to the 2 m below the sea that they cut to.
 ///
 /// With `base_m` above 0 (stage 4c) the waves break on a shallow foreshore:
 /// the cut is taken by the depth of the deepest sea beside the cell over
 /// `base_m`, at most 1.
-fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64, base_m: f64) {
+fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64, base_m: f64, tan: f64) {
     let n = lv.z.len();
     let cell_m = lv.grid.cell_km() * 1000.0;
-    let cut: Vec<f64> = (0..n)
+    // the deepest sea across a side of a cell, and its depth
+    let deepest = |lv: &Level, c: usize| -> (u32, f64) {
+        let mut best = (NONE, f64::NEG_INFINITY);
+        for &d in lv.grid.neighbours(c).sides() {
+            if lv.sea[d as usize] && -lv.z[d as usize] > best.1 {
+                best = (d, -lv.z[d as usize]);
+            }
+        }
+        best
+    };
+    let cut: Vec<(f64, u32)> = (0..n)
         .into_par_iter()
         .map(|c| {
             if lv.sea[c] || lv.iced(c) || lv.z[c] <= 0.0 {
-                return 0.0;
+                return (0.0, NONE);
             }
-            let front = lv.grid.neighbours(c).sides().iter().filter(|&&d| lv.sea[d as usize]).map(|&d| -lv.z[d as usize]).fold(f64::NEG_INFINITY, f64::max);
+            let (to, front) = deepest(lv, c);
             if front == f64::NEG_INFINITY {
-                return 0.0;
+                return (0.0, NONE);
             }
             let reach = if base_m > 0.0 { (front / base_m).clamp(0.0, 1.0) } else { 1.0 };
             let f = (km_myr * 1000.0 * dt * erod[c] as f64 * reach / cell_m).min(1.0);
-            (lv.z[c] + 2.0) * f
+            ((lv.z[c] + 2.0) * f, to)
         })
         .collect();
+    let delta = !lv.ocean.is_empty();
+    let mut sand: BTreeMap<u32, f64> = BTreeMap::new();
     for c in 0..n {
-        if cut[c] > 0.0 {
-            lv.z[c] -= cut[c];
-            lv.book(c, -cut[c], Rock::Alluvium);
+        let (m, to) = cut[c];
+        if m > 0.0 {
+            lv.z[c] -= m;
+            lv.book(c, -m, Rock::Alluvium);
+            let m3 = m * lv.grid.area_km2(c) * 1e6;
+            lv.to_sea += m3;
+            if delta {
+                *sand.entry(to).or_insert(0.0) += m3;
+            } else {
+                lv.deep += m3;
+            }
         }
     }
     // a stack of one cell, with the sea on six of its eight sides, is taken
@@ -1766,6 +2106,14 @@ fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64, base_m: f64) {
                 let m = lv.z[c] + 2.0;
                 lv.z[c] -= m;
                 lv.book(c, -m, Rock::Alluvium);
+                let m3 = m * lv.grid.area_km2(c) * 1e6;
+                lv.to_sea += m3;
+                let (to, _) = deepest(lv, c);
+                if delta && to != NONE {
+                    *sand.entry(to).or_insert(0.0) += m3;
+                } else {
+                    lv.deep += m3;
+                }
             }
             1 => {
                 let m = 1.0 - lv.z[c];
@@ -1774,6 +2122,12 @@ fn waves(lv: &mut Level, erod: &[f32], km_myr: f64, dt: f64, base_m: f64) {
                 lv.sea[c] = false;
             }
             _ => {}
+        }
+    }
+    if !sand.is_empty() {
+        let mut s = Search::new(n);
+        for (&to, &m3) in &sand {
+            front(lv, &mut s, to as usize, m3, -2.0, tan);
         }
     }
 }
@@ -1966,6 +2320,7 @@ pub fn wear(p: &Planet) -> Worn {
     let wander_on = |n: usize| Wander { amount: ws.wander.max(0.0), seed: wander_seed ^ (n as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93) };
     let mut lv: Option<Level> = None;
     let mut last: Option<(Routing, Vec<f32>)> = None;
+    let mut books = Vec::new();
     for (li, &(n, steps, myr)) in plan.iter().enumerate() {
         crate::progress::say(format!("the rivers' wear, grid {} of {}", li + 1, plan.len()));
         let tl = Instant::now();
@@ -2026,11 +2381,26 @@ pub fn wear(p: &Planet) -> Worn {
                     spill: false,
                     spilt: 0.0,
                     blown: Vec::new(),
+                    ocean: Vec::new(),
+                    deep_m: 0.0,
+                    to_sea: 0.0,
+                    front: 0.0,
+                    front_sed: 0.0,
+                    deep: 0.0,
                     grid,
                 }
             }
         };
         cur.up = if li == 0 { up0.clone() } else { read(&p.grid, &up0, &cur.grid) };
+        // the delta's front ends where the ocean floor begins: the crust that
+        // does not float, read on the plates' grid
+        if ws.delta {
+            cur.ocean = blocks(&cur.grid, pg).iter().map(|&k| !p.kind[k as usize].floats()).collect();
+            cur.deep_m = s.climate.glacial_sea_m.max(0.0);
+        }
+        let area_m2: Vec<f64> = (0..cur.z.len()).map(|c| cur.grid.area_km2(c) * 1e6).collect();
+        let sum = |v: &[f32]| -> f64 { v.iter().zip(&area_m2).map(|(&m, &a)| m as f64 * a).sum() };
+        let (ero0, sed0) = (sum(&cur.ero), sum(&cur.sed));
         cur.runoff = per_second(&cur.grid, &read(&p.climate.grid, &run_mm, &cur.grid));
         cur.evap = per_second(&cur.grid, &read(&p.climate.grid, &ev_mm, &cur.grid));
         let dt = if steps > 0 { myr / steps as f64 } else { 0.0 };
@@ -2214,7 +2584,7 @@ pub fn wear(p: &Planet) -> Worn {
             }
             cur.ice = hf;
             if steps > 0 && dt > 0.0 && is.wave_km > 0.0 {
-                waves(&mut cur, &erod, is.wave_km, dt, is.wave_base_m);
+                waves(&mut cur, &erod, is.wave_km, dt, is.wave_base_m, ws.front_deg.to_radians().tan());
             }
             // loess: silt blown off the bare outwash in a glacial world, more where it is dry
             if glacial && dt > 0.0 && is.loess_m > 0.0 {
@@ -2240,6 +2610,16 @@ pub fn wear(p: &Planet) -> Worn {
             r = Some(rr);
         }
         times.push((format!("wear at n {n}"), tl.elapsed().as_secs_f64()));
+        let laid = sum(&cur.sed) - sed0;
+        books.push(Books {
+            what: format!("the wear at n {n}, {myr} Myr"),
+            worn_km3: (sum(&cur.ero) - ero0) * 1e-9,
+            land_km3: (laid - cur.front_sed) * 1e-9,
+            to_sea_km3: cur.to_sea * 1e-9,
+            front_km3: cur.front * 1e-9,
+            deep_km3: cur.deep * 1e-9,
+            dust_km3: cur.dust * 1e-9,
+        });
         last = Some((r.unwrap(), erod));
         lv = Some(cur);
     }
@@ -2340,6 +2720,7 @@ pub fn wear(p: &Planet) -> Worn {
     // flats and the dry hollows of closed basins are filled to their water's
     // surface, as their sediment would: so the ground is the water's surface
     // wherever there is no lake (on the ice, the ice's surface is raised)
+    let mut flats = 0.0f64;
     for c in 0..lv.z.len() {
         if !lv.sea[c] && water.lake[c] == NONE {
             let on_ice = !ice_m.is_empty() && ice_m[c] > 0.0;
@@ -2355,6 +2736,7 @@ pub fn wear(p: &Planet) -> Worn {
                 let lay = water.surface[c] - lv.z[c];
                 lv.z[c] = water.surface[c];
                 lv.lay(c, lay, Rock::Alluvium);
+                flats += lay * lv.grid.area_km2(c) * 1e6;
             }
             water.surface[c] = lv.z[c];
         }
@@ -2377,11 +2759,13 @@ pub fn wear(p: &Planet) -> Worn {
                 let lay = below - lv.z[c];
                 lv.lay(c, lay, Rock::Alluvium);
                 lv.z[c] = below;
+                flats += lay * lv.grid.area_km2(c) * 1e6;
             }
             water.surface[c] = below;
         }
     }
     times.push(("water".into(), tw.elapsed().as_secs_f64()));
+    books.push(Books { what: "the flats filled to their water".into(), land_km3: flats * 1e-9, ..Books::default() });
     let tr = Instant::now();
     let rock: Vec<u8> = (0..lv.z.len())
         .into_par_iter()
@@ -2420,6 +2804,7 @@ pub fn wear(p: &Planet) -> Worn {
         climate,
         levels: plan.iter().map(|v| v.0).collect(),
         times,
+        books,
         river_q: ws.river_q as f32,
         width: (ws.width_a, ws.width_b),
         depth: (ws.depth_c, ws.depth_f),

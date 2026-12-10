@@ -24,7 +24,10 @@
 //! - copper and gold within 300 m of the surface (shares of the plates' land),
 //!   and limestone and chalk at the surface (share of the worn land);
 //! - the islands of 50 to 5,000 km² (the plates' land), and the young ranges'
-//!   mean worn height (land the last era thickened by 5 km or more).
+//!   mean worn height (land the last era thickened by 5 km or more);
+//! - the 500 m wear's books (`Worn::books`), km³: rock worn, cover kept on
+//!   land, brought to the sea, laid on the delta's front, sent to the deep,
+//!   and dust.
 //!
 //! On the played area, as the game holds it (cells of 2 km, each the mean of
 //! its dry 500 m points, land where the game's terrain is; links are pairs of
@@ -154,6 +157,10 @@ struct Whole {
     young_m: f64,
     young_cells: usize,
     secs: f64,
+    /// The 500 m wear's books summed over its grids and the flats, km³
+    /// (`Worn::books`): worn, kept on land, brought to the sea, on the
+    /// front, to the deep, dust.
+    books: [f64; 6],
 }
 
 fn whole(p: &Planet, w: &Worn) -> Whole {
@@ -221,6 +228,7 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
         young_m: if young_cells > 0 { young_sum / young_cells as f64 } else { 0.0 },
         young_cells,
         secs: 0.0,
+        books: w.books.iter().fold([0.0; 6], |s, b| [s[0] + b.worn_km3, s[1] + b.land_km3, s[2] + b.to_sea_km3, s[3] + b.front_km3, s[4] + b.deep_km3, s[5] + b.dust_km3]),
     }
 }
 
@@ -476,7 +484,7 @@ fn share(a: usize, b: usize) -> String {
 fn line(r: &Row) -> String {
     let (w, g) = (&r.whole, &r.ground);
     format!(
-        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m{}",
+        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m | books, km³: worn {:.0}, kept on land {:.0}, to the sea {:.0}, on the front {:.0}, to the deep {:.0}, dust {:.0}{}",
         r.seed,
         if r.words.is_empty() { String::new() } else { format!(" ({})", r.words) },
         r.arm,
@@ -504,6 +512,12 @@ fn line(r: &Row) -> String {
         share(g.lived_rough, g.lived_links),
         g.lived_links,
         if g.lived_links > 0 { g.lived_tilt_sum / g.lived_links as f64 } else { 0.0 },
+        w.books[0],
+        w.books[1],
+        w.books[2],
+        w.books[3],
+        w.books[4],
+        w.books[5],
         match r.same {
             Some(true) => "; the area as kept, to the bit",
             Some(false) => "; NOT the area as kept",
@@ -514,7 +528,7 @@ fn line(r: &Row) -> String {
 
 fn json(r: &Row) -> serde_json::Value {
     let (w, g) = (&r.whole, &r.ground);
-    serde_json::json!({
+    let mut v = serde_json::json!({
         "planet": r.seed, "words": r.words, "arm": r.arm,
         "planet_land_share": w.land_share, "planet_under200": w.under200, "planet_under500": w.under500,
         "planet_median_m": w.median, "planet_over2k": w.over2k, "planet_top_m": w.top,
@@ -526,7 +540,9 @@ fn json(r: &Row) -> serde_json::Value {
         "links9": g.links9, "level9": g.level9,
         "lived_cells": g.lived_cells, "lived_links": g.lived_links, "lived_rough": g.lived_rough, "lived_tilt_sum": g.lived_tilt_sum,
         "same_as_kept": r.same,
-    })
+    });
+    v["books_km3"] = serde_json::json!({"worn": w.books[0], "land": w.books[1], "to_sea": w.books[2], "front": w.books[3], "deep": w.books[4], "dust": w.books[5]});
+    v
 }
 
 /// The means of a set of rows (planets 1 to 8, or the gate's eight), link shares pooled.
