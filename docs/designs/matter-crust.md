@@ -160,28 +160,36 @@ labour a year; "climbed" is the metres a tonne of ore concentrate and of fuel cl
 | 7 | 2.04e6 | +5.6 % | 2.00e6 | 2.1 % | 82 / 179 | 304 / 398 | 171,000 / 13,000 / 531,000 |
 | 22 | 1.82e6 | +0.7 % | 1.67e6 | 8.0 % | 17 / 544 | 169 / 594 | 145,000 / 12,500 / 854,000 |
 | 11 | 1.37e6 | (lost) | 1.18e6 | 13.6 % | 90 / 407 | 157 / 397 | 235,000 / — / 751,000 |
-HALF_MORE
+| 21 | 1.97e6 | +0.0 % | 1.91e6 | 3.0 % | (no ore hauled) | 136 / 397 | 79,000 / 0 / 440,000 |
+| 13 | 1.45e6 | −3.4 % | (not finished) | — | 118 / — | 94 / — | 473,000 / 5,000 / — |
+
+Area 12 (radius 220 km) at half gravity and climbing at nought, and area 13 climbing at nought, ran
+for 25 to 90 minutes without an answer and were stopped (on a machine running three programmes at
+once; the same area on Earth took 6 minutes). Area 23 has no base to set them against.
 
 ## What emerged
 
-- **Copper, lead and tin are smelted at their mines.** In nearly every area 0.9 to 1.0 of the copper
-  is made from the making site's own concentrate, as are lead and tin: their ores are lean, and the
+- **Copper, lead and tin are smelted at their mines.** In five areas of six with copper, 0.83 to 1.0
+  of it is made from the making site's own concentrate (area 11, 0.35, is the exception), and lead
+  and tin mostly likewise: their ores are lean, and the
   programme hauls the metal, not the rock. No rule says so; the weights do (Weber's weight-losing
   materials).
-- **Iron goes to its fuel.** Iron's works use their own fuel more than their own ore (own fuel 0.67
-  to 0.95, own concentrate 0.52 to 0.93): at the "+ chemistry" step the fuel is charcoal, which takes
+- **Iron goes to its fuel.** In five areas of seven iron's works use their own fuel more than their own
+  ore (own fuel 0.67 to 0.95, own concentrate 0.49 to 0.69; in areas 12 and 21 the two are near
+  equal): at the "+ chemistry" step the fuel is charcoal, which takes
   more tonnes than the ore, so the ore travels to the forest, as the charcoal ironworks of the
   eighteenth century stood in the woods and drew their ore from miles off. Where climbing costs
   nothing (area 6) the iron moves to its ore instead (own concentrate 1.00, own fuel 0.63): the
   ground's relief decides which of the two heavy inputs stays put.
-- **The light world loses its canals.** At half gravity the canals carry a fifth to a tenth of what
-  they carry on Earth (area 6: 430,000 t-km to 97,000; area 22: 145,000 to 12,500): a canal's locks
-  cost time, which gravity does not change, while the railway's and the cart's climbing and traction
-  halve.
-- **Half gravity costs more, not less** (1 to 6 per cent more hours), though hoisting, pumping and
-  hauling all cost less: stage 1's coal washing and gravity concentration (jigs and tables) settle in
-  proportion to g, so their hours double, and every lean ore and all the coal go through them. That
-  is the likeliest cause; the programme was not taken apart row by row to prove it.
+- **The light world loses its canals.** At half gravity the canals carry a fifth to a hundredth of
+  what they carry on Earth, or nothing (area 6: 430,000 t-km to 97,000; area 22: 145,000 to 12,500;
+  area 13: 473,000 to 5,000; area 21: 79,000 to none): a canal's locks cost time, which gravity does
+  not change, while the railway's and the cart's climbing and traction halve.
+- **Half gravity is not cheaper.** Three areas of five take 1 to 6 per cent more hours, one the same,
+  one 3 per cent fewer, though hoisting, pumping and hauling all cost less: stage 1's coal washing and
+  gravity concentration (jigs and tables) settle in proportion to g, so their hours double, and every
+  lean ore and all the coal go through them. That is the likeliest cause; the programme was not taken
+  apart row by row to prove it.
 - **Roughness's share.** With climbing priced at nought the area's hours fall by 2 to 14 per cent, and
   what is hauled mostly climbs two to five times as far (area 22: concentrates 17 m a tonne to 544,
   fuel 169 to 594): priced, the hills turn haulage aside. The canals carry three to six times as much,
@@ -250,7 +258,8 @@ HALF_MORE
   sites. It is a ruler to measure a world against, run once a year of game time at most.
 - **A home-made simplex is the fragile part.** Each of the hard instances here broke a different
   piece of a careful sparse simplex (feasibility lost to absolute tolerances, phase one lost in
-  degenerate cycles, Bland's rule on tiny pivots). If the core is to solve programmes like this, it
+  degenerate cycles, Bland's rule on tiny pivots), and one area in eight, and one variant in five, is
+  still beyond it. If the core is to solve programmes like this, it
   should use a proven solver (HiGHS or Clp, a dependency), or keep the programme out of the loop.
 - **What the core could run instead** (my proposal): a spatial cost recursion. Stage 1's recursion
   already takes milliseconds and cannot make goods from nothing; over sites it becomes a shortest-path
