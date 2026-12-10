@@ -297,7 +297,7 @@ bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
 bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
-bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling });
+bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
 bin_struct!(EngelState { year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
@@ -315,7 +315,7 @@ bin_struct!(Founding { town, year, kind, port, rail, cells, people, saving });
 bin_struct!(Working { cell, sector, opened, left, hands, out, heap, surface, royalty, cells });
 bin_struct!(ProjectSnap { a, b, done });
 bin_struct!(TownBytes { version, step });
-bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
+bin_struct!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_price, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
 bin_struct!(Change { at, tenant, year, face, floor });
 
 /// The series: names, labels and every month so far. The index by name is a
@@ -529,6 +529,8 @@ macro_rules! state_parts {
                 far: Default::default(),
                 // by month (src/by_month.rs): carried across as the roads are
                 bm: Default::default(),
+                // the railway's course (docs/rules/rail-course.md): carried across as the roads are
+                rc: Default::default(),
             }
         }
 
@@ -669,6 +671,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.wc = carry.wc.clone();
     st.far = carry.far.clone();
     st.bm = carry.bm.clone();
+    st.rc = carry.rc.clone();
     let rngs = get_rngs(&mut r);
     let events = Bin::get(&mut r);
     let rec = Bin::get(&mut r);

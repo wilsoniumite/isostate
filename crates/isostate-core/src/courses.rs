@@ -168,7 +168,7 @@ pub(crate) const PAD: f32 = 0.4;
 /// Metres to a cell's side.
 pub(crate) const CELL_M: f32 = 2000.0;
 /// Below this a spot is too low to build on (`crossings::DRY_M`).
-const DRY_M: f32 = 1.8;
+pub(crate) const DRY_M: f32 = 1.8;
 
 /// The sixteen steps a way may take from a square (the viewer's `road_ground::STEPS`).
 pub(crate) const STEPS: [(isize, isize); 16] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1), (2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (1, -2), (-1, 2), (-1, -2)];
@@ -496,7 +496,7 @@ fn patch(st: &State, rivers: &[[f32; 5]], c: usize) -> Patch {
 }
 
 /// The ground of every cell a box of the map touches, read if it has not been.
-fn know(st: &mut State, lo: (f32, f32), hi: (f32, f32)) {
+pub(crate) fn know(st: &mut State, lo: (f32, f32), hi: (f32, f32)) {
     let (w, h) = (st.world.W, st.world.H);
     let (x0, x1) = (lo.0.floor().max(0.0) as usize, (hi.0.floor().max(0.0) as usize).min(w - 1));
     let (y0, y1) = (lo.1.floor().max(0.0) as usize, (hi.1.floor().max(0.0) as usize).min(h - 1));
@@ -566,6 +566,7 @@ pub(crate) fn road_numbers(lift: u8) -> Card {
         water: if lift < 2 { Water::Refused } else { Water::Ferried },
         ferry: FERRY,
         plain: false,
+        corridor: None,
     }
 }
 
@@ -621,7 +622,7 @@ pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f3
         }
         let bp = &st.wc.prices;
         let k = kind as usize;
-        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind) });
+        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), deep: f32::INFINITY, high: f32::INFINITY });
     }
     card
 }
@@ -706,11 +707,11 @@ fn straight_cost(st: &State, p: (f32, f32), q: (f32, f32)) -> f32 {
 }
 
 /// Spots tried along each side of a cell for its place, and how far from its edge they keep.
-const TRY: usize = 9;
-const INSET: f32 = 0.15;
+pub(crate) const TRY: usize = 9;
+pub(crate) const INSET: f32 = 0.15;
 /// What each cell of distance from the meeting place costs a place, against
 /// the ways' costs: it keeps a dead end's place from sliding to its cell's edge.
-const LEAN: f32 = 0.5;
+pub(crate) const LEAN: f32 = 0.5;
 
 /// Where the ways through cell c pass (`CourseBook::place`): a town's meeting
 /// place; elsewhere the best spot of the cell for the ways that meet there,
@@ -761,7 +762,7 @@ fn choose_place(st: &mut State, c: usize, others: &[(f32, f32)]) -> (f32, f32) {
     best.1
 }
 
-fn meeting(st: &State, c: usize) -> (f32, f32) {
+pub(crate) fn meeting(st: &State, c: usize) -> (f32, f32) {
     let w = st.world.W;
     match st.xs.table.middles.get(c) {
         Some(&m) => m,
@@ -1372,7 +1373,7 @@ fn zag(z: u64) -> i64 {
 pub const LOG_LAYOUT: u32 = 1;
 
 /// A year's log in bytes, as `encode_year` lays it out.
-fn encode(places: &[(u32, [u16; 2], i16)], links: &[(u32, bool, Option<Course>)]) -> Vec<u8> {
+pub(crate) fn encode(places: &[(u32, [u16; 2], i16)], links: &[(u32, bool, Option<Course>)]) -> Vec<u8> {
     let mut out = Vec::new();
     put_varint(&mut out, places.len() as u64);
     let mut prev = 0u32;
