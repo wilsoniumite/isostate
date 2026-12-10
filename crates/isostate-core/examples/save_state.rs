@@ -297,7 +297,7 @@ bin_struct!(Why { test, series, value, threshold, baseline, note });
 bin_struct!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
 bin_struct!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 bin_struct!(World { W, H, land, h, terrain, down, acc, river, navigable, coast, fertility, pasture, forest_pot, rock, clay, ore, coal, jitter, town_sites, forest0, landform });
-bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling });
+bin_struct!(Graph { N, W, H, w, railed, min_w, max_w, boat, wharf, train, handling, river });
 bin_struct!(SeriesMeta { label, group, unit });
 bin_struct!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump_start, trough, first_output, base, groups, crossings });
 bin_struct!(EngelState { year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
