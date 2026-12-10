@@ -22,7 +22,9 @@
 //! each cell by its area, ice left out):
 //! - land under 200 m and under 500 m, its median height, land over 2 km;
 //! - copper and gold within 300 m of the surface (shares of the plates' land),
-//!   and limestone and chalk at the surface (share of the worn land).
+//!   and limestone and chalk at the surface (share of the worn land);
+//! - the islands of 50 to 5,000 km² (the plates' land), and the young ranges'
+//!   mean worn height (land the last era thickened by 5 km or more).
 //!
 //! On the played area, as the game holds it (cells of 2 km, each the mean of
 //! its dry 500 m points, land where the game's terrain is; links are pairs of
@@ -148,6 +150,9 @@ struct Whole {
     copper: f64,
     gold: f64,
     limestone: f64,
+    islands: usize,
+    young_m: f64,
+    young_cells: usize,
     secs: f64,
 }
 
@@ -182,9 +187,16 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
     });
     let pg = &p.grid;
     let (mut pl, mut cu, mut au) = (0.0, 0.0, 0.0);
+    let e = p.settings.eras;
+    let (mut young_sum, mut young_cells) = (0.0, 0);
     for c in 0..pg.cells() {
         if !p.is_land(c) {
             continue;
+        }
+        // the young ranges: land thickened 5 km or more in the last era, at its worn height
+        if p.past[c * e + e - 1].gain_qkm >= 20 {
+            young_sum += g.sample(&w.height_m, pg.centre(c)) as f64;
+            young_cells += 1;
         }
         let a = pg.area_km2(c);
         pl += a;
@@ -205,6 +217,9 @@ fn whole(p: &Planet, w: &Worn) -> Whole {
         copper: cu / pl,
         gold: au / pl,
         limestone: lime / tot,
+        islands: p.landmasses().into_iter().filter(|a| (50.0..=5000.0).contains(a)).count(),
+        young_m: if young_cells > 0 { young_sum / young_cells as f64 } else { 0.0 },
+        young_cells,
         secs: 0.0,
     }
 }
@@ -461,7 +476,7 @@ fn share(a: usize, b: usize) -> String {
 fn line(r: &Row) -> String {
     let (w, g) = (&r.whole, &r.ground);
     format!(
-        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m{}",
+        "planet {:>2}{:<11} {:<8} | planet: land {}% of the surface, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} of {}; level cells {} best 40 km {}; level links 9 km {} | {} lived: >53 m {} of {}, broad tilt {:.1} m{}",
         r.seed,
         if r.words.is_empty() { String::new() } else { format!(" ({})", r.words) },
         r.arm,
@@ -474,6 +489,8 @@ fn line(r: &Row) -> String {
         pc(w.copper),
         pc(w.gold),
         pc(w.limestone),
+        w.islands,
+        w.young_m,
         pc(g.under200),
         pc(g.under500),
         g.median,
@@ -501,7 +518,7 @@ fn json(r: &Row) -> serde_json::Value {
         "planet": r.seed, "words": r.words, "arm": r.arm,
         "planet_land_share": w.land_share, "planet_under200": w.under200, "planet_under500": w.under500,
         "planet_median_m": w.median, "planet_over2k": w.over2k, "planet_top_m": w.top,
-        "copper": w.copper, "gold": w.gold, "limestone": w.limestone, "make_s": w.secs,
+        "copper": w.copper, "gold": w.gold, "limestone": w.limestone, "islands": w.islands, "young_m": w.young_m, "young_cells": w.young_cells, "make_s": w.secs,
         "area_land_cells": g.land_cells, "area_under200": g.under200, "area_under500": g.under500,
         "area_median_m": g.median, "area_over2k": g.over2k,
         "low_links": g.low_links, "low_rough": g.low_rough, "land_links": g.land_links, "land_rough": g.land_rough,
@@ -522,7 +539,7 @@ fn summary(name: &str, rows: &[&Row]) -> String {
     let sum = |f: &dyn Fn(&Ground) -> usize| rows.iter().map(|r| f(&r.ground)).sum::<usize>();
     let tilt: f64 = rows.iter().map(|r| r.ground.lived_tilt_sum).sum::<f64>() / sum(&|g| g.lived_links).max(1) as f64;
     format!(
-        "{name:<22} | planet: land {}%, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} (pooled); level cells {} best 40 km {} (mean); level links 9 km {} | lived: >53 m {}, broad tilt {:.1} m (pooled)",
+        "{name:<22} | planet: land {}%, <200 {} <500 {} median {:.0} m >2km {} top {:.0} m; copper {} gold {} limestone {} islands {:.1} young ranges {:.0} m | area: <200 {} <500 {} median {:.0} >2km {}; low links >53 m {} (pooled); level cells {} best 40 km {} (mean); level links 9 km {} | lived: >53 m {}, broad tilt {:.1} m (pooled)",
         pc(m(&|r| r.whole.land_share)),
         pc(m(&|r| r.whole.under200)),
         pc(m(&|r| r.whole.under500)),
@@ -532,6 +549,8 @@ fn summary(name: &str, rows: &[&Row]) -> String {
         pc(m(&|r| r.whole.copper)),
         pc(m(&|r| r.whole.gold)),
         pc(m(&|r| r.whole.limestone)),
+        m(&|r| r.whole.islands as f64),
+        m(&|r| r.whole.young_m),
         pc(m(&|r| r.ground.under200)),
         pc(m(&|r| r.ground.under500)),
         m(&|r| r.ground.median),
