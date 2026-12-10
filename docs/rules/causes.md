@@ -146,3 +146,12 @@ a ruler and never a target):
   the least cost of living to 1900 leaves its band, 0.70 against 0.70); the
   colony's check 15 of 24 off and on (no years of hunger in, the cost of
   living and towns over the settled island's out). No run failed.
+- **Islands 1 to 8**, on `main` of the same evening (heights in metres on in
+  the game), `--seeds 1-8 --start settled,landfall --end-year 2050 --standing
+  --set tree.causes=false,true`, 32 runs, none failed: the settled island's
+  written check 13 of 29 off and 11 on (people in 2050 over 1900, 1.52 to
+  1.20, and railway in 1900, 3.83 to 4.15 km a thousand, leave their bands);
+  landfall's 14 of 25 both (the linked wage in 1900 over 1750 out, 3.01 to
+  3.29; the wage in grain round 1900 in, 4.34 to 3.34); the colony's check 15
+  of 24 off and 14 on, the one row moved being the real wage's growth while
+  land feeds it, 1750 to 1850, 0.43 to 0.50 a year against a top of 0.50.
