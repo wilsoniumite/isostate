@@ -88,7 +88,7 @@ Every rule has a switch, so that it can be turned off to see what it does.
    disturbs none of the others), not `misc`, which the families draw from.
 4. **New state is empty while off**, as the family tables are. New goods or
    methods go into `data/content.toml`. A new good says when it begins
-   (`begins`, a year or an idea), or it moves the run from 1750
+   (`begins`, an idea), or it moves the run from 1750
    ([goods.md](goods.md)).
 5. **It acts through the same prices and bids as everyone else.** Every flow
    of money is a transfer between purses that `econ::money_total` counts, so
@@ -1341,3 +1341,9 @@ setting at the year it was (`ground.from`, `haulage.wear_from` and the rest), wi
 that never bound taken out, a switch that begins made roads kept and the trunk roads with the motor vehicle's
 find (`lorry.from_motor`, off), and a table of what each does when it is set back to 1750:
 [years.md](years.md).
+
+**Ideas by their causes** (off, step 4's first stage, born asleep): no idea or machine for tasks has a
+year before which it cannot be found; each machine waits on an idea of its own and on nothing else; one
+chance with a hard gate finds every idea, the canal among them; the years abroad are history's, each with
+its source, and while ideas come by sea the island finds nothing before the world has it.
+[causes.md](causes.md), `tree.causes`.

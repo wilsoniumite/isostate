@@ -2,7 +2,8 @@
 
 Not a mechanism with a switch: a rule of the content, and of how a sum over the
 goods is taken. Since 26 November 2026 a good may say when it begins, a year or the idea it comes
-with, and a good that says so moves nothing of a run while nothing of it is made, bought or held. It
+with, and a good that says so moves nothing of a run while nothing of it is made, bought or held (since
+10 December 2026 the idea only: a good begins with its cause, and `begins = 1950` is refused; [causes.md](causes.md)). It
 is what the car and care wait on: the next goods are goods after 1900, and until then any new good
 rewrote the century every golden hash, standing fact and calibration stands on. The code is
 `content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`) and the
@@ -104,7 +105,7 @@ nothing added after it.
 
 ## How to add a good after 1900
 
-A good is listed in `data/content.toml` with `begins`, a year or the name of the method or invention it
+A good is listed in `data/content.toml` with `begins`, the name of the method or invention it
 comes with, and a method that makes it:
 
 ```toml

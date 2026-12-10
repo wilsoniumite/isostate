@@ -86,6 +86,63 @@ deleted from the data, and the old chance, `abroad.lag`, `use_comes`, the
 canal's survey and its two numbers deleted from the code (the move, when the
 switch is turned on for good); ideas by sea shown on the settled start's page.
 
-## Measured
+## Measured (10 December 2026)
 
-See the section below, written from the sweeps of 10 December 2026.
+The gate's eight islands (6, 7, 11, 12, 13, 21, 22, 23), both starts, six
+families, to 2050, under the game's rules with the switch off and on:
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --out OFF
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --standing --set tree.causes=true --out ON --compare OFF
+```
+
+**Off is the game to the digit**: against the commit it was built on, 0 of
+4,838 facts differ on the settled island and 0 of 4,846 at landfall, and the
+golden hashes hold.
+
+**On, the years found** (the median island; history's year is the table's,
+a ruler and never a target):
+
+| | settled, alone | landfall, by sea |
+|---|---|---|
+| ideas and machines found, median of each one's lateness against history | +39 years (off: +26) | +9 years (off: +19) |
+| more than ten years after history, of 59 (off: of 50) | 54 (off 43) | 7 (off 40) |
+| more than ten years before history | 2 (models, 1998 to 2000) | none |
+| finds in the old floor year, both starts | 2 of 198, 1.0 per cent (off: 35 of 210, 16.7) | |
+
+- **At landfall the floors no longer decide anything.** Every idea comes by
+  sea within about ten years of history's year: offices 1890 (floor 1901,
+  history 1880), the steel frame 1894, care 1869, the motor vehicle 1896,
+  managed woodland 1802 (its floor was 1895), the canal 1751. The machines
+  come with their ideas: the hoist 1768, the combine 1844, office machines
+  1885, the cutter 1898, the electric drive 1900, the tractor 1903, office
+  computing 1961, models 2026. Off, the floor was the year on most islands
+  for several of them: office computing came in 1960 on seven islands of
+  eight, models in 2022 on seven, office machines in 1901 on four. On, two
+  finds in all fell in a floor year, the electric drive in 1901 on two
+  islands, which by sea is chance.
+- **The settled island, alone, finds later than it did**, by a median of about
+  13 years over the ideas. The hard gate gives no chance below the thresholds,
+  where the old sum gave a little, and the thresholds are today's, read on the
+  game's own islands under the old chance: stage 2 reads every threshold again
+  from Britain, and nothing here was tuned. The machines that were found on
+  thresholds with no draw now wait about five years more for their idea's
+  draw, and the ones on oil much more, since oil from coal is found later and
+  its works are built later still: the tractor 1991 (off 1943), the motor
+  vehicle and the lorry 1997 (1956), the combine 2013 (1956), each never on
+  four islands of eight. Models, whose thresholds are a head of electrical
+  goods, come in 1998, ahead of the world, which an island alone may do.
+- **Facts that move**: nearly all, as the start of every idea moves (settled
+  4,277 of 4,790, 8 of them past the spread of seeds; landfall 4,340 of 4,845,
+  145 past it). At landfall the starred ones are the machines' years and
+  shares and what follows from them (the land's machines and minders, carting
+  by lorry, care's spending and hands, offices' share of services).
+- **The standing check**: the settled island's written check 13 of 29 met off
+  and 11 on (the second town's share of the first's and the land's share of
+  hands in 1900 leave their bands by a hair: 0.65 against a top of 0.65, 0.300
+  against 0.300; output a head in 1900 over 1750 comes into its band, 3.19);
+  landfall's 13 of 25 off and 15 on (the wage in grain round 1800 and 1900
+  come into their bands, 1.16 and 3.02, and no year of hunger on any island;
+  the least cost of living to 1900 leaves its band, 0.70 against 0.70); the
+  colony's check 15 of 24 off and on (no years of hunger in, the cost of
+  living and towns over the settled island's out). No run failed.
