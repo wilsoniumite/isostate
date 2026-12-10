@@ -1730,6 +1730,26 @@ switches, read by a script of the piece's own; the sweeps are `sweep --seeds
 gate --rules game --families 6 --start settled,landfall --end-year 2050
 --standing --set land.metres=true`.)
 
+**Switched on in the game, 10 December 2026**, with ferries over standing
+water on (`crossings.standing`), measured on main at cf366ae3 merged. It
+mends a fault and adds no behaviour, so the switch went on alone; the climb
+rules stay off. The game's golden hashes did not move from either start:
+planet 7 has no land above 1,500 m where a way goes. On the gate's eight
+areas, against main: 1,055 of 1,267 facts to 1900 differ settled and 1,042
+of 1,268 from landfall, none starred. The standing check's twelve hold 11
+of 12 settled and 12 of 12 from landfall. The one outside is railway km in
+1900, -16.6 per cent against a tolerance of 13.3, and one area carries it:
+area 23, the highest land of the eight, builds its first railway in 1916
+where main built it in 1869, so its 406 km of 1900 read as nought (-100 per
+cent); the other seven move -4.7 per cent between them. On main, 51 of that
+area's 203 railway cells of 1900 stood above 1,500 m, the highest at
+2,552 m. Towns in 1900, outside before ferries (-9.5 per cent), now move
+-3.0 per cent, inside. The colony's check holds 15 of 24 either way (years
+of hunger after 1900 now met, towns in 1900 over the settled island's 1.51
+against a band to 1.50 now missed). (`sweep --seeds gate --rules game
+--families 6 --end-year 2050 --standing --growth --compare` main's sweep,
+the gate's own command.)
+
 ## What worries me
 
 - **The tablelands are a little too neat**: compact, flat-topped, the same
