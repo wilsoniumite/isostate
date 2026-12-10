@@ -1015,6 +1015,14 @@ impl Field {
         self.piece_by(p, q, |_, _| 0.0).map(|pc| pc.price)
     }
 
+    /// The least grade, from `g` up by 5 per cent at a time, at which the
+    /// straight piece from `a` at level `ka` to `b` at level `kb` climbs from
+    /// one to the other, as the search reads it (`least_grade`): `g` itself
+    /// where it does, or where the piece leaves the box or crosses standing water.
+    pub(crate) fn straight_grade<L: Fine + ?Sized>(&self, l: &L, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32, g: f32) -> f32 {
+        self.piece(l, a, b).map_or(g, |pc| least_grade(&pc, ka, kb, g))
+    }
+
     /// The straight piece from `p` to `q`, the ground read on the line.
     fn piece<L: Fine + ?Sized>(&self, l: &L, p: (f32, f32), q: (f32, f32)) -> Option<Piece> {
         self.piece_by(p, q, |_, at| self.ground_at(l, at.0, at.1))

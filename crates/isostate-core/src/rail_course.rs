@@ -22,7 +22,9 @@
 //!   37 m of cutting and 60 m of bank.
 //! - **A link's course** is found the year its line is promoted, between its
 //!   two cells' points, by the builder's search with its two ends pinned to
-//!   the points' kept levels (`finder::Field::ends`), and graded (`lay_link`).
+//!   the points' kept levels (`finder::Field::ends`), at the least grade
+//!   the two points need (`need_grade`: the ruling grade where that is
+//!   enough, steeper up to the bank where it is not), and graded (`lay_link`).
 //! - **Quantities apart from prices** (`Quantities`): its length, the metres
 //!   climbed and fallen, the earth cut and banked, and its structures, each
 //!   by kind, length and height. The card prices them; it does not compute them.
@@ -180,8 +182,13 @@ pub struct RailBook {
     new_courses: Vec<u32>,
     /// The log of the last year's end (`courses::encode_year`'s layout).
     pub log: Vec<u8>,
-    /// Links sought, and the levels the search carried (for the measure).
+    /// Links sought, and the levels the search carried (for the measure);
+    /// of the links, those whose search began steeper than the ruling grade
+    /// (`need_grade`), and those whose search found no way at the grade it
+    /// began at and ran again steeper (`finder::Sought::steep`).
     pub sought: usize,
+    pub steeper: usize,
+    pub again: usize,
     pub states: u64,
     /// Seconds spent laying them (for the measure, printed with
     /// `ISOSTATE_RAIL_TIMES`; never written to the record).
@@ -374,14 +381,13 @@ fn point_levels(st: &mut State, path: &[usize]) {
         Some(_) => 0.0,
         None => bs.earth(ground[i] - k as f32 * RES, 1.0),
     };
-    let grades = [crate::railways::RULING as f32, crate::railways::BANK as f32, f32::INFINITY];
+    let grades = [crate::railways::BANK as f32, f32::INFINITY];
     // a row of least costs by level at each point, and the level at the one before each came from
     let mut row: Vec<f32> = (0..width).map(|j| own(0, lo + j as i32)).collect();
     let mut from: Vec<Vec<i32>> = Vec::with_capacity(n);
     for i in 1..n {
         let dist = (at[i].0 - at[i - 1].0).hypot(at[i].1 - at[i - 1].1) * CELL_M;
-        // at the ruling grade; where two kept points lie further apart than it climbs, at the
-        // bank; and where further than the bank climbs, free
+        // within the bank; where two kept points lie further apart than it climbs, free
         let (mut next, mut arg) = (Vec::new(), Vec::new());
         for &g in &grades {
             let r = if g.is_finite() { crate::finder::straight_reach(g, dist / CELL_M) } else { width as i32 };
@@ -407,6 +413,22 @@ fn point_levels(st: &mut State, path: &[usize]) {
             j = (k - lo) as usize;
         }
     }
+}
+
+/// The grade a link's search begins at: the least at which the straight line
+/// between its two points, at their kept levels, climbs from one to the
+/// other (`Field::straight_grade`, from the ruling grade up by 5 per cent at
+/// a time), and the bank where that is steeper than the bank but the bank
+/// climbs it. So the search keeps to the ruling grade where the points allow
+/// it, and runs once: it does not first try the ruling grade where the
+/// straight line cannot climb at it. Past the bank only where two points kept
+/// by earlier lines lie further apart than the bank climbs.
+fn need_grade(st: &State, fd: &Field, a: (f32, f32), ka: i32, b: (f32, f32), kb: i32) -> f32 {
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w: st.world.W, h: st.world.H };
+    let (ruling, bank) = (crate::railways::RULING as f32, crate::railways::BANK as f32);
+    let g = fd.straight_grade(&land, a, ka, b, kb, ruling);
+    if g > bank { fd.straight_grade(&land, a, ka, b, kb, bank) } else { g }
 }
 
 /// For each index of `src`, the least of `src` within `r` of it and its index (the lowest of equals).
@@ -445,9 +467,15 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
     let t0 = std::time::Instant::now();
     let mut fd = priced(st, a, b, [c, m], lp, false);
     fd.ends = Some([ka, kb]);
+    let g = need_grade(st, &fd, a, ka, b, kb);
+    if let Some(bs) = fd.card.build.as_mut() {
+        bs.g = g;
+    }
     // (where standing water parts the two points within the corridor, no search is run)
     let (got, fd) = if fd.reachable(a, b) { seek(st, fd, a, b, None) } else { (crate::finder::Sought::default(), fd) };
     st.rc.sought += 1;
+    st.rc.steeper += (g > crate::railways::RULING as f32) as usize;
+    st.rc.again += got.steep as usize;
     st.rc.states += got.states;
     st.rc.secs += t0.elapsed().as_secs_f64();
     if std::env::var_os("ISOSTATE_RAIL_LINKS").is_some() {
@@ -611,7 +639,7 @@ pub fn close_year(st: &mut State, P: &Params, year: i64) {
     b.new_points.clear();
     b.new_courses.clear();
     if std::env::var_os("ISOSTATE_RAIL_TIMES").is_some() {
-        eprintln!("rail_course {year}: {} links sought, {} levels carried, {:.2} s", b.sought, b.states, b.secs);
+        eprintln!("rail_course {year}: {} links sought ({} begun steeper than the ruling grade, {} sought again steeper), {} levels carried, {:.2} s", b.sought, b.steeper, b.again, b.states, b.secs);
     }
 }
 
