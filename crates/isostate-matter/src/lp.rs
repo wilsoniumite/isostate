@@ -132,8 +132,12 @@ pub fn solve(p: &Problem) -> Solution {
         basis[i] = n + i;
     }
     let t_init = t.clone();
+    let trace = std::env::var("MATTER_LP_TRACE").is_ok();
     let mut pivots = 0;
     // phase one: minimise the artificials
+    if trace {
+        eprintln!("phase one: m {m} n {n} w {w}, {:.2} s in", t0.elapsed().as_secs_f64());
+    }
     let mut obj = vec![0.0; w];
     for a in 0..na {
         obj[n + m + a] = 1.0;
@@ -178,6 +182,9 @@ pub fn solve(p: &Problem) -> Solution {
         }
     }
     for _round in 0..6 {
+        if trace {
+            eprintln!("round at pivot {pivots}, {:.2} s in", t0.elapsed().as_secs_f64());
+        }
         let mut bm = vec![0.0; m * m];
         for (k, &j) in basis.iter().enumerate() {
             for i in 0..m {
@@ -185,14 +192,34 @@ pub fn solve(p: &Problem) -> Solution {
             }
         }
         let lu = Lu::new(bm, m);
-        let colsv: Vec<Vec<f64>> = (0..w).into_par_iter().map(|j| {
-            let c: Vec<f64> = (0..m).map(|i| t_true[i * w + j]).collect();
-            if c.iter().all(|v| *v == 0.0) { c } else { lu.solve(&c) }
+        if trace {
+            eprintln!("  factored, {:.2} s in", t0.elapsed().as_secs_f64());
+        }
+        // the inverse of the basis, column by column, then each column of the first tableau (a
+        // few entries each) carried through it
+        let inv_cols: Vec<Vec<f64>> = (0..m).into_par_iter().map(|k| {
+            let mut e = vec![0.0; m];
+            e[k] = 1.0;
+            lu.solve(&e)
         }).collect();
-        for (j, c) in colsv.iter().enumerate() {
-            for i in 0..m {
-                t[i * w + j] = c[i];
+        if trace {
+            eprintln!("  inverted, {:.2} s in", t0.elapsed().as_secs_f64());
+        }
+        let sparse: Vec<Vec<(usize, f64)>> = (0..w).map(|j| (0..m).filter_map(|i| {
+            let v = t_true[i * w + j];
+            if v != 0.0 { Some((i, v)) } else { None }
+        }).collect()).collect();
+        t.par_chunks_mut(w).enumerate().for_each(|(i, row)| {
+            for (j, col) in sparse.iter().enumerate() {
+                let mut s = 0.0;
+                for &(k, v) in col {
+                    s += inv_cols[k][i] * v;
+                }
+                row[j] = s;
             }
+        });
+        if trace {
+            eprintln!("rebuilt the tableau at pivot {pivots}: m {m} w {w}, {:.2} s in", t0.elapsed().as_secs_f64());
         }
         for (k, &j) in basis.iter().enumerate() {
             for i in 0..m {
@@ -295,7 +322,8 @@ fn pivot(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, _m: usiz
 
 #[allow(clippy::too_many_arguments)]
 fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64) -> Status {
-    let limit = 200_000;
+    let limit = 40_000;
+    let trace = std::env::var("MATTER_LP_TRACE").is_ok();
     let mut stall = 0;
     let mut last = obj[ncol];
     let lim = bar_from.unwrap_or(ncol);
@@ -333,6 +361,9 @@ fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usi
             }
         }
         let Some(r) = r else { return Status::Unbounded };
+        if trace && *pivots % 1000 == 0 {
+            eprintln!("pivot {} objective {:.12e} entering {} reduced {:.3e} pivot {:.3e} ratio {:.3e} stall {}", *pivots, -obj[ncol], q, obj[q], t[r * w + q], rbest, stall);
+        }
         pivot(t, basis, obj, w, m, r, q);
         *pivots += 1;
         if obj[ncol] < last - 1e-12 || obj[ncol] > last + 1e-12 {

@@ -465,7 +465,7 @@ pub fn hydrogen_rows(b: &mut Builder, g: usize) {
 
 /// One metal freed from its pure oxide, chloride or fluoride by a more reactive one (aluminium,
 /// magnesium, calcium, sodium, silicon), at the lowest band where the free energy says it goes;
-/// the reactive metals (whose oxide lies below -750 kJ a mole of O2 at 1000 C) only under argon (the
+/// the reactive metals (whose oxide lies below -650 kJ a mole of O2 at 1000 C) only under argon (the
 /// Kroll process's craft), with 0.02 kg of argon a kg of metal.
 pub fn metallothermic_rows(b: &mut Builder, g: usize) {
     let d = b.d;
@@ -474,7 +474,7 @@ pub fn metallothermic_rows(b: &mut Builder, g: usize) {
         return;
     }
     let comp = d.cp.canonical(e, form.role()).unwrap();
-    let reactive = b.th.ellingham(e, 1273.15).is_some_and(|x| x < -750.0);
+    let reactive = b.th.ellingham(e, 1273.15).is_some_and(|x| x < -650.0);
     for rs in ["Al", "Mg", "Ca", "Na", "Si"] {
         let r = d.el.idx(rs);
         if r == e {

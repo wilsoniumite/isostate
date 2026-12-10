@@ -4,7 +4,7 @@
 //! profitable at its prices, every row it runs breaking even), and the times.
 //!
 //! cargo run --profile work -p isostate-matter --example solve -- [--set name=value ...] [--world FILE]
-//!   [--cap STEP] (a step of the ladder by name, default "+ Kroll") [--only Fe,Cu,...] [--threads N] [--no-presolve] [--single] [--no-caps]
+//!   [--cap STEP] (a step of the ladder by name, default "+ Kroll") [--only Fe,Cu,...] [--all] [--threads N] [--no-presolve] [--single] [--no-caps]
 
 use isostate_matter::ages;
 use isostate_matter::lp::Status;
@@ -47,7 +47,12 @@ fn main() {
     let credit = solve::recursion(&m, &allowed, Joint::Credit, &rent, 20_000);
     let tc = t.elapsed().as_secs_f64();
     println!("recursion, by-products thrown away: {} sweeps, {:.3} s; credited: {} sweeps, {:.3} s (converged {} {})", whole.sweeps, tw, credit.sweeps, tc, whole.converged, credit.converged);
-    let only: Option<Vec<String>> = get("--only").map(|s| s.split(',').map(|x| x.to_string()).collect());
+    // the programme takes seconds an element on the whole menu: a dozen by default, --all for all
+    let only: Option<Vec<String>> = if rest.iter().any(|a| a == "--all") {
+        None
+    } else {
+        Some(get("--only").unwrap_or_else(|| "C,Fe,Cu,Sn,Pb,Ag,Au,Zn,Al,Ti,Ni,U".into()).split(',').map(|x| x.to_string()).collect())
+    };
     println!("\n{:<4} {:>12} {:>12} {:>12} {:>9} {:>9} {:>10} {:>10} {:>7} {:>8}", "el", "thrown away", "credited", "LP", "LP/away", "LP price", "profit max", "active |p|", "pivots", "secs");
     let mut zero_credit = 0;
     for (_, g) in m.elements() {

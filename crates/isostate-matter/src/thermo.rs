@@ -287,8 +287,9 @@ impl<'a> Thermo<'a> {
     pub fn ellingham(&self, metal: usize, t: f64) -> Option<f64> {
         let ox = self.cp.canonical(metal, "low")?;
         let o2 = self.el.idx("O");
+        // balanced to one oxygen atom; an O2 molecule is two
         let r = self.balance(&[Sp::E(metal), Sp::E(o2)], &[Sp::C(ox)], 1).ok()?;
-        Some(self.dg(&r, t))
+        Some(2.0 * self.dg(&r, t))
     }
 
     /// Carbon's two lines: 2C + O2 = 2CO and C + O2 = CO2, kJ per mole of O2.
