@@ -21,7 +21,7 @@ than from a rate carried past its data; and the models' rung 2 (300 to 650), rea
 was cited to, whose slow rate belongs to an old level of performance, not to a slowing of the fall.
 Three years moved by more than ten: the steam winding engine to 1763 (from 1784), the power loader
 to 1934 (from 1952, the Meco-Moore cutter-loader before the shearer) and the heavy articulated
-lorry to 1964 (from 1950, the year Britain made it lawful). The cutter's ceilings now read every
+lorry to 1964, the year Britain made it lawful (from 1950). The cutter's ceilings now read every
 rung on one base, June 1914, and before the great closures of the pits: its last rung falls from
 3.0 to 2.4. The steel answer stands: the game makes about fifty times Britain's steel a head before
 the converter.
@@ -102,7 +102,7 @@ which is always under the game's rules. It is sized on a steam hoist at the pric
 
 | rung | name | first used | idea | ceiling | year from | ceiling from | how sure |
 |---|---|---|---|---|---|---|---|
-| 1 | the steam winding engine and crane | 1763 | `engine_works` (the tree: 1782) | 1.0 | Kanefsky's Early Engine Database, record 408: Oxley's rotary Newcomen engine winding coal at Hartley Colliery, Northumberland, in 1763; Galloway (1882, pp. 112–115). Boulton and Watt's first rotative winder was at a Cornish copper mine in 1784 (record 1009), a pirated one wound at Bradley Colliery in 1783 (record 971), and the first genuine one at a colliery came in 1787 (record 1188) | no measure of the cost of winding a ton by steam after 1900 was found, so 1.0 is reasoned. Steam winders were still built after 1900 and old ones rebuilt with higher pressure and superheat (Astley Green, 3,300 hp, 1912; Elliot, 1904; Wheatley Hill, 1929), and in Crafts's (2003, table 4) Lancashire mill the yearly cost of a steam horsepower halved from 1870 to 1910; how much of that reached winding is not measured | weak |
+| 1 | the steam winding engine and crane | 1763 | `engine_works` (the tree: 1782) | 1.0 | Kanefsky's Early Engine Database, record 408: Oxley's rotary Newcomen engine winding coal at Hartley Colliery, Northumberland, in 1763; Galloway (1882, pp. 112–115). Boulton and Watt's first rotative winder was at a Cornish copper mine in 1784 (record 1009), a pirated one wound at Bradley Colliery in 1783 (record 971), and the first genuine one at a colliery came in 1787 (record 1188) | no measure of the cost of winding a ton by steam after 1900 was found, so 1.0 is reasoned. Steam winders were still built after 1900 and old ones rebuilt with higher pressure and superheat (Astley Green, 3,300 hp, 1912; Elliot, 1904; Wheatley Hill, 1929), and in Crafts's (2003, table 4) Lancashire mill the yearly cost of a steam horsepower halved from 1870 to 1910; how much of that reached winding is not measured | weak; *unchecked*: Kanefsky and Robey (1980) |
 
 One rung, with no lift, and its number is reasoned. Coal a horsepower-hour fell from about 30 lb in
 Newcomen's engines to 12.5 in Watt's, about 5 at high pressure in the mid-nineteenth century and
