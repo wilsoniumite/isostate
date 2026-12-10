@@ -213,6 +213,10 @@ fn the_hauliers_till_island_1_to_2050() {
         P.lorry.till = till;
         if !till {
             isostate_core::params::test_island_land(&mut P);
+            // played with standing water carted over at dry land's price, as before 10
+            // December 2026: with `crossings.standing` on, no town of island 1 ends a month
+            // below nothing by 2050
+            P.crossings.standing = false;
         }
         let C = content(&P);
         // town-months below nothing with a lorries' bill that month, and without
