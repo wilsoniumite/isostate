@@ -892,6 +892,8 @@ pub fn end_year(sim: &mut Sim) {
     // squares (docs/rules/squares.md): the place of what the books now hold; read by no rule
     // courses (docs/rules/courses.md): the ways the carts wore, their places and courses; read by no rule
     crate::courses::close_year(st, C, P, year);
+    // the railway's course (docs/rules/rail-course.md): the year's points and courses; read by no rule
+    crate::rail_course::close_year(st, P, year);
     crate::squares::close_year(st, C, P, year);
     observer::yearly(st, C, P, year, events);
     // engel: the date the lean reads in next year's months, whatever the switches
