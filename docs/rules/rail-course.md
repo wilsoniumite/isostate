@@ -67,6 +67,8 @@ What it says:
 - **The bill dwarfs what was paid.** At Gillespie's rate for the earth up to a tunnel's depth and a viaduct's height, a km of these courses costs some 21,000 hand-months to build, about 60 to 120 times what the promoters reckoned for their materials and navvies. Most of it is the earth of the tunnels' and viaducts' stretches, priced to 67 m and 47 m as the brief asked: a stretch in tunnel moves 7,300 m3 a metre at that depth. The materials alone, the length's price, are under 2 per cent of the bill.
 - **Processor time**: main's against the branch's, side by side, summed over the eight areas, 1.094 times from each start (settled 1,003 s against 1,097 s, landfall 1,090 s against 1,192 s); by area 1.01 to 1.16.
 
+**Its time.** `ISOSTATE_RAIL_TIMES=1` prints at each year's end the links sought so far, the levels their searches carried and the seconds they took; `ISOSTATE_RAIL_LINKS=1` prints each link as it is sought. Neither is written to the record.
+
 ## What it does not do
 
 - It changes no rule: the promoters' route is the cells', and their bill the cells'. Charging the line by its courses is stage 5f.
