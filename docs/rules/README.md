@@ -1191,7 +1191,8 @@ away.
   one. [crossings.md](crossings.md), `crossings.enabled`. Standing water (a
   lake, the tide) between two cells is crossed the same way, gone round or
   ferried and bridged no longer than its year's builders made, behind
-  `crossings.standing`, off in the game's rules too ("Lakes and tideways").
+  `crossings.standing`, on in the game's rules since 10 December 2026 and
+  off by default ("Lakes and tideways").
 - **ground** (a stage of the run to 2050; acts only from 1901): a town's
   room is counted by what is built, each cell built up as its rent rises,
   and its house rent clears that room, blended in from 1901 to 1920; a cell

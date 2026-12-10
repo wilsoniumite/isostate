@@ -962,3 +962,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - edits.rs, families.rs, far.rs and firms.rs still read the capped World::h; seen by grep, not checked whether any prices a climb (from night/g-land-metres, 2026-12-10)
 - canals.climb alone grows canals through the 20th century (4,402 km in 2050 against 3,004, settled); table.md (from night/g-land-metres, 2026-12-10)
 - Switching land.metres on fails the standing check once from each start (towns_1900 settled, rail_first_year landfall); logs/std-on.log (from night/g-land-metres, 2026-12-10)
+- The viewer draws lakes and the tide by its own year-length rule (network::water_span), not by the core's decision: it may draw a causeway where the simulation runs a ferry (crates/isostate-viewer/src/network.rs; filed by the earlier piece, now live in the game) (from night/g-ferries-on, 2026-12-10)
+- The record's crossings say only 'ferried' for a link, so a link with a fordable stream and a ferry over a lake is drawn with the stream ferried (crates/isostate-viewer/src/replay.rs, Replay::crossed; noted in crossings.md 'What worries me') (from night/g-ferries-on, 2026-12-10)
+- docs/rules/courses.md about line 354 still says the simulation carts across standing water at dry land's price; true until this landing (from night/g-ferries-on, 2026-12-10)
+- Colony's check row 16, hunger years 1901-2050, from landfall: 0 met -> 0.1 missed with the rule on (one area, one year) (from night/g-ferries-on, 2026-12-10)
