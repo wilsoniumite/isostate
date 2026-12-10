@@ -18,11 +18,15 @@ use isostate_core::landwater::RiverEnd;
 use isostate_core::*;
 use isostate_globe::Settings;
 
+/// Where this program's tests keep their small planets, in the full ones' place.
+fn small_globes() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("isostate-globeland-test-{}", std::process::id()))
+}
+
 /// The game's rules on island `seed`, its planet the small one, kept where
 /// the game looks for it.
 fn on_small_globe(seed: u64, landfall: bool) -> Params {
-    let dir = std::env::temp_dir().join(format!("isostate-globeland-test-{}", std::process::id()));
-    globeland::set_cache_dir(dir);
+    globeland::set_cache_dir(small_globes());
     let mut P = default_params();
     P.seed = seed;
     P.n_families = 6;
@@ -95,6 +99,39 @@ fn a_game_on_a_piece_of_a_globe_is_saved_and_played_again_on_it() {
     assert!(!back.drifted && back.refused.is_empty());
     assert_eq!(back.game.sim.st.world.terrain, g.sim.st.world.terrain);
     assert_eq!(save::check(&back.game.sim), save::check(&g.sim));
+}
+
+/// A planet's area just made is the area read back from its file, to the bit
+/// (10 December 2026): `globeland::area` hands a game the area it made when it
+/// makes one and the kept file's afterwards, so a game begun the moment its
+/// planet is made must be played on the land its save, and every later game on
+/// that planet, will read. The small planet of island 1, made here, against
+/// the same planet kept and read back by `globeland::area`; then the worlds
+/// built on each. On
+/// Windows this held before the test was written, and a sweep's facts were the
+/// same whether its planets were made in it or read back
+/// (docs/rules/land.md, "Stage 5b", the cache).
+#[test]
+fn a_planet_just_made_is_the_planet_read_back() {
+    // made here, and kept as `globeland::area` keeps what it makes (unless another test of this
+    // program kept the same planet first, made the same way)
+    let made = globeland::make(1, &globeland::small_planet()).expect("a played area on the small planet");
+    globeland::set_cache_dir(small_globes());
+    if !globeland::cached(1, &default_params().land.globe) {
+        globeland::keep(1, &default_params().land.globe, &made).unwrap();
+    }
+    let P = on_small_globe(1, false);
+    let back = globeland::area(1, &P.land.globe).unwrap();
+    // every field, and every number to the bit (a NaN or a -0 that `==` would pass over)
+    assert!(made == back, "the area read back is not the area made");
+    assert!(globeland::to_bytes(&made) == globeland::to_bytes(&back), "the area read back differs from the area made in some bit");
+    // and the land a game is played on, built from each
+    let (wm, wb) = (globeland::build(&made, 1, P.W, P.H, P.n_towns, &P.land), globeland::build(&back, 1, P.W, P.H, P.n_towns, &P.land));
+    assert_eq!((&wm.land, &wm.terrain, &wm.town_sites), (&wb.land, &wb.terrain, &wb.town_sites));
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<u64>>();
+    for (name, m, b) in [("fertility", &wm.fertility, &wb.fertility), ("coal", &wm.coal, &wb.coal), ("ore", &wm.ore, &wb.ore)] {
+        assert!(bits(m) == bits(b), "the {name} built on the area made is not the {name} built on it read back");
+    }
 }
 
 #[test]
