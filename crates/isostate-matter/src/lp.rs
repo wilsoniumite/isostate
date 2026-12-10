@@ -50,24 +50,50 @@ pub fn solve(p: &Problem) -> Solution {
     let mg = p.demand.len();
     let ms = p.cap.len();
     let m = mg + ms;
-    // scaling: each column to a largest entry of one, then each row
+    // scaling: a few rounds of geometric scaling (each row, then each column, divided by the
+    // square root of its largest and smallest entries), which narrows the span of a matrix whose
+    // entries run from parts per billion to thousands; then each column to a largest entry of one
     let mut cscale = vec![1.0; n];
+    let mut rscale = vec![1.0; m];
+    let entries = |j: usize| p.cols[j].iter().map(|&(i, a)| (i, a)).chain(p.site_cols[j].iter().map(|&(k, a)| (mg + k, a))).collect::<Vec<_>>();
+    let cols_all: Vec<Vec<(usize, f64)>> = (0..n).map(entries).collect();
+    for _ in 0..6 {
+        let mut lo = vec![f64::INFINITY; m];
+        let mut hi = vec![0.0f64; m];
+        for j in 0..n {
+            for &(i, a) in &cols_all[j] {
+                let v = (a * cscale[j]).abs();
+                if v > 0.0 {
+                    lo[i] = lo[i].min(v);
+                    hi[i] = hi[i].max(v);
+                }
+            }
+        }
+        for i in 0..m {
+            if hi[i] > 0.0 {
+                rscale[i] = 1.0 / (lo[i] * hi[i]).sqrt();
+            }
+        }
+        for j in 0..n {
+            let (mut l, mut h) = (f64::INFINITY, 0.0f64);
+            for &(i, a) in &cols_all[j] {
+                let v = (a * rscale[i]).abs();
+                if v > 0.0 {
+                    l = l.min(v);
+                    h = h.max(v);
+                }
+            }
+            if h > 0.0 {
+                cscale[j] = 1.0 / (l * h).sqrt();
+            }
+        }
+    }
     for j in 0..n {
-        let mx = p.cols[j].iter().map(|x| x.1.abs()).chain(p.site_cols[j].iter().map(|x| x.1.abs())).fold(0.0, f64::max);
+        let mx = cols_all[j].iter().map(|&(i, a)| (a * rscale[i] * cscale[j]).abs()).fold(0.0, f64::max);
         if mx > 0.0 {
-            cscale[j] = 1.0 / mx;
+            cscale[j] /= mx;
         }
     }
-    let mut rmax = vec![0.0f64; m];
-    for j in 0..n {
-        for &(i, a) in &p.cols[j] {
-            rmax[i] = rmax[i].max((a * cscale[j]).abs());
-        }
-        for &(k, a) in &p.site_cols[j] {
-            rmax[mg + k] = rmax[mg + k].max((a * cscale[j]).abs());
-        }
-    }
-    let rscale: Vec<f64> = rmax.iter().map(|&x| if x > 0.0 { 1.0 / x } else { 1.0 }).collect();
     // the rows: goods with a demand keep their sense (A x - s + art = d); goods without are turned
     // (-A x + s = 0) so that the surplus is basic at zero; sites: S x + t = cap
     let flip: Vec<bool> = (0..mg).map(|i| p.demand[i] <= 0.0).collect();
@@ -87,9 +113,12 @@ pub fn solve(p: &Problem) -> Solution {
     }
     let mut basis = vec![0usize; m];
     for i in 0..mg {
-        // surplus column n + i: -1 in its own sense, +1 when turned
+        // surplus column n + i: -1 in its own sense, +1 when turned. The turned rows' right-hand
+        // sides, all zero, are lifted by a small amount each, different row by row, so that no two
+        // bases tie and the simplex does not stall on the degenerate vertices; the final basis is
+        // solved afresh below with the true sides.
         t[i * w + n + i] = if flip[i] { 1.0 } else { -1.0 };
-        t[i * w + ncol] = if flip[i] { 0.0 } else { p.demand[i] * rscale[i] };
+        t[i * w + ncol] = if flip[i] { 1e-7 * (1.0 + (i as f64 * 0.618_033_988_75).fract()) } else { p.demand[i] * rscale[i] };
         basis[i] = n + i;
     }
     for (a, &i) in arts.iter().enumerate() {
@@ -102,6 +131,7 @@ pub fn solve(p: &Problem) -> Solution {
         t[i * w + ncol] = p.cap[k] * rscale[i];
         basis[i] = n + i;
     }
+    let t_init = t.clone();
     let mut pivots = 0;
     // phase one: minimise the artificials
     let mut obj = vec![0.0; w];
@@ -109,8 +139,10 @@ pub fn solve(p: &Problem) -> Solution {
         obj[n + m + a] = 1.0;
     }
     price_out(&t, &basis, &mut obj, w, m);
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None);
-    if st != Status::Optimal || -obj[ncol] > 1e-7 {
+    // what is left of the artificials, against what they began at
+    let start = -obj[ncol];
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, None, TOL);
+    if st != Status::Optimal || -obj[ncol] > 1e-9 * start.max(1.0) {
         return fail(if st == Status::Optimal { Status::Infeasible } else { st }, n, mg, ms, pivots, t0);
     }
     // drive artificials out of the basis where they sit at zero
@@ -128,38 +160,84 @@ pub fn solve(p: &Problem) -> Solution {
         obj[j] = p.cost[j] * cscale[j];
     }
     price_out(&t, &basis, &mut obj, w, m);
-    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m));
+    let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), TOL);
     if st != Status::Optimal {
         return fail(st, n, mg, ms, pivots, t0);
     }
-    // the basis factored afresh: B x_B = b and B' y = c_B, in the unscaled problem
-    let col = |j: usize| -> Vec<(usize, f64)> {
-        if j < n {
-            let mut v: Vec<(usize, f64)> = p.cols[j].iter().map(|&(i, a)| (i, if flip[i] { -a } else { a })).collect();
-            v.extend(p.site_cols[j].iter().map(|&(k, a)| (mg + k, a)));
-            v
-        } else if j < n + m {
-            let i = j - n;
-            vec![(i, if i < mg && !flip[i] { -1.0 } else { 1.0 })]
-        } else {
-            vec![(arts[j - n - m], 1.0)]
-        }
-    };
-    let mut bm = vec![0.0; m * m];
-    for (k, &j) in basis.iter().enumerate() {
-        for (i, a) in col(j) {
-            bm[i * m + k] += a;
+    // the tableau rebuilt from the first one and the basis, with the true right-hand sides, so that
+    // the rounding of hundreds of pivots is gone; then pivot on with a finer tolerance until no
+    // column prices in (a few rounds at most)
+    let mut cost_s = vec![0.0; w];
+    for j in 0..n {
+        cost_s[j] = p.cost[j] * cscale[j];
+    }
+    let mut t_true = t_init;
+    for i in 0..mg {
+        if flip[i] {
+            t_true[i * w + ncol] = 0.0;
         }
     }
-    let rhs: Vec<f64> = (0..m).map(|i| if i < mg { if flip[i] { 0.0 } else { p.demand[i] } } else { p.cap[i - mg] }).collect();
-    let cb: Vec<f64> = basis.iter().map(|&j| if j < n { p.cost[j] } else { 0.0 }).collect();
-    let lu = Lu::new(bm, m);
-    let xb = lu.solve(&rhs);
-    let y = lu.solve_t(&cb);
+    for _round in 0..6 {
+        let mut bm = vec![0.0; m * m];
+        for (k, &j) in basis.iter().enumerate() {
+            for i in 0..m {
+                bm[i * m + k] = t_true[i * w + j];
+            }
+        }
+        let lu = Lu::new(bm, m);
+        let colsv: Vec<Vec<f64>> = (0..w).into_par_iter().map(|j| {
+            let c: Vec<f64> = (0..m).map(|i| t_true[i * w + j]).collect();
+            if c.iter().all(|v| *v == 0.0) { c } else { lu.solve(&c) }
+        }).collect();
+        for (j, c) in colsv.iter().enumerate() {
+            for i in 0..m {
+                t[i * w + j] = c[i];
+            }
+        }
+        for (k, &j) in basis.iter().enumerate() {
+            for i in 0..m {
+                t[i * w + j] = if i == k { 1.0 } else { 0.0 };
+            }
+        }
+        obj = cost_s.clone();
+        price_out(&t, &basis, &mut obj, w, m);
+        let before = pivots;
+        let st = iterate(&mut t, &mut basis, &mut obj, w, m, ncol, &mut pivots, Some(n + m), 1e-13);
+        if st != Status::Optimal {
+            return fail(st, n, mg, ms, pivots, t0);
+        }
+        if pivots == before {
+            break;
+        }
+    }
+    // the basis factored afresh in the scaled problem, B x_B = b and B' y = c_B, each refined once
+    // against its residual; then unscaled (x_j = x_s,j c_j, y_i = y_s,i r_i)
+    let mut bm = vec![0.0; m * m];
+    for (k, &j) in basis.iter().enumerate() {
+        for i in 0..m {
+            bm[i * m + k] = t_true[i * w + j];
+        }
+    }
+    let lu = Lu::new(bm.clone(), m);
+    let rhs: Vec<f64> = (0..m).map(|i| t_true[i * w + ncol]).collect();
+    let cb: Vec<f64> = basis.iter().map(|&j| cost_s[j]).collect();
+    let mut xb = lu.solve(&rhs);
+    let mut y = lu.solve_t(&cb);
+    for _ in 0..2 {
+        let rx: Vec<f64> = (0..m).map(|i| rhs[i] - (0..m).map(|k| bm[i * m + k] * xb[k]).sum::<f64>()).collect();
+        let ry: Vec<f64> = (0..m).map(|k| cb[k] - (0..m).map(|i| bm[i * m + k] * y[i]).sum::<f64>()).collect();
+        let dx = lu.solve(&rx);
+        let dy = lu.solve_t(&ry);
+        for k in 0..m {
+            xb[k] += dx[k];
+            y[k] += dy[k];
+        }
+    }
+    let y: Vec<f64> = (0..m).map(|i| y[i] * rscale[i]).collect();
     let mut x = vec![0.0; n];
     for (k, &j) in basis.iter().enumerate() {
         if j < n {
-            x[j] = xb[k].max(0.0);
+            x[j] = (xb[k] * cscale[j]).max(0.0);
         }
     }
     let prices: Vec<f64> = (0..mg).map(|i| if flip[i] { -y[i] } else { y[i] }).collect();
@@ -216,7 +294,7 @@ fn pivot(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, _m: usiz
 }
 
 #[allow(clippy::too_many_arguments)]
-fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>) -> Status {
+fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usize, ncol: usize, pivots: &mut usize, bar_from: Option<usize>, tol: f64) -> Status {
     let limit = 200_000;
     let mut stall = 0;
     let mut last = obj[ncol];
@@ -225,7 +303,7 @@ fn iterate(t: &mut [f64], basis: &mut [usize], obj: &mut [f64], w: usize, m: usi
         let bland = stall > 50;
         // the entering column
         let mut q = None;
-        let mut best = -TOL;
+        let mut best = -tol;
         for j in 0..lim {
             if obj[j] < best {
                 if bland {

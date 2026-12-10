@@ -106,10 +106,58 @@ pub fn recursion(m: &Menu, allowed: &[bool], joint: Joint, rent: &[f64], max_swe
 }
 
 /// The linear programme for a menu: the rows a capability allows, a final demand (kg or MJ of each
-/// good), the sites' capacities (a year's; None is unbounded). Returns the solution and the
-/// rows' indices in the menu, one per activity.
-pub fn activity(m: &Menu, allowed: &[bool], demand: &[f64]) -> (lp::Solution, Vec<usize>) {
-    let rows: Vec<usize> = (0..m.rows.len()).filter(|&i| allowed[i]).collect();
+/// good), the sites' capacities (a year's; None is unbounded). Returns the solution, its prices
+/// and rents laid over every good and site of the menu, and the rows' indices, one per activity.
+///
+/// With `presolve` the programme keeps only what can matter: the rows whose every input can be made
+/// at all (the recursion finds a finite cost) and that make a good the demand needs, through any
+/// number of steps; the goods those rows take. That is exact but for one thing: a cycle of rows
+/// that could only start from its own product (no row outside it ever making the good) is left out
+/// with the rest of what cannot be made. A good left out gets price zero if a kept row makes it
+/// (it is a by-product, disposed of freely) and infinity if nothing can make it.
+pub fn activity(m: &Menu, allowed: &[bool], demand: &[f64], presolve: bool) -> (lp::Solution, Vec<usize>) {
+    let ng = m.goods.len();
+    let mut keep_row = allowed.to_vec();
+    let mut need = vec![true; ng];
+    let mut makeable = vec![true; ng];
+    if presolve {
+        let rent = vec![0.0; m.sites.len()];
+        let p = recursion(m, allowed, Joint::Whole, &rent, 20_000);
+        makeable = p.p.iter().map(|x| x.is_finite()).collect();
+        for (ri, r) in m.rows.iter().enumerate() {
+            if keep_row[ri] && r.ins.iter().any(|x| !makeable[x.0]) {
+                keep_row[ri] = false;
+            }
+        }
+        need = demand.iter().map(|&q| q > 0.0).collect();
+        loop {
+            let mut changed = false;
+            for (ri, r) in m.rows.iter().enumerate() {
+                if keep_row[ri] && r.outs.iter().any(|o| need[o.0]) {
+                    for &(g, _) in &r.ins {
+                        if !need[g] {
+                            need[g] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        for (ri, r) in m.rows.iter().enumerate() {
+            if keep_row[ri] && !r.outs.iter().any(|o| need[o.0]) {
+                keep_row[ri] = false;
+            }
+        }
+    }
+    let goods: Vec<usize> = (0..ng).filter(|&g| need[g]).collect();
+    let mut gmap = vec![usize::MAX; ng];
+    for (k, &g) in goods.iter().enumerate() {
+        gmap[g] = k;
+    }
+    let rows: Vec<usize> = (0..m.rows.len()).filter(|&i| keep_row[i]).collect();
     let mut cols = Vec::with_capacity(rows.len());
     let mut site_cols = Vec::with_capacity(rows.len());
     let mut cost = Vec::with_capacity(rows.len());
@@ -123,10 +171,12 @@ pub fn activity(m: &Menu, allowed: &[bool], demand: &[f64]) -> (lp::Solution, Ve
         let r = &m.rows[ri];
         let mut c: Vec<(usize, f64)> = Vec::new();
         for &(g, q) in &r.outs {
-            c.push((g, q));
+            if gmap[g] != usize::MAX {
+                c.push((gmap[g], q));
+            }
         }
         for &(g, q) in &r.ins {
-            c.push((g, -q));
+            c.push((gmap[g], -q));
         }
         c.sort_by_key(|x| x.0);
         let mut merged: Vec<(usize, f64)> = Vec::new();
@@ -145,15 +195,21 @@ pub fn activity(m: &Menu, allowed: &[bool], demand: &[f64]) -> (lp::Solution, Ve
         cost.push(r.hours());
     }
     let cap: Vec<f64> = capped.iter().map(|&s| m.sites[s].cap.unwrap()).collect();
-    let prob = lp::Problem { cols, site_cols, cost, demand: demand.to_vec(), cap };
+    let dem: Vec<f64> = goods.iter().map(|&g| demand[g]).collect();
+    let prob = lp::Problem { cols, site_cols, cost, demand: dem, cap };
     let mut sol = lp::solve(&prob);
-    // rents back onto every site
+    // prices and rents back onto every good and site
+    let mut prices: Vec<f64> = (0..ng).map(|g| if makeable[g] { 0.0 } else { f64::INFINITY }).collect();
     let mut rents = vec![0.0; m.sites.len()];
     if sol.status == lp::Status::Optimal {
+        for (k, &g) in goods.iter().enumerate() {
+            prices[g] = sol.prices[k];
+        }
         for (k, &s) in capped.iter().enumerate() {
             rents[s] = sol.rents[k];
         }
     }
+    sol.prices = prices;
     sol.rents = rents;
     (sol, rows)
 }
@@ -169,7 +225,7 @@ pub fn books(m: &Menu, allowed: &[bool], prices: &[f64], rents: &[f64], x: &[f64
         level[ri] = x[k];
     }
     for (ri, r) in m.rows.iter().enumerate() {
-        if !allowed[ri] {
+        if !allowed[ri] || r.ins.iter().any(|x| !prices[x.0].is_finite()) {
             continue;
         }
         let rev: f64 = r.outs.iter().map(|&(g, q)| q * prices[g]).sum();
