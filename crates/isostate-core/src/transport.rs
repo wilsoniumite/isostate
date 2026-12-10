@@ -165,6 +165,8 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
             TERRAIN_COST[world.terrain[c] as usize] * road_mult[road[c] as usize] * (1.0 + woods)
         })
         .collect();
+    // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
+    let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
     let mut railed = vec![false; N * 8];
     for a in 0..N {
@@ -172,7 +174,7 @@ pub fn build_graph_trains(world: &World, road: &[u8], rail: &[u8], port_mask: &[
             let Some(b) = neighbour(H, W, a, k) else { continue };
             let step = step_len(k);
             let slope = if road[a] == 0 { 1.0 } else { 0.0 };
-            let mut cost = step * 0.5 * (cell[a] + cell[b]) + SLOPE_K * (world.h[a] - world.h[b]).abs() * slope;
+            let mut cost = step * 0.5 * (cell[a] + cell[b]) + SLOPE_K * (h[a] - h[b]).abs() * slope;
             let both_land = world.land[a] && world.land[b];
             let both_sea = !world.land[a] && !world.land[b];
             let river = both_land && world.navigable[a] && world.navigable[b];
@@ -247,12 +249,13 @@ pub fn rail_build_graph(world: &World, rail: &[u8]) -> Graph {
             if rail[c] > 0 { 0.15 } else { v }
         })
         .collect();
+    let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
     for a in 0..N {
         for k in 0..8 {
             let Some(b) = neighbour(H, W, a, k) else { continue };
             let step = step_len(k);
-            let mut cost = step * 0.5 * (cell[a] + cell[b]) + 40.0 * (world.h[a] - world.h[b]).abs();
+            let mut cost = step * 0.5 * (cell[a] + cell[b]) + 40.0 * (h[a] - h[b]).abs();
             if !(world.land[a] && world.land[b]) {
                 cost = 1e6;
             }
