@@ -85,10 +85,10 @@ pub struct Content {
     // in the port's content, and then the port's own tables are read instead.
     /// The stage of the game's overlay laid over this content (0: none).
     pub stage: u32,
-    /// Monthly loss of stock, where the content says it; `None` is `P.decay`.
+    /// Monthly loss of stock, where the content says it; `None` is none.
     pub decay: Vec<Option<f64>>,
     /// Opening stock a head (and the opening guess of a month's trade), where the
-    /// content says it; `None` is the port's table in `sim.rs`.
+    /// content says it; `None` is none.
     pub stock0: Vec<Option<f64>>,
     /// Carried between towns. False for a good made where it is used (building
     /// work, town gas): it is left out of the monthly trade.

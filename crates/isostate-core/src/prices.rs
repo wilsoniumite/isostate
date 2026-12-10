@@ -197,9 +197,8 @@ fn ensure_anchor(st: &mut State) {
 /// damping ratio is `markup / 2 * sqrt(e / (price_target_months * price_speed))`,
 /// about 0.65 for iron and 1.7 for grain at a markup of 0.5, against 0.1 before.
 ///
-/// `decay` is the share of the good's stock that spoils in a month (the port's
-/// `P.decay[g]`; once the production tree is in, the content's rate as
-/// `tree::decay` gives it). It only matters under `no_spoil_markup` ([`markup_for`]).
+/// `decay` is the share of the good's stock that spoils in a month (the content's
+/// rate, as `tree::decay` gives it). It only matters under `no_spoil_markup` ([`markup_for`]).
 #[allow(clippy::too_many_arguments)]
 pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance: f64, lo_p: f64, hi_p: f64, decay: f64) {
     ensure_anchor(st);

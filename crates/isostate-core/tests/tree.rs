@@ -70,13 +70,14 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     }
     // a house is built where it stands and gas goes as far as its pipes
     assert!(!C.traded[C.gi("building")] && !C.traded[C.gi("gas")] && C.traded[C.gi("beer")] && C.traded[C.gi("grain")]);
-    // the port's goods keep the port's decay and opening stock, which the content does not say
+    // every good of the port's says its decay and opening stock on its card, as the tree's do
+    // (until 10 December 2026 the port's were in two tables of the code)
     let P = default_params();
-    let decay = tree::decay(&C, &P);
+    let decay = tree::decay(&C);
     for g in 0..port.G {
-        assert!(C.decay[g].is_none() && C.stock0[g].is_none());
-        assert_eq!(decay[g], P.decay[g]);
+        assert!(C.decay[g].is_some() && C.stock0[g].is_some() && C.decay[g] == port.decay[g] && C.stock0[g] == port.stock0[g]);
     }
+    assert_eq!((decay[C.gi("grain")], tree::stock0(&C, C.gi("grain")), decay[C.gi("services")]), (0.03, 1.3, 0.5));
     assert_eq!(decay[C.gi("building")], 0.1);
     // household goods are less alike than fuels
     let widths = tree::widths(&C, &P);

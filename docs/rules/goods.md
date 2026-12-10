@@ -5,7 +5,7 @@ goods is taken. Since 26 November 2026 a good may say when it begins, a year or 
 with, and a good that says so moves nothing of a run while nothing of it is made, bought or held. It
 is what the car and care wait on: the next goods are goods after 1900, and until then any new good
 rewrote the century every golden hash, standing fact and calibration stands on. The code is
-`content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`), `tree.rs` (`PORT_GOODS`) and the
+`content.rs` (`Begins`, `sum_goods`), `util.rs` (`sum_in_order`) and the
 sums named below; the proof is `tests/new_good.rs`.
 
 **Since 3 December 2026: one plain order.** The sums below were mended on 26 November by keeping the
@@ -43,6 +43,9 @@ stock a head (in `sim::start`), were read by the good's place, and a good of the
 the content. A good written before steel gave steel the tools' rates, the tools the cloth's, and so on
 to services, whose half a month went to rails. Mended: the tables are read by the good's name
 (`tree::PORT_GOODS`); with the shipped content that is the same row for every good, and no hash moved.
+Since 10 December 2026 the two tables are gone: each of the sixteen goods of the start carries its
+`decay` and `stock0` on its card in `data/content.toml`, with the same numbers, so a good of the start
+has both in the content as every other good does, and nothing is read by place or by name.
 `one_idle_good_leaves_island_2_to_1800_as_it_was_wherever_it_stands` holds all four places on both
 starts.
 

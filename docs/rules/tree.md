@@ -83,7 +83,8 @@ sets its own thresholds over the machines' five.
 All of it reads as the port when the content does not say otherwise.
 
 - **Decay and opening stock from the content** (`decay`, `stock0` on a good).
-  The port's sixteen keep theirs from `P.decay` and the table in `sim.rs`.
+  The port's sixteen kept theirs in `P.decay` and a table in `sim.rs` until
+  10 December 2026; their cards carry the same numbers now.
 - **A width of the logit for each need** (`theta` in `[services]`;
   `econ::service_mix_widths`). Household goods are unlike each other: at the
   port's 0.25 the first of pottery, glass, paper and soap to get a factory

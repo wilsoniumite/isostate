@@ -150,9 +150,6 @@ pub struct Params {
     pub labor_adjust_firm: f64,
     pub price_target_months: f64,
     pub price_floor: f64,
-    /// Monthly inventory decay, one rate for each of the port's sixteen goods,
-    /// in the order of `tree::PORT_GOODS` (a good finds its rate by its name).
-    pub decay: Vec<f64>,
     pub price_ceiling: f64,
     // households
     pub cons_income: f64,
@@ -179,7 +176,6 @@ pub struct Params {
     pub util_band: f64,
     pub depreciation: f64,
     pub entry_K_frac: f64,
-    pub cluster_K_mult: f64,
     pub footprint_K_mult: f64,
     pub agglo_same: f64,
     pub candidates: usize,
@@ -497,7 +493,6 @@ impl Rule for Params {
         "T_max",
         "F_max",
         "warmup_years",
-        "decay",
         "n_families",
         "end_year",
         "family_start_share",
@@ -816,9 +811,6 @@ pub fn default_params() -> Params {
         labor_adjust_firm: 0.35,
         price_target_months: 2.0,
         price_floor: 0.05,
-        decay: vec![
-            0.03, 0.01, 0.005, 0.002, 0.002, 0.002, 0.003, 0.01, 0.002, 0.002, 0.003, 0.005, 0.002, 0.003, 0.002, 0.5,
-        ],
         price_ceiling: 40.0,
         // households
         cons_income: 0.9,
@@ -845,7 +837,6 @@ pub fn default_params() -> Params {
         util_band: 0.04,
         depreciation: 0.04,
         entry_K_frac: 0.4,
-        cluster_K_mult: 6.0,
         footprint_K_mult: 4.0,
         agglo_same: 0.08,
         candidates: 32,
@@ -1074,6 +1065,24 @@ pub const RETIRED: &[(&str, &str)] = &[
     ("chronicle.base_years", "it is the constant chronicle::BASE_YEARS, 5 years"),
 ];
 
+/// Settings that are gone and that an old file may still name: a `params.json`
+/// or a TOML file that names one reads as if it did not, and its number is not
+/// read. Unlike a [`RETIRED`] setting, none of these can be put back as a
+/// number of its own. `decay` was the port's table of each good's monthly loss
+/// of stock, which since 10 December 2026 each good's card in the content
+/// carries with the same numbers (`decay`); `cluster_K_mult` was read by nothing.
+pub const FORGOTTEN: &[&str] = &["decay", "cluster_K_mult"];
+
+/// `doc` (a document of settings, JSON or TOML read as JSON) without the
+/// [`FORGOTTEN`] settings.
+fn forget(doc: &mut serde_json::Value) {
+    if let Some(top) = doc.as_object_mut() {
+        for key in FORGOTTEN {
+            top.remove(*key);
+        }
+    }
+}
+
 /// The first retired setting `doc` names, said in a sentence: that it is no
 /// longer a setting, and what it became. None if it names none.
 pub fn retired(doc: &serde_json::Value) -> Option<String> {
@@ -1097,9 +1106,14 @@ impl Params {
     /// TOML can hold a number that is not one (`nan`, `inf`); such a number
     /// reaches its mechanism's own refusal, which names it.
     pub fn from_toml_str(text: &str) -> Result<Params, String> {
-        let doc: toml::Value = toml::from_str(text).map_err(|e| format!("params: {e}"))?;
+        let mut doc: toml::Value = toml::from_str(text).map_err(|e| format!("params: {e}"))?;
         if let Some(why) = serde_json::to_value(&doc).ok().as_ref().and_then(retired) {
             return Err(format!("params: {why}"));
+        }
+        if let Some(top) = doc.as_table_mut() {
+            for key in FORGOTTEN {
+                top.remove(*key);
+            }
         }
         doc.try_into::<Params>().map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
@@ -1108,10 +1122,11 @@ impl Params {
     /// written, as `from_toml_str` reads TOML: a rule left out is off, a plain
     /// number left out is the game's.
     pub fn from_json_str(text: &str) -> Result<Params, String> {
-        let doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("params: {e}"))?;
+        let mut doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("params: {e}"))?;
         if let Some(why) = retired(&doc) {
             return Err(format!("params: {why}"));
         }
+        forget(&mut doc);
         serde_json::from_value::<Params>(doc).map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
@@ -1152,6 +1167,7 @@ impl Params {
         }
         let mut base = serde_json::to_value(self).map_err(|e| format!("params: {e}"))?;
         merge_json(&mut base, over);
+        forget(&mut base);
         serde_json::from_value(base).map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
