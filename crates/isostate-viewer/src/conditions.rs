@@ -132,17 +132,16 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     }
     // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
     // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand;
-    // or whether a river waters its floodplain the year round (`Place::floods`), under nought: the
-    // shader grows its watered ground (living.rs `watered`) as far as the month is warm enough,
+    // or how far it is a desert, whose rivers water their floodplains the year round
+    // (`living::DESERT`), under nought: the shader grows its watered ground (living.rs `watered`),
+    // as far as it is watered, as far as the month is warm enough,
     // whatever the rain, so that it never rests for drought and rests for the cold as the rest of
     // the land does (the Tarim's floodplain dull through its frozen winter, as green as Cairo's
     // fields through its summer)
     l[0][3] = if place.tides {
         1.0
-    } else if place.floods {
-        -1.0
     } else {
-        0.0
+        -place.climate().desert
     };
     let water = place.water_year();
     for m in 0..12 {
@@ -323,8 +322,7 @@ mod tests {
     /// floodplain's moist ground, wet ground and shores green as they grow, which the shader grows
     /// whatever the rain as far as the month is warm enough (the place's first layer's fourth
     /// number under nought), and every one of Cairo's months is; its fresh and dry ground the
-    /// desert's pale bare earth; the same months without the river grow nothing green on the moist
-    /// ground or the shores (a marsh is a fen's reeds wherever it is). And the Tarim's floodplain,
+    /// desert's pale bare earth; and only the deserts have their watered ground wholly. And the Tarim's floodplain,
     /// watered as Cairo's is, rests for the cold all the same: its frozen winter's months too cold
     /// to grow in, its grass dull at rest.
     #[test]
@@ -350,9 +348,12 @@ mod tests {
             let [g, r] = colour(cairo, site);
             assert!(sandy(g) && sandy(r), "{site:?}: {} at rest {}", hex(g), hex(r));
         }
-        let dry = Place { floods: false, ..cairo.clone() };
-        for site in [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Shore] {
-            assert!(!greenish(colour(&dry, site)[0]), "{site:?} without the river: {}", hex(colour(&dry, site)[0]));
-        }
+        // the deserts' watered wholly, the land of biomes' cold desert's (Kashgar's months) with
+        // them; by degrees the places near the line, a fifth of the steppe's (Astrakhan's, on the
+        // Volga's delta) and a touch of the tundra's, and no other
+        let watered: Vec<(&str, f32)> = cat.places.iter().map(|p| (p.name.as_str(), -layers(p, cat, &look.ground_cover)[0][3])).filter(|&(_, w)| w > 0.0).collect();
+        let names: Vec<&str> = watered.iter().map(|w| w.0).collect();
+        assert_eq!(names, ["Cairo", "Kashgar", "Astrakhan", "Utqiagvik", "Tarim"], "{watered:?}");
+        assert!(watered.iter().all(|&(name, w)| (w == 1.0) == ["Cairo", "Kashgar", "Tarim"].contains(&name) && (w == 1.0 || w < 0.25)), "{watered:?}");
     }
 }

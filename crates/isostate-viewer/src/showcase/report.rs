@@ -164,7 +164,7 @@ fn short(name: &str) -> &str {
 
 /// Where the broadleaves are in their year at a phase of it (`Leafing`): in leaf, turning, gold
 /// or bare.
-pub(crate) fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
+fn leaves_at(y: &Leafing, phase: f32) -> &'static str {
     let mut p = phase.rem_euclid(1.0);
     if p < y.out {
         p += 1.0;

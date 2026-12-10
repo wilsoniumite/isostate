@@ -496,7 +496,7 @@ fn step(
                     ))
                     .with_children(|card| {
                         card.spawn(text(f, &heading.0, 20.0, INK));
-                        card.spawn(text(f, sheet.about, 13.0, MUTED));
+                        card.spawn(text(f, &layout::about_shown(sheet.about, w), 13.0, MUTED));
                         card.spawn(text(f, &heading.1, 13.0, INK));
                     });
                 });

@@ -205,10 +205,12 @@
 # `Catalogue::living_on`). So with the animals: only those that say `tides`
 # live at such a place (the Sundarbans' seven), and the rest keep off it.
 #
-# A place may say `floods = true`: a river waters its floodplain the year
-# round, whatever the rain, in a land too dry to grow anything else (Cairo's
-# Nile, which brings the water of Ethiopia's and East Africa's rains to a land
-# of 25 mm a year). Its floodplain is all moist ground, wet ground and shores,
+# A place whose year's rain is under a fifth of its evaporation is a desert
+# (living.rs `DESERT`), whose rivers water their floodplains the year round,
+# whatever the rain, in a land too dry to grow anything else (Cairo's Nile,
+# which brings the water of Ethiopia's and East Africa's rains to a land of
+# 25 mm a year), and are all the water its ground has; no place says so, its
+# months do. Its floodplain is all moist ground, wet ground and shores,
 # green as long as its months are warm enough to grow (Cairo's the year
 # round, the Tarim's from April to October), and the land off it is the desert's, rock, dry and
 # fresh ground (sites.rs); a plant of a dry land, which asks for a climate
@@ -217,8 +219,7 @@
 # fields. So the trees of a river's floodplain in a dry land ask for no rain:
 # their ground holds them to it. As the river has watered it since the canals
 # and the High Dam held its water up the year round: the old flood, which rose
-# from June and covered the basins from August to October, is not drawn. A
-# place has the tides or the floods, not both.
+# from June and covered the basins from August to October, is not drawn.
 #
 # A place may say `rises`, how high its river stands over its lowest land in
 # the middle of each month, metres, January first, where it comes up over the
@@ -230,7 +231,7 @@
 # the water is over half its rise, but for those of the trees, which keep to
 # its crowns. A place without a winter that says `rises` has its animals' two
 # parts of the year at its low water and at its high (their `summer` and
-# `winter`, below). Not with the tides or the floods.
+# `winter`, below). Not with the tides.
 #
 # `form` is the model it is drawn as (isostate-gen's flora.rs: oak, pine,
 # rainforest giant, palm, acacia, cactus, dry shrub, olive, cypress, spruce,
@@ -1279,7 +1280,7 @@ dry_months = [0, 6]
 
 # Cairo's (Lexi, 7 December 2026: "and Cairo from the second one"): the trees of
 # the Nile's floodplain, where the river and not the rain waters the ground
-# (a place's `floods`, above). None asks for rain: each wants a long, hot
+# (a desert's, above). None asks for rain: each wants a long, hot
 # summer, a mild winter and a dry year, and only the watered ground holds it.
 #
 # The date palm (Phoenix dactylifera), the valley's commonest tree: in lines
@@ -2077,7 +2078,7 @@ dry_months = [4, 6]
 # year, most of it from November to March, and on 11 days: by the globe's rule
 # the hot desert (BWh). What grows on it is the river's: the Nile, held up by
 # the Delta Barrage downstream at 16 to 17.5 m over the sea, waters its
-# floodplain the year round (`floods`), some 4 to 6 m over the river, and the
+# floodplain the year round (a desert's), some 4 to 6 m over the river, and the
 # desert begins where the river's water ends.
 #
 # Manaus (Lexi, 8 December 2026: "Add Amazon, Serengeti, Andalusia, and
@@ -2163,7 +2164,6 @@ temperature = [14.5, 15.8, 18.5, 22.0, 25.8, 28.4, 29.4, 29.6, 28.1, 25.0, 20.3,
 rain = [4.8, 3.8, 6.3, 1.3, 0.2, 0, 0, 0, 0, 0.7, 4.3, 3.4]
 rock = "limestone"
 region = "sahara and arabia"
-floods = true
 
 [[place]]
 name = "Kashgar"
@@ -2428,7 +2428,7 @@ shaded = [1390, 1490]
 # not be reached), the river's reach a little drier still: some 60 mm of rain
 # a year, half of it from June to August, and a winter cold and dry, the
 # dust storms of the spring. By the globe's rule the cold desert (BWk).
-# `floods`: the river waters its floodplain the year round, as the Nile does
+# A desert: the river waters its floodplain the year round, as the Nile does
 # Cairo's, the summer's flood out over its oxbows and its lowest land not
 # drawn. The desert's sand blown onto the river's silt and over the old
 # channels (its rock: "sand").
@@ -2446,7 +2446,6 @@ temperature = [-6.5, -1.5, 7.2, 15.1, 20.6, 24.6, 26.4, 25.1, 19.9, 11.5, 2.8, -
 rain = [1.5, 1.7, 2.3, 3.4, 6.6, 13.6, 12.3, 9.0, 5.4, 2.0, 1.4, 1.5]
 rock = "sand"
 region = "central asia"
-floods = true
 
 # Svalbard (the tundra's, the second of the globe's biomes after Lexi's four
 # to get a real place of its own): Adventdalen, the broad valley that runs

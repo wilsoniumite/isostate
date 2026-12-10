@@ -25,9 +25,9 @@
 //! hills stand some 50 to 450 m (wilds.rs's test says what share of its land each kind of ground
 //! comes to); land of a steeper or a gentler lie, as the globe's will be, may want them set again.
 //!
-//! Where a river waters its floodplain the year round in a dry land (`living::Place::floods`:
-//! Cairo's Nile; Lexi, 7 December 2026), the floodplain and the land off it are told apart first,
-//! for that is what the ground is there: on the floodplain (`FLOODED`), the marsh wet, the shores,
+//! In a desert (`living::DESERT`: Cairo's by the Nile, Lexi, 7 December 2026, and the Tarim's),
+//! whose rivers water their floodplains the year round and are all the water its ground has, the
+//! floodplain and the land off it are told apart first, for that is what the ground is there: on the floodplain (`FLOODED`), the marsh wet, the shores,
 //! and else moist ground but for its rock, watered all of it (`living::watered`); off it the
 //! desert, rock, dry or fresh by its lie, its hollows and its banks no moister for the water
 //! below them, which never reaches them.
@@ -75,7 +75,7 @@ pub const MOIST_WATER: f32 = 0.15;
 /// two metres up, goes under them for a few hundred metres back from its channels; Lexi, 7
 /// December 2026). A rocky coast's land, standing higher, is no moister for the sea beside it.
 pub const TIDE_REACH: f32 = 3.0;
-/// Of a river's floodplain, where the river waters it (`living::Place::floods`): as much of the
+/// Of a river's floodplain in a desert, which the river waters (`living::DESERT`): as much of the
 /// land about the spot as this is the floodplain's (`world::flood_at`, read between its nodes), so
 /// that its shores, out to where the water's edge is drawn between a node of it and the river's,
 /// are of it.
@@ -99,8 +99,8 @@ pub fn on_ground(g: &Ground, x: f32, z: f32) -> Option<(f32, f32)> {
 
 /// The kind of ground at a spot of the map (in cells), or none where there is no ground (under
 /// the sea or a lake, in a river) or the land keeps no metres (the old island's); `waters`, what
-/// the waters of the place the spot is of do to its land (`living::Place::waters`): where its
-/// river waters its floodplain (`living::Place::floods`) the spot is the floodplain's or the
+/// the waters of the place the spot is of do to its land (`living::Place::waters`): in a desert,
+/// whose rivers water their floodplains (`living::DESERT`), the spot is the floodplain's or the
 /// desert's, and where they rise over it in a season (`living::Place::rises`) it is wet under them
 /// (the module's note).
 pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
@@ -112,7 +112,7 @@ pub fn site_at(g: &Ground, x: f32, z: f32, waters: Waters) -> Option<Site> {
     if waters.rises > 0.0 && grid_at(&laid.metres, g.gw, g.gh, x, z) < waters.rises {
         return Some(if sea < SHORE || water < SHORE { Site::Shore } else { Site::Wet });
     }
-    if waters.floods {
+    if waters.desert {
         let (grade, rise, _) = shape(g, x, z);
         let flooded = world::flood_at(g, x, z) > FLOODED;
         return Some(if flooded && (sea < SHORE || water < SHORE) {
