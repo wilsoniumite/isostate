@@ -569,7 +569,9 @@ impl Water {
             let sm = smoothstep(0.0, hw.max(0.004), -s.w);
             // (a lake deepens toward its middle, so that it reads as deep water and not as a
             // sheet over the fields: stage 1)
-            let prof = l + EDGE - (EDGE + DEPTH) * sm - LAKE_DEEP * smoothstep(0.0, LAKE_REACH, -s.lake);
+            // (a channel's depth and a lake's are the land's, and drawn as much taller as it is:
+            // `newland::relief`; the water's edge over the ground is a size of its own)
+            let prof = l + EDGE - (EDGE + super::steeper(DEPTH)) * sm - super::steeper(LAKE_DEEP) * smoothstep(0.0, LAKE_REACH, -s.lake);
             let channel = lerp(prof, prof.min(b), sm);
             // the sea's own ground as today's shore has it, a join between the two blended
             lerp(b, channel, s.inland_share).min(prof)
@@ -577,7 +579,7 @@ impl Water {
             // a bank from the water's edge, no steeper than `SLOPE`, and the ground as laid from
             // the valley's foot (the third cut) on: the bank mends only where the river's line and
             // the ground as laid disagree at the water, and leaves the core's heights beyond it be
-            let lb = l + EDGE + (b - l - EDGE).clamp(0.0, SLOPE * s.w);
+            let lb = l + EDGE + (b - l - EDGE).clamp(0.0, super::steeper(SLOPE) * s.w);
             let bank = lerp(lb, b, smoothstep(0.0, CUTS[2], s.w));
             lerp(b, bank, s.inland_share)
         };
@@ -1028,10 +1030,12 @@ pub struct WaterMesh {
 fn own_depth(level: f32, ground: f32) -> f32 {
     use super::ground::{metres, rise, units};
     // (above this the stretch has run out, and the drawn heights' difference is the depth's rise)
+    // (drawn taller, `relief`, the water is as much deeper as drawn, and its colour reads the depth
+    // it has at relief 1)
     if ground >= units(8.0) {
-        return (level + EDGE - ground).max(0.0) * COLOUR_DEPTH;
+        return (level + EDGE - ground).max(0.0) * COLOUR_DEPTH / super::relief();
     }
-    rise(metres(level + EDGE) - metres(ground)).max(0.0) * COLOUR_DEPTH
+    rise(metres(level + EDGE) - metres(ground)).max(0.0) * COLOUR_DEPTH / super::relief()
 }
 
 /// How deep the ground lies under the one ground's water, as the ground's shader is given it for

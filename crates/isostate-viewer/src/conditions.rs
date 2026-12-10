@@ -122,13 +122,13 @@ pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4];
     }
     // where its waters rise over its land in a season (`Place::rises`), how high they stand in each
     // month and at their highest, over the island's sea (which stands for their low water), as the
-    // ground is drawn (`newland::units`): the shader paints the ground lower than they stand in the
+    // ground is drawn (`newland::units`) and its rules read it (`newland::ruled`): the shader paints the ground lower than they stand in the
     // month as under them
     if let Some(r) = place.rises {
         for m in 0..12 {
-            l[RISES + m / 4][m % 4] = crate::newland::units(r[m]);
+            l[RISES + m / 4][m % 4] = crate::newland::ruled(crate::newland::units(r[m]));
         }
-        l[FLOWER][3] = crate::newland::units(place.high_water());
+        l[FLOWER][3] = crate::newland::ruled(crate::newland::units(place.high_water()));
     }
     // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
     // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand;
