@@ -1365,14 +1365,16 @@ mod tests {
     }
 
     /// climb (docs/rules/canals.md, "What a climb costs"): with `canals.climb`
-    /// no link of the canal's route graph touches a cell whose pound no stream
-    /// can feed, and a metre of lockage costs `LIFT_CELLS` cells of cut.
+    /// a metre of lockage costs `LIFT_CELLS` cells of cut, and with
+    /// `canals.water` no link of the canal's route graph touches a cell whose
+    /// pound no stream can feed.
     #[test]
     fn a_canal_passes_only_where_a_stream_can_feed_it() {
         let (P, C) = (default_params(), default_content());
         let (st, _) = init_state(&P, &C);
         let mut P = P;
         P.canals.climb = true;
+        P.canals.water = true;
         let way = crate::canals::way(&st, &C, &P);
         assert_eq!(way.build.slope, crate::canals::LIFT_CELLS * h_ref(&st.world));
         assert!(way.build.fed > 0.0);

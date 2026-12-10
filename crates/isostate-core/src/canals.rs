@@ -99,10 +99,14 @@ pub struct CanalParams {
     pub hearsay: f64,
     /// What a climb costs (docs/rules/canals.md): a metre of lockage is priced
     /// at what an engineer reckoned it against a mile of canal (`LIFT_CELLS`),
-    /// in the route and in the locks' materials, in place of `lock_cells`; a
-    /// river's cell is no cheaper than another; and the route passes no cell
-    /// whose pound no stream can feed (`SUMMIT_NEED`). Off: the old price.
+    /// in the route and in the locks' materials, in place of `lock_cells`, and
+    /// a river's cell is no cheaper than another. Off: the old price.
     pub climb: bool,
+    /// The canal's water (docs/rules/canals.md, "What a climb costs"): the
+    /// route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
+    /// A switch of its own, apart from `climb`, because on the gate's areas it
+    /// all but ends the canals.
+    pub water: bool,
 }
 
 /// climb: cells of level canal (2 km each) that a metre of lockage costs as
@@ -144,6 +148,7 @@ impl Default for CanalParams {
             know: 0.25,
             hearsay: 0.2,
             climb: false,
+            water: false,
         }
     }
 }
@@ -446,19 +451,21 @@ pub fn way(st: &State, C: &Content, P: &Params) -> Way {
 /// like the sea: no canal crosses them.
 ///
 /// With `climb` a metre of lockage costs `LIFT_CELLS` cells of cut, read from
-/// an engineer's estimate, and the route passes no cell a stream cannot feed
-/// (`SUMMIT_NEED`). The river's 0.3 goes: what it stood for, level ground with
-/// water in it, is now the locks' price and the water's rule. Hills' 2 stays,
+/// an engineer's estimate. The river's 0.3 goes: what it stood for, level
+/// ground with water in it, is now the locks' price and (with `water`) the
+/// water's rule. With `water`, under either price, the route passes no cell a
+/// stream cannot feed (`SUMMIT_NEED`). Hills' 2 stays,
 /// for the cuttings and banks a level cut needs in ground sloping more than 1
 /// in 20 (the land names hills by the ground inside a cell, which the cells'
 /// mean heights do not see), and so does the mountains' refusal: the land
 /// names mountains by a relief over 260 m or a slope over 1 in 5 inside the
 /// cell, ground no canal was cut through, whatever its height.
 pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
+    let fed = if K.water { SUMMIT_NEED } else { 0.0 };
     if !K.climb {
-        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, grade: None, fed: 0.0 };
+        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, grade: None, fed };
     }
-    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, grade: None, fed: SUMMIT_NEED }
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, grade: None, fed }
 }
 
 /// The canals open so far, put on a cost graph that `transport::build_graph`
