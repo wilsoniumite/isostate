@@ -124,7 +124,7 @@ fn mark(st: &State, C: &Content, series: &dyn Fn(&str) -> f64) -> Mark {
     let farm = C.sector_name.iter().position(|n| n == "farm").map_or(f64::NAN, |s| (0..N).map(|c| st.lam[(s, c)]).sum());
     Mark {
         town_cells: town.len() as f64,
-        industry_cells: st.land_use.iter().filter(|&&u| u == land::USE_INDUSTRY).count() as f64,
+        industry_cells: st.land_use.iter().filter(|&&u| u == st.uses.industry).count() as f64,
         urban_share: series("urban_share"),
         hands_town: on_town / hands.max(1e-9),
         hands_near: near / hands.max(1e-9),

@@ -135,7 +135,7 @@ fn census(P: &Params, C: Content, step: i64) -> Census {
         d.works += (0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64;
         d.gdp_pc += series("gdp_pc");
         d.real_wage += series("real_wage");
-        d.industry_cells += st.land_use.iter().filter(|&&u| u == land::USE_INDUSTRY).count() as f64;
+        d.industry_cells += st.land_use.iter().filter(|&&u| u == st.uses.industry).count() as f64;
         let (mut hands, mut limit, mut cap, mut used) = (0.0, 0.0, 0.0, 0.0);
         for f in (0..st.F_count).filter(|&f| st.f_alive[f]) {
             hands += st.f_labor[f];

@@ -8,8 +8,7 @@
 use serde_json::{Value, json};
 
 use crate::content::Content;
-use crate::land::{USE_INDUSTRY, USE_NAMES, USE_URBAN, USE_WILD};
-use crate::observer::SHARE_GROUPS;
+use crate::land::USE_WILD;
 use crate::params::Params;
 use crate::state::{Event, State};
 use crate::world::World;
@@ -200,31 +199,18 @@ impl TownBytes {
 
 /// Display classes for the map. Each cell is drawn as a patchwork of its two
 /// largest classes, so mixed land shows as mixed land instead of one colour.
+/// A sector's card in the content names its class (`Content::sector_class`),
+/// and the record writes it beside the sector's name; sea, industry, urban and
+/// derelict are the map's own.
 pub const DISP: [&str; 12] =
     ["sea", "farm", "pasture", "wood", "heath", "quarry", "claypit", "ironmine", "coalmine", "industry", "urban", "derelict"];
 
-fn sector_disp(name: &str) -> usize {
-    match name {
-        "farm" => 1,
-        "pasture" => 2,
-        "forestry" => 3,
-        "quarry" => 5,
-        "claypit" => 6,
-        "ironmine" => 7,
-        "coalmine" => 8,
-        _ => panic!("no display class for sector {name:?}"),
-    }
-}
-
-fn extractive(name: &str) -> bool {
-    matches!(name, "quarry" | "claypit" | "ironmine" | "coalmine")
-}
-
 /// Top two display classes per cell and the share of the first.
 ///
-/// Quarries and mines take land in the model, but most of it is rough ground
-/// around the workings, so only part of their share is drawn as diggings.
-/// Wild land shows as wood or heath depending on its tree cover.
+/// Quarries and mines (the sectors whose card says `digs`) take land in the
+/// model, but most of it is rough ground around the workings, so only part of
+/// their share is drawn as diggings. Wild land shows as wood or heath
+/// depending on its tree cover.
 pub fn display_mix(st: &State, C: &Content) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let (N, NS) = (st.N, C.NS);
     let nd = DISP.len();
@@ -242,13 +228,14 @@ pub fn display_mix(st: &State, C: &Content) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
             tot += st.lam[(r, c)];
         }
         let scale = if tot > 0.0 { (1.0 - ks) / tot.max(1e-12) } else { 0.0 };
-        for (s, name) in C.sector_name.iter().enumerate() {
+        for s in 0..NS {
             let share = st.lam[(s, c)] * scale;
-            if extractive(name) {
-                D[sector_disp(name)] += dig * share;
+            let class = C.sector_class[s] as usize;
+            if C.sector_digs[s] {
+                D[class] += dig * share;
                 D[4] += rough * share;
             } else {
-                D[sector_disp(name)] += share;
+                D[class] += share;
             }
         }
         let pot = st.world.forest_pot[c].max(1e-6);
@@ -522,10 +509,10 @@ pub fn layers(st: &State, C: &Content, rent_scale: f64) -> Vec<Vec<u8>> {
     let mut inten: Vec<f64> = st.cell_labor.iter().map(|&l| (l / 45.0).clamp(0.0, 1.0)).collect();
     for c in 0..N {
         let u = st.land_use[c];
-        if u == USE_INDUSTRY {
+        if u == st.uses.industry {
             inten[c] = st.cell_K_share[c].clamp(0.05, 1.0);
         }
-        if u == USE_URBAN {
+        if u == st.uses.urban {
             inten[c] = (st.urban_res[c] / st.urban_density.max(1.0)).clamp(0.05, 1.0);
         }
         if u == USE_WILD {
@@ -1042,15 +1029,22 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
                    "year": st.tech_year[t], "town": st.tech_town[t]})
         })
         .collect();
-    let sectors: Vec<Value> =
-        (0..C.NS).map(|s| json!({"name": C.sector_name[s], "label": C.sector_label[s], "good": C.sector_good[s]})).collect();
+    // each sector with its display class, a place in `disp`, and whether it digs
+    // (written from 10 December 2026; the viewer reads a record without them by
+    // the seven sectors' old order)
+    let sectors: Vec<Value> = (0..C.NS)
+        .map(|s| {
+            json!({"name": C.sector_name[s], "label": C.sector_label[s], "good": C.sector_good[s],
+                   "class": C.sector_class[s], "digs": C.sector_digs[s]})
+        })
+        .collect();
     let mut series_meta = serde_json::Map::new();
     for (n, m) in names.iter().zip(&st.series.meta) {
         series_meta.insert(n.clone(), serde_json::to_value(m).unwrap());
     }
     let mut share_groups = serde_json::Map::new();
-    for &(gname, kind, members) in SHARE_GROUPS {
-        share_groups.insert(gname.to_string(), json!({"kind": kind, "members": members}));
+    for (gname, kind, members) in crate::observer::port_groups(C) {
+        share_groups.insert(gname, json!({"kind": kind, "members": members}));
     }
     let mut table: Vec<Value> = Vec::new();
     let mut offset = 0usize;
@@ -1071,7 +1065,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "methods": methods,
         "techs": techs,
         "sectors": sectors,
-        "uses": USE_NAMES,
+        "uses": st.uses.names,
         "disp": DISP,
         "towns": towns,
         "firms": firms,

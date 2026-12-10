@@ -57,6 +57,15 @@
 //! source or fitted, and the numbers written inline in code or kept in the
 //! content's data files, which it measures for information and does not count.
 //!
+//! Beside the gauge, and not in it, two counters are watched, each by a plain
+//! rule (since 10 December 2026; docs/core.md, "Two counters"): **rules gated on
+//! a year** (a setting or named constant called `from`, `*_from`, `FROM` or
+//! `*_FROM` that holds a whole number, and a year from 1500 to 2200 written
+//! beside a comparison), and **places naming a good** (a string whose text is
+//! the name of one of `data/content.toml`'s goods). They read the same code the
+//! gauge reads, and the steps that read the world from its content should make
+//! both fall.
+//!
 //! `--items FILE` writes every item counted, and every item left out with the
 //! rule that left it, one to a line with where it stands. `--against REV`
 //! counts a second commit and sets the two side by side, item by item.
@@ -175,7 +184,8 @@ enum Tok {
     Ident(String),
     Num(String),
     Punct(char),
-    Str,
+    /// A string, with its text as written between its quotes (a character's is empty).
+    Str(String),
     Life,
 }
 
@@ -249,6 +259,8 @@ fn lex(text: &str) -> (Vec<T>, BTreeMap<usize, String>) {
             if at(j) == '"' {
                 let l0 = line;
                 j += 1;
+                let s0 = j;
+                let mut s1 = n;
                 loop {
                     if j >= n {
                         break;
@@ -257,12 +269,13 @@ fn lex(text: &str) -> (Vec<T>, BTreeMap<usize, String>) {
                         line += 1;
                     }
                     if c[j] == '"' && (1..=hashes).all(|h| at(j + h) == '#') {
+                        s1 = j;
                         j += 1 + hashes;
                         break;
                     }
                     j += 1;
                 }
-                out.push(T { tok: Tok::Str, line: l0 });
+                out.push(T { tok: Tok::Str(c[s0..s1.min(n)].iter().collect()), line: l0 });
                 i = j;
                 continue;
             }
@@ -270,6 +283,7 @@ fn lex(text: &str) -> (Vec<T>, BTreeMap<usize, String>) {
         if ch == '"' || (ch == 'b' && at(i + 1) == '"') {
             let l0 = line;
             i += if ch == 'b' { 2 } else { 1 };
+            let s0 = i;
             while i < n && c[i] != '"' {
                 if c[i] == '\\' {
                     i += 1;
@@ -279,8 +293,9 @@ fn lex(text: &str) -> (Vec<T>, BTreeMap<usize, String>) {
                 }
                 i += 1;
             }
+            let text: String = c[s0.min(n)..i.min(n)].iter().collect();
             i += 1;
-            out.push(T { tok: Tok::Str, line: l0 });
+            out.push(T { tok: Tok::Str(text), line: l0 });
             continue;
         }
         if ch == '\'' || (ch == 'b' && at(i + 1) == '\'') {
@@ -290,12 +305,12 @@ fn lex(text: &str) -> (Vec<T>, BTreeMap<usize, String>) {
                 while j < n && c[j] != '\'' {
                     j += 1;
                 }
-                out.push(T { tok: Tok::Str, line });
+                out.push(T { tok: Tok::Str(String::new()), line });
                 i = j + 1;
                 continue;
             }
             if at(q + 2) == '\'' {
-                out.push(T { tok: Tok::Str, line });
+                out.push(T { tok: Tok::Str(String::new()), line });
                 i = q + 3;
                 continue;
             }
@@ -458,7 +473,7 @@ fn type_text(ts: &[T]) -> String {
                     s.push(' ');
                 }
             }
-            Tok::Str => s.push_str("\"..\""),
+            Tok::Str(_) => s.push_str("\"..\""),
             Tok::Life => s.push_str("'_"),
         }
     }
@@ -530,7 +545,34 @@ struct Read {
     uses: HashMap<String, Vec<Use>>,
     /// The numbers written inline in code, outside constants: value, module, impl.
     inline: Vec<(String, String, Option<String>)>,
+    /// Years a comparison is made with ([`year_compared`]), outside a reading
+    /// of a finished run: the year, its module, and where it stands.
+    years: Vec<(String, String, String)>,
+    /// Every string in code, constants' values too, outside a reading of a
+    /// finished run: its text, its module, and where it stands.
+    strings: Vec<(String, String, String)>,
     tools: BTreeSet<String>,
+}
+
+/// The earliest and the latest year of the calendar the counters read as a year.
+const YEARS: (i64, i64) = (1500, 2200);
+
+/// Whether the number at `k` is a year of the calendar compared with: a whole
+/// number from 1500 to 2200, with `<`, `>`, `<=`, `>=`, `==` or `!=` just
+/// before or just after it (`year >= 1901`, `1900 < y`).
+fn year_compared(ts: &[T], k: usize) -> bool {
+    let Tok::Num(x) = &ts[k].tok else { return false };
+    if !x.chars().all(|c| c.is_ascii_digit() || c == '_') || !x.replace('_', "").parse::<i64>().is_ok_and(|y| (YEARS.0..=YEARS.1).contains(&y)) {
+        return false;
+    }
+    let p = |j: usize, ch: char| ts.get(j).is_some_and(|t| is_p(t, ch));
+    // before: `<` or `>` (not `->` or `=>`), or `=` after `<`, `>`, `=` or `!`
+    let before = k >= 1
+        && (((p(k - 1, '<') || p(k - 1, '>')) && !(k >= 2 && (p(k - 2, '-') || p(k - 2, '='))))
+            || (p(k - 1, '=') && k >= 2 && (p(k - 2, '<') || p(k - 2, '>') || p(k - 2, '=') || p(k - 2, '!'))));
+    // after: `<` or `>`, or `==` or `!=`
+    let after = p(k + 1, '<') || p(k + 1, '>') || ((p(k + 1, '=') || p(k + 1, '!')) && p(k + 2, '='));
+    before || after
 }
 
 /// A file's module path: `crates/isostate-core/src/ages/births.rs` is `ages::births`.
@@ -753,6 +795,16 @@ fn read_file(path: &str, text: &str, r: &mut Read) {
                         v += 1;
                     }
                     let value = if e < ts.len() && is_p(&ts[e], '=') { ts[v0.min(ts.len())..v.min(ts.len())].to_vec() } else { Vec::new() };
+                    // the counters read a constant's value as they read code
+                    if !reading() && e < ts.len() && is_p(&ts[e], '=') {
+                        for j in v0.min(ts.len())..v.min(ts.len()) {
+                            match &ts[j].tok {
+                                Tok::Str(x) => r.strings.push((x.clone(), module.clone(), format!("{path}:{}", ts[j].line))),
+                                Tok::Num(x) if year_compared(&ts, j) => r.years.push((x.clone(), module.clone(), format!("{path}:{}", ts[j].line))),
+                                _ => {}
+                            }
+                        }
+                    }
                     for u in &value {
                         if let Tok::Ident(w) = &u.tok {
                             r.uses.entry(w.clone()).or_default().push(Use { module: module.clone(), imp: imp(), reading: reading() });
@@ -779,6 +831,14 @@ fn read_file(path: &str, text: &str, r: &mut Read) {
             Tok::Num(x) => {
                 if !reading() {
                     r.inline.push((x.clone(), module.clone(), imp()));
+                    if year_compared(&ts, k) {
+                        r.years.push((x.clone(), module.clone(), format!("{path}:{}", t.line)));
+                    }
+                }
+            }
+            Tok::Str(x) => {
+                if !reading() {
+                    r.strings.push((x.clone(), module.clone(), format!("{path}:{}", t.line)));
                 }
             }
             _ => {}
@@ -900,6 +960,53 @@ pub struct Gauge {
     pub inline: usize,
     /// The numbers in the content's data files (`data/*.toml`, the words left out): measured, not counted.
     pub data: usize,
+    /// Rules gated on a year of the calendar ([`count`] says the rule): watched, not counted.
+    pub year_gates: Vec<Place>,
+    /// Places in the rules' code that name one of the content's goods: watched, not counted.
+    pub goods_named: Vec<Place>,
+    /// The content's goods, by name (`data/content.toml`'s `goods`).
+    pub goods: Vec<String>,
+}
+
+/// One place a counter watches: what stands there, and where.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub what: String,
+    /// Its file from the repository's root, and its line.
+    pub at: String,
+}
+
+impl Gauge {
+    /// The goods the rules' code names, each once.
+    pub fn goods_in_code(&self) -> BTreeSet<&str> {
+        self.goods_named.iter().map(|p| p.what.split('"').nth(1).unwrap_or("")).collect()
+    }
+}
+
+/// The goods' names in a file in the form of `data/content.toml`: each line
+/// of its `goods` that begins `{ name = "`.
+fn goods_of(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| {
+            let t = l.trim_start().strip_prefix('{')?.trim_start().strip_prefix("name")?.trim_start().strip_prefix('=')?.trim_start().strip_prefix('"')?;
+            t.split('"').next().map(str::to_string)
+        })
+        .collect()
+}
+
+/// Whether a setting or a named constant is the year a rule begins: its own
+/// name is `from`, or ends in `_from` (`FROM`, `_FROM` for a constant), and it
+/// holds a whole number (a setting's type is an integer, or an `Option` of
+/// one; a constant's value is a year from 1500 to 2200).
+fn begins_in_a_year(i: &Item) -> bool {
+    let own = i.key.rsplit(['.', ':']).next().unwrap_or("");
+    let named = own == "from" || own.ends_with("_from") || own == "FROM" || own.ends_with("_FROM");
+    named
+        && match i.kind {
+            Kind::Setting => ["i64", "i32", "i16", "u32", "u16"].iter().any(|t| i.value.trim_start_matches("Option<").trim_end_matches('>') == *t),
+            Kind::Constant => i.value.replace('_', "").parse::<i64>().is_ok_and(|y| (YEARS.0..=YEARS.1).contains(&y)),
+            _ => false,
+        }
 }
 
 impl Gauge {
@@ -1225,7 +1332,26 @@ pub fn count(tree: &Tree) -> Gauge {
         .filter(|(x, _, _)| parse_number(x).is_some_and(|v| !trivial.contains(&v)))
         .count();
     items.sort_by(|a, b| (a.kind, &a.key).cmp(&(b.kind, &b.key)));
-    Gauge { items, inline, data }
+    // the two counters, watched and not counted (docs/core.md, "Two counters"): the rules'
+    // code only, as the gauge reads it (no tests, tools, readers or plumbing, and no
+    // function that reads a finished run)
+    let rules = |m: &String| !r.tools.contains(m);
+    let mut year_gates: Vec<Place> =
+        items.iter().filter(|i| begins_in_a_year(i)).map(|i| Place { what: i.key.clone(), at: i.at.clone() }).collect();
+    year_gates.extend(r.years.iter().filter(|(_, m, _)| rules(m)).map(|(y, m, at)| Place { what: format!("{m}: {y}"), at: at.clone() }));
+    let goods: Vec<String> =
+        tree.files.iter().filter(|(p, _)| p.ends_with("/content.toml") || p == "content.toml").flat_map(|(_, t)| goods_of(t)).collect::<BTreeSet<_>>().into_iter().collect();
+    let goods_named: Vec<Place> = r
+        .strings
+        .iter()
+        .filter(|(s, m, _)| rules(m) && goods.contains(s))
+        .map(|(s, m, at)| Place { what: format!("\"{s}\" ({m})"), at: at.clone() })
+        .collect();
+    let by_place = |a: &Place, b: &Place| (&a.at, &a.what).cmp(&(&b.at, &b.what));
+    year_gates.sort_by(by_place);
+    let mut goods_named = goods_named;
+    goods_named.sort_by(by_place);
+    Gauge { items, inline, data, year_gates, goods_named, goods }
 }
 
 // ---------------------------------------------------------------- writing it
@@ -1253,10 +1379,23 @@ pub fn items_text(g: &Gauge, label: &str) -> String {
         g.total()
     );
     let _ = writeln!(s, "# Measured and not counted: {} numbers written inline in the rules' code, {} numbers in the content's data files.", g.inline, g.data);
+    let _ = writeln!(
+        s,
+        "# Watched and not counted (docs/core.md, \"Two counters\"): {} rules gated on a year, {} places in the rules' code naming {} of the content's {} goods; each is listed at the foot, as `year` and `good`.",
+        g.year_gates.len(),
+        g.goods_named.len(),
+        g.goods_in_code().len(),
+        g.goods.len()
+    );
     let _ = writeln!(s, "# One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.");
     let _ = writeln!(s, "# kind\tname\tcount\twhere\tvalue\tnote\tdoc");
     for i in &g.items {
         let _ = writeln!(s, "{}\t{}\t{}\t{}\t{}\t{}\t{}", i.kind.as_str(), i.key, i.count, i.at, i.value, i.note, one_line(&i.doc, 140));
+    }
+    for (kind, places) in [("year", &g.year_gates), ("good", &g.goods_named)] {
+        for p in places {
+            let _ = writeln!(s, "{kind}\t{}\t0\t{}\t\twatched, not counted\t", p.what, p.at);
+        }
     }
     s
 }
@@ -1344,6 +1483,28 @@ pub fn section(now: &Gauge, now_label: &str, base: Option<(&Gauge, &str)>, comma
         p,
         "\nEvery item counted, and every item a rule left out with that rule, is listed with where it stands in [gauge.txt](gauge.txt), written by the same command (`--items`).\n"
     );
+    let _ = writeln!(p, "### Two counters, watched and not counted\n");
+    let _ = writeln!(
+        p,
+        "Two things tie the core to our own history and goods, and the steps toward reading the world from its content (docs/worlds/inventory.md) should make both fall. They are not part of the gauge; each is counted by a plain rule, written in elegance.rs, and every place each counts is listed in gauge.txt (`year` and `good`).\n"
+    );
+    let _ = writeln!(p, "| the code at | rules gated on a year | places naming a good | goods named |");
+    let _ = writeln!(p, "|---|---:|---:|---:|");
+    let row = |g: &Gauge, l: &str| format!("| `{l}` | {} | {} | {} of {} |", g.year_gates.len(), g.goods_named.len(), g.goods_in_code().len(), g.goods.len());
+    if let Some((b, l)) = base {
+        let _ = writeln!(p, "{}", row(b, l));
+    }
+    let _ = writeln!(p, "{}\n", row(now, now_label));
+    let _ = writeln!(
+        p,
+        "- **A rule gated on a year** is a setting or a named constant whose own name is `from` or ends in `_from` (`FROM`, `_FROM`) and that holds a whole number (a setting of an integer type, a constant whose value is a year from {} to {}), or a year from {} to {} written in the rules' code beside a comparison (`<`, `>`, `<=`, `>=`, `==`, `!=`), as in `year >= 1901`. A table of years (`university::book::SHARE`), a year reckoned from (`(year - 1900) as f64 / 70.0`) and the years in the content's data are not seen.",
+        YEARS.0, YEARS.1, YEARS.0, YEARS.1
+    );
+    let _ = writeln!(
+        p,
+        "- **A place naming a good** is a string in the rules' code, a constant's value too, whose text is the name of one of the goods of `data/content.toml` (each line of its `goods` that begins `{{ name = \"`). A name that is also another thing's (`\"iron\"` the news's group, `\"care\"` the rule) is counted all the same."
+    );
+    let _ = writeln!(p, "- Both read the rules' code as the gauge reads it: no tests, tools, readers or plumbing, and no function that reads a finished run.\n");
     let _ = writeln!(p, "### What is counted\n");
     let _ = writeln!(p, "- **A switch** is a true-or-false setting: a `bool` field of `Params`, or of a struct of settings one of its fields names, and so on down.");
     let _ = writeln!(
@@ -1517,6 +1678,13 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
         println!("{}", line(b, l));
     }
     println!("{}", line(&now, &now_label));
+    let watched = |g: &Gauge, l: &str| {
+        format!("watched at {l}: {} rules gated on a year, {} places naming {} of the content's {} goods", g.year_gates.len(), g.goods_named.len(), g.goods_in_code().len(), g.goods.len())
+    };
+    if let Some((b, l)) = &base {
+        println!("{}", watched(b, l));
+    }
+    println!("{}", watched(&now, &now_label));
     if let Some((b, l)) = &base {
         let changes = diff(b, &now);
         println!("from {l} to {now_label}: {} ({} items differ)", signed(now.total() as i64 - b.total() as i64), changes.len());

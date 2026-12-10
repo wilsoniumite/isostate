@@ -2648,7 +2648,7 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     // done by machine (each sector's hauling weighted by its work), and the
     // land's rent split into the return on its machines and the ground's part
     if r.params.tasks.land {
-        let pits: Vec<usize> = (0..C.NS).filter(|&s| crate::mines::is_extractive(&C.sector_name[s])).collect();
+        let pits: Vec<usize> = (0..C.NS).filter(|&s| crate::mines::is_extractive(C, s)).collect();
         // the pits' hauling: done by the plant in place, meant, and waiting
         let pits_of = |t: &TasksYear| pits.iter().filter(|&&s| s < t.land_work.len() && s < t.land_aim.len()).fold((0.0, 0.0, 0.0), |(h, a, w), &s| (h + t.land_held[s][HAUL], a + t.land_aim[s][HAUL], w + t.land_work[s][HAUL]));
         for &y in &marks {

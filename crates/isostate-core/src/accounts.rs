@@ -802,8 +802,8 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
         mgoods: (0..C.M)
             .map(|m| (0..C.G).filter(|&g| C.m_in[(m, g)] > 0.0 || (C.m_heat[m] > 0.0 && C.fuel_goods.contains(&g)) || C.tasks.uses.iter().any(|u| u.run.iter().any(|r| r.0 == g))).collect())
             .collect(),
-        // (not the content's `mine` flag, which marks the two that take machinery and rails)
-        digs: C.sector_name.iter().map(|n| crate::mines::is_extractive(n)).collect(),
+        // (the content's `digs`, not its `mine` flag, which marks the two that take machinery and rails)
+        digs: C.sector_digs.clone(),
         ..Books::default()
     };
 }

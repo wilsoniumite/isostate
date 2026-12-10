@@ -28,7 +28,6 @@
 
 use std::collections::BTreeMap;
 
-use crate::land::{USE_DERELICT, USE_INDUSTRY, USE_URBAN};
 use crate::observer::annual;
 use crate::sim::{RunResult, Sim};
 
@@ -1157,7 +1156,7 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     let N = rec.N;
     let layer = rec.layer("use");
     let year_use = |k: usize| &layer[k * N..(k + 1) * N];
-    for (name, code) in [("urban", USE_URBAN), ("industry", USE_INDUSTRY), ("derelict", USE_DERELICT)] {
+    for (name, code) in [("urban", st.uses.urban), ("industry", st.uses.industry), ("derelict", st.uses.derelict)] {
         for &y in &marks {
             let cells = year_use((y - y0) as usize).iter().filter(|&&u| u == code).count();
             b.num(format!("cells_{name}_{y}"), Kind::Count, cells as f64);
@@ -1200,9 +1199,9 @@ pub fn stylised_facts(r: &RunResult, g: &Gathered, seconds: f64) -> Facts {
     let mut churn = Vec::new();
     for k in 0..n.saturating_sub(10) {
         let (now, later) = (year_use(k), year_use(k + 10));
-        let urban = now.iter().filter(|&&u| u == USE_URBAN).count();
+        let urban = now.iter().filter(|&&u| u == st.uses.urban).count();
         if urban > 0 {
-            let gone = (0..N).filter(|&c| now[c] == USE_URBAN && later[c] != USE_URBAN).count();
+            let gone = (0..N).filter(|&c| now[c] == st.uses.urban && later[c] != st.uses.urban).count();
             churn.push(gone as f64 / urban as f64);
         }
     }

@@ -191,6 +191,8 @@ struct OverSector {
     #[serde(rename = "A")]
     a: Option<f64>,
     field: Option<String>,
+    class: Option<String>,
+    digs: Option<bool>,
     mine: Option<bool>,
     stage: Option<u32>,
 }
@@ -331,6 +333,8 @@ fn raw_of(C: &Content) -> RawContent {
                 alpha: C.sector_alpha[s],
                 a: C.sector_A[s],
                 field: C.sector_field[s].clone(),
+                class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
+                digs: C.sector_digs[s],
                 mine: C.sector_mine[s],
             })
             .collect(),
@@ -532,6 +536,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
+                r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
+                r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
             }
             None => raw.sector.push(RawSector {
@@ -541,6 +547,8 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 alpha: o.alpha.ok_or_else(|| missing("sector", &o.name, "alpha"))?,
                 a: o.a.ok_or_else(|| missing("sector", &o.name, "A"))?,
                 field: o.field.clone().ok_or_else(|| missing("sector", &o.name, "field"))?,
+                class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
+                digs: o.digs.unwrap_or(false),
                 mine: o.mine.unwrap_or(false),
             }),
         }
@@ -927,13 +935,29 @@ pub fn seed_plan(C: &Content, P: &Params, need: &mut Mat) -> Vec<usize> {
 /// "service" or "heat") and its members.
 pub type ShareGroup = (String, String, Vec<String>);
 
+/// The port's groups as far as the content has them: a method group's
+/// methods, a need's goods (and the need itself) and the heat's fuels that the
+/// content names, and no group left with fewer than two members, as
+/// `merge_group` adds none. A world with other goods keeps the groups it can
+/// tell; the game has every name, and its groups are the port's whole.
+pub fn port_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
+    let has = |kind: &str, group: &str, m: &str| match kind {
+        "method" => C.method_name.iter().any(|n| n == m),
+        "service" => C.service_name.iter().any(|n| n == group) && C.good_index.contains_key(m),
+        _ => C.good_index.get(m).is_some_and(|g| C.fuel_goods.contains(g)),
+    };
+    port.iter()
+        .map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().filter(|m| has(k, n, m)).map(|m| m.to_string()).collect::<Vec<_>>()))
+        .filter(|(_, _, mem)| mem.len() > 1)
+        .collect()
+}
+
 /// The observer's groups with the tree laid: the port's own, each with any
 /// further good that now serves its need or method that now makes its good,
 /// then a group for every need and every good that has more than one member
 /// and no group yet. Under the port (`C.stage == 0`) the list is the port's.
 pub fn share_groups(C: &Content, port: &[(&str, &str, &[&str])]) -> Vec<ShareGroup> {
-    let mut groups: Vec<ShareGroup> =
-        port.iter().map(|&(n, k, mem)| (n.to_string(), k.to_string(), mem.iter().map(|m| m.to_string()).collect())).collect();
+    let mut groups = port_groups(C, port);
     if C.stage == 0 {
         return groups;
     }
@@ -1055,8 +1079,10 @@ fn merge_group(groups: &mut Vec<ShareGroup>, name: &str, kind: &str, members: Ve
 /// News of a new way of making a good overtaking the old, for the methods the
 /// port has no words for: (group, member, title, text), as the observer's own.
 pub fn crossings(C: &Content, groups: &[ShareGroup], port: &[(&str, &str, &str, &str)]) -> Vec<(String, String, String, String)> {
+    // the port's own, for the groups and members the content has (`port_groups`)
+    let kept = |g: &str, m: &str| groups.iter().any(|(n, _, mem)| n == g && mem.iter().any(|x| x == m));
     let mut out: Vec<(String, String, String, String)> =
-        port.iter().map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
+        port.iter().filter(|&&(g, m, _, _)| kept(g, m)).map(|&(g, m, t, x)| (g.to_string(), m.to_string(), t.to_string(), x.to_string())).collect();
     if C.stage == 0 {
         return out;
     }

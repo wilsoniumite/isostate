@@ -91,6 +91,7 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
 
     // cells
     st.land_use = world.land.iter().map(|&l| if l { land::USE_WILD } else { land::USE_SEA }).collect();
+    st.uses = land::Uses::of(C);
     st.cover = world.forest0.clone();
     st.road = vec![0; N];
     st.rail = vec![0; N];

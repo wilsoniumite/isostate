@@ -323,21 +323,34 @@ Nothing here switches a rule off under the game's rules. What is switched off is
 <!-- the gauge of elegance: written by `isostate-core elegance --page`, kept by `ablate --page` -->
 ## The gauge of elegance
 
-Counted by `isostate-core elegance` from the code at `3bcfe2e7`, set against the code at `e9c88a25`. Nothing in this section is written by hand: to count it again, run
+Counted by `isostate-core elegance` from the code at `d0a27851`, set against the code at `cf366ae3`. Nothing in this section is written by hand: to count it again, run
 
 ```text
-isostate-core elegance --against e9c88a25 --items docs/gauge.txt --page docs/core.md
+isostate-core elegance --against cf366ae3 --items docs/gauge.txt --page docs/core.md
 ```
 
 The gauge is the switches and the numbers chosen by hand in the core, added. Every step toward a stable core should lower it, and a piece that raises it says why (docs/BACKLOG.md, "The order of work toward a stable core"). It reads the source as text and builds nothing, so it counts any commit by the same rule.
 
 | the code at | switches | numbers in settings | named numbers in the rules' code | the gauge |
 |---|---:|---:|---:|---:|
-| `e9c88a25` | 101 | 360 | 347 | 808 |
-| `3bcfe2e7` | 101 | 358 | 347 | 806 |
+| `cf366ae3` | 102 | 360 | 347 | 809 |
+| `d0a27851` | 102 | 358 | 347 | 807 |
 | the difference | 0 | -2 | 0 | **-2** |
 
 Every item counted, and every item a rule left out with that rule, is listed with where it stands in [gauge.txt](gauge.txt), written by the same command (`--items`).
+
+### Two counters, watched and not counted
+
+Two things tie the core to our own history and goods, and the steps toward reading the world from its content (docs/worlds/inventory.md) should make both fall. They are not part of the gauge; each is counted by a plain rule, written in elegance.rs, and every place each counts is listed in gauge.txt (`year` and `good`).
+
+| the code at | rules gated on a year | places naming a good | goods named |
+|---|---:|---:|---:|
+| `cf366ae3` | 20 | 162 | 21 of 30 |
+| `d0a27851` | 20 | 147 | 20 of 30 |
+
+- **A rule gated on a year** is a setting or a named constant whose own name is `from` or ends in `_from` (`FROM`, `_FROM`) and that holds a whole number (a setting of an integer type, a constant whose value is a year from 1500 to 2200), or a year from 1500 to 2200 written in the rules' code beside a comparison (`<`, `>`, `<=`, `>=`, `==`, `!=`), as in `year >= 1901`. A table of years (`university::book::SHARE`), a year reckoned from (`(year - 1900) as f64 / 70.0`) and the years in the content's data are not seen.
+- **A place naming a good** is a string in the rules' code, a constant's value too, whose text is the name of one of the goods of `data/content.toml` (each line of its `goods` that begins `{ name = "`). A name that is also another thing's (`"iron"` the news's group, `"care"` the rule) is counted all the same.
+- Both read the rules' code as the gauge reads it: no tests, tools, readers or plumbing, and no function that reads a finished run.
 
 ### What is counted
 
@@ -346,7 +359,7 @@ Every item counted, and every item a rule left out with that rule, is listed wit
 - **A named number in the rules' code** is a `const` or `static` in a module of `crates/isostate-core/src`, counted as many times as its value has numbers (`[0.65, 0.47, 0.26]` is three, `0.015 / 4.49` is one, `("hay", 0.5)` is one: words are not numbers).
 - **Left out, each by a rule:** test code; the command line's tools (a module with a command of its own, `main.rs`, `cli.rs`, `lib.rs`); the modules that read a finished run and write nothing into one (`facts`, `standing`, `rulebook`, `inspect`, `record`, `save`, `live`, `atlas_ideas`, `island_ideas`, `names`, `edits`) and those of plumbing (`heaps`, `rng`, `mat`, `ndimage`, `util`), the two lists kept by hand, since no rule found tells them apart (every module reaches every other, and some rules' modules never take the state to change it); a constant used only where a finished run is read (in a function that takes a `RunResult`, as the years a rule's facts are reported at); a constant that is not a number; a code, a size, an index or a step (its type holds `u8`, `usize` or `isize`); a pattern of bits (written in hex); a value computed from another name, or a sentinel (`i32::MAX`); a tolerance (one number written with an exponent, under a thousandth); a unit or a scale (a whole number of 100 or more whose name ends in `_M`, `_M2` or `_S` or is `METRES`, or a power of two of 256 or more); and the default of a setting, used nowhere but in a struct of settings' impl or in `params.rs`, which is counted once, as the setting.
 
-### Item by item, from `e9c88a25` to `3bcfe2e7`
+### Item by item, from `cf366ae3` to `d0a27851`
 
 **Gone (-2: 2 numbers in settings):** `cluster_K_mult` (f64, params.rs); `decay` (Vec<f64>, params.rs).
 
@@ -359,16 +372,17 @@ Every item counted, and every item a rule left out with that rule, is listed wit
 ### What the gauge cannot see
 
 - **Whether a number was chosen by hand.** A number read from a source (a survey, a census, a life table), one fitted to the island's facts and one chosen by hand are counted alike; so is a number another number fixes. The doc comment beside each item in gauge.txt often says which, in words the gauge does not read.
-- **Numbers written inline in code**, as `if year >= 1901` or a `0.083` in the middle of a sum: 2149 at `3bcfe2e7`, not counting 0, 1, 2, 0.5, 12 and 100, nor the tools' and readers' code. A rough figure, measured and not counted: a number named is a number the gauge can follow, and naming one raises the gauge by one.
-- **Numbers in the content's data** (`data/*.toml`, the words left out): 1475 at `3bcfe2e7`, the goods, the methods, the tasks and the trade abroad. A rule that moves a number from code into content lowers the gauge and adds to this.
+- **Numbers written inline in code**, as `if year >= 1901` or a `0.083` in the middle of a sum: 2146 at `d0a27851`, not counting 0, 1, 2, 0.5, 12 and 100, nor the tools' and readers' code. A rough figure, measured and not counted: a number named is a number the gauge can follow, and naming one raises the gauge by one.
+- **Numbers in the content's data** (`data/*.toml`, the words left out): 1475 at `d0a27851`, the goods, the methods, the tasks and the trade abroad. A rule that moves a number from code into content lowers the gauge and adds to this.
 - **A year for reading that is not read in a reading.** A year that gates a rule (`FROM: 1901`) is counted, and the years a rule's facts are reported at are not, but only where they are used in a function that reads a finished run; the news's thresholds and a sentinel written as a plain number (`-9999`) are counted as rules' numbers.
 - **Named numbers that are not the rules'** and that no rule above tells apart are counted all the same: the noise's table of gradients in `landform`, the least and most of the island page's sliders beside their defaults (`island::SETTINGS`), the versions of a written format and the scale of a byte (`squares::LOG_READS`, `traffic::BYTE_HI`), the thresholds of the news. They move seldom, so the difference between two commits is truer than either count.
 - **The viewer, the generators and the globe**, whose numbers are outside the core; and a rule's code itself, which the ablation table above weighs and the gauge does not.
 
 ### A tag that would tell a number chosen by hand, proposed and not built
 
-The doc comment of each item would begin with its kind when it is not chosen by hand: `[source: ...]` for a number read from a source, named (the far cost's 0.127 from the National Travel Survey for England, 2015); `[fitted: ...]` for one raised or lowered until facts held, with the facts; `[derived]` for one another number fixes. An item with no tag is chosen by hand. The gauge would read the tag (it reads the doc comments already) and print the numbers by kind, the gauge itself being those chosen by hand and those fitted, since a fitted number is free until the fit is done again; a test would ask every new item for its tag. The cost is one reading of each of the 614 items counted at `3bcfe2e7`, most of which stay untagged, at a minute or two each: two to four hours, once, and a line of doc comment for every number added after.
+The doc comment of each item would begin with its kind when it is not chosen by hand: `[source: ...]` for a number read from a source, named (the far cost's 0.127 from the National Travel Survey for England, 2015); `[fitted: ...]` for one raised or lowered until facts held, with the facts; `[derived]` for one another number fixes. An item with no tag is chosen by hand. The gauge would read the tag (it reads the doc comments already) and print the numbers by kind, the gauge itself being those chosen by hand and those fitted, since a fitted number is free until the fit is done again; a test would ask every new item for its tag. The cost is one reading of each of the 615 items counted at `d0a27851`, most of which stay untagged, at a minute or two each: two to four hours, once, and a line of doc comment for every number added after.
 <!-- the end of the gauge of elegance -->
+
 
 
 

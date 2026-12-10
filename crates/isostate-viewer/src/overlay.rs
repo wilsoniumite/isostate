@@ -826,13 +826,13 @@ pub fn made_map(r: &Replay, k: usize, g: usize) -> Option<MadeMap> {
     let towns: Vec<f32> = (0..nt).map(|t| h.made(k, t, g, ng).unwrap_or(0.0).max(0.0)).collect();
     let total: f32 = towns.iter().sum();
     let mut cells = vec![0.0f32; r.n];
-    let sectors: Vec<&str> = h.sectors.iter().filter(|s| s.1 == g).map(|s| s.0.as_str()).collect();
+    let sectors: Vec<&replay::Sector> = h.sectors.iter().filter(|s| s.good == g).collect();
     let mut from_workings = false;
     if !sectors.is_empty() {
         let mut weight = vec![0.0f32; r.n];
-        for s in &sectors {
-            let Some(class) = replay::sector_class_named(s) else { continue };
-            let workings = r.workings.get(k).filter(|w| !w.is_empty() && class >= 5);
+        for sector in &sectors {
+            let (s, class) = (sector.name.as_str(), sector.class);
+            let workings = r.workings.get(k).filter(|w| !w.is_empty() && sector.digs);
             if let Some(ws) = workings {
                 // a pit's or a mine's figure is its own
                 for w in ws.iter().filter(|w| w.class == class && w.out > 0.0) {
@@ -843,7 +843,7 @@ pub fn made_map(r: &Replay, k: usize, g: usize) -> Option<MadeMap> {
                 from_workings = true;
                 continue;
             }
-            let timber = *s == "forestry" && h.cover.len() == r.ny * r.n;
+            let timber = s == "forestry" && h.cover.len() == r.ny * r.n;
             let field = if timber { Some(&h.cover[k * r.n..(k + 1) * r.n]) } else { replay::sector_field(s).and_then(|f| h.field(f)) };
             for c in (0..r.n).filter(|&c| land(r, c)) {
                 let rich = field.map_or(1.0, |f| f[c] as f32 / 255.0);

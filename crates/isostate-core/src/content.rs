@@ -54,7 +54,14 @@ pub struct Content {
     pub sector_alpha: Vec<f64>,
     pub sector_A: Vec<f64>,
     pub sector_field: Vec<String>,
+    /// The sector's pits go below ground: pumps and wagonways serve them, and
+    /// no town spreads over their ground (`mine` on its card).
     pub sector_mine: Vec<bool>,
+    /// The sector works a deposit that tires as it is dug: the mines' rule
+    /// keeps its workings, and the map draws its land as diggings (`digs`).
+    pub sector_digs: Vec<bool>,
+    /// How the map draws the sector's land: its place in `record::DISP` (`class`).
+    pub sector_class: Vec<u8>,
     pub M: usize,
     pub method_name: Vec<String>,
     pub method_label: Vec<String>,
@@ -268,8 +275,25 @@ pub(crate) struct RawSector {
     #[serde(rename = "A")]
     pub(crate) a: f64,
     pub(crate) field: String,
+    /// How the map draws it: a name of `record::DISP`.
+    pub(crate) class: String,
+    #[serde(default)]
+    pub(crate) digs: bool,
     #[serde(default)]
     pub(crate) mine: bool,
+}
+
+/// The place in `record::DISP` of a sector's display class, or why it has none:
+/// sea, industry, urban and derelict ground are the map's own, not a sector's.
+fn sector_class(sector: &str, class: &str) -> Result<u8, String> {
+    let own = ["sea", "industry", "urban", "derelict"];
+    match crate::record::DISP.iter().position(|d| *d == class).filter(|_| !own.contains(&class)) {
+        Some(k) => Ok(k as u8),
+        None => Err(format!(
+            "content: sector {sector:?} has class {class:?}, where a sector's is one of {}",
+            crate::record::DISP.iter().filter(|d| !own.contains(d)).copied().collect::<Vec<_>>().join(", ")
+        )),
+    }
 }
 
 /// A threshold is either a number of units or "xN", N years of start-year output.
@@ -462,6 +486,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_A: sectors.iter().map(|s| s.a).collect(),
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
+        sector_digs: sectors.iter().map(|s| s.digs).collect(),
+        sector_class: sectors.iter().map(|s| sector_class(&s.name, &s.class)).collect::<Result<_, _>>()?,
         M,
         method_name: methods.iter().map(|d| d.name.clone()).collect(),
         method_label: methods.iter().map(|d| d.label.clone()).collect(),

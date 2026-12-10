@@ -150,3 +150,59 @@ fn the_gauge_walks_the_settings_as_the_sweep_sets_them() {
         }
     }
 }
+
+/// The two counters watched beside the gauge (docs/core.md, "Two counters"),
+/// on a source written here, whose every line says what they make of it.
+#[test]
+fn the_two_counters_watch_years_and_goods_by_their_rules() {
+    let file = |path: &str, text: &str| (path.to_string(), text.to_string());
+    let tree = Tree {
+        files: vec![
+            file("crates/isostate-core/src/params.rs", "pub struct Params {\n    pub city: CityParams,\n}\n"),
+            file(
+                "crates/isostate-core/src/city.rs",
+                r#"pub struct CityParams {
+    pub from: i64, // gated: a setting called from, of a whole number
+    pub lean_from: Option<i64>, // gated: an Option of one
+    pub ramp_years: i64, // not: its name
+    pub share_from: f64, // not: not a whole number
+}
+pub const TRUNK_FROM: i64 = 1909; // gated: a constant called *_FROM holding a year
+pub const KEEP_FROM: i64 = 3; // not: no year
+const GROUPS: &[(&str, &[&str])] = &[("warmth", &["timber", "coal"])]; // two goods named
+pub fn step(year: i64, x: &str) -> bool {
+    let g = "coal"; // a good named
+    let farm = matches!(x, "grain" | "farm"); // grain is a good, farm is not
+    let late = year >= 1901 && 1850 < year && year >= TRUNK_FROM && KEEP_FROM > 0; // two years compared
+    let plain = year == 12 && (year - 1900) as f64 / 70.0 < 1.0; // neither: 12 is no year, 1900 is reckoned from
+    let arm = match year { 1900 => 1, _ => 2 }; // not: a pattern
+    late || farm || plain || arm > 1 || g.is_empty() || GROUPS.is_empty()
+}
+pub fn facts(r: &RunResult) -> f64 {
+    if r.year >= 1950 { "wool".len() as f64 } else { 0.0 } // a reading's: neither
+}
+"#,
+            ),
+            file("crates/isostate-core/src/record.rs", "pub fn f(year: i64) -> bool { \"coal\".is_empty() || year > 1900 } // a reader's: neither\n"),
+            file(
+                "data/content.toml",
+                "goods = [\n  { name = \"grain\", price = 1.0 },\n  {name = \"coal\", price = 0.8 },\n  { name = \"timber\", price = 0.8 },\n  { name = \"wool\", price = 1.5 },\n]\n",
+            ),
+        ],
+    };
+    let g = elegance::count(&tree);
+    let years: Vec<&str> = g.year_gates.iter().map(|p| p.what.as_str()).collect();
+    assert_eq!(years.len(), 5, "{years:?}");
+    for want in ["city.from", "city.lean_from", "city::TRUNK_FROM", "city: 1901", "city: 1850"] {
+        assert!(years.contains(&want), "{want} in {years:?}");
+    }
+    assert_eq!(g.goods, ["coal", "grain", "timber", "wool"]);
+    let named: Vec<&str> = g.goods_named.iter().map(|p| p.what.as_str()).collect();
+    assert_eq!(named.len(), 4, "{named:?}");
+    assert_eq!(g.goods_in_code().into_iter().collect::<Vec<_>>(), ["coal", "grain", "timber"]);
+    // the items file lists every place watched, and the gauge does not count them
+    let text = elegance::items_text(&g, "x");
+    assert!(text.contains("5 rules gated on a year, 4 places in the rules' code naming 3 of the content's 4 goods"), "{text}");
+    assert_eq!(text.lines().filter(|l| l.starts_with("year\t")).count(), 5);
+    assert_eq!(text.lines().filter(|l| l.starts_with("good\t")).count(), 4);
+}
