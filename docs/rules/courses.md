@@ -15,6 +15,7 @@ The designer asked on 26 November to leave the grid: "I hope that might actually
 - a link between two squares of made road (level 2 or 3 at both ends) is **worn** when it has carried 1,500 or more by cart in 10 of the last 20 years, a year of 40,000 or more counting as five; in the record's first ten years, when it has done so in every year so far;
 - a worn link goes back to grass after 20 years in which it never carried 1,500;
 - a link is **drawn** while it is worn, or while it is a trunk road's or a bypass's and today's rule joins it (`road_segments`: every two neighbouring squares of made road, a diagonal left out where a pair of straight links joins the two);
+- a link once drawn **stays drawn**, as a quiet road, while both its squares stay made road, until the economy unmakes it (`CourseParams::made_stays`, since 10 December 2026: "A made road stays drawn", below);
 - the weight is read as the record's byte keeps it (`traffic::goods_byte`, then `byte_goods`), so that the simulation and the viewer read the same number.
 
 The year each link was first drawn is kept (`CourseBook::first`).
@@ -38,6 +39,27 @@ The ground is the simulation's: heights from `crossings::metres_at`, the smooth 
 **When a road rises a level.** A lane made a turnpike, or a turnpike made a trunk road, seeks its course again as its new kind, the year it rises, and the new course goes to the log. The old lane's squares stay worn for the carts. The game draws the course kept; a road that went back to grass and is worn again comes back on its old course. (Until 4 December 2026 a course was kept for ever, and a trunk road ran on the zigzags of the carts that wore it.) Squares already taken beside the old course keep their tenants ("The squares read it").
 
 **The roads that stand in 1750.** The island's roads are older than the record. As the run opens, every made road that today's rule joins is given its places and its course, dated the year before the first; the squares of the opening face them, so that the towns of 1750 line their own roads. From the first year on, links are drawn by the carts.
+
+### A made road stays drawn
+
+Built on 10 December 2026. **The fault.** The railway takes the carting, and a road the carts no longer wear went back to grass after twenty years, though the economy kept it made: a turnpike or a made road (`trans` 2 or 3) stood in the books with nothing drawn. This morning's look at the ways counted it (`drawn.py`, links within 3 cells of a town's seat): on planet 6 the eleven towns that get a railway had 124 links drawn in 1800 and 96 in 1900, while their made-road links rose from 213 to 359; Ashmouth had 8 made-road links and no road drawn from 1870 to 2050. A town without a railway kept its roads.
+
+**The rule** (`CourseParams::made_stays`). A link drawn last year is drawn this year while both its squares are still made road. Which links are drawn by the carts' rule is not touched, and only that rule finds courses: a link newly drawn, and a road that rises a kind, are sought as before, and a link drawn only because it stays has the course it was drawn on. So every course, every place and every worn square of the carter's way are the same to the bit with the rule on or off; only the ways' log in the record moves (the links it says are drawn), and the measures that read the drawn links (`probe`, `water_runs`, `share_on_eight`). The roads of 1750 stay drawn too while they stay made, where before one the carts did not wear in the first year went at the first year's end.
+
+**Measured** on the gate's planets 6 and 22, each played to 2050 with the rule on and off (`isostate-core run --seed 6 --end-year 2050`, and `--params` a file saying `courses = { made_stays = false }`). The record was read back year by year: the links drawn whose cell lies within 3 cells (6 km) of a town's seat, beside the links there between two cells of made road (diagonals counted too), summed over the towns that have a railway by 1900 (eleven of twelve on planet 6, all thirteen on planet 22).
+
+| | 1800 | 1850 | 1900 | 2050 |
+|---|---|---|---|---|
+| planet 6, made-road links | 213 | 277 | 359 | 515 |
+| drawn, the rule off | 124 | 97 | 96 | 155 |
+| drawn, the rule on | 163 | 175 | 196 | 298 |
+| planet 22, made-road links | 394 | 452 | 530 | 828 |
+| drawn, the rule off | 208 | 230 | 136 | 264 |
+| drawn, the rule on | 295 | 314 | 312 | 456 |
+
+With the rule off the railway towns lose a quarter (planet 6, 1800 to 1900) to two fifths (planet 22, 1850 to 1900) of their roads while their made roads grow; with it on they keep them and add the new. Every other array of the record, its header, the series and the news were the same to the byte, and every place and course in the ways' log; the log is 4 to 5 per cent longer (planet 6: 125,548 bytes against 120,415).
+
+**What it does not do.** A made road the carts never wore is still not drawn: it has no course, and finding one would move the worn squares the carter's way reads. Ashmouth on planet 6 keeps 3 of its 8 made-road links drawn in 1900, where it had none.
 
 ## The true line
 
@@ -363,6 +385,7 @@ Nothing in the economy reads the courses but the trunk road's bill (from the 193
 |---|---|---|---|
 | `enabled` | false | true | the simulation keeps the ways, their places and courses, and the squares face them |
 | `nodes_sea` | false | true | on a piece of a globe a square is the sea's also where the node nearest it is under the sea ("The sea's squares") |
+| `made_stays` | false | true | a link once drawn stays drawn while both its squares are made road ("A made road stays drawn") |
 
 The ways' four stages have no switches of their own: they are the game's wherever the courses are kept. The wear's numbers are the viewer's (`courses::WORN_*`, which must stay equal to `network::WORN_*`; the viewer's test `the_roads_drawn_are_those_the_carts_wore_and_close_few_squares` holds the two to the link). The prices are constants in `courses.rs`: the carter's `R_WAY`, `R_OPEN`, `R_WET` and `CART_LIMIT`; the builder's `EARTH`, `SIDE`, `WIDTH` and the grader's `RES`; the ruling grades at `courses::ruling` (a turnpike 1 in 20, a trunk road 1 in 25); `TOWN`, `PAD` and `FERRY`.
 
