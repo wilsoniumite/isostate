@@ -337,9 +337,9 @@ pub fn write_towers(c: &mut Ctx) {
 ///
 /// - Floors span 6 m on girders, trusses or flat arches, carrying 0.45 t a square metre (the live load
 ///   and finishes).
-/// - The vertical structure carries 0.75 t a square metre of floor (live load, finishes and the floor's
-///   own weight, stated) down half the height on average, h (n + 1) / 2; its material a tonne carried is
-///   the column's, rho g H / sigma, or more where a storey's column buckles; and it carries itself, a
+/// - The vertical structure carries a square metre of floor's 0.45 t (finishes and the floor's own weight, stated)
+///   and its live load (the settings' 3 kPa, a mass of 0.31 t) down half the height on average, h (n + 1) / 2; its
+///   material a tonne carried is the column's, rho g H / sigma (sigma with buckling's ceiling); and it carries itself, a
 ///   self-input of that share: the wall is where a building's columns crush under it.
 /// - Wind: the moment q B H^2 / 2 on a face B wide is held by columns at its edges B apart, the
 ///   material spread over the floor area (q from the air's density and the design wind).
@@ -393,7 +393,7 @@ pub fn write_buildings(c: &mut Ctx) {
             let m = c.p.mats[mi].clone();
             let sig = m.sc_member();
             let m_c = 1000.0 * m.rho * g * hbar / sig;
-            let vert_kg = m_c * 0.75;
+            let vert_kg = m_c * (0.45 + s.floor_live_kpa / 9.81);
             let moment = q * bw * height * height / 2.0;
             let wind_kg = 2.0 * (moment / bw) / sig * height * m.rho / (nf * bw * bw);
             let hrs = build_hours(&m, vert_kg + wind_kg);
