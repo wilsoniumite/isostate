@@ -38,7 +38,7 @@ pub const L_BEAM: [f64; 13] = [5.0, 6.0, 10.0, 20.0, 30.0, 50.0, 100.0, 200.0, 3
 pub const R_BEAM: [f64; 4] = [20.0, 12.0, 8.0, 5.0];
 pub const L_ARCH: [f64; 12] = [6.0, 10.0, 20.0, 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 1280.0, 2000.0];
 pub const F_ARCH: [f64; 3] = [0.5, 0.25, 0.125];
-pub const BRIDGE_SPANS: [f64; 6] = [30.0, 100.0, 300.0, 1000.0, 1280.0, 2000.0];
+pub const BRIDGE_SPANS: [f64; 8] = [30.0, 100.0, 300.0, 1000.0, 1280.0, 2000.0, 3000.0, 5000.0];
 pub const BRIDGE_KINDS: [&str; 4] = ["beam", "arch", "truss", "suspension"];
 pub const STOREYS_MAX: usize = 150;
 pub const TOWER_H: [f64; 7] = [10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0];
@@ -237,6 +237,7 @@ pub fn write_bridges(c: &mut Ctx) {
                 "beam" | "truss" => {
                     let rs: &[f64] = if kind == "beam" { &[20.0, 12.0] } else { &[8.0, 5.0] };
                     for &r in rs {
+                        if at_or_above(&L_BEAM, s) < s { continue }
                         let Some(b) = c.good(&format!("prod:beam:{}:{}", fmt(at_or_above(&L_BEAM, s)), fmt(r))) else { continue };
                         c.row("bridge", prod, vec![(b, w)], 0.0, (2.0, 1.0), vec![], Req::default(), None, Some(b), format!("{kind} of depth 1/{}", fmt(r)));
                     }
@@ -244,6 +245,7 @@ pub fn write_bridges(c: &mut Ctx) {
                 "arch" => {
                     let deck = c.need("prod:beam:10:12");
                     for &beta in F_ARCH.iter() {
+                        if at_or_above(&L_ARCH, s) < s { continue }
                         let Some(a) = c.good(&format!("prod:arch:{}:{beta}", fmt(at_or_above(&L_ARCH, s)))) else { continue };
                         c.row("bridge", prod, vec![(a, w), (deck, w)], 0.0, (2.0, 1.0), vec![], Req::default(), None, Some(a), format!("arch rising {beta}"));
                     }
@@ -261,18 +263,46 @@ pub fn write_bridges(c: &mut Ctx) {
     }
 }
 
-/// Viaducts: a metre of line on piers H m tall. The deck spans 20 m on arches or girders
-/// or 200 m on trusses; piers prismatic or tapered, priced a tonne carried. The
-/// viaduct's material is its piers'.
+/// Viaducts: a metre of line on piers H m tall, the deck spanning s = 20 m between them on arches or
+/// girders, or 200 m on trusses. A pier must carry its load and stand in the wind; whichever asks more
+/// material decides:
+/// - its load: tapered to carry only what is above it, w (exp(rho g H / sigma) - 1) a metre (the column
+///   template's exponential; the prismatic column and its wall are the column template's);
+/// - standing: a solid pier (masonry, concrete) battered as the old engineers built them, 6 m wide at
+///   the deck and 1 in 8 each side, and 2 m plus a twentieth of its height thick along the line; a
+///   lattice of metal or timber with its legs spread a sixth of its height, holding the wind's moment
+///   on the deck and a train (7 m deep) and on the lattice (a quarter solid), its bracing half as much
+///   again.
+/// The viaduct's material is its piers'. Timber is renewed as `Mat::renewals` says.
 pub fn write_viaducts(c: &mut Ctx) {
     let w = c.s().deck_t_m;
+    let g = c.g();
+    let q = 0.5 * c.d().world.air_density * c.s().design_wind_m_s.powi(2) * 1.3;
+    let mats = members(c, compressive);
     for &hgt in H_GRID.iter().filter(|&&h| h >= 10.0) {
         let prod = c.product("viaduct", format!("viaduct:{}", fmt(hgt)), format!("a metre of viaduct {} m tall", fmt(hgt)), vec![("height_m", hgt)]);
-        for deck in ["prod:arch:20:0.5", "prod:beam:20:12", "prod:beam:200:8"] {
+        for (deck, span) in [("prod:arch:20:0.5", 20.0), ("prod:beam:20:12", 20.0), ("prod:beam:200:8", 200.0)] {
             let d = c.need(deck);
-            for kind in ["column", "pier"] {
-                let pier = c.need(&format!("prod:{kind}:{}", fmt(hgt)));
-                c.row("viaduct", prod, vec![(d, w), (pier, w)], 0.0, (1.0, 0.5), vec![], Req::default(), None, Some(pier), format!("{deck} on {kind}s"));
+            for &mi in &mats {
+                let m = c.p.mats[mi].clone();
+                let a = m.rho * g * hgt / m.sc_member();
+                let load_kg = 1000.0 * w * (a.exp() - 1.0);
+                let solid = matches!(m.family.as_str(), "masonry" | "concrete");
+                let stand_kg = if solid {
+                    m.rho * hgt * (6.0 + hgt / 8.0) * (2.0 + hgt / 20.0) / span
+                } else {
+                    let spread = hgt / 6.0;
+                    let moment = q * 7.0 * span * hgt + q * 0.25 * spread * hgt * hgt / 2.0;
+                    let leg = moment / spread / m.st().min(m.sc_member()).max(1.0);
+                    1.5 * 2.0 * m.rho * leg * hgt / span
+                };
+                let kg = if solid { load_kg.max(stand_kg) } else { load_kg + stand_kg } * m.renewals();
+                if !kg.is_finite() || kg > 1e12 {
+                    continue;
+                }
+                let (l, pl) = build_hours(&m, kg);
+                c.row("viaduct", prod, vec![(d, w), (m.good, kg)], 0.0, (l + 1.0, pl + 0.5), vec![], Req::default(), Some(mi), None,
+                    format!("{deck} on {} piers", m.name));
             }
         }
     }

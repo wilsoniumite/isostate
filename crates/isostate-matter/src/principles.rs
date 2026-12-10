@@ -205,6 +205,9 @@ impl Settings {
     }
 }
 
+/// The templates whose steel must be made in bulk (see `Ctx::row`).
+pub const BULK: [&str; 13] = ["column", "pier", "beam", "arch", "viaduct", "tower", "building", "boiler", "pipe", "vessel", "track", "ship", "aircraft"];
+
 /// What a row of this stage is: its template, the product it makes, the material it is made of (if
 /// one), the member good it is built on (if a structure), and a label of its configuration.
 #[derive(Clone, Debug)]
@@ -335,6 +338,15 @@ impl<'a> Ctx<'a> {
         }
         if self_in > 0.0 {
             ins.push((prod, self_in));
+        }
+        // steel in bulk: cementation and the crucible make bars and ingots of a few tens of kilograms, enough
+        // for tools, springs and wire but not for a girder, a rail, a boiler's plate or a hull; those wait
+        // for steel made by the tonne (the converter and after)
+        let mut req = req;
+        if let Some(mi) = mat {
+            if self.p.mats[mi].key.starts_with("steel_") && BULK.contains(&template) && !req.keys.contains(&key("converter")) {
+                req.keys.push(key("converter"));
+            }
         }
         let n_before = self.b.m.rows.len();
         let r = self.b.row_rest_to_waste(template, label.clone(), ins, vec![(prod, 1.0)], "built in", hours.0, hours.1, sites, req)?;

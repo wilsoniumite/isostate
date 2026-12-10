@@ -161,8 +161,14 @@ pub fn write(c: &mut Ctx) {
         let atoms_kg = c.b.m.goods[good].atoms.clone();
         for &y in &yields {
             let tall_limit = name == "wheat" && y > 3.5;
+            // the old landraces lodge and the old farmer knew no nutrients: above 1.5 t a hectare wants the
+            // science of plant nutrition (stated as the superphosphate key, 1850), above 3.5 the short-strawed wheats
+            let old_limit = name == "wheat" && y > 1.5;
             for (mname, h_ha, h_t, w_ha, mkeys) in &methods {
                 let mut keys: Vec<&str> = mkeys.clone();
+                if old_limit {
+                    keys.push("superphosphate");
+                }
                 if tall_limit {
                     keys.push("dwarf_wheat");
                 }
