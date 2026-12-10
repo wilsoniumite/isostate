@@ -166,6 +166,13 @@ pub struct TasksParams {
     /// the best years it reads are kept (`CEILING_FROM`, 1950). Read only while
     /// `yield_cap` is set.
     pub ceiling_from: i64,
+    /// A table in the form of `data/tasks.toml`, read in place of the one
+    /// built in, so that another world's machines can be tried without
+    /// building again (docs/worlds/README.md). Empty is the one built in. It
+    /// is laid on the content as the run begins (`tree::content`), and left out
+    /// of the params' file while empty, as `computing` is.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -175,7 +182,7 @@ fn is_false(b: &bool) -> bool {
 impl Default for TasksParams {
     /// Off: what the port runs with.
     fn default() -> TasksParams {
-        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM }
+        TasksParams { enabled: false, adopt_years: 8.0, dial: 1.0, land: false, yield_cap: None, freeze_from: None, computing: false, models: false, office_machines: false, tending: false, lorry: false, tending_wide: false, own_run: false, ceiling_from: CEILING_FROM, file: String::new() }
     }
 }
 

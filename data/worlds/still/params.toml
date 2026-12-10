@@ -1,0 +1,47 @@
+# A STILL WORLD (docs/worlds/still.md): the region of 1750 with nothing that comes by ideas or by the
+# calendar. No idea and no method is ever found; no act of the state is passed; money does not grow; the
+# towns do not thicken by the year; and none of the rules that begin in a year of our calendar begins but
+# one, carting's cost that follows the cost of living from 1900 (still.md says why it stays).
+# What is left is peasants, fields, markets and carts, the people's births and deaths, and the families:
+# the base the agrarian world is to be built on (docs/worlds/README.md). Laid over the game's rules with
+# --params, from the repository's root:
+#
+#   isostate-core sweep --seeds gate --rules game --families 6 --end-year 2750 \
+#       --params data/worlds/still/params.toml --out runs/worlds/still
+
+# the hazard by which the region finds an idea or a method (tech::discovery): nothing is ever found
+discovery_rate = 0.0
+# the towns' room grows 14 a cell and 6 an old cell a year from the start, by the calendar
+urban_density_growth = 0.0
+
+# no machines for tasks: the hoist is found on machinery made, not by the hazard
+[tasks]
+enabled = false
+
+[towns]
+d_old_growth = 0.0
+
+# money grows 1.75 per cent a year in the game
+[money]
+growth = 0.0
+
+# the rules that begin in a year of our calendar, moved past any run's end
+[state]
+book_from = 100000
+[city]
+from = 100000
+[ground]
+from = 100000
+[engel]
+lean_from = 100000
+[machines]
+ramp_from = 100000
+[haulage]
+handling_from = 100000
+wear_from = 100000
+[lorry]
+keep_from = 100000
+[pace]
+from = 100000
+[highways]
+trunk_from = 100000
