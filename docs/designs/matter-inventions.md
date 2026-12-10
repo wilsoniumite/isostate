@@ -13,7 +13,7 @@ Every number below is printed by one of two commands (the region is the generic 
 
 ```
 cargo run --profile work -p isostate-matter --example history -- all --out DIR
-cargo run --profile work -p isostate-matter --example edges -- all --out DIR --draws 16
+cargo run --profile work -p isostate-matter --example edges3 -- all --out DIR --draws 16
 ```
 
 ## What this stage built

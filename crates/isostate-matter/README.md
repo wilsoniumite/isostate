@@ -81,7 +81,7 @@ rows that make each good, and rents found by tatonnement (`src/inventions.rs`, `
 cargo run --profile work -p isostate-matter --example history -- all --out DIR
         # inventions, the run, the programme as check, every world, the game's content;
         # --land LAND for one played area of stage 2s, --abroad 100 for a backstop on rents, --theta X
-cargo run --profile work -p isostate-matter --example edges -- all --out DIR --draws 40
+cargo run --profile work -p isostate-matter --example edges3 -- all --out DIR --draws 16
         # (a) menu, (b) walls, (c) knife, (d) mc, (e) joint, (f) cascade
 cargo test --profile work -p isostate-matter --test history
 ```
