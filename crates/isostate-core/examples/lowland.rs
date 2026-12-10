@@ -52,7 +52,7 @@
 //! 40 km square outlined in red); and `planets.png` and `areas.png`, a row a
 //! planet and a column an arm.
 //!
-//! `--fingerprints` prints each planet's fingerprints as it comes (the plates,
+//! `--skip 6,7` leaves those planets out of `--planets`. `--fingerprints` prints each planet's fingerprints as it comes (the plates,
 //! the rock, the worn land, the area handed over) and makes nothing else.
 //! `--against DIR` reads the area of the planet as it comes from a folder of
 //! kept planets, where it is kept, and says whether the area made here is the
@@ -589,7 +589,8 @@ static FOLDER: Mutex<()> = Mutex::new(());
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let opt = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
-    let planets = seeds(&opt("--planets").unwrap_or("1-8,gate".into()));
+    let skip: Vec<u64> = opt("--skip").map_or(Vec::new(), |s| s.split(',').map(|v| v.parse().unwrap()).collect());
+    let planets: Vec<(u64, &str)> = seeds(&opt("--planets").unwrap_or("1-8,gate".into())).into_iter().filter(|p| !skip.contains(&p.0)).collect();
     if args.iter().any(|a| a == "--names") {
         for &(seed, words) in &planets {
             let g = params(seed, words, 1800).land.globe;
