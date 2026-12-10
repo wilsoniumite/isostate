@@ -77,9 +77,10 @@ pub const LISTED_M: f32 = 2.0;
 
 /// How far either side of the straight line between its two points a
 /// link's course is sought, in squares of 125 m: chosen by hand for the time
-/// a run takes (the whole box, 0.4 cells either side, took a run of planet 6
-/// to 1850 from 25 s to 90; docs/rules/rail-course.md, "Its time").
-pub const CORRIDOR: f32 = 3.0;
+/// a run takes (2 squares, not 3, kept the eight areas' runs to 2050 at 1.07
+/// times main's processor time, not 1.09, and moved the measure by about
+/// 2 per cent; docs/rules/rail-course.md, "The corridor").
+pub const CORRIDOR: f32 = 2.0;
 
 /// The kinds of structure (`Structure::kind`).
 pub const STRUCTURES: [&str; 5] = ["bridge", "viaduct", "tunnel", "bank", "cutting"];

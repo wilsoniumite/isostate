@@ -34,7 +34,7 @@ Laid on the same box as a road's (`finder::LandBox`), with the roads' reading of
 
 Tunnels and viaducts are counted, not priced: no source for their cost has been read (F. W. Simms, *Practical Tunnelling*, 1844, is still to read). A cutting or a bank is listed among the structures where it is deeper or higher than 2 m (`LISTED_M`, a threshold of the list, not a price).
 
-**The corridor.** The builder's search reads only the squares within 3 squares (375 m) of the straight line between the two points (`Card::corridor`), searched in full there with no guess. Over the whole box (0.4 cells either side) a run of planet 6 to 1850 spent 158 s of search on its 650 links, 38 s with the corridor and 6.5 s with the water's check below as well (wall clock, on a machine shared by other work at loads that changed through the hour, so only a rough guide). Railways are straight in kind, and a 2 km link climbing at 1 in 100 has little room to wind. Where standing water parts the points within the corridor, no search is run (`Field::reachable`) and the link keeps the straight line between its points with no quantities.
+**The corridor.** The builder's search reads only the squares within 2 squares (250 m) of the straight line between the two points (`Card::corridor`), searched in full there with no guess. Over the whole box (0.4 cells either side) a run of planet 6 to 1850 spent 158 s of search on its 650 links, 38 s with the corridor and 6.5 s with the water's check below as well (wall clock, on a machine shared by other work at loads that changed through the hour, so only a rough guide). Narrowed from 3 squares to 2, the eight areas' runs to 2050 from both starts, side by side with main's under one load, went from 1.093 to 1.068 times main's processor time, and the km of line fell by 2 per cent. Railways are straight in kind, and a 2 km link climbing at 1 in 100 has little room to wind. Where standing water parts the points within the corridor, no search is run (`Field::reachable`) and the link keeps the straight line between its points with no quantities.
 
 ## In the record
 
@@ -46,26 +46,26 @@ The gate's eight areas from both starts, played to 2050 under the game's rules w
 
 | | settled 1850 | settled 1900 | settled 2050 | landfall 1900 | landfall 2050 |
 |---|---|---|---|---|---|
-| links laid (no course: water) | 3,500 (39) | 5,990 (53) | 8,270 (64) | 4,999 (61) | 7,514 (80) |
-| km of line, along the courses | 9,722 | 16,732 | 22,887 | 14,062 | 20,886 |
-| km the promoters counted, 2 km a new cell | 6,930 | 11,800 | 16,278 | 9,848 | 14,864 |
-| earth, m3 a km | 2.21 million | 2.32 million | 2.52 million | 2.33 million | 2.60 million |
-| in tunnel, km (share) | 2,096 (21.6 %) | 4,018 (24.0 %) | 5,858 (25.6 %) | 3,392 (24.1 %) | 5,725 (27.4 %) |
-| the deepest tunnel, m under the ground | 3,719 | 3,756 | 3,756 | 3,990 | 4,976 |
-| on viaducts, km (share) | 1,236 (12.7 %) | 1,738 (10.4 %) | 2,867 (12.5 %) | 1,439 (10.2 %) | 2,337 (11.2 %) |
-| the tallest viaduct, m | 1,112 | 1,139 | 1,892 | 822 | 1,138 |
-| courses steeper than 1 in 100 / 1 in 37.7 | 10 / 5 | 29 / 18 | 43 / 30 | 18 / 11 | 19 / 12 |
-| the bill, hand-months a km | 20,490 | 21,419 | 23,170 | 21,463 | 23,873 |
-| what the promoters paid, hand-months a km of new cells | 451 | 351 | 305 | 334 | 282 |
+| links laid (no course: water) | 3,537 (41) | 6,237 (59) | 8,770 (68) | 4,993 (56) | 8,015 (85) |
+| km of line, along the courses | 9,600 | 16,970 | 23,728 | 13,654 | 21,558 |
+| km the promoters counted, 2 km a new cell | 7,026 | 12,404 | 17,290 | 9,874 | 15,822 |
+| earth, m3 a km | 2.44 million | 2.50 million | 2.86 million | 2.32 million | 2.80 million |
+| in tunnel, km (share) | 2,212 (23.0 %) | 3,915 (23.1 %) | 6,865 (28.9 %) | 2,960 (21.7 %) | 6,250 (29.0 %) |
+| the deepest tunnel, m under the ground | 2,554 | 2,554 | 4,800 | 4,010 | 5,327 |
+| on viaducts, km (share) | 1,465 (15.3 %) | 2,785 (16.4 %) | 3,446 (14.5 %) | 1,935 (14.2 %) | 2,780 (12.9 %) |
+| the tallest viaduct, m | 1,366 | 1,429 | 1,429 | 858 | 858 |
+| courses steeper than 1 in 100 / 1 in 37.7 | 15 / 8 | 20 / 9 | 58 / 28 | 19 / 14 | 36 / 24 |
+| the bill, hand-months a km | 22,560 | 22,983 | 26,232 | 21,319 | 25,623 |
+| what the promoters paid, hand-months a km of new cells | 440 | 357 | 287 | 327 | 265 |
 
-Planet 6, settled, in 1850: 1,717 km of line, 470 km in tunnel (the deepest 3,719 m under the ground) and 442 km on viaducts (the tallest 547 m). The viewer's own finder had 274 km on viaducts, the tallest 1,204 m, and 413 km of inclines: its line climbed where this one, held to 1 in 100, goes under.
+Planet 6, settled, in 1850: 1,332 km of line, 120 km in tunnel (the deepest 2,548 m under the ground) and 868 km on viaducts (the tallest 1,366 m). The viewer's own finder had 274 km on viaducts, the tallest 1,204 m, and 413 km of inclines: its line climbed where this one, held to 1 in 100, stands on viaducts or goes under.
 
 What it says:
 
-- **The cells' route is the fault.** Held to a main line's grade between its points, a quarter of the railway is in tunnel and a tenth on viaducts, on every area but the flattest, from both starts. The tunnels are not tunnels: a line a kilometre or more under the ground is the measure of how far the promoters' route over the cells (`ways::build_graph`, a unit of height 40 cells of level line, nothing refusing a grade) climbs past what a railway can. Climbing and falling come to under 8 m a km, since the levels hold the grade and the ground does the rest.
-- **The courses hold their grade.** Of 8,270 courses on the settled start to 2050, 43 are steeper than 1 in 100 and 30 than 1 in 37.7, every one where two points kept by earlier lines lie further apart than the grade climbs (a junction closing a loop).
-- **The bill dwarfs what was paid.** At Gillespie's rate for the earth up to a tunnel's depth and a viaduct's height, a km of these courses costs some 21,000 hand-months to build, about 60 to 120 times what the promoters reckoned for their materials and navvies. Most of it is the earth of the tunnels' and viaducts' stretches, priced to 67 m and 47 m as the brief asked: a stretch in tunnel moves 7,300 m3 a metre at that depth. The materials alone, the length's price, are under 2 per cent of the bill.
-- **Processor time**: main's against the branch's, side by side, summed over the eight areas, 1.094 times from each start (settled 1,003 s against 1,097 s, landfall 1,090 s against 1,192 s); by area 1.01 to 1.16.
+- **The cells' route is the fault.** Held to a main line's grade between its points, a quarter of the railway is in tunnel and a seventh on viaducts, on every area but the flattest, from both starts. The tunnels are not tunnels: a line a kilometre or more under the ground is the measure of how far the promoters' route over the cells (`ways::build_graph`, a unit of height 40 cells of level line, nothing refusing a grade) climbs past what a railway can. Climbing and falling come to under 8 m a km, since the levels hold the grade and the ground does the rest.
+- **The courses hold their grade.** Of 8,770 courses on the settled start to 2050, 58 are steeper than 1 in 100 and 28 than 1 in 37.7, every one where two points kept by earlier lines lie further apart than the grade climbs (a junction closing a loop).
+- **The bill dwarfs what was paid.** At Gillespie's rate for the earth up to a tunnel's depth and a viaduct's height, a km of these courses costs some 22,000 to 26,000 hand-months to build, about 40 to 130 times what the promoters reckoned for their materials and navvies. Most of it is the earth of the tunnels' and viaducts' stretches, priced to 67 m and 47 m as the brief asked: a stretch in tunnel moves 7,300 m3 a metre at that depth. The materials alone, the length's price, are under 2 per cent of the bill.
+- **Processor time**: main's program and the branch's, side by side on each area and start under one load, summed over the eight areas: 1.075 times on the settled start (612 s against 658 s) and 1.061 on landfall (658 s against 699 s); by area 1.04 to 1.11. Runs of the pairs alone, four areas at once beside other work, swung by 10 per cent either way (1.04 to 1.13 summed).
 
 **Its time.** `ISOSTATE_RAIL_TIMES=1` prints at each year's end the links sought so far, the levels their searches carried and the seconds they took; `ISOSTATE_RAIL_LINKS=1` prints each link as it is sought. Neither is written to the record.
 
@@ -78,8 +78,8 @@ What it says:
 ## What worries me
 
 - The tunnels and viaducts are counted and not priced; the earth up to their depths stands in for their price, and dominates the bill. A source for a tunnel's and a viaduct's cost a metre is the first thing the charging piece needs.
-- The corridor is a number chosen for time, not read; a course that would wind more than 375 m off the straight line to hold its grade is not found.
-- The points' levels hold the ruling grade, not the bank, between new points. Tried held to the bank instead (a build not kept, settled start to 2050): the tunnels fall from 25.6 to 10.4 per cent of the line and the viaducts from 12.5 to 7.5, the bill halves to 11,085 hand-months a km, but 3,768 of 8,206 courses then climb steeper than 1 in 100, and the run takes 1.16 times main's time, since a search at the steeper grade runs twice. A main line's grade first, and the bank where the points demand it, is the rule kept; whether to bank a climb is a choice for the charging piece, once a tunnel has a price.
+- The corridor is a number chosen for time, not read; a course that would wind more than 250 m off the straight line to hold its grade is not found.
+- The points' levels hold the ruling grade, not the bank, between new points. Tried held to the bank instead (a build not kept, settled start to 2050): the tunnels fall from 25.6 to 10.4 per cent (both measured with the corridor at 3 squares, before main's ferries landed) of the line and the viaducts from 12.5 to 7.5, the bill halves to 11,085 hand-months a km, but 3,768 of 8,206 courses then climb steeper than 1 in 100, and the run takes 1.16 times main's time, since a search at the steeper grade runs twice. A main line's grade first, and the bank where the points demand it, is the rule kept; whether to bank a climb is a choice for the charging piece, once a tunnel has a price.
 - The width of the formation is estimated.
 
 ## Its switch
