@@ -1152,6 +1152,11 @@ struct Held {
 /// infinite (the straight line cannot climb), the search first asks whether
 /// any way climbs at all (`climbs`), and goes straight to the steeper grade
 /// where none does. And at the steeper grade the quick searches guess again.
+///
+/// A card with a corridor (a railway's, `Card::corridor`) is searched in full
+/// over the corridor's squares alone, with no guess (`Quick::Within`); and a
+/// way whose two ends are held (`Field::ends`, a railway's points) starts and
+/// ends at those levels, not the ground's.
 fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32) -> Sought {
     let bs = *fd.card.build.as_ref().expect("a built way's box");
     if fd.card.plain {
