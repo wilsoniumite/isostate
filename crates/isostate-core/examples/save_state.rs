@@ -529,6 +529,8 @@ macro_rules! state_parts {
                 far: Default::default(),
                 // by month (src/by_month.rs): carried across as the roads are
                 bm: Default::default(),
+                // the railway's course (docs/rules/rail-course.md): carried across as the roads are
+                rc: Default::default(),
             }
         }
 
@@ -669,6 +671,7 @@ fn get_sim(bytes: &[u8], rules: Rules, seed: u64, families: usize, carry: &State
     st.wc = carry.wc.clone();
     st.far = carry.far.clone();
     st.bm = carry.bm.clone();
+    st.rc = carry.rc.clone();
     let rngs = get_rngs(&mut r);
     let events = Bin::get(&mut r);
     let rec = Bin::get(&mut r);

@@ -357,6 +357,11 @@ pub struct Record {
     /// the run keeps its courses).
     pub way_log: Vec<u8>,
     pub way_first: Vec<u32>,
+    /// the railway's course (docs/rules/rail-course.md): the rail log, each
+    /// year's bytes in the ways' log's layout, laid out as the ways' log (both
+    /// empty unless `ways.rail_course` is on).
+    pub rail_log: Vec<u8>,
+    pub rail_first: Vec<u32>,
     /// The land hands on every square, `hands_byte`, laid out as `layers` is.
     pub hands: Vec<u8>,
     /// births' watchers by town (docs/rules/births.md, "Watchers"), `[year *
@@ -431,6 +436,8 @@ pub fn init(st: &State, C: &Content, P: &Params, n_years: usize) -> Record {
         sq_hold_first: if P.squares.enabled { vec![0; n_years + 1] } else { Vec::new() },
         way_log: Vec::new(),
         way_first: if crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
+        rail_log: Vec::new(),
+        rail_first: if P.ways.rail_course && crate::courses::active(st, P) { vec![0; n_years + 1] } else { Vec::new() },
         hands: vec![0u8; n_years * N],
         town_births: if crate::ages::played(P) { vec![0.0; n_years * T] } else { Vec::new() },
         town_rent: if crate::ages::played(P) { vec![f32::NAN; n_years * T] } else { Vec::new() },
@@ -497,6 +504,10 @@ pub fn courses_snapshot(rec: &mut Record, st: &State, k: usize) {
         return;
     }
     bytes_snapshot(&mut rec.way_log, &mut rec.way_first, &st.wc.log, k);
+    // the railway's course: the points and courses of lines promoted this year
+    if st.rc.kept() {
+        bytes_snapshot(&mut rec.rail_log, &mut rec.rail_first, &st.rc.log, k);
+    }
 }
 
 fn to_u8(x: f64) -> u8 {
@@ -868,6 +879,20 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             arrays.push(i32_array("way_first", vec![n_years + 1], &first));
             arrays.push(u8_array("way_log", vec![rec.way_log.len()], rec.way_log.clone()));
         }
+        // the railway's course (docs/rules/rail-course.md): the rail log, laid out as the
+        // ways' log, and its tables of quantities, structures and lines promoted; only in a
+        // run that keeps it
+        if rec.rail_first.len() == n_years + 1 {
+            let first: Vec<i32> = rec.rail_first.iter().map(|&f| f as i32).collect();
+            arrays.push(i32_array("rail_first", vec![n_years + 1], &first));
+            arrays.push(u8_array("rail_log", vec![rec.rail_log.len()], rec.rail_log.clone()));
+            let (quant, works) = crate::rail_course::quant_table(&st.rc);
+            let lines = crate::rail_course::lines_table(&st.rc);
+            let q = crate::rail_course::QUANT.len();
+            arrays.push(f32_array("rail_quant", vec![quant.len() / q, q], &quant));
+            arrays.push(f32_array("rail_works", vec![works.len() / 5, 5], &works));
+            arrays.push(f32_array("rail_lines", vec![lines.len() / 4, 4], &lines));
+        }
     }
     let T = rec.T;
     arrays.push(u8_array("town_active", vec![n_years, T], rec.town_active.clone()));
@@ -1122,6 +1147,14 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
     if !lite && rec.way_first.len() == n_years + 1 {
         header["ways"] = json!({
             "layout": crate::courses::LOG_LAYOUT, "unit": crate::courses::UNIT, "slots": crate::traffic::SLOTS, "kinds": crate::courses::KINDS,
+        });
+    }
+    // the railway's course: how the rail log and its tables are laid out, written only where there is one
+    if !lite && rec.rail_first.len() == n_years + 1 {
+        header["rails"] = json!({
+            "layout": crate::courses::LOG_LAYOUT, "unit": crate::courses::UNIT, "slots": crate::traffic::SLOTS, "kinds": ["railway"],
+            "quant": crate::rail_course::QUANT, "works": ["link", "kind", "from_m", "length_m", "height_m"], "structures": crate::rail_course::STRUCTURES,
+            "lines": ["year", "new_cells", "paid", "links"],
         });
     }
     clean(&mut header);
