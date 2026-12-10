@@ -1,6 +1,6 @@
-# The gauge of elegance at 090b1b62, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
+# The gauge of elegance at 3bcfe2e7, counted by `isostate-core elegance` (crates/isostate-core/src/elegance.rs).
 # 101 switches, 358 numbers in settings, 347 named numbers in the rules' code: the gauge is 806.
-# Measured and not counted: 2150 numbers written inline in the rules' code, 1475 numbers in the content's data files.
+# Measured and not counted: 2149 numbers written inline in the rules' code, 1475 numbers in the content's data files.
 # One item to a line, by tabs: kind, name, numbers in the gauge, where it stands, its type or value, a note, the first sentence of its doc comment.
 # kind	name	count	where	value	note	doc
 switch	abroad.ideas	1	crates/isostate-core/src/abroad.rs:58	bool		Ideas come by sea: every port has abroad as one more neighbour.
@@ -482,8 +482,8 @@ constant	courses::DRY_M	1	crates/isostate-core/src/courses.rs:173	1.8		Below thi
 constant	courses::EARTH	1	crates/isostate-core/src/courses.rs:101	1.0/110.0		The builder's way's numbers (their sources are on docs/rules/courses.md, "The builder's way").
 constant	courses::FERRY	1	crates/isostate-core/src/courses.rs:123	1000.0		Where a link's two places lie across standing water with no way round in its box (a ferry), each square of water costs this: not a price,...
 constant	courses::HEAVY_COUNTS	1	crates/isostate-core/src/courses.rs:146	5		
-constant	courses::INSET	1	crates/isostate-core/src/courses.rs:619	0.15		
-constant	courses::LEAN	1	crates/isostate-core/src/courses.rs:622	0.5		What each cell of distance from the meeting place costs a place, against the ways' costs: it keeps a dead end's place from sliding to its...
+constant	courses::INSET	1	crates/isostate-core/src/courses.rs:712	0.15		
+constant	courses::LEAN	1	crates/isostate-core/src/courses.rs:715	0.5		What each cell of distance from the meeting place costs a place, against the ways' costs: it keeps a dead end's place from sliding to its...
 constant	courses::PAD	1	crates/isostate-core/src/courses.rs:169	0.4		How far round the straight line between its places a way may stray, in cells.
 constant	courses::RES	1	crates/isostate-core/src/courses.rs:109	0.25		The levels the grader tries lie this far apart, metres: a grid, not a price.
 constant	courses::R_OPEN	1	crates/isostate-core/src/courses.rs:117	1.0/10.0		
@@ -781,12 +781,12 @@ left	courses::CELL_M	0	crates/isostate-core/src/courses.rs:171	2000.0	a unit or 
 left	courses::FINE	0	crates/isostate-core/src/courses.rs:152	16	a code, a size, an index or a step	Squares to a cell's side, as the squares and the viewer's search have them.
 left	courses::KINDS	0	crates/isostate-core/src/courses.rs:158	["..", "..", ".."]	not a number	
 left	courses::LANE	0	crates/isostate-core/src/courses.rs:155	0	a code, a size, an index or a step	The kinds of road a course is found for (the viewer's `road_ground::Kind`).
-left	courses::LOG_LAYOUT	0	crates/isostate-core/src/courses.rs:1281	1	a reading's: used only where a finished run is read	What the record's header says of the ways' log; a later layout gets a higher number.
-left	courses::ON_WAY	0	crates/isostate-core/src/courses.rs:551	0.5/FINE as f32	computed from FINE	How far from a kept course's line a spot is on it, in cells: half a square, so that a square is worn where its middle lies no further fro...
+left	courses::LOG_LAYOUT	0	crates/isostate-core/src/courses.rs:1374	1	a reading's: used only where a finished run is read	What the record's header says of the ways' log; a later layout gets a higher number.
+left	courses::ON_WAY	0	crates/isostate-core/src/courses.rs:644	0.5/FINE as f32	computed from FINE	How far from a kept course's line a spot is on it, in cells: half a square, so that a square is worn where its middle lies no further fro...
 left	courses::OPEN	0	crates/isostate-core/src/courses.rs:129	0	a code, a size, an index or a step	A square's ground as the carter's way reads it (`Patch::ground`).
 left	courses::STEPS	0	crates/isostate-core/src/courses.rs:176	[(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1), (2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (1...	a code, a size, an index or a step	The sixteen steps a way may take from a square (the viewer's `road_ground::STEPS`).
 left	courses::TRUNK	0	crates/isostate-core/src/courses.rs:157	2	a code, a size, an index or a step	
-left	courses::TRY	0	crates/isostate-core/src/courses.rs:618	9	a code, a size, an index or a step	Spots tried along each side of a cell for its place, and how far from its edge they keep.
+left	courses::TRY	0	crates/isostate-core/src/courses.rs:711	9	a code, a size, an index or a step	Spots tried along each side of a cell for its place, and how far from its edge they keep.
 left	courses::TURNPIKE	0	crates/isostate-core/src/courses.rs:156	1	a code, a size, an index or a step	
 left	courses::UNIT	0	crates/isostate-core/src/courses.rs:150	256.0	a unit or a scale	A point's unit: 1/256 of a cell (7.8 m).
 left	courses::WATER_SQ	0	crates/isostate-core/src/courses.rs:131	2	a code, a size, an index or a step	
