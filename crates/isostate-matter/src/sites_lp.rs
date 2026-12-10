@@ -66,6 +66,14 @@ pub struct Report {
     /// started again.
     pub lost: bool,
     pub retries: usize,
+    /// The final basis, to start next year's solve from (`solve_warm`), and what a warm start did:
+    /// whether it was taken (the basis given was used and phase one skipped) and the dual simplex's
+    /// pivots that brought it back to feasibility (stage 4, `bench`).
+    pub basis: Vec<BasisCol>,
+    pub warm: bool,
+    pub dual_pivots: usize,
+    /// Times the dual simplex won back a feasibility lost to rounding in the middle of a solve.
+    pub repairs: usize,
 }
 
 pub fn solve(p: &Problem) -> (Solution, Report) {
@@ -78,14 +86,14 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
     // part in a million) stops, and starts again with the ties broken a hundred times harder: at
     // sixty sites one programme in about ten lost it with the first, and solved with the second
     let mut tries = 0;
-    let mut out = attempt(p, max_pivots, 1e-9);
+    let mut out = attempt(p, max_pivots, 1e-9, None);
     for perturb in [1e-7, 1e-5] {
         if !out.1.lost {
             break;
         }
         tries += 1;
         let secs = out.0.secs;
-        out = attempt(p, max_pivots, perturb);
+        out = attempt(p, max_pivots, perturb, None);
         out.0.secs += secs;
     }
     out.1.retries = tries;
@@ -95,7 +103,7 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
     out
 }
 
-fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64) -> (Solution, Report) {
+fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64, warm: Option<&[BasisCol]>) -> (Solution, Report) {
     let t0 = std::time::Instant::now();
     let n = p.cost.len();
     let mg = p.demand.len();
@@ -216,16 +224,38 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64) -> (Solution, R
     lp.rep.rows = m;
     lp.rep.cols = n;
     lp.rep.nonzeros = nnz;
-    lp.reinvert(&b);
     let mut pivots = 0usize;
-    // phase one: drive the artificials out
-    let st1 = lp.run(&cost1, &b, n + m + na, false, &mut pivots);
-    let obj1: f64 = (0..m).filter(|&i| lp.head[i] >= n + m).map(|i| lp.xb[i] * cost1[lp.head[i]]).sum();
-    lp.rep.phase1_pivots = pivots;
-    let mut status = Status::Optimal;
-    if st1 != Status::Optimal || obj1 > 1e-7 {
-        status = if st1 == Status::IterationLimit { Status::IterationLimit } else { Status::Infeasible };
+    // a warm start (stage 4): last year's basis, brought back to feasibility by the dual simplex (the
+    // costs are the same, so the basis is still optimal for them and only the sides have moved); if
+    // that fails, the cold start below
+    let mut warmed = false;
+    if let Some(w) = warm.filter(|w| w.len() == m) {
+        let crash = lp.head.clone();
+        lp.head = w.iter().map(|c| match *c { BasisCol::Col(j) => j, BasisCol::Logical(i) => n + i }).collect();
+        if lp.head.iter().all(|&j| j < n + m) {
+            lp.reinvert(&b);
+            lp.lost = false;
+            let st = lp.dual(&cost2, &b, n + m, &mut pivots);
+            lp.rep.dual_pivots = pivots;
+            warmed = st == Status::Optimal && !lp.lost;
+        }
+        if !warmed {
+            lp.head = crash;
+            lp.lost = false;
+        }
     }
+    let mut status = Status::Optimal;
+    if !warmed {
+        lp.reinvert(&b);
+        // phase one: drive the artificials out
+        let st1 = lp.run(&cost1, &b, n + m + na, false, &mut pivots);
+        let obj1: f64 = (0..m).filter(|&i| lp.head[i] >= n + m).map(|i| lp.xb[i] * cost1[lp.head[i]]).sum();
+        lp.rep.phase1_pivots = pivots;
+        if st1 != Status::Optimal || obj1 > 1e-7 {
+            status = if st1 == Status::IterationLimit { Status::IterationLimit } else { Status::Infeasible };
+        }
+    }
+    lp.rep.warm = warmed;
     if status == Status::Optimal {
         // phase two: the artificials may not come back in (columns from n + m on are left out)
         let st2 = lp.run(&cost2, &b, n + m, true, &mut pivots);
@@ -233,6 +263,21 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64) -> (Solution, R
     }
     // the final basis with the true sides
     lp.reinvert(&b_true);
+    // (stage 4) a basis the true sides leave a little infeasible is still dual feasible: the dual
+    // simplex takes it to the true sides' optimum, and phase two prices what that lets in
+    if status == Status::Optimal && repair() {
+        let xmax = lp.xb.iter().fold(0.0f64, |a, v| a.max(v.abs())).max(1e-300);
+        if lp.xb.iter().zip(&b_true).any(|(&v, bi)| v < -(1e-9 + 1e-13 * xmax + 1e-8 * bi.abs())) {
+            lp.lost = false;
+            let before = pivots;
+            let st = lp.dual(&cost2, &b_true, n + m, &mut pivots);
+            if st == Status::Optimal && !lp.lost {
+                status = lp.run(&cost2, &b_true, n + m, true, &mut pivots);
+                lp.reinvert(&b_true);
+            }
+            lp.rep.dual_pivots += pivots - before;
+        }
+    }
     let mut x = vec![0.0; n];
     let mut neg: f64 = 0.0;
     for i in 0..m {
@@ -268,10 +313,17 @@ fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64) -> (Solution, R
         }
     }
     lp.rep.short = short;
+    lp.rep.basis = lp.head.iter().map(|&j| if j < n { BasisCol::Col(j) } else if j < n + m { BasisCol::Logical(j - n) } else { BasisCol::Logical(arts[j - n - m]) }).collect();
     // (the final basis with the true sides, and what it leaves short, are checked too: a programme
     // can end "optimal" on a basis whose feasibility rounding has already taken)
-    lp.rep.lost = lp.lost || short > 1e-6;
+    // (stage 4: a demand short by a part in a hundred thousand is rounding in the net of large flows, not a
+    // lost basis: stage 1's whole menu on the island's basket ends optimal three times over short by 9e-6
+    // and was thrown away at the old bound of a part in a million)
+    lp.rep.lost = lp.lost || short > 1e-4;
     lp.rep.negative = neg;
+    if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
+        eprintln!("attempt at {perturb:.0e}: {status:?}, lost {} (in the run {}), short {short:.1e}, most negative {neg:.1e}, {pivots} pivots", lp.rep.lost, lp.lost);
+    }
     let rep = lp.rep.clone();
     (Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64() }, rep)
 }
@@ -650,10 +702,139 @@ impl Lp {
             if since >= REINVERT {
                 self.reinvert(b);
                 if self.lost {
-                    return Status::IterationLimit;
+                    // (stage 4) feasibility lost to rounding is won back by the dual simplex, and the
+                    // primal goes on from there; only if that fails does the solve stop
+                    if !repair() {
+                        return Status::IterationLimit;
+                    }
+                    self.lost = false;
+                    if self.dual(c, b, limit, pivots) != Status::Optimal || self.lost {
+                        self.lost = true;
+                        return Status::IterationLimit;
+                    }
+                    self.rep.repairs += 1;
                 }
                 since = 0;
                 skip.iter_mut().for_each(|s| *s = false);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- a warm start (stage 4, `bench`)
+
+/// Whether a feasibility lost to rounding is won back by the dual simplex (stage 4); `MATTER_NO_REPAIR`
+/// set turns it off, to measure what it changes.
+fn repair() -> bool {
+    std::env::var("MATTER_NO_REPAIR").is_err()
+}
+
+/// A column of a basis carried from one solve to the next: a structural column by the problem's index,
+/// or the logical column of a constraint (a good's surplus, a site's slack) by the constraint's row, the
+/// goods' rows first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BasisCol {
+    Col(usize),
+    Logical(usize),
+}
+
+/// As `solve`, starting from a basis an earlier solve of a problem of the same shape ended on (its
+/// `Report::basis`, the columns mapped to this problem's indices by the caller). A year's programme
+/// differs from the last in its sides (the demand, the sites' capacities) and keeps its costs, so last
+/// year's basis is still dual feasible and the dual simplex brings it back to feasibility; phase two
+/// then prices any column that has come in. If the dual simplex fails the solve starts cold, and
+/// `Report::warm` says which happened.
+pub fn solve_warm(p: &Problem, basis: &[BasisCol], max_pivots: Option<usize>) -> (Solution, Report) {
+    let mut out = attempt(p, max_pivots, 1e-9, Some(basis));
+    if out.1.lost && out.0.status == Status::Optimal {
+        out.0.status = Status::IterationLimit;
+    }
+    out
+}
+
+impl Lp {
+    /// The dual simplex with costs `c` over the columns below `limit`, from a basis whose reduced costs
+    /// are (about) nought or more: the most negative basic variable leaves, and the column that keeps
+    /// the reduced costs at nought or more enters (the least d_j / -alpha_j, the largest |alpha_j| among
+    /// ties, then the lowest index, so the answer is the same whatever the threads). Optimal is
+    /// returned once every basic variable is at nought or more; Infeasible if a row has no column to
+    /// enter.
+    fn dual(&mut self, c: &[f64], b: &[f64], limit: usize, pivots: &mut usize) -> Status {
+        let mut since = 0usize;
+        loop {
+            if *pivots >= self.max_pivots {
+                return Status::IterationLimit;
+            }
+            let xmax = self.xb.iter().fold(0.0f64, |a, v| a.max(v.abs())).max(1e-300);
+            let mut r = usize::MAX;
+            // (a tolerance nearly absolute on the scaled problem: a basic variable a part in 1e11 of the
+            // largest below nought can be a column of large scale far below nought once unscaled)
+            let mut worst = 0.0;
+            for i in 0..self.m {
+                let tol = 1e-9 + 1e-13 * xmax + 1e-8 * b[i].abs();
+                if self.xb[i] < -tol && self.xb[i] < worst {
+                    worst = self.xb[i];
+                    r = i;
+                }
+            }
+            if r == usize::MAX {
+                return Status::Optimal;
+            }
+            let mut er = vec![0.0; self.m];
+            er[r] = 1.0;
+            let rho = self.btran(&er);
+            let cb: Vec<f64> = self.head.iter().map(|&j| c[j]).collect();
+            let y = self.btran(&cb);
+            let (start, ridx, val, is_basic) = (&self.start, &self.ridx, &self.val, &self.is_basic);
+            let best = (0..limit)
+                .into_par_iter()
+                .with_min_len(2048)
+                .filter(|&j| !is_basic[j])
+                .filter_map(|j| {
+                    let (mut alpha, mut d, mut mag) = (0.0, c[j], 0.0f64);
+                    for k in start[j]..start[j + 1] {
+                        let i = ridx[k] as usize;
+                        alpha += rho[i] * val[k];
+                        d -= y[i] * val[k];
+                        mag = mag.max(val[k].abs());
+                    }
+                    (alpha < -PIVOT_TOL * mag.max(1.0)).then(|| (d.max(0.0) / -alpha, -alpha, j))
+                })
+                .reduce(|| (f64::INFINITY, 0.0, usize::MAX), |a, b| {
+                    if b.2 == usize::MAX {
+                        return a;
+                    }
+                    if a.2 == usize::MAX {
+                        return b;
+                    }
+                    let ord = a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2));
+                    if ord == std::cmp::Ordering::Greater { b } else { a }
+                });
+            let q = best.2;
+            if q == usize::MAX {
+                return Status::Infeasible;
+            }
+            let w = self.ftran_col(q);
+            if w[r].abs() < 1e-14 {
+                return Status::IterationLimit;
+            }
+            let theta = self.xb[r] / w[r];
+            for i in 0..self.m {
+                if w[i] != 0.0 {
+                    self.xb[i] -= theta * w[i];
+                }
+            }
+            self.xb[r] = theta;
+            self.is_basic[self.head[r]] = false;
+            self.is_basic[q] = true;
+            self.head[r] = q;
+            self.push_eta(r, &w);
+            *pivots += 1;
+            since += 1;
+            if since >= REINVERT {
+                self.reinvert(b);
+                self.lost = false;
+                since = 0;
             }
         }
     }

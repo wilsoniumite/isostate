@@ -221,3 +221,8 @@ pub mod sites_lp;
 pub mod sites;
 pub mod sites_solve;
 pub mod haul;
+
+// stage 4: computation, the bridge to the game's content and the design of the core
+// (docs/designs/matter-core.md): menus of every size and an iterative market to time
+pub mod bench;
+pub mod bench_market;
