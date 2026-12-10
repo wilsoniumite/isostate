@@ -950,3 +950,6 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - [clock-7c] With firms.by_month on, bricks on planet 7 spike to about 7 near 1810, which neither the game nor pace from 1901 has; not chased. (from night/g-batch-clock-7, 2026-12-10)
 - [clock-7c] The pace swing table was measured before g-ferries landed; the switch is off and ferries' rule is off, so the verdict is not expected to turn, but it was not run again. (from night/g-batch-clock-7, 2026-12-10)
 - [clock-7d] The pages' numbers from 21 islands are steps b and c's sweeps, made before g-ferries landed; not run again. (from night/g-batch-clock-7, 2026-12-10)
+- courses::resistance and courses::road_numbers both write the carter's numbers (open 2, wet 4, worn 1, water refused or FERRY); one should read the other (courses.rs, seen while writing the card) (from night/g-roads-5a, 2026-12-10)
+- finder::walk still rounds a lane's corners with courses::quant, the roads' unit, so the carter's search is not wholly free of the roads' book (finder.rs walk, seen in the refactor) (from night/g-roads-5a, 2026-12-10)
+- courses::regraded_earth prices its box with every road's formation, then swaps in its own link's, so its range of heights is the first's; kept to move no number (courses.rs, seen in the refactor) (from night/g-roads-5a, 2026-12-10)
