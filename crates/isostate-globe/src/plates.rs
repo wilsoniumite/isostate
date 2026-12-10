@@ -248,8 +248,9 @@ pub struct Planet {
     /// `settings.eras` records for each cell, as `past`: the land its crust was
     /// part of at each era's end, each piece numbered by the era (`landmasses`,
     /// joined where the sea between is shallower than `JOINED_M`), `NONE` where
-    /// it lay deeper under the sea. What the realms are worked out from
-    /// (`lineage`); nothing else reads it, and the planet is the same without it.
+    /// it lay deeper under the sea. What the living things' history is worked
+    /// out from (`lineage::History`); nothing else reads it, and the planet is
+    /// the same without it.
     pub mass: Vec<u32>,
     /// Height today against today's sea, metres.
     pub height_m: Vec<f32>,

@@ -166,13 +166,14 @@ pub struct NewLand {
 }
 
 /// What the core made each cell's living things grow from (conditions.rs `of_land`): its months,
-/// at the height they are reckoned at; the realm and region of its living things, the planet's from
-/// its own history; and the planet's own rock most of its dry ground is (the core's
-/// `Landform::climate`, `Landform::realms`, `Landform::lith`).
+/// at the height they are reckoned at; the planet's history its living things spread over, and
+/// each cell's node of it (lineages.rs); and the planet's own rock most of its dry ground is (the
+/// core's `Landform::climate`, `Landform::history`, `Landform::node`, `Landform::lith`).
 #[derive(Clone, Debug)]
 pub struct Living {
     pub months: isostate_core::globeland::Months,
-    pub realms: isostate_core::globeland::lineage::Realms,
+    pub history: isostate_core::globeland::lineage::History,
+    pub node: Vec<u32>,
     pub lith: Vec<u8>,
 }
 
@@ -298,8 +299,10 @@ impl NewLand {
             shore: lf.shore.clone(),
             estuary: lf.estuary.clone(),
             middles: Default::default(),
-            living: match (&lf.climate, &lf.realms) {
-                (Some(months), Some(realms)) if lf.lith.len() == w * h => Some(std::sync::Arc::new(Living { months: (**months).clone(), realms: (**realms).clone(), lith: lf.lith.clone() })),
+            living: match (&lf.climate, &lf.history) {
+                (Some(months), Some(history)) if lf.lith.len() == w * h && lf.node.len() == w * h => {
+                    Some(std::sync::Arc::new(Living { months: (**months).clone(), history: (**history).clone(), node: lf.node.clone(), lith: lf.lith.clone() }))
+                }
                 _ => None,
             },
         }

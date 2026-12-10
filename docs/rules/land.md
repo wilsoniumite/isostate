@@ -1365,22 +1365,24 @@ cell `c`, as `months.season(c, tilt_deg)` (`globeland::season`, since stage
 the globe crate does not have: that function is the catalogue's, on another
 branch). Since stage 5c1 the land is read by it.
 
-**The realms of the living things** are carried beside it, and read by the
-viewer's catalogue alone, never by a rule of the game (`Area::realms`,
-since the seventy-second round, on `contrib/lexperimental`: Pink 4 on
-docs/backlog/from-lexi.md). The globe keeps each era's land in pieces
+**The living things' history** is carried beside it, and read by the
+viewer's catalogue alone, never by a rule of the game (`Area::history` and
+`Area::node`, since the seventy-fourth round, on `contrib/lexperimental`:
+Pink 4 on docs/backlog/from-lexi.md; they took the place of the
+seventy-second round's realms). The globe keeps each era's land in pieces
 (`Planet::mass`, joined where the sea is under 100 m, as in an ice age), and
-`isostate_globe::lineage` makes a realm of each piece that held 3% or more of
-the land 100 million years ago, carried to today, and a region within it of
-each piece of 50 million years ago that held 0.5%; land under the sea then,
-or of a smaller piece, takes the realm it was first joined to by the most
-of its area, and land never joined to one is the islands' realm. Each cell
-of the area has its realm and region; each region keeps its land's area
-and 16 of its climates (`lineage::Sample`: latitude, and the months' warmth
-at the cell's own height and rain); and each two realms the eras at which
-they were joined. Nothing of the planet changes for it, and no golden hash
-moves; the cache's format is raised to 2 so kept planets are made again
-with them.
+`isostate_globe::lineage::History` lays the planet's land of today on a
+coarse grid of its own (`HISTORY_N`, 64 cells to a face's side): a node of
+each cell of it that is half land or more, with its land's area, its
+climate (`lineage::Sample`: latitude, and the months' warmth and rain), the
+piece of each era's land it was part of (by the most of its area; none
+where most of it lay under the sea), and its ways, radians of the planet's
+arc: to the cells round it over the land, and from the coast over the sea
+to the nearest node of each other land within 0.4 (`WIDE_SEA_RAD`), with how
+much of the way is sea (none between two nodes of one piece today). Each
+cell of the area has its node (`lineage::NONE` under the sea). Nothing of
+the planet changes for it, and no golden hash moves; the cache's format is
+raised to 4 so kept planets are made again with it.
 
 **What the land's living things grow from** is carried with them (since the
 seventy-third round, on `contrib/lexperimental`: Pink 4). Each cell's months
@@ -1391,11 +1393,12 @@ kilometre, and below it warmer. Each fine node keeps the planet's own rock
 at its surface (`Area::lith`, `isostate_globe::rock::Rock as u8`, 255 under
 the sea), and each cell the one most of its dry nodes are
 (`Area::cell_lith`, the first of the most where two tie; 255 where it has
-none), carried as `Landform::lith`, with the realms as `Landform::realms`
-(`globeland::build`). A cell with dry ground that the planet has sea under,
-and round it (a coast finer than the planet's, an island too small for its
-cells), takes the realm and region of the nearest cell that has one
-(`Area::reach_realms`). Like the climate, neither is written to a save or a
+none), carried as `Landform::lith`, with the history and each cell's node
+as `Landform::history` and `Landform::node` (`globeland::build`). A cell with
+dry ground that the history has sea under, and round it (a coast finer than
+the history's, an island too small for its cells), takes the node of the
+nearest cell that has one (`Area::reach_nodes`). Like the climate, none is
+written to a save or a
 run's files, and no rule of the game reads them: the viewer's catalogue
 paints the land's ground from them (its conditions, crates/isostate-viewer
 `conditions::of_land`). The cache's format is raised to 3.

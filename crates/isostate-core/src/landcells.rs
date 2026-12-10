@@ -118,11 +118,14 @@ pub struct Landform {
     /// island, which has rain and runoff but no temperature.
     #[serde(skip)]
     pub climate: Option<Box<crate::globeland::Months>>,
-    /// Cell: the realm and region of its living things, the planet's from its
-    /// own history (`globeland::lineage`; the globe's land only, made again
-    /// from the planet each time and never recorded). None on the island.
+    /// The living things' history on the planet (`globeland::lineage::History`;
+    /// the globe's land only, never recorded). None on the island.
     #[serde(skip)]
-    pub realms: Option<Box<crate::globeland::lineage::Realms>>,
+    pub history: Option<Box<crate::globeland::lineage::History>>,
+    /// Cell: its node of the history (`globeland::Area::node`), `NONE` under
+    /// the sea. Empty on the island.
+    #[serde(skip)]
+    pub node: Vec<u32>,
     /// Cell: the planet's own rock most of its dry ground is, of its
     /// twenty-one (`isostate_globe::rock::Rock as u8`), 255 where it has no
     /// dry ground (the globe's land only, never recorded). Empty on the island.
@@ -445,7 +448,8 @@ pub fn make_world_in(d: &Design, P: &LandParams, relief: &Relief, wt: &Water, rn
         site: vec![0.0; N],
         wild: Vec::new(),
         climate: None,
-        realms: None,
+        history: None,
+        node: Vec::new(),
         lith: Vec::new(),
     };
     for c in 0..N {

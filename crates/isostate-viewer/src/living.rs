@@ -331,13 +331,17 @@ pub struct Flower {
     pub growing: Option<[f32; 2]>,
     pub wetness: Option<[f32; 2]>,
     pub dry_months: Option<[f32; 2]>,
+    /// its lineage, of the catalogue's (`Lineage`), and its row of all the catalogue's (`Spread`)
+    pub lineage: usize,
+    pub row: usize,
 }
 
 impl Flower {
     /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm (as an
-    /// animal's, `Animal::suits_place`).
+    /// animal's, `Animal::suits_place`), and as far as its lineage has spread there on a planet
+    /// (`Place::spread`).
     pub fn suits_place(&self, place: &Place) -> f32 {
-        if lives_at(&self.realms, &self.regions, place.realm, place.region) { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], &place.climate()) } else { 0.0 }
+        if lives_at(&self.realms, &self.regions, place.realm, place.region) { spread_of(place.spread, self.row) * within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], &place.climate()) } else { 0.0 }
     }
 }
 
@@ -511,6 +515,95 @@ pub fn lives_at(realms: &[Realm], regions: &[Region], realm: Option<Realm>, regi
     }
 }
 
+/// A lineage of the catalogue's (Pink 4): a genus or a family, or a few kin genera, whose rows are
+/// its kinds in their parts of the Earth (`Plant::lineage`, `Animal::lineage`,
+/// `Flower::lineage`): the oak of England, the oak and hickory of Pittsburgh and the Mongolian oak
+/// of Japan are the oaks'. On a planet it begins in the planet's past where its climates suit it
+/// and spreads over the planet's history (isostate-globe's lineage.rs; lineages.rs), and a place of
+/// a game's land grows and keeps what came to it (`Place::spread`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lineage {
+    pub name: String,
+    /// what it does, its place in `ROLES`: only lineages of one role keep each other off
+    pub role: usize,
+    /// how many million years ago it began, the Earth's: the era of a planet's past it begins in
+    pub age: f32,
+    /// how wide a sea it crosses, radians of arc (`SEAS`)
+    pub sea: f32,
+    /// the region of the Earth it began in: where the ruler on the Earth's own history starts it
+    /// (lineages.rs's tests)
+    pub earth: Region,
+}
+
+/// The roles a lineage may hold (`Lineage::role`): the plants' (`PLANT_ROLES` of them), then the
+/// animals'.
+pub const ROLES: [&str; 22] = [
+    "broadleaf",
+    "conifer",
+    "palm",
+    "mangrove",
+    "understory",
+    "shrub",
+    "dwarf shrub",
+    "succulent",
+    "fern",
+    "bamboo",
+    "sedge",
+    "flower",
+    "grazer",
+    "browser",
+    "rooter",
+    "large herbivore",
+    "small grazer",
+    "big predator",
+    "small predator",
+    "climber",
+    "water",
+    "bird",
+];
+
+/// How many of `ROLES` are the plants' (and the flowers'): the rest are the animals'.
+pub const PLANT_ROLES: usize = 12;
+
+/// The seas a lineage may cross (`Lineage::sea`), by name: none (the land, and the low sea's
+/// bridges), a narrow one and a wide one (isostate-globe's lineage.rs, `NARROW_SEA_RAD`,
+/// `WIDE_SEA_RAD`).
+pub const SEAS: [(&str, f64); 3] = [("none", 0.0), ("narrow", isostate_core::globeland::lineage::NARROW_SEA_RAD), ("wide", isostate_core::globeland::lineage::WIDE_SEA_RAD)];
+
+/// The most rows the catalogue's plants, flowers and animals may have together: as many as a
+/// place's `Spread` holds.
+pub const SPREAD_ROWS: usize = 512;
+
+/// How far each of the catalogue's rows lives at a place of a planet (`Place::spread`): its
+/// lineage's share there, by thirds, from the planet's history (lineages.rs), and none where
+/// another row of its lineage and form suits the place better (`Catalogue::spread_at`). The rows
+/// are counted the plants first, then the flowers, then the animals (`Plant::row`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Spread([u64; SPREAD_ROWS / 32]);
+
+impl Spread {
+    /// None of any row.
+    pub const NONE: Spread = Spread([0; SPREAD_ROWS / 32]);
+
+    /// Row `row`'s share, 0 to 1.
+    pub fn get(&self, row: usize) -> f32 {
+        ((self.0[row / 32] >> (row % 32 * 2)) & 3) as f32 / 3.0
+    }
+
+    /// Sets row `row`'s share, to the nearest third.
+    pub fn set(&mut self, row: usize, share: f32) {
+        let q = (share.clamp(0.0, 1.0) * 3.0).round() as u64;
+        let (i, s) = (row / 32, row % 32 * 2);
+        self.0[i] = self.0[i] & !(3 << s) | q << s;
+    }
+}
+
+/// How far row `row` lives at a place, by its `Spread`: whole where it has none (the Earth's
+/// places, whose realms and regions say what lives there).
+fn spread_of(spread: Option<Spread>, row: usize) -> f32 {
+    spread.map_or(1.0, |s| s.get(row))
+}
+
 impl Site {
     pub const ALL: [Site; 6] = [Site::Rock, Site::Dry, Site::Fresh, Site::Moist, Site::Wet, Site::Shore];
 
@@ -564,6 +657,9 @@ pub struct Plant {
     /// where its form is drawn with its flowers (flora.rs `Form::blossoms`), the months it is in
     /// flower, or in fruit (`Blooms`, `Place::shows`)
     pub blooms: Option<Blooms>,
+    /// its lineage, of the catalogue's (`Lineage`), and its row of all the catalogue's (`Spread`)
+    pub lineage: usize,
+    pub row: usize,
 }
 
 /// When a plant drawn with its flowers or its fruit (flora.rs `Form::blossoms`) shows them
@@ -644,6 +740,9 @@ pub struct Animal {
     /// but the mangroves do (`Habit::Mangrove`): the gaur, the sambar, the sloth bear and the
     /// grey langur of India's forests are none of the Sundarbans'
     pub tides: bool,
+    /// its lineage, of the catalogue's (`Lineage`), and its row of all the catalogue's (`Spread`)
+    pub lineage: usize,
+    pub row: usize,
 }
 
 /// One drawn animal stands for this many that live there: drawn larger than the game's horses
@@ -652,9 +751,10 @@ pub struct Animal {
 pub const DRAWN: f32 = 10.0;
 
 impl Animal {
-    /// How well a climate suits it, 0 to 1, as a plant's (`Plant::suits`).
+    /// How well a climate suits it, 0 to 1, as a plant's (`Plant::suits`), as far as its lineage
+    /// has spread there on a planet (`Climate::spread`).
     pub fn suits(&self, c: &Climate) -> f32 {
-        within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
+        spread_of(c.spread, self.row) * within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
     }
 
     /// Whether it lives in a place's part of the world (any, where either says none), and, where
@@ -742,6 +842,9 @@ pub struct Place {
     /// December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia"). Those slopes are its fresh
     /// ground, and its other ground that would be fresh is dry, the steppe's (sites.rs `site_at`)
     pub shaded: Option<[f32; 2]>,
+    /// on a planet, how far each of the catalogue's rows lives there, from the planet's history
+    /// (`Spread`; lineages.rs): none of the Earth's places, whose realm and region say it
+    pub spread: Option<Spread>,
 }
 
 /// What a place's waters do to its land, for its kinds of ground (sites.rs `site_at`): whether its
@@ -864,13 +967,13 @@ impl Place {
     #[allow(clippy::too_many_arguments)]
     pub fn of_months(name: String, latitude: f32, temperature: [f32; 12], rain: [f32; 12], height: f32, rock: String, realm: Option<Realm>, region: Option<Region>) -> Place {
         let biome = biome_of(&temperature, &rain, latitude >= 0.0);
-        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None }
+        Place { name, biome, latitude, temperature, rain, height, base: 0.0, rock, realm, region, tides: false, rises: None, hardpan: None, shaded: None, spread: None }
     }
 
-    /// Its climate, worked out from its months, and its realm and tides with it, and whether it
-    /// stands on the sand.
+    /// Its climate, worked out from its months, and its realm, tides and spread with it, and
+    /// whether it stands on the sand.
     pub fn climate(&self) -> Climate {
-        Climate { realm: self.realm, region: self.region, tides: self.tides, sand: self.rock == SAND, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
+        Climate { realm: self.realm, region: self.region, tides: self.tides, sand: self.rock == SAND, spread: self.spread, ..Climate::of(self.latitude, &self.temperature, &self.rain) }
     }
 
     /// How high its months were kept above the showcase's sea where the place is shown as itself
@@ -1556,6 +1659,12 @@ pub struct Catalogue {
     pub animals: Vec<Animal>,
     pub rocks: Vec<Rock>,
     pub flowers: Vec<Flower>,
+    /// The lineages its plants, flowers and animals are of (`Lineage`).
+    pub lineages: Vec<Lineage>,
+    /// Of each row (`Spread`'s order), the first of the rows of its kind, lineage and form: the
+    /// rows of which only the one that suits a place of a planet best grows there
+    /// (`Catalogue::spread_at`).
+    pub variant: Vec<usize>,
     /// Real towns' months in the regions no place of the catalogue stands in, drawn nowhere: what
     /// the catalogue would grow and keep there is read off them (`--places`), so that a region with
     /// none of its own plants is seen before the globe grows it.
@@ -1577,6 +1686,18 @@ struct File {
     flower: Vec<FlowerRow>,
     #[serde(default)]
     station: Vec<StationRow>,
+    #[serde(default)]
+    lineage: Vec<LineageRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineageRow {
+    name: String,
+    role: String,
+    age: f32,
+    sea: String,
+    earth: String,
 }
 
 /// A station: a town's months and its region, and nothing else.
@@ -1594,6 +1715,7 @@ struct StationRow {
 #[serde(deny_unknown_fields)]
 struct FlowerRow {
     name: String,
+    lineage: String,
     sites: std::collections::BTreeMap<String, f32>,
     blooms: [f32; 2],
     #[serde(default)]
@@ -1609,6 +1731,7 @@ struct FlowerRow {
 #[serde(deny_unknown_fields)]
 struct AnimalRow {
     name: String,
+    lineage: String,
     form: String,
     density: f32,
     summer: std::collections::BTreeMap<String, f32>,
@@ -1650,6 +1773,7 @@ fn drawn() -> f32 {
 #[serde(deny_unknown_fields)]
 struct PlantRow {
     name: String,
+    lineage: String,
     form: String,
     cover: f32,
     #[serde(default)]
@@ -1754,6 +1878,30 @@ impl Catalogue {
     /// Read a catalogue from its text, saying what is wrong with it if anything is.
     pub fn read(text: &str) -> Result<Catalogue, String> {
         let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
+        // the lineages, each named once, of a role, a sea and a region of the catalogue's
+        let mut lineages: Vec<Lineage> = Vec::new();
+        for l in file.lineage {
+            let who = format!("the lineage \"{}\"", l.name);
+            if lineages.iter().any(|m| m.name == l.name) {
+                return Err(format!("{who} is listed twice"));
+            }
+            let role = ROLES.iter().position(|&r| r == l.role).ok_or_else(|| format!("{who} has the role \"{}\", which is none of {}", l.role, ROLES.join(", ")))?;
+            let sea = SEAS.iter().find(|s| s.0 == l.sea).ok_or_else(|| format!("{who} crosses the sea \"{}\": say {}", l.sea, SEAS.map(|s| s.0).join(", ")))?.1 as f32;
+            if !(l.age.is_finite() && l.age >= 0.0) {
+                return Err(format!("{who} began {} million years ago: nought or more", l.age));
+            }
+            let earth = region_named(&l.earth, &who)?;
+            lineages.push(Lineage { name: l.name, role, age: l.age, sea, earth });
+        }
+        // a row's lineage, of the catalogue's, of a plant's role or an animal's as the row is
+        let lineage_of = |name: &str, who: &str, animal: bool| -> Result<usize, String> {
+            let l = lineages.iter().position(|l| l.name == name).ok_or_else(|| format!("{who} is of the lineage \"{name}\", which is none of the catalogue's"))?;
+            if (lineages[l].role >= PLANT_ROLES) != animal {
+                return Err(format!("{who} is of the lineage \"{name}\", whose role is \"{}\", {}", ROLES[lineages[l].role], if animal { "a plant's" } else { "an animal's" }));
+            }
+            Ok(l)
+        };
+        let (np, nf) = (file.plant.len(), file.flower.len());
         let mut plants = Vec::new();
         for p in file.plant {
             let form = Form::named(&p.form).ok_or_else(|| format!("the plant \"{}\" is drawn as \"{}\", which is no form of flora.rs", p.name, p.form))?;
@@ -1783,7 +1931,9 @@ impl Catalogue {
                 }
                 _ => {}
             }
-            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms });
+            let lineage = lineage_of(&p.lineage, &format!("the plant \"{}\"", p.name), false)?;
+            let row = plants.len();
+            plants.push(Plant { name: p.name, form, cover, size: p.size, realms, regions, coldest: p.coldest, warmest: p.warmest, growing: p.growing, wetness: p.wetness, dry_months: p.dry_months, sand: p.sand, blooms, lineage, row });
         }
         let mut rocks = file.rock;
         if let Some(r) = rocks.iter().find(|r| !(0.0..=1.0).contains(&r.turf)) {
@@ -1839,7 +1989,7 @@ impl Catalogue {
                     }
                 }
             }
-            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded });
+            places.push(Place { name: p.name, biome, latitude: p.latitude, temperature: p.temperature, rain: p.rain, height: p.height, base: p.base, rock, realm, region, tides: p.tides, rises: p.rises, hardpan: p.hardpan, shaded: p.shaded, spread: None });
         }
         let mut flowers = Vec::new();
         for f in file.flower {
@@ -1848,7 +1998,9 @@ impl Catalogue {
                 return Err(format!("the flower \"{}\" blooms from {} to {} °C: the lower first", f.name, f.blooms[0], f.blooms[1]));
             }
             let (realms, regions) = ranges_named(&f.realms, &format!("the flower \"{}\"", f.name))?;
-            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months });
+            let lineage = lineage_of(&f.lineage, &format!("the flower \"{}\"", f.name), false)?;
+            let row = np + flowers.len();
+            flowers.push(Flower { name: f.name, sites, blooms: f.blooms, realms, regions, coldest: f.coldest, warmest: f.warmest, growing: f.growing, wetness: f.wetness, dry_months: f.dry_months, lineage, row });
         }
         let mut animals = Vec::new();
         for a in file.animal {
@@ -1876,6 +2028,8 @@ impl Catalogue {
             if a.drawn.is_nan() || a.drawn < 1.0 {
                 return Err(format!("the animal \"{}\" is drawn one for {}: one stands for one or more", a.name, a.drawn));
             }
+            let lineage = lineage_of(&a.lineage, &who, true)?;
+            let row = np + nf + animals.len();
             animals.push(Animal {
                 name: a.name,
                 form,
@@ -1899,15 +2053,29 @@ impl Catalogue {
                 dry_months: a.dry_months,
                 grazes: a.grazes,
                 tides: a.tides,
+                lineage,
+                row,
             });
         }
+        // every lineage some row's, and no more rows than a place's spread holds
+        let rows = np + nf + animals.len();
+        if rows > SPREAD_ROWS {
+            return Err(format!("the catalogue has {rows} plants, flowers and animals: a place's spread holds {SPREAD_ROWS}"));
+        }
+        let of: Vec<usize> = plants.iter().map(|p| p.lineage).chain(flowers.iter().map(|f| f.lineage)).chain(animals.iter().map(|a| a.lineage)).collect();
+        if let Some(l) = lineages.iter().enumerate().find(|&(i, _)| !of.contains(&i)) {
+            return Err(format!("the lineage \"{}\" has no plant, flower or animal of its own", l.1.name));
+        }
+        // each row's first of its kind, lineage and form (a flower is its own form)
+        let forms: Vec<String> = plants.iter().map(|p| format!("plant {:?}", p.form)).chain(flowers.iter().map(|f| format!("flower {}", f.name))).chain(animals.iter().map(|a| format!("animal {:?}", a.form))).collect();
+        let variant = (0..rows).map(|r| (0..=r).find(|&q| of[q] == of[r] && forms[q] == forms[r]).unwrap_or(r)).collect();
         // a station is a place of its months alone, on the catalogue's stone
         let mut stations = Vec::new();
         for st in file.station {
             let region = region_named(&st.region, &format!("the station \"{}\"", st.name))?;
             stations.push(Place::of_months(st.name, st.latitude, st.temperature, st.rain, 0.0, STONE.to_string(), Some(region.realm()), Some(region)));
         }
-        Ok(Catalogue { plants, places, animals, rocks, flowers, stations })
+        Ok(Catalogue { plants, places, animals, rocks, flowers, lineages, variant, stations })
     }
 
     /// The catalogue the game has built in.
@@ -2064,6 +2232,58 @@ impl Catalogue {
     /// the first of the catalogue's that lives there (`Flower::suits_place`), if any.
     pub fn flower_of(&self, place: &Place) -> Option<(&Flower, f32)> {
         self.flowers.iter().map(|f| (f, f.suits_place(place))).find(|&(_, s)| s > 0.0)
+    }
+
+    /// Each row's lineage and what it asks of a climate, in `Spread`'s order: the plants, the
+    /// flowers, the animals.
+    fn rows(&self) -> impl Iterator<Item = (usize, [Option<[f32; 2]>; 5])> + '_ {
+        let plants = self.plants.iter().map(|p| (p.lineage, [p.coldest, p.warmest, p.growing, p.wetness, p.dry_months]));
+        let flowers = self.flowers.iter().map(|f| (f.lineage, [f.coldest, f.warmest, f.growing, f.wetness, f.dry_months]));
+        plants.chain(flowers).chain(self.animals.iter().map(|a| (a.lineage, [a.coldest, a.warmest, a.growing, a.wetness, a.dry_months])))
+    }
+
+    /// How well a climate suits each lineage, 0 to 1, in the catalogue's order: as well as it
+    /// suits the best suited of its rows, by what they ask of a climate alone (the spread over a
+    /// planet's history reads it: lineages.rs).
+    pub fn fits(&self, c: &Climate) -> Vec<f32> {
+        let mut out = vec![0.0f32; self.lineages.len()];
+        for (l, limits) in self.rows() {
+            out[l] = out[l].max(within(limits, c));
+        }
+        out
+    }
+
+    /// A place of a planet's `Spread`, its lineages living there as far as `shares` says (each
+    /// lineage's, in the catalogue's order, 0 to 1): each row as its lineage, but of the rows of
+    /// one lineage and form (`variant`: the oaks' oak of England, of Pittsburgh's woods and of
+    /// Japan's), only the one whose climate the place's is most like, the first of two as like. A
+    /// lineage's kinds in their parts of the Earth stand for it as it is wherever it lives.
+    pub fn spread_at(&self, shares: &[f32], c: &Climate) -> Spread {
+        let fit: Vec<f32> = self.rows().map(|(_, limits)| within(limits, c)).collect();
+        let mut best = vec![usize::MAX; fit.len()];
+        for (r, &g) in self.variant.iter().enumerate() {
+            if best[g] == usize::MAX || fit[r] > fit[best[g]] {
+                best[g] = r;
+            }
+        }
+        let mut out = Spread::NONE;
+        for (r, (l, _)) in self.rows().enumerate() {
+            if best[self.variant[r]] == r {
+                out.set(r, shares[l]);
+            }
+        }
+        out
+    }
+
+    /// Its lineages as the spread over a planet's history reads them (isostate-globe's
+    /// `lineage::Lineage`): the plants' carried by chance as far as seeds are (`CHANCE_RAD`), the
+    /// beasts' not at all; each its own number, a hash of its name, so that one added to the
+    /// catalogue begins nowhere else for the others.
+    pub fn spreading(&self) -> Vec<isostate_core::globeland::lineage::Lineage> {
+        use isostate_core::globeland::lineage::{CHANCE_RAD, Lineage};
+        let key = |name: &str| name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |x, b| (x ^ b as u64).wrapping_mul(0x100_0000_01b3));
+        let chance = |role: usize| if role < PLANT_ROLES { CHANCE_RAD as f32 } else { 0.0 };
+        self.lineages.iter().map(|l| Lineage { age_myr: l.age as f64, role: l.role as u32, sea_rad: l.sea, chance_rad: chance(l.role), key: key(&l.name) }).collect()
     }
 
     /// How each kind of ground at a place is covered (`Covering`, in `Site`'s order), from its
@@ -2301,7 +2521,8 @@ pub const EDGES: [f32; 5] = [3.0, 2.0, 200.0, 0.12, 1.0];
 
 impl Plant {
     /// How well a climate suits it, 0 to 1: each limit it has, eased over its edge, where it grows
-    /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`).
+    /// in the climate's realm (any, where either says none, as an animal's: `Animal::lives_in`),
+    /// and as far as its lineage has spread there on a planet (`Climate::spread`).
     /// Where the tides come (`Climate::tides`) all the ground is theirs, the shore and the wet
     /// ground covered by the salt water and left twice a day and the rest at the spring tides, and
     /// only the mangroves stand on any of it, which stand nowhere else: the Sundarbans' months
@@ -2310,7 +2531,7 @@ impl Plant {
     pub fn suits(&self, c: &Climate) -> f32 {
         let grows = lives_at(&self.realms, &self.regions, c.realm, c.region);
         let salt = (habit(self.form) == Habit::Mangrove) == c.tides;
-        if grows && salt { within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
+        if grows && salt { spread_of(c.spread, self.row) * within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c) } else { 0.0 }
     }
 
     /// Of as many as grow on a place's ground, the share that grows on a spot `cold` degrees
@@ -2382,6 +2603,9 @@ pub struct Climate {
     /// whether it stands on the wind's sand, where it is a place's that says (`Place::rock`,
     /// `SAND`): each plant takes its share of its cover there (`Plant::sand`)
     pub sand: bool,
+    /// on a planet, how far each of the catalogue's rows lives there, where it is a place's
+    /// (`Place::spread`): each plant and animal as far as its row does (`Plant::suits`)
+    pub spread: Option<Spread>,
 }
 
 const DAYS: [f32; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
@@ -2409,7 +2633,7 @@ impl Climate {
         let evaporation: f32 = thornthwaite(t, latitude).iter().sum();
         let wetness = if evaporation > 1.0 { rain / evaporation } else { 10.0 };
         let dry_months = (0..12).map(|m| ((2.0 * t[m] - p[m]) / DRY_WIDTH + 0.5).clamp(0.0, 1.0)).sum();
-        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, desert: ease(DESERT - wetness, EDGES[3]), sand: false }
+        Climate { coldest, warmest, mean, rain, growing, wetness: wetness.min(10.0), dry_months, realm: None, region: None, tides: false, desert: ease(DESERT - wetness, EDGES[3]), sand: false, spread: None }
     }
 }
 
@@ -2569,7 +2793,15 @@ mod tests {
             assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), b, "{}", place.name);
         }
         // a catalogue that is wrong says so
-        assert!(Catalogue::read("[[plant]]\nname = \"x\"\nform = \"baobab\"\ncover = 0.5\nsize = [1, 1]\n").unwrap_err().contains("baobab"));
+        assert!(Catalogue::read(&plant_row("baobab")).unwrap_err().contains("baobab"));
+        // and so does a row of a lineage that is none of its, a plant of an animal's lineage, a
+        // lineage of a role that is none, and a lineage that is no row's
+        let maple = plant_row("maple");
+        assert!(Catalogue::read(&maple.replace("lineage = \"x\"", "lineage = \"z\"")).unwrap_err().contains("none of the catalogue's"));
+        assert!(Catalogue::read(&maple.replace("role = \"broadleaf\"", "role = \"grazer\"")).unwrap_err().contains("an animal's"));
+        assert!(Catalogue::read(&maple.replace("role = \"broadleaf\"", "role = \"tree\"")).unwrap_err().contains("none of broadleaf"));
+        let unused = "[[lineage]]\nname = \"w\"\nrole = \"broadleaf\"\nage = 10\nsea = \"none\"\nearth = \"europe\"\n";
+        assert!(Catalogue::read(&format!("{unused}{maple}")).unwrap_err().contains("no plant, flower or animal of its own"));
         assert!(Catalogue::read("[[place]]\nname = \"x\"\nbiome = \"swamp\"\nlatitude = 0\ntemperature = [0,0,0,0,0,0,0,0,0,0,0,0]\nrain = [0,0,0,0,0,0,0,0,0,0,0,0]\n").unwrap_err().contains("swamp"));
     }
 
@@ -3023,7 +3255,7 @@ mod tests {
         }
         // a plant drawn with its flowers and saying not when, one drawn without them saying when,
         // and a season the wrong way round, are each said
-        let row = |form: &str| format!("[[plant]]\nname = \"x\"\nform = \"{form}\"\ncover = 0.5\nsize = [1, 1]\n");
+        let row = plant_row;
         assert!(Catalogue::read(&row("wattle")).unwrap_err().contains("blooms"));
         assert!(Catalogue::read(&format!("{}blooms = [6, 12]\n", row("spruce"))).unwrap_err().contains("without flowers"));
         assert!(Catalogue::read(&format!("{}blooms = [12, 6]\n", row("wattle"))).unwrap_err().contains("the lower first"));
@@ -3942,7 +4174,7 @@ mod tests {
         let fairbanks = cat.stations.iter().find(|s| s.name == "Fairbanks").expect("Fairbanks's station").climate();
         assert!(plant("tamarack").suits(&fairbanks) > 0.5 && plant("larch").suits(&fairbanks) == 0.0);
         // a wrong realm is said
-        let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
+        let row = plant_row("maple");
         assert!(Catalogue::read(&format!("{row}realms = [\"atlantis\"]\n")).unwrap_err().contains("atlantis"));
         assert_eq!(Catalogue::read(&format!("{row}realms = [\"nearctic\", \"palearctic\"]\n")).unwrap().plants[0].realms, [Realm::Nearctic, Realm::Palearctic]);
     }
@@ -3996,7 +4228,7 @@ mod tests {
         assert!(lives_at(&[Realm::Palearctic], &[], Some(Realm::Palearctic), Some(Region::Europe)));
         assert!(lives_at(&[], &[], Some(Realm::Nearctic), Some(Region::EasternNorthAmerica)));
         // the catalogue says what is wrong
-        let row = "[[plant]]\nname = \"x\"\nform = \"maple\"\ncover = 0.5\nsize = [1, 1]\n";
+        let row = plant_row("maple");
         let read = |more: &str| Catalogue::read(&format!("{row}{more}"));
         assert!(read("realms = [\"atlantis\"]\n").unwrap_err().contains("sahara and arabia"));
         assert!(read("realms = [\"palearctic\", \"europe\"]\n").unwrap_err().contains("one or the other"));
@@ -4179,7 +4411,7 @@ mod tests {
         let capybara = cat.animals.iter().find(|a| a.name == "capybara").unwrap();
         assert_eq!(capybara.suits(&orn.climate()), 0.0);
         // an animal drawn one for one or more, and its young a share of its group
-        let animal = "[[animal]]\nname = \"x\"\nform = \"otter\"\ndensity = 1\nsummer = {}\nwinter = {}\ngroup = [1, 1]\nwinter_group = [1, 1]\n";
+        let animal = &animal_row("name = \"x\"\nform = \"otter\"\ndensity = 1\nsummer = {}\nwinter = {}\ngroup = [1, 1]\nwinter_group = [1, 1]\n");
         assert!(Catalogue::read(&format!("{animal}drawn = 0.5\n")).unwrap_err().contains("one for 0.5"));
         assert!(Catalogue::read(&format!("{animal}young_share = 1.5\n")).unwrap_err().contains("share"));
         assert!(Catalogue::read(&format!("{animal}males = 2\n")).unwrap_err().contains("of its herd males"));
@@ -4529,7 +4761,7 @@ mod tests {
 
     #[test]
     fn a_plant_s_ground_is_read_and_a_wrong_one_said() {
-        let row = "[[plant]]\nname = \"x\"\nform = \"spruce\"\ncover = 0.5\nsize = [1, 1]\n";
+        let row = plant_row("spruce");
         let cat = Catalogue::read(&format!("{row}sites = {{ rock = 0, wet = 0.2 }}\n")).unwrap();
         assert_eq!(cat.plants[0].cover, [0.0, 0.5, 0.5, 0.5, 0.2, 0.5]);
         assert!(Catalogue::read(&format!("{row}sites = {{ swamp = 0.2 }}\n")).unwrap_err().contains("swamp"));
@@ -4577,6 +4809,17 @@ mod tests {
     /// Seronera's months (the catalogue's Serengeti), for the tests of a dry season.
     const SERONERA: &str = "[[place]]\nname = \"x\"\nbiome = \"savanna\"\nlatitude = -2.4\ntemperature = [21.9,21.9,21.9,20.7,19.7,19.7,19.7,19.9,20.9,21.9,21.7,21.7]\nrain = [73,90,110,124,62,21,8,17,31,46,90,88]\n";
 
+    /// A catalogue of one plant, "x", drawn as `form`, of a lineage of its own, as every row is,
+    /// for a test of what the catalogue reads; what the test adds goes to the plant's row.
+    fn plant_row(form: &str) -> String {
+        format!("[[lineage]]\nname = \"x\"\nrole = \"broadleaf\"\nage = 10\nsea = \"none\"\nearth = \"europe\"\n[[plant]]\nname = \"x\"\nlineage = \"x\"\nform = \"{form}\"\ncover = 0.5\nsize = [1, 1]\n")
+    }
+
+    /// The same of one animal, whose row is `rest`, and what the test adds.
+    fn animal_row(rest: &str) -> String {
+        format!("[[lineage]]\nname = \"y\"\nrole = \"grazer\"\nage = 10\nsea = \"none\"\nearth = \"europe\"\n[[animal]]\nlineage = \"y\"\n{rest}")
+    }
+
     /// A place's dry season, for its animals (`Place::has_dry_season`; Lexi, 8 December 2026:
     /// "Add Amazon, Serengeti, Andalusia, and Mongolia"): its year under Gaussen's line for
     /// `DRY_SEASON` months or more, and wet besides, where it has neither a winter nor waters that
@@ -4622,7 +4865,7 @@ mod tests {
     /// the catalogue gives none, are its summer's.
     #[test]
     fn an_animal_s_dry_season_home_is_read() {
-        let animal = "[[animal]]\nname = \"a\"\nform = \"otter\"\ndensity = 1\nsummer = { dry = 1, fresh = 0.5 }\ngroup = [2, 4]\n";
+        let animal = animal_row("name = \"a\"\nform = \"otter\"\ndensity = 1\nsummer = { dry = 1, fresh = 0.5 }\ngroup = [2, 4]\n");
         let cat = Catalogue::read(&format!("{SERONERA}{animal}dry = {{ fresh = 1, moist = 0.5 }}\n")).unwrap();
         let (a, place) = (&cat.animals[0], &cat.places[0]);
         assert_eq!((a.winter, a.winter_group), (a.summer, a.group));

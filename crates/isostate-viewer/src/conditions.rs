@@ -281,13 +281,13 @@ pub fn size(field: &Field) -> Vec4 {
 /// The conditions of a game's land (Pink 4), from what the core made each of its cells' living
 /// things grow from (`newland::Living`): each cell with dry ground a place of its months, kept at
 /// the height they are reckoned at (`Months::station_m`), on the catalogue's rock that stands for
-/// the planet's that most of it is (`Catalogue::rock_of`), its living things the realm's and the
-/// region's of the Earth's that stand for its own (realms.rs `Matched`), its ground `TONED` its own,
-/// its edges ragged (`RAGGED`), and farmed. Cells alike to within `STEP_C` and the rest share a
-/// place.
+/// the planet's that most of it is (`Catalogue::rock_of`), its living things the lineages that
+/// came to it over the planet's history, as far as each did (lineages.rs `Land`; `Place::spread`),
+/// its ground `TONED` its own, its edges ragged (`RAGGED`), and farmed. Cells alike to within
+/// `STEP_C` and the rest, and their lineages to a third, share a place.
 pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalogue) -> Field {
     let m = &living.months;
-    let matched = crate::realms::Matched::of(&living.realms, cat);
+    let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, w, h);
     let cells: Vec<usize> = (0..w * h).filter(|&c| living.lith.get(c).is_some_and(|&r| r != 255) && c < m.temp_c.len()).collect();
     let mut coarse = 1.0;
     loop {
@@ -302,10 +302,9 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
             let rain: [i32; 12] = std::array::from_fn(|i| (m.rain_mm[c][i].max(0.0).ln_1p() / step_rain).round() as i32);
             let lat = (m.lat_deg[c] / step_lat).round();
             let rock = cat.rock_of(living.lith[c]);
-            let at = matched.at(&living.realms, c);
             let key: Vec<i32> = [station as i32, lat as i32, cat.rocks.iter().position(|r| r.name == rock).unwrap_or(0) as i32]
                 .into_iter()
-                .chain(at.map_or([-1, -1], |(a, q)| [a as i32, q as i32]))
+                .chain(lineages.at(c).iter().map(|&t| t as i32))
                 .chain(sea)
                 .chain(rain)
                 .collect();
@@ -313,7 +312,9 @@ pub fn of_land(living: &crate::newland::Living, w: usize, h: usize, cat: &Catalo
                 let height = station * step_m;
                 let temperature = sea.map(|t| t as f32 * step_c - crate::sites::LAPSE * height);
                 let rain = rain.map(|r| (r as f32 * step_rain).exp_m1());
-                field.places.push(Place::of_months("the land".to_string(), lat * step_lat, temperature, rain, height, rock.to_string(), at.map(|a| a.0), at.map(|a| a.1)));
+                let mut place = Place::of_months("the land".to_string(), lat * step_lat, temperature, rain, height, rock.to_string(), None, None);
+                place.spread = Some(cat.spread_at(&lineages.shares(c, cat.lineages.len()), &place.climate()));
+                field.places.push(place);
                 field.places.len() - 1
             });
             field.cells[c] = Some((k, TONED));
@@ -378,17 +379,18 @@ mod tests {
     /// A game's land (`of_land`, on one of the tests' small planets): a place to each cell of dry
     /// ground and none under the sea; each cell's months, brought down to the sea, its rain and the
     /// height they are reckoned at its place's to within a step; its rock the catalogue's for the
-    /// planet's; its realm and region the Earth's that stand for its own (realms.rs `Matched`); and
-    /// as many places as the field's texture has rows for.
+    /// planet's; its living things the lineages that came to its cells over the planet's history,
+    /// as far as they did (lineages.rs `Land`, `Catalogue::spread_at`); and as many places as the
+    /// field's texture has rows for.
     #[test]
     fn a_game_s_land_is_a_place_to_each_cell_of_what_the_core_made_it() {
         let cat = Catalogue::standard();
         let a = isostate_core::globeland::make(1, &isostate_core::globeland::small_planet()).unwrap();
-        let living = crate::newland::Living { months: a.months.clone(), realms: a.realms.clone(), lith: a.cell_lith() };
+        let living = crate::newland::Living { months: a.months.clone(), history: a.history.clone(), node: a.node.clone(), lith: a.cell_lith() };
         let field = of_land(&living, a.w, a.h, cat);
-        let matched = crate::realms::Matched::of(&living.realms, cat);
+        let lineages = crate::lineages::Land::of(cat, &living.history, &living.node, a.w, a.h);
         let m = &living.months;
-        let (mut land, mut realms) = (0, 0);
+        let (mut land, mut lived) = (0, 0);
         for c in 0..a.w * a.h {
             let Some((k, toned)) = field.cells[c] else {
                 assert_eq!(living.lith[c], 255, "cell {c} of dry ground has no place");
@@ -398,8 +400,10 @@ mod tests {
             land += 1;
             let p = &field.places[k];
             assert_eq!((toned, p.rock.as_str()), (TONED, cat.rock_of(living.lith[c])));
-            assert_eq!(p.realm.zip(p.region), matched.at(&living.realms, c));
-            realms += p.realm.is_some() as usize;
+            assert_eq!((p.realm, p.region), (None, None));
+            let bare = Place { spread: None, ..p.clone() };
+            assert_eq!(p.spread, Some(cat.spread_at(&lineages.shares(c, cat.lineages.len()), &bare.climate())), "cell {c}");
+            lived += lineages.at(c).iter().any(|&t| t > 0) as usize;
             assert!((p.station() - m.station_m[c]).abs() <= 0.5 * STEP_M + 1e-3, "cell {c}: kept at {} for {}", p.station(), m.station_m[c]);
             assert!((p.latitude - m.lat_deg[c]).abs() <= 0.5 * STEP_LAT + 1e-4);
             for i in 0..12 {
@@ -410,7 +414,7 @@ mod tests {
                 assert!((r - want).abs() <= 0.5 * (1.0 + STEP_RAIN).ln() + 1e-4, "cell {c}, month {i}: {} mm of rain for {}", p.rain[i], m.rain_mm[c][i]);
             }
         }
-        assert!(land > 0 && realms == land, "{land} cells of land, {realms} with a realm");
+        assert!(land > 0 && lived * 10 >= land * 9, "{land} cells of land, {lived} with a lineage");
         assert!(field.places.len() <= land.min(MAX_PLACES) && field.ragged == RAGGED && field.farmed);
         assert_eq!(size(&field), Vec4::new(a.w as f32, a.h as f32, RAGGED, 1.0));
         eprintln!("{} places over {land} cells of land", field.places.len());
@@ -418,7 +422,7 @@ mod tests {
 
     /// Cells alike to within the steps share a place, and a land of more unlike cells than the
     /// field's texture has rows for is told apart by steps twice as long, as few times as will do;
-    /// a land with no realm its places none.
+    /// a land with no history grows nothing.
     #[test]
     fn alike_cells_share_a_place_and_the_places_fit_the_texture() {
         let cat = Catalogue::standard();
@@ -434,20 +438,20 @@ mod tests {
             months.station_m.push(200.0);
         }
         let none = isostate_core::globeland::lineage::NONE;
-        let realms = isostate_core::globeland::lineage::Realms { realm: vec![none; w * h], region: vec![none; w * h], realms: vec![], regions: vec![], joined: vec![] };
+        let history = isostate_core::globeland::lineage::History { n: 0, radius_km: 1.0, eras: 1, era_myr: 50.0, cell: vec![], area_km2: vec![], climate: vec![], piece: vec![], way_at: vec![0], way_to: vec![], way_rad: vec![], way_sea: vec![] };
         let mut lith = vec![0u8; w * h];
         lith[w * h - 1] = 255;
         // the same cell twice: a field of two cells
         let two = isostate_core::globeland::Months { w: 2, h: 1, temp_c: vec![months.temp_c[5]; 2], rain_mm: vec![months.rain_mm[5]; 2], lat_deg: vec![45.0; 2], station_m: vec![200.0; 2], ..Default::default() };
-        let pair = of_land(&crate::newland::Living { months: two, realms: isostate_core::globeland::lineage::Realms { realm: vec![none; 2], region: vec![none; 2], ..realms.clone() }, lith: vec![0; 2] }, 2, 1, cat);
+        let pair = of_land(&crate::newland::Living { months: two, history: history.clone(), node: vec![none; 2], lith: vec![0; 2] }, 2, 1, cat);
         assert_eq!((pair.places.len(), pair.cells[0].map(|c| c.0), pair.cells[1].map(|c| c.0)), (1, Some(0), Some(0)));
         // every cell its own at the steps, which is more than the texture holds: the steps twice as
         // long, and some fifty warmths and forty-five rains
-        let field = of_land(&crate::newland::Living { months, realms, lith }, w, h, cat);
+        let field = of_land(&crate::newland::Living { months, history, node: vec![none; w * h], lith }, w, h, cat);
         assert!(w * h - 1 > MAX_PLACES);
         assert!(field.places.len() <= MAX_PLACES && field.places.len() > 2000, "{} places", field.places.len());
         assert!(field.cells[w * h - 1].is_none() && field.cells[..w * h - 1].iter().all(Option::is_some));
-        assert!(field.places.iter().all(|p| p.realm.is_none() && p.region.is_none() && p.rock == cat.rock_of(0)));
+        assert!(field.places.iter().all(|p| p.realm.is_none() && p.spread == Some(crate::living::Spread::NONE) && p.rock == cat.rock_of(0)));
     }
 
     /// The colours each kind of ground comes to at the three places, which the round before this

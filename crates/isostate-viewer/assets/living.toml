@@ -421,6 +421,7 @@
 # none of the Americas (Lexi, 8 December 2026: "Add Amazon").
 [[plant]]
 name = "rainforest giant"
+lineage = "rainforest giants"
 form = "rainforest giant"
 cover = 0.9
 size = [1.0, 1.4]
@@ -439,6 +440,7 @@ dry_months = [0, 3]
 # month over 24 °C (the Amazon's lowland forest is Manaus's own, at the end).
 [[plant]]
 name = "atlantic forest"
+lineage = "rainforest giants"
 form = "rainforest giant"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.08, moist = 0.75, wet = 0.04, shore = 0.45 }
@@ -460,6 +462,7 @@ dry_months = [0, 3.5]
 # cerrado trees are few and on its dry ridges (the cerrado tree, below).
 [[plant]]
 name = "pequi and pau-terra"
+lineage = "vochysias"
 form = "cerrado tree"
 cover = 0.35
 sites = { rock = 0.1, dry = 0.4, moist = 0.1, wet = 0, shore = 0.05 }
@@ -477,6 +480,7 @@ dry_months = [4, 7]
 # the one row's they were.
 [[plant]]
 name = "oak"
+lineage = "oaks"
 form = "oak"
 cover = 0.45
 sites = { rock = 0.11, dry = 0.2, moist = 0.18, wet = 0.02, shore = 0.06 }
@@ -494,6 +498,7 @@ dry_months = [0, 1]
 # Uppsala's -3.5 °C. Drawn as the oak.
 [[plant]]
 name = "beech"
+lineage = "beeches"
 form = "oak"
 cover = 0.3
 sites = { rock = 0.035, dry = 0.08, moist = 0.1, wet = 0, shore = 0.02 }
@@ -508,6 +513,7 @@ dry_months = [0, 1]
 # the damp dingles, as on Benthall Edge and in Loamhole Dingle.
 [[plant]]
 name = "ash"
+lineage = "ashes"
 form = "ash"
 cover = 0.3
 sites = { rock = 0.14, dry = 0.4, moist = 0.5, wet = 0.05, shore = 0.1 }
@@ -520,6 +526,7 @@ dry_months = [0, 1]
 
 [[plant]]
 name = "spruce"
+lineage = "spruces"
 form = "spruce"
 cover = 0.55
 sites = { rock = 0, dry = 0.15, moist = 0.75, wet = 0.12, shore = 0.4 }
@@ -535,6 +542,7 @@ dry_months = [0, 0]
 
 [[plant]]
 name = "larch"
+lineage = "larches"
 form = "larch"
 cover = 0.7
 size = [0.8, 1.15]
@@ -553,6 +561,7 @@ dry_months = [0, 1]
 
 [[plant]]
 name = "pine"
+lineage = "pines"
 form = "scots pine"
 cover = 0.25
 sites = { rock = 0.2, dry = 0.75, wet = 0.3, shore = 0.3 }
@@ -579,6 +588,7 @@ dry_months = [0, 4]
 # eighteenth century, as Rome's were; it is the native pine of both.
 [[plant]]
 name = "mediterranean pine"
+lineage = "pines"
 form = "stone pine"
 cover = 0.25
 sites = { dry = 0.05, moist = 0.04, wet = 0, shore = 0.015 }
@@ -597,6 +607,7 @@ dry_months = [2, 6]
 # soft edge of its limits (living.rs `EDGES`) would have let it in at all.
 [[plant]]
 name = "alder"
+lineage = "alders"
 form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.22, wet = 0.3, shore = 0.4 }
@@ -611,6 +622,7 @@ dry_months = [0, 2]
 # them pollarded; as the alder, not Central Asia's.
 [[plant]]
 name = "willow"
+lineage = "willows"
 form = "willow"
 cover = 0
 sites = { moist = 0.04, wet = 0.3, shore = 0.4 }
@@ -627,6 +639,7 @@ dry_months = [0, 2]
 # birch's in Lapland; Svalbard's 7 °C grows no tree).
 [[plant]]
 name = "birch"
+lineage = "birches"
 form = "birch"
 cover = 0.25
 sites = { rock = 0.06, dry = 0.12, moist = 0.35, wet = 0.4, shore = 0.3 }
@@ -643,6 +656,7 @@ dry_months = [0, 2]
 # felling has opened them.
 [[plant]]
 name = "aspen"
+lineage = "poplars"
 form = "aspen"
 cover = 0.05
 sites = { rock = 0, dry = 0.03, wet = 0 }
@@ -657,6 +671,7 @@ dry_months = [0, 0]
 # The grey alder, of the north's shores and streams.
 [[plant]]
 name = "grey alder"
+lineage = "alders"
 form = "grey alder"
 cover = 0.02
 sites = { rock = 0, dry = 0, moist = 0.12, wet = 0.08, shore = 0.5 }
@@ -673,6 +688,7 @@ dry_months = [0, 0]
 # the dry winter and flowers yellow on the bare crown before the rains.
 [[plant]]
 name = "ipê"
+lineage = "trumpet trees"
 form = "ipe"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.06, moist = 0.08, wet = 0, shore = 0.05 }
@@ -686,6 +702,7 @@ dry_months = [2, 6]
 # opened, along the streams and the roads, its big leaves silver underneath.
 [[plant]]
 name = "embaúba"
+lineage = "cecropias"
 form = "cecropia"
 cover = 0.05
 sites = { rock = 0, dry = 0.01, moist = 0.1, wet = 0.02, shore = 0.25 }
@@ -699,6 +716,7 @@ dry_months = [0, 5]
 # meets the campo on the high slopes, as all round Ouro Preto.
 [[plant]]
 name = "candeia"
+lineage = "candeias"
 form = "candeia"
 cover = 0.06
 sites = { rock = 0.06, dry = 0.28, moist = 0.02, wet = 0, shore = 0.02 }
@@ -713,6 +731,7 @@ dry_months = [1, 6]
 # thick-barked, low and far apart, shedding at the dry season's end.
 [[plant]]
 name = "cerrado tree"
+lineage = "vochysias"
 form = "cerrado tree"
 cover = 0.05
 sites = { rock = 0.03, dry = 0.2, moist = 0, wet = 0, shore = 0 }
@@ -725,6 +744,7 @@ dry_months = [3, 7]
 # The yew, dark and broad on the limestone, as on Lincoln Hill.
 [[plant]]
 name = "yew"
+lineage = "yews"
 form = "yew"
 cover = 0.02
 sites = { rock = 0.18, dry = 0.12, moist = 0.01, wet = 0, shore = 0 }
@@ -738,6 +758,7 @@ dry_months = [0, 2]
 # The holly, evergreen under the oaks.
 [[plant]]
 name = "holly"
+lineage = "hollies"
 form = "holly"
 cover = 0.05
 sites = { rock = 0.01, dry = 0.04, moist = 0.03, wet = 0, shore = 0 }
@@ -751,6 +772,7 @@ dry_months = [0, 1]
 # The hawthorn, in the woods' gaps and edges and on the limestone's grass.
 [[plant]]
 name = "hawthorn"
+lineage = "rowans and thorns"
 form = "hawthorn"
 cover = 0.05
 sites = { rock = 0.08, dry = 0.12, moist = 0.02, wet = 0.01, shore = 0.04 }
@@ -763,6 +785,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "rowan"
+lineage = "rowans and thorns"
 form = "rowan"
 cover = 0.04
 sites = { rock = 0.02, wet = 0.01 }
@@ -776,6 +799,7 @@ wetness = [0.45, 99]
 # under the oaks and the ash (the iron works' charcoal came from such woods).
 [[plant]]
 name = "hazel"
+lineage = "hazels"
 form = "hazel"
 cover = 0.5
 sites = { rock = 0.02, dry = 0.25, moist = 0.4, wet = 0.02, shore = 0.04 }
@@ -792,6 +816,7 @@ dry_months = [0, 1]
 # juniper and the dunes' prickly juniper, their own row, at the end).
 [[plant]]
 name = "juniper"
+lineage = "junipers"
 form = "juniper"
 cover = 0.02
 sites = { rock = 0.12, dry = 0.08, moist = 0.01, wet = 0, shore = 0.08 }
@@ -809,6 +834,7 @@ dry_months = [0, 0]
 # over 26 °C).
 [[plant]]
 name = "tree fern"
+lineage = "tree ferns"
 form = "tree fern"
 cover = 0.03
 sites = { rock = 0, dry = 0, moist = 0.25, wet = 0.04, shore = 0.15 }
@@ -827,6 +853,7 @@ dry_months = [0, 4]
 # beach.
 [[plant]]
 name = "olive and holm oak"
+lineage = "olives"
 form = "olive"
 cover = 0.35
 sites = { dry = 0.04, wet = 0, shore = 0 }
@@ -844,6 +871,7 @@ dry_months = [2, 12]
 # months stands in for the lands it grows in: Doñana's five keep it out.
 [[plant]]
 name = "cypress"
+lineage = "cypresses"
 form = "cypress"
 cover = 0.08
 size = [0.8, 1.1]
@@ -861,6 +889,7 @@ dry_months = [2, 4]
 # Tadoba's are, would otherwise give to it: every region and realm but it.
 [[plant]]
 name = "acacia"
+lineage = "thorn trees"
 form = "acacia"
 cover = 0.3
 size = [0.8, 1.15]
@@ -881,6 +910,7 @@ dry_months = [4, 12]
 # of the indomalaya.
 [[plant]]
 name = "palm"
+lineage = "palms"
 form = "palm"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
@@ -894,6 +924,7 @@ wetness = [0.6, 99]
 # narrow leaves, on the campo rupestre's quartzite.
 [[plant]]
 name = "canela-de-ema"
+lineage = "vellozias"
 form = "vellozia"
 cover = 0
 sites = { rock = 0.35, dry = 0.12 }
@@ -908,6 +939,7 @@ dry_months = [2, 7]
 # among them, where the prickly pear is planted for hedges and its fruit)
 [[plant]]
 name = "cactus"
+lineage = "cacti"
 form = "cactus"
 cover = 0.05
 size = [0.8, 1.2]
@@ -927,6 +959,7 @@ wetness = [0, 0.2]
 # region and realm but it.
 [[plant]]
 name = "saltbush and creosote"
+lineage = "goosefoots"
 form = "dry shrub"
 cover = 0.15
 sites = { rock = 0.05 }
@@ -943,6 +976,7 @@ wetness = [0, 0.35]
 # the end, Svalbard's), which they shade out where they meet.
 [[plant]]
 name = "dwarf willow and birch"
+lineage = "arctic willows"
 form = "dwarf shrub"
 cover = 0.5
 size = [0.8, 1.3]
@@ -953,6 +987,7 @@ warmest = [9, 12]
 # rosemary; on wet ground only.
 [[plant]]
 name = "bog shrubs"
+lineage = "heaths"
 form = "dwarf shrub"
 cover = 0
 sites = { wet = 0.35 }
@@ -975,6 +1010,7 @@ wetness = [0.8, 99]
 # the world, the tallest of them first.
 [[plant]]
 name = "tulip tree"
+lineage = "tulip trees"
 form = "tulip tree"
 cover = 0.15
 sites = { rock = 0, dry = 0.025, moist = 0.25, wet = 0, shore = 0 }
@@ -987,6 +1023,7 @@ dry_months = [0, 1]
 
 [[plant]]
 name = "sycamore and cottonwood"
+lineage = "planes"
 form = "sycamore"
 cover = 0
 sites = { moist = 0.04, wet = 0.065, shore = 0.27 }
@@ -998,6 +1035,7 @@ wetness = [0.6, 99]
 
 [[plant]]
 name = "oak and hickory"
+lineage = "oaks"
 form = "oak"
 cover = 0.39
 sites = { rock = 0.28, dry = 0.52, moist = 0.1, wet = 0.025, shore = 0 }
@@ -1010,6 +1048,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "sugar maple and beech"
+lineage = "maples"
 form = "maple"
 cover = 0.35
 sites = { rock = 0, dry = 0.05, moist = 0.53, wet = 0, shore = 0 }
@@ -1022,6 +1061,7 @@ dry_months = [0, 1]
 
 [[plant]]
 name = "hemlock"
+lineage = "hemlocks"
 form = "hemlock"
 cover = 0
 sites = { rock = 0.08, moist = 0.33 }
@@ -1034,6 +1074,7 @@ wetness = [0.8, 99]
 
 [[plant]]
 name = "red maple and black cherry"
+lineage = "maples"
 form = "maple"
 cover = 0.7
 sites = { rock = 0.17, dry = 0.47, moist = 0.54, wet = 0.21, shore = 0 }
@@ -1045,6 +1086,7 @@ wetness = [0.5, 99]
 
 [[plant]]
 name = "silver maple and box-elder"
+lineage = "maples"
 form = "maple"
 cover = 0
 sites = { wet = 0.26, shore = 0.49 }
@@ -1056,6 +1098,7 @@ wetness = [0.5, 99]
 
 [[plant]]
 name = "black willow"
+lineage = "willows"
 form = "willow"
 cover = 0
 sites = { wet = 0.24, shore = 0.32 }
@@ -1072,6 +1115,7 @@ wetness = [0.5, 99]
 # are its whole range.
 [[plant]]
 name = "sundari"
+lineage = "looking-glass mangroves"
 form = "sundari"
 cover = 0.33
 sites = { rock = 0, dry = 0.05, moist = 0.35, wet = 0.12, shore = 0 }
@@ -1085,6 +1129,7 @@ wetness = [0.9, 99]
 # crown with its branchlets hanging, browsed level underneath by the deer.
 [[plant]]
 name = "keora"
+lineage = "apple mangroves"
 form = "keora"
 cover = 0
 sites = { moist = 0.031, wet = 0.034, shore = 0.3 }
@@ -1098,6 +1143,7 @@ warmest = [27, 32]
 # dark, and lower.
 [[plant]]
 name = "passur and kankra"
+lineage = "stilt mangroves"
 form = "sundari"
 cover = 0.075
 sites = { rock = 0, dry = 0, moist = 0.19, wet = 0.118, shore = 0.114 }
@@ -1112,6 +1158,7 @@ warmest = [24, 32]
 # Zealand.
 [[plant]]
 name = "baen"
+lineage = "grey mangroves"
 form = "baen"
 cover = 0
 sites = { moist = 0.059, wet = 0.107, shore = 0.403 }
@@ -1124,6 +1171,7 @@ warmest = [22, 35]
 # ground; it sheds its leaves, red and yellow, for a while in the dry season.
 [[plant]]
 name = "gewa"
+lineage = "milky mangroves"
 form = "gewa"
 cover = 0.532
 sites = { rock = 0, dry = 0.158, moist = 0.625, wet = 0.597, shore = 0.135 }
@@ -1137,6 +1185,7 @@ dry_months = [0, 8]
 # the water is fresher: the region's thatch.
 [[plant]]
 name = "golpata"
+lineage = "mangrove palms"
 form = "golpata"
 cover = 0
 sites = { moist = 0.444, wet = 0.074, shore = 0.469 }
@@ -1149,6 +1198,7 @@ wetness = [1.0, 99]
 # ground and the raised banks, where the tigers lie up.
 [[plant]]
 name = "hental"
+lineage = "mangrove palms"
 form = "hental"
 cover = 0.31
 sites = { rock = 0, dry = 0.5, moist = 0.2, wet = 0, shore = 0 }
@@ -1160,6 +1210,7 @@ coldest = [18, 28]
 # basins, and the forest's firewood.
 [[plant]]
 name = "goran"
+lineage = "stilt mangroves"
 form = "goran"
 cover = 0.75
 sites = { rock = 0, dry = 0.625, moist = 0.625, wet = 0.8, shore = 0 }
@@ -1175,6 +1226,7 @@ coldest = [18, 28]
 # tablelands and the Mount Lofty Ranges; Ballarat is the scentbark's heart.
 [[plant]]
 name = "messmate and scentbark"
+lineage = "eucalypts"
 form = "stringybark"
 cover = 0
 sites = { rock = 0.018, dry = 0.16, fresh = 0.044, moist = 0.0825 }
@@ -1191,6 +1243,7 @@ dry_months = [0, 4]
 # the plain's grassy woodland's, and the koala's tree.
 [[plant]]
 name = "manna gum and candlebark"
+lineage = "eucalypts"
 form = "smooth gum"
 cover = 0
 sites = { dry = 0.033, fresh = 0.059, moist = 0.186, wet = 0.014, shore = 0.137 }
@@ -1206,6 +1259,7 @@ dry_months = [0, 4]
 # finely fibrous bark and soft crowns of fine leaves that smell of peppermint.
 [[plant]]
 name = "peppermints"
+lineage = "eucalypts"
 form = "peppermint"
 cover = 0
 sites = { rock = 0.018, dry = 0.133, fresh = 0.038, moist = 0.096 }
@@ -1221,6 +1275,7 @@ dry_months = [0, 3]
 # over a rough foot and a dense, dark crown.
 [[plant]]
 name = "swamp gum and yarra gum"
+lineage = "eucalypts"
 form = "swamp gum"
 cover = 0
 sites = { fresh = 0.03, moist = 0.122, wet = 0.077, shore = 0.113 }
@@ -1236,6 +1291,7 @@ dry_months = [0, 4]
 # tablelands.
 [[plant]]
 name = "blackwood"
+lineage = "wattles"
 form = "blackwood"
 cover = 0
 sites = { fresh = 0.017, moist = 0.139, wet = 0.025, shore = 0.101 }
@@ -1252,6 +1308,7 @@ dry_months = [0, 4]
 # flowers from late July to October.
 [[plant]]
 name = "silver and black wattle"
+lineage = "wattles"
 form = "wattle"
 cover = 0
 sites = { rock = 0.009, dry = 0.091, fresh = 0.031, moist = 0.119, wet = 0.008, shore = 0.056 }
@@ -1268,6 +1325,7 @@ blooms = [6, 12.5]
 # dark trees of fine, jointed, hanging branchlets.
 [[plant]]
 name = "sheoaks"
+lineage = "sheoaks"
 form = "sheoak"
 cover = 0
 sites = { rock = 0.11, dry = 0.0625 }
@@ -1294,6 +1352,7 @@ dry_months = [0, 6]
 # to ripen its fruit, and no rain where its roots reach water.
 [[plant]]
 name = "date palm"
+lineage = "palms"
 form = "date palm"
 cover = 0
 sites = { moist = 0.1, wet = 0.02, shore = 0.08 }
@@ -1311,6 +1370,7 @@ blooms = [31, 24]
 # the summer is hot (a warmest month of 27 °C or more): none in Iberia.
 [[plant]]
 name = "sunt"
+lineage = "thorn trees"
 form = "sunt"
 cover = 0
 sites = { moist = 0.04, shore = 0.06 }
@@ -1325,6 +1385,7 @@ dry_months = [5, 12]
 # islands' low ends and the salty drains, a few on the fields' edges.
 [[plant]]
 name = "tamarisk"
+lineage = "tamarisks"
 form = "tamarisk"
 cover = 0
 sites = { moist = 0.02, wet = 0.06, shore = 0.1 }
@@ -1340,6 +1401,7 @@ dry_months = [6, 12]
 # Cape.
 [[plant]]
 name = "safsaf willow"
+lineage = "willows"
 form = "willow"
 cover = 0
 sites = { wet = 0.08, shore = 0.06 }
@@ -1368,6 +1430,7 @@ dry_months = [6, 12]
 # does not draw there yet. None in the cool highlands.
 [[plant]]
 name = "samaúma"
+lineage = "kapoks"
 form = "samauma"
 cover = 0
 sites = { wet = 0.06, shore = 0.04 }
@@ -1389,6 +1452,7 @@ dry_months = [0, 6]
 # two of its records.
 [[plant]]
 name = "angelim and piquiá"
+lineage = "amazon legumes"
 form = "angelim"
 cover = 0.06
 sites = { rock = 0.02, dry = 0.04, moist = 0.02, wet = 0, shore = 0 }
@@ -1409,6 +1473,7 @@ dry_months = [0, 4]
 # veredas through five dry months and more.
 [[plant]]
 name = "buriti"
+lineage = "palms"
 form = "buriti"
 cover = 0
 sites = { moist = 0.03, wet = 0.14, shore = 0.03 }
@@ -1428,6 +1493,7 @@ dry_months = [0, 7]
 # de Castro 1985). GBIF has 22 patauás and, in Ducke, 14 bacabas.
 [[plant]]
 name = "patauá and bacaba"
+lineage = "palms"
 form = "palm"
 cover = 0.03
 sites = { rock = 0.01, dry = 0.07, moist = 0.16, wet = 0.1, shore = 0 }
@@ -1447,6 +1513,7 @@ dry_months = [0, 3]
 # photographs in the city.)
 [[plant]]
 name = "açaí"
+lineage = "palms"
 form = "acai"
 cover = 0.006
 sites = { rock = 0, dry = 0, moist = 0.14, wet = 0.12, shore = 0.02 }
@@ -1469,6 +1536,7 @@ dry_months = [0, 4]
 # where the monkeys and the sloths sit.
 [[plant]]
 name = "matamatá and abiurana"
+lineage = "sapotes"
 form = "matamata"
 cover = 0.97
 sites = { rock = 0.3, dry = 0.86, moist = 0.92, wet = 0.1, shore = 0.06 }
@@ -1485,6 +1553,7 @@ dry_months = [0, 4]
 # flower in its dry season, as the ipê is at Ouro Preto.
 [[plant]]
 name = "capitari"
+lineage = "trumpet trees"
 form = "capitari"
 cover = 0
 sites = { wet = 0.1, shore = 0.07 }
@@ -1508,6 +1577,7 @@ dry_months = [0, 5]
 # forks are low over the water, where the squirrel monkeys sit.
 [[plant]]
 name = "arapari and macacarecuia"
+lineage = "amazon legumes"
 form = "arapari"
 cover = 0
 sites = { wet = 0.7, shore = 0.2 }
@@ -1524,6 +1594,7 @@ dry_months = [0, 5]
 # Tarumã. Black water; flooded"), and some of the floodplain's.
 [[plant]]
 name = "jauari"
+lineage = "palms"
 form = "jauari"
 cover = 0
 sites = { wet = 0.08, shore = 0.22 }
@@ -1545,6 +1616,7 @@ dry_months = [0, 5]
 # Amazon's own).
 [[plant]]
 name = "macaúba and jerivá"
+lineage = "palms"
 form = "palm"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
@@ -1597,6 +1669,7 @@ wetness = [0.6, 99]
 # few old ones no longer seed, their fig wasp gone).
 [[plant]]
 name = "sycamore fig"
+lineage = "figs"
 form = "sycamore fig"
 cover = 0
 sites = { moist = 0.0242, shore = 0.0925 }
@@ -1616,6 +1689,7 @@ dry_months = [0, 8]
 # up to 2,500 m.
 [[plant]]
 name = "rock figs"
+lineage = "figs"
 form = "sycamore fig"
 cover = 0
 sites = { rock = 0.1232 }
@@ -1637,6 +1711,7 @@ dry_months = [0, 7]
 # the rain is little (Amboseli's springs, at 350 mm).
 [[plant]]
 name = "fever tree"
+lineage = "thorn trees"
 form = "fever tree"
 cover = 0
 sites = { moist = 0.0497, shore = 0.2378 }
@@ -1661,6 +1736,7 @@ dry_months = [2, 8]
 # where the rain is little, only along the rivers.
 [[plant]]
 name = "sausage tree"
+lineage = "sausage trees"
 form = "sausage tree"
 cover = 0
 sites = { moist = 0.0523, shore = 0.1783 }
@@ -1685,6 +1761,7 @@ blooms = "in the rains"
 # (above).
 [[plant]]
 name = "umbrella thorn"
+lineage = "thorn trees"
 form = "acacia"
 cover = 0
 sites = { dry = 0.0492, fresh = 0.0874 }
@@ -1704,6 +1781,7 @@ dry_months = [3, 9]
 # Ethiopia and Kenya to South Africa.
 [[plant]]
 name = "splendid and red thorn"
+lineage = "thorn trees"
 form = "sunt"
 cover = 0
 sites = { fresh = 0.0348, moist = 0.2206, shore = 0.0543 }
@@ -1723,6 +1801,7 @@ dry_months = [3, 8]
 # Euphorbia candelabrum). From Sudan and Somalia to Tanzania, 600 to 2,300 m up.
 [[plant]]
 name = "candelabra tree"
+lineage = "euphorbias"
 form = "candelabra tree"
 cover = 0
 sites = { rock = 0.1686 }
@@ -1744,6 +1823,7 @@ dry_months = [3, 8]
 # well, and the Jordan valley's; few south of Tanzania.
 [[plant]]
 name = "desert date"
+lineage = "balanites"
 form = "olive"
 cover = 0
 sites = { dry = 0.0129, fresh = 0.0271, moist = 0.1415, wet = 0.009 }
@@ -1764,6 +1844,7 @@ dry_months = [3, 11]
 # one palm (GBIF has one doum palm in the park).
 [[plant]]
 name = "wild date palm"
+lineage = "palms"
 form = "wild date palm"
 cover = 0
 sites = { shore = 0.1721 }
@@ -1784,6 +1865,7 @@ dry_months = [0, 7]
 # ordinary ground (GBIF: 10 records about Seronera).
 [[plant]]
 name = "corkwood"
+lineage = "myrrhs"
 form = "corkwood"
 cover = 0
 sites = { rock = 0.1014, dry = 0.0655, fresh = 0.0093 }
@@ -1803,6 +1885,7 @@ dry_months = [3, 10]
 # Kalahari.
 [[plant]]
 name = "gum arabic and hook thorn"
+lineage = "thorn trees"
 form = "corkwood"
 cover = 0
 sites = { dry = 0.0981 }
@@ -1823,6 +1906,7 @@ dry_months = [3, 11]
 # Ethiopia to Tanzania, nearly all of it 1,000 to 2,000 m up.
 [[plant]]
 name = "whistling thorn"
+lineage = "thorn trees"
 form = "whistling thorn"
 cover = 0
 sites = { wet = 0.1423 }
@@ -1879,6 +1963,7 @@ dry_months = [2, 7]
 # but not long so: two to four months, five where the ground water holds it.
 [[plant]]
 name = "cork oak"
+lineage = "oaks"
 form = "cork oak"
 cover = 0
 sites = { fresh = 0.05, moist = 0.13 }
@@ -1898,6 +1983,7 @@ dry_months = [2, 5]
 # mild and the summer long and dry: none on Rome's months.
 [[plant]]
 name = "phoenician juniper"
+lineage = "junipers"
 form = "juniper"
 cover = 0
 sites = { dry = 0.035, fresh = 0.08, shore = 0.02 }
@@ -1916,6 +2002,7 @@ dry_months = [4, 7]
 # where the summer is dry four months or more.
 [[plant]]
 name = "african tamarisk"
+lineage = "tamarisks"
 form = "tamarisk"
 cover = 0
 sites = { moist = 0.02, wet = 0.03, shore = 0.06 }
@@ -1933,6 +2020,7 @@ dry_months = [4, 8]
 # winter is mild.
 [[plant]]
 name = "lentisk"
+lineage = "pistachios"
 form = "lentisk"
 cover = 0
 sites = { dry = 0.05, fresh = 0.18, moist = 0.25, shore = 0.02 }
@@ -1950,6 +2038,7 @@ dry_months = [3, 7]
 # olive.
 [[plant]]
 name = "argan and thuya"
+lineage = "sapotes"
 form = "olive"
 cover = 0.3
 sites = { rock = 0.15, dry = 0.3, moist = 0.2, wet = 0, shore = 0.05 }
@@ -1968,6 +2057,7 @@ dry_months = [4, 9]
 # two to four months, five where the ground water holds it.
 [[plant]]
 name = "heath and gorse"
+lineage = "heaths"
 form = "besom heath"
 cover = 0
 sites = { fresh = 0.02, moist = 0.4 }
@@ -1987,6 +2077,7 @@ dry_months = [2, 5]
 # where the summer is dry four to six months.
 [[plant]]
 name = "halimium and rosemary"
+lineage = "rockroses"
 form = "halimium"
 cover = 0
 sites = { dry = 0.42, fresh = 0.4, moist = 0.12, shore = 0.03 }
@@ -2592,6 +2683,7 @@ planet = ["outwash"]
 
 [[flower]]
 name = "bluebells"
+lineage = "bluebells"
 sites = { fresh = 0.85, moist = 0.85 }
 blooms = [7.5, 13.5]
 coldest = [-1, 8]
@@ -2608,6 +2700,7 @@ realms = ["europe"]
 # out its carpets within a few years of 1838; the island is the land before.
 [[flower]]
 name = "murnong"
+lineage = "yam daisies"
 sites = { dry = 0.5, fresh = 0.8, moist = 0.3 }
 blooms = [9, 14.5]
 coldest = [0, 12]
@@ -2624,6 +2717,7 @@ realms = ["australia"]
 # marsh in the same months is under its water, as the showcase draws it.
 [[flower]]
 name = "halimium"
+lineage = "rockroses"
 sites = { dry = 0.45, fresh = 0.25, moist = 0.05 }
 blooms = [9, 15.5]
 coldest = [8, 13]
@@ -2640,6 +2734,7 @@ realms = ["mediterranean"]
 # through 13 to 18 °C. Poisonous, so the horses leave it.
 [[flower]]
 name = "stellera"
+lineage = "stelleras"
 sites = { dry = 0.4, fresh = 0.1, moist = 0.15 }
 blooms = [12.5, 18.5]
 coldest = [-35, -8]
@@ -2659,6 +2754,7 @@ realms = ["central asia"]
 # meadows are. Of the deserts' rivers from the Caspian to Gansu.
 [[flower]]
 name = "luobuma"
+lineage = "dogbanes"
 sites = { moist = 0.5, wet = 0.1, shore = 0.05 }
 blooms = [21, 28]
 coldest = [-15, 4]
@@ -2676,6 +2772,7 @@ realms = ["central asia"]
 # Arctic, and the high mountains south to the Alps.
 [[flower]]
 name = "purple saxifrage"
+lineage = "saxifrages"
 sites = { rock = 0.3, dry = 0.45, fresh = 0.12 }
 blooms = [0, 5]
 warmest = [2, 10]
@@ -2780,6 +2877,7 @@ realms = ["palearctic", "nearctic"]
 
 [[animal]]
 name = "moose"
+lineage = "moose"
 form = "moose"
 density = 1.2
 summer = { rock = 0.2, dry = 0.5, fresh = 0.9, moist = 1.0, wet = 0.8, shore = 0.5 }
@@ -2798,6 +2896,7 @@ dry_months = [0, 1]
 
 [[animal]]
 name = "roe deer"
+lineage = "roe deer"
 form = "roe deer"
 density = 1.5
 summer = { rock = 0.1, dry = 0.4, fresh = 0.8, moist = 0.7, wet = 0.2, shore = 1.0 }
@@ -2815,6 +2914,7 @@ warmest = [12, 22.5]
 
 [[animal]]
 name = "fox"
+lineage = "foxes"
 form = "fox"
 density = 0.4
 summer = { rock = 0.5, dry = 0.8, fresh = 0.8, moist = 0.7, wet = 0.5, shore = 1.0 }
@@ -2851,6 +2951,7 @@ warmest = [9, 32]
 # left out of both for now (living.rs `SCARCE`, above).
 [[animal]]
 name = "otter"
+lineage = "otters"
 form = "otter"
 density = 0.5
 summer = { moist = 0.02, wet = 0.4, shore = 1.0 }
@@ -2890,6 +2991,7 @@ warmest = [10, 32]
 # records round the town, all in the city.
 [[animal]]
 name = "capybara"
+lineage = "capybaras"
 form = "capybara"
 density = 10.0
 summer = { moist = 0.08, wet = 0.9, shore = 1.0 }
@@ -2919,6 +3021,7 @@ grazes = true
 # the hemlock's ravines, where the snow is least.
 [[animal]]
 name = "white-tailed deer"
+lineage = "white-tailed deer"
 form = "white-tailed deer"
 density = 6.0
 summer = { rock = 0.2, dry = 0.7, fresh = 1.0, moist = 0.9, wet = 0.5, shore = 0.7 }
@@ -2941,6 +3044,7 @@ warmest = [14, 32]
 # but does not hibernate, and is out on the milder nights.
 [[animal]]
 name = "raccoon"
+lineage = "raccoons"
 form = "raccoon"
 density = 8.0
 summer = { rock = 0.1, dry = 0.25, fresh = 0.4, moist = 0.8, wet = 0.9, shore = 1.0 }
@@ -2967,6 +3071,7 @@ warmest = [15, 32]
 # through the Deccan's hot season, its May at 36 °C.
 [[animal]]
 name = "chital"
+lineage = "chital"
 form = "chital"
 density = 20.0
 summer = { dry = 0.3, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
@@ -2992,6 +3097,7 @@ warmest = [24, 37]
 # is the Bay's alone.
 [[animal]]
 name = "wild boar"
+lineage = "pigs"
 form = "wild boar"
 density = 8.0
 summer = { dry = 0.6, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.5 }
@@ -3024,6 +3130,7 @@ warmest = [12, 37]
 # Nagpur's 35 over the soft edge (the Sundarbans' 30 and Hanoi's 29 well in).
 [[animal]]
 name = "rhesus macaque"
+lineage = "macaques"
 form = "rhesus macaque"
 density = 20.0
 summer = { dry = 0.5, fresh = 0.7, moist = 1.0, wet = 0.5, shore = 1.0 }
@@ -3051,6 +3158,7 @@ wetness = [0.3, 99]
 # most of central India's reserves, under the line as well.
 [[animal]]
 name = "tiger"
+lineage = "big cats"
 form = "tiger"
 density = 0.045
 summer = { dry = 1.0, fresh = 1.0, moist = 1.0, wet = 0.8, shore = 0.8 }
@@ -3071,6 +3179,7 @@ warmest = [19, 37]
 # that each is drawn; alone, its kittens kept to the den.
 [[animal]]
 name = "fishing cat"
+lineage = "small cats"
 form = "fishing cat"
 density = 0.4
 summer = { fresh = 0.2, moist = 0.4, wet = 1.0, shore = 1.0 }
@@ -3089,6 +3198,7 @@ warmest = [26, 35]
 # census, scarcer on India's side. Alone.
 [[animal]]
 name = "water monitor"
+lineage = "monitors"
 form = "water monitor"
 density = 8.0
 summer = { fresh = 0.2, moist = 0.5, wet = 0.8, shore = 1.0 }
@@ -3118,6 +3228,7 @@ warmest = [26, 31]
 # as the far view draws no less (isostate-gen registry.rs).
 [[animal]]
 name = "eastern grey kangaroo"
+lineage = "kangaroos"
 form = "eastern grey kangaroo"
 density = 20.0
 summer = { rock = 0.1, dry = 0.6, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.5 }
@@ -3140,6 +3251,7 @@ warmest = [12, 30]
 # so kept as the koala is from the deserts and the west.
 [[animal]]
 name = "swamp wallaby"
+lineage = "kangaroos"
 form = "swamp wallaby"
 density = 10.0
 summer = { rock = 0.2, dry = 0.7, fresh = 0.5, moist = 1.0, wet = 0.6, shore = 0.6 }
@@ -3166,6 +3278,7 @@ dry_months = [0, 5]
 # jarrah has none.
 [[animal]]
 name = "koala"
+lineage = "koalas"
 form = "koala"
 density = 5.0
 summer = { dry = 0.3, fresh = 0.6, moist = 1.0, wet = 0.2, shore = 0.8 }
@@ -3187,6 +3300,7 @@ dry_months = [0, 5]
 # or a mother and her young at heel.
 [[animal]]
 name = "common wombat"
+lineage = "wombats"
 form = "common wombat"
 density = 0.3
 summer = { rock = 0.2, dry = 0.6, fresh = 0.6, moist = 1.0, wet = 0.1, shore = 0.5 }
@@ -3204,6 +3318,7 @@ warmest = [9, 23]
 # Alone; its puggle keeps to a nursery burrow.
 [[animal]]
 name = "echidna"
+lineage = "echidnas"
 form = "echidna"
 density = 2.0
 summer = { rock = 0.6, dry = 1.0, fresh = 0.9, moist = 0.6, wet = 0.1, shore = 0.3 }
@@ -3226,6 +3341,7 @@ warmest = [9, 34]
 # none in the Sahara's or Egypt's deserts, never let go in the Nile's valley.
 [[animal]]
 name = "rabbit"
+lineage = "rabbits"
 form = "rabbit"
 density = 20.0
 summer = { rock = 0.4, dry = 0.9, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.5 }
@@ -3267,6 +3383,7 @@ growing = [1500, 99999]
 # whose months, Doñana's, would otherwise take it.
 [[animal]]
 name = "golden wolf"
+lineage = "wolves"
 form = "golden wolf"
 density = 0.4
 summer = { rock = 0.8, dry = 0.7, fresh = 0.7, moist = 1.0, wet = 0.3, shore = 0.6 }
@@ -3290,6 +3407,7 @@ warmest = [27, 35]
 # or more keeps it out of the highland savanna instead, as a stand-in.
 [[animal]]
 name = "egyptian mongoose"
+lineage = "mongooses"
 form = "egyptian mongoose"
 density = 2.0
 summer = { fresh = 0.05, moist = 1.0, wet = 0.9, shore = 1.0 }
@@ -3312,6 +3430,7 @@ warmest = [24, 35]
 # density for neither was found, so the same one as Egypt's.
 [[animal]]
 name = "cape hare"
+lineage = "hares"
 form = "cape hare"
 density = 1.0
 summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
@@ -3355,6 +3474,7 @@ warmest = [20, 36]
 # the forest's edges, little in the flooded forest.
 [[animal]]
 name = "pied tamarin"
+lineage = "new world monkeys"
 form = "pied tamarin"
 density = 5.3
 summer = { dry = 0.8, fresh = 1.0, moist = 0.9, wet = 0.4, shore = 0.3 }
@@ -3375,6 +3495,7 @@ warmest = [27, 30]
 # round Manaus, 50 in Ducke.
 [[animal]]
 name = "red howler"
+lineage = "new world monkeys"
 form = "red howler"
 density = 4.0
 summer = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.8 }
@@ -3398,6 +3519,7 @@ wetness = [0.8, 99]
 # so, the floodplain's drawn trees being fewer than its real ones.
 [[animal]]
 name = "squirrel monkey"
+lineage = "new world monkeys"
 form = "squirrel monkey"
 density = 30.0
 summer = { fresh = 0.1, moist = 0.5, wet = 1.0, shore = 1.0 }
@@ -3419,6 +3541,7 @@ wetness = [0.9, 99]
 # GBIF has 224 records round Manaus.
 [[animal]]
 name = "sloth"
+lineage = "sloths"
 form = "sloth"
 density = 10.0
 summer = { dry = 0.8, fresh = 1.0, moist = 1.0, wet = 1.0, shore = 0.9 }
@@ -3439,6 +3562,7 @@ wetness = [0.8, 99]
 # the terra firme at the high.
 [[animal]]
 name = "agouti"
+lineage = "agoutis"
 form = "agouti"
 density = 10.0
 summer = { dry = 0.8, fresh = 1.0, moist = 0.8, wet = 0.4, shore = 0.1 }
@@ -3465,6 +3589,7 @@ wetness = [0.8, 99]
 # catalogue counts the dry months and not which half of the year they fall in.
 [[animal]]
 name = "collared peccary"
+lineage = "peccaries"
 form = "collared peccary"
 density = 4.0
 summer = { dry = 0.6, fresh = 1.0, moist = 0.9, wet = 0.5, shore = 0.3 }
@@ -3487,6 +3612,7 @@ warmest = [20, 34]
 # ground here.
 [[animal]]
 name = "spectacled caiman"
+lineage = "caimans"
 form = "spectacled caiman"
 density = 15.0
 summer = { moist = 0.1, wet = 0.5, shore = 1.0 }
@@ -3540,6 +3666,7 @@ coldest = [20, 99]
 # drawn, the calves at foot and the bulls among them.
 [[animal]]
 name = "wildebeest"
+lineage = "wildebeests"
 form = "wildebeest"
 density = 250.0
 summer = { dry = 1.0, fresh = 0.15, moist = 0.1, shore = 0.3 }
@@ -3568,6 +3695,7 @@ dry_months = [2, 9]
 # drawn stands for a hundred, as for the wildebeest.
 [[animal]]
 name = "plains zebra"
+lineage = "horses"
 form = "plains zebra"
 density = 30.0
 summer = { dry = 1.0, fresh = 0.7, moist = 0.3, shore = 0.3 }
@@ -3596,6 +3724,7 @@ dry_months = [2, 9]
 # little. So many that one drawn stands for a hundred.
 [[animal]]
 name = "thomson's gazelle"
+lineage = "gazelles"
 form = "thomson's gazelle"
 density = 60.0
 summer = { dry = 1.0, fresh = 0.25 }
@@ -3618,6 +3747,7 @@ dry_months = [2, 8]
 # one drawn stands for a hundred, as for the grazers of the plains.
 [[animal]]
 name = "impala"
+lineage = "impalas"
 form = "impala"
 density = 20.0
 summer = { fresh = 0.3, moist = 1.0, shore = 0.8 }
@@ -3642,6 +3772,7 @@ dry_months = [2, 9]
 # born in the rains.
 [[animal]]
 name = "african buffalo"
+lineage = "wild cattle"
 form = "african buffalo"
 density = 6.0
 summer = { fresh = 0.3, moist = 1.0, wet = 0.2, shore = 0.75 }
@@ -3666,6 +3797,7 @@ dry_months = [0, 8]
 # three, then keep together in a nursery. Drawn smaller than life (fauna.rs).
 [[animal]]
 name = "masai giraffe"
+lineage = "giraffes"
 form = "masai giraffe"
 density = 1.0
 summer = { dry = 0.1, fresh = 0.55, moist = 1.0, shore = 0.3 }
@@ -3689,6 +3821,7 @@ dry_months = [2, 9]
 # together. Drawn smaller than life (fauna.rs).
 [[animal]]
 name = "african elephant"
+lineage = "elephants"
 form = "african elephant"
 density = 0.6
 summer = { fresh = 0.45, moist = 1.0, wet = 0.4, shore = 0.5 }
@@ -3711,6 +3844,7 @@ dry_months = [0, 10]
 # weeks; the boars alone.
 [[animal]]
 name = "warthog"
+lineage = "pigs"
 form = "warthog"
 density = 1.5
 summer = { dry = 0.1, fresh = 0.55, moist = 1.0, shore = 0.4 }
@@ -3731,6 +3865,7 @@ dry_months = [1, 10]
 # with each, the calves born in the water.
 [[animal]]
 name = "hippopotamus"
+lineage = "hippos"
 form = "hippopotamus"
 density = 10.0
 summer = { fresh = 0.03, moist = 0.1, shore = 1.0 }
@@ -3754,6 +3889,7 @@ dry_months = [0, 10]
 # season. Some 0.3 to the km² where they are most, fewer on the open plains.
 [[animal]]
 name = "lion"
+lineage = "big cats"
 form = "lion"
 density = 0.3
 summer = { rock = 1.0, dry = 0.5, fresh = 0.8, moist = 1.0, wet = 0.3, shore = 1.0 }
@@ -3777,6 +3913,7 @@ dry_months = [1, 11]
 # the den.
 [[animal]]
 name = "spotted hyena"
+lineage = "hyenas"
 form = "spotted hyena"
 density = 0.7
 summer = { rock = 0.4, dry = 1.0, fresh = 0.8, moist = 0.3 }
@@ -3797,6 +3934,7 @@ dry_months = [1, 12]
 # chicks of several broods in a crèche behind them.
 [[animal]]
 name = "ostrich"
+lineage = "ostriches"
 form = "ostrich"
 density = 0.3
 summer = { dry = 1.0, fresh = 0.7, moist = 0.1 }
@@ -3821,6 +3959,7 @@ dry_months = [3, 12]
 # above.
 [[animal]]
 name = "golden wolf"
+lineage = "wolves"
 form = "golden wolf"
 density = 0.5
 summer = { rock = 0.2, dry = 1.0, fresh = 0.25 }
@@ -3870,6 +4009,7 @@ warmest = [12, 22]
 # June.
 [[animal]]
 name = "red deer"
+lineage = "red deer"
 form = "red deer"
 density = 12.0
 summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.7, shore = 0.6 }
@@ -3895,6 +4035,7 @@ dry_months = [2, 8]
 # November.
 [[animal]]
 name = "fallow deer"
+lineage = "fallow deer"
 form = "fallow deer"
 density = 4.0
 summer = { dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.4, shore = 0.5 }
@@ -3918,6 +4059,7 @@ dry_months = [2, 8]
 # park in 2013, and rising). A sow or two and their piglets, or a boar alone.
 [[animal]]
 name = "wild boar"
+lineage = "pigs"
 form = "wild boar"
 density = 8.0
 summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.8, shore = 0.8 }
@@ -3947,6 +4089,7 @@ dry_months = [2.5, 8]
 # the Mediterranean's scrub, where the winter is mild and the summer dry.
 [[animal]]
 name = "iberian lynx"
+lineage = "lynxes"
 form = "iberian lynx"
 density = 0.25
 summer = { dry = 0.3, fresh = 1.0, moist = 1.0, wet = 0.1 }
@@ -3969,6 +4112,7 @@ dry_months = [3, 7]
 # Spain's 0.23 to 0.67). Its cubs keep to the sett.
 [[animal]]
 name = "badger"
+lineage = "badgers"
 form = "badger"
 density = 0.5
 summer = { dry = 0.5, fresh = 1.0, moist = 1.0, wet = 0.2, shore = 0.3 }
@@ -4014,6 +4158,7 @@ dry_months = [2, 8]
 # None of them as warm as Pittsburgh, whose coldest month is 2.5 °C under.
 [[plant]]
 name = "white and black spruce"
+lineage = "spruces"
 form = "spruce"
 cover = 0.5
 sites = { rock = 0.1, dry = 0.3, moist = 0.6, wet = 0.45, shore = 0.3 }
@@ -4026,6 +4171,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "balsam and subalpine fir"
+lineage = "firs"
 form = "spruce"
 cover = 0.2
 sites = { rock = 0.05, dry = 0.05, moist = 0.35, wet = 0.1, shore = 0.1 }
@@ -4038,6 +4184,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "jack and lodgepole pine"
+lineage = "pines"
 form = "scots pine"
 cover = 0.15
 sites = { rock = 0.3, dry = 0.6, moist = 0.03, wet = 0.05, shore = 0.1 }
@@ -4049,6 +4196,7 @@ wetness = [0.3, 99]
 
 [[plant]]
 name = "paper birch"
+lineage = "birches"
 form = "birch"
 cover = 0.15
 sites = { rock = 0.03, dry = 0.08, moist = 0.25, wet = 0.15, shore = 0.15 }
@@ -4061,6 +4209,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "trembling aspen and balsam poplar"
+lineage = "poplars"
 form = "aspen"
 cover = 0.15
 sites = { rock = 0.03, dry = 0.15, moist = 0.2, wet = 0.05, shore = 0.1 }
@@ -4072,6 +4221,7 @@ wetness = [0.35, 99]
 
 [[plant]]
 name = "tamarack"
+lineage = "larches"
 form = "larch"
 cover = 0
 sites = { fresh = 0.03, moist = 0.1, wet = 0.45, shore = 0.05 }
@@ -4083,6 +4233,7 @@ wetness = [0.4, 99]
 
 [[plant]]
 name = "speckled and green alder"
+lineage = "alders"
 form = "grey alder"
 cover = 0
 sites = { moist = 0.1, wet = 0.15, shore = 0.4 }
@@ -4111,6 +4262,7 @@ wetness = [0.4, 99]
 # fir a wetter year.
 [[plant]]
 name = "ponderosa and jeffrey pine"
+lineage = "pines"
 form = "scots pine"
 cover = 0.4
 sites = { rock = 0.25, dry = 0.5, moist = 0.2, wet = 0.05, shore = 0.1 }
@@ -4123,6 +4275,7 @@ dry_months = [1, 5]
 
 [[plant]]
 name = "douglas fir"
+lineage = "firs"
 form = "spruce"
 cover = 0.45
 sites = { rock = 0.15, dry = 0.4, moist = 0.35, wet = 0.1, shore = 0.2 }
@@ -4135,6 +4288,7 @@ dry_months = [0, 3]
 
 [[plant]]
 name = "western hemlock and red cedar"
+lineage = "hemlocks"
 form = "hemlock"
 cover = 0.3
 sites = { rock = 0.05, dry = 0.05, moist = 0.6, wet = 0.4, shore = 0.2 }
@@ -4147,6 +4301,7 @@ dry_months = [0, 3]
 
 [[plant]]
 name = "coast live oak"
+lineage = "oaks"
 form = "cork oak"
 cover = 0.25
 sites = { rock = 0.05, dry = 0.15, moist = 0.45, wet = 0.1, shore = 0.1 }
@@ -4159,6 +4314,7 @@ dry_months = [4, 9]
 
 [[plant]]
 name = "blue and valley oak"
+lineage = "oaks"
 form = "oak"
 cover = 0.2
 sites = { rock = 0.05, dry = 0.2, moist = 0.35, wet = 0.15, shore = 0.05 }
@@ -4171,6 +4327,7 @@ dry_months = [5, 9]
 
 [[plant]]
 name = "chamise and manzanita"
+lineage = "heaths"
 form = "lentisk"
 cover = 0.35
 sites = { rock = 0.3, dry = 0.55, fresh = 0.35, moist = 0.15, wet = 0, shore = 0.15 }
@@ -4183,6 +4340,7 @@ dry_months = [4, 9]
 
 [[plant]]
 name = "pinyon and juniper"
+lineage = "junipers"
 form = "juniper"
 cover = 0.3
 sites = { rock = 0.3, dry = 0.4, fresh = 0.3, moist = 0.15, wet = 0, shore = 0 }
@@ -4195,6 +4353,7 @@ dry_months = [2, 7]
 
 [[plant]]
 name = "mesquite and palo verde"
+lineage = "mesquites"
 form = "acacia"
 cover = 0.2
 sites = { rock = 0.1, dry = 0.15, fresh = 0.2, moist = 0.4, wet = 0.2, shore = 0.2 }
@@ -4210,6 +4369,7 @@ dry_months = [6, 12]
 # with the oaks and the hickories; as cold as Pittsburgh's none of them.
 [[plant]]
 name = "loblolly and longleaf pine"
+lineage = "pines"
 form = "scots pine"
 cover = 0.3
 sites = { rock = 0.2, dry = 0.5, fresh = 0.35, moist = 0.2, wet = 0.15, shore = 0.15 }
@@ -4235,6 +4395,7 @@ dry_months = [0, 2]
 # grows no spruce.
 [[plant]]
 name = "evergreen oaks and camphor"
+lineage = "oaks"
 form = "cork oak"
 cover = 0.45
 sites = { rock = 0.15, dry = 0.3, moist = 0.5, wet = 0.15, shore = 0.2 }
@@ -4247,6 +4408,7 @@ dry_months = [0, 3]
 
 [[plant]]
 name = "mongolian and konara oak"
+lineage = "oaks"
 form = "oak"
 cover = 0.4
 sites = { rock = 0.25, dry = 0.45, moist = 0.2, wet = 0.05, shore = 0.05 }
@@ -4260,6 +4422,7 @@ dry_months = [0, 6]
 
 [[plant]]
 name = "japanese maples and lindens"
+lineage = "maples"
 form = "maple"
 cover = 0.3
 sites = { rock = 0.05, dry = 0.1, moist = 0.45, wet = 0.15, shore = 0.05 }
@@ -4272,6 +4435,7 @@ dry_months = [0, 3]
 
 [[plant]]
 name = "red and black pines"
+lineage = "pines"
 form = "scots pine"
 cover = 0.2
 sites = { rock = 0.4, dry = 0.45, fresh = 0.15, moist = 0.05, wet = 0.05, shore = 0.4 }
@@ -4290,6 +4454,7 @@ dry_months = [0, 6]
 # the east no station.
 [[plant]]
 name = "teak and dry dipterocarps"
+lineage = "teaks"
 form = "ipe"
 cover = 0.45
 sites = { rock = 0.2, dry = 0.4, moist = 0.5, wet = 0.15, shore = 0.1 }
@@ -4305,6 +4470,7 @@ dry_months = [4, 8]
 # (Guatemala City).
 [[plant]]
 name = "ocote pine and highland oak"
+lineage = "pines"
 form = "scots pine"
 cover = 0.35
 sites = { rock = 0.3, dry = 0.5, fresh = 0.35, moist = 0.2, wet = 0.05, shore = 0.1 }
@@ -4332,6 +4498,7 @@ dry_months = [3, 7]
 # three.
 [[plant]]
 name = "coihue and southern beech"
+lineage = "southern beeches"
 form = "cork oak"
 cover = 0.55
 sites = { rock = 0.15, dry = 0.35, moist = 0.6, wet = 0.3, shore = 0.2 }
@@ -4344,6 +4511,7 @@ dry_months = [0, 3]
 
 [[plant]]
 name = "lenga and ñire"
+lineage = "southern beeches"
 form = "oak"
 cover = 0.5
 sites = { rock = 0.15, dry = 0.3, moist = 0.55, wet = 0.3, shore = 0.15 }
@@ -4356,6 +4524,7 @@ dry_months = [0, 2]
 
 [[plant]]
 name = "quillay and peumo"
+lineage = "quillays"
 form = "olive"
 cover = 0.3
 sites = { rock = 0.1, dry = 0.2, fresh = 0.3, moist = 0.45, wet = 0.1, shore = 0.05 }
@@ -4368,6 +4537,7 @@ dry_months = [3, 9]
 
 [[plant]]
 name = "espino"
+lineage = "mesquites"
 form = "acacia"
 cover = 0.2
 sites = { rock = 0.05, dry = 0.3, fresh = 0.3, moist = 0.1, wet = 0, shore = 0 }
@@ -4380,6 +4550,7 @@ dry_months = [5, 10]
 
 [[plant]]
 name = "rimu and totara"
+lineage = "podocarps"
 form = "hemlock"
 cover = 0.35
 sites = { rock = 0.05, dry = 0.15, moist = 0.5, wet = 0.4, shore = 0.1 }
@@ -4400,6 +4571,7 @@ dry_months = [0, 2]
 # savanna trees take the Cape's months as well as the bushveld's.
 [[plant]]
 name = "proteas and ericas"
+lineage = "proteas"
 form = "besom heath"
 cover = 0.45
 sites = { rock = 0.35, dry = 0.55, fresh = 0.5, moist = 0.35, wet = 0.15, shore = 0.2 }
@@ -4412,6 +4584,7 @@ dry_months = [3, 7]
 
 [[plant]]
 name = "sweet thorn"
+lineage = "thorn trees"
 form = "acacia"
 cover = 0.2
 sites = { rock = 0.05, dry = 0.2, fresh = 0.2, moist = 0.35, wet = 0.15, shore = 0.2 }
@@ -4432,6 +4605,7 @@ dry_months = [3, 9]
 # in its summer as Ballarat, whose warmest month is under 19 °C.
 [[plant]]
 name = "river red gum and coolibah"
+lineage = "eucalypts"
 form = "smooth gum"
 cover = 0
 sites = { fresh = 0.03, moist = 0.4, wet = 0.3, shore = 0.4 }
@@ -4443,6 +4617,7 @@ wetness = [0.1, 1.2]
 
 [[plant]]
 name = "darwin stringybark and woollybutt"
+lineage = "eucalypts"
 form = "stringybark"
 cover = 0.45
 sites = { rock = 0.2, dry = 0.4, fresh = 0.5, moist = 0.35, wet = 0.1, shore = 0.1 }
@@ -4455,6 +4630,7 @@ dry_months = [4, 8]
 
 [[plant]]
 name = "jarrah and marri"
+lineage = "eucalypts"
 form = "stringybark"
 cover = 0.5
 sites = { rock = 0.25, dry = 0.4, fresh = 0.55, moist = 0.45, wet = 0.15, shore = 0.15 }
@@ -4473,6 +4649,7 @@ dry_months = [4, 6]
 # the peppermint, smaller.
 [[plant]]
 name = "mallee"
+lineage = "eucalypts"
 form = "peppermint"
 cover = 0.35
 sites = { rock = 0.15, dry = 0.3, moist = 0.25, wet = 0.05, shore = 0.05 }
@@ -4485,6 +4662,7 @@ dry_months = [5, 11]
 
 [[plant]]
 name = "mulga"
+lineage = "wattles"
 form = "acacia"
 cover = 0.15
 sites = { rock = 0.1, dry = 0.15, fresh = 0.2, moist = 0.15, wet = 0, shore = 0 }
@@ -4511,6 +4689,7 @@ dry_months = [8, 12]
 # animals were chosen without.
 [[animal]]
 name = "coyote"
+lineage = "wolves"
 form = "golden wolf"
 density = 0.4
 summer = { rock = 0.6, dry = 1.0, fresh = 0.8, moist = 0.7, wet = 0.3, shore = 0.5 }
@@ -4529,6 +4708,7 @@ wetness = [0.05, 1.0]
 # where it is most at home; small herds in summer and bigger ones in winter.
 [[animal]]
 name = "pronghorn"
+lineage = "pronghorns"
 form = "thomson's gazelle"
 density = 1.5
 summer = { rock = 0.1, dry = 1.0, fresh = 0.8, moist = 0.3, wet = 0.05 }
@@ -4546,6 +4726,7 @@ wetness = [0.1, 0.8]
 # highveld, in herds, a few to the square kilometre.
 [[animal]]
 name = "springbok"
+lineage = "gazelles"
 form = "thomson's gazelle"
 density = 3.0
 summer = { rock = 0.1, dry = 1.0, fresh = 0.7, moist = 0.3 }
@@ -4564,6 +4745,7 @@ dry_months = [4, 12]
 # summer, its hinds and calves in small groups.
 [[animal]]
 name = "sika"
+lineage = "red deer"
 form = "red deer"
 density = 5.0
 summer = { dry = 0.3, fresh = 0.8, moist = 1.0, wet = 0.5, shore = 0.5 }
@@ -4587,6 +4769,7 @@ wetness = [0.5, 99]
 # no model yet.
 [[animal]]
 name = "red deer"
+lineage = "red deer"
 form = "red deer"
 density = 4.0
 summer = { dry = 0.2, fresh = 0.5, moist = 1.0, wet = 0.7, shore = 0.6 }
@@ -4609,6 +4792,7 @@ dry_months = [0, 0]
 # and Madagascar's, where people brought it long ago; at night, in a sounder.
 [[animal]]
 name = "bushpig"
+lineage = "pigs"
 form = "wild boar"
 density = 2.0
 summer = { dry = 0.2, fresh = 0.6, moist = 1.0, wet = 0.8, shore = 0.5 }
@@ -4631,6 +4815,7 @@ wetness = [0.95, 99]
 # good year.
 [[animal]]
 name = "iberian hare"
+lineage = "hares"
 form = "cape hare"
 density = 1.0
 summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.5, wet = 0.1, shore = 0.3 }
@@ -4676,6 +4861,7 @@ warmest = [20, 36]
 # river's tree in a dry land, which asks for no rain.
 [[plant]]
 name = "laurel poplar"
+lineage = "poplars"
 form = "aspen"
 cover = 0
 sites = { moist = 0.01, wet = 0.02, shore = 0.1 }
@@ -4694,6 +4880,7 @@ growing = [900, 99999]
 # Siberia's east and Mongolia to Japan.
 [[plant]]
 name = "asian white birch"
+lineage = "birches"
 form = "birch"
 cover = 0
 sites = { rock = 0.02, fresh = 0.55 }
@@ -4714,6 +4901,7 @@ wetness = [0.35, 99]
 # northern China and Korea.
 [[plant]]
 name = "siberian elm"
+lineage = "elms"
 form = "elm"
 cover = 0
 sites = { rock = 0.03, dry = 0.006, moist = 0.03, shore = 0.05 }
@@ -4733,6 +4921,7 @@ wetness = [0.15, 99]
 # broadleaf woods', where the winter is milder.
 [[plant]]
 name = "siberian willows"
+lineage = "willows"
 form = "willow"
 cover = 0
 sites = { moist = 0.03, wet = 0.15, shore = 0.4 }
@@ -4754,6 +4943,7 @@ growing = [700, 99999]
 # Manchuria.
 [[plant]]
 name = "caragana and spiraea"
+lineage = "pea shrubs"
 form = "caragana"
 cover = 0
 sites = { rock = 0.15, dry = 0.06, fresh = 0.04, moist = 0.03 }
@@ -4791,6 +4981,7 @@ blooms = [8, 15]
 # The foals born in May and June, following their mothers from their first day.
 [[animal]]
 name = "takhi"
+lineage = "horses"
 form = "takhi"
 density = 0.85
 summer = { rock = 0.15, dry = 1.0, fresh = 0.2, moist = 0.9, wet = 0.2, shore = 0.5 }
@@ -4820,6 +5011,7 @@ wetness = [0.1, 0.9]
 # June. Drawn as a red deer of its own, Europe's grown larger and paler.
 [[animal]]
 name = "maral"
+lineage = "red deer"
 form = "maral"
 density = 4.5
 summer = { rock = 0.2, dry = 0.3, fresh = 1.0, moist = 0.9, wet = 0.3, shore = 0.4 }
@@ -4850,6 +5042,7 @@ wetness = [0.3, 99]
 # June, are finer than the far view draws, and none are drawn.
 [[animal]]
 name = "tarbagan marmot"
+lineage = "marmots"
 form = "marmot"
 density = 45.0
 summer = { rock = 0.3, dry = 1.0, fresh = 0.1, moist = 0.6 }
@@ -4875,6 +5068,7 @@ wetness = [0.15, 0.9]
 # newborn is finer than the far view draws).
 [[animal]]
 name = "mongolian gazelle"
+lineage = "gazelles"
 form = "mongolian gazelle"
 density = 1.3
 summer = { dry = 1.0, fresh = 0.05, moist = 0.6, shore = 0.2 }
@@ -4901,6 +5095,7 @@ wetness = [0.1, 0.9]
 # Mongolia's and Manchuria's.
 [[animal]]
 name = "corsac"
+lineage = "foxes"
 form = "corsac"
 density = 0.3
 summer = { rock = 0.3, dry = 1.0, fresh = 0.3, moist = 0.6, wet = 0.1, shore = 0.2 }
@@ -4921,6 +5116,7 @@ wetness = [0.2, 0.8]
 # and drawn as it.
 [[animal]]
 name = "tolai hare"
+lineage = "hares"
 form = "cape hare"
 density = 2.0
 summer = { rock = 0.3, dry = 1.0, fresh = 0.4, moist = 0.7, wet = 0.1, shore = 0.4 }
@@ -4966,6 +5162,7 @@ warmest = [16, 30]
 # Morocco and the Euphrates to Inner Mongolia; here Central Asia's.
 [[plant]]
 name = "desert poplar"
+lineage = "poplars"
 form = "desert poplar"
 cover = 0
 sites = { moist = 0.4, wet = 0.06, shore = 0.2 }
@@ -4983,6 +5180,7 @@ dry_months = [8, 12]
 # Anatolia to Central Asia's rivers and oases.
 [[plant]]
 name = "russian olive"
+lineage = "oleasters"
 form = "olive"
 cover = 0
 sites = { moist = 0.03, shore = 0.05 }
@@ -5006,6 +5204,7 @@ dry_months = [6, 12]
 # mild winter.
 [[plant]]
 name = "saltcedar"
+lineage = "tamarisks"
 form = "saltcedar"
 cover = 0
 sites = { fresh = 0.06, moist = 0.12, wet = 0.1, shore = 0.3 }
@@ -5024,6 +5223,7 @@ blooms = [17, 28]
 # is wetter than the deserts', Astrakhan's semi-desert only a little.
 [[plant]]
 name = "saxaul"
+lineage = "goosefoots"
 form = "saxaul"
 cover = 0
 sites = { rock = 0.01, dry = 0.04, fresh = 0.06 }
@@ -5042,6 +5242,7 @@ wetness = [0, 0.2]
 # Caspian and Anatolia to Central Asia's deserts.
 [[plant]]
 name = "camelthorn"
+lineage = "pea shrubs"
 form = "dry shrub"
 cover = 0
 sites = { dry = 0.03, fresh = 0.15 }
@@ -5060,6 +5261,7 @@ dry_months = [6, 12]
 # where the floods water the ground.
 [[plant]]
 name = "licorice and salt tree"
+lineage = "pea shrubs"
 form = "dry shrub"
 cover = 0
 sites = { moist = 0.08, wet = 0.02, shore = 0.02 }
@@ -5077,6 +5279,7 @@ dry_months = [6, 12]
 # Drawn as the dry shrub. From the Caspian to the Gobi.
 [[plant]]
 name = "nitre bush and saltworts"
+lineage = "goosefoots"
 form = "dry shrub"
 cover = 0
 sites = { rock = 0.02, dry = 0.02, fresh = 0.08 }
@@ -5095,6 +5298,7 @@ dry_months = [8, 12]
 # sands to the Gobi's.
 [[plant]]
 name = "calligonum"
+lineage = "calligonums"
 form = "dry shrub"
 cover = 0
 sites = { dry = 0.04, fresh = 0.02 }
@@ -5129,6 +5333,7 @@ dry_months = [6, 12]
 # third of the deer), a little more in winter.
 [[animal]]
 name = "yarkand deer"
+lineage = "red deer"
 form = "yarkand deer"
 density = 1.5
 summer = { fresh = 0.05, moist = 1.0, wet = 0.6, shore = 0.6 }
@@ -5156,6 +5361,7 @@ dry_months = [8, 12]
 # Central Asia's, where the year is a desert's.
 [[animal]]
 name = "goitered gazelle"
+lineage = "gazelles"
 form = "goitered gazelle"
 density = 0.5
 summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 0.3, shore = 0.1 }
@@ -5176,6 +5382,7 @@ wetness = [0, 0.2]
 # Cape hare.
 [[animal]]
 name = "yarkand hare"
+lineage = "hares"
 form = "cape hare"
 density = 3.0
 summer = { dry = 0.3, fresh = 0.8, moist = 1.0, wet = 0.3, shore = 0.5 }
@@ -5195,6 +5402,7 @@ dry_months = [8, 12]
 # asks for a wetter year.
 [[animal]]
 name = "wild boar"
+lineage = "pigs"
 form = "wild boar"
 density = 2.0
 summer = { fresh = 0.1, moist = 1.0, wet = 0.8, shore = 0.7 }
@@ -5237,6 +5445,7 @@ dry_months = [8, 12]
 # mires where the summer is warmer, under their own shrubs and trees.
 [[plant]]
 name = "cottongrass"
+lineage = "cottongrasses"
 form = "cottongrass"
 cover = 0
 sites = { moist = 0.12, wet = 0.45, shore = 0.15 }
@@ -5254,6 +5463,7 @@ blooms = [9, 5]
 # the marsh's hummocks and the shore's gravel, none in the marsh's water.
 [[plant]]
 name = "bell heather"
+lineage = "heaths"
 form = "bell heather"
 cover = 0.3
 sites = { rock = 0.02, dry = 0.08, moist = 0.2, wet = 0.02, shore = 0.04 }
@@ -5273,6 +5483,7 @@ warmest = [5.5, 10]
 # the mountains to the Alps.
 [[plant]]
 name = "mountain avens"
+lineage = "avens"
 form = "avens"
 cover = 0.15
 sites = { rock = 0.08, dry = 0.45, moist = 0.08, wet = 0, shore = 0.1 }
@@ -5290,6 +5501,7 @@ blooms = [3.5, 7.5]
 # shrubs towards the polar desert.
 [[plant]]
 name = "polar willow"
+lineage = "arctic willows"
 form = "polar willow"
 cover = 0.2
 sites = { rock = 0.05, dry = 0.1, moist = 0.35, wet = 0.1, shore = 0.05 }
@@ -5322,6 +5534,7 @@ warmest = [2, 9]
 # do.
 [[animal]]
 name = "reindeer"
+lineage = "reindeer"
 form = "reindeer"
 density = 5.5
 summer = { rock = 0.05, dry = 0.35, fresh = 0.6, moist = 1.0, wet = 0.9, shore = 0.4 }
@@ -5345,6 +5558,7 @@ warmest = [2, 12]
 # five, so few they are. Of the whole Arctic, and Scandinavia's mountains.
 [[animal]]
 name = "arctic fox"
+lineage = "foxes"
 form = "arctic fox"
 density = 0.2
 summer = { rock = 0.6, dry = 0.8, fresh = 0.7, moist = 0.8, wet = 0.6, shore = 1.0 }
@@ -5367,6 +5581,7 @@ warmest = [0, 12]
 # Of the Arctic and the high mountains round it.
 [[animal]]
 name = "rock ptarmigan"
+lineage = "ptarmigans"
 form = "ptarmigan"
 density = 6
 summer = { rock = 0.5, dry = 1.0, fresh = 0.8, moist = 0.6, wet = 0.2, shore = 0.1 }
@@ -5392,6 +5607,7 @@ warmest = [1, 12]
 # about, and the slopes' and the plateaus' few nests are of May and June).
 [[animal]]
 name = "barnacle goose"
+lineage = "geese"
 form = "barnacle goose"
 density = 8
 summer = { moist = 0.8, wet = 1.0, shore = 1.0 }
@@ -5442,6 +5658,7 @@ warmest = [2, 10]
 # forest round it.
 [[plant]]
 name = "semal"
+lineage = "silk cottons"
 form = "semal"
 cover = 0
 sites = { rock = 0, dry = 0, moist = 0.07, wet = 0, shore = 0 }
@@ -5462,6 +5679,7 @@ blooms = [22.5, 30]
 # and the valleys', fewer on the steep dry slopes.
 [[plant]]
 name = "teak"
+lineage = "teaks"
 form = "teak"
 cover = 0.28
 sites = { rock = 0, dry = 0.12, moist = 0.237, wet = 0, shore = 0 }
@@ -5480,6 +5698,7 @@ blooms = "in the rains"
 # rains. Teak's companions on every ground but the rock.
 [[plant]]
 name = "ain, dhaura and bija"
+lineage = "combretums"
 form = "ain"
 cover = 0.333
 sites = { rock = 0, dry = 0.114, moist = 0.225, wet = 0, shore = 0 }
@@ -5499,6 +5718,7 @@ dry_months = [3, 9]
 # Of the water, not the rain: they ask nothing of the year's wetness.
 [[plant]]
 name = "arjun and jamun"
+lineage = "combretums"
 form = "sycamore fig"
 cover = 0
 sites = { rock = 0, dry = 0, moist = 0.291, wet = 0.14, shore = 0.26 }
@@ -5514,6 +5734,7 @@ dry_months = [2, 9]
 # villages' fields were (the meadows) and in the valleys.
 [[plant]]
 name = "mahua"
+lineage = "sapotes"
 form = "mahua"
 cover = 0.125
 sites = { rock = 0, dry = 0, moist = 0.205, wet = 0, shore = 0 }
@@ -5532,6 +5753,7 @@ dry_months = [4, 9]
 # ghost trees". On the rock and the steep dry slopes, none below.
 [[plant]]
 name = "kulu and salai"
+lineage = "sterculias"
 form = "ghost tree"
 cover = 0
 sites = { rock = 0.22, dry = 0.231, moist = 0, wet = 0, shore = 0 }
@@ -5548,6 +5770,7 @@ dry_months = [4, 9]
 # plateaus, the dry slopes and the rock, under the teak.
 [[plant]]
 name = "tendu and bhirra"
+lineage = "ebonies"
 form = "ain"
 cover = 0.238
 sites = { rock = 0.128, dry = 0.233, moist = 0, wet = 0, shore = 0 }
@@ -5565,6 +5788,7 @@ dry_months = [4, 9]
 # meadows' edges and the waterlogged clay.
 [[plant]]
 name = "palash"
+lineage = "flame trees"
 form = "palash"
 cover = 0.188
 sites = { rock = 0, dry = 0.13, moist = 0, wet = 0.07, shore = 0 }
@@ -5584,6 +5808,7 @@ blooms = [25, 32.5]
 # forest, beside them here.
 [[plant]]
 name = "bamboo"
+lineage = "bamboos"
 form = "bamboo"
 cover = 0.538
 sites = { rock = 0.088, dry = 0.45, moist = 0.645, wet = 0, shore = 0.108 }
@@ -5615,6 +5840,7 @@ dry_months = [3, 9]
 # India and Sri Lanka to south China and Borneo.
 [[animal]]
 name = "sambar"
+lineage = "sambar"
 form = "sambar"
 density = 5.0
 summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.8 }
@@ -5638,6 +5864,7 @@ wetness = [0.35, 99]
 # west.
 [[animal]]
 name = "gaur"
+lineage = "wild cattle"
 form = "gaur"
 density = 3.0
 summer = { rock = 0.2, dry = 1.0, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.6 }
@@ -5660,6 +5887,7 @@ wetness = [0.6, 99]
 # at home. Of India and Sri Lanka.
 [[animal]]
 name = "sloth bear"
+lineage = "sloth bears"
 form = "sloth bear"
 density = 0.25
 summer = { rock = 1.0, dry = 1.0, fresh = 0.8, moist = 0.7, wet = 0.2, shore = 0.4 }
@@ -5680,6 +5908,7 @@ wetness = [0.3, 99]
 # 2024). Of India, from Rajasthan's desert towns to the Ghats.
 [[animal]]
 name = "grey langur"
+lineage = "langurs"
 form = "grey langur"
 density = 3.0
 summer = { rock = 0.5, dry = 1.0, fresh = 1.0, moist = 1.0, wet = 0.4, shore = 0.8 }
@@ -6060,3 +6289,922 @@ region = "australia"
 latitude = -34.2
 temperature = [24.4, 24.1, 21.1, 16.9, 13.1, 10.4, 9.8, 11.3, 14.2, 17.4, 20.5, 22.8]
 rain = [22, 22, 19, 20, 27, 23, 26, 27, 29, 30, 24, 24]
+
+
+# ---------------------------------------------------------------------------
+# The lineages (Pink 4; Lexi, 10 December 2026: "Let's put this in
+# lexperimental"). A lineage is a genus or a family, or a few kin genera: the
+# oaks, the eucalypts, the deer of one genus. Every plant, animal and flower
+# above names its own (`lineage`), and its rows are that lineage's in their
+# parts of the Earth: the oak of England, the oak and hickory of Pittsburgh and
+# the Mongolian oak of Japan are the oaks'.
+#
+# On a planet of the globe a lineage begins in the planet's past, somewhere its
+# climates suit it, and spreads over the land it is on as the land joins and
+# parts, then on today's land as far as its climates and its crossings let it;
+# where two of one role meet, each holds its own side over a fuzzy band
+# (isostate-globe's lineage.rs, `spread`). So a planet's lands have their own
+# lineages as the Earth's continents have, by their history and not by a map
+# of the Earth's. Of a lineage's rows of one form, only the one that suits a
+# place best grows there (living.rs `Lineages`).
+#
+#   role   what it does, which only lineages of the same role compete for:
+#          "broadleaf", "conifer", "palm", "mangrove", "understory", "shrub",
+#          "dwarf shrub", "succulent", "fern", "bamboo", "sedge" and "flower"
+#          of the plants; "grazer", "browser", "rooter", "large herbivore",
+#          "small grazer", "big predator", "small predator", "climber",
+#          "water" and "bird" of the animals
+#   age    how many million years ago it began, the Earth's (the age of its
+#          living kin's last common one, rounded): the era of the planet's
+#          past it begins in
+#   sea    how far over the sea it crosses: "none" (the land and the low
+#          sea's bridges only), "narrow" (a strait such as Mozambique's, some
+#          400 km) or "wide" (an ocean's arm such as the Tasman, some 2500
+#          km: the birds, and seeds the wind or the sea carries)
+#   earth  the region of the Earth it began in: where the ruler on the
+#          Earth's own history (living.rs's tests) starts it
+
+[[lineage]]
+name = "rainforest giants"
+role = "broadleaf"
+age = 100
+sea = "narrow"
+earth = "sundaland"
+
+[[lineage]]
+name = "vochysias"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "eastern brazil"
+
+[[lineage]]
+name = "trumpet trees"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "cecropias"
+role = "broadleaf"
+age = 20
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "candeias"
+role = "understory"
+age = 15
+sea = "none"
+earth = "eastern brazil"
+
+[[lineage]]
+name = "kapoks"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "amazon legumes"
+role = "broadleaf"
+age = 40
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "sapotes"
+role = "broadleaf"
+age = 100
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "figs"
+role = "broadleaf"
+age = 60
+sea = "wide"
+earth = "east africa"
+
+[[lineage]]
+name = "sausage trees"
+role = "broadleaf"
+age = 15
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "myrrhs"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "east africa"
+
+[[lineage]]
+name = "balanites"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "sahara and arabia"
+
+[[lineage]]
+name = "thorn trees"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "east africa"
+
+[[lineage]]
+name = "mesquites"
+role = "broadleaf"
+age = 20
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "wattles"
+role = "broadleaf"
+age = 25
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "eucalypts"
+role = "broadleaf"
+age = 35
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "sheoaks"
+role = "broadleaf"
+age = 50
+sea = "narrow"
+earth = "australia"
+
+[[lineage]]
+name = "combretums"
+role = "broadleaf"
+age = 50
+sea = "narrow"
+earth = "india"
+
+[[lineage]]
+name = "ebonies"
+role = "broadleaf"
+age = 60
+sea = "narrow"
+earth = "india"
+
+[[lineage]]
+name = "silk cottons"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "teaks"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "sterculias"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "india"
+
+[[lineage]]
+name = "flame trees"
+role = "broadleaf"
+age = 20
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "bamboos"
+role = "bamboo"
+age = 30
+sea = "narrow"
+earth = "india"
+
+[[lineage]]
+name = "palms"
+role = "palm"
+age = 110
+sea = "wide"
+earth = "amazonia"
+
+[[lineage]]
+name = "tree ferns"
+role = "fern"
+age = 150
+sea = "wide"
+earth = "eastern brazil"
+
+[[lineage]]
+name = "looking-glass mangroves"
+role = "mangrove"
+age = 30
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "stilt mangroves"
+role = "mangrove"
+age = 50
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "apple mangroves"
+role = "mangrove"
+age = 30
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "grey mangroves"
+role = "mangrove"
+age = 50
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "milky mangroves"
+role = "mangrove"
+age = 30
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "mangrove palms"
+role = "mangrove"
+age = 70
+sea = "wide"
+earth = "india"
+
+[[lineage]]
+name = "oaks"
+role = "broadleaf"
+age = 56
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "beeches"
+role = "broadleaf"
+age = 50
+sea = "none"
+earth = "europe"
+
+# the family's beginning, before New Zealand drifted off (its pollen is in
+# that land's last of the age of reptiles)
+[[lineage]]
+name = "southern beeches"
+role = "broadleaf"
+age = 90
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "ashes"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "alders"
+role = "broadleaf"
+age = 60
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "willows"
+role = "broadleaf"
+age = 50
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "birches"
+role = "broadleaf"
+age = 50
+sea = "narrow"
+earth = "siberia"
+
+[[lineage]]
+name = "poplars"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "planes"
+role = "broadleaf"
+age = 60
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "tulip trees"
+role = "broadleaf"
+age = 50
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "maples"
+role = "broadleaf"
+age = 60
+sea = "narrow"
+earth = "china and japan"
+
+[[lineage]]
+name = "elms"
+role = "broadleaf"
+age = 50
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "olives"
+role = "broadleaf"
+age = 40
+sea = "narrow"
+earth = "mediterranean"
+
+[[lineage]]
+name = "quillays"
+role = "broadleaf"
+age = 30
+sea = "none"
+earth = "patagonia"
+
+[[lineage]]
+name = "hollies"
+role = "understory"
+age = 80
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "rowans and thorns"
+role = "understory"
+age = 40
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "hazels"
+role = "understory"
+age = 40
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "pines"
+role = "conifer"
+age = 90
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "spruces"
+role = "conifer"
+age = 30
+sea = "narrow"
+earth = "north american arctic"
+
+[[lineage]]
+name = "firs"
+role = "conifer"
+age = 45
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "larches"
+role = "conifer"
+age = 30
+sea = "narrow"
+earth = "siberia"
+
+[[lineage]]
+name = "hemlocks"
+role = "conifer"
+age = 40
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "podocarps"
+role = "conifer"
+age = 150
+sea = "narrow"
+earth = "new zealand"
+
+[[lineage]]
+name = "yews"
+role = "conifer"
+age = 100
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "junipers"
+role = "conifer"
+age = 40
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "cypresses"
+role = "conifer"
+age = 60
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "cacti"
+role = "succulent"
+age = 35
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "euphorbias"
+role = "succulent"
+age = 30
+sea = "narrow"
+earth = "east africa"
+
+[[lineage]]
+name = "goosefoots"
+role = "shrub"
+age = 60
+sea = "wide"
+earth = "central asia"
+
+[[lineage]]
+name = "tamarisks"
+role = "shrub"
+age = 30
+sea = "wide"
+earth = "sahara and arabia"
+
+[[lineage]]
+name = "pea shrubs"
+role = "shrub"
+age = 20
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "calligonums"
+role = "shrub"
+age = 20
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "oleasters"
+role = "shrub"
+age = 30
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "pistachios"
+role = "shrub"
+age = 40
+sea = "narrow"
+earth = "mediterranean"
+
+[[lineage]]
+name = "rockroses"
+role = "shrub"
+age = 30
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "heaths"
+role = "dwarf shrub"
+age = 70
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "proteas"
+role = "shrub"
+age = 100
+sea = "narrow"
+earth = "southern africa"
+
+[[lineage]]
+name = "vellozias"
+role = "shrub"
+age = 40
+sea = "none"
+earth = "eastern brazil"
+
+[[lineage]]
+name = "arctic willows"
+role = "dwarf shrub"
+age = 30
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "avens"
+role = "dwarf shrub"
+age = 20
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "cottongrasses"
+role = "sedge"
+age = 40
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "bluebells"
+role = "flower"
+age = 10
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "yam daisies"
+role = "flower"
+age = 5
+sea = "wide"
+earth = "australia"
+
+[[lineage]]
+name = "stelleras"
+role = "flower"
+age = 20
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "dogbanes"
+role = "flower"
+age = 20
+sea = "narrow"
+earth = "central asia"
+
+[[lineage]]
+name = "saxifrages"
+role = "flower"
+age = 30
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "moose"
+role = "browser"
+age = 2
+sea = "none"
+earth = "siberia"
+
+[[lineage]]
+name = "roe deer"
+role = "browser"
+age = 5
+sea = "none"
+earth = "europe"
+
+[[lineage]]
+name = "fallow deer"
+role = "browser"
+age = 5
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "red deer"
+role = "grazer"
+age = 7
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "white-tailed deer"
+role = "browser"
+age = 5
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "chital"
+role = "grazer"
+age = 5
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "sambar"
+role = "browser"
+age = 5
+sea = "none"
+earth = "india"
+
+# over the sea ice, as Svalbard's came from Novaya Zemlya
+[[lineage]]
+name = "reindeer"
+role = "grazer"
+age = 3
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "pigs"
+role = "rooter"
+age = 20
+sea = "none"
+earth = "indochina"
+
+[[lineage]]
+name = "peccaries"
+role = "rooter"
+age = 20
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "horses"
+role = "grazer"
+age = 4
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "wildebeests"
+role = "grazer"
+age = 3
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "gazelles"
+role = "grazer"
+age = 10
+sea = "none"
+earth = "sahara and arabia"
+
+[[lineage]]
+name = "pronghorns"
+role = "grazer"
+age = 20
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "impalas"
+role = "browser"
+age = 5
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "wild cattle"
+role = "large herbivore"
+age = 10
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "giraffes"
+role = "browser"
+age = 8
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "elephants"
+role = "large herbivore"
+age = 7
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "hippos"
+role = "water"
+age = 8
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "hares"
+role = "small grazer"
+age = 5
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "rabbits"
+role = "small grazer"
+age = 3
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "marmots"
+role = "small grazer"
+age = 10
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "capybaras"
+role = "small grazer"
+age = 5
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "agoutis"
+role = "small grazer"
+age = 10
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "kangaroos"
+role = "grazer"
+age = 15
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "wombats"
+role = "small grazer"
+age = 10
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "big cats"
+role = "big predator"
+age = 5
+sea = "none"
+earth = "china and japan"
+
+[[lineage]]
+name = "hyenas"
+role = "big predator"
+age = 3
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "wolves"
+role = "big predator"
+age = 5
+sea = "none"
+earth = "western north america"
+
+[[lineage]]
+name = "lynxes"
+role = "small predator"
+age = 3
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "foxes"
+role = "small predator"
+age = 10
+sea = "none"
+earth = "central asia"
+
+[[lineage]]
+name = "badgers"
+role = "small predator"
+age = 5
+sea = "none"
+earth = "mediterranean"
+
+[[lineage]]
+name = "mongooses"
+role = "small predator"
+age = 20
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "small cats"
+role = "small predator"
+age = 5
+sea = "none"
+earth = "indochina"
+
+[[lineage]]
+name = "raccoons"
+role = "small predator"
+age = 10
+sea = "none"
+earth = "eastern north america"
+
+[[lineage]]
+name = "sloth bears"
+role = "big predator"
+age = 3
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "echidnas"
+role = "small predator"
+age = 20
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "macaques"
+role = "climber"
+age = 5
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "langurs"
+role = "climber"
+age = 5
+sea = "none"
+earth = "india"
+
+[[lineage]]
+name = "new world monkeys"
+role = "climber"
+age = 20
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "sloths"
+role = "climber"
+age = 30
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "koalas"
+role = "climber"
+age = 10
+sea = "none"
+earth = "australia"
+
+[[lineage]]
+name = "otters"
+role = "water"
+age = 10
+sea = "narrow"
+earth = "europe"
+
+[[lineage]]
+name = "caimans"
+role = "water"
+age = 40
+sea = "none"
+earth = "amazonia"
+
+[[lineage]]
+name = "monitors"
+role = "water"
+age = 30
+sea = "narrow"
+earth = "sundaland"
+
+[[lineage]]
+name = "ostriches"
+role = "bird"
+age = 20
+sea = "none"
+earth = "east africa"
+
+[[lineage]]
+name = "ptarmigans"
+role = "bird"
+age = 5
+sea = "wide"
+earth = "europe"
+
+[[lineage]]
+name = "geese"
+role = "bird"
+age = 5
+sea = "wide"
+earth = "europe"

@@ -1,81 +1,77 @@
-//! The realms of the living things, from the planet's own history (Pink 4,
-//! Lexi, 9 December 2026: "see if you can find a way to remove realms by using
-//! more values in the core generation"; Stella's suggestion to Lexi,
+//! The living things' history on a planet (Pink 4, Lexi, 9 December 2026: "see
+//! if you can find a way to remove realms by using more values in the core
+//! generation"; and 10 December, of kinds that "pop up in different places and
+//! spread from there, as a way to ditch realms and regions without making
+//! everything in the same climate look the same"; Stella's suggestion to Lexi,
 //! docs/backlog/for-lexi.md, 7: "Living things from the planet's own history").
 //!
-//! On the Earth the realms are the land as it lay about a hundred million years
-//! ago, carried to where it is now: the Americas apart from Africa and from each
-//! other, India on its own, Australia with Antarctica, Eurasia and North America
-//! across a narrow sea. What lives on a piece of land is what came down on it,
-//! changed while it was apart, and the realms' borders are where land long apart
-//! has come together, as Wallace's line is. So here a cell's realm is the piece of
-//! land its crust was part of `REALM_MYR` ago (`Planet::mass`), and its region,
-//! within it, the piece of `REGION_MYR` ago: nothing is set by hand, and a
-//! planet's realms are its own. Land that lay under the sea then takes the realm
-//! of the land it rose on or was joined to first, by the most of its area, and so
-//! does land of a piece too small to keep its own (`REALM_SHARE`); land never
-//! joined to a realm's, islands of new crust far out, is the islands' realm, as
-//! the Pacific's islands are on the Earth.
-//!
-//! Each region keeps a few of its climates (`SAMPLES`), so that what reads the
-//! realms (the viewer's catalogue) can tell which living things of the Earth's
-//! would grow on its land, and so stand for its own.
+//! What lives on a land is what came to it: a lineage of living things begins
+//! somewhere, spreads over the land that suits it and that it can reach, and
+//! keeps away the like of it that came later. On the Earth that is why a
+//! kangaroo and a deer live in alike climates half a world apart: Australia
+//! was cut off from the land the deer began on before they began. So here
+//! nothing is written by hand of where a kind lives. The planet's history is
+//! kept (`History`): its land today on a coarse grid, which land lay together
+//! at the end of each era (`Planet::mass`), each cell's climate today, and the
+//! ways between the cells, over land and over the sea. Whoever reads it brings
+//! its lineages, how far each suits each cell, and spreads them over it
+//! (`spread`): each begins on the land of the era its age falls in, where it is
+//! suited, by the planet's seed; in each era of the past it walks the land of
+//! its time that suits it (the globe keeps which land lay together then, and
+//! today's ways show how it lay where it has not drifted apart), and today
+//! from cell to cell over the land that suits it and the sea it crosses; of
+//! two of one role, the one that came first holds the land, the other fading
+//! into it over a band; and land of a role that none of it came to is found in
+//! time by the nearest plants' seeds that suit it, carried by chance.
 //!
 //! The planet is not changed: this reads its records.
 
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::f64::consts::FRAC_PI_2;
 
+use crate::grid::{Grid, angle};
 use crate::plates::Planet;
 
-/// A cell with no realm: under the sea today.
+/// A cell with no piece of land: under the sea.
 pub const NONE: u32 = u32::MAX;
 
-/// How long ago the land lay as it is to be the realms, Myr.
-pub const REALM_MYR: f64 = 100.0;
+/// How fine the history's grid is, cells along a face's side: the planet's own
+/// where that is coarser. At the planet's 350 km, a cell is about 9 km across,
+/// as a cell of 160 km is to the Earth: fine enough for the land a lineage
+/// crosses, coarse enough to keep in the area's file.
+pub const HISTORY_N: usize = 64;
 
-/// How long ago the land lay as it is to be the regions within them, Myr.
-pub const REGION_MYR: f64 = 50.0;
+/// The widest sea any lineage crosses, radians of the planet's arc: about the
+/// Tasman Sea's to the Earth (2,000 km), which birds and floating seeds cross.
+pub const WIDE_SEA_RAD: f64 = 0.4;
 
-/// How much of the land of its time a piece is to hold to be a realm, and a
-/// region: a smaller piece's living things are those of the land it is joined
-/// to after, as an island's are its continent's. The Earth's smallest realms
-/// hold about a twentieth of its land, and Madagascar, a region, a two-hundredth.
-pub const REALM_SHARE: f64 = 0.03;
-pub const REGION_SHARE: f64 = 0.005;
+/// A narrow sea, radians of arc: about the Mozambique Channel's to the Earth
+/// (400 km), which the lemurs' forebears crossed and the antelopes did not.
+pub const NARROW_SEA_RAD: f64 = 0.07;
 
-/// How much of the smaller realm's land of an era is to lie on pieces with the
-/// other's for the two to count as joined then: a strip of coast or a few
-/// islands' worth that came along with a realm's land does not make its living
-/// things the other's.
-pub const JOINED_SHARE: f64 = 0.25;
+/// How far a plant's seeds are carried by chance, over any sea and any land,
+/// to land of its role that none of the role came to, radians of arc
+/// (`Lineage::chance_rad`, `spread`): some 6,000 km on the Earth, across the
+/// Indian Ocean's narrower half or the Tasman twice, short of the Pacific.
+pub const CHANCE_RAD: f64 = 1.0;
 
-/// How many climates each region keeps (`Region::samples`), spread over its
-/// land.
-pub const SAMPLES: usize = 16;
+/// How well a cell is to suit a lineage, 0 to 1, for it to live there and
+/// pass through: halfway over the edge of its climates (the catalogue's
+/// limits are eased over an edge).
+pub const PASS: f32 = 0.5;
 
-/// One realm: where it lies today, and its history with the others.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Realm {
-    /// Its land today, km².
-    pub area_km2: f64,
-    /// Its land's mean latitude today, degrees north, by area.
-    pub lat_deg: f64,
-    /// The era whose land it is, and that land's number then (`Planet::mass`):
-    /// none for the islands' realm, the land that was never part of one.
-    pub era: Option<usize>,
-    pub mass: u32,
-}
+/// How far a lineage spreading today goes into land one of its role holds
+/// before it is gone from it, radians of arc: it fades as e to the minus its
+/// way over this, and is gone where it is under the band's floor (`BAND`).
+/// About 640 km to the Earth: the land where two faunas that met late mix, as
+/// Mexico's between the Americas'.
+pub const REACH_RAD: f32 = 0.1;
 
-/// One region of a realm: its land today and some of its climates.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Region {
-    /// The realm it is of.
-    pub realm: u32,
-    /// Its land today, km².
-    pub area_km2: f64,
-    /// Climates of its land, `SAMPLES` or as many cells as it has, spread over it.
-    pub samples: Vec<Sample>,
-}
+/// The band below the best-placed lineage of a role at a cell in which another
+/// of the role lives there too, by degrees: one as well placed lives there
+/// whole, one half as well not at all.
+pub const BAND: f32 = 0.5;
 
 /// The climate of a cell of land today: its latitude, and its months' warmth,
 /// at its own height, and rain (`climate::Climate`, January first).
@@ -86,175 +82,458 @@ pub struct Sample {
     pub rain_mm: [f32; 12],
 }
 
-/// The planet's realms and regions.
+/// The planet's history as the living things read it: its land today on a
+/// coarse grid, each cell of it a node, with which land each lay with at the
+/// end of each era, its climate, and the ways from it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Realms {
-    /// Each cell's realm and region, `NONE` for a cell under the sea today.
-    pub realm: Vec<u32>,
-    pub region: Vec<u32>,
-    /// The realms, the largest first, and the regions.
-    pub realms: Vec<Realm>,
-    pub regions: Vec<Region>,
-    /// For each two realms, the eras at whose end they were joined: at least
-    /// `JOINED_SHARE` of the smaller's land then on pieces with the other's
-    /// (bit `k` for era `k`, the last today), `joined[a * n + b]`; and for a
-    /// realm with itself, the eras it had land at.
-    pub joined: Vec<u32>,
+pub struct History {
+    /// The coarse grid's cells along a face's side (`Grid::new(n, radius_km)`):
+    /// nought for a history not on a planet's grid (the Earth's, in the
+    /// viewer's tests).
+    pub n: usize,
+    pub radius_km: f64,
+    /// Eras, the last today, each `era_myr` long.
+    pub eras: usize,
+    pub era_myr: f64,
+    /// Each node's cell of the coarse grid.
+    pub cell: Vec<u32>,
+    /// Each node's area, km².
+    pub area_km2: Vec<f32>,
+    /// Each node's climate today.
+    pub climate: Vec<Sample>,
+    /// Each node's piece of land at each era's end (`Planet::mass`, by the most
+    /// of its area; `NONE` where most of it lay under the sea), `piece[node *
+    /// eras + era]`.
+    pub piece: Vec<u32>,
+    /// The ways from each node, `way_at[node]..way_at[node + 1]` of the three
+    /// below: the node it goes to, its length, and how much of it is over the
+    /// sea, radians of the planet's arc (nought over land, and over the sea
+    /// between two lands joined when the sea is low: `Planet::mass` today).
+    pub way_at: Vec<u32>,
+    pub way_to: Vec<u32>,
+    pub way_rad: Vec<f32>,
+    pub way_sea: Vec<f32>,
 }
 
-/// Each land cell's piece of land at era `k0`, where that piece held `share` of
-/// the land then or more; or else the first piece after it that its crust was
-/// part of that holds land of such a piece, by the most area; or else the
-/// islands' (the last key, era `e`): numbered from 0 in the order first met,
-/// and `NONE` under the sea today.
-fn pieces(p: &Planet, k0: usize, share: f64) -> (Vec<u32>, Vec<(usize, u32)>) {
-    let e = p.settings.eras;
-    let n = p.grid.cells();
-    let land: Vec<bool> = p.height_m.iter().map(|&h| h > 0.0).collect();
-    let mut out = vec![NONE; n];
-    let mut keys: Vec<(usize, u32)> = Vec::new();
-    let mut ids: BTreeMap<(usize, u32), u32> = BTreeMap::new();
-    let mut id_of = |key: (usize, u32), keys: &mut Vec<(usize, u32)>| {
-        *ids.entry(key).or_insert_with(|| {
-            keys.push(key);
-            keys.len() as u32 - 1
-        })
-    };
-    // the pieces of era k0 and their land then, as much of it as is still on the planet
-    let mut then: BTreeMap<u32, f64> = BTreeMap::new();
-    for c in 0..n {
-        let m = p.mass[c * e + k0];
-        if m != NONE {
-            *then.entry(m).or_default() += p.grid.area_km2(c);
-        }
-    }
-    let all: f64 = then.values().sum();
-    for c in 0..n {
-        let m = p.mass[c * e + k0];
-        if land[c] && m != NONE && then[&m] >= share * all {
-            out[c] = id_of((k0, m), &mut keys);
-        }
-    }
-    for k in k0 + 1..e {
-        // what each piece of era k holds already, by area
-        let mut held: BTreeMap<u32, BTreeMap<u32, f64>> = BTreeMap::new();
-        for c in 0..n {
-            let m = p.mass[c * e + k];
-            if land[c] && out[c] != NONE && m != NONE {
-                *held.entry(m).or_default().entry(out[c]).or_default() += p.grid.area_km2(c);
-            }
-        }
-        for c in 0..n {
-            let m = p.mass[c * e + k];
-            if !land[c] || out[c] != NONE || m == NONE {
-                continue;
-            }
-            if let Some(by) = held.get(&m) {
-                out[c] = by.iter().fold((NONE, -1.0), |best, (&id, &a)| if a > best.1 { (id, a) } else { best }).0;
-            }
-        }
-    }
-    // the land never part of such a piece: the islands'
-    for c in 0..n {
-        if land[c] && out[c] == NONE {
-            out[c] = id_of((e, 0), &mut keys);
-        }
-    }
-    (out, keys)
+fn lat_deg(at: [f64; 3]) -> f32 {
+    at[2].clamp(-1.0, 1.0).asin().to_degrees() as f32
 }
 
-impl Realms {
-    /// The realms and regions of planet `p`: its land as it lay `realm_myr` and
-    /// `region_myr` ago (the nearest era's end).
-    pub fn of(p: &Planet, realm_myr: f64, region_myr: f64) -> Realms {
+impl History {
+    /// Planet `p`'s history: a node of each cell of the coarse grid of which
+    /// half the area or more is land today. Ways go to the cells beside and
+    /// corner to corner over land, and, from the coast, over the sea to the
+    /// nearest node of each other land within `WIDE_SEA_RAD`.
+    pub fn of(p: &Planet) -> History {
         let e = p.settings.eras;
-        let n = p.grid.cells();
-        let era_of = |myr: f64| (e - 1).saturating_sub((myr / p.settings.era_myr).round() as usize);
-        let (raw, keys) = pieces(p, era_of(realm_myr), REALM_SHARE);
-        // the realms, the largest first
-        let mut area = vec![0.0f64; keys.len()];
-        let mut lat = vec![0.0f64; keys.len()];
-        for c in 0..n {
-            if raw[c] != NONE {
-                let a = p.grid.area_km2(c);
-                area[raw[c] as usize] += a;
-                lat[raw[c] as usize] += a * p.grid.centre(c)[2].clamp(-1.0, 1.0).asin().to_degrees();
-            }
+        let n = HISTORY_N.min(p.grid.n);
+        let g = Grid::new(n, p.grid.radius_km);
+        let cells = g.cells();
+        // the planet's cells within each of the history's
+        let mut within: Vec<Vec<u32>> = vec![Vec::new(); cells];
+        for c in 0..p.grid.cells() {
+            within[g.cell_of(p.grid.centre(c))].push(c as u32);
         }
-        let mut order: Vec<usize> = (0..keys.len()).collect();
-        order.sort_by(|&a, &b| area[b].total_cmp(&area[a]).then(a.cmp(&b)));
-        let mut rank = vec![0u32; keys.len()];
-        for (r, &i) in order.iter().enumerate() {
-            rank[i] = r as u32;
-        }
-        let realm: Vec<u32> = raw.iter().map(|&r| if r == NONE { NONE } else { rank[r as usize] }).collect();
-        let realms: Vec<Realm> = order.iter().map(|&i| Realm { area_km2: area[i], lat_deg: lat[i] / area[i].max(1e-9), era: (keys[i].0 < e).then_some(keys[i].0), mass: keys[i].1 }).collect();
-        // the regions: the pieces of the later era, each within one realm
-        let (raw_region, _) = pieces(p, era_of(region_myr), REGION_SHARE);
-        let mut region_ids: BTreeMap<(u32, u32), u32> = BTreeMap::new();
-        let mut regions: Vec<Region> = Vec::new();
-        let mut cells: Vec<Vec<usize>> = Vec::new();
-        let region: Vec<u32> = (0..n)
-            .map(|c| {
-                if realm[c] == NONE {
-                    return NONE;
-                }
-                let g = *region_ids.entry((realm[c], raw_region[c])).or_insert_with(|| {
-                    regions.push(Region { realm: realm[c], area_km2: 0.0, samples: Vec::new() });
-                    cells.push(Vec::new());
-                    regions.len() as u32 - 1
-                });
-                regions[g as usize].area_km2 += p.grid.area_km2(c);
-                cells[g as usize].push(c);
-                g
-            })
-            .collect();
-        // each region's climates, at cells spread through it in the grid's order
         let clim = &p.climate;
         let lapse = p.settings.climate.lapse_c_km as f32 / 1000.0;
-        for (g, cs) in regions.iter_mut().zip(&cells) {
-            let k = SAMPLES.min(cs.len());
-            g.samples = (0..k)
-                .map(|i| {
-                    let c = cs[(2 * i + 1) * cs.len() / (2 * k)];
-                    let at = p.grid.centre(c);
-                    let q = clim.grid.cell_of(at);
-                    let up = (p.height_m[c].max(0.0) - clim.height_m[q].max(0.0)) * lapse;
-                    Sample { lat_deg: at[2].clamp(-1.0, 1.0).asin().to_degrees() as f32, temp_c: std::array::from_fn(|m| clim.temp_c[m][q] - up), rain_mm: std::array::from_fn(|m| clim.rain_mm[m][q]) }
-                })
-                .collect();
-        }
-        // which eras each two realms were joined at: each realm's land on each
-        // piece of the era, and of two realms, the land of the smaller's that
-        // lay with as much of the other's
-        let r = realms.len();
-        let mut joined = vec![0u32; r * r];
-        for k in 0..e.min(32) {
-            let mut on: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
-            let mut then = vec![0.0f64; r];
-            for c in 0..n {
-                let m = p.mass[c * e + k];
-                if realm[c] != NONE && m != NONE {
-                    let a = p.grid.area_km2(c);
-                    on.entry(m).or_insert_with(|| vec![0.0; r])[realm[c] as usize] += a;
-                    then[realm[c] as usize] += a;
-                }
+        let mut node_of = vec![NONE; cells];
+        let (mut cell, mut area_km2, mut climate, mut piece) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (q, fine) in within.iter().enumerate() {
+            let area = |c: u32| p.grid.area_km2(c as usize);
+            let all: f64 = fine.iter().map(|&c| area(c)).sum();
+            let land: Vec<u32> = fine.iter().copied().filter(|&c| p.height_m[c as usize] > 0.0).collect();
+            let dry: f64 = land.iter().map(|&c| area(c)).sum();
+            if land.is_empty() || dry < 0.5 * all {
+                continue;
             }
-            for a in 0..r {
-                for b in 0..r {
-                    let shared: f64 = on.values().map(|by| by[a].min(by[b])).sum();
-                    if then[a] > 0.0 && then[b] > 0.0 && shared >= JOINED_SHARE * then[a].min(then[b]) {
-                        joined[a * r + b] |= 1 << k;
+            node_of[q] = cell.len() as u32;
+            cell.push(q as u32);
+            area_km2.push(g.area_km2(q) as f32);
+            // its climate at the mean height of its land, as the area's cells are
+            let height = (land.iter().map(|&c| p.height_m[c as usize] as f64 * area(c)).sum::<f64>() / dry) as f32;
+            let at = g.centre(q);
+            let k = clim.grid.cell_of(at);
+            let up = (height - clim.height_m[k].max(0.0)) * lapse;
+            climate.push(Sample { lat_deg: lat_deg(at), temp_c: std::array::from_fn(|m| clim.temp_c[m][k] - up), rain_mm: std::array::from_fn(|m| clim.rain_mm[m][k]) });
+            for era in 0..e {
+                let mut by: BTreeMap<u32, f64> = BTreeMap::new();
+                for &c in fine {
+                    *by.entry(p.mass[c as usize * e + era]).or_default() += area(c);
+                }
+                piece.push(by.iter().fold((NONE, -1.0), |best, (&m, &a)| if a > best.1 { (m, a) } else { best }).0);
+            }
+        }
+        let nodes = cell.len();
+        let at = |a: usize| g.centre(cell[a] as usize);
+        // today's lands, by the nodes beside or corner to corner
+        let mut land = vec![NONE; nodes];
+        let mut count = 0;
+        for start in 0..nodes {
+            if land[start] != NONE {
+                continue;
+            }
+            land[start] = count;
+            let mut stack = vec![start];
+            while let Some(a) = stack.pop() {
+                for &d in g.neighbours(cell[a] as usize).all() {
+                    let b = node_of[d as usize];
+                    if b != NONE && land[b as usize] == NONE {
+                        land[b as usize] = count;
+                        stack.push(b as usize);
                     }
                 }
             }
+            count += 1;
         }
-        Realms { realm, region, realms, regions, joined }
+        let mut ways: Vec<Vec<(u32, f32, f32)>> = vec![Vec::new(); nodes];
+        let steps = (WIDE_SEA_RAD / (FRAC_PI_2 / n as f64)).ceil() as usize;
+        for a in 0..nodes {
+            let mut coast = false;
+            for &d in g.neighbours(cell[a] as usize).all() {
+                let b = node_of[d as usize];
+                if b == NONE {
+                    coast = true;
+                } else {
+                    ways[a].push((b, angle(at(a), at(b as usize)) as f32, 0.0));
+                }
+            }
+            if !coast {
+                continue;
+            }
+            // over the sea's cells, as far as the widest crossing, to the
+            // nearest node of each other land
+            let mut seen: BTreeSet<u32> = BTreeSet::from([cell[a]]);
+            let mut front = vec![cell[a]];
+            let mut nearest: BTreeMap<u32, (u32, f64)> = BTreeMap::new();
+            for _ in 0..steps {
+                let mut next = Vec::new();
+                for &c in &front {
+                    for &d in g.neighbours(c as usize).all() {
+                        if !seen.insert(d) {
+                            continue;
+                        }
+                        let b = node_of[d as usize];
+                        if b == NONE {
+                            next.push(d);
+                        } else if land[b as usize] != land[a] {
+                            let far = angle(at(a), at(b as usize));
+                            let best = nearest.entry(land[b as usize]).or_insert((b, far));
+                            if far < best.1 {
+                                *best = (b, far);
+                            }
+                        }
+                    }
+                }
+                front = next;
+            }
+            for (b, far) in nearest.into_values() {
+                if far <= WIDE_SEA_RAD {
+                    let joined = piece[a * e + e - 1] != NONE && piece[a * e + e - 1] == piece[b as usize * e + e - 1];
+                    ways[a].push((b, far as f32, if joined { 0.0 } else { far as f32 }));
+                }
+            }
+        }
+        let mut way_at = vec![0u32];
+        let (mut way_to, mut way_rad, mut way_sea) = (Vec::new(), Vec::new(), Vec::new());
+        for w in &ways {
+            for &(b, len, sea) in w {
+                way_to.push(b);
+                way_rad.push(len);
+                way_sea.push(sea);
+            }
+            way_at.push(way_to.len() as u32);
+        }
+        History { n, radius_km: p.grid.radius_km, eras: e, era_myr: p.settings.era_myr, cell, area_km2, climate, piece, way_at, way_to, way_rad, way_sea }
     }
 
-    /// Whether realms `a` and `b` were joined at the end of era `k`, or for
-    /// `a == b`, whether it had land then.
-    pub fn joined_at(&self, a: usize, b: usize, k: usize) -> bool {
-        self.joined[a * self.realms.len() + b] >> k & 1 == 1
+    pub fn nodes(&self) -> usize {
+        self.cell.len()
     }
+
+    /// The ways from node `a`: the node each goes to, its length, and how much
+    /// of it is over the sea, radians.
+    pub fn ways(&self, a: usize) -> impl Iterator<Item = (usize, f32, f32)> + '_ {
+        (self.way_at[a] as usize..self.way_at[a + 1] as usize).map(|w| (self.way_to[w] as usize, self.way_rad[w], self.way_sea[w]))
+    }
+
+    /// The coarse grid the nodes are cells of.
+    pub fn grid(&self) -> Grid {
+        Grid::new(self.n.max(1), self.radius_km)
+    }
+
+    /// Each cell of the coarse grid's node, `NONE` for the sea's.
+    pub fn node_of_cell(&self) -> Vec<u32> {
+        let mut out = vec![NONE; if self.n == 0 { 0 } else { 6 * self.n * self.n }];
+        for (a, &c) in self.cell.iter().enumerate() {
+            out[c as usize] = a as u32;
+        }
+        out
+    }
+
+    /// Each node's part of its piece of land in era `k`, `NONE` where it was
+    /// sea: the nodes a piece's ways of today join, keeping to the piece. A
+    /// piece in more parts than one has drifted apart since, its land between
+    /// gone, so its parts are joined by no way that is left (`spread`).
+    pub fn parts(&self, k: usize) -> Vec<u32> {
+        let piece = |a: usize| self.piece[a * self.eras + k];
+        let mut root: Vec<u32> = (0..self.nodes() as u32).collect();
+        fn find(r: &mut [u32], mut a: u32) -> u32 {
+            while r[a as usize] != a {
+                r[a as usize] = r[r[a as usize] as usize];
+                a = r[a as usize];
+            }
+            a
+        }
+        for a in 0..self.nodes() {
+            for (b, _, _) in self.ways(a) {
+                if piece(a) != NONE && piece(a) == piece(b) {
+                    let (x, y) = (find(&mut root, a as u32), find(&mut root, b as u32));
+                    root[x as usize] = y;
+                }
+            }
+        }
+        (0..self.nodes()).map(|a| if piece(a) == NONE { NONE } else { find(&mut root, a as u32) }).collect()
+    }
+
+    /// The era a lineage `age_myr` old began in: the last era's end is today.
+    pub fn era_of(&self, age_myr: f64) -> usize {
+        (self.eras - 1).saturating_sub((age_myr / self.era_myr).round() as usize)
+    }
+
+    /// The history's own number, for where its lineages begin (`origins`): a
+    /// hash of its land and its pieces, so the same planet's is the same.
+    pub fn seed(&self) -> u64 {
+        let mut x = 0xcbf2_9ce4_8422_2325u64;
+        for v in self.cell.iter().chain(&self.piece) {
+            x = (x ^ *v as u64).wrapping_mul(0x100_0000_01b3);
+        }
+        x
+    }
+}
+
+/// A lineage, as the spread reads it: how long ago it began, the role it holds
+/// (two lineages of one role keep each other off), how wide a sea it crosses
+/// (radians of arc; nought for none), how far it is carried by chance to land
+/// of its role that none of the role came to (`CHANCE_RAD` for a plant's
+/// seeds; nought for the beasts, which go only as far as they walk and swim),
+/// and its own share of the planet's seed (a hash of its name, so that a
+/// lineage added does not move the others).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lineage {
+    pub age_myr: f64,
+    pub role: u32,
+    pub sea_rad: f32,
+    pub chance_rad: f32,
+    pub key: u64,
+}
+
+fn splitmix(x: &mut u64) -> u64 {
+    *x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = *x;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// Where each lineage begins: a node it suits (`PASS`, `fit[l * nodes +
+/// node]`) on the land of the era its age falls in, drawn by its area and how
+/// well it suits it, by the seed and the lineage's own key; none where no land
+/// of that era suits it.
+pub fn origins(h: &History, lineages: &[Lineage], fit: &[f32], seed: u64) -> Vec<Option<usize>> {
+    let (nodes, e) = (h.nodes(), h.eras);
+    lineages
+        .iter()
+        .enumerate()
+        .map(|(l, lin)| {
+            let f = &fit[l * nodes..(l + 1) * nodes];
+            let k0 = h.era_of(lin.age_myr);
+            let weigh = |n: usize| if f[n] >= PASS && h.piece[n * e + k0] != NONE { (h.area_km2[n] * f[n]) as f64 } else { 0.0 };
+            let total: f64 = (0..nodes).map(weigh).sum();
+            if total <= 0.0 {
+                return None;
+            }
+            let mut x = seed ^ lin.key;
+            let mut left = (splitmix(&mut x) >> 11) as f64 / (1u64 << 53) as f64 * total;
+            (0..nodes).filter(|&n| weigh(n) > 0.0).find(|&n| {
+                left -= weigh(n);
+                left < 0.0
+            })
+            .or_else(|| (0..nodes).rev().find(|&n| weigh(n) > 0.0))
+        })
+        .collect()
+}
+
+/// How far each lineage lives at each node, 0 to 1, `out[node * lineages + l]`,
+/// spread from where it begins (`origins`; `begin` in its place where given,
+/// as the Earth's lineages' own beginnings are), over the land that suits it
+/// (`PASS`) and no other, as a desert or a range too cold is a wall to it.
+/// Era by era from the one it began in to the last before today, it walks the
+/// ways that keep to each era's piece of land (`parts`), all of it in the
+/// era's time; and where a piece's land between its parts is gone, it comes to
+/// the other parts wherever they suit it. Today it goes from node to node,
+/// over as much sea as it crosses, as far as it gets.
+/// Land that suits a role and that none of the role's lineages came to is
+/// found in time over any sea and any land, as islands and the basins behind
+/// deserts and ranges are, by the seeds blown and floated and carried by
+/// birds: by the nearest of the role that suit it, faded by how far they came
+/// as a newcomer is (`BAND`), from no further than each is carried by chance
+/// (`Lineage::chance_rad`). So hardly any land is bare that a tree suits; a
+/// role far from any of it that suits is wanting there, as the Old World's
+/// deserts want the cactus; and the beasts' are wanting wherever they did not
+/// walk or swim, as New Zealand's were.
+/// What held a node before today lives there whole. What
+/// came to it today is kept off by what held it, of its role, as far as their
+/// climates are its own (`alike`): it is placed by how well it suits the node,
+/// faded by how far it came (`REACH_RAD`), against the best suited of the
+/// holders as far as it is alike; as well placed, it lives there whole, half
+/// as well not at all, and between by degrees (`BAND`). So the land a lineage
+/// held before another came is its own but for a band at its edge, unless the
+/// holder suits only some of the newcomer's climates; and lineages that come
+/// to a land at the same time share it, as Africa's grazers do.
+pub fn spread(h: &History, lineages: &[Lineage], fit: &[f32], seed: u64, begin: Option<&[Option<usize>]>) -> Vec<f32> {
+    let (nodes, e, nl) = (h.nodes(), h.eras, lineages.len());
+    assert_eq!(fit.len(), nl * nodes, "a fit for each lineage at each node");
+    let drawn;
+    let begin = match begin {
+        Some(b) => b,
+        None => {
+            drawn = origins(h, lineages, fit, seed);
+            &drawn
+        }
+    };
+    let (mut placed, mut held) = (vec![0.0f32; nl * nodes], vec![false; nl * nodes]);
+    let first = lineages.iter().map(|l| h.era_of(l.age_myr)).min().unwrap_or(e - 1);
+    let parts: Vec<Vec<u32>> = (0..e - 1).map(|k| if k < first { Vec::new() } else { h.parts(k) }).collect();
+    for (l, lin) in lineages.iter().enumerate() {
+        let Some(origin) = begin[l] else { continue };
+        let f = &fit[l * nodes..(l + 1) * nodes];
+        let mut here = vec![false; nodes];
+        here[origin] = true;
+        // the eras of the past: walking the ways that keep to a piece, and to
+        // the parts of its pieces that no way it walks reaches
+        let old = h.era_of(lin.age_myr) < e - 1;
+        for k in h.era_of(lin.age_myr)..e - 1 {
+            let piece = |a: usize| h.piece[a * e + k];
+            let mut walk: Vec<usize> = (0..nodes).filter(|&a| here[a]).collect();
+            while !walk.is_empty() {
+                while let Some(a) = walk.pop() {
+                    for (b, _, _) in h.ways(a) {
+                        if !here[b] && f[b] >= PASS && piece(a) != NONE && piece(a) == piece(b) {
+                            here[b] = true;
+                            walk.push(b);
+                        }
+                    }
+                }
+                let on: BTreeSet<u32> = (0..nodes).filter(|&a| here[a]).map(piece).filter(|&m| m != NONE).collect();
+                let reached: BTreeSet<u32> = (0..nodes).filter(|&a| here[a] && piece(a) != NONE).map(|a| parts[k][a]).collect();
+                walk = (0..nodes).filter(|&a| !here[a] && f[a] >= PASS && on.contains(&piece(a)) && !reached.contains(&parts[k][a])).collect();
+                for &a in &walk {
+                    here[a] = true;
+                }
+            }
+        }
+        // today: from node to node, the nearest first
+        let far = walk(h, &here, lin.sea_rad, |b| f[b] >= PASS);
+        for a in 0..nodes {
+            if far[a].is_finite() {
+                placed[l * nodes + a] = f[a] * (-far[a] / REACH_RAD).exp();
+                held[l * nodes + a] = old && here[a];
+            }
+        }
+    }
+    // what came today, against what held the node of its role as far as their
+    // climates are its own
+    let like = alike(lineages, fit, nodes);
+    let mut out = vec![0.0f32; nodes * nl];
+    for a in 0..nodes {
+        for l in 0..nl {
+            let s = placed[l * nodes + a];
+            if s <= 0.0 {
+                continue;
+            }
+            let against = if held[l * nodes + a] { 0.0 } else { (0..nl).filter(|&m| m != l && lineages[m].role == lineages[l].role && held[m * nodes + a]).map(|m| placed[m * nodes + a] * like[l * nl + m]).fold(0.0f32, f32::max) };
+            out[a * nl + l] = band(s / against);
+        }
+    }
+    // the land of a role that none of it came to, found in time over any sea
+    // and land by the nearest that suit it, not too far: by the log of how
+    // well each is placed
+    let roles: BTreeSet<u32> = lineages.iter().map(|l| l.role).collect();
+    for r in roles {
+        let of: Vec<usize> = (0..nl).filter(|&l| lineages[l].role == r).collect();
+        let empty: Vec<bool> = (0..nodes).map(|a| of.iter().all(|&l| out[a * nl + l] == 0.0) && of.iter().any(|&l| fit[l * nodes + a] >= PASS)).collect();
+        if !empty.contains(&true) {
+            continue;
+        }
+        let mut came = vec![f32::NEG_INFINITY; of.len() * nodes];
+        for (i, &l) in of.iter().enumerate() {
+            let f = &fit[l * nodes..(l + 1) * nodes];
+            let lives: Vec<bool> = (0..nodes).map(|a| out[a * nl + l] > 0.0).collect();
+            let far = walk(h, &lives, f32::INFINITY, |_| true);
+            for a in (0..nodes).filter(|&a| empty[a] && f[a] >= PASS && far[a] <= lineages[l].chance_rad) {
+                came[i * nodes + a] = f[a].ln() - far[a] / REACH_RAD;
+            }
+        }
+        for a in (0..nodes).filter(|&a| empty[a]) {
+            let best = (0..of.len()).map(|i| came[i * nodes + a]).fold(f32::NEG_INFINITY, f32::max);
+            for (i, &l) in of.iter().enumerate().filter(|_| best.is_finite()) {
+                out[a * nl + l] = band((came[i * nodes + a] - best).exp());
+            }
+        }
+    }
+    out
+}
+
+/// How far a lineage lives at a node, 0 to 1, placed there `x` times as well
+/// as what keeps it off: whole as well placed, not at all half as well, and
+/// between by degrees (`BAND`).
+fn band(x: f32) -> f32 {
+    if x >= 1.0 { 1.0 } else { ((x - (1.0 - BAND)) / BAND).clamp(0.0, 1.0) }
+}
+
+/// How far each node is from the nodes `from`, radians, over the land that is
+/// `open` and seas no wider than `sea_rad`, the nearest first; infinite where
+/// it does not get.
+fn walk(h: &History, from: &[bool], sea_rad: f32, open: impl Fn(usize) -> bool) -> Vec<f32> {
+    let mut far = vec![f32::INFINITY; h.nodes()];
+    let mut heap = BinaryHeap::new();
+    for a in (0..h.nodes()).filter(|&a| from[a]) {
+        far[a] = 0.0;
+        heap.push(Reverse((0u32, a)));
+    }
+    while let Some(Reverse((d, a))) = heap.pop() {
+        let d = f32::from_bits(d);
+        if d > far[a] {
+            continue;
+        }
+        for (b, len, sea) in h.ways(a) {
+            if sea > sea_rad || !open(b) || d + len >= far[b] {
+                continue;
+            }
+            far[b] = d + len;
+            heap.push(Reverse((far[b].to_bits(), b)));
+        }
+    }
+    far
+}
+
+/// How far each lineage's climates are another's of its role, 0 to 1,
+/// `out[l * lineages + m]`: of how well the nodes suit `l` (`fit`), the share
+/// that suits `m` as well. A lineage of the wet tropics is all a lineage of the
+/// tropics', wet and dry; the second only partly the first's.
+pub fn alike(lineages: &[Lineage], fit: &[f32], nodes: usize) -> Vec<f32> {
+    let nl = lineages.len();
+    let mut out = vec![0.0f32; nl * nl];
+    for l in 0..nl {
+        let f = &fit[l * nodes..(l + 1) * nodes];
+        let all: f32 = f.iter().sum();
+        if all <= 0.0 {
+            continue;
+        }
+        for m in (0..nl).filter(|&m| lineages[m].role == lineages[l].role) {
+            let g = &fit[m * nodes..(m + 1) * nodes];
+            out[l * nl + m] = f.iter().zip(g).map(|(a, b)| a.min(*b)).sum::<f32>() / all;
+        }
+    }
+    out
 }

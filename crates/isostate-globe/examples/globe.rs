@@ -8,9 +8,9 @@
 //!   with the sea and shaded relief;
 //! - `map-plates.png`: the plates, their boundaries coloured by kind, the hotspots;
 //! - `map-age.png`: the crust's age;
-//! - `map-realms.png`: the realms of the living things, from the planet's
-//!   history (`lineage`), a colour each and their regions lighter and darker,
-//!   and their numbers printed;
+//! - `map-history.png`: the living things' history (`lineage::History`): its
+//!   land of 100 million years ago carried to where it lies today, a colour to
+//!   each piece, on the history's coarse grid, and its numbers printed;
 //! - `globe-six.png`: the globe seen from six sides;
 //! - `era-00.png` to `era-NN.png`: the start and the end of each era, and
 //!   `eras.png`, all of them on one sheet: the first draft of the film;
@@ -44,7 +44,7 @@ use std::time::Instant;
 use isostate_globe::area::{self, Area, Holds, Town};
 use isostate_globe::climate::{self, Climate, Group, Koppen};
 use isostate_globe::grid::V3;
-use isostate_globe::lineage::{self, Realms};
+use isostate_globe::lineage::{self, History};
 use isostate_globe::picture::{Image, RAIN_STOPS, TEMP_STOPS, age_map, ball, cell_map, field_map, height_colour, koppen_map, map_point, plate_colour, plates_map, relief_map};
 use isostate_globe::{Kind, Planet, Settings, What, make};
 
@@ -130,31 +130,45 @@ fn draw_one(p: &Planet, out: &Path) {
     let mut m = age_map(p, w, h);
     label(&mut m, &format!("SEED {} CRUST AGE", p.seed));
     m.save(&out.join("map-age.png")).unwrap();
-    // the realms of the living things, from the planet's history: a colour
-    // each, its regions lighter and darker
-    let r = Realms::of(p, lineage::REALM_MYR, lineage::REGION_MYR);
-    let mut nth = vec![0usize; r.regions.len()];
-    let mut seen = vec![0usize; r.realms.len()];
-    for (g, of) in r.regions.iter().enumerate() {
-        nth[g] = seen[of.realm as usize];
-        seen[of.realm as usize] += 1;
-    }
+    // the living things' history: the land of 100 million years ago carried
+    // to where it lies today, a colour to each piece, on its coarse grid
+    let hist = History::of(p);
+    let (k, e) = (hist.era_of(100.0), hist.eras);
+    let (node_of, hg) = (hist.node_of_cell(), hist.grid());
     let colour = |c: usize| {
-        (r.realm[c] != lineage::NONE).then(|| {
-            let k = [1.0, 0.82, 1.12, 0.7][nth[r.region[c] as usize] % 4];
-            let b = plate_colour(r.realm[c] as u16);
-            [(b[0] * k).min(255.0) as u8, (b[1] * k).min(255.0) as u8, (b[2] * k).min(255.0) as u8]
-        })
+        let a = node_of[hg.cell_of(p.grid.centre(c))];
+        (a != lineage::NONE && hist.piece[a as usize * e + k] != lineage::NONE).then(|| plate_colour(hist.piece[a as usize * e + k] as u16).map(|v| v.min(255.0) as u8))
     };
     let mut m = cell_map(&p.grid, &colour, &p.grid, &p.height_m, w, h);
-    label(&mut m, &format!("SEED {} REALMS", p.seed));
-    m.save(&out.join("map-realms.png")).unwrap();
-    println!("realms (the land of {} Myr ago; regions of {} Myr ago): {} realms, {} regions", lineage::REALM_MYR, lineage::REGION_MYR, r.realms.len(), r.regions.len());
-    for (a, x) in r.realms.iter().enumerate() {
-        let kin: Vec<String> = (0..r.realms.len()).filter(|&b| b != a && r.joined[a * r.realms.len() + b] != 0).map(|b| format!("{b}:{:0w$b}", r.joined[a * r.realms.len() + b], w = p.settings.eras)).collect();
-        let era = x.era.map_or("the islands'".to_string(), |k| format!("the land of era {k}"));
-        println!("  realm {a}: {:.0} km² at {:+.0}°, {era}, {} regions; joined (today first) with {}", x.area_km2, x.lat_deg, seen[a], if kin.is_empty() { "none".to_string() } else { kin.join(" ") });
-    }
+    label(&mut m, &format!("SEED {} HISTORY", p.seed));
+    m.save(&out.join("map-history.png")).unwrap();
+    let pieces = |k: usize| (0..hist.nodes()).map(|a| hist.piece[a * e + k]).filter(|&m| m != lineage::NONE).collect::<std::collections::BTreeSet<u32>>().len();
+    let over_sea = hist.way_sea.iter().filter(|&&s| s > 0.0).count();
+    let then = |k: usize| (0..hist.nodes()).filter(|&a| hist.piece[a * e + k] != lineage::NONE).count() as f64 / hist.nodes() as f64;
+    // the parts each era's pieces make over today's ways that keep to a piece,
+    // and the share of its land in each piece's largest
+    let parts = |k: usize| {
+        let part = hist.parts(k);
+        let mut size = std::collections::BTreeMap::new();
+        for a in (0..hist.nodes()).filter(|&a| part[a] != lineage::NONE) {
+            *size.entry(part[a]).or_insert(0usize) += 1;
+        }
+        let mut best = std::collections::BTreeMap::new();
+        for (&r, &n) in &size {
+            let m = best.entry(hist.piece[r as usize * e + k]).or_insert(0usize);
+            *m = (*m).max(n);
+        }
+        (size.len(), best.values().sum::<usize>() as f64 / size.values().sum::<usize>().max(1) as f64)
+    };
+    println!("history: by era, the parts its pieces make over today's ways, and the share of its land in each piece's largest: {}", (0..e).map(|k| { let (n, s) = parts(k); format!("{n} {s:.2}") }).collect::<Vec<_>>().join(", "));
+    println!(
+        "history: {} nodes on a grid of {}, {} ways ({over_sea} over the sea); by era, today last, the pieces of land: {}; and the share of today's land that was land then: {}",
+        hist.nodes(),
+        hist.n,
+        hist.way_to.len(),
+        (0..e).map(|k| pieces(k).to_string()).collect::<Vec<_>>().join(" "),
+        (0..e).map(|k| format!("{:.2}", then(k))).collect::<Vec<_>>().join(" ")
+    );
     // six sides: four round the equator from 20 degrees north, and the two poles
     let size = 420;
     let mut sheet = Image::new(3 * size + 40, 2 * size + 30, [22, 24, 30]);
