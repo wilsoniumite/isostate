@@ -35,6 +35,12 @@
 //!   part D) is kept in a store (`room`) that fills by a twelfth of the year's
 //!   room at each month's close, up to one year's room; growth and entry draw
 //!   on it. It opens on what the warm-up's last year left of its room.
+//! - **Pace from 1750.** A works asks each month for a twelfth of its plant
+//!   still to come from the first month of the recorded run, not from 1901
+//!   (`pace::first_year`; `pace.enabled` and `pace.months` still read). The
+//!   rule written before the measure: if the review by month without pace
+//!   swung timber and bricks no more than the game with it, pace would go;
+//!   it swung them more, on both starts, so pace stays as the time to build.
 //!
 //! What stays yearly: the settling of ground, the year's lists
 //! (`new_firms_year`, `closed_year`, which the year's months fill and January
