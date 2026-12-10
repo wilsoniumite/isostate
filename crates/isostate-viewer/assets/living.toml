@@ -173,15 +173,37 @@
 # fewer for it (1929 plants for 1920, 308 maral in summer for 315); nothing
 # else at a place of the showcase or a station changed.
 #
+# Tadoba's round gave the tropical dry forest a place of its own, the
+# Tadoba-Andhari reserve in central India: a forest bare through the hot
+# months and green with the rains, and the laterite on its plateaus' tops a
+# hardpan, as the Serengeti's is. It gave the animals of the Sundarbans'
+# tides a `tides` of their own, as the land's plants have (below), so that
+# India's forest's gaur, sambar, sloth bear and langur keep off its salt mud.
+# It took the acacia, the savanna's thorn trees, out of India, whose own are
+# the babul's (the sunt's), and the palm out of it to Indochina and
+# Sundaland; and the teak and sal that stood in for India's forests became
+# Indochina's teak and dry dipterocarps, India's being Tadoba's own. It kept
+# the chital mostly off dry ground, and let it, the wild boar and the tiger
+# through a hottest month of 37 °C (Tadoba's May is 36), and kept the rhesus
+# macaque, which Tadoba has none of, under some 33. So Nagpur, at the stations,
+# grows Tadoba's trees where it grew the acacia, the teak and sal and the
+# palm, and has the tiger, the sambar, the gaur, the sloth bear and the grey
+# langur and no rhesus; Hanoi has the sambar and the gaur; the Tarim's
+# plants are two fewer (6586), the sea between its island and Tadoba's
+# levelled a little otherwise; nothing else at a place of the showcase or a
+# station changed.
+#
 # A place may say `tides = true`: it is a delta the sea's tides come up
 # through, low land all of it. They cover its shores and its wet ground with
 # salt water and leave them twice a day, mud between the trees, and the rest
 # at the spring tides and in the floods of the rains, so that the salt is in
 # all its ground. Only the mangroves stand on any of it, and the palms and the
 # shrubs that grow with them above the daily tides (the Sundarbans' months
-# would grow the palm and the acacia too, but its salt keeps them off); and a
-# mangrove grows nowhere the tides do not come (living.rs `Habit::Mangrove`,
-# `Catalogue::living_on`).
+# would grow India's dry forest's trees too, the semal and the arjun of
+# Tadoba's streams, but its salt keeps them off); and a mangrove grows
+# nowhere the tides do not come (living.rs `Habit::Mangrove`,
+# `Catalogue::living_on`). So with the animals: only those that say `tides`
+# live at such a place (the Sundarbans' seven), and the rest keep off it.
 #
 # A place may say `floods = true`: a river waters its floodplain the year
 # round, whatever the rain, in a land too dry to grow anything else (Cairo's
@@ -832,12 +854,16 @@ dry_months = [2, 4]
 # The acacias of the hot savannas, the Sahel's and the Sudan's (Bamako's): a
 # warmest month over 26 °C. East Africa's highland savannas, under 22 °C in
 # every month at the Serengeti's 1,500 m, have their own trees, each on its
-# own ground (the Serengeti's, at the end).
+# own ground (the Serengeti's, at the end). Nor India, whose thorn trees are
+# the babul's (the sunt's, below) and whose dry forest has its own trees
+# (Tadoba's, at the end), which the hot savannas' months, as Nagpur's and
+# Tadoba's are, would otherwise give to it: every region and realm but it.
 [[plant]]
 name = "acacia"
 form = "acacia"
 cover = 0.3
 size = [0.8, 1.15]
+realms = ["palearctic", "nearctic", "neotropic", "afrotropic", "indochina", "sundaland", "australasia", "oceania", "antarctic"]
 coldest = [15.5, 99]
 warmest = [26, 99]
 wetness = [0.2, 1.0]
@@ -849,14 +875,16 @@ dry_months = [4, 12]
 # Serengeti's one palm is the wild date palm of its rivers, with a row of its
 # own (at the end). And a coldest month over 14 °C, none at 11 °C or under:
 # Doñana's one palm, the dwarf fan palm, is a shrub of the sands' edges, and
-# few.
+# few. Nor India's forests, whose palms (the palmyra, the wild date palm) are
+# few among their own trees (Tadoba's, at the end): Indochina and Sundaland
+# of the indomalaya.
 [[plant]]
 name = "palm"
 form = "palm"
 cover = 0.12
 sites = { rock = 0.01, dry = 0.04, wet = 0.06 }
 size = [0.85, 1.15]
-realms = ["palearctic", "afrotropic", "indomalaya", "australasia", "oceania"]
+realms = ["palearctic", "afrotropic", "indochina", "sundaland", "australasia", "oceania"]
 coldest = [14, 99]
 warmest = [25, 99]
 wetness = [0.6, 99]
@@ -2453,6 +2481,49 @@ rain = [21, 18, 16, 9, 8, 9, 20, 23, 27, 19, 23, 25]
 rock = "sandstone"
 region = "europe"
 
+# Tadoba (the tropical dry forest's, the first of the world's biomes that the
+# globe's ten lump together to get a real place of its own: Pink, in Lexi's
+# notes): the Tadoba-Andhari Tiger Reserve by Chandrapur in Maharashtra, 625
+# km² of core, teak's dry deciduous forest (Champion and Seth's 5A/C1b) over
+# the Chimur hills, low ridges and plateaus of old sandstone and quartzite,
+# 212 to 360 m up and Jhandu Pahar 401, sloping south to the Andhari's
+# valley; Tadoba lake, some 120 ha, which never dries, in a hollow of the
+# hills on the park's south-west; and some 35 meadows where villages were
+# moved out, the largest Navegaon's 275 ha. By the forest classes teak forest
+# is 11%, mixed forest 76%, grassland 7%; teak the densest tree, some 104
+# stems to the hectare of some 570, with bhirra and tendu after it; bamboo
+# over some 40% of the ground. Its months are Chandrapur's, 49 km south-
+# south-west and 191 m up (climate-data.org's of 1991-2021, from the
+# reanalysis; IMD's own station tables could not be reached, and its normals
+# as quoted elsewhere agree within half a degree in the dry months and 5% of
+# the year's rain): a dry winter, cool nights and 22 °C; a hot season from
+# March, May at 36 °C, its afternoons at 43 and its hottest days over 46; the
+# monsoon from about the 15th of June to early October, 88% of the year's
+# 1,245 mm in June to September; seven months each under 20 mm. By the
+# globe's rule the savanna (Aw), its coldest month over 18 °C and its dry
+# season long; the rain enough for a forest, which goes bare through the hot
+# months and green with the rains.
+[[place]]
+name = "Tadoba"
+biome = "savanna"
+latitude = 20.0
+# the months kept at Chandrapur's 191 m; the island's sea stands for Tadoba
+# lake and the Andhari's valley floor, about 200 m (`base`), so that its
+# hills, 45 to 135 m over them, and its plateaus and ridges, to 200 (the real
+# ones to 160, and Jhandu Pahar 200), are up to a degree cooler than the
+# months
+height = 191
+base = 200
+temperature = [22.3, 25.6, 29.4, 33.4, 35.8, 31.4, 27.1, 26.5, 27.0, 26.7, 24.5, 22.3]
+rain = [12, 7, 12, 10, 17, 204, 376, 325, 203, 62, 14, 3]
+rock = "sandstone"
+region = "india"
+# the laterite on the flat tops of its plateaus (the district's laterite caps
+# the old rocks' tablelands), a hardpan that the dry months dry through and
+# that its trees thin out over, to the salai, the kulu and the grass of the
+# hilltop meadows: from 320 m, the plateaus' tops over the hills round them
+hardpan = [320, 335]
+
 # ---- The rocks, and the flowers of the ground ----
 #
 # The rocks the places stand on (a place's `rock`): what a crest or a crag
@@ -2637,6 +2708,12 @@ realms = ["palearctic", "nearctic"]
 #                 or a forest (living.rs `Catalogue::open_on`), so that it is
 #                 many where its banks are meadow and few where the forest
 #                 comes down to the water; false if it is left out
+#   tides         true for one that lives where the sea's tides come up a
+#                 delta (a place's `tides`, above), in the mangroves over the
+#                 salt mud, as the Sundarbans' do; false if it is left out,
+#                 and it keeps off such a place, as the land's plants but the
+#                 mangroves do (the gaur, the sambar, the sloth bear and the
+#                 grey langur of India's forests are none of the Sundarbans')
 #
 # `form` is the model it is drawn as (isostate-gen's fauna.rs: moose, roe
 # deer, fox, otter, capybara, white-tailed deer, raccoon, chital, wild boar,
@@ -2770,6 +2847,7 @@ winter_group = [1, 3]
 young = 0.7
 drawn = 1
 realms = ["europe", "mediterranean", "siberia", "central asia", "china and japan", "indomalaya"]
+tides = true
 coldest = [-35, 27]
 # (to the Arctic's coasts where the summer is some 10 °C, Finnmark's and the
 # Kola's, and not the high Arctic's, whose waters are frozen eight months of
@@ -2868,13 +2946,17 @@ warmest = [15, 32]
 # browses the keora's crowns level at the height it can reach. Bangladesh's
 # census of 2023 found some 140,000 in its half, about 34 to the square
 # kilometre of its land, and India's counts from boats along the channels
-# four or five: about twenty where it is most at home, between the two.
+# four or five: about twenty where it is most at home, between the two. At
+# Tadoba (at the end) a grazer of the meadows, the forest's edges and the
+# lake's shore, which keeps off the steep hills, its dry ground (the
+# Sundarbans have none), the core's 8.2 to the square kilometre of 2019; and
+# through the Deccan's hot season, its May at 36 °C.
 [[animal]]
 name = "chital"
 form = "chital"
 density = 20.0
-summer = { dry = 1.0, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
-winter = { dry = 1.0, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
+summer = { dry = 0.3, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
+winter = { dry = 0.3, fresh = 1.0, moist = 0.7, wet = 0.3, shore = 0.7 }
 # a herd, its stags and hinds and their fawns among them: two or three stags to
 # a herd of twenty
 group = [8, 24]
@@ -2883,8 +2965,9 @@ young = 0.7
 young_share = 0.2
 males = 0.15
 realms = ["india"]
+tides = true
 coldest = [10, 28]
-warmest = [24, 35]
+warmest = [24, 37]
 
 # The wild boar, the Indian race, roots in the mud of the forest's floor
 # everywhere, most where the tides come seldom, in sounders of a few sows and
@@ -2905,8 +2988,10 @@ winter_group = [1, 10]
 young = 0.55
 young_share = 0.5
 realms = ["indomalaya"]
+tides = true
 coldest = [-20, 28]
-warmest = [12, 35]
+# (to the Deccan's hot season: Tadoba's May at 36 °C)
+warmest = [12, 37]
 
 # The rhesus macaque keeps to the trees of the banks and the keora, in troops
 # of some twenty (23 on average over 41 troops of the south-west), a third of
@@ -2919,6 +3004,10 @@ warmest = [12, 35]
 # Indomalayan realm's: its palearctic edge (Afghanistan's, the Taihang's) is
 # none of the catalogue's places, and the realm would take it to Doñana's,
 # where there are no macaques (Gibraltar's are another, the Barbary macaque).
+# Nor the Deccan's hot heart, whose forest is the grey langur's (Tadoba's, at
+# the end; three records of the rhesus in its box, against the langur's
+# troops everywhere): a warmest month under some 33 °C, Tadoba's 36 and
+# Nagpur's 35 over the soft edge (the Sundarbans' 30 and Hanoi's 29 well in).
 [[animal]]
 name = "rhesus macaque"
 form = "rhesus macaque"
@@ -2931,8 +3020,9 @@ winter_group = [12, 28]
 young = 0.75
 young_share = 0.35
 realms = ["indomalaya", "china and japan"]
+tides = true
 coldest = [-5, 28]
-warmest = [20, 35]
+warmest = [20, 33]
 wetness = [0.3, 99]
 
 # The tiger of the Sundarbans swims the channels between the islands and lies
@@ -2942,7 +3032,9 @@ wetness = [0.3, 99]
 # line of one to every ten (living.rs `SCARCE`), so it is left out of the
 # land, as the otter is of the High Coast's, though it is drawn (and each
 # would be). Alone, or a tigress and her cubs. From the Amur to Sumatra, where
-# the summer is warm.
+# the summer is warm, and through the Deccan's hot season, its May at 36 °C:
+# Tadoba's (at the end), some seven to every hundred square kilometres, the
+# most of central India's reserves, under the line as well.
 [[animal]]
 name = "tiger"
 form = "tiger"
@@ -2955,8 +3047,9 @@ winter_group = [1, 3]
 young = 0.75
 drawn = 1
 realms = ["indomalaya", "china and japan"]
+tides = true
 coldest = [-25, 28]
-warmest = [19, 34]
+warmest = [19, 37]
 
 # The fishing cat hunts the creeks' banks and the mud, twice a house cat's
 # size: 44 to every hundred square kilometres on Lothian Island, some 0.15 to
@@ -2973,6 +3066,7 @@ group = [1, 1]
 winter_group = [1, 1]
 drawn = 1
 realms = ["indomalaya"]
+tides = true
 coldest = [12, 28]
 warmest = [26, 35]
 
@@ -2988,6 +3082,7 @@ winter = { fresh = 0.2, moist = 0.5, wet = 0.8, shore = 1.0 }
 group = [1, 1]
 winter_group = [1, 1]
 realms = ["indomalaya"]
+tides = true
 coldest = [15, 29]
 warmest = [26, 31]
 
@@ -4173,16 +4268,19 @@ warmest = [20, 30]
 wetness = [0.5, 99]
 dry_months = [0, 6]
 
-# India's monsoon forests: the teak (Tectona grandis) and the sal (Shorea
-# robusta), bare through the hot dry months before the monsoon, drawn as the
-# ipê, which is bare in its dry season too (Nagpur).
+# Indochina's monsoon forests: the teak (Tectona grandis) of Burma's and
+# Thailand's hills and the dry dipterocarps (Dipterocarpus tuberculatus,
+# Shorea obtusa), bare through the hot dry months before the monsoon, drawn
+# as the ipê, which is bare in its dry season too. India's teak forest has
+# its own rows (Tadoba's, at the end), and its sal forests of the north and
+# the east no station.
 [[plant]]
-name = "teak and sal"
+name = "teak and dry dipterocarps"
 form = "ipe"
 cover = 0.45
 sites = { rock = 0.2, dry = 0.4, moist = 0.5, wet = 0.15, shore = 0.1 }
 size = [0.85, 1.15]
-realms = ["india", "indochina"]
+realms = ["indochina"]
 coldest = [14, 27]
 warmest = [27, 36]
 wetness = [0.5, 1.6]
@@ -5289,6 +5387,295 @@ young = 0.75
 young_share = 0.45
 realms = ["europe", "siberia"]
 warmest = [2, 10]
+
+# ---------------------------------------------------------------------------
+# Tadoba's (the tropical dry forest's, Pink in Lexi's notes; Lexi, 9 December
+# 2026: "Add another biome").
+#
+# The dry deciduous forest of central India's Deccan, teak's, as the Tadoba-
+# Andhari reserve has it (the place, above). The covers are set so that its
+# land comes out as the reserve's is: on the plateaus and the gentle slopes
+# teak with the mixed forest's trees, the ain, the dhaura and the bija, and
+# the tendu and the bhirra under them, bamboo between, and the palash and
+# the mahua in the open; the best teak in the valleys, with the semal, the
+# mahua, and the arjun and the jamun along the streams and the lake's shore,
+# evergreen there when the forest round them is bare; the salai and the kulu,
+# the ghost tree, on the rocky ridges, with the tendu and a few clumps of
+# bamboo; and some 12% of the land open, the meadows' grass. The stand table
+# of the 1990s (the Indian Forester's papers on Tadoba's phenology and its
+# vegetation) gives teak 104 stems to the hectare, 18% of them, then the
+# bhirra 76 and the tendu; the forest classes teak forest 11% and mixed
+# forest 76%; and the reserve's note the bamboo over some 40% of the ground.
+# The shares of each kind of ground are a guess within those. They are of
+# India alone (the region): Indochina's teak and dry dipterocarps are the
+# stand-ins' (above), and Bengal's delta the mangroves', which its tides keep
+# these off. Their months are India's teak forests' and its dry forests', from
+# the Deccan's thorn country (some 600 mm) to the moist forests of the Ghats'
+# foothills (2,000 mm), as near as can be recalled.
+#
+# Every one of them sheds its leaves through the dry season but the arjun and
+# the jamun (the place's leafing: living.rs `Place::leafing`, by the water the
+# ground holds), and the semal's red flowers and the palash's orange ones open
+# on the bare crowns as the months warm through the dry season (`blooms`),
+# the teak's white sprays over its crown through the rains.
+
+# The semal, the red silk-cotton (Bombax ceiba), 20 to 30 m: a straight grey
+# stem on buttresses, prickly when young, its branches out level in tiers;
+# bare from January and crimson all over with its big cupped flowers on the
+# bare branches through February and March (from 22.5 °C to 30 at Tadoba's
+# months: the middle of January to the end of March), its white cotton
+# after. Of the valleys' fresh soil and the streams', few, standing over the
+# forest round it.
+[[plant]]
+name = "semal"
+form = "semal"
+cover = 0
+sites = { rock = 0, dry = 0, moist = 0.07, wet = 0, shore = 0 }
+size = [0.9, 1.15]
+realms = ["india"]
+coldest = [10, 99]
+wetness = [0.5, 99]
+dry_months = [2, 8]
+blooms = [22.5, 30]
+
+# The teak (Tectona grandis), the dry forest's own, 20 to 30 m on the
+# valleys' deep soil and 12 to 20 on the plateaus': a straight stem in pale
+# grey-brown, fibrous bark under a rounded, open crown of huge leaves, 20 to
+# 35 cm, rough and dull green; brown from November and bare from February
+# to the rains, when the floor under it is its dry leaves; its small white
+# flowers in big sprays over its crown from July to September (`blooms`,
+# "in the rains"). The densest tree of the park, the most of the plateaus'
+# and the valleys', fewer on the steep dry slopes.
+[[plant]]
+name = "teak"
+form = "teak"
+cover = 0.28
+sites = { rock = 0, dry = 0.12, moist = 0.237, wet = 0, shore = 0 }
+size = [0.8, 1.1]
+realms = ["india"]
+coldest = [13, 99]
+wetness = [0.45, 1.6]
+dry_months = [3, 8]
+blooms = "in the rains"
+
+# The mixed forest's trees: the ain or saja (Terminalia elliptica), its
+# dark bark cracked in squares, a crocodile's; the dhaura (Anogeissus
+# latifolia), copper-red before its leaves fall; the bija (Pterocarpus
+# marsupium) and the haldu (Haldina cordifolia); 15 to 30 m, a dark stem
+# forking into a spreading crown of dark leaves, bare from March to the
+# rains. Teak's companions on every ground but the rock.
+[[plant]]
+name = "ain, dhaura and bija"
+form = "ain"
+cover = 0.333
+sites = { rock = 0, dry = 0.114, moist = 0.225, wet = 0, shore = 0 }
+size = [0.8, 1.05]
+realms = ["india"]
+coldest = [12, 99]
+wetness = [0.4, 1.6]
+dry_months = [3, 9]
+
+# The streams' and the lake's trees: the arjun (Terminalia arjuna), its
+# smooth bark pale grey-white on buttresses, and the jamun (Syzygium
+# cumini), dense and dark and evergreen, with the mango and the karanj
+# among them: the riverine forest, 0.3 to 0.6% of the reserve, green along
+# the nallahs while the forest round them is bare (Tadoba's moist community
+# of Syzygium, Mangifera and T. arjuna, "along streams and lake"). Drawn as
+# the sycamore fig of the Serengeti's rivers, massive, buttressed and dark.
+# Of the water, not the rain: they ask nothing of the year's wetness.
+[[plant]]
+name = "arjun and jamun"
+form = "sycamore fig"
+cover = 0
+sites = { rock = 0, dry = 0, moist = 0.291, wet = 0.14, shore = 0.26 }
+size = [0.8, 1.05]
+realms = ["india"]
+coldest = [10, 99]
+dry_months = [2, 9]
+
+# The mahua (Madhuca longifolia), 15 to 20 m: a short dark stem under a
+# dense, round, dark crown; bare briefly in March, its new leaves copper,
+# and its cream, sweet flowers falling at night through March and April,
+# which the sloth bears and the villages gather. Left standing where the
+# villages' fields were (the meadows) and in the valleys.
+[[plant]]
+name = "mahua"
+form = "mahua"
+cover = 0.125
+sites = { rock = 0, dry = 0, moist = 0.205, wet = 0, shore = 0 }
+size = [0.8, 1.0]
+realms = ["india"]
+coldest = [12, 99]
+wetness = [0.4, 1.6]
+dry_months = [4, 9]
+
+# The rocky ridges' trees: the kulu, the ghost tree (Sterculia urens), its
+# bark smooth and white to pink, peeling in sheets, bare from November to
+# May; and the salai (Boswellia serrata), its bark greenish ash, peeling in
+# flakes, "in the poorest and the shallowest soils" (the working plans'
+# Boswellia forest, 5/E2); 8 to 15 m, a crooked pale stem and long crooked
+# limbs under a thin crown: "rugged highlands with rocky ridges ... and pale
+# ghost trees". On the rock and the steep dry slopes, none below.
+[[plant]]
+name = "kulu and salai"
+form = "ghost tree"
+cover = 0
+sites = { rock = 0.22, dry = 0.231, moist = 0, wet = 0, shore = 0 }
+size = [0.75, 1.0]
+realms = ["india"]
+coldest = [12, 99]
+wetness = [0.3, 1.4]
+dry_months = [4, 9]
+
+# The lower trees: the tendu (Diospyros melanoxylon), its bark blackish and
+# cracked, 8 to 15 m and often coppice, whose leaves are picked in April for
+# bidis; and the bhirra (Chloroxylon swietenia), the satinwood, 5 to 12 m,
+# the park's second densest tree. Drawn as the ain, smaller. On the
+# plateaus, the dry slopes and the rock, under the teak.
+[[plant]]
+name = "tendu and bhirra"
+form = "ain"
+cover = 0.238
+sites = { rock = 0.128, dry = 0.233, moist = 0, wet = 0, shore = 0 }
+size = [0.5, 0.7]
+realms = ["india"]
+coldest = [12, 99]
+wetness = [0.3, 1.4]
+dry_months = [4, 9]
+
+# The palash, the flame of the forest (Butea monosperma), 8 to 15 m: a
+# crooked, gnarled stem under an uneven crown of leaves in threes; bare from
+# January, and orange-scarlet all over with its flowers on the bare branches
+# for six to eight weeks from February into April ("entire forests look
+# ablaze"; 25 °C to 32.5 at Tadoba's months). Of the open ground, the
+# meadows' edges and the waterlogged clay.
+[[plant]]
+name = "palash"
+form = "palash"
+cover = 0.188
+sites = { rock = 0, dry = 0.13, moist = 0, wet = 0.07, shore = 0 }
+size = [0.75, 1.0]
+realms = ["india"]
+coldest = [10, 99]
+wetness = [0.3, 1.6]
+dry_months = [3, 9]
+blooms = [25, 32.5]
+
+# The bamboo, the solid or male bamboo (Dendrocalamus strictus): clumps of
+# thin culms 8 to 15 m, arching out, feathery with small leaves, which go
+# yellow and fall in the hot season, new culms coming up in the rains;
+# between the trees on the plateaus, the slopes and the valleys ("mainly on
+# the hills in association with teak"), a few on the rock and the shores;
+# the most of the gaur's and the sambar's food. Under the trees in the real
+# forest, beside them here.
+[[plant]]
+name = "bamboo"
+form = "bamboo"
+cover = 0.538
+sites = { rock = 0.088, dry = 0.45, moist = 0.645, wet = 0, shore = 0.108 }
+size = [0.75, 1.0]
+realms = ["india"]
+coldest = [10, 99]
+wetness = [0.4, 1.8]
+dry_months = [3, 9]
+
+# Tadoba's animals: of the tiger's prey, the gaur, the sambar, the chital
+# and the wild boar (the Sundarbans', above), and the grey langur; and the
+# sloth bear. The reserve's counts of 2024 (the Wildlife Institute's and the
+# Forest Department's line transects) gave gaur 2.9 to the square
+# kilometre, sambar 2.3, chital 2.9, boar 2.3, langur 2.6 over the whole
+# reserve, its buffer's villages and fields with it; the core's of 2019,
+# chital 8.2 and sambar 6.2. Left out: the tiger, 7.2 to every hundred
+# square kilometres, the most of central India's reserves and still under
+# one to every ten (living.rs `SCARCE`), as at the Sundarbans; the leopard,
+# 11 to a hundred, and the dhole, the nilgai, the barking deer and the four-
+# horned antelope, of which the catalogue has no models; and the mugger of
+# the lake, which is the water's.
+
+# The sambar (Rusa unicolor), the largest of India's deer, 1.2 to 1.4 m at
+# the shoulder: coarse dark brown-grey, the stag darker and maned, his
+# antlers of three tines to a side; alone, or a few hinds and their young
+# together, of the hill forest and the bamboo, near the water, in which it
+# wallows and feeds in the lake's shallows. Some five to the square
+# kilometre where it is most at home (Tadoba's core's 6.2 of 2019). From
+# India and Sri Lanka to south China and Borneo.
+[[animal]]
+name = "sambar"
+form = "sambar"
+density = 5.0
+summer = { rock = 0.2, dry = 0.8, fresh = 1.0, moist = 1.0, wet = 0.6, shore = 0.8 }
+# a stag alone, or a few hinds and their fawns
+group = [1, 5]
+young = 0.6
+young_share = 0.3
+realms = ["indomalaya"]
+coldest = [5, 99]
+warmest = [20, 37]
+wetness = [0.35, 99]
+
+# The gaur (Bos gaurus), the largest of the wild cattle, the bull 1.6 to 1.9
+# m at the shoulder: glossy black-brown, the cows reddish brown, white
+# stockings, a pale brow between the horns and the high ridge over the
+# shoulders; herds of five to fifteen, cows and their calves with a bull or
+# two, the old bulls alone; of the hills' slopes and the bamboo, which is
+# the most of its food, down to the water and the meadows in the hot
+# season. Some three to the square kilometre (the reserve's 2.9 of 2024).
+# Of the moist and the dry forests from India to Malaya, none in the drier
+# west.
+[[animal]]
+name = "gaur"
+form = "gaur"
+density = 3.0
+summer = { rock = 0.2, dry = 1.0, fresh = 1.0, moist = 0.8, wet = 0.3, shore = 0.6 }
+# a herd, its cows and their calves; the bulls apart
+group = [1, 12]
+young = 0.6
+young_share = 0.3
+realms = ["indomalaya"]
+coldest = [8, 99]
+warmest = [20, 37]
+wetness = [0.6, 99]
+
+# The sloth bear (Melursus ursinus), 60 to 90 cm at the shoulder: shaggy and
+# black, its coat longest over its shoulders, a pale muzzle and a pale V on
+# its chest; alone, or a mother and her cubs on her back; of the rocky hills,
+# the termites' mounds and the fruit trees, the mahua's flowers in March and
+# April. Central India's dry forests have some ten to seventy to every
+# hundred square kilometres; Tadoba's the fewer of them (its count at the
+# waterholes, 65 in May 2024): a quarter to the square kilometre where most
+# at home. Of India and Sri Lanka.
+[[animal]]
+name = "sloth bear"
+form = "sloth bear"
+density = 0.25
+summer = { rock = 1.0, dry = 1.0, fresh = 0.8, moist = 0.7, wet = 0.2, shore = 0.4 }
+# alone, or a mother and her cubs (which ride on her, and are not drawn
+# apart)
+group = [1, 2]
+drawn = 1
+realms = ["india"]
+coldest = [10, 99]
+warmest = [24, 38]
+wetness = [0.3, 99]
+
+# The grey langur (Semnopithecus entellus), the Hanuman langur: grey, paler
+# below, its face, ears, hands and feet black, its tail longer than it, carried
+# up over its back in a loop; troops of ten to thirty, which the chital follow
+# for the leaves they drop and their calls of alarm; of every ground, in the
+# trees and on it. Some three to the square kilometre (the reserve's 2.6 of
+# 2024). Of India, from Rajasthan's desert towns to the Ghats.
+[[animal]]
+name = "grey langur"
+form = "grey langur"
+density = 3.0
+summer = { rock = 0.5, dry = 1.0, fresh = 1.0, moist = 1.0, wet = 0.4, shore = 0.8 }
+# a troop, and its young among it (which cling to their mothers, and are not
+# drawn apart)
+group = [10, 28]
+realms = ["india"]
+coldest = [8, 99]
+warmest = [20, 38]
+wetness = [0.2, 99]
 
 # ---------------------------------------------------------------------------
 # The stations (Lexi, 9 December 2026: "Work on sectioning and adding realms to

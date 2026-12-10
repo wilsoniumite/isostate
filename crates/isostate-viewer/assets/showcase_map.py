@@ -158,6 +158,19 @@ island is set below, in nodes (x across, y down), with what it is for:
                              south and one on the north; and the Adventelva down the floor to the
                              fjord, and the side valleys' streams (the seas stand for Isfjorden
                              on the north and for the land going on round it)
+  Tadoba                     Tadoba (TD_AT), an island of its own south of the Tarim's: the
+                             Tadoba-Andhari tiger reserve by Chandrapur, the tropical dry
+                             forest's, at about its own size; the Chimur hills down the west and
+                             the rugged hills across the north (h), the flat tops of their
+                             plateaus (p), and the land falling south from them to the gently
+                             rolling plain of the south and the middle (w), with the Kolsa
+                             range's hills in the east; Tadoba lake in a hollow of the Chimur
+                             hills, with a marsh at its head (f) and its stream down to the
+                             Andhari, and the lesser lakes, Telia, Jamni and Kolsa; and the
+                             Andhari from Khatoda in the north down the middle to the sea on the
+                             south, its narrow floodplain (v), and the nallahs coming down to it
+                             (the seas stand for the land going on round it: the farmland, the
+                             Erai's reservoir on the west and the Wardha's valley on the south)
 
 Run it and the map is written again; --check only says whether the map in the repository is
 what the script makes (so a map drawn on by hand since is not written over unawares: carry the
@@ -173,7 +186,7 @@ from pathlib import Path
 MAP = Path(__file__).resolve().parent / "showcase.txt"
 
 # the map's size, in nodes (a multiple of four each way: whole cells)
-W, H = 212, 844
+W, H = 212, 942
 # the fair's ground: x0, y0, x1, y1 (32 by 16 cells)
 FAIR = (20, 20, 148, 84)
 # the island's body: middle, half-widths, and how ragged its coast is
@@ -640,6 +653,53 @@ SV_STREAMS = (LONGYEARDALEN, ENDALEN, TODALEN, BOLTERDALEN, SV_NORTH)
 SV_RIVER = [(71, 32), (64, 30), (56, 28), (46, 25), (36, 22), (30, 20), (26, 18)]
 SV_MARK, DELTA_MARK, PLATABERGET_MARK, ENDALEN_MARK, HIORTHFJELLET_MARK = (42, 26), (29, 21), (8, 18), (33, 30), (32, 7)
 
+# Tadoba (the tropical dry forest's, the third of the globe's biomes after Lexi's four to get a
+# real place of its own): the Tadoba-Andhari tiger reserve by Chandrapur, in Maharashtra's
+# Vidarbha, 96 by 84 nodes (48 km by 42 km, the reserve's core 625 km² and the whole of it with
+# its buffer 1,727 km²); its corner put down at TD_AT, and everything below in the window's own
+# nodes, x east and y south from its north-west corner. What the papers say of it: the Chimur
+# hills, running north and south down its west some 32 km, 8 to 10 km wide, and rugged
+# highlands, rocky ridges and plateaus across its north; the land falling from north to south,
+# the hills giving way to gently rolling plains in the south; the Andhari rising from a nallah by
+# Khatoda in the north and wandering south through the middle's valleys; Tadoba lake, some 1.2
+# km², in a hollow of the Chimur hills in the south-west of the national park; the lesser lakes,
+# Telia by Moharli in the south-west, Jamni and Kolsa in the east; its heights 200 to 400 m (the
+# showcase's hills 45 to 135 m and its plateaus 120 to 170 m over the island's sea, which stands
+# for 200 m: living.toml's `base`). Where each thing stands is drawn by hand from that. The
+# island's body, all of it the plain to begin with (`w`, the forest's lowland); the hills over the north and the west,
+# their edge (`TD_NORTH_HILLS`, how far south they come at each of a line of points west to east;
+# `TD_WEST_HILLS`, how far east at each of a line of points north to south), ragged; the Kolsa
+# range's hills in the east (middle, half-widths); the plateaus on the hills, flat-topped (middle,
+# half-widths); the rocky ridges along the hills (`j`, a mountain's flanks, rising steeply from
+# the hills to their crests, a line of points and how many nodes either side); the Andhari's valley through the northern hills (`TD_VALLEY` nodes either side of
+# the river), and its floodplain below them (`TD_FLOODPLAIN` either side, from `TD_PLAIN_FROM`
+# down the river); the hollow in the Chimur hills (middle, half-widths), Tadoba lake in it and the
+# marsh at its head (middle, squares of half-widths, and half-widths); the lesser lakes; the
+# Andhari from its head to the sea, the stream from Tadoba lake down to it and the nallahs down to
+# it; and where the marks stand. Left out: the meadows where villages were moved out (the
+# people's, which the showcase does not keep), the roads and the waterholes, the Erai's
+# reservoir to the west and the coal mines in the buffer to the south and the west
+TD_AT = (8, 844)
+TD = dict(w=96, h=84, ragged=0.05)
+TD_NORTH_HILLS = [(-4, 26), (20, 24), (34, 20), (44, 16), (60, 20), (74, 22), (90, 16), (100, 14)]
+TD_WEST_HILLS = [(-4, 22), (20, 22), (40, 20), (56, 18), (68, 12), (78, 6), (88, 0)]
+TD_EDGE_RAGGED = 3.0
+TD_KOLSA_HILLS = [dict(cx=80, cy=46, rx=9, ry=11), dict(cx=70, cy=66, rx=6, ry=5)]
+TD_PLATEAUS = [dict(cx=34, cy=8, rx=7, ry=4), dict(cx=70, cy=10, rx=8, ry=4), dict(cx=8, cy=46, rx=3.5, ry=8), dict(cx=82, cy=42, rx=3.5, ry=4)]
+TD_RIDGES = [([(9, 6), (10, 14), (9, 24)], 1), ([(4, 54), (6, 64), (8, 72)], 1), ([(18, 10), (26, 16)], 0), ([(42, 2), (44, 12)], 0),
+             ([(56, 4), (60, 13), (64, 17)], 1), ([(80, 3), (86, 11), (93, 13)], 1), ([(73, 37), (77, 45), (82, 52)], 0),
+             ([(16, 50), (14, 61), (13, 70)], 0), ([(24, 2), (30, 8)], 1), ([(66, 62), (72, 67), (76, 71)], 1), ([(86, 34), (90, 43)], 0),
+             ([(2, 32), (3, 40)], 0), ([(48, 20), (44, 22)], 0), ([(74, 20), (82, 19), (90, 22)], 0)]
+TD_HOLLOW = dict(cx=17, cy=36, rx=5.5, ry=4.5)
+TD_LAKE = dict(cx=16, cy=37, rx2=2.6, ry2=1.2)
+TD_MARSH = dict(cx=19.5, cy=34.5, rx=2.2, ry=1.4)
+TD_LAKES = [dict(cx=30, cy=64, rx2=1.4, ry2=0.8), dict(cx=62, cy=30, rx2=1.2, ry2=0.8), dict(cx=72, cy=56, rx2=1.4, ry2=0.9)]
+TD_ANDHARI = [(49, 3), (48, 11), (51, 19), (49, 27), (52, 35), (50, 43), (53, 51), (51, 59), (54, 67), (53, 75), (54, 82), (54, 90)]
+TD_VALLEY, TD_FLOODPLAIN, TD_PLAIN_FROM = 2, 1, 4
+TD_STREAM = [(17, 37), (24, 40), (31, 43), (38, 45), (44, 46), (51, 47)]
+TD_NALLAHS = [[(30, 16), (37, 22), (43, 27), (50, 30)], [(84, 30), (74, 36), (64, 40), (51, 41)], [(76, 72), (66, 72), (59, 70), (54, 70)]]
+TD_MARK, TADOBA_LAKE_MARK, CHIMUR_MARK, ANDHARI_MARK, KOLSA_MARK = (40, 56), (14, 38), (9, 46), (54, 60), (74, 55)
+
 # the names of the water bay's places, by the marks they stand at on the map: the digits, and
 # then capital letters the legend has no use for (not T or D), and once those ran out (Lexi, 8
 # December 2026: "Add Amazon, Serengeti, Andalusia, and Mongolia") capitals of any alphabet, Á, Ñ
@@ -677,6 +737,7 @@ NAMES = [
     ("Ç", "Hustai"),
     ("Ý", "Tarim"),
     ("Ø", "Svalbard"),
+    ("À", "Tadoba"),
     # (and places on their islands)
     ("Q", "The Wrekin"),
     ("R", "The Severn's gorge"),
@@ -707,6 +768,10 @@ NAMES = [
     ("Õ", "Platåberget"),
     ("Ï", "Endalen"),
     ("Ã", "Hiorthfjellet"),
+    ("Ð", "Tadoba lake"),
+    ("Þ", "The Chimur hills"),
+    ("Ā", "The Andhari"),
+    ("Ē", "Kolsa"),
 ]
 
 HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.txt).
@@ -744,7 +809,7 @@ HEADER = """# The showcase island's map (crates/isostate-viewer/assets/showcase.
 #     the globe's biomes (showcase/biomes.rs)
 #
 # A mark whose name is a place of the catalogue of living things
-# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's, Ç's, Ý's and Ø's are, gives the island it stands on
+# (living.toml), as K's, L's, P's, V's, W's, Z's, O's, Á's, Ú's, Ñ's, Ç's, Ý's, Ø's and À's are, gives the island it stands on
 # that place's plants, each on its kind of ground (showcase/wilds.rs).
 #
 # A river that leaves a lake rises in it, and a branch off a river is a
@@ -1451,6 +1516,34 @@ def make():
     line(sv(SV_RIVER), "r", 0, on="vfdh")
     for stream in SV_STREAMS:
         line(sv(stream), "r", 0, on="jhvfd")
+    # Tadoba, the Tadoba-Andhari reserve: the island's body, the plain; the hills over the north
+    # and the west, and the Kolsa range's in the east; the plateaus on them; the Andhari's valley
+    # through the northern hills and its floodplain below; the hollow in the Chimur hills, Tadoba
+    # lake in it and the marsh at its head; the lesser lakes; and the river, the lake's stream and
+    # the nallahs
+    td, td_d = partial(moved, TD_AT), partial(moved_d, TD_AT)
+    for x, y in inside(TD_AT, TD, 2.9):
+        lx, ly = x - TD_AT[0], y - TD_AT[1]
+        south = across(TD_NORTH_HILLS, lx) + TD_EDGE_RAGGED * noise(x, y, 4.1)
+        east = across(TD_WEST_HILLS, ly) + TD_EDGE_RAGGED * noise(x, y, 6.3)
+        g[y][x] = "h" if ly < south or lx < east else "w"
+    for i, d in enumerate(TD_KOLSA_HILLS):
+        blob(td_d(d), "h", "w", 5.2 + i, 0.15)
+    for i, d in enumerate(TD_PLATEAUS):
+        blob(td_d(d), "p", "h", 7.7 + i, 0.12)
+    for points, wide in TD_RIDGES:
+        line(td(points), "j", wide, on="h")
+    line(td(TD_ANDHARI), "w", TD_VALLEY, on="hp")
+    line(td(TD_ANDHARI[TD_PLAIN_FROM:]), "v", TD_FLOODPLAIN, on="w")
+    blob(td_d(TD_HOLLOW), "w", "hp", 8.1, 0.12)
+    lake(td_d(TD_LAKE), "w")
+    blob(td_d(TD_MARSH), "f", "w", 3.6, 0.1)
+    for d in TD_LAKES:
+        lake(td_d(d), "whv")
+    line(td(TD_ANDHARI), "r", 0, on="whvf")
+    line(td(TD_STREAM), "r", 0, on="whvf")
+    for nallah in TD_NALLAHS:
+        line(td(nallah), "r", 0, on="whpv")
     # the places' marks, each on the ground it names
     marks = [(21, b - 6), (37, b - 4), (49, b - 3), (67, b - 3), (86, b - 3), (105, b - 6), (14, b - 8), (147, COAST - 1), (mouth[0] - 3, mouth[1] - 4),
              (117, b - 3), (128, b - 4), (t - 3, b - 6), (lk["cx"] - 4, lk["cy"]), (t + 3, lake_bottom + 11), (t - 3, above[8][1]), (146, COAST - 5),
@@ -1465,6 +1558,7 @@ def make():
     marks.insert(marks.index((dx0 + DN_MARK[0], dy0 + DN_MARK[1])) + 1, hu([HU_MARK])[0])
     marks.insert(marks.index(hu([HU_MARK])[0]) + 1, ta([TA_MARK])[0])
     marks.insert(marks.index(ta([TA_MARK])[0]) + 1, sv([SV_MARK])[0])
+    marks.insert(marks.index(sv([SV_MARK])[0]) + 1, td([TD_MARK])[0])
     marks.append((BUNINYONG["cx"], BUNINYONG["cy"]))
     marks += [(mx + x, my + y) for x, y in (MEETING_MARK, DUCKE_MARK, CAREIRO_MARK)]
     marks += [(sx + x, sy + y) for x, y in (RETIMA_MARK, MAGADI_MARK, MORU_MARK, NAABI_MARK)]
@@ -1472,6 +1566,7 @@ def make():
     marks += hu((KHUSHUUT_MARK, TUUL_MARK, WEST_FOREST_MARK))
     marks += ta((TAKLAMAKAN_MARK, OXBOW_MARK, EDGE_MARK))
     marks += sv((DELTA_MARK, PLATABERGET_MARK, ENDALEN_MARK, HIORTHFJELLET_MARK))
+    marks += td((TADOBA_LAKE_MARK, CHIMUR_MARK, ANDHARI_MARK, KOLSA_MARK))
     for (mark, _), (x, y) in zip(NAMES, marks):
         put(x, y, mark)
 

@@ -258,7 +258,7 @@ mod tests {
         assert!(find(&all, "ice").is_some_and(|i| all[i].name == "Ice, as at Summit Camp"));
         assert_eq!(all.iter().filter(|f| f.what == What::Biome).count(), 10);
         // a real place's land, by its name with or without its marks, and not among the water bay's
-        for (place, words) in [("Örnsköldsvik", ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"]), ("Doñana", ["Doñana", "donana", "DOÑANA"]), ("Hustai", ["Hustai", "hustai", "HUSTAI"]), ("Tarim", ["Tarim", "tarim", "TARIM"]), ("Svalbard", ["Svalbard", "svalbard", "SVALBARD"])] {
+        for (place, words) in [("Örnsköldsvik", ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"]), ("Doñana", ["Doñana", "donana", "DOÑANA"]), ("Hustai", ["Hustai", "hustai", "HUSTAI"]), ("Tarim", ["Tarim", "tarim", "TARIM"]), ("Svalbard", ["Svalbard", "svalbard", "SVALBARD"]), ("Tadoba", ["Tadoba", "tadoba", "TADOBA"])] {
             for words in words {
                 assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == place && all[i].is_stop()), "{words}");
             }
@@ -268,7 +268,7 @@ mod tests {
         // showcase island's coast alone, north of the land of biomes
         let bay = all.iter().position(|f| f.what == What::Bay);
         let wild = |name: &str| all.iter().position(|f| f.what == What::Wild && f.name == name);
-        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana"), ("Khushuut", "Hustai"), ("The Tuul", "Hustai"), ("The West forest", "Hustai"), ("The Taklamakan", "Tarim"), ("An oxbow lake", "Tarim"), ("The desert's edge", "Tarim"), ("The Adventelva's delta", "Svalbard"), ("Platåberget", "Svalbard"), ("plataberget", "Svalbard"), ("Endalen", "Svalbard"), ("Hiorthfjellet", "Svalbard")] {
+        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana"), ("Khushuut", "Hustai"), ("The Tuul", "Hustai"), ("The West forest", "Hustai"), ("The Taklamakan", "Tarim"), ("An oxbow lake", "Tarim"), ("The desert's edge", "Tarim"), ("The Adventelva's delta", "Svalbard"), ("Platåberget", "Svalbard"), ("plataberget", "Svalbard"), ("Endalen", "Svalbard"), ("Hiorthfjellet", "Svalbard"), ("Tadoba lake", "Tadoba"), ("The Chimur hills", "Tadoba"), ("chimur hills", "Tadoba"), ("The Andhari", "Tadoba"), ("Kolsa", "Tadoba")] {
             let i = find(&all, mark).unwrap_or_else(|| panic!("{mark} is not found"));
             assert_eq!((all[i].what, all[i].within), (What::Place, wild(place)), "{mark}");
         }

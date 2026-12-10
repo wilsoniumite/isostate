@@ -291,6 +291,10 @@ pub fn habit(form: Form) -> Habit {
         // (Svalbard's: the dwarf shrubs the heath; the cottongrass's floor the marsh's own)
         Form::BellHeather | Form::Avens | Form::PolarWillow => Habit::Heath,
         Form::Cottongrass => Habit::Open,
+        // Tadoba's: the trees of its forest, and on its open ridges and meadows the ghost tree
+        // and the palash, which stand alone on the rock and in the grass
+        Form::Teak | Form::Ain | Form::Semal | Form::Mahua | Form::Bamboo => Habit::Deciduous,
+        Form::GhostTree | Form::Palash => Habit::Open,
         Form::Sundari | Form::Keora | Form::Baen | Form::Gewa | Form::Golpata | Form::Hental | Form::Goran => Habit::Mangrove,
     }
 }
@@ -631,6 +635,11 @@ pub struct Animal {
     /// (`Catalogue::open_on`, `Catalogue::homes`), so that it is many where its banks are
     /// meadow and few where the forest comes down to the water
     pub grazes: bool,
+    /// whether it lives where the sea's tides come up a delta (`Place::tides`), in the mangroves
+    /// over the salt mud, as the Sundarbans' do; the land's others keep off it, as its plants
+    /// but the mangroves do (`Habit::Mangrove`): the gaur, the sambar, the sloth bear and the
+    /// grey langur of India's forests are none of the Sundarbans'
+    pub tides: bool,
 }
 
 /// One drawn animal stands for this many that live there: drawn larger than the game's horses
@@ -644,9 +653,10 @@ impl Animal {
         within([self.coldest, self.warmest, self.growing, self.wetness, self.dry_months], c)
     }
 
-    /// Whether it lives in a place's part of the world: any, where either says none.
+    /// Whether it lives in a place's part of the world (any, where either says none), and, where
+    /// the tides come, whether it lives with them (`tides`).
     pub fn lives_in(&self, place: &Place) -> bool {
-        lives_at(&self.realms, &self.regions, place.realm, place.region)
+        lives_at(&self.realms, &self.regions, place.realm, place.region) && (self.tides || !place.tides)
     }
 
     /// How well a place suits it, 0 to 1: its climate, where it is of the place's realm.
@@ -1112,12 +1122,19 @@ fn month_at(months: &[f32; 12], phase: f32) -> f32 {
     months[a] + (months[(a + 1) % 12] - months[a]) * t
 }
 
-/// Whether twelve months are warming at a phase of the year: the month after the middle it is past
-/// warmer than that month (as the ground's shader reads it: terrain.wesl `conditions_ground`).
+/// Whether twelve months are warming at a phase of the year: on the year's own rise, from the
+/// middle of its coldest month to the middle of its warmest (as the ground's shader reads it:
+/// terrain.wesl `conditions_ground`). A year with one rise and one fall warms wherever a month is
+/// warmer than the one before; a monsoon's turns no spring, Tadoba's September half a degree over
+/// its August in the middle of the rains, and its semal flowers on its bare branches in February
+/// and March alone.
 fn warming(months: &[f32; 12], phase: f32) -> bool {
     let mp = (phase + 0.976).rem_euclid(1.0) * 12.0 - 0.5;
     let a = (mp.floor() as i32).rem_euclid(12) as usize;
-    months[(a + 1) % 12] > months[a]
+    // (the first of the coldest and of the warmest, as the shader finds them)
+    let lo = (1..12).fold(0, |lo, q| if months[q] < months[lo] { q } else { lo });
+    let hi = (1..12).fold(0, |hi, q| if months[q] > months[hi] { q } else { hi });
+    (a + 12 - lo) % 12 < (hi + 12 - lo) % 12
 }
 
 /// A year of the leaves from something read through it (`at`, by the phase of the year): out where
@@ -1287,6 +1304,8 @@ struct AnimalRow {
     dry_months: Option<[f32; 2]>,
     #[serde(default)]
     grazes: bool,
+    #[serde(default)]
+    tides: bool,
 }
 
 fn one() -> f32 {
@@ -1541,6 +1560,7 @@ impl Catalogue {
                 wetness: a.wetness,
                 dry_months: a.dry_months,
                 grazes: a.grazes,
+                tides: a.tides,
             });
         }
         // a station is a place of its months alone, its biome theirs by the globe's rule, on the
@@ -2148,7 +2168,7 @@ mod tests {
 
     /// The real places with islands of their own on the showcase's map but the one named.
     fn islands_but<'a>(cat: &'a Catalogue, but: &str) -> Vec<&'a Place> {
-        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai", "Tarim", "Svalbard"];
+        let islands = ["Örnsköldsvik", "Coalbrookdale", "Ouro Preto", "Pittsburgh", "Sundarbans", "Ballarat", "Cairo", "Manaus", "Serengeti", "Doñana", "Hustai", "Tarim", "Svalbard", "Tadoba"];
         islands.into_iter().filter(|&n| n != but).map(|n| cat.place(n).unwrap()).collect()
     }
 
@@ -2458,11 +2478,11 @@ mod tests {
                 assert!(*x == 0.0 || mangroves.contains(&name.as_str()), "{name}: {s:?}");
             }
         }
-        // its months without its tides would grow the palm and, thinly, the acacia (its rain is a
-        // little over the acacia's), and no mangrove; and with them, each of its own
+        // its months without its tides would grow India's own dry forest's trees, the semal and
+        // the arjun of its streams (Tadoba's), and no mangrove; and with them, each of its own
         let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
         let no_tides = Climate { tides: false, ..c };
-        assert!(plant("palm").suits(&no_tides) > 0.5 && plant("acacia").suits(&no_tides) > 0.1);
+        assert!(plant("semal").suits(&no_tides) > 0.3 && plant("arjun and jamun").suits(&no_tides) > 0.3, "{} {}", plant("semal").suits(&no_tides), plant("arjun and jamun").suits(&no_tides));
         for name in mangroves {
             assert_eq!(plant(name).suits(&no_tides), 0.0, "{name}");
             assert!(plant(name).suits(&c) > 0.5, "{name}");
@@ -3428,6 +3448,84 @@ mod tests {
             }
             for name in ours {
                 assert_eq!(plant(name).suits(&other.climate()), 0.0, "{name} at {}", other.name);
+            }
+        }
+    }
+
+    /// Tadoba (Lexi, 9 December 2026, Pink: "Add another biome"): the tropical dry forest, the
+    /// savanna's months with rain enough for a forest, which stands bare through the hot months
+    /// and is green through the rains; teak the most of its plain and of its streams' banks, the
+    /// kulu and the salai of its rock, the arjun and the jamun of its wet ground and its shores;
+    /// the semal and the palash in flower on their bare crowns late in the dry season, and the
+    /// teak through the rains; and India's forest's animals, the tiger too few to set down.
+    #[test]
+    fn at_tadoba_the_teak_stands_bare_through_the_hot_months_and_the_palash_flowers_on_its_bare_branches() {
+        let cat = Catalogue::standard();
+        let place = cat.place("Tadoba").expect("Tadoba is in the catalogue");
+        assert_eq!(biome_of(&place.temperature, &place.rain, place.latitude >= 0.0), Biome::Savanna);
+        let c = place.climate();
+        assert!(c.coldest > 18.0 && c.warmest > 35.0 && (1200.0..1300.0).contains(&c.rain), "{c:?}");
+        assert_eq!((place.region, place.rock.as_str(), place.floods, place.tides, place.has_winter(), place.has_dry_season()), (Some(Region::India), "sandstone", false, false, false, true));
+        assert!(place.hardpan.is_some(), "the laterite of its plateaus' tops");
+        let plant = |name: &str| cat.plants.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no plant {name}"));
+        // its own plants on every ground, and on its shores the babul (the sunt) of India's
+        // river banks; not the savanna's acacia nor the palm, of other regions
+        let ours = ["semal", "teak", "ain, dhaura and bija", "arjun and jamun", "mahua", "kulu and salai", "tendu and bhirra", "palash", "bamboo"];
+        let [rock, dry, fresh, moist, wet, shore] = on_each("Tadoba");
+        for s in [&rock, &dry, &fresh, &moist, &wet, &shore] {
+            for (name, x) in s.iter() {
+                assert!(*x == 0.0 || ours.contains(&name.as_str()) || name == "sunt", "{name}: {s:?}");
+            }
+        }
+        assert!(most(&rock, "kulu and salai") && most(&fresh, "teak") && most(&moist, "teak"), "{rock:?} {fresh:?} {moist:?}");
+        assert!(most(&wet, "arjun and jamun") && most(&shore, "arjun and jamun"), "{wet:?} {shore:?}");
+        assert!(ours.iter().all(|name| share(&fresh, name) + share(&dry, name) + share(&moist, name) + share(&wet, name) > 0.0));
+        // its trees bare through the hot months, March to May, by the ground's store of water,
+        // and in leaf through the rains
+        let l = place.leafing().expect("its dry season bares its trees");
+        assert_eq!(Some(l), place.dry_year());
+        let leafy = |d: f32| isostate_gen::trees::in_leaf(l.island_phase(d), 0);
+        assert!(!leafy(day(3, 15.0)) && !leafy(day(4, 15.0)) && !leafy(day(5, 15.0)) && leafy(day(8, 15.0)) && leafy(day(9, 15.0)), "{l:?}");
+        for name in ["teak", "ain, dhaura and bija", "semal", "mahua", "bamboo"] {
+            assert_eq!(habit(plant(name).form), Habit::Deciduous, "{name}");
+        }
+        // the semal red and the palash orange on their bare crowns from February into March, as
+        // the months warm, and neither when they cool; the teak's flowers through the rains
+        let blooms = |name: &str| plant(name).blooms.unwrap_or_else(|| panic!("the {name} says when it is in flower"));
+        for (name, m, d, out) in [
+            ("semal", 2, 20.0, true),
+            ("semal", 3, 10.0, true),
+            ("semal", 8, 15.0, false),
+            ("semal", 11, 15.0, false),
+            ("palash", 3, 10.0, true),
+            ("palash", 8, 15.0, false),
+            ("palash", 12, 15.0, false),
+            ("teak", 4, 15.0, false),
+            ("teak", 8, 15.0, true),
+        ] {
+            assert_eq!(place.shows(blooms(name), day(m, d), 0.0) >= 0.5, out, "the {name} on {d} {m}");
+        }
+        // its six animals kept on the showcase's land; the tiger of its climate and its region,
+        // but too few to the square kilometre to set down (`SCARCE`), and the rhesus macaque of
+        // a cooler hottest month
+        let land = [103.7, 298.1, 1189.6, 231.8, 1.8, 25.3];
+        let k = |name: &str| cat.animals.iter().position(|a| a.name == name && a.suits_place(place) > 0.0).unwrap_or_else(|| panic!("no {name}"));
+        let kept: Vec<&str> = cat.animals.iter().zip(cat.common_animals(place, &land)).filter(|&(_, k)| k).map(|(a, _)| a.name.as_str()).collect();
+        assert_eq!(kept, ["chital", "wild boar", "sambar", "gaur", "sloth bear", "grey langur"]);
+        assert!(cat.animals[k("tiger")].suits_place(place) > 0.5);
+        let rhesus = cat.animals.iter().find(|a| a.name == "rhesus macaque").unwrap();
+        assert!(rhesus.suits_place(place) < 0.2, "{}", rhesus.suits_place(place));
+        // none of its own at another real place's island: the Sundarbans' months would grow its
+        // trees and keep its animals, but its tides keep them off
+        let four = ["sambar", "gaur", "sloth bear", "grey langur"];
+        for other in islands_but(cat, "Tadoba") {
+            for name in four {
+                let a = &cat.animals[k(name)];
+                assert_eq!(a.suits_place(other), 0.0, "{name} at {}", other.name);
+            }
+            let theirs = on_each(&other.name);
+            for name in ours {
+                assert!(theirs.iter().all(|s| share(s, name) == 0.0), "{name} at {}", other.name);
             }
         }
     }

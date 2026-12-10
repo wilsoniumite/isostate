@@ -151,6 +151,15 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Ptarmigan => (2.5, 0.4),
         // a flock grazing slowly over the marsh, a step and a bite
         Form::BarnacleGoose => (3.0, 0.6),
+        // Tadoba's: hinds and their fawns browsing along the forest's edges and the lake's, out
+        // and back into the cover, and still for long whiles
+        Form::Sambar => (6.0, 0.45),
+        // a herd grazing slowly over the meadows and up the slopes, never far from the cover
+        Form::Gaur => (5.0, 0.4),
+        // shambling from one termite mound to the next, nosing as it goes
+        Form::SlothBear => (7.0, 0.5),
+        // a troop foraging over the ground, quick between bites, never far from the trees
+        Form::Langur => (5.0, 0.8),
     }
 }
 
