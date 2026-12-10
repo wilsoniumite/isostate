@@ -104,6 +104,14 @@ pub fn laws(g: &Ground) -> Laws {
         viaduct: rise(metres::VIADUCT),
     }
 }
+/// How far out a bank's slope reaches from the edge of the bed, where the bed stands `drop` over
+/// the ground (none under it): 1.2 times the drop, at most 0.12. Drawn taller
+/// (`newland::relief`), a bank stands as much taller on the ground it took and no wider, so its
+/// sides are as much steeper.
+pub(crate) fn bank_reach(drop: f32) -> f32 {
+    (1.2 * drop / crate::newland::relief()).clamp(0.0, 0.12)
+}
+
 /// Height of the rails above their bed.
 const LIFT: f32 = 0.016;
 /// How far apart the points of a line are.
@@ -234,7 +242,7 @@ impl RailYear {
             for line in &self.lines {
                 for (i, p) in line.pts.iter().enumerate() {
                     if line.kind[i] != Kind::Tunnel {
-                        take(p.x, p.z, HALF + 0.01 + (1.2 * (p.y - line.ground[i])).clamp(0.0, 0.12));
+                        take(p.x, p.z, HALF + 0.01 + bank_reach(p.y - line.ground[i]));
                     }
                 }
             }
@@ -1430,7 +1438,7 @@ fn build_structures(ry: &RailYear, g: &Ground, lk: &Look) -> Builder {
                     let mut foot = near;
                     // on a hillside the foot is further down than the edge of the bed is
                     for _ in 0..2 {
-                        foot = p + s * ((HALF + (1.2 * drop).min(0.12) + 0.01) * side);
+                        foot = p + s * ((HALF + bank_reach(drop) + 0.01) * side);
                         drop = (p.y - height(foot.x, foot.z)).max(0.0);
                     }
                     (Vec3::new(foot.x, height(foot.x, foot.z) - 0.006, foot.z), drop)
