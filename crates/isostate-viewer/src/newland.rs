@@ -33,7 +33,7 @@ pub mod passing;
 mod passing_tests;
 pub mod shore;
 
-pub use ground::{ground_as, metres, rise, Laid, CELL_M, RELIEF};
+pub use ground::{ground_as, metres, rise, units, Laid, CELL_M, RELIEF};
 
 use bevy::math::Vec2;
 
@@ -161,6 +161,9 @@ pub struct NewLand {
     /// where each cell's roads meet (`NewLand::middles`), worked out the first time it is asked for
     pub middles: std::sync::OnceLock<Vec<(f32, f32)>>,
 }
+
+/// The core's code for a flood plain in `NewLand::wet` (`landwater::WET_PLAIN`).
+pub const WET_PLAIN: u8 = 1;
 
 /// The core's code for marsh in `NewLand::wet` (`landwater::WET_MARSH`).
 pub const WET_MARSH: u8 = 2;

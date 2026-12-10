@@ -292,50 +292,28 @@ pub struct Patchwork {
     /// clock it moves by (`WaterClock`)
     #[uniform(112)]
     pub surface: crate::look::WaterSurfaceUniform,
-    /// the showcase's land of biomes: where its districts are and each one's months
-    /// (`showcase::biomes`), none elsewhere
+    /// the ground worked out from the land's conditions (`conditions::Field`): the map's cells across
+    /// and down where it has any, nought where it has none
     #[uniform(113)]
-    pub biomes: BiomeLand,
-    /// its ground's colours, from the look
-    #[uniform(114)]
-    pub biome_paint: crate::look::BiomeGroundUniform,
-    /// a real place's kinds of ground over the box of its land (`BiomeLand::wild_area`,
-    /// `sites_image`)
+    pub conditions: GroundField,
+    /// and those conditions cell by cell, as numbers: the months, their water, each kind of
+    /// ground's colours (`conditions::image`)
+    #[texture(114)]
+    pub conditions_field: Handle<Image>,
+    /// the kinds of ground over the map where they are worked out (`sites::SiteGrid`,
+    /// `sites_image`), read between texels
     #[texture(115)]
     #[sampler(116)]
     pub sites: Handle<Image>,
 }
 
-/// How many districts the land of biomes can have: the shader's arrays are this long.
-pub const BIOME_DISTRICTS: usize = 12;
-
-/// The showcase's land of biomes as the ground's shader reads it (terrain.wesl `BiomeLand`,
-/// `showcase::biomes::Biomes::shader`): a grid of square districts, each with the twelve months of
-/// a real place's climate and the biome it stands for. All nought where there is none.
-#[derive(Clone, Copy, Debug, Reflect, ShaderType)]
-pub struct BiomeLand {
-    /// the land's first corner and its far one, in cells
-    pub area: Vec4,
-    /// its districts across and down, each one's side in cells, and how many there are (a side of
-    /// nought for none)
-    pub grid: Vec4,
-    /// a real place's land (`showcase::wilds`): the box round it, in cells
-    pub wild_area: Vec4,
-    /// its district here, whose months are the place's (x), how far its ground is toned toward
-    /// its biome's (y), and 1 if there is one (z)
-    pub wild: Vec4,
-    /// each district's months: mean temperature, °C, and rain, mm, four months to a vector
-    /// (district d's month m at `[d * 3 + m / 4][m % 4]`)
-    pub temperature: [Vec4; BIOME_DISTRICTS * 3],
-    pub rain: [Vec4; BIOME_DISTRICTS * 3],
-    /// each district's biome, by its place in `living::Biome::ALL`, four to a vector
-    pub biome: [Vec4; BIOME_DISTRICTS / 4],
-}
-
-impl Default for BiomeLand {
-    fn default() -> BiomeLand {
-        BiomeLand { area: Vec4::ZERO, grid: Vec4::ZERO, wild_area: Vec4::ZERO, wild: Vec4::ZERO, temperature: [Vec4::ZERO; BIOME_DISTRICTS * 3], rain: [Vec4::ZERO; BIOME_DISTRICTS * 3], biome: [Vec4::ZERO; BIOME_DISTRICTS / 4] }
-    }
+/// The ground worked out from the land's conditions as the ground's shader reads it (terrain.wesl
+/// `GroundField`): the map's cells across and down where it has any (`conditions::size`), nought where
+/// it has none. Everything else of it is in its texture, which has room for as many places as
+/// the map has cells.
+#[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
+pub struct GroundField {
+    pub size: Vec4,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -573,24 +551,25 @@ pub fn smooth_shore(g: &Ground) -> f32 {
 
 /// The sea's shore drawn smooth (`newland::shore`), as the shaders read it, between texels,
 /// sixteen to a cell: the distance from the shore, the shore at a half, the land above it and the
-/// sea below; and how near narrow water the spot is (`Shore::texels`). (On the old kind of island,
+/// sea below; how near narrow water the spot is; and the ground as drawn, smoothed (`Shore::texels`). (On the old kind of island,
 /// which has none, one texel of land, which nothing reads.)
 pub fn shore_image(g: &Ground) -> Image {
     let (w, h, data) = match &g.laid {
         Some(laid) if laid.sea_shore.w > 0 => (laid.sea_shore.w, laid.sea_shore.h, laid.sea_shore.texels()),
-        _ => (1, 1, vec![255, 0]),
+        _ => (1, 1, [1.0f32, 0.0, 0.0, 0.0].iter().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect()),
     };
     let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
     if let (Some(one), true) = (&g.one, w > 1) {
         return one_shore_image(one, size, data);
     }
-    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rg8Unorm, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }
 
-/// A real place's kinds of ground as the ground's shader reads them (`sites::SiteGrid`), read
-/// between texels; one texel of fresh ground where there is none.
+/// The kinds of ground over the map as the ground's shader reads them (`sites::SiteGrid`,
+/// `showcase::wilds::sites_grid`), read between texels; one texel of fresh ground where
+/// there are none.
 pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
     let (w, h, data) = if grid.texels.is_empty() {
         (1, 1, vec![0; 8])
@@ -604,22 +583,18 @@ pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
 }
 
 /// The sea's shore drawn smooth as `shore_image` gives it, on the one ground (`newland::one_ground`)
-/// with a third byte: how near the rivers' and lakes' water is, so that the sea's foam is not ruled
-/// across a river's mouth (sea.wesl, `mouth_at`). The byte is nought an eighth of a cell (250 m)
-/// or more from their water and rises to 255 an eighth of a cell inside it, read between texels;
-/// the fourth is 255.
-fn one_shore_image(one: &crate::newland::one_ground::OneGround, size: Extent3d, rg: Vec<u8>) -> Image {
+/// with its fourth half float: how near the rivers' and lakes' water is, so that the sea's foam is not
+/// ruled across a river's mouth (sea.wesl, `mouth_at`). It is nought an eighth of a cell (250 m) or
+/// more from their water and rises to 1 an eighth of a cell inside it, read between texels.
+fn one_shore_image(one: &crate::newland::one_ground::OneGround, size: Extent3d, mut data: Vec<u8>) -> Image {
     use rayon::prelude::*;
     let (w, per) = (size.width as usize, crate::newland::shore::PER_CELL as f32);
-    let near: Vec<u8> = (0..rg.len() / 2)
-        .into_par_iter()
-        .map(|i| {
-            let (x, z) = (((i % w) as f32 + 0.5) / per, ((i / w) as f32 + 0.5) / per);
-            (((0.125 - one.water.at(x, z).inland) / 0.25).clamp(0.0, 1.0) * 255.0).round() as u8
-        })
-        .collect();
-    let data: Vec<u8> = rg.chunks(2).zip(near).flat_map(|(c, n)| [c[0], c[1], n, 255]).collect();
-    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
+    data.par_chunks_mut(8).enumerate().for_each(|(i, t)| {
+        let (x, z) = (((i % w) as f32 + 0.5) / per, ((i / w) as f32 + 0.5) / per);
+        let near = ((0.125 - one.water.at(x, z).inland) / 0.25).clamp(0.0, 1.0);
+        t[6..8].copy_from_slice(&crate::sites::half_bits(near).to_le_bytes());
+    });
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::linear();
     img
 }

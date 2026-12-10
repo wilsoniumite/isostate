@@ -445,6 +445,8 @@ pub enum Field {
     Ground,
     /// one of the globe's knobs, by its place in `GLOBE_ON_PAGE`
     Knob(usize),
+    /// the rivers as the core meanders them or as the planet ran them (`Island::true_rivers`)
+    Rivers,
 }
 
 impl Field {
@@ -462,6 +464,9 @@ impl Field {
                 v.push(Field::Ground);
             }
             v.extend((0..GLOBE_ON_PAGE.len()).filter(|&k| GLOBE_ON_PAGE[k].part == part).map(Field::Knob));
+            if part == Part::Land {
+                v.push(Field::Rivers);
+            }
             v.extend((0..SETTINGS.len()).filter(|&i| SETTINGS[i].part == part).map(Field::Isle));
         }
         v
@@ -470,7 +475,7 @@ impl Field {
     /// The group of the island's settings it is laid in, if it is one of them.
     pub fn part(self) -> Option<Part> {
         match self {
-            Field::Ground => Some(Part::Land),
+            Field::Ground | Field::Rivers => Some(Part::Land),
             Field::Knob(k) => Some(GLOBE_ON_PAGE[k].part),
             Field::Isle(i) => Some(SETTINGS[i].part),
             _ => None,
@@ -482,6 +487,7 @@ impl Field {
             Field::Isle(i) => ON_PAGE[i.min(ON_PAGE.len() - 1)].label,
             Field::Ground => "World",
             Field::Knob(k) => knob(k).name,
+            Field::Rivers => "Rivers",
             Field::Kind => "Play",
             Field::Start => "Start",
             Field::Abroad => "Abroad",
@@ -515,12 +521,13 @@ impl Field {
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
             Field::Ground => "A piece of a globe is cut from a whole planet, made from the same number. The first time, a planet takes about a minute to make. An island is made on its own, from the settings below.",
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
+            Field::Rivers => "The planet's water wears each river's course. Meandering lays bends of the game's own on it. True keeps the course the planet made.",
         }
     }
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Land | Field::Season | Field::Ground)
+        matches!(self, Field::Kind | Field::Start | Field::Abroad | Field::Land | Field::Season | Field::Ground | Field::Rivers)
     }
 
     /// Whether its row is on the page with these choices: Landfall's two
@@ -533,7 +540,7 @@ impl Field {
             Field::Abroad => c.landfall(),
             // (one land since 0.3.0, a piece of a globe: the two rows that chose another are not shown)
             Field::Ground | Field::Land => false,
-            Field::Knob(_) => !c.old_land && c.island.on_globe(),
+            Field::Knob(_) | Field::Rivers => !c.old_land && c.island.on_globe(),
             Field::Isle(i) => match SETTINGS[i].part {
                 Part::People if SETTINGS[i].name == "towns" => !c.landfall() && !c.old_land,
                 Part::People => true,
@@ -589,6 +596,7 @@ impl Choices {
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             // (the globe first, and chosen as the page comes: stage 5c2)
             Field::Ground => (vec!["Piece of a globe".into(), "Island".into()], world_chip(&self.island)),
+            Field::Rivers => (vec!["Meandering".into(), "True".into()], (self.island.true_rivers == Some(true)) as usize),
             _ => (vec![self.value(f)], 0),
         }
     }
@@ -633,6 +641,8 @@ impl Choices {
             if isostate_core::globeland::check_at(self.island.lat, self.island.lon).is_ok() {
                 (out.lat, out.lon) = (self.island.lat, self.island.lon);
             }
+            // the rivers as the planet ran them, said only when on
+            out.true_rivers = self.island.true_rivers.filter(|&t| t);
         } else if !self.old_land {
             out.globe = Some(false);
         }
@@ -686,6 +696,7 @@ impl Choices {
             Field::Abroad => self.ideas = !self.ideas,
             // (one land: the two rows that chose another are not shown, and their chips choose nothing)
             Field::Land | Field::Ground => {}
+            Field::Rivers => self.island.true_rivers = (i == 1).then_some(true),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
             _ => {}
         }
@@ -840,6 +851,7 @@ impl Choices {
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
             Field::Ground => if self.island.on_globe() { "Cut from the planet of the same number.".into() } else { "An island of its own.".into() },
+            Field::Rivers => if self.island.true_rivers == Some(true) { "Each river on the course the planet's water wore.".into() } else { "The game's own bends laid on the planet's rivers.".into() },
         }
     }
 
@@ -1702,7 +1714,7 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     let says = match field {
         Field::Isle(i) => setting_tip(i),
         Field::Knob(k) => knob_tip(k),
-        Field::Ground => tip(field.label(), field.says()),
+        Field::Ground | Field::Rivers => tip(field.label(), field.says()),
         _ => return,
     };
     p.spawn((
@@ -2207,7 +2219,7 @@ fn keys(
             }
         } else if page.island {
             page.island = false;
-            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground) | Focus::Reset | Focus::Make) {
+            if matches!(page.focus, Focus::Field(Field::Isle(_) | Field::Knob(_) | Field::Ground | Field::Rivers) | Focus::Reset | Focus::Make) {
                 page.focus = Focus::Island;
             }
         } else {
@@ -2883,6 +2895,9 @@ mod tests {
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
             ("Hills on a piece of a globe", Box::new(|c| c.island.hills = Some(1150.0)), "--sandbox --new", |a| a.island.plain()),
+            // the rivers as the planet ran them, said only when chosen, and off again says nothing
+            ("Rivers: True", Box::new(|c| c.set(Field::Rivers, 1)), "--sandbox --new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
+            ("Rivers: True, then Meandering", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--sandbox --new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--sandbox --new --island ore=0.25", |a| a.island.ore == Some(0.25)),
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(6), 1)), "--sandbox --new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(7), -1)), "--sandbox --new --island clay=0.75", |a| a.island.clay == Some(0.75)),

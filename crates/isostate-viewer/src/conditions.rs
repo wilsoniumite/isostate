@@ -1,0 +1,359 @@
+//! The ground worked out from the land's conditions (Lexi, 7 December 2026: "Surely it should be
+//! conditions -> ground rather than conditions -> biome -> ground? Otherwise you'd need to keep
+//! upping how the shader handles more and more biomes").
+//!
+//! Where the map has them, each cell has the conditions of a place: its months, its rock, its
+//! part of the world (`Field`). From those alone the catalogue of living things says how each
+//! kind of ground there is covered (living.rs `Catalogue::covering`: so much woods' floor, so much
+//! grass, bare rock, mire, earth, ice), and the look file says each cover's colour as it grows and
+//! as it rests (`[ground_cover]`). Mixed here, they are laid for the ground's shader in a texture of
+//! numbers (`image`): the months, how far each has the water to grow in, each kind of ground's
+//! colours, and where the waters rise over the land in a season how high they stand in each month,
+//! once for each place, and each cell the place it is of. The shader reads them as numbers and
+//! nothing else (terrain.wesl
+//! `conditions_ground`): it has no biome, no place and no palette of its own, and the field holds
+//! as many places as the map has cells, so a new place, or a climate that changes across the
+//! land, is new numbers and not new code.
+//!
+//! The showcase lays its land of biomes (showcase/biomes.rs, each district its place's) and its
+//! real places' lands (showcase/wilds.rs) in the field; a game's island has none yet, and is
+//! painted by its own classes of ground as it was.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::image::{Image, ImageSampler};
+use bevy::math::{Vec2, Vec4};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+
+use crate::living::{Catalogue, Cover, Place, Site};
+use crate::look::GroundCover;
+
+/// The layers of a place's numbers in the field's texture, each of four numbers (terrain.wesl
+/// `GroundField` says what each is).
+pub const LAYERS: usize = 26;
+
+/// The first of the layers of each kind of ground's colour as it grows (with how much of it
+/// greens as the broadleaves leaf), in `Site`'s order, and the first of its colour at rest (with
+/// how far its flower carpets it).
+pub const GREEN: usize = 10;
+pub const REST: usize = 16;
+/// The layer of the flower's colour, whose fourth number is how high the place's waters stand at
+/// their highest, as drawn (`newland::units`), where they rise over its land in a season, and the
+/// first of the three layers of how high they stand in each month, four to a layer, January first
+/// (`Place::rises`; all nought where they do not).
+pub const FLOWER: usize = 22;
+pub const RISES: usize = 23;
+
+/// The conditions over the map's cells, where the ground is worked out from them: for each cell,
+/// the place whose conditions it has (by its place in `places`) and how far its ground is its own
+/// over the island's ground of its class (`toned`, 0 to 1: the showcase's real places keep a
+/// little of the woods' floor's glades and rides, its land of biomes none). Empty in a game.
+#[derive(Clone, Debug, Default)]
+pub struct Field {
+    /// the map's cells across and down
+    pub w: usize,
+    pub h: usize,
+    pub places: Vec<Place>,
+    pub cells: Vec<Option<(usize, f32)>>,
+}
+
+impl Field {
+    /// A field over a map of `w` by `h` cells with no conditions on it yet.
+    pub fn new(w: usize, h: usize) -> Field {
+        Field { w, h, places: Vec::new(), cells: vec![None; w * h] }
+    }
+
+    /// Whether no cell has conditions.
+    pub fn is_empty(&self) -> bool {
+        self.cells.iter().all(Option::is_none)
+    }
+
+    /// Give a cell a place's conditions, its ground its own so far. A place laid before is kept
+    /// once, however many cells have it.
+    pub fn lay(&mut self, x: usize, z: usize, place: &Place, toned: f32) {
+        if x >= self.w || z >= self.h {
+            return;
+        }
+        let k = match self.places.iter().position(|p| p == place) {
+            Some(k) => k,
+            None => {
+                self.places.push(place.clone());
+                self.places.len() - 1
+            }
+        };
+        self.cells[z * self.w + x] = Some((k, toned.clamp(0.0, 1.0)));
+    }
+
+    /// Give every cell a box of the map reaches into (in cells, from `lo` to `hi`) a place's
+    /// conditions.
+    pub fn lay_box(&mut self, lo: Vec2, hi: Vec2, place: &Place, toned: f32) {
+        let (x0, z0) = (lo.x.floor().max(0.0) as usize, lo.y.floor().max(0.0) as usize);
+        let (x1, z1) = ((hi.x.ceil().max(0.0) as usize).min(self.w), (hi.y.ceil().max(0.0) as usize).min(self.h));
+        for z in z0..z1 {
+            for x in x0..x1 {
+                self.lay(x, z, place, toned);
+            }
+        }
+    }
+
+    /// The conditions at a spot of the map (in cells), and how far the ground there is its own.
+    #[allow(dead_code)]
+    pub fn at(&self, x: f32, z: f32) -> Option<(&Place, f32)> {
+        if x < 0.0 || z < 0.0 || x >= self.w as f32 || z >= self.h as f32 {
+            return None;
+        }
+        let (k, toned) = self.cells.get(z as usize * self.w + x as usize).copied().flatten()?;
+        Some((&self.places[k], toned))
+    }
+}
+
+/// A place's layers, as every cell of its conditions has them (but the first number, how far the
+/// ground is its own, which is the cell's): the months, their water, each kind of ground's colours
+/// mixed from the covers' (sRGB, as the look's colours go to the shaders) by the shares its
+/// conditions give each, its flower's, and how high its waters stand where they rise over its land
+/// in a season.
+pub fn layers(place: &Place, cat: &Catalogue, cover: &GroundCover) -> [[f32; 4]; LAYERS] {
+    let mut l = [[0.0f32; 4]; LAYERS];
+    // its flower, if one lives there and the look has its colour
+    let flower = cat.flower_of(place).and_then(|(f, _)| cover.flowers.get(&f.name).map(|c| (f, *c)));
+    if let Some((f, colour)) = flower {
+        l[0] = [0.0, f.blooms[0], f.blooms[1], 0.0];
+        let s = colour.srgb();
+        l[FLOWER] = [s[0], s[1], s[2], 0.0];
+    }
+    // where its waters rise over its land in a season (`Place::rises`), how high they stand in each
+    // month and at their highest, over the island's sea (which stands for their low water), as the
+    // ground is drawn (`newland::units`): the shader paints the ground lower than they stand in the
+    // month as under them
+    if let Some(r) = place.rises {
+        for m in 0..12 {
+            l[RISES + m / 4][m % 4] = crate::newland::units(r[m]);
+        }
+        l[FLOWER][3] = crate::newland::units(place.high_water());
+    }
+    // whether the tides come (`Place::tides`): the shader paints the band they cover and leave,
+    // and the channels' shallow beds, as the shore's own ground (a delta's mud) and not as sand;
+    // or how far it is a desert, whose rivers water their floodplains the year round
+    // (`living::DESERT`), under nought: the shader grows its watered ground (living.rs `watered`),
+    // as far as it is watered, as far as the month is warm enough,
+    // whatever the rain, so that it never rests for drought and rests for the cold as the rest of
+    // the land does (the Tarim's floodplain dull through its frozen winter, as green as Cairo's
+    // fields through its summer)
+    l[0][3] = if place.tides {
+        1.0
+    } else {
+        -place.climate().desert
+    };
+    let water = place.water_year();
+    for m in 0..12 {
+        l[1 + m / 4][m % 4] = place.temperature[m];
+        l[4 + m / 4][m % 4] = place.rain[m];
+        l[7 + m / 4][m % 4] = water[m];
+    }
+    let colours = Cover::ALL.map(|c| cover.of(c, &place.rock).map(|c| c.srgb()));
+    for (s, c) in cat.covering(place).iter().enumerate() {
+        let (mut green, mut rest) = ([0.0f32; 3], [0.0f32; 3]);
+        for (i, [g, r]) in colours.iter().enumerate() {
+            for j in 0..3 {
+                green[j] += c.green[i] * g[j];
+                rest[j] += c.rest[i] * r[j];
+            }
+        }
+        l[GREEN + s] = [green[0], green[1], green[2], c.woods];
+        l[REST + s] = [rest[0], rest[1], rest[2], if flower.is_some() { c.flowers } else { 0.0 }];
+    }
+    l
+}
+
+/// The colour of a kind of ground at a place as it grows and as it rests (sRGB): what `layers`
+/// gives the shader for it.
+#[allow(dead_code)]
+pub fn colours(place: &Place, cat: &Catalogue, cover: &GroundCover, site: Site) -> [[f32; 3]; 2] {
+    let l = layers(place, cat, cover);
+    let (g, r) = (l[GREEN + site.index()], l[REST + site.index()]);
+    [[g[0], g[1], g[2]], [r[0], r[1], r[2]]]
+}
+
+/// The field as the ground's shader reads it (terrain.wesl `GroundField`), as half floats read
+/// texel by texel: a texel to each of the map's cells, its first number which row of places' numbers
+/// it has, counted from one (nought where the cell has no conditions), and under the map's cells a
+/// row to each place laid with each share of its own (`Field::lay`'s `toned`, the first layer's
+/// first number), its `LAYERS` layers side by side. Each place's numbers are kept once and not with
+/// each of its cells: laid with every cell, as until the Amazon's waters asked for three layers
+/// more (Lexi, 8 December 2026), the showcase's field took some 1.6 MB and would have taken 2.0 MB,
+/// where it takes 0.07 MB. One texel of none where the map has no conditions.
+pub fn image(field: &Field, cat: &Catalogue, cover: &GroundCover) -> Image {
+    let half = |texels: &[[f32; 4]]| -> Vec<u8> { texels.iter().flatten().flat_map(|&v| crate::sites::half_bits(v).to_le_bytes()).collect() };
+    let (tw, th, data) = if field.is_empty() {
+        (1, 1, half(&[[0.0; 4]]))
+    } else {
+        let per: Vec<[[f32; 4]; LAYERS]> = field.places.iter().map(|p| layers(p, cat, cover)).collect();
+        let (w, h) = (field.w, field.h);
+        // a row to each place laid with each share of its own, and each cell's row
+        let mut rows: Vec<(usize, f32)> = Vec::new();
+        let mut row_of = vec![0.0f32; w * h];
+        for (c, cell) in field.cells.iter().enumerate() {
+            let Some((k, toned)) = *cell else { continue };
+            let r = match rows.iter().position(|&(j, t)| j == k && t == toned) {
+                Some(r) => r,
+                None => {
+                    rows.push((k, toned));
+                    rows.len() - 1
+                }
+            };
+            row_of[c] = (r + 1) as f32;
+        }
+        let (tw, th) = (w.max(LAYERS), h + rows.len());
+        let mut texels = vec![[0.0f32; 4]; tw * th];
+        for z in 0..h {
+            for x in 0..w {
+                texels[z * tw + x][0] = row_of[z * w + x];
+            }
+        }
+        for (r, &(k, toned)) in rows.iter().enumerate() {
+            for (n, layer) in per[k].iter().enumerate() {
+                let mut v = *layer;
+                if n == 0 {
+                    v[0] = toned;
+                }
+                texels[(h + r) * tw + n] = v;
+            }
+        }
+        (tw, th, half(&texels))
+    };
+    let size = Extent3d { width: tw as u32, height: th as u32, depth_or_array_layers: 1 };
+    let mut img = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba16Float, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::nearest();
+    img
+}
+
+/// The field's size as the ground's shader reads it (terrain.rs `GroundField`): the map's cells
+/// across and down, or nought where it has no conditions.
+pub fn size(field: &Field) -> Vec4 {
+    if field.is_empty() {
+        Vec4::ZERO
+    } else {
+        Vec4::new(field.w as f32, field.h as f32, 0.0, 0.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::look::Look;
+
+    fn hex(c: [f32; 3]) -> String {
+        format!("#{:02x}{:02x}{:02x}", (c[0] * 255.0).round() as u8, (c[1] * 255.0).round() as u8, (c[2] * 255.0).round() as u8)
+    }
+
+    /// The look has a colour for every rock and flower of the catalogue, and a place laid on many
+    /// cells is kept once.
+    #[test]
+    fn the_look_colours_every_rock_and_flower_and_a_place_is_kept_once() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        for r in &cat.rocks {
+            assert!(look.ground_cover.rocks.contains_key(&r.name), "the look has no colour for the rock {}", r.name);
+        }
+        for f in &cat.flowers {
+            assert!(look.ground_cover.flowers.contains_key(&f.name), "the look has no colour for the flower {}", f.name);
+        }
+        let mut field = Field::new(10, 8);
+        assert!(field.is_empty() && size(&field) == Vec4::ZERO);
+        let coal = cat.place("Coalbrookdale").unwrap();
+        field.lay_box(Vec2::new(1.5, 2.0), Vec2::new(4.2, 3.0), coal, 0.85);
+        field.lay(9, 7, coal, 2.0);
+        assert_eq!(field.places.len(), 1);
+        // (the box reaches into cells 1 to 4 across, of row 2)
+        assert_eq!(field.cells.iter().filter(|c| c.is_some()).count(), 4 + 1);
+        assert_eq!(field.at(1.2, 2.5).map(|(p, t)| (p.name.as_str(), t)), Some(("Coalbrookdale", 0.85)));
+        assert_eq!(field.at(9.5, 7.5).unwrap().1, 1.0);
+        assert!(field.at(0.5, 0.5).is_none() && field.at(-1.0, 3.0).is_none());
+        assert_eq!(size(&field), Vec4::new(10.0, 8.0, 0.0, 0.0));
+        // the texture: a texel to each cell, its row counted from one (nought where it has none),
+        // and under them a row to each place laid with each share of its own (here two), its layers
+        // side by side, its share of its own first
+        let img = image(&field, cat, &look.ground_cover);
+        assert_eq!((img.width(), img.height()), (LAYERS as u32, 8 + 2));
+        // (each number as the half float's bits it is kept as)
+        let data = img.data.as_ref().unwrap();
+        let first = |x: u32, y: u32| {
+            let at = ((y * img.width() + x) * 8) as usize;
+            u16::from_le_bytes([data[at], data[at + 1]])
+        };
+        let h = crate::sites::half_bits;
+        assert_eq!((first(2, 2), first(9, 7), first(0, 0)), (h(1.0), h(2.0), h(0.0)));
+        assert_eq!((first(0, 8), first(0, 9)), (h(0.85), h(1.0)));
+        // the months, as the catalogue has them
+        assert_eq!(first(1, 8), h(coal.temperature[0]));
+    }
+
+    /// The colours each kind of ground comes to at the three places, which the round before this
+    /// one painted from palettes of their own by hand: close to those, from their conditions alone.
+    #[test]
+    fn the_three_places_come_near_the_colours_once_painted_by_hand() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let colour = |name: &str, site: Site| colours(cat.place(name).unwrap(), cat, &look.ground_cover, site);
+        // (each place's, to look at: green and at rest, by kind of ground)
+        for place in &cat.places {
+            let line: Vec<String> = Site::ALL.iter().map(|&s| colours(place, cat, &look.ground_cover, s)).zip(Site::ALL).map(|([g, r], s)| format!("{} {} {}", s.name(), hex(g), hex(r))).collect();
+            eprintln!("{}: {}", place.name, line.join(", "));
+        }
+        let near = |c: [f32; 3], h: &str, by: f32| {
+            let v = u32::from_str_radix(&h[1..], 16).unwrap();
+            let want = [(v >> 16) as f32 / 255.0, ((v >> 8) & 255) as f32 / 255.0, (v & 255) as f32 / 255.0];
+            let d = (0..3).map(|i| (c[i] - want[i]).abs()).fold(0.0, f32::max);
+            assert!(d < by, "{} is {d:.3} off {h}", hex(c));
+        };
+        // the High Coast: the moss under the spruce, the mire, the granite
+        let [g, r] = colour("Örnsköldsvik", Site::Fresh);
+        near(g, "#4e6a38", 0.06);
+        near(r, "#6a5b40", 0.06);
+        near(colour("Örnsköldsvik", Site::Wet)[1], "#a06f45", 0.08);
+        near(colour("Örnsköldsvik", Site::Rock)[0], "#7e7b73", 0.08);
+        // the Severn: its woods' floor
+        let [g, r] = colour("Coalbrookdale", Site::Fresh);
+        near(g, "#5e7a3a", 0.06);
+        near(r, "#7a5f3e", 0.06);
+        // Ouro Preto: the campo straw at rest, the quartzite
+        near(colour("Ouro Preto", Site::Dry)[1], "#c2a865", 0.12);
+        near(colour("Ouro Preto", Site::Rock)[0], "#867c6c", 0.1);
+    }
+
+    /// Cairo's ground a step from the desert to the river's fields (living.rs `watered`): its
+    /// floodplain's moist ground, wet ground and shores green as they grow, which the shader grows
+    /// whatever the rain as far as the month is warm enough (the place's first layer's fourth
+    /// number under nought), and every one of Cairo's months is; its fresh and dry ground the
+    /// desert's pale bare earth; and only the deserts have their watered ground wholly. And the Tarim's floodplain,
+    /// watered as Cairo's is, rests for the cold all the same: its frozen winter's months too cold
+    /// to grow in, its grass dull at rest.
+    #[test]
+    fn cairo_s_watered_ground_is_green_the_year_round_and_its_desert_pale() {
+        let (cat, look) = (Catalogue::standard(), Look::standard());
+        let cairo = cat.place("Cairo").unwrap();
+        let colour = |p: &Place, site: Site| colours(p, cat, &look.ground_cover, site);
+        // green: more green than red and blue, by a good deal
+        let greenish = |c: [f32; 3]| c[1] > c[0] + 0.05 && c[1] > c[2] + 0.05;
+        for site in [Site::Moist, Site::Wet, Site::Shore] {
+            let [g, r] = colour(cairo, site);
+            assert!(greenish(g), "{site:?}: {} at rest {}", hex(g), hex(r));
+        }
+        // (the shader's `g_watered`, from -2 to 8 °C, its edge ragged by a degree and a half)
+        assert!(layers(cairo, cat, &look.ground_cover)[0][3] < 0.0 && cairo.temperature.iter().all(|&t| t >= 10.0));
+        let tarim = cat.place("Tarim").unwrap();
+        assert!(layers(tarim, cat, &look.ground_cover)[0][3] < 0.0 && tarim.temperature.iter().filter(|&&t| t < -2.0).count() >= 2);
+        let [g, r] = colour(tarim, Site::Moist);
+        assert!(greenish(g) && !greenish(r), "the Tarim's moist ground: {} at rest {}", hex(g), hex(r));
+        // the desert: pale, its red over its green and its green over its blue, as sand is
+        let sandy = |c: [f32; 3]| c[0] > 0.6 && c[0] >= c[1] && c[1] >= c[2];
+        for site in [Site::Fresh, Site::Dry] {
+            let [g, r] = colour(cairo, site);
+            assert!(sandy(g) && sandy(r), "{site:?}: {} at rest {}", hex(g), hex(r));
+        }
+        // the deserts' watered wholly, the land of biomes' cold desert's (Kashgar's months) with
+        // them; by degrees the places near the line, a fifth of the steppe's (Astrakhan's, on the
+        // Volga's delta) and a touch of the tundra's, and no other
+        let watered: Vec<(&str, f32)> = cat.places.iter().map(|p| (p.name.as_str(), -layers(p, cat, &look.ground_cover)[0][3])).filter(|&(_, w)| w > 0.0).collect();
+        let names: Vec<&str> = watered.iter().map(|w| w.0).collect();
+        assert_eq!(names, ["Cairo", "Kashgar", "Astrakhan", "Utqiagvik", "Tarim"], "{watered:?}");
+        assert!(watered.iter().all(|&(name, w)| (w == 1.0) == ["Cairo", "Kashgar", "Tarim"].contains(&name) && (w == 1.0 || w < 0.25)), "{watered:?}");
+    }
+}

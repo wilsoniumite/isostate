@@ -26,7 +26,12 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crate::replay::{self, Replay};
 use crate::{network, scatter, ShotSpec};
 
-/// The closest the camera comes to what it looks at.
+/// The closest the player's camera comes to what it looks at, by the wheel or by R (Lexi,
+/// 7 December 2026: "Let the player zoom in even closer"; until then it was `CLOSE_DIST`).
+pub const NEAREST_DIST: f32 = 0.4;
+/// The close view: the lab's close pictures are taken from here, and the fair's labels are sized
+/// to be read from here. Nearer than this the lens, the sun's shadows and the height the view
+/// eases to keep the look they have here, in step with the distance (`near_scale`).
 pub const CLOSE_DIST: f32 = 1.5;
 /// The distance a new game opens at, over the home town.
 pub const PLAY_DIST: f32 = 14.0;
@@ -39,6 +44,13 @@ pub const FAR_DIST: f32 = 70.0;
 pub const PLAY_PITCH: f32 = 52.0;
 /// The angle the whole island is seen from, as a replay opens.
 pub const ISLAND_PITCH: f32 = 52.0;
+
+/// How near the camera is, as a share of the close view's distance, and no more than 1: nearer
+/// than `CLOSE_DIST` the lens, the sun's shadows and the height the view eases to are scaled by
+/// it, so that close up the island looks as it does from the close view, only larger.
+pub fn near_scale(dist: f32) -> f32 {
+    (dist / CLOSE_DIST).min(1.0)
+}
 
 /// Where to look, and from how far, for the whole island to stand in a picture
 /// of this size, clear of the cards along the top and the timeline below. (A

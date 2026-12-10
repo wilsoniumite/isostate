@@ -62,40 +62,96 @@ pub struct Shore {
     /// The mesh drew narrow water wider than it is drawn now, and the ground it drew under the
     /// tide there is painted land, not beach, a beach's width back from the shore.
     pub by_narrow: Vec<f32>,
+    /// per spot: the ground as drawn (its height as the mesh has it, after the levelling under the
+    /// sea), smoothed alike every way round over some 60 m (`RISE_BELL`), set by `set_rise` once the
+    /// ground is laid; empty till then. The shaders paint the beach, the land behind it and the
+    /// sea's depth by it near the shore, not by the mesh's own triangles, so that a rock or a
+    /// headland is painted round (Lexi 120).
+    pub rise: Vec<f32>,
+    /// per spot: the distance held to `SPAN` either way and filtered so that a cubic B-spline
+    /// through them passes through the distance at every spot (`spline_through`): what the
+    /// shaders read and `at` reads, smooth between the spots and as wide as the distance has it
+    /// at them. Empty, the distance itself is read so.
+    pub spline: Vec<f32>,
 }
 
 impl Shore {
-    /// The distance at a spot of the map in cells, between the fine grid's spots; the sea
-    /// beyond the map.
+    /// The distance at a spot of the map in cells, between the fine grid's spots, as the shaders
+    /// draw it (their `shore_at`): read on a cubic B-spline through the spots round it, and beyond
+    /// the map the sea, its shore a quarter of a cell out from land at the edge. (Read straight
+    /// across between the four nearest, as until 5 December 2026, a small shore came out a little
+    /// larger than it is drawn, and the ground kept over the tide just inside it stood out in the
+    /// drawn sea: Lexi 120.)
     pub fn at(&self, x: f32, z: f32) -> f32 {
         if self.w == 0 {
             return -SPAN;
         }
-        let (fx, fz) = (x * PER_CELL as f32 - 0.5, z * PER_CELL as f32 - 0.5);
-        if fx < -1.0 || fz < -1.0 || fx > self.w as f32 || fz > self.h as f32 {
+        let (qx, qz) = (x * PER_CELL as f32, z * PER_CELL as f32);
+        let off = ((-qx).max(qx - self.w as f32).max(0.0).powi(2) + (-qz).max(qz - self.h as f32).max(0.0).powi(2)).sqrt() / PER_CELL as f32;
+        if off > SPAN {
             return -SPAN;
         }
-        let (i, j) = (fx.floor(), fz.floor());
-        let (tx, tz) = (fx - i, fz - j);
-        let get = |a: f32, b: f32| {
-            let (a, b) = (a.clamp(0.0, (self.w - 1) as f32) as usize, b.clamp(0.0, (self.h - 1) as f32) as usize);
-            self.sd[b * self.w + a]
+        let spline = |t: f32| {
+            let (t2, t3) = (t * t, t * t * t);
+            [(1.0 - 3.0 * t + 3.0 * t2 - t3) / 6.0, (4.0 - 6.0 * t2 + 3.0 * t3) / 6.0, (1.0 + 3.0 * t + 3.0 * t2 - 3.0 * t3) / 6.0, t3 / 6.0]
         };
-        let top = get(i, j) * (1.0 - tx) + get(i + 1.0, j) * tx;
-        let bottom = get(i, j + 1.0) * (1.0 - tx) + get(i + 1.0, j + 1.0) * tx;
-        top * (1.0 - tz) + bottom * tz
+        let (fx, fz) = (qx - 0.5, qz - 0.5);
+        let (i, j) = (fx.floor() as isize, fz.floor() as isize);
+        let (wx, wz) = (spline(fx - i as f32), spline(fz - j as f32));
+        let of = if self.spline.is_empty() { &self.sd } else { &self.spline };
+        let get = |a: isize, b: isize| {
+            let (a, b) = (a.clamp(0, self.w as isize - 1) as usize, b.clamp(0, self.h as isize - 1) as usize);
+            of[b * self.w + a]
+        };
+        let mut s = 0.0;
+        for (b, &vz) in wz.iter().enumerate() {
+            for (a, &vx) in wx.iter().enumerate() {
+                s += vz * vx * get(i - 1 + a as isize, j - 1 + b as isize);
+            }
+        }
+        (s - 2.0 * off).clamp(-SPAN, SPAN)
     }
 
-    /// The texture the shaders read it from: one byte a spot, nought for `SPAN` or more out in
-    /// the sea, 255 for as far in on land, the shore at 127.5.
+    /// The distance as one byte a spot, nought for `SPAN` or more out in the sea, 255 for as far in
+    /// on land, the shore at 127.5: for the tests (the shaders read `texels`).
+    #[cfg(test)]
     pub fn bytes(&self) -> Vec<u8> {
         self.sd.iter().map(|&d| (((d / SPAN).clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0).round() as u8).collect()
     }
 
-    /// The texture the shaders read it from: two bytes a spot, the distance as `bytes` packs it,
-    /// and how near narrow water the spot is (`by_narrow`, 255 by it).
+    /// The texture the shaders read it from: four half floats a spot (eight bytes), the distance as
+    /// `bytes` packs it but not rounded (nought to one, the shore at a half), how near narrow water
+    /// the spot is (`by_narrow`, one by it), and the ground as drawn smoothed (`rise`, as drawn; nought
+    /// where it is not set).
     pub fn texels(&self) -> Vec<u8> {
-        self.bytes().into_iter().zip(&self.by_narrow).flat_map(|(d, &n)| [d, (n.clamp(0.0, 1.0) * 255.0).round() as u8]).collect()
+        let half = |v: f32| crate::sites::half_bits(v).to_le_bytes();
+        (0..self.sd.len())
+            .flat_map(|k| {
+                let d = self.spline.get(k).map_or((self.sd[k] / SPAN).clamp(-1.0, 1.0), |&c| c / SPAN) * 0.5 + 0.5;
+                let n = self.by_narrow[k].clamp(0.0, 1.0);
+                let r = self.rise.get(k).copied().unwrap_or(0.0);
+                [half(d), half(n), half(r), half(0.0)].concat()
+            })
+            .collect()
+    }
+
+    /// Sets `rise` from the ground as drawn: `hgt` by vertex, `gw` by `gh` of them,
+    /// `crate::world::VRES` to a cell.
+    pub fn set_rise(&mut self, hgt: &[f32], gw: usize, gh: usize) {
+        let (w, h) = (self.w, self.h);
+        if w == 0 {
+            return;
+        }
+        let per = crate::world::VRES as f32 / PER_CELL as f32;
+        let at = |x: f32, z: f32| -> f32 {
+            let (gx, gz) = (x.clamp(0.0, (gw - 1) as f32), z.clamp(0.0, (gh - 1) as f32));
+            let (i, j) = ((gx as usize).min(gw - 2), (gz as usize).min(gh - 2));
+            let (a, b) = (gx - i as f32, gz - j as f32);
+            let m = |ii: usize, jj: usize| hgt[jj * gw + ii];
+            (m(i, j) * (1.0 - a) + m(i + 1, j) * a) * (1.0 - b) + (m(i, j + 1) * (1.0 - a) + m(i + 1, j + 1) * a) * b
+        };
+        let laid: Vec<f32> = (0..w * h).map(|k| at(((k % w) as f32 + 0.5) * per, ((k / w) as f32 + 0.5) * per)).collect();
+        self.rise = bell_blur(&laid, w, h, RISE_BELL * PER_CELL as f32);
     }
 }
 
@@ -151,19 +207,11 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
         let k = j * l.fw + i;
         if sea(l, k) && narrow.radius[k].is_none() { -1.0 } else { 1.0 }
     };
-    // 1. read straight across between the nodes' middles
-    let mut f = vec![0.0f32; w * h];
-    for tz in 0..h {
-        let u = (tz as f32 + 0.5) / per_node - 0.5;
-        let (j, b) = (u.floor() as isize, u - u.floor());
-        for tx in 0..w {
-            let s = (tx as f32 + 0.5) / per_node - 0.5;
-            let (i, a) = (s.floor() as isize, s - s.floor());
-            let top = v(i, j) * (1.0 - a) + v(i + 1, j) * a;
-            let bottom = v(i, j + 1) * (1.0 - a) + v(i + 1, j + 1) * a;
-            f[tz * w + tx] = top * (1.0 - b) + bottom * b;
-        }
-    }
+    // 1. read between the nodes' middles by a bell's weights, the same every way round (Lexi 120):
+    // a node alone is a round spot, and a staircase of nodes a smooth line. (Read straight across
+    // between each four, as it was until 5 December 2026, a node alone was a four-pointed star and
+    // a coast went from node to node in straight pieces.)
+    let mut f = bell_read(&v, w, h, per_node);
     // 2. the sea through the corners where it goes on corner to corner (where the water is wide on
     // both sides of the corner: the narrow water's own ways are drawn with it)
     let ways = corner_ways(l);
@@ -176,11 +224,9 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
     }
     // 3. smoothed, twice along each axis, some 250 m in all; and the shore a little toward the
     // land, so that narrow water is not drawn narrower than the core has it
-    let mut g = vec![0.0f32; w * h];
-    for _ in 0..2 {
-        blur(&f, &mut g, w, h, true);
-        blur(&g, &mut f, w, h, false);
-    }
+    // (by a bell, alike every way round: a box along each axis, twice, as until 5 December 2026,
+    // left its own squarish shape on whatever was smaller than it, a lone rock; Lexi 120)
+    f = bell_blur(&f, w, h, SMOOTH);
     for v in &mut f {
         *v -= TOWARD_LAND;
     }
@@ -232,18 +278,14 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
             (m(i, j) * (1.0 - a) + m(i + 1, j) * a) * (1.0 - b) + (m(i, j + 1) * (1.0 - a) + m(i + 1, j + 1) * a) * b
         };
         let fine = l.fine as f32;
-        let mut lf: Vec<f32> = (0..w * h)
+        let lf: Vec<f32> = (0..w * h)
             .map(|k| {
                 let (x, z) = (((k % w) as f32 + 0.5) / PER_CELL as f32, ((k / w) as f32 + 0.5) / PER_CELL as f32);
                 let node = ((z * fine) as usize).min(l.fh - 1) * l.fw + ((x * fine) as usize).min(l.fw - 1);
                 if l.lake[node] != 0 { 1.0 } else { (at(x, z) / HEIGHT_HELD).clamp(-1.0, 1.0) }
             })
             .collect();
-        let mut g = vec![0.0f32; w * h];
-        for _ in 0..2 {
-            blur(&lf, &mut g, w, h, true);
-            blur(&g, &mut lf, w, h, false);
-        }
+        let lf = bell_blur(&lf, w, h, SMOOTH);
         for (v, &m) in f.iter_mut().zip(&lf) {
             *v = v.min(m);
         }
@@ -275,8 +317,13 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
     }
     // 4. each spot's distance from the shore: where the field crosses nought between two
     // spots, as far as that crossing; and from there out, step by step
-    let big = f32::MAX / 4.0;
-    let mut d = vec![big; w * h];
+    // (each spot keeps the nearest place on the shore it has heard of and passes it on to its
+    // neighbours, so the distance is a straight one, the same every way round, and the shore's
+    // distances go round a headland in circles; until 5 December 2026 it was a count of steps,
+    // straight and diagonal, and they went round in octagons)
+    let none = (f32::MAX / 4.0, f32::MAX / 4.0);
+    let mut near = vec![none; w * h];
+    let mut d = vec![f32::MAX; w * h];
     for z in 0..h {
         for x in 0..w {
             let k = z * w + x;
@@ -290,53 +337,70 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
                 if (a > 0.0) != (b > 0.0) {
                     // the crossing lies a / (a - b) of the way to the neighbour
                     let t = (a / (a - b)).clamp(0.0, 1.0);
-                    d[k] = d[k].min(t);
+                    if t < d[k] {
+                        d[k] = t;
+                        near[k] = (x as f32 + t * dx as f32, z as f32 + t * dz as f32);
+                    }
+                }
+            }
+            // and nearer still, by the field's slope, the place on the shore it is nearest: the
+            // crossings on the grid's lines alone are a few points round a small shore, and the
+            // distance to the nearest of them went round it as a polygon (Lexi 120)
+            if d[k] < 1.0 {
+                let at = |xx: isize, zz: isize| f[zz.clamp(0, h as isize - 1) as usize * w + xx.clamp(0, w as isize - 1) as usize];
+                let (xi, zi) = (x as isize, z as isize);
+                let g = (0.5 * (at(xi + 1, zi) - at(xi - 1, zi)), 0.5 * (at(xi, zi + 1) - at(xi, zi - 1)));
+                let gg = g.0 * g.0 + g.1 * g.1;
+                if gg > 1e-6 {
+                    let by = a.abs() / gg.sqrt();
+                    if by < d[k] {
+                        d[k] = by;
+                        near[k] = (x as f32 - a * g.0 / gg, z as f32 - a * g.1 / gg);
+                    }
                 }
             }
         }
     }
-    let diag = std::f32::consts::SQRT_2;
+    let far = |k: usize, p: (f32, f32)| ((k % w) as f32 - p.0).hypot((k / w) as f32 - p.1);
+    let mut pass = |order: &mut dyn Iterator<Item = usize>, from: &[(isize, isize)]| {
+        for k in order {
+            let (x, z) = ((k % w) as isize, (k / w) as isize);
+            for &(dx, dz) in from {
+                let (nx, nz) = (x + dx, z + dz);
+                if nx < 0 || nz < 0 || nx >= w as isize || nz >= h as isize {
+                    continue;
+                }
+                let p = near[nz as usize * w + nx as usize];
+                if p != none {
+                    let dist = far(k, p);
+                    if dist < d[k] {
+                        d[k] = dist;
+                        near[k] = p;
+                    }
+                }
+            }
+        }
+    };
     for _ in 0..2 {
-        for z in 0..h {
-            for x in 0..w {
-                let k = z * w + x;
-                let mut best = d[k];
-                if x > 0 {
-                    best = best.min(d[k - 1] + 1.0);
+        pass(&mut (0..w * h), &[(-1, 0), (0, -1), (-1, -1), (1, -1)]);
+        pass(&mut (0..w * h).rev(), &[(1, 0), (0, 1), (1, 1), (-1, 1)]);
+    }
+    // (passed on so, a spot now and then keeps a place a twentieth of a spot further than its
+    // neighbour's would be: no spot is left further than a neighbour's distance and the step to it)
+    let diag = std::f32::consts::SQRT_2;
+    let steps = [(-1isize, 0isize, 1.0f32), (0, -1, 1.0), (-1, -1, diag), (1, -1, diag)];
+    for k in (0..w * h).chain((0..w * h).rev()) {
+        let (x, z) = ((k % w) as isize, (k / w) as isize);
+        for &(dx, dz, by) in &steps {
+            for sign in [1isize, -1] {
+                let (nx, nz) = (x + sign * dx, z + sign * dz);
+                if nx >= 0 && nz >= 0 && nx < w as isize && nz < h as isize {
+                    d[k] = d[k].min(d[nz as usize * w + nx as usize] + by);
                 }
-                if z > 0 {
-                    best = best.min(d[k - w] + 1.0);
-                    if x > 0 {
-                        best = best.min(d[k - w - 1] + diag);
-                    }
-                    if x + 1 < w {
-                        best = best.min(d[k - w + 1] + diag);
-                    }
-                }
-                d[k] = best;
-            }
-        }
-        for z in (0..h).rev() {
-            for x in (0..w).rev() {
-                let k = z * w + x;
-                let mut best = d[k];
-                if x + 1 < w {
-                    best = best.min(d[k + 1] + 1.0);
-                }
-                if z + 1 < h {
-                    best = best.min(d[k + w] + 1.0);
-                    if x + 1 < w {
-                        best = best.min(d[k + w + 1] + diag);
-                    }
-                    if x > 0 {
-                        best = best.min(d[k + w - 1] + diag);
-                    }
-                }
-                d[k] = best;
             }
         }
     }
-    let sd = d.iter().zip(&f).map(|(&dist, &v)| (dist / PER_CELL as f32).min(SPAN) * if v > 0.0 { 1.0 } else { -1.0 }).collect();
+    let sd: Vec<f32> = d.iter().zip(&f).map(|(&dist, &v)| (dist / PER_CELL as f32).min(SPAN) * if v > 0.0 { 1.0 } else { -1.0 }).collect();
     // and where narrow water is near
     let mut by_narrow = vec![0.0f32; w * h];
     for k in (0..narrow.radius.len()).filter(|&k| narrow.radius[k].is_some()) {
@@ -352,7 +416,8 @@ pub fn shore_laid(l: &NewLand, terrain: &[u8], laid: Option<Laid>) -> Shore {
             }
         }
     }
-    Shore { w, h, sd, by_narrow }
+    let spline = spline_through(&sd.iter().map(|&d| d.clamp(-SPAN, SPAN)).collect::<Vec<_>>(), w, h);
+    Shore { w, h, sd, by_narrow, rise: Vec::new(), spline }
 }
 
 /// How far the field is moved toward the land after it is smoothed: the shore then lies a little
@@ -397,8 +462,9 @@ const JOIN: f32 = 0.3;
 const COVER: f32 = 0.12;
 /// ... and how far the water keeps off the middle of each node of land (some 90 m).
 const CLEAR: f32 = 0.18;
-/// How far the triangle of a square of three of the sea's nodes is swollen, to round it, in nodes.
-const TRIANGLE: f32 = 0.08;
+/// How far the triangle of a square of three of the sea's nodes is swollen, to round it, in nodes (0.08 until
+/// 5 December 2026: read smooth, as the shore is now drawn, its corner came out a hair shut).
+const TRIANGLE: f32 = 0.12;
 
 /// The narrow water: the sea's nodes that lie in no square of four of the sea's, a strip a node
 /// wide, and how wide each is drawn.
@@ -685,34 +751,120 @@ fn bump(f: &mut [f32], w: usize, h: usize, x: f32, z: f32, reach: f32, by: f32) 
     }
 }
 
-/// A box blur of radius two spots along one axis, from `from` into `to`.
-fn blur(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool) {
-    blur_by(from, to, w, h, along_x, 2);
-}
+/// How wide the bell is that step 3 smooths the field by, in spots: as wide as the two boxes of
+/// two spots each way, along each axis, that it was smoothed by till 5 December 2026.
+const SMOOTH: f32 = 2.0;
 
-/// A box blur of radius `r` spots along one axis, from `from` into `to`.
-fn blur_by(from: &[f32], to: &mut [f32], w: usize, h: usize, along_x: bool, r: usize) {
-    let (n, m) = if along_x { (h, w) } else { (w, h) };
-    for line in 0..n {
-        let at = |i: usize| if along_x { line * w + i } else { i * w + line };
-        let mut sum = 0.0;
-        let mut count = 0usize;
-        for i in 0..=r.min(m - 1) {
-            sum += from[at(i)];
-            count += 1;
-        }
-        for i in 0..m {
-            to[at(i)] = sum / count as f32;
-            if i + r + 1 < m {
-                sum += from[at(i + r + 1)];
-                count += 1;
-            }
-            if i >= r {
-                sum -= from[at(i - r)];
-                count -= 1;
-            }
+/// How wide the bell is that step 1 reads the nodes by, in nodes: the narrowest that reads alike
+/// every way round (its weights at the nodes, summed, are the same to a hundredth wherever the spot
+/// lies between them).
+const BELL: f32 = 0.5;
+
+/// The nodes' values (`v`, by node, beyond the grid as at its edge) read at every spot of the fine
+/// grid, `per_node` spots to a node, each the mean of the nodes round it weighted by a bell of
+/// width `BELL` on its distance from them. The bell is a product of one along each axis, so it
+/// is read along the rows and then down.
+fn bell_read(v: &dyn Fn(isize, isize) -> f32, w: usize, h: usize, per_node: f32) -> Vec<f32> {
+    let reach = (3.0 * BELL).ceil() as isize;
+    // each spot's nodes along one axis, from the first, and its weights for them, summing to one
+    let weights = |n: usize| -> Vec<(isize, Vec<f32>)> {
+        (0..n)
+            .map(|t| {
+                let s = (t as f32 + 0.5) / per_node - 0.5;
+                let first = s.round() as isize - reach;
+                let ws: Vec<f32> = (0..=2 * reach).map(|k| (-(s - (first + k) as f32).powi(2) / (2.0 * BELL * BELL)).exp()).collect();
+                let sum: f32 = ws.iter().sum();
+                (first, ws.into_iter().map(|x| x / sum).collect())
+            })
+            .collect()
+    };
+    let (across, down) = (weights(w), weights(h));
+    let rows_from = down.iter().map(|(first, _)| *first).min().unwrap_or(0);
+    let rows_to = down.iter().map(|(first, _)| first + 2 * reach).max().unwrap_or(0);
+    // every row of nodes needed, read along at every spot's column
+    let rows: Vec<Vec<f32>> = (rows_from..=rows_to).map(|j| across.iter().map(|(first, ws)| ws.iter().enumerate().map(|(k, &wt)| wt * v(first + k as isize, j)).sum()).collect()).collect();
+    let mut f = vec![0.0f32; w * h];
+    for (tz, (first, ws)) in down.iter().enumerate() {
+        for tx in 0..w {
+            f[tz * w + tx] = ws.iter().enumerate().map(|(k, &wt)| wt * rows[(first + k as isize - rows_from) as usize][tx]).sum();
         }
     }
+    f
+}
+
+/// The coefficients of the cubic B-spline through `f` (`w` by `h`): read on the B-spline, as the
+/// shaders' `shore_texel` and `Shore::at` read, they give back `f` at every spot. The usual
+/// recursive filter, along the rows and then down (the ends as if mirrored).
+fn spline_through(f: &[f32], w: usize, h: usize) -> Vec<f32> {
+    let z = 3.0f32.sqrt() - 2.0;
+    let line = |c: &mut [f32]| {
+        let n = c.len();
+        if n < 2 {
+            return;
+        }
+        for v in c.iter_mut() {
+            *v *= 6.0;
+        }
+        let (mut first, mut zk) = (0.0, 1.0);
+        for &v in c.iter().take(24) {
+            first += zk * v;
+            zk *= z;
+        }
+        c[0] = first;
+        for k in 1..n {
+            c[k] += z * c[k - 1];
+        }
+        c[n - 1] = z / (z * z - 1.0) * (c[n - 1] + z * c[n - 2]);
+        for k in (0..n - 1).rev() {
+            c[k] = z * (c[k + 1] - c[k]);
+        }
+    };
+    let mut out = f.to_vec();
+    for row in out.chunks_mut(w) {
+        line(row);
+    }
+    let mut column = vec![0.0f32; h];
+    for x in 0..w {
+        for z in 0..h {
+            column[z] = out[z * w + x];
+        }
+        line(&mut column);
+        for z in 0..h {
+            out[z * w + x] = column[z];
+        }
+    }
+    out
+}
+
+/// How far the ground as drawn is smoothed for `Shore::rise`, in cells: the width of its bell, a
+/// vertex of the mesh.
+const RISE_BELL: f32 = 1.0 / crate::world::VRES as f32;
+
+/// `f`, `w` by `h`, smoothed by a bell `width` spots wide, along each axis in turn (so alike every
+/// way round); beyond the grid as at its edge.
+fn bell_blur(f: &[f32], w: usize, h: usize, width: f32) -> Vec<f32> {
+    let reach = (3.0 * width).ceil() as isize;
+    let ws: Vec<f32> = (-reach..=reach).map(|k| (-(k * k) as f32 / (2.0 * width * width)).exp()).collect();
+    let sum: f32 = ws.iter().sum();
+    let ws: Vec<f32> = ws.into_iter().map(|x| x / sum).collect();
+    let along = |from: &[f32], to: &mut [f32], along_x: bool| {
+        for z in 0..h {
+            for x in 0..w {
+                let mut acc = 0.0;
+                for (n, &wt) in ws.iter().enumerate() {
+                    let o = n as isize - reach;
+                    let (xx, zz) = if along_x { ((x as isize + o).clamp(0, w as isize - 1) as usize, z) } else { (x, (z as isize + o).clamp(0, h as isize - 1) as usize) };
+                    acc += wt * from[zz * w + xx];
+                }
+                to[z * w + x] = acc;
+            }
+        }
+    };
+    let mut g = vec![0.0f32; w * h];
+    let mut out = vec![0.0f32; w * h];
+    along(f, &mut g, true);
+    along(&g, &mut out, false);
+    out
 }
 
 #[cfg(test)]
@@ -790,7 +942,7 @@ mod tests {
             assert!(chain > 100 && moved * 5 > chain, "island {seed}: {moved} of {chain} nodes in narrow water drawn off their middles");
             // where a creek's end sticks out from a bend, the corner between is water
             for &(i, j) in &n.threes {
-                assert!(s.at((i as f32 + 1.0) / fine, (j as f32 + 1.0) / fine) < 0.0, "island {seed}: the square at ({i}, {j}) has three of the sea's nodes and land in its middle");
+                assert!(s.at((i as f32 + 1.0) / fine, (j as f32 + 1.0) / fine) < 0.0, "island {seed}: the square at ({i}, {j}) has three of the sea's nodes and land in its middle ({})", s.at((i as f32 + 1.0) / fine, (j as f32 + 1.0) / fine));
             }
         }
     }
@@ -856,12 +1008,13 @@ mod tests {
         let sea = include_str!("../sea.wesl").replace("\r\n", "\n");
         let ground = include_str!("../terrain.wesl").replace("\r\n", "\n");
         let body = |src: &str, name: &str| src.split(&format!("fn {name}(")).nth(1).unwrap_or_else(|| panic!("no fn {name}")).split("\n}\n").next().unwrap().to_string();
-        for f in ["shore_at", "edge_foam", "froth_at", "vnoise", "hash2"] {
+        for f in ["shore_at", "shore_of", "shore_texel", "edge_foam", "froth_at", "vnoise", "hash2"] {
             assert_eq!(body(&sea, f), body(&ground, f), "{f} differs between sea.wesl and terrain.wesl");
         }
-        // they read the texture as `Shore::bytes` packs it
-        let at = body(&sea, "shore_at");
-        assert!(at.contains(&format!("let q = p * {PER_CELL}.0;")) && at.contains(&format!("q / size, 0.0).x * 2.0 - 1.0) * {SPAN};")) && at.contains(&format!("/ {PER_CELL}.0;")), "{at}");
+        // they read the texture as `Shore::texels` packs it
+        let of = body(&sea, "shore_of");
+        assert!(of.contains(&format!("let q = p * {PER_CELL}.0;")) && of.contains(&format!("(t.x * 2.0 - 1.0) * {SPAN};")) && of.contains(&format!("/ {PER_CELL}.0;")), "{of}");
+        assert!(body(&sea, "shore_texel").contains(&format!("let q = p * {PER_CELL}.0 - 0.5;")));
         // and the switch is the last field of each one's parameters, as terrain.rs has it
         let last = |src: &str, name: &str| {
             let s = src.split(&format!("struct {name} {{")).nth(1).unwrap().split('}').next().unwrap();
@@ -872,10 +1025,26 @@ mod tests {
     }
 
     #[test]
+    fn the_shore_read_smooth_is_the_distance_at_every_spot() {
+        for (seed, _, s) in each_island() {
+            let mut worst = 0.0f32;
+            for z in (0..s.h).step_by(7) {
+                for x in (0..s.w).step_by(5) {
+                    let at = s.at((x as f32 + 0.5) / PER_CELL as f32, (z as f32 + 0.5) / PER_CELL as f32);
+                    worst = worst.max((at - s.sd[z * s.w + x].clamp(-SPAN, SPAN)).abs());
+                }
+            }
+            assert!(worst < 2e-3, "island {seed}: read smooth, a spot is {worst} cells off its distance");
+        }
+    }
+
+    #[test]
     fn the_texture_holds_the_shore_at_its_middle() {
-        let s = Shore { w: 3, h: 1, sd: vec![-SPAN, 0.0, SPAN], by_narrow: vec![0.0, 0.5, 1.0] };
+        let s = Shore { w: 3, h: 1, sd: vec![-SPAN, 0.0, SPAN], by_narrow: vec![0.0, 0.5, 1.0], rise: vec![-0.25, 0.0, 0.5], spline: Vec::new() };
         assert_eq!(s.bytes(), [0, 128, 255]);
-        assert_eq!(s.texels(), [0, 0, 128, 128, 255, 255]);
+        // (as half floats: nought, a half, a quarter and one)
+        let halves: Vec<u16> = s.texels().chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        assert_eq!(halves, [0, 0, 0xb400, 0, 0x3800, 0x3800, 0, 0, 0x3c00, 0x3c00, 0x3800, 0]);
     }
 }
 

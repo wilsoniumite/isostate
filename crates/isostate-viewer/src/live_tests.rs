@@ -1456,7 +1456,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     let mut drawn = 0;
     for g in 0..ng {
         let made: f32 = (0..slots).filter_map(|t| r.holds.made(k, t, g, ng)).sum();
-        let w = overlay::wash(r, k, Overlay::Made, g, None, overlay::Scaling { range: crate::ranges::Range::Year, ends: overlay::year_ends(r, k, Overlay::Made, g) });
+        let w = overlay::wash(r, k, Overlay::Made, g, None, overlay::Scaling { range: crate::ranges::Range::Year, ends: overlay::year_ends(r, k, Overlay::Made, g), log: true });
         let lit = (0..r.n).filter(|&c| w.cells[c * 4..c * 4 + 3] != [0xd9, 0xd3, 0xc4] && w.cells[c * 4 + 3] != 0).count();
         if made > 0.0 {
             assert!(w.legend.range.is_some() && lit > 0, "{} was made ({made}) and drew no map: {}", r.header.goods[g].name, w.legend.note);

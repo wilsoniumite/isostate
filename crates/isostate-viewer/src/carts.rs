@@ -776,7 +776,7 @@ mod tests {
         let mut w = World::new();
         w.insert_resource(crate::Data { r: r.clone(), g: g.clone(), slots: Arc::new(slots), cen: cen.clone(), live: false, arriving: None });
         w.insert_resource(crate::Timeline { t: (last - 10) as f32, built: None, playing: false, speed: 1.0 });
-        w.insert_resource(crate::Orbit { target: Vec3::new(40.0, 0.0, 40.0), yaw: 0.0, pitch: 0.8, dist: 30.0 });
+        w.insert_resource(crate::Orbit { target: Vec3::new(40.0, 0.0, 40.0), yaw: 0.0, pitch: 0.8, dist: 30.0, floor: 0.0 });
         w.insert_resource(MapOverlay::new(None, 0));
         w.insert_resource(Assets::<Mesh>::default());
         w.insert_resource(Assets::<StandardMaterial>::default());

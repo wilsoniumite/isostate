@@ -115,6 +115,12 @@ fn start_told(saves: &Path, args: &[&str], welcome: Option<&str>) -> Started {
         Some(button) => cmd.env("ISOSTATE_WELCOME", button),
         None => cmd.env_remove("ISOSTATE_WELCOME"),
     };
+    // the planets kept where the core's tests keep them (run_tests.py), not
+    // beside the saved games: a folder `planets` there is not what these look
+    // for, and each test would make its planet again, a minute or more apiece
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+        cmd.env("ISOSTATE_GLOBE_CACHE", std::env::temp_dir().join("isostate-globe-tests"));
+    }
     let child = cmd
         .args(args)
         // never the player's own folder

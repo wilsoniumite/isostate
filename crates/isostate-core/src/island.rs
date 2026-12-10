@@ -146,11 +146,27 @@ pub struct Island {
     pub lat: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lon: Option<f64>,
+    /// The rivers as the planet ran them (`true_rivers=1`): on a piece of a
+    /// globe, the core lays no meanders of its own on the planet's courses
+    /// (`land.wander` 0, `landwater::meander`), so each river follows the
+    /// course the planet's water wore, smoothed, and not the bends the core
+    /// grows on it. The rivers and what stands by them are the game's, so it is
+    /// a setting of the land, kept in a save. None as the game comes.
+    /// If the core's meanders are one day taken out and this with them (the
+    /// rivers are to be redone: docs/backlog/for-lexi.md, 8), a save that says it must still
+    /// load: the struct refuses a key it does not know (`deny_unknown_fields`)
+    /// and `parse` a word it does not know, so keep the field and the word,
+    /// read and doing nothing, rather than removing them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub true_rivers: Option<bool>,
 }
 
 /// The names the region's place is given by, on the planet: its middle's
 /// latitude and longitude, degrees north and east.
 pub const PLACE: [&str; 2] = ["lat", "lon"];
+
+/// The name the rivers as the planet ran them are asked for by (`Island::true_rivers`), 1 or 0.
+pub const TRUE_RIVERS: &str = "true_rivers";
 
 /// The setting by its name.
 pub fn setting(name: &str) -> Option<(usize, &'static Setting)> {
@@ -257,10 +273,20 @@ impl Island {
             if name == "globe" {
                 return Err(format!("--island: globe is not a setting: {ONE_LAND}"));
             }
-            if setting(name).is_none() && isostate_globe::knobs::knob(name).is_none() && !PLACE.contains(&name) {
-                return Err(format!("--island: there is no setting called {name:?}; the settings are the globe's knobs {}, the region's place lat and lon, and {}", crate::globeland::knob_names(), names()));
+            if setting(name).is_none() && isostate_globe::knobs::knob(name).is_none() && !PLACE.contains(&name) && name != TRUE_RIVERS {
+                return Err(format!("--island: there is no setting called {name:?}; the settings are the globe's knobs {}, the region's place lat and lon, {TRUE_RIVERS}, and {}", crate::globeland::knob_names(), names()));
             }
             let v: f64 = value.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("--island {name}={value}: {value} is not a number"))?;
+            // the rivers as the planet ran them: 1, or 0 for the core's meanders as the game comes
+            if name == TRUE_RIVERS {
+                if v != 0.0 && v != 1.0 {
+                    return Err(format!("--island {name}={value}: it is 1 (the rivers as the planet ran them) or 0 (with the core's meanders)"));
+                }
+                if out.true_rivers.replace(v == 1.0).is_some() {
+                    return Err(format!("--island: {name} is given twice"));
+                }
+                continue;
+            }
             // where the region lies: its middle's latitude and longitude, degrees
             if PLACE.contains(&name) {
                 let slot = if name == "lat" { &mut out.lat } else { &mut out.lon };
@@ -304,6 +330,9 @@ impl Island {
         if over.lon.is_some() {
             self.lon = over.lon;
         }
+        if over.true_rivers.is_some() {
+            self.true_rivers = over.true_rivers;
+        }
         self
     }
 
@@ -315,6 +344,7 @@ impl Island {
         let mut out: Vec<String> = Vec::new();
         out.extend(isostate_globe::KNOBS.iter().filter_map(|k| self.knobs.get(k.key).map(|v| format!("{}={v}", k.key))));
         out.extend([("lat", self.lat), ("lon", self.lon)].into_iter().filter_map(|(n, v)| v.map(|v| format!("{n}={v}"))));
+        out.extend(self.true_rivers.map(|t| format!("{TRUE_RIVERS}={}", t as u8)));
         out.extend((0..SETTINGS.len()).filter_map(|i| self.get(i).map(|v| format!("{}={v}", SETTINGS[i].name))));
         out.join(",")
     }
@@ -327,9 +357,12 @@ impl Island {
     pub fn read(P: &Params) -> Island {
         let landfall = P.start.landfall;
         let mut out = Island::default();
-        if P.land.enabled && P.land.globe.enabled {
+        let globe = P.land.enabled && P.land.globe.enabled;
+        if globe {
             out.knobs = P.land.globe.knobs.clone();
             (out.lat, out.lon) = (P.land.globe.lat, P.land.globe.lon);
+            // (on the globe the core's meanders are this setting's alone: none is the rivers as the planet ran them)
+            out.true_rivers = (P.land.wander == 0.0).then_some(true);
         } else if P.land.enabled {
             // the tests' frozen island (the tests' old island says nothing: a save's `land` line says it)
             out.globe = Some(false);
@@ -337,6 +370,7 @@ impl Island {
         for (i, s) in SETTINGS.iter().enumerate() {
             let v = match s.name {
                 _ if s.part != Part::People && !P.land.enabled => continue,
+                "wander" if globe => continue,
                 "hills" => P.land.relief,
                 "rain" => P.land.rain,
                 "wander" => P.land.wander,
@@ -408,6 +442,9 @@ impl Island {
             }
             crate::globeland::check_at(this.lat.or(P.land.globe.lat), this.lon.or(P.land.globe.lon))?;
         }
+        if this.true_rivers.is_some() && !globe {
+            return Err(format!("the island's {TRUE_RIVERS}: the rivers as a planet ran them, and this land is the tests' island"));
+        }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = this.get(i) else { continue };
             let (least, most) = range_of(i, landfall);
@@ -458,6 +495,10 @@ impl Island {
         }
         if this.lon.is_some() {
             P.land.globe.lon = this.lon;
+        }
+        // (checked: on the globe alone, where the core's meanders are this setting's)
+        if let Some(t) = this.true_rivers {
+            P.land.wander = if t { 0.0 } else { crate::landform::LandParams::default().wander };
         }
         for (i, s) in SETTINGS.iter().enumerate() {
             let Some(v) = this.get(i) else { continue };
@@ -531,6 +572,33 @@ mod tests {
         assert_eq!(Island::read(&S).words(), "");
         // and the names a sentence lists are those a game can be given
         assert_eq!(names(), "coal, ore, stone, clay, woods, people, towns");
+    }
+
+    #[test]
+    fn the_rivers_as_the_planet_ran_them_are_a_setting_of_the_globe() {
+        // on: no meanders of the core's, said and read back, and kept in JSON
+        let t = Island::parse("true_rivers=1,ore=2").unwrap();
+        assert_eq!(t.words(), "true_rivers=1,ore=2");
+        let mut P = default_params();
+        assert_eq!(t.set(&mut P).unwrap(), t);
+        assert_eq!(P.land.wander, 0.0);
+        assert_eq!(Island::read(&P), t);
+        assert_eq!(Island::parse(&t.words()).unwrap(), t);
+        assert_eq!(serde_json::to_string(&Island { true_rivers: Some(true), ..Island::default() }).unwrap(), r#"{"true_rivers":true}"#);
+        // off, as the game comes: the rules as they were, and nothing said
+        let mut Q = default_params();
+        assert!(Island::parse("true_rivers=0").unwrap().set(&mut Q).unwrap().plain());
+        assert_eq!(Q, default_params());
+        // and laid on rules that had it on, off puts the core's meanders back
+        let off = t.clone().and(&Island::parse("true_rivers=0").unwrap());
+        assert!(off.set(&mut P).unwrap().true_rivers.is_none());
+        assert_eq!(P.land.wander, default_params().land.wander);
+        // 1 or 0, once, and on a planet's land alone
+        assert!(Island::parse("true_rivers=0.5").unwrap_err().contains("1 (the rivers as the planet ran them)"));
+        assert!(Island::parse("true_rivers=1,true_rivers=1").unwrap_err().contains("given twice"));
+        let mut S = crate::params::test_island();
+        assert!(t.set(&mut S).unwrap_err().contains("the tests' island"));
+        assert_eq!(S, crate::params::test_island());
     }
 
     #[test]

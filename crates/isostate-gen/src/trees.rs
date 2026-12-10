@@ -18,7 +18,7 @@ use crate::mesh::MeshBuf;
 use crate::palette::Palette;
 use crate::site::Site;
 
-/// What trees and bushes are built into: three buffers, as the viewer draws
+/// What trees and bushes are built into: four buffers, as the viewer draws
 /// each its own way through the year.
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Greenery {
@@ -30,15 +30,21 @@ pub struct Greenery {
     /// the bare limbs of the broadleaf trees, drawn only while the leaves
     /// are down. They are flat blades seen from both sides.
     pub bare: MeshBuf,
+    /// the flowers of a tree that is covered in them for a few weeks of the
+    /// year, over its crown (the wattle's gold in late winter), or its fruit
+    /// while it ripens (the date palm's dates, from August to October):
+    /// drawn only in those weeks, by its place's months (the viewer's
+    /// catalogue, `Plant::blooms`)
+    pub blossom: MeshBuf,
 }
 
 impl Greenery {
-    pub fn parts(&self) -> [&MeshBuf; 3] {
-        [&self.evergreen, &self.leaves, &self.bare]
+    pub fn parts(&self) -> [&MeshBuf; 4] {
+        [&self.evergreen, &self.leaves, &self.bare, &self.blossom]
     }
 
-    pub fn parts_mut(&mut self) -> [&mut MeshBuf; 3] {
-        [&mut self.evergreen, &mut self.leaves, &mut self.bare]
+    pub fn parts_mut(&mut self) -> [&mut MeshBuf; 4] {
+        [&mut self.evergreen, &mut self.leaves, &mut self.bare, &mut self.blossom]
     }
 
     pub fn is_empty(&self) -> bool {
@@ -134,16 +140,32 @@ const BOUGHS: usize = 4;
 /// ones, so that they cross as they are seen and the tree keeps the outline
 /// of its crown. A blade is one triangle, drawn from both sides.
 pub(crate) fn limbs(bare: &mut MeshBuf, p: Vec3, s: f32, turn: f32, col: Rgba) {
+    let place = placed(p, s, turn);
+    for l in shape_of(turn) {
+        bare.tri(place(l.corners[0]), place(l.corners[1]), place(l.corners[2]), shade(col, l.shade));
+    }
+}
+
+/// The tips of the limbs that `limbs` draws for the same tree: where a tree that flowers while
+/// it is bare carries its flowers (flora.rs, the ipê).
+pub(crate) fn limb_tips(p: Vec3, s: f32, turn: f32) -> [Vec3; LIMBS] {
+    let place = placed(p, s, turn);
+    shape_of(turn).map(|l| place(l.corners[2]))
+}
+
+/// Which shape of bare tree a tree turned by `turn` has.
+fn shape_of(turn: f32) -> &'static [Limb; LIMBS] {
     // there are tens of thousands of trees, so the limbs of a tree of size 1 are worked out
     // once, in a few shapes, and each tree turns and scales one of them
     static SHAPES: std::sync::OnceLock<[[Limb; LIMBS]; LIMB_SHAPES]> = std::sync::OnceLock::new();
-    let shapes = SHAPES.get_or_init(|| std::array::from_fn(bare_tree));
+    &SHAPES.get_or_init(|| std::array::from_fn(bare_tree))[(turn.abs() * 5.0) as usize % LIMB_SHAPES]
+}
+
+/// Where a point of a bare tree of size 1 at the origin goes on a tree of size `s` at `p`, turned
+/// by `turn`: the same turn about the upright as a site's yaw.
+fn placed(p: Vec3, s: f32, turn: f32) -> impl Fn(Vec3) -> Vec3 {
     let (sin, cos) = turn.sin_cos();
-    // the same turn about the upright as a site's yaw
-    let place = |v: Vec3| p + Vec3::new(v.x * cos + v.z * sin, v.y, -v.x * sin + v.z * cos) * s;
-    for l in &shapes[(turn.abs() * 5.0) as usize % LIMB_SHAPES] {
-        bare.tri(place(l.corners[0]), place(l.corners[1]), place(l.corners[2]), shade(col, l.shade));
-    }
+    move |v: Vec3| p + Vec3::new(v.x * cos + v.z * sin, v.y, -v.x * sin + v.z * cos) * s
 }
 
 /// How many shapes of bare tree there are.

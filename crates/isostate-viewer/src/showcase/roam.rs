@@ -1,13 +1,17 @@
 //! A real place's animals walking about the showcase (Lexi, 4 December 2026: "make them move
 //! around a bit"). Each grazes a while with its head down, looks up a while, and now and then walks
 //! off to another spot not far from where it was set down (`ways`), turning toward it as it goes,
-//! its legs in step (fauna.rs `Animal::stride`). The rest of a group keep with its first: when it
+//! its legs in step (fauna.rs `Animal::stride`), or hopping, the kangaroos, the wallabies, the
+//! rabbits and the hares (fauna.rs `Form::hops`). The rest of a group keep with its first: when it
 //! walks off they follow to where they stood by it. They walk only where the way is land and clear
-//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them.
+//! of the trees (wilds.rs `Thicket`), and they lean with the ground under them. A koala, a monkey
+//! or a sloth stays in the fork it was set in (wilds.rs `Beast::perched`), drowsing with its head
+//! bowed and looking up now and then.
 //!
 //! The animals of a kind, coat and shade share their meshes, one to each pose (`POSES`): standing,
 //! the head halfway down, grazing, and four of a step. Each is moved by its place, turn, lean and
-//! size alone, and its mesh is changed only when its pose is.
+//! size alone, and its mesh is changed only when its pose is. One too small to make out from the
+//! camera is left out of the drawing, and its shadow with it (`LEAST_PIXELS`).
 
 use bevy::prelude::*;
 use isostate_gen::fauna::{animal, Animal, Form};
@@ -29,7 +33,7 @@ const SHADES: usize = 3;
 
 /// An animal in one of its poses (`POSES`), at the size of the lab, facing along x.
 fn posed(b: &Beast, shade: usize, pose: usize) -> Animal {
-    let mut a = Animal { antlers: b.antlers, coat: if b.winter { 1.0 } else { 0.0 }, tint: (shade as f32 + 0.5) / SHADES as f32, ..Animal::standing(b.form) };
+    let mut a = Animal { male: b.male, coat: if b.winter { 1.0 } else { 0.0 }, tint: (shade as f32 + 0.5) / SHADES as f32, ..Animal::standing(b.form) };
     match pose {
         STANDING => {}
         HALF => a.head = 0.5,
@@ -46,6 +50,116 @@ fn ways(form: Form) -> (f32, f32) {
         Form::Moose => (5.0, 0.45),
         Form::RoeDeer => (6.0, 0.6),
         Form::Fox => (9.0, 0.8),
+        // along the water's edge
+        Form::Otter => (8.0, 0.7),
+        // a group grazing slowly together by the water
+        Form::Capybara => (4.0, 0.4),
+        Form::WhiteTailedDeer => (6.0, 0.55),
+        // along the banks, feeling in the water as it goes
+        Form::Raccoon => (7.0, 0.6),
+        // a herd browsing along the forest's edges and the banks
+        Form::Chital => (6.0, 0.6),
+        // a sow and her piglets rooting about, or a boar alone
+        Form::WildBoar => (6.0, 0.5),
+        // a troop foraging over the ground under the trees
+        Form::Macaque => (5.0, 0.7),
+        // a tiger walking its ground, far and slowly
+        Form::Tiger => (12.0, 0.45),
+        // along the creeks' banks
+        Form::FishingCat => (8.0, 0.6),
+        // out on the mud, slowly, and still for long whiles
+        Form::WaterMonitor => (5.0, 0.3),
+        // a mob grazing over the open ground, hopping from one patch to the next
+        Form::Kangaroo => (8.0, 1.0),
+        // browsing alone along the edge of the thick ground
+        Form::SwampWallaby => (6.0, 0.9),
+        // never: it stays in its fork (`Beast::perched`)
+        Form::Koala => (0.0, 0.1),
+        // trundling to its next patch of grass
+        Form::Wombat => (5.0, 0.4),
+        // nosing along for ants, slowly
+        Form::Echidna => (4.0, 0.3),
+        // a few hops at a time, out from the cover and back
+        Form::Rabbit => (4.0, 1.2),
+        // a family trotting the fields' edges and the desert's, far and steadily
+        Form::GoldenWolf => (10.0, 0.8),
+        // along the canals' banks, quick and low, the young in a file behind
+        Form::Mongoose => (7.0, 0.9),
+        // a few long hops from one patch of scrub to the next
+        Form::CapeHare => (6.0, 1.3),
+        // never: the monkeys and the sloth stay in their forks, as the koala does
+        Form::Tamarin | Form::Howler | Form::SquirrelMonkey | Form::Sloth => (0.0, 0.1),
+        // trotting from one fallen fruit to the next, and still between
+        Form::Agouti => (7.0, 0.9),
+        // a herd rooting through the litter together
+        Form::Peccary => (6.0, 0.5),
+        // still at the water's edge for long whiles, and a slow few lengths now and then
+        Form::Caiman => (3.0, 0.2),
+        // the Serengeti's: a herd grazing on as it goes, in files over the plains
+        Form::Wildebeest => (8.0, 0.6),
+        // a family grazing among the wildebeest
+        Form::Zebra => (7.0, 0.6),
+        // grazing the short grass, quick between bites
+        Form::ThomsonsGazelle => (6.0, 0.8),
+        // a herd grazing and browsing along the woods' edges
+        Form::Impala => (6.0, 0.7),
+        // a herd grazing slowly, never far from the water
+        Form::Buffalo => (5.0, 0.45),
+        // unhurried, from one thorn tree to the next
+        Form::Giraffe => (6.0, 0.4),
+        // a family browsing slowly through the woods
+        Form::Elephant => (6.0, 0.35),
+        // trotting from one patch of short grass to the next
+        Form::Warthog => (6.0, 0.7),
+        // still in and by the water for long whiles; it grazes far only at night
+        Form::Hippo => (3.0, 0.25),
+        // lying up for most of the day, and a slow few lengths now and then
+        Form::Lion => (4.0, 0.35),
+        // loping far over the plains
+        Form::Hyena => (10.0, 0.8),
+        // striding over the open grass, pecking as it goes
+        Form::Ostrich => (8.0, 0.8),
+        // Doñana's: a herd of hinds grazing along the vera's edge, out of the cover and back
+        Form::RedDeer => (7.0, 0.55),
+        // a herd grazing the vera's lawns and the scrub's clearings
+        Form::FallowDeer => (6.0, 0.6),
+        // a lynx stalking along the scrub's edge, slowly, and still for long whiles
+        Form::Lynx => (8.0, 0.45),
+        // nosing along the sands for rabbits' nests, slowly
+        Form::Badger => (5.0, 0.35),
+        // Hustai's: a harem grazing on over the valleys' floors and the steppe, the stallion behind
+        Form::Takhi => (7.0, 0.55),
+        // hinds and their calves browsing along the birch woods' edges, out and back into them
+        Form::Maral => (7.0, 0.5),
+        // never far from its burrow: a few lengths out to graze and back, still for long whiles
+        Form::Marmot => (2.5, 0.35),
+        // a herd grazing as it goes over the flats, quick between bites
+        Form::MongolianGazelle => (8.0, 0.8),
+        // trotting over the steppe from one marmot burrow to the next
+        Form::Corsac => (9.0, 0.6),
+        // the Tarim's: hinds and their calves browsing along the poplar forest's edges and the
+        // reeds', out and back into them
+        Form::YarkandDeer => (7.0, 0.5),
+        // a few together browsing the scrub and grazing the flats, far between the bushes
+        Form::GoiteredGazelle => (9.0, 0.8),
+        // Svalbard's: a few grazing slowly over the valley's meadows and the ridges, sparing
+        // themselves, and still for long whiles
+        Form::Reindeer => (5.0, 0.4),
+        // trotting along the shore and over the tundra, nosing for nests and carcasses
+        Form::ArcticFox => (9.0, 0.65),
+        // walking a few lengths over the heath, pecking at its buds, and still for long whiles
+        Form::Ptarmigan => (2.5, 0.4),
+        // a flock grazing slowly over the marsh, a step and a bite
+        Form::BarnacleGoose => (3.0, 0.6),
+        // Tadoba's: hinds and their fawns browsing along the forest's edges and the lake's, out
+        // and back into the cover, and still for long whiles
+        Form::Sambar => (6.0, 0.45),
+        // a herd grazing slowly over the meadows and up the slopes, never far from the cover
+        Form::Gaur => (5.0, 0.4),
+        // shambling from one termite mound to the next, nosing as it goes
+        Form::SlothBear => (7.0, 0.5),
+        // a troop foraging over the ground, quick between bites, never far from the trees
+        Form::Langur => (5.0, 0.8),
     }
 }
 
@@ -89,6 +203,9 @@ struct Roamer {
     /// its own numbers, counted on
     id: i32,
     dice: i32,
+    /// left out of the drawing: under its place's risen waters, or too small to make out from the
+    /// camera (`roam`)
+    hidden: bool,
 }
 
 impl Roamer {
@@ -115,12 +232,15 @@ impl Roamer {
         self.left = if grazing { 4.0 + 8.0 * self.roll() } else { 1.5 + 3.5 * self.roll() };
     }
 
-    /// The pose it is in now.
+    /// The pose it is in now: one that hops goes through its hop's four poses in turn, pushing off,
+    /// in the air rising and falling, and landing (fauna.rs `Animal::stride`).
     fn pose(&self) -> usize {
         if self.head > 0.75 {
             GRAZING
         } else if self.head > 0.25 {
             HALF
+        } else if matches!(self.doing, Doing::Walking(_)) && self.b.form.hops() {
+            3 + ((self.gait * 4.0) as usize).min(3)
         } else if matches!(self.doing, Doing::Walking(_)) {
             let s = (self.gait * std::f32::consts::TAU).sin();
             match s {
@@ -136,11 +256,13 @@ impl Roamer {
     }
 }
 
-/// The animals of one real place at one time of year.
+/// The animals of one real place at one time of year: its summer or its winter, its low water or
+/// its high water, or the rains or the dry season (`lean`: `living::Place::lean_at`); or the whole
+/// year (none), those that keep the same ground through a dry season.
 struct Roamers {
     place: usize,
     wild: usize,
-    winter: bool,
+    lean: Option<bool>,
     beasts: Vec<Roamer>,
 }
 
@@ -170,11 +292,11 @@ impl Roaming {
     /// A real place's animals at a time of year, spawned under `parent`, each standing where it
     /// was set down.
     #[allow(clippy::too_many_arguments)]
-    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, winter: bool, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
+    pub fn add(&mut self, commands: &mut Commands, parent: Entity, place: usize, wild: usize, lean: Option<bool>, herd: &[Beast], ground: &dyn Fn(f32, f32) -> f32, coat: &Handle<StandardMaterial>, meshes: &mut Assets<Mesh>, pal: &Palette) {
         let mut beasts = Vec::with_capacity(herd.len());
         for b in herd {
             let shade = ((b.tint * SHADES as f32) as usize).min(SHADES - 1);
-            let key = (b.form, b.winter, b.antlers, shade);
+            let key = (b.form, b.winter, b.male, shade);
             let looks = match self.keys.iter().position(|k| *k == key) {
                 Some(i) => i,
                 None => {
@@ -189,7 +311,7 @@ impl Roaming {
                 }
             };
             let id = (self.herds.len() * 10_000 + beasts.len()) as i32;
-            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0 };
+            let mut r = Roamer { b: *b, entity: Entity::PLACEHOLDER, looks, at: b.at, heading: b.heading, head: 0.0, doing: Doing::Looking, left: 0.0, gait: 0.0, pose: STANDING, id, dice: 0, hidden: false };
             r.rest();
             if b.grazing {
                 r.doing = Doing::Grazing;
@@ -202,13 +324,16 @@ impl Roaming {
             r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, ChildOf(parent))).id();
             beasts.push(r);
         }
-        self.herds.push(Roamers { place, wild, winter, beasts });
+        self.herds.push(Roamers { place, wild, lean, beasts });
     }
 }
 
 /// Where an animal is drawn: on the ground under its middle, leaning with it from its hind feet
-/// to its fore, turned its way, at its size.
+/// to its fore, turned its way, at its size; or one in a tree, level in its fork.
 fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
+    if let Some(y) = r.b.perched {
+        return Transform { translation: Vec3::new(r.at.x, y, r.at.y), rotation: Quat::from_rotation_y(-r.heading), scale: Vec3::splat(r.b.size) };
+    }
     let fore = Vec2::from_angle(r.heading);
     let half = 0.4 * r.length();
     let (front, back) = (r.at + fore * half, r.at - fore * half);
@@ -221,50 +346,97 @@ fn placed(r: &Roamer, ground: &dyn Fn(f32, f32) -> f32) -> Transform {
     }
 }
 
-/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, and clear
-/// of the trees.
-fn may_stand(p: Vec2, round: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
-    w.covers(p.x, p.y) && crate::sites::site_at(g, p.x, p.y).is_some() && thicket.clear(p, round)
+/// Whether an animal of `round` may stand at a spot of a real place's land: land of it, of any
+/// kind (`sites::on_ground`), out of its waters where
+/// they have risen over it (`water`, how many metres over its lowest land they stand now: nought
+/// where they do not rise), and clear of the trees.
+fn may_stand(p: Vec2, round: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+    w.covers(p.x, p.y) && crate::sites::on_ground(g, p.x, p.y).is_some() && !under_water(p, water, g) && thicket.clear(p, round)
+}
+
+/// Whether a spot of a real place's land is under its waters, which stand `water` metres over its
+/// lowest land now (`living::Place::water_at`).
+fn under_water(p: Vec2, water: f32, g: &crate::world::Ground) -> bool {
+    water > 0.0 && crate::sites::metres_at(g, p.x, p.y) < water
 }
 
 /// Whether an animal may walk straight from one spot to another: clear of the trees all the way,
-/// and land at every length of it.
-fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
+/// and land out of the waters at every length of it.
+#[allow(clippy::too_many_arguments)]
+fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, w: &super::wilds::Wild, g: &crate::world::Ground, thicket: &Thicket) -> bool {
     let n = (from.distance(to) / length.max(1e-4)).ceil().max(1.0) as usize;
-    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, w, g, thicket))
+    thicket.clear_way(from, to, round) && (1..=n).all(|k| may_stand(from.lerp(to, k as f32 / n as f32), 0.0, water, w, g, thicket))
+}
+
+/// How few pixels long an animal may be drawn before it is left out of the drawing, in every pass:
+/// shorter, it is a speck the camera cannot make out. Drawn all the same, every place's animals went
+/// into every view and into the sun's shadows over the whole showcase wherever the camera stood
+/// (`crate::look`'s `[shadows]`): a tenth to a fifth of the showcase's frames' time here with no
+/// graphics card, most of it their shadows (the fifty-seventh round). On a picture 750 pixels high an elephant is
+/// left out from some 100 cells off, a wildebeest from 70 and a hare from 16, as the trees have all
+/// faded out from 56 (`crate::tree_fade::gone_beyond`).
+pub const LEAST_PIXELS: f32 = 1.0;
+
+/// Whether an animal standing at `at` is too small to make out (`LEAST_PIXELS`) from a camera at
+/// `cam` whose pixels are `per` cells wide for each cell of distance
+/// (`crate::tree_fade::pixel_per_cell`).
+fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
+    at.distance(cam) * per * LEAST_PIXELS > r.length()
 }
 
 /// The animals of the real places walking about: those of the time of year the place is in
-/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame.
+/// (`stage::wild_animals_by_season` shows them), each a step of its own each frame. Where the
+/// place's waters rise over its land in a season (`living::Place::rises`), none walks into them,
+/// and one they have risen over is hidden until they go down off it again: never drawn standing in
+/// the water (one up a tree stays there over it). One too small to make out from the camera is
+/// left out of the drawing until it is near enough (`LEAST_PIXELS`), walking about all the same.
 #[allow(clippy::too_many_arguments)]
-pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, mut drawn: Query<(&mut Transform, &mut Mesh3d), With<Walker>>) {
+pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Res<super::stage::Showcase>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
     let Some(mut roaming) = roaming else { return };
     let dt = time.delta_secs().min(0.1);
     if dt <= 0.0 || roaming.herds.is_empty() {
         return;
     }
+    // where the camera is, and how wide its pixels are for each cell of distance
+    let sight = cams.iter().next().and_then(|(tf, proj, cam)| match proj {
+        Projection::Perspective(p) => Some((tf.translation(), crate::tree_fade::pixel_per_cell(p.fov, cam.physical_viewport_size().map_or(1000.0, |s| s.y as f32)))),
+        _ => None,
+    });
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
     let g = &data.g;
     let ground = |x: f32, z: f32| crate::world::height_at(g, x, z).max(0.0);
     let Roaming { herds, thickets, looks, .. } = &mut *roaming;
     for herd in herds.iter_mut() {
-        if cat.places[herd.place].winter_at(ph) != herd.winter {
+        let place = &cat.places[herd.place];
+        if herd.lean.is_some_and(|l| place.lean_at(ph) != l) {
             continue;
         }
         let (Some(w), Some(thicket)) = (show.fair.wilds.get(herd.wild), thickets.get(herd.wild)) else { continue };
+        let water = place.water_at(ph);
         // where the first of each group means to be, before any of them moves
         let aims: Vec<(Vec2, bool)> = herd.beasts.iter().map(|r| r.aim()).collect();
-        let stand = |p: Vec2, round: f32| may_stand(p, round, w, g, thicket);
-        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, w, g, thicket);
+        let stand = |p: Vec2, round: f32| may_stand(p, round, water, w, g, thicket);
+        let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, w, g, thicket);
         for r in herd.beasts.iter_mut() {
+            // hidden while the waters stand over it, shown again when they have gone down; and
+            // while it is too small to make out from the camera
+            let under = r.b.perched.is_none() && under_water(r.at, water, g);
+            let Ok((mut t, mut mesh, mut vis)) = drawn.get_mut(r.entity) else { continue };
+            let far = sight.is_some_and(|(cam, per)| out_of_sight(r, t.translation, cam, per));
+            if (under || far) != r.hidden {
+                r.hidden = under || far;
+                *vis = if r.hidden { Visibility::Hidden } else { Visibility::Inherited };
+            }
+            if under {
+                continue;
+            }
             let before = (r.at, r.heading, r.head);
             step(r, r.b.leader.map(|l| aims[l]), dt, &stand, &walk);
             let pose = r.pose();
             if (r.at, r.heading, r.head) == before && pose == r.pose {
                 continue;
             }
-            let Ok((mut t, mut mesh)) = drawn.get_mut(r.entity) else { continue };
             *t = placed(r, &ground);
             if pose != r.pose {
                 r.pose = pose;
@@ -299,8 +471,14 @@ fn step(r: &mut Roamer, leader: Option<(Vec2, bool)>, dt: f32, stand: &dyn Fn(Ve
                 return;
             }
             // off somewhere now and then: the first of a group or one alone anywhere near where
-            // it was set down, the rest of a group a little way about
-            let off = if r.b.leader.is_none() { 0.5 } else { 0.12 };
+            // it was set down, the rest of a group a little way about (but never one in a tree)
+            let off = if r.b.perched.is_some() {
+                0.0
+            } else if r.b.leader.is_none() {
+                0.5
+            } else {
+                0.12
+            };
             if r.roll() < off {
                 let (home, far) = if r.b.leader.is_none() { (r.b.at, roam * length) } else { (r.at, 1.5 * length) };
                 for _ in 0..6 {
@@ -341,16 +519,32 @@ mod tests {
     use super::*;
 
     fn walker(form: Form) -> Roamer {
-        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, antlers: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO };
-        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0 }
+        let b = Beast { kind: 0, form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: false, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
+        Roamer { b, entity: Entity::PLACEHOLDER, looks: 0, at: Vec2::ZERO, heading: 0.0, head: 0.0, doing: Doing::Looking, left: 1.0, gait: 0.0, pose: STANDING, id: 1, dice: 0, hidden: false }
     }
 
-    /// An animal walking turns toward where it walks, steps its legs through the poses of a step,
-    /// gets there at about its pace, and grazes or looks about once there; with its head down it
-    /// lifts it before it sets off.
+    /// An animal too small to make out from the camera is left out of the drawing (`LEAST_PIXELS`):
+    /// on a picture 750 pixels high an elephant from some 100 cells off, a hare from 16; a calf
+    /// sooner than its mother.
+    #[test]
+    fn an_animal_too_small_to_make_out_is_left_out() {
+        let per = crate::tree_fade::pixel_per_cell(30f32.to_radians(), 750.0);
+        let far = |r: &Roamer, d: f32| out_of_sight(r, Vec3::ZERO, Vec3::new(0.0, d, 0.0), per);
+        let elephant = walker(Form::Elephant);
+        assert!(!far(&elephant, 90.0) && far(&elephant, 105.0));
+        let hare = walker(Form::CapeHare);
+        assert!(!far(&hare, 14.0) && far(&hare, 18.0));
+        let mut calf = walker(Form::Elephant);
+        calf.b.size = 0.5;
+        assert!(far(&calf, 60.0) && !far(&elephant, 60.0));
+    }
+
+    /// An animal walking turns toward where it walks, steps its legs through the poses of a step
+    /// (or hops through them), gets there at about its pace, and grazes or looks about once there;
+    /// with its head down it lifts it before it sets off.
     #[test]
     fn an_animal_walks_to_its_spot_in_step_and_rests_there() {
-        for form in Form::ALL {
+        for form in Form::ALL.into_iter().filter(|f| !f.perches()) {
             let mut r = walker(form);
             let length = r.length();
             let to = Vec2::new(0.0, 3.0 * length);
@@ -378,6 +572,38 @@ mod tests {
             assert!(t > 3.0 / speed && t < 3.0 / speed + 4.0, "{form:?} took {t} s");
             assert!(matches!(r.doing, Doing::Grazing | Doing::Looking));
         }
+    }
+
+    /// A koala stays in its fork: it never walks off, whatever its dice say, but bows its head to
+    /// drowse and lifts it to look about, and it is drawn level at the fork's height, not on the
+    /// ground. One that hops goes through its hop's poses in their order: pushing off, rising,
+    /// falling, landing.
+    #[test]
+    fn a_koala_stays_in_its_fork_and_a_kangaroo_hops() {
+        let mut r = walker(Form::Koala);
+        r.b.perched = Some(0.07);
+        r.b.at = Vec2::new(1.0, 2.0);
+        r.at = r.b.at;
+        let (mut drowsing, mut looking) = (0, 0);
+        for _ in 0..(30 * 600) {
+            step(&mut r, None, 1.0 / 30.0, &|_, _| true, &|_, _, _, _| true);
+            assert!(!matches!(r.doing, Doing::Walking(_)) && r.at == r.b.at);
+            drowsing += usize::from(r.pose() == GRAZING);
+            looking += usize::from(r.pose() == STANDING);
+        }
+        assert!(drowsing > 30 * 100 && looking > 30 * 30, "{drowsing} frames drowsing, {looking} looking about");
+        let t = placed(&r, &|_, _| 0.0);
+        assert_eq!(t.translation, Vec3::new(1.0, 0.07, 2.0));
+        assert!(t.rotation.angle_between(Quat::from_rotation_y(-r.heading)) < 1e-5);
+        let mut roo = walker(Form::Kangaroo);
+        roo.doing = Doing::Walking(Vec2::new(10.0, 0.0));
+        let hop: Vec<usize> = (0..8)
+            .map(|k| {
+                roo.gait = (k as f32 + 0.5) / 8.0;
+                roo.pose()
+            })
+            .collect();
+        assert_eq!(hop, [3, 3, 4, 4, 5, 5, 6, 6]);
     }
 
     /// A mother walks off and her young follows to where it stood by her; neither walks where it

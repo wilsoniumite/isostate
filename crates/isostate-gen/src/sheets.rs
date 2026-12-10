@@ -191,8 +191,8 @@ pub static SHEETS: &[Sheet] = &[
     Sheet { name: "farmsteads", about: "A farmstead seen from its yard: lowland and upland, arable and pasture down the rows; six seeds across.", land: Land::Pasture, build: farmsteads },
     Sheet { name: "trees", about: "Trees and bushes: broadleaf, conifer, hedgerow tree and heath bush down the rows; sizes across (a tree has no age yet). With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Pasture, build: trees },
     Sheet { name: "woods", about: "A patch of lowland wood and of upland wood, with a tree at every slot as the island has them. With --season 0 the broadleaves are bare; 0.8 is autumn.", land: Land::Wood, build: woods },
-    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; and the High Coast's Scots pine, aspen, grey alder and rowan. Three sizes of each. With --season 0 the larch, the birch, the aspen, the alder and the rowan are bare.", land: Land::Pasture, build: flora },
-    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) and the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat). Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
+    Sheet { name: "flora", about: "The wild plants of other climates (flora.rs), by the biome they stand for: the rainforest's giant and the palm; the savanna's acacia; the deserts' cactus and dry shrub; the Mediterranean's olive and cypress; the temperate forest's oak and pine (the woods' own trees); the boreal forest's spruce, larch and birch; the tundra's dwarf shrub and the juniper; the High Coast's Scots pine, aspen, grey alder and rowan; the Severn gorge's ash, willow, yew, holly, hawthorn and hazel; Ouro Preto's ipê, embaúba, candeia, cerrado tree, tree fern and canela-de-ema; Pittsburgh's maple, tulip tree, hemlock and sycamore; the Sundarbans' mangroves, the sundari, keora, baen and gewa, the golpata (the nipa palm), the hental and the goran; Ballarat's gums, the smooth gum (its manna gum and candlebark), the stringybark (its messmate), the peppermint and the swamp gum, with its blackwood, wattle and sheoak; Cairo's date palm, sunt (the Nile acacia) and tamarisk; and Manaus's, the terra firme's matamatá (its canopy trees) and angelim (its emergents), the floodplain's samaúma, arapari (the flooded forest's trees) and capitari (its ipê), and the buriti, açaí and jauari palms of its swamps and banks (its patauá is the palm); and the Serengeti's, the whistling thorn of its black clay, the fever tree, the sausage tree, the sycamore fig and the wild date palm of its rivers, and the candelabra tree and the corkwood of its kopjes (its umbrella thorn is the acacia); and Doñana's, the stone pine of its old dunes (the Mediterranean's pines), the cork oak of its vera, and its scrub, the lentisk, the besom heath of the dark monte negro and the halimium of the pale monte blanco (its Phoenician juniper is the juniper); and Hustai's, the Siberian elm of the forest-steppe's valleys and rocky slopes and the caragana, the pea shrub of its steppe (its birch woods are the birch, its laurel poplar the aspen); and the Tarim's, the desert poplar of its banks, the saltcedar of its floodplain, the tamarisk's shape, and the saxaul of the sands off the river (its Russian olive is the olive); and Svalbard's, the cottongrass of its marshes, the bell heather (its Cassiope) and the mountain avens of its heath, and the polar willow creeping over its moist ground (its dwarf shrub is the low arctic's, south of it); and Tadoba's, the teak, the ain (its mixed forest's others, and smaller its tendu), the semal and the mahua of its forest, the ghost tree of its rocky ridges, the palash of its meadows and the bamboo between its trees (its arjun and jamun are the sycamore fig). Three sizes of each, the wattle at its largest in flower, the date palm at its largest with its dates, the sausage tree at its largest with its sausages and the caragana, the saltcedar, the avens, the teak, the semal and the palash at their largest in flower and the cottongrass at its largest with its wool, as the showcase draws them in their weeks. With --season 0 the larch, the birch, the aspen, the alder, the rowan, the ash, the willow, the hawthorn, the hazel, the cerrado tree, the maple, the tulip tree, the sycamore, the gewa, the samaúma, the corkwood, the elm, the caragana, the desert poplar, the saltcedar, the cottongrass, the polar willow and Tadoba's seven are bare, and the ipê and the capitari bare and in flower.", land: Land::Pasture, build: flora },
+    Sheet { name: "fauna", about: "The wild animals (fauna.rs), a row each: the moose (a bull in summer, a cow grazing, her calf walking, and a bull in his winter coat, his antlers shed), the roe deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey winter coat) the red fox (in summer, nosing the ground, trotting, and in its fuller winter coat), the otter (watching, nosing the water's edge, her cub walking, and in winter, its coat the same), the capybara (watching, grazing, walking, and a young one), the white-tailed deer (a buck in summer, a doe grazing, her fawn walking, a doe in her grey-brown winter coat), the raccoon (watching, nosing the ground, walking, and in winter, its coat the same), and the Sundarbans' four: the chital (a stag, a hind grazing, her fawn walking, a stag grazing; its spotted coat the same the year round), the wild boar (a boar with his tusks, a sow rooting, her striped piglet walking, a boar trotting), the rhesus macaque (watching, foraging, walking, and a young one) and the tiger (watching, a tigress drinking, her cub walking, a tiger walking), with the fishing cat (watching, at the water's edge, walking) and the water monitor (watching, nosing the mud, walking); Ballarat's six: the eastern grey kangaroo (a buck, half again as tall as a doe, a doe grazing, a doe in the air in a hop, her joey at foot), the swamp wallaby (watching, grazing, pushing off and landing), the koala (alone, and in the fork of each of the four gums it lives in, drowsing in two, as the showcase sets it), the common wombat (watching, grazing, walking, and a young one), the echidna (watching, its snout in the ground, walking) and the rabbit, there since 1859 (watching, grazing, pushing off, and in the air); Cairo's three: the golden wolf (watching, nosing the ground, trotting), the Egyptian mongoose (watching, nosing the ground, walking, and her young one) and the Cape hare (watching, grazing, pushing off, and in the air); and Manaus's seven: the pied tamarin, the red howler and the squirrel monkey (each alone, watching and looking down, then in a matamatá's fork, and three in an arapari's, one in each of the seats between its fork's three limbs, as the showcase seats a troop), the sloth (alone, watching and asleep, asleep in a matamatá's fork, and in an arapari's), the agouti (watching, nosing for fallen fruit, walking), the collared peccary (watching, rooting, trotting) and the spectacled caiman (watching, its snout on the mud, walking); and the Serengeti's twelve: the wildebeest (watching, grazing, her calf walking, walking), the plains zebra (watching, grazing, her foal walking, walking), Thomson's gazelle (a buck with his horns, a doe grazing, a doe walking), the impala (a ram with his horns, a ewe grazing, her lamb walking, a ram walking), the African buffalo (a bull with his horns' boss, a cow grazing, her calf walking, a bull walking), the Masai giraffe (watching, browsing low, her calf walking, walking), the African elephant (a bull, a fifth again as large as a cow, with his heavier tusks, a cow feeding, her calf walking, a cow walking), the warthog (watching, grazing on its knees, her piglet trotting, trotting), the hippopotamus (watching, grazing, her calf walking, walking), the lion (a lion with his mane, a lioness drinking, her cub walking, a lioness walking), the spotted hyena (watching, nosing the ground, loping) and the ostrich (a cock in black and white, a hen pecking, a hen striding); and Doñana's four: the red deer (a stag with his antlers and his mane, a hind grazing, her calf walking, a stag in his grey-brown winter coat), the fallow deer (a buck with his palmate antlers, in his spotted summer coat, a doe grazing, her fawn walking, a doe in her plain winter coat), the Iberian lynx (watching, sniffing the ground, her kitten walking, walking) and the badger (watching, nosing the ground, walking); and Hustai's five: the takhi (watching, grazing, her foal walking, and in its paler winter coat), the maral (a stag with his six-pointed antlers and his mane, a hind grazing, her calf walking, a stag in his grey-brown winter coat), the tarbagan marmot (watching, its head high, grazing, walking), the Mongolian gazelle (a buck with his horns, a doe grazing, her fawn walking, a doe in her pale winter coat) and the corsac (watching, nosing the ground, trotting, and in its pale winter coat); and the Tarim's two: the Yarkand deer (a stag with his four-pointed antlers and his mane, a hind grazing, her calf walking, a stag in his grey winter coat) and the goitered gazelle (a buck with his horns and his swollen throat, a doe grazing, one walking with its black tail up, a doe in her pale winter coat); and Svalbard's four: the reindeer (a bull with his antlers in velvet, a cow grazing with her slighter ones, her calf walking, a cow in her pale winter coat), the arctic fox (watching, nosing the ground, trotting, and white in winter), the rock ptarmigan (watching, pecking, walking, and white in winter but for its tail) and the barnacle goose (watching, grazing, walking, and a gosling three-quarters grown); and Tadoba's four: the sambar (a stag with his three-pointed antlers and his mane, a hind grazing, her fawn walking, a stag grazing), the gaur (a bull, near black, with his heavier horns, a brown cow grazing, her golden calf walking, a bull walking), the sloth bear (watching, nosing the ground, walking) and the grey langur (watching, foraging, walking, its tail up over its back); their young without their horns and their tails, finer than the far view draws at their size. Drawn half again as large as the game's horses (fauna::LARGER), as the showcase draws them.", land: Land::Pasture, build: fauna },
     Sheet { name: "heath", about: "Two patches of heath, fifteen slots each: gorse and broom at about one slot in six (and a tree at one in thirty: none here).", land: Land::Heath, build: heath },
     Sheet { name: "fences", about: "A family's fence round a field, in four colours a family might have (the banners themselves are the interface's): timber rails stained toward the colour, and post caps painted in it.", land: Land::Pasture, build: fences },
     Sheet { name: "bridges", about: "A road bridge: a lane's and a main road's down the rows; wider rivers across (water drawn flat and matt here).", land: Land::Pasture, build: bridges },
@@ -1235,13 +1235,45 @@ fn trees(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 
 fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::flora::{plant, Form, Plant};
-    let rows: [&[Form]; 6] = [
-        &[Form::RainforestGiant, Form::Palm, Form::Acacia],
-        &[Form::Cactus, Form::DryShrub, Form::Olive, Form::Cypress],
-        &[Form::Oak, Form::Pine],
-        &[Form::Spruce, Form::Larch, Form::Birch],
-        &[Form::DwarfShrub, Form::Juniper],
+    // the biomes' in three rows, the warm, the temperate and the cold, and each real place's in
+    // a row or two after them, no row wider than one picture holds at the distance a new game
+    // opens at (the viewer's lab layout test); more than nine rows run to a second picture
+    let rows: &[&[Form]] = &[
+        &[Form::RainforestGiant, Form::Palm, Form::Acacia, Form::Cactus, Form::DryShrub],
+        &[Form::Olive, Form::Cypress, Form::Oak, Form::Pine],
+        &[Form::Spruce, Form::Larch, Form::Birch, Form::DwarfShrub, Form::Juniper],
         &[Form::ScotsPine, Form::Aspen, Form::GreyAlder, Form::Rowan],
+        &[Form::Ash, Form::Willow, Form::Yew],
+        &[Form::Holly, Form::Hawthorn, Form::Hazel],
+        &[Form::Ipe, Form::Cecropia, Form::Candeia],
+        &[Form::CerradoTree, Form::TreeFern, Form::Vellozia],
+        &[Form::Maple, Form::TulipTree, Form::Hemlock, Form::Sycamore],
+        &[Form::Sundari, Form::Keora, Form::Baen, Form::Gewa],
+        &[Form::Golpata, Form::Hental, Form::Goran],
+        &[Form::SmoothGum, Form::Stringybark, Form::Peppermint, Form::SwampGum],
+        &[Form::Blackwood, Form::Wattle, Form::Sheoak],
+        &[Form::DatePalm, Form::Sunt, Form::Tamarisk],
+        // Manaus's: the terra firme's, the floodplain's, and the palms of its swamps and banks
+        &[Form::Matamata, Form::Angelim],
+        &[Form::Samauma, Form::Arapari, Form::Capitari],
+        &[Form::Buriti, Form::Acai, Form::Jauari],
+        // the Serengeti's: the black clay's and the rivers', and the rivers' fig and the kopjes'
+        &[Form::WhistlingThorn, Form::FeverTree, Form::SausageTree, Form::WildDatePalm],
+        &[Form::SycamoreFig, Form::CandelabraTree, Form::Corkwood],
+        // Doñana's: the sands' and the vera's trees, and its scrub, the dark and the pale
+        &[Form::StonePine, Form::CorkOak],
+        &[Form::Lentisk, Form::BesomHeath, Form::Halimium],
+        // Hustai's: the steppe's elm and its pea shrub
+        &[Form::Elm, Form::Caragana],
+        // the Tarim's: the tugai's poplar and saltcedar, and the sands' saxaul
+        &[Form::DesertPoplar, Form::Saltcedar, Form::Saxaul],
+        // Svalbard's: the marsh's cottongrass, and the heath's bell heather, avens and polar
+        // willow
+        &[Form::Cottongrass, Form::BellHeather, Form::Avens, Form::PolarWillow],
+        // Tadoba's: the forest's trees, and the ridges' ghost tree, the meadows' palash and the
+        // bamboo between the trees
+        &[Form::Teak, Form::Ain, Form::Semal, Form::Mahua],
+        &[Form::GhostTree, Form::Palash, Form::Bamboo],
     ];
     rows.iter()
         .map(|forms| {
@@ -1249,7 +1281,24 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
                 .iter()
                 .flat_map(|&form| {
                     [0.75, 1.0, 1.25].into_iter().enumerate().map(move |(i, size)| {
-                        Cell::new(format!("{}\nsize {size}", form.name()), move |m, site| plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 * 1.3 }, pal))
+                        // the wattle's flowers, the date palm's dates, the sausage tree's
+                        // sausages, the caragana's, the saltcedar's and the avens's flowers and
+                        // the cottongrass's wool, which the showcase shows only in their weeks:
+                        // on its largest here, with the evergreens (the lab draws no flowers of
+                        // their own)
+                        let flowering = form.blossoms() && i == 2;
+                        let label = format!("{}\nsize {size}{}", form.name(), match (flowering, form.fruits()) {
+                            (false, _) => "",
+                            (true, false) => ", in flower",
+                            (true, true) => ", in fruit",
+                        });
+                        Cell::new(label, move |m, site| {
+                            plant(&mut m.green, site, &Plant { form, size, tint: i as f32 / 3.0, turn: i as f32 * 1.3 }, pal);
+                            let gold = std::mem::take(&mut m.green.blossom);
+                            if flowering {
+                                m.green.evergreen.append(gold);
+                            }
+                        })
                     })
                 })
                 .collect()
@@ -1259,8 +1308,8 @@ fn flora(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
 
 fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
     use crate::fauna::{animal, Animal, Form};
-    let one = |form: Form, size: f32, head: f32, coat: f32, antlers: bool| Animal { size, turn: 0.5, head, coat, antlers, ..Animal::standing(form) };
-    let rows: [&[(&str, Animal)]; 3] = [
+    let one = |form: Form, size: f32, head: f32, coat: f32, male: bool| Animal { size, turn: 0.5, head, coat, male, ..Animal::standing(form) };
+    let rows: &[&[(&str, Animal)]] = &[
         &[
             ("a moose bull, summer", one(Form::Moose, 1.0, 0.0, 0.0, true)),
             ("a moose cow, grazing", one(Form::Moose, 0.95, 1.0, 0.0, false)),
@@ -1279,8 +1328,402 @@ fn fauna(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
             ("a fox, trotting", Animal { stride: 1.0, ..one(Form::Fox, 1.0, 0.0, 0.0, false) }),
             ("a fox, winter", one(Form::Fox, 1.05, 0.0, 1.0, false)),
         ],
+        &[
+            ("an otter, watching", one(Form::Otter, 1.0, 0.0, 0.0, false)),
+            ("an otter, nosing", one(Form::Otter, 1.0, 1.0, 0.0, false)),
+            ("her cub, walking", Animal { stride: 1.0, ..one(Form::Otter, 0.7, 0.0, 0.0, false) }),
+            ("an otter, winter", one(Form::Otter, 1.05, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a capybara", one(Form::Capybara, 1.0, 0.0, 0.0, false)),
+            ("a capybara, grazing", one(Form::Capybara, 1.0, 1.0, 0.0, false)),
+            ("a capybara, walking", Animal { stride: -1.0, ..one(Form::Capybara, 0.95, 0.0, 0.0, false) }),
+            ("a young one", one(Form::Capybara, 0.6, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a white-tailed buck, summer", one(Form::WhiteTailedDeer, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::WhiteTailedDeer, 0.95, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::WhiteTailedDeer, 0.6, 0.0, 0.0, false) }),
+            ("a doe, winter", one(Form::WhiteTailedDeer, 0.95, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a raccoon", one(Form::Raccoon, 1.0, 0.0, 0.0, false)),
+            ("a raccoon, nosing", one(Form::Raccoon, 1.0, 1.0, 0.0, false)),
+            ("a raccoon, walking", Animal { stride: -1.0, ..one(Form::Raccoon, 1.0, 0.0, 0.0, false) }),
+            ("a raccoon, winter", one(Form::Raccoon, 1.05, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a chital stag", one(Form::Chital, 1.0, 0.0, 0.0, true)),
+            ("a hind, grazing", one(Form::Chital, 0.95, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::Chital, 0.7, 0.0, 0.0, false) }),
+            ("a stag, grazing", one(Form::Chital, 1.05, 1.0, 0.0, true)),
+        ],
+        &[
+            ("a wild boar", one(Form::WildBoar, 1.0, 0.0, 0.0, true)),
+            ("a sow, rooting", one(Form::WildBoar, 0.9, 1.0, 0.0, false)),
+            ("her piglet, walking", Animal { stride: 1.0, ..one(Form::WildBoar, 0.55, 0.0, 0.0, false) }),
+            ("a boar, trotting", Animal { stride: -1.0, ..one(Form::WildBoar, 1.05, 0.0, 0.0, true) }),
+        ],
+        &[
+            ("a rhesus macaque", one(Form::Macaque, 1.0, 0.0, 0.0, false)),
+            ("one foraging", one(Form::Macaque, 0.95, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Macaque, 1.0, 0.0, 0.0, false) }),
+            ("a young one", one(Form::Macaque, 0.75, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a tiger", one(Form::Tiger, 1.0, 0.0, 0.0, false)),
+            ("a tigress, drinking", one(Form::Tiger, 0.9, 1.0, 0.0, false)),
+            ("her cub, walking", Animal { stride: 1.0, ..one(Form::Tiger, 0.75, 0.0, 0.0, false) }),
+            ("a tiger, walking", Animal { stride: -1.0, ..one(Form::Tiger, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a fishing cat", one(Form::FishingCat, 1.0, 0.0, 0.0, false)),
+            ("one at the water's edge", one(Form::FishingCat, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::FishingCat, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a water monitor", one(Form::WaterMonitor, 1.0, 0.0, 0.0, false)),
+            ("one nosing the mud", one(Form::WaterMonitor, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: -1.0, ..one(Form::WaterMonitor, 0.9, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an eastern grey\nkangaroo buck", one(Form::Kangaroo, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::Kangaroo, 1.0, 1.0, 0.0, false)),
+            ("a doe, hopping", Animal { stride: 0.55, ..one(Form::Kangaroo, 1.0, 0.0, 0.0, false) }),
+            ("her joey", one(Form::Kangaroo, 0.75, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a swamp wallaby", one(Form::SwampWallaby, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::SwampWallaby, 1.0, 1.0, 0.0, false)),
+            ("one pushing off", Animal { stride: -1.0, ..one(Form::SwampWallaby, 1.0, 0.0, 0.0, false) }),
+            ("one landing", Animal { stride: 1.0, ..one(Form::SwampWallaby, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a common wombat", one(Form::Wombat, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Wombat, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Wombat, 1.0, 0.0, 0.0, false) }),
+            ("her young one", one(Form::Wombat, 0.65, 0.0, 0.0, false)),
+        ],
+        &[
+            ("an echidna", one(Form::Echidna, 1.0, 0.0, 0.0, false)),
+            ("one nosing the ground", one(Form::Echidna, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Echidna, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a rabbit", one(Form::Rabbit, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Rabbit, 1.0, 1.0, 0.0, false)),
+            ("one pushing off", Animal { stride: -1.0, ..one(Form::Rabbit, 1.0, 0.0, 0.0, false) }),
+            ("one in the air", Animal { stride: 0.55, ..one(Form::Rabbit, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a golden wolf", one(Form::GoldenWolf, 1.0, 0.0, 0.0, false)),
+            ("one nosing the ground", one(Form::GoldenWolf, 1.0, 1.0, 0.0, false)),
+            ("one trotting", Animal { stride: 1.0, ..one(Form::GoldenWolf, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an egyptian mongoose", one(Form::Mongoose, 1.0, 0.0, 0.0, false)),
+            ("one nosing the ground", one(Form::Mongoose, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Mongoose, 1.0, 0.0, 0.0, false) }),
+            ("her young one", one(Form::Mongoose, 0.6, 0.0, 0.0, false)),
+        ],
+        &[
+            ("a cape hare", one(Form::CapeHare, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::CapeHare, 1.0, 1.0, 0.0, false)),
+            ("one pushing off", Animal { stride: -1.0, ..one(Form::CapeHare, 1.0, 0.0, 0.0, false) }),
+            ("one in the air", Animal { stride: 0.55, ..one(Form::CapeHare, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an agouti", one(Form::Agouti, 1.0, 0.0, 0.0, false)),
+            ("one nosing for\nfallen fruit", one(Form::Agouti, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Agouti, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a collared peccary", one(Form::Peccary, 1.0, 0.0, 0.0, false)),
+            ("one rooting", one(Form::Peccary, 1.0, 1.0, 0.0, false)),
+            ("one trotting", Animal { stride: -1.0, ..one(Form::Peccary, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a spectacled caiman", one(Form::Caiman, 1.0, 0.0, 0.0, false)),
+            ("one, its snout\non the mud", one(Form::Caiman, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Caiman, 0.9, 0.0, 0.0, false) }),
+        ],
     ];
-    rows.iter().map(|row| row.iter().map(|&(name, a)| Cell::new(name, move |m, site| animal(&mut m.solid, site, &a, pal))).collect()).collect()
+    // the Serengeti's twelve, after all the rest, as the catalogue has them: the grazers, the
+    // browsers, the pig and the hippo, the hunters and the ostrich; each young one without its
+    // horns and its tail, which are finer than the far view draws at its size (fauna::YOUNG)
+    let serengeti: &[&[(&str, Animal)]] = &[
+        &[
+            ("a wildebeest", one(Form::Wildebeest, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Wildebeest, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Wildebeest, 0.6, 0.0, 0.0, false) }),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Wildebeest, 1.05, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a plains zebra", one(Form::Zebra, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Zebra, 1.0, 1.0, 0.0, false)),
+            ("her foal, walking", Animal { stride: 1.0, ..one(Form::Zebra, 0.6, 0.0, 0.0, false) }),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Zebra, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a thomson's\ngazelle buck", one(Form::ThomsonsGazelle, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::ThomsonsGazelle, 0.95, 1.0, 0.0, false)),
+            ("a doe, walking", Animal { stride: 1.0, ..one(Form::ThomsonsGazelle, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an impala ram", one(Form::Impala, 1.0, 0.0, 0.0, true)),
+            ("a ewe, grazing", one(Form::Impala, 0.95, 1.0, 0.0, false)),
+            ("her lamb, walking", Animal { stride: 1.0, ..one(Form::Impala, 0.65, 0.0, 0.0, false) }),
+            ("a ram, walking", Animal { stride: -1.0, ..one(Form::Impala, 1.05, 0.0, 0.0, true) }),
+        ],
+        &[
+            ("an african\nbuffalo bull", one(Form::Buffalo, 1.0, 0.0, 0.0, true)),
+            ("a cow, grazing", one(Form::Buffalo, 0.95, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Buffalo, 0.6, 0.0, 0.0, false) }),
+            ("a bull, walking", Animal { stride: -1.0, ..one(Form::Buffalo, 1.05, 0.0, 0.0, true) }),
+        ],
+        &[
+            ("a masai giraffe", one(Form::Giraffe, 1.0, 0.0, 0.0, false)),
+            ("one browsing low", one(Form::Giraffe, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Giraffe, 0.55, 0.0, 0.0, false) }),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Giraffe, 1.05, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an elephant bull", one(Form::Elephant, 1.0, 0.0, 0.0, true)),
+            ("a cow, feeding", one(Form::Elephant, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Elephant, 0.45, 0.0, 0.0, false) }),
+            ("a cow, walking", Animal { stride: -1.0, ..one(Form::Elephant, 0.95, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a warthog", one(Form::Warthog, 1.0, 0.0, 0.0, false)),
+            ("one grazing\non its knees", one(Form::Warthog, 1.0, 1.0, 0.0, false)),
+            ("her piglet, trotting", Animal { stride: 1.0, ..one(Form::Warthog, 0.55, 0.0, 0.0, false) }),
+            ("one trotting", Animal { stride: -1.0, ..one(Form::Warthog, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a hippopotamus", one(Form::Hippo, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Hippo, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Hippo, 0.5, 0.0, 0.0, false) }),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Hippo, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a lion", one(Form::Lion, 1.0, 0.0, 0.0, true)),
+            ("a lioness, drinking", one(Form::Lion, 1.0, 1.0, 0.0, false)),
+            ("her cub, walking", Animal { stride: 1.0, ..one(Form::Lion, 0.6, 0.0, 0.0, false) }),
+            ("a lioness, walking", Animal { stride: -1.0, ..one(Form::Lion, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a spotted hyena", one(Form::Hyena, 1.0, 0.0, 0.0, false)),
+            ("one nosing the ground", one(Form::Hyena, 1.0, 1.0, 0.0, false)),
+            ("one loping", Animal { stride: 1.0, ..one(Form::Hyena, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("an ostrich cock", one(Form::Ostrich, 1.0, 0.0, 0.0, true)),
+            ("a hen, pecking", one(Form::Ostrich, 1.0, 1.0, 0.0, false)),
+            ("a hen, striding", Animal { stride: 1.0, ..one(Form::Ostrich, 0.95, 0.0, 0.0, false) }),
+        ],
+    ];
+    let row_of = |row: &&[(&'static str, Animal)]| row.iter().map(|&(name, a)| Cell::new(name, move |m, site| animal(&mut m.solid, site, &a, pal))).collect::<Vec<Cell>>();
+    let mut cells: Vec<Vec<Cell>> = rows.iter().map(row_of).collect();
+    // the animals of the trees in the forks of the trees they live in, as the showcase seats them
+    // (flora.rs `Form::perch`): turned most of the way to the camera, the tree turned to match;
+    // one in each of the first of its fork's seats for each head given (a gum's fork has one
+    // seat, the matamatá's and the arapari's three, one in each gap between its limbs)
+    let in_fork = |name: &'static str, form: Form, tree: crate::flora::Form, heads: &'static [f32]| {
+        Cell::new(name, move |m, site| {
+            let perch = tree.perch().expect("a tree with a fork");
+            let turn = 1.2 - perch.gaps[0];
+            crate::flora::plant(&mut m.green, site, &crate::flora::Plant { form: tree, size: 1.0, tint: 0.5, turn }, pal);
+            let out = perch.stem + form.seat();
+            for (k, (&gap, &head)) in perch.gaps.iter().zip(heads).enumerate() {
+                let facing = turn + gap;
+                let at = site.origin + Vec3::new(facing.cos() * out, perch.high, facing.sin() * out);
+                animal(&mut m.solid, &Site::level(at, 0.0), &Animal { turn: facing, head, tint: 0.5 + 0.2 * k as f32, ..Animal::standing(form) }, pal);
+            }
+        })
+    };
+    let alone = |name: &'static str, form: Form, head: f32| Cell::new(name, move |m, site| animal(&mut m.solid, site, &one(form, 1.0, head, 0.0, false), pal));
+    use crate::flora::Form as Tree;
+    let koala = vec![
+        alone("a koala", Form::Koala, 0.0),
+        in_fork("in a manna gum's\nfork", Form::Koala, Tree::SmoothGum, &[0.0]),
+        in_fork("in a messmate's\nfork, drowsing", Form::Koala, Tree::Stringybark, &[1.0]),
+        in_fork("in a peppermint's\nfork", Form::Koala, Tree::Peppermint, &[0.0]),
+        in_fork("in a swamp gum's\nfork, drowsing", Form::Koala, Tree::SwampGum, &[1.0]),
+    ];
+    // after the kangaroo's and the wallaby's, as the catalogue has them
+    cells.insert(15, koala);
+    // Manaus's four of the trees, after Cairo's three and before its three of the ground, as the
+    // catalogue has them: each alone, in a matamatá's fork, and with two of its troop or its kind
+    // in the arapari's other two seats
+    let amazon = [
+        vec![
+            alone("a pied tamarin", Form::Tamarin, 0.0),
+            alone("one looking down", Form::Tamarin, 1.0),
+            in_fork("in a matamatá's\nfork", Form::Tamarin, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::Tamarin, Tree::Arapari, &[0.0, 1.0, 0.0]),
+        ],
+        vec![
+            alone("a red howler", Form::Howler, 0.0),
+            alone("one, its head\nbowed", Form::Howler, 1.0),
+            in_fork("in a matamatá's\nfork", Form::Howler, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::Howler, Tree::Arapari, &[1.0, 0.0, 1.0]),
+        ],
+        vec![
+            alone("a squirrel monkey", Form::SquirrelMonkey, 0.0),
+            alone("one looking down", Form::SquirrelMonkey, 1.0),
+            in_fork("in a matamatá's\nfork", Form::SquirrelMonkey, Tree::Matamata, &[0.0]),
+            in_fork("three in an\narapari's fork", Form::SquirrelMonkey, Tree::Arapari, &[0.0, 0.0, 1.0]),
+        ],
+        vec![
+            alone("a sloth", Form::Sloth, 0.0),
+            alone("one asleep", Form::Sloth, 1.0),
+            in_fork("in a matamatá's\nfork, asleep", Form::Sloth, Tree::Matamata, &[1.0]),
+            in_fork("in an arapari's\nfork", Form::Sloth, Tree::Arapari, &[0.0]),
+        ],
+    ];
+    let at = cells.len() - 3;
+    cells.splice(at..at, amazon);
+    cells.extend(serengeti.iter().map(row_of));
+    // Doñana's four: the red deer and the fallow deer as the deer before them, the fallow deer in
+    // its spotted summer coat and its plain winter one; the lynx; and the badger
+    let donana: &[&[(&str, Animal)]] = &[
+        &[
+            ("a red deer stag", one(Form::RedDeer, 1.0, 0.0, 0.0, true)),
+            ("a hind, grazing", one(Form::RedDeer, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::RedDeer, 0.6, 0.0, 0.0, false) }),
+            ("a stag in winter", one(Form::RedDeer, 1.0, 0.0, 1.0, true)),
+        ],
+        &[
+            ("a fallow buck", one(Form::FallowDeer, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::FallowDeer, 0.95, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::FallowDeer, 0.6, 0.0, 0.0, false) }),
+            ("a doe in winter", one(Form::FallowDeer, 0.95, 0.0, 1.0, false)),
+        ],
+        &[
+            ("an iberian lynx", one(Form::Lynx, 1.0, 0.0, 0.0, false)),
+            ("one sniffing\nthe ground", one(Form::Lynx, 1.0, 1.0, 0.0, false)),
+            ("her kitten, walking", Animal { stride: 1.0, ..one(Form::Lynx, 0.6, 0.0, 0.0, false) }),
+            ("one walking", Animal { stride: -1.0, ..one(Form::Lynx, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a badger", one(Form::Badger, 1.0, 0.0, 0.0, false)),
+            ("one nosing\nthe ground", one(Form::Badger, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Badger, 1.0, 0.0, 0.0, false) }),
+        ],
+    ];
+    cells.extend(donana.iter().map(row_of));
+    // Hustai's five: the takhi; the maral as the red deer before it, its stag with his
+    // six-pointed antlers; the tarbagan marmot; the Mongolian gazelle, a buck with his horns,
+    // and a doe in her winter coat; and the corsac
+    let hustai: &[&[(&str, Animal)]] = &[
+        &[
+            ("a takhi", one(Form::Takhi, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Takhi, 1.0, 1.0, 0.0, false)),
+            ("her foal, walking", Animal { stride: 1.0, ..one(Form::Takhi, 0.6, 0.0, 0.0, false) }),
+            ("one in winter", one(Form::Takhi, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a maral stag", one(Form::Maral, 1.0, 0.0, 0.0, true)),
+            ("a hind, grazing", one(Form::Maral, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Maral, 0.6, 0.0, 0.0, false) }),
+            ("a stag in winter", one(Form::Maral, 1.0, 0.0, 1.0, true)),
+        ],
+        &[
+            ("a tarbagan marmot", one(Form::Marmot, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::Marmot, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Marmot, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a mongolian\ngazelle buck", one(Form::MongolianGazelle, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::MongolianGazelle, 1.0, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::MongolianGazelle, 0.75, 0.0, 0.0, false) }),
+            ("a doe in winter", one(Form::MongolianGazelle, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a corsac", one(Form::Corsac, 1.0, 0.0, 0.0, false)),
+            ("one nosing\nthe ground", one(Form::Corsac, 1.0, 1.0, 0.0, false)),
+            ("one trotting", Animal { stride: 1.0, ..one(Form::Corsac, 1.0, 0.0, 0.0, false) }),
+            ("one in winter", one(Form::Corsac, 1.0, 0.0, 1.0, false)),
+        ],
+    ];
+    cells.extend(hustai.iter().map(row_of));
+    // the Tarim's two: the Yarkand deer as the red deer before it, its stag with his
+    // four-pointed antlers; and the goitered gazelle, a buck with his horns and his swollen
+    // throat, one walking with its tail up, and a doe in her winter coat
+    let tarim: &[&[(&str, Animal)]] = &[
+        &[
+            ("a yarkand\ndeer stag", one(Form::YarkandDeer, 1.0, 0.0, 0.0, true)),
+            ("a hind, grazing", one(Form::YarkandDeer, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::YarkandDeer, 0.6, 0.0, 0.0, false) }),
+            ("a stag in winter", one(Form::YarkandDeer, 1.0, 0.0, 1.0, true)),
+        ],
+        &[
+            ("a goitered\ngazelle buck", one(Form::GoiteredGazelle, 1.0, 0.0, 0.0, true)),
+            ("a doe, grazing", one(Form::GoiteredGazelle, 1.0, 1.0, 0.0, false)),
+            ("one walking,\nits tail up", Animal { stride: 1.0, ..one(Form::GoiteredGazelle, 1.0, 0.0, 0.0, false) }),
+            ("a doe in winter", one(Form::GoiteredGazelle, 1.0, 0.0, 1.0, false)),
+        ],
+    ];
+    cells.extend(tarim.iter().map(row_of));
+    // Svalbard's four: the reindeer as the deer before it, its bull with his antlers in their
+    // summer velvet and its cows with their slighter ones, kept through the winter; the arctic
+    // fox; the rock ptarmigan; and the barnacle goose, its gosling three-quarters grown by August
+    let svalbard: &[&[(&str, Animal)]] = &[
+        &[
+            ("a reindeer bull", one(Form::Reindeer, 1.0, 0.0, 0.0, true)),
+            ("a cow, grazing", one(Form::Reindeer, 0.95, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Reindeer, 0.6, 0.0, 0.0, false) }),
+            ("a cow in winter", one(Form::Reindeer, 0.95, 0.0, 1.0, false)),
+        ],
+        &[
+            ("an arctic fox", one(Form::ArcticFox, 1.0, 0.0, 0.0, false)),
+            ("one nosing\nthe ground", one(Form::ArcticFox, 1.0, 1.0, 0.0, false)),
+            ("one trotting", Animal { stride: 1.0, ..one(Form::ArcticFox, 1.0, 0.0, 0.0, false) }),
+            ("one in winter", one(Form::ArcticFox, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a rock ptarmigan", one(Form::Ptarmigan, 1.0, 0.0, 0.0, false)),
+            ("one pecking", one(Form::Ptarmigan, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Ptarmigan, 1.0, 0.0, 0.0, false) }),
+            ("one in winter", one(Form::Ptarmigan, 1.0, 0.0, 1.0, false)),
+        ],
+        &[
+            ("a barnacle goose", one(Form::BarnacleGoose, 1.0, 0.0, 0.0, false)),
+            ("one grazing", one(Form::BarnacleGoose, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::BarnacleGoose, 1.0, 0.0, 0.0, false) }),
+            ("a gosling", one(Form::BarnacleGoose, 0.75, 0.0, 0.0, false)),
+        ],
+    ];
+    cells.extend(svalbard.iter().map(row_of));
+    // Tadoba's four: the sambar as the red deer before it, its stag with his three-pointed
+    // antlers and his mane; the gaur, its bull near black and its cow brown, her calf golden; the
+    // sloth bear; and the grey langur
+    let tadoba: &[&[(&str, Animal)]] = &[
+        &[
+            ("a sambar stag", one(Form::Sambar, 1.0, 0.0, 0.0, true)),
+            ("a hind, grazing", one(Form::Sambar, 1.0, 1.0, 0.0, false)),
+            ("her fawn, walking", Animal { stride: 1.0, ..one(Form::Sambar, 0.6, 0.0, 0.0, false) }),
+            ("a stag, grazing", one(Form::Sambar, 1.0, 1.0, 0.0, true)),
+        ],
+        &[
+            ("a gaur bull", one(Form::Gaur, 1.0, 0.0, 0.0, true)),
+            ("a cow, grazing", one(Form::Gaur, 1.0, 1.0, 0.0, false)),
+            ("her calf, walking", Animal { stride: 1.0, ..one(Form::Gaur, 0.6, 0.0, 0.0, false) }),
+            ("a bull walking", Animal { stride: 1.0, ..one(Form::Gaur, 1.0, 0.0, 0.0, true) }),
+        ],
+        &[
+            ("a sloth bear", one(Form::SlothBear, 1.0, 0.0, 0.0, false)),
+            ("one nosing\nthe ground", one(Form::SlothBear, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::SlothBear, 1.0, 0.0, 0.0, false) }),
+        ],
+        &[
+            ("a grey langur", one(Form::Langur, 1.0, 0.0, 0.0, false)),
+            ("one foraging", one(Form::Langur, 1.0, 1.0, 0.0, false)),
+            ("one walking", Animal { stride: 1.0, ..one(Form::Langur, 1.0, 0.0, 0.0, false) }),
+        ],
+    ];
+    cells.extend(tadoba.iter().map(row_of));
+    cells
 }
 
 fn woods(pal: &Palette, _detail: Detail) -> Vec<Vec<Cell>> {
