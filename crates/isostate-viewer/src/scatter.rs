@@ -303,7 +303,7 @@ fn ways(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> std::collection
     for line in &rails.lines {
         for (i, p) in line.pts.iter().enumerate() {
             if line.kind[i] != crate::rails::Kind::Tunnel {
-                tell(p.x, p.z, 0.05 + (1.2 * (p.y - line.ground[i])).clamp(0.0, 0.12), 0.03);
+                tell(p.x, p.z, 0.05 + crate::rails::bank_reach(p.y - line.ground[i]), 0.03);
             }
         }
     }
@@ -347,8 +347,14 @@ fn tracks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Vec<Track> {
 
 /// A siding is led out to the line only where the line stands no higher
 /// than this above the ground (24 m as the relief is drawn): none climbs a
-/// bank or joins a viaduct.
+/// bank or joins a viaduct. Drawn taller (`newland::relief`), a bank of 24 m
+/// stands taller, and so may this (`level_with`).
 const LEVEL_WITH: f32 = 0.012;
+
+/// `LEVEL_WITH` at the relief drawn.
+fn level_with() -> f32 {
+    crate::newland::steeper(LEVEL_WITH)
+}
 
 /// How much room a yard is given when a spot is tried for it, from the most to the least.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -401,7 +407,7 @@ fn rise_across(g: &Ground, x: f32, z: f32, hx: f32, hz: f32) -> f32 {
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for jz in 0..=nz {
         for ix in 0..=nx {
-            let h = world::height_at(g, x - hx + 2.0 * hx * ix as f32 / nx as f32, z - hz + 2.0 * hz * jz as f32 / nz as f32);
+            let h = crate::newland::ruled(world::height_at(g, x - hx + 2.0 * hx * ix as f32 / nx as f32, z - hz + 2.0 * hz * jz as f32 / nz as f32));
             (lo, hi) = (lo.min(h), hi.max(h));
         }
     }
@@ -466,7 +472,7 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
     for j in 0..N {
         for i in 0..N {
             let (x, z) = (cx + (i as f32 + 0.5) / N as f32, cy + (j as f32 + 0.5) / N as f32);
-            if world::height_at(g, x, z) >= 0.07 {
+            if crate::newland::ruled(world::height_at(g, x, z)) >= 0.07 {
                 let (wc, sub) = world::class_key(g, x, z);
                 spots.push((x, z, wc, sub, world::hash2(i as i32, j as i32, cell as i32)));
             }
@@ -606,7 +612,9 @@ fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], ways: &[Way], tracks: &[T
             for jz in 0..=nz {
                 for ix in 0..=nx {
                     let (px, pz) = (x - hx + 2.0 * hx * ix as f32 / nx as f32, z - hz + 2.0 * hz * jz as f32 / nz as f32);
-                    let h = world::height_at(g, px, pz);
+                    // (as the rules read it, `newland::ruled`: drawn taller, a yard keeps its spot,
+                    // and its wall stands as much taller as the ground)
+                    let h = crate::newland::ruled(world::height_at(g, px, pz));
                     (lowest, highest) = (lowest.min(h), highest.max(h));
                     if h < dry || highest - lowest > room.rise() || world::water_dist(g, px, pz) < shore {
                         return false;
@@ -825,14 +833,14 @@ fn plot_of(g: &Ground, ways: &[Way], tracks: &[Track], rail_year: &dyn Fn(f32, f
         }
         for (pi, p) in t.pts.iter().enumerate() {
             let away = (p.0 - x).hypot(p.1 - z);
-            if p.2.abs() <= LEVEL_WITH && (level - world::height_at(g, p.0, p.1)).abs() <= LEVEL_WITH && away < nearest.map_or(reach, |n| n.0) {
+            if p.2.abs() <= level_with() && (level - world::height_at(g, p.0, p.1)).abs() <= level_with() && away < nearest.map_or(reach, |n| n.0) {
                 nearest = Some((away, ti, pi));
             }
         }
     }
     if let Some((_, ti, pi)) = nearest {
         let pts = &tracks[ti].pts;
-        let meets = |p: &(f32, f32, f32)| p.2.abs() <= LEVEL_WITH && (level - world::height_at(g, p.0, p.1)).abs() <= LEVEL_WITH && (p.0 - x).hypot(p.1 - z) < reach;
+        let meets = |p: &(f32, f32, f32)| p.2.abs() <= level_with() && (level - world::height_at(g, p.0, p.1)).abs() <= level_with() && (p.0 - x).hypot(p.1 - z) < reach;
         let (mut a, mut b) = (pi, pi);
         while a > 0 && meets(&pts[a - 1]) {
             a -= 1;
@@ -1813,7 +1821,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         }
         let scale = scale * (1.0 - 0.45 * bare);
         // conifers in stands, on high ground and on the poor tops
-        let high = fields_smooth(0.34, 0.8, p.y + 0.12 * world::vnoise(s.x * 0.9, s.z * 0.9, 453));
+        let high = fields_smooth(0.34, 0.8, crate::newland::ruled(p.y) + 0.12 * world::vnoise(s.x * 0.9, s.z * 0.9, 453));
         let poor = fields_smooth(0.55, 0.95, g.land.moor[s.place.parcel as usize]);
         let share = (0.05 + 0.75 * high + 0.2 * poor).min(0.92);
         let conifer = 0.65 * (0.5 + 0.5 * world::vnoise(s.x * 2.3 + 6.1, s.z * 2.3 + 1.9, 455)) + 0.35 * u3 < 0.2 + 0.6 * share;
