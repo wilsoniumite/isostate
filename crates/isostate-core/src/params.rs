@@ -467,7 +467,7 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
     /// The works' life cycle beyond the port's: each works reviewed in its
-    /// own month (off under the game's rules; see src/by_month.rs).
+    /// own month (off under the game's rules; see docs/rules/works.md, part K).
     #[serde(default, skip_serializing_if = "is_default")]
     pub firms: crate::firms::FirmsParams,
 }
