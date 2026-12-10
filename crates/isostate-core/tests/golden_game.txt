@@ -426,10 +426,13 @@
 # both eras hold
 # Taken: night/g-ways-kept: a made road stays drawn (courses.made_stays), so
 # the ways log in run.bin says more links are drawn; nothing else moves
-1750-1900 economy  0xba9fad42ac3a7ebc
-1750-1900 books    0xaf4b5a3de9c0b488
-1750-1900 news     0xd495df2190f89fb2
-1901-2050 economy  0xf3b5e722be26e85a
-1901-2050 books    0xe185501e02c74a65
-1901-2050 news     0xab280fd900373800
-1901-2050 run.bin  0x79d0cbdf66c83b62
+# Taken: crossings.standing on in the game's rules: lakes and the tide between
+# meeting places are gone round or ferried, and bridged no longer than their
+# year allows (taken again on main with night/g-ways-kept)
+1750-1900 economy  0x28721b748ef6b4a8
+1750-1900 books    0x8a2032367fdc006c
+1750-1900 news     0x28f2998b23f120c6
+1901-2050 economy  0xa6423a00d4d79413
+1901-2050 books    0xa5f20da334108589
+1901-2050 news     0x2b7e682fc7ebaefb
+1901-2050 run.bin  0xaed9ab93f517cd28

@@ -2946,6 +2946,7 @@ dependencies = [
 name = "isostate-matter"
 version = "0.3.1"
 dependencies = [
+ "isostate-globe",
  "rayon",
  "serde",
  "toml",

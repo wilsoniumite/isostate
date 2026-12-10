@@ -460,6 +460,10 @@ fn the_quicker_search_finds_the_courses_the_plain_one_finds_to_the_bit() {
                     isostate_core::params::test_island_land(&mut P);
                     P.highways = isostate_core::highways::HighwayParams::game();
                     P.state.enabled = true;
+                    // played with standing water carted over at dry land's price, as before
+                    // 10 December 2026: with `crossings.standing` on, island 6 lays no trunk
+                    // link from the memo by 1968
+                    P.crossings.standing = false;
                     let mut s = sim::start(&P, default_content());
                     s.st.wc.plain = plain;
                     while s.year <= s.end_year {

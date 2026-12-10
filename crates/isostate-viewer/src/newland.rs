@@ -33,7 +33,7 @@ pub mod passing;
 mod passing_tests;
 pub mod shore;
 
-pub use ground::{ground_as, metres, rise, units, Laid, CELL_M, RELIEF};
+pub use ground::{ground_as, metres, relief, rise, ruled, set_relief, steeper, units, Laid, CELL_M, RELIEF, RELIEF_RANGE};
 
 use bevy::math::Vec2;
 
@@ -446,7 +446,9 @@ fn report_ground(g: &crate::world::Ground, laid: &Laid) {
         }
     }
     println!(
-        "land report: the land as drawn, relief {RELIEF} times: heights in cells, 10% below {:.3}, half {:.3}, 90% {:.3}, 99% {:.3}, top {:.3} (which is {:.0} m); slope as drawn, half below {:.3}, 90% {:.3}, 99% {:.3}, steepest {:.2}; steeper than 1.15, where the shader paints rock, {:.2}%",
+        "land report: the land as drawn, relief {} times ({RELIEF} and the setting relief {}): heights in cells, 10% below {:.3}, half {:.3}, 90% {:.3}, 99% {:.3}, top {:.3} (which is {:.0} m); slope as drawn, half below {:.3}, 90% {:.3}, 99% {:.3}, steepest {:.2}; steeper than {:.2}, where the shader paints rock, {:.2}%",
+        RELIEF * relief(),
+        relief(),
         pct(&mut hs, 0.1),
         pct(&mut hs, 0.5),
         pct(&mut hs, 0.9),
@@ -457,7 +459,8 @@ fn report_ground(g: &crate::world::Ground, laid: &Laid) {
         pct(&mut ss, 0.9),
         pct(&mut ss, 0.99),
         pct(&mut ss, 1.0),
-        100.0 * ss.iter().filter(|&&s| s > 1.15).count() as f32 / ss.len().max(1) as f32
+        steeper(1.15),
+        100.0 * ss.iter().filter(|&&s| s > steeper(1.15)).count() as f32 / ss.len().max(1) as f32
     );
     let km: f32 = g.rivers.iter().map(|rv| rv.pts.windows(2).map(|p| p[0].distance(p[1])).sum::<f32>()).sum::<f32>() * 2.0;
     println!(

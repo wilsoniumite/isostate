@@ -124,9 +124,10 @@ pub fn fed(world: &World, need: f64) -> Vec<bool> {
     let N = world.H * world.W;
     let Some(lf) = world.landform.as_ref().filter(|_| need > 0.0) else { return vec![true; N] };
     let flow = |c: usize| lf.discharge.get(c).copied().unwrap_or(0.0) as f64;
+    let h = crate::landcells::way_heights(world);
     (0..N)
         .map(|c| {
-            flow(c) >= need || (0..8).any(|k| tr::neighbour(world.H, world.W, c, k).is_some_and(|n| world.land[n] && world.h[n] > world.h[c] && flow(n) >= need))
+            flow(c) >= need || (0..8).any(|k| tr::neighbour(world.H, world.W, c, k).is_some_and(|n| world.land[n] && h[n] > h[c] && flow(n) >= need))
         })
         .collect()
 }
@@ -312,18 +313,20 @@ pub fn build_graph(world: &World, laid: &[bool], b: &BuildCost) -> tr::Graph {
     // climb: the cells a pound can be fed in, and a unit of height in metres
     let fed = if b.fed > 0.0 { fed(world, b.fed) } else { Vec::new() };
     let metres = h_ref(world);
+    // metres (docs/rules/land.md): the height read past `h_ref` where the rule is on
+    let h = crate::landcells::way_heights(world);
     let mut w = vec![f64::INFINITY; N * 8];
     for a in 0..N {
         for k in 0..8 {
             let Some(n) = tr::neighbour(H, W, a, k) else { continue };
             let step = tr::step_len(k);
-            let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (world.h[a] - world.h[n]).abs();
+            let mut cost = step * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs();
             // climb (docs/rules/railways.md): the line winds to climb at its
             // ruling grade, and no link is steeper straight than the bank
             if let Some(g) = b.grade {
-                let (rise, run) = ((world.h[a] - world.h[n]).abs() * metres, step * CELL_M);
+                let (rise, run) = ((h[a] - h[n]).abs() * metres, step * CELL_M);
                 let length = step.max(rise / g.ruling / CELL_M);
-                cost = if rise > g.bank * run { REFUSED } else { length * 0.5 * (cell[a] + cell[n]) + b.slope * (world.h[a] - world.h[n]).abs() };
+                cost = if rise > g.bank * run { REFUSED } else { length * 0.5 * (cell[a] + cell[n]) + b.slope * (h[a] - h[n]).abs() };
             }
             // climb (docs/rules/canals.md): no pound where no stream can feed it
             if !fed.is_empty() && !(fed[a] && fed[n]) {
@@ -651,7 +654,8 @@ fn materials(way: &Way, world: &World, path: &[usize], new_cells: &[usize]) -> V
     let cells = if way.wharf.is_some() { new_cells.len().max(1) } else { new_cells.len() };
     let mut need: Vec<f64> = way.materials.iter().map(|&m| m * cells as f64).collect();
     if !way.rise.is_empty() {
-        let climb: f64 = path.windows(2).filter(|p| new_cells.contains(&p[0]) || new_cells.contains(&p[1])).map(|p| (world.h[p[0]] - world.h[p[1]]).abs()).sum();
+        let h = crate::landcells::way_heights(world);
+        let climb: f64 = path.windows(2).filter(|p| new_cells.contains(&p[0]) || new_cells.contains(&p[1])).map(|p| (h[p[0]] - h[p[1]]).abs()).sum();
         for (n, &r) in need.iter_mut().zip(&way.rise) {
             *n += r * climb;
         }
@@ -1395,6 +1399,51 @@ mod tests {
         assert!(dry > 0 && wet > 0, "{dry} cells dry, {wet} fed");
     }
 
+    /// metres (docs/rules/land.md, "What a way reads of the height"): off, a
+    /// way reads `World::h`; with `land.metres` it reads a cell that `h` stops
+    /// at 1 by its metres, and every other cell by `h` to the bit, so that two
+    /// cells at 3,000 and 2,400 m are 0.4 of a unit of height apart to the
+    /// railway's route and the port's rail graph alike.
+    #[test]
+    fn a_way_reads_the_height_past_h_ref_in_metres() {
+        // played with the rule off, then on, by name: on in the game's rules since 10 December 2026
+        let (mut P, C) = (default_params(), default_content());
+        P.land.metres = false;
+        let (st, _) = init_state(&P, &C);
+        assert!(st.world.landform.as_ref().is_some_and(|lf| lf.metres.is_empty()));
+        assert!(matches!(crate::landcells::way_heights(&st.world), std::borrow::Cow::Borrowed(_)));
+        P.land.metres = true;
+        let (st, _) = init_state(&P, &C);
+        let (w, lf) = (&st.world, st.world.landform.as_ref().unwrap());
+        let h = crate::landcells::way_heights(w);
+        for c in 0..st.N {
+            if w.h[c] < 1.0 {
+                assert_eq!(h[c].to_bits(), w.h[c].to_bits());
+            } else {
+                assert_eq!(h[c], (lf.metres[c] / lf.h_ref).max(1.0));
+            }
+        }
+        // two neighbouring cells of lowland raised onto a plateau by hand
+        let a = (0..st.N).find(|&a| w.land[a] && w.terrain[a] == LOWLAND && tr::neighbour(w.H, w.W, a, 3).is_some_and(|n| w.land[n] && w.terrain[n] == LOWLAND)).unwrap();
+        let n = tr::neighbour(w.H, w.W, a, 3).unwrap();
+        let mut high = w.clone();
+        high.h[a] = 1.0;
+        high.h[n] = 1.0;
+        let mut flat = high.clone();
+        let lh = high.landform.as_mut().unwrap();
+        lh.metres[a] = 3000.0;
+        lh.metres[n] = 2400.0;
+        let lf = flat.landform.as_mut().unwrap();
+        lf.metres[a] = 1500.0;
+        lf.metres[n] = 1500.0;
+        let way = crate::railways::way(&st, &C, &P);
+        let none = vec![false; st.N];
+        let climb = build_graph(&high, &none, &way.build).w[a * 8 + 3] - build_graph(&flat, &none, &way.build).w[a * 8 + 3];
+        assert!((climb - way.build.slope * 0.4).abs() < 1e-9, "the climb costs {climb}");
+        let port = tr::rail_build_graph(&high, &st.rail).w[a * 8 + 3] - tr::rail_build_graph(&flat, &st.rail).w[a * 8 + 3];
+        assert!((port - 40.0 * 0.4).abs() < 1e-9, "the port's climb costs {port}");
+    }
+
     #[test]
     fn the_railways_route_graph_is_the_ports() {
         let (mut st, way) = island();
@@ -1598,7 +1647,8 @@ mod tests {
         let (P, C) = (default_params(), default_content());
         let canal = crate::canals::way(&st, &C, &P);
         let path = a_line(&st, &railway);
-        let climb: f64 = path.windows(2).map(|p| (st.world.h[p[0]] - st.world.h[p[1]]).abs()).sum();
+        let h = crate::landcells::way_heights(&st.world);
+        let climb: f64 = path.windows(2).map(|p| (h[p[0]] - h[p[1]]).abs()).sum();
         assert!(climb > 0.0);
         let need = materials(&canal, &st.world, &path, &path);
         let stone = C.gi("stone");
