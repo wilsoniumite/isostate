@@ -43,7 +43,7 @@ kilometres of turnpike it would pay for.
 |---|---|---|---|---|---|
 | harbour (on to a ship, and again off) | 0.6 | 4.0 | 22.9d a ton at each port (1830) | 4.9 | 0.74 |
 | wharf (on to a boat, and again off; the station too) | 0.4 | 2.7 | 13.9d a ton to change between road and water (1830) | 3.0 | 0.45 |
-| beach (a load landed with no harbour) | 4.0 | 27 | none found | | 4.0 |
+| landing (a load put on a ship, or off, at a shore with no harbour) | 4.0 (the beach) | 27 | 24.1d a ton by keel to a ship lying off (1829) | 5.2 | 0.78 |
 
 So the old numbers had the river and the sea wrong by three and by thirty
 times, and the canal by a third; the railway, the harbour and the wharf were
@@ -101,8 +101,11 @@ graph is built through the same function, which lays the five where the old
 numbers were and nowhere else: a step by navigable river, a step at sea or on
 a lake, a harbour's edge between a town's coastal cell and the sea (and a
 tideway's mouth), a link of canal, and the wharf to get on or off a canal's
-boat or, from 1901 under `haulage.handling`, a train. The railway (0.07), the
-roads, the beach and the bar between a lake and the sea stay as they were.
+boat or, from 1901 under `haulage.handling`, a train. Since the same day it
+lays two more ([Landings](#landings), below): the landing, at every edge
+between the land and the sea or a lake that is not a town's harbour (0.78
+for the beach's 4.0), and the bar between a lake and the sea, two landings
+(1.55 for 4.0). The railway (0.07) and the roads stay as they were.
 
 Off, everything is as it was to the bit: the carry is the port's with the
 canals' own two numbers, and `tests/modes.rs` holds the graph built through
