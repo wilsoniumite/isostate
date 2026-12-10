@@ -310,22 +310,20 @@ pub struct Made {
 pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
     let core = core_rivers(l);
     let mut out = core.clone();
-    // the bends drawn shallower than the core grew them, as many of them and where they were
-    // (Lexi 21, as she put it on 29 November: "Rivers shouldn't have less frequency of turns, just
-    // less amplitude"); the bed is cut along the line drawn (`bed`), so the valley follows it
-    for rv in out.iter_mut() {
-        damp_bends(&mut rv.pts, &rv.half, BEND_AMPLITUDE);
-    }
-    // and where a way between two neighbouring cells would now cross a river a different number of
-    // times than the simulation's line does, the line is the core's there: a road is drawn crossing
-    // water only where the simulation has a crossing (newland::on_islands)
+    // each line with its bends as the core grew them (Lexi, 8 December 2026: "You needn't dampen
+    // rivers, with Stella's rework of the generation it shouldn't be necessary to artificially
+    // alter the look of rivers"; they had been drawn at 65% of their swing since Lexi 21). Where a
+    // river's mouth, joined to the river it flows into (`join_mouths`), would have a way between
+    // two neighbouring cells cross it a different number of times than the simulation's line
+    // does, the line is the core's there: a road is drawn crossing water only where the simulation
+    // has a crossing (newland::on_islands)
     let land: Vec<bool> = terrain.iter().map(|&t| t > 0).collect();
     // (the land's own list of them, by the core's rule (`crossings::meeting_places`) and kept:
     // worked out anew here as well, it was more than half a second of the start, Lexi 112)
     let middles = l.middles(terrain);
     let kept = keep_crossings(&mut out, &core, l.w, l.h, &land, middles);
     if kept > 0 {
-        eprintln!("rivers: the core's line kept at {kept} ways between cells, where the shallower bends would have crossed them otherwise");
+        eprintln!("rivers: the core's line kept at {kept} ways between cells, where the joined mouths would have crossed them otherwise");
     }
     // last, a river that flows into another meets it where that one is drawn (as `keep_crossings`
     // has looked at them; this moves nothing unless its last round put a line back)
@@ -468,51 +466,6 @@ pub fn keep_crossings(drawn: &mut [River], core: &[River], w: usize, h: usize, l
     kept
 }
 
-/// How far a river's bends swing out from its smoothed course, as a share of
-/// how far the core's meanders took them. 1 is the core's own line.
-pub const BEND_AMPLITUDE: f32 = 0.65;
-
-/// Pull a line part of the way back to its own smoothed course: each point to
-/// `amp` of its distance from a Gaussian mean of the line about it, eight
-/// widths of the water either way. That is longer than a bend (the core's
-/// grow some 15 widths long), so the bends stay where they are and as many,
-/// only shallower, and shorter than the river's long sweeps, which stay.
-/// Within two such reaches of either end the pull fades to nothing, so a
-/// river still meets the sea, a lake or the river it flows into where it did.
-pub fn damp_bends(pts: &mut [Vec2], half: &[f32], amp: f32) {
-    let n = pts.len();
-    if n < 5 || amp >= 1.0 {
-        return;
-    }
-    let mut s = vec![0.0f32; n];
-    for i in 1..n {
-        s[i] = s[i - 1] + pts[i].distance(pts[i - 1]);
-    }
-    let total = s[n - 1];
-    let old = pts.to_vec();
-    let mut lo = 0usize;
-    for i in 0..n {
-        let sigma = (16.0 * half.get(i).copied().unwrap_or(0.02)).max(0.06);
-        let reach = 3.0 * sigma;
-        while lo < i && s[lo] < s[i] - reach {
-            lo += 1;
-        }
-        let (mut sum, mut wsum) = (Vec2::ZERO, 0.0f32);
-        let mut j = lo;
-        while j < n && s[j] <= s[i] + reach {
-            let d = (s[j] - s[i]) / sigma;
-            let w = (-0.5 * d * d).exp();
-            sum += old[j] * w;
-            wsum += w;
-            j += 1;
-        }
-        let base = sum / wsum.max(1e-9);
-        let from_end = s[i].min(total - s[i]);
-        let k = amp + (1.0 - amp) * (1.0 - (from_end / (2.0 * reach)).clamp(0.0, 1.0));
-        pts[i] = base + (old[i] - base) * k;
-    }
-}
-
 /// A river that flows into another ends where that one now runs: its last
 /// point is moved onto the nearest point of the other's line as drawn, and
 /// the few before it eased after it, so no gap or overlap of water is left
@@ -643,6 +596,9 @@ pub fn open_straits(l: &NewLand, hgt: &mut [f32], gw: usize, gh: usize, terrain:
 pub const UNDER_DRAWN_SEA: f32 = -0.4;
 /// How high over the tide the ground may stand where the drawn shore crosses the mesh, in metres.
 pub const AT_DRAWN_SHORE: f32 = 0.05;
+/// How far under the tide a vertex under the drawn sea stands at the least, right by the shore, in
+/// metres (it goes down to `UNDER_DRAWN_SEA` a vertex out).
+pub const UNDER_AT_DRAWN_SHORE: f32 = -0.1;
 
 /// The ground under the sea as it is drawn (Lexi 102: "The shape of the water is great but the
 /// heightmap is wrong"). The shore is drawn from a field finer than the mesh (shore.rs). Where
@@ -691,10 +647,15 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
     // between one and the land vertex beside it fell under the tide well before the drawn shore,
     // and the ground there was drawn under the tide with no water over it, dry, some 18% of the
     // spots by the shore. A vertex under the drawn sea that was deeper is left as deep.
+    // (Lexi 120) and from `UNDER_AT_DRAWN_SHORE` at the shore, not the tide: a vertex just off a
+    // shore stood at the tide itself, and the triangles round it a hair over it or under, the
+    // ground painting the water over it and the sea its own under it, two waters meeting along
+    // the triangles' straight sides (a lone rock stood on a square of them)
     let width = 1.0 / res;
+    let at_shore = units(UNDER_AT_DRAWN_SHORE);
     for k in 0..gw * gh {
         if sd[k] < 0.0 && hgt[k] > under && !keep[k] {
-            hgt[k] = hgt[k].min(under * (-sd[k] / width).min(1.0));
+            hgt[k] = hgt[k].min(at_shore + (under - at_shore) * (-sd[k] / width).min(1.0));
             lowered += 1;
         }
     }
@@ -720,9 +681,14 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
     // here: so the ground does not dip under the tide on the land's side of the drawn shore, dry,
     // where this levelling itself would have put it there. Nothing is raised over the height it
     // came with: not over the simulation's, nor out of a river's bed.
+    // (Lexi 120) The vertices a meeting place stands among are kept to it too, as every land vertex
+    // is, and then the nearest raised again as far as holds the meeting place where the levelling
+    // above left it: kept whole, they stood over the tide out past the drawn shore, a square of
+    // ground over the tide round a lone rock's round shore, painted as water.
+    let held: Vec<f32> = squares.iter().map(|square| square.iter().map(|&(k, w)| w * hgt[k]).sum::<f32>().min(0.05)).collect();
     let was = hgt.to_vec();
     for k in 0..gw * gh {
-        if sd[k] < 0.0 || keep[k] {
+        if sd[k] < 0.0 {
             continue;
         }
         let (i, j) = ((k % gw) as isize, (k / gw) as isize);
@@ -748,6 +714,17 @@ pub fn level_under_drawn_sea(shore: &super::shore::Shore, l: &NewLand, terrain: 
         }
         if hgt[k] < floor {
             hgt[k] = floor.min(cap.max(floor)).min(entry[k]);
+        }
+    }
+    for (square, &to) in squares.iter().zip(&held) {
+        let mut by_weight = square.to_vec();
+        by_weight.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for &(k, w) in &by_weight {
+            let stands: f32 = square.iter().map(|&(k, w)| w * hgt[k]).sum();
+            if stands >= to - 1e-6 || w <= 1e-4 {
+                break;
+            }
+            hgt[k] = (hgt[k] + (to - stands) / w).min(entry[k].max(hgt[k]));
         }
     }
     lowered
@@ -1040,7 +1017,7 @@ pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
     let metres: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.metres_at(at(k).0, at(k).1)).collect();
     // the sea's shore wants only the ground as laid, so it is worked out beside all that comes
     // before the levelling under it, on a core of its own where there is one (Lexi 112)
-    let (sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
+    let (mut sea_shore, (floodplain, marsh, mut hgt, rivers, t_lay, t_bed)) = rayon::join(
         || super::shore::shore_unless_old(l, terrain, Some((&metres, gw, gh))),
         || {
             let floodplain: Vec<f32> = (0..gw * gh).into_par_iter().map(|k| l.share_at(at(k).0, at(k).1, |n| l.wet[n] > 0)).collect();
@@ -1059,7 +1036,7 @@ pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
             let rivers = rivers(l, terrain);
             let white: Vec<bool> = rivers.iter().flat_map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).into_iter().map(move |(t, f)| crate::rivers::sheer(rv, t, f))).collect();
             let falls = white.iter().filter(|&&s| s).count();
-            eprintln!("rivers: {} drawn, their bends at {:.0}% of the core's, {falls} waterfalls, {} rapids", rivers.len(), BEND_AMPLITUDE * 100.0, white.len() - falls);
+            eprintln!("rivers: {} drawn, {falls} waterfalls, {} rapids", rivers.len(), white.len() - falls);
             // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
             if !one {
                 bed(&rivers, &mut hgt, gw, gh);
@@ -1077,6 +1054,8 @@ pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
     if levelled > 0 {
         eprintln!("water: the ground under the sea as drawn levelled at {levelled} vertices");
     }
+    // and the ground as drawn, smoothed, which the shore is painted by (Lexi 120)
+    sea_shore.set_rise(&hgt, gw, gh);
     let t_bed = t_bed + t1.elapsed();
 
     // the lakes: where each sheet lies and how high, and how far every vertex is from one's water
@@ -1172,28 +1151,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-mod bend_tests {
-    use super::*;
-
-    #[test]
-    fn damped_bends_keep_their_number_and_their_ends_and_swing_less() {
-        // a river 0.04 of a cell wide and 24 cells long, its bends 16 widths long (0.64 of a cell)
-        // and swinging three widths (0.12) either side of its course
-        let pts: Vec<Vec2> = (0..=2400).map(|i| {
-            let x = i as f32 * 0.01;
-            Vec2::new(x, 0.12 * (x * std::f32::consts::TAU / 0.64).sin())
-        }).collect();
-        let half = vec![0.02; pts.len()];
-        let mut d = pts.clone();
-        damp_bends(&mut d, &half, 0.5);
-        // the ends where they were
-        assert!(d[0].distance(pts[0]) < 1e-5 && d[d.len() - 1].distance(pts[pts.len() - 1]) < 1e-5);
-        // as many bends: the line crosses its course as often
-        let crossings = |p: &[Vec2]| p.windows(2).filter(|w| (w[0].y > 0.0) != (w[1].y > 0.0)).count();
-        assert_eq!(crossings(&d), crossings(&pts));
-        // and half as wide in the middle
-        let swing = |p: &[Vec2]| p[600..1800].iter().map(|q| q.y.abs()).fold(0.0f32, f32::max);
-        assert!((swing(&d) - 0.06).abs() < 0.01, "{}", swing(&d));
-    }
-}

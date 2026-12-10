@@ -185,42 +185,75 @@ shader_paint! {
     }
 }
 
-shader_paint! {
-    /// The ground of the showcase's land of biomes, as terrain.wesl paints it (`biome_ground`):
-    /// each biome's ground where its month is one to grow in, and `_rest` where it is not.
-    BiomeGround as BiomeGroundUniform {
-        rainforest,
-        rainforest_rest,
-        savanna,
-        savanna_rest,
-        hot_desert,
-        hot_desert_rest,
-        cold_desert,
-        cold_desert_rest,
-        steppe,
-        steppe_rest,
-        mediterranean,
-        mediterranean_rest,
-        temperate,
-        temperate_rest,
-        boreal,
-        boreal_rest,
-        tundra,
-        tundra_rest,
-        ice,
-        ice_rest,
-        boreal_rock,
-        boreal_rock_rest,
-        boreal_dry,
-        boreal_dry_rest,
-        boreal_fresh,
-        boreal_fresh_rest,
-        boreal_moist,
-        boreal_moist_rest,
-        boreal_mire,
-        boreal_mire_rest,
-        boreal_shore,
-        boreal_shore_rest,
+/// What covers the ground where the showcase works it out from the land's conditions (living.rs
+/// `Cover`, `Catalogue::covering`): each cover's colour as it grows and as it rests (`_rest`),
+/// the bare face of each rock of the catalogue of living things, and the colour of each of its
+/// flowers. Mixed by the shares a spot's conditions give each (conditions.rs), and never by what
+/// biome or place the spot is (Lexi, 7 December 2026), so the shader has no colours of its own
+/// for any biome or place.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct GroundCover {
+    pub meadow: Colour,
+    pub meadow_rest: Colour,
+    pub dry_grass: Colour,
+    pub dry_grass_rest: Colour,
+    pub tundra: Colour,
+    pub tundra_rest: Colour,
+    pub woodland: Colour,
+    pub woodland_rest: Colour,
+    pub forest: Colour,
+    pub forest_rest: Colour,
+    pub moss: Colour,
+    pub moss_rest: Colour,
+    pub heath: Colour,
+    pub heath_rest: Colour,
+    pub mire: Colour,
+    pub mire_rest: Colour,
+    pub fen: Colour,
+    pub fen_rest: Colour,
+    pub damp: Colour,
+    pub damp_rest: Colour,
+    pub earth_grey: Colour,
+    pub earth_pale: Colour,
+    pub earth_brown: Colour,
+    pub earth_red: Colour,
+    pub ice: Colour,
+    pub ice_rest: Colour,
+    pub mud: Colour,
+    pub rocks: std::collections::BTreeMap<String, Colour>,
+    pub flowers: std::collections::BTreeMap<String, Colour>,
+}
+
+impl GroundCover {
+    /// A cover's colour as it grows and as it rests (a rock's is its own, from `rocks`: the
+    /// catalogue's "stone" where the rock has none here).
+    pub fn of(&self, cover: crate::living::Cover, rock: &str) -> [Colour; 2] {
+        use crate::living::Cover;
+        match cover {
+            Cover::Meadow => [self.meadow, self.meadow_rest],
+            Cover::DryGrass => [self.dry_grass, self.dry_grass_rest],
+            Cover::Tundra => [self.tundra, self.tundra_rest],
+            Cover::Woodland => [self.woodland, self.woodland_rest],
+            Cover::Forest => [self.forest, self.forest_rest],
+            Cover::Moss => [self.moss, self.moss_rest],
+            Cover::Heath => [self.heath, self.heath_rest],
+            Cover::Mire => [self.mire, self.mire_rest],
+            Cover::Fen => [self.fen, self.fen_rest],
+            Cover::Damp => [self.damp, self.damp_rest],
+            Cover::EarthGrey => [self.earth_grey; 2],
+            Cover::EarthPale => [self.earth_pale; 2],
+            Cover::EarthBrown => [self.earth_brown; 2],
+            Cover::EarthRed => [self.earth_red; 2],
+            Cover::Ice => [self.ice, self.ice_rest],
+            Cover::Rock => [self.rock(rock); 2],
+            Cover::Mud => [self.mud; 2],
+        }
+    }
+
+    /// A rock's bare face: its own colour, or the stone's where it has none here.
+    pub fn rock(&self, name: &str) -> Colour {
+        self.rocks.get(name).or_else(|| self.rocks.get(crate::living::STONE)).copied().unwrap_or(self.earth_grey)
     }
 }
 
@@ -409,8 +442,13 @@ pub struct TiltShift {
 
 impl TiltShift {
     /// The lens opening at a camera distance: shallow focus when far away, gentler up close.
+    /// Nearer than the close view (`shots::CLOSE_DIST`) it narrows in step with the distance:
+    /// a thing a given share nearer or further than the spot looked at is blurred as the opening
+    /// over the distance (the lens's own length is small beside it), which this holds where it
+    /// is at the close view. Kept between `widest` and `narrowest` all the way in, the blur grew
+    /// as the camera came nearer, four times as much at 0.4 as at 1.5 (round 47).
     pub fn f_stops(&self, dist: f32) -> f32 {
-        (self.focus / dist).clamp(self.widest, self.narrowest)
+        (self.focus / dist).clamp(self.widest, self.narrowest) / crate::shots::near_scale(dist)
     }
 }
 
@@ -457,7 +495,7 @@ pub struct Winter {
 pub struct Look {
     pub palette: Palette,
     pub land: Land,
-    pub biome_ground: BiomeGround,
+    pub ground_cover: GroundCover,
     pub sea: Sea,
     pub water_surface: WaterSurface,
     pub winter: Winter,
@@ -484,7 +522,7 @@ impl std::ops::Deref for Look {
 #[serde(deny_unknown_fields)]
 struct ViewerHalf {
     land: Land,
-    biome_ground: BiomeGround,
+    ground_cover: GroundCover,
     sea: Sea,
     water_surface: WaterSurface,
     winter: Winter,
@@ -546,7 +584,7 @@ impl Look {
         let look = Look {
             palette,
             land: v.land,
-            biome_ground: v.biome_ground,
+            ground_cover: v.ground_cover,
             sea: v.sea,
             water_surface: v.water_surface,
             winter: v.winter,
@@ -694,6 +732,20 @@ mod tests {
     }
 
     #[test]
+    fn close_up_the_lens_blurs_no_more_than_from_the_close_view() {
+        let t = Look::standard().tilt_shift;
+        // from the close view out, as it was
+        for d in [1.5, 3.0, 14.0, 70.0, 220.0] {
+            assert_eq!(t.f_stops(d), (t.focus / d).clamp(t.widest, t.narrowest), "{d}");
+        }
+        // nearer, the opening times the distance, which the blur goes by, held where it is at 1.5
+        let held = t.f_stops(crate::shots::CLOSE_DIST) * crate::shots::CLOSE_DIST;
+        for d in [crate::shots::NEAREST_DIST, 0.6, 1.0, 1.4] {
+            assert!((t.f_stops(d) * d - held).abs() < 1e-4, "{d}: {}", t.f_stops(d));
+        }
+    }
+
+    #[test]
     fn a_partial_file_changes_only_what_it_names() {
         let look = Look::from_layers(&[("standard", STANDARD), ("mine", "[brick]\nred = \"#000000\"\n[sun]\nturn = 1.0\n")]).unwrap();
         assert_eq!(*look.brick.red, [0.0, 0.0, 0.0, 1.0]);
@@ -756,7 +808,6 @@ mod tests {
     #[test]
     fn the_shaders_declare_the_same_colours_in_the_same_order() {
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "LandPaint"), Land::NAMES);
-        assert_eq!(shader_fields(include_str!("terrain.wesl"), "BiomeGround"), BiomeGround::NAMES);
         assert_eq!(shader_fields(include_str!("sea.wesl"), "SeaPaint"), Sea::NAMES);
         // (the ground paints the sea's water where the sea's smooth shore lies over it)
         assert_eq!(shader_fields(include_str!("terrain.wesl"), "SeaPaint"), Sea::NAMES);

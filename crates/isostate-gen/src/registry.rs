@@ -359,18 +359,64 @@ fn wild_plants(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
-/// The wild animals (fauna.rs): each grown, in summer with antlers, in winter grazing, and in a
-/// step; and the young, at the least size the showcase draws them (a moose calf, a roe fawn).
+/// The wild animals (fauna.rs): each grown, in summer a male (with antlers or tusks, or a big
+/// kangaroo, where its males are drawn apart), in winter grazing, and in a step (a hop, for those
+/// that hop); and the young, at the least size the showcase draws them (a moose calf, a roe fawn,
+/// an otter's cub, a young capybara, a white-tailed fawn, a chital fawn, a striped piglet, a young
+/// macaque, a tiger's cub, a kangaroo's joey at foot, a young wombat, a young mongoose behind its
+/// mother; in the Serengeti a wildebeest's calf, a zebra's foal, an impala's lamb, a buffalo's
+/// calf, a giraffe's calf, an elephant's calf, a warthog's piglet, a hippo's calf and a lion's
+/// cub, each without its horns, its tail and whatever else of it is finer than the far view draws
+/// at its size, and at Doñana a red deer's calf, a fallow fawn and a lynx's kitten, likewise, and at
+/// Hustai a takhi's foal, a maral's calf and a Mongolian gazelle's fawn, three-quarters grown as
+/// by the autumn, and at the Tarim a Yarkand deer's calf, and on Svalbard a reindeer's calf and a barnacle goose's gosling, three-quarters grown by August, and at Tadoba a sambar's fawn and a gaur's calf; a wallaby's joey and a rabbit's kits are finer than the far view draws, and the
+/// showcase draws none, nor the marmot's pups, nor the golden wolf's pups, which keep to the den, nor the hare's
+/// leverets, which lie out alone; nor a Thomson's gazelle's fawn, which lies hidden in the grass
+/// its first weeks, nor a goitered gazelle's, which lies hidden likewise, nor the spotted hyena's cubs, which keep to the den, nor the ostrich's chicks,
+/// nor the ptarmigan's, finer than the far view draws, nor the sloth bear's cubs and the langur's young, which ride on their mothers).
 fn wild_animals(_detail: Detail, pal: &Palette) -> Vec<Specimen> {
     use crate::fauna::{animal, Animal, Form};
     let mut out = Vec::new();
     for form in Form::ALL {
-        let poses = [("summer", Animal { antlers: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
+        let poses = [("summer", Animal { male: true, ..Animal::standing(form) }), ("winter, grazing", Animal { size: 1.1, turn: 1.0, head: 1.0, coat: 1.0, ..Animal::standing(form) }), ("in a step", Animal { size: 0.9, turn: 2.0, stride: 1.0, ..Animal::standing(form) })];
         for (pose, a) in poses {
             out.push(specimen(format!("{}, {pose}", form.name()), move |m, site| animal(&mut m.solid, site, &a, pal)));
         }
     }
-    for (name, form, size) in [("moose calf", Form::Moose, 0.65), ("roe fawn", Form::RoeDeer, 0.6)] {
+    for (name, form, size) in [
+        ("moose calf", Form::Moose, 0.65),
+        ("roe fawn", Form::RoeDeer, 0.6),
+        ("otter cub", Form::Otter, 0.7),
+        ("young capybara", Form::Capybara, 0.6),
+        ("white-tailed fawn", Form::WhiteTailedDeer, 0.6),
+        ("chital fawn", Form::Chital, 0.7),
+        ("wild boar piglet", Form::WildBoar, 0.55),
+        ("young macaque", Form::Macaque, 0.75),
+        ("tiger cub", Form::Tiger, 0.75),
+        ("kangaroo joey", Form::Kangaroo, 0.75),
+        ("young wombat", Form::Wombat, 0.65),
+        ("young mongoose", Form::Mongoose, 0.6),
+        ("wildebeest calf", Form::Wildebeest, 0.6),
+        ("zebra foal", Form::Zebra, 0.6),
+        ("impala lamb", Form::Impala, 0.65),
+        ("buffalo calf", Form::Buffalo, 0.6),
+        ("giraffe calf", Form::Giraffe, 0.55),
+        ("elephant calf", Form::Elephant, 0.45),
+        ("warthog piglet", Form::Warthog, 0.55),
+        ("hippo calf", Form::Hippo, 0.5),
+        ("lion cub", Form::Lion, 0.6),
+        ("red deer calf", Form::RedDeer, 0.6),
+        ("fallow fawn", Form::FallowDeer, 0.6),
+        ("lynx kitten", Form::Lynx, 0.6),
+        ("takhi foal", Form::Takhi, 0.6),
+        ("maral calf", Form::Maral, 0.6),
+        ("gazelle fawn", Form::MongolianGazelle, 0.75),
+        ("yarkand deer calf", Form::YarkandDeer, 0.6),
+        ("reindeer calf", Form::Reindeer, 0.6),
+        ("gosling", Form::BarnacleGoose, 0.75),
+        ("sambar fawn", Form::Sambar, 0.6),
+        ("gaur calf", Form::Gaur, 0.6),
+    ] {
         out.push(specimen(name, move |m, site| animal(&mut m.solid, site, &Animal { size, turn: 0.4, stride: -1.0, ..Animal::standing(form) }, pal)));
     }
     out
@@ -489,13 +535,14 @@ mod tests {
     use super::*;
     use crate::scale::{self, measure};
 
-    /// What of a specimen is measured: what is built of it, or for a plant what is grown.
+    /// What of a specimen is measured: what is built of it, or for a plant what is grown (its
+    /// flowers too, where it is drawn in flower).
     fn built(m: &Model, class: Class) -> crate::mesh::MeshBuf {
         if class != Class::Plant {
             return m.solid.clone();
         }
         let mut all = crate::mesh::MeshBuf::default();
-        for b in [&m.green.evergreen, &m.green.leaves, &m.green.bare] {
+        for b in m.green.parts() {
             all.merge(b);
         }
         all

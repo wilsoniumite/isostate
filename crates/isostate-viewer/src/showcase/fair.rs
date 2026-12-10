@@ -10,7 +10,7 @@
 //! the boats and the trains stand still. Below,
 //! every contact sheet of the lab (`isostate_gen::sheets::SHEETS`) laid out as
 //! a block of its cells, rows and columns as the sheet has them, each cell as
-//! wide as what it holds or as its label at the closest the camera comes, and
+//! wide as what it holds or as its label from the close view, and
 //! the blocks gathered into districts (`DISTRICTS`) by what they show. A sheet
 //! added to the generators, as city parks would be, comes to the fair by
 //! itself, in the district its name puts it in (or in "Other things").
@@ -367,7 +367,8 @@ pub fn district_of(name: &str) -> usize {
     DISTRICTS.iter().position(|(_, names)| names.iter().any(|n| if n.ends_with('-') { name.starts_with(n) } else { *n == name })).unwrap_or(DISTRICTS.len())
 }
 
-/// Pixels to a cell of the map at the closest the camera comes, on a window 1000 high.
+/// Pixels to a cell of the map from the close view (`shots::CLOSE_DIST`; the camera comes nearer
+/// still, and the labels are larger there), on a window 1000 high.
 fn px_per_cell_close() -> f32 {
     1000.0 / (2.0 * crate::shots::CLOSE_DIST * (crate::FOV_DEG.to_radians() * 0.5).tan())
 }
