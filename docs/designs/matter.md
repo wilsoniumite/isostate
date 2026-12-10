@@ -145,8 +145,9 @@ separations, then the arc. Each element's first step, set against the year histo
   electricity; titanium, zirconium, hafnium, niobium, tantalum, rhenium and the noble gases for the
   Kroll step.
 - The rank correlation between the model's order (first step, then hours a kg) and history's year of
-  first isolation is **0.77** over 72 elements (0.73 by step alone), 0.69 over the 56 metals and
-  metalloids.
+  first isolation is **0.77** over 72 elements (0.73 by step alone), 0.78 over the 56 metals and
+  metalloids. What it is worth against simple baselines and other datings of history is on
+  [matter-verdict.md](matter-verdict.md): mostly the eras, not the order within one.
 - Hours a kilogram against iron's, beside history's prices against iron's: copper 20 (1750: 6.5),
   tin 41 (4), silver 232 (460), gold 454,000 (7,600) at the oldest crafts' 1400 °C; and copper 5.9
   (1900: 19), tin 11 (35), silver 41 (1,050), gold 15,200 (35,000) with electricity.

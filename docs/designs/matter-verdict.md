@@ -28,8 +28,10 @@ the example's name and arguments are given below. This page ran no new experimen
 
 **Does it make good emergent behaviour? Yes, below the top layer, and more than expected.**
 
-- The order of the metal ages comes out of free energies alone: a rank correlation of 0.77 with
-  history's years of first isolation, over 72 elements.
+- The broad order of the metal ages comes out of free energies: a rank correlation of 0.77 with
+  history's years of first isolation over 72 elements (0.62 to 0.87). That is about what oxide
+  stability and scarcity give with two weights fitted to history's dates. It finds the eras, not the
+  order within one (see below).
 - The materials of each age come out in history's order, with no date on any material.
 - Storeys rise with the rent of land.
 - A pier's height has a wall where its price goes to infinity, found by the recursion with no rule
@@ -104,9 +106,27 @@ Yes. Below, "emerged" means no rule, date or number was written to make it so.
 - Zinc waits for a condenser, because it boils at the temperature at which carbon takes its oxide.
 - Aluminium needs electricity; titanium waits for reduction by magnesium under argon.
 
-The rank correlation with history's year of first isolation is 0.77 over 72 elements (0.69 over the 56
+The rank correlation with history's year of first isolation is 0.77 over 72 elements (0.78 over the 56
 metals). Command: `ages -- --out DIR`; pictures `matter-1/earth/ellingham.png` and
 `matter-1/earth/periodic.png`.
+
+What the 0.77 is worth, from a check made on 11 December outside the crate:
+- four pairs of elements in five come in history's order (Kendall's tau 0.59); resampling the
+  elements gives 0.62 to 0.87, and shuffled years never passed 0.45 in 10,000 draws;
+- one column of the crate's own tables, the stability of each element's oxide at 1000 K, gives 0.59
+  on the same elements against the model's 0.75. With scarcity added and two weights fitted to
+  history's dates, judged on elements held out, it gives 0.735: a tie with a model that sees no date;
+- most of it is one split, what a charcoal fire frees against the rest (0.61 on its own). Within the
+  nineteenth century, when 38 of the 72 were isolated, the model orders them weakly (0.36);
+- the rungs come in history's order, but only one chain of them matters: every order that keeps
+  chemistry before electricity before Kroll gives 0.75 to 0.80;
+- history's own datings (first isolated, first recognised, first made at all) agree with each other
+  at 0.87 to 0.98, so about 0.9 is the most a model could reach;
+- the misses are of two kinds. Some are gaps in the data: no chemical route to nitrogen or oxygen,
+  no manganese ore, native sulphur only in salt domes, no reduction by potassium. Mending them would
+  give about 0.81. The others are elements the model makes long before anyone knew they existed,
+  which history found with the spectroscope or from the periodic table's gaps: without those seven,
+  0.83. The model measures when a thing became possible; history, when someone knew to look.
 
 **The worth of each invention can be measured.** Each invention can be taken away to see what is lost
 (`ages`):
