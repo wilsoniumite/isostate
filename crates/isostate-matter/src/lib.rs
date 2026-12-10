@@ -208,3 +208,4 @@ impl Data {
 // planet, the played area's sites, haulage between them, and the programme of where works stand
 pub mod crust;
 pub mod sites_land;
+pub mod sites_lp;
