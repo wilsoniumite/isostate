@@ -3,13 +3,17 @@
 Reads each sweep's annual.csv (isostate-core sweep) and prints, for each run, a
 row every `--every` years: people, the share in towns, the real wage, the money
 wage, the price of grain, money, works alive and towns, and the people's growth
-a year over the step. It ends with what may have gone wrong: a value not finite,
-the people fallen below a tenth of their peak, works alive at the table's
-60,000 (`F_max`), or money grown past a billion times its start.
+a year over the step. Then the places taken in the works' table at the run's end
+(the fact `works_slots_used`) of the table's size (`F_max` in the run's own
+parameters), both read from the sweep's facts.json. It ends with what may have
+gone wrong: a value not finite, the people fallen below a tenth of their peak,
+the works' table full, or money grown past a billion times its start.
 Plain functions, no classes, so that a cell of a notebook can take any of them.
 """
 import csv
+import json
 import math
+import os
 import sys
 from collections import defaultdict
 
@@ -52,6 +56,33 @@ def table(rows, every):
     return picked
 
 
+def read_table(path):
+    """The works' table of each run of a sweep, from its facts.json: run id -> (places
+    taken at the end, the table's size, the year it filled or None). The places are
+    the fact works_slots_used; the size is F_max in the parameters of the run's
+    setting. A value the file does not have is None (a sweep older than either)."""
+    if not os.path.exists(path):
+        return {}
+    d = json.load(open(path))
+    size = {s["label"]: s.get("params", {}).get("F_max") for s in d.get("settings", [])}
+    out = {}
+    for r in d.get("runs", []):
+        facts = r.get("facts") or {}
+        out[str(r["run"])] = (facts.get("works_slots_used"), size.get(r.get("setting")), facts.get("works_table_full"))
+    return out
+
+
+def table_line(table):
+    """The works' table as a line, and whether it is full."""
+    used, size, full_year = table
+    if used is None or size is None:
+        missing = " and ".join(w for w, v in [("works_slots_used", used), ("the table's size (F_max)", size)] if v is None)
+        return f"works' table: {missing} not in facts.json", False
+    full = used >= size
+    when = f", full from {full_year:.0f}" if full and full_year is not None else ""
+    return f"works' table: {used:,.0f} of its {size:,} places taken ({used / size:.0%}){when}", full
+
+
 def troubles(rows):
     """What may have gone wrong in a run, as lines."""
     out = []
@@ -64,9 +95,6 @@ def troubles(rows):
     low = [int(r["year"]) for r, p in zip(rows, pops) if p < peak / 10]
     if low:
         out.append(f"people below a tenth of their peak ({peak:,.0f}) from {low[0]}")
-    full = [int(r["year"]) for r in rows if num(r.get("firms")) >= 60000]
-    if full:
-        out.append(f"works alive at the table's 60,000 from {full[0]}")
     m0 = num(rows[0]["money"])
     big = [int(r["year"]) for r in rows if num(r["money"]) > 1e9 * m0]
     if big:
@@ -75,6 +103,9 @@ def troubles(rows):
 
 
 def report(path, every=100):
+    """A sweep's annual.csv read by the century, with the works' table from the
+    facts.json beside it."""
+    tables = read_table(os.path.join(os.path.dirname(path), "facts.json"))
     for (label, seed), rows in read_annual(path).items():
         print(f"\n{path}  {label}  seed {seed}: {rows[0]['year']} to {rows[-1]['year']}")
         print("  year " + "".join(f"{c:>13}" for c in COLS) + "   pop/yr")
@@ -88,7 +119,12 @@ def report(path, every=100):
                     growth = f"{(b / a) ** (1 / years) - 1:+.2%}"
             print(f"  {r['year']} " + "".join(f"{fmt(num(r.get(c))):>13}" for c in COLS) + f"   {growth}")
             prev = r
-        for t in troubles(rows):
+        line, full = table_line(tables.get(label, (None, None, None)))
+        print("  " + line)
+        found = troubles(rows)
+        if full:
+            found.append("the works' table is full: no works could be founded after it filled")
+        for t in found:
             print("  !", t)
 
 
