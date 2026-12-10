@@ -15,9 +15,11 @@
 //!   rails, timber and stone with their navvies, in hand-months), its
 //!   formation's width (`WIDTH_M`), its ruling grade (1 in 100) and its bank
 //!   (1 in 37.7), only railways' formations ridden, and standing water
-//!   refused. A cut deeper than `TUNNEL_M` is a tunnel and a bank higher than
-//!   `VIADUCT_M` a viaduct: their earth is priced only to those depths, and
-//!   they are counted, not priced.
+//!   refused. Each sample of a course costs the least of its earth, a tunnel
+//!   at its depth and a viaduct at its height, at prices read from the
+//!   engineers' books of 1835 to 1875 (`TUNNEL_HM`, `COVER_HM`, `VIADUCT_HM`),
+//!   and is a tunnel or a viaduct where that is the cheapest: from about
+//!   37 m of cutting and 60 m of bank.
 //! - **A link's course** is found the year its line is promoted, between its
 //!   two cells' points, by the builder's search with its two ends pinned to
 //!   the points' kept levels (`finder::Field::ends`), and graded (`lay_link`).
@@ -36,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::content::Content;
 use crate::courses::{self, Course, CourseBook, CART_LIMIT, CELL_M, DRY_M, FINE, INSET, LEAN, PAD, RES, SIDE, TRY, WATER_SQ, WET};
 use crate::crossings::{self, OnLand};
-use crate::finder::{grade, seek, BuildStep, Field, LandBox};
+use crate::finder::{grade, seek, BuildStep, Field, LandBox, Leave};
 use crate::params::Params;
 use crate::squares::Tenant;
 use crate::state::State;
@@ -65,11 +67,19 @@ impl Default for WaysParams {
 /// GWR", read 10 December 2026). Estimated: no engineer's book was found
 /// that gives it.
 pub const WIDTH_M: f32 = 9.1;
-/// A cutting deeper than this is a tunnel, metres (the viewer's
-/// `rails::metres::TUNNEL`).
-pub const TUNNEL_M: f32 = 67.0;
-/// A bank higher than this is a viaduct, metres (the viewer's `rails::metres::VIADUCT`).
-pub const VIADUCT_M: f32 = 47.0;
+/// A metre of double line in tunnel, hand-months: the median of six
+/// tunnels of 1835 to 1875 (Blechingley and Saltwood in Simms's *Practical
+/// Tunnelling*, 1844; Kilsby, Woodhead, Standedge and Blea Moor), each its
+/// cost a metre over 22 days of an ordinary hand's wage of its year
+/// (docs/rules/rail-course.md, "The price list").
+pub const TUNNEL_HM: f32 = 20.9;
+/// What each metre of cover adds to a metre of tunnel, hand-months: Simms's
+/// working shafts, 2.03 hand-months a metre down, one each 200 yards.
+pub const COVER_HM: f32 = 0.0111;
+/// A metre of viaduct for each metre of its height, hand-months: the median
+/// of four of 1839 to 1850 (Stockport, Ouse Valley, Digswell, Lockwood), each
+/// its cost over its length times its height.
+pub const VIADUCT_HM: f32 = 0.90;
 /// A cutting or bank deeper or higher than this is listed among a course's
 /// structures, metres: a threshold of the list, not a price (every cubic
 /// metre is in the earth cut and banked).
@@ -109,8 +119,8 @@ pub struct Quantities {
     pub length: f32,
     pub climbed: f32,
     pub fallen: f32,
-    /// Earth cut and banked, m3, no deeper than a tunnel's and no higher
-    /// than a viaduct's.
+    /// Earth cut and banked, m3, where it is cheaper than a tunnel or a
+    /// viaduct (none is counted for either: their price is their own).
     pub cut: f32,
     pub banked: f32,
     /// The steepest of its samples' grades, rise over length.
@@ -212,18 +222,27 @@ fn cell_price(st: &State, C: &Content, P: &Params) -> f32 {
     (money * (1.0 + way.wages) / wage) as f32
 }
 
+/// The railway's prices on the builder's way: `lp` a cell of length, the
+/// formation `WIDTH_M` wide at grade `g`, and each sample the least of its
+/// earth, a tunnel and a viaduct at the price list's (`TUNNEL_HM`,
+/// `COVER_HM`, `VIADUCT_HM`).
+pub(crate) fn build_step(lp: f32, g: f32) -> BuildStep {
+    BuildStep { lp, surface: lp, b: WIDTH_M, g, tunnel: TUNNEL_HM, cover: COVER_HM, viaduct: VIADUCT_HM }
+}
+
 /// The railway's card for the box `bx` (`finder::Card`): the roads' numbers
 /// for what a square is (open, wet, standing water, a town's square at the
 /// roads' price), standing water refused and no cart's limit; the builder's
 /// way at `lp` a cell of length, the formation `WIDTH_M` wide at a ruling
-/// grade of 1 in 100, its earth priced to a tunnel's depth and a viaduct's
-/// height; and the railways' formations about the box, which it rides.
+/// grade of 1 in 100, each sample priced as the least of its earth, a tunnel
+/// and a viaduct (`build_step`); and the railways' formations about the box,
+/// which it rides.
 pub(crate) fn rail_card(st: &State, bx: &LandBox, lp: f32) -> crate::finder::Card {
     let f = FINE as f32;
     let mut card = courses::road_numbers(1);
     card.plain = st.wc.plain;
     card.corridor = Some(CORRIDOR);
-    card.build = Some(BuildStep { lp, surface: lp, b: WIDTH_M, g: crate::railways::RULING as f32, deep: TUNNEL_M, high: VIADUCT_M });
+    card.build = Some(build_step(lp, crate::railways::RULING as f32));
     let (lo, hi) = ((bx.x0 as f32 / f - courses::ON_WAY, bx.y0 as f32 / f - courses::ON_WAY), ((bx.x1 + 1) as f32 / f + courses::ON_WAY, (bx.y1 + 1) as f32 / f + courses::ON_WAY));
     for samples in st.rc.made.values() {
         for pair in samples.windows(2) {
@@ -330,8 +349,8 @@ fn place_points(st: &mut State, path: &[usize], year: i16) {
 
 /// The levels of the new points of a line (`level` of `i32::MIN`), in the
 /// search's steps: those that move least earth at the points themselves
-/// (`BuildStep::earth` on a sample a metre long, to a tunnel's depth and a
-/// viaduct's height) while no two points on the line lie further apart in
+/// (`BuildStep::earth` on a sample a metre long: the least of its earth, a
+/// tunnel and a viaduct) while no two points on the line lie further apart in
 /// level than the bank (1 in 37.7) climbs over the straight line between
 /// them, the points kept before held at their levels. Where two kept points
 /// lie further apart than that, the step between them is left free.
@@ -349,7 +368,7 @@ fn point_levels(st: &mut State, path: &[usize]) {
     let lo = (0..n).map(|i| pin[i].unwrap_or(kof(ground[i].max(0.0)))).min().unwrap();
     let hi = (0..n).map(|i| pin[i].unwrap_or(kof(ground[i]))).max().unwrap();
     let width = (hi - lo + 1) as usize;
-    let bs = BuildStep { lp: 0.0, surface: 0.0, b: WIDTH_M, g: 0.0, deep: TUNNEL_M, high: VIADUCT_M };
+    let bs = build_step(0.0, 0.0);
     let own = |i: usize, k: i32| match pin[i] {
         Some(p) if p != k => f32::INFINITY,
         Some(_) => 0.0,
@@ -474,8 +493,10 @@ fn lay_link(st: &mut State, l: usize, year: i16, lp: f32) {
 }
 
 /// A course's quantities, read from its formation (`Graded`): the search
-/// held grade `g`.
+/// held grade `g`, and each sample is classed by the cheapest of its earth, a
+/// tunnel and a viaduct (`BuildStep::class`).
 fn quantities(st: &State, gr: &crate::finder::Graded, g: f32) -> Quantities {
+    let bs = build_step(0.0, g);
     let w = st.world.W;
     let (fw, fh) = (w * FINE, st.world.H * FINE);
     let f = FINE as f32;
@@ -500,18 +521,16 @@ fn quantities(st: &State, gr: &crate::finder::Graded, g: f32) -> Quantities {
         let d = gr.ground[i] - s[i][2];
         let (sx, sy) = (((s[i][0] * f) as usize).min(fw - 1), ((s[i][1] * f) as usize).min(fh - 1));
         let river = courses::square_at(&st.wc, w, sx, sy).1;
-        if !gr.water[i] {
-            if d > 0.0 {
-                let e = d.min(TUNNEL_M);
-                q.cut += wgt * (WIDTH_M * e + SIDE * e * e);
-            } else {
-                let e = (-d).min(VIADUCT_M);
-                q.banked += wgt * (WIDTH_M * e + SIDE * e * e);
-            }
+        // (a tunnel or a viaduct where it is cheaper than the earth, `BuildStep::class`; over
+        // standing water the formation is the ferry's or the bridge's, never a tunnel)
+        let leave = if gr.water[i] { Leave::Earth } else { bs.class(d) };
+        if !gr.water[i] && leave == Leave::Earth {
+            let e = wgt * (WIDTH_M * d.abs() + SIDE * d * d);
+            if d > 0.0 { q.cut += e } else { q.banked += e }
         }
-        kinds.push(if d > TUNNEL_M {
+        kinds.push(if leave == Leave::Tunnel {
             Some((TUNNEL, d))
-        } else if -d > VIADUCT_M {
+        } else if leave == Leave::Viaduct {
             Some((VIADUCT, -d))
         } else if gr.water[i] || river {
             Some((BRIDGE, (-d).max(0.0)))
