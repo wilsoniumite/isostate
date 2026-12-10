@@ -157,24 +157,23 @@ fn good_label(r: &Replay, g: usize) -> String {
     r.header.goods.get(g).map_or_else(|| format!("good {g}"), |x| x.label.clone())
 }
 
-/// The land use a firm outbid, as the glossary names it where it has a term.
-fn outbid(displaced: &str) -> Vec<Piece> {
+/// The land use a firm outbid, as the glossary names it where it has a term:
+/// a sector by the label on its card in the content (`Holds::sectors`), linked
+/// to the term of that name if the glossary has one; the map's own uses by
+/// their words here.
+fn outbid(r: &Replay, g: &Glossary, displaced: &str) -> Vec<Piece> {
     let (key, word) = match displaced {
-        "urban" => (Some("town_housing"), "Town housing"),
-        "farm" => (Some("farmland"), "Farmland"),
-        "pasture" => (Some("pasture"), "Pasture"),
-        "forestry" => (Some("woodland"), "Woodland"),
-        "wild" => (Some("wild_land"), "Wild land"),
-        "quarry" => (None, "Quarry"),
-        "claypit" => (None, "Clay pit"),
-        "ironmine" => (None, "Iron mine"),
-        "coalmine" => (None, "Colliery"),
-        "industry" => (None, "Firms"),
-        "derelict" => (None, "Derelict ground"),
-        other => (None, other),
+        "urban" => (Some("town_housing"), "Town housing".to_string()),
+        "wild" => (Some("wild_land"), "Wild land".to_string()),
+        "industry" => (None, "Firms".to_string()),
+        "derelict" => (None, "Derelict ground".to_string()),
+        other => match r.holds.sectors.iter().find(|s| s.name == other) {
+            Some(s) => (g.key_of(&s.label), s.label.clone()),
+            None => (None, other.to_string()),
+        },
     };
     match key {
-        Some(k) => vec![Piece::Link(Link::Term(k.to_string()), word.to_string())],
+        Some(k) => vec![Piece::Link(Link::Term(k.to_string()), word)],
         None => plain(word),
     }
 }
@@ -407,7 +406,7 @@ pub fn plan(r: &Replay, f: usize, k: usize, fam: Option<&FamilyView>, told: Opti
         // the ground: the rent bid and the use it outbid
         let displaced = rs.get("displaced").and_then(|v| v.as_str()).unwrap_or("wild");
         let bid_year = if kind == "old" { r.y0 as i64 } else { built };
-        let gr = line(g, &heading, term_label(g, "ground_rent"), None, plain(format!("{}/mo", money(rent))), "ground_rent", vec![row(format!("Bid in {bid_year}"), format!("{}/mo", money(rent))), (plain("Outbid"), outbid(displaced))]);
+        let gr = line(g, &heading, term_label(g, "ground_rent"), None, plain(format!("{}/mo", money(rent))), "ground_rent", vec![row(format!("Bid in {bid_year}"), format!("{}/mo", money(rent))), (plain("Outbid"), outbid(r, g, displaced))]);
         sections.push(Section { heading: None, lines: vec![gr], rule: false });
     }
     Some(Plan { top, sections, foot })

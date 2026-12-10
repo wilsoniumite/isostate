@@ -148,9 +148,11 @@ impl MineParams {
     }
 }
 
-/// A sector that works a deposit: the four the map draws as diggings.
-pub fn is_extractive(name: &str) -> bool {
-    matches!(name, "quarry" | "claypit" | "ironmine" | "coalmine")
+/// A sector that works a deposit: one whose card in the content says `digs`
+/// (the game's four, which the map draws as diggings; until 10 December 2026
+/// a list of their names here).
+pub fn is_extractive(C: &Content, s: usize) -> bool {
+    C.sector_digs[s]
 }
 
 /// The row of the mines' tables that holds sector s, if it is extractive (and the
@@ -162,7 +164,7 @@ pub fn row(st: &State, s: usize) -> Option<usize> {
 /// The tables, sized once the run knows its cells. Left empty while the mechanism is off.
 fn init(st: &mut State, C: &Content) {
     let N = st.N;
-    st.mine_sectors = (0..C.NS).filter(|&s| is_extractive(&C.sector_name[s])).collect();
+    st.mine_sectors = (0..C.NS).filter(|&s| is_extractive(C, s)).collect();
     let R = st.mine_sectors.len();
     st.mine_opened = vec![0; R * N];
     st.mine_left = vec![0; R * N];
@@ -205,7 +207,7 @@ fn worn(P: &Params, f: f64, dug: f64) -> f64 {
 /// for no surface, it is given what its hands need (`review`).
 pub fn surface_bids(C: &Content, P: &Params, mut bids: Mat) -> Mat {
     if P.mines.enabled {
-        for s in (0..C.NS).filter(|&s| is_extractive(&C.sector_name[s])) {
+        for s in (0..C.NS).filter(|&s| is_extractive(C, s)) {
             bids.row_mut(s).iter_mut().for_each(|v| *v = 0.0);
         }
     }
@@ -977,7 +979,7 @@ pub struct YearNote {
 pub fn gather(st: &State, C: &Content, P: &Params) -> YearNote {
     let N = st.N;
     let mut note = YearNote::default();
-    for s in (0..C.NS).filter(|&s| is_extractive(&C.sector_name[s])) {
+    for s in (0..C.NS).filter(|&s| is_extractive(C, s)) {
         let mut hands = vec![0.0; N];
         for u in (0..st.ex_cell.len()).filter(|&u| st.ex_sector[u] == s) {
             hands[st.ex_cell[u]] = st.ex_Lprev[u];
@@ -1011,7 +1013,7 @@ pub fn facts(r: &crate::sim::RunResult, g: &crate::facts::Gathered) -> Vec<(Stri
     let y1 = y0 + rec.n_years as i64 - 1;
     let series = |name: &str| st.series.index.get(name).map_or(&[][..], |&k| &st.series.data[k][..]);
     let at = |name: &str, y: i64| crate::observer::annual(series(name), y0, y);
-    let sectors: Vec<usize> = (0..C.NS).filter(|&s| is_extractive(&C.sector_name[s])).collect();
+    let sectors: Vec<usize> = (0..C.NS).filter(|&s| is_extractive(C, s)).collect();
     let mut out: Vec<(String, Kind, f64)> = Vec::new();
     for y in crate::facts::marks(y0, y1) {
         let Some(note) = g.mines.get((y - y0) as usize) else { continue };

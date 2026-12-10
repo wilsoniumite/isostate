@@ -230,7 +230,7 @@ pub fn line_for_coal(st: &State, t: usize, since: f64) -> Option<CoalLine> {
         SERVES_TOWN => l.a == t,
         _ => false,
     };
-    let collieries = |l: &ways::Line| l.serves != SERVES_TRUNK && l.serves != SERVES_TOWN && l.a == t && ways::serves_word(l.serves) == "collieries";
+    let collieries = |l: &ways::Line| l.serves != SERVES_TRUNK && l.serves != SERVES_TOWN && l.a == t && ways::serves_word(&st.uses, l.serves) == "collieries";
     // the book lists lines as they open
     let lines = &st.rw.lines;
     let k = lines.iter().rposition(|l| l.opened >= since && (reaches(l) || collieries(l)))?;
@@ -342,9 +342,9 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     let worst = book.lines.iter().filter(|l| l.cost > 0.0).map(|l| l.spent / l.cost).fold(f64::NAN, f64::max);
     out.push(("rail_worst_overrun".into(), Kind::Ratio, worst));
     // what the lines serve, by the words the news uses
-    let lines_to = |words: &[&str]| nan_off(book.lines.iter().filter(|l| words.contains(&ways::serves_word(l.serves))).count() as f64);
-    out.push(("rail_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TRUNK)])));
-    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TOWN)])));
+    let lines_to = |words: &[&str]| nan_off(book.lines.iter().filter(|l| words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64);
+    out.push(("rail_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
+    out.push(("rail_lines_to_towns".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TOWN)])));
     out.push(("rail_lines_to_farms".into(), Kind::Count, lines_to(&["farms"])));
     out.push(("rail_lines_to_pastures".into(), Kind::Count, lines_to(&["pastures"])));
     out.push(("rail_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));
@@ -360,15 +360,16 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::land::{USE_NAMES, USE_SECTOR0};
+    use crate::land::{USE_SECTOR0, Uses};
     use crate::ways::Line;
 
     #[test]
     fn the_chronicle_is_told_what_a_line_was_for() {
-        let code = |name: &str| USE_NAMES.iter().position(|n| *n == name).expect("a land use of that name") as u8;
-        assert!(code("coalmine") >= USE_SECTOR0 && ways::serves_word(code("coalmine")) == "collieries");
+        let uses = Uses::of(&crate::content::default_content());
+        let code = |name: &str| uses.names.iter().position(|n| n == name).expect("a land use of that name") as u8;
+        assert!(code("coalmine") >= USE_SECTOR0 && ways::serves_word(&uses, code("coalmine")) == "collieries");
         let line = |opened: f64, serves: u8, a: usize, b: usize| Line { opened, serves, a, b, ..Line::default() };
-        let mut st = State::default();
+        let mut st = State { uses: uses.clone(), ..State::default() };
         // town 2: its first line in 1831, a branch to its farms in 1836, one to its
         // pits in 1838 and one to its works in 1840; a trunk from 0 to 1 in 1833
         st.rw.lines = vec![

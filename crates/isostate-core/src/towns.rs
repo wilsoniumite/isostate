@@ -41,7 +41,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::land::{USE_SEA, USE_SECTOR0};
+use crate::land::USE_SEA;
 use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::State;
@@ -299,13 +299,13 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
     // before the first recorded year the towns settle: they fit their people, and
     // the first towns' ground is old ground
     let settling = initial || year < C.start_year;
-    // ground no town takes: the sea, and iron and coal mines (as in the port)
+    // ground no town takes: the sea, and the land of a sector whose card says `mine`
     let blocked: Vec<bool> = (0..N)
         .map(|c| {
             let u = st.land_use[c];
             // mines (docs/rules/mines.md): nor a pit head at work (a quarry's and a clay
             // pit's too), which no longer shows as its cell's main use
-            !st.world.land[c] || u == USE_SEA || (u >= USE_SECTOR0 + 5 && u <= USE_SECTOR0 + 6) || crate::mines::blocks_town(st, P, c)
+            !st.world.land[c] || u == USE_SEA || crate::land::mine_use(C, u) || crate::mines::blocks_town(st, P, c)
         })
         .collect();
     // works (part J): the floor let in a cell's blocks takes room from its houses as a yard does

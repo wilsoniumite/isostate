@@ -232,6 +232,14 @@ oil = 3.5
 
 # Land-based sectors. Each cell runs Cobb-Douglas Y = A * f * L^(1-alpha) where
 # f is the cell's resource field. Land rent is the alpha share.
+#   class  how the map draws the sector's land: one of the record's display classes (record::DISP)
+#          but sea, industry, urban and derelict, which are the map's own. The record writes each
+#          sector's class beside its name, and the viewer reads it from there.
+#   digs   (false if left out) the sector works a deposit that tires as it is dug: under the mines'
+#          rule its workings open and close (docs/rules/mines.md), and the map draws part of its
+#          land as diggings and the rest as rough ground.
+#   mine   (false if left out) the sector's pits go below ground: pumps and wagonways serve them,
+#          and no town spreads over the ground they hold.
 [[sector]]
 name = "farm"
 stage = 0
@@ -240,6 +248,7 @@ good = "grain"
 alpha = 0.28
 A = 22.0
 field = "fertility"
+class = "farm"
 
 [[sector]]
 name = "pasture"
@@ -249,6 +258,7 @@ good = "wool"
 alpha = 0.4
 A = 7.0
 field = "pasture"
+class = "pasture"
 
 [[sector]]
 name = "forestry"
@@ -258,6 +268,7 @@ good = "timber"
 alpha = 0.3
 A = 14.0
 field = "forest"
+class = "wood"
 
 [[sector]]
 name = "quarry"
@@ -267,6 +278,8 @@ good = "stone"
 alpha = 0.25
 A = 20.0
 field = "rock"
+class = "quarry"
+digs = true
 
 [[sector]]
 name = "claypit"
@@ -276,6 +289,8 @@ good = "clay"
 alpha = 0.25
 A = 20.0
 field = "clay"
+class = "claypit"
+digs = true
 
 [[sector]]
 name = "ironmine"
@@ -285,6 +300,8 @@ good = "iron_ore"
 alpha = 0.3
 A = 18.0
 field = "ore"
+class = "ironmine"
+digs = true
 mine = true
 
 [[sector]]
@@ -295,6 +312,8 @@ good = "coal"
 alpha = 0.3
 A = 28.0
 field = "coal"
+class = "coalmine"
+digs = true
 mine = true
 
 # Firm methods: Leontief recipes run by firms placed on the map.

@@ -231,7 +231,7 @@ fn check_ground(st: &State, C: &Content, P: &Params, year: i64) {
             // (the works' share has moved on since the room was reckoned, so only the bounds are checked)
             let clear = towns::room(C, P, year, st.town_built[c]);
             assert!(st.town_room[c] <= clear + 1e-9 && st.town_room[c] >= P.towns.works_room * clear - 1e-9);
-            assert!(st.land_use[c] == land::USE_URBAN);
+            assert!(st.land_use[c] == st.uses.urban);
             assert!(st.town_ground_rent[c] >= 0.0 && st.land_rent_only[c] == st.town_ground_rent[c]);
             assert!(st.cell_urban_rent[c] <= st.town_ground_rent[c] + 1e-9, "works on the cell pay for their part themselves");
         } else {
@@ -295,7 +295,7 @@ fn a_town_keeps_its_ground_and_grows_from_it() {
                 });
                 if !touches && !new_town {
                     detached += 1;
-                    let pit = |u: u8| u == land::USE_SECTOR0 + 5 || u == land::USE_SECTOR0 + 6;
+                    let pit = |u: u8| land::mine_use(&C, u);
                     // (until 4 December 2026 only the old pits were looked for: island 7 under the
                     // people kept by age has Dunheath grow round a working's pit head in 1780, cell
                     // 7481 beyond the pit head on 7482, and the test was held back over it)

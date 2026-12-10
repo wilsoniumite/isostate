@@ -38,7 +38,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
-use crate::land::{USE_INDUSTRY, USE_NAMES, USE_SECTOR0};
+use crate::land::USE_SECTOR0;
 use crate::mat::Mat;
 use crate::ndimage::{self, Mode};
 use crate::params::Params;
@@ -772,7 +772,7 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
             works += (st.cell_flow_year[cell] - land_flow.get(&cell).copied().unwrap_or(0.0)).max(0.0);
         }
     }
-    let mut best = (works, USE_INDUSTRY);
+    let mut best = (works, st.uses.industry);
     for s in 0..C.NS {
         if by_sector[s] > best.0 {
             best = (by_sector[s], USE_SECTOR0 + s as u8);
@@ -782,12 +782,12 @@ fn district_use(st: &State, C: &Content, c: usize) -> u8 {
 }
 
 /// The plural the news uses for what a line serves: for a district branch, the
-/// land use of `district_use` by its name in `land::USE_NAMES`.
-pub fn serves_word(serves: u8) -> &'static str {
+/// land use of `district_use` by its name in the run's `uses` (`State::uses`).
+pub fn serves_word(uses: &crate::land::Uses, serves: u8) -> &'static str {
     match serves {
         SERVES_TRUNK => "towns",
         SERVES_TOWN => "town",
-        _ => match USE_NAMES.get(serves as usize).copied() {
+        _ => match uses.name(serves) {
             Some("farm") => "farms",
             Some("pasture") => "pastures",
             Some("forestry") => "woods",
@@ -843,7 +843,7 @@ fn report_branches(st: &State, way: &Way, book: &mut WayBook, year: i64, events:
         }
     }
     kinds.sort_by(|x, y| y.1.total_cmp(&x.1).then(x.0.cmp(&y.0)));
-    let parts: Vec<String> = kinds.iter().map(|k| format!("the {} near {}", serves_word(k.0), list(&k.2))).collect();
+    let parts: Vec<String> = kinds.iter().map(|k| format!("the {} near {}", serves_word(&st.uses, k.0), list(&k.2))).collect();
     let longest = lines.iter().fold(lines[0], |best, l| if l.km > best.km { l } else { best });
     let title = if lines.len() == 1 {
         format!("A {} opens near {}", way.words.branch, st.town_name[longest.a])
@@ -1274,7 +1274,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             events.push(ev);
         } else if first && way.first_any {
             // the first line of all runs to a district (`Way::first_any`)
-            let what = serves_word(pr.serves);
+            let what = serves_word(&st.uses, pr.serves);
             let mut ev = Event::new(
                 year_float,
                 way.words.kind,

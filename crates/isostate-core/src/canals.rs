@@ -1012,8 +1012,8 @@ pub fn facts(r: &RunResult) -> Vec<(String, Kind, f64)> {
     // (a junction cut between two canals side by side is in the book as a trunk
     // with no new cell: it is counted by itself and not among the canals)
     let junction = |l: &ways::Line| l.serves == SERVES_TRUNK && l.new_cells == 0;
-    let lines_to = |words: &[&str]| book.lines.iter().filter(|l| !junction(l) && words.contains(&ways::serves_word(l.serves))).count() as f64;
-    out.push(("canal_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(SERVES_TRUNK)])));
+    let lines_to = |words: &[&str]| book.lines.iter().filter(|l| !junction(l) && words.contains(&ways::serves_word(&st.uses, l.serves))).count() as f64;
+    out.push(("canal_lines_trunk".into(), Kind::Count, lines_to(&[ways::serves_word(&st.uses, SERVES_TRUNK)])));
     out.push(("canal_junctions_cut".into(), Kind::Count, book.lines.iter().filter(|l| junction(l)).count() as f64));
     out.push(("canal_lines_to_collieries".into(), Kind::Count, lines_to(&["collieries"])));
     out.push(("canal_lines_to_quarries".into(), Kind::Count, lines_to(&["quarries", "clay pits"])));

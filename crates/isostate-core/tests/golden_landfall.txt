@@ -121,10 +121,15 @@
 # both eras hold
 # Taken: night/g-ways-kept: a made road stays drawn (courses.made_stays), so
 # the ways log in run.bin says more links are drawn; nothing else moves
+# Taken: sectors read from the content, part 1 (night/g-roles-1): the record's
+# header gives each sector its display class and whether it digs
+# (sectors[].class, sectors[].digs), so the later era's run.bin moves on both
+# starts; with those two keys taken out of the header it hashes as before. The
+# economy, the books and the news of both eras hold
 1750-1900 economy  0x720b2526cb6c9cfd
 1750-1900 books    0x02314dc594738078
 1750-1900 news     0x1a9808774640d1db
 1901-2050 economy  0x18702a47e27febeb
 1901-2050 books    0xd480b4f4b04d7fb1
 1901-2050 news     0x7a621e422de7f661
-1901-2050 run.bin  0xc97bb2bbae14fdda
+1901-2050 run.bin  0x3a5ae9010445027a
