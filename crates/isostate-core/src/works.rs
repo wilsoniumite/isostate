@@ -632,6 +632,14 @@ pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, 
 /// works are put in the order they will be served, the best return on capacity
 /// over the past year first (the port reviews them in the order they were founded).
 pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
+    year_room(st, C, P);
+    best_first(st, C, P, pbar, alive);
+}
+
+/// The year's turn for the works' room: the year's room is whole again, and
+/// the ground works no longer need goes back (part I). With the review by
+/// month (src/by_month.rs) this alone stays at the year's end.
+pub fn year_room(st: &mut State, C: &Content, P: &Params) {
     if !P.works.enabled {
         return;
     }
@@ -641,6 +649,12 @@ pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut
     st.works_added.fill(0.0);
     // I. the ground works no longer need goes back before anyone asks for more
     settle_ground(st, C, P);
+}
+
+/// The works to be reviewed put in the order they will be served, the best
+/// return on capacity over the books they hold first (the port reviews them
+/// in the order they were founded).
+pub fn best_first(st: &State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
     if !rationed(P) {
         return;
     }
