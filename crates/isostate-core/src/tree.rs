@@ -354,6 +354,9 @@ pub fn lay_with(base: &Content, over: &str, stage: u32, cures: bool) -> Result<C
 /// tree once it is laid (`TreeParams::world`).
 pub fn lay_world(base: &Content, over: &str, stage: u32, cures: bool, leave: &[String], world: Option<&str>) -> Result<Content, String> {
     if stage == 0 {
+        if let Some(name) = world_named(leave, world.is_some()) {
+            return Err(format!("{name} does nothing while tree.stage is 0: a world is laid with the tree's stages, and none is laid"));
+        }
         return Ok(base.clone());
     }
     let over: Overlay = toml::from_str(over).map_err(|e| format!("tree: {e}"))?;
@@ -673,10 +676,19 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
 /// The content a run under `P` is played on: the one given, with the tree's
 /// stages of `data/content.toml` (or of `P.tree.file`) laid over it up to
 /// `P.tree.stage`. Content that already carries that stage (or a later one) is
-/// not laid again. Either way the files of another world are laid last
-/// (`files`): the table of years abroad and the machines for tasks.
+/// not laid again, and a world's changes to the tree (`tree.leave_out`,
+/// `tree.world`) are then refused by name, since they would do nothing. Either
+/// way the files of another world are laid last (`files`): the table of years
+/// abroad and the machines for tasks.
 pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     if P.tree.stage <= C.stage {
+        if let Some(name) = world_named(&P.tree.leave_out, !P.tree.world.is_empty()) {
+            return Err(if P.tree.stage == 0 {
+                format!("{name} does nothing while tree.stage is 0: a world is laid with the tree's stages, and none is laid")
+            } else {
+                format!("{name} does nothing here: the content given already carries the tree to stage {}, and a world is laid only with the tree", C.stage)
+            });
+        }
         return files(P, C);
     }
     // the ideas of medicine only while the people are played (docs/rules/medicine.md)
@@ -691,17 +703,33 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
     files(P, laid)
 }
 
+/// The first of a world's changes to the tree that is set, by its parameter's
+/// name: what is refused where no tree is laid.
+fn world_named(leave: &[String], world: bool) -> Option<&'static str> {
+    if !leave.is_empty() {
+        Some("tree.leave_out")
+    } else if world {
+        Some("tree.world")
+    } else {
+        None
+    }
+}
+
 /// The tables a run may read from files of its own in place of those built in
 /// (docs/worlds/README.md): the years abroad knows each idea (`abroad.file`)
 /// and the machines for tasks (`tasks.file`), laid by name on the content as it
 /// stands. With neither file the content is returned as it was given. The
 /// machines are laid only on a content that has the tasks' table, as the one
-/// built in is (`lay_with`).
+/// built in is (`lay_with`); on one without it (a content read from a file
+/// alone, `--content`) `tasks.file` would do nothing, and is refused.
 pub fn files(P: &Params, mut C: Content) -> Result<Content, String> {
     if !P.abroad.file.is_empty() {
         C.abroad = crate::abroad::table_for(P)?;
     }
-    if !P.tasks.file.is_empty() && !C.tasks.is_empty() {
+    if !P.tasks.file.is_empty() {
+        if C.tasks.is_empty() {
+            return Err(format!("tasks.file does nothing here: the content has no table of tasks to lay {} on (a content read from a file alone has none)", P.tasks.file));
+        }
         let text = std::fs::read_to_string(&P.tasks.file).map_err(|e| format!("tasks: {}: {e}", P.tasks.file))?;
         C.tasks = crate::tasks::table_from(&C, &text).map_err(|e| format!("{e} (in {})", P.tasks.file))?;
     }

@@ -6,13 +6,30 @@
 
 use isostate_core::*;
 
-/// A file in the temporary folder, unique to this test.
-fn temp_file(name: &str, text: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("isostate-worlds-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(name);
-    std::fs::write(&path, text).unwrap();
-    path.to_string_lossy().into_owned()
+/// A folder of one test's own in the temporary folder, removed with what is in
+/// it when the test is done (when it is dropped, a failing test too). One a
+/// test, since the tests run side by side in one program.
+struct TempDir(std::path::PathBuf);
+
+impl TempDir {
+    fn new(test: &str) -> TempDir {
+        let dir = std::env::temp_dir().join(format!("isostate-worlds-{}-{test}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        TempDir(dir)
+    }
+
+    /// A file in the folder, by its whole path.
+    fn file(&self, name: &str, text: &str) -> String {
+        let path = self.0.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 #[test]
@@ -32,7 +49,8 @@ fn a_table_of_years_abroad_from_a_file_is_the_one_read() {
     assert_eq!(abroad::idea_year(&C0, t), abroad::table().idea.get("railway").copied());
     // the table built in, with the railway a century late
     let text = abroad::ABROAD_TOML.lines().map(|l| if l.starts_with("railway =") { "railway = 1925".to_string() } else { l.to_string() }).collect::<Vec<_>>().join("\n");
-    P.abroad.file = temp_file("abroad.toml", &text);
+    let dir = TempDir::new("abroad");
+    P.abroad.file = dir.file("abroad.toml", &text);
     let C = tree::content(&P, default_content()).unwrap();
     assert_eq!(abroad::idea_year(&C, t), Some(1925));
     // every other idea as built in
@@ -50,7 +68,8 @@ fn machines_for_tasks_from_a_file_are_the_ones_read() {
     let hoist = C0.tasks.uses.iter().find(|u| u.name == "hoist").expect("the hoist").found_after;
     assert_eq!(hoist, 1901);
     // the file built in, read from a file, is the table built in
-    P.tasks.file = temp_file("tasks-same.toml", tasks::TASKS_TOML);
+    let dir = TempDir::new("machines");
+    P.tasks.file = dir.file("tasks-same.toml", tasks::TASKS_TOML);
     let same = tree::content(&P, default_content()).unwrap();
     assert_eq!(format!("{:?}", same.tasks), format!("{:?}", C0.tasks));
     // the hoist found from 1820: only its year differs
@@ -65,7 +84,7 @@ fn machines_for_tasks_from_a_file_are_the_ones_read() {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    P.tasks.file = temp_file("tasks-early.toml", &text);
+    P.tasks.file = dir.file("tasks-early.toml", &text);
     let early = tree::content(&P, default_content()).unwrap();
     assert_eq!(early.tasks.uses.iter().find(|u| u.name == "hoist").unwrap().found_after, 1820);
     assert_eq!(early.tasks.uses.len(), C0.tasks.uses.len());
@@ -90,10 +109,75 @@ fn the_files_left_empty_are_not_written_into_the_params() {
     let json = serde_json::to_value(&P).unwrap();
     assert!(json["abroad"].get("file").is_none());
     assert!(json["tasks"].get("file").is_none());
+    assert!(json["tree"].get("leave_out").is_none());
+    assert!(json["tree"].get("world").is_none());
+    // and each, once set, is written and read back
     let mut Q = P.clone();
     Q.abroad.file = "worlds/a.toml".to_string();
+    Q.tasks.file = "worlds/t.toml".to_string();
+    Q.tree.leave_out = vec!["electricity".to_string(), "oil".to_string()];
+    Q.tree.world = "worlds/w.toml".to_string();
     let back: Params = serde_json::from_value(serde_json::to_value(&Q).unwrap()).unwrap();
     assert_eq!(back.abroad.file, "worlds/a.toml");
+    assert_eq!(back.tasks.file, "worlds/t.toml");
+    assert_eq!(back.tree.leave_out, ["electricity", "oil"]);
+    assert_eq!(back.tree.world, "worlds/w.toml");
+}
+
+/// What would do nothing is refused by the name of its setting: a world's
+/// changes to the tree where no tree is laid, and machines where the content
+/// has no table of tasks to lay them on.
+#[test]
+fn a_world_with_no_tree_to_lay_it_on_is_refused_by_name() {
+    // tree.stage 0: the content's stage 0 alone, no tree laid
+    let mut P = default_params();
+    P.tree.stage = 0;
+    P.tree.leave_out = vec!["electricity".to_string()];
+    let e = played(&P).unwrap_err();
+    assert!(e.contains("tree.leave_out") && e.contains("tree.stage is 0"), "{e}");
+    P.tree.leave_out.clear();
+    P.tree.world = "worlds/w.toml".to_string();
+    let e = played(&P).unwrap_err();
+    assert!(e.contains("tree.world") && e.contains("tree.stage is 0"), "{e}");
+    // and lay_world, asked to lay a world on stage 0, says the same
+    let e = tree::lay_world(&default_content(), isostate_core::content::DEFAULT_CONTENT_TOML, 0, false, &["oil".to_string()], None).unwrap_err();
+    assert!(e.contains("tree.leave_out"), "{e}");
+    // with neither set, stage 0 is the content as given
+    P.tree.world.clear();
+    played(&P).unwrap();
+}
+
+#[test]
+fn a_world_on_content_that_already_carries_the_tree_is_refused_by_name() {
+    // the game's tree already laid: laying a world now would change nothing
+    let mut P = default_params();
+    let laid = played(&P).unwrap();
+    assert_eq!(laid.stage, P.tree.stage);
+    P.tree.leave_out = vec!["electricity".to_string()];
+    let e = tree::content(&P, laid.clone()).unwrap_err();
+    assert!(e.contains("tree.leave_out") && e.contains("already carries"), "{e}");
+    P.tree.leave_out.clear();
+    P.tree.world = "worlds/w.toml".to_string();
+    let e = tree::content(&P, laid.clone()).unwrap_err();
+    assert!(e.contains("tree.world") && e.contains("already carries"), "{e}");
+    // without a world, laid content passes through as it was
+    P.tree.world.clear();
+    tree::content(&P, laid).unwrap();
+}
+
+#[test]
+fn machines_on_content_with_no_table_of_tasks_are_refused_by_name() {
+    // a content read from a file alone (--content) has no table of tasks
+    let alone = isostate_core::content::content_from_str(isostate_core::content::DEFAULT_CONTENT_TOML).unwrap();
+    assert!(alone.tasks.is_empty());
+    let mut P = default_params();
+    tree::content(&P, alone.clone()).unwrap();
+    let dir = TempDir::new("no-tasks");
+    P.tasks.file = dir.file("tasks.toml", tasks::TASKS_TOML);
+    let e = tree::content(&P, alone).unwrap_err();
+    assert!(e.contains("tasks.file") && e.contains("no table of tasks"), "{e}");
+    // the same file on the game's content is read
+    played(&P).unwrap();
 }
 
 /// The game's content as a run under `P` is played on it.
@@ -170,7 +254,8 @@ headline = "An aether engine at {town}"
 story = "{who} lights a flask of aether at {town}."
 "##;
     let mut P = default_params();
-    P.tree.world = temp_file("world.toml", world);
+    let dir = TempDir::new("world");
+    P.tree.world = dir.file("world.toml", world);
     let C = played(&P).unwrap();
     assert!(C.good_name.iter().any(|g| g == "aether"));
     let wagon = C.tech_name.iter().position(|n| n == "motor_vehicle").unwrap();
@@ -195,7 +280,8 @@ goods = [
 "##;
     let mut P = default_params();
     P.tree.leave_out = vec!["electricity".to_string()];
-    P.tree.world = temp_file("world-again.toml", world);
+    let dir = TempDir::new("lay-again");
+    P.tree.world = dir.file("world-again.toml", world);
     let C = played(&P).unwrap();
     let e = C.good_name.iter().position(|g| g == "electricity").expect("laid again by the world");
     assert_eq!(C.good_label[e], "Aetheric current");
