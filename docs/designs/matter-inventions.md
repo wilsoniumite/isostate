@@ -241,7 +241,17 @@ material (mithril) adds 26 goods and 644 rows (598 of them templates); top down,
 the rows at work grow from 961 to 4,768 (22 per cent), the rows chosen from 465 to 1,188
 (`edges-menu.png`). The recursion takes 10 to 15 sweeps.
 
-**9. Monte Carlo (d).** MONTE_CARLO_RESULT
+**9. Monte Carlo (d).** Hours drawn within 30 per cent for each of the menu's classes of row, and
+each deposit type's size within 30 per cent, 16 runs of 31 decades (849 s; 27 of 496 decades left
+unsettled at 150 rounds, 5.4 per cent). The order of the ages (each family's first decade past 5 per
+cent of materials) survives in 14 of 16; in the other two steel comes in 1750, not 1810. Railway
+journeys (1830), electricity (1870), coal under half of energy (1860), steel columns (1860) and the
+motor car (1930) fall in the same decade in 16 of 16; nuclear electricity in 9 of 16 (1970 to 1990).
+What survives is what know-how dates: a turning point here is the decade a key is known, and 30 per
+cent on costs rarely moves it. That is robust, and it is also point 1 of what emerged: costs decide
+too little of when.
+
+`edges-mc.png` shows each turning point's decades over the draws.
 
 ## What it means for the core
 
