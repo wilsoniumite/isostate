@@ -113,6 +113,7 @@ pub mod towns;
 pub mod transport;
 pub mod traffic;
 pub mod tree;
+pub mod turn_times;
 pub mod university;
 pub mod util;
 pub mod ways;

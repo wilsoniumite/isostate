@@ -245,6 +245,10 @@ pub struct State {
     pub know: Mat,
     pub tech_year: Vec<i64>,
     pub tech_town: Vec<i64>,
+    /// How each idea came (`tech::WAYS`): known at the start, found on the
+    /// island, by sea or by hand; 0 until it comes. Read by no rule; the
+    /// record keeps it (`tech_way` in `run.bin`).
+    pub tech_way: Vec<u8>,
     pub t_pump: usize,
     pub t_wagon: usize,
     pub t_rail: usize,

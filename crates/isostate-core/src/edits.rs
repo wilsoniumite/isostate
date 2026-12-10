@@ -670,6 +670,7 @@ fn discover(sim: &mut Sim, name: &str, town: usize) -> Result<((String, String, 
     st.know[(town, t)] = st.know[(town, t)].max(0.25);
     st.tech_year[t] = sim.year;
     st.tech_town[t] = town as i64;
+    crate::tech::came(st, t, crate::tech::WAY_HAND);
     let place = st.town_name[town].clone();
     let title = format!("By hand: {label} found in {place} in {}", sim.year);
     let text = format!(
