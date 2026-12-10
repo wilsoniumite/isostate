@@ -973,3 +973,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - The old ground path (ISOSTATE_ONE_GROUND=0) does not scale its river beds with relief: read in code, not drawn (from night/g-relief-drawn, 2026-12-10)
 - Frame timing at relief 2 vs 1 was not settled on a loaded machine: reports/go/relief-drawn/frames/, tmp/go/relief-drawn/frames-r*.log (from night/g-relief-drawn, 2026-12-10)
 - Relief is read once when a game opens; changing it on the start page needs a new window, and there is no in-game setting yet: main.rs set_relief (from night/g-relief-drawn, 2026-12-10)
+- The gap site among town sites (landcells.rs, 'a gap: lower than the ground') reads clamped h, so it finds no gap above 1,500 m; found by reading the code (from night/g-metres-on, 2026-12-10)
+- The record's elev byte still stops at 255 (1,500 m); record.rs elev_bytes (from night/g-metres-on, 2026-12-10)
+- towns_1900 and rail_km_1900 are knife-edge: a 1% nudge to harvest.island_sd moved them 3-4% and up to 71% in one area, close to the standing tolerances (7.7%, 13.3%); reports/go/metres-on/placebo.txt (from night/g-metres-on, 2026-12-10)
+- A viewer build in a worktree using the seeded target failed to link a .pdb (LNK1201), then reported bad metadata (E0786); fixed with cargo clean -p bevy_ecs_macros -p bevy_reflect_derive (from night/g-metres-on, 2026-12-10)
