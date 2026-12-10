@@ -882,3 +882,8 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - The planets in .claude/night/tmp/land/planets predate 0.3.0, so their names do not match this build's (planet 7 is now planet-7-873c31272021cc03). Seen when the first picture showed planet 7 unmade (from night/g-patch-031, 2026-12-06)
 - The a_map_is_drawn test races set_cache_dir with other tests in the viewer (island_map.rs; this was there before the branch). Seen in earlier runs (from night/g-patch-031, 2026-12-06)
 - The viewer's full test suite was not run again on the branch after the What's new test was changed to allow a patch of three points (crates/isostate-viewer). Seen in the builder's report (from night/g-patch-031, 2026-12-06)
+- Field::priced (finder.rs) reads State::wc directly (patches, worn squares, kept formations, prices), and walk rounds its corners with courses::quant: the finder is not yet free of the roads' book (seen while moving it) (from night/g-finder-split, 2026-12-10)
+- finder.rs test helper carter_field: its doc comment has a stale first paragraph naming Field::new, which does not exist (seen in the moved tests) (from night/g-finder-split, 2026-12-10)
+- docs/BACKLOG.md:638 names 'one finder (courses::seek)'; it is now finder::seek (found by grep; not mine to edit) (from night/g-finder-split, 2026-12-10)
+- docs/gauge.txt is a snapshot at 9ea7db40 whose courses.rs line numbers were already stale and are one line further off now (seen by grep) (from night/g-finder-split, 2026-12-10)
+- docs/designs/water-ground.md is not UTF-8 (a legacy encoding), so the editing tools refuse it (seen when the Read tool reported it) (from night/g-finder-split, 2026-12-10)

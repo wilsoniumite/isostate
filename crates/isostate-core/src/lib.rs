@@ -51,6 +51,7 @@ pub mod engel;
 pub mod facts;
 pub mod families;
 pub mod far;
+pub mod finder;
 pub mod firms;
 pub mod frontier;
 pub mod gauges;
