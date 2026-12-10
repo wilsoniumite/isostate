@@ -1767,3 +1767,45 @@ What it says:
 - **Each arm is a different planet,** not the same one lowered: the first crust and the arcs move the welds and the splits, so the continents lie elsewhere and the played area is found elsewhere. The comparison is between spreads of planets, not place by place.
 
 The steps after this one add the rivers' load (`wear.delta`, `deep.delta`, `ice.river_fill`), which builds plains that this measure has none of, and measure all the arms together before model 2 is switched on.
+
+### A delta's front in the 500 m wear (`wear.delta`, off)
+
+Today the 500 m wear drops almost everything its rivers wear. On planet 1 its three grids wear 193,600 km³ of rock and bring 182,000 km³ to the sea; the sea's first cell keeps 9,000 km³ (filled to 1 m under the sea, over the ocean floor too) and the other 173,000 km³ leave the planet unbooked, as does all that the waves cut. The second step of the four puts a delta's front in its place, born off.
+
+**The rule.** Where a river reaches the sea, its load builds the sea floor up to the sea plus the river's flood depth (one bankfull depth, 0.3 Q^0.4 m, the wear's own hydraulic geometry: 1.9 m at 100 m³/s), nearest the mouth first, with a front sloping down from that top at 3 degrees, the continental slope's mean (1 to 10; `wear.front_deg`), to where it meets the sea floor: its foot. The front's surface is a cone from the mouth, measured along the sea, with its top cut flat at the flood height. Its apex is raised until the cone holds the step's load; a large load makes a flat top running out from the mouth (land: a delta plain), a small one only a mound under the sea. Each step's mouths are built after the drainage, in the order of their cells, so that the result does not hang on the order the rivers were met, or on the number of threads. Next step the river runs across its new plain to the new coast, and the plain behind rises with it, as a graded river's must.
+
+**The deep.** What reaches the ocean floor deeper than the ice age's fall of the sea (`climate.glacial_sea_m`, 120 m under the sea of the moment) is not laid: it passes the front's foot to the fans of the ocean floor, and is booked to the deep. That depth is where the shelves of the ice ages end, as Earth's shelves break near 140 m, and it uses a number the planet already has. Two other ways were tried and dropped. Every cell over ocean floor as the deep: the ocean crust begins at the coast on these planets, so the front built less than today's first cell. And everything laid, fans included: the cone into 3 to 4 km of water is 60 to 80 km across and is searched again for each mouth at every step, which on planet 1 would have taken an hour.
+
+**The waves.** With the delta on, what the waves cut is laid the same way from the deepest sea beside the cut cell, with its top at the 2 m under the sea the waves cut to: a wave-built terrace in front of the wave-cut platform. With the foreshore rule of stage 4c a terrace in front of a cliff slows its cutting.
+
+**The books.** `Worn::books` holds a line for each grid of the wear and one for the flats filled at the end, in km³: rock worn, loose cover kept on land (laid less what the front laid, net of what the rivers cut out of it again, so it can fall below 0), brought to the sea, on the front, to the deep, and dust (what lakes and dry basins could not hold, which the 500 m wear also dropped unbooked). They are kept with the delta off too: then the front is the first cell and the deep what it dropped. On every grid of the small test planet, brought to the sea equals the front and the deep together to a millionth (`tests/lowland.rs`). The globe's `wear` example and the core's `lowland` example print them.
+
+**Asleep.** `wear.delta` is written into a planet's settings only when on, and `wear.front_deg` only when not 3, so no kept planet is renamed: the small planet's fingerprints are main's, the names of planets 1 to 8 and the gate's eight are unchanged, and the game's sweeps on both starts differ from main in no fact. With the delta on a planet takes about 40 s more to make (88 against 130 s for planet 1 on a quiet machine).
+
+**What it does.** Planets 1 to 8 and the gate's eight, today and with the delta, through the whole making and played to 1800 as in the first measure (`lowland --arms "today:;delta:wear.delta=true"`). The plates are the same in both arms, and so is the played area on planets 1 to 8, 11 and 13; on 12, 21, 22 and 23 the search finds another place, since the climate run on the new land is not the same:
+
+| | today | delta | Earth |
+|---|---|---|---|
+| land, share of the surface | 32.7 / 32.3 % | 34.9 / 34.3 | 29 |
+| land under 200 m | 23.6 / 20.6 % | 25.8 / 22.0 | 28 to 30 |
+| land under 500 m | 49.3 / 45.2 % | 53.0 / 49.2 | 56 to 60 |
+| median height | 513 / 572 m | 459 / 510 | 376 to 417 |
+| land over 2 km | 6.0 / 6.7 % | 5.3 / 5.9 | 6 |
+| low links over 53 m | 15.9 / 20.8 % | 14.0 / 15.9 | 0 to 1 |
+| level cells, best 40 km square | 32 / 28 % | 31 / 35 | Kantō 100 ... Saxony 13 |
+| level links at 9 km | 18.8 / 19.2 % | 21.0 / 20.8 | 16 to 71 |
+| lived-on links over 53 m, 1800 | 20.5 / 17.3 % | 19.1 / 18.2 | lowlands 0 to 7 |
+| broad tilt, lived on, 1800 | 19.1 / 18.9 m | 17.4 / 17.2 | lowlands 1 to 4 |
+| limestone and chalk at the surface | 16.8 / 13.9 % | 16.0 / 13.1 | |
+| books, km³ (planets 1 to 8): worn, to the sea | 179,100, 168,500 | 157,500, 139,700 | |
+| on the front (today: the first cell), to the deep | 10,500, 158,000 | 14,600, 125,000 | |
+
+(Means of the planets, link shares pooled; planets 1 to 8 first, the gate's eight after the stroke. The 1800 games were played under the game's rules before the height in metres was switched on, in both arms alike.)
+
+What it says:
+
+- **The front keeps a tenth of what reaches the sea; nine tenths still go to the deep.** On these planets the ocean floor deepens fast beyond the coast, so most mouths reach the deep within a few cells. It is still half as much again as the first cell kept, and none of it is laid as towers over the ocean floor.
+- **The land grows by about 2 points of the surface and stands lower:** the median falls by about 55 m, land under 500 m rises by 4 points (Earth's is 3 to 11 points higher still), and under 200 m by 1.4 to 2.2.
+- **Where a bay lies between ranges, the rivers fill it.** Planet 8's bay becomes a plain running up between its two ranges, and its played area goes from Saxony's flatness (6 per cent level in the best square) to Bohemia's (46); its farmed land's rough links fall from 39 to 17 per cent. Planets 3 and 7 gain likewise in place.
+- **On planets 2 and 6 the lowland gets rougher:** the plain by the coast stands about 50 m higher and the rivers have cut into it, so their best squares fall from 18 and 40 per cent to 0 and 1. Why is not yet known; a likely cause is that the plain behind an advancing coast rises at the slope the rivers carry their load on, which for small streams is steep (0.02 over the root of their area in km²).
+- **Taken together the played areas move little:** low links over 53 m fall by 2 and 5 points, level links rise by 2, the broad tilt by 2 m. The arcs (above) did more; the deltas add plains on top of whatever land the plates make, and the last step measures them together.
