@@ -106,6 +106,14 @@ pub struct Settings {
     pub arc_width_km: f64,
     /// Crust added to the arc for each km² of ocean floor that goes down, km.
     pub arc_yield_km: f64,
+    /// A height given to the arcs of volcanoes active in an era, m at the
+    /// middle of the arc's bell, on top of what their crust holds up: 1,200
+    /// as the game comes. It is not isostatic, and it goes when the arc moves
+    /// on, so 0 lets the arcs stand on their crust alone. Written into a
+    /// planet's settings only when it is not 1,200 (`today`), so that a kept
+    /// planet's name is the same as before it was a setting.
+    #[serde(skip_serializing_if = "today::arc_bump")]
+    pub arc_bump_m: f64,
     /// Continental crust stretched in a rift thins by e for each this many km of
     /// opening; below 22 km it gives way to new ocean floor.
     pub rift_km: f64,
@@ -121,6 +129,17 @@ pub struct Settings {
     /// How far the mantle's swells and basins lift and lower the ground, m
     /// (about; noise some 300 km across, held still under the plates).
     pub swell_m: f64,
+    /// How rough the heights are made after the smoothing, m (about; noise
+    /// some 90 km across with finer octaves to about 6 km, moving with the
+    /// crust): 350 as the game comes, 0 for none. Written only when not 350.
+    #[serde(skip_serializing_if = "today::rough")]
+    pub rough_m: f64,
+    /// How much the continents' first crust differs from its 34 km, km
+    /// (about; noise some 250 km across): 5 as the game comes, which is about
+    /// 750 m of height either way; 0 gives every continent 34 km. Written
+    /// only when not 5.
+    #[serde(skip_serializing_if = "today::crust_noise")]
+    pub crust_noise_km: f64,
     /// Crust a hotspot adds at its middle, km an era, and its half-width.
     pub hotspot_km_per_era: f64,
     pub hotspot_width_km: f64,
@@ -164,11 +183,14 @@ impl Default for Settings {
             arc_km: 110.0,
             arc_width_km: 30.0,
             arc_yield_km: 4.0,
+            arc_bump_m: today::ARC_BUMP_M,
             rift_km: 40.0,
             weld_km2: 25_000.0,
             weld_step_km2: 400.0,
             relax_myr: 250.0,
             swell_m: 500.0,
+            rough_m: today::ROUGH_M,
+            crust_noise_km: today::CRUST_NOISE_KM,
             hotspot_km_per_era: 30.0,
             hotspot_width_km: 20.0,
             volcano: 1.0,
@@ -178,6 +200,27 @@ impl Default for Settings {
             ice: Ice::default(),
             deep: deep::Deep::default(),
         }
+    }
+}
+
+/// Settings added after planets were kept by name (the core names a kept
+/// planet by its settings written out), each at the value the game had
+/// before it was a setting. A setting at that value is left out when the
+/// settings are written, so that every planet kept before keeps its name; one
+/// turned away from it is written, and names a new planet.
+mod today {
+    pub const ARC_BUMP_M: f64 = 1200.0;
+    pub const ROUGH_M: f64 = 350.0;
+    pub const CRUST_NOISE_KM: f64 = 5.0;
+
+    pub fn arc_bump(v: &f64) -> bool {
+        *v == ARC_BUMP_M
+    }
+    pub fn rough(v: &f64) -> bool {
+        *v == ROUGH_M
+    }
+    pub fn crust_noise(v: &f64) -> bool {
+        *v == CRUST_NOISE_KM
     }
 }
 
@@ -219,11 +262,14 @@ impl Settings {
             "arc_km" => arc_km,
             "arc_width_km" => arc_width_km,
             "arc_yield_km" => arc_yield_km,
+            "arc_bump_m" => arc_bump_m,
             "rift_km" => rift_km,
             "weld_km2" => weld_km2,
             "weld_step_km2" => weld_step_km2,
             "relax_myr" => relax_myr,
             "swell_m" => swell_m,
+            "rough_m" => rough_m,
+            "crust_noise_km" => crust_noise_km,
             "hotspot_km_per_era" => hotspot_km_per_era,
             "hotspot_width_km" => hotspot_width_km,
             "volcano" => volcano,
