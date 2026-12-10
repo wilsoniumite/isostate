@@ -1046,6 +1046,23 @@ impl<'a> World<'a> {
             .collect()
     }
 
+    /// The trench's trough: the cells of the plate riding over a trench that
+    /// `heights` pulls down for it (within 60 km of the trench's edge), held
+    /// there by the plate going down and not by their own crust.
+    fn trough(&mut self) -> Vec<bool> {
+        let mut out = vec![false; self.cells()];
+        if !self.trench_cells.is_empty() {
+            let plate = &self.crust.plate;
+            let tp = &self.trench_plate;
+            self.reach.run(&self.grid, &self.trench_cells, 60.0, |c, s| plate[c] != tp[s] || c == self.trench_cells[s] as usize);
+            for &c in &self.reach.seen {
+                let cu = c as usize;
+                out[cu] = self.crust.plate[cu] != self.trench_plate[self.reach.from[cu] as usize];
+            }
+        }
+        out
+    }
+
     /// The sea's level for this era's heights, set before the volcanoes'
     /// peaks are put on, and the heights with the peaks put on the sea floor:
     /// the islands stand up out of the sea and the continents keep their
@@ -1139,6 +1156,17 @@ impl<'a> World<'a> {
         let clim = climate::run(cg, &self.grid.resample(&rel, cg), &self.s.climate, warmth_c);
         let (run, ev) = crate::wear::water_mm(&clim, self.s.climate.tilt_deg);
         let climate_s = t0.elapsed().as_secs_f64();
+        // with the delta, its front ends where the crust that does not float
+        // lies deeper than the ice age's fall of the sea, as in the 500 m wear,
+        // and where a trench holds the sea floor down that deep: what reaches
+        // a trench goes down with the plate (laid there, it would be kept as
+        // relief and stand kilometres high once the trench had moved on)
+        let ocean: Vec<bool> = if self.s.deep.delta {
+            let trough = self.trough();
+            (0..n).map(|c| !self.crust.kind[c].floats() || trough[c]).collect()
+        } else {
+            Vec::new()
+        };
         let d = &self.s.deep;
         // with the cover (part B) the basement wears as gneiss does, 0.5 of
         // sandstone's, and the cover `Deep::cover` times faster
@@ -1173,9 +1201,6 @@ impl<'a> World<'a> {
             }
         }
         let cover: &[f32] = &self.crust.cover;
-        // with the delta, its front ends where the crust that does not float
-        // lies deeper than the ice age's fall of the sea, as in the 500 m wear
-        let ocean: Vec<bool> = if d.delta { (0..n).map(|c| !self.crust.kind[c].floats()).collect() } else { Vec::new() };
         let out = crate::wear::deep_wear(&self.grid, start, cg, &run, &ev, &erod, d, sp, &self.s.wear, myr, steps, wander, rough, &rise, cover, &ocean, self.s.climate.glacial_sea_m.max(0.0));
         let th = std::time::Instant::now();
         let hollow_after = crate::wear::hollow_share(&self.grid, &out.z);
