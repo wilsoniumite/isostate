@@ -60,6 +60,10 @@
 //!     }
 //! }
 //!
+//! impl crate::params::Rule for CanalParams {
+//!     const SWITCH: Option<&'static str> = Some("enabled");
+//! }
+//!
 //! impl CanalParams {
 //!     /// The game's canals.
 //!     pub fn game() -> CanalParams {
@@ -72,8 +76,12 @@
 //!     #[serde(default, skip_serializing_if = "is_default")]
 //!     pub canals: CanalParams,
 //!
+//! // in RULES:              said::<crate::canals::CanalParams>("canals"),
 //! // in default_params():   canals: CanalParams::game(),
 //! ```
+//!
+//! The `impl Rule` says what the rule is to the sandbox, beside its struct:
+//! its own switch, and its names fixed when the island is made ([`Rule`]).
 //!
 //! The sweep can then set `--set canals.enabled=false` or `--set canals.cost=0.2,0.3,0.4`
 //! with no further wiring. The family fields below predate this convention and stay

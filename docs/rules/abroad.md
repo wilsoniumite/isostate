@@ -117,7 +117,7 @@ content do not matter, and nothing new is kept in a saved game.
 Since 10 December 2026 the table of years is part of the content
 (`Content::abroad`), laid as the run begins (`tree::content`): the one built
 in, or the file `abroad.file` names. `abroad.file` is left out of a run's
-`params.json` while empty, fixed at the start (`edits::FIXED_AT_START`), and
+`params.json` while empty, fixed at the start (`params::Rule::AT_START`), and
 read only while ideas come by sea. Since the content prints the table, the
 rules' fingerprint a save carries (`save::rules_id`) moved once that day, and
 an edit to `data/abroad.toml` now moves it, as an edit to any other table of

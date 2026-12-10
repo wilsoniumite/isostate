@@ -220,7 +220,7 @@ built.
 
 `leave_out` and `world` (since 10 December 2026) are left out of a run's
 `params.json` while empty, so a run without them is the run it was, and both
-are fixed at the start (`edits::FIXED_AT_START`). They act only where the tree
+are fixed at the start (`params::Rule::AT_START`). They act only where the tree
 is laid: with `tree.stage = 0`, or on a content that already carries the tree,
 either is refused by its name rather than doing nothing. `tests/worlds.rs`
 holds them.
