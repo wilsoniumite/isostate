@@ -1476,7 +1476,7 @@ fn build_structures(ry: &RailYear, g: &Ground, lk: &Look) -> Builder {
                 let sea_wall = g0.y < 0.03;
                 let pitching = *lk.rail.sea_wall;
                 // and on the high fells it is of broken rock, where no grass grows
-                let high = ((p0.y - 1.2) / 0.5).clamp(0.0, 1.0);
+                let high = ((crate::newland::ruled(p0.y) - 1.2) / 0.5).clamp(0.0, 1.0);
                 let lit = (side > 0.0) == ((s0.x - s0.z) > 0.0);
                 let col = if sea_wall {
                     if side > 0.0 { pitching } else { shade(pitching, 0.85) }

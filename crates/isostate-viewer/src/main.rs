@@ -2936,12 +2936,13 @@ const INSPECT_W: f32 = 380.0;
 #[allow(deprecated)]
 fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     let f = &font.0;
-    // the relief drawn, when it is not the game's own: a small line at the bottom left, over the
-    // timeline, and in its tooltip that every number shown is true (`newland::relief`)
+    // the relief drawn, when it is not the game's own: a small line at the bottom right, over the
+    // timeline (under the note on what was clicked, when one is open), and in its tooltip that
+    // every number shown is true (`newland::relief`)
     if let Some(said) = relief_said(crate::newland::relief()) {
         commands
             .spawn((
-                Node { position_type: PositionType::Absolute, left: Val::Px(14.0), bottom: Val::Px(74.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+                Node { position_type: PositionType::Absolute, right: Val::Px(TOAST_RIGHT), bottom: Val::Px(74.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
                 BackgroundColor(PAPER),
                 GlobalZIndex(4),
                 Interaction::default(),
