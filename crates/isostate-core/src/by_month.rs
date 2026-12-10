@@ -1,5 +1,6 @@
 //! BY MONTH: each works reviewed in its own month (`firms.by_month`; step 4 of
-//! the order toward a stable core, "Agreed in the same talk", item 5).
+//! the order toward a stable core, "Agreed in the same talk", item 5). The
+//! rule's page is docs/rules/works.md, part K; pace from 1750 is in pace.md.
 //!
 //! Under the game's rules every works is reviewed in one pass at the year's
 //! end (`firms::review`), on the year's books and the year's mean prices and
