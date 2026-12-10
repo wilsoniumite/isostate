@@ -32,3 +32,21 @@ good (`--good copper`).
 `data/minerals.csv`, `data/deposits.toml`, `data/potentials.csv` (electrode potentials),
 `data/history.csv` and `data/prices.csv` (history's dates and prices, rulers only). Each file's head
 names its sources; every row carries its source code.
+
+## Stage 2: principles
+
+Materials with properties and the rows that make them (`data/materials.toml`, `src/materials.rs`),
+what grows on land (`src/living.rs`), and templates that write a row for every material and
+configuration that qualifies, their quantities from physics (`src/templates.rs`, `src/machines.rs`,
+`src/carriage.rs`, `src/needs.rs`), laid on stage 1's menu by `principles::build`. The design page is
+`docs/designs/matter-principles.md`.
+
+```
+cargo run --profile work -p isostate-matter --example principles -- all --out DIR   # menu, steps, viaduct, gravity, storeys, substitution, mithril, checks
+cargo test --profile work -p isostate-matter --test principles                      # atoms, templates, determinism, walls, storeys, books
+```
+
+Its own settings take `--set p.NAME=VALUE` (`town_rent_h_m2`, `farm_rent_h_ha`, `deck_t_m`,
+`design_wind_m_s`, `storey_m`, `floor_live_kpa`, `traffic_mt`, `traffic_years`). Mithril's two worlds
+with the material: `--world crates/isostate-matter/data/worlds/mithril-scarce.toml` and
+`mithril-plentiful.toml`.

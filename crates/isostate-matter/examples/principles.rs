@@ -393,6 +393,7 @@ fn gravity(run: &Run) {
     println!("\n== gravity: walls, spans, storeys, needs and haulage at 2000 (and 1850) as g changes");
     let mut walls: Vec<Vec<(f64, f64)>> = vec![vec![]; WALL_MATS.len()];
     let mut needs_rows = Vec::new();
+    let mut blow: Vec<(String, Vec<(f64, f64)>)> = Vec::new();
     for &gf in GS.iter() {
         let mut w = run.world.clone();
         w.g = 9.81 * gf;
@@ -427,6 +428,14 @@ fn gravity(run: &Run) {
             }
         }
         // needs
+        if [0.5, 1.0, 2.0].contains(&gf) {
+            for k in ["brickwork_lime", "concrete", "steel_025"] {
+                if let Some(mi) = b.mat(k) {
+                    let pts: Vec<(f64, f64)> = H_GRID.iter().map(|&h| (h, b.price_as(5, &format!("prod:column:{}", fmt(h)), mi))).filter(|x| x.1.is_finite()).collect();
+                    blow.push((format!("{k}, g x {gf}"), pts));
+                }
+            }
+        }
         let h18 = needs::hours(&b.m, &b.ps[2].p, "1850");
         let h20 = needs::hours(&b.m, &b.ps[5].p, "2000");
         let line = |h: &[(&str, f64)]| h.iter().map(|(n, v)| format!("{n} {v:.0}")).collect::<Vec<_>>().join(", ");
@@ -440,6 +449,9 @@ fn gravity(run: &Run) {
     for (g, a, c) in &needs_rows {
         println!("  {g:>5} {a:>10.0} {c:>10.0}");
     }
+    let path = run.out.join("matter-2-gravity-prices.png");
+    chart(&path, "A column's price a tonne carried against its height, 2000: it rises without bound at the wall", "height, m", "hours a tonne carried", &blow, true, true);
+    println!("picture: {}", path.display());
     // the picture: walls against g
     let series: Vec<(String, Vec<(f64, f64)>)> = WALL_MATS.iter().zip(walls).map(|(k, v)| (k.to_string(), v)).collect();
     let path = run.out.join("matter-2-gravity-walls.png");
@@ -689,7 +701,7 @@ fn mithril(run: &Run, b: &Solved) {
             let yy = y + (j as i64 - 1) * 11;
             let col = if j == 1 { [214, 39, 40] } else { [31, 119, 180] };
             if len < 0 { img.rect(cx + len, yy, cx, yy + 9, col) } else { img.rect(cx, yy, cx + len.max(1), yy + 9, col) }
-            img.text((cx + 200) as usize + 160, yy as usize, &format!("{} {}", if j == 1 { "scarce" } else { "plentiful" }, mk), 1, col);
+            img.text((cx + 250) as usize, yy as usize, &format!("{} {}", if j == 1 { "scarce" } else { "plentiful" }, mk), 1, col);
         }
     }
     img.text(cx as usize - 140, 44, "cheaper   |   dearer (a tenfold each 120 px)", 1, [0, 0, 0]);
