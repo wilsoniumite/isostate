@@ -1375,6 +1375,15 @@ viewer's folder keeps the four last made or played (since stage 5c1,
 below). One planet is made at a time in a program; a second
 ask waits and reads what the first kept.
 
+The area a game is handed the moment its planet is made is the area its
+file gives back, to the bit, so that game plays the land its save and every
+later game on that planet read (`tests/globeland.rs`,
+`a_planet_just_made_is_the_planet_read_back`, since 10 December 2026). Measured
+that day on Windows: islands 1 and 2 swept to 1830 from an empty folder, the
+planets made in the sweep, and again with them read back, at the default
+number of jobs and at one, gave all 2,346 facts and every year's means the
+same to the bit, canals and all.
+
 **Measured** (seeds 1 to 8, the game's rules, six families, settled and
 landfall, 1750 to 2050; the planets made beforehand): docs/designs/globe.md,
 "Stage 5b", has the numbers. No run failed. The land is the measure's

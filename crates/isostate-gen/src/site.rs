@@ -76,9 +76,10 @@ impl<'a> Site<'a> {
 /// What a generator builds into, kept apart because the viewer draws each
 /// with a material of its own: `solid` for walls, roofs and everything
 /// built; `smoke`, which lets light through and casts no shadow; `green`
-/// for trees and bushes (itself three buffers: what is green all year, the
-/// leaves that turn with the seasons, and the bare limbs that show when
-/// they are down); `flat` for what lies on the ground (roads, lanes,
+/// for trees and bushes (itself four buffers: what is green all year, the
+/// leaves that turn with the seasons, the bare limbs that show when they
+/// are down, and the flowers of a tree in flower); `flat` for what lies on
+/// the ground (roads, lanes,
 /// paving, water), which is matt and casts no shadow.
 ///
 /// A generator takes the buffers it writes as arguments and appends to them
@@ -93,13 +94,13 @@ pub struct Model {
 }
 
 impl Model {
-    fn parts(&self) -> [&MeshBuf; 6] {
-        [&self.solid, &self.smoke, &self.green.evergreen, &self.green.leaves, &self.green.bare, &self.flat]
+    fn parts(&self) -> [&MeshBuf; 7] {
+        [&self.solid, &self.smoke, &self.green.evergreen, &self.green.leaves, &self.green.bare, &self.green.blossom, &self.flat]
     }
 
-    fn pairs<'a>(&'a mut self, other: &'a Model) -> [(&'a mut MeshBuf, &'a MeshBuf); 6] {
-        let [e, l, b] = self.green.parts_mut();
-        [(&mut self.solid, &other.solid), (&mut self.smoke, &other.smoke), (e, &other.green.evergreen), (l, &other.green.leaves), (b, &other.green.bare), (&mut self.flat, &other.flat)]
+    fn pairs<'a>(&'a mut self, other: &'a Model) -> [(&'a mut MeshBuf, &'a MeshBuf); 7] {
+        let [e, l, b, f] = self.green.parts_mut();
+        [(&mut self.solid, &other.solid), (&mut self.smoke, &other.smoke), (e, &other.green.evergreen), (l, &other.green.leaves), (b, &other.green.bare), (f, &other.green.blossom), (&mut self.flat, &other.flat)]
     }
 
     pub fn is_empty(&self) -> bool {
@@ -123,8 +124,8 @@ impl Model {
     /// facing in the site.)
     pub fn turn(&mut self, yaw: f32) {
         let t = glam::Affine3A::from_rotation_y(yaw);
-        let [e, l, bare] = self.green.parts_mut();
-        for b in [&mut self.solid, &mut self.smoke, e, l, bare, &mut self.flat] {
+        let [e, l, bare, blossom] = self.green.parts_mut();
+        for b in [&mut self.solid, &mut self.smoke, e, l, bare, blossom, &mut self.flat] {
             b.transform(t);
         }
     }

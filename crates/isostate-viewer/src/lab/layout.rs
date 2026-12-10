@@ -49,7 +49,7 @@ impl Shot {
     /// What the distance is, in words, for the sheet's heading.
     pub fn words(self) -> &'static str {
         match self {
-            Shot::Close => "as near as the game goes",
+            Shot::Close => "close up (the game's camera comes nearer still)",
             Shot::Play => "as a new game opens",
             Shot::Far => "about half way out to the whole island",
         }
@@ -68,10 +68,25 @@ impl Shot {
 /// The text size a label is set in, and the height of a line of it.
 pub const LABEL_TEXT: f32 = 13.0;
 const LABEL_LINE: f32 = 17.0;
-/// The picture's edges kept clear: the sheet's heading is along the top.
-const CLEAR_TOP: f32 = 96.0;
+/// The picture's edges kept clear: the sheet's heading is along the top, its name, two lines of
+/// what the sheet is (`about_shown`) and two of how the picture was taken.
+const CLEAR_TOP: f32 = 130.0;
 const CLEAR_BOTTOM: f32 = 12.0;
 const CLEAR_SIDE: f32 = 16.0;
+
+/// What a picture's heading says of its sheet: the whole of its `about` where that takes two
+/// lines or fewer at the picture's width (at a label's seven pixels a letter, `label_size`), or
+/// else as much of it as does, to the end of a clause, and "…"; the index page has the whole of
+/// it. The fauna sheet's runs to some forty lines, which covered its first rows.
+pub fn about_shown(about: &str, width: f32) -> String {
+    let most = (((width - 58.0) / 7.0).max(0.0) as usize * 2).saturating_sub(2);
+    if about.chars().count() <= most {
+        return about.to_string();
+    }
+    let head: String = about.chars().take(most).collect();
+    let cut = [": ", "; ", ", ", ". "].iter().filter_map(|b| head.rfind(b)).max().unwrap_or(head.len());
+    format!("{} \u{2026}", &head[..cut])
+}
 
 /// How wide and how tall a label is in the picture, near enough: the
 /// interface font at its label size runs to about seven pixels a letter, and
@@ -357,7 +372,7 @@ mod tests {
         use bevy::camera::CameraProjection;
         use bevy::prelude::*;
         let v = View { target: Vec3::new(1.0, 0.0, 2.0), dist: 14.0, size: (1600.0, 1000.0), k: 1.0 };
-        let orbit = crate::Orbit { target: v.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: v.dist };
+        let orbit = crate::Orbit { target: v.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: v.dist, floor: 0.0 };
         let cam = crate::orbit_transform(&orbit);
         let proj = PerspectiveProjection { fov: crate::FOV_DEG.to_radians(), aspect_ratio: 1.6, near: 0.05, far: 2000.0, ..default() }.get_clip_from_view();
         for p in [Vec3::new(0.3, 0.1, 1.2), Vec3::new(2.5, 0.0, 3.9), Vec3::new(1.0, 0.4, 2.0)] {
@@ -398,8 +413,10 @@ mod tests {
                     }
                 }
                 // (the scale sheet has a row for every generator there is, and runs to several pages;
-                // so do the sheets of one kind of works on its plots, three rows of them up to the greatest)
-                if shot != Shot::Close && sheet.name != "scale" && !sheet.name.starts_with("site-") {
+                // so do the sheets of one kind of works on its plots, three rows of them up to the
+                // greatest, and the flora and fauna sheets, a row or two for every real place's
+                // plants and a row for each of its animals)
+                if shot != Shot::Close && !["scale", "flora", "fauna"].contains(&sheet.name) && !sheet.name.starts_with("site-") {
                     assert_eq!(pages.len(), 1, "{} {} does not fit one page", sheet.name, shot.name());
                 }
             }
@@ -421,6 +438,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_heading_says_a_long_sheet_in_two_lines() {
+        let sheet = |name: &str| SHEETS.iter().find(|s| s.name == name).unwrap().about;
+        let fauna = about_shown(sheet("fauna"), 1400.0);
+        assert!(fauna.starts_with("The wild animals (fauna.rs), a row each") && fauna.ends_with('\u{2026}') && fauna.chars().count() <= 382, "{fauna}");
+        // a short one is whole
+        let forms = sheet("forms");
+        assert_eq!(about_shown(forms, 1600.0), forms);
     }
 
     #[test]

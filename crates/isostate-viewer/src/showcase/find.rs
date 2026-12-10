@@ -12,7 +12,7 @@
 //! districts of the land of biomes, the blocks, the swatches, the vehicles and the places of the
 //! water bay, and the things in the blocks last, so a short word finds the larger thing ("coke"
 //! the coke furnace's block). A word is found with or without its marks: "ornskoldsvik" finds
-//! Örnsköldsvik.
+//! Örnsköldsvik, and "donana" Doñana.
 
 use bevy::math::Vec2;
 
@@ -117,15 +117,18 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         _ => None,
     };
     let vehicles = add(&mut out, What::Vehicles, "The vehicles at rest".into(), fair.depot.0, fair.depot.1, 1.6, None);
-    let bay = (!names.is_empty()).then(|| {
-        let (lo, hi) = names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), (p, _)| (a.min(*p), b.max(*p)));
+    // the water bay: the places the map names, but for those on a real place's land, which are
+    // that place's (the Wrekin, Sagar Island), and stood over with it; the box round them all had
+    // the bay framed from the land of biomes down to the Sundarbans
+    let on_wild = |p: Vec2| fair.wilds.iter().position(|w| w.covers(p.x, p.y));
+    let bay_names: Vec<Vec2> = names.iter().map(|(p, _)| *p).filter(|p| on_wild(*p).is_none()).collect();
+    let bay = (!bay_names.is_empty()).then(|| {
+        let (lo, hi) = bay_names.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), p| (a.min(*p), b.max(*p)));
         add(&mut out, What::Bay, "The water bay".into(), lo, hi, ((hi - lo).max_element() * 1.3).clamp(4.0, 40.0), None)
     });
     let land = &fair.biomes;
     let biomes = (!land.districts.is_empty()).then(|| add(&mut out, What::Biomes, "The land of biomes".into(), land.lo, land.hi, whole(land.lo, land.hi, 4.0, 40.0), None));
-    for w in &fair.wilds {
-        add(&mut out, What::Wild, w.name.clone(), w.lo, w.hi, whole(w.lo, w.hi, 4.0, 40.0), None);
-    }
+    let wilds: Vec<usize> = fair.wilds.iter().map(|w| add(&mut out, What::Wild, w.name.clone(), w.lo, w.hi, whole(w.lo, w.hi, 4.0, 40.0), None)).collect();
     for (name, at) in towns {
         add(&mut out, What::Town, format!("{name}, and what moves"), *at, *at, 6.0, None);
     }
@@ -150,7 +153,7 @@ pub fn everything(fair: &Fair, names: &[(Vec2, String)], towns: &[(String, Vec2)
         add(&mut out, What::Vehicle, name.to_string(), p - DEPOT * 0.15, p + DEPOT * 0.15, 0.8, Some(vehicles));
     }
     for (at, name) in names {
-        add(&mut out, What::Place, name.clone(), *at, *at, 3.0, bay);
+        add(&mut out, What::Place, name.clone(), *at, *at, 3.0, on_wild(*at).map_or(bay, |k| Some(wilds[k])));
     }
     out
 }
@@ -180,17 +183,20 @@ pub fn find(all: &[Found], words: &str) -> Option<usize> {
     order.iter().copied().find(|&i| plain(&all[i].name) == asked || names[i] == asked).or_else(|| order.iter().copied().find(|&i| !words.is_empty() && words.iter().all(|w| names[i].contains(w))))
 }
 
-/// Words in small letters and without their marks, to be matched: "Örnsköldsvik" is "ornskoldsvik".
+/// Words in small letters and without their marks, to be matched: "Örnsköldsvik" is "ornskoldsvik",
+/// "Doñana" "donana".
 fn plain(words: &str) -> String {
     words
         .to_lowercase()
         .chars()
         .map(|c| match c {
-            'å' | 'ä' | 'à' | 'á' | 'â' => 'a',
-            'ö' | 'ø' | 'ó' | 'ô' => 'o',
+            'å' | 'ä' | 'à' | 'á' | 'â' | 'ã' => 'a',
+            'ö' | 'ø' | 'ó' | 'ô' | 'ò' | 'õ' => 'o',
             'é' | 'è' | 'ê' | 'ë' => 'e',
-            'ü' | 'ú' => 'u',
-            'í' | 'ï' => 'i',
+            'ü' | 'ú' | 'ù' => 'u',
+            'í' | 'ï' | 'ì' => 'i',
+            'ñ' => 'n',
+            'ç' => 'c',
             c => c,
         })
         .collect()
@@ -252,10 +258,27 @@ mod tests {
         assert!(find(&all, "ice").is_some_and(|i| all[i].name == "Ice, as at Summit Camp"));
         assert_eq!(all.iter().filter(|f| f.what == What::Biome).count(), 10);
         // a real place's land, by its name with or without its marks, and not among the water bay's
-        for words in ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"] {
-            assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == "Örnsköldsvik" && all[i].is_stop()), "{words}");
+        for (place, words) in [("Örnsköldsvik", ["Örnsköldsvik", "ornskoldsvik", "ORNSKÖLDSVIK"]), ("Doñana", ["Doñana", "donana", "DOÑANA"]), ("Hustai", ["Hustai", "hustai", "HUSTAI"]), ("Tarim", ["Tarim", "tarim", "TARIM"]), ("Svalbard", ["Svalbard", "svalbard", "SVALBARD"]), ("Tadoba", ["Tadoba", "tadoba", "TADOBA"])] {
+            for words in words {
+                assert!(find(&all, words).is_some_and(|i| all[i].what == What::Wild && all[i].name == place && all[i].is_stop()), "{words}");
+            }
         }
         assert_eq!(all.iter().filter(|f| f.name == "Örnsköldsvik").count(), 1);
+        // a real place's other marks are its own and not the water bay's, which is framed over the
+        // showcase island's coast alone, north of the land of biomes
+        let bay = all.iter().position(|f| f.what == What::Bay);
+        let wild = |name: &str| all.iter().position(|f| f.what == What::Wild && f.name == name);
+        for (mark, place) in [("The Wrekin", "Coalbrookdale"), ("Itacolomi", "Ouro Preto"), ("The Point", "Pittsburgh"), ("Mount Washington", "Pittsburgh"), ("Sagar Island", "Sundarbans"), ("El Rocío", "Doñana"), ("Laguna de Santa Olalla", "Doñana"), ("Khushuut", "Hustai"), ("The Tuul", "Hustai"), ("The West forest", "Hustai"), ("The Taklamakan", "Tarim"), ("An oxbow lake", "Tarim"), ("The desert's edge", "Tarim"), ("The Adventelva's delta", "Svalbard"), ("Platåberget", "Svalbard"), ("plataberget", "Svalbard"), ("Endalen", "Svalbard"), ("Hiorthfjellet", "Svalbard"), ("Tadoba lake", "Tadoba"), ("The Chimur hills", "Tadoba"), ("chimur hills", "Tadoba"), ("The Andhari", "Tadoba"), ("Kolsa", "Tadoba")] {
+            let i = find(&all, mark).unwrap_or_else(|| panic!("{mark} is not found"));
+            assert_eq!((all[i].what, all[i].within), (What::Place, wild(place)), "{mark}");
+        }
+        assert!(find(&all, "the L-bend").is_some_and(|i| all[i].within == bay));
+        let (bay, land) = (&all[bay.unwrap()], all.iter().find(|f| f.what == What::Biomes).unwrap());
+        assert!(bay.hi.y < land.lo.y, "the water bay reaches down to {}, the land of biomes begins at {}", bay.hi.y, land.lo.y);
+        // and south of the fair: its lake's mark was once put by another lake's numbers (the map's
+        // maker reused a name), up among the fair's districts, and the stop framed them as well
+        let fair = all.iter().filter(|f| f.what == What::District).fold(f32::MIN, |a, f| a.max(f.hi.y));
+        assert!(bay.lo.y > fair, "the water bay reaches up to {}, the fair's districts down to {}", bay.lo.y, fair);
         // each thing lies in what it is in
         for f in &all {
             if let Some(p) = f.within {

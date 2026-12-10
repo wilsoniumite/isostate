@@ -116,10 +116,11 @@ pub struct Ground {
     /// A row of squares each of one kind of ground to its straight edges (the showcase's
     /// swatches); none in a game.
     pub squares: Squares,
-    /// The showcase's land of biomes, as the ground's shader paints it (`showcase::biomes`);
-    /// none in a game.
-    pub biomes: crate::terrain::BiomeLand,
-    /// the showcase's real place's kinds of ground (`sites::SiteGrid`), none elsewhere
+    /// The land whose ground is worked out from its conditions (`conditions::Field`): the showcase's
+    /// land of biomes and its real places' lands; none in a game.
+    pub conditions: crate::conditions::Field,
+    /// the kinds of ground over the map where they are worked out (`sites::SiteGrid`: the
+    /// showcase's real places'), none elsewhere
     pub sites: crate::sites::SiteGrid,
     /// The one ground (`newland::one_ground`, on unless `ISOSTATE_ONE_GROUND=0`): when
     /// it is there, the ground drawn and the ground asked are its mesh, and the water its own.
@@ -422,7 +423,7 @@ fn finish_ground(r: &Replay, hgt: Vec<f32>, rivers: Vec<River>, floodplain: Vec<
     samples.sort_by(|a, b| a.total_cmp(b));
     let quant: Vec<f32> = (0..=256).map(|q| samples[(q * (samples.len() - 1)) / 256]).collect();
     let land = timed("land", || build_land(r, &Fields { hgt: &hgt, flood: &floodplain, gw, gh, water: &water, laid: laid.as_ref(), one: one.as_deref() }, &quant, &cen));
-    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), biomes: Default::default(), sites: Default::default(), one }
+    Ground { w, h, gw, gh, hgt, quant, land, rivers, water, floodplain, laid, detours: Default::default(), worn: Default::default(), courses: Default::default(), squares: Squares::default(), conditions: Default::default(), sites: Default::default(), one }
 }
 
 /// A value of a vertex grid at a map position (in cells), between its vertices.
