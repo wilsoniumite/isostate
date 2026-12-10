@@ -1,0 +1,5 @@
+# No coal: none laid in the coal measures (lignite, sub-bituminous, bituminous and anthracite fields
+# taken away). Peat, oil shale, oil and gas stay, and so does the ironstone of the coal measures.
+name = "no coal"
+note = "no lignite, sub-bituminous, bituminous or anthracite field"
+remove = ["lignite field", "sub-bituminous coal field", "bituminous coal field", "anthracite field"]

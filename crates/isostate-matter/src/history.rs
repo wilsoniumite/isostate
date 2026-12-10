@@ -171,14 +171,15 @@ pub fn caps(m: &Menu, y: i32) -> Vec<Option<f64>> {
 /// chosen row alone; above nought, a logit over every allowed row that makes the good, each weighted
 /// exp(-(u - u_min) / (theta u_min)) by its unit cost u (the recursion's: the row's cost less what it
 /// takes of the good, over what it gives more than it takes), as the game's own logit within a need
-/// spreads a need over its goods. Rows past thirty widths are left out. (row, share, gross output).
+/// spreads a need over its goods. Rows past thirty widths are left out. (row, share, net output: what
+/// the row gives of the good less what it takes of it, so that a self-input is solved in closed form).
 pub fn shares(m: &Menu, allowed: &[bool], p: &Prices, rent: &[f64], theta: f64) -> Vec<Vec<(usize, f64, f64)>> {
     let ng = m.goods.len();
     let mut out: Vec<Vec<(usize, f64, f64)>> = vec![Vec::new(); ng];
     if theta <= 0.0 {
         for g in 0..ng {
             if let Some(r) = p.best[g] {
-                out[g].push((r, 1.0, m.rows[r].out_of(g)));
+                out[g].push((r, 1.0, m.rows[r].out_of(g) - m.rows[r].in_of(g)));
             }
         }
         return out;
@@ -209,7 +210,7 @@ pub fn shares(m: &Menu, allowed: &[bool], p: &Prices, rent: &[f64], theta: f64) 
                 continue;
             }
             let u = ((c - a * p.p[g]) / (q - a)).max(0.0);
-            cand[g].push((r, u, q));
+            cand[g].push((r, u, q - a));
         }
     }
     for g in 0..ng {
@@ -257,7 +258,9 @@ pub fn quantities(m: &Menu, sh: &[Vec<(usize, f64, f64)>], demand: &[f64], max_p
             }
             let row = &m.rows[r];
             for &(g, q) in &row.ins {
-                need[g] += xr * q;
+                if !supplies(r, g) {
+                    need[g] += xr * q;
+                }
             }
             for &(g, q) in &row.outs {
                 if !supplies(r, g) {
@@ -340,6 +343,11 @@ pub struct Opts {
     /// the logit's width over the rows that make a good, a share of the cheapest's cost (0: the
     /// cheapest alone)
     pub theta: f64,
+    /// abroad as a backstop: a deposit's rent may not pass this many times the cost of working a unit of
+    /// it (the chosen rows' cost per kg of ore, without rent, the first round it binds in the year); past
+    /// that, what is mined beyond its capacity is taken to be bought abroad at that price. Nought: the
+    /// region is closed, and a rent may grow without end.
+    pub abroad: f64,
 }
 
 /// The logit's width the run uses unless told otherwise: a row a tenth dearer than the cheapest makes
@@ -351,7 +359,7 @@ pub const THETA: f64 = 0.1;
 
 impl Default for Opts {
     fn default() -> Opts {
-        Opts { max_rounds: 150, tol: 0.01, start_rent: None, theta: THETA }
+        Opts { max_rounds: 150, tol: 0.01, start_rent: None, theta: THETA, abroad: 0.0 }
     }
 }
 
@@ -381,6 +389,7 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
     let mut worst;
     let mut step: Vec<f64> = vec![0.5; m.sites.len()];
     let mut last = vec![0i8; m.sites.len()];
+    let mut base = vec![f64::NAN; m.sites.len()];
     loop {
         rounds += 1;
         p = solve::recursion(m, &allowed, Joint::Whole, &rent, 50_000);
@@ -407,6 +416,21 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
             break;
         }
         let mut moved = false;
+        let seed_of = |s: usize, x: &[f64], p: &Prices| -> f64 {
+            let mut seed = f64::INFINITY;
+            for (r, row) in m.rows.iter().enumerate() {
+                if x[r] <= 0.0 {
+                    continue;
+                }
+                if let Some(&(_, u)) = row.sites.iter().find(|z| z.0 == s) {
+                    let cost = row.hours() + row.ins.iter().map(|&(g, q)| q * if p.p[g].is_finite() { p.p[g] } else { 0.0 }).sum::<f64>();
+                    if u > 0.0 {
+                        seed = seed.min(cost / u);
+                    }
+                }
+            }
+            seed
+        };
         // each site's rent moves by its own step, a share of itself: the step grows by a fifth while the
         // site stays on one side of its capacity and halves when it crosses (so that a rent that
         // overshoots comes back by less each time)
@@ -425,8 +449,17 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
             if side != 0 {
                 last[s] = side;
             }
-            if side == 1 && rent[s] > 0.0 {
-                rent[s] *= 1.0 + step[s];
+            if side == 1 && o.abroad > 0.0 && m.sites[s].unit == "kg a year" {
+                if base[s].is_nan() {
+                    base[s] = seed_of(s, &x, &p);
+                }
+            }
+            let ceiling = if o.abroad > 0.0 && base[s].is_finite() && base[s] > 0.0 { o.abroad * base[s] } else { f64::INFINITY };
+            if side == 1 && rent[s] >= ceiling {
+                // at the ceiling: the rest comes from abroad
+                rent[s] = ceiling;
+            } else if side == 1 && rent[s] > 0.0 {
+                rent[s] = (rent[s] * (1.0 + step[s])).min(ceiling);
                 moved = true;
             } else if side == -1 {
                 rent[s] /= 1.0 + step[s];
@@ -437,18 +470,7 @@ pub fn solve_year(m: &Menu, top: &Top, y: i32, o: &Opts) -> Solve {
             } else if side == 1 {
                 // a seed for a rent that starts from nothing: a tenth of the cost per unit of site of the
                 // cheapest chosen row that uses the site
-                let mut seed = f64::INFINITY;
-                for (r, row) in m.rows.iter().enumerate() {
-                    if x[r] <= 0.0 {
-                        continue;
-                    }
-                    if let Some(&(_, u)) = row.sites.iter().find(|z| z.0 == s) {
-                        let cost = row.hours() + row.ins.iter().map(|&(g, q)| q * if p.p[g].is_finite() { p.p[g] } else { 0.0 }).sum::<f64>();
-                        if u > 0.0 {
-                            seed = seed.min(cost / u);
-                        }
-                    }
-                }
+                let seed = seed_of(s, &x, &p);
                 rent[s] = if seed.is_finite() && seed > 0.0 { 0.1 * seed } else { 1e-6 };
                 moved = true;
             }
@@ -668,7 +690,7 @@ pub fn need_hours(m: &Menu, top: &Top, p: &Prices, y: i32) -> Vec<(String, f64)>
         }
     }
     for (s, q) in services_at(y) {
-        let v = top.service(s).map(|g| p.p[g]).unwrap_or(f64::INFINITY) * q;
+        let v = if q > 0.0 { top.service(s).map(|g| p.p[g]).unwrap_or(f64::INFINITY) * q } else { 0.0 };
         out.push((s.to_string(), v));
     }
     out
@@ -867,4 +889,127 @@ pub fn region_from_land(d: &mut Data, land: &crate::sites_land::Land) -> f64 {
     let mut k = keep.iter();
     d.ores.retain(|_| *k.next().unwrap());
     km2
+}
+
+// ---------------------------------------------------------------- the invariants
+
+/// The recursion's books: no allowed row makes any of its outputs for less than that output's price
+/// (the choice of technique has found the cheapest), and the chosen row of each priced good makes it
+/// for exactly its price. Returns (the largest undercut of a price by any row, the largest gap between a
+/// chosen row's unit cost and its good's price), both relative to the price.
+pub fn books_recursion(m: &Menu, allowed: &[bool], p: &Prices, rent: &[f64]) -> (f64, f64) {
+    let mut under: f64 = 0.0;
+    let mut gap: f64 = 0.0;
+    for (r, row) in m.rows.iter().enumerate() {
+        if !allowed[r] || row.ins.iter().any(|i| !p.p[i.0].is_finite()) {
+            continue;
+        }
+        let c = row.hours() + row.ins.iter().map(|&(g, q)| q * p.p[g]).sum::<f64>() + row.sites.iter().map(|&(s, q)| q * rent[s]).sum::<f64>();
+        for &(g, q) in &row.outs {
+            let a = row.in_of(g);
+            if q <= a || !p.p[g].is_finite() {
+                continue;
+            }
+            let u = ((c - a * p.p[g]) / (q - a)).max(0.0);
+            let scale = p.p[g].abs().max(1e-300);
+            under = under.max((p.p[g] - u) / scale);
+            if p.best[g] == Some(r) {
+                gap = gap.max((u - p.p[g]).abs() / scale);
+            }
+        }
+    }
+    (under, gap)
+}
+
+/// The quantities' balance: for every good, what the rows make, less what they take and the final
+/// demand, must not fall short. Returns the largest shortfall relative to the good's throughput.
+pub fn shortfall(m: &Menu, x: &[f64], demand: &[f64]) -> f64 {
+    let mut made = vec![0.0; m.goods.len()];
+    let mut taken = demand.to_vec();
+    for (r, row) in m.rows.iter().enumerate() {
+        if x[r] <= 0.0 {
+            continue;
+        }
+        for &(g, q) in &row.outs {
+            made[g] += x[r] * q;
+        }
+        for &(g, q) in &row.ins {
+            taken[g] += x[r] * q;
+        }
+    }
+    let worst = (0..m.goods.len()).map(|g| (((taken[g] - made[g]) / made[g].max(taken[g]).max(1e-300)).max(0.0), g)).fold((0.0, 0), |a, b| if b.0 > a.0 { b } else { a });
+    if worst.0 > 1e-6 && std::env::var("MATTER_DEBUG").is_ok() {
+        eprintln!("  short: {} made {:.3e} taken {:.3e}", m.goods[worst.1].name, made[worst.1], taken[worst.1]);
+    }
+    worst.0
+}
+
+/// What the logit costs: of the rows at work, the largest share by which a row's unit cost passes its
+/// good's price (a row at work on a dearer way loses that much), and the hours of the whole solve against
+/// what the same quantities would cost at each good's price (the extra hours the mixing spends).
+pub fn logit_cost(m: &Menu, s: &Solve) -> (f64, f64) {
+    let mut worst: f64 = 0.0;
+    let mut spent = 0.0;
+    for (r, row) in m.rows.iter().enumerate() {
+        if s.x[r] <= 0.0 {
+            continue;
+        }
+        spent += s.x[r] * row.hours();
+        if row.ins.iter().any(|i| !s.p.p[i.0].is_finite()) {
+            continue;
+        }
+        let c = row.hours() + row.ins.iter().map(|&(g, q)| q * s.p.p[g]).sum::<f64>() + row.sites.iter().map(|&(t, q)| q * s.rent[t]).sum::<f64>();
+        let rev: f64 = row.outs.iter().map(|&(g, q)| q * s.p.p[g]).sum();
+        if rev > 0.0 && row.outs.len() == 1 {
+            worst = worst.max((c - rev) / rev);
+        }
+    }
+    let at_price: f64 = s.demand.iter().zip(&s.p.p).filter(|(d, p)| **d > 0.0 && p.is_finite()).map(|(d, p)| d * p).sum();
+    let rents: f64 = (0..m.sites.len()).map(|t| s.used[t] * s.rent[t]).sum();
+    (worst, spent / (at_price - rents).max(1e-300) - 1.0)
+}
+
+/// The atoms' books on a menu: the largest imbalance of any row, moles.
+pub fn atoms(m: &Menu, n_el: usize) -> f64 {
+    m.rows.iter().map(|r| m.imbalance(r, n_el).iter().fold(0.0f64, |a, x| a.max(x.abs()))).fold(0.0, f64::max)
+}
+
+/// The linear programme as the check on a year's solve: the same menu, know-how, demand and capacities,
+/// least hours, stage 2s's sparse simplex. Returns the solution, the solver's report, the rows kept, and
+/// the programme's books (the largest profit of any row, the largest of an active row).
+pub fn check_lp(m: &Menu, top: &Top, y: i32) -> (crate::lp::Solution, crate::sites_lp::Report, usize, (f64, f64)) {
+    let mut mc = m.clone();
+    for (s, c) in caps(m, y).into_iter().enumerate() {
+        mc.sites[s].cap = c;
+    }
+    let cap = capability(y, top);
+    let allowed = mc.allowed(&cap);
+    let dem = demand(&mc, top, y);
+    let (prob, goods, rows, capped) = crate::sites_lp::menu_problem(&mc, &allowed, &dem);
+    let (sol, rep) = crate::sites_lp::solve(&prob);
+    let mut prices = vec![0.0; mc.goods.len()];
+    let mut rents = vec![0.0; mc.sites.len()];
+    let mut books = (f64::NAN, f64::NAN);
+    if sol.status == crate::lp::Status::Optimal {
+        for (k, &g) in goods.iter().enumerate() {
+            prices[g] = sol.prices[k];
+        }
+        for (k, &s) in capped.iter().enumerate() {
+            rents[s] = sol.rents[k];
+        }
+        // goods the programme left out cannot be made from what it kept: no price
+        let kept: std::collections::HashSet<usize> = goods.iter().copied().collect();
+        for g in 0..mc.goods.len() {
+            if !kept.contains(&g) {
+                prices[g] = f64::INFINITY;
+            }
+        }
+        let mut allowed_kept = vec![false; mc.rows.len()];
+        for &r in &rows {
+            allowed_kept[r] = true;
+        }
+        books = solve::books(&mc, &allowed_kept, &prices, &rents, &sol.x, &rows);
+    }
+    let n = rows.len();
+    (sol, rep, n, books)
 }

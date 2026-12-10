@@ -1,0 +1,6 @@
+# A fifth of Earth's gravity (a little more than the Moon's).
+name = "a fifth of gravity"
+note = "g = 1.962 m/s2"
+
+[set]
+g = 1.962
