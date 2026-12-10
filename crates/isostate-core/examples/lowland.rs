@@ -555,7 +555,7 @@ fn sheet(pics: &BTreeMap<(usize, usize), (String, Image)>, rows: usize, cols: us
     let mut img = Image::new(cols * (cw + pad) + pad, rows * (ch + pad + 14) + pad, [250, 248, 244]);
     for (&(r, c), (label, p)) in pics {
         let (x, y) = (pad + c * (cw + pad), pad + r * (ch + pad + 14));
-        img.text(x, y, label, 12, [30, 30, 30]);
+        img.text(x, y + 1, label, 2, [30, 30, 30]);
         img.blit(p, x, y + 14);
     }
     Some(img)
@@ -648,7 +648,7 @@ fn main() {
                 planet_pics.lock().unwrap().insert((pi, ai), (format!("planet {seed}, {arm}"), img));
             }
             drop((p, w, f));
-            let same = against.as_ref().map(|dir| {
+            let same = against.as_ref().filter(|_| sets.is_empty()).map(|dir| {
                 let name = globeland::cache_path(seed, &g).unwrap();
                 std::fs::read(dir.join(name.file_name().unwrap())).ok().and_then(|b| globeland::from_bytes(&b)).map(|kept| kept == area)
             });
