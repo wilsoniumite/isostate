@@ -34,7 +34,7 @@ Laid on the same box as a road's (`finder::LandBox`), with the roads' reading of
 
 Tunnels and viaducts are counted, not priced: no source for their cost has been read (F. W. Simms, *Practical Tunnelling*, 1844, is still to read). A cutting or a bank is listed among the structures where it is deeper or higher than 2 m (`LISTED_M`, a threshold of the list, not a price).
 
-**The corridor.** The builder's search reads only the squares within 3 squares (375 m) of the straight line between the two points (`Card::corridor`), searched in full there with no guess. Over the whole box (0.4 cells either side) a run of planet 6 to 1850 spent about four times as long on the railway's courses. Railways are straight in kind, and a 2 km link climbing at 1 in 100 has little room to wind. Where standing water parts the points within the corridor, no search is run (`Field::reachable`) and the link keeps the straight line between its points with no quantities.
+**The corridor.** The builder's search reads only the squares within 3 squares (375 m) of the straight line between the two points (`Card::corridor`), searched in full there with no guess. Over the whole box (0.4 cells either side) a run of planet 6 to 1850 spent 158 s of search on its 650 links, 38 s with the corridor and 6.5 s with the water's check below as well (wall clock, on a machine shared by other work at loads that changed through the hour, so only a rough guide). Railways are straight in kind, and a 2 km link climbing at 1 in 100 has little room to wind. Where standing water parts the points within the corridor, no search is run (`Field::reachable`) and the link keeps the straight line between its points with no quantities.
 
 ## In the record
 
@@ -77,7 +77,7 @@ What it says:
 
 - The tunnels and viaducts are counted and not priced; the earth up to their depths stands in for their price, and dominates the bill. A source for a tunnel's and a viaduct's cost a metre is the first thing the charging piece needs.
 - The corridor is a number chosen for time, not read; a course that would wind more than 375 m off the straight line to hold its grade is not found.
-- The points' levels hold the ruling grade, not the bank, between new points. Held to the bank instead, the line climbs nearly three times as steeply where it must; the notes give that measure beside this one.
+- The points' levels hold the ruling grade, not the bank, between new points. Tried held to the bank instead (a build not kept, settled start to 2050): the tunnels fall from 25.6 to 10.4 per cent of the line and the viaducts from 12.5 to 7.5, the bill halves to 11,085 hand-months a km, but 3,768 of 8,206 courses then climb steeper than 1 in 100, and the run takes 1.16 times main's time, since a search at the steeper grade runs twice. A main line's grade first, and the bank where the points demand it, is the rule kept; whether to bank a climb is a choice for the charging piece, once a tunnel has a price.
 - The width of the formation is estimated.
 
 ## Its switch
