@@ -1,0 +1,5 @@
+# Stage 2s (the crust): the constants k of each deposit type, the metal in a tonne of fully enriched rock
+# (src/crust.rs). Written by `cargo run --profile work -p isostate-matter --example crust_planets -- --calibrate`:
+# for each type, the metal stage 1's deposits.toml gives it on planets 1 to 8 (its share of its element's crust
+# within its range of depth, over each planet's land) over the sum, on those planets, of every deposit's
+# intensity times its rock (t). A type no planet lays has none, and takes crust::K_UNCALIBRATED.
