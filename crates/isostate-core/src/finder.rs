@@ -16,8 +16,9 @@
 //!   earth within its ruling grade, and its bill.
 //!
 //! What a road is, its kinds, widths and ruling grades, the prices the two
-//! ways read, and what is built and kept, stay in `courses.rs`, which calls
-//! the finder when a link's course is found (`courses::lay`) and for its measures.
+//! ways read, the ground square by square, and what is built and kept, stay
+//! in `courses.rs`, which calls the finder when a link's course is found
+//! (`courses::lay`) and for its measures.
 
 use crate::courses::{ground_at, index_made, made_level, quant, resistance, ruling, seg_dist, square_at, CourseBook, CART_LIMIT, CELL_M, EARTH, FERRY, FINE, LANE, ON_WAY, PAD, RES, R_OPEN, R_WAY, SIDE, STEPS, TOWN, WIDTH};
 use crate::crossings::{self, Fine, OnLand};
