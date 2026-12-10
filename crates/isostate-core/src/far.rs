@@ -192,7 +192,7 @@ pub fn motor_share(st: &State, t: usize) -> f64 {
 /// step by river, canal, train or sea keeps the cost it has: the motor does
 /// not hasten it. Infinite where `c` is not reckoned.
 pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
-    use crate::transport::{RIVER_COST, ROAD_MULT, SLOPE_K, TERRAIN_COST, step_len};
+    use crate::transport::{ROAD_MULT, SLOPE_K, TERRAIN_COST, step_len};
     let N = st.N;
     let (mut go, mut walk) = (vec![f64::INFINITY; N], vec![f64::INFINITY; N]);
     let T = st.T_max;
@@ -238,7 +238,7 @@ pub fn journey_paths(st: &State, P: &Params) -> (Vec<f64>, Vec<f64>) {
                         let slope = if st.road[p] == 0 { SLOPE_K * (hw[p] - hw[n]).abs() } else { 0.0 };
                         let (bp, bn, lp, ln) = (base(p), base(n), st.road[p] as usize, st.road[n] as usize);
                         let ground = step * 0.5 * (bp * lorry[lp] + bn * lorry[ln]) + slope;
-                        let river = wd.navigable[p] && wd.navigable[n] && RIVER_COST * step < ground;
+                        let river = wd.navigable[p] && wd.navigable[n] && g.river * step < ground;
                         if !river && ground > 0.0 {
                             fg = (step * 0.5 * (bp * by_motor[lp] + bn * by_motor[ln]) + slope) / ground;
                             fw = (step * 0.5 * (bp * ROAD_MULT[lp] + bn * ROAD_MULT[ln]) + slope) / ground;
