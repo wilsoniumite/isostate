@@ -21,7 +21,7 @@ This page gives:
 
 1. every use's rungs in order, each with its name, the year it was first used anywhere, the idea
    that carries it, its ceiling and its sources (42 rungs in all);
-2. the ladders against today's game, decade by decade;
+2. the ladders against today's game, every quarter century from 1925 (no use is found before 1901);
 3. the steel question that stage 2 waits on: how much steel a head Britain made before Bessemer's
    converter, in the game's own unit, against the game's.
 
@@ -48,9 +48,11 @@ reasoned one, marked *weak*.
 - A rung is one use's generation. A machine with other plant is another use, as the four tending
   machines are today. So the line, the transfer line, the robot and the line that runs itself stay
   four uses with ladders of their own, and so do the office machines and office computing.
-- A generation first used before the content's year for its use is already in the use's quality 1.
+- A generation that was already common when the content sized its use is inside the use's quality 1.
+  One first used earlier but still rare then is a rung of its own, with its own year (the face
+  conveyor carried little British coal before the late 1920s; few offices had punched cards in 1901).
   So the punched card is the office machines' rung, not office computing's: office computing is
-  found from 1960 and is sized on the stored-program computer.
+  sized on the stored-program computer of 1960, when cards were everywhere and were its input.
 - The year is the year a generation was **first used** in trade anywhere, not patented or shown.
   Where the content's tree already gives an idea a year that differs from history's, both are given.
 - The ladder stops where history stops. Rungs after about 2025 are a scenario for the run to 2050
@@ -186,7 +188,7 @@ on this page*.
 | rung | name | first used | idea | ceiling | year from | ceiling from | how sure |
 |---|---|---|---|---|---|---|---|
 | 1 | the chat model | 2022 | *new* | 50 | public use from November 2022 | Epoch AI (2025): at the slowest benchmark, 9 times a year for the 1.8 years to the next generation | weak |
-| 2 | the reasoning model | 2024 | *new* | 300 | September 2024 | Epoch AI (2025): about six times again by the end of 2025 at the slowest rates it found | weak |
+| 2 | the reasoning model | 2024 | *new* | 300 | September 2024 | Epoch AI's later reading (2025): the fall slowing to about 4.7 times a year, so about six times again by the end of 2025 | weak |
 
 Today's models grow 8 per cent a year to 2050. The question these numbers raise is not which is
 right, but whether a model's price at a fixed score belongs in a use's quality at all; that is the
@@ -238,7 +240,7 @@ a vehicle-hour: the load a lorry might lawfully carry times the speed it might l
 Britain's rules on lorries' weights and speeds. A larger lorry costs more, so this is an upper
 bound on the fall in the cost of a tonne-km; but the diesel's fuel saving is not in it. **Part of
 the speed is the road's**, and the game's roads have their own speed: stage 3 should take only the
-vehicle's share of the speed (a fifth to a half of the rise), and the ceilings below are given with
+vehicle's share of the speed, which this page does not measure, and the ceilings below are given with
 the whole of it, so that the choice is made in the open.
 
 | rung | name | first used | idea | ceiling | year from | ceiling from | how sure |
@@ -253,21 +255,103 @@ the whole of it, so that the choice is made in the open.
 ## The ladders against today's game
 
 Today, a use's quality is `(1 + pace)` to the power of the years since it was found, up to `cap`.
-Under its ladder it is the sum above. The table sets the two side by side for a town that knows
-each rung fully 20 years after it was first used anywhere, and not at all before (a step, where the
-rule's take-up is a curve; the step's year is about where the curve is half way). Each cell is
-*today / ladder*; ** marks a cell where one is more than one and a half times the other. "Found" is
-the median year the game finds the use on settled islands 1 to 8 to 2050, under the game's rules,
-read from `use_found_year` in the sweep; a use the game never finds there (the hoist, and the four
-tending machines, whose switch is off) is given the content's year abroad plus the sea's lag of
-5 years. Before a use is found both are "-". No use is found before 1900, so 1800 and 1850 are "-"
-throughout and are left out of the table; 2050 is added.
+Under its ladder it is the sum above. The tables set the two side by side for a town that knows
+each rung fully 20 years after it was first used anywhere, and not at all before. That is a step
+where the take-up rule has a curve (which spreads a new idea over 15 to 37 years across an island),
+so in any one year the ladder may be a rung behind or ahead of a real town.
 
-CHECK-TABLE
+"Found" is the median year the game finds the use on islands 1 to 8 under the game's rules, read
+from `use_found_year` in the colony's check run to 2050 (`isostate-core sweep --seeds 1-8 --rules game
+--families 6 --start settled,landfall --end-year 2050 --standing`, on main of 10 December; 16 runs, none
+failed). The four tending machines are never found, since their switch is off; they
+are given the content's year plus the sea's lag of 5 years, as the rule would have them. Before a
+use is found both numbers are "-". **No use is found before 1901 on either start, so 1800, 1850 and
+1900 are "-" throughout** and the tables read every quarter century from 1925 instead. Each cell is
+*today / ladder*; ** marks a cell where one is more than one and a half times the other.
+
+**Landfall**, where the uses come by sea within a few years of history's year (finds of islands 1
+to 8 lie within three years of each other):
+
+| use | found | 1925 | 1950 | 1975 | 2000 | 2025 | 2050 |
+|---|---|---|---|---|---|---|---|
+| hoist | 1906 | 1.8 / 1.0 ** | 3.7 / 1.0 ** | 7.7 / 1.0 ** | 8.0 / 1.0 ** | 8.0 / 1.0 ** | 8.0 / 1.0 ** |
+| electric drive | 1902 | 2.0 / 1.5 | 4.1 / 3.0 | 8.0 / 3.0 ** | 8.0 / 4.0 ** | 8.0 / 4.0 ** | 8.0 / 4.0 ** |
+| tractor | 1920 | 1.2 / 1.3 | 3.2 / 1.3 ** | 6.0 / 2.5 ** | 6.0 / 4.5 | 6.0 / 5.0 | 6.0 / 5.0 |
+| cutter | 1925 | 1.0 / 1.2 | 2.1 / 1.2 ** | 4.4 / 2.0 ** | 6.0 / 3.0 ** | 6.0 / 3.0 ** | 6.0 / 3.0 ** |
+| combine | 1940 | - | 1.5 / 1.3 | 3.9 / 3.2 | 6.0 / 5.0 | 6.0 / 5.0 | 6.0 / 5.0 |
+| office machines | 1901 | 1.6 / 1.5 | 2.0 / 1.5 | 2.0 / 2.0 | 2.0 / 2.0 | 2.0 / 2.0 | 2.0 / 2.0 |
+| office computing | 1960 | - | - | 2.1 / 6.0 ** | 7.0 / 6.0 | 24 / 100 ** | 81 / 300 ** |
+| models | 2022 | - | - | - | - | 1.3 / 1.0 | 8.6 / 300 ** |
+| moving line (off) | 1918 | 1.2 / 1.0 | 2.6 / 2.0 | 4.0 / 2.0 ** | 4.0 / 3.0 | 4.0 / 3.0 | 4.0 / 3.0 |
+| automatic machine (off) | 1963 | - | - | 1.6 / 1.0 ** | 4.3 / 5.0 | 10 / 5.0 ** | 10 / 5.0 ** |
+| robot (off) | 1987 | - | - | - | 1.9 / 1.0 ** | 6.4 / 5.0 | 22 / 10 ** |
+| line that runs itself (off) | 2040 | - | - | - | - | - | 2.2 / 1.0 ** |
+| lorry | 1915 | 2.4 / 1.5 ** | 20 / 8.0 ** | 50 / 20 ** | 50 / 30 ** | 50 / 50 | 50 / 50 |
+
+**The settled island**, which finds the uses on its own make, later and further apart (the lorry
+in 1937 to 1992 and never on two islands of eight; office computing in 1960 to 1982). The tending
+machines are as above.
+
+| use | found | 1925 | 1950 | 1975 | 2000 | 2025 | 2050 |
+|---|---|---|---|---|---|---|---|
+| hoist | 1917 | 1.3 / 1.0 | 2.7 / 1.0 ** | 5.6 / 1.0 ** | 8.0 / 1.0 ** | 8.0 / 1.0 ** | 8.0 / 1.0 ** |
+| electric drive | 1922 | 1.1 / 1.5 | 2.3 / 3.0 | 4.8 / 3.0 ** | 8.0 / 4.0 ** | 8.0 / 4.0 ** | 8.0 / 4.0 ** |
+| tractor | 1956 | - | - | 2.1 / 2.5 | 5.6 / 4.5 | 6.0 / 5.0 | 6.0 / 5.0 |
+| cutter | 1950 | - | 1.0 / 1.2 | 2.1 / 2.0 | 4.4 / 3.0 | 6.0 / 3.0 ** | 6.0 / 3.0 ** |
+| combine | 1970 | - | - | 1.2 / 3.2 ** | 3.2 / 5.0 ** | 6.0 / 5.0 | 6.0 / 5.0 |
+| office machines | 1922 | 1.1 / 1.5 | 1.7 / 1.5 | 2.0 / 2.0 | 2.0 / 2.0 | 2.0 / 2.0 | 2.0 / 2.0 |
+| office computing | 1974 | - | - | 1.1 / 6.0 ** | 3.6 / 6.0 ** | 12 / 100 ** | 41 / 300 ** |
+| models | 2022 | - | - | - | - | 1.3 / 1.0 | 8.6 / 300 ** |
+| lorry | 1962 | - | - | 3.1 / 20 ** | 26 / 30 | 50 / 50 | 50 / 50 |
+
+On the settled island the two forms part in a way the landfall table does not show. Today a use
+found late starts at 1, as if the island had to live through the machine's whole history again.
+Under the ladders a town knows the world's rungs as they come by sea, so a use found late arrives
+near the world's ceiling (the combine of 1975 at 3.2, not 1.2). That is nearer what a latecomer got:
+the countries that took up the tractor after 1945 bought the tractor of 1945, not the Fordson.
 
 ### Where they differ by more than half, and which is nearer history
 
-CHECK-WORDS
+- **Models** (2050: 8.6 today against 300). The widest gap on the page, and the least sure side of
+  it. The ladder reads Epoch AI's measured price of a fixed benchmark score; today's 8 per cent a
+  year has no source but the run to 2050's design. If the price of a score is the quality of a unit
+  of judging, the ladder is nearer, by far; if it is not, neither is measured. This is the question
+  the 2050 design must answer before stage 3 enters the two rungs.
+- **The hoist** (8 against 1 from about 1975). The ladder is nearer: steam winding and lifting were
+  replaced after 1900, not bettered eightfold. It is a stand-in the game's content never plays, so
+  the gap moves nothing.
+- **Office computing** (1975: 2.1 against 6; 2025: 24 against 100). The ladder is nearer, on the
+  national accounts' prices of computing: today's 5 per cent a year is far below the fall of a
+  twelfth to a sixth a year that equipment and programs together showed. It is the use whose ladder
+  most raises quality.
+- **The lorry** (1950: 20 against 8; 1975: 50 against 20). The ladder is nearer. Today's 9 per cent
+  a year was read from 1925 to 1965 (`data/tasks.toml`), but from a find of 1915 it reaches 50 by
+  1960, where Britain's lawful loads and speeds give about 8 in 1950 (20 mph and 14 tonnes, the limit
+  until 1957) and 30 to 50 only from the 1980s. On the landfall table the lorry is more than twice
+  too good for fifty years.
+- **The cutter** (6 against 3 from 2000; 2 times from 1950). The ladder is nearer: British coal's
+  output per man-shift was 1.17 tonnes in 1938 and 3.29 in 1986–87, under three times in fifty
+  years, where today's rule gives six times by 1985.
+- **The electric drive** (8 against 3 to 4 from 1975). Neither side is measured: the ladder's ceilings
+  are reasoned (*weak*), today's cap has no source. The gain in the works after electrification was
+  large, but David (1990) and Devine (1983) put most of it in the layout of the works, not in the
+  hauling, so the ladder is probably nearer; its rungs should be read again before they are entered.
+- **The tractor** (1950: 3.2 against 1.3; 1975: 6 against 2.5). Mostly the twenty-year step: rubber
+  tyres were on nearly every new tractor by 1940 and the hitch on many by 1950, so at history's
+  frontier the ladder gives about 2.5 in 1950 and 4.5 in 1975, near enough today's. Neither is
+  clearly nearer; the gap is the take-up's, which the rule's curve will give, not the step.
+- **The tending machines** (automatic machine, robot, the line that runs itself, the moving line in
+  1975): within a factor of two to three either way, and their switch is off. The robot's middle
+  rung is one of the best measured on the page (a fifth of the price at fixed quality, 1990 to 2005),
+  and in 2025 the two are within a half of each other (6.4 against 5). The line that runs itself
+  was first used in 2001, not 2035; the content's year is the thing to mend, not its pace.
+- **The office machines and the combine** agree within a half throughout on landfall. On the settled
+  island the combine and office computing differ because of the late find (above), where the ladder
+  is the nearer.
+
+**The uses whose ladders disagree most with today's `pace`:** models and office computing, where the
+ladders are far higher; the lorry and the cutter, where they are about half today's for decades; and
+the hoist, a stand-in, which today gains eightfold and by its ladder not at all.
 
 ## The steel question, for stage 2
 
@@ -297,8 +381,8 @@ about half to three quarters of a tonne of pig at £6 to £7, and the converter'
 unit of steel) makes a unit of each about the same weight. Britain's 2.4 kg a head in 1850 is
 therefore about **0.0036 units a head a year** (0.0028 to 0.0044).
 
-**The game's steel before 1856.** From main's sweeps of 10 December under the game's rules with six
-families (the gate's eight islands; `out_steel` times 12 over `pop`):
+**The game's steel before 1856.** From main's sweeps of 10 December, `isostate-core sweep --seeds gate
+--rules game --families 6` and the same with `--start landfall` (`out_steel` times 12 over `pop`):
 
 | year | settled: steel a head a year | landfall | Britain, in game units |
 |---|---|---|---|
@@ -320,15 +404,15 @@ Why: the game's steel is the island's edge tool and implement. A unit of it give
 against iron's 0.35 (`data/content.toml`, `[services.props]`), and the content says steel stays at 3
 because at 1.6 none was sold and the converter was never found. So, before 1856, the game's steel
 stands for what Britain did with wrought iron as well as with steel. **For stage 2, steel cannot carry
-a threshold read from Britain's steel before 1856**: on Britain's base it would be passed about 1790 on
-every island. Either the converter's readiness is read on iron, or the content's steel is made the size
+a threshold read from Britain's steel before 1856**: the islands pass Britain's steel a head of 1850
+between about 1775 and 1790, so any such threshold would be met some seventy years early. Either the converter's readiness is read on iron, or the content's steel is made the size
 of Britain's (crucible steel dear and rare, implements made of iron) before steel is used as a ruler.
 That is a choice for stage 2 and for the content, not made here.
 
 ## What stage 3 still has to do
 
-- **Add the new ideas**: 29 of the 42 rungs are *new*, each with its year in the world's table, its
-  parents and its threshold for the island alone.
+- **Add the new ideas**: 31 of the 42 rungs are *new* (11 ride on ideas the tree has), each with its
+  year in the world's table, its parents and its threshold for the island alone.
 - **Choose the lorry's share of speed** (above): the road's part of a lorry's speed is the ways'.
 - **Decide the models' ladder with the 2050 design**: whether a fall in a model's price at a fixed
   score is quality.
@@ -366,7 +450,8 @@ That is a choice for stage 2 and for the content, not made here.
   Transport): empty running and lorries' lawful weights.
 - Devine, W. D. (1983). "From shafts to wires: historical perspective on electrification." *Journal
   of Economic History* 43(2).
-- Epoch AI (2025). "LLM inference price trends." Published on its site, March 2025.
+- Epoch AI (2025). "LLM inference price trends" (March 2025), and "The plunging price of thought"
+  (later in 2025). Published on its site.
 - Evans, C. (2011). "Steel in Britain before and after Benjamin Huntsman: manufacture and consumption
   in the eighteenth century." In *L'acier en Europe avant Bessemer*. Toulouse: Presses
   universitaires du Midi.
