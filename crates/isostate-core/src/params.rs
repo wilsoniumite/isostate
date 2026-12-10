@@ -470,6 +470,11 @@ pub struct Params {
     /// own month (off under the game's rules; see docs/rules/works.md, part K).
     #[serde(default, skip_serializing_if = "is_default")]
     pub firms: crate::firms::FirmsParams,
+    /// The ways' switches that are not one way's own: the railway's course
+    /// laid by the simulation and kept (off under the game's rules; see
+    /// docs/rules/rail-course.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub ways: crate::rail_course::WaysParams,
 }
 
 const FAMILY_BONUS: f64 = 0.08;
@@ -777,6 +782,7 @@ pub fn default_params() -> Params {
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams::default(),
+        ways: crate::rail_course::WaysParams::default(),
     }
 }
 
