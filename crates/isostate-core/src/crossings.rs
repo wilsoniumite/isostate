@@ -38,7 +38,8 @@
 //! - **The roads of 1750 are inherited with their bridges.** Where a made road
 //!   or a turnpike crosses water in the first recorded year, its bridge was
 //!   built by earlier centuries and stands; a track fords.
-//! - **Standing water, asleep** (`standing`, off in the game's rules too).
+//! - **Standing water** (`standing`, on in the game's rules since 10 December
+//!   2026, off by default).
 //!   A lake or the tide between two cells' meeting places is a crossing of
 //!   the same table: the way goes round it where that is no dearer
 //!   (`still_water`, over squares of 125 m), else a ferry crosses it at
@@ -112,7 +113,7 @@ pub struct CrossingParams {
     /// bridge pays and is no longer than its year's builders made
     /// (`longest_span`); where going round is cheaper, the way goes round and
     /// costs its extra length. Off, such a way is carted over at dry land's
-    /// price. Born off, in the game's rules too.
+    /// price. Off by default; on in the game's rules since 10 December 2026.
     pub standing: bool,
 }
 
@@ -126,9 +127,10 @@ impl Default for CrossingParams {
 }
 
 impl CrossingParams {
-    /// The game's crossings.
+    /// The game's crossings: rivers, and since 10 December 2026 lakes and
+    /// the tide.
     pub fn game() -> CrossingParams {
-        CrossingParams { enabled: true, ..CrossingParams::default() }
+        CrossingParams { enabled: true, standing: true, ..CrossingParams::default() }
     }
 }
 
@@ -1588,7 +1590,7 @@ mod tests {
         assert_eq!((t.of(t.between(5, 11, 12).unwrap())[0].river, t.of(t.between(5, 11, 12).unwrap())[0].seg), (STILL, 0));
         // a link beside it crosses nothing, and with the rule off nothing is found at all
         assert!(t.between(5, 12, 13).is_none() && t.between(5, 10, 11).is_none());
-        let off = links_for(&flat(h), &[true; 25], middles.clone(), &CrossingParams::game(), true);
+        let off = links_for(&flat(h), &[true; 25], middles.clone(), &CrossingParams { standing: false, ..CrossingParams::game() }, true);
         assert!(off.links.is_empty());
         // a pond of one node just below the way from cell (1, 2) to cell (2, 2): the way goes
         // round its edge, a little further (two corners of the squares, 0.05 of a cell), no ferry
@@ -1605,10 +1607,10 @@ mod tests {
         assert_eq!((longest_span(1750), longest_span(1792), longest_span(1793), longest_span(1877)), (373.0, 373.0, 1062.0, 1062.0));
         assert_eq!(longest_span(1878), f64::INFINITY);
         let l = Link { span: 500.0, still: 500.0, ..Link::default() };
-        let on = CrossingParams { standing: true, ..CrossingParams::game() };
-        assert!(!spannable(&on, &l, 1792) && spannable(&on, &l, 1793));
+        let on = CrossingParams::game();
+        assert!(on.standing && !spannable(&on, &l, 1792) && spannable(&on, &l, 1793));
         // with standing water off, a river is bridged whatever its width, as before
-        assert!(spannable(&CrossingParams::game(), &l, 1750));
+        assert!(spannable(&CrossingParams { standing: false, ..CrossingParams::game() }, &l, 1750));
     }
 
     /// The crossings of the cheapest way from cell `a` to cell `b` over a flat
