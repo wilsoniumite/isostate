@@ -82,7 +82,7 @@ copies, `MATTER_BENCH_NO_NEEDS=1` (see below).
 | s2-x5 | 5 | 11,215 | 110,611 | 38.4 | 0.27 s | 86 ms | 5,452 × 13,129 | **failed** (2.7 s) | | | 94 |
 | s2-x10 | 10 | 22,430 | 221,177 | 76.7 | 0.35 s | 163 ms | 10,874 × 26,167 | **failed** (4.6 s) | | | 147 |
 
-*The picture `matter-4-timings.png` (in the build's shots folder, not tracked) draws these against the menu's rows on logarithms both ways; a programme that did not solve is drawn hollow.*
+*The picture `matter-4-timings.png` (written by `bench -- curves` into its `--out` folder, not kept in the repository) draws these against the menu's rows on logarithms both ways; a programme that did not solve is drawn hollow.*
 
 What the timings say:
 
@@ -213,7 +213,7 @@ would make the two equal.
 | rails | 1.3 t | forge_rails | 1,162 | wrought iron by finery, shaped | 186 | 0.16 | 8.1 t | steel_rolling | 241 | 0.45 % steel, shaped | 116 | 0.48 | 2.7 t |
 | services | 4 t | services | 208 | no counterpart | | | | services | 208 | | | | |
 
-*The picture `matter-4-bridge.png` (in the build's shots folder, not tracked) draws each ratio on a logarithm with the band of a factor of two shaded. The full table, with direct inputs
+*The picture `matter-4-bridge.png` (written by `core_bridge` into its `--out` folder, not kept in the repository) draws each ratio on a logarithm with the band of a factor of two shaded. The full table, with direct inputs
 and the full chain's ore, coal, timber, clay and stone, is in the bridge's `bridge.md`.)*
 
 **Within a factor of two.** In 1750 only charcoal. In 1900: grain, charcoal, tools, bricks and machinery,

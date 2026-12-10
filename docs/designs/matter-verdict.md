@@ -20,7 +20,7 @@ detail:
   the edges;
 - [matter-core.md](matter-core.md): computation, the bridge to the game's content and the core.
 
-Every number here comes from those pages or from the stages' logs, with the command that printed it. All
+Every number here comes from those pages or from the stages' runs, with the command that printed it. All
 commands are `cargo run --profile work -p isostate-matter --example …` from the repository's root; only
 the example's name and arguments are given below. This page ran no new experiment.
 
@@ -107,8 +107,8 @@ Yes. Below, "emerged" means no rule, date or number was written to make it so.
 - Aluminium needs electricity; titanium waits for reduction by magnesium under argon.
 
 The rank correlation with history's year of first isolation is 0.77 over 72 elements (0.78 over the 56
-metals). Command: `ages -- --out DIR`; pictures `matter-1/earth/ellingham.png` and
-`matter-1/earth/periodic.png`.
+metals). Command: `ages -- --out DIR`; pictures `ellingham.png` and
+`periodic.png`.
 
 What the 0.77 is worth, from a check made on 11 December outside the crate:
 - four pairs of elements in five come in history's order (Kendall's tau 0.59); resampling the
@@ -136,7 +136,7 @@ What the 0.77 is worth, from a check made on 11 December outside the crate:
 
 **By-products carry the rare metals.** Indium, germanium, gallium, cadmium, tellurium, selenium and
 rhenium come out of other metals' ways, as they do in the world (`menu`, picture
-`matter-1/earth/chain_copper.png`).
+`chain_copper.png`).
 
 **Self-weight is a wall the solver finds.** A pier that carries itself costs 1/(1 − a) of what it
 carries, where a is density × g × height ÷ strength. Past a = 1 the way has no price; nobody wrote a
@@ -148,16 +148,16 @@ curve for it.
 - The game's brick viaduct of 1,204 m stands only on tapered piers, which take about 2 × 10⁷ tonnes of
   brick for each tonne carried.
 
-Command: `principles -- all --out DIR`; pictures `matter-2/matter-2-gravity-prices.png` and
+Command: `principles -- all --out DIR`; pictures `matter-2-gravity-prices.png` and
 `matter-2-gravity-walls.png`.
 
 **Storeys come out of land's rent.** In 2000 a steel building has one storey at a rent of 1 hour a m²,
 10 storeys at 30, 88 at 3,000 and 148 at 10,000. Brick in lime stops at 19 to 20 storeys and
 reinforced concrete at 102. Before lifts, stairs hold every building lower. At twice Earth's gravity,
-brick stops at 10 storeys (`principles -- storeys`, picture `matter-2/matter-2-storeys-g1.png`).
+brick stops at 10 storeys (`principles -- storeys`, picture `matter-2-storeys-g1.png`).
 
-**The materials of each age** (`principles -- steps`, picture `matter-2/matter-2-steps.png`; the run's
-version `history -- all`, picture `matter-3/run-made-of.png`):
+**The materials of each age** (`principles -- steps`, picture `matter-2-steps.png`; the run's
+version `history -- all`, picture `run-made-of.png`):
 - wrought-iron beams and cast-iron columns until steel;
 - timber trestles until 1850;
 - brick tunnel linings, then concrete;
@@ -172,11 +172,11 @@ The checks against real objects: 28 of 30 come within a factor of three (`princi
   the penny post (1840), the central station (1890), the motor bus and cinema (1910), television
   (1940), the jet (1960), the personal computer (1990), the smartphone (2010).
 - Most arrive within a decade or two of history's year (`history -- all`, picture
-  `matter-3/run-ways.png`).
+  `run-ways.png`).
 
 **Where works stand, from weights and ground.** These come from the spatial programme on the played
 areas (`crust_sites -- --lands LANDS --sites 60 --out DIR`, picture
-`matter-crust/scale/sites-draw-22.png`):
+`sites-draw-22.png`):
 - *Copper, lead and tin are smelted at their mines.* In five areas of the six that have copper, 0.83 to
   1.0 of the concentrate a works uses comes from its own district. The ore is lean, so the metal
   travels, not the rock.
@@ -191,7 +191,7 @@ areas (`crust_sites -- --lands LANDS --sites 60 --out DIR`, picture
   tenth (`crust_planets`).
 
 **Her worlds, answered** (`history -- all`, the worlds section of its log; pictures
-`matter-3/worlds-materials.png`, `matter-2/matter-2-mithril.png`):
+`worlds-materials.png`, `matter-2-mithril.png`):
 
 - *Plentiful mithril* (iron's abundance, in great beds; 0.11 h a kg against steel's 0.024) takes:
   - rails, columns, floors, 30 m viaducts, 100 m arch bridges, boilers and water mains from 1860;
@@ -235,7 +235,7 @@ three areas of five, though hoisting and haulage cost less. Nobody wrote that in
 ### Where the emergence is weak, and why
 
 - **Costs decide too little of *when*.** Hours of every class were drawn within 30 per cent in 16
-  draws (`edges3 -- all --out DIR --draws 16`, picture `matter-3/edges-mc.png`):
+  draws (`edges3 -- all --out DIR --draws 16`, picture `edges-mc.png`):
   - the railway (1830), electricity (1870), coal under half of energy (1860), steel columns (1860) and
     the motor car (1930) land in the same decade in 16 of 16;
   - the order of the ages survives in 14 of 16.
@@ -258,7 +258,7 @@ three areas of five, though hoisting and haulage cost less. Nobody wrote that in
   - No copper changes nothing, because aluminium and traces stand in.
 - **Substitution is all or nothing.** Within a template a way is fixed proportions, so the measured
   elasticity of substitution is nought for most products and jumps to 3 to 20 at a switch (picture
-  `matter-2/matter-2-substitution.png`).
+  `matter-2-substitution.png`).
 - **Works are many and small.** A linear programme has no economies of scale: iron is made at 15 to
   35 of 60 sites, the largest making a fifth to a third. Towns of works would need a fixed cost or a
   cost falling with size.
@@ -277,7 +277,7 @@ breaks.
   and energy a head from 46 GJ (1990) to 2,546 GJ (2040), nearly all nuclear: a loop whose gain nears
   one, not traced. In 2050 the land's rents, which have no backstop, explode.
 - *No oil.* Without oil, the basket's air carriage has no way to be made from 1950. Its hours go to
-  infinity, and by 2050 every need's price has overflowed (picture `matter-3/worlds-materials.png`,
+  infinity, and by 2050 every need's price has overflowed (picture `worlds-materials.png`,
   the no-oil row).
 
 Easily reached: one mineral short on one area is enough. The cure is in the design, not the solver:
@@ -289,7 +289,7 @@ Easily reached: one mineral short on one area is enough. The cure is in the desi
   (`solve`).
 - *The surplus.* By-products made beyond use rise from 60 goods in 1850 to 247 in 2000, 234 to 1,312
   kg a head. They are priced at 1.2 to 7.5 per cent of all hours where their true price is nought
-  (`edges3 -- e`, picture `matter-3/edges-joint.png`). The refinery's fixed split makes more diesel and
+  (`edges3 -- e`, picture `edges-joint.png`). The refinery's fixed split makes more diesel and
   heavy oil than anything takes.
 - *A market like the game's* (`bench -- size s1-all --rounds 300`) never brings a co-product's price
   within 1 per cent in 300 rounds. Prices without credit decay to nought; with credit they chase each
@@ -305,7 +305,7 @@ designed; stage 4 measured that none exists.
 - *Theta 0.* With no logit (theta, the logit's width, at nought), no decade of 7 settles in 150
   rounds. Ore runs 22 to 63 per cent past capacity, the worst site 21,093 times its capacity.
 - *Wider logits.* Theta 0.05 settles 5 of 7. The game's own 0.25 settles 7 of 7, at a cost of 6.0 per
-  cent more hours than the cheapest ways (`edges3 -- b`, picture `matter-3/edges-theta.png`).
+  cent more hours than the cheapest ways (`edges3 -- b`, picture `edges-theta.png`).
 - *Knife edges.* With every way's hours drawn within 1 per cent, 3.3 per cent of the goods at work
   change their cheapest way; within 10 per cent, 6.1 per cent. The menu is full of near ties.
 
@@ -323,11 +323,11 @@ something the game has.
 
 The recursion never failed on any of them. This edge is computational, not economic: it says only that
 a programme must not be in the loop, and that a proven solver (HiGHS) would be needed to keep it as a
-check (`crust_sites`, `history -- lp`, `bench -- size …`; picture `matter-4/matter-4-timings.png`,
+check (`crust_sites`, `history -- lp`, `bench -- size …`; picture `matter-4-timings.png`,
 failed solves hollow).
 
 **5. Cascades from one element.** Of 36 elements worked from deposits, every one takes some goods down
-when its deposits are gone (2000's know-how, picture `matter-3/edges-cascade.png`):
+when its deposits are gone (2000's know-how, picture `edges-cascade.png`):
 - silicon takes 261 goods of 2,353, carbon 197, iron 145;
 - without fluorine (aluminium's electrolyte), the basket's hours rise 78,000 per cent;
 - without iron or aluminium they rise 16 per cent.
@@ -349,7 +349,7 @@ leaf.
 **7. Walls, which did not explode.** 1,564 ways (7.2 per cent of the menu) give back less than they
 take, and 10,091 take back part of what they make. The closed form p = c / (q − a) prices them all in
 one step, where a naive iteration would need 32,436 passes for 96 storeys of brick (`edges3 -- b`,
-picture `matter-3/edges-walls.png`). The quantity side needed the same closed form. Self-use (a mine
+picture `edges-walls.png`). The quantity side needed the same closed form. Self-use (a mine
 burning its own coal) never closed a loop on Earth, even at 10,000 m/s². The physics' asymptote she
 asked for is the recursion's own and is safe.
 
@@ -396,7 +396,7 @@ own, it always solves, and it takes milliseconds. What would change is not the a
 things the core decides today by writing content by hand:
 
 1. **Goods with physical units.** The bridge (`core_bridge -- --out DIR`, picture
-   `matter-4/matter-4-bridge.png`) finds the weight at which the game's unit agrees with matter's
+   `matter-4-bridge.png`) finds the weight at which the game's unit agrees with matter's
    runs from 10 kg (cloth, 1750) to 310 t (stone, 1900). Five of fifteen goods agree within a factor of
    two in 1900, and one of fourteen in 1750. Mined goods are 17 to 100 times dearer in the game; wool
    and hand-made cloth 20 to 30 times cheaper. No single unit reconciles them; content from matter
@@ -482,29 +482,30 @@ one to two orders of magnitude at once.
 
 ## Pictures
 
-In the build's shots folder (`shots/go/` of the night runs, not tracked), each opened before it was
-named:
+None is kept in the repository. Each is written by the example named beside it above into the folder
+given with `--out`, and each was opened before it was named here:
 
-- `matter-1/earth/ellingham.png`: the free-energy chart from the crate's own tables, carbon's lines
+- `ellingham.png`: the free-energy chart from the crate's own tables, carbon's lines
   crossing each metal's at the temperature the ladder frees it;
-- `matter-1/earth/periodic.png`: the periodic table coloured by the step that first frees each
+- `periodic.png`: the periodic table coloured by the step that first frees each
   element;
-- `matter-2/matter-2-gravity-prices.png`: a column's price rising without bound at its wall, at three
+- `matter-2-gravity-prices.png`: a column's price rising without bound at its wall, at three
   gravities;
-- `matter-2/matter-2-storeys-g1.png`: storeys against land's rent, by material;
-- `matter-crust/scale/sites-draw-22.png`: area 22's works and the flows between them along their
+- `matter-2-storeys-g1.png`: storeys against land's rent, by material;
+- `sites-draw-22.png`: area 22's works and the flows between them along their
   courses (`sites-draw-half-22.png` beside it for half gravity);
-- `matter-3/run-made-of.png`: what each product is made of, decade by decade (the duralumin swing
+- `run-made-of.png`: what each product is made of, decade by decade (the duralumin swing
   shows);
-- `matter-3/run-ways.png`: each service's way, decade by decade;
-- `matter-3/edges-theta.png`: ore past capacity against the logit's width;
-- `matter-3/worlds-materials.png`: the materials of ten worlds beside Earth's, the no-oil world's
+- `run-ways.png`: each service's way, decade by decade;
+- `edges-theta.png`: ore past capacity against the logit's width;
+- `worlds-materials.png`: the materials of ten worlds beside Earth's, the no-oil world's
   collapse in 2050;
-- `matter-4/matter-4-bridge.png`: matter's hours over the game's, 1750 and 1900, on a logarithm;
-- `matter-4/matter-4-card-g9.81.png`: the card of structures, hand-months a metre against height.
+- `matter-4-bridge.png`: matter's hours over the game's, 1750 and 1900, on a logarithm;
+- `matter-4-card-g9.81.png`: the card of structures, hand-months a metre against height.
 
 ## The branch
 
 `night/g-matter` is stage 3 with stage 4 merged in. The only conflicts were the module list in
-`src/lib.rs` and the crate's README, and both sides were kept. Built only: nothing lands on main until
-she has read this page.
+`src/lib.rs` and the crate's README, and both sides were kept. She read this page on 11 December 2026
+and said to land the branch as it stands: the crate is on main, the game uses none of it, and nothing
+is switched on.

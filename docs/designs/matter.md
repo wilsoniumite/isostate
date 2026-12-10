@@ -235,7 +235,7 @@ picture showed it, as carbon's lines crossed nothing where they should. A game w
 
 ## Pictures
 
-In the build's shots folder (not tracked): `periodic.png` (the periodic table by the step that first
+Written by `ages -- --out DIR` into DIR (none is kept in the repository): `periodic.png` (the periodic table by the step that first
 frees each element, with its hours a kg), `ellingham.png` (the free energy of each oxide against
 carbon's lines, from the crate's own tables, with the ladder's furnace steps), `hours.png` (hours a kg
 of sixteen metals at each step of the ladder), `chain_copper.png` (the cheapest chain to copper, every

@@ -1,6 +1,6 @@
 [package]
 name = "isostate-matter"
-description = "Isolated State: matter from the bottom up: the elements, minerals and ores, chemistry as rules that write the rows of a production menu, and the two solvers that price it (a proof of concept, no crate of ours)"
+description = "Isolated State: matter from the bottom up: the elements, minerals and ores, chemistry as rules that write the rows of a production menu, and the two solvers that price it (a proof of concept the game does not use)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

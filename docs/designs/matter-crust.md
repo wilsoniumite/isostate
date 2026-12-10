@@ -94,7 +94,7 @@ planets lay 62 or 63. Each element's metal against what stage 1's generic share 
 | 23 | 2.80 | 1.55 | 0.35 | 0.16 | 0.56 | 1.03 | 1.14 | 0.84 | 0.10 | 1.27 | 1.81 | 0.12 |
 | 12, radius 220 km | 0.28 | 2.05 | 2.14 | 2.27 | 1.73 | 2.28 | 3.60 | 1.93 | 0.26 | 1.00 | 2.54 | 3.25 |
 
-(the full table, all fourteen planets and every element, is in the build's notes). Planets differ by a
+(the full table, all fourteen planets and every element, is what `crust_planets -- --seeds 1-8 --gate` prints). Planets differ by a
 factor of ten to fifty in an element, as their histories differ: planet 22's iron is five times the
 generic, planet 11's a tenth. Against the crust itself (abundance × the crust to 6 km under the land),
 every element's deposits hold a few parts in 10⁵ to 10³ of it, as they should, but one: helium, whose
@@ -149,7 +149,7 @@ share of the concentrate a making site uses that it made from its own district, 
 | 21 | 21 | 0.28 | 0.93 | 0.86 | 0.30 | (none) | | | 1.00 | |
 | 13 | 18 | 0.22 | 0.49 | 0.93 | 0.10 | 34 | 0.83 | 0.62 | 0.77 | 0.85 |
 
-Each area needs 20,250 t of iron a year (135,000 people × 150 kg) and makes all of it at home. The full tables (zinc, tons made, metres climbed into each works) are in the build's notes.
+Each area needs 20,250 t of iron a year (135,000 people × 150 kg) and makes all of it at home. The full tables (zinc, tons made, metres climbed into each works) are what `crust_sites` prints for each area.
 
 **Half gravity and climbing at nought** (the same sites and deposits; hours are the programme's whole
 labour a year; "climbed" is the metres a tonne of ore concentrate and of fuel climbs on its way):
@@ -277,7 +277,8 @@ once; the same area on Earth took 6 minutes). Area 23 has no base to set them ag
 
 ## Pictures
 
-In the build's shots folder (not tracked): the deposits of each whole planet by family
+Written by `crust_planets` and `crust_sites` into the folder given with `--out` (none is kept in the
+repository): the deposits of each whole planet by family
 (`crust-planet-<n>.png`), of each played area (`deposits-<area>.png`), and each area's sites with
 what they make most, their mines and the flows between them along their courses
 (`sites-<run>-<area>.png`, the runs `base`, `half` for half gravity and `noclimb` for climbing at

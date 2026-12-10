@@ -160,7 +160,7 @@ fn main() {
         per_table * 1e9, per_card * 1e6));
 
     // the railway's courses of the gate's eight areas, settled start to 1850 and to 2050
-    // (docs/rules/rail-course.md, "What it measured"; .claude/night/reports/go/roads-5b/last/agg.txt)
+    // (docs/rules/rail-course.md, "What it measured")
     // km of line; then (km, the greatest height or depth) of bank, bridge, cutting, tunnel and viaduct
     let sets = [
         ("settled to 1850", "1850", 7670.0, [(908.5, 47.0), (67.1, 45.0), (855.8, 67.0), (1814.5, 1886.0), (975.9, 1067.0)], 22_246.0),
