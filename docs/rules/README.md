@@ -1191,7 +1191,8 @@ away.
   one. [crossings.md](crossings.md), `crossings.enabled`. Standing water (a
   lake, the tide) between two cells is crossed the same way, gone round or
   ferried and bridged no longer than its year's builders made, behind
-  `crossings.standing`, off in the game's rules too ("Lakes and tideways").
+  `crossings.standing`, on in the game's rules since 10 December 2026 and
+  off by default ("Lakes and tideways").
 - **ground** (a stage of the run to 2050; acts only from 1901): a town's
   room is counted by what is built, each cell built up as its rent rises,
   and its house rent clears that room, blended in from 1901 to 1920; a cell
@@ -1243,8 +1244,13 @@ away.
 - **pace** (acts only from 1901; on since its check of 26 November 2026): a works asks each
   month for a twelfth of the plant still to come and not a quarter, so that it comes in over a
   year on the mean, which takes three tenths off timber's swing and nearly half off bricks'
-  after 1900, and half off building's ([tr-timber.md](../probes/tr-timber.md)).
-  [pace.md](pace.md), `pace.enabled`.
+  after 1900, and half off building's ([tr-timber.md](../probes/tr-timber.md)). With
+  `firms.by_month` on it acts from 1750. [pace.md](pace.md), `pace.enabled`.
+- **each works in its own month** (off under the game's rules): each works is reviewed at the close
+  of its own month on its own last twelve months' books, and none at the year's end; each town's
+  entrants come in the town's month; prices and wages are read over the last twelve months; the
+  year's room is a store that fills by a twelfth a month; and pace acts from 1750. It takes about a
+  quarter off bricks' swing from 1800 on both starts. [works.md](works.md), part K, `firms.by_month`.
 - **tending's wider reach** (off under the game's rules, and nothing while `tasks.tending` is off): the
   robot and the line that runs itself reach the tending of the land, the pits and the carts as well as
   the works'. Traced from where the hands go when machines tend: on islands 1 to 8 it halves the towns'

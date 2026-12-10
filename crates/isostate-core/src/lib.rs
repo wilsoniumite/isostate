@@ -32,6 +32,7 @@ pub mod accounts;
 pub mod ages;
 pub mod atlas;
 pub mod atlas_ideas;
+pub mod by_month;
 pub mod canals;
 pub mod care;
 pub mod carriage;
