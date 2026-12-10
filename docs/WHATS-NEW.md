@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.4.0
 
+**Climbs above 1,500 m.** Canals and railways now pay for every metre they climb, above 1,500 m too. No more canals on high plateaus.
+
 **Older saves.** A save from 0.3.1 says its rules changed. Abroad's year for each technology now counts among the rules.
 
 ## 0.3.1

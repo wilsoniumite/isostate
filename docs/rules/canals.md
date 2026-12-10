@@ -51,13 +51,14 @@ every unit of height `lock_cells` (80) cells' worth. A unit of height is
 ended at 0.24, so climbing out of the lowland cost as much as nineteen cells
 of level cut. The height a canal reads is each cell's mean height over
 `h_ref`, which stops at 1: on a piece of a globe, whose land stands up to
-some 4,800 m, every cell above 1,500 m reads 1,500 m, and a canal climbs
-among them for nothing, in the route and in the locks' bill alike, unless
-`land.metres` is on, when a cell past 1,500 m reads its metres
-([land.md](land.md), "What a way reads of the height"). On main, 46 canal
-cells of the gate's eight areas stand above 1,500 m by 1900 from the settled start (planet 12's
-line of 1786 climbs to 2,821 m, its route seeing 129 m of its 2,443);
-with `land.metres` none does. Mountains are priced like the
+some 4,800 m, every cell above 1,500 m read 1,500 m, and a canal climbed
+among them for nothing, in the route and in the locks' bill alike. Since 10
+December 2026 the game's canals pay for every metre: `land.metres` is on,
+and a cell past 1,500 m reads its metres ([land.md](land.md), "What a way
+reads of the height"). Before, 46 canal cells of the gate's eight areas
+stood above 1,500 m by 1900 from the settled start (planet 12's line of
+1786 climbed to 2,821 m, its route seeing 129 m of its 2,443); with it on,
+none does. Mountains are priced like the
 sea. No canal crosses them, and a pair of towns with only mountains between
 them is left alone for ten years at a time.
 
