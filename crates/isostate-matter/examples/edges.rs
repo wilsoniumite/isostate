@@ -218,8 +218,13 @@ fn walls(e: &Setup, out: &Path, summary: &mut Vec<String>) {
         }
     }
     a_all.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap());
+    // rows past the wall take more of a good than they give: written, and never able to make it
+    let past = a_all.iter().filter(|x| x.0 >= 1.0).count();
+    let past_heights: BTreeSet<String> = a_all.iter().filter(|x| x.0 >= 1.0).map(|x| m.rows[x.1].class.to_string()).collect();
+    a_all.retain(|x| x.0 < 1.0);
     let count = |t: f64| a_all.iter().filter(|x| x.0 > t).count();
-    println!("rows that take some of what they make: {}; past a half {}, past 0.9 {}, past 0.99 {}, past 0.999 {}", a_all.len(), count(0.5), count(0.9), count(0.99), count(0.999));
+    println!("rows written past the wall (taking more of their product than they give, so never able to make it): {past} ({:.1}% of the menu), of the classes {:?}", 100.0 * past as f64 / m.rows.len() as f64, past_heights);
+    println!("rows that take back some of what they make, short of the wall: {}; past a half {}, past 0.9 {}, past 0.99 {}, past 0.999 {}", a_all.len(), count(0.5), count(0.9), count(0.99), count(0.999));
     for (a, r) in a_all.iter().take(8) {
         println!("  {:.5}  {} (a gross iteration would take {:.0} passes to 1e-12; the closed form one)", a, m.rows[*r].name, (1e-12f64).ln() / a.ln());
     }
@@ -236,7 +241,9 @@ fn walls(e: &Setup, out: &Path, summary: &mut Vec<String>) {
             let Some(key) = m.index.iter().find(|x| *x.1 == info.product).map(|x| x.0) else { continue };
             let Some(h) = key.strip_prefix("prod:column:").and_then(|x| x.parse::<f64>().ok()) else { continue };
             let a = principles::self_share(&m.rows[*r]);
-            pts.push((h, 1.0 / (1.0 - a)));
+            if a < 1.0 {
+                pts.push((h, 1.0 / (1.0 - a)));
+            }
         }
         pts.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
         if let Some(l) = pts.last() {
@@ -280,7 +287,7 @@ fn walls(e: &Setup, out: &Path, summary: &mut Vec<String>) {
     std::fs::write(out.join("edges-theta.csv"), csv).ok();
     history::lines(&out.join("edges-theta.png"), "(b, c) Ore mined past capacity when the tatonnement stops, by the logit's width", "year", "share of ore past capacity", &series_r, false, true,
         "theta 0 is the cheapest row alone: all-or-nothing choice, rents that swing. The game's own logit is 0.25.");
-    summary.push(format!("(b) walls: {} rows take back some of what they make, {} past 0.9 (the worst {:.4}: {}); a column's price runs to the wall as 1/(1-a); {}",
+    summary.push(format!("(b) walls: {past} rows written past the wall and dead; {} rows take back some of what they make, {} past 0.9 (the worst {:.4}: {}); a column's price runs to the wall as 1/(1-a); {}",
         a_all.len(), count(0.9), a_all.first().map(|x| x.0).unwrap_or(0.0), a_all.first().map(|x| m.rows[x.1].name.clone()).unwrap_or_default(), line.join("; ")));
 }
 

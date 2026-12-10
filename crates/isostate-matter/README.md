@@ -67,3 +67,21 @@ cargo run --profile work -p isostate-matter --example crust_sites -- --lands LAN
         # --modes pack,cart, --cap "+ Kroll", --basket Fe=150,Cu=3, --maps-only
 cargo run --profile work -p isostate-matter --example crust_lp  # the sparse simplex against the dense one
 ```
+
+## Stage 3: inventions, the run from 1750 to 2050, other worlds and the edges
+
+The top layer written by hand: 140 inventions (`data/inventions.toml`, each a row of components,
+materials and know-how, dated by history and by `data/abroad.toml` where the game has the idea) and 76
+ways that meet the services (travel, journeys, messages, reckoning, news, pictures, laundry) and make
+electricity. The run solves each decade by the recursion of costs (Leontief, Sraffa), a logit over the
+rows that make each good, and rents found by tatonnement (`src/inventions.rs`, `src/history.rs`,
+`src/worlds.rs`, `data/worlds/others/`). The design page is `docs/designs/matter-inventions.md`.
+
+```
+cargo run --profile work -p isostate-matter --example history -- all --out DIR
+        # inventions, the run, the programme as check, every world, the game's content;
+        # --land LAND for one played area of stage 2s, --abroad 100 for a backstop on rents, --theta X
+cargo run --profile work -p isostate-matter --example edges -- all --out DIR --draws 40
+        # (a) menu, (b) walls, (c) knife, (d) mc, (e) joint, (f) cascade
+cargo test --profile work -p isostate-matter --test history
+```

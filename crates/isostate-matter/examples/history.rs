@@ -420,6 +420,7 @@ fn matrix_picture(path: &Path, s: &Summary) {
     let rh = 20usize;
     let x0 = 190usize;
     let mut img = Image::new(x0 + cw * s.years.len() + 20, 70 + rh * MATRIX.len() + 20, [255, 255, 255]);
+    let mut labels: Vec<(usize, usize, String)> = Vec::new();
     img.text(10, 10, "What each product is made of, decade by decade (the run's choice)", 2, [0, 0, 0]);
     for (j, y) in s.years.iter().enumerate() {
         if y % 50 == 0 {
@@ -436,10 +437,13 @@ fn matrix_picture(path: &Path, s: &Summary) {
             let x = x0 + j * cw;
             img.rect(x as i64, y as i64, (x + cw - 1) as i64, (y + rh - 2) as i64, col);
             if *k != last && k != "-" {
-                img.text(x + 2, y + 6, &k.chars().take(12).collect::<String>(), 1, [0, 0, 0]);
+                labels.push((x + 2, y + 6, k.chars().take(16).collect::<String>()));
             }
             last = k.clone();
         }
+    }
+    for (x, y, t) in labels {
+        img.text(x, y, &t, 1, [0, 0, 0]);
     }
     img.save(path).ok();
 }
@@ -449,6 +453,7 @@ fn ways_picture(path: &Path, s: &Summary) {
     let rh = 34usize;
     let x0 = 110usize;
     let mut img = Image::new(x0 + cw * s.years.len() + 20, 70 + rh * SERVICES.len() + 20, [255, 255, 255]);
+    let mut labels: Vec<(usize, usize, String)> = Vec::new();
     img.text(10, 10, "The way each service is had, decade by decade (the run's choice)", 2, [0, 0, 0]);
     for (j, y) in s.years.iter().enumerate() {
         if y % 50 == 0 {
@@ -473,11 +478,14 @@ fn ways_picture(path: &Path, s: &Summary) {
             let x = x0 + j * cw;
             img.rect(x as i64, y as i64, (x + cw - 1) as i64, (y + rh - 2) as i64, [col[0] / 2 + 127, col[1] / 2 + 127, col[2] / 2 + 127]);
             if *n != last && n != "-" {
-                img.text(x + 2, y + 4 + 12 * alt, &n.chars().take(30).collect::<String>(), 1, [0, 0, 0]);
+                labels.push((x + 2, y + 4 + 12 * alt, n.chars().take(34).collect::<String>()));
                 alt = 1 - alt;
             }
             last = n.clone();
         }
+    }
+    for (x, y, t) in labels {
+        img.text(x, y, &t, 1, [0, 0, 0]);
     }
     img.save(path).ok();
 }
