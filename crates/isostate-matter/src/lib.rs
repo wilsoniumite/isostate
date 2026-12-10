@@ -228,3 +228,8 @@ pub mod haul;
 pub mod inventions;
 pub mod history;
 pub mod worlds;
+
+// stage 4: computation, the bridge to the game's content and the design of the core
+// (docs/designs/matter-core.md): menus of every size and an iterative market to time
+pub mod bench;
+pub mod bench_market;

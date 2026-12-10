@@ -85,3 +85,19 @@ cargo run --profile work -p isostate-matter --example edges3 -- all --out DIR --
         # (a) menu, (b) walls, (c) knife, (d) mc, (e) joint, (f) cascade
 cargo test --profile work -p isostate-matter --test history
 ```
+
+## Stage 4: computation, the bridge and the core
+
+Menus of eight sizes timed (generation, the recursion, the programme cold and warm from last year's
+basis, an iterative market like the game's); the game's sixteen goods set beside matter's chains at
+1750 and 1900; the ways' card measured as a table a step (`docs/designs/matter-core.md`;
+`src/bench.rs`, `src/bench_market.rs`, `sites_lp::solve_warm`).
+
+```
+cargo run --profile work -p isostate-matter --example bench -- size s2 --rounds 300 --csv FILE
+        # one size: s1-4types, s1-16types, s1-all, s1-all-x4, s2, s2-x2, s2-x5, s2-x10; --single,
+        # --theta 0.3, --no-credit, --keep-walls; MATTER_BENCH_NO_NEEDS=1, MATTER_BENCH_JITTER=0.5
+cargo run --profile work -p isostate-matter --example bench -- curves --csv FILE --out DIR
+cargo run --profile work -p isostate-matter --example core_bridge -- --out DIR
+cargo run --profile work -p isostate-matter --example core_card -- --out DIR   # --set g=4.905
+```
