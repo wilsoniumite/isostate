@@ -1015,6 +1015,8 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         // a pair with a line building is not looked at again
         book.links.insert((a_, b_));
         st.projects.push(pr);
+        // the railway's course (docs/rules/rail-course.md): laid as the line is promoted; off, nothing
+        crate::rail_course::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
     }
 
@@ -1110,6 +1112,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
             continue;
         };
         st.projects.push(project(way, serves, town, jt, target, buy_town, path, new_cells, need, raised, subs, year, roi, cost, W));
+        crate::rail_course::promoted(st, C, P, way.id, year);
         net = Net::new(st, P, way);
     }
 }

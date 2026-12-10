@@ -97,6 +97,7 @@ pub mod peopling;
 pub mod prices;
 pub mod purse;
 pub mod rail;
+pub mod rail_course;
 pub mod railways;
 pub mod record;
 pub mod rng;

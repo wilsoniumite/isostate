@@ -267,6 +267,9 @@ QUICK_SKIPS = [
     'the_markup_steadies_iron_and_the_farm_share',
     'the_wage_shortcut_agrees_with_the_plain_bisection',
 
+    # rail_course: planet 3 to 1850, twice (10 December 2026)
+    'the_railways_course_moves_nothing_and_holds_its_points_levels_and_grade',
+
     # railways
     'a_line_opens_only_onto_track_that_is_there',
     'branches_carry_the_network_past_the_ports',
