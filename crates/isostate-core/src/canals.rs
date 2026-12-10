@@ -99,6 +99,10 @@ pub struct CanalParams {
     pub hearsay: f64,
 }
 
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for CanalParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
     /// `--set canals.enabled=true` measures the mechanism as it is played.

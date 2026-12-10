@@ -101,6 +101,8 @@ pub struct CrossingParams {
     pub hurdle: f64,
 }
 
+impl crate::params::Rule for CrossingParams {}
+
 impl Default for CrossingParams {
     /// Off: what the port runs with.
     fn default() -> CrossingParams {

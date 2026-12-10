@@ -68,6 +68,8 @@ pub struct CourseParams {
     pub nodes_sea: bool,
 }
 
+impl crate::params::Rule for CourseParams {}
+
 impl Default for CourseParams {
     /// Off: what the port runs with.
     fn default() -> CourseParams {

@@ -468,6 +468,168 @@ pub struct Params {
     pub carriage: crate::carriage::CarriageParams,
 }
 
+/// The plain numbers fixed when the island is made: those that size the run
+/// or are read only at its start (section 2.7 of docs/designs/sandbox.md).
+impl Rule for Params {
+    const AT_START: AtStart = AtStart::These(&[
+        "seed",
+        "W",
+        "H",
+        "n_towns",
+        "pop0",
+        "T_max",
+        "F_max",
+        "warmup_years",
+        "decay",
+        "n_families",
+        "end_year",
+        "family_start_share",
+        "family_start_cash",
+    ]);
+}
+
+// ---------------------------------------------------------------- what a rule says of itself
+
+/// What a rule says of itself, beside its struct: its own switch, and which of
+/// its names are fixed when the island is made. Every rule's struct says it, in
+/// an `impl Rule` next to its own (`impl Rule for HandsParams { const SWITCH:
+/// Option<&str> = Some("ration"); }`, or `{}` for a rule that says neither),
+/// and [`RULES`] lists each rule once by its field. The Rules tab
+/// (`rulebook`), an edit by hand (`edits::rule_refused`) and the core's table
+/// (`ablate`) read the rules' own word and keep no list of their own, so a new
+/// switch is written only in its own struct. Neither word moves the simulation:
+/// it is read only by the sandbox, the tab and the table.
+pub trait Rule {
+    /// The rule's own switch, by its field's name: `enabled` for most, and the
+    /// one switch of a rule with no `enabled` (`hands.ration`). It is the
+    /// switch the Rules tab shows beside the rule's name, the one the core's
+    /// table turns off in turn, and one an edit by hand may throw in a running
+    /// game unless it is fixed when the game begins (`AT_START`). Each is thrown
+    /// in the middle of a run by `tests/edits.rs`
+    /// (`which_switches_can_be_thrown_in_a_running_island`) and must come
+    /// through. None (the default): the rule has no switch of its own, and its
+    /// true-or-false names are lesser switches, set as its numbers are.
+    const SWITCH: Option<&'static str> = None;
+    /// Its names fixed when the island is made, which an edit by hand may not
+    /// set and the Rules tab offers nothing for: they size the run, or are
+    /// read only as it begins.
+    const AT_START: AtStart = AtStart::Nothing;
+}
+
+/// Which of a rule's names are fixed when the island is made (`Rule::AT_START`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AtStart {
+    /// None of them.
+    Nothing,
+    /// These, by the field's name.
+    These(&'static [&'static str]),
+    /// The whole rule, any name under it.
+    Whole,
+}
+
+impl AtStart {
+    /// Whether the field `field` is fixed.
+    pub fn holds(self, field: &str) -> bool {
+        match self {
+            AtStart::Nothing => false,
+            AtStart::These(names) => names.contains(&field),
+            AtStart::Whole => true,
+        }
+    }
+}
+
+/// A rule as [`RULES`] lists it: its field's name in `Params`, what it says
+/// of itself, and its numbers at its `Default` as the serialiser writes them
+/// (`params.json` leaves out a rule that stands at its default, and the Rules
+/// tab reads them here).
+#[derive(Clone, Copy, Debug)]
+pub struct RuleSaid {
+    pub name: &'static str,
+    pub switch: Option<&'static str>,
+    pub at_start: AtStart,
+    pub default: fn() -> serde_json::Value,
+}
+
+const fn said<T: Rule + Default + Serialize>(name: &'static str) -> RuleSaid {
+    RuleSaid { name, switch: T::SWITCH, at_start: T::AT_START, default: written_default::<T> }
+}
+
+fn written_default<T: Default + Serialize>() -> serde_json::Value {
+    serde_json::to_value(T::default()).unwrap_or(serde_json::Value::Null)
+}
+
+/// Every rule of `Params`, by its field's name, in their order: the one place
+/// a rule is listed by name. A rule added to `Params` adds its line here
+/// (`tests/rulebook.rs` says when one is missing); a switch added to a rule is
+/// written only in its own struct.
+pub const RULES: &[RuleSaid] = &[
+    said::<crate::prices::PriceParams>("prices"),
+    said::<crate::engel::EngelParams>("engel"),
+    said::<crate::machines::MachineParams>("machines"),
+    said::<crate::harvest::HarvestParams>("harvest"),
+    said::<crate::chronicle::ChronicleParams>("chronicle"),
+    said::<WorksParams>("works"),
+    said::<crate::railways::RailwayParams>("railways"),
+    said::<crate::carting::CartingParams>("carting"),
+    said::<crate::peopling::PeopleParams>("people"),
+    said::<TownsParams>("towns"),
+    said::<crate::mines::MineParams>("mines"),
+    said::<crate::canals::CanalParams>("canals"),
+    said::<crate::landform::LandParams>("land"),
+    said::<crate::tree::TreeParams>("tree"),
+    said::<crate::accounts::AccountsParams>("accounts"),
+    said::<crate::gauges::GaugesParams>("gauges"),
+    said::<crate::roads::RoadParams>("roads"),
+    said::<crate::commons::CommonsParams>("commons"),
+    said::<crate::hands::HandsParams>("hands"),
+    said::<crate::money::MoneyParams>("money"),
+    said::<crate::longrun::LongrunParams>("longrun"),
+    said::<crate::owners::OwnersParams>("owners"),
+    said::<crate::tasks::TasksParams>("tasks"),
+    said::<crate::woods::WoodsParams>("woods"),
+    said::<crate::crossings::CrossingParams>("crossings"),
+    said::<crate::ground::GroundParams>("ground"),
+    said::<crate::linked::LinkedParams>("linked"),
+    said::<crate::pay::PayParams>("pay"),
+    said::<crate::city::CityParams>("city"),
+    said::<crate::ages::AgesParams>("ages"),
+    said::<crate::purse::StateParams>("state"),
+    said::<crate::traffic::TrafficParams>("traffic"),
+    said::<crate::who_works::WhoWorksParams>("who_works"),
+    said::<crate::lorry::LorryParams>("lorry"),
+    said::<crate::pace::PaceParams>("pace"),
+    said::<crate::haulage::HaulageParams>("haulage"),
+    said::<crate::highways::HighwayParams>("highways"),
+    said::<crate::landfall::StartParams>("start"),
+    said::<crate::frontier::FrontierParams>("frontier"),
+    said::<crate::immigration::ImmigrationParams>("immigration"),
+    said::<crate::care::CareParams>("care"),
+    said::<crate::squares::SquaresParams>("squares"),
+    said::<crate::abroad::AbroadParams>("abroad"),
+    said::<crate::courses::CourseParams>("courses"),
+    said::<crate::carriage::CarriageParams>("carriage"),
+];
+
+/// The rule listed under `name`, a field of `Params`.
+pub fn rule_named(name: &str) -> Option<&'static RuleSaid> {
+    RULES.iter().find(|r| r.name == name)
+}
+
+/// The dotted name of the own switch of the rule `rule` (`hands.ration`), if it has one.
+pub fn own_switch(rule: &str) -> Option<String> {
+    rule_named(rule).and_then(|r| r.switch).map(|s| format!("{rule}.{s}"))
+}
+
+/// Whether a dotted name is a rule's own switch.
+pub fn is_own_switch(name: &str) -> bool {
+    name.split_once('.').is_some_and(|(rule, field)| rule_named(rule).is_some_and(|r| r.switch == Some(field)))
+}
+
+/// Every rule's own switch, by its dotted name, in the order of `Params`.
+pub fn switches() -> Vec<String> {
+    RULES.iter().filter_map(|r| own_switch(r.name)).collect()
+}
+
 const FAMILY_BONUS: f64 = 0.08;
 const FAMILY_CONS_INCOME: f64 = 0.7;
 const FAMILY_CONS_WEALTH: f64 = 0.01;

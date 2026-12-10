@@ -99,6 +99,12 @@ pub struct StateParams {
     pub book_from: i64,
 }
 
+/// The state's purse: its treasury and its book are kept from the start, so
+/// its switch is fixed when the island is made; its chips may be set.
+impl crate::params::Rule for StateParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["enabled"]);
+}
+
 impl Default for StateParams {
     /// Off: what the port runs with.
     fn default() -> StateParams {

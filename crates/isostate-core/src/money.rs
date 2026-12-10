@@ -35,6 +35,10 @@ pub struct MoneyParams {
     pub growth: f64,
 }
 
+impl crate::params::Rule for MoneyParams {
+    const SWITCH: Option<&'static str> = Some("true_total");
+}
+
 impl Default for MoneyParams {
     /// Off: what the port runs with.
     fn default() -> MoneyParams {

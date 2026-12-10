@@ -56,6 +56,10 @@ pub struct RailwayParams {
     pub cool_years: i64,
 }
 
+impl crate::params::Rule for RailwayParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for RailwayParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
     /// `--set railways.enabled=true` measures the mechanism as it is played.

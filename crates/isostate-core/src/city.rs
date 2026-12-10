@@ -67,6 +67,8 @@ pub struct CityParams {
     pub room_elasticity: f64,
 }
 
+impl crate::params::Rule for CityParams {}
+
 impl Default for CityParams {
     /// Off: what the port runs with. The numbers are the game's.
     fn default() -> CityParams {

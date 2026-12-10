@@ -42,6 +42,10 @@ pub struct CartingParams {
     pub adjust: f64,
 }
 
+impl crate::params::Rule for CartingParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for CartingParams {
     /// Off: what the port runs with.
     fn default() -> CartingParams {

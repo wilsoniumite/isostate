@@ -52,6 +52,8 @@ pub struct TrafficParams {
     pub enabled: bool,
 }
 
+impl crate::params::Rule for TrafficParams {}
+
 impl Default for TrafficParams {
     /// Off: what the port runs with.
     fn default() -> TrafficParams {

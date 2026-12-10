@@ -48,6 +48,8 @@ pub struct HaulageParams {
     pub wear_from: i64,
 }
 
+impl crate::params::Rule for HaulageParams {}
+
 impl Default for HaulageParams {
     /// Off: what the port runs with.
     fn default() -> HaulageParams {

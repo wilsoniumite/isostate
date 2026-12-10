@@ -105,6 +105,10 @@ pub struct ChronicleParams {
     pub quiet_years: i64,
 }
 
+impl crate::params::Rule for ChronicleParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for ChronicleParams {
     /// Off: what the port runs with.
     fn default() -> ChronicleParams {

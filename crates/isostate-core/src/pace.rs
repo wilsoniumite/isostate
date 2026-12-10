@@ -49,6 +49,10 @@ pub struct PaceParams {
     pub from: i64,
 }
 
+impl crate::params::Rule for PaceParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for PaceParams {
     /// Off: what the port runs with.
     fn default() -> PaceParams {

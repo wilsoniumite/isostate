@@ -13,7 +13,7 @@
 
 use isostate_core::econ;
 use isostate_core::edits::{self, Dated, Edit, Purse};
-use isostate_core::params::Rules;
+use isostate_core::params::{self, Rules};
 use isostate_core::save::{self, Game, Given, Order, Save};
 
 fn series_bits(g: &Game) -> Vec<Vec<u64>> {
@@ -428,10 +428,6 @@ fn a_new_edit_refused_leaves_no_trace() {
     if let Some(c) = nowhere {
         refused.push(Edit::FoundTown { cell: c });
     }
-    // a switch not on the list
-    if let Some(s) = isostate_core::edits::SWITCHES.iter().find(|s| !isostate_core::edits::SWITCHABLE.contains(s) && !s.starts_with("land") && !s.starts_with("accounts")) {
-        refused.push(Edit::Rule { name: s.to_string(), value: serde_json::json!(false) });
-    }
     for at in ["the turn", "March"] {
         if at == "March" {
             for _ in 0..3 {
@@ -547,11 +543,12 @@ fn which_switches_can_be_thrown_in_a_running_island() {
     // section 6.3: island 7 under the game's rules with six families, played
     // to 1790 once; for each rule's switch, on a copy, thrown the other way,
     // five years, thrown back, five more: once at the year's turn and once
-    // five months into it, since an edit falls between any two months. The
-    // land and the books are left out untried. Every switch on SWITCHABLE
-    // must come through both times; one that comes through and is not on it
-    // is said, so that the list can grow. (It is played under every rule of
-    // the game's, which is the point: a rule added later is tried with the rest)
+    // five months into it, since an edit falls between any two months. A
+    // switch fixed when the island is made (the land, the books) is left out
+    // untried. Every other rule's own switch, as the rule says it beside its
+    // struct (`params::Rule::SWITCH`), may be thrown by hand, and so must come
+    // through both times. (It is played under every rule of the game's, which
+    // is the point: a rule added later is tried with the rest)
     let base = played(41);
     assert_eq!(base.last_year(), 1790);
     // the island untouched at the turn of 1800, to say whether a switch moved it
@@ -570,10 +567,8 @@ fn which_switches_can_be_thrown_in_a_running_island() {
     let mut later: Option<(Game, String)> = None;
     let mut latest: Option<(Game, String)> = None;
     let mut through = Vec::new();
-    for &name in edits::SWITCHES {
-        if name.starts_with("land.") || name.starts_with("accounts.") {
-            continue;
-        }
+    let tried: Vec<String> = params::switches().into_iter().filter(|s| !edits::fixed_at_start(s)).collect();
+    for name in tried.iter().map(String::as_str) {
         let mut ok = true;
         let mut moved = false;
         for months in [0, 5] {
@@ -646,13 +641,8 @@ fn which_switches_can_be_thrown_in_a_running_island() {
         }
     }
     eprintln!("came through: {through:?}");
-    for name in edits::SWITCHABLE {
-        assert!(through.contains(name), "{name} is on edits::SWITCHABLE and did not come through");
-    }
-    for name in &through {
-        if !edits::SWITCHABLE.contains(name) {
-            eprintln!("{name} came through and is not on edits::SWITCHABLE: it could be added");
-        }
+    for name in &tried {
+        assert!(through.contains(&name.as_str()), "{name} is a rule's own switch that may be thrown by hand, and did not come through");
     }
 }
 

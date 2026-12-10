@@ -175,6 +175,12 @@ pub struct TasksParams {
     pub file: String,
 }
 
+/// Its file is read as the run begins, and is fixed then.
+impl crate::params::Rule for TasksParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["file"]);
+}
+
 fn is_false(b: &bool) -> bool {
     !*b
 }

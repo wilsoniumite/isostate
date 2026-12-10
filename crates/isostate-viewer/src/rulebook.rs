@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(money.2.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["money.growth"]);
         // every rule with a switch has it as its switch, none twice
         let switches: usize = rules.iter().filter(|r| r.1.is_some()).count();
-        assert_eq!(switches, isostate_core::edits::SWITCHES.len());
+        assert_eq!(switches, isostate_core::params::switches().len());
         assert!(rules.iter().all(|r| !r.2.iter().any(|e| matches!(e.kind, Kind::Switch { .. }))));
         // the game's own rules differ from nothing
         assert!(!book.iter().any(differs));

@@ -55,6 +55,8 @@ pub struct WhoWorksParams {
     pub pensioned: f64,
 }
 
+impl crate::params::Rule for WhoWorksParams {}
+
 impl Default for WhoWorksParams {
     /// The game's (docs/rules/who-works.md, "Its numbers").
     fn default() -> WhoWorksParams {

@@ -70,6 +70,8 @@ pub struct LorryParams {
     pub from_motor: bool,
 }
 
+impl crate::params::Rule for LorryParams {}
+
 impl Default for LorryParams {
     /// Off: what the port runs with.
     fn default() -> LorryParams {

@@ -101,6 +101,8 @@ pub struct GroundParams {
     pub outbid: f64,
 }
 
+impl crate::params::Rule for GroundParams {}
+
 impl Default for GroundParams {
     /// Off: what the port runs with. The numbers are the game's.
     fn default() -> GroundParams {
