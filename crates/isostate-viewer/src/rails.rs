@@ -2031,7 +2031,7 @@ pub fn maybe_check(r: &Replay, g: &Ground) -> bool {
             "rail check {}, the ground: along the lines as they run the ground rises and falls {:.1} in all beyond what the ruling gradient climbs (some {:.1} m for each km of line), and {:.1} cells of line run over ground that steep",
             r.y0 + k as i32,
             beyond,
-            beyond * 2000.0 / 3.0 / c.km.max(1e-3),
+            beyond * 2000.0 / 3.0 / crate::newland::relief() / c.km.max(1e-3),
             over
         );
     }
