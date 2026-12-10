@@ -994,3 +994,7 @@ Faults found since 19 November 2026 that wait for a round of mending, one to a l
 - The formation's 9.1 m width is an estimate from a forum, not a primary source: rail_course.rs WIDTH_M (from night/g-roads-5b, 2026-12-10)
 - Processor time of the same pair swings about 10 per cent with machine load (1.04 to 1.13 summed across repeats): times.txt in final, final2, final3 and last (from night/g-roads-5b, 2026-12-10)
 - A live game is not handed the rail log yet (no LiveRails); the viewer still draws its own railway (from night/g-roads-5b, 2026-12-10)
+- The price floor (0.05 x base, params.rs:646) stops any surplus good falling further, and merchants hold it for ever: seen reading longrun.rs:159-164 (from night/g-core-interfaces, 2026-12-11)
+- Railways and canals take their ground for nothing; only the bypass counts land in its price (highways.rs:838): seen by grep of cell_rent in the ways' files (from night/g-core-interfaces, 2026-12-11)
+- A works offers the farm's rent x 1.25 (firms.rs:161), not a bid from its own margin: seen reading firms::site (from night/g-core-interfaces, 2026-12-11)
+- The brief for this piece names 'the port's tables' as how a good from abroad is priced; no good crosses the sea (abroad.md:21): seen reading port-tables' notes (from night/g-core-interfaces, 2026-12-11)
