@@ -516,7 +516,10 @@ fn a_drawn_road_crosses_a_drawn_river_only_where_the_simulation_has_a_crossing()
     for isl in islands() {
         let l = isl.land();
         let land: Vec<bool> = isl.r.terrain.iter().map(|&t| t > 0).collect();
-        let table = crossings::table(l, &land, &isl.r.terrain, &CrossingParams::game());
+        // (the rivers' crossings alone: the drawn way counts the rivers it crosses, and draws
+        // standing water by its own rule, `network::water_span`, so the table is read here
+        // without `crossings.standing`, which the game's rules carry since 10 December 2026)
+        let table = crossings::table(l, &land, &isl.r.terrain, &CrossingParams { standing: false, ..CrossingParams::game() });
         assert!(table.middles == isl.cen, "island {}: the core's meeting places are the viewer's", isl.seed);
         let (mut links, mut round, mut crossed) = (0usize, 0usize, 0usize);
         for a in (0..isl.r.n).filter(|&c| land[c]) {
