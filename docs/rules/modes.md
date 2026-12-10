@@ -335,7 +335,7 @@ wharf and a landing to go on by ship (1.2 together, fifteen steps of
 canal), so the canal keeps it for its last thirty kilometres, as a lighter
 kept to inland water rather than face the sea. Planet 12's, which come
 back after 1900 (nine beside the sea and four along the shore by 2050),
-lie by Yarsea and its lake and were not looked at; nor was any cut that
+lie at cells x 66 to 69, y 83 to 86 and were not looked at; nor was any cut that
 saves a passage round a cape found or ruled out.
 
 **What else moved** (the sweep's `--compare` against on without landings):
