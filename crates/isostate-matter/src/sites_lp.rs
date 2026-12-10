@@ -62,6 +62,10 @@ pub struct Report {
     pub eta_nz: usize,
     /// Columns a reinversion found dependent on the others and left out of the basis.
     pub dropped: usize,
+    /// Whether the simplex lost its feasibility to rounding (and stopped), and how many times it
+    /// started again.
+    pub lost: bool,
+    pub retries: usize,
 }
 
 pub fn solve(p: &Problem) -> (Solution, Report) {
@@ -70,6 +74,28 @@ pub fn solve(p: &Problem) -> (Solution, Report) {
 
 /// As `solve`, stopping at `max_pivots` (by default fifty for each row and column, and ten thousand).
 pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Report) {
+    // a simplex that loses its feasibility to rounding (a basic variable below nought by more than a
+    // part in a million) stops, and starts again with the ties broken a hundred times harder: at
+    // sixty sites one programme in about ten lost it with the first, and solved with the second
+    let mut tries = 0;
+    let mut out = attempt(p, max_pivots, 1e-9);
+    for perturb in [1e-7, 1e-5] {
+        if !out.1.lost {
+            break;
+        }
+        tries += 1;
+        let secs = out.0.secs;
+        out = attempt(p, max_pivots, perturb);
+        out.0.secs += secs;
+    }
+    out.1.retries = tries;
+    if out.1.lost && out.0.status == Status::Optimal {
+        out.0.status = Status::IterationLimit;
+    }
+    out
+}
+
+fn attempt(p: &Problem, max_pivots: Option<usize>, perturb: f64) -> (Solution, Report) {
     let t0 = std::time::Instant::now();
     let n = p.cost.len();
     let mg = p.demand.len();
@@ -156,7 +182,7 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
     // the deficit allowed is a part in a thousand million of the whole demand, in the good's own units,
     // so that it is as small against what the programme moves whatever the row's scale
     let whole: f64 = p.demand.iter().sum::<f64>().max(1e-12);
-    let perturb: f64 = std::env::var("MATTER_PERTURB").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-9);
+    let perturb: f64 = std::env::var("MATTER_PERTURB").ok().and_then(|v| v.parse().ok()).unwrap_or(perturb);
     for i in 0..mg {
         if p.demand[i] <= 0.0 {
             b[i] = -perturb * whole * rs[i] * (1.0 + (i as f64 * 0.618_033_988_75).fract());
@@ -186,7 +212,7 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
             head[i] = single[i];
         }
     }
-    let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000) };
+    let mut lp = Lp { m, n, mg, start, ridx, val, head, sigma: vec![1.0; m], etas: Vec::new(), xb: vec![0.0; m], is_basic: vec![false; ntot], rep: Report::default(), max_pivots: max_pivots.unwrap_or(50 * (m + n) + 10_000), lost: false };
     lp.rep.rows = m;
     lp.rep.cols = n;
     lp.rep.nonzeros = nnz;
@@ -242,6 +268,9 @@ pub fn solve_limited(p: &Problem, max_pivots: Option<usize>) -> (Solution, Repor
         }
     }
     lp.rep.short = short;
+    // (the final basis with the true sides, and what it leaves short, are checked too: a programme
+    // can end "optimal" on a basis whose feasibility rounding has already taken)
+    lp.rep.lost = lp.lost || short > 1e-6;
     lp.rep.negative = neg;
     let rep = lp.rep.clone();
     (Solution { status, x, objective, prices, rents, pivots, secs: t0.elapsed().as_secs_f64() }, rep)
@@ -335,6 +364,7 @@ struct Lp {
     is_basic: Vec<bool>,
     rep: Report,
     max_pivots: usize,
+    lost: bool,
 }
 
 impl Lp {
@@ -463,6 +493,12 @@ impl Lp {
         }
         self.apply_etas(&mut x);
         self.xb = x;
+        // lost: a basic variable below nought by more than a part in a million of the largest (the
+        // simplex has lost its feasibility to rounding, and pivoting on only makes it worse)
+        let xmax = self.xb.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        if self.xb.iter().any(|&v| v < -1e-6 * xmax) {
+            self.lost = true;
+        }
         if std::env::var("MATTER_SPARSE_TRACE").is_ok() {
             // the residual of B x_B = b, and the most negative basic variable
             let mut r = b.to_vec();
@@ -613,6 +649,9 @@ impl Lp {
             since += 1;
             if since >= REINVERT {
                 self.reinvert(b);
+                if self.lost {
+                    return Status::IterationLimit;
+                }
                 since = 0;
                 skip.iter_mut().for_each(|s| *s = false);
             }
