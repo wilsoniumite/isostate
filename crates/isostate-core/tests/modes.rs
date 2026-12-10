@@ -129,3 +129,54 @@ fn on_a_ship_loads_at_any_shore_for_a_landing() {
     }
     assert!(landings > 50, "the island has {landings} landings");
 }
+
+/// A journey on the water takes the time it took before (docs/rules/modes.md,
+/// "Why the colony moves"): history's rates are money a ton, and the far
+/// cost's journeys (`far::journey_paths`) weigh each step by river, at sea or
+/// by canal by the port's cost over the graph's. Played at landfall on planet
+/// 3 for a year, before the motor, with the switch on (and the far cost, as
+/// the game has it): a square reached by ground alone is reached in its
+/// carting path's units, and a square reached over the water later than its
+/// path, never sooner. Off, the journey is the carting's path to the bit
+/// (tests/far_cost.rs).
+#[test]
+fn on_a_journey_on_the_water_takes_the_time_it_took() {
+    let mut P = default_params();
+    P.seed = 3;
+    P.n_families = 6;
+    P.end_year = Some(1752);
+    landfall::set_start(&mut P, "landfall").unwrap();
+    P.carting.sourced = true;
+    assert!(P.people.far_cost);
+    let mut sim = sim::start(&P, default_content());
+    sim.check_money = true;
+    for month in 0..12 {
+        sim::run_month(&mut sim, month).unwrap();
+    }
+    sim::end_year(&mut sim);
+    let st = &sim.st;
+    let (W, w) = (st.world.W, &st.world);
+    let (was, now) = (carting::port_carry(&sim.params), carting::carry(&sim.params));
+    assert!(was.sea > 30.0 * now.sea && was.river > now.river && was.canal > now.canal, "{was:?} {now:?}");
+    let (mut by_ground, mut by_water) = (0, 0);
+    for c in (0..st.N).filter(|&c| w.land[c] && st.catch[c] >= 0 && st.far.walk.get(c).is_some_and(|v| v.is_finite())) {
+        let (walk, d) = (st.far.walk[c], st.dcatch[c]);
+        assert!(walk >= d - 1e-9 * d.max(1.0), "square {c}: a journey of {walk} on a path of {d}");
+        // the path back to the town: every step between neighbouring land squares, off the rivers
+        let t = st.catch[c] as usize;
+        let (mut n, mut ground) = (c, true);
+        while st.pred[t][n] >= 0 {
+            let p = st.pred[t][n] as usize;
+            let beside = (n / W).abs_diff(p / W) <= 1 && (n % W).abs_diff(p % W) <= 1;
+            ground &= beside && w.land[p] && w.land[n] && !(w.navigable[p] && w.navigable[n]);
+            n = p;
+        }
+        if ground {
+            assert!((walk - d).abs() <= 1e-9 * d.max(1.0), "square {c} by ground: a journey of {walk} on a path of {d}");
+            by_ground += 1;
+        } else if walk > 1.5 * d {
+            by_water += 1;
+        }
+    }
+    assert!(by_ground > 500 && by_water > 20, "{by_ground} squares by ground, {by_water} by water and slower");
+}

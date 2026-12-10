@@ -111,6 +111,16 @@ Off, everything is as it was to the bit: the carry is the port's with the
 canals' own two numbers, and `tests/modes.rs` holds the graph built through
 it to the old one edge for edge.
 
+**A journey keeps its time.** The far cost's journeys (`far::journey_paths`:
+a household's trip to town for services, a builder's to a square) follow the
+carting's paths. History's rates are money a ton, not speed: Smith's ship
+took "about the same time" as the waggon and carried fifty times the load. So
+with the switch on, a journey's step by river, at sea or by canal is weighed
+by the port's cost over the graph's (`carting::port_carry`), and takes the
+time it took before; a harbour, a landing and a bar stay as laid. Off, every
+ratio is one and nothing moves. Built on 10 December 2026 with [Why the
+colony moves](#why-the-colony-moves), below, which says what it changed.
+
 **Left as it was, and why.** A boat on a navigable river is on the ground's
 graph, not a layer of its own as a canal is, so it pays no wharf to get on or
 off: under history's numbers a load that touches two cells of river rides
@@ -352,3 +362,141 @@ of 24 to 13: people in 1900 (498,065 met, 605,907 above the band of
 a year each) are lost, the cost of living's least over three years to 1900
 (0.69 for 0.71, against 0.70 or more) is gained. The written check: 12 of
 29 for 14 settled, 14 of 25 for 11 from landfall.
+
+## Why the colony moves
+
+Traced on 10 December 2026, with landings in, so that the decision to switch
+it on can rest on causes and not on guesses. Every fact below was measured
+on the gate's eight areas, from both starts, to 2050, off and on, and set
+area by area: a fact "moves" where the mean of its eight moves is more than
+two standard errors from nothing (t, below). The causes were found with the
+probe `examples/modes_trace.rs` (people, settlers, the living, the grain's
+price and the founding of towns at marks, and every hungry town with what
+its grain did), with sweeps in which one part of the sourced carry was set
+back to the port's (a build for the probe only, not kept), and with sweeps in
+which a rule was switched off in both arms.
+
+| fact | start | off | on | t | on, after the mend | t |
+|---|---|---|---|---|---|---|
+| people, 1800 | landfall | 44,690 | 61,960 | +4.5 | 61,460 | +4.3 |
+| people, 1850 | landfall | 150,470 | 220,650 | +4.8 | 215,980 | +4.4 |
+| people, 1900 | landfall | 375,320 | 605,910 | +3.1 | 551,870 | +4.4 |
+| people, 2050 | landfall | 1,102,730 | 1,795,000 | +4.3 | 1,662,000 | +3.8 |
+| towns, 1900 | settled | 12.75 | 10.38 | -2.9 | 10.38 | -2.7 |
+| towns, 1900 | landfall | 18.0 | 12.6 | -3.5 | 13.4 | -3.5 |
+| hungry years a run | landfall | 0.5 | 1.75 | +0.8 | 0.125 | -1.0 |
+| hungry years a run | settled | 0.375 | 0.625 | +0.5 | 0.75 | +1.4 |
+| first railway | landfall | 1850 | 1845 | -2.1 | 1848 | -0.8 |
+| first railway | settled | 1857 | 1844 | -1.5 | 1843 | -2.1 |
+| railway km, 1900 | landfall | 1,224 | 1,255 | +0.3 | 1,203 | -0.2 |
+| railway km, 1900 | settled | 1,309 | 1,213 | -1.0 | 1,281 | -0.3 |
+| carters a 1,000 weight-cells, 1800 | landfall | 0.077 | 0.023 | -6.8 | 0.024 | -6.3 |
+| carters a 1,000 weight-cells, 1800 | settled | 0.060 | 0.028 | -11.6 | 0.028 | -9.9 |
+| the colony's check | landfall | 15 of 24 | 13 of 24 | | 15 of 24 | |
+
+The numbers before landings, in the brief that asked for this work, were
+famine years 0.1 for 2.2 and railway km +25 per cent from landfall; with
+landings in, neither moves by more than chance.
+
+**The sea's own rate does nearly all of it.** Set back to the port's 0.22 a
+step with everything else sourced, it takes back 14,170 of the 17,270 more
+people in 1800 from landfall, 52,470 of 70,180 in 1850 and 184,000 of 230,600
+in 1900; all of the towns lost from landfall (5.75 of 5.4) and most on the
+settled island (2.0 of 2.4); and 0.045 of the 0.054 fewer carters in 1800.
+The harbour and landings, and the rivers and canals, each set back alone,
+take back less (the parts are not additive).
+
+**The people from landfall: an honest path.** In the order the quantities
+move: the coast's farms come near the harbour by cost, and the sea carries
+0.80 of the colony's ton-km in 1750 (off 0.47); the grain's price at the
+towns falls (0.73 for 0.86 in 1750, 0.23 for 0.35 in 1770, 0.08 for 0.14 in
+1800, the mean over the areas weighed by people); so the living a head rises
+(2.53 baskets for 2.15 in 1750, 3.08 for 2.74 in 1780); so the settlers'
+pull, the living over that abroad less one ([immigration.md](immigration.md)),
+rises from about 0.43 to 0.69, and the settlers a year with it (+32 per cent
+in 1760, +45 in 1770, +59 in 1800), who come young and have children. With
+the settlers switched off in both arms the switch lifts the people only 8 to
+12 per cent; with the far cost off it still lifts them 39 to 54 per cent,
+and with the frontier's births off 35 to 48: so the far cost was not the
+cause, as was guessed when the switch was built, and four fifths of the lift
+is the settlers. History has it so: "In our North American colonies, the
+plantations have constantly followed either the sea-coast or the banks of
+the navigable rivers, and have scarce anywhere extended themselves to any
+considerable distance from both" (Adam Smith, *The Wealth of Nations*, 1776,
+Book I, chapter III, read directly). How steeply the settlers answer to the
+living is the immigration rule's, not this switch's.
+
+**Fewer towns: an honest path.** A market town is founded where the carting
+it would save a district is worth 0.08 of the district's wages
+([people.md](people.md)). With the water cheap the saving falls: the best
+district's saving over its wages, settled, was 0.19 in 1750 and 0.11 in 1870,
+and is 0.13 and 0.05 on; the districts that pass were about three in a year
+in the 1750s and 1760s and are one or two. The towns lost are mostly inland,
+whose districts now reach the old markets by river, canal and the sea (9.5
+inland towns in 1900 for 7.6, settled). Tidewater Virginia is the history:
+its plantations shipped from wharves of their own on the rivers, "There was
+no economic incentive in Virginia to centralize settlement", and for 125
+years the capital was its one town of note (Virginia Places, "Colonial
+Shipping and Town Development in Tidewater", read directly).
+
+**Fewer carters: an honest path.** The carters are the carting bill over the
+wage, and the bill of a ton-cell by sea is a thirty-third of what it was.
+Smith again: a broad-wheeled waggon with two men and eight horses takes four
+tons from London to Edinburgh and back in about six weeks, and a ship of six
+or eight men in about the same time two hundred tons to Leith: a twelfth to
+a seventeenth of the hands a ton. The written check's ratio, 1800 over 1750,
+moves less (0.47 for 0.40 settled), and the carters' share of hands in 1900
+hardly at all (0.062 for 0.054).
+
+**The first railway.** From landfall it came 5.4 years sooner, with the
+colony's size (the sea's rate set back returns both); after the mend it
+moves 2.1 years, not more than chance. On the settled island it comes 13.5
+years sooner after the mend (t -2.1), as the island finds the locomotive
+sooner (11.5 years, t -1.4); why the invention comes sooner was not traced.
+
+**The hungry years: a fault, not this switch's.** From landfall the hungry
+years were 0.5 a run off (planet 6, Etherside, 1839 to 1842) and 1.75 on
+(planet 23, Walhope, twelve years from 1853 to 1866; and a year each on 11
+and 12 after 1950): one area each, not more than chance. Walhope is a young
+upland town founded in 1848, its wage 0.31 to 0.5 a month when the island's
+was 0.60, its households living on 0.77 to 0.96 of a bare living, its people
+falling from 542 to 173. Its merchants held two or three months of grain
+throughout, the harvest was ordinary (0.93 to 1.19), and grain landed from
+the nearest towns cost within a tenth of its own: the grain was there and
+carriage could bring more. Its people went short because they could not
+afford it. Etherside, with the switch off, is the same. So cheap carriage
+does not cause the hunger; it moves which town and area falls into a fault
+of the founding and the people's rules: a town founded where its wage cannot
+buy a bare living, and kept so for years. It is written up as a fault, not
+mended here.
+
+**The mend.** One fault of this switch was found and mended: a journey's
+time on the water ([What it does](#what-it-does), above). Under the switch a
+journey by sea of 100 km took a third of the time of one 2 km step on foot,
+because the far cost read the sea's freight a ton as a journey's time. With
+the mend, from landfall, the people are 0.8 per cent fewer in 1800, 2.1 in
+1850 (t -3.1) and 8.9 in 1900 (t -1.3); on the settled island nothing moves
+by more than chance. Off, 0 of 1,271 facts differ settled and 0 of 1,269 from
+landfall.
+
+**What stays outside the standing check with the switch on**, against the
+game with it off (`sweep --standing --compare`): settled 10 of 12 inside,
+from landfall 7 of 12. Each, with its cause:
+
+- `pop_1800`, `pop_1850`, `pop_1900`, landfall (+44, +48, +49 per cent, every
+  area up): cheap coasting brings the coast's grain to the harbour, the
+  living rises, and the settlers come faster;
+- `towns_1900`, both starts (-16 per cent settled, -25 per cent from
+  landfall): a market saves less carting where the water is cheap, so fewer
+  are founded;
+- `rail_km_1900`, settled (+15 per cent by the areas' shared move, -2 per
+  cent by the mean, t -0.3): one area's small railway (planet 23, 0 to 396
+  km) carries the shared move; not moved by more than chance;
+- `rail_first_year`, landfall (-2.1 years against a tolerance of 1.5, t
+  -0.8): not moved by more than chance.
+
+The colony's check is 15 of 24 on, as off: people in 1900 (551,873, above
+the band of 100,000 to 500,000) and years of hunger 1901 to 2050 (0.1, one
+area a year) are lost; years of hunger 1770 to 1900 (0 for 0.5) and towns in
+1900 over the settled island's (1.33 for 1.51, inside 0.5 to 1.5) are
+gained. The hunger rows move with which area's history the fault falls in.
