@@ -14,7 +14,7 @@ with `--world FILE`. Settings: `g` (gravity, m/s², 9.81), `air_density` (kg/m³
 
 ```
 cargo run --profile work -p isostate-matter --example menu      # the menu both ways: size, classes, time, memory
-cargo run --profile work -p isostate-matter --example ages -- --out DIR   # the metal ages, tables and four pictures
+cargo run --profile work -p isostate-matter --example ages -- --out DIR   # the metal ages, tables and four pictures (DIR: else the temporary folder)
 cargo run --profile work -p isostate-matter --example solve     # the two solvers side by side (--single, --no-caps, --all)
 cargo run --profile work -p isostate-matter --example edges     # growth, rows never chosen, gravity's sweep
 cargo test --profile work -p isostate-matter                    # atoms, books, agreement, determinism, counts

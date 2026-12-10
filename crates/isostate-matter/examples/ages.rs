@@ -5,7 +5,7 @@
 //! coloured by the step that frees each element, an Ellingham chart from the
 //! crate's own data with the furnace steps, hours against step, and copper's chain.
 //!
-//! cargo run --profile work -p isostate-matter --example ages -- --out DIR [--set name=value ...] [--world FILE]
+//! cargo run --profile work -p isostate-matter --example ages -- [--out DIR] [--set name=value ...] [--world FILE]
 
 use isostate_matter::ages::{self, Ages};
 use isostate_matter::picture::{palette, ramp, Image};
@@ -16,7 +16,9 @@ fn main() {
     let t0 = std::time::Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (world, rest) = World::from_args(&args);
-    let out = rest.iter().position(|a| a == "--out").map(|i| rest[i + 1].clone()).unwrap_or_else(|| ".".into());
+    // the pictures and the table go to --out, or to a folder in the system's temporary folder
+    let out = rest.iter().position(|a| a == "--out").map(|i| rest[i + 1].clone())
+        .unwrap_or_else(|| std::env::temp_dir().join("isostate-matter-ages").to_string_lossy().into_owned());
     std::fs::create_dir_all(&out).unwrap();
     let d = Data::load(world);
     let (m, st) = generate::bottom_up(&d);

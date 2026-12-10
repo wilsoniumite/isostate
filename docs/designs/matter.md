@@ -114,19 +114,23 @@ All on Earth, this machine, `--profile work`.
 | Elements freed as pure substances | 83 of 92 (all but Tc, Pm, Tl, Po, At, Rn, Fr, Ac, Pa) | `--example menu` |
 | Atoms, the worst row | 2.8e-14 mol | `--example menu`, `cargo test` |
 | Recursion on the full menu | 4–6 sweeps, about 1 ms | `--example solve` |
-| Programme on the full menu | 1600 goods × 4100 rows, 100–900 pivots, 5–20 s an element | `--example solve` |
-| Programme, single-product rows | 400–750 rows, 0.1 s an element | `--example solve -- --single` |
+| Programme on the full menu | 1600 goods × 4100 rows, 100–1000 pivots, 3–12 s an element | `--example solve` |
+| Programme, single-product rows | 400–750 rows, 0.04–0.3 s an element | `--example solve -- --single --all` |
 | Books at the programme's prices | worst profit of any row 7e-16 of its cost | `--example solve`, `cargo test` |
 | The metal ages, 14 steps, all elements | 0.3–0.8 s | `--example ages` |
 
 **The two solvers agree where they should.** With only single-product rows and no deposit full, the
-programme's least hours equal the recursion's price within 1e-6 for every element tried (`--single`).
+programme's least hours equal the recursion's price within 1e-6 for all 15 elements those rows can
+make (`--single --all --no-caps`; the other 68 need a row with two products somewhere in their
+chain: an electrolysis that also gives chlorine, a smelt that also gives slag metal).
 With the deposits' capacities they part where a deposit fills: ruthenium needs so much ore that its
 richest deposit runs out within the year; the programme pays 6.3 million hours a kg against the
 recursion's 5.1 million, and its price (the marginal kilogram) is 10.2 million, the rent on the
 deposit (`--single --only Ru`, against `--no-caps`, which agrees to the digit). With joint products
-the programme is cheaper: copper 0.071 hours a kg against the recursion's 0.123, iron 0.0145 against
-0.0146, gold 296 against 322, because it can use a by-product where the recursion throws it away.
+the programme is cheaper for 10 of the 12 elements of the default run: copper 0.071 hours a kg
+against the recursion's 0.123, titanium 0.18 against 0.25, zinc 12 per cent and gold 8 per cent less,
+iron 1 per cent, because it can use a by-product where the recursion throws it away; for silver and
+nickel the two agree to the digit.
 
 **The metal ages** (`--example ages -- --out DIR`). The ladder: the oldest crafts at a hottest furnace
 of 800, 1000, …, 2000 °C, then condensers, then the nineteenth century's chemistry (acids, alkali,
@@ -205,9 +209,11 @@ separations, then the arc. Each element's first step, set against the year histo
   same hours a kilogram: abundance scales how much ore there is, not how rich it is, and only the
   programme sees a deposit's size (through its rent). Plentiful mithril needs richer ore, a choice
   stage 2s (the crust) must make.
-- **The dense programme does not scale.** 1600 goods × 4100 rows takes 5–20 seconds an element and
+- **The dense programme does not scale.** 1600 goods × 4100 rows takes 3–12 seconds an element and
   needed scaling, lifted sides, a rebuilt tableau and relative pricing to keep its books to 1e-15;
-  an earlier version cycled 200,000 pivots on carbon. A game with thousands of goods and a demand of
+  an earlier version cycled 200,000 pivots on carbon. The Ellingham lines themselves were wrong by a
+factor of two for a while (per mole of oxygen atoms, not of O2), which hid the Kroll rows; the
+picture showed it, as carbon's lines crossed nothing where they should. A game with thousands of goods and a demand of
   many goods needs a sparse revised simplex, or the recursion with a rule for joint products.
 - **The self-use edge did not explode.** A coal mine pumped by engines that burn its own coal has no
   price once the coal it burns outweighs what it lifts, but the cheapest work is always had another
