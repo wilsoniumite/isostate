@@ -176,7 +176,9 @@ the fine grid:
 - *Height* `h` is the mean height of the cell's dry nodes over `h_ref`
   (1,500 m), which makes the mean step between neighbouring cells what it is
   on the port's island (0.020 against 0.020), since the cost of carting
-  uphill reads it. *Terrain* is from height and from the relief inside the
+  uphill reads it. It stops at 1: a cell above 1,500 m reads 1,500 m to
+  everything that reads `h`, unless `land.metres` is on ("What a way reads
+  of the height", below). *Terrain* is from height and from the relief inside the
   cell: mountains above 380 m or with more than 260 m of relief, hills above
   90 m or with more than 50 m, else lowland.
 - *Where water goes*: each cell's largest stream is followed on the fine
@@ -1629,6 +1631,88 @@ pass), the viewer's drawing of an island's small map and its two stale
 measuring tests, `Game::on_old_land`, `on_new_land` and their `_to` forms,
 `Save::island_as_made`, the two golden files of the island maker's economy
 and their ignored tests.
+
+## What a way reads of the height (`land.metres`, off)
+
+*Written 10 December 2026, from main at 4fefb83d.*
+
+`World::h` is a cell's mean height over `h_ref`, 1,500 m, and stops at 1.
+The island's land stood below 1,500 m, so the ceiling never mattered. A
+piece of a globe stands up to some 4,800 m, and on the gate's eight areas
+1,760 land cells stand above 1,500 m and are not mountain (a smooth
+plateau is farmland, and rightly). To every way they all read 1,500 m, so
+a climb among them costs nothing. On planet 12 a canal opened in 1786 that
+climbs and falls 2,443 m link by link, from a town at 1,372 m onto a
+plateau at 2,821 m; its route and its locks' bill saw 129 m of that.
+
+**The switch `land.metres`** (a field of the land's numbers, `LandParams`,
+born off): each cell keeps its mean height in metres beside `h`
+(`Landform::metres`: the mean of its dry nodes, a lake cell's water level),
+and every way reads its height through one function,
+`landcells::way_heights`. It gives `h` itself, except that a cell `h` stops
+at 1 reads its metres over `h_ref`: 2,821 m reads 1.88. Below 1,500 m it is
+`h` to the bit, so every price per unit of height (a railway's 40 cells, a
+canal's `lock_cells` 80 or its `LIFT_CELLS` by the metre, the carts' slope)
+means what it meant, and an area with no land above 1,500 m plays exactly
+as before (planet 7, from both starts, to 2050). `h_ref` is not raised:
+every such price and the island's lowland mark are in its units.
+
+What reads it: the ways' route (`ways::build_graph`: the slope term, and
+`railways.climb`'s grade), the locks' materials (`ways::materials`), a
+canal's feeding (`ways::fed`, `canals.water`'s "a neighbour that stands
+higher"), the carts' cost graph (`transport::build_graph_trains`) and the
+port's rail graph (`transport::rail_build_graph`). Not the terrain, not the
+other readers of `h` (farms, towns, the far view), and not the record's
+`elev` byte, which still stops at 255.
+
+**What it does on the gate's eight areas**, to 2050, from each run's record
+(`trans` layer by year, set on each cell's true mean height; canal km from
+the links opened, railway km from `rail_km`); "climb" is `railways.climb`
+and `canals.climb` on, "both" is those and `land.metres`:
+
+| the eight summed | settled: main | metres | climb | both | landfall: main | metres | climb | both |
+|---|---|---|---|---|---|---|---|---|
+| canal km, 1850 | 2,353 | 2,084 | 1,974 | 1,598 | 1,043 | 1,214 | 741 | 821 |
+| canal km, 1900 | 2,880 | 2,678 | 3,209 | 2,758 | 1,278 | 1,377 | 1,635 | 1,357 |
+| canal km, 2050 | 3,004 | 2,984 | 4,402 | 4,028 | 1,623 | 1,410 | 3,158 | 3,224 |
+| railway km, 1900 | 11,310 | 11,296 | 5,992 | 5,644 | 9,280 | 8,828 | 5,794 | 5,484 |
+| railway km, 2050 | 15,784 | 15,356 | 9,062 | 8,880 | 14,342 | 13,648 | 8,694 | 8,720 |
+| canal cells above 1,500 m, 1900 | 46 | 0 | 45 | 30 | 25 | 0 | 42 | 0 |
+| canal cells above 1,500 m, 2050 | 46 | 0 | 66 | 75 | 33 | 0 | 53 | 77 |
+| railway cells above 1,500 m, 2050 | 541 | 456 | 22 | 31 | 420 | 368 | 49 | 91 |
+| canals' climb and fall, link by link, 2050, m | 35,121 | 31,480 | 63,482 | 57,958 | 18,220 | 11,955 | 46,279 | 47,756 |
+
+- **Alone, it keeps the canals off the plateaus.** Not one canal cell stands
+  above 1,500 m in any year from either start (46 and 33 on main). Planet
+  12's canal of 1786 is not dug: its canals keep to the lowland round the
+  plateau, the highest at 574 m, and the plateau's link is made by rail
+  (2,821 m in 1858). The highest canal cell falls from 2,821 m to 574 m
+  there, from 1,376 to 788 m on planet 13. The railways hardly move (2 to 5
+  per cent fewer km): 40 cells a unit of height is a small price for a
+  railway, which still climbs to 4,211 m on planet 23.
+- **With the climb rules it does not keep them off.** `railways.climb`
+  refuses a railway past 1 in 37.7, which keeps the railways off the
+  plateaus; a plateau's trade then pays for a canal up to it, later and at
+  the full price of its locks: planet 12's canal of 1933 reaches 2,664 m,
+  75 canal cells stand above 1,500 m by 2050 (settled; 77 from landfall).
+  Their summits' streams are small, which `canals.water` (off) reads.
+- **The facts.** Alone against main: 4,351 of 4,822 facts differ settled and
+  4,368 of 4,846 from landfall, none starred; the standing check's twelve
+  hold 11 of 12 from each start (towns in 1900 settled, -9.5 per cent
+  against a tolerance of 7.7, the areas not one way; the first railway from
+  landfall, 2.2 years sooner against 1.5); the written check 13 of 29 to
+  14 settled, 14 of 25 both ways from landfall; the colony's check 15 of 24
+  to 13 (people's growth 1950 to 2050, 0.05 to -0.00 per cent a year, and
+  the cost of living's least over three years to 1900, 0.71 to 0.70, each
+  at its band's edge). With the climb rules on, against the climb rules
+  alone: none starred, the twelve 12 of 12 from both starts, the written
+  check 13 to 14 settled and 13 to 11 from landfall, the colony's check 15
+  to 12 (the same two rows, and years of hunger after 1900).
+
+(`isostate-core run` from both starts with `--params` files of the
+switches, read by a script of the piece's own; the sweeps are `sweep --seeds
+gate --rules game --families 6 --start settled,landfall --end-year 2050
+--standing --set land.metres=true`.)
 
 ## What worries me
 

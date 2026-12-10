@@ -41,7 +41,14 @@ With the switch on, `rail::plan` hands the year over to `ways::plan`, and
 port's promoters reckon a route (`transport::rail_build_graph`): hills cost
 2.2 times the lowland, mountains 6, a river 1.5 more for the bridge, every
 unit of height 40, and a cell already carrying track 0.15. So a branch may
-leave the network some way from the point nearest in kilometres.
+leave the network some way from the point nearest in kilometres. A unit of
+height is 1,500 m, and the height read is each cell's mean height over it,
+which stops at 1: every cell above 1,500 m reads 1,500 m to the route, to
+`climb`'s grade, and to the carts, unless `land.metres` is on, when such a
+cell reads its metres ([land.md](land.md), "What a way reads of the
+height"). Alone it moves the railway little (2 to 5 per cent fewer km by
+2050 on the gate's eight areas), since 40 cells for 1,500 m is a small
+price; with `climb` it makes the grade true on a plateau.
 
 **Every line is valued by one sum**, trunks too: the carting it would save in
 a year, over the whole map, at today's traffic. The promoters copy the cost
