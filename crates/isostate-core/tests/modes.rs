@@ -83,3 +83,49 @@ fn the_graph_lays_the_carry_where_the_port_s_numbers_were() {
     }
     assert!(sea > 0 && harbours > 0 && river > 0, "the island has sea {sea}, harbours {harbours} and river {river}");
 }
+
+#[test]
+fn on_a_ship_loads_at_any_shore_for_a_landing() {
+    // the Tyne's keels of 1829: £6 0s 8d (1,448d) for 47 London chaldrons of
+    // 2,860 lb (25 cwt 2 qrs 4 lb, the average of 83 cargoes), in tons of 2,240 lb
+    let tyne: f64 = 1448.0 / (47.0 * 2860.0 / 2240.0);
+    assert!((tyne - 24.1).abs() < 0.05, "{tyne}d a ton");
+    let s = Carry::sourced();
+    let road = tr::TERRAIN_COST[1] * tr::ROAD_MULT[3];
+    let step_pence = 7.5 * 2.0 / 1.609_344;
+    assert!((s.beach / road - 24.1 / step_pence).abs() < 1e-9, "{s:?}");
+    // a landing costs a little more than a harbour, and a fifth of the old beach
+    assert!(s.port < s.beach && s.beach < 1.1 * s.port && s.beach < tr::BEACH_COST / 5.0, "{s:?}");
+    assert_eq!(s.bar, 2.0 * s.beach, "the bar: off the boat, and on to the ship again");
+    // off, the beach and the bar are the old 4.0
+    assert_eq!((CARRY.beach, CARRY.bar), (tr::BEACH_COST, tr::BEACH_COST));
+
+    // an island with no harbour at all: every edge between land and the sea is a landing
+    let w = generate_land(8, 120, 84, 6, &LandParams::test_island());
+    let N = w.W * w.H;
+    let none = vec![0u8; N];
+    let cover = vec![0.0; N];
+    let ports = vec![false; N];
+    let off = tr::build_graph_carried(&w, &none, &none, &ports, &cover, &tr::ROAD_MULT, None, &CARRY);
+    let on = tr::build_graph_carried(&w, &none, &none, &ports, &cover, &tr::ROAD_MULT, None, &s);
+    let lf = w.landform.as_ref().unwrap();
+    let mut landings = 0;
+    for a in 0..N {
+        for k in 0..8 {
+            let Some(b) = tr::neighbour(w.H, w.W, a, k) else { continue };
+            if lf.is_wild(a) || lf.is_wild(b) || w.land[a] == w.land[b] {
+                continue;
+            }
+            let (land, water) = if w.land[a] { (a, b) } else { (b, a) };
+            // (a river into a lake, and a tideway's mouth, are dearer than neither)
+            if lf.lake[water] || (lf.estuary[land] && w.navigable[land]) {
+                continue;
+            }
+            let e = a * 8 + k;
+            assert_eq!(off.w[e], tr::BEACH_COST);
+            assert_eq!(on.w[e], s.beach);
+            landings += 1;
+        }
+    }
+    assert!(landings > 50, "the island has {landings} landings");
+}
