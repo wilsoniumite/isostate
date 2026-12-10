@@ -46,6 +46,11 @@ fn main() {
             }
         }
     }
+    // --with SEED:RADIUS adds one planet at a radius of its own (12:220 is the gate's)
+    if let Some(w) = get("--with") {
+        let (s, r) = w.split_once(':').expect("--with SEED:RADIUS");
+        list.push((s.parse().unwrap(), Some(r.parse().unwrap())));
+    }
     if list.is_empty() {
         list = (1..=8).map(|x| (x, None)).collect();
     }

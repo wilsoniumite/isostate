@@ -209,3 +209,6 @@ impl Data {
 pub mod crust;
 pub mod sites_land;
 pub mod sites_lp;
+pub mod sites;
+pub mod sites_solve;
+pub mod haul;

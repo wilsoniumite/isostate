@@ -151,9 +151,10 @@ pub fn solve(p: &Problem) -> (Solution, Report) {
     // the deficit allowed is a part in a thousand million of the whole demand, in the good's own units,
     // so that it is as small against what the programme moves whatever the row's scale
     let whole: f64 = p.demand.iter().sum::<f64>().max(1e-12);
+    let perturb: f64 = std::env::var("MATTER_PERTURB").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-9);
     for i in 0..mg {
         if p.demand[i] <= 0.0 {
-            b[i] = -1e-9 * whole * rs[i] * (1.0 + (i as f64 * 0.618_033_988_75).fract());
+            b[i] = -perturb * whole * rs[i] * (1.0 + (i as f64 * 0.618_033_988_75).fract());
         }
     }
     // the starting basis: each good's artificial if it has a demand, else its surplus; each site's slack

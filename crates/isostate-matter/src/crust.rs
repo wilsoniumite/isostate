@@ -409,7 +409,8 @@ pub fn lay(c: &Ctx, t: &Types) -> Vec<Laid> {
                     // a young salt flat under a dry sky: lithium brine, and borates where an arc
                     // is near
                     put("lithium brine", 0.0, surface_thick_m("lithium brine").unwrap(), 0.6 * salt.max(0.3));
-                    if has_rock(Rock::Andesite) || c.kind == Kind::Arc {
+                    // (borates come from volcanic springs: any lava in the column or an arc's crust)
+                    if has_rock(Rock::Andesite) || has_rock(Rock::Basalt) || c.kind == Kind::Arc {
                         put("borate lake beds", 0.0, surface_thick_m("borate lake beds").unwrap(), 0.5);
                     }
                 }
