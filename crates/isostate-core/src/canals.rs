@@ -97,7 +97,34 @@ pub struct CanalParams {
     /// spreads, against a town that has one (1 would be the content's rule
     /// for every other invention).
     pub hearsay: f64,
+    /// What a climb costs (docs/rules/canals.md): a metre of lockage is priced
+    /// at what an engineer reckoned it against a mile of canal (`LIFT_CELLS`),
+    /// in the route and in the locks' materials, in place of `lock_cells`, and
+    /// a river's cell is no cheaper than another. Off: the old price.
+    pub climb: bool,
+    /// The canal's water (docs/rules/canals.md, "What a climb costs"): the
+    /// route passes no cell whose pound no stream can feed (`SUMMIT_NEED`).
+    /// A switch of its own, apart from `climb`, because on the gate's areas it
+    /// all but ends the canals.
+    pub water: bool,
 }
+
+/// climb: cells of level canal (2 km each) that a metre of lockage costs as
+/// much as. James Geddes, surveying for the Black River Canal of New York
+/// under the act of 1825, priced its line "at $5,000 per mile" of canal and its
+/// lockage "at $150 per foot" of lift, in locks of eight feet (Whitford,
+/// "History of the Canal System of the State of New York", 1906, chapter IX,
+/// read 10 December 2026). So a foot of lift is 0.03 of a mile of canal, and a
+/// metre 0.158 km: 0.0792 cells. A lock of 2.44 m (8 ft) is 0.39 km of canal.
+pub const LIFT_CELLS: f64 = 150.0 / 0.3048 / 5000.0 * 1.609344 / 2.0;
+
+/// climb: the mean flow, cubic metres a second, a stream must have to feed a
+/// canal's pound: 50 boats a day (the Rochdale's summit at its peak in 1880:
+/// pcurtis.com, "The Rochdale Canal", read 10 December 2026), each drawing two
+/// lockfuls from the summit (one to rise into it, one to fall out of it on the
+/// far side), a lockful 50,000 gallons, 227 m3 (canaljunction.com, "Canal
+/// Locks and Canal Lifts", read 10 December 2026): 0.26 m3 a second.
+pub const SUMMIT_NEED: f64 = 50.0 * 2.0 * 50_000.0 * 0.004_546_09 / 86_400.0;
 
 impl Default for CanalParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -120,6 +147,8 @@ impl Default for CanalParams {
             discover_stone: 3.0e6,
             know: 0.25,
             hearsay: 0.2,
+            climb: false,
+            water: false,
         }
     }
 }
@@ -367,15 +396,17 @@ pub fn digging(st: &State, P: &Params, g: &mut tr::Graph) {
 }
 
 /// The canal as the promoters of `ways.rs` see it.
-pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
+pub fn way(st: &State, C: &Content, P: &Params) -> Way {
     let K = &P.canals;
+    let build = build_cost(K, &st.world);
     let mut materials = vec![0.0; C.G];
     let mut rise = vec![0.0; C.G];
     for (name, per_cell, lock) in [("stone", K.stone, true), ("bricks", K.bricks, true), ("timber", K.timber, true), ("clay", K.clay, false)] {
         if let Some(&g) = C.good_index.get(name) {
             materials[g] = per_cell;
             if lock {
-                rise[g] = K.lock_cells * per_cell;
+                // (the locks cost what the route search charges for them)
+                rise[g] = build.slope * per_cell;
             }
         }
     }
@@ -390,9 +421,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         wharf: Some(K.wharf),
         // a month at the least: `Project::months` of 0 marks a project of the port's
         build_months: K.build_months.max(1.0),
-        // a river's valley is where a canal wants to be, height is locks, and
-        // mountains are priced like the sea: no canal crosses them
-        build: BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15 },
+        build,
         knows: canal_knows,
         know: K.know,
         hurdle: K.hurdle,
@@ -414,6 +443,29 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         local: true,
         rivals: Some(railways_building),
     }
+}
+
+/// What the ground charges a canal. Off: a river's valley is where a canal
+/// wants to be (a river's cell 0.3 cheaper), height is locks (`lock_cells`
+/// cells of cut for each unit of height, 1,500 m), and mountains are priced
+/// like the sea: no canal crosses them.
+///
+/// With `climb` a metre of lockage costs `LIFT_CELLS` cells of cut, read from
+/// an engineer's estimate. The river's 0.3 goes: what it stood for, level
+/// ground with water in it, is now the locks' price and (with `water`) the
+/// water's rule. With `water`, under either price, the route passes no cell a
+/// stream cannot feed (`SUMMIT_NEED`). Hills' 2 stays,
+/// for the cuttings and banks a level cut needs in ground sloping more than 1
+/// in 20 (the land names hills by the ground inside a cell, which the cells'
+/// mean heights do not see), and so does the mountains' refusal: the land
+/// names mountains by a relief over 260 m or a slope over 1 in 5 inside the
+/// cell, ground no canal was cut through, whatever its height.
+pub fn build_cost(K: &CanalParams, world: &crate::world::World) -> BuildCost {
+    let fed = if K.water { SUMMIT_NEED } else { 0.0 };
+    if !K.climb {
+        return BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: -0.3, slope: K.lock_cells, laid: 0.15, grade: None, fed };
+    }
+    BuildCost { lowland: 1.0, hills: 2.0, mountains: 1e6, other: 50.0, river: 0.0, slope: LIFT_CELLS * ways::h_ref(world), laid: 0.15, grade: None, fed }
 }
 
 /// The canals open so far, put on a cost graph that `transport::build_graph`

@@ -54,7 +54,23 @@ pub struct RailwayParams {
     pub district_spacing: f64,
     /// Years a refused branch is left alone.
     pub cool_years: i64,
+    /// What a climb costs (docs/rules/railways.md): the promoters' route winds
+    /// to climb at the ruling grade (`RULING`) and takes no link steeper than
+    /// the bank (`BANK`), in place of 40 cells of level line for each 1,500 m
+    /// of height. Off: the old price.
+    pub climb: bool,
 }
+
+/// climb: a main line's ruling grade, 1 in 100. The Settle and Carlisle's
+/// engineers kept its grades to 1 in 100 or less, and its climb from Settle
+/// to Blea Moor is almost all at 1 in 100 for 16 miles, by 14 tunnels and 22
+/// viaducts (Wikipedia, "Settle-Carlisle line", read 10 December 2026).
+pub const RULING: f64 = 1.0 / 100.0;
+/// climb: the steepest bank of a main line, worked with banking engines, 1 in
+/// 37.7: the Lickey Incline, "the steepest sustained main-line railway incline
+/// in Great Britain", two miles at 1 in 37.7, where many trains needed banking
+/// locomotives (Wikipedia, "Lickey Incline", read 10 December 2026).
+pub const BANK: f64 = 1.0 / 37.7;
 
 impl Default for RailwayParams {
     /// Off: what the port runs with. The other numbers are the game's, so that
@@ -69,6 +85,7 @@ impl Default for RailwayParams {
             branch_gap: 3.0,
             district_spacing: 6.0,
             cool_years: 5,
+            climb: false,
         }
     }
 }
@@ -123,8 +140,7 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         wharf: None,
         // a month at the least: `Project::months` of 0 marks a project of the port's
         build_months: R.build_months.max(1.0),
-        // transport::rail_build_graph's numbers: slopes, mountains and bridges are dear
-        build: BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: 40.0, laid: 0.15 },
+        build: build_cost(R.climb),
         knows: rail_knows,
         know: P.rail_know,
         hurdle: P.rail_hurdle,
@@ -146,6 +162,21 @@ pub fn way(_st: &State, C: &Content, P: &Params) -> Way {
         // carting by the time a line opens; nothing while no canal is digging
         rivals: Some(crate::canals::digging),
     }
+}
+
+/// What the ground charges a railway. Off, `transport::rail_build_graph`'s
+/// numbers: slopes, mountains and bridges are dear, and a unit of height
+/// (1,500 m) costs 40 cells of level line. With `climb` the height between
+/// two cells is the line's grade: it winds at `RULING` and is refused past
+/// `BANK`, and the 40 cells go. Hills' 2.2 and mountains' 6 stay: the land
+/// names a cell hills or mountains by the ground inside it (a mean slope over
+/// 1 in 20, a relief over 260 m: `globeland::terrain`), which the cells' mean
+/// heights do not see, so they stand for the cuttings, banks and bridges a
+/// line needs in rough ground, not for the climb. So does a river's 1.5, a
+/// bridge.
+pub fn build_cost(climb: bool) -> BuildCost {
+    let grade = climb.then_some(ways::Grade { ruling: RULING, bank: BANK });
+    BuildCost { lowland: 1.0, hills: 2.2, mountains: 6.0, other: 50.0, river: 1.5, slope: if climb { 0.0 } else { 40.0 }, laid: 0.15, grade, fed: 0.0 }
 }
 
 /// The yearly step (called from `rail::plan` when the mechanism is on).
