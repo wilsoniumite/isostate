@@ -2,8 +2,10 @@
 
 8 December 2026. Stella's ask: force the time out, a thousand years, as a test
 of long-term stability. Every run here is 1750 to 2750 under the game's rules
-with six families, on this branch's build; `crates/isostate-core/tools/long_run.py`
-reads them by the century.
+with six families, on the worlds' build of 8 December (on main from 10
+December); `crates/isostate-core/tools/long_run.py` reads them by the century,
+and since 10 December the works' table from the sweep's facts.json (the places
+taken, `works_slots_used`, of `F_max` in the run's own parameters).
 
 ## The game and the steam world
 

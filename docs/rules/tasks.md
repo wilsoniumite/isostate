@@ -1187,6 +1187,15 @@ rebuild the content). A machine (`[[use]]`) naming a good the content lacks
 is not laid; `replaces = "NAME"` takes the places it is `on` from the use
 named (a name that is no other use of the file is an error).
 
+`tasks.file` (since 10 December 2026), empty by default and under `game()`:
+a file in the form of `data/tasks.toml`, read in place of the one built in, so
+that another world's machines can be tried without building again
+([docs/worlds/README.md](../worlds/README.md)). It is laid by name on the
+content as the run begins (`tree::files`), left out of a run's `params.json`
+while empty, and fixed at the start (`edits::FIXED_AT_START`). A content with
+no table of tasks (one read from a file alone, `--content`) has nothing to lay
+it on, and the setting is then refused by its name.
+
 The facts, at the sweep's marks and in 1890: `auto_haul_works_Y` (the share of the
 works' hauling done by machines in place, each class weighted by its work
 in each works), `aim_haul_works_Y` (the share meant) and

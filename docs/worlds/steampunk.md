@@ -40,8 +40,9 @@ toward a stable core (BACKLOG.md, "Ways as data").
 ## What was run
 
 The gate's eight regions under the game's rules with six families, 1750 to
-2050, each set beside the game on the same regions (`runs/alt/base`, 8
-December, 1,283 s on four threads while the machine was also building).
+2050, each set beside a sweep of the game on the same regions (8 December,
+1,283 s on four threads while the machine was also building; the sweeps
+themselves were not kept).
 
 ### Probe 1: the tree as it was in 1900, played to 2050
 
@@ -82,7 +83,7 @@ computing were made of electrical goods.
 
 ### Probe 3: the steam world
 
-`--params data/worlds/steampunk/params.toml`, on this branch's build. 299 s.
+`--params data/worlds/steampunk/params.toml`, on the worlds' build of 8 December. 299 s.
 
 **It runs whole, and nothing binds.** The books balance to the same ten places
 as the game's (goods 1.8e-10, incomes 5.7e-15). No price spends a month at its

@@ -95,7 +95,7 @@ Nothing in the logic takes the fuel to be coal; only the news's words do.
   vehicle leak into a world of one's own.
 - `tree.stage=1` takes away electricity and oil, and with them care,
   medicine, managed woodland, offices and the steel frame.
-- *Mended on this branch, 8 December:* `data/tasks.toml` and `data/abroad.toml`
+- *Mended 8 December, on main from 10 December:* `data/tasks.toml` and `data/abroad.toml`
   were compiled in with no parameter; they now have `tasks.file` and
   `abroad.file` (README.md here).
 

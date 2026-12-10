@@ -45,7 +45,9 @@ A world may say, in its `params.toml`:
 
 All four new ones are left out of a run's `params.json` while empty, so a run
 without them is the run it was. A file named is read as the run begins; a
-mistyped name to leave out, or a file that is not there, is refused by name.
+mistyped name to leave out, or a file that is not there, is refused by name,
+and so is a setting that would do nothing: `tree.leave_out` or `tree.world`
+with `tree.stage` at 0, and `tasks.file` on a content with no table of tasks.
 `tests/worlds.rs` holds all of it, and reads every world kept here whole, so a
 world that the game's content has outgrown fails there first.
 
