@@ -4592,7 +4592,7 @@ mod tests {
         assert!(relief_said(2.0).unwrap().1.contains("shown in numbers is true"));
     }
 
-    /// Stella, 10 December 2026: the hills drawn taller than they are, by one stated factor.
+    /// 10 December 2026: the hills drawn taller than they are, by one stated factor.
     #[test]
     fn the_relief_is_a_number_from_one_to_three() {
         assert_eq!(args("--sandbox").unwrap().relief, 1.0);

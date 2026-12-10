@@ -125,7 +125,7 @@ pub fn metres(u: f32) -> f32 {
 pub const SHORE_TOP: f32 = 0.055;
 
 /// How many times taller than `RELIEF` the hills are drawn: the viewer's setting `relief`
-/// (`--relief 1.5`, or the start page's Relief), 1 as the game comes. Stella's rule of 10
+/// (`--relief 1.5`, or the start page's Relief), 1 as the game comes. The rule of 10
 /// December 2026: where what a player sees and the real economy pull apart, the core runs the
 /// real thing and the viewer exaggerates it. The core keeps true metres; this raises only what
 /// is drawn. Kept as an f32's bits; set once, before the ground is made (`set_relief`).
