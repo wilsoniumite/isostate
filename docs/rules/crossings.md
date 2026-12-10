@@ -122,7 +122,9 @@ The table of crossings was made for rivers above the tide: a river's line
 ends in its lake, and its lengths under the sea's level are left out. A
 lake that lies inside two cells (a ribbon lake is a share of its cells, not
 a cell of water) or the tidewater of a drowned valley between them is
-standing water, and it has a rule of its own, asleep.
+standing water, and it has a rule of its own, `crossings.standing`: on
+under the game's rules since 10 December 2026, and off by default, so that
+a set of rules that does not ask for it keeps its runs.
 
 **What is drawn.** The roads are drawn on the simulation's courses
 ([courses.md](courses.md)). A course's search refuses standing water, the
@@ -134,7 +136,7 @@ builders made (the viewer's `network::water_span`), and draws a ferry, two
 landings and a boat, where it is longer. That is the picture's own rule:
 it does not read whether the simulation ferries or bridges the link.
 
-**With `crossings.standing` off** (the game's rules, as they stand), the
+**With `crossings.standing` off** (the game's rules until 10 December 2026), the
 economy carts over standing water at dry land's price: the cost graph
 knows two neighbouring land cells and the land between them, and nothing
 of the water. On the gate's eight areas the drawn courses lie over 36.9 km
@@ -145,7 +147,8 @@ and `--start landfall`). Of the stretches 100 m long or more every one is
 tidewater but one, a tenth of a kilometre of lake; the rest is corners
 clipped, under 100 m.
 
-**With it on**, standing water is a crossing of the same table, priced
+**With it on** (the game's rules since 10 December 2026), standing water
+is a crossing of the same table, priced
 by the river's own numbers:
 
 - **Found once, with the table.** Where the straight way between two

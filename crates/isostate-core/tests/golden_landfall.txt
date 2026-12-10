@@ -119,10 +119,13 @@
 # quality by town and year (use_rungs, use_quality, task_uses), so the later
 # era's run.bin moves on both starts; the economy, the books and the news of
 # both eras hold
-1750-1900 economy  0x720b2526cb6c9cfd
-1750-1900 books    0x02314dc594738078
-1750-1900 news     0x1a9808774640d1db
-1901-2050 economy  0x18702a47e27febeb
-1901-2050 books    0xd480b4f4b04d7fb1
-1901-2050 news     0x7a621e422de7f661
-1901-2050 run.bin  0xd7be78a00d7b77b1
+# Taken: crossings.standing on in the game's rules: lakes and the tide between
+# meeting places are gone round or ferried, and bridged no longer than their
+# year allows
+1750-1900 economy  0x2167762fe80b53a1
+1750-1900 books    0xa892fb531f8018c4
+1750-1900 news     0xc9deb7ebfa29c702
+1901-2050 economy  0xbf0089aa674a6ab3
+1901-2050 books    0x61dcd924bcc4239d
+1901-2050 news     0xcec321ea0da92261
+1901-2050 run.bin  0xe48a5ca0b395e864
