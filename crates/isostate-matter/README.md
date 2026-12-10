@@ -32,3 +32,20 @@ good (`--good copper`).
 `data/minerals.csv`, `data/deposits.toml`, `data/potentials.csv` (electrode potentials),
 `data/history.csv` and `data/prices.csv` (history's dates and prices, rulers only). Each file's head
 names its sources; every row carries its source code.
+
+## Stage 2s: the crust from the planet
+
+The deposits laid from the game's planet (its rock, history and climate), the played area's sites,
+haulage priced from each course's length and climb, and one programme of where every works stands
+(`docs/designs/matter-crust.md`; `src/crust.rs`, `src/sites*.rs`, `src/haul.rs`, `data/crust.toml`).
+
+```
+cargo run --profile work -p isostate-matter --example crust_planets -- --seeds 1-8 --out DIR --lands LANDS
+        # make planets, lay their crust, draw it, keep each played area (LANDS); --gate for the gate's eight
+cargo run --profile work -p isostate-matter --example crust_planets -- --seeds 1-8 --calibrate-from DIR/crust-planets.csv --calibrate crates/isostate-matter/data/crust.toml
+        # calibrate each type's constant on planets 1 to 8
+cargo run --profile work -p isostate-matter --example crust_sites -- --lands LANDS --sites 60 --out DIR
+        # sites, haulage and the spatial programme on the gate's eight areas; --set g=4.905, --no-climb,
+        # --modes pack,cart, --cap "+ Kroll", --basket Fe=150,Cu=3, --maps-only
+cargo run --profile work -p isostate-matter --example crust_lp  # the sparse simplex against the dense one
+```

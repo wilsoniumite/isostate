@@ -121,7 +121,7 @@ fn main() {
             a.climb_by_class.iter().map(|(c, v)| format!("{c} {v:.0}")).collect::<Vec<_>>().join(", "));
         println!("  power: work from falling water {:.2} of all work; of the work used, {:.2} at sites with falling water used; mines on slopes: mines stand {:.0} m above their district's mean, works {:.0} m",
             a.water_share, a.work_at_water, a.mine_rel_m, a.works_rel_m);
-        let img = draw(&sp, &st, &land, &sol.x, &a, &format!("AREA {name}: {} SITES, {}, {}", st.sites.len(), step.to_uppercase(), d.world.describe().to_uppercase()));
+        let img = draw(&sp, &st, &land, &sol.x, &a, &format!("AREA {name}: {} SITES, {}, {}{}", st.sites.len(), step.to_uppercase(), d.world.describe().to_uppercase(), if climb { "" } else { ", CLIMBING FREE" }));
         img.save(&out.join(format!("sites-{tag}-{name}.png"))).unwrap();
     }
     std::fs::write(out.join(format!("patterns-{tag}.csv")), csv).unwrap();
@@ -161,7 +161,7 @@ struct Analysis {
     /// For the map: each site's main product (element index into the basket), and the flows (from, to, t, class).
     main: Vec<Option<usize>>,
     mines: Vec<bool>,
-    flows: Vec<(usize, usize, f64, usize)>,
+    flows: Vec<(usize, usize, f64, usize, usize, bool)>,
 }
 
 /// A good's class for the flows: 0 an ore's concentrate or a mineral, 1 a fuel, 2 a metal, 3 anything else.
@@ -253,7 +253,7 @@ fn analyse(sp: &Spatial, st: &Sites, land: &Land, x: &[f64], basket: &[(String, 
     // the flows
     let mut by_mode: BTreeMap<String, f64> = BTreeMap::new();
     let mut climb: BTreeMap<usize, (f64, f64)> = BTreeMap::new();
-    let mut flows: BTreeMap<(usize, usize, usize), f64> = BTreeMap::new();
+    let mut flows: BTreeMap<(usize, usize, usize, usize, bool), f64> = BTreeMap::new();
     let mut climb_into = vec![(0.0, 0.0); ns];
     for (j, c) in sp.cols.iter().enumerate() {
         if x[j] <= 0.0 {
@@ -269,7 +269,7 @@ fn analyse(sp: &Spatial, st: &Sites, land: &Land, x: &[f64], basket: &[(String, 
             let e = climb.entry(cl).or_default();
             e.0 += t * up;
             e.1 += t;
-            *flows.entry((from, to, cl)).or_default() += t;
+            *flows.entry((from, to, cl, link, mode == Mode::Rail)).or_default() += t;
             climb_into[to].0 += t * up;
             climb_into[to].1 += t;
             in_class[to][cl] += x[j];
@@ -338,7 +338,7 @@ fn analyse(sp: &Spatial, st: &Sites, land: &Land, x: &[f64], basket: &[(String, 
         works_rel_m: wmean(&works_t),
         main,
         mines: (0..ns).map(|s| mine_t[s] > 0.0).collect(),
-        flows: flows.into_iter().map(|((a, b, c), t)| (a, b, t, c)).collect(),
+        flows: flows.into_iter().map(|((a, b, c, l, r), t)| (a, b, t, c, l, r)).collect(),
     }
 }
 
@@ -380,14 +380,27 @@ fn draw(sp: &Spatial, st: &Sites, land: &Land, _x: &[f64], a: &Analysis, title: 
     };
     let flow_col = [[140, 90, 40], [20, 20, 20], [40, 70, 200], [120, 120, 120]];
     let tmax = a.flows.iter().map(|f| f.2).fold(1e-9, f64::max);
-    for &(fa, fb, t, cl) in &a.flows {
-        let (x0, y0) = centre(fa);
-        let (x1, y1) = centre(fb);
+    let cell_xy = |c: u32| -> (i64, i64) { (((c as usize % land.w) * px + px / 2) as i64, ((c as usize / land.w) * px + px / 2 + 22) as i64) };
+    for &(fa, fb, t, cl, li, rail) in &a.flows {
+        let l = &st.links[li];
+        let course = if rail { l.rail.as_ref().unwrap_or(&l.course) } else { &l.course };
+        // along the course the haul takes, from site to site (a sea course from the sea by one
+        // harbour to the sea by the other)
+        let mut pts: Vec<(i64, i64)> = vec![centre(l.a)];
+        pts.extend(course.cells.iter().map(|&c| cell_xy(c)));
+        pts.push(centre(l.b));
+        if fa != l.a {
+            pts.reverse();
+        }
         let wdt = 1 + (5.0 * (t / tmax).sqrt()) as i64;
-        img.thick(x0, y0, x1, y1, wdt, flow_col[cl]);
-        // an arrowhead's dot near the end
-        let (ax, ay) = (x0 + (x1 - x0) * 4 / 5, y0 + (y1 - y0) * 4 / 5);
+        for w in pts.windows(2) {
+            img.thick(w[0].0, w[0].1, w[1].0, w[1].1, wdt, flow_col[cl]);
+        }
+        // an arrowhead's dot four fifths of the way
+        let k = (pts.len() * 4 / 5).min(pts.len() - 1);
+        let (ax, ay) = pts[k];
         img.rect(ax - 2, ay - 2, ax + 3, ay + 3, flow_col[cl]);
+        let _ = fb;
     }
     for (s, site) in st.sites.iter().enumerate() {
         let (cx, cy) = centre(s);
@@ -411,7 +424,7 @@ fn draw(sp: &Spatial, st: &Sites, land: &Land, _x: &[f64], a: &Analysis, title: 
     for (k, (sym, _)) in a.main.iter().zip(0..).filter_map(|(_, k)| a_patterns_name(a, k)).enumerate() {
         img.rect(x as i64, y0 as i64, x as i64 + 10, y0 as i64 + 10, PRODUCT[k % PRODUCT.len()]);
         img.text(x + 14, y0 + 2, &format!("MAKES MOST {sym}"), 1, [0, 0, 0]);
-        x += 120;
+        x += 98;
     }
     let y1 = y0 + 18;
     let labels = ["ORE'S CONCENTRATE", "FUEL", "METAL", "OTHER"];

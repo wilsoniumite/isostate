@@ -20,15 +20,23 @@
 //! of depth: the programme takes the rich shallow ore first and goes leaner
 //! and deeper as demand grows.
 //!
-//! **Which rows stand at every site.** The rows that can matter (`candidates`):
-//! the programme is first solved with the whole area as one place, haulage
-//! free; then again with each non-produced input it used taken away in turn
-//! (each deposit type, the forest, the falling water, the farmland), so that
-//! the second-best ways (charcoal where coke won, coke where charcoal won) are
-//! kept too. Every row that runs in any of those solves stands at every site
-//! (with that site's own forest, farmland, falling water and wind); the rows
-//! of the deposits' own ores stand at their site. Haulage moves every material
-//! good but the ores between linked sites, by the cheapest mode allowed.
+//! **Which rows stand at every site.** The rows that can matter: stage 1's
+//! cost recursion over the area as one place picks each good's cheapest row,
+//! and each basket element's chain is traced back through the rows' inputs;
+//! again with each of the world's inputs (the forest, the falling water) and
+//! each family of deposits taken away in turn, so that the second-best ways
+//! (coke where charcoal won) are kept too. Every row of those chains that is
+//! not an ore's stands at every site, with that site's own forest, farmland,
+//! falling water and wind; every row of an ore of a type a chain mined, or of
+//! the fuels' and the basket's families, stands at its own site.
+//!
+//! **Haulage** moves what the ground gives (the outputs of the ores' rows past
+//! the ore: concentrates, coal, limestone), what the world's sites give (wood)
+//! and the basket's elements between linked sites, both ways, by the cheapest
+//! mode allowed; the goods between stay where they are made. A supply from
+//! abroad at a hundred times the area's mean hours a kg stands at each site
+//! with a demand, both a start for the simplex (a crash basis) and a measure
+//! of what the area cannot make.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -522,7 +530,11 @@ impl Spatial {
                 }
             }
         }
-        (0..ng).map(|k| (self.problem.demand[k] - net[k]).max(0.0) / thru[k].max(self.problem.demand[k]).max(1e-300)).fold(0.0, f64::max)
+        // (against a millionth of the whole demand at least: the solver lets a good no one buys run a
+        // part in a thousand million of the whole demand short, to break ties, and such a crumb is
+        // not a good from nothing)
+        let floor = 1e-6 * self.problem.demand.iter().sum::<f64>();
+        (0..ng).map(|k| (self.problem.demand[k] - net[k]).max(0.0) / thru[k].max(self.problem.demand[k]).max(floor).max(1e-300)).fold(0.0, f64::max)
     }
 
     /// The books at a solution: every column's profit at the prices and rents, relative to its
