@@ -41,7 +41,15 @@ With the switch on, `rail::plan` hands the year over to `ways::plan`, and
 port's promoters reckon a route (`transport::rail_build_graph`): hills cost
 2.2 times the lowland, mountains 6, a river 1.5 more for the bridge, every
 unit of height 40, and a cell already carrying track 0.15. So a branch may
-leave the network some way from the point nearest in kilometres.
+leave the network some way from the point nearest in kilometres. A unit of
+height is 1,500 m, and the height read is each cell's mean height over it,
+which stops at 1; but in the game a cell above 1,500 m reads its metres to
+the route, to `climb`'s grade, and to the carts (`land.metres`, on since 10
+December 2026: [land.md](land.md), "What a way reads of the height"),
+where it used to read 1,500 m. Alone it moves the railway little (2 to 5
+per cent fewer km by 2050 on the gate's eight areas), since 40 cells for
+1,500 m is a small price; with `climb` it makes the grade true on a
+plateau.
 
 **Every line is valued by one sum**, trunks too: the carting it would save in
 a year, over the whole map, at today's traffic. The promoters copy the cost
@@ -157,7 +165,10 @@ it was at 40 (`sens-ways.md`). A settings file or a `--set` that names
 The hurdle (`rail_hurdle`, 0.06), the induced traffic (`rail_induced`, 2.5),
 the know-how (`rail_know`) and the running cost of a cell of track
 (`transport::RAIL_COST`) are the port's and are shared with it, so they stay
-settings, held by the port's golden test. Two things about them are worth
+settings, held by the port's golden test. (The running cost, 0.07 a cell
+against a turnpike's 0.3, is history's ratio of about 1845 to within three
+per cent: Hawke's 1.8d a ton-mile beside the best road's 7.5d of 1830, so
+`carting.sourced` leaves it as it is; [modes.md](modes.md).) Two things about them are worth
 knowing before either is turned. **`rail_hurdle` and `rail_induced` are one
 number.** The one decision either takes part in, in the port's promoters and
 the game's alike, is `rail_induced * saving / cost >= rail_hurdle`, so what

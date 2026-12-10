@@ -1,0 +1,259 @@
+# Stage 2s (the crust): the constants k of each deposit type, the metal in a tonne of fully enriched rock
+# (src/crust.rs). Written by `cargo run --profile work -p isostate-matter --example crust_planets -- --calibrate`:
+# for each type, the metal stage 1's deposits.toml gives it on planets 1 to 8 (its share of its element's crust
+# within its range of depth, over each planet's land) over the sum, on those planets, of every deposit's
+# intensity times its rock (t). A type no planet lays has none, and takes crust::K_UNCALIBRATED.
+# Calibrated on planets 1, 2, 3, 4, 5, 6, 7, 8.
+
+[[k]]
+name = "porphyry copper"
+k = 4.460450e-6
+
+[[k]]
+name = "volcanogenic massive sulfide"
+k = 1.235756e-5
+
+[[k]]
+name = "sediment-hosted copper"
+k = 2.867928e-6
+
+[[k]]
+name = "copper belt cobalt and copper"
+k = 3.113742e-5
+
+[[k]]
+name = "oxidised copper"
+k = 9.599918e-8
+
+[[k]]
+name = "native copper in basalt"
+k = 5.221378e-7
+
+[[k]]
+name = "banded iron formation"
+k = 3.171128e-3
+
+[[k]]
+name = "ironstone of the coal measures"
+k = 5.351942e-4
+
+[[k]]
+name = "oolitic ironstone"
+k = 8.364341e-4
+
+[[k]]
+name = "titaniferous magnetite"
+k = 2.155993e-5
+
+[[k]]
+name = "magmatic nickel sulfide"
+k = 7.554751e-6
+
+[[k]]
+name = "nickel laterite"
+k = 5.549284e-6
+
+[[k]]
+name = "layered intrusion chromite and platinum reef"
+k = 1.179315e-9
+
+[[k]]
+name = "podiform chromite"
+k = 1.204368e-6
+
+[[k]]
+name = "bauxite"
+k = 1.230158e-3
+
+[[k]]
+name = "gold placer"
+k = 9.486311e-9
+
+[[k]]
+name = "tin placer"
+k = 2.012137e-6
+
+[[k]]
+name = "heavy mineral sands"
+k = 8.258052e-4
+
+[[k]]
+name = "lode tin"
+k = 2.023269e-8
+
+[[k]]
+name = "tungsten skarn"
+k = 7.150278e-7
+
+[[k]]
+name = "tungsten vein"
+k = 2.499251e-8
+
+[[k]]
+name = "lead and zinc in limestone"
+k = 1.236601e-6
+
+[[k]]
+name = "sedimentary exhalative lead, zinc and silver"
+k = 4.436286e-5
+
+[[k]]
+name = "zinc oxide ore"
+k = 2.772023e-6
+
+[[k]]
+name = "silver vein"
+k = 6.839602e-8
+
+[[k]]
+name = "epithermal gold and silver"
+k = 2.189487e-10
+
+[[k]]
+name = "orogenic gold"
+k = 2.032480e-10
+
+[[k]]
+name = "cobalt, nickel, arsenide and silver veins"
+k = 5.326698e-7
+
+[[k]]
+name = "mercury"
+k = 1.157539e-8
+
+[[k]]
+name = "antimony vein"
+k = 2.356939e-8
+
+[[k]]
+name = "molybdenum porphyry"
+k = 6.669195e-7
+
+[[k]]
+name = "rare-metal pegmatite"
+k = 4.025867e-7
+
+[[k]]
+name = "carbonatite"
+k = 9.262883e-5
+
+[[k]]
+name = "ion-adsorption clay"
+k = 1.658042e-6
+
+[[k]]
+name = "sandstone uranium"
+k = 1.950967e-7
+
+[[k]]
+name = "unconformity uranium"
+k = 1.874428e-7
+
+[[k]]
+name = "phosphorite"
+k = 2.472901e-4
+
+[[k]]
+name = "marine evaporite"
+k = 5.539729e-4
+
+[[k]]
+name = "lithium brine"
+k = 3.246975e-5
+
+[[k]]
+name = "nitrate caliche"
+k = 2.441210e-6
+
+[[k]]
+name = "borate lake beds"
+k = 1.217491e-3
+
+[[k]]
+name = "peat bog"
+k = 2.652950e-4
+
+[[k]]
+name = "lignite field"
+k = 1.171945e-1
+
+[[k]]
+name = "sub-bituminous coal field"
+k = 3.914807e-3
+
+[[k]]
+name = "bituminous coal field"
+k = 1.760753e-3
+
+[[k]]
+name = "anthracite field"
+k = 1.214776e-3
+
+[[k]]
+name = "oil shale"
+k = 1.573903e-3
+
+[[k]]
+name = "oil field"
+k = 8.167750e-4
+
+[[k]]
+name = "natural gas field"
+k = 4.860156e-3
+
+[[k]]
+name = "limestone"
+k = 1.219999e-3
+
+[[k]]
+name = "dolomite rock"
+k = 9.550608e-3
+
+[[k]]
+name = "silica sand"
+k = 1.887439e-4
+
+[[k]]
+name = "fireclay and kaolin"
+k = 1.049060e-4
+
+[[k]]
+name = "fluorspar vein"
+k = 1.861853e-5
+
+[[k]]
+name = "bedded barite"
+k = 3.528400e-4
+
+[[k]]
+name = "magnesite"
+k = 8.477185e-4
+
+[[k]]
+name = "gypsum bed"
+k = 2.753789e-4
+
+[[k]]
+name = "native sulfur in salt domes"
+k = 3.473625e-3
+
+[[k]]
+name = "flake graphite"
+k = 3.712611e-7
+
+[[k]]
+name = "cryolite pegmatite"
+k = 2.403643e-6
+
+[[k]]
+name = "celestine bed"
+k = 4.737261e-4
+
+[[k]]
+name = "beryllium tuff"
+k = 4.933505e-7
+
+[[k]]
+name = "thortveitite pegmatite"
+k = 3.458516e-7
+

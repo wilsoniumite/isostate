@@ -350,6 +350,9 @@ pub struct PatchworkParams {
     /// one, in cells; and each square's side, 0 for none
     pub squares: Vec4,
     pub square_side: f32,
+    /// how many times taller the hills are drawn than the shader's rules were written for
+    /// (`newland::relief`): 1 as the game comes and on the old kind of island
+    pub relief: f32,
     /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
     /// leaves the shore where the mesh crosses the tide, as it was drawn before
     pub sea_shore: f32,
@@ -516,7 +519,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
         laid.sheets(&mut b, *look.water.river);
         if !b.is_empty() {
             let mut lake = seas.get(&mat).cloned().expect("the sea's water was just made");
-            lake.extension.params.depth_scale = LAKE_DEPTH_SCALE;
+            lake.extension.params.depth_scale = LAKE_DEPTH_SCALE / crate::newland::relief();
             lake.extension.params.tint = Vec4::new(1.0, 1.0, 1.0, 1.0);
             // (a lake's shore is its sheet's edge)
             lake.extension.params.shore = 0.0;
@@ -540,7 +543,7 @@ fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 } }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless

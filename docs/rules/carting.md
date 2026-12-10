@@ -80,6 +80,7 @@ with these.
 | `labor` | 1.0 | the share of the bill that is carters' wages; 0 measures the bill and changes nothing |
 | `max_share` | 0.5 | at most this share of a town's hands can be on the road |
 | `adjust` | 0.25 | how far a town's carters move in a month toward the number last month's bill would pay; 1 is all the way at once, as the first version did |
+| `sourced` | false (also under the game's rules) | what a step by river, at sea and by canal, the harbour and the wharf cost, read from history: a switch of its own, apart from `enabled` ([modes.md](modes.md)) |
 
 `--set carting.enabled=true --set carting.labor=0` is a run of the port, bit
 for bit, that also keeps the bill (a test holds it to that), so the
