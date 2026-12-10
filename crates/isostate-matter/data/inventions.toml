@@ -1,0 +1,1778 @@
+# Inventions, the top layer: rows written by hand for our own history's path, 1712 to 2035. Each
+# invention is one thing (an engine, a lamp, a chip, a power station) made of template products,
+# materials and other inventions, with the hours of making it; its know-how is its own key
+# (`inv:KEY`), known from its year. Ways, below, are the rows by which inventions meet a need or make
+# a good the lower layers also make (a passenger carried, a message sent, a thousand sums done, an hour
+# of news or stories, a kilogram of clothes washed, electricity, heat, carriage).
+#
+# Goods are named by key as in data/materials.toml: el:SYM, cpd:FORMULA, min:NAME, mat:KEY (a material),
+# prod:KEY (a template's product: prod:machining:medium, prod:building:3, prod:line:house, ...), work,
+# electricity, heat:BAND, and inv:KEY (another invention's thing).
+#
+# Each invention: `key`, `name` (what one is), `year` (history's year of its first practical use), `abroad`
+# (the idea in data/abroad.toml it is, where there is one: that year is used, and the year here is history's
+# for the reader), `ins` (kilograms of each good, or units of a product or invention), `hours` (labour to
+# make one, besides the hours already in its parts), `plant` (hours of plant; absent: half the labour),
+# `keys` (stage 1's and 2's know-how it needs besides its own), `src`.
+#
+# Sources (src): Y the year of first practical use from the standard histories of technology (the
+# Oxford History of Technology, the Science Museum's chronologies; where the game's tree has the idea,
+# data/abroad.toml's year, marked A); M masses from published specifications of the thing or its like
+# (manufacturers' data sheets and engineering handbooks), rounded to a figure or two; ~ an estimate, a
+# round number of the right size, with its reason after the code. Hours of making are estimates
+# throughout (~): a thing's price in its day in days' wages, less its materials, rounded.
+
+# ------------------------------------------------------------------ steam and power
+
+[[invention]]
+key = "newcomen"
+name = "Newcomen's atmospheric engine, 4 kW"
+year = 1712
+src = "Y; M ~ the Dartmouth and Dudley engines: a brass then iron cylinder, an oak beam, an engine house"
+ins = [["mat:cast_iron", 4000], ["mat:brass", 600], ["mat:lead", 500], ["mat:hardwood", 4000], ["mat:brickwork_lime", 40000], ["prod:machining:soft", 600]]
+hours = 6000
+keys = ["steam_engine"]
+
+[[invention]]
+key = "watt_engine"
+name = "Watt's engine with a separate condenser, 10 kW"
+year = 1776
+abroad = "engine_works"
+src = "A 1782 (Y 1776, the first Boulton and Watt engines at work); M ~ a 20 hp rotative engine weighed 15 to 20 t"
+ins = [["mat:cast_iron", 12000], ["mat:wrought_iron", 2000], ["mat:copper", 300], ["mat:brickwork_lime", 30000], ["prod:machining:medium", 2000]]
+hours = 8000
+keys = ["steam_engine", "watt"]
+
+[[invention]]
+key = "high_pressure_engine"
+name = "a high-pressure engine, 15 kW"
+year = 1802
+src = "Y; M ~ the puffer engines of 1802 to 1810, near 5 t"
+ins = [["mat:cast_iron", 3000], ["mat:wrought_iron", 2000], ["prod:boiler:0.3", 0.015], ["prod:machining:medium", 1000]]
+hours = 3000
+keys = ["high_pressure"]
+
+[[invention]]
+key = "compound_marine_engine"
+name = "a compound marine engine, 500 kW"
+year = 1854
+src = "Y (the first compound marine engines, 1854); M ~ 80 kg a kW with its boilers"
+ins = [["mat:cast_iron", 25000], ["mat:wrought_iron", 10000], ["mat:brass", 1000], ["prod:boiler:0.3", 0.5], ["prod:machining:medium", 8000]]
+hours = 20000
+keys = ["compound"]
+
+[[invention]]
+key = "triple_expansion"
+name = "a triple-expansion marine engine, 2 MW"
+year = 1881
+src = "Y (SS Aberdeen, 1881); M ~ 60 kg a kW with its boilers"
+ins = [["mat:cast_iron", 60000], ["mat:steel_025", 40000], ["mat:brass", 2000], ["prod:boiler:1", 2], ["prod:machining:medium", 20000]]
+hours = 40000
+keys = ["compound"]
+
+[[invention]]
+key = "steam_turbine"
+name = "a steam turbine and its condenser, 10 MW"
+year = 1884
+src = "Y (1884; 10 MW sets by 1910); M ~ 15 kg a kW"
+ins = [["mat:steel_045", 100000], ["mat:cast_iron", 40000], ["mat:brass", 10000], ["prod:machining:hard", 30000]]
+hours = 60000
+keys = ["turbine"]
+
+[[invention]]
+key = "fourneyron_turbine"
+name = "a water turbine, 50 kW"
+year = 1827
+src = "Y; M ~"
+ins = [["mat:cast_iron", 3000], ["mat:wrought_iron", 1000], ["prod:machining:medium", 1000]]
+hours = 2500
+
+[[invention]]
+key = "pelton_wheel"
+name = "a Pelton wheel, 500 kW"
+year = 1879
+src = "Y; M ~ 10 kg a kW"
+ins = [["mat:cast_iron", 2000], ["mat:steel_045", 3000], ["prod:machining:medium", 1500]]
+hours = 3000
+keys = ["converter"]
+
+[[invention]]
+key = "dynamo"
+name = "a self-excited dynamo, 50 kW"
+year = 1866
+src = "Y (1866; the ring armature, 1871); M ~ 30 kg a kW, a fifth of it copper"
+ins = [["mat:cast_iron", 800], ["mat:wire_copper", 250], ["mat:steel_magnet", 300], ["mat:cotton", 20], ["mat:gutta_percha", 10], ["prod:machining:medium", 300]]
+hours = 900
+keys = ["electricity"]
+
+[[invention]]
+key = "alternator"
+name = "an alternator, 1 MW"
+year = 1886
+src = "Y (alternating current, 1886); M ~ 8 kg a kW"
+ins = [["mat:steel_025", 6000], ["mat:wire_copper", 1500], ["mat:bakelite", 100], ["mat:cotton", 100], ["prod:machining:medium", 2000]]
+hours = 6000
+keys = ["electricity"]
+
+[[invention]]
+key = "transformer"
+name = "a transformer, 1 MVA"
+year = 1885
+src = "Y (Ganz works, 1885); M ~ 3 t a MVA, oil filled"
+ins = [["mat:steel_010", 1800], ["mat:wire_copper", 700], ["mat:paper", 100], ["cpd:C16H34", 400]]
+hours = 1500
+keys = ["electricity"]
+
+[[invention]]
+key = "induction_motor"
+name = "an induction motor, 10 kW"
+year = 1888
+src = "Y (1888); M ~ 8 kg a kW in 1900, 6 today"
+ins = [["mat:steel_010", 50], ["mat:cast_iron", 20], ["mat:wire_copper", 12], ["mat:paper", 1]]
+hours = 30
+keys = ["electricity"]
+
+[[invention]]
+key = "otto_engine"
+name = "a four-stroke gas engine, 10 kW"
+year = 1876
+src = "Y; M ~ 150 kg a kW"
+ins = [["mat:cast_iron", 1200], ["mat:steel_045", 200], ["mat:brass", 50], ["prod:machining:medium", 400]]
+hours = 800
+keys = ["ic_engine"]
+
+[[invention]]
+key = "diesel_engine"
+name = "a diesel engine, 100 kW"
+year = 1897
+src = "Y; M ~ 30 kg a kW in 1910"
+ins = [["mat:cast_iron", 2000], ["mat:steel_045", 1000], ["prod:machining:hard", 800]]
+hours = 2000
+keys = ["diesel"]
+
+[[invention]]
+key = "gas_turbine"
+name = "an industrial gas turbine, 20 MW"
+year = 1939
+src = "Y (Neuchatel's 4 MW set, 1939); M ~ 3 kg a kW"
+ins = [["mat:stainless", 20000], ["mat:nickel", 8000], ["mat:steel_045", 30000], ["prod:machining:hard", 20000]]
+hours = 30000
+keys = ["jet"]
+
+[[invention]]
+key = "central_station"
+name = "a central power station with its mains, 1 MW (a station of the 1880s)"
+year = 1882
+abroad = "coal_power_station"
+src = "A 1888 (Y 1882, Holborn Viaduct and Pearl Street); M ~ steam engines and dynamos, a house, a few km of mains"
+ins = [["inv:dynamo", 20], ["prod:boiler:1", 1.2], ["prod:building:2", 800], ["prod:line:town", 3], ["mat:cast_iron", 50000]]
+hours = 20000
+
+[[invention]]
+key = "turbo_station"
+name = "a turbine power station, 100 MW"
+year = 1910
+src = "Y (the turbo-alternator stations of 1905 to 1915); M ~"
+ins = [["inv:steam_turbine", 10], ["inv:alternator", 100], ["prod:boiler:2", 110], ["prod:building:3", 8000], ["mat:reinforced_concrete", 20000000], ["mat:steel_025", 5000000]]
+hours = 500000
+
+[[invention]]
+key = "supercritical_station"
+name = "a supercritical coal station, 1 GW"
+year = 1957
+src = "Y (Philo 6, 1957); M ~ 30 kg of steel a kW and much concrete"
+ins = [["inv:steam_turbine", 100], ["inv:alternator", 1000], ["prod:boiler:25", 1100], ["mat:reinforced_concrete", 150000000], ["mat:steel_025", 30000000], ["mat:stainless", 2000000]]
+hours = 4000000
+keys = ["supercritical"]
+
+[[invention]]
+key = "hydro_station"
+name = "a hydroelectric station with its dam, 100 MW"
+year = 1895
+src = "Y (Niagara's Adams station, 1895); M ~ a gravity dam of a million tonnes for 100 MW at 50 m"
+ins = [["inv:fourneyron_turbine", 2000], ["inv:alternator", 100], ["mat:concrete", 1000000000], ["mat:steel_025", 5000000]]
+hours = 3000000
+keys = ["portland"]
+
+[[invention]]
+key = "nuclear_reactor"
+name = "a gas-cooled nuclear reactor and its station, 200 MW (Calder Hall's kind)"
+year = 1956
+src = "Y; M ~ a reactor of graphite, a steel pressure vessel, a station of concrete"
+ins = [["inv:steam_turbine", 20], ["inv:alternator", 200], ["el:C", 1200000], ["mat:steel_025", 20000000], ["mat:reinforced_concrete", 300000000], ["prod:vessel:20mpa", 60]]
+hours = 6000000
+keys = ["kroll", "cryogenics"]
+
+[[invention]]
+key = "pwr_station"
+name = "a pressurised-water nuclear station, 1 GW"
+year = 1957
+src = "Y (Shippingport, 1957; the 1 GW stations of the 1970s); M ~ 40 kg of steel and 400 kg of concrete a kW"
+ins = [["inv:steam_turbine", 100], ["inv:alternator", 1000], ["mat:steel_025", 40000000], ["mat:stainless", 3000000], ["mat:reinforced_concrete", 400000000], ["prod:vessel:20mpa", 300], ["el:Zr", 60000]]
+hours = 15000000
+keys = ["kroll", "zone_refining"]
+
+[[invention]]
+key = "enriched_uranium"
+name = "a kilogram of reactor fuel, uranium at 4 per cent, in its zirconium cans"
+year = 1957
+src = "Y; M ~ 8 kg of natural uranium and 6 separative work units a kg; a centrifuge's 50 kWh a unit"
+ins = [["el:U", 8.0], ["el:Zr", 0.3], ["electricity", 1100]]
+hours = 2
+keys = ["cryogenics"]
+
+[[invention]]
+key = "solar_cell"
+name = "a square metre of silicon solar cells as first made, 100 W"
+year = 1954
+src = "Y (1954); M ~ cells cut from single crystals, a third of a millimetre thick and thick saw losses"
+ins = [["mat:silicon_electronic", 3.0], ["mat:glass", 8], ["mat:aluminium", 3], ["mat:wire_copper", 0.3], ["el:Ag", 0.05]]
+hours = 200
+keys = ["zone_refining"]
+
+[[invention]]
+key = "solar_panel"
+name = "a square metre of solar panel, 200 W, framed and mounted"
+year = 1982
+src = "Y (the first solar farms, 1982); M ~ 5 g of silicon a W in 2010, 8 kg of glass, 2 of aluminium, 15 of steel mounts"
+ins = [["mat:silicon_solar", 1.0], ["mat:glass", 8], ["mat:aluminium", 2], ["mat:steel_025", 15], ["mat:wire_copper", 0.3], ["el:Ag", 0.02], ["mat:polyethylene", 1]]
+hours = 1.5
+
+[[invention]]
+key = "wind_turbine"
+name = "a wind turbine, 2 MW, 80 m across"
+year = 1980
+src = "Y (the Danish three-bladed turbines of 1979 to 1980; 2 MW machines from 2000); M ~ 250 t of steel, 1,200 t of concrete foundation, 15 t of glass fibre blades"
+ins = [["mat:steel_025", 250000], ["mat:reinforced_concrete", 1200000], ["mat:glass", 12000], ["mat:pvc", 6000], ["mat:wire_copper", 3000], ["inv:alternator", 2], ["prod:machining:hard", 20000]]
+hours = 15000
+keys = ["welding"]
+
+[[invention]]
+key = "ccgt"
+name = "a combined-cycle gas station, 400 MW"
+year = 1970
+src = "Y (the combined cycles of the late 1960s; at 55 per cent by the 1990s); M ~"
+ins = [["inv:gas_turbine", 13], ["inv:steam_turbine", 13], ["inv:alternator", 400], ["mat:reinforced_concrete", 40000000], ["mat:steel_025", 8000000]]
+hours = 1000000
+
+[[invention]]
+key = "lead_acid_battery"
+name = "a lead-acid battery, a kWh"
+year = 1859
+src = "Y (1859); M ~ 30 kg a kWh"
+ins = [["el:Pb", 18], ["cpd:H2SO4", 5], ["mat:polyethylene", 1.5]]
+hours = 3
+keys = ["acids"]
+
+[[invention]]
+key = "lithium_battery"
+name = "a lithium-ion battery, a kWh"
+year = 1991
+src = "Y (Sony, 1991); M ~ 6 kg a kWh: 0.1 kg of lithium, 0.2 of cobalt, 0.6 of nickel, 1 of graphite, 0.8 of copper, 1.5 of aluminium"
+ins = [["el:Li", 0.1], ["el:Co", 0.2], ["el:Ni", 0.6], ["el:Mn", 0.2], ["el:C", 1.0], ["mat:copper", 0.8], ["mat:aluminium", 1.5], ["mat:polyethylene", 0.5], ["electricity", 180]]
+hours = 2
+
+[[invention]]
+key = "heat_pump"
+name = "a heat pump for a house, 8 kW of heat"
+year = 1948
+src = "Y (the first ground-source heat pump, 1948; common from the 1970s); M ~"
+ins = [["inv:induction_motor", 0.3], ["mat:wire_copper", 20], ["mat:steel_010", 60], ["mat:aluminium", 10]]
+hours = 40
+keys = ["refrigeration"]
+
+# ------------------------------------------------------------------ carriage
+
+[[invention]]
+key = "stage_coach"
+name = "a stage coach for six inside"
+year = 1660
+src = "Y (the English stage coaches of the 1650s and 1660s); M ~ a tonne of timber and iron"
+ins = [["mat:hardwood", 600], ["mat:wrought_iron", 200], ["mat:leather", 50], ["mat:wool", 20]]
+hours = 1500
+
+[[invention]]
+key = "mail_coach"
+name = "a mail coach on steel springs"
+year = 1784
+src = "Y (the mail coaches of 1784); M ~"
+ins = [["mat:hardwood", 500], ["mat:wrought_iron", 150], ["mat:steel_080", 40], ["mat:leather", 50]]
+hours = 1500
+keys = ["crucible"]
+
+[[invention]]
+key = "steam_locomotive"
+name = "a steam locomotive and tender, 30 t"
+year = 1825
+abroad = "railway"
+src = "A 1825 (Y 1825, the Stockton and Darlington); M ~"
+ins = [["mat:wrought_iron", 15000], ["mat:cast_iron", 8000], ["mat:copper", 1500], ["mat:brass", 500], ["prod:boiler:0.3", 0.3], ["prod:machining:medium", 5000]]
+hours = 10000
+keys = ["high_pressure"]
+
+[[invention]]
+key = "railway_carriage"
+name = "a railway carriage for fifty"
+year = 1830
+src = "Y (the Liverpool and Manchester, 1830); M ~ 10 t"
+ins = [["mat:hardwood", 4000], ["mat:wrought_iron", 5000], ["mat:glass_potash", 100], ["mat:wool", 100]]
+hours = 3000
+
+[[invention]]
+key = "steel_carriage"
+name = "a steel railway coach for seventy"
+year = 1905
+src = "Y; M ~ 35 t"
+ins = [["mat:steel_025", 30000], ["mat:glass", 500], ["mat:wool", 200], ["prod:machining:medium", 2000]]
+hours = 4000
+keys = ["converter"]
+
+[[invention]]
+key = "electric_tram"
+name = "an electric tram for forty, with its share of the overhead"
+year = 1881
+src = "Y (1881; in numbers from 1888); M ~ 12 t"
+ins = [["mat:steel_025", 6000], ["mat:hardwood", 3000], ["inv:dynamo", 1], ["mat:wire_copper", 2000], ["mat:glass", 200]]
+hours = 4000
+keys = ["electricity"]
+
+[[invention]]
+key = "electric_locomotive"
+name = "an electric locomotive, 4 MW"
+year = 1895
+src = "Y (the Baltimore and Ohio's, 1895); M ~ 80 t"
+ins = [["mat:steel_025", 60000], ["inv:induction_motor", 400], ["inv:transformer", 4], ["mat:wire_copper", 3000]]
+hours = 20000
+
+[[invention]]
+key = "diesel_locomotive"
+name = "a diesel-electric locomotive, 2 MW"
+year = 1925
+src = "Y (the first diesel-electrics in American yards, 1925); M ~ 100 t"
+ins = [["mat:steel_025", 70000], ["inv:diesel_engine", 20], ["inv:alternator", 2], ["inv:induction_motor", 200]]
+hours = 15000
+
+[[invention]]
+key = "high_speed_train"
+name = "a high-speed train for six hundred, 12 MW"
+year = 1964
+src = "Y (the Shinkansen, 1964); M ~ 600 t of aluminium and steel"
+ins = [["mat:aluminium", 150000], ["mat:steel_025", 300000], ["inv:induction_motor", 1200], ["inv:transformer", 12], ["mat:glass", 10000], ["mat:polyethylene", 20000]]
+hours = 200000
+keys = ["age_hardening"]
+
+[[invention]]
+key = "paddle_steamer"
+name = "a paddle steamer of 200 t"
+year = 1816
+src = "Y (the first sea-going steamers, 1815 to 1816); M ~"
+ins = [["prod:ship:40:steam", 200], ["inv:high_pressure_engine", 4]]
+hours = 5000
+
+[[invention]]
+key = "screw_steamer"
+name = "an iron screw steamer of 2,000 t"
+year = 1843
+src = "Y (the Great Britain, 1843); M ~"
+ins = [["prod:ship:80:steam", 2000], ["inv:compound_marine_engine", 1]]
+hours = 30000
+
+[[invention]]
+key = "motor_ship"
+name = "a diesel motor ship of 10,000 t"
+year = 1912
+src = "Y (the Selandia, 1912); M ~"
+ins = [["prod:ship:150:diesel", 10000], ["inv:diesel_engine", 20]]
+hours = 50000
+
+[[invention]]
+key = "container_ship"
+name = "a container ship of 50,000 t"
+year = 1956
+src = "Y (the Ideal X, 1956; the cellular ships of the 1960s); M ~ a hull of 15,000 t of steel and a 30 MW diesel"
+ins = [["prod:ship:300:diesel", 50000], ["inv:diesel_engine", 300], ["mat:steel_025", 2000000]]
+hours = 300000
+keys = ["welding"]
+
+[[invention]]
+key = "container_crane"
+name = "a container crane at a quay"
+year = 1959
+src = "Y; M ~ 1,000 t of steel"
+ins = [["mat:steel_025", 1000000], ["inv:induction_motor", 100], ["mat:wire_steel_120", 20000]]
+hours = 20000
+
+[[invention]]
+key = "safety_bicycle"
+name = "a safety bicycle with pneumatic tyres"
+year = 1888
+src = "Y (the safety bicycle, 1885; the pneumatic tyre, 1888); M ~ 15 kg"
+ins = [["mat:steel_045", 12], ["mat:natural_rubber", 1.5], ["mat:leather", 0.5], ["prod:machining:medium", 4]]
+hours = 25
+keys = ["vulcanisation"]
+
+[[invention]]
+key = "motor_car"
+name = "a motor car as first built by hand, 15 kW"
+year = 1905
+abroad = "motor_vehicle"
+src = "A 1905 (Y 1885; the first cars in numbers from about 1900); M ~ 900 kg"
+ins = [["mat:steel_045", 500], ["mat:cast_iron", 150], ["mat:hardwood", 100], ["mat:natural_rubber", 30], ["mat:brass", 20], ["mat:leather", 20], ["mat:glass", 10], ["prod:light_engine:petrol", 15], ["prod:machining:medium", 150]]
+hours = 2500
+keys = ["vulcanisation"]
+
+[[invention]]
+key = "moving_line"
+name = "a moving assembly line, a works for 200,000 cars a year"
+year = 1913
+abroad = "moving_line"
+src = "A 1913 (Y 1913, Highland Park); M ~"
+ins = [["prod:building:2", 100000], ["inv:induction_motor", 2000], ["mat:steel_025", 5000000], ["prod:machining:hard", 200000]]
+hours = 2000000
+
+[[invention]]
+key = "mass_car"
+name = "a mass-made motor car, 15 kW (the Model T's kind)"
+year = 1913
+src = "Y (1908, made on the moving line from 1913); M ~ 550 kg; 12 hours of assembly a car, a hundredth of a line's life a car"
+ins = [["mat:steel_045", 380], ["mat:cast_iron", 80], ["mat:hardwood", 20], ["mat:natural_rubber", 25], ["mat:glass", 10], ["prod:light_engine:petrol", 15], ["inv:moving_line", 0.0000002], ["prod:machining:medium", 40]]
+hours = 120
+
+[[invention]]
+key = "industrial_robot"
+name = "an industrial robot arm"
+year = 1982
+abroad = "industrial_robot"
+src = "A 1982 (Y 1961, Unimate; in numbers on car lines from about 1980); M ~ 1 t"
+ins = [["mat:steel_045", 700], ["mat:aluminium", 100], ["inv:induction_motor", 0.6], ["inv:microprocessor", 4], ["mat:wire_copper", 30]]
+hours = 400
+
+[[invention]]
+key = "modern_car"
+name = "a modern motor car, 80 kW, made with robots"
+year = 1982
+src = "Y; M ~ 1,300 kg: 800 of steel, 120 of aluminium, 150 of plastics, 50 of rubber, 40 of glass; 25 hours of assembly"
+ins = [["mat:steel_025", 800], ["mat:aluminium", 120], ["mat:polyethylene", 80], ["mat:pvc", 30], ["mat:nylon", 20], ["mat:synthetic_rubber", 50], ["mat:glass", 40], ["mat:wire_copper", 20], ["el:Pt", 0.003], ["prod:light_engine:petrol", 80], ["inv:industrial_robot", 0.0002], ["inv:microprocessor", 20]]
+hours = 30
+
+[[invention]]
+key = "electric_car"
+name = "an electric car with a 60 kWh battery"
+year = 2010
+src = "Y (the Leaf and the Model S, 2010 to 2012); M ~ 1,700 kg"
+ins = [["mat:steel_025", 700], ["mat:aluminium", 250], ["mat:polyethylene", 120], ["mat:synthetic_rubber", 50], ["mat:glass", 40], ["inv:lithium_battery", 60], ["inv:induction_motor", 10], ["mat:ndfeb", 1.5], ["mat:wire_copper", 60], ["inv:industrial_robot", 0.0002], ["inv:microprocessor", 50]]
+hours = 30
+
+[[invention]]
+key = "lights_out_car"
+name = "an electric car made on a line without hands"
+year = 2035
+abroad = "lights_out_line"
+src = "A 2035 (the game's own year: no history yet); M ~ the electric car's, five hours of hands"
+ins = [["mat:steel_025", 650], ["mat:aluminium", 280], ["mat:polyethylene", 120], ["mat:synthetic_rubber", 50], ["mat:glass", 40], ["inv:lithium_battery", 60], ["inv:induction_motor", 10], ["mat:ndfeb", 1.5], ["mat:wire_copper", 60], ["inv:industrial_robot", 0.001], ["inv:microprocessor", 80]]
+hours = 5
+
+[[invention]]
+key = "motor_bus"
+name = "a motor bus for forty"
+year = 1905
+src = "Y (the London motor omnibuses of 1904 to 1910); M ~ 6 t"
+ins = [["mat:steel_045", 4000], ["mat:hardwood", 1000], ["mat:natural_rubber", 150], ["mat:glass", 100], ["prod:light_engine:petrol", 40], ["prod:machining:medium", 600]]
+hours = 4000
+keys = ["vulcanisation"]
+
+[[invention]]
+key = "diesel_lorry"
+name = "a diesel lorry, 10 t payload"
+year = 1924
+src = "Y (the first diesel lorries, 1923 to 1924); M ~ 7 t"
+ins = [["mat:steel_025", 5500], ["inv:diesel_engine", 1], ["mat:synthetic_rubber", 300], ["mat:glass", 50], ["prod:machining:medium", 500]]
+hours = 1500
+keys = ["synthetic_rubber"]
+
+[[invention]]
+key = "aeroplane"
+name = "a powered aeroplane of wood and fabric "
+year = 1903
+src = "Y; M ~ 300 kg"
+ins = [["mat:softwood", 150], ["mat:cotton", 30], ["mat:steel_120", 20], ["prod:light_engine:petrol", 10]]
+hours = 2000
+keys = ["aircraft"]
+
+[[invention]]
+key = "propeller_airliner"
+name = "a metal propeller airliner for 21 (the DC-3's kind)"
+year = 1936
+src = "Y; M ~ 7.5 t empty"
+ins = [["mat:duralumin", 6000], ["mat:steel_045", 500], ["prod:light_engine:petrol", 1500], ["mat:glass", 100], ["mat:synthetic_rubber", 200]]
+hours = 25000
+keys = ["age_hardening", "aircraft"]
+
+[[invention]]
+key = "jet_airliner"
+name = "a jet airliner for 150"
+year = 1952
+src = "Y (the Comet, 1952; the 707, 1958); M ~ 45 t empty"
+ins = [["mat:duralumin", 35000], ["mat:titanium_alloy", 2000], ["mat:steel_045", 3000], ["prod:light_engine:jet", 40000], ["mat:glass", 500], ["mat:polyethylene", 1500]]
+hours = 150000
+
+[[invention]]
+key = "wide_body_jet"
+name = "a wide-body jet airliner for 400"
+year = 1970
+src = "Y (the 747, 1970); M ~ 180 t empty"
+ins = [["mat:duralumin", 120000], ["mat:titanium_alloy", 10000], ["mat:steel_045", 20000], ["prod:light_engine:jet", 80000], ["mat:polyethylene", 8000], ["inv:microprocessor", 200]]
+hours = 500000
+
+[[invention]]
+key = "tractor"
+name = "a farm tractor, 20 kW"
+year = 1915
+src = "A use tractor 1915 (Y 1917, the Fordson); M ~ 1.2 t"
+ins = [["mat:cast_iron", 700], ["mat:steel_045", 400], ["prod:light_engine:petrol", 20], ["prod:machining:medium", 200]]
+hours = 300
+keys = ["tractor"]
+
+[[invention]]
+key = "combine_harvester"
+name = "a self-propelled combine harvester"
+year = 1935
+src = "A use combine 1935 (Y 1911 to 1938); M ~ 6 t"
+ins = [["mat:steel_025", 5000], ["inv:diesel_engine", 0.6], ["mat:synthetic_rubber", 200], ["prod:machining:medium", 800]]
+hours = 2000
+
+[[invention]]
+key = "chainsaw"
+name = "a petrol chainsaw"
+year = 1950
+src = "Y (the one-man saws of about 1950); M ~ 10 kg"
+ins = [["mat:steel_080", 4], ["mat:aluminium", 4], ["prod:light_engine:petrol", 3]]
+hours = 15
+
+# ------------------------------------------------------------------ word and sign
+
+[[invention]]
+key = "hand_press"
+name = "a wooden hand press with its type"
+year = 1450
+src = "Y (the fifteenth century); M ~ an oak frame and 200 kg of type metal"
+ins = [["mat:hardwood", 500], ["mat:lead", 150], ["el:Sb", 30], ["mat:tin", 20], ["mat:wrought_iron", 50]]
+hours = 1000
+
+[[invention]]
+key = "steam_press"
+name = "a steam-driven printing press"
+year = 1814
+src = "Y (the first steam press at a newspaper, 1814); M ~ 5 t"
+ins = [["mat:cast_iron", 4000], ["mat:wrought_iron", 800], ["mat:lead", 300], ["inv:high_pressure_engine", 0.3], ["prod:machining:medium", 1500]]
+hours = 5000
+
+[[invention]]
+key = "rotary_press"
+name = "a rotary press fed from the reel"
+year = 1865
+src = "Y (the rotary press, 1843; the web press, 1865); M ~ 30 t"
+ins = [["mat:cast_iron", 20000], ["mat:steel_045", 8000], ["mat:lead", 1000], ["prod:machining:hard", 6000]]
+hours = 20000
+keys = ["converter"]
+
+[[invention]]
+key = "linotype"
+name = "a Linotype machine"
+year = 1886
+src = "Y; M ~ 1.5 t"
+ins = [["mat:cast_iron", 1000], ["mat:steel_045", 400], ["mat:brass", 100], ["prod:machining:hard", 800]]
+hours = 3000
+
+[[invention]]
+key = "typewriter"
+name = "a typewriter"
+year = 1874
+src = "Y (the Sholes and Glidden, 1874); M ~ 15 kg"
+ins = [["mat:cast_iron", 8], ["mat:steel_080", 4], ["mat:natural_rubber", 0.2]]
+hours = 40
+
+[[invention]]
+key = "penny_post"
+name = "a sorting office of the uniform penny post"
+year = 1840
+src = "Y (the uniform penny post, 1840); M ~ a building and its fittings"
+ins = [["prod:building:3", 2000], ["mat:hardwood", 20000]]
+hours = 20000
+
+[[invention]]
+key = "telegraph_line"
+name = "a kilometre of overhead telegraph line"
+year = 1837
+src = "Y (the first electric telegraphs at work, 1837); M ~ galvanised iron wire of 4 mm, 100 kg a km, poles every 60 m"
+ins = [["mat:wire_iron", 100], ["el:Zn", 3], ["mat:softwood", 1500], ["mat:porcelain", 15]]
+hours = 30
+
+[[invention]]
+key = "telegraph_instrument"
+name = "a telegraph instrument and its battery"
+year = 1844
+src = "Y; M ~"
+ins = [["mat:brass", 5], ["mat:wire_copper", 2], ["mat:hardwood", 5], ["mat:steel_magnet", 1], ["el:Zn", 2], ["mat:copper", 2]]
+hours = 40
+
+[[invention]]
+key = "undersea_cable"
+name = "a kilometre of undersea telegraph cable"
+year = 1851
+src = "Y (Dover to Calais, 1851; the Atlantic, 1866); M ~ the 1866 cable: copper 140 kg, gutta-percha 160 kg, iron armour 1,600 kg, tarred hemp a km"
+ins = [["mat:wire_copper", 140], ["mat:gutta_percha", 160], ["mat:wire_iron", 1600], ["mat:hemp", 200]]
+hours = 30
+keys = ["gutta_percha"]
+
+[[invention]]
+key = "telephone"
+name = "a telephone set"
+year = 1876
+src = "Y (1876); M ~ 2 kg"
+ins = [["mat:cast_iron", 1], ["mat:wire_copper", 0.2], ["mat:steel_magnet", 0.2], ["el:C", 0.01], ["mat:hardwood", 0.6]]
+hours = 6
+keys = ["electricity"]
+
+[[invention]]
+key = "manual_exchange"
+name = "a manual telephone exchange for 1,000 lines"
+year = 1878
+src = "Y (New Haven, 1878); M ~"
+ins = [["mat:hardwood", 3000], ["mat:wire_copper", 1500], ["mat:brass", 500], ["prod:building:2", 200]]
+hours = 6000
+
+[[invention]]
+key = "automatic_exchange"
+name = "an automatic telephone exchange for 1,000 lines"
+year = 1892
+src = "Y (1892; common from 1920); M ~ step-by-step switches, 20 kg a line"
+ins = [["mat:steel_010", 12000], ["mat:wire_copper", 4000], ["mat:brass", 2000], ["mat:bakelite", 1000], ["prod:building:2", 200]]
+hours = 20000
+keys = ["electricity"]
+
+[[invention]]
+key = "phone_line"
+name = "a subscriber's line, three kilometres of copper pair"
+year = 1878
+src = "Y; M ~ two wires of 0.9 mm, 3 km, in a lead-sheathed cable: 34 kg of copper"
+ins = [["mat:wire_copper", 34], ["mat:lead", 60], ["mat:paper", 5]]
+hours = 10
+
+[[invention]]
+key = "phonograph"
+name = "a gramophone"
+year = 1887
+src = "Y (the phonograph, 1877; the gramophone, 1887); M ~ 8 kg"
+ins = [["mat:hardwood", 5], ["mat:steel_080", 1], ["mat:brass", 1]]
+hours = 20
+
+[[invention]]
+key = "wireless_telegraph"
+name = "a wireless telegraph station"
+year = 1897
+src = "Y; M ~ a spark set, masts and an aerial"
+ins = [["mat:steel_025", 5000], ["mat:wire_copper", 500], ["inv:dynamo", 1], ["mat:glass", 50]]
+hours = 3000
+
+[[invention]]
+key = "vacuum_tube"
+name = "a vacuum tube (a triode)"
+year = 1906
+src = "Y (the triode, 1906); M ~ 30 g"
+ins = [["mat:glass", 0.025], ["mat:wire_tungsten", 0.0003], ["el:Ni", 0.003], ["mat:wire_copper", 0.002], ["el:Ba", 0.0001]]
+hours = 0.3
+keys = ["tungsten_filament"]
+
+[[invention]]
+key = "radio_transmitter"
+name = "a broadcasting station, 50 kW"
+year = 1920
+src = "Y (KDKA, 1920; the BBC, 1922); M ~ a mast, a building and a few hundred tubes"
+ins = [["mat:steel_025", 60000], ["inv:vacuum_tube", 300], ["inv:transformer", 0.2], ["mat:wire_copper", 3000], ["prod:building:2", 400]]
+hours = 30000
+
+[[invention]]
+key = "radio_set"
+name = "a valve radio set"
+year = 1922
+src = "Y; M ~ 8 kg, five valves"
+ins = [["mat:hardwood", 5], ["inv:vacuum_tube", 5], ["mat:wire_copper", 0.3], ["inv:transformer", 0.0002], ["mat:steel_010", 1]]
+hours = 15
+
+[[invention]]
+key = "transistor"
+name = "a discrete transistor"
+year = 1954
+src = "Y (the point contact, 1947; the silicon transistor, 1954); M ~ a gram"
+ins = [["mat:silicon_electronic", 0.00002], ["el:Au", 0.000002], ["mat:wire_copper", 0.0005], ["el:Ni", 0.0003], ["mat:pvc", 0.0003], ["electricity", 0.2]]
+hours = 0.05
+keys = ["zone_refining"]
+
+[[invention]]
+key = "transistor_radio"
+name = "a transistor radio"
+year = 1954
+src = "Y (the Regency TR-1, 1954); M ~ 0.4 kg, four transistors"
+ins = [["inv:transistor", 4], ["mat:polyethylene", 0.2], ["mat:wire_copper", 0.02], ["mat:ferrite_magnet", 0.02], ["inv:lead_acid_battery", 0.0005]]
+hours = 2
+keys = ["ferrite"]
+
+[[invention]]
+key = "integrated_circuit"
+name = "an integrated circuit of the 1960s, a few dozen transistors"
+year = 1959
+src = "Y (1958 to 1959); M ~ a chip in its can; the fab's power a chip"
+ins = [["mat:silicon_electronic", 0.0002], ["el:Au", 0.00001], ["mat:wire_copper", 0.0005], ["cpd:HF", 0.001], ["electricity", 5]]
+hours = 0.5
+keys = ["zone_refining"]
+
+[[invention]]
+key = "microprocessor"
+name = "a microprocessor (a computer on a chip)"
+year = 1971
+src = "Y (the 4004, 1971); M ~ a chip in its package; the fab's water, gases and 1.5 kWh a square centimetre"
+ins = [["mat:silicon_electronic", 0.0005], ["el:Au", 0.00002], ["mat:wire_copper", 0.002], ["cpd:HF", 0.005], ["mat:pvc", 0.003], ["electricity", 20]]
+hours = 0.5
+keys = ["zone_refining"]
+
+[[invention]]
+key = "memory_chip"
+name = "a memory chip"
+year = 1970
+src = "Y (the 1103, 1970); M ~ as a microprocessor"
+ins = [["mat:silicon_electronic", 0.0005], ["mat:wire_copper", 0.002], ["cpd:HF", 0.005], ["mat:pvc", 0.003], ["electricity", 20]]
+hours = 0.3
+keys = ["zone_refining"]
+
+[[invention]]
+key = "modern_processor"
+name = "a processor of a billion transistors"
+year = 2010
+src = "Y; M ~ a 1 cm2 die; 300 litres of ultrapure water, 2 kWh a square centimetre and a share of a fab costing billions"
+ins = [["mat:silicon_electronic", 0.001], ["mat:wire_copper", 0.005], ["cpd:HF", 0.02], ["mat:polyethylene", 0.01], ["electricity", 30]]
+hours = 1.0
+keys = ["zone_refining"]
+
+[[invention]]
+key = "gpu"
+name = "an accelerator for machine learning (a graphics processor with its memory)"
+year = 2012
+src = "Y (the GPUs of 2012 on; the accelerators of 2017 to 2024); M ~ 1.5 kg with its board and cooler"
+ins = [["inv:modern_processor", 8], ["mat:wire_copper", 0.8], ["mat:aluminium", 0.5], ["mat:polyethylene", 0.2], ["el:Au", 0.0005]]
+hours = 3
+
+[[invention]]
+key = "television_transmitter"
+name = "a television transmitter, 100 kW"
+year = 1936
+src = "Y (the BBC at Alexandra Palace, 1936); M ~"
+ins = [["mat:steel_025", 100000], ["inv:vacuum_tube", 500], ["inv:transformer", 0.5], ["prod:building:2", 600]]
+hours = 50000
+
+[[invention]]
+key = "television_set"
+name = "a black-and-white television set"
+year = 1936
+src = "Y (the sets of 1936; in most homes by 1960); M ~ 25 kg, a cathode-ray tube of 15 kg of glass"
+ins = [["mat:glass", 15], ["mat:hardwood", 6], ["inv:vacuum_tube", 18], ["mat:wire_copper", 1], ["mat:steel_010", 2], ["inv:transformer", 0.0003]]
+hours = 30
+
+[[invention]]
+key = "colour_television"
+name = "a colour television set"
+year = 1967
+src = "Y (NTSC 1954; colour in Britain from 1967); M ~ 30 kg with transistors, a tube with rare-earth phosphors"
+ins = [["mat:glass", 18], ["mat:polyethylene", 5], ["inv:transistor", 100], ["inv:integrated_circuit", 10], ["mat:wire_copper", 1.5], ["cpd:Y2O3", 0.005], ["el:Pb", 2]]
+hours = 15
+
+[[invention]]
+key = "flat_television"
+name = "a flat-screen television with its own computer"
+year = 2005
+src = "Y; M ~ 12 kg"
+ins = [["mat:glass", 4], ["mat:polyethylene", 4], ["mat:aluminium", 2], ["inv:modern_processor", 2], ["el:In", 0.0005], ["mat:wire_copper", 0.3]]
+hours = 3
+
+[[invention]]
+key = "valve_computer"
+name = "a valve computer, 5,000 sums a second (ENIAC's kind)"
+year = 1946
+src = "Y (ENIAC, 1946); M ~ 27 t, 17,468 valves, 150 kW"
+ins = [["inv:vacuum_tube", 17500], ["mat:steel_010", 20000], ["mat:wire_copper", 1000], ["inv:transformer", 0.2], ["prod:building:2", 170]]
+hours = 200000
+
+[[invention]]
+key = "transistor_computer"
+name = "a transistor computer, 100,000 sums a second (the IBM 7090's kind)"
+year = 1959
+src = "Y; M ~ 10 t, 50,000 transistors"
+ins = [["inv:transistor", 50000], ["mat:steel_010", 8000], ["mat:wire_copper", 1000], ["el:Fe", 200], ["prod:building:2", 150]]
+hours = 50000
+
+[[invention]]
+key = "mainframe"
+name = "a mainframe of integrated circuits, a million sums a second (the System/360's kind)"
+year = 1965
+src = "Y (the System/360, 1964 to 1965); M ~ 5 t"
+ins = [["inv:integrated_circuit", 20000], ["mat:steel_010", 4000], ["mat:wire_copper", 500], ["prod:building:2", 100]]
+hours = 20000
+
+[[invention]]
+key = "personal_computer"
+name = "a personal computer"
+year = 1981
+src = "Y (the Apple II, 1977; the IBM PC, 1981); M ~ 12 kg with its screen"
+ins = [["inv:microprocessor", 1], ["inv:memory_chip", 16], ["inv:integrated_circuit", 40], ["mat:glass", 5], ["mat:steel_010", 4], ["mat:polyethylene", 2], ["mat:wire_copper", 0.5]]
+hours = 10
+
+[[invention]]
+key = "laptop"
+name = "a laptop computer of the 2010s"
+year = 2010
+src = "Y; M ~ 2 kg"
+ins = [["inv:modern_processor", 1], ["inv:memory_chip", 8], ["inv:lithium_battery", 0.06], ["mat:aluminium", 0.6], ["mat:polyethylene", 0.5], ["mat:glass", 0.3], ["mat:wire_copper", 0.1], ["el:In", 0.0001]]
+hours = 3
+
+[[invention]]
+key = "mobile_phone"
+name = "a mobile telephone"
+year = 1985
+src = "Y (the first cellular networks, 1979 to 1985); M ~ 0.5 kg in 1990"
+ins = [["inv:microprocessor", 1], ["inv:memory_chip", 1], ["inv:integrated_circuit", 5], ["mat:polyethylene", 0.2], ["inv:lithium_battery", 0.005], ["mat:wire_copper", 0.02]]
+hours = 2
+
+[[invention]]
+key = "smartphone"
+name = "a smartphone"
+year = 2007
+src = "Y; M ~ 0.17 kg: 0.02 of cobalt and lithium in a 15 Wh cell, 0.03 of aluminium, glass, and grams of gold and tantalum"
+ins = [["inv:modern_processor", 1], ["inv:memory_chip", 2], ["inv:lithium_battery", 0.015], ["mat:aluminium", 0.03], ["mat:glass", 0.03], ["el:Au", 0.00003], ["el:Ta", 0.00004], ["el:In", 0.00001], ["mat:wire_copper", 0.015], ["mat:ndfeb", 0.001]]
+hours = 1.5
+
+[[invention]]
+key = "cell_tower"
+name = "a cellular base station"
+year = 1985
+src = "Y; M ~ a steel mast and its radios"
+ins = [["mat:steel_025", 15000], ["mat:reinforced_concrete", 30000], ["inv:microprocessor", 20], ["mat:wire_copper", 300]]
+hours = 1500
+
+[[invention]]
+key = "fibre_cable"
+name = "a kilometre of optical fibre cable"
+year = 1977
+src = "Y (the first fibre links, 1977; the Atlantic, 1988); M ~ 150 kg a km with its sheath"
+ins = [["mat:glass", 2], ["el:Ge", 0.005], ["mat:polyethylene", 100], ["mat:wire_steel_120", 40]]
+hours = 10
+keys = ["polyethylene"]
+
+[[invention]]
+key = "router"
+name = "a router of the internet's backbone"
+year = 1983
+src = "Y (TCP/IP on the ARPANET, 1983; the web, 1991); M ~"
+ins = [["inv:microprocessor", 50], ["inv:memory_chip", 200], ["mat:steel_010", 60], ["mat:wire_copper", 10]]
+hours = 100
+
+[[invention]]
+key = "data_centre"
+name = "a data centre of 10,000 servers"
+year = 2000
+src = "Y; M ~ a building, its servers, cooling and power"
+ins = [["inv:modern_processor", 20000], ["inv:memory_chip", 200000], ["mat:steel_025", 3000000], ["mat:reinforced_concrete", 20000000], ["mat:wire_copper", 300000], ["inv:heat_pump", 300]]
+hours = 500000
+
+[[invention]]
+key = "ai_data_centre"
+name = "a data centre of 50,000 accelerators for machine learning"
+year = 2020
+src = "Y; M ~"
+ins = [["inv:gpu", 50000], ["inv:modern_processor", 10000], ["mat:steel_025", 5000000], ["mat:reinforced_concrete", 30000000], ["mat:wire_copper", 1000000], ["inv:heat_pump", 1000]]
+hours = 800000
+
+[[invention]]
+key = "communications_satellite"
+name = "a communications satellite in its orbit"
+year = 1965
+src = "Y (Telstar, 1962; Early Bird, 1965); M ~ 1 t aloft and a launcher of a few hundred tonnes"
+ins = [["mat:aluminium", 600], ["mat:titanium_alloy", 100], ["inv:solar_cell", 10], ["inv:integrated_circuit", 2000], ["mat:duralumin", 30000], ["mat:steel_045", 50000], ["cpd:C12H26", 200000]]
+hours = 300000
+
+[[invention]]
+key = "slide_rule"
+name = "a slide rule"
+year = 1622
+src = "Y (1622); M ~"
+ins = [["mat:hardwood", 0.2], ["mat:brass", 0.02]]
+hours = 4
+
+[[invention]]
+key = "arithmometer"
+name = "an arithmometer"
+year = 1851
+src = "Y (patented 1820, made in numbers from 1851); M ~ 7 kg"
+ins = [["mat:brass", 4], ["mat:steel_080", 1], ["mat:hardwood", 3], ["prod:machining:medium", 3]]
+hours = 120
+keys = ["crucible"]
+
+[[invention]]
+key = "tabulator"
+name = "a punched-card tabulator"
+year = 1890
+src = "Y (the United States census of 1890); M ~ 500 kg"
+ins = [["mat:cast_iron", 200], ["mat:steel_045", 100], ["mat:wire_copper", 20], ["mat:hardwood", 100], ["prod:machining:medium", 100]]
+hours = 1500
+keys = ["electricity"]
+
+# ------------------------------------------------------------------ house and light
+
+[[invention]]
+key = "incandescent_lamp"
+name = "an incandescent lamp with a carbon filament, 60 W, lasting 600 hours"
+year = 1879
+src = "Y (1879); M ~ 30 g"
+ins = [["mat:glass", 0.025], ["el:C", 0.0001], ["el:Pt", 0.00001], ["mat:brass", 0.003]]
+hours = 0.15
+keys = ["carbon_filament", "electricity"]
+
+[[invention]]
+key = "tungsten_lamp"
+name = "a tungsten filament lamp, 60 W, lasting 1,000 hours"
+year = 1910
+src = "Y (drawn tungsten, 1910); M ~ 30 g"
+ins = [["mat:glass", 0.025], ["mat:wire_tungsten", 0.00002], ["mat:wire_copper", 0.0005], ["mat:brass", 0.003], ["el:Ar", 0.0001]]
+hours = 0.03
+keys = ["tungsten_filament"]
+
+[[invention]]
+key = "sewing_machine"
+name = "a sewing machine"
+year = 1851
+src = "Y (1851); M ~ 15 kg"
+ins = [["mat:cast_iron", 10], ["mat:steel_080", 2], ["mat:hardwood", 3], ["prod:machining:medium", 4]]
+hours = 30
+keys = ["crucible"]
+
+[[invention]]
+key = "washing_machine"
+name = "an electric washing machine"
+year = 1908
+src = "Y (the Thor, 1908; in most homes after 1960); M ~ 70 kg"
+ins = [["mat:steel_010", 45], ["mat:stainless", 5], ["inv:induction_motor", 0.03], ["mat:polyethylene", 5], ["mat:synthetic_rubber", 2], ["mat:wire_copper", 1]]
+hours = 15
+keys = ["electricity"]
+
+[[invention]]
+key = "refrigerator"
+name = "an electric refrigerator for a house"
+year = 1927
+src = "Y (the Monitor-Top, 1927); M ~ 60 kg"
+ins = [["mat:steel_010", 40], ["inv:induction_motor", 0.02], ["mat:glass_wool", 5], ["mat:wire_copper", 3], ["mat:aluminium", 2]]
+hours = 15
+keys = ["refrigeration"]
+
+[[invention]]
+key = "vacuum_cleaner"
+name = "an electric vacuum cleaner"
+year = 1907
+src = "Y (1907); M ~ 7 kg"
+ins = [["mat:steel_010", 3], ["mat:aluminium", 1], ["inv:induction_motor", 0.005], ["mat:cotton", 0.5]]
+hours = 4
+keys = ["electricity"]
+
+[[invention]]
+key = "gas_cooker"
+name = "a gas cooker"
+year = 1880
+src = "Y; M ~ 50 kg of cast iron"
+ins = [["mat:cast_iron", 50], ["mat:brass", 1]]
+hours = 8
+keys = ["gas_light"]
+
+[[invention]]
+key = "microwave_oven"
+name = "a microwave oven"
+year = 1967
+src = "Y (the countertop Amana, 1967); M ~ 15 kg"
+ins = [["mat:steel_010", 10], ["mat:wire_copper", 1], ["mat:ferrite_magnet", 0.2], ["inv:integrated_circuit", 2], ["mat:glass", 1]]
+hours = 4
+
+[[invention]]
+key = "air_conditioner"
+name = "a room air conditioner"
+year = 1931
+src = "Y (the room units of 1931); M ~ 40 kg"
+ins = [["mat:steel_010", 20], ["mat:wire_copper", 5], ["mat:aluminium", 5], ["inv:induction_motor", 0.15]]
+hours = 10
+keys = ["refrigeration"]
+
+[[invention]]
+key = "safety_lamp"
+name = "a miner's safety lamp"
+year = 1815
+src = "Y; M ~ 1 kg"
+ins = [["mat:brass", 0.6], ["mat:wire_iron", 0.1], ["mat:glass_potash", 0.1]]
+hours = 4
+
+# ------------------------------------------------------------------ farm, mine and works
+
+[[invention]]
+key = "seed_drill"
+name = "a horse-drawn seed drill"
+year = 1731
+src = "Y (1731); M ~"
+ins = [["mat:hardwood", 150], ["mat:wrought_iron", 30]]
+hours = 120
+
+[[invention]]
+key = "threshing_machine"
+name = "a threshing machine"
+year = 1786
+src = "Y; M ~ 1.5 t"
+ins = [["mat:hardwood", 1000], ["mat:wrought_iron", 300], ["mat:cast_iron", 200]]
+hours = 600
+
+[[invention]]
+key = "reaper"
+name = "a horse reaper"
+year = 1831
+src = "Y; M ~ 500 kg"
+ins = [["mat:hardwood", 200], ["mat:wrought_iron", 150], ["mat:steel_080", 20], ["mat:cast_iron", 100]]
+hours = 300
+keys = ["reaper"]
+
+[[invention]]
+key = "milking_machine"
+name = "a milking machine"
+year = 1913
+src = "Y (the pulsating machines of the 1910s); M ~"
+ins = [["mat:stainless", 20], ["mat:natural_rubber", 3], ["inv:induction_motor", 0.05]]
+hours = 15
+keys = ["stainless"]
+
+[[invention]]
+key = "cotton_gin"
+name = "a cotton gin"
+year = 1793
+src = "Y; M ~"
+ins = [["mat:hardwood", 100], ["mat:wrought_iron", 20]]
+hours = 60
+
+[[invention]]
+key = "spinning_jenny"
+name = "a spinning jenny of 16 spindles"
+year = 1764
+src = "Y (1764); M ~"
+ins = [["mat:hardwood", 80], ["mat:wrought_iron", 10]]
+hours = 60
+
+[[invention]]
+key = "water_frame"
+name = "a water frame of 96 spindles"
+year = 1769
+src = "Y; M ~"
+ins = [["mat:hardwood", 600], ["mat:cast_iron", 200], ["mat:brass", 30]]
+hours = 500
+keys = ["mule"]
+
+[[invention]]
+key = "power_loom"
+name = "a power loom of cast iron"
+year = 1822
+abroad = "textile_mill"
+src = "A 1785 (Y 1785; the cast-iron loom, 1822); M ~ 600 kg"
+ins = [["mat:cast_iron", 500], ["mat:wrought_iron", 60], ["mat:hardwood", 40]]
+hours = 150
+keys = ["power_loom"]
+
+[[invention]]
+key = "screw_lathe"
+name = "a screw-cutting lathe"
+year = 1800
+src = "Y; M ~ 1 t"
+ins = [["mat:cast_iron", 800], ["mat:steel_080", 50], ["mat:brass", 20]]
+hours = 800
+keys = ["crucible"]
+
+[[invention]]
+key = "steam_hammer"
+name = "a steam hammer"
+year = 1839
+src = "Y; M ~ 20 t"
+ins = [["mat:cast_iron", 15000], ["mat:wrought_iron", 4000], ["inv:high_pressure_engine", 0.2]]
+hours = 6000
+
+[[invention]]
+key = "nc_machine_tool"
+name = "a numerically controlled machine tool"
+year = 1958
+abroad = "automatic_machine"
+src = "A 1958 (Y 1952, MIT; in works from 1958); M ~ 5 t"
+ins = [["mat:cast_iron", 3500], ["mat:steel_045", 1000], ["inv:induction_motor", 3], ["inv:transistor", 2000], ["mat:wire_copper", 50]]
+hours = 3000
+
+[[invention]]
+key = "rock_drill"
+name = "a pneumatic rock drill and its compressor's share"
+year = 1861
+src = "Y (the Mont Cenis tunnel, 1861); M ~"
+ins = [["mat:steel_080", 30], ["mat:cast_iron", 50], ["mat:brass", 5]]
+hours = 60
+keys = ["rock_drill"]
+
+[[invention]]
+key = "steam_shovel"
+name = "a steam shovel"
+year = 1839
+src = "Y (1839); M ~ 30 t"
+ins = [["mat:wrought_iron", 20000], ["mat:cast_iron", 8000], ["inv:high_pressure_engine", 1]]
+hours = 8000
+keys = ["steam_shovel"]
+
+[[invention]]
+key = "hydraulic_excavator"
+name = "a hydraulic excavator, 20 t"
+year = 1954
+src = "Y; M ~"
+ins = [["mat:steel_045", 18000], ["inv:diesel_engine", 1], ["prod:machining:hard", 1000]]
+hours = 2000
+
+[[invention]]
+key = "bessemer_converter"
+name = "a Bessemer converter of 10 t with its blowing engine"
+year = 1856
+abroad = "bessemer"
+src = "A 1856 (Y 1856); M ~"
+ins = [["mat:wrought_iron", 30000], ["mat:fireclay_brick", 20000], ["inv:watt_engine", 2]]
+hours = 15000
+keys = ["converter"]
+
+[[invention]]
+key = "electric_arc_furnace"
+name = "an electric arc furnace of 50 t"
+year = 1907
+src = "Y (1900; in numbers from 1907); M ~"
+ins = [["mat:steel_025", 150000], ["mat:magnesite_brick", 80000], ["el:C", 20000], ["inv:transformer", 30]]
+hours = 30000
+keys = ["arc_steel"]
+
+[[invention]]
+key = "haber_plant"
+name = "an ammonia plant, 100 t a day"
+year = 1913
+abroad = "nitrogen_works"
+src = "A 1915 (Y 1913, Oppau); M ~ high-pressure steel vessels and compressors"
+ins = [["prod:vessel:20mpa", 300], ["mat:steel_045", 3000000], ["inv:induction_motor", 200], ["prod:building:2", 5000]]
+hours = 400000
+keys = ["haber"]
+
+[[invention]]
+key = "oil_refinery_still"
+name = "a crude oil still of the 1860s"
+year = 1859
+src = "Y (the Pennsylvania refineries of 1859 to 1865); M ~"
+ins = [["mat:wrought_iron", 20000], ["mat:cast_iron", 5000], ["mat:fireclay_brick", 10000]]
+hours = 4000
+keys = ["refinery"]
+
+[[invention]]
+key = "catalytic_cracker"
+name = "a fluid catalytic cracker"
+year = 1942
+src = "Y (Baton Rouge, 1942); M ~"
+ins = [["mat:steel_025", 5000000], ["mat:stainless", 500000], ["cpd:Al2O3", 200000], ["inv:induction_motor", 100]]
+hours = 500000
+
+# ------------------------------------------------------------------ care
+
+[[invention]]
+key = "smallpox_vaccine"
+name = "a dose of smallpox vaccine"
+year = 1796
+src = "Y (1796); M ~ a lancet's share and a calf's lymph"
+ins = [["mat:steel_080", 0.0005], ["mat:glass_potash", 0.002]]
+hours = 0.1
+
+[[invention]]
+key = "x_ray"
+name = "an X-ray set"
+year = 1896
+src = "Y (1895; in hospitals from 1896); M ~"
+ins = [["mat:glass", 5], ["mat:wire_tungsten", 0.01], ["inv:transformer", 0.02], ["el:Pb", 200], ["mat:steel_010", 100]]
+hours = 200
+keys = ["electricity"]
+
+[[invention]]
+key = "penicillin"
+name = "a course of penicillin"
+year = 1942
+abroad = "antibiotics"
+src = "A 1940 (Y 1942, made in deep tanks from 1943); M ~ grams of drug from fermenters of steel"
+ins = [["prod:food:cereal", 2], ["mat:stainless", 0.001], ["mat:glass", 0.02], ["electricity", 2]]
+hours = 0.5
+keys = ["stainless"]
+
+[[invention]]
+key = "mri_scanner"
+name = "a magnetic resonance scanner"
+year = 1980
+abroad = "modern_medicine"
+src = "A 1970 (Y 1977 to 1980); M ~ 10 t, a superconducting magnet of niobium-titanium wire cooled by helium"
+ins = [["mat:steel_025", 6000], ["el:Nb", 300], ["mat:titanium", 300], ["mat:wire_copper", 1000], ["el:He", 1000], ["inv:modern_processor", 50]]
+hours = 5000
+keys = ["cryogenics"]
+
+# ------------------------------------------------------------------ ways: each invention at work
+#
+# A way meets a need (`service`, its product prod:svc:NAME) or makes a good the lower layers also make
+# (`makes`). `ins` are a unit's inputs; an invention's share is one over its working life's units.
+# `hours` count every hour spent on the unit, the user's own among them: a passenger's time travelling
+# (so that speed is worth something), the time a message waits on the way at a stated twentieth of an
+# hour a day, the reader's or listener's hour is the same in every way of news and is left out. `sites`:
+# (site, use a unit). `wind` (m2 swept a year a unit, at Earth's air) is scaled by the world's air.
+#
+# The services' units: travel, a passenger-km; message, a message carried 100 km; reckoning, a thousand
+# sums; news, an hour of news, stories or music; laundry, a kilogram of clothes washed.
+
+[[way]]
+service = "travel"
+name = "on foot"
+hours = 0.2
+src = "~ 5 km an hour"
+
+[[way]]
+service = "travel"
+name = "on horseback"
+hours = 0.1
+sites = [["farmland", 0.00005]]
+src = "~ 12 km an hour; a horse's fodder, a hectare a 2,000 hours"
+
+[[way]]
+service = "journey"
+name = "by stage coach"
+ins = [["inv:stage_coach", 0.0000006], ["prod:road:earth", 0.0002]]
+hours = 0.135
+sites = [["farmland", 0.000035]]
+src = "~ 8 km an hour; four horses for six; a coach lasts 300,000 km"
+
+[[way]]
+service = "journey"
+name = "by mail coach on a macadam road"
+ins = [["inv:mail_coach", 0.0000006], ["prod:road:macadam", 0.0002]]
+hours = 0.09
+sites = [["farmland", 0.00003]]
+src = "~ 13 km an hour"
+
+[[way]]
+service = "journey"
+name = "by railway behind steam"
+ins = [["inv:railway_carriage", 0.000000005], ["inv:steam_locomotive", 0.000000005], ["prod:carriage:rail", 0.3]]
+hours = 0.03
+src = "~ 35 km an hour; 0.3 t of train a passenger; carriages and engines last 40 years of 100,000 km"
+
+[[way]]
+service = "journey"
+name = "by steel coach behind an electric locomotive"
+ins = [["inv:steel_carriage", 0.000000003], ["inv:electric_locomotive", 0.000000001], ["prod:carriage:rail", 0.4]]
+hours = 0.012
+src = "~ 90 km an hour"
+
+[[way]]
+service = "travel"
+name = "by electric tram"
+ins = [["inv:electric_tram", 0.00000005], ["electricity", 0.15], ["prod:road:setts", 0.0003]]
+hours = 0.07
+src = "~ 15 km an hour, 20 Wh a passenger-km"
+
+[[way]]
+service = "travel"
+name = "by bicycle"
+ins = [["inv:safety_bicycle", 0.00005], ["prod:road:macadam", 0.00005]]
+hours = 0.067
+src = "~ 15 km an hour, 20,000 km a bicycle"
+
+[[way]]
+service = "travel"
+name = "by motor bus"
+ins = [["inv:motor_bus", 0.0000001], ["cpd:C8H18", 0.012], ["prod:road:tarmac", 0.0002]]
+hours = 0.045
+src = "~ 25 km an hour; 500,000 km a bus of twenty on average"
+
+[[way]]
+service = "travel"
+name = "by hand-built motor car"
+ins = [["inv:motor_car", 0.00001], ["cpd:C8H18", 0.07], ["prod:road:macadam", 0.0006]]
+hours = 0.04
+src = "~ 30 km an hour, 50,000 km a car of two"
+
+[[way]]
+service = "travel"
+name = "by mass-made motor car"
+ins = [["inv:mass_car", 0.000007], ["cpd:C8H18", 0.05], ["prod:road:tarmac", 0.0005]]
+hours = 0.03
+src = "~ 40 km an hour, 100,000 km a car of 1.5"
+
+[[way]]
+service = "travel"
+name = "by modern motor car"
+ins = [["inv:modern_car", 0.0000044], ["cpd:C8H18", 0.035], ["prod:road:tarmac", 0.0008]]
+hours = 0.022
+src = "~ 50 km an hour, 150,000 km a car of 1.5, 7 litres a 100 km"
+
+[[way]]
+service = "travel"
+name = "by electric car"
+ins = [["inv:electric_car", 0.0000033], ["electricity", 0.4], ["prod:road:tarmac", 0.0009]]
+hours = 0.022
+src = "~ 0.15 kWh a km for 1.5, 200,000 km a car"
+
+[[way]]
+service = "travel"
+name = "by electric car made without hands"
+ins = [["inv:lights_out_car", 0.0000033], ["electricity", 0.4], ["prod:road:tarmac", 0.0009]]
+hours = 0.022
+src = "~ as the electric car"
+
+[[way]]
+service = "journey"
+name = "by propeller airliner"
+ins = [["inv:propeller_airliner", 0.000000013], ["cpd:C8H18", 0.05]]
+hours = 0.0068
+src = "~ 300 km an hour, an hour at the two airports for a 300 km trip; 20 years of 3,000 hours at 0.6 full"
+
+[[way]]
+service = "journey"
+name = "by jet airliner"
+ins = [["inv:jet_airliner", 0.00000000012], ["cpd:C12H26", 0.03]]
+hours = 0.004
+src = "~ 850 km an hour, three hours at airports for a 1,000 km trip"
+
+[[way]]
+service = "journey"
+name = "by wide-body jet"
+ins = [["inv:wide_body_jet", 0.000000000035], ["cpd:C12H26", 0.025]]
+hours = 0.004
+src = "~"
+
+[[way]]
+service = "journey"
+name = "by high-speed train"
+ins = [["inv:high_speed_train", 0.00000000019], ["electricity", 0.2], ["prod:track:18", 0.0002]]
+hours = 0.006
+src = "~ 250 km an hour; 30 years of 500,000 km for 600 at 0.6 full"
+
+[[way]]
+service = "message"
+name = "a letter by the old post"
+ins = [["mat:paper", 0.005], ["inv:stage_coach", 0.00000001]]
+hours = 1.5
+src = "~ before 1840 a letter of 100 km cost a third of a day's wage; two days on the way"
+
+[[way]]
+service = "message"
+name = "a letter by the mail coach"
+ins = [["mat:paper", 0.005], ["inv:mail_coach", 0.00000001]]
+hours = 1.0
+src = "~ a day and a half on the way"
+
+[[way]]
+service = "message"
+name = "a letter by the penny post and the railway"
+ins = [["mat:paper", 0.005], ["inv:penny_post", 0.000000005], ["prod:carriage:rail", 0.000003]]
+hours = 0.35
+src = "~ a penny against a day's 24; a day on the way"
+
+[[way]]
+service = "message"
+name = "a telegram"
+ins = [["inv:telegraph_line", 0.00003], ["inv:telegraph_instrument", 0.000001]]
+hours = 0.5
+src = "~ a line of 100 km sends 100,000 messages a year for 30 years; operators and boys 0.25 h a message"
+
+[[way]]
+service = "message"
+name = "a call through a manual exchange"
+ins = [["inv:telephone", 0.000025], ["inv:phone_line", 0.000012], ["inv:manual_exchange", 0.00000002]]
+hours = 0.06
+src = "~ a set's 20 years of 2,000 calls; a line's 40 years; an operator's minute"
+
+[[way]]
+service = "message"
+name = "a call through an automatic exchange"
+ins = [["inv:telephone", 0.000025], ["inv:phone_line", 0.000012], ["inv:automatic_exchange", 0.00000002], ["electricity", 0.002]]
+hours = 0.05
+
+[[way]]
+service = "message"
+name = "a call or a text by mobile telephone"
+ins = [["inv:mobile_phone", 0.0001], ["inv:cell_tower", 0.00000001], ["electricity", 0.002]]
+hours = 0.03
+src = "~ a phone's 3 years of 3,000 calls and texts"
+
+[[way]]
+service = "message"
+name = "a message by smartphone over the internet"
+ins = [["inv:smartphone", 0.00003], ["inv:cell_tower", 0.000000003], ["inv:router", 0.000000001], ["inv:fibre_cable", 0.0000001], ["electricity", 0.001]]
+hours = 0.01
+src = "~ a phone's 3 years of 10,000 messages"
+
+[[way]]
+service = "message"
+name = "an email from a personal computer"
+ins = [["inv:personal_computer", 0.00004], ["inv:router", 0.000000001], ["inv:phone_line", 0.000001], ["electricity", 0.05]]
+hours = 0.05
+
+[[way]]
+service = "reckoning"
+name = "sums by hand"
+ins = [["mat:paper", 0.01]]
+hours = 3.0
+src = "~ six sums a minute"
+
+[[way]]
+service = "reckoning"
+name = "sums by tables and the slide rule"
+ins = [["inv:slide_rule", 0.0001], ["mat:paper", 0.005]]
+hours = 1.2
+
+[[way]]
+service = "reckoning"
+name = "sums on an arithmometer"
+ins = [["inv:arithmometer", 0.0001], ["mat:paper", 0.003]]
+hours = 0.4
+
+[[way]]
+service = "reckoning"
+name = "sums on punched cards"
+ins = [["inv:tabulator", 0.0000007], ["mat:paper", 0.02], ["electricity", 0.05]]
+hours = 0.05
+
+[[way]]
+service = "reckoning"
+name = "sums on a valve computer"
+ins = [["inv:valve_computer", 0.0000000014], ["electricity", 0.03]]
+hours = 0.006
+src = "~ 5,000 sums a second, 10 years of 4,000 hours, 150 kW; ten to tend it"
+
+[[way]]
+service = "reckoning"
+name = "sums on a transistor computer"
+ins = [["inv:transistor_computer", 0.00000000006], ["electricity", 0.0003]]
+hours = 0.0003
+
+[[way]]
+service = "reckoning"
+name = "sums on a mainframe"
+ins = [["inv:mainframe", 0.000000000006], ["electricity", 0.00002]]
+hours = 0.00003
+
+[[way]]
+service = "reckoning"
+name = "sums on a personal computer"
+ins = [["inv:personal_computer", 0.00000000003], ["electricity", 0.0000001]]
+hours = 0.0
+src = "~ a million sums a second, 5 years of 2,000 hours"
+
+[[way]]
+service = "reckoning"
+name = "sums on a laptop"
+ins = [["inv:laptop", 0.00000000000003], ["electricity", 0.00000000002]]
+hours = 0.0
+src = "~ ten billion sums a second, 4 years of 2,000 hours"
+
+[[way]]
+service = "reckoning"
+name = "sums in a data centre"
+ins = [["inv:data_centre", 0.0000000000000000014], ["electricity", 0.000000000005]]
+hours = 0.0
+src = "~ 10,000 servers of 1e11 sums a second, 5 years of 8,000 hours, 5 MW"
+
+[[way]]
+service = "reckoning"
+name = "sums on accelerators"
+ins = [["inv:ai_data_centre", 0.00000000000000000000056], ["electricity", 0.0000000000000005]]
+hours = 0.0
+src = "~ 50,000 accelerators of 1e14 sums a second, 5 years of 8,000 hours, 50 MW"
+
+[[way]]
+service = "news"
+name = "told and sung aloud"
+hours = 0.1
+src = "~ a teller's hour among ten"
+
+[[way]]
+service = "news"
+name = "read in a book from the hand press"
+ins = [["mat:paper", 0.03], ["inv:hand_press", 0.0000001], ["prod:light", 0.02]]
+hours = 0.03
+src = "~ a 300 g book read for 10 hours by a candle's light"
+
+[[way]]
+service = "news"
+name = "read in a paper from the steam press"
+ins = [["mat:paper", 0.03], ["inv:steam_press", 0.00000001], ["prod:light", 0.02]]
+hours = 0.01
+
+[[way]]
+service = "news"
+name = "read in a paper from the rotary press and Linotype"
+ins = [["mat:paper", 0.03], ["inv:rotary_press", 0.000000001], ["inv:linotype", 0.000000005], ["prod:light", 0.02]]
+hours = 0.004
+
+[[way]]
+service = "news"
+name = "music from a gramophone"
+ins = [["inv:phonograph", 0.0001], ["mat:bakelite", 0.002]]
+hours = 0.005
+
+[[way]]
+service = "news"
+name = "heard on a valve radio"
+ins = [["inv:radio_set", 0.0001], ["inv:radio_transmitter", 0.00000000003], ["electricity", 0.15]]
+hours = 0.0005
+src = "~ a set's 10 years of 1,000 hours; a station's 20 years for 100,000 listeners"
+
+[[way]]
+service = "news"
+name = "heard on a transistor radio"
+ins = [["inv:transistor_radio", 0.0002], ["inv:radio_transmitter", 0.00000000003], ["electricity", 0.001]]
+hours = 0.0005
+
+[[way]]
+service = "news"
+name = "read or heard on a smartphone"
+ins = [["inv:smartphone", 0.0003], ["inv:data_centre", 0.000000000002], ["inv:cell_tower", 0.00000001], ["electricity", 0.01]]
+hours = 0.0005
+
+[[way]]
+service = "laundry"
+name = "washed by hand in water heated on the fire"
+ins = [["heat:200", 2.0], ["nat:tallow", 0.015]]
+hours = 0.15
+src = "~ ten litres a kilogram warmed by 45 C"
+
+[[way]]
+service = "laundry"
+name = "washed in an electric machine"
+ins = [["inv:washing_machine", 0.00008], ["electricity", 0.7], ["nat:tallow", 0.01]]
+hours = 0.01
+src = "~ a machine's 12 years of 250 loads of 4 kg"
+
+[[way]]
+service = "laundry"
+name = "washed at a laundry with a steam engine"
+ins = [["inv:watt_engine", 0.0000001], ["heat:200", 1.5], ["nat:tallow", 0.012], ["prod:building:2", 0.0005]]
+hours = 0.06
+src = "~"
+
+[[way]]
+makes = "electricity"
+name = "a central station's dynamos"
+ins = [["inv:central_station", 0.0000000002], ["work", 1.12]]
+hours = 0.0005
+src = "~ 1 MW, 25 years at 0.25 of its time; the dynamo's 0.9"
+
+[[way]]
+makes = "electricity"
+name = "a turbine station"
+ins = [["inv:turbo_station", 0.000000000000013], ["heat:600", 4.5]]
+hours = 0.00005
+src = "~ 100 MW, 25 years at 0.5; 22 per cent from heat"
+
+[[way]]
+makes = "electricity"
+name = "a supercritical coal station"
+ins = [["inv:supercritical_station", 0.0000000000000012], ["heat:600", 2.4]]
+hours = 0.00002
+src = "~ 1 GW, 35 years at 0.75; 42 per cent from heat"
+
+[[way]]
+makes = "electricity"
+name = "a hydroelectric station"
+ins = [["inv:hydro_station", 0.00000000000001]]
+hours = 0.00002
+fall = 120
+src = "~ 100 MW, 60 years at 0.5; 0.85 of the fall's work"
+
+[[way]]
+makes = "electricity"
+name = "a gas-cooled nuclear station"
+ins = [["inv:nuclear_reactor", 0.000000000000006], ["el:U", 0.000006]]
+hours = 0.00005
+src = "~ 200 MW, 30 years at 0.75; natural uranium burnt to 4 GW-days a tonne at 25 per cent"
+
+[[way]]
+makes = "electricity"
+name = "a pressurised-water nuclear station"
+ins = [["inv:pwr_station", 0.00000000000000093], ["inv:enriched_uranium", 0.0000008]]
+hours = 0.00002
+src = "~ 1 GW, 40 years at 0.85; fuel burnt to 45 GW-days a tonne at 33 per cent"
+
+[[way]]
+makes = "electricity"
+name = "a solar farm"
+ins = [["inv:solar_panel", 0.00005]]
+hours = 0.000005
+src = "~ a 200 W square metre, 1,100 full hours a year for 25 years"
+
+[[way]]
+makes = "electricity"
+name = "solar cells as first made"
+ins = [["inv:solar_cell", 0.0001]]
+hours = 0.00001
+src = "~ a 100 W square metre, 20 years"
+
+[[way]]
+makes = "electricity"
+name = "a wind turbine"
+ins = [["inv:wind_turbine", 0.0000000026]]
+hours = 0.000005
+wind = 0.00026
+src = "~ 2 MW at 0.3 of its time for 20 years; 5,000 m2 swept"
+
+[[way]]
+makes = "electricity"
+name = "a combined-cycle gas station"
+ins = [["inv:ccgt", 0.0000000000033], ["cpd:CH4", 0.036]]
+hours = 0.00002
+src = "~ 400 MW, 30 years at 0.8; 55 per cent from the gas"
+
+[[way]]
+makes = "heat:200"
+name = "a heat pump"
+ins = [["inv:heat_pump", 0.0000025], ["electricity", 0.33]]
+hours = 0.00002
+src = "~ 8 kW of heat, 2,000 hours a year for 20 years; three of heat for one of electricity. Its heat is low, 50 C, and stands for the lowest band"
+
+[[way]]
+makes = "prod:carriage:road"
+name = "a diesel lorry"
+ins = [["inv:diesel_lorry", 0.0000004], ["cpd:C16H34", 0.03], ["prod:road:tarmac", 0.0017]]
+hours = 0.006
+src = "~ 10 t at 0.5 full, 500,000 km"
+
+[[way]]
+makes = "prod:carriage:sea"
+name = "a container ship"
+ins = [["inv:container_ship", 0.0000000000004], ["inv:container_crane", 0.00000000001], ["cpd:C30H62", 0.002]]
+hours = 0.00002
+src = "~ 25 years, 300 days a year, 30 km an hour, 50,000 t at 0.7; a crane's 30 years; handling over 5,000 km"
+
+[[way]]
+makes = "prod:carriage:rail"
+name = "electric freight"
+ins = [["inv:electric_locomotive", 0.0000000002], ["electricity", 0.07], ["prod:track:25", 0.0015]]
+hours = 0.00002
+
+[[way]]
+makes = "prod:clothing"
+name = "clothing sewn on a machine"
+ins = [["prod:cloth", 3.0], ["inv:sewing_machine", 0.002]]
+hours = 0.15
+src = "~ a winter's clothing sewn in a third of the hours"
+
+[[way]]
+makes = "prod:food:kept"
+name = "kept in a house's refrigerator"
+ins = [["prod:food:animal", 1.03], ["inv:refrigerator", 0.00013], ["electricity", 2.5]]
+hours = 0.001
+src = "~ 15 years, 500 Mcal a year, a kWh a day"
+
+[[way]]
+makes = "prod:machining:medium"
+name = "cut on a numerically controlled machine"
+ins = [["inv:nc_machine_tool", 0.000005], ["electricity", 3]]
+hours = 0.05
+src = "~ 20 years of 4,000 hours at 2 kg an hour"
+
+# ------------------------------------------------------------------ added with the run: journeys and pictures
+#
+# Travel is two services: `travel`, a passenger-km on trips of under 50 km, and `journey`, a passenger-km on
+# trips of some hundreds of km. A least-cost choice over one service of a passenger-km put everyone in a jet
+# (the hours at airports spread over a long trip are few); the two keep the airport's hours where they belong.
+# News and stories are heard or read (`news`); `pictures` are an hour of moving pictures, which a radio cannot
+# give, so that a cheaper radio does not stand for the television.
+
+[[invention]]
+key = "cinema"
+name = "a cinema of 500 seats with its projector"
+year = 1906
+src = "Y (the first picture houses, 1905 to 1910); M ~ a hall and a projector"
+ins = [["prod:building:2", 600], ["mat:steel_045", 200], ["mat:glass", 20], ["mat:brass", 20], ["mat:wool", 500]]
+hours = 10000
+keys = ["electricity"]
+
+[[invention]]
+key = "film_print"
+name = "a print of a film, two hours on celluloid"
+year = 1906
+src = "Y; M ~ 3,000 m of film, 25 kg, silver in its emulsion"
+ins = [["mat:paper", 20], ["el:Ag", 0.05], ["cpd:HNO3", 5]]
+hours = 50
+keys = ["acids"]
+
+[[way]]
+service = "journey"
+name = "on foot, a long way"
+hours = 0.25
+src = "~ 5 km an hour and nights on the road"
+
+[[way]]
+service = "journey"
+name = "by motor coach"
+ins = [["inv:motor_bus", 0.0000001], ["cpd:C8H18", 0.01], ["prod:road:tarmac", 0.0002]]
+hours = 0.022
+src = "~ 50 km an hour on a long road"
+
+[[way]]
+service = "journey"
+name = "by mass-made motor car, a long way"
+ins = [["inv:mass_car", 0.000007], ["cpd:C8H18", 0.05], ["prod:road:tarmac", 0.0005]]
+hours = 0.02
+src = "~ 50 km an hour"
+
+[[way]]
+service = "journey"
+name = "by modern motor car, a long way"
+ins = [["inv:modern_car", 0.0000044], ["cpd:C8H18", 0.03], ["prod:road:tarmac", 0.0008]]
+hours = 0.011
+src = "~ 90 km an hour on a motorway"
+
+[[way]]
+service = "journey"
+name = "by electric car, a long way"
+ins = [["inv:electric_car", 0.0000033], ["electricity", 0.45], ["prod:road:tarmac", 0.0009]]
+hours = 0.012
+src = "~ 90 km an hour, and the stops to charge"
+
+[[way]]
+service = "pictures"
+name = "at the cinema"
+ins = [["inv:cinema", 0.0000002], ["inv:film_print", 0.000005], ["electricity", 0.05]]
+hours = 0.15
+src = "~ a cinema's 30 years of 300,000 seats a year; the walk there and back"
+
+[[way]]
+service = "pictures"
+name = "on a black-and-white television"
+ins = [["inv:television_set", 0.000067], ["inv:television_transmitter", 0.00000000003], ["electricity", 0.6]]
+hours = 0.001
+
+[[way]]
+service = "pictures"
+name = "on a colour television"
+ins = [["inv:colour_television", 0.000067], ["inv:television_transmitter", 0.00000000003], ["electricity", 0.5]]
+hours = 0.001
+
+[[way]]
+service = "pictures"
+name = "on a flat screen over the internet"
+ins = [["inv:flat_television", 0.00008], ["inv:data_centre", 0.000000000002], ["inv:router", 0.000000002], ["electricity", 0.4]]
+hours = 0.0005
+
+[[way]]
+service = "pictures"
+name = "on a smartphone"
+ins = [["inv:smartphone", 0.0003], ["inv:data_centre", 0.000000000002], ["inv:cell_tower", 0.00000001], ["electricity", 0.02]]
+hours = 0.0005
