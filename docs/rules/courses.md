@@ -2,7 +2,7 @@
 
 **On under the game's rules since 27 November 2026; off under the port's. Read by no rule: the economy, the books and the news are the same to the bit with it on or off.** What moves with it is where the squares stand ([squares.md](squares.md)), which now face the kept courses, and the record, which carries a log of the ways and of the order each works took its squares in.
 
-The code is `courses.rs`, and the way-finder that finds a link's course (the box and its prices, the carter's and the builder's searches, the taut pull, the grader) is `finder.rs`, which stands alone since 10 December 2026 so that other ways can be put on it; the numbers both read, and what a road is, stay in `courses.rs`. There are two hooks in `sim.rs` marked "courses": `courses::open` as the run opens (in `start_from`, just before `squares::open`) and `courses::close_year` at each year's end (in `end_year`, just before `squares::close_year`). The state is `State::wc`. The record keeps the log in `record.rs` (`courses_snapshot`; the arrays `way_first` and `way_log`), the live year in `live.rs` (`LiveYear::ways`).
+The code is `courses.rs`, and the way-finder that finds a link's course (the box, the carter's and the builder's searches, the taut pull, the grader) is `finder.rs`, which stands alone since 10 December 2026 so that other ways can be put on it; what a road is, its numbers and the card that hands them to the finder stay in `courses.rs` ("The box and the card", below). There are two hooks in `sim.rs` marked "courses": `courses::open` as the run opens (in `start_from`, just before `squares::open`) and `courses::close_year` at each year's end (in `end_year`, just before `squares::close_year`). The state is `State::wc`. The record keeps the log in `record.rs` (`courses_snapshot`; the arrays `way_first` and `way_log`), the live year in `live.rs` (`LiveYear::ways`).
 
 ## Why
 
@@ -311,6 +311,21 @@ What it says:
 | landfall | 8 | 1930 | 1932 | 1930 | 1932 |
 
 On fourteen of the sixteen the trunk roads come with the motor whatever the date; on two they come in the age of the horse, in 1857 on settled island 1 and in 1791 (1804 after the move) on landfall island 3, opened two to eight years later. A trunk road's square costs a turnpike's to pass until the lorries take the hauling (`trunk_mult`), so before the motor it saves only where it betters a track to a turnpike's standard; on those two islands a busy way between two large towns stayed a track long enough for the treasury to make it a turnpike. So **the date stays**, as the stand-in for the cause that is missing: who builds the island's roads before 1900. It is named for step 4 of the order toward a stable core, knowledge and the clock ([highways.md](highways.md), "Its numbers").
+
+## The box and the card
+
+**10 December 2026, roads stage 5a. It moves no number.** The finder priced its box by reading the roads' book in five places: the ground as the roads' earthworks left it, the carter's resistances from the worn squares and the kept courses, the built way's prices by kind, width and ruling grade, a town's price and the ferry's. So no other way could be put on it. Now its work starts from two things.
+
+- **The box** (`finder::LandBox::laid`): the squares of 125 m round the two places as the land has them: each square's ground (open, wet, a river's band, or standing water), the natural heights on the lattice of half squares, and which squares are a town's other than the two places' own cells. It reads the land only. A lake's number and level are read from the land beside it, which every search holds. Every kind of way's search starts from one.
+- **The card** (`finder::Card`), handed in by the way's own book: what a length costs (the carter's resistances on open, wet and worn ground, the worn squares and the kept courses' lengths; a built way's surface and haul a cell), the steepest a lane climbs, the formation's width and ruling grade, the formations already made that the way rides, what a town's square costs, and what the way does at standing water (refuses it, or crosses it at the ferry's price). The roads' card is `courses::road_card` (its bare numbers `courses::road_numbers`), and it is today's prices exactly.
+
+`finder::Field::of` prices a box by a card, and the searches (`walk`, `walk_built`, the grader) read the card and nothing of the book. `courses::priced` lays the roads' box and card together, as `Field::priced` did.
+
+**The seam for a railway's earthworks.** The roads' card hands in every road's formation about the box (`CourseBook::made`), and a turnpike or a trunk road reads the ground where one passes as that formation left it: a road rides any road's earthworks. A railway will ride only railways' formations, so its card will hand in its own book's formations alone (`Card::made`); nothing else in the finder needs to change for it. Nothing is built for it yet.
+
+**Where the railway's card plugs in (stage 5b).** A `card` in the railway's book beside `road_card`: no carter's way (`build` set, so `seek` takes the builder's search), its own price of a cell of length, its formation's width and ruling grade, the railways' formations alone in `made`, a town's square at the road card's price, and standing water refused. It is laid on the same box (`LandBox::laid` between the railway's two points) with `Field::of`, and sought with `finder::seek` and graded with `finder::grade` as a turnpike is; `walk_built` will need its two ends pinned to the points' kept levels, which `grade` already takes (`pins`).
+
+**Where the canal's card plugs in (stage 5d).** A `card` in the canal's book: no carter's way, a ruling grade of nought, the channel's section as the formation's width, no formations to ride, and at standing water a third answer beside `Water::Refused` and `Water::Ferried`: floating at the lake's own level, read from the land as the box's squares are. The one change to the search is the lock, a step between levels at a price at a square's middle, which the card would carry as its price and the most a square may buy.
 
 ## The squares read it
 

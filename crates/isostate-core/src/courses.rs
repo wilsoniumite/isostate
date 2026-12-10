@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::crossings::{self, Fine, OnLand};
-use crate::finder::{grade, pull, seek, seek_in, Field, Graded};
+use crate::finder::{grade, pull, seek, BuildStep, Card, Field, Graded, LandBox, Water};
 use crate::params::Params;
 use crate::state::State;
 use crate::traffic;
@@ -114,9 +114,9 @@ pub(crate) const FERRY: f32 = 1000.0;
 pub(crate) const CART_LIMIT: f32 = 0.15;
 
 /// A square's ground as the carter's way reads it (`Patch::ground`).
-const OPEN: u8 = 0;
-const WET: u8 = 1;
-const WATER_SQ: u8 = 2;
+pub(crate) const OPEN: u8 = 0;
+pub(crate) const WET: u8 = 1;
+pub(crate) const WATER_SQ: u8 = 2;
 
 // ---------------------------------------------------------------- the viewer's numbers
 
@@ -522,7 +522,7 @@ pub(crate) fn ground_at(b: &CourseBook, w: usize, sx: usize, sy: usize) -> u8 {
 /// A square's rolling resistance against a worn way's (the carter's way):
 /// worn 1, open 2, wet 4, standing water refused (infinite); where the way
 /// must cross water (`lift` 2), water is `FERRY`.
-pub(crate) fn resistance(ground: u8, worn: bool, lift: u8) -> f32 {
+fn resistance(ground: u8, worn: bool, lift: u8) -> f32 {
     match ground {
         WATER_SQ if lift < 2 => f32::INFINITY,
         WATER_SQ => FERRY,
@@ -530,6 +530,99 @@ pub(crate) fn resistance(ground: u8, worn: bool, lift: u8) -> f32 {
         _ if worn => 1.0,
         _ => R_OPEN / R_WAY,
     }
+}
+
+// ---------------------------------------------------------------- the roads' card
+
+/// The roads' numbers on a card (`finder::Card`), before it is fitted to a
+/// box: the carter's resistances (worn 1, open 2, wet 4, as `resistance`),
+/// the cart's limit, and standing water refused; where `lift` is 1 the cart's
+/// limit is lifted, and where it is 2 standing water is ferried too. A
+/// town's square at `TOWN`, a ferry's at `FERRY`. Nothing worn, no built
+/// way and no formation: `road_card` adds those.
+pub(crate) fn road_numbers(lift: u8) -> Card {
+    Card {
+        open: R_OPEN / R_WAY,
+        wet: R_WET / R_WAY,
+        worn: 1.0,
+        worn_sq: Vec::new(),
+        segs: Vec::new(),
+        r_way: R_WAY,
+        limit: (lift == 0).then_some(CART_LIMIT),
+        build: None,
+        made: Vec::new(),
+        town: TOWN,
+        water: if lift < 2 { Water::Refused } else { Water::Ferried },
+        ferry: FERRY,
+        plain: false,
+    }
+}
+
+/// The roads' card for the box `bx` and a road of `kind` (the finder reads
+/// it in place of this book): the roads' numbers (`road_numbers`, `lift` the
+/// refusals lifted), the squares kept courses wear and their straight
+/// lengths about the box (the carter's way), and for a turnpike or a trunk
+/// road its prices this year for a link that carried `weight` last year,
+/// its width and ruling grade, and every kept road's formation about the
+/// box, which it rides (the builder's way). The worn squares must be laid
+/// (`ensure_worn`).
+///
+/// The formations are every road's, a lane's course having none: a road
+/// rides any road's earthworks. This is the seam for a railway, which would
+/// ride only railways' formations: its card would hand in those alone, kept
+/// in a book of its own.
+pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f32) -> Card {
+    let (w, f) = (st.world.W, FINE as f32);
+    let (x0, y0, x1, y1, nx) = (bx.x0, bx.y0, bx.x1, bx.y1, bx.nx);
+    let mut card = road_numbers(lift);
+    card.plain = st.wc.plain;
+    let fw = w * FINE;
+    card.worn_sq = (0..nx * bx.ny).map(|i| st.wc.worn_sq.get((y0 + (i / nx) as isize) as usize * fw + (x0 + (i % nx) as isize) as usize).copied().unwrap_or(false)).collect();
+    // the kept courses' straight lengths near the box: last year's end's (`near`) and
+    // those found since
+    let (lo, hi) = ((x0 as f32 / f - ON_WAY, y0 as f32 / f - ON_WAY), ((x1 + 1) as f32 / f + ON_WAY, (y1 + 1) as f32 / f + ON_WAY));
+    let meets = |s: &[f32; 4]| s[0].max(s[2]) >= lo.0 && s[0].min(s[2]) <= hi.0 && s[1].max(s[3]) >= lo.1 && s[1].min(s[3]) <= hi.1;
+    for cy in (y0 as usize / FINE)..=(y1 as usize / FINE) {
+        for cx in (x0 as usize / FINE)..=(x1 as usize / FINE) {
+            card.segs.extend(st.wc.near.get(cy * w + cx).into_iter().flatten().filter(|s| meets(s)));
+        }
+    }
+    for l in &st.wc.new_courses {
+        for pair in st.wc.courses[l].pts.windows(2) {
+            let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+            let s = [p.0, p.1, q.0, q.1];
+            if meets(&s) {
+                card.segs.push(s);
+            }
+        }
+    }
+    card.segs.sort_by(|x, y| x.iter().zip(y).fold(std::cmp::Ordering::Equal, |o, (a, b)| o.then(a.total_cmp(b))));
+    card.segs.dedup();
+    if kind != LANE {
+        // the builder's way: the kept built courses' formations about the box
+        for samples in st.wc.made.values() {
+            for pair in samples.windows(2) {
+                let (p, q) = (pair[0], pair[1]);
+                if p[0].max(q[0]) >= lo.0 && p[0].min(q[0]) <= hi.0 && p[1].max(q[1]) >= lo.1 && p[1].min(q[1]) <= hi.1 {
+                    card.made.push([p[0], p[1], p[2], q[0], q[1], q[2]]);
+                }
+            }
+        }
+        let bp = &st.wc.prices;
+        let k = kind as usize;
+        card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind) });
+    }
+    card
+}
+
+/// The box round `a` and `b` priced by the roads' card for a road of `kind`
+/// (`road_card`); `own` are the link's own cells, `town` tells a town's
+/// cell. The ground must be known (`know`) and the worn squares laid (`ensure_worn`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn priced(st: &State, a: (f32, f32), b: (f32, f32), kind: u8, own: [usize; 2], town: &[bool], lift: u8, weight: f32) -> Field {
+    let bx = LandBox::laid(st, a, b, own, town);
+    let card = road_card(st, &bx, kind, lift, weight);
+    Field::of(bx, card)
 }
 
 /// How far from a kept course's line a spot is on it, in cells: half a
@@ -984,7 +1077,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let t0 = std::time::Instant::now();
     let at = |p: &[[u16; 2]]| p.iter().map(|&q| CourseBook::at(q)).collect::<Vec<(f32, f32)>>();
     let old = st.wc.courses.get(&(l as u32)).map(|old| at(&old.pts));
-    let mut fd = Field::priced(st, a, b, kind, [c, m], town, 0, weight);
+    let mut fd = priced(st, a, b, kind, [c, m], town, 0, weight);
     // a trunk road's link priced again with nothing its search reads changed is laid on
     // the course it was found before (`Memo`)
     let key = (kind == TRUNK && !st.wc.plain).then(|| memo_key(&fd, a, b, old.as_deref(), weight));
@@ -1009,7 +1102,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
         (Some(k), Some(e)) if same_but_price(k, &e.key) => std::mem::take(&mut e.seen),
         _ => Vec::new(),
     };
-    let lp = fd.build.map_or(f32::NAN, |bs| bs.lp);
+    let lp = fd.card.build.map_or(f32::NAN, |bs| bs.lp);
     let lifted = st.wc.lifted;
     let (mut got, mut fd) = match bracket(&seen, lp) {
         Some(path) => {
@@ -1019,9 +1112,9 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
             let land = OnLand { lf, w, h };
             let path: Vec<(usize, i32)> = path.iter().map(|&(i, k)| (i as usize, k)).collect();
             st.wc.searched[TRUNK as usize].bracketed += 1;
-            (pull(&fd, &land, a, b, &path, fd.build.expect("a built way's box").g, false, 0), fd)
+            (pull(&fd, &land, a, b, &path, fd.card.build.expect("a built way's box").g, false, 0), fd)
         }
-        None => seek_in(st, fd, a, b, old.as_deref()),
+        None => seek(st, fd, a, b, old.as_deref()),
     };
     if key.is_some() {
         let way = (got.found && !got.steep && !got.path.is_empty()).then(|| got.path.clone());
@@ -1034,12 +1127,12 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
         // the cart takes (a built way's search knows no cart), and then across water,
         // crossing as little of it as can be
         if kind == LANE {
-            (got, fd) = seek(st, a, b, kind, [c, m], town, 1, weight, None);
+            (got, fd) = seek(st, priced(st, a, b, kind, [c, m], town, 1, weight), a, b, None);
             st.wc.lifted.0 += 1;
         }
         if !got.found {
             let states = got.states;
-            (got, fd) = seek(st, a, b, kind, [c, m], town, 2, weight, None);
+            (got, fd) = seek(st, priced(st, a, b, kind, [c, m], town, 2, weight), a, b, None);
             got.states += states;
             st.wc.lifted.1 += 1;
         }
@@ -1054,7 +1147,7 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     pts.dedup();
     let mut levels = Vec::new();
     let mut built = None;
-    if fd.build.is_some() {
+    if fd.card.build.is_some() {
         // a built way: the course found, its formation read back at the levels the search
         // carried to its corners (its bill, the search's sum), and beside it the straight line
         // and the course kept before, graded at the same grade; the course kept before is
@@ -1098,9 +1191,9 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
 /// heights as earth moved has left them (the land itself, which the rest is
 /// read from, never changes). Two searches that read the same find the same.
 fn memo_key(fd: &Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>, weight: f32) -> Vec<u32> {
-    let bs = fd.build.expect("a built way's box");
+    let bs = fd.card.build.expect("a built way's box");
     let cw = &fd.carter;
-    let mut k = Vec::with_capacity(16 + 6 * fd.made.len() + cw.open.len() + cw.town.len() + cw.h2.len());
+    let mut k = Vec::with_capacity(16 + 6 * fd.card.made.len() + cw.open.len() + cw.town.len() + cw.h2.len());
     k.extend([a.0, a.1, b.0, b.1, weight, bs.lp, bs.surface, bs.b, bs.g].map(f32::to_bits));
     k.extend([fd.x0, fd.y0, fd.x1, fd.y1].map(|v| v as u32));
     match old {
@@ -1110,8 +1203,8 @@ fn memo_key(fd: &Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>
         }
         None => k.push(u32::MAX),
     }
-    k.push(fd.made.len() as u32);
-    k.extend(fd.made.iter().flatten().map(|v| v.to_bits()));
+    k.push(fd.card.made.len() as u32);
+    k.extend(fd.card.made.iter().flatten().map(|v| v.to_bits()));
     k.extend(cw.open.iter().chain(&cw.town).chain(&cw.h2).map(|v| v.to_bits()));
     k
 }
@@ -1501,12 +1594,12 @@ pub fn droppable(st: &mut State, l: u32) -> usize {
     know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
     ensure_worn(st);
     let g = laid_grade(st, l, kind);
-    let fd = Field::priced(st, a, b, kind, [c, m], &st.urban, 0, st.tf.goods.get(l as usize).copied().unwrap_or(0.0));
+    let fd = priced(st, a, b, kind, [c, m], &st.urban, 0, st.tf.goods.get(l as usize).copied().unwrap_or(0.0));
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
     let range = fd.levels();
     let line = |i: usize, j: usize| {
-        if fd.build.is_some() {
+        if fd.card.build.is_some() {
             if ks.len() != pts.len() {
                 return None;
             }
@@ -1562,12 +1655,12 @@ pub fn regraded_earth(st: &mut State, l: u32) -> Option<f32> {
     know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
     ensure_worn(st);
     let g = laid_grade(st, l, kind);
-    let mut fd = Field::priced(st, a, b, kind, [c, m], &st.urban, 2, st.tf.goods.get(l as usize).copied().unwrap_or(0.0));
+    let mut fd = priced(st, a, b, kind, [c, m], &st.urban, 2, st.tf.goods.get(l as usize).copied().unwrap_or(0.0));
     if let Some(samples) = st.wc.made.get(&l) {
         // each sample first, so a spot of the formation reads its own sample where a leg of a
         // hairpin passes near it
-        fd.made = samples.iter().map(|s| [s[0], s[1], s[2], s[0], s[1], s[2]]).chain(samples.windows(2).map(|p| [p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2]])).collect();
-        fd.made_at = index_made(&fd.made, (fd.x0, fd.y0, fd.x0 + fd.nx as isize - 1, fd.y0 + fd.ny as isize - 1));
+        fd.card.made = samples.iter().map(|s| [s[0], s[1], s[2], s[0], s[1], s[2]]).chain(samples.windows(2).map(|p| [p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2]])).collect();
+        fd.made_at = index_made(&fd.card.made, (fd.x0, fd.y0, fd.x0 + fd.nx as isize - 1, fd.y0 + fd.ny as isize - 1));
     }
     let lf = st.world.landform.as_deref().expect("the new land");
     let land = OnLand { lf, w: st.world.W, h: st.world.H };
