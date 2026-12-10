@@ -182,6 +182,24 @@ impl Mat {
         let x = ((t_c - 20.0) / (self.t_max - 20.0)).max(0.0);
         1.0 - x * x
     }
+    /// Design strength of a member in compression, Pa: the crushing strength, or less where the member
+    /// would buckle first. Members are proportioned, not prismatic sticks: a metal or timber member is a
+    /// lattice or a box of slenderness 60 at most, a masonry or concrete one solid of slenderness 40 (a
+    /// pier a twelfth as thick as it is tall), so Euler's stress pi^2 E / slenderness^2, with a further 1.5,
+    /// bounds it. What is left of buckling is a ceiling on the stress, not an area that grows with height.
+    pub fn sc_member(&self) -> f64 {
+        let lam: f64 = if matches!(self.family.as_str(), "metal" | "wood") { 60.0 } else { 40.0 };
+        let e = if self.family == "concrete" { 0.5 * self.e() } else { self.e() };
+        self.sc().min(std::f64::consts::PI.powi(2) * e / (lam * lam * 1.5))
+    }
+    /// How many times a structure built for a century must renew this material: timber rots (softwood
+    /// lasts 40 years in the weather, hardwood 80), everything else is taken to last the century kept up.
+    pub fn renewals(&self) -> f64 {
+        if self.family != "wood" {
+            return 1.0;
+        }
+        (100.0_f64 / if self.rho < 600.0 { 40.0 } else { 80.0 }).max(1.0)
+    }
     pub fn is_structural(&self) -> bool {
         matches!(self.family.as_str(), "metal" | "masonry" | "concrete" | "wood")
     }
@@ -254,8 +272,8 @@ pub fn steel_by_carbon(c: f64) -> MatSpec {
     };
     s.route = vec![
         // cementation alone: bars of wrought iron packed in charcoal at 1000 C for a week, never melted
-        // (blister and shear steel, the tool steel before the crucible); about a tonne of coal a tonne
-        r("cementation (blister steel)", 1000.0, 15.0, 0.0, 20.0, &[], &[("mat:wrought_iron", "Fe"), ("el:C", "C")], &[]),
+        // (blister and shear steel, the tool steel before the crucible); about two tonnes of coal a tonne
+        r("cementation (blister steel)", 1000.0, 60.0, 0.0, 20.0, &[], &[("mat:wrought_iron", "Fe"), ("el:C", "C")], &[]),
         // cementation then the crucible: bars of wrought iron baked in charcoal for a week, then melted;
         // about three tonnes of coke a tonne of steel
         r("cementation and crucible", 1600.0, 80.0, 0.0, 16.0, &["crucible"], &[("mat:wrought_iron", "Fe"), ("el:C", "C")], &[]),

@@ -510,3 +510,24 @@ pub fn build_hours(m: &crate::materials::Mat, kg: f64) -> (f64, f64) {
     let h = m.build_h_t() * kg / 1000.0 / m.work.max(0.05);
     (h, 0.5 * h)
 }
+
+/// What a good's best row spends at a solution, a unit of the good: its hours, each input's share and each
+/// site's rent, largest first, and the row's name and self-input. For reading a chain by hand.
+pub fn explain(m: &Menu, p: &Prices, rent: &[f64], good: usize) -> Option<(String, f64, Vec<(String, f64)>)> {
+    let ri = p.best[good]?;
+    let r = &m.rows[ri];
+    let q = r.out_of(good);
+    let a = r.in_of(good);
+    let k = 1.0 / (q - a);
+    let mut parts = vec![("hours".to_string(), r.hours() * k)];
+    for &(g, x) in &r.ins {
+        if g != good {
+            parts.push((format!("{:.4} of {}", x * k, m.goods[g].name), x * p.p[g] * k));
+        }
+    }
+    for &(si, x) in &r.sites {
+        parts.push((format!("site {}", m.sites[si].name), x * rent.get(si).copied().unwrap_or(0.0) * k));
+    }
+    parts.sort_by(|x, y| y.1.partial_cmp(&x.1).unwrap_or(std::cmp::Ordering::Equal));
+    Some((r.name.clone(), a / q, parts))
+}

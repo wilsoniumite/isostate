@@ -70,6 +70,9 @@ key = "iron"
 name = "iron (pure)"
 family = "metal"
 pure = "Fe"
+# annealed pure iron is soft: yield about 50 MPa (H); the structural irons are the rows below
+tens_mpa = 50
+comp_mpa = 50
 src = "H"
 
 [[material]]

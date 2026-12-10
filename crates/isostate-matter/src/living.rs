@@ -85,6 +85,15 @@ pub fn write(c: &mut Ctx) {
     c.nature("farm", "clover in the rotation fixes nitrogen".into(), vec![(n, 80.0)], h(15.0), vec![(farm, 1.0)], req(&["rotation"]));
     let el = &c.d().el;
     let (en, ep, ek) = (el.idx("N"), el.idx("P"), el.idx("K"));
+    // ammonium nitrate from ammonia and nitric acid, one to one (the acid for its oxygen, the ammonia for
+    // the hydrogen left)
+    if let (Some(an), Some(nh3), Some(acid)) = (c.good("cpd:NH4NO3"), c.good("cpd:NH3"), c.good("cpd:HNO3")) {
+        let want = c.b.m.goods[an].atoms.clone();
+        let (eo, eh) = (c.d().el.idx("O"), c.d().el.idx("H"));
+        if let Ok(ins) = supply(c, &want, &[(acid, eo), (nh3, eh)]) {
+            c.make("chemistry", "neutralise nitric acid with ammonia".into(), ins, vec![(an, 1.0)], h(0.002), vec![], Req::default(), None);
+        }
+    }
     for (src, name, keys) in [("cpd:NaNO3", "Chile nitrate spread", vec![]), ("cpd:NH3", "ammonia injected", vec!["haber"]), ("cpd:NH4NO3", "ammonium nitrate spread", vec!["haber"])] {
         if let Some(g) = c.good(src) {
             let want: Vec<f64> = c.b.m.goods[n].atoms.clone();
@@ -92,6 +101,12 @@ pub fn write(c: &mut Ctx) {
                 c.make("fertiliser", name.into(), ins, vec![(n, 1.0)], h(0.002), vec![], req(&keys), None);
             }
         }
+    }
+    // a nitre bed: dung, earth, lime and ash heaped and watered for two years, then leached and boiled
+    // with potash (the saltpetre works of Europe and India before Chile's deposits): stated, 500 kg of
+    // saltpetre a hectare-year of beds and 300 hours
+    if let Some(g) = c.good("min:niter") {
+        c.nature("farm", "a nitre bed leached and boiled".into(), vec![(g, 500.0)], h(300.0), vec![(farm, 1.0)], Req::default());
     }
     if let Some(g) = c.good("min:niter") {
         let a = c.b.m.goods[g].atoms.clone();
