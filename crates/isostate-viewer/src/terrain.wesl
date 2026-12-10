@@ -1451,6 +1451,103 @@ fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> 
     return vec4<f32>(mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a)), rest.a);
 }
 
+// The year's curve through twelve months' values at a phase of the year (0
+// midwinter, the 21st of December), and how fast it rises there, in their unit
+// a month: each month's own value at its middle, and between two middles a
+// cubic that runs on into the next with no corner at either and never goes
+// past either month's value (living.rs `year_curve`: Fritsch and Carlson's).
+fn year_curve(months: array<f32, 12>, ph: f32) -> vec2<f32> {
+    var v = months;
+    let u = fract(ph + 0.976) * 12.0 - 0.5;
+    let f = floor(u);
+    let t = u - f;
+    let a = (i32(f) + 12) % 12;
+    let p0 = v[a];
+    let p1 = v[(a + 1) % 12];
+    let m0 = tangent(p0 - v[(a + 11) % 12], p1 - p0);
+    let m1 = tangent(p1 - p0, v[(a + 2) % 12] - p1);
+    let t2 = t * t;
+    let t3 = t * t * t;
+    let value = (2.0 * t3 - 3.0 * t2 + 1.0) * p0 + (t3 - 2.0 * t2 + t) * m0 + (3.0 * t2 - 2.0 * t3) * p1 + (t3 - t2) * m1;
+    let slope = 6.0 * (t2 - t) * (p0 - p1) + (3.0 * t2 - 4.0 * t + 1.0) * m0 + (3.0 * t2 - 2.0 * t) * m1;
+    return vec2<f32>(value, slope);
+}
+
+// (the curve's slope at a month's middle, from the months' steps either side:
+// none where it is the highest or the lowest of them)
+fn tangent(x: f32, y: f32) -> f32 {
+    if (x * y > 0.0) {
+        return 2.0 * x * y / (x + y);
+    }
+    return 0.0;
+}
+
+// How fast the year warms (°C a month) for it to be rising wholly, and how far
+// its first harmonic swings either way of its mean for its flowers that open as
+// it warms to open not at all and wholly (living.rs `RISING` and `SWING`).
+const RISING: f32 = 0.1;
+const SWING_FROM: f32 = 0.5;
+const SWING_TO: f32 = 1.5;
+
+// How far twelve months are on the year's rise at a phase of it, 0 to 1
+// (living.rs `rising`): on their first harmonic's rising half, and a month
+// either side of it, as fast as the year's curve rises there, up to `RISING`;
+// and as far as the year swings at all.
+fn rising(months: array<f32, 12>, ph: f32) -> f32 {
+    var v = months;
+    var c = 0.0;
+    var s = 0.0;
+    for (var m = 0; m < 12; m++) {
+        let x = 6.2831855 * ((f32(m) + 0.5) / 12.0 - 0.976);
+        c += v[m] * cos(x);
+        s += v[m] * sin(x);
+    }
+    let since = fract(ph - atan2(s, c) / 6.2831855);
+    if (since >= 0.5 - 1.0 / 12.0 || since < 1.0 / 12.0) {
+        return smoothstep(0.0, RISING, year_curve(v, ph).y) * smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
+    }
+    return 0.0;
+}
+
+// What has fallen as snow and lies at the middle of month `m`, on land `cold`
+// degrees colder than the months: each month back, as far as it was under
+// freezing (from 2 °C over it to 2 under), adds what fell in it and keeps what
+// fell before it; and the month a thaw is in keeps it all, as far as the year
+// is rising (`thaw`).
+fn fallen_by(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, m: i32, thaw: f32) -> f32 {
+    var t = temp;
+    var r = rain;
+    var fallen = 0.0;
+    var keep = 1.0;
+    for (var q = 0; q < 12; q++) {
+        let i = (m - q + 12) % 12;
+        let lies = smoothstep(2.0, -2.0, t[i] - cold);
+        fallen += r[i] * lies * keep;
+        keep *= select(lies, lies + (1.0 - lies) * thaw, q == 0);
+        if (keep < 0.01) {
+            break;
+        }
+    }
+    return fallen;
+}
+
+// How far the snow lies on level ground at a phase of the year, 0 to 1, on land
+// `cold` degrees colder than the months (living.rs `Place::snow_at`): as deep
+// as has fallen and lies, between the months' middles as far from the one to
+// the next as the year has gone, and what is falling now; where the year is
+// below freezing, and in a thaw (as fast as the year warms) not until it is a
+// few degrees above, the more the deeper it lies.
+fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32) -> f32 {
+    let now = year_curve(temp, ph);
+    let thaw = smoothstep(0.0, 1.0, now.y);
+    let u = fract(ph + 0.976) * 12.0 - 0.5;
+    let a = (i32(floor(u)) + 12) % 12;
+    let by = fallen_by(temp, rain, cold, a, thaw);
+    let fallen = year_curve(rain, ph).x + by + (fallen_by(temp, rain, cold, (a + 1) % 12, thaw) - by) * (u - floor(u));
+    let melt = thaw * clamp(0.25 * sqrt(fallen), 0.0, 4.0);
+    return smoothstep(1.0 + melt, -3.0 + melt, now.x - cold) * smoothstep(4.0, 24.0, fallen);
+}
+
 // The ground of a cell with conditions, from them alone (conditions.rs): each
 // kind of ground where it lies (sites.rs), between its colour at rest and its
 // green by the month as cold as the spot is, over a little of the ground of its
@@ -1458,6 +1555,11 @@ fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> 
 // and rides), and under the snow where the month is below freezing at that
 // height: the crests and the hollows white first and longest, the bare rock
 // blown clear.
+//
+// The months are read off the year's curve through them (`year_curve`, Pink 3,
+// Lexi, 9 December 2026: "use a continuous year rather than numbered months"),
+// so that the season goes on through a month's middle with no corner, as it
+// went on in straight lines between them.
 //
 // A month is one to grow in as far as it has the water to grow in (by its own
 // rain against its warmth where the winter is cold, by the water the ground
@@ -1468,7 +1570,7 @@ fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> 
 // broadleaves leaf, from about 5 to 10 °C, and lies under their brown leaves
 // the rest of the year however mild it is. The flower that lives there lies in
 // drifts as the months warm through its bloom (the bluebells of the Severn's
-// woods in April and May).
+// woods in April and May), as far as the year is rising (`rising`).
 //
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
@@ -1482,7 +1584,7 @@ fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec4<f32> 
 // winter's snow takes a while to melt: it lies until the month is a few degrees
 // above freezing (four, for some 250 mm of water in it, as a Swedish coast's
 // winter has), and the month the thaw is in still counts the winter's snow
-// before it.
+// before it, as far as the year warms (`snow_lying`).
 fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     let p = sp.p;
     let head = field_layer(cell, 0);
@@ -1508,31 +1610,10 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
         water[q * 4 + 2] = w4.z;
         water[q * 4 + 3] = w4.w;
     }
-    // the month the season is at, between the months' middles (midwinter, the
-    // season's nought, is the 21st of December)
-    let mp = fract(sp.ph + 0.976) * 12.0 - 0.5;
-    let f = floor(mp);
-    let ft = mp - f;
-    let a = (i32(f) + 12) % 12;
-    let b = (a + 1) % 12;
-    let t = mix(temp[a], temp[b], ft) - cold;
-    let grow = mix(water[a], water[b], ft) * smoothstep(-2.0, 8.0, t);
-    let thawing = temp[b] > temp[a];
-    var fallen = mix(rain[a], rain[b], ft);
-    // (each month back, as far as it was under freezing, adds what fell in it
-    // and keeps what fell before it; the month the thaw is in keeps it all)
-    var keep = 1.0;
-    for (var q = 0; q < 12; q++) {
-        let m = (a - q + 12) % 12;
-        let lies = smoothstep(2.0, -2.0, temp[m] - cold);
-        fallen += rain[m] * lies * keep;
-        keep *= select(lies, 1.0, q == 0 && thawing);
-        if (keep < 0.01) {
-            break;
-        }
-    }
-    let melt = select(0.0, clamp(0.25 * sqrt(fallen), 0.0, 4.0), thawing);
-    let snow = smoothstep(1.0 + melt, -3.0 + melt, t) * smoothstep(4.0, 24.0, fallen);
+    // (midwinter, the season's nought, is the 21st of December)
+    let t = year_curve(temp, sp.ph).x - cold;
+    let grow = year_curve(water, sp.ph).x * smoothstep(-2.0, 8.0, t);
+    let snow = snow_lying(temp, rain, cold, sp.ph);
     let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
@@ -1555,21 +1636,10 @@ fn conditions_ground(cell: vec2<i32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
     c = mix(c, kind_of_ground(cell, 3, g_watered, g_watered_woods), smoothstep(0.2, 0.7, k.g));
     var col = c.rgb;
     // the flower in drifts, as far as it carpets this ground, while the months
-    // warm through its bloom: on the year's own rise, from its coldest month to
-    // its warmest (living.rs `warming`)
+    // warm through its bloom, as far as the year is rising (living.rs
+    // `Place::bloom`)
     if (c.a > 0.0) {
-        var lo = 0;
-        var hi = 0;
-        for (var q = 1; q < 12; q++) {
-            if (temp[q] < temp[lo]) {
-                lo = q;
-            }
-            if (temp[q] > temp[hi]) {
-                hi = q;
-            }
-        }
-        let rising = (a - lo + 12) % 12 < (hi - lo + 12) % 12;
-        let bloom = select(0.0, smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t)), rising);
+        let bloom = rising(temp, sp.ph) * smoothstep(head.y, head.y + 2.0, t) * (1.0 - smoothstep(head.z - 2.0, head.z, t));
         let drift = smoothstep(0.45, 0.75, vnoise(p.x * 3.1, p.y * 3.1, 191) + 0.25 * (fine - 0.5));
         col = mix(col, field_layer(cell, 22).rgb, c.a * bloom * drift);
     }
@@ -2237,11 +2307,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 level[q * 4 + 2] = l4.z;
                 level[q * 4 + 3] = l4.w;
             }
-            // (between the months' middles, as the ground's months are read: `conditions_ground`)
-            let mp = fract(ph + 0.976) * 12.0 - 0.5;
-            let f = floor(mp);
-            let a = (i32(f) + 12) % 12;
-            let now = mix(level[a], level[(a + 1) % 12], mp - f);
+            // (off the year's curve through its months, as the ground's months are read)
+            let now = year_curve(level, ph).x;
             let under = clamp((now - h) / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
             if (under > 0.0) {
                 let deep = smoothstep(0.0, FLOOD_METRE, now - h);

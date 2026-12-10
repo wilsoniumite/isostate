@@ -362,7 +362,7 @@ struct WildBlossom {
 /// Ballarat's wattles gold from late July to the middle of October, a few weeks later on its hills;
 /// and their fruit while it hangs, Cairo's dates from the middle of August to the middle of October,
 /// a week or two later in its marsh, and the Serengeti's sausages through its rains, from about
-/// the 10th of October to the end of May.
+/// the 12th of October to the end of May.
 fn wild_blossom(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, mut sets: Query<(&WildBlossom, &mut Visibility)>) {
     let ph = crate::season_phase(&clock, sm.and_then(|sm| sm.forced));
     let cat = crate::living::Catalogue::standard();
