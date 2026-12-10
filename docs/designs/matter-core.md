@@ -222,7 +222,7 @@ with rails just outside at 0.48. That is one of fourteen comparable goods in 175
 
 **Far, and why.**
 
-- **The land's raw goods are 20 to 100 times dearer in the game.**
+- **The land's raw goods are 17 to 100 times dearer in the game (timber 3).**
   - *The game's side.* Stone, clay, ore and coal cost 25 to 52 hours a unit in the game, against 0.2 to
     2.9 in matter. The game's hours are a Cobb–Douglas sector's labour share of a price chosen for play.
   - *Matter's side.* Its hours are at the face of a typical deposit, with no carting, dressing or
@@ -237,7 +237,7 @@ with rails just outside at 0.48. That is one of fourteen comparable goods in 175
     coal and 2.0 t of ore a tonne. Matter takes 1.7 t and 2.8 t and some limestone. History is about
     1.4 t of coal as coke, 2 t of ore and half a tonne of limestone.
   - So the recipes agree within a factor of two; the hours do not.
-- **Wool and cloth are 19 to 32 times dearer in matter.**
+- **Wool is 19 to 32 times dearer in matter, and cloth 2.5 to 29.**
   - *Wool.* Matter's wool carries the whole keeping of a sheep. Mutton is a co-product that the
     whole-cost recursion does not credit: joint production again.
   - *Cloth.* Matter's hand-made cloth of 1750 is 27 hours a kilogram of fibre spun and woven, which is
@@ -254,8 +254,8 @@ with rails just outside at 0.48. That is one of fourteen comparable goods in 175
 **What the table means.** The unit at which the two agree runs from 10 kg (cloth, 1750) to 310 t (stone,
 1900). No single physical unit makes the game's content agree with matter. Generating the content from
 matter would move relative prices by one to two orders of magnitude at once:
-- raw goods about thirty times cheaper;
-- textiles twenty to thirty times dearer;
+- mined goods 17 to 100 times cheaper, timber 3;
+- wool and hand-made cloth 20 to 30 times dearer;
 - the made goods of 1900 about right.
 
 That is a re-balancing of the whole economy, not a change of data. It should be done on purpose, with
@@ -399,7 +399,7 @@ What the table says, in hand-months a metre (Earth):
    with the ladders page. The bridge becomes a test that prints matter's numbers beside the content's.
    No play changes.
 3. **M3, the land goods' hours from matter.** The Cobb–Douglas sectors keep their form. Their labour
-   share is read from matter's hours at the face, plus carting. This is where the 20 to 100 times gap is
+   share is read from matter's hours at the face, plus carting. This is where the 17 to 100 times gap is
    closed, by a choice. Off; it moves every island.
 4. **M4, the methods of the sixteen goods written by matter.** Same goods, same sectors. Each method's
    inputs and labour come from matter's row at the step. Off.
@@ -419,7 +419,7 @@ What the table says, in hand-months a metre (Earth):
 - **Joint production** has no answer in today's markets (above). Every generated chain with a co-product
   meets it.
 - **Balance.** The bridge's gap is the largest risk to play. Generating content moves the relative price
-  of raw goods and textiles by 30 times.
+  of mined goods and textiles by 20 to 100 times.
 - **Determinism.** The recursion and the bench's pricing are deterministic: the parallel pricing breaks
   ties by index. The menu is rebuilt from the seed and data, so a save needs no menu.
 - **Code.** The matter crate is about 15,600 lines. M1 adds perhaps 200 to the core. M6 would replace
