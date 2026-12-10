@@ -474,6 +474,11 @@ pub struct Params {
     /// own month (off under the game's rules; see docs/rules/works.md, part K).
     #[serde(default, skip_serializing_if = "is_default")]
     pub firms: crate::firms::FirmsParams,
+    /// The ways' switches that are not one way's own: the railway's course
+    /// laid by the simulation and kept (off under the game's rules; see
+    /// docs/rules/rail-course.md).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub ways: crate::rail_course::WaysParams,
 }
 
 /// The plain numbers fixed when the island is made: those that size the run
@@ -616,6 +621,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::courses::CourseParams>("courses"),
     said::<crate::carriage::CarriageParams>("carriage"),
     said::<crate::firms::FirmsParams>("firms"),
+    said::<crate::rail_course::WaysParams>("ways"),
 ];
 
 /// The rule listed under `name`, a field of `Params`.
@@ -939,6 +945,7 @@ pub fn default_params() -> Params {
         abroad: crate::abroad::AbroadParams::default(),
         carriage: crate::carriage::CarriageParams::default(),
         firms: crate::firms::FirmsParams::default(),
+        ways: crate::rail_course::WaysParams::default(),
     }
 }
 
