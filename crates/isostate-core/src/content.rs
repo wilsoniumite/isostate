@@ -21,7 +21,7 @@ pub struct Content {
     pub end_year: i64,
     pub G: usize,
     /// When each good begins: `Begins::Start` for a good every run has from the
-    /// start (no `begins` in the file), or a year or an idea (docs/rules/goods.md).
+    /// start (no `begins` in the file), or an idea (docs/rules/goods.md).
     pub good_begins: Vec<Begins>,
     pub good_name: Vec<String>,
     pub good_label: Vec<String>,
@@ -122,8 +122,19 @@ pub struct Content {
     pub tech_target: Vec<i64>,
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
-    /// Nothing in the port's content says it.
+    /// Nothing in the port's content says it, and nothing is laid under
+    /// `tree.causes` (docs/rules/causes.md).
     pub tech_after: Vec<i64>,
+    /// The idea's thresholds are read a head (the overlay's `per_head`): what
+    /// the island has made of each good since the start over its people at the
+    /// year's end. Said only by the ideas of step 4's first stage, the office
+    /// machines' three, whose thresholds were a head as uses.
+    pub tech_per_head: Vec<bool>,
+    /// Laid under step 4's first stage (`tree.causes`, docs/rules/causes.md):
+    /// no idea has a floor year, each machine for tasks waits on an idea of its
+    /// own and on no thresholds of its own (`tasks::table_from`), and the table
+    /// of years abroad is history's.
+    pub causes: bool,
     /// How far an idea of medicine lowers the yearly hazard of children, the
     /// working ages and the old where a town knows it whole and its food is
     /// full (the overlay's `medicine`; nought for every other idea). Laid only
@@ -154,8 +165,6 @@ pub enum Begins {
     /// Every run has it from the start: the goods with no `begins`.
     #[default]
     Start,
-    /// From January of this year (`begins = 1950`).
-    Year(i64),
     /// Once this idea, a method or an invention, is found anywhere on the
     /// island (`begins = "motor_works"`): an index into `tech_name`.
     Idea(usize),
@@ -194,7 +203,6 @@ impl Content {
     pub fn good_begun(&self, g: usize, year: i64, tech_year: &[i64]) -> bool {
         match self.good_begins.get(g).copied().unwrap_or_default() {
             Begins::Start => true,
-            Begins::Year(y) => year >= y,
             Begins::Idea(t) => self.tech_known.get(t).copied().unwrap_or(false) || tech_year.get(t).is_some_and(|&y| y >= 0 && y <= year),
         }
     }
@@ -239,16 +247,18 @@ pub(crate) struct RawGood {
     pub(crate) traded: Option<bool>,
     pub(crate) stock_months: Option<f64>,
     pub(crate) opens_dear: Option<bool>,
-    /// goods (docs/rules/goods.md): a year, or the name of an idea
+    /// goods (docs/rules/goods.md): the name of an idea
     #[serde(default)]
     pub(crate) begins: Option<RawBegins>,
 }
 
-/// `begins = 1950` or `begins = "motor_works"`.
+/// `begins = "motor_works"`. A good began on a year too (`begins = 1950`)
+/// until 10 December 2026, when step 4 of the order toward a stable core took
+/// the form away: nothing in the content said it, and a good begins with its
+/// cause, an idea, not with a date.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub(crate) enum RawBegins {
-    Year(i64),
     Idea(String),
 }
 
@@ -337,6 +347,8 @@ pub(crate) struct RawMethod {
     pub(crate) seed: bool,
     pub(crate) target: Option<i64>,
     pub(crate) found_after: Option<i64>,
+    #[serde(default)]
+    pub(crate) per_head: bool,
     // medicine (docs/rules/medicine.md)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) medicine: Option<[f64; 3]>,
@@ -448,7 +460,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
     for g in &goods {
         good_begins.push(match &g.begins {
             None => Begins::Start,
-            Some(RawBegins::Year(y)) => Begins::Year(*y),
             Some(RawBegins::Idea(name)) => match tech_list.iter().position(|(d, _)| &d.name == name) {
                 Some(t) => Begins::Idea(t),
                 None => return Err(format!("content: the good {:?} begins with {name:?}, which is neither a method nor an invention", g.name)),
@@ -520,6 +531,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         method_seed: methods.iter().map(|d| d.seed).collect(),
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
+        tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
+        causes: false,
         tech_medicine: tech_list.iter().map(|(d, _)| d.medicine.unwrap_or([0.0; 3])).collect(),
         m_ground: methods.iter().map(|d| d.ground.unwrap_or(0.0)).collect(),
         m_ground_history: methods.iter().map(|d| d.ground_history.unwrap_or(0.0)).collect(),
