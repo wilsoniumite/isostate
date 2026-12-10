@@ -87,6 +87,10 @@ pub struct PriceParams {
     pub spoils_unkept: bool,
 }
 
+impl crate::params::Rule for PriceParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for PriceParams {
     /// Off: what the port runs with.
     fn default() -> PriceParams {

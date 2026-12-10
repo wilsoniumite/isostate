@@ -1192,7 +1192,7 @@ a file in the form of `data/tasks.toml`, read in place of the one built in, so
 that another world's machines can be tried without building again
 ([docs/worlds/README.md](../worlds/README.md)). It is laid by name on the
 content as the run begins (`tree::files`), left out of a run's `params.json`
-while empty, and fixed at the start (`edits::FIXED_AT_START`). A content with
+while empty, and fixed at the start (`params::Rule::AT_START`). A content with
 no table of tasks (one read from a file alone, `--content`) has nothing to lay
 it on, and the setting is then refused by its name.
 

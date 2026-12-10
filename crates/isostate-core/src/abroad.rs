@@ -82,6 +82,13 @@ pub struct AbroadParams {
     pub file: String,
 }
 
+/// Its own switch, ideas by sea, may be thrown in a running game; its file is
+/// read as the run begins, and is fixed then.
+impl crate::params::Rule for AbroadParams {
+    const SWITCH: Option<&'static str> = Some("ideas");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["file"]);
+}
+
 impl Default for AbroadParams {
     /// Off: the island alone, the isolated state.
     fn default() -> AbroadParams {

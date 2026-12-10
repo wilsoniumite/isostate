@@ -61,6 +61,10 @@ pub struct RailwayParams {
     pub climb: bool,
 }
 
+impl crate::params::Rule for RailwayParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 /// climb: a main line's ruling grade, 1 in 100. The Settle and Carlisle's
 /// engineers kept its grades to 1 in 100 or less, and its climb from Settle
 /// to Blea Moor is almost all at 1 in 100 for 16 miles, by 14 tunnels and 22

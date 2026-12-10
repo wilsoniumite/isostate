@@ -114,6 +114,12 @@ pub struct LandParams {
     pub globe: crate::globeland::GlobeParams,
 }
 
+/// The island's land is made once, as the run begins: the whole rule is fixed then.
+impl crate::params::Rule for LandParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::Whole;
+}
+
 /// How rich the island is in what is dug and cut, each a factor on its field
 /// as the land makes it: 1 as it comes, less where it is scarce, more where it
 /// is plentiful. Coal and ore are raised or lowered before the least seam or

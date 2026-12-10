@@ -110,6 +110,10 @@ pub struct PeopleParams {
     pub medicine: bool,
 }
 
+impl crate::params::Rule for PeopleParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for PeopleParams {
     /// Off: what the port runs with.
     fn default() -> PeopleParams {

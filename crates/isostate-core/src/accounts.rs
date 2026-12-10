@@ -43,6 +43,12 @@ pub struct AccountsParams {
     pub works: bool,
 }
 
+/// The books open once, as the run begins: the whole rule is fixed then.
+impl crate::params::Rule for AccountsParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+    const AT_START: crate::params::AtStart = crate::params::AtStart::Whole;
+}
+
 impl Default for AccountsParams {
     /// Off: what the port runs with.
     fn default() -> AccountsParams {

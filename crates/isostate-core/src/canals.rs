@@ -111,6 +111,10 @@ pub struct CanalParams {
     pub water: bool,
 }
 
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 /// climb: cells of level canal (2 km each) that a metre of lockage costs as
 /// much as. James Geddes, surveying for the Black River Canal of New York
 /// under the act of 1825, priced its line "at $5,000 per mile" of canal and its

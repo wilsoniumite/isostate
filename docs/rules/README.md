@@ -68,9 +68,16 @@ Every rule has a switch, so that it can be turned off to see what it does.
    `Clone, Debug, PartialEq, Serialize, Deserialize` and carries
    `#[serde(default, deny_unknown_fields)]`. Its `Default` is the mechanism
    switched off. A `game()` constructor gives the values a game is played
-   with.
+   with. Beside it the struct says what it is to the sandbox, in an
+   `impl params::Rule`: its own switch (`SWITCH`, the one the Rules tab shows
+   beside the rule's name, the core's table turns off and an edit by hand may
+   throw), and which of its names are fixed when the island is made
+   (`AT_START`), or `{}` for neither. Nothing else lists them: a switch added
+   later is written there and nowhere else (since 10 December 2026; before,
+   it was written again in lists in `edits.rs`).
 2. **One field in `Params`**, at the end, marked
-   `#[serde(default, skip_serializing_if = "is_default")]`. `default_params()`
+   `#[serde(default, skip_serializing_if = "is_default")]`, and its line in
+   `params::RULES`, the list of the rules by their fields. `default_params()`
    sets it to `game()` once it is on; while it is built and measured it can
    stay at its default, off. A field at its default (off) is left out of
    `params.json` and read back off.
@@ -118,6 +125,10 @@ impl Default for CanalParams {
     }
 }
 
+impl crate::params::Rule for CanalParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl CanalParams {
     /// The game's canals.
     pub fn game() -> CanalParams {
@@ -130,6 +141,7 @@ impl CanalParams {
     #[serde(default, skip_serializing_if = "is_default")]
     pub canals: CanalParams,
 
+// in RULES:              said::<crate::canals::CanalParams>("canals"),
 // in default_params():   canals: CanalParams::game(),
 ```
 

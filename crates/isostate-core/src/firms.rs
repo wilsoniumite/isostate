@@ -33,6 +33,8 @@ pub struct FirmsParams {
     pub by_month: bool,
 }
 
+impl crate::params::Rule for FirmsParams {}
+
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
     (0..C.M).map(|m| crate::longrun::learn_cap(P).min(C.m_A0[m] * (1.0 + Q[m] / C.m_Q0[m]).powf(C.m_b[m]))).collect()
 }

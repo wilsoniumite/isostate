@@ -52,6 +52,10 @@ pub struct WaysParams {
     pub rail_course: bool,
 }
 
+/// No switch of its own for the Rules tab and nothing fixed at the start, as
+/// the courses' (`params::RULES`, where it is listed by its field).
+impl crate::params::Rule for WaysParams {}
+
 impl Default for WaysParams {
     /// Off, as the game is played until the viewer draws it (roads stage 5c).
     fn default() -> WaysParams {

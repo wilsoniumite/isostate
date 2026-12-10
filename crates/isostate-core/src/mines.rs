@@ -112,6 +112,10 @@ pub struct MineParams {
     pub glut: bool,
 }
 
+impl crate::params::Rule for MineParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 /// F. The most of a cell its workings' surface may take. A setting until
 /// stage 5 of the pass over the rules: at 0.375 and 0.667, and at 0.25 and
 /// 0.833, it moved nothing (docs/probes/sens-mines.md).

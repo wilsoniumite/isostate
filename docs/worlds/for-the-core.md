@@ -13,7 +13,7 @@ landing asked for (a world's changes to the tree, or machines, where they would
 do nothing, are refused by name). Four parameters, each empty by default:
 `tree.leave_out`, `tree.world`, `tasks.file` and `abroad.file` (README.md here
 says what each does). All four are refused as edits in the middle of a run
-(`edits::FIXED_AT_START`) and left out of a run's `params.json` while empty, so a
+(`params::Rule::AT_START`) and left out of a run's `params.json` while empty, so a
 run without them is the run it was: seeds 7 and 22 to 1900, the worlds' build
 against `main`'s (f6df60c), 0 of 1,278 facts differ. `tests/worlds.rs` has
 fourteen tests, and reads every world kept in `data/worlds/` whole. At the

@@ -95,6 +95,13 @@ pub struct TreeParams {
     pub world: String,
 }
 
+/// The tree's stage, its file, its seeded trades, what it leaves out and its
+/// world are laid over the content as the run begins (`tree::content`), and are
+/// fixed then; its other numbers act month by month and may be set.
+impl crate::params::Rule for TreeParams {
+    const AT_START: crate::params::AtStart = crate::params::AtStart::These(&["stage", "file", "seed_trades", "leave_out", "world"]);
+}
+
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {

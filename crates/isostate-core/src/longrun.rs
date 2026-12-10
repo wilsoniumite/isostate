@@ -73,6 +73,10 @@ pub struct LongrunParams {
     pub freight_from: i64,
 }
 
+impl crate::params::Rule for LongrunParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for LongrunParams {
     /// Off: what the port runs with.
     fn default() -> LongrunParams {

@@ -88,6 +88,10 @@ pub struct TownsParams {
     pub rent_floor: bool,
 }
 
+impl crate::params::Rule for TownsParams {
+    const SWITCH: Option<&'static str> = Some("enabled");
+}
+
 impl Default for TownsParams {
     /// Off: what the port runs with. The numbers are the game's, so that
     /// `--set towns.enabled=true` alone measures the mechanism as it is played.
