@@ -22,7 +22,7 @@ From January of `from` (1901), a works asks each month for `1 / months` of the p
 |---|---|---|---|
 | `enabled` | false | true | works ask for their plant at a twelfth of what is still to come from `from` |
 | `months` | 12 | 12 | each month a works asks for one part in this many of what is still to come (the port's is a quarter, as if 4) |
-| `from` | 1901 | 1901 | the first year whose months are paced; the played century is untouched |
+| `from` | 1901 | 1901 | the first year whose months are paced; the played century is untouched. Not read with `firms.by_month` on, which paces from 1750 (below) |
 
 `--set pace.enabled=false` plays the game without it, and `--set pace.months=6,12,24` other paces. It is on the list of switches that may be thrown in a running island (`edits::SWITCHABLE`), and so it is a switch with its two chips in the Rules tab and one of the rules the core's table (`isostate-core ablate`) turns off in turn.
 
@@ -50,6 +50,44 @@ Islands 17 to 32, six families, to 2050, on the tree of 26 November with main me
 | people in 2050 | 1,201,000 | 1,201,000 | |
 
 The cycle is not hidden in the price: the quantities swing less with it, the building most of all, and it does not move to another good, to rents or to the wage, all of which swing less. The trace's own sixteen islands (1 to 16) gave the same: timber 0.75, bricks 0.56, lower on all sixteen.
+
+## With each works in its own month: pace from 1750
+
+**What changes with `firms.by_month` on** (off under the game's rules; [works.md](works.md), "K. Each works in its own month"): pace acts from the first month of the recorded run, 1750, and `from` is not read (`pace::first_year`, `pace::BY_MONTH_FROM`). `enabled` and `months` are read as before, so `--set pace.enabled=false` with the switch on is still the port's quarter. The warm-up's months carry no year and are never paced, so the make of 1750 that the ideas' thresholds read does not move. Nothing changes while the switch is off.
+
+**Why it stays: the rule written before the measure.** The review at the year's end was a cause the trace could not rule out: every works ordered at once, in December, and pace spread those orders over the next two or three years. With each works reviewed in its own month and each town's entrants in its own month, the December spike in orders is gone, and pace might have been needed no more. So, before any island was read: with the review by month on and pace off, read timber's and bricks' swing from 1800 on the gate's eight areas and islands 17 to 32 (21 islands; 21 to 23 are in both), on both starts. If in all four cells (two goods, two starts) the mean is no larger than today's (the switch off, pace on) by more than one standard error of its own mean, `enabled`, `months` and the port's quarter go under the switch; otherwise pace stays, as the time to build, from 1750.
+
+All four cells were larger, so pace stays. The swing is the standard deviation of the yearly change in the log of the island's yearly mean price, from 1800, the mean of the 21 islands with its standard error (10 December 2026, six families, to 2050; the commands below):
+
+| start | `firms.by_month` | pace | timber | bricks | timber from 1901 | bricks from 1901 |
+|---|---|---|---|---|---|---|
+| settled | off | from 1901 (the game) | 0.284 ± 0.027 | 0.395 ± 0.018 | 0.338 ± 0.034 | 0.297 ± 0.016 |
+| settled | off | off | 0.350 ± 0.031 | 0.494 ± 0.020 | 0.430 ± 0.040 | 0.479 ± 0.028 |
+| settled | on | off (the rule's question) | 0.339 ± 0.032 | 0.446 ± 0.017 | 0.419 ± 0.041 | 0.441 ± 0.022 |
+| settled | on | from 1901 | 0.260 ± 0.026 | 0.360 ± 0.018 | 0.312 ± 0.032 | 0.287 ± 0.018 |
+| settled | on | from 1750 (the rule's answer) | 0.244 ± 0.026 | 0.291 ± 0.013 | 0.305 ± 0.034 | 0.294 ± 0.013 |
+| landfall | off | from 1901 (the game) | 0.277 ± 0.021 | 0.361 ± 0.010 | 0.341 ± 0.027 | 0.276 ± 0.012 |
+| landfall | off | off | 0.349 ± 0.025 | 0.477 ± 0.010 | 0.438 ± 0.033 | 0.491 ± 0.012 |
+| landfall | on | off (the rule's question) | 0.350 ± 0.028 | 0.415 ± 0.013 | 0.441 ± 0.036 | 0.431 ± 0.019 |
+| landfall | on | from 1901 | 0.260 ± 0.022 | 0.323 ± 0.012 | 0.321 ± 0.027 | 0.273 ± 0.015 |
+| landfall | on | from 1750 (the rule's answer) | 0.253 ± 0.025 | 0.248 ± 0.009 | 0.321 ± 0.032 | 0.276 ± 0.014 |
+
+- **The rule read.** By month on and pace off, against the game: settled timber +0.055 (1.7 of its standard error), bricks +0.051 (3.0); landfall timber +0.072 (2.6), bricks +0.054 (4.2). Island by island the same: higher on 19, 18, 16 and 20 of the 21.
+- **What the months do alone** (by month on, pace off, against both off): they take about a tenth off bricks' swing (0.494 to 0.446 settled, 0.477 to 0.415 landfall) and nothing off timber's (0.350 to 0.339, 0.349 to 0.350). As the trace's check found, orders spread over the months of a year do little; the year's mean wait is what cures.
+- **What pace from 1750 does**, against the game: from 1800, bricks' swing falls by about a quarter on both starts (0.395 to 0.291 settled, 0.361 to 0.248 landfall, lower on all 21 islands of each) and timber's a little (by 0.040 and 0.025); from 1901 every cell is the game's within a standard error, since it was paced there already. The century from 1800 to 1900 is where it acts. On planet 7 (settled) the spring sawtooth of bricks that the game shows every year from 1775 to 1860 is gone, and timber's yearly swing from 1800 to 1900 falls from 0.33 to 0.14 and bricks' from 0.19 to 0.13; at landfall the young colony's bricks no longer spike to 13 and 12 a unit (1756 and 1770) but rise once to about 9 in the 1750s and then fall calmly ([works.md](works.md), part K, has the numbers).
+
+The machines' orders for plant (`tasks::orders`) still ask for the port's quarter a month, so `PORT_SHARE` stays with the switch on as it does off. If the switch becomes the game, pace's months could become a column of each capital good, a line of data, rather than one number for all.
+
+The commands (four sweeps; the table is made from each run's `annual.csv` and `facts.csv`):
+
+```bash
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --set firms.by_month=false,true --set pace.enabled=false,true --out SWING-GATE
+isostate-core sweep --seeds 17-32 --rules game --families 6 --start settled,landfall --end-year 2050 --set firms.by_month=false,true --set pace.enabled=false,true --out SWING-17-32
+isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 --set firms.by_month=true --set pace.from=1750 --out FROM1750-GATE
+isostate-core sweep --seeds 17-32 --rules game --families 6 --start settled,landfall --end-year 2050 --set firms.by_month=true --set pace.from=1750 --out FROM1750-17-32
+```
+
+The last two were run before pace from 1750 was written into the switch, with `pace.from` set by hand; with the code as it stands `--set firms.by_month=true` alone gives the same runs to the last digit (checked on islands 6 and 22, both starts: none of 5,167 facts differs).
 
 ## What worries me
 
