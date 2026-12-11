@@ -310,6 +310,67 @@ in Britain (about 0.004 of income against 0.01). The intake is reckoned from the
 beneath the played people. A student counts as having been at the intake, so the share who have been leads
 the degrees held by three years. The second university is founded by date, not by need.
 
+## History's book (`state.book = "history"`)
+
+Added on 11 December 2026, asleep: a third value of `state.book`, beside `default` and `none`, chosen as the
+run begins and fixed then. Under the game's rules the book stays `default`, and the game is what it was to
+the digit. It is step 4's fifth stage in docs/BACKLOG.md, "The order of work toward a stable core".
+
+The default book meets its acts on a date (none before 1900) and on conditions of the island's (the towns'
+share of the people, the old's share, baskets a head). Played without the date those conditions are met in
+the 1760s to 1790s, so the date was the whole rule, and the conditions stood in for causes the game does not
+have: the franchise, the parties, what voters asked of a state. History's book puts the date in the open. Each
+act is a line of data with the year it came in force, what it set, its name and country, and the source its
+year and values were read from: one table for each start, in `data/book.toml`.
+
+- **The settled island reads England's acts** (England and Wales where an act covered both, and the United
+  Kingdom's where it did).
+- **The colony at landfall reads New Zealand's.** New Zealand has one national series of acts from the 1870s and
+  was a colony of land settlement, as landfall is. Settler colonies came to schools and pensions before
+  England did, so on England's dates the colony would be one that history did not have.
+
+### What a line means in the game
+
+Written on 11 December 2026 before any source was read for a year or a value, so that what history says is
+read into a meaning fixed beforehand, not the meaning fitted to what was found.
+
+A line is met at the close of the year before its year, so that its act is in force from the January of its
+year, and in no other year. No fact of the island is read to meet it. A line dated at or before the run's first
+year is met at the close of the first year. The chips (`state.school_years`, `state.pension_age`,
+`state.pension_share`) still stand over the book from the year they are set.
+
+- **Schools.** The treasury pays for every child's schooling from five to a leaving age, and every child of
+  those ages is at school. A line gives the leaving age; the game's years of school are the leaving age less
+  five (`purse::SCHOOL_FROM`). No rule is added for the age school starts: the game starts every child at five.
+  Where compulsion and free schooling came apart, as in England, where attendance was made compulsory some
+  years before the fees went, the game's act is compulsion's. The game's law is the years every child of a
+  cohort spends at school, which is what the people's births and the cohort's years of school read; who paid
+  the last of the cost, the treasury or the parent's few pence, is a split the game does not make, since its
+  treasury pays for every pupil. A line is the act in force that changes the leaving age, in the year the new
+  age came in force; an act that set an age and was put off is a line in the year its age came in.
+- **Pension.** Everyone of an age or more is paid a share of their town's wage. A line gives the age and the
+  share. The share is the act's full sum for one person over a wage of the same year, from one series named
+  before its numbers are read: the average weekly earnings of a man in full-time work in the country of the
+  act. The game's town wage is what one hand is paid in its town, the same for the works, the land and the
+  carting, for work that asks no long training: it stands for the ordinary wage of a man in work, not for a
+  household's income. Where the act tested means (England's first pension, New Zealand's), the game pays all
+  of the age, and adds no test of means: the island's people have no means of their own apart from their
+  town's purse. The game's people are not counted by sex, so where men and women had different ages, the line
+  takes the men's, the age of the act's main pension. Where two pensions stood side by side (a pension by
+  insurance at one age beside the old pension at another), the line is the one that reached most of the old.
+- **Roads.** The act that bound a public body, a county or a district, to keep the main roads out of its rates.
+  From its year the island's made roads and turnpikes are kept whatever their traffic (`lorry.keep`). One line
+  a start: the first act that bound such bodies across the whole country.
+- **University.** The game founds its first university in the seat and its second in the largest other town.
+  The rule for which of history's foundings stand for them: the first two universities of the country founded
+  after 1750 that taught students, each by the year its teaching began, wherever they stood; the game places
+  them by its own rule. England's universities older than 1750 are not lines: the island of 1750 has none.
+- **Which acts get a line.** Each act in force from 1750 to 2050 that changes a law's kind, age, years or
+  share, and not each uprating of a sum. An act that is already law and comes in force after 2025 is a line,
+  and is marked so. No act is guessed: what has been proposed and not passed is not a line. A line whose year
+  or values could not be read from a source opened when the table was written is kept in the file as a
+  comment marked "unchecked, from memory", and is not played.
+
 ## What is not built, and where each will hang
 
 Of the design's state only the purse, the rate on pay, schools and pensions are here.
